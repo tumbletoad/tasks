@@ -38,7 +38,7 @@ import { checkHistory } from "./commands.ts";
 import { COMMANDS } from "./registry.ts";
 import { TreeProblem } from "./fields.ts";
 import { DERIVED } from "./schema.ts";
-import { planHistory, STEP_SQL, stepFacts } from "./steps.ts";
+import { oppositeName, planHistory, STEP_SQL, stepFacts } from "./steps.ts";
 import { indexTreeChanges } from "./search.ts";
 import {
   Tx,
@@ -717,7 +717,12 @@ export class TreeWriter {
       }
       this.#insertCommit(tx, commit, plan);
       if (plan !== undefined) {
-        for (const call of plan.calls) tx.call(call.command, call.input);
+        // Each opposite's writes are its own operation's, as a plan's are.
+        plan.calls.forEach((call, k) => {
+          tx.op = k;
+          tx.call(call.command, call.input);
+        });
+        tx.op = null;
         said = stepFacts(this.#conn, plan.target, space.refPrefix);
       } else said = run?.run(tx, request.input);
       if (tx.conflicts.length > 0) {
@@ -865,10 +870,17 @@ export class TreeWriter {
       request: tx.request.request_id,
       // Today's request keeps today's record: each operation by its kind, as a change names it.
       kind: plan?.kind ?? (tx.request.command === PLAN ? "ops" : "command"),
+      // An Undo's or a Redo's record is its opposites, each under the name a history says it by.
       ops: JSON.stringify(
-        tx.request.command === PLAN
-          ? (tx.request.input["ops"] as Operation[]).map((op) => ({ v: 1, op: op.kind, input: op }))
-          : [{ v: 1, command: tx.request.command, input: tx.request.input }],
+        plan !== undefined
+          ? plan.calls.map((call) => ({ v: 1, ...oppositeName(this.#conn, call), ...call }))
+          : tx.request.command === PLAN
+            ? (tx.request.input["ops"] as Operation[]).map((op) => ({
+                v: 1,
+                op: op.kind,
+                input: op,
+              }))
+            : [{ v: 1, command: tx.request.command, input: tx.request.input }],
       ),
       reason: tx.request.reason ?? null,
       undo_of: plan?.kind === "undo" ? plan.target : null,

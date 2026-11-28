@@ -14,7 +14,13 @@ import { formatTaskRef } from "../refs.ts";
 import { columnsValue, fieldJson } from "../write/fields.ts";
 import type { HistoryRun, Tx } from "./tx.ts";
 import { columnsOf, isEntity, TreeProblem } from "./fields.ts";
-import { filedIntoNewGroup, undoRule, type KindRows } from "../undo-rule.ts";
+import {
+  filedIntoNewGroup,
+  newerSql,
+  RUNS_OF_TASK,
+  undoRule,
+  type KindRows,
+} from "../undo-rule.ts";
 
 /** A change row `c` of commit `c.seq` whose node the same commit also changed `field` of. */
 const sameNode = (field: string): string =>
@@ -87,6 +93,7 @@ const SQL = {
   commit: "SELECT seq FROM commits WHERE id = $id",
   changes: "SELECT * FROM changes WHERE seq = $seq ORDER BY n",
   node: "SELECT kind, parent_id FROM nodes WHERE id = $id",
+  noteKind: "SELECT kind FROM notes WHERE id = $id",
   /** The live tasks below `$id`, at any depth. */
   below:
     "WITH RECURSIVE down(id) AS (SELECT id FROM nodes WHERE parent_id = $id AND kind = 'task' " +
@@ -95,13 +102,8 @@ const SQL = {
   ref: "SELECT ref FROM tasks WHERE id = $id",
   /** Who changed, after `$since`, field `$field` of row `$entity` `$id` (every field when null), or anything of node `$task`. */
   comments: "SELECT id FROM notes WHERE owner_id = $id",
-  newer:
-    "SELECT c.node_id AS task, k.author_id AS actor, a.kind AS kind, a.label AS label, " +
-    "k.origin AS origin, max(k.at) AS at FROM changes c JOIN commits k ON k.seq = c.seq " +
-    "JOIN actors a ON a.id = k.author_id WHERE c.seq > $since " +
-    "AND ($anyone = 1 OR k.principal_id <> $principal) " +
-    "AND ((c.entity = $entity AND c.entity_id = $id AND ($field IS NULL OR c.field = $field)) " +
-    "OR ($task IS NOT NULL AND c.node_id = $task)) GROUP BY 1, k.author_id, k.origin",
+  // Today's rule (undo-rule.ts): a background run on the task is work on it.
+  newer: newerSql("c.node_id", RUNS_OF_TASK),
 } as const;
 
 interface Stored {
@@ -145,6 +147,36 @@ function readChanges(conn: Connection, seq: number): Stored[] {
 }
 
 type Call = HistoryRun["calls"][number];
+
+/** The operation an opposite stands for, where a task's history names one. */
+const OPPOSITES: Readonly<Record<string, string>> = {
+  "nodes.trash": "task.delete",
+  "nodes.restore": "task.restore",
+  "task.reopen": "task.reopen",
+  "task.move": "task.move",
+  "task.update": "task.patch",
+  "note.remove": "note.delete",
+  "note.put_back": "note.restore",
+  "page.trash": "page.trash",
+  "page.restore": "page.restore",
+  "page.set": "page.set",
+};
+
+/**
+ * An opposite's name in its commit's record: what a task's history calls the Undo of a restore
+ * (`task.delete`), of a finish, of an edit. An opposite only a tree has is named by its command.
+ */
+export function oppositeName(conn: Connection, call: Call): { op?: string } {
+  if (call.command === "task.finish") {
+    return { op: call.input["status"] === "dropped" ? "task.archive" : "task.complete" };
+  }
+  if (call.command === "note.edit") {
+    const note = conn.prepare(SQL.noteKind).get({ id: String(call.input["note"]) });
+    return { op: note?.["kind"] === "note" ? "note.patch" : "log.patch" };
+  }
+  const op = OPPOSITES[call.command];
+  return op === undefined ? {} : { op };
+}
 
 /** The ordinary commands that write back what `changes` held before, row by row. */
 function oppositeOf(conn: Connection, changes: readonly Stored[]): Call[] {
@@ -418,8 +450,9 @@ class Work {
         origin: String(row["origin"]),
       };
       const at = Number(row["at"]);
+      const run = row["run"] === 1;
       const task = typeof row["task"] === "string" ? row["task"] : undefined;
-      const key = `${task ?? ""}|${newerBy(by, false)}`;
+      const key = `${task ?? ""}|${newerBy(by, run)}`;
       if ((this.#work.get(key)?.at ?? -1) >= at) continue;
       const ref =
         task === undefined ? undefined : this.#conn.prepare(SQL.ref).get({ id: task })?.["ref"];
@@ -427,7 +460,7 @@ class Work {
         ...(task === undefined ? {} : { task }),
         ...(typeof ref === "number" ? { ref: formatTaskRef(this.#prefix, ref) } : {}),
         by,
-        run: false,
+        run,
         at,
       });
     }

@@ -189,8 +189,6 @@ export function planGap(op: Operation): string | undefined {
       return (op.learnings?.add?.length ?? 0) + (op.learnings?.remove?.length ?? 0) > 0
         ? "learnings"
         : given(op, ["clear_planning"]);
-    case "task.restore":
-      return given(op, ["change"]);
     case "source.add":
       return op.role !== undefined && op.role !== "origin" ? "role" : undefined;
     case "log.add":
@@ -699,10 +697,12 @@ function runOne(plan: Plan, i: number): Done {
       }
       const said = call(tx, op.kind === "task.delete" ? "nodes.trash" : "nodes.restore", {
         task: id,
-      }) as { tasks: number; held_links?: { source: Id<"s">; by: string }[] };
+        ...(op.kind === "task.restore" && op.change !== undefined ? { change: op.change } : {}),
+      }) as { tasks: number; later?: true; held_links?: { source: Id<"s">; by: string }[] };
       return {
         ...named(task, tx),
         task: id as Id<"t">,
+        ...(said.later === true ? { later: true as const } : {}),
         ...(said.held_links === undefined ? {} : { held_links: said.held_links }),
         ...(op.kind === "task.restore" && said.tasks > 0 ? { back: backOf(tx, id) } : {}),
       };

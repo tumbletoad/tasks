@@ -1528,7 +1528,9 @@ const SOURCES: Sequence<Step> = [
   { op: "task.delete", input: { tasks: ["{hinge}"], restore: true }, base: true, user: true },
   { op: "history.undo", input: {}, user: true },
   { op: "task.trash", input: {}, user: true },
+  { op: "task.get", input: { task: "{hinge}", sections: ["history"] }, user: true },
   { op: "history.redo", input: {}, user: true },
+  { op: "task.get", input: { task: "{hinge}", sections: ["history"] }, user: true },
   sourcesOf("hinge"),
   {
     op: "task.add",
@@ -1594,6 +1596,198 @@ describe("[S2.replay.sources] today's service requests through both backends: so
     "a capture by two keys found by either; a known key with a new one; a match that takes the draft's sources; a new task whatever matches; sources added, detached and put back on an update; Undo and Redo; the search by a key; the Trash",
     async () => {
       await replayIn("sources", SOURCES);
+    },
+    LONG,
+  );
+});
+
+/** Who made a task, when it last changed, and the order by size. */
+const CHANGES: Sequence<Step> = [
+  {
+    op: "task.add",
+    input: { tasks: [{ title: "Renew the passport", effort: "M" }] },
+    as: "passport",
+    user: true,
+  },
+  { op: "task.add", input: { tasks: [{ title: "Book the van", effort: "S" }] }, as: "van" },
+  { op: "task.add", input: { tasks: [{ title: "Pay the invoice", effort: "XL" }] }, as: "invoice" },
+  { op: "task.add", input: { tasks: [{ title: "Call the bank" }] }, as: "bank", user: true },
+  { op: "task.search", input: { q: "by:user" } },
+  { op: "task.search", input: { q: "by:agent" } },
+  { op: "task.search", input: { q: "-by:user" }, user: true },
+  { op: "task.search", input: { q: "by:agent:nobody" } },
+  { op: "task.search", input: { q: "sort:effort" } },
+  { op: "task.search", input: { q: "sort:-effort" } },
+  { op: "task.search", input: { q: "sort:effort by:agent" } },
+  { op: "task.search", input: { q: "sort:size" } },
+  { op: "task.search", input: { q: "updated:today" } },
+  { op: "task.search", input: { q: "updated<2026-01-01" } },
+  { op: "task.update", input: { task: "{van}", set: { priority: 1 } }, base: true },
+  { op: "task.search", input: { q: "updated>=today sort:effort" } },
+];
+
+const trashOf = (tasks: string[], change: string): Step => ({
+  op: "task.delete",
+  input: { tasks: tasks.map((task) => `{${task}}`) },
+  base: true,
+  user: true,
+  change,
+});
+const bringBack = (change: string): Step => ({
+  op: "task.delete",
+  input: { restore: true, change: `{${change}}` },
+  base: true,
+  user: true,
+});
+
+/**
+ * Restore by change: what one move to the Trash took comes back together, as the Trash's own
+ * button does it, and only what is still there from that move.
+ */
+const RESTORED: Sequence<Step> = [
+  { op: "task.add", input: { tasks: [{ title: "Renew the passport", area: "Home" }] }, as: "a" },
+  { op: "task.add", input: { tasks: [{ title: "Book the van" }] }, as: "b" },
+  { op: "task.add", input: { tasks: [{ title: "Pay the invoice" }] }, as: "c" },
+  trashOf(["a", "b"], "first"),
+  trashOf(["c"], "second"),
+  { op: "task.trash", input: {}, user: true },
+  bringBack("first"),
+  { op: "task.trash", input: {}, user: true },
+  // Again: nothing of that change is in the Trash any more.
+  bringBack("first"),
+  // A task that went to the Trash again by a later change stays with that one.
+  trashOf(["a"], "third"),
+  bringBack("first"),
+  bringBack("third"),
+  // One task of two brought back by its name: the change still brings back the other.
+  trashOf(["a", "b"], "fourth"),
+  { op: "task.delete", input: { tasks: ["{a}"], restore: true }, base: true, user: true },
+  bringBack("fourth"),
+  // What is no move to the Trash, what the space does not hold, and the forms that are refused.
+  { op: "task.update", input: { task: "{a}", set: { priority: 1 } }, base: true, user: true },
+  {
+    op: "task.delete",
+    input: { restore: true, change: "op_0000000000000000000000000a" },
+    base: true,
+    user: true,
+  },
+  {
+    op: "task.delete",
+    input: { restore: true, change: "{second}", tasks: ["{c}"] },
+    base: true,
+    user: true,
+  },
+  { op: "task.delete", input: { change: "{second}" }, base: true, user: true },
+  bringBack("second"),
+  { op: "task.search", input: { q: "passport OR van OR invoice" } },
+];
+
+const undo: Step = { op: "history.undo", input: {}, user: true };
+const redo: Step = { op: "history.redo", input: {}, user: true };
+const historyOf = (task: string): Step => ({
+  op: "task.get",
+  input: { task: `{${task}}`, sections: ["history"] },
+  user: true,
+});
+
+/** A task's history after an Undo and a Redo of each kind of step: what each commit did, by name. */
+const UNDONE: Sequence<Step> = [
+  { op: "task.add", input: { tasks: [{ title: "Renew the passport" }] }, as: "t", user: true },
+  {
+    op: "task.update",
+    input: { task: "{t}", set: { title: "Renew both" } },
+    base: true,
+    user: true,
+  },
+  undo,
+  historyOf("t"),
+  redo,
+  { op: "task.finish", input: { task: "{t}", outcome: "Renewed" }, base: true, user: true },
+  undo,
+  historyOf("t"),
+  redo,
+  historyOf("t"),
+  { op: "task.reopen", input: { task: "{t}" }, base: true, user: true },
+  undo,
+  historyOf("t"),
+  { op: "task.finish", input: { task: "{t}", status: "dropped" }, base: true, user: true },
+  { op: "task.reopen", input: { task: "{t}" }, base: true, user: true },
+  undo,
+  redo,
+  historyOf("t"),
+  { op: "task.delete", input: { tasks: ["{t}"] }, base: true, user: true },
+  undo,
+  { op: "task.delete", input: { tasks: ["{t}"] }, base: true, user: true },
+  { op: "task.delete", input: { tasks: ["{t}"], restore: true }, base: true, user: true },
+  undo,
+  redo,
+  historyOf("t"),
+  {
+    op: "entry.add",
+    input: { task: "{t}", kind: "note", text: "Bring two photos" },
+    user: true,
+    entry: "n",
+  },
+  { op: "note.remove", input: { task: "{t}", remove: "{n}" }, base: true, user: true },
+  undo,
+  { op: "task.update", input: { task: "{t}", set: { area: "Home" } }, base: true, user: true },
+  undo,
+  redo,
+  historyOf("t"),
+];
+
+/**
+ * A background run on a task is work on it: an Undo that would take the task out of sight keeps
+ * its step, and says the run worked on it.
+ */
+const RUN_SINCE: Sequence<Step> = [
+  { op: "task.add", input: { tasks: [{ title: "Renew the passport" }] }, as: "t" },
+  { op: "task.delete", input: { tasks: ["{t}"] }, base: true, user: true },
+  { op: "task.delete", input: { tasks: ["{t}"], restore: true }, base: true, user: true },
+  { op: "world.run", input: { task: "{t}" } },
+  undo,
+  historyOf("t"),
+  { op: "task.trash", input: {}, user: true },
+  { op: "task.finish", input: { task: "{t}", outcome: "Renewed" }, base: true, user: true },
+  { op: "task.reopen", input: { task: "{t}" }, base: true, user: true },
+  { op: "world.run", input: { task: "{t}" } },
+  undo,
+  historyOf("t"),
+];
+
+describe("[S2.replay.changes] an Undo after a background run", () => {
+  test(
+    "a restore and a reopen a run worked on since are kept, and name the run",
+    async () => {
+      await replayIn("run-since", RUN_SINCE);
+    },
+    LONG,
+  );
+});
+
+describe("[S2.replay.changes] a task's history after Undo and Redo", () => {
+  test(
+    "what each commit did, by its name: an edit, a finish, a reopen, a dropped task, the Trash, a restore, a note taken back and a filing, each undone and some done again",
+    async () => {
+      await replayIn("undone", UNDONE);
+    },
+    LONG,
+  );
+});
+
+describe("[S2.replay.changes] today's service requests through both backends: changes", () => {
+  test(
+    "a restore by its change: what one move took, again, a task a later move took, one already back by its name, and the refused forms",
+    async () => {
+      await replayIn("restored", RESTORED);
+    },
+    LONG,
+  );
+
+  test(
+    "tasks by who made them, by when they last changed, and in the order of their size",
+    async () => {
+      await replayIn("changes", CHANGES);
     },
     LONG,
   );

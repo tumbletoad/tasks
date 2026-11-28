@@ -74,6 +74,9 @@ const FILTERS: ReadonlySet<string> = new Set([
   "folder",
   "on",
   "source",
+  "by",
+  "updated",
+  "sort",
 ]);
 const IS: ReadonlySet<string> = new Set([
   "inbox",

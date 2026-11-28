@@ -46,6 +46,7 @@ const SQL = {
     "JOIN tasks t ON t.id = l.owner_id WHERE l.owner_id = $task AND l.origin = 1 " +
     "AND l.removed_at IS NULL AND s.source_key IS NOT NULL AND s.deleted_at IS NULL " +
     "AND t.lifecycle = 'active' ORDER BY l.position",
+  commitSeq: "SELECT seq FROM commits WHERE id = $id",
   taskByRef: "SELECT id FROM tasks WHERE ref = $ref",
   refOf: "SELECT ref FROM tasks WHERE id = $id",
   /** A project inside another project. */
@@ -586,12 +587,24 @@ const nodesRestore: Run = (tx, input) => {
   }
   const fp = JSON.parse(String(task["node_fp"])) as Record<string, number>;
   const seq = fp["deleted"] ?? Number(task["node_seq"]);
+  // By its change: only what that change put in the Trash and is still there from it. One that
+  // went there again since stays with the later change. The change guards it, in place of a base.
+  const change = str(input, "change");
+  if (change !== undefined && tx.get(SQL.commitSeq, { id: change })?.["seq"] !== seq) {
+    return { task: { id, ref: refText(tx, task["ref"]) }, tasks: 0, later: true };
+  }
   const ids = [id, ...tx.all(SQL.trashedWith, { id, seq }).map((t) => String(t["id"]))];
   // An open task holds its keys again, except one another open task took meanwhile: that link is
   // left removed, and captures of the item go on to that task.
   const held: { source: string; by: string }[] = [];
   for (const one of ids) {
-    tx.set("nodes", one, one, { deleted: { deleted_at: null, deleted_by: null } });
+    tx.set(
+      "nodes",
+      one,
+      one,
+      { deleted: { deleted_at: null, deleted_by: null } },
+      change === undefined,
+    );
     for (const link of tx.all(SQL.keyed, { task: one })) {
       const source = String(link["target_id"]);
       const [by] = otherHolders(tx, source, one);
@@ -839,7 +852,11 @@ const oneTask: Check = (f) => {
 
 const checkRestore: Check = (f) => {
   required(f, "task");
-  return read(f, { task: (k) => f.text(k, KEY), paused: (k) => f.boolean(k) });
+  return read(f, {
+    task: (k) => f.text(k, KEY),
+    paused: (k) => f.boolean(k),
+    change: (k) => f.id(k, "op"),
+  });
 };
 
 function draft(f: Fields): Input {
