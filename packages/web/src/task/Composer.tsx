@@ -20,7 +20,19 @@
 //
 // Enter saves a note, Ctrl+Enter opens with Open's agent and Ctrl+Shift+Enter runs with Run's
 // (keymap.ts): never while an input method composes.
-import { useContext, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+//
+// A routine's composer (NoteComposer) is the same field with Note alone: no agent works on a
+// routine from its card.
+import {
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+  type RefObject,
+} from "react";
 import { flushSync } from "react-dom";
 import {
   Button,
@@ -39,7 +51,7 @@ import { useMachine } from "../app/machine.ts";
 import { Session } from "../context.ts";
 import { useEdits } from "../edit/useEdits.ts";
 import { useT, type MessageId } from "../i18n/intl.tsx";
-import { actionOf, ariaKeys, isMac, keysOf } from "../keys/keymap.ts";
+import { actionOf, ariaKeys, isMac, keysOf, type ActionId } from "../keys/keymap.ts";
 import { useKeyLabel } from "../keys/labels.ts";
 import type { AskField, RowActions } from "../row/actions.ts";
 import { ChevronIcon as ChevronDownIcon } from "../app/Icons.tsx";
@@ -299,50 +311,67 @@ export function KeptDraft({ task }: { readonly task: TaskRow }) {
   );
 }
 
-export function Composer({ task, busy, instances, last, cannot, actions }: ComposerProps) {
+/** A composer's field: its words, kept in the browser until they went somewhere, and its note. */
+interface Field {
+  readonly space: string;
+  /** The task or routine its notes go on. */
+  readonly owner: string;
+  readonly field: RefObject<HTMLTextAreaElement | null>;
+  readonly text: string;
+  readonly setText: (text: string) => void;
+  /** The words the person typed: shown, and kept as the draft. */
+  readonly write: (next: string) => void;
+  /** The words the field holds, as they would go. */
+  readonly words: string;
+  /**
+   * The words of `draft` went somewhere: the kept draft and the field clear, each only while it
+   * is still that very draft, so whatever the person typed since stays, a space included (here, in
+   * another tab, or in this composer opened again). A kept note of the same words goes only when a
+   * note of them was `saved`: a Copy or an Open posts no note, so a note that was not saved stays
+   * until its own answer or the person's Discard.
+   */
+  readonly sent: (draft: string, saved?: boolean) => void;
+  /** Note: saves the field's words as a note, or brings the empty field into focus. */
+  readonly addNote: () => void;
+  /** Sends a kept note again, with the request ID it shows. */
+  readonly again: (note: NoteRequest) => void;
+  /** The words of the note on their way from this tab. */
+  readonly onItsWay: string | undefined;
+  /** Every note this composer sent and has no answer for yet, by request ID. */
+  readonly flying: ReadonlySet<string>;
+}
+
+/**
+ * The field of `owner`'s composer and the note it sends. `answers` is how many questions of an
+ * agent a note answers now: the person hears it when that is more than one.
+ */
+function useField(owner: string, answers: () => number): Field {
   const t = useT();
   const say = useToast();
-  const edits = useEdits();
   const { api, live } = useContext(Session);
-  const { singleKeys } = useMachine();
-  const mac = useMemo(isMac, []);
-  const keyLabel = useKeyLabel();
   const space = live.spaceId ?? "";
   const field = useRef<HTMLTextAreaElement>(null);
-  const [text, setText] = useState(() => readDraft(space, task.id));
+  const [text, setText] = useState(() => readDraft(space, owner));
   /** The text on screen, for answers that arrive later. */
   const now = useRef(text);
   now.current = text;
   /** The words of the note on their way from this tab, at once and for drawing. */
   const sending = useRef<string | undefined>(undefined);
   const [onItsWay, setOnItsWay] = useState<string | undefined>(undefined);
-  /** Every note this card sent and has no answer for yet, by request ID. */
   const [flying, setFlying] = useState<ReadonlySet<string>>(new Set());
-  /** The instances whose Open is on its way from here. */
-  const [opening, setOpening] = useState<ReadonlySet<string>>(new Set());
-  /** A Run on its way from here: the words it carries, until the service answered. */
-  const starting = useRef<string | undefined>(undefined);
-  const [runningFrom, setRunningFrom] = useState(false);
 
   const write = (next: string) => {
     setText(next);
-    keepDraft(space, task.id, next);
+    keepDraft(space, owner, next);
   };
 
-  /**
-   * The words of `draft` went somewhere: the kept draft and the field clear, each only while it
-   * is still that very draft, so whatever the person typed since stays, a space included (here, in
-   * another tab, or in this task's composer opened again). A kept note of the same words goes only
-   * when a note of them was `saved`: a Copy or an Open posts no note, so a note that was not saved
-   * stays until its own answer or the person's Discard.
-   */
   const sent = (draft: string, saved = false) => {
-    letGo(space, { kind: "draft", task: task.id, text: draft });
+    letGo(space, { kind: "draft", task: owner, text: draft });
     if (now.current === draft) setText("");
     const words = wordsOf(draft);
     if (!saved || sending.current === words) return;
-    for (const note of readNotes(space, task.id)) {
-      if (note.words === words) letGo(space, { kind: "note", task: task.id, id: note.id });
+    for (const note of readNotes(space, owner)) {
+      if (note.words === words) letGo(space, { kind: "note", task: owner, id: note.id });
     }
   };
 
@@ -350,11 +379,209 @@ export function Composer({ task, busy, instances, last, cannot, actions }: Compo
   useEffect(
     () =>
       onSaved((saved) => {
-        if (saved.space === space && saved.task === task.id) sent(saved.draft);
+        if (saved.space === space && saved.task === owner) sent(saved.draft);
       }),
     // `sent` reads the field through a ref and the draft as it is kept: it never goes stale.
-    [space, task.id],
+    [space, owner],
   );
+
+  // Another tab of this composer changed the draft: this one follows unless the person types here.
+  useEffect(
+    () =>
+      onDraft(space, owner, (next) => {
+        if (!typingIn(field.current)) setText(next);
+      }),
+    [space, owner],
+  );
+
+  /**
+   * Sends `words` as a note: kept until the service holds them, which then lets them go, and the
+   * `draft` they came from.
+   */
+  const note = (words: string, known?: string, draft = words) => {
+    if (sending.current === words) return;
+    // The same words again (after a failure, a reload, or from another tab) are the same request:
+    // the service saves them once. A kept note sent again goes with the ID it shows, also when
+    // another tab has let its record go meanwhile.
+    const id =
+      known ?? readNotes(space, owner).find((kept) => kept.words === words)?.id ?? requestId();
+    if (flying.has(id)) return;
+    keepNote(space, owner, { words, id });
+    sending.current = words;
+    setOnItsWay(words);
+    setFlying((before) => new Set(before).add(id));
+    const done = () => {
+      setFlying((before) => {
+        const next = new Set(before);
+        next.delete(id);
+        return next;
+      });
+      if (sending.current !== words) return;
+      sending.current = undefined;
+      setOnItsWay(undefined);
+    };
+    // The note answers every question that waits: the person hears it when it was more than one.
+    const answered = answers();
+    api.client.entry.add({ task: owner, kind: "note", text: words, request_id: id }).then(
+      () => {
+        done();
+        letGo(space, { kind: "note", task: owner, id });
+        sent(draft, true);
+        if (answered > 1) say(t("composer.noteAnswers"));
+      },
+      (error: unknown) => {
+        done();
+        if (live.failed(error)) return;
+        const readOnly = readOnlyReason(error);
+        say(
+          readOnly === undefined
+            ? t("composer.noteFailed")
+            : t("composer.noteReadOnly", { why: sayMsg(t, readOnlyWhy(readOnly)) }),
+        );
+      },
+    );
+  };
+
+  const words = wordsOf(text);
+  return {
+    space,
+    owner,
+    field,
+    text,
+    setText,
+    write,
+    words,
+    sent,
+    addNote: () => {
+      if (words === "") field.current?.focus();
+      else note(words, undefined, text);
+    },
+    again: (kept) => {
+      note(kept.words, kept.id);
+    },
+    onItsWay,
+    flying,
+  };
+}
+
+/**
+ * The field, with the notes kept above it that it does not show. Enter saves a note; `onKey` has
+ * the composer's other keys.
+ */
+function FieldBox({
+  f,
+  placeholder,
+  onKey,
+}: {
+  readonly f: Field;
+  readonly placeholder: MessageId;
+  readonly onKey?: (action: ActionId, event: KeyboardEvent<HTMLTextAreaElement>) => void;
+}) {
+  const t = useT();
+  const { singleKeys } = useMachine();
+  return (
+    <>
+      <KeptNotes
+        task={f.owner}
+        shown={f.onItsWay === undefined ? [f.words] : [f.words, f.onItsWay]}
+        flying={f.flying}
+        send={f.again}
+      />
+      <textarea
+        ref={f.field}
+        className={styles.input}
+        data-part="composer"
+        aria-label={t("composer.label")}
+        placeholder={t(placeholder)}
+        rows={1}
+        maxLength={DRAFT_MAX}
+        dir="auto"
+        value={f.text}
+        onChange={(event) => {
+          f.write(event.target.value);
+        }}
+        onKeyDown={(event) => {
+          const action = actionOf(event.nativeEvent, "composer", singleKeys);
+          if (action === "note") {
+            event.preventDefault();
+            f.addNote();
+          } else if (action !== undefined) onKey?.(action, event);
+        }}
+      />
+    </>
+  );
+}
+
+/** Note, with its key, and how much more fits once the field is near its limit. */
+function NoteButton({ f, tip }: { readonly f: Field; readonly tip: MessageId }) {
+  const t = useT();
+  const { singleKeys } = useMachine();
+  const mac = useMemo(isMac, []);
+  const keyLabel = useKeyLabel();
+  const noteKeys = keysOf("note", singleKeys);
+  return (
+    <button
+      type="button"
+      className={styles.button}
+      data-part="note"
+      aria-disabled={f.words === ""}
+      aria-keyshortcuts={ariaKeys(noteKeys, mac)}
+      aria-description={t(f.words === "" ? "composer.noteEmpty" : tip)}
+      data-tip={t(f.words === "" ? "composer.noteEmpty" : tip)}
+      onClick={f.addNote}
+    >
+      {t("composer.note")}
+      {noteKeys[0] === undefined ? null : (
+        <kbd className={styles.hint} aria-hidden="true">
+          {keyLabel(noteKeys[0])}
+        </kbd>
+      )}
+    </button>
+  );
+}
+
+/** How much more fits, once the field holds nearly its limit. */
+function Left({ text }: { readonly text: string }) {
+  const t = useT();
+  return text.length >= LIMIT_SHOWN ? (
+    <span className={styles.limit} data-part="limit" aria-live="polite">
+      {t("composer.left", { left: Math.max(0, DRAFT_MAX - text.length), max: DRAFT_MAX })}
+    </span>
+  ) : null;
+}
+
+/**
+ * A routine's composer: its field and Note, for what a person keeps with it each time it comes
+ * back. No agent works on a routine from here, so no question waits for its note.
+ */
+export function NoteComposer({ owner }: { readonly owner: string }) {
+  const t = useT();
+  const f = useField(owner, () => 0);
+  return (
+    <>
+      <FieldBox f={f} placeholder="routine.notePlaceholder" />
+      <Toolbar className={styles.strip} aria-label={t("strip.label")} data-part="strip">
+        <NoteButton f={f} tip="routine.noteTip" />
+        <Left text={f.text} />
+      </Toolbar>
+    </>
+  );
+}
+
+export function Composer({ task, busy, instances, last, cannot, actions }: ComposerProps) {
+  const t = useT();
+  const say = useToast();
+  const edits = useEdits();
+  const { singleKeys } = useMachine();
+  const mac = useMemo(isMac, []);
+  const keyLabel = useKeyLabel();
+  const f = useField(task.id, () => questionsWaiting(task));
+  const { space, field, text, setText, words, sent } = f;
+  /** The instances whose Open is on its way from here. */
+  const [opening, setOpening] = useState<ReadonlySet<string>>(new Set());
+  /** A Run on its way from here: the words it carries, until the service answered. */
+  const starting = useRef<string | undefined>(undefined);
+  const [runningFrom, setRunningFrom] = useState(false);
 
   // A request starts here: its stub follows what the person had written, which stays.
   useEffect(
@@ -383,16 +610,6 @@ export function Composer({ task, busy, instances, last, cannot, actions }: Compo
     [space, task.id, t],
   );
 
-  // Another tab of this task changed the draft: this one follows unless the person types here.
-  useEffect(
-    () =>
-      onDraft(space, task.id, (next) => {
-        if (!typingIn(field.current)) setText(next);
-      }),
-    [space, task.id],
-  );
-
-  const words = wordsOf(text);
   const unanswered = useUnansweredOpens(space, task.id);
   /**
    * An Open of these words in `instance` that got no answer, here, before a reload or in another
@@ -404,62 +621,6 @@ export function Composer({ task, busy, instances, last, cannot, actions }: Compo
     if (asked === openAsked(false, text)) return false;
     if (asked === openAsked(true, text)) return true;
     return undefined;
-  };
-
-  /**
-   * Sends `words` as a note: kept until the service holds them, which then lets them go, and the
-   * `draft` they came from.
-   */
-  const note = (words: string, known?: string, draft = words) => {
-    if (sending.current === words) return;
-    // The same words again (after a failure, a reload, or from another tab) are the same request:
-    // the service saves them once. A kept note sent again goes with the ID it shows, also when
-    // another tab has let its record go meanwhile.
-    const id =
-      known ?? readNotes(space, task.id).find((kept) => kept.words === words)?.id ?? requestId();
-    if (flying.has(id)) return;
-    keepNote(space, task.id, { words, id });
-    sending.current = words;
-    setOnItsWay(words);
-    setFlying((before) => new Set(before).add(id));
-    const done = () => {
-      setFlying((before) => {
-        const next = new Set(before);
-        next.delete(id);
-        return next;
-      });
-      if (sending.current !== words) return;
-      sending.current = undefined;
-      setOnItsWay(undefined);
-    };
-    // The note answers every question that waits: the person hears it when it was more than one.
-    const answers = questionsWaiting(task);
-    api.client.entry.add({ task: task.id, kind: "note", text: words, request_id: id }).then(
-      () => {
-        done();
-        letGo(space, { kind: "note", task: task.id, id });
-        sent(draft, true);
-        if (answers > 1) say(t("composer.noteAnswers"));
-      },
-      (error: unknown) => {
-        done();
-        if (live.failed(error)) return;
-        const readOnly = readOnlyReason(error);
-        say(
-          readOnly === undefined
-            ? t("composer.noteFailed")
-            : t("composer.noteReadOnly", { why: sayMsg(t, readOnlyWhy(readOnly)) }),
-        );
-      },
-    );
-  };
-
-  const addNote = () => {
-    if (words === "") {
-      field.current?.focus();
-      return;
-    }
-    note(words, undefined, text);
   };
 
   /**
@@ -522,7 +683,6 @@ export function Composer({ task, busy, instances, last, cannot, actions }: Compo
       ? t("composer.opening", { label: instance.label })
       : undefined;
 
-  const noteKeys = keysOf("note", singleKeys);
   const openKeys = keysOf("open-first", singleKeys);
   const runKeys = keysOf("run-first", singleKeys);
   // Copy is Open's too: a space that cannot open tasks yet offers neither.
@@ -565,33 +725,11 @@ export function Composer({ task, busy, instances, last, cannot, actions }: Compo
 
   return (
     <>
-      <KeptNotes
-        task={task.id}
-        shown={onItsWay === undefined ? [words] : [words, onItsWay]}
-        flying={flying}
-        send={(kept) => {
-          note(kept.words, kept.id);
-        }}
-      />
-      <textarea
-        ref={field}
-        className={styles.input}
-        data-part="composer"
-        aria-label={t("composer.label")}
-        placeholder={t("composer.placeholder")}
-        rows={1}
-        maxLength={DRAFT_MAX}
-        dir="auto"
-        value={text}
-        onChange={(event) => {
-          write(event.target.value);
-        }}
-        onKeyDown={(event) => {
-          const action = actionOf(event.nativeEvent, "composer", singleKeys);
-          if (action === "note") {
-            event.preventDefault();
-            addNote();
-          } else if (action === "open-first") {
+      <FieldBox
+        f={f}
+        placeholder="composer.placeholder"
+        onKey={(action, event) => {
+          if (action === "open-first") {
             event.preventDefault();
             // A held key repeats: one press is one Open.
             if (event.repeat) return;
@@ -611,23 +749,7 @@ export function Composer({ task, busy, instances, last, cannot, actions }: Compo
         }}
       />
       <Toolbar className={styles.strip} aria-label={t("strip.label")} data-part="strip">
-        <button
-          type="button"
-          className={styles.button}
-          data-part="note"
-          aria-disabled={words === ""}
-          aria-keyshortcuts={ariaKeys(noteKeys, mac)}
-          aria-description={t(words === "" ? "composer.noteEmpty" : "composer.noteTip")}
-          data-tip={t(words === "" ? "composer.noteEmpty" : "composer.noteTip")}
-          onClick={addNote}
-        >
-          {t("composer.note")}
-          {noteKeys[0] === undefined ? null : (
-            <kbd className={styles.hint} aria-hidden="true">
-              {keyLabel(noteKeys[0])}
-            </kbd>
-          )}
-        </button>
+        <NoteButton f={f} tip="composer.noteTip" />
 
         {first === undefined ? null : (
           <span className={styles.split}>
@@ -743,11 +865,7 @@ export function Composer({ task, busy, instances, last, cannot, actions }: Compo
             />
           </span>
         )}
-        {text.length >= LIMIT_SHOWN ? (
-          <span className={styles.limit} data-part="limit" aria-live="polite">
-            {t("composer.left", { left: Math.max(0, DRAFT_MAX - text.length), max: DRAFT_MAX })}
-          </span>
-        ) : null}
+        <Left text={text} />
         <span className={styles.gap} aria-hidden="true" />
         {launches ? (
           <button

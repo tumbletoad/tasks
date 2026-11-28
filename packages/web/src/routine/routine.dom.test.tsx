@@ -8,10 +8,17 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import type { RoutineRow } from "@ttasks/client/store";
 import type { Clock } from "@ttasks/client/today";
+import { Unserved, type Api } from "../api.ts";
+import { Session } from "../context.ts";
 import { I18n } from "../i18n/intl.tsx";
+import { Live } from "../live.ts";
+import { FakeFrames } from "../../test/fake-frames.ts";
 import { NewRoutine } from "./NewRoutine.tsx";
 import { RoutineLists, type RoutineActions } from "./Routine.tsx";
-import { RoutineCard, type RoutineCardActions, type RoutineEntryView } from "./RoutineCard.tsx";
+import type { RoutineCardActions } from "./actions.ts";
+import { RoutineCard, type RoutineEntryView } from "./RoutineCard.tsx";
+import { OpenCard } from "./RoutinesPage.tsx";
+import { nodesOf } from "@ttasks/client/test/nodes";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -133,28 +140,52 @@ describe("[A5.routines.web.lists] a routine's row and the Routines page's lists"
   });
 });
 
-describe("[A5.routines.web.card] a routine's card: its title and schedule corrected in place, its times done, Pause, and Finish behind its dialog", () => {
+describe("[A5.routines.web.card] a routine's card: its title and schedule named and corrected in place, its times done, Pause, Finish behind its dialog, and Move to Trash", () => {
   const paused: string[] = [];
   const finished: string[] = [];
+  const trashed: string[] = [];
   const changed: string[] = [];
   let answer = true;
   const cardActions: RoutineCardActions = {
     pause: (r) => paused.push(`pause ${r.title}`),
     resume: (r) => paused.push(`resume ${r.title}`),
     finish: (r) => finished.push(r.title),
+    trash: (r) => trashed.push(r.title),
     change: (_r, change) => {
       changed.push(JSON.stringify(change));
       return Promise.resolve(answer);
     },
+    text: () => Promise.resolve(),
   };
-  const card = (r: RoutineRow, entries: RoutineEntryView[]) => {
+  const api = { client: {}, unserved: new Unserved() } as unknown as Api;
+  const live = new Live({
+    api,
+    route: { space: "sp_0123456789abcdefghjkmnpqrs" },
+    build: "",
+    onSpace: () => undefined,
+    onSignedOut: () => undefined,
+    frames: new FakeFrames(),
+  });
+  const card = (r: RoutineRow, entries: RoutineEntryView[], context = "") => {
     act(() => {
       root.render(
         <I18n>
-          <RoutineCard routine={r} entries={entries} clock={CLOCK} actions={cardActions} />
+          <Session.Provider value={{ api, live }}>
+            <RoutineCard
+              routine={r}
+              read={{ entries, context, notes: [], base: undefined }}
+              failed={false}
+              clock={CLOCK}
+              actions={cardActions}
+            />
+          </Session.Provider>
         </I18n>,
       );
     });
+  };
+  const named = (part: string) => {
+    const input = field(part);
+    return container.querySelector(`label[for="${input?.id ?? ""}"]`)?.textContent;
   };
   const entryLines = () =>
     [...container.querySelectorAll('[data-part="routine-entry"]')].map((li) =>
@@ -206,6 +237,10 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule correc
   test("its title and its schedule are corrected in place; words that are no schedule save nothing, and a refusal keeps them", async () => {
     changed.length = 0;
     card(routine({ title: "Water the plants" }), []);
+    expect(named("routine-title")).toBe("Title");
+    expect(named("routine-schedule")).toBe("Schedule");
+    // A routine without a brief offers one, as a task's card does.
+    expect(container.querySelector('[data-part="routine-brief"]')?.textContent).toBe("Add a brief");
     expect(field("routine-schedule")?.value).toBe("Every Saturday");
     type(field("routine-title"), "Water the ferns");
     await enter(field("routine-title"));
@@ -223,6 +258,28 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule correc
     answer = true;
     expect(changed).toEqual(['{"title":"Water the ferns"}', '{"rule":"FREQ=WEEKLY;BYDAY=SU"}']);
     expect(field("routine-schedule")?.value).toBe("every sunday");
+  });
+
+  test("an untouched field follows a change made elsewhere, and leaving it writes nothing", async () => {
+    changed.length = 0;
+    const r = routine({ title: "Water the plants" });
+    card(r, []);
+    // An agent moves it to Mondays and renames it: the fields follow the row.
+    card({ ...r, title: "Water the ferns", rule: "FREQ=WEEKLY;BYDAY=MO", version: 2 }, []);
+    expect(field("routine-schedule")?.value).toBe("Every Monday");
+    expect(field("routine-title")?.value).toBe("Water the ferns");
+    for (const part of ["routine-title", "routine-schedule"]) {
+      act(() => {
+        field(part)?.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+      });
+      await enter(field(part));
+    }
+    expect(changed).toEqual([]);
+    // Typed words stay until the row changes them, and only they are written.
+    type(field("routine-schedule"), "every tuesday");
+    await enter(field("routine-schedule"));
+    expect(changed).toEqual(['{"rule":"FREQ=WEEKLY;BYDAY=TU"}']);
+    expect(field("routine-schedule")?.value).toBe("every tuesday");
   });
 
   test("Pause, then Finish routine… asks first, and Cancel finishes nothing", () => {
@@ -249,13 +306,86 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule correc
     expect(document.querySelector('[role="alertdialog"]')).toBeNull();
   });
 
-  test("a finished routine's card shows its times done only", () => {
-    card(routine({ title: "Weekly review", lifecycle: "completed" }), [
-      { due: { date: "2026-12-04" }, state: "done", at: "2026-12-04T15:00:00.000Z", by: "user" },
-    ]);
+  test("a finished routine's card reads its times done and its steps, and offers only Move to Trash", () => {
+    trashed.length = 0;
+    card(
+      routine({ title: "Weekly review", lifecycle: "completed", summary: "Inbox to zero" }),
+      [{ due: { date: "2026-12-04" }, state: "done", at: "2026-12-04T15:00:00.000Z", by: "user" }],
+      "1. Empty the inbox",
+    );
     expect(entryLines()).toEqual(["Fri 4 Dec"]);
+    expect(container.querySelector('[data-part="routine-brief"]')?.textContent).toBe(
+      "Inbox to zero",
+    );
+    expect(container.querySelector('[data-part="context"]')?.textContent).toContain(
+      "Empty the inbox",
+    );
     expect(field("routine-title")).toBeNull();
     expect(container.querySelector('[data-part="routine-finish"]')).toBeNull();
+    expect(container.querySelector('[data-part="composer"]')).toBeNull();
+    expect(container.querySelector('[data-part="pen"]')).toBeNull();
+    act(() => {
+      container.querySelector<HTMLButtonElement>('[data-part="move-to-trash"]')?.click();
+    });
+    expect(trashed).toEqual(["Weekly review"]);
+  });
+});
+
+describe("[A5.routines.web.card] an open routine's card whose read failed", () => {
+  test("says so, and reads again when the feed is back: its steps then show", async () => {
+    const space = { id: "sp_0123456789abcdefghjkmnpqrs", name: "Mira", ref_prefix: "M" };
+    let answer: () => Promise<unknown> = () => Promise.reject(new Error("offline"));
+    const api = {
+      client: { task: { get: () => answer() } },
+      unserved: new Unserved(),
+    } as unknown as Api;
+    const live = new Live({
+      api,
+      route: { space: space.id },
+      build: "",
+      onSpace: () => undefined,
+      onSignedOut: () => undefined,
+      frames: new FakeFrames(),
+    });
+    const r = routine({ title: "Weekly review" });
+    await act(async () => {
+      root.render(
+        <I18n>
+          <Session.Provider value={{ api, live }}>
+            <OpenCard routine={r} />
+          </Session.Provider>
+        </I18n>,
+      );
+      await Promise.resolve();
+    });
+    const said = () => container.querySelector('[data-part="routine-read-failed"]')?.textContent;
+    expect(said()).toContain("could not be read");
+    answer = () =>
+      Promise.resolve({
+        view: "routine",
+        as_of: "1.10.01234567",
+        say: "",
+        routine: { context: "1. Empty the inbox" },
+        history: [],
+        sections: { notes: [], instructions: [] },
+      });
+    // The feed is back: a fresh snapshot.
+    await act(async () => {
+      live.store.push({
+        type: "snapshot",
+        space,
+        cursor: { epoch: 1, incarnation: "ai_0123456789abcdefghjkmnpq", seq: 10 },
+        tasks: [],
+        nodes: nodesOf(space.id),
+        instances: [],
+      });
+      live.store.flush();
+      await Promise.resolve();
+    });
+    expect(said()).toBeUndefined();
+    expect(container.querySelector('[data-part="context"]')?.textContent).toContain(
+      "Empty the inbox",
+    );
   });
 });
 

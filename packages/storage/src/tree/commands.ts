@@ -531,6 +531,11 @@ const nodesRestore: Run = (tx, input) => {
   const ids = [id, ...tx.all(SQL.trashedWith, { id, seq }).map((t) => String(t["id"]))];
   for (const one of ids)
     tx.set("nodes", one, one, { deleted: { deleted_at: null, deleted_by: null } });
+  // The Undo of the Trash brings a routine back as it was (`paused: false`); a Restore leaves it
+  // paused, to be resumed from its next time.
+  if (task["kind"] === "routine" && input["paused"] === false) {
+    tx.set("routines", id, id, { paused: { paused: 0 } });
+  }
   return { task: { id, ref: refText(tx, task["ref"]) }, tasks: ids.length };
 };
 
@@ -710,6 +715,11 @@ const oneTask: Check = (f) => {
   return read(f, { task: (k) => f.text(k, KEY) });
 };
 
+const checkRestore: Check = (f) => {
+  required(f, "task");
+  return read(f, { task: (k) => f.text(k, KEY), paused: (k) => f.boolean(k) });
+};
+
 function draft(f: Fields): Input {
   required(f, "title");
   return read(f, {
@@ -838,7 +848,7 @@ export const TASK_COMMANDS: Readonly<Record<string, Command>> = {
   "task.finish": { check: checkFinish, run: taskFinish },
   "task.reopen": { check: oneTask, run: taskReopen },
   "nodes.trash": { check: oneTask, run: nodesTrash },
-  "nodes.restore": { check: oneTask, run: nodesRestore },
+  "nodes.restore": { check: checkRestore, run: nodesRestore },
   "note.add": { check: checkNoteAdd, run: noteAdd },
   "note.edit": { check: checkNoteEdit, run: noteEdit },
   "note.remove": { check: checkNote, run: noteGone(true) },

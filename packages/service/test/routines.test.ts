@@ -434,4 +434,62 @@ describe("[S2.tree.routines.service] a routine a person does, through the reques
       );
     }
   });
+  test("what a person keeps with a routine: its brief and steps, a note corrected and taken back, an emptied brief, and the Trash with Undo", async () => {
+    on(60);
+    await feed.start();
+    const { ref } = await said("make", {
+      title: "Fixture weekly review",
+      rule: "FREQ=WEEKLY;BYDAY=FR",
+      tz: ZONE,
+    });
+    const steps = "1. Fixture empty the inbox\n2. Fixture read the plan";
+    await said("change", { routine: ref, summary: "Fixture an hour on Friday", context: steps });
+    const row = async () => (await feed.caughtUp()).find((r) => r.ref === ref);
+    expect(await row()).toMatchObject({ summary: "Fixture an hour on Friday" });
+    const read = () =>
+      call("task.get", { task: ref, sections: ["context", "notes", "instructions"] });
+    expect(await read()).toMatchObject({
+      view: "routine",
+      routine: { summary: "Fixture an hour on Friday", context: steps },
+      sections: { context: steps, notes: [], instructions: [] },
+    });
+
+    // A line left on it, read with it, corrected, and taken back.
+    await call("entry.add", { task: ref, kind: "note", text: "Fixture the filters moved" });
+    await feed.caughtUp();
+    await call("entry.edit", {
+      task: ref,
+      entry: "n1",
+      text: "Fixture the filters moved to the side",
+      base: seen,
+    });
+    await feed.caughtUp();
+    const noted = await read();
+    expect(findEntry("task.get")?.output.safeParse(noted).success).toBe(true);
+    expect(noted).toMatchObject({
+      sections: {
+        notes: [{ ref: "n1", author: "user", text: "Fixture the filters moved to the side" }],
+      },
+    });
+    await call("entry.add", { task: ref, kind: "note", text: "Fixture a wrong line" });
+    await call("note.remove", { task: ref, remove: "n2", base: seen });
+    await feed.caughtUp();
+    expect(((await read())["sections"] as Json)["notes"]).toMatchObject([{ ref: "n1" }]);
+
+    // An emptied brief is taken away.
+    await said("change", { routine: ref, summary: "" });
+    expect((await row())?.summary).toBeUndefined();
+
+    // Moved to the Trash by a slip it leaves the store; Undo brings it back as it was, its open
+    // time today included, with its words and notes.
+    const before = await row();
+    await call("task.delete", { tasks: [ref], base: seen });
+    expect(await row()).toBeUndefined();
+    expect(await call("history.undo", {})).toMatchObject({ result: "undone" });
+    expect(await row()).toMatchObject({ paused: false, due_date: before?.due_date });
+    expect(await read()).toMatchObject({
+      routine: { context: steps },
+      sections: { notes: [{ ref: "n1" }] },
+    });
+  });
 });
