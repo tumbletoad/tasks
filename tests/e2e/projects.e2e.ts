@@ -10,6 +10,7 @@ import { FAKE_INSTANCE } from "./fake-terminal.ts";
 import { test } from "./fixture.ts";
 import {
   axeFound,
+  hold,
   picture,
   pictures,
   showsSpace,
@@ -171,6 +172,35 @@ test.describe("[A7.3.12.m5-14.e2e.add-project] New project from a folder, and it
     await expect(line).toHaveAttribute("data-state", "none");
     await expect(line).toContainText("No folder on this machine");
     expect(await violations(page)).toEqual([]);
+  });
+});
+
+test.describe("[A7.3.12.e2e.add-project-slow] New project on a slow connection", () => {
+  test("held past the page's own wait, the dialog says nothing failed, keeps what was typed, and the project is added once when the answer comes", async ({
+    page,
+    world,
+  }) => {
+    const name = `Rain barrel ${test.info().project.name}`;
+    await page.clock.install();
+    await signedIn(page, world, `/s/${world.mira.id}/today`);
+    await page.getByRole("button", { name: "New project in Home" }).click();
+    const dialog = page.getByRole("dialog", { name: "New project" });
+    const field = dialog.getByRole("textbox", { name: "Name", exact: true });
+    await field.fill(name);
+    const release = await hold(page, "group.manage");
+    await dialog.getByRole("button", { name: "Without a folder" }).click();
+    await expect(dialog.locator("form")).toHaveAttribute("aria-busy", "true");
+    // Well past the page's wait for an answer and then for the request's outcome by its ID.
+    await page.clock.runFor(30_000);
+    await expect(dialog.locator("form")).toHaveAttribute("aria-busy", "true");
+    await expect(dialog.getByRole("alert")).toHaveCount(0);
+    await expect(field).toHaveValue(name);
+    await release();
+    await page.clock.runFor(1_000);
+    await page.clock.resume();
+    await expect(page).toHaveURL(/\/project\/p_/u, { timeout: SLOW_MS });
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    await expect(page.getByRole("navigation").getByRole("link", { name })).toHaveCount(1);
   });
 });
 

@@ -21,7 +21,7 @@ import { newerText } from "@ttasks/contracts/newer-work";
 import { CATALOGUE, SOURCE_LOCALE } from "../i18n/intl.tsx";
 import type { Msg } from "../row/model.ts";
 import { sayMsg } from "../row/say.ts";
-import { AGAIN_MS, ASK_MS } from "./calls.ts";
+import { AGAIN_MS, ASK_MS, Unanswered } from "./calls.ts";
 import {
   Edits,
   HOLD_MS,
@@ -75,6 +75,8 @@ class World {
   seq = 10;
   /** The effort levels the screen shows, as a kept size remembers them. */
   levels = "levels-a";
+  /** Hears the tab go offline. */
+  readonly #gone = new Set<() => void>();
 
   constructor(
     rows: readonly TaskRow[],
@@ -128,11 +130,20 @@ class World {
       space: () => SPACE.id,
       levels: () => this.levels,
       newRequest: () => `rq-${String((requests += 1))}`,
+      gone: (then) => {
+        this.#gone.add(then);
+        return () => this.#gone.delete(then);
+      },
       ...(keeper === undefined ? {} : { keeper: { onGone: () => () => undefined, ...keeper } }),
       ...(leaving === undefined ? {} : { leaving }),
       ...(opens === undefined ? {} : { actions: opens.actions }),
     });
     this.edits.onToast((t) => this.toasts.push(t));
+  }
+
+  /** The tab's feed is offline. */
+  goOffline(): void {
+    for (const then of this.#gone) then();
   }
 
   answer(name: string, run: (input: Record<string, unknown>) => unknown): void {
@@ -2711,5 +2722,49 @@ describe("[A5.3.11.web.kept-actions] a check-off, a reopen or an undo waiting be
       kind: "error",
       text: { id: "toast.checkConflict" },
     });
+  });
+});
+
+describe("[A5.3.11.web.write-late] A dialog's write waits for a late answer, and fails for want of one only offline", () => {
+  type Answer = { result: string; as_of: string };
+  /** A write whose every send waits until the test answers the first. */
+  function held(w: World) {
+    const answers: ((value: Answer) => void)[] = [];
+    let outcome: "pending" | "done" | "failed" = "pending";
+    const written = w.edits.write(
+      () => new Promise<Answer>((resolve) => answers.push(resolve)),
+      () => ({ id: "toast.projectAdded", values: { name: "Rain barrel", also: "none" } }),
+    );
+    const settled = written.then(
+      (value) => {
+        outcome = "done";
+        return value;
+      },
+      (error: unknown) => {
+        outcome = "failed";
+        throw error;
+      },
+    );
+    settled.catch(() => undefined);
+    return { answers, settled, outcome: () => outcome };
+  }
+
+  test("an answer that comes long after the page stopped waiting is the write's outcome, and its toast shows", async () => {
+    const w = new World([task(1)]);
+    const write = held(w);
+    await vi.advanceTimersByTimeAsync(6 * ASK_MS);
+    expect(write.outcome()).toBe("pending");
+    write.answers[0]?.({ result: "created", as_of: w.asOf(11) });
+    await expect(write.settled).resolves.toMatchObject({ result: "created" });
+    expect(w.lastToast()?.text).toMatchObject({ id: "toast.projectAdded" });
+  });
+
+  test("with no answer, the write fails once the tab is offline", async () => {
+    const w = new World([task(1)]);
+    const write = held(w);
+    await vi.advanceTimersByTimeAsync(6 * ASK_MS);
+    expect(write.outcome()).toBe("pending");
+    w.goOffline();
+    await expect(write.settled).rejects.toBeInstanceOf(Unanswered);
   });
 });
