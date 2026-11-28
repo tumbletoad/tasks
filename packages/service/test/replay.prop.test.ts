@@ -96,6 +96,29 @@ function withoutTrashedSources(s: Session, seen: unknown): unknown {
 }
 
 /**
+ * A task's history names an Undo's or a Redo's commit by the operation it stands for on today's
+ * storage (`task.delete deleted`), and by its fields alone on the tree (`deleted`): the tree
+ * records the commit as an Undo. So once a sequence has an Undo or a Redo, a history row is
+ * compared by its fields and entries, without the operations' names. It closes with the reads of
+ * changes, where the tree names such a commit as today's does.
+ */
+const undone = new WeakSet<Session>();
+
+function withoutUndoNames(answer: Answer): Answer {
+  const said = answer.said as { sections?: { history?: { what?: string }[] } } | undefined;
+  const history = said?.sections?.history;
+  if (said === undefined || history === undefined) return answer;
+  const rows = history.map((row) => ({
+    ...row,
+    what: (row.what ?? "")
+      .split(" ")
+      .filter((word) => !/^[a-z_]+\.[a-z_]+,?$/u.test(word))
+      .join(" "),
+  }));
+  return { ...answer, said: { ...said, sections: { ...said.sections, history: rows } } };
+}
+
+/**
  * The refusals of the sequence that is running, by backend. Only that a step is refused is
  * compared, so a failure prints which refusal each backend gave.
  */
@@ -109,7 +132,8 @@ const marked = (name: string, side: Side<Step, Session>): Side<Step, Session> =>
       const said = got.said as { message?: string } | undefined;
       refusals.push(`${name}, ${step.op}: ${got.code ?? ""} ${said?.message ?? ""}`);
     }
-    const answer = known(got);
+    if (step.op === "history.undo" || step.op === "history.redo") undone.add(s);
+    const answer = undone.has(s) ? withoutUndoNames(known(got)) : known(got);
     if (step.op === "task.delete" && step.input["restore"] !== true) {
       for (const key of (step.input["tasks"] as string[] | undefined) ?? []) {
         trashedOf(s).add(key.replace(/^\{(\w+)\}$/u, "$1"));
@@ -166,6 +190,16 @@ const sent = fc.record({ stale: fc.boolean(), retry: fc.boolean() }).map((r) => 
   ...(r.retry ? { retry: true as const } : {}),
 }));
 
+/** The keys captures name: few, so drafts and tasks meet each other's. */
+const KEYS = ["fixture:gen-1", "fixture:gen-2", "fixture:gen-3"] as const;
+const key = fc.constantFrom(...KEYS);
+/** A source by its key, at times with other words than the one the space holds. */
+const keyed = fc.record({ key, renamed: fc.boolean() }).map((r) => ({
+  key: r.key,
+  kind: "ticket",
+  title: r.renamed ? "Fixture ticket, renamed" : "Fixture ticket",
+}));
+
 const add = fc
   .record({
     as: task,
@@ -175,7 +209,12 @@ const add = fc
     focus: fc.boolean(),
     waiting: fc.option(fc.constantFrom("The bank", "A reply"), { nil: undefined }),
     effort: fc.option(size, { nil: undefined }),
-    key: fc.option(fc.constantFrom("fixture:gen-1", "fixture:gen-2"), { nil: undefined }),
+    sources: fc.array(keyed, { maxLength: 2 }),
+    // What a match takes: mostly nothing more, as a draft that says nothing asks.
+    existing: fc.oneof(
+      { weight: 3, arbitrary: fc.constant(undefined) },
+      { weight: 1, arbitrary: fc.constantFrom("return", "add_sources", "create_new") },
+    ),
     log: fc.option(words, { nil: undefined }),
     who,
     retry: fc.boolean(),
@@ -191,9 +230,8 @@ const add = fc
           ...(r.focus ? { focus: true } : {}),
           ...(r.waiting === undefined ? {} : { waiting_on: r.waiting }),
           ...(r.effort === undefined ? {} : { effort: r.effort }),
-          ...(r.key === undefined
-            ? {}
-            : { sources: [{ key: r.key, kind: "ticket", title: "Fixture ticket" }] }),
+          ...(r.sources.length === 0 ? {} : { sources: r.sources }),
+          ...(r.existing === undefined ? {} : { on_existing: r.existing }),
           ...(r.log === undefined ? {} : { log: r.log }),
         },
       ],
@@ -216,6 +254,9 @@ const update = fc
       fc.boolean().map((f) => ({ set: { focus: f } })),
       size.map((effort) => ({ set: { effort } })),
       fc.constant({ clear: ["due", "waiting_on"] }),
+      keyed.map((source) => ({ add_sources: [source] })),
+      key.map((k) => ({ remove_sources: [k] })),
+      key.map((k) => ({ put_back_sources: [k] })),
     ),
     who,
     sent,
@@ -227,14 +268,52 @@ const update = fc
     ...r.sent,
   }));
 
+/**
+ * A task's sources without a base, held to the link as it was read; its sources read; and the
+ * search by a key.
+ */
+const sources = fc.oneof(
+  fc.record({ task, key, back: fc.boolean(), who, retry: fc.boolean() }).map((r): Step => ({
+    op: "task.update",
+    input: {
+      task: `{${r.task}}`,
+      ...(r.back ? { put_back_sources: [r.key] } : { remove_sources: [r.key] }),
+    },
+    ...r.who,
+    ...(r.retry ? { retry: true } : {}),
+  })),
+  fc.record({ task, who }).map((r): Step => ({
+    op: "task.get",
+    input: { task: `{${r.task}}`, sections: ["sources"] },
+    ...r.who,
+  })),
+  fc
+    .oneof(
+      key.map((k) => `source:${k}`),
+      fc.constant("has:sources"),
+    )
+    .map((q): Step => ({ op: "task.search", input: { q } })),
+);
+
+/** A finish, at times with a follow-up from a ticket: the finished task's own, or another's. */
 const finish = fc
-  .record({ task, dropped: fc.boolean(), outcome: fc.option(words, { nil: undefined }), who, sent })
+  .record({
+    task,
+    dropped: fc.boolean(),
+    outcome: fc.option(words, { nil: undefined }),
+    follow: fc.option(keyed, { nil: undefined, freq: 4 }),
+    who,
+    sent,
+  })
   .map((r): Step => ({
     op: "task.finish",
     input: {
       task: `{${r.task}}`,
       ...(r.dropped ? { status: "dropped" } : {}),
       ...(r.outcome === undefined ? {} : { outcome: r.outcome }),
+      ...(r.follow === undefined
+        ? {}
+        : { follow_ups: [{ title: "Follow it up", sources: [r.follow] }] }),
     },
     ...r.who,
     ...r.sent,
@@ -633,6 +712,7 @@ const VOCABULARY: fc.Arbitrary<Step>[] = [
   folders,
   preferences,
   openAndRun,
+  sources,
 ];
 
 /** Steps that come together: a draft filed by its folder and sent twice, then Undo or Redo. */
@@ -646,6 +726,57 @@ const previewedThenSent: fc.Arbitrary<Step[]> = levels.map((change) => [
   change(false),
 ]);
 
+/**
+ * A task from a ticket, finished, and finished again with a follow-up of that ticket: the second
+ * finish changes nothing and still says the task is done, so the follow-up is new work.
+ */
+const followedAfter: fc.Arbitrary<Step[]> = fc
+  .record({ as: task, key, outcome: words, who })
+  .map((r): Step[] => {
+    const source = { key: r.key, kind: "ticket", title: "Fixture ticket" };
+    const finish = { task: `{${r.as}}`, outcome: r.outcome };
+    return [
+      {
+        op: "task.add",
+        input: { tasks: [{ title: "Fix the gate", sources: [source] }] },
+        as: r.as,
+      },
+      { op: "task.finish", input: finish, base: true, ...r.who },
+      {
+        op: "task.finish",
+        input: { ...finish, follow_ups: [{ title: "Follow it up", sources: [source] }] },
+        base: true,
+      },
+    ];
+  });
+
+/**
+ * A task from a ticket in the Trash, the ticket captured into a new task, and the first restored:
+ * the key stays with the task that took it, and the restore is a step Undo and Redo take.
+ */
+const restoredAfterTaken: fc.Arbitrary<Step[]> = fc
+  .record({ as: task, key, again: fc.boolean() })
+  .map((r): Step[] => {
+    const draft = (title: string) => ({
+      tasks: [{ title, sources: [{ key: r.key, kind: "ticket", title: "Fixture ticket" }] }],
+    });
+    const trash = (restore: boolean): Step => ({
+      op: "task.delete",
+      input: { tasks: [`{${r.as}}`], ...(restore ? { restore: true } : {}) },
+      user: true,
+      base: true,
+    });
+    const redo: Step = { op: "history.redo", input: {}, user: true };
+    return [
+      { op: "task.add", input: draft("Fix the gate"), as: r.as },
+      trash(false),
+      { op: "task.add", input: draft("Fix the gate, anew") },
+      trash(true),
+      { op: "history.undo", input: {}, user: true },
+      ...(r.again ? [redo] : []),
+    ];
+  });
+
 /** A sequence starts by making something to act on. */
 const sequence: fc.Arbitrary<Step[]> = fc
   .tuple(
@@ -655,6 +786,8 @@ const sequence: fc.Arbitrary<Step[]> = fc
         ...VOCABULARY.map((one) => one.map((step) => [step])),
         filedThenHistory,
         previewedThenSent,
+        followedAfter,
+        restoredAfterTaken,
       ),
       { minLength: 3, maxLength: 16 },
     ),
