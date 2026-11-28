@@ -151,6 +151,7 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule named 
     resume: (r) => paused.push(`resume ${r.title}`),
     finish: (r) => finished.push(r.title),
     trash: (r) => trashed.push(r.title),
+    run: (r) => trashed.push(`run ${r.title}`),
     change: (_r, change) => {
       changed.push(JSON.stringify(change));
       return Promise.resolve(answer);
@@ -329,6 +330,39 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule named 
     });
     expect(trashed).toEqual(["Weekly review"]);
   });
+  test("an agent's routine: who does it, Run now, and its words corrected on leaving the field", async () => {
+    trashed.length = 0;
+    changed.length = 0;
+    card(routine({ title: "Read the mail", by: "claude-work", words: "Read the new mail." }), []);
+    // An agent not set up on this computer is named so, and stays chosen.
+    expect(container.querySelector('[data-part="routine-who"]')?.textContent).toBe(
+      "claude-work, not set up on this computer",
+    );
+    act(() => {
+      container.querySelector<HTMLButtonElement>('[data-part="routine-run"]')?.click();
+    });
+    expect(trashed).toEqual(["run Read the mail"]);
+    const words = container.querySelector<HTMLTextAreaElement>('[data-part="routine-words"]');
+    if (words === null) throw new Error("no words");
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(
+        words,
+        "Read the new mail and the calendar.",
+      );
+      words.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => {
+      words.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+      await Promise.resolve();
+    });
+    expect(changed).toEqual([JSON.stringify({ words: "Read the new mail and the calendar." })]);
+  });
+
+  test("a routine you do has neither Run now nor an agent's words", () => {
+    card(routine({ title: "Water the plants" }), []);
+    expect(container.querySelector('[data-part="routine-run"]')).toBeNull();
+    expect(container.querySelector('[data-part="routine-words"]')).toBeNull();
+  });
 });
 
 describe("[A5.routines.web.card] an open routine's card whose read failed", () => {
@@ -473,5 +507,38 @@ describe("[A5.routines.web.new] + New routine reads its schedule as the person t
     });
     expect(field("routine-new-title")?.value).toBe("Water the plants");
     expect(field("routine-new-schedule")?.value).toBe("every saturday");
+  });
+});
+
+describe("[A5.routines.web.agent-line] an agent's routine's line: who does it and what its time waits on", () => {
+  const daily = (patch: Partial<RoutineRow>) =>
+    routine({
+      rule: "FREQ=DAILY;BYHOUR=7;BYMINUTE=0",
+      by: "claude-work",
+      due_date: "2026-12-09",
+      due_at: Date.UTC(2026, 11, 9, 6, 0),
+      ...patch,
+    });
+  const said = () =>
+    [...container.querySelectorAll('[data-part="routine-run"]')].map((p) => p.textContent);
+  test("a start that failed says when it is tried again; one that asked or ended without its done says so; one that works says so", () => {
+    show([
+      daily({
+        title: "Read the mail",
+        run_state: "failed",
+        run_reason: "spawn_failed",
+        run_ended: Date.UTC(2026, 11, 9, 6, 0),
+      }),
+    ]);
+    expect(lines("routines-due")[0]).toContain("claude-work, not set up on this computer");
+    expect(said()).toEqual(["could not start 07:00 · tries again 07:15"]);
+    show([daily({ run_state: "failed", run_reason: "needs_input" })]);
+    expect(said()).toEqual(["asks you something"]);
+    show([daily({ run_state: "succeeded" })]);
+    expect(said()).toEqual(["ended without finishing"]);
+    show([daily({ run_state: "running" })]);
+    expect(said()).toEqual(["working now"]);
+    show([daily({})]);
+    expect(said()).toEqual([]);
   });
 });

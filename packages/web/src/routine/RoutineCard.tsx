@@ -22,7 +22,9 @@ import { useList, useT } from "../i18n/intl.tsx";
 import { scheduleWords } from "../row/schedule.ts";
 import { Penned } from "../library/parts.tsx";
 import { useLive } from "../store/hooks.ts";
-import type { RoutineCardActions } from "./actions.ts";
+import type { RoutineCardActions, RoutineChange } from "./actions.ts";
+import { runners } from "../task/runs.ts";
+import { whoOf } from "./model.ts";
 import { NoteComposer } from "../task/Composer.tsx";
 import type { DetailNote } from "../task/detail.ts";
 import { Context } from "../task/Expanded.tsx";
@@ -169,6 +171,16 @@ export function RoutineCard({
               >
                 {t(routine.paused ? "routine.resume" : "routine.pause")}
               </Button>
+              {routine.by === "you" ? null : (
+                <Button
+                  data-part="routine-run"
+                  onPress={() => {
+                    actions.run(routine);
+                  }}
+                >
+                  {t("routine.run")}
+                </Button>
+              )}
               <Button
                 data-part="routine-finish"
                 onPress={() => {
@@ -337,7 +349,7 @@ function Fields({
   const [words, setWords, worded] = useTyped(shown);
   const [saving, setSaving] = useState(false);
   const read = parseRepeat(words, clock.today);
-  const save = (change: { readonly title: string } | { readonly rule: string }) => {
+  const save = (change: RoutineChange) => {
     if (saving) return;
     setSaving(true);
     void actions.change(routine, change).finally(() => {
@@ -398,6 +410,7 @@ function Fields({
       >
         {read === undefined ? t("routine.notASchedule") : scheduleWords(read, wording)}
       </p>
+      {routine.by === "you" ? null : <Agent routine={routine} save={save} />}
     </div>
   );
 }
@@ -482,3 +495,64 @@ export function notesOf(sections: {
 type NoteView = NonNullable<
   NonNullable<Extract<OutputOf<"task.get">, { view: "routine" }>["sections"]>["notes"]
 >[number];
+
+/**
+ * An agent's routine's agent and words, each corrected in place: the agent among this computer's
+ * that run in the background, and the one it has even when it is not set up here; the words saved
+ * on leaving the field, once the person changed them.
+ */
+function Agent({
+  routine,
+  save,
+}: {
+  readonly routine: RoutineRow;
+  readonly save: (change: RoutineChange) => void;
+}) {
+  const t = useT();
+  const id = useId();
+  const { instances } = useLive();
+  const agents = runners(instances);
+  const here = agents.some((i) => i.key === routine.by);
+  const [words, setWords, worded] = useTyped(routine.words ?? "");
+  const saveWords = () => {
+    const next = words.trim();
+    if (worded && next !== "" && next !== routine.words) save({ words: next });
+  };
+  return (
+    <>
+      <label className={styles.label} htmlFor={`${id}-who`}>
+        {t("routine.who")}
+      </label>
+      <select
+        id={`${id}-who`}
+        className={styles.field}
+        data-part="routine-who"
+        value={routine.by}
+        onChange={(event) => {
+          if (event.target.value !== routine.by) save({ agent: event.target.value });
+        }}
+      >
+        {here ? null : <option value={routine.by}>{whoOf(routine, instances, t)}</option>}
+        {agents.map((agent) => (
+          <option key={agent.key} value={agent.key}>
+            {agent.label}
+          </option>
+        ))}
+      </select>
+      <label className={styles.label} htmlFor={`${id}-words`}>
+        {t("routine.words")}
+      </label>
+      <textarea
+        id={`${id}-words`}
+        className={styles.field}
+        data-part="routine-words"
+        rows={3}
+        value={words}
+        onChange={(event) => {
+          setWords(event.target.value);
+        }}
+        onBlur={saveWords}
+      />
+    </>
+  );
+}

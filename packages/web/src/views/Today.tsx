@@ -122,12 +122,13 @@ export function TodayPage({ task, onExpand }: TodayProps) {
 }
 
 /**
- * The routines you do that Today holds, above its tasks under a quiet "Routines" line as Focus and
+ * The routines Today holds (yours, and an agent's that needs you), above its tasks under a quiet "Routines" line as Focus and
  * Next have theirs, aligned with the task rows: due today or late, then this week's. Each line says
  * when; a routine takes no section of the tasks.
  */
 function TodayRoutines({ today, clock }: { readonly today: Today; readonly clock: Clock }) {
   const t = useT();
+  const { instances } = useLive();
   const actions = useRoutineActions();
   const routines = today.sections.flatMap((s) => s.routines ?? []);
   if (routines.length === 0) return null;
@@ -139,7 +140,13 @@ function TodayRoutines({ today, clock }: { readonly today: Today; readonly clock
     >
       <h2 className={routineStyles.alignedHead}>{t("today.routines")}</h2>
       {routines.map((routine) => (
-        <RoutineItem key={routine.id} routine={routine} clock={clock} actions={actions} />
+        <RoutineItem
+          key={routine.id}
+          routine={routine}
+          clock={clock}
+          actions={actions}
+          instances={instances}
+        />
       ))}
     </section>
   );

@@ -3,7 +3,8 @@
 // entry. A routine's schedule words come from the calculator's (row/schedule.ts).
 import { localDate } from "@ttasks/contracts/day";
 import { parseRule } from "@ttasks/contracts/schedule";
-import type { RoutineRow } from "@ttasks/client/store";
+import { ROUTINE_RETRY_MS, type Instance } from "@ttasks/contracts/runs";
+import { routineWait, type RoutineRow } from "@ttasks/client/store";
 import { formatDay, type Clock } from "@ttasks/client/today";
 import type { MessageId, Translate } from "../i18n/intl.tsx";
 import { scheduleWords, type ScheduleWording } from "../row/schedule.ts";
@@ -75,10 +76,59 @@ export function lastOf(row: RoutineRow, clock: Clock): Said | undefined {
   };
 }
 
+/**
+ * Who does it: you, or the agent by its label, or by its key with a word that it is not set up on
+ * this computer, where its times cannot run.
+ */
+export function whoOf(row: RoutineRow, instances: readonly Instance[], t: Translate): string {
+  if (row.by === "you") return t("routine.byYou");
+  const label = instances.find((i) => i.key === row.by)?.label;
+  return label ?? t("routine.agentMissing", { key: row.by });
+}
+
 /** Its schedule in words, and who does it: "Every Saturday · you". */
-export function lineOf(row: RoutineRow, t: Translate, wording: ScheduleWording): string {
+export function lineOf(
+  row: RoutineRow,
+  instances: readonly Instance[],
+  t: Translate,
+  wording: ScheduleWording,
+): string {
   const rule = parseRule(row.rule);
   const schedule = rule === undefined ? row.rule : scheduleWords(rule, wording);
-  const by = row.by === "you" ? t("routine.byYou") : row.by;
-  return t("routine.line", { schedule, by });
+  return t("routine.line", { schedule, by: whoOf(row, instances, t) });
+}
+
+const clockTime = (ms: number, clock: Clock): string =>
+  new Intl.DateTimeFormat(clock.locale, {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: clock.timeZone,
+  }).format(ms);
+
+/**
+ * What an agent's routine's open time waits on, in words: its run works, could not start and is
+ * tried again a quarter of an hour on, asked you, or ended without its done.
+ */
+export function runOf(row: RoutineRow, clock: Clock): Said | undefined {
+  const wait = routineWait(row);
+  if (wait === undefined) return undefined;
+  if (wait === "retry" && row.due_at !== undefined && row.run_ended !== undefined) {
+    return {
+      id: "routine.couldNotStart",
+      values: {
+        time: clockTime(row.due_at, clock),
+        retry: clockTime(row.run_ended + ROUTINE_RETRY_MS, clock),
+      },
+    };
+  }
+  return {
+    id:
+      wait === "working"
+        ? "routine.running"
+        : wait === "asks"
+          ? "routine.asks"
+          : wait === "retry"
+            ? "routine.retries"
+            : "routine.unfinished",
+  };
 }

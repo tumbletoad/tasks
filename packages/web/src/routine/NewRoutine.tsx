@@ -1,9 +1,12 @@
-// "+ New routine": its title and its schedule in words, read as the person types ("Every
-// Saturday"), and made where the schedule reads. The days count in the page's own time zone.
+// "+ New routine": its title, its schedule in words, read as the person types ("Every Saturday"),
+// and who does it: you, or an agent of this computer that runs in the background, with the words it
+// works from each time. Made where the schedule reads. The days count in the page's own time zone.
 import { useState } from "react";
 import { parseRepeat } from "@ttasks/contracts/repeat";
 import { formatRule } from "@ttasks/contracts/schedule";
 import type { Clock } from "@ttasks/client/today";
+import type { Instance } from "@ttasks/contracts/runs";
+import { runners } from "../task/runs.ts";
 import { classes } from "../app/css.ts";
 import { PlusIcon } from "../app/Icons.tsx";
 import { useList, useT } from "../i18n/intl.tsx";
@@ -14,17 +17,27 @@ const styles = classes(css, ["new", "form", "field", "preview", "late", "actions
 
 export function NewRoutine({
   clock,
+  instances = [],
   onMake,
 }: {
   readonly clock: Clock;
-  /** Makes it; true once it is saved, so the form closes. */
-  readonly onMake: (title: string, rule: string) => Promise<boolean>;
+  /** This computer's agents: those that run in the background can do a routine. */
+  readonly instances?: readonly Instance[];
+  /** Makes it, an agent's with its words; true once it is saved, so the form closes. */
+  readonly onMake: (
+    title: string,
+    rule: string,
+    agent?: { readonly key: string; readonly words: string },
+  ) => Promise<boolean>;
 }) {
   const t = useT();
   const list = useList();
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [words, setWords] = useState("");
+  const agents = runners(instances);
+  const [who, setWho] = useState("");
+  const [task, setTask] = useState("");
   // One save at a time: a second press while it is on its way does nothing.
   const [saving, setSaving] = useState(false);
   const rule = parseRepeat(words, clock.today);
@@ -43,7 +56,7 @@ export function NewRoutine({
       </button>
     );
   }
-  const ready = title.trim() !== "" && rule !== undefined;
+  const ready = title.trim() !== "" && rule !== undefined && (who === "" || task.trim() !== "");
   return (
     <form
       className={styles.form}
@@ -52,12 +65,15 @@ export function NewRoutine({
         event.preventDefault();
         if (!ready || saving) return;
         setSaving(true);
-        void onMake(title.trim(), formatRule(rule)).then((made) => {
+        const agent = who === "" ? undefined : { key: who, words: task.trim() };
+        void onMake(title.trim(), formatRule(rule), agent).then((made) => {
           setSaving(false);
           if (!made) return;
           setOpen(false);
           setTitle("");
           setWords("");
+          setWho("");
+          setTask("");
         });
       }}
     >
@@ -97,6 +113,37 @@ export function NewRoutine({
             ? t("routine.notASchedule")
             : scheduleWords(rule, { t, list, locale: clock.locale })}
       </p>
+      {agents.length === 0 ? null : (
+        <select
+          className={styles.field}
+          data-part="routine-new-who"
+          aria-label={t("routine.who")}
+          value={who}
+          onChange={(event) => {
+            setWho(event.target.value);
+          }}
+        >
+          <option value="">{t("routine.whoYou")}</option>
+          {agents.map((agent) => (
+            <option key={agent.key} value={agent.key}>
+              {agent.label}
+            </option>
+          ))}
+        </select>
+      )}
+      {who === "" ? null : (
+        <textarea
+          className={styles.field}
+          data-part="routine-new-words"
+          aria-label={t("routine.words")}
+          placeholder={t("routine.wordsPlaceholder")}
+          rows={3}
+          value={task}
+          onChange={(event) => {
+            setTask(event.target.value);
+          }}
+        />
+      )}
       <div className={styles.actions}>
         <button
           type="button"
