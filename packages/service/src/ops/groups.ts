@@ -17,7 +17,7 @@ import type { GroupName, GroupNames } from "./read.ts";
 export const TYPO_DISTANCE = 2;
 
 /** Whether `wanted` is a typo of `name`: within TYPO_DISTANCE, and under half of `name`'s length. */
-function typoOf(name: string, wanted: string): boolean {
+export function typoOf(name: string, wanted: string): boolean {
   const distance = editDistance(name, wanted, TYPO_DISTANCE);
   return distance <= TYPO_DISTANCE && distance * 2 < Array.from(name).length;
 }

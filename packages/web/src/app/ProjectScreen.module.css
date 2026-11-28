@@ -79,6 +79,44 @@
   margin-inline-start: -8px;
 }
 
+/* The tabs, and New project at the far end of their line. */
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.add {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: auto;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: var(--k-muted);
+  cursor: pointer;
+}
+
+.add:hover {
+  background: var(--k-hover);
+  color: var(--k-text);
+}
+
+.add[data-focus-visible] {
+  outline: 2px solid var(--k-focus);
+  outline-offset: 1px;
+}
+
+.add svg {
+  width: 16px;
+  height: 16px;
+}
+
 .tab {
   display: inline-flex;
   align-items: baseline;
