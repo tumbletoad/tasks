@@ -48,6 +48,7 @@ const KEY_OPS: Readonly<Record<Key, readonly Op[]>> = {
   status: EQUALS,
   area: EQUALS,
   project: EQUALS,
+  in: EQUALS,
   p: COMPARISONS,
   effort: EQUALS,
   due: COMPARISONS,

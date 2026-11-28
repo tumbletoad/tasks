@@ -708,18 +708,13 @@ const noteGone =
     };
   };
 
-const projectCreate: Run = (tx, input) => {
-  const parent = parentFor(tx, input["under"], "under");
-  if (parent["kind"] === "task")
-    problem("VALIDATION_FAILED", "A project sits in the space or a project", "under");
-  const name = str(input, "title") ?? "";
-  const under = String(parent["id"]);
+/** A new project at the end of `under`'s, its slug free there. */
+function newProject(tx: Tx, under: string, title: string, brief: string, id: string): string {
   const slug = freeSlug(
-    name,
+    title,
     "project",
     (s) => tx.get(SQL.slugTaken, { parent: under, slug: s }) !== undefined,
   );
-  const id = str(input, "id") ?? tx.newId("p");
   tx.create(
     "nodes",
     {
@@ -727,23 +722,74 @@ const projectCreate: Run = (tx, input) => {
       kind: "project",
       parent_id: under,
       position: endOf(tx, under, "project"),
-      title: name,
-      brief: str(input, "brief") ?? "",
+      title,
+      brief,
       slug,
       created_at: tx.at,
       created_by: tx.author,
     },
     id,
   );
+  return slug;
+}
+
+/** A project, and first the new projects `above` it names, top down, each inside the one before. */
+const projectCreate: Run = (tx, input) => {
+  const parent = parentFor(tx, input["under"], "under");
+  if (parent["kind"] === "task")
+    problem("VALIDATION_FAILED", "A project sits in the space or a project", "under");
+  let under = String(parent["id"]);
+  for (const title of (input["above"] as string[] | undefined) ?? []) {
+    const made = tx.newId("p");
+    newProject(tx, under, title, "", made);
+    under = made;
+  }
+  const id = str(input, "id") ?? tx.newId("p");
+  const slug = newProject(tx, under, str(input, "title") ?? "", str(input, "brief") ?? "", id);
   return { project: { id, slug } };
+};
+
+/** A project by its key, refused by name when the space has none. */
+function projectOf(tx: Tx, key: unknown): Row {
+  const project = findNode(tx, key);
+  if (project?.["kind"] !== "project")
+    return problem("NOT_FOUND", "The space has no such project", "project");
+  return project;
+}
+
+const projectSet: Run = (tx, input) => {
+  const project = projectOf(tx, input["project"]);
+  const id = String(project["id"]);
+  const title = str(input, "title") ?? "";
+  const renamed = project["title"] !== title;
+  if (renamed) tx.set("nodes", id, id, { title });
+  return { project: { id }, renamed };
+};
+
+/** A project moves with everything under it, to the end of the space's or another project's. */
+const projectMove: Run = (tx, input) => {
+  const project = projectOf(tx, input["project"]);
+  const id = String(project["id"]);
+  const parent = parentFor(tx, input["under"], "under");
+  if (parent["kind"] === "task")
+    problem("VALIDATION_FAILED", "A project sits in the space or a project", "under");
+  const to = String(parent["id"]);
+  if (tx.get(SQL.below, { under: to, id }) !== undefined) {
+    problem("INVALID_TRANSITION", "A project cannot go inside itself or a project in it", "under");
+  }
+  if (project["parent_id"] === to) return { project: { id }, moved: false };
+  const title = String(project["title"]).toLowerCase();
+  if (tx.get(SQL.child, { parent: to, slug: String(project["slug"]), title }) !== undefined) {
+    problem("INVALID_TRANSITION", "A project there has this name already", "under");
+  }
+  tx.set("nodes", id, id, { place: { parent_id: to, position: endOf(tx, to, "project") } });
+  return { project: { id }, moved: true };
 };
 
 const projectArchived =
   (archived: boolean): Run =>
   (tx, input) => {
-    const project = findNode(tx, input["project"]);
-    if (project?.["kind"] !== "project")
-      return problem("NOT_FOUND", "The space has no such project", "project");
+    const project = projectOf(tx, input["project"]);
     const id = String(project["id"]);
     if ((project["archived_at"] !== null) === archived) return { project: { id } };
     tx.set("nodes", id, id, { archived: archived ? tx.at : null });
@@ -901,6 +947,14 @@ const checkProjectCreate: Check = (f) => {
   return read(f, {
     id: (k) => f.id(k, "p"),
     under: (k) => f.text(k, KEY),
+    above: (k) => {
+      const list = f.raw(k);
+      if (!Array.isArray(list) || list.length > 20) {
+        return f.fail("VALIDATION_FAILED", "Expected at most 20 names", k);
+      }
+      const names = new Fields(Object.fromEntries(list.map((v, i) => [String(i), v])), k);
+      return list.map((_, i) => names.text(String(i), TITLE));
+    },
     title: (k) => f.text(k, TITLE),
     brief: (k) => f.text(k, BRIEF),
   });
@@ -909,6 +963,17 @@ const checkProjectCreate: Check = (f) => {
 const checkProject: Check = (f) => {
   required(f, "project");
   return read(f, { project: (k) => f.text(k, KEY) });
+};
+
+const checkProjectSet: Check = (f) => {
+  required(f, "project");
+  required(f, "title");
+  return read(f, { project: (k) => f.text(k, KEY), title: (k) => f.text(k, TITLE) });
+};
+
+const checkProjectMove: Check = (f) => {
+  required(f, "project");
+  return read(f, { project: (k) => f.text(k, KEY), under: (k) => f.text(k, KEY) });
 };
 
 /** An undo or a redo: of the newest step, or of the one change it names. */
@@ -927,6 +992,8 @@ export const TASK_COMMANDS: Readonly<Record<string, Command>> = {
   "note.remove": { check: checkNote, run: noteGone(true) },
   "note.put_back": { check: checkNote, run: noteGone(false) },
   "project.create": { check: checkProjectCreate, run: projectCreate },
+  "project.set": { check: checkProjectSet, run: projectSet },
+  "project.move": { check: checkProjectMove, run: projectMove },
   "project.archive": { check: checkProject, run: projectArchived(true) },
   "project.unarchive": { check: checkProject, run: projectArchived(false) },
 };

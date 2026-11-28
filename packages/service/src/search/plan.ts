@@ -26,6 +26,7 @@ import { normaliseSourceKey, separatorOf, SOURCE_KINDS } from "@ttasks/storage";
 import { CLI_NAME } from "@ttasks/brand";
 import { AppError, type SEARCH_SCOPES } from "@ttasks/contracts";
 import { addDays } from "../ops/dates.ts";
+import { lookupProject, type TreeProject } from "../ops/tree-groups.ts";
 import {
   isCalendarDate,
   queryProblem,
@@ -55,6 +56,10 @@ export interface Vocabulary {
     readonly title: string;
   }[];
   readonly machines: readonly { readonly id: string; readonly name: string }[];
+  /** A tree space's projects, read for an `in:` filter. */
+  readonly tree: readonly TreeProject[];
+  /** The space's ID: a tree's root. */
+  readonly space: string;
 }
 
 export interface PlanContext {
@@ -448,6 +453,15 @@ function filterCondition(term: FilterTerm, ctx: PlanContext, b: Binder): string 
     }
     case "project":
       return `t.project_id IN ${b.list(groupIds(term, v.projects, "project"))}`;
+    case "in": {
+      // A project at any depth, by its path or ID: every task below it, subtasks too.
+      const id = lookupProject(v.tree, v.space, term.value, "q").id;
+      return (
+        "t.id IN (WITH RECURSIVE down(id) AS (SELECT id FROM main.nodes WHERE parent_id = " +
+        `${b.bind(id)} UNION ALL SELECT n.id FROM main.nodes n JOIN down ON n.parent_id = down.id) ` +
+        "SELECT id FROM down)"
+      );
+    }
     case "p":
       return `t.priority ${term.op === ":" ? "=" : (SQL_OP[term.op] ?? "=")} ${b.bind(Number(value))}`;
     case "due":
