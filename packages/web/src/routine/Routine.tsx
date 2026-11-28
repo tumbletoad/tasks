@@ -61,8 +61,9 @@ export function RoutineItem({
   const line = lineOf(routine, instances, t, { t, list, locale });
   const when = whenOf(routine, clock);
   const last = lastOf(routine, clock);
-  const run = routine.paused ? undefined : runOf(routine, clock);
-  const wait = routine.paused ? undefined : routineWait(routine);
+  // A paused routine runs only when pressed: what its last run did shows as for any other.
+  const run = runOf(routine, clock);
+  const wait = routineWait(routine);
   const again = actions.run !== undefined && (wait === "unfinished" || wait === "retry");
   const finished = routine.lifecycle !== "active";
   const due = !finished && !routine.paused && routine.due_date <= clock.today;

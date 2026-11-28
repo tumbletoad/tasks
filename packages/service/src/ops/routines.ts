@@ -33,15 +33,17 @@ const LAST =
   "ORDER BY o.at DESC, o.id DESC LIMIT 1) AS last";
 
 /**
- * The latest run of routine `n` for its open time or still working, an extra one too, as JSON, and
+ * The latest run of routine `n`, for its open time or not (`own`), as JSON: one still working, or
+ * one that ended and that no entry has settled since (a done, or the person's Skip or Done). And
  * whether a question waits for the person by the writer's rule: what its line says of it, Today
  * and Refresh.
  */
 const RUN =
-  "(SELECT json_object('state', u.state, 'reason', u.reason, 'ended_at', u.ended_at) " +
-  "FROM main.runs u WHERE u.task_id = n.id AND (json_extract(u.spec, '$.due_at') = r.due_at " +
-  `OR u.state IN (${OPEN_RUN_STATES.map((s) => `'${s}'`).join(", ")})) ` +
-  "ORDER BY u.queued_at DESC, u.attempt DESC LIMIT 1) AS run, " +
+  "(SELECT json_object('state', u.state, 'reason', u.reason, 'ended_at', u.ended_at, " +
+  "'own', json_extract(u.spec, '$.due_at') IS r.due_at) FROM main.runs u WHERE u.task_id = n.id " +
+  `AND (u.state IN (${OPEN_RUN_STATES.map((s) => `'${s}'`).join(", ")}) OR u.queued_at > ` +
+  "coalesce((SELECT max(o.at) FROM occurrences o WHERE o.routine_id = n.id " +
+  "AND o.deleted_at IS NULL), 0)) ORDER BY u.queued_at DESC, u.attempt DESC LIMIT 1) AS run, " +
   `CASE WHEN ${treeQuestionWaits("main.")} THEN 1 ELSE 0 END AS asks`;
 
 const SQL = {
@@ -293,6 +295,7 @@ export function compactRoutine(
     out["run_state"] = run["state"];
     if (typeof run["reason"] === "string") out["run_reason"] = run["reason"];
     if (typeof run["ended_at"] === "number") out["run_ended"] = run["ended_at"];
+    if (run["own"] !== 1) out["run_extra"] = true;
   }
   return out;
 }

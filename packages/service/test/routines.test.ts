@@ -692,7 +692,7 @@ describe("[S2.tree.routines.agent-rights] an agent's routine: who marks its time
     expect((await refused("routine.manage", refresh)).code).toBe("conflict");
     const change = { action: "change", routine: made.routine.ref, role: "refresh", base: seen };
     expect((await refused("routine.manage", change)).code).toBe("invalid_input");
-    // Paused, a press is an extra run: its row says it works until it ends.
+    // Paused, a press is an extra run: its row says it works, and how it ended.
     const id = String(row?.id);
     const owner = String(
       (await reader.get("SELECT enabled_by FROM routines WHERE id = $id", { id }))?.["enabled_by"],
@@ -729,6 +729,13 @@ describe("[S2.tree.routines.agent-rights] an agent's routine: who marks its time
         "ui",
       );
     }
+    // Ended without its done, it stays on the row until the person settles it.
+    expect((await feed.caughtUp()).find((r) => r.id === id)).toMatchObject({
+      run_state: "succeeded",
+      run_extra: true,
+    });
+    await call("task.get", { task: made.routine.ref });
+    await call("routine.manage", { action: "skip", routine: made.routine.ref, base: seen });
     expect((await feed.caughtUp()).find((r) => r.id === id)?.run_state).toBeUndefined();
   });
 

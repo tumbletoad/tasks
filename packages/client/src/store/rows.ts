@@ -611,12 +611,14 @@ export interface RoutineRow {
   /** When it was finished for good, for Completed. */
   readonly completed_at?: number;
   /**
-   * An agent's routine: its latest run for its open time or still working (an extra run too), its
-   * state, why it ended and when.
+   * An agent's routine: its latest run, working or ended and not settled since by a done, a Skip or
+   * the person's Done; its state, why it ended and when.
    */
   readonly run_state?: string;
   readonly run_reason?: string;
   readonly run_ended?: number;
+  /** That run is not for its open time: an extra one, which nothing tries again. */
+  readonly run_extra?: true;
   /** An agent's routine's words: what its agent does each time. */
   readonly words?: string;
   /** A question waits for the person on it, by the writer's rule: a reply or a dismissal ends it. */
@@ -626,10 +628,10 @@ export interface RoutineRow {
 }
 
 /**
- * What an agent's routine's open time waits on: a question for the person, by the writer's rule,
- * else its latest run for it: the run works, it could not start and is tried again, or it ended
- * without its done (also one whose question was answered). Undefined for a routine you do, and for
- * one whose time has no question and no run yet.
+ * What an agent's routine waits on: a question for the person, by the writer's rule, else its
+ * latest run not settled since: the run works, it could not start and is tried again (a run for
+ * its open time, while it is on), or it ended without its done (also one whose question was
+ * answered). Undefined for a routine you do, and for one with no question and no such run.
  */
 export type RoutineWait = "working" | "retry" | "asks" | "unfinished";
 
@@ -638,7 +640,14 @@ export function routineWait(row: RoutineRow): RoutineWait | undefined {
   if (row.asks === true) return "asks";
   if (row.run_state === undefined) return undefined;
   if (!(FINAL_RUN_STATES as readonly string[]).includes(row.run_state)) return "working";
-  if ((ROUTINE_RETRIED as readonly (string | undefined)[]).includes(row.run_reason)) return "retry";
+  // Only a run for its open time, of a routine that is on, is tried again.
+  if (
+    row.run_extra !== true &&
+    !row.paused &&
+    (ROUTINE_RETRIED as readonly (string | undefined)[]).includes(row.run_reason)
+  ) {
+    return "retry";
+  }
   return "unfinished";
 }
 
@@ -668,6 +677,7 @@ export function routineRow(value: unknown): RoutineRow | undefined {
     !optional(v["run_state"], isString) ||
     !optional(v["run_reason"], isString) ||
     !optional(v["run_ended"], isNumber) ||
+    !optional(v["run_extra"], (x) => x === true) ||
     !optional(v["words"], isString) ||
     !optional(v["asks"], (x) => x === true) ||
     !optional(v["role"], (x) => x === "refresh")
