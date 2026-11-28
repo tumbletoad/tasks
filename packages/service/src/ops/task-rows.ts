@@ -26,7 +26,7 @@ import {
   type WorkerConnection,
 } from "@ttasks/storage";
 import { folderState } from "./folders.ts";
-import { foldersAbove, hasFolderTable } from "./read.ts";
+import { foldersAbove, hasFolderTable, levelsAbove } from "./read.ts";
 
 /**
  * Whether rows show where their task opens: not where the space keeps no folders; from the task's
@@ -189,6 +189,16 @@ export const PARENT_OF_TASK =
   "COALESCE(t.project_id, t.area_id, (SELECT space_id FROM space WHERE one = 1))";
 
 /**
+ * On a tree, where a row sits: `parent`, the nearest project above the task (or the space), where
+ * every list and count places it; and `above`, the task it is a step of, when it is one.
+ */
+const TREE_PLACE =
+  "(SELECT l.id FROM " +
+  `${levelsAbove("t.id")} l JOIN main.nodes x ON x.id = l.id WHERE x.kind <> 'task' ` +
+  "ORDER BY l.depth LIMIT 1) AS parent, (SELECT a.parent_id FROM main.nodes a JOIN main.nodes b " +
+  "ON b.id = a.parent_id AND b.kind = 'task' WHERE a.id = t.id) AS above, ";
+
+/**
  * A task row's columns. `folders`: the space has the folders and runs tables (schema 0.5 on); a
  * space served read-only at an older revision may have neither, and its rows show no folder and
  * no run.
@@ -197,7 +207,8 @@ export function taskColumns(folders: RowFolders): string {
   return (
     "t.id, t.ref, t.title, t.summary, t.lifecycle, t.status, t.inbox, t.priority, t.effort, " +
     "t.due_date, t.due_at, t.due_tz, t.planned_for, t.focus_on, t.owner, t.waiting_on, " +
-    `${PARENT_OF_TASK} AS parent, t.position, t.wrap_state, t.completed_at, t.deleted_at, ` +
+    (folders === "tree" ? TREE_PLACE : `${PARENT_OF_TASK} AS parent, `) +
+    "t.position, t.wrap_state, t.completed_at, t.deleted_at, " +
     "t.created_at, t.version, t.touched, " +
     `CASE WHEN t.lifecycle <> 'active' THEN ${FINISHED_AT_SQL} END AS finished_at, ` +
     // When a waiting task's wait began (the Waiting view's age): the commit whose write its status

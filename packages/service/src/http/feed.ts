@@ -246,6 +246,13 @@ const TREE_FOLDER_TASKS =
   `AND f.owner_id IN (SELECT id FROM ${levelsAbove("n.id")}) WHERE f.id IN ` +
   "(SELECT entity_id FROM changes WHERE seq > $after AND entity = 'folders')";
 /**
+ * On a tree, the tasks below each task a commit after `$after` moved: where they sit moved with it.
+ */
+const TREE_MOVED_BELOW =
+  "SELECT c.entity_id AS id, n.id AS task_id FROM changes c JOIN main.nodes n ON n.kind = 'task' " +
+  `AND c.entity_id IN (SELECT id FROM ${levelsAbove("n.id")}) WHERE c.seq > $after ` +
+  "AND c.entity = 'tasks' AND c.field = 'grouping'";
+/**
  * The tasks of the runs a commit after `$after` changed. A run's changes name no task (it is no
  * child of its task, as a launch is not), but its task's row shows its newest run.
  */
@@ -258,7 +265,10 @@ const taskRowsSql = (folders: RowFolders) =>
   `(${ROW_CHILDREN.map((c) => `'${c}'`).join(", ")}))` +
   (folders
     ? (folders === "tree"
-        ? // A folder changed on a level above the task: the one it opens in may be another now.
+        ? // A level above the task moved, or its folder changed: where it sits and opens may too.
+          " OR EXISTS (SELECT 1 FROM changes c WHERE c.seq > $after AND c.seq <= $upto " +
+          "AND c.entity = 'tasks' AND c.field = 'grouping' AND c.entity_id IN " +
+          `(SELECT id FROM ${levelsAbove("t.id")}))` +
           " OR EXISTS (SELECT 1 FROM main.folders f WHERE f.id IN " +
           `(${touched("folders")}) AND f.owner_id IN (SELECT id FROM ${levelsAbove("t.id")}))`
         : " OR t.project_id IN (SELECT owner_id FROM folders WHERE owner_kind = 'project' AND id IN " +
@@ -498,6 +508,7 @@ export async function readBatch(
     launches,
     later,
     routineRows,
+    movedBelow,
     projectFolders,
     runs,
     pageRows,
@@ -513,6 +524,7 @@ export async function readBatch(
     { sql: LAUNCH_TASKS, mode: "all", params: { after } },
     { sql: LATER, mode: "all", params: { upto: params.upto } },
     { sql: tree ? ROUTINE_ROWS : NO_ROWS, mode: "all", params },
+    { sql: tree ? TREE_MOVED_BELOW : NO_ROWS, mode: "all", params: { after } },
     ...(folders
       ? [
           {
@@ -596,6 +608,11 @@ export async function readBatch(
           .filter(([k, row]) => k.startsWith("tasks:") && row["parent"] === r["owner_id"])
           .map(([k]) => k);
     folderTasks.set(id, [...(folderTasks.get(id) ?? []), ...reached]);
+  }
+  const below = new Map<string, string[]>();
+  for (const r of (movedBelow ?? []) as Row[]) {
+    const key = `tasks:${String(r["task_id"])}`;
+    if (rows.has(key)) below.set(String(r["id"]), [...(below.get(String(r["id"])) ?? []), key]);
   }
   const tasksOf = (folder: string): string[] =>
     (folderTasks.get(folder) ?? []).filter((key) => rows.has(key));
@@ -699,6 +716,8 @@ export async function readBatch(
         : table === "folders"
           ? tasksOf(id)
           : [];
+    // A task moved on a tree takes its steps along: their rows say where they sit now.
+    if (table === "tasks" && given === "grouping") owners.push(...(below.get(id) ?? []));
     for (const owner of owners) {
       if (entities.has(owner)) continue;
       const of = owner.slice("tasks:".length);

@@ -26,8 +26,10 @@ export interface TaskRow {
   readonly focus_on?: string;
   readonly owner?: string;
   readonly waiting_on?: string;
-  /** The node it sits under: a project, or the space. */
+  /** The node it sits under: a project, or the space; a subtask's, the nearest project above it. */
   readonly parent: string;
+  /** On a tree, the task it is a step of. */
+  readonly above?: string;
   readonly position: string;
   readonly wrap_state?: string;
   readonly completed_at?: number;
@@ -509,6 +511,7 @@ export function taskRow(value: unknown): TaskRow | undefined {
     !isNumber(v["created_at"]) ||
     !isNumber(v["version"]) ||
     !isString(v["parent"]) ||
+    !optional(v["above"], isString) ||
     !optional(v["deleted_at"], isNumber) ||
     !optional(v["touched"], isNumber) ||
     !optional(v["waiting_since"], isNumber) ||
