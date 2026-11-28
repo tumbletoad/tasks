@@ -472,12 +472,23 @@ const routineDone: Run = (tx, input) => {
     },
     runId === undefined,
   );
+  if (runId === undefined && entry.next !== undefined) settleQuestion(tx, r);
   return answer(tx, r, { entry, due: entry.next ?? timeOf(r) });
 };
+
+/**
+ * The person settled the open time by hand: a question its run asked waits no more, as Dismiss ends
+ * it, so the next time is claimed.
+ */
+function settleQuestion(tx: Tx, r: Row): void {
+  const id = String(r["id"]);
+  if (tx.get(SQL.question, { id }) !== undefined) tx.set("tasks", id, id, { reviewed_at: tx.at });
+}
 
 const routineSkip: Run = (tx, input) => {
   const r = active(liveRoutine(tx, input["routine"]));
   const entry = log(tx, r, timeOf(r), { state: "skipped", why: "you" }, true);
+  if (entry.next !== undefined) settleQuestion(tx, r);
   return answer(tx, r, { entry, due: entry.next ?? timeOf(r) });
 };
 
