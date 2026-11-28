@@ -9,7 +9,7 @@ import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
 import { day } from "./days.ts";
 import { axeFound, eachTheme, picture, signIn } from "./page.ts";
-import { SLOW_MS, type World } from "./world.ts";
+import { CODEX_INSTANCE, SLOW_MS, type World } from "./world.ts";
 
 const DAY_MS = 86_400_000;
 const TITLE = "Water the plants";
@@ -351,6 +351,89 @@ test.describe("[A5.routines.e2e] a routine a person does, through three weeks on
           await context.close();
         }
       }
+    });
+  });
+});
+
+test.describe("[A5.routines.e2e.agent] a routine an agent does, made on the page and run from its card", () => {
+  const MAIL = "Read the mail";
+  test("made with its agent and words, Run now, a run that ended without its done on its line and on Today, and the screens", async ({
+    page,
+    browser,
+    agentRoutines: world,
+  }) => {
+    test.setTimeout(240_000);
+    const tree = treeOf(world);
+    await openRoutines(page, world, 0);
+    await main(page).locator('[data-part="routine-new"]').click();
+    await main(page).locator('[data-part="routine-new-title"]').fill(MAIL);
+    await main(page).locator('[data-part="routine-new-schedule"]').fill("every weekday at 7");
+    await main(page)
+      .locator('[data-part="routine-new-who"]')
+      .selectOption({ label: CODEX_INSTANCE.label });
+    const save = main(page).locator('[data-part="routine-new-save"]');
+    // An agent's routine takes its words before it is made.
+    await expect(save).toBeDisabled();
+    await main(page)
+      .locator('[data-part="routine-new-words"]')
+      .fill("Read the new mail and add a task for what needs me.");
+    await save.click();
+    const line = item(page, MAIL);
+    await expect(line).toContainText(`Every weekday at 07:00 · ${CODEX_INSTANCE.label}`, {
+      timeout: SLOW_MS,
+    });
+    const opened = await card(page, MAIL);
+    await expect(opened.locator('[data-part="routine-who"]')).toHaveValue(CODEX_INSTANCE.key);
+    await expect(opened.locator('[data-part="routine-words"]')).toHaveValue(
+      "Read the new mail and add a task for what needs me.",
+    );
+    // Run now: the fake agent answers without its complete_task, so the time still waits for the
+    // person, on its line and on Today.
+    await opened.locator('[data-part="routine-run"]').click();
+    await expect(line.locator('[data-part="routine-run"]')).toHaveText("ended without finishing", {
+      timeout: SLOW_MS,
+    });
+    await page.goto(`${world.origin}/s/${tree.id}/today`);
+    await expect(main(page).locator('[data-part="today-routines"]')).toContainText(MAIL, {
+      timeout: SLOW_MS,
+    });
+    await eachTheme(world, async (theme) => {
+      for (const width of [1440, 390]) {
+        const context = await browser.newContext({
+          bypassCSP: true,
+          viewport: { width, height: width === 1440 ? 1000 : 844 },
+          reducedMotion: "reduce",
+        });
+        try {
+          const shot = await context.newPage();
+          const name = (what: string) => `routines-agent-${what}-${theme}-${String(width)}.png`;
+          await openRoutines(shot, world, 0);
+          await expect(item(shot, MAIL).locator('[data-part="routine-run"]')).toBeVisible({
+            timeout: SLOW_MS,
+          });
+          await picture(shot, name("page"), { fullPage: true });
+          expect(await sideways(shot)).toBe(0);
+          expect(await axeFound(shot, ["main"])).toEqual([]);
+          await card(shot, MAIL);
+          await picture(shot, name("card"), { fullPage: true });
+          expect(await sideways(shot)).toBe(0);
+          expect(await axeFound(shot, ["main"])).toEqual([]);
+          await shot.goto(`${world.origin}/s/${tree.id}/today`);
+          await expect(main(shot).locator('[data-part="today-routines"]')).toContainText(MAIL, {
+            timeout: SLOW_MS,
+          });
+          await picture(shot, name("today"), { fullPage: true });
+          expect(await sideways(shot)).toBe(0);
+        } finally {
+          await context.close();
+        }
+      }
+    });
+    // Skip moves it on: off Today.
+    await page.goto(`${world.origin}/s/${tree.id}/routines`);
+    await item(page, MAIL).locator('[data-part="routine-skip"]').click();
+    await expect(item(page, MAIL).locator('[data-part="routine-run"]')).toHaveCount(0, {
+      timeout: SLOW_MS,
     });
   });
 });
