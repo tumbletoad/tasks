@@ -26,7 +26,9 @@ import {
   tempRoot,
   waitFor,
 } from "./harness.ts";
-import { classSession, errorOf } from "./ops-helpers.ts";
+import { bridge } from "./agents.ts";
+import { bridgeContext } from "./mcp-helpers.ts";
+import { classSession, errorOf, grantHome } from "./ops-helpers.ts";
 
 const running: RunningService[] = [];
 const cleanups: (() => void)[] = [];
@@ -158,7 +160,7 @@ describe("[S3.files.service] the service keeps a tree space's readable files, in
 });
 
 describe("[S3.files.named] get_task and Copy's brief name a task's file among the readable files", () => {
-  test("the file a task's digest names is the one the service writes, also once the task is finished; Copy's brief names it; a task in the Trash has none", async () => {
+  test("the file a task's digest names is the one the service writes, also once the task is finished; Copy's brief names it, and an agent's get_task by the brief's reference; a task in the Trash has none", async () => {
     const { service, home, folder } = await treeService("view-named");
     const user = await classSession(home, service.endpoint.path, "cli-interactive");
     let n = 0;
@@ -188,8 +190,26 @@ describe("[S3.files.named] get_task and Copy's brief name a task's file among th
       await waitFor(() => (existsSync(open) ? true : undefined), 30_000, "the task's file");
       expect(readFileSync(open, "utf8")).toContain("# Fix the gate");
 
-      const copied = (await call("launch.open", { task: ref })) as { copy: string };
+      const copied = (await call("launch.open", { task: ref })) as {
+        copy: string;
+        launch: { reference: string };
+      };
       expect(copied.copy.split("\n")).toContain(`File: ${open}`);
+
+      // What an agent reads through its app's bridge, by the task and by the brief's reference.
+      const space = (
+        JSON.parse(readFileSync(join(folder, "space.json"), "utf8")) as { space_id: string }
+      ).space_id;
+      const served = { service, home, path: service.endpoint.path };
+      await grantHome(home, served.path, { instance: "test-agent", space });
+      const agent = await bridge(served, bridgeContext({ space }));
+      try {
+        for (const input of [{ task: ref }, { launch: copied.launch.reference }]) {
+          expect((await agent.call("task.get", input)).split("\n")).toContain(`File: ${open}`);
+        }
+      } finally {
+        await agent.close();
+      }
 
       // Finished, it is named where the files move it.
       const read = await digest(ref);

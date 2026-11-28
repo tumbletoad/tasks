@@ -665,6 +665,7 @@ export function render(entry: string, result: Result, space: string, asked: Aske
       } else if (typeof folder?.["machine"] === "string") {
         lines.push(`  folder: on ${folder["machine"]}`);
       }
+      if (typeof task["file"] === "string") lines.push(`  file: ${task["file"]}`);
       const sections = (result["sections"] ?? task) as Result;
       for (const note of (sections["instructions"] as Result[] | undefined) ?? []) {
         lines.push(`  ${String(note["ref"])} user → agents: ${entryText(note["text"])}`);

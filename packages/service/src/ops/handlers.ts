@@ -4172,14 +4172,13 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
         throw storageFailure(error);
       }
     }
-    const file = await taskFile(call, read.id);
     let opened: OpenTaskResult;
     try {
       opened = await launches.openTask({
         space,
         writer,
         task: read,
-        ...(file === undefined ? {} : { file }),
+        file: () => taskFile(call, read.id),
         instance,
         composer: text,
         ...(requestNote === undefined ? {} : { requestNote }),
