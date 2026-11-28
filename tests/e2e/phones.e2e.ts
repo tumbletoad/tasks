@@ -6,7 +6,7 @@
 import { expect, type Page } from "@playwright/test";
 import { openLink, phoneKey, readPairing } from "../../packages/service/test/phone-client.ts";
 import { test } from "./fixture.ts";
-import { axeFound, picture, pictures, showsSpace, signIn, themes } from "./page.ts";
+import { axeFound, eachTheme, picture, pictures, showsSpace, signIn } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
 async function open(page: Page, world: World): Promise<void> {
@@ -78,97 +78,90 @@ test.describe("[S5.phones.e2e] Settings > Phones pairs a phone with its QR code,
     browser,
     world,
   }) => {
-    try {
-      for (const name of themes()) {
-        await world.machine("ui.theme", name);
-        const context = await browser.newContext({
-          bypassCSP: true,
-          viewport: { width: 1440, height: 900 },
-          reducedMotion: "reduce",
-        });
-        try {
-          const page = await context.newPage();
-          await open(page, world);
-          await pairThroughDialog(page, `Screens phone ${name}`);
-          await dialog(page).getByRole("button", { name: "Done" }).click();
-          for (const width of [1440, 390]) {
-            await page.setViewportSize({ width, height: 900 });
-            const scroll = await page.evaluate(
-              () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-            );
-            expect(scroll, `sideways scroll at ${String(width)} px`).toBe(0);
-            await phones(page).scrollIntoViewIfNeeded();
-            await picture(phones(page), `phones-${name}-${String(width)}.png`);
-            // A Run off the computer holds but could not save, as the service reports it: the
-            // switch's save is refused, and the list says what the service holds.
-            const run = phones(page).getByRole("switch", {
-              name: `Run from Screens phone ${name}`,
-            });
-            await run.click({ force: true });
-            await expect(run).toBeChecked();
-            await page.route("**/api/v1/machine/phone_rights", (route) =>
-              route.fulfill({
-                status: 503,
-                contentType: "application/json",
-                body: JSON.stringify({
-                  error: {
-                    code: "service_unavailable",
-                    message: "Run is off for this phone now. It was not saved.",
-                    data: { reason: "not_saved", retryable: true },
-                  },
-                }),
+    await eachTheme(world, async (name) => {
+      const context = await browser.newContext({
+        bypassCSP: true,
+        viewport: { width: 1440, height: 900 },
+        reducedMotion: "reduce",
+      });
+      try {
+        const page = await context.newPage();
+        await open(page, world);
+        await pairThroughDialog(page, `Screens phone ${name}`);
+        await dialog(page).getByRole("button", { name: "Done" }).click();
+        for (const width of [1440, 390]) {
+          await page.setViewportSize({ width, height: 900 });
+          const scroll = await page.evaluate(
+            () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          );
+          expect(scroll, `sideways scroll at ${String(width)} px`).toBe(0);
+          await phones(page).scrollIntoViewIfNeeded();
+          await picture(phones(page), `phones-${name}-${String(width)}.png`);
+          // A Run off the computer holds but could not save, as the service reports it: the
+          // switch's save is refused, and the list says what the service holds.
+          const run = phones(page).getByRole("switch", {
+            name: `Run from Screens phone ${name}`,
+          });
+          await run.click({ force: true });
+          await expect(run).toBeChecked();
+          await page.route("**/api/v1/machine/phone_rights", (route) =>
+            route.fulfill({
+              status: 503,
+              contentType: "application/json",
+              body: JSON.stringify({
+                error: {
+                  code: "service_unavailable",
+                  message: "Run is off for this phone now. It was not saved.",
+                  data: { reason: "not_saved", retryable: true },
+                },
               }),
-            );
-            await page.route("**/api/v1/machine/phones", async (route) => {
-              const real = await route.fetch();
-              const body = (await real.json()) as { result: { phones: Record<string, unknown>[] } };
-              for (const phone of body.result.phones)
-                Object.assign(phone, { run: false, unsaved: "run_off" });
-              await route.fulfill({ response: real, json: body });
-            });
-            await run.click({ force: true });
-            await expect(phones(page)).toContainText(
-              "Run is off for this phone now. This was not saved",
-            );
-            await expect(run).not.toBeChecked();
-            await picture(phones(page), `phones-unsaved-${name}-${String(width)}.png`);
-            await page.unroute("**/api/v1/machine/phone_rights");
-            await page.unroute("**/api/v1/machine/phones");
-            await phones(page).getByRole("button", { name: "Switch Run off again" }).click();
-            await expect(phones(page)).not.toContainText("was not saved");
-            await expect(run).not.toBeChecked();
-            if (pictures()) expect(await axeFound(page, ["main"]), "axe on Settings").toEqual([]);
-            const made = page.waitForResponse((r) =>
-              r.url().endsWith("/api/v1/machine/phone_pair"),
-            );
-            await phones(page).getByRole("button", { name: "Pair a phone" }).click();
-            await made;
-            await expect(dialog(page).getByRole("img")).toBeVisible();
-            await picture(page, `phones-pair-${name}-${String(width)}.png`);
-            if (pictures())
-              expect(await axeFound(page, ['[role="dialog"]']), "axe on the dialog").toEqual([]);
-            await dialog(page).getByRole("button", { name: "Close" }).click();
-            await expect(dialog(page)).toHaveCount(0);
-            await phones(page)
-              .getByRole("button", { name: `Remove Screens phone ${name}` })
-              .click();
-            const confirm = page.getByRole("alertdialog");
-            await expect(confirm).toBeVisible();
-            await picture(page, `phones-remove-${name}-${String(width)}.png`);
-            await confirm.getByRole("button", { name: "Cancel" }).click();
-            await expect(confirm).toHaveCount(0);
-          }
+            }),
+          );
+          await page.route("**/api/v1/machine/phones", async (route) => {
+            const real = await route.fetch();
+            const body = (await real.json()) as { result: { phones: Record<string, unknown>[] } };
+            for (const phone of body.result.phones)
+              Object.assign(phone, { run: false, unsaved: "run_off" });
+            await route.fulfill({ response: real, json: body });
+          });
+          await run.click({ force: true });
+          await expect(phones(page)).toContainText(
+            "Run is off for this phone now. This was not saved",
+          );
+          await expect(run).not.toBeChecked();
+          await picture(phones(page), `phones-unsaved-${name}-${String(width)}.png`);
+          await page.unroute("**/api/v1/machine/phone_rights");
+          await page.unroute("**/api/v1/machine/phones");
+          await phones(page).getByRole("button", { name: "Switch Run off again" }).click();
+          await expect(phones(page)).not.toContainText("was not saved");
+          await expect(run).not.toBeChecked();
+          if (pictures()) expect(await axeFound(page, ["main"]), "axe on Settings").toEqual([]);
+          const made = page.waitForResponse((r) => r.url().endsWith("/api/v1/machine/phone_pair"));
+          await phones(page).getByRole("button", { name: "Pair a phone" }).click();
+          await made;
+          await expect(dialog(page).getByRole("img")).toBeVisible();
+          await picture(page, `phones-pair-${name}-${String(width)}.png`);
+          if (pictures())
+            expect(await axeFound(page, ['[role="dialog"]']), "axe on the dialog").toEqual([]);
+          await dialog(page).getByRole("button", { name: "Close" }).click();
+          await expect(dialog(page)).toHaveCount(0);
           await phones(page)
             .getByRole("button", { name: `Remove Screens phone ${name}` })
             .click();
-          await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
-          await expect(phones(page)).not.toContainText(`Screens phone ${name}`);
-        } finally {
-          await context.close();
+          const confirm = page.getByRole("alertdialog");
+          await expect(confirm).toBeVisible();
+          await picture(page, `phones-remove-${name}-${String(width)}.png`);
+          await confirm.getByRole("button", { name: "Cancel" }).click();
+          await expect(confirm).toHaveCount(0);
         }
+        await phones(page)
+          .getByRole("button", { name: `Remove Screens phone ${name}` })
+          .click();
+        await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
+        await expect(phones(page)).not.toContainText(`Screens phone ${name}`);
+      } finally {
+        await context.close();
       }
-    } finally {
-      await world.machine("ui.theme", null);
-    }
+    });
   });
 });

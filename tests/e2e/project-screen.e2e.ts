@@ -5,7 +5,7 @@
 // text only.
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { axeFound, picture, showsSpace, signIn, themes } from "./page.ts";
+import { axeFound, eachTheme, picture, showsSpace, signIn } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
 interface Groups {
@@ -108,8 +108,7 @@ test.describe("[S2.nav.e2e] a project's one screen at any depth", () => {
   }) => {
     test.setTimeout(300_000);
     const { area, project } = await lumen(world);
-    for (const theme of themes()) {
-      await world.machine("ui.theme", theme);
+    await eachTheme(world, async (theme) => {
       for (const width of [1440, 390]) {
         const context = await browser.newContext({
           bypassCSP: true,
@@ -148,7 +147,6 @@ test.describe("[S2.nav.e2e] a project's one screen at any depth", () => {
           await context.close();
         }
       }
-    }
-    await world.machine("ui.theme", null);
+    });
   });
 });

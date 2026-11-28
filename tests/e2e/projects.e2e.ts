@@ -10,12 +10,12 @@ import { FAKE_INSTANCE } from "./fake-terminal.ts";
 import { test } from "./fixture.ts";
 import {
   axeFound,
+  eachTheme,
   hold,
   picture,
   pictures,
   showsSpace,
   signIn,
-  themes,
   violations,
   watchViolations,
 } from "./page.ts";
@@ -415,8 +415,7 @@ test.describe("[A7.3.12.m5-14.e2e.screens] New project, the chooser and the fold
       checkout(folder, "atlas-web");
       mkdirSync(join(temp.root, "beacon"));
       mkdirSync(join(temp.root, "cedar"));
-      for (const theme of themes()) {
-        await world.machine("ui.theme", theme);
+      await eachTheme(world, async (theme) => {
         const context = await chrome.newContext({
           bypassCSP: true,
           viewport: { width: 1440, height: 900 },
@@ -428,9 +427,8 @@ test.describe("[A7.3.12.m5-14.e2e.screens] New project, the chooser and the fold
         } finally {
           await context.close();
         }
-      }
+      });
     } finally {
-      await world.machine("ui.theme", null);
       temp.done();
     }
 

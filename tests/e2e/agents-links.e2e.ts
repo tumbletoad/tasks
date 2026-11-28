@@ -11,7 +11,7 @@ import { expect, type Page } from "@playwright/test";
 import { ttamAgent, ttamHome } from "../../packages/testkit/src/index.ts";
 import { FAKE_INSTANCE } from "./fake-terminal.ts";
 import { test } from "./fixture.ts";
-import { axeFound, openTask, picture, pictures, showsSpace, signIn, themes } from "./page.ts";
+import { axeFound, eachTheme, openTask, picture, pictures, showsSpace, signIn } from "./page.ts";
 import { CODEX_INSTANCE, SLOW_MS, type World } from "./world.ts";
 
 const HOME = "claude-e2e";
@@ -50,8 +50,7 @@ async function opened(page: Page, world: World, ref: string): Promise<string> {
 
 /** The state in every theme of this browser, at both widths, axe clean, no sideways scroll. */
 async function shots(page: Page, world: World, name: string): Promise<void> {
-  for (const theme of themes()) {
-    await world.machine("ui.theme", theme);
+  await eachTheme(world, async (theme) => {
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme, { timeout: SLOW_MS });
     await page.setViewportSize({ width: 1440, height: 1000 });
     // A whole-page picture of a scrolled page draws its sticky parts where the window was.
@@ -70,7 +69,7 @@ async function shots(page: Page, world: World, name: string): Promise<void> {
     });
     await picture(page, `agents-${name}-${theme}-390.png`, { fullPage: true });
     await page.setViewportSize({ width: 1440, height: 1000 });
-  }
+  });
 }
 
 test.describe("[A5.agents.e2e.links] each agent shows once, with its task and its state", () => {
@@ -229,7 +228,6 @@ test.describe("[A5.agents.e2e.links] each agent shows once, with its task and it
       for (const ref of Object.values(refs)) world.release(ref);
       world.monitorAgents(null);
       world.monitor("");
-      await world.machine("ui.theme", null);
       await context.close();
     }
   });

@@ -8,11 +8,11 @@ import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
 import {
   axeFound,
+  eachTheme,
   picture,
   pictures,
   showsSpace,
   signIn,
-  themes,
   violations,
   watchViolations,
 } from "./page.ts";
@@ -310,39 +310,34 @@ test.describe("[A7.3.12.m5-11.e2e.screens] Settings and the sheet in both themes
     browser,
     world,
   }) => {
-    try {
-      for (const name of themes()) {
-        await world.machine("ui.theme", name);
-        const context = await browser.newContext({
-          bypassCSP: true,
-          viewport: { width: 1440, height: 900 },
-          reducedMotion: "reduce",
-        });
-        try {
-          const page = await context.newPage();
-          await open(page, world, "/settings");
-          await expect(terminal(page)).toContainText("Open uses");
-          for (const width of [1440, 390]) {
-            await page.setViewportSize({ width, height: 900 });
-            expect(await sideScroll(page), `sideways scroll at ${String(width)} px`).toBe(0);
-            if (pictures())
-              expect(await axeFound(page, ["main"]), `axe on Settings in ${name}`).toEqual([]);
-            await picture(page, `settings-${name}-${String(width)}.png`, { fullPage: true });
-            await page.getByRole("button", { name: "Show every key" }).click();
-            await expect(sheet(page)).toBeVisible();
-            await picture(page, `sheet-${name}-${String(width)}.png`);
-            if (pictures())
-              expect(await axeFound(page, ['[role="dialog"]']), "axe on the sheet").toEqual([]);
-            await page.keyboard.press("Escape");
-            await expect(sheet(page)).toHaveCount(0);
-          }
-        } finally {
-          await context.close();
+    await eachTheme(world, async (name) => {
+      const context = await browser.newContext({
+        bypassCSP: true,
+        viewport: { width: 1440, height: 900 },
+        reducedMotion: "reduce",
+      });
+      try {
+        const page = await context.newPage();
+        await open(page, world, "/settings");
+        await expect(terminal(page)).toContainText("Open uses");
+        for (const width of [1440, 390]) {
+          await page.setViewportSize({ width, height: 900 });
+          expect(await sideScroll(page), `sideways scroll at ${String(width)} px`).toBe(0);
+          if (pictures())
+            expect(await axeFound(page, ["main"]), `axe on Settings in ${name}`).toEqual([]);
+          await picture(page, `settings-${name}-${String(width)}.png`, { fullPage: true });
+          await page.getByRole("button", { name: "Show every key" }).click();
+          await expect(sheet(page)).toBeVisible();
+          await picture(page, `sheet-${name}-${String(width)}.png`);
+          if (pictures())
+            expect(await axeFound(page, ['[role="dialog"]']), "axe on the sheet").toEqual([]);
+          await page.keyboard.press("Escape");
+          await expect(sheet(page)).toHaveCount(0);
         }
+      } finally {
+        await context.close();
       }
-    } finally {
-      await world.machine("ui.theme", null);
-    }
+    });
   });
 });
 
