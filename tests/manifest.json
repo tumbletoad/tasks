@@ -2175,6 +2175,27 @@
       "profiles": ["v1"]
     },
     {
+      "id": "S2.tree.subtasks.service",
+      "title": "A task with subtasks on a tree space, the tree's invariants after every step: an agent that finishes it with open subtasks is told which by reference and nothing is written; only finishes it alone; all finishes it and its open subtasks in one step that one Undo takes back; a person and an agent add steps under a task and move one under another, get_task lists them, a move under its own step is refused and a subtask's draft takes only its words, priority, size and status; its project counts each task once; the Trash takes a task with its steps in one change and one Undo brings them back",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "S2.tree.subtasks.today",
+      "title": "A space on today's storage has no subtasks: a finish that names subtasks, a draft under a task and an update under a task are refused by name",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "S2.tree.subtasks.generated",
+      "title": "Generated sequences of subtasks on a tree space against a model of the tasks: steps added under a task and moved under another (under itself or a step of its own refused), a finish that says nothing, only or all (nothing said with open steps refused, naming them nearest first), a reopen, the Trash of a task with its steps and their Restore, writes sometimes sent twice under one request ID; after every step each task's lifecycle, its place in the Trash and its listed subtasks are the model's, and the tree's invariants hold",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "S2.tree.folders",
       "title": "Folders inherited on a tree space, through folder.manage with the tree's invariants after every step: a project at the top takes a folder and a task four levels down opens in it, as get_task, its row and Copy say, and has:folder, on:this-machine and folder: find it; a nearer level's folder wins and clearing it falls back to the next one up; the task's own folder wins over every level above; a folder set only on another machine is said in get_task, on the row and in Copy, and on: that machine finds it, until a level here has one",
       "owner": "M3",
