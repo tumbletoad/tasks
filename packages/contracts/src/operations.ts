@@ -87,6 +87,8 @@ export const OPERATIONS: Readonly<Record<string, OpSpec>> = {
   "task.folder_clear": agent(false),
   ...group("area"),
   ...group("project"),
+  // A project's name on a space on the new storage.
+  "project.set": agent(true),
   // Pages and a node's texts (step 1). An edit, an append, a move and the Trash need no base:
   // an edit applies while its old words stand. A set replaces a text whole, against a base.
   "page.create": agent(false),
