@@ -7,7 +7,7 @@
 import { expect, type Page, type Route } from "@playwright/test";
 import { monthOf, onOneDay } from "./days.ts";
 import { FINISHED_TASKS, test } from "./fixture.ts";
-import { picture, showsSpace, signIn, themes, violations, watchViolations } from "./page.ts";
+import { eachTheme, picture, showsSpace, signIn, violations, watchViolations } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
 const SUMMARY = "Check the beds after the frost";
@@ -328,8 +328,7 @@ test.describe("[A7.3.12.m5-05.e2e.finished] Completed holds every finished task"
     browser,
     finished,
   }) => {
-    for (const theme of themes()) {
-      await finished.machine("ui.theme", theme);
+    await eachTheme(finished, async (theme) => {
       for (const width of [1440, 390]) {
         const context = await browser.newContext({
           bypassCSP: true,
@@ -354,8 +353,6 @@ test.describe("[A7.3.12.m5-05.e2e.finished] Completed holds every finished task"
           await context.close();
         }
       }
-    }
-    // The tests of a file share its service: the theme goes back to its default.
-    await finished.machine("ui.theme", null);
+    });
   });
 });

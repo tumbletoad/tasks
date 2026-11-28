@@ -14,11 +14,11 @@ import { beforeMidnight, day, onOneDay } from "./days.ts";
 import { test } from "./fixture.ts";
 import {
   axeFound,
+  eachTheme,
   picture,
   pictures,
   showsSpace,
   signIn,
-  themes,
   violations,
   watchViolations,
 } from "./page.ts";
@@ -303,7 +303,7 @@ test.describe("[A7.3.12.m5-04.e2e.today] Today: its date, its numbers and its se
   }) => {
     const tag = `${test.info().project.name}-screens`;
     const tasks = await seed(world, tag);
-    for (const theme of themes()) {
+    await eachTheme(world, async (theme) => {
       // axe runs its own script in the page: a context of its own without the page's CSP.
       const context = await browser.newContext({
         bypassCSP: true,
@@ -312,7 +312,6 @@ test.describe("[A7.3.12.m5-04.e2e.today] Today: its date, its numbers and its se
       });
       try {
         const page = await context.newPage();
-        await world.machine("ui.theme", theme);
         await openToday(page, world);
         await expect(row(page, tasks.star)).toBeVisible({ timeout: SLOW_MS });
         await picture(page, `today-${theme}-1440.png`, { fullPage: true });
@@ -338,8 +337,6 @@ test.describe("[A7.3.12.m5-04.e2e.today] Today: its date, its numbers and its se
       } finally {
         await context.close();
       }
-    }
-    // The tests of a file share its service: the theme goes back to its default.
-    await world.machine("ui.theme", null);
+    });
   });
 });

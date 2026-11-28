@@ -10,12 +10,12 @@ import { PRODUCT_NAME } from "../../packages/brand/src/index.ts";
 import { startFresh, SLOW_MS, type FreshWorld } from "./first-run.ts";
 import {
   axeFound,
+  eachTheme,
   picture,
   pictures,
   showsSpace,
   signIn,
   spaceSwitcher,
-  themes,
   violations,
   watchViolations,
 } from "./page.ts";
@@ -401,50 +401,45 @@ test.describe("[A7.3.12.m5-12.e2e.screens] The first start and the agent apps in
       }
       await page.setViewportSize({ width: 1440, height: 900 });
     };
-    try {
-      const spaces = { sumi: "Work", washi: "Home" } as const;
-      for (const theme of themes()) {
-        const space = spaces[theme];
-        await fresh.machine("ui.theme", theme);
-        await fresh.forgetSpaces();
-        const context = await browser.newContext({
-          bypassCSP: true,
-          viewport: { width: 1440, height: 900 },
-          reducedMotion: "reduce",
-        });
-        try {
-          const page = await context.newPage();
-          await firstStart(page, fresh);
-          await nameField(page).fill(space);
-          await expect(page.getByText(/-1, .*-2 and on/u)).toBeVisible();
-          await shoot(page, `start-${theme}`, "main");
-          await page.getByRole("button", { name: "Choose another prefix or folder" }).click();
-          await shoot(page, `start-more-${theme}`, "main");
-          await page.getByRole("button", { name: "Open a space folder instead" }).click();
-          await shoot(page, `start-open-${theme}`, "main");
-          await page.getByRole("button", { name: "Make a new space instead" }).click();
-          await nameField(page).fill(space);
-          await page.getByRole("button", { name: "Make the space" }).click();
-          await expect(appsHeading(page)).toBeVisible({ timeout: SLOW_MS });
-          // The details name the fake agents' own paths in this run's scratch folder: not shot.
-          await shoot(page, `start-apps-${theme}`, "main");
-          await page.getByRole("button", { name: "Skip for now" }).click();
-          await showsSpace(page, space);
-          await page.goto(`${fresh.origin}/s/${spaceOf(page)}/settings`);
-          await expect(appsHeading(page)).toBeVisible();
-          await flip(page, toolsFor("Codex"), true);
-          await shoot(page, `settings-apps-${theme}`, "main");
-          await spaceSwitcher(page, space).click();
-          await page.getByRole("button", { name: "New space" }).click();
-          await expect(page.getByRole("dialog", { name: "Make a space" })).toBeVisible();
-          await shoot(page, `new-space-${theme}`, '[role="dialog"]');
-        } finally {
-          await context.close();
-        }
+    const spaces = { sumi: "Work", washi: "Home" } as const;
+    await eachTheme(fresh, async (theme) => {
+      const space = spaces[theme];
+      await fresh.forgetSpaces();
+      const context = await browser.newContext({
+        bypassCSP: true,
+        viewport: { width: 1440, height: 900 },
+        reducedMotion: "reduce",
+      });
+      try {
+        const page = await context.newPage();
+        await firstStart(page, fresh);
+        await nameField(page).fill(space);
+        await expect(page.getByText(/-1, .*-2 and on/u)).toBeVisible();
+        await shoot(page, `start-${theme}`, "main");
+        await page.getByRole("button", { name: "Choose another prefix or folder" }).click();
+        await shoot(page, `start-more-${theme}`, "main");
+        await page.getByRole("button", { name: "Open a space folder instead" }).click();
+        await shoot(page, `start-open-${theme}`, "main");
+        await page.getByRole("button", { name: "Make a new space instead" }).click();
+        await nameField(page).fill(space);
+        await page.getByRole("button", { name: "Make the space" }).click();
+        await expect(appsHeading(page)).toBeVisible({ timeout: SLOW_MS });
+        // The details name the fake agents' own paths in this run's scratch folder: not shot.
+        await shoot(page, `start-apps-${theme}`, "main");
+        await page.getByRole("button", { name: "Skip for now" }).click();
+        await showsSpace(page, space);
+        await page.goto(`${fresh.origin}/s/${spaceOf(page)}/settings`);
+        await expect(appsHeading(page)).toBeVisible();
+        await flip(page, toolsFor("Codex"), true);
+        await shoot(page, `settings-apps-${theme}`, "main");
+        await spaceSwitcher(page, space).click();
+        await page.getByRole("button", { name: "New space" }).click();
+        await expect(page.getByRole("dialog", { name: "Make a space" })).toBeVisible();
+        await shoot(page, `new-space-${theme}`, '[role="dialog"]');
+      } finally {
+        await context.close();
       }
-    } finally {
-      await fresh.machine("ui.theme", null);
-    }
+    });
   });
 });
 

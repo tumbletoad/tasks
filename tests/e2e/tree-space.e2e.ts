@@ -7,7 +7,7 @@
 // levels. Then the screens at 1,440 and 390 px. Made-up text only.
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { axeFound, drawnNow, hold, picture, signIn, themes } from "./page.ts";
+import { axeFound, drawnNow, eachTheme, hold, picture, signIn } from "./page.ts";
 import type { TreeProject, TreeSpace } from "./tree.ts";
 import { SLOW_MS, type SpaceInfo, type World } from "./world.ts";
 
@@ -251,8 +251,7 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
   }) => {
     test.setTimeout(300_000);
     const tree = treeOf(world);
-    for (const theme of themes()) {
-      await world.machine("ui.theme", theme);
+    await eachTheme(world, async (theme) => {
       for (const width of [1440, 390]) {
         const context = await browser.newContext({
           bypassCSP: true,
@@ -288,7 +287,6 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
           await context.close();
         }
       }
-    }
-    await world.machine("ui.theme", null);
+    });
   });
 });

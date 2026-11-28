@@ -184,6 +184,8 @@ export interface EditDeps {
   readonly newRequest: () => string;
   /** False once the tab's session stopped: an unanswered request is not asked about any more. */
   readonly alive?: () => boolean;
+  /** Runs `then` once the tab is offline or stopped, at once when it is; returns its stop. */
+  readonly gone?: (then: () => void) => () => void;
   readonly timers?: Timers;
   readonly keeper?: UnsavedKeeper;
   readonly actions?: ActionKeeper;
@@ -1246,6 +1248,7 @@ export class Edits {
    * `base`, what a dialog showed when it opened, or else the screen's now, moved past the tab's own
    * commits since. When the answer was lost and its receipt decided it, the caller gets only the
    * receipt's word (`WriteReceipt`). An `overlay` shows its effect at once, until the feed does.
+   * It rejects with `Unanswered` only once the tab is offline: until then it waits for a decision.
    */
   write<T extends { as_of?: string; result?: unknown }>(
     send: (request: string, base: string | undefined) => Promise<T>,
@@ -1281,7 +1284,7 @@ export class Edits {
           },
         );
         made(one);
-        return await one.answer;
+        return await this.#awaited(one);
       } catch (error) {
         made(undefined);
         throw error;
@@ -1308,6 +1311,30 @@ export class Edits {
       }
       return value;
     });
+  }
+
+  /**
+   * The call's decision, also one that comes after the page stopped waiting for it (`Unanswered`):
+   * a dialog then stays on its way, as a slow answer is not a failed one. It fails for want of an
+   * answer only once the tab is offline or stopped.
+   */
+  async #awaited<T>(one: Call<T>): Promise<T> {
+    try {
+      return await one.answer;
+    } catch (error) {
+      if (!(error instanceof Unanswered)) throw error;
+    }
+    let stop: (() => void) | undefined;
+    const gone = new Promise<undefined>((resolve) => {
+      stop = this.#deps.gone?.(() => {
+        resolve(undefined);
+      });
+    });
+    const decision = await Promise.race([one.decided, gone]);
+    stop?.();
+    if (decision === undefined) throw new Unanswered();
+    if (decision.ok) return decision.value;
+    throw decision.error;
   }
 
   // -------------------------------------------------------------------------------------------

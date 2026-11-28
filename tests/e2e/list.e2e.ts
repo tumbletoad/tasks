@@ -15,7 +15,7 @@ import { levelTip } from "./bulk.ts";
 import { day } from "./days.ts";
 import { FAKE_INSTANCE } from "./fake-terminal.ts";
 import { BULK_TASKS, test } from "./fixture.ts";
-import { picture, showsSpace, signIn, themes, violations, watchViolations } from "./page.ts";
+import { eachTheme, picture, showsSpace, signIn, violations, watchViolations } from "./page.ts";
 import { SLOW_MS } from "./world.ts";
 
 /**
@@ -292,8 +292,7 @@ test.describe("[A7.3.12.m5-03.e2e.rows] The rows as a person sees them", () => {
       await expect(page.locator(`[data-list] span[data-kind="${kind}"]`).first()).toBeAttached();
     }
 
-    for (const theme of themes()) {
-      await bulk.machine("ui.theme", theme);
+    await eachTheme(bulk, async (theme) => {
       for (const width of [1440, 390]) {
         await page.setViewportSize({ width, height: 900 });
         await page.reload();
@@ -339,9 +338,7 @@ test.describe("[A7.3.12.m5-03.e2e.rows] The rows as a person sees them", () => {
           await page.goto(inbox);
         }
       }
-    }
-    // The tests of a file share its service: the theme goes back to its default.
-    await bulk.machine("ui.theme", null);
+    });
   });
 });
 
@@ -378,8 +375,7 @@ test.describe("[A5.3.6.e2e.row-due-effort] A row's due date fits its column at e
     await signIn(page, world, `/s/${world.mira.id}/open`);
     await showsSpace(page, world.mira.name);
 
-    for (const theme of themes()) {
-      await world.machine("ui.theme", theme);
+    await eachTheme(world, async (theme) => {
       for (const width of [1440, 1280, 390]) {
         await page.setViewportSize({ width, height: 900 });
         await page.reload();
@@ -417,9 +413,7 @@ test.describe("[A5.3.6.e2e.row-due-effort] A row's due date fits its column at e
         await rowOf(shown[0] ?? "").scrollIntoViewIfNeeded();
         await picture(page, `row-due-effort-${theme}-${String(width)}.png`);
       }
-    }
+    });
     expect(await violations(page)).toEqual([]);
-    // The tests of a file share its service: the theme goes back to its default.
-    await world.machine("ui.theme", null);
   });
 });

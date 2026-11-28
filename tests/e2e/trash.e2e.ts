@@ -11,12 +11,12 @@ import { PRODUCT_ID } from "../../packages/brand/src/index.ts";
 import { test } from "./fixture.ts";
 import {
   axeFound,
+  eachTheme,
   openTask,
   picture,
   pictures,
   showsSpace,
   signIn,
-  themes,
   violations,
   watchViolations,
 } from "./page.ts";
@@ -457,7 +457,7 @@ test.describe("[A5.trash.e2e.screens] The Trash in both themes", () => {
     ];
     await removeTasks(world, tasks.slice(0, 2));
     await removeTasks(world, tasks.slice(2));
-    for (const theme of themes()) {
+    await eachTheme(world, async (theme) => {
       const context = await browser.newContext({
         bypassCSP: true,
         viewport: { width: 1440, height: 1000 },
@@ -465,7 +465,6 @@ test.describe("[A5.trash.e2e.screens] The Trash in both themes", () => {
       });
       try {
         const shot = await context.newPage();
-        await world.machine("ui.theme", theme);
         await signIn(shot, world, `/s/${space}/trash`);
         await showsSpace(shot, world.mira.name);
         // The file's other tests leave tasks of their own in the Trash: these three are counted.
@@ -483,10 +482,8 @@ test.describe("[A5.trash.e2e.screens] The Trash in both themes", () => {
         if (pictures()) expect(await axeFound(shot, ["main"]), `axe in ${theme}`).toEqual([]);
       } finally {
         await context.close();
-        // The theme is the machine's, shared by the file's other tests: back to the default.
-        await world.machine("ui.theme", null);
       }
-    }
+    });
   });
 });
 
@@ -679,49 +676,43 @@ test.describe("[A5.trash.e2e.agents] What an agent moved to the Trash", () => {
     await world.op(space, "task.delete", { restore: true, change: tidy }, "agent");
     await expect(trashMark(page)).toHaveCount(0, { timeout: SLOW_MS });
 
-    try {
-      for (const theme of themes()) {
-        await world.machine("ui.theme", theme);
-        await agentRemoves([
-          await addTask(world, { title: `Agent duplicate (${tag}, ${theme})`, area: "home" }),
-          await addTask(world, { title: `Agent duplicate again (${tag}, ${theme})`, area: "home" }),
-        ]);
+    await eachTheme(world, async (theme) => {
+      await agentRemoves([
+        await addTask(world, { title: `Agent duplicate (${tag}, ${theme})`, area: "home" }),
+        await addTask(world, { title: `Agent duplicate again (${tag}, ${theme})`, area: "home" }),
+      ]);
 
-        await page.goto(`${world.origin}/s/${space}/open`);
-        await showsSpace(page, world.mira.name);
-        await expect(trashMark(page)).toHaveText("2", { timeout: SLOW_MS });
-        await expect(page.locator('nav [data-view="trash"]')).toHaveAttribute(
-          "aria-label",
-          "Trash, 2 tasks moved here by agents since you last looked",
-        );
-        await picture(page, `trash-mark-${theme}-1440.png`);
-        await page.setViewportSize({ width: 390, height: 844 });
-        await page.getByRole("button", { name: "Menu" }).click();
-        await expect(page.locator('[data-view="trash"] [data-mark]').last()).toHaveText("2");
-        await picture(page, `trash-mark-${theme}-390.png`);
-        await page.keyboard.press("Escape");
-        await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto(`${world.origin}/s/${space}/open`);
+      await showsSpace(page, world.mira.name);
+      await expect(trashMark(page)).toHaveText("2", { timeout: SLOW_MS });
+      await expect(page.locator('nav [data-view="trash"]')).toHaveAttribute(
+        "aria-label",
+        "Trash, 2 tasks moved here by agents since you last looked",
+      );
+      await picture(page, `trash-mark-${theme}-1440.png`);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.getByRole("button", { name: "Menu" }).click();
+      await expect(page.locator('[data-view="trash"] [data-mark]').last()).toHaveText("2");
+      await picture(page, `trash-mark-${theme}-390.png`);
+      await page.keyboard.press("Escape");
+      await page.setViewportSize({ width: 1440, height: 900 });
 
-        await page.locator('nav [data-view="trash"]').click();
-        const change = page
-          .locator('main [role="group"]')
-          .filter({ hasText: "2 tasks here from Agent's change" });
-        await expect(change).toBeVisible({ timeout: SLOW_MS });
-        await expect(trashMark(page)).toHaveCount(0);
-        await both(page, `trash-agent-${theme}`);
-        await page.locator('nav [data-view="open"]').click();
-        await expect(trashMark(page)).toHaveCount(0);
-        await page.locator('nav [data-view="trash"]').click();
-        await change.getByRole("button", { name: "Restore these" }).click();
-        await expect(toast(page)).toHaveText("2 tasks are back", { timeout: SLOW_MS });
-        const open = page.locator('nav [data-view="open"]');
-        await open.click();
-        await expect(open).toHaveAttribute("aria-current", "page");
-      }
-    } finally {
-      // The theme is the machine's, shared by the file's other tests: back to the default.
-      await world.machine("ui.theme", null);
-    }
+      await page.locator('nav [data-view="trash"]').click();
+      const change = page
+        .locator('main [role="group"]')
+        .filter({ hasText: "2 tasks here from Agent's change" });
+      await expect(change).toBeVisible({ timeout: SLOW_MS });
+      await expect(trashMark(page)).toHaveCount(0);
+      await both(page, `trash-agent-${theme}`);
+      await page.locator('nav [data-view="open"]').click();
+      await expect(trashMark(page)).toHaveCount(0);
+      await page.locator('nav [data-view="trash"]').click();
+      await change.getByRole("button", { name: "Restore these" }).click();
+      await expect(toast(page)).toHaveText("2 tasks are back", { timeout: SLOW_MS });
+      const open = page.locator('nav [data-view="open"]');
+      await open.click();
+      await expect(open).toHaveAttribute("aria-current", "page");
+    });
 
     // A removal that arrives while another tab shows the Trash is seen: this tab does not count
     // it, also after a reload. One made once no tab shows it is the only one counted.

@@ -7,7 +7,7 @@
 // time. Fixture data only.
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { axeFound, picture, pictures, showsSpace, signIn, themes } from "./page.ts";
+import { axeFound, eachTheme, picture, pictures, showsSpace, signIn } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
 /** Text of the recorded conversations that must stay on the page and in the service. */
@@ -58,11 +58,10 @@ async function widths(page: Page, name: string, theme: string): Promise<void> {
 
 /** The state in every theme of this browser, at both widths. */
 async function shots(page: Page, world: World, name: string): Promise<void> {
-  for (const theme of themes()) {
-    await world.machine("ui.theme", theme);
+  await eachTheme(world, async (theme) => {
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme, { timeout: SLOW_MS });
     await widths(page, name, theme);
-  }
+  });
 }
 
 /** Both of the monitor's parts show a picture that is not current, with its age. */
@@ -255,7 +254,6 @@ test.describe("[A5.agents.e2e.screens] every state of the monitor on the Agents 
       }
     } finally {
       world.monitor("");
-      await world.machine("ui.theme", null);
       await context.close();
     }
   });
