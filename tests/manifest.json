@@ -6075,6 +6075,13 @@
       "profiles": ["v1"]
     },
     {
+      "id": "A5.3.11.web.write-late",
+      "title": "A write outside a task's fields (a new project, a folder, an unarchive) that got no answer in the page's own wait stays on its way: an answer that comes later is its outcome and toast, and it fails for want of an answer only once the tab is offline",
+      "owner": "M5",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "A5.3.12.web.undo-late",
       "title": "Undo and Redo with answers late or missing: a field edit made while an undo or redo is on its way is sent after it and saved; Ctrl+Shift+Z pressed before an undo's answer redoes that undo's step; the feed naming the tab's own step before its answer leaves the step and its Undo; an undo that got no decision keeps its step for Ctrl+Z to try again; a late answer offers no Undo after a priority chosen since, and no Redo after a check-off made since",
       "source": "A5 3.12, A5 3.11",
@@ -6726,6 +6733,13 @@
     {
       "id": "A7.3.12.m5-14.e2e.add-project",
       "title": "In Chromium, and by keyboard alone in Firefox too: New project from a folder shows its name and repository and opens the project with its folder, Undo and Redo and Ctrl+Z take it out and back, the same works by keyboard alone, a folder that is a project's already, with that project's name and area, opens that project, and a project can be added without a folder",
+      "owner": "M5",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "A7.3.12.e2e.add-project-slow",
+      "title": "In Chromium and Firefox: New project whose answer is held past the page's own wait shows no failure, keeps what was typed while it waits, and the project is added once when the answer comes",
       "owner": "M5",
       "kind": "ci",
       "profiles": ["v1"]

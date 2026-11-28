@@ -7,11 +7,11 @@ import { FAKE_INSTANCE } from "./fake-terminal.ts";
 import { test } from "./fixture.ts";
 import {
   axeFound,
+  eachTheme,
   picture,
   pictures,
   showsSpace,
   signIn,
-  themes,
   violations,
   watchViolations,
 } from "./page.ts";
@@ -118,7 +118,7 @@ test.describe("[A5.note.retract.e2e.screens] A note taken back, in both themes",
       const status = (await world.op(space, "space.status", {})) as { as_of: string };
       await world.op(space, "note.remove", { task: ref, remove: note, base: status.as_of });
     }
-    for (const theme of themes()) {
+    await eachTheme(world, async (theme) => {
       const context = await browser.newContext({
         bypassCSP: true,
         viewport: { width: 1440, height: 1000 },
@@ -126,7 +126,6 @@ test.describe("[A5.note.retract.e2e.screens] A note taken back, in both themes",
       });
       try {
         const shot = await context.newPage();
-        await world.machine("ui.theme", theme);
         await signIn(shot, world, `/s/${space}/task/${ref}`);
         await showsSpace(shot, world.mira.name);
         const body = shot.locator(`li[data-task="${ref}"]`).locator('[data-part="expanded"]');
@@ -150,9 +149,7 @@ test.describe("[A5.note.retract.e2e.screens] A note taken back, in both themes",
         if (pictures()) expect(await axeFound(shot, ["main"]), `axe in ${theme}`).toEqual([]);
       } finally {
         await context.close();
-        // The theme is the machine's, shared by the file's other tests: back to the default.
-        await world.machine("ui.theme", null);
       }
-    }
+    });
   });
 });

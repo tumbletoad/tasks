@@ -8,7 +8,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { EFFORT_LEVELS } from "../../packages/contracts/src/preferences.ts";
 import type { Scales } from "./bulk.ts";
 import { test } from "./fixture.ts";
-import { axeFound, picture, showsSpace, signIn, themes } from "./page.ts";
+import { axeFound, eachTheme, picture, showsSpace, signIn } from "./page.ts";
 import { SLOW_MS, startWorld, type SpaceInfo, type World } from "./world.ts";
 
 const STATUSES = ["open", "waiting", "review", "backlog"];
@@ -49,12 +49,10 @@ async function held(world: World, space: SpaceInfo): Promise<Record<string, numb
 
 /** The section in each theme this browser takes pictures in, as `name`. */
 async function shots(page: Page, world: World, name: string, target?: Locator): Promise<void> {
-  for (const theme of themes()) {
-    await world.machine("ui.theme", theme);
+  await eachTheme(world, async (theme) => {
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
     await picture(target ?? section(page), `${name}-${theme}.png`);
-  }
-  await world.machine("ui.theme", null);
+  });
 }
 
 /** Settings of `space` at `width`: opened wide, where the page names its space, then narrowed. */

@@ -8,7 +8,7 @@
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
 import { day } from "./days.ts";
-import { axeFound, picture, signIn, themes } from "./page.ts";
+import { axeFound, eachTheme, picture, signIn } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
 const DAY_MS = 86_400_000;
@@ -289,8 +289,7 @@ test.describe("[A5.routines.e2e] a routine a person does, through three weeks on
       await expect(handles).toHaveCount(0, { timeout: SLOW_MS });
       await page.close();
     }
-    for (const theme of themes()) {
-      await world.machine("ui.theme", theme);
+    await eachTheme(world, async (theme) => {
       for (const width of [1440, 390]) {
         const context = await browser.newContext({
           bypassCSP: true,
@@ -351,7 +350,6 @@ test.describe("[A5.routines.e2e] a routine a person does, through three weeks on
           await context.close();
         }
       }
-    }
-    await world.machine("ui.theme", null);
+    });
   });
 });
