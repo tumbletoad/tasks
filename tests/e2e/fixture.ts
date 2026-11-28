@@ -99,6 +99,7 @@ export const test = base.extend<
     t3: T3World;
     tree: World;
     routines: World;
+    agentRoutines: World;
   },
   { worlds: FileWorlds }
 >({
@@ -148,6 +149,8 @@ export const test = base.extend<
   tree: fileWorld("tree", { tree: true }),
   // The tree space again, with the clock its routines are walked through the weeks by.
   routines: fileWorld("routines", { tree: true, clock: true }),
+  // The same, with the fake Codex: a routine an agent does runs in it.
+  agentRoutines: fileWorld("agent-routines", { tree: true, clock: true, runs: true }),
   // A T3 Code instance whose T3 is a fake server in this worker. Its T3 runs and is not paired.
   t3: [
     async ({ ofFile }, use) => {
