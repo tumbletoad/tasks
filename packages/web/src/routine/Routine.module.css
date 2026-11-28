@@ -113,6 +113,10 @@
   overflow-wrap: anywhere;
 }
 
+.quiet {
+  color: var(--k-muted);
+}
+
 .where {
   display: flex;
   align-items: center;

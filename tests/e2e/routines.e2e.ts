@@ -213,7 +213,7 @@ test.describe("[A5.routines.e2e] a routine a person does, through three weeks on
     let opened = await card(page, REVIEW);
     await expect(opened.getByLabel("Title", { exact: true })).toHaveValue(REVIEW);
     await expect(opened.getByLabel("Schedule", { exact: true })).toHaveValue("Every day");
-    await opened.locator('[data-part="add-summary"]').click();
+    await opened.locator('[data-part="routine-brief"] [data-part="pen"]').click();
     await page.keyboard.type("An hour, with coffee");
     await page.keyboard.press("Enter");
     await expect(opened.locator('[data-part="routine-brief"]')).toHaveText("An hour, with coffee", {
@@ -247,13 +247,15 @@ test.describe("[A5.routines.e2e] a routine a person does, through three weeks on
     await expect(section(page, "coming")).toContainText(REVIEW, { timeout: SLOW_MS });
     await expect(opened.locator('[data-part="routine-entry"]')).toHaveCount(1);
 
-    // Moved to the Trash, it leaves the page; Undo brings it back paused, with all it held.
+    // Moved to the Trash by a slip, it leaves the page; Undo brings it back as it was, with all it
+    // held, not paused.
     await opened.locator('[data-part="move-to-trash"]').click();
     await expect(item(page, REVIEW)).toHaveCount(0, { timeout: SLOW_MS });
     await expect(toast(page)).toHaveText(`Moved ${REVIEW} to the Trash`);
     await picture(page, "routines-trashed-sumi-1440.png");
     await toastAction(page).click();
-    await expect(section(page, "paused")).toContainText(REVIEW, { timeout: SLOW_MS });
+    await expect(section(page, "coming")).toContainText(REVIEW, { timeout: SLOW_MS });
+    await expect(section(page, "paused")).toHaveCount(0);
     await page.reload();
     opened = await card(page, REVIEW);
     await expect(opened.locator('[data-part="context"] li')).toHaveText(STEPS, {
@@ -262,8 +264,6 @@ test.describe("[A5.routines.e2e] a routine a person does, through three weeks on
     await expect(opened.locator('[data-entry="note"]')).toContainText(
       "The filters are under Saved now",
     );
-    await opened.locator('[data-part="routine-pause"]').click();
-    await expect(section(page, "coming")).toContainText(REVIEW, { timeout: SLOW_MS });
     expect(await sideways(page)).toBe(0);
   });
 

@@ -40,6 +40,7 @@ const styles = classes(css, [
   "label",
   "field",
   "brief",
+  "quiet",
   "preview",
   "late",
   "part",
@@ -431,7 +432,7 @@ function Brief({
       view={(text, pen) =>
         text === "" && pen === null ? null : (
           <div className={styles.brief} data-part="routine-brief">
-            <span className={text === "" ? styles.preview : undefined} dir="auto">
+            <span className={text === "" ? styles.quiet : undefined} dir="auto">
               {text === "" ? t("routine.briefNone") : text}
             </span>
             {pen}
