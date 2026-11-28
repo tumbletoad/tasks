@@ -2345,8 +2345,20 @@ async function routineOf(call: Call, key: unknown): Promise<Row> {
 
 /** The fields each action of routine.manage takes besides the routine. */
 const ROUTINE_FIELDS: Readonly<Record<string, readonly string[]>> = {
-  make: ["from_task", "title", "summary", "context", "under", "priority", "rule", "start", "tz"],
-  change: ["title", "summary", "context", "priority", "rule", "start", "tz"],
+  make: [
+    "from_task",
+    "title",
+    "summary",
+    "context",
+    "under",
+    "priority",
+    "rule",
+    "start",
+    "tz",
+    "agent",
+    "words",
+  ],
+  change: ["title", "summary", "context", "priority", "rule", "start", "tz", "agent", "words"],
 };
 
 /** The command routine.manage's call sends, with the routine it is for. */
@@ -2370,6 +2382,10 @@ async function routineCommand(call: Call): Promise<{ id: string; sent: TreeComma
     ...given("context", "description"),
     ...given("priority"),
   };
+  // An empty agent is the person: their routine takes no words for an agent.
+  const agent =
+    input["agent"] === "" ? { instance: null, instruction: null } : given("agent", "instance");
+  const who = { ...agent, ...given("words", "instruction") };
   if (action === "make") {
     if (rule === undefined) throw invalid("rule", "make takes a schedule");
     const made = { ...schedule, tz: typeof input["tz"] === "string" ? input["tz"] : zoneOf(call) };
@@ -2379,19 +2395,22 @@ async function routineCommand(call: Call): Promise<{ id: string; sent: TreeComma
       if (named[0] !== undefined) throw invalid(named[0], "A task becomes a routine as it is");
       const id = await readTaskId(readerOf(call.space), from);
       if (id === undefined) throw invalid("from_task", "The space has no such task");
-      return { id, sent: { command: "routine.set", input: { task: id, ...made } } };
+      return { id, sent: { command: "routine.set", input: { task: id, ...who, ...made } } };
     }
     if (input["title"] === undefined) throw invalid("title", "make takes a title");
     const id = newId("t");
     return {
       id,
-      sent: { command: "routine.set", input: { id, ...words, ...given("under"), ...made } },
+      sent: {
+        command: "routine.set",
+        input: { id, ...words, ...who, ...given("under"), ...made },
+      },
     };
   }
   const id = String((await routineOf(call, input["routine"]))["id"]);
   const sent =
     action === "change"
-      ? { command: "routine.set", input: { routine: id, ...words, ...schedule } }
+      ? { command: "routine.set", input: { routine: id, ...words, ...who, ...schedule } }
       : action === "extra"
         ? { command: "routine.done", input: { routine: id, extra: true } }
         : { command: `routine.${action}`, input: { routine: id } };
@@ -2488,6 +2507,88 @@ async function updateRepeat(call: Call): Promise<Record<string, unknown>> {
     input: { task: id, rule: repeatRule(call, words, "repeat", zoneOf(call)), tz: zoneOf(call) },
   };
   return answerOf(call, await submit(call, sent, { answer: { routine: id } }));
+}
+
+const ROUTINE_RUN = {
+  /** A run of the routine, by its ID. */
+  own: "SELECT id FROM main.runs WHERE id = $run AND task_id = $id",
+  /** The run of the routine whose conversation the launch `$launch` continues. */
+  continued:
+    "SELECT u.id FROM main.launches l JOIN main.runs u ON u.task_id = $id " +
+    "AND json_extract(u.detail, '$.evidence.native_id') = json_extract(l.detail, '$.evidence.resumes') " +
+    "WHERE l.id = $launch ORDER BY u.queued_at DESC, u.id DESC LIMIT 1",
+} as const;
+
+/**
+ * complete_task on a routine marks a time, never the routine: the person's marks its open time; an
+ * agent's marks the time of the run of that routine it acts for, its own or the one its Continue goes
+ * on with, and nothing else. A routine you do is checked off by the person alone.
+ */
+async function finishTime(call: Call, row: Row): Promise<Record<string, unknown>> {
+  const { input } = call;
+  const other = ["status", "finished", "learnings", "library", "follow_ups"].find(
+    (k) => input[k] !== undefined && !(k === "status" && input[k] === "done"),
+  );
+  if (other !== undefined) {
+    throw invalid(other, "A routine's time takes only an outcome", "Add tasks with add_tasks.");
+  }
+  const id = String(row["id"]);
+  let run: string | undefined;
+  if (call.principal.actorKind !== "human") {
+    if (typeof row["instance"] !== "string") {
+      throw new AppError({
+        code: "forbidden",
+        message: "Checking off a routine the person does is theirs.",
+        hint: "Tell the person what you did: they check it off in the app.",
+        data: { rule: "user_only" },
+      });
+    }
+    const { run: own, launch } = call.principal;
+    const found =
+      own !== undefined
+        ? await readerOf(call.space).get(ROUTINE_RUN.own, { run: own, id })
+        : launch !== undefined
+          ? await readerOf(call.space).get(ROUTINE_RUN.continued, { launch, id })
+          : undefined;
+    if (found === undefined) {
+      throw new AppError({
+        code: "forbidden",
+        message: "A time of this routine is marked only by its own run, or a Continue of one.",
+        hint: "Tell the person what you did: they check it off in the app.",
+        data: { rule: "routine_run" },
+      });
+    }
+    run = String(found["id"]);
+  }
+  const outcome = typeof input["outcome"] === "string" ? input["outcome"] : undefined;
+  const sent = {
+    command: "routine.done",
+    input: {
+      routine: id,
+      ...(run === undefined ? {} : { run }),
+      ...(outcome === undefined ? {} : { note: outcome }),
+    },
+  };
+  return answerOf(call, await submit(call, sent, { answer: { routine: id } }));
+}
+
+/** complete_task's answer for a routine's time: the routine stays active. */
+async function timeDone(view: View, stored: WriteResult): Promise<Record<string, unknown>> {
+  const { reader, row, prefix } = await routineNow(view, stored);
+  const said = await routineView(reader, row, prefix);
+  const marked = stored.status === "applied";
+  return {
+    result: marked ? "completed" : "no_change",
+    task: said["ref"],
+    lifecycle: "active",
+    learnings: 0,
+    follow_ups: [],
+    ...(marked
+      ? {}
+      : { warnings: ["This run's time was done or skipped already: nothing was marked."] }),
+    as_of: stored.as_of,
+    ...replayed(stored),
+  };
 }
 
 /** The routine a write's record names, as it is now. */
@@ -2772,6 +2873,7 @@ const editAnswer: Answer = (_view, stored) => {
 };
 
 const finishAnswer: Answer = async (view, stored) => {
+  if (isRoutineRecord(stored)) return timeDone(view, stored);
   const result = ownResults(stored);
   const drafts = draftsOf(result, "follow_ups");
   // The task's own operations come first: its finish, and its wrap-up when the call gave one.
@@ -3932,6 +4034,10 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
   "task.finish": async (call) => {
     const { input } = call;
     const task = await taskOf(call);
+    if (isTree(call.space)) {
+      const routine = await readRoutine(readerOf(call.space), task);
+      if (routine !== undefined) return finishTime(call, routine.row);
+    }
     const learnings = Array.isArray(input["learnings"]) ? (input["learnings"] as string[]) : [];
     const dropped = input["status"] === "dropped";
     const unnamed = await checkLibrary(call, learnings);

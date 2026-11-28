@@ -13,7 +13,7 @@ const ENTRIES = 10;
 const COLUMNS =
   "n.id, n.title, n.brief, n.description, n.parent_id, n.position, n.deleted_at, t.ref, " +
   "t.lifecycle, t.completed_at, t.priority, max(n.version, t.version, r.version) AS version, r.rule, r.start, " +
-  "r.tz, r.due_date, r.due_at, r.paused, r.instance, (SELECT count(*) FROM occurrences o " +
+  "r.tz, r.due_date, r.due_at, r.paused, r.instance, r.instruction, (SELECT count(*) FROM occurrences o " +
   "WHERE o.routine_id = n.id AND o.deleted_at IS NULL) AS entries";
 const FROM =
   "FROM nodes n JOIN main.tasks t ON t.id = n.id JOIN routines r ON r.id = n.id " +
@@ -24,6 +24,12 @@ const LAST =
   "(SELECT json_object('state', o.state, 'due_date', o.due_date, 'due_at', o.due_at, 'at', o.at) " +
   "FROM occurrences o WHERE o.routine_id = n.id AND o.deleted_at IS NULL " +
   "ORDER BY o.at DESC, o.id DESC LIMIT 1) AS last";
+
+/** The latest run for routine `n`'s open time, as JSON: what its line says of it, and Today. */
+const RUN =
+  "(SELECT json_object('state', u.state, 'reason', u.reason, 'ended_at', u.ended_at) " +
+  "FROM main.runs u WHERE u.task_id = n.id AND json_extract(u.spec, '$.due_at') = r.due_at " +
+  "ORDER BY u.attempt DESC LIMIT 1) AS run";
 
 const SQL = {
   byId: `SELECT ${COLUMNS} ${FROM} AND n.id = $id`,
@@ -41,12 +47,17 @@ const SQL = {
 } as const;
 
 /** Every routine out of the Trash, finished ones too (Completed lists them), as the snapshot sends it. */
-export const LIVE_ROUTINES = `SELECT ${COLUMNS}, ${LAST} ${FROM} AND n.deleted_at IS NULL ORDER BY n.position, n.id`;
+export const LIVE_ROUTINES = `SELECT ${COLUMNS}, ${LAST}, ${RUN} ${FROM} AND n.deleted_at IS NULL ORDER BY n.position, n.id`;
 
-/** The routines a batch's commits changed, also those gone to the Trash or finished. */
+/**
+ * The routines a batch's commits changed, also those gone to the Trash or finished, and those whose
+ * runs moved: a run's own change names no node.
+ */
 export const ROUTINE_ROWS =
-  `SELECT ${COLUMNS}, ${LAST} ${FROM} AND n.id IN (SELECT task_id FROM changes ` +
-  "WHERE seq > $after AND seq <= $upto AND task_id IS NOT NULL)";
+  `SELECT ${COLUMNS}, ${LAST}, ${RUN} ${FROM} AND (n.id IN (SELECT task_id FROM changes ` +
+  "WHERE seq > $after AND seq <= $upto AND task_id IS NOT NULL) OR n.id IN (SELECT u.task_id " +
+  "FROM main.runs u JOIN changes c ON c.entity = 'runs' AND c.entity_id = u.id " +
+  "WHERE c.seq > $after AND c.seq <= $upto))";
 
 const iso = (ms: number): string => new Date(ms).toISOString();
 
@@ -104,12 +115,19 @@ export async function routineView(
     repeat: wordsOf(row["rule"]),
     rule: String(row["rule"]),
     tz: String(row["tz"]),
-    by: "you",
+    by: typeof row["instance"] === "string" ? row["instance"] : "you",
     state: stateOf(row),
     next: time(row["due_date"], row["due_at"]),
     entries: Number(row["entries"]),
     ...(last === undefined ? {} : { last }),
   };
+}
+
+/** Who wrote an entry: the person, or the agent by its label, which a session's already starts with. */
+function byOf(e: Row): string {
+  if (e["by_kind"] === "human") return "user";
+  const label = String(e["by_label"]);
+  return label.startsWith("agent:") ? label : `agent:${label}`;
 }
 
 /** A routine's newest entries, newest first (contracts' RoutineEntry). */
@@ -123,7 +141,7 @@ export async function entriesOf(
     ...(e["due_date"] === null ? {} : { due: time(e["due_date"], e["due_at"]) }),
     state: String(e["state"]),
     at: iso(Number(e["at"])),
-    by: e["by_kind"] === "human" ? "user" : `agent:${String(e["by_label"])}`,
+    by: byOf(e),
     ...(typeof e["why"] === "string" ? { why: e["why"] } : {}),
     ...(typeof e["note"] === "string" ? { note: e["note"] } : {}),
   }));
@@ -141,14 +159,20 @@ export async function routineGet(
   const next = routine["next"] as { date: string; at?: string };
   const state = routine["state"];
   const when = next.at ?? next.date;
+  const by = String(routine["by"]);
+  const agents = by !== "you";
   const say =
     state === "finished"
-      ? `A routine, finished for good: ${String(routine["repeat"])}, by you.`
+      ? `A routine, finished for good: ${String(routine["repeat"])}, by ${by}.`
       : state === "paused"
-        ? `A routine, paused: ${String(routine["repeat"])}, by you.`
-        : `A routine: ${String(routine["repeat"])}, by you. This time is due ${when}. ` +
-          "Checking it off is the person's, in the app; it never finishes the routine. " +
-          'update_task with repeat changes its schedule, and repeat "" pauses it.';
+        ? `A routine, paused: ${String(routine["repeat"])}, by ${by}.`
+        : agents
+          ? `A routine: ${String(routine["repeat"])}, by ${by}. This time is due ${when}. ` +
+            "Call complete_task when its work is done, also when there was nothing to do; it " +
+            "marks this time, never the routine. Only the person changes, pauses or finishes it."
+          : `A routine: ${String(routine["repeat"])}, by you. This time is due ${when}. ` +
+            "Checking it off is the person's, in the app; it never finishes the routine. " +
+            'update_task with repeat changes its schedule, and repeat "" pauses it.';
   const brief = String(row["brief"]);
   const description = String(row["description"]);
   return {
@@ -181,10 +205,10 @@ async function sectionsOf(
   asked: readonly string[],
 ): Promise<Record<string, unknown>> {
   const rows = await reader.all(SQL.thread, { id });
-  const by = (e: Row) => (e["by_kind"] === "human" ? "user" : `agent:${String(e["by_label"])}`);
+
   const note = (e: Row) => ({
     ref: `n${String(e["ordinal"])}`,
-    author: by(e),
+    author: byOf(e),
     for_agents: e["for_agents"] === 1,
     at: iso(Number(e["created_at"])),
     text: String(e["body"]),
@@ -201,7 +225,7 @@ async function sectionsOf(
       .map((e) => ({
         ref: `l${String(e["ordinal"])}`,
         kind: String(e["kind"]),
-        author: by(e),
+        author: byOf(e),
         at: iso(Number(e["created_at"])),
         text: String(e["body"]),
       }));
@@ -243,6 +267,13 @@ export function compactRoutine(
     out["last_state"] = last["state"];
     out["last_at"] = Number(last["at"]);
     if (typeof last["due_date"] === "string") out["last_due"] = last["due_date"];
+  }
+  const run =
+    typeof row["run"] === "string" ? (JSON.parse(row["run"]) as Record<string, unknown>) : {};
+  if (typeof run["state"] === "string") {
+    out["run_state"] = run["state"];
+    if (typeof run["reason"] === "string") out["run_reason"] = run["reason"];
+    if (typeof run["ended_at"] === "number") out["run_ended"] = run["ended_at"];
   }
   return out;
 }

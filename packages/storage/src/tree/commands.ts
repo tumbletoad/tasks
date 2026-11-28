@@ -8,7 +8,8 @@ import { formatTaskRef, parseTaskRef } from "../refs.ts";
 import { positionBetween } from "../write/positions.ts";
 import { freeSlug } from "../write/slugs.ts";
 import { listPreference, type ScaleKey } from "../preferences.ts";
-import { dedupeWindowMs, finishedOf } from "../write/dedupe.ts";
+import type { Id } from "../ids.ts";
+import { Dedupe, type DedupeReads, type Match } from "../write/dedupe.ts";
 import { alreadyThere } from "../write/pages.ts";
 import { Fields, OTHER_SPACE_TASK, sourceFields, WRITE_LIMITS } from "../write/request.ts";
 import type { Command, Tx } from "./tx.ts";
@@ -30,16 +31,21 @@ const NOTE_KINDS = [
 ] as const;
 
 const SQL = {
-  liveSource: "SELECT id FROM sources WHERE source_key = $key AND deleted_at IS NULL",
-  /** The newest live task a source is the origin of. */
-  originTask:
-    "SELECT t.id, t.ref, t.lifecycle, t.fp, t.created_seq, n.title, n.parent_id FROM tasks t " +
-    "JOIN nodes n ON n.id = t.id " +
-    "WHERE t.origin_source_id = $source AND n.deleted_at IS NULL ORDER BY n.created_seq DESC LIMIT 1",
   node: "SELECT * FROM nodes WHERE id = $id",
   sameLog:
     "SELECT 1 FROM notes WHERE owner_id = $owner AND body = $body AND deleted_at IS NULL " +
     "AND kind NOT IN ('note', 'learning')",
+  holders:
+    "SELECT l.id, l.owner_id, l.created_seq, t.ref FROM links l JOIN tasks t ON t.id = l.owner_id " +
+    "JOIN nodes n ON n.id = l.owner_id WHERE l.target_id = $target AND l.origin = 1 " +
+    "AND l.removed_at IS NULL AND l.owner_id <> $owner AND n.deleted_at IS NULL " +
+    "AND t.lifecycle = 'active' ORDER BY t.ref",
+  /** The keyed sources an open task holds. */
+  keyed:
+    "SELECT l.id, l.target_id FROM links l JOIN sources s ON s.id = l.target_id " +
+    "JOIN tasks t ON t.id = l.owner_id WHERE l.owner_id = $task AND l.origin = 1 " +
+    "AND l.removed_at IS NULL AND s.source_key IS NOT NULL AND s.deleted_at IS NULL " +
+    "AND t.lifecycle = 'active' ORDER BY l.position",
   taskByRef: "SELECT id FROM tasks WHERE ref = $ref",
   refOf: "SELECT ref FROM tasks WHERE id = $id",
   /** A project inside another project. */
@@ -226,21 +232,55 @@ function known(tx: Tx, list: ScaleKey, value: unknown, field: string): string {
 }
 
 /**
- * The task a draft with source key `key` captured before, when it still counts, and the live source
- * of that key. An open task counts; a finished one when it finished within the space's window, by
- * today's rule (dedupe.ts `finishedOf`): when this space recorded the finish, never the date the
- * finish names, so an archive and a backdated completion count too. One this request finished is
- * no match: a draft after it is new work.
+ * What dedupe reads of a tree (write/dedupe.ts): a key's holders are the tasks whose link holds
+ * its source, and a source held without its key keeps the key as its reference.
  */
-export function captured(tx: Tx, key: string): { task: Row | undefined; source: string | null } {
-  const source = tx.get(SQL.liveSource, { key })?.["id"];
-  if (typeof source !== "string") return { task: undefined, source: null };
-  const task = tx.get(SQL.originTask, { source });
-  if (task === undefined || task["lifecycle"] === "active") return { task, source };
-  const finished = finishedOf(tx.conn, task);
-  const counts = finished.seq !== tx.seq && finished.at >= tx.at - dedupeWindowMs(tx.conn);
-  return { task: counts ? task : undefined, source };
+const DEDUPE: DedupeReads = {
+  sourceByKey: "SELECT id FROM sources WHERE source_key = $key AND deleted_at IS NULL",
+  keyOf: "SELECT source_key FROM sources WHERE id = $id AND deleted_at IS NULL",
+  holders:
+    "SELECT l.target_id AS source_id, l.owner_id AS task_id FROM links l " +
+    "JOIN tasks t ON t.id = l.owner_id WHERE l.removed_at IS NULL AND l.origin = 1 " +
+    "AND l.target_id IN (SELECT value FROM json_each($sources))",
+  task:
+    "SELECT t.ref, t.lifecycle, n.deleted_at, t.created_seq, t.fp FROM tasks t " +
+    "JOIN nodes n ON n.id = t.id WHERE t.id = $id",
+  keysOf:
+    "SELECT coalesce(s.source_key, s.outside_ref) AS k FROM links l " +
+    "JOIN sources s ON s.id = l.target_id WHERE l.owner_id = $task AND l.removed_at IS NULL " +
+    "AND l.origin = 1 AND s.deleted_at IS NULL AND coalesce(s.source_key, s.outside_ref) IS NOT NULL",
+};
+
+/** The open tasks out of the Trash that hold source `target`, other than `owner`, by reference. */
+export const otherHolders = (tx: Tx, target: string, owner: string): Row[] =>
+  tx.all(SQL.holders, { target, owner });
+
+/** What a draft does when its keys find a task: nothing more, its sources there, or a new task. */
+const ON_EXISTING = ["return", "add_sources", "create_new"] as const;
+
+/**
+ * What a draft's keys find, by today's rules (write/dedupe.ts) on the tree as the request has
+ * left it: the task it is, and the keys an open task holds that a new task takes only as a plain
+ * reference. A task this request finished or wrapped up is no match, also when that changed
+ * nothing: the request says it is done, and a draft after it is new work.
+ */
+export function matchOf(
+  tx: Tx,
+  keys: readonly string[],
+  onExisting: unknown,
+): { match?: Match; held: ReadonlyMap<string, Id<"t">> } {
+  if (keys.length === 0) return { held: new Map() };
+  const dedupe = new Dedupe(tx.conn, [], tx.at, keys, DEDUPE);
+  for (const id of tx.done) dedupe.wrapped(id as Id<"t">);
+  if (onExisting === "create_new") return { held: dedupe.held(keys) };
+  const found = dedupe.decide(keys, onExisting === "add_sources");
+  return { ...(found.match === undefined ? {} : { match: found.match }), held: found.held };
 }
+
+/** The keys of a draft's sources, each once, in their order. */
+export const keysOf = (sources: readonly { readonly key?: unknown }[]): string[] => [
+  ...new Set(sources.flatMap((source) => (typeof source.key === "string" ? [source.key] : []))),
+];
 
 /**
  * The project a task shows as today's project: its parent, when that is a project inside another
@@ -253,17 +293,14 @@ function projectTitle(tx: Tx, parent: string): { project?: string } {
 
 const tasksAdd: Run = (tx, input) => {
   const drafts = input["tasks"] as Input[];
-  const found = drafts.map((draft) => {
-    const source = draft["source"] as Input | undefined;
-    const key = source === undefined ? undefined : str(source, "key");
-    return key === undefined ? undefined : captured(tx, key);
-  });
   return {
     tasks: drafts.map((draft, i) => {
       const at = (field: string) => `tasks.${String(i)}.${field}`;
       const log = str(draft, "log");
-      const source = draft["source"] as Input | undefined;
-      const match = found[i];
+      const sources = (draft["sources"] as Input[] | undefined) ?? [];
+      // Each draft is decided as the ones before it left the space: two drafts of one key are
+      // one task.
+      const { match, held } = matchOf(tx, keysOf(sources), draft["on_existing"]);
       // A draft's status and size are the space's, also when it finds its task, as today's writer
       // stages every draft before it matches one.
       const status = known(tx, "tasks.statuses", draft["status"] ?? "open", at("status"));
@@ -271,21 +308,29 @@ const tasksAdd: Run = (tx, input) => {
         draft["effort"] === undefined
           ? null
           : known(tx, "tasks.effort_scale", draft["effort"], at("effort"));
-      if (match?.task !== undefined) {
-        const id = String(match.task["id"]);
-        // As today: the log follows an active match only, and once.
+      if (match !== undefined) {
+        const id = match.task;
+        const task = tx.get(SQL.task, { id }) as Row;
+        // As today: the log follows one open match only, and once; its sources when it says so.
         const follows =
-          match.task["lifecycle"] === "active" &&
-          tx.get(SQL.sameLog, { owner: id, body: log ?? "" }) === undefined;
+          match.follows && tx.get(SQL.sameLog, { owner: id, body: log ?? "" }) === undefined;
         if (log !== undefined && follows) addNote(tx, id, id, log, "progress");
+        const linked =
+          match.follows && match.linkSources
+            ? sources.map((source) => tx.call("source.add", { on: id, source }) as Input)
+            : [];
         return {
           status: "exists",
           id,
-          ref: refText(tx, match.task["ref"]),
-          title: match.task["title"],
-          lifecycle: match.task["lifecycle"],
-          ...projectTitle(tx, String(match.task["parent_id"])),
+          ref: refText(tx, task["ref"]),
+          title: task["title"],
+          lifecycle: match.lifecycle,
+          ...(match.ambiguous === undefined
+            ? {}
+            : { ambiguous: match.ambiguous.map((other) => refOf(tx, other)) }),
+          ...projectTitle(tx, String(task["parent_id"])),
           log_added: log !== undefined && follows,
+          ...(linked.length === 0 ? {} : { sources: linked }),
         };
       }
       const parent = parentFor(tx, draft["under"], at("under"));
@@ -307,20 +352,11 @@ const tasksAdd: Run = (tx, input) => {
         },
         id,
       );
-      // The source the task is made from: the one that holds the key already, else a new one on the
-      // task. A repeat capture of the key finds the task through it, wherever it moves.
-      // A source whose key the space holds already is linked to the new task, as today's is.
-      let origin = match?.source ?? null;
-      if (source !== undefined) {
-        const made = tx.call("source.add", { on: id, source }) as { source: { id: string } };
-        origin = made.source.id;
-      }
       tx.create(
         "tasks",
         {
           id,
           ref,
-          origin_source_id: origin,
           status,
           effort,
           inbox: draft["inbox"] === true ? 1 : 0,
@@ -333,6 +369,22 @@ const tasksAdd: Run = (tx, input) => {
         id,
       );
       if (log !== undefined) addNote(tx, id, id, log, "progress");
+      // The task holds its sources. A key an open task holds stays there: the new task takes that
+      // source without the key, which stays as its plain reference, so the person sees which item
+      // it is and the same draft sent again finds this task.
+      const added = sources.map((source) => {
+        const key = str(source, "key");
+        const by = key === undefined ? undefined : held.get(key);
+        if (key === undefined || by === undefined) {
+          return tx.call("source.add", { on: id, source }) as Input;
+        }
+        const plain = Object.fromEntries(Object.entries(source).filter(([k]) => k !== "key"));
+        const made = tx.call("source.add", {
+          on: id,
+          source: plain["ref"] === undefined ? { ...plain, ref: key } : plain,
+        }) as Input;
+        return { ...made, held_by: refOf(tx, by) };
+      });
       return {
         status: "created",
         id,
@@ -341,6 +393,7 @@ const tasksAdd: Run = (tx, input) => {
         lifecycle: "active",
         ...projectTitle(tx, String(parent["id"])),
         log_added: log !== undefined,
+        ...(added.length === 0 ? {} : { sources: added }),
       };
     }),
   };
@@ -417,6 +470,7 @@ function finishOne(tx: Tx, id: string, dropped: boolean, at: number, reason: str
 const taskFinish: Run = (tx, input) => {
   const task = liveTask(tx, input["task"]);
   const id = String(task["id"]);
+  tx.done.add(id);
   const dropped = input["status"] === "dropped";
   const outcome = str(input, "outcome");
   const reason = str(input, "reason") ?? null;
@@ -496,6 +550,10 @@ const TRASHED = ["task", "routine"] as const;
 
 const nodesTrash: Run = (tx, input) => {
   const task = liveTask(tx, input["task"], "task", "either", TRASHED);
+  // A routine leaves only by the person's hand: its Trash pauses it, and the Trash lists no routine.
+  if (task["kind"] === "routine" && tx.request.actor.actor_kind !== "human") {
+    problem("USER_ONLY", "Only the person moves a routine to the Trash", "task");
+  }
   // A task in the Trash already is no change: two tabs that both asked get the same answer.
   if (task["deleted_at"] !== null)
     return { task: { id: task["id"], ref: refText(tx, task["ref"]) }, tasks: 0 };
@@ -529,14 +587,29 @@ const nodesRestore: Run = (tx, input) => {
   const fp = JSON.parse(String(task["node_fp"])) as Record<string, number>;
   const seq = fp["deleted"] ?? Number(task["node_seq"]);
   const ids = [id, ...tx.all(SQL.trashedWith, { id, seq }).map((t) => String(t["id"]))];
-  for (const one of ids)
+  // An open task holds its keys again, except one another open task took meanwhile: that link is
+  // left removed, and captures of the item go on to that task.
+  const held: { source: string; by: string }[] = [];
+  for (const one of ids) {
     tx.set("nodes", one, one, { deleted: { deleted_at: null, deleted_by: null } });
+    for (const link of tx.all(SQL.keyed, { task: one })) {
+      const source = String(link["target_id"]);
+      const [by] = otherHolders(tx, source, one);
+      if (by === undefined) continue;
+      tx.set("links", String(link["id"]), one, { removed: tx.at }, false);
+      held.push({ source, by: refText(tx, by["ref"]) });
+    }
+  }
   // The Undo of the Trash brings a routine back as it was (`paused: false`); a Restore leaves it
   // paused, to be resumed from its next time.
   if (task["kind"] === "routine" && input["paused"] === false) {
     tx.set("routines", id, id, { paused: { paused: 0 } });
   }
-  return { task: { id, ref: refText(tx, task["ref"]) }, tasks: ids.length };
+  return {
+    task: { id, ref: refText(tx, task["ref"]) },
+    tasks: ids.length,
+    ...(held.length === 0 ? {} : { held_links: held }),
+  };
 };
 
 /** A page by its reference or ID while what holds it lives, or undefined. */
@@ -581,6 +654,9 @@ function findNote(tx: Tx, input: Input): Row {
         });
   return row ?? problem("NOT_FOUND", "The space has no such note", "note");
 }
+
+/** A task's reference, as text. */
+const refOf = (tx: Tx, id: string): string => refText(tx, tx.get(SQL.refOf, { id })?.["ref"]);
 
 /** The task a note is on, by its reference, when it is on a task. */
 function taskOfNote(tx: Tx, owner: string): { task?: string } {
@@ -782,7 +858,8 @@ function draft(f: Fields): Input {
     focus: (k) => f.dateOrNull(k),
     waiting_on: (k) => f.nullableText(k, { chars: WRITE_LIMITS.line, line: true }),
     log: (k) => f.text(k, { bytes: WRITE_LIMITS.log }),
-    source: (k) => ({ ...sourceFields(f.sub(k)) }),
+    sources: (k) => f.each(k, 10).map((source) => ({ ...sourceFields(source) })),
+    on_existing: (k) => f.oneOf(k, ON_EXISTING),
   });
 }
 

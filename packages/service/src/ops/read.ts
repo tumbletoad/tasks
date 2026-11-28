@@ -1804,6 +1804,9 @@ export async function readLaunchTask(
     throw notFound();
   }
   const task = row as Row | null;
+  if (task === null && reader.backend === "tree") {
+    return routineLaunch(reader, facts, params, machine);
+  }
   if (task === null) throw notFound();
   const removal = removalOf(task);
   if (removal !== undefined && (options.trash !== true || removal.undone)) throw notFound();
@@ -1815,6 +1818,47 @@ export async function readLaunchTask(
     version: Number(task["version"]),
     active: task["lifecycle"] === "active",
     folder: taskFolderOf((own ?? []) as Row[], (project ?? []) as Row[], machine),
+  };
+}
+
+/** A tree's routine as a launch reads it, by the key's ID or reference: today's names hold none. */
+const ROUTINE_LAUNCH = {
+  routine:
+    "SELECT t.id, t.ref, t.lifecycle, n.title, n.parent_id, p.kind AS above, " +
+    "max(n.version, t.version) AS version FROM main.tasks t JOIN main.nodes n ON n.id = t.id " +
+    "JOIN main.nodes p ON p.id = n.parent_id WHERE n.kind = 'routine' AND n.deleted_at IS NULL " +
+    "AND (t.id = $id OR t.ref = $ref)",
+  folders:
+    "SELECT f.*, m.name AS machine_name FROM folders f JOIN machines m ON m.id = f.machine_id " +
+    "WHERE f.owner_id = $owner AND f.deleted_at IS NULL ORDER BY f.created_seq DESC, f.id",
+} as const;
+
+/** A routine's launch read: its own folder, else its project's, as a task's. */
+async function routineLaunch(
+  reader: WorkerConnection,
+  space: SpaceFacts,
+  key: Readonly<Record<string, string | number | null>>,
+  machine: string,
+): Promise<LaunchTaskRead> {
+  const routine = await reader.get(ROUTINE_LAUNCH.routine, {
+    id: key["id"] ?? null,
+    ref: key["ref"] ?? null,
+  });
+  if (routine === undefined) throw notFound();
+  const id = String(routine["id"]);
+  const own = await reader.all(ROUTINE_LAUNCH.folders, { owner: id });
+  const project =
+    routine["above"] === "project"
+      ? await reader.all(ROUTINE_LAUNCH.folders, { owner: String(routine["parent_id"]) })
+      : [];
+  return {
+    space,
+    id,
+    ref: formatTaskRef(space.refPrefix, Number(routine["ref"])),
+    title: String(routine["title"]),
+    version: Number(routine["version"]),
+    active: routine["lifecycle"] === "active",
+    folder: taskFolderOf(own, project, machine),
   };
 }
 

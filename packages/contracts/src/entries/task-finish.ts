@@ -113,6 +113,8 @@ export const taskFinish = defineEntry({
     // A follow-up's new area or project name creates it, in the same commit.
     "area.create",
     "project.create",
+    // A routine's time, on a tree space: complete_task marks it, never the routine.
+    "routine.done",
   ],
   input: TaskFinishInput,
   agent: {

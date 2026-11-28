@@ -13,7 +13,12 @@ describe("[A5.trash.web.names] an agent's change in the Trash is headed by its a
         session: "se_fixture",
         space: "sp_fixture",
         task: "t_fixture",
-        home: { of: "launch", app: "claude-code", home: undefined },
+        home: {
+          of: "launch",
+          launch: "la_00000000000000000000000001",
+          app: "claude-code",
+          home: undefined,
+        },
       },
       "claude-code",
       "mcp",

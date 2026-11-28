@@ -33,6 +33,10 @@ the behaviour it describes, and keep each one to a sentence or two.
   missed leave one time still to do, never a pile. Undo takes back your own check-off or skip until
   anything of the routine changed since. Finishing it for good is its own action, and the Trash and
   archiving its project pause it.
+- An agent's routine runs at its time with the agent and the words you chose, and that time is done
+  only when the agent says it did the work. A time missed while the computer was off or asleep runs
+  once when it is back, and a run that could not start is tried again every 15 minutes until the
+  next time comes. Only you make, change, pause or finish an agent's routine.
 - Projects (at any depth only on a space on the new storage, until the switch) move with everything
   under them. A move into the project itself or one below it is refused, and so is one beside a
   project of the same name, also of the name it had before a rename. A rename and a move are not
@@ -610,6 +614,8 @@ the behaviour it describes, and keep each one to a sentence or two.
   reads.
 - Turning a task into a routine has no Undo: its notes stay with the routine, and finishing the
   routine ends it. A routine counts its days in the time zone it was made in.
+- An agent's routine runs only while TTasks runs on this computer, with an agent set up here: a time
+  missed runs as soon as it is back, also when that is too late to be useful.
 - In a tree space's readable files, an empty folder you made at a name the files later use (your
   own `_done/`) is removed when it is empty again. After a power cut a file being written may be
   left half-written: beside its place, named like `.M-214-fix.md.<hex>.<hex>.tmp`, which you may

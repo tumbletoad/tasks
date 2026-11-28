@@ -74,7 +74,7 @@ export interface CheckedTreeRequest extends Envelope {
  */
 export interface TreeConflict {
   /** The row's table; a plan's names a node's as today's row (plan.ts). */
-  entity: Entity | "areas" | "projects" | "node_texts";
+  entity: Entity | "areas" | "projects" | "node_texts" | "task_sources";
   id: string;
   task?: string;
   ref?: string;
@@ -126,6 +126,11 @@ export class Tx {
   /** Each write in order, a row's creation with no field: what one of today's operations did. */
   readonly #log: { key: string; field: string | null }[] = [];
   readonly conflicts: TreeConflict[] = [];
+  /**
+   * The tasks the request finished or wrapped up, also where that changed nothing: it says they
+   * are done, and a draft after one is new work (commands.ts `matchOf`).
+   */
+  readonly done = new Set<string>();
 
   constructor(
     conn: Connection,
@@ -293,18 +298,23 @@ export class Tx {
    * given as its value). The fields of one call change together: when any of them changed after
    * the base, the call writes none of them, the conflicts are collected, and the request writes
    * nothing. `based` false is for a write that holds whatever else changed, such as an edit of old
-   * words to new words.
+   * words to new words; a version is the row's as the caller read it just now, in place of a base.
    */
   set<E extends Entity>(
     entity: E,
     id: string,
     node: string | null,
     fields: Partial<Record<FieldOf<E>, SqlValue | Record<string, SqlValue>>>,
-    based = true,
+    based: boolean | { readonly version: number } = true,
   ): void {
     const row = this.#touch(entity, id, node);
     // The base first, as today's writer checks it before it applies anything.
-    if (based && this.#newer(row, Object.keys(fields)).length > 0) return;
+    if (typeof based === "object") {
+      if (row.start !== undefined && row.start.version !== based.version) {
+        for (const field of Object.keys(fields)) this.clash(entity, id, node, field);
+        return;
+      }
+    } else if (based && this.#newer(row, Object.keys(fields)).length > 0) return;
     // A request marked active changes active tasks only, decided as it finds them.
     if (row.start !== undefined && isId(row.node, "t")) {
       const life = this.conn.prepare(SQL.lifecycle).get({ id: row.node })?.["lifecycle"];

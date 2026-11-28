@@ -1265,6 +1265,286 @@ const PREFS: Sequence<Step> = [
   { op: "space.status", input: {}, user: true },
 ];
 
+const mail = (key: string) => ({ key, kind: "email", title: "Fixture mail" });
+const sourcesOf = (task: string): Step => ({
+  op: "task.get",
+  input: { task: `{${task}}`, sections: ["sources", "log"] },
+});
+
+/**
+ * Captures by more than one key, what a match takes (`on_existing`), and a task's sources added,
+ * detached and put back: the task each key finds is read after every change.
+ */
+const SOURCES: Sequence<Step> = [
+  // A ticket and the mail about it: either key finds the task again, and so do both.
+  {
+    op: "task.add",
+    input: {
+      tasks: [
+        {
+          title: "Fix the gate",
+          sources: [ticket("fixture:gate-1"), mail("fixture:gate-mail-1")],
+          log: "Reported",
+        },
+      ],
+    },
+    as: "gate",
+  },
+  {
+    op: "task.add",
+    input: { tasks: [{ title: "Gate again", sources: [mail("fixture:gate-mail-1")] }] },
+  },
+  {
+    op: "task.add",
+    input: {
+      tasks: [
+        {
+          title: "Gate, both again",
+          sources: [mail("fixture:gate-mail-1"), ticket("fixture:gate-1")],
+          log: "Asked twice",
+        },
+      ],
+    },
+  },
+  sourcesOf("gate"),
+  // A known key with a new one is new work: the known key goes with it as a plain reference.
+  {
+    op: "task.add",
+    input: {
+      tasks: [
+        { title: "Paint the gate", sources: [ticket("fixture:gate-1"), ticket("fixture:gate-2")] },
+      ],
+    },
+    as: "paint",
+  },
+  sourcesOf("paint"),
+  // The same draft again finds the task it made.
+  {
+    op: "task.add",
+    input: {
+      tasks: [
+        { title: "Paint the gate", sources: [ticket("fixture:gate-1"), ticket("fixture:gate-2")] },
+      ],
+    },
+  },
+  // What a match takes: the draft's sources, so its new key finds the task from then on.
+  {
+    op: "task.add",
+    input: {
+      tasks: [
+        {
+          title: "Gate with its order",
+          on_existing: "add_sources",
+          sources: [mail("fixture:gate-mail-1"), ticket("fixture:gate-order-1")],
+          log: "Ordered the hinge",
+        },
+      ],
+    },
+  },
+  sourcesOf("gate"),
+  {
+    op: "task.add",
+    input: { tasks: [{ title: "Order", sources: [ticket("fixture:gate-order-1")] }] },
+  },
+  // A new task whatever the key matches: the key stays with the task that holds it.
+  {
+    op: "task.add",
+    input: {
+      tasks: [
+        {
+          title: "Another gate",
+          on_existing: "create_new",
+          sources: [mail("fixture:gate-mail-1")],
+        },
+      ],
+    },
+    as: "other",
+  },
+  sourcesOf("other"),
+  { op: "task.add", input: { tasks: [{ title: "Mail", sources: [mail("fixture:gate-mail-1")] }] } },
+  // A task's sources on an update: added, detached by its key, and what a capture then finds.
+  {
+    op: "task.update",
+    input: { task: "{gate}", add_sources: [ticket("fixture:gate-3")] },
+    base: true,
+  },
+  { op: "task.add", input: { tasks: [{ title: "Three", sources: [ticket("fixture:gate-3")] }] } },
+  { op: "task.update", input: { task: "{gate}", remove_sources: ["fixture:gate-3"] }, base: true },
+  { op: "task.update", input: { task: "{gate}", remove_sources: ["fixture:gate-3"] }, base: true },
+  sourcesOf("gate"),
+  {
+    op: "task.add",
+    input: { tasks: [{ title: "Three, anew", sources: [ticket("fixture:gate-3")] }] },
+    as: "three",
+  },
+  // Put back while another open task holds the key is refused; once that one is finished, it is not.
+  {
+    op: "task.update",
+    input: { task: "{gate}", put_back_sources: ["fixture:gate-3"] },
+    base: true,
+  },
+  { op: "task.finish", input: { task: "{three}", outcome: "Done" }, base: true, user: true },
+  {
+    op: "task.update",
+    input: { task: "{gate}", put_back_sources: ["fixture:gate-3"] },
+    base: true,
+  },
+  sourcesOf("gate"),
+  sourcesOf("three"),
+  {
+    op: "task.add",
+    input: { tasks: [{ title: "Three, again", sources: [ticket("fixture:gate-3")] }] },
+  },
+  // Without a base, a detach is held to the link as it was read; an unknown name is refused.
+  { op: "task.update", input: { task: "{gate}", remove_sources: ["fixture:gate-order-1"] } },
+  { op: "task.update", input: { task: "{gate}", remove_sources: ["fixture:none"] }, base: true },
+  {
+    op: "task.update",
+    input: {
+      task: "{gate}",
+      remove_sources: ["fixture:gate-1"],
+      put_back_sources: ["fixture:gate-1"],
+    },
+    base: true,
+  },
+  // A person's detach is no step of theirs to undo: Undo takes back the finish before it.
+  {
+    op: "task.update",
+    input: { task: "{gate}", remove_sources: ["fixture:gate-1"] },
+    base: true,
+    user: true,
+  },
+  { op: "history.undo", input: {}, user: true },
+  sourcesOf("gate"),
+  { op: "history.redo", input: {}, user: true },
+  sourcesOf("gate"),
+  { op: "task.search", input: { q: "source:fixture:gate-2" } },
+  { op: "task.search", input: { q: "source:fixture:gate-1" } },
+  { op: "task.search", input: { q: "has:sources" } },
+  // The Trash: a task there holds no key. Restored, it takes back the keys no other open task
+  // holds by then, and the one that went elsewhere stays there.
+  { op: "task.delete", input: { tasks: ["{paint}"] }, base: true, user: true },
+  {
+    op: "task.add",
+    input: { tasks: [{ title: "Two", sources: [ticket("fixture:gate-2")] }] },
+    as: "two",
+  },
+  sourcesOf("two"),
+  { op: "task.delete", input: { tasks: ["{paint}"], restore: true }, base: true, user: true },
+  sourcesOf("paint"),
+  {
+    op: "task.add",
+    input: { tasks: [{ title: "Two again", sources: [ticket("fixture:gate-2")] }] },
+  },
+  { op: "task.delete", input: { tasks: ["{two}"] }, base: true, user: true },
+  { op: "task.delete", input: { tasks: ["{two}"], restore: true }, base: true, user: true },
+  {
+    op: "task.add",
+    input: { tasks: [{ title: "Two once more", sources: [ticket("fixture:gate-2")] }] },
+  },
+  // A draft's source that says other things than the one the space holds is named as differing.
+  {
+    op: "task.add",
+    input: {
+      tasks: [
+        {
+          title: "Renamed ticket",
+          on_existing: "add_sources",
+          sources: [
+            { key: "fixture:gate-2", kind: "ticket", title: "Another title", who: "Tomas" },
+          ],
+        },
+      ],
+    },
+  },
+  // A key two open tasks hold: a capture of it asks which.
+  {
+    op: "task.update",
+    input: { task: "{gate}", add_sources: [ticket("fixture:gate-2")] },
+    base: true,
+  },
+  {
+    op: "task.add",
+    input: { tasks: [{ title: "Which", sources: [ticket("fixture:gate-2")], log: "Asked" }] },
+  },
+  sourcesOf("gate"),
+  // A finish with a follow-up of the same ticket: new work, never the task just finished. The
+  // next capture of the ticket finds the follow-up.
+  {
+    op: "task.add",
+    input: { tasks: [{ title: "Fence", sources: [ticket("fixture:gate-5")] }] },
+    as: "fence",
+  },
+  {
+    op: "task.finish",
+    input: {
+      task: "{fence}",
+      outcome: "Fenced",
+      follow_ups: [{ title: "Paint the fence", sources: [ticket("fixture:gate-5")] }],
+    },
+    base: true,
+    user: true,
+  },
+  {
+    op: "task.add",
+    input: { tasks: [{ title: "Fence again", sources: [ticket("fixture:gate-5")] }] },
+  },
+  sourcesOf("fence"),
+  // A task finished before, and finished again with a follow-up of its ticket: the request says
+  // the task is done, so the follow-up is new work also when the finish changes nothing.
+  {
+    op: "task.add",
+    input: { tasks: [{ title: "Latch", sources: [ticket("fixture:gate-6")] }] },
+    as: "latch",
+  },
+  { op: "task.finish", input: { task: "{latch}", outcome: "Latched" }, base: true, user: true },
+  {
+    op: "task.finish",
+    input: {
+      task: "{latch}",
+      outcome: "Latched",
+      follow_ups: [{ title: "Oil the latch", sources: [ticket("fixture:gate-6")] }],
+    },
+    base: true,
+  },
+  {
+    op: "task.add",
+    input: { tasks: [{ title: "Latch again", sources: [ticket("fixture:gate-6")] }] },
+  },
+  sourcesOf("latch"),
+  // A restore that left a key with the task that took it is a step: Undo puts the task back in
+  // the Trash, and Redo brings it back without the key again.
+  {
+    op: "task.add",
+    input: { tasks: [{ title: "Hinge", sources: [ticket("fixture:gate-7")] }] },
+    as: "hinge",
+  },
+  { op: "task.delete", input: { tasks: ["{hinge}"] }, base: true, user: true },
+  {
+    op: "task.add",
+    input: { tasks: [{ title: "Hinge, anew", sources: [ticket("fixture:gate-7")] }] },
+  },
+  { op: "task.delete", input: { tasks: ["{hinge}"], restore: true }, base: true, user: true },
+  { op: "history.undo", input: {}, user: true },
+  { op: "task.trash", input: {}, user: true },
+  { op: "history.redo", input: {}, user: true },
+  sourcesOf("hinge"),
+  {
+    op: "task.add",
+    input: { tasks: [{ title: "Hinge again", sources: [ticket("fixture:gate-7")] }] },
+  },
+];
+
+describe("[S2.replay.sources] today's service requests through both backends: sources", () => {
+  test(
+    "a capture by two keys found by either; a known key with a new one; a match that takes the draft's sources; a new task whatever matches; sources added, detached and put back on an update; Undo and Redo; the search by a key; the Trash",
+    async () => {
+      await replayIn("sources", SOURCES);
+    },
+    LONG,
+  );
+});
+
 describe("[S2.replay.prefs] today's service requests through both backends: preferences", () => {
   test(
     "the keys and their values; a number set, sent again, by an agent, from a stale read and reset; the levels added to, reordered, dropped with and without a move, previewed and renamed; Undo, which leaves a setting as it is",
