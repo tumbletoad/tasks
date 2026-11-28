@@ -24,9 +24,13 @@ const sameNode = (field: string): string =>
 const IS_TASK = "EXISTS (SELECT 1 FROM tasks k WHERE k.id = c.entity_id)";
 const IS_PROJECT = "EXISTS (SELECT 1 FROM nodes p WHERE p.id = c.entity_id AND p.kind = 'project')";
 
-/** A move of node row `c` into a project the same person's commit right before made. */
+/**
+ * A move of node row `c` into a project the same person's commit right before made, or into one
+ * inside such a project, as today's rule takes a task's new area and its new project alike.
+ */
 const INTO_NEW_PROJECT = filedIntoNewGroup(
-  "json_extract(c.after, '$.parent_id')",
+  "json_extract(c.after, '$.parent_id'), (SELECT up.parent_id FROM nodes up " +
+    "WHERE up.id = json_extract(c.after, '$.parent_id'))",
   "g.entity = 'nodes' AND json_extract(g.after, '$.kind') = 'project'",
 );
 

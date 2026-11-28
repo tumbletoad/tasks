@@ -37,6 +37,17 @@ export type FolderReason =
 /** How long one look at a folder may take. */
 export const LOOK_MS = 2_000;
 
+let patience = 1;
+
+/**
+ * Gives every look of this process `times` its limit. For a test that compares answers and not
+ * the limit: on a loaded machine a look at a folder that is fine can take longer than the limit,
+ * and the answer would be the machine's.
+ */
+export function lookPatience(times: number): void {
+  patience = times;
+}
+
 const SENTENCES: Readonly<Record<FolderReason, string>> = {
   no_cwd: 'A folder given as "cwd" needs your working folder',
   not_absolute: "Not an absolute folder, nor one under ~",
@@ -219,7 +230,7 @@ export async function bounded<T>(
         giveUp.abort();
         resolve("not_answering");
       },
-      Math.ceil(ms / ticks),
+      Math.ceil((ms * patience) / ticks),
     );
   });
   try {

@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { bounded, deepestProject, expanded, storedForm } from "./folders.ts";
+import { bounded, deepestProject, expanded, lookPatience, storedForm } from "./folders.ts";
 
 describe("[A1.3.15.folders.stored-form] a folder as the space stores it, the home written as ~", () => {
   test("Linux and macOS: ~ in and out, separators made plain, case kept on Linux", () => {
@@ -108,6 +108,17 @@ describe("[A1.3.15.folders.bounded] a look at the disk is timed by the time this
     expect(await look).toBe("not_answering");
     // The stall counts as one short tick: the look still had most of its limit after it.
     expect(performance.now() - started).toBeGreaterThanOrEqual(300 + 50);
+  });
+
+  test("a process that gives its looks more time gives each that many times its limit", async () => {
+    lookPatience(3);
+    try {
+      const started = performance.now();
+      expect(await bounded(() => new Promise<never>(() => undefined), 40)).toBe("not_answering");
+      expect(performance.now() - started).toBeGreaterThanOrEqual(100);
+    } finally {
+      lookPatience(1);
+    }
   });
 
   test("a look given up is told so, and one that answered is not", async () => {

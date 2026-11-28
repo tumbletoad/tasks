@@ -2,6 +2,7 @@
 // built by the same functions on both backends. The tree's columns are named as today's: a node's
 // brief is the summary, its description the context. A task under a top-level project is in that
 // project as its area; under a project inside one, in both. Deeper levels show the nearest two.
+import { nodePath, type Level } from "@ttasks/projection";
 import type { Row, WorkerConnection } from "@ttasks/storage";
 import { REMOVED_NOTES } from "@ttasks/contracts";
 import { pageRow } from "./library.ts";
@@ -85,6 +86,13 @@ const TREE: Record<string, Statement> = {
       "AND ($nupto IS NULL OR e.ordinal <= $nupto) ORDER BY e.ordinal DESC LIMIT $nlimit",
     mode: "all",
   },
+  /** The notes whose ordinals `$named` lists (a JSON array), whatever their age, newest first. */
+  named: {
+    sql:
+      `SELECT ${NOTE_COLUMNS} ${FROM_NOTES} AND e.kind = 'note' ` +
+      "AND e.ordinal IN (SELECT value FROM json_each($named)) ORDER BY e.ordinal DESC",
+    mode: "all",
+  },
   /**
    * The notes taken back from the task, newest removal first, with who removed them: the person's
    * alone to see and put back.
@@ -133,6 +141,30 @@ const TREE: Record<string, Statement> = {
       "AND f.deleted_at IS NULL ORDER BY f.created_seq DESC, f.id",
     mode: "all",
   },
+  /**
+   * One row per commit that changed the task or a row under it, newest first, from commit `hupto`
+   * down, as today's history says it: the operations by today's kinds, the task's fields by
+   * today's names, and the entries it added.
+   */
+  history: {
+    sql:
+      "SELECT k.seq AS seq, CASE WHEN k.origin = 'import' THEN 'import' " +
+      "WHEN x.kind = 'human' THEN 'user' ELSE x.label END AS actor, " +
+      "(SELECT group_concat(DISTINCT json_extract(k.ops, '$[' || c.op || '].op')) FROM changes c " +
+      `WHERE c.seq = k.seq AND c.node_id = ${MATCH}) AS ops, ` +
+      "(SELECT group_concat(CASE c.field WHEN 'brief' THEN 'summary' WHEN 'description' " +
+      "THEN 'context' WHEN 'place' THEN 'grouping' ELSE c.field END) FROM changes c " +
+      `WHERE c.seq = k.seq AND c.node_id = ${MATCH} AND c.entity IN ('nodes', 'tasks') ` +
+      "AND c.field IS NOT NULL) AS fields, " +
+      "(SELECT group_concat(CASE e.kind WHEN 'note' THEN 'n' ELSE 'l' END || e.ordinal, ',') " +
+      "FROM changes c JOIN notes e ON e.id = c.entity_id WHERE c.seq = k.seq " +
+      `AND c.node_id = ${MATCH} AND c.action = 'create' AND c.entity = 'notes' ` +
+      "AND e.kind <> 'learning') AS entries " +
+      "FROM commits k JOIN actors x ON x.id = k.author_id WHERE k.seq IN " +
+      `(SELECT DISTINCT seq FROM changes WHERE node_id = ${MATCH} ` +
+      "AND ($hupto IS NULL OR seq <= $hupto)) ORDER BY k.seq DESC LIMIT $hlimit",
+    mode: "all",
+  },
   /** The folders of the project the task sits in, which it opens in when it has none. */
   projectFolders: {
     sql:
@@ -157,6 +189,9 @@ export async function readTreeTask(
     readonly instructions: EntryRange;
     readonly notes: EntryRange;
     readonly log: EntryRange;
+    /** Commits by their seq; none without it. */
+    readonly history?: EntryRange;
+    readonly named?: readonly number[];
     readonly trash?: boolean;
     /** The notes taken back too: for the person, never for an agent. */
     readonly removed?: boolean;
@@ -174,6 +209,9 @@ export async function readTreeTask(
     nlimit: options.notes.limit,
     lupto: options.log.upto,
     llimit: options.log.limit,
+    hupto: options.history?.upto ?? null,
+    hlimit: options.history?.limit ?? 0,
+    named: JSON.stringify(options.named ?? []),
     removed: options.removed === true ? REMOVED_NOTES : 0,
   };
   const [
@@ -188,6 +226,8 @@ export async function readTreeTask(
     folders,
     removed,
     projectFolders,
+    history,
+    named,
   ] = await snapshot(
     reader,
     [
@@ -202,6 +242,8 @@ export async function readTreeTask(
       TREE["folders"],
       TREE["removed"],
       TREE["projectFolders"],
+      TREE["history"],
+      TREE["named"],
     ].map((s) => s as Statement),
     params,
   );
@@ -217,13 +259,13 @@ export async function readTreeTask(
     row: task,
     instructions: instructions as Row[],
     notes: notes as Row[],
-    named: [],
+    named: named as Row[],
     log: log as Row[],
     sources: sourceRows,
     removedSources: [],
     removedNotes: removed as Row[],
     folder: taskFolderOf(folders as Row[], projectFolders as Row[], options.machine),
-    history: [],
+    history: history as Row[],
     learnings: (learnings as Row[]).flatMap((learning, k) =>
       learning["deleted_at"] === null ? [{ key: k + 1, text: text(learning["body"]) }] : [],
     ),
@@ -234,6 +276,55 @@ export async function readTreeTask(
       sources: sourceRows.length,
     },
   };
+}
+
+/**
+ * The levels from the space down to task `$id`, as the files' layout places each: a task is
+ * settled when it is finished or dropped and nothing open lies below it.
+ */
+const FILE_LEVELS: Statement = {
+  sql:
+    "WITH RECURSIVE up(id, depth) AS (SELECT $id, 0 UNION ALL SELECT n.parent_id, up.depth + 1 " +
+    "FROM nodes n JOIN up ON n.id = up.id WHERE n.parent_id IS NOT NULL), " +
+    "below(root, id) AS (SELECT t.id, c.id FROM up JOIN tasks t ON t.id = up.id " +
+    "JOIN nodes c ON c.parent_id = t.id WHERE c.deleted_at IS NULL " +
+    "UNION ALL SELECT below.root, c.id FROM below JOIN nodes c ON c.parent_id = below.id " +
+    "WHERE c.deleted_at IS NULL) " +
+    "SELECT n.kind, n.title, n.slug, t.ref, n.deleted_at, t.id IS NOT NULL " +
+    "AND t.lifecycle <> 'active' AND NOT EXISTS (SELECT 1 FROM below b JOIN tasks o " +
+    "ON o.id = b.id WHERE b.root = n.id AND o.lifecycle = 'active') AS settled " +
+    "FROM up JOIN nodes n ON n.id = up.id LEFT JOIN tasks t ON t.id = n.id ORDER BY up.depth DESC",
+  mode: "all",
+};
+
+/**
+ * A task's file among its space's readable files, as the files' own layout places it
+ * (projection's `nodePath`), with `/` between its names; none for a task the Trash holds, which
+ * has no file.
+ */
+export async function treeTaskFile(
+  served: WorkerConnection,
+  id: string,
+): Promise<string | undefined> {
+  const [space, rows] = await snapshot(
+    treeTables(served),
+    [TREE["space"] as Statement, FILE_LEVELS],
+    {
+      id,
+    },
+  );
+  const levels = rows as Row[];
+  if (levels.length === 0 || levels.some((level) => level["deleted_at"] !== null)) return undefined;
+  return nodePath(
+    spaceFacts(space).refPrefix,
+    levels.map((level): Level => ({
+      kind: level["kind"] as Level["kind"],
+      title: text(level["title"]),
+      slug: typeof level["slug"] === "string" ? level["slug"] : null,
+      ref: typeof level["ref"] === "number" ? level["ref"] : null,
+      settled: level["settled"] === 1,
+    })),
+  ).file;
 }
 
 const LEVELS = {

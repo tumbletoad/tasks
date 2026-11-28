@@ -23,6 +23,9 @@ import {
   foldersUnder,
   newSpaces,
   normal,
+  REPLAY_INSTANCES,
+  worldSteps,
+  type Outside,
   type Session,
   type Side,
   type Step,
@@ -31,9 +34,11 @@ import {
 const LONG = 180_000;
 let w: ContractWorld & { root: string };
 let tree: string;
+let outside: Outside;
 
 beforeAll(async () => {
-  w = await contractWorld("replay");
+  w = await contractWorld("replay", { instances: REPLAY_INSTANCES });
+  outside = worldSteps(w);
   foldersUnder(join(w.root, "work", "replay"));
   const checked = await CheckedDriver.check(await loadDriver(DEFAULT_DRIVER));
   const folder = join(w.root, "s", "tree");
@@ -341,11 +346,14 @@ const HISTORY: Sequence<Step> = [
   { op: "history.redo", input: {}, user: true },
 ];
 
-/** Several tasks to the Trash in one call, as a person selects rows, and its Undo. */
+/** Several tasks to the Trash in one call, as a person selects rows, its list, and its Undo. */
 const TRASH: Sequence<Step> = [
   { op: "task.add", input: { tasks: [{ title: "Old invoice" }] }, as: "a" },
   { op: "task.add", input: { tasks: [{ title: "Old receipt" }] }, as: "b" },
+  { op: "task.trash", input: {}, user: true },
   { op: "task.delete", input: { tasks: ["{a}", "{b}"] }, base: true, user: true },
+  { op: "task.trash", input: {}, user: true },
+  { op: "task.trash", input: { limit: 1 }, user: true },
   { op: "task.delete", input: { tasks: ["{a}", "{b}"] }, base: true, user: true },
   { op: "history.undo", input: {}, user: true },
   { op: "task.delete", input: { tasks: ["{a}", "X-999"] }, base: true, user: true },
@@ -476,11 +484,40 @@ const GROUPS: Sequence<Step> = [
   },
 ];
 
+/**
+ * A task a person made in a new area, filed right after into a new project of that area: a step
+ * Undo takes back, since the area it is in was made just before.
+ */
+const FILED: Sequence<Step> = [
+  {
+    op: "task.add",
+    input: { tasks: [{ title: "Prune the trees", area: "Orchard" }] },
+    as: "t",
+    user: true,
+  },
+  {
+    op: "task.update",
+    input: { task: "{t}", set: { area: "Orchard", project: "Trees" } },
+    base: true,
+    user: true,
+  },
+  { op: "history.undo", input: { check_script: true }, user: true },
+  { op: "history.redo", input: {}, user: true },
+];
+
 describe("[S2.replay.projects] today's service requests through both backends: areas and projects", () => {
   test(
     "names a found task's draft gives make nothing; new names make their groups once; slugs, a typo",
     async () => {
       await replay(GROUPS);
+    },
+    LONG,
+  );
+
+  test(
+    "a task made in a new area and filed right after into a new project of it: Undo and Redo",
+    async () => {
+      await replayIn("filed", FILED);
     },
     LONG,
   );
@@ -558,6 +595,33 @@ const PAGES: Sequence<Step> = [
     user: true,
   },
   { op: "page.history", input: { target: "Home/Papers" }, user: true },
+  // A project's and an area's brief, as the pen in its screen's head sets it: again, and from a
+  // stale read.
+  {
+    op: "page.write",
+    input: { action: "set", target: "Home/Papers", brief: "Papers we keep" },
+    base: true,
+    user: true,
+  },
+  {
+    op: "page.write",
+    input: { action: "set", target: "Home/Papers", brief: "Papers we keep" },
+    base: true,
+    user: true,
+  },
+  {
+    op: "page.write",
+    input: { action: "set", target: "Home", brief: "The house" },
+    base: true,
+    user: true,
+  },
+  {
+    op: "page.write",
+    input: { action: "set", target: "Home/Papers", brief: "From a stale read" },
+    stale: true,
+    user: true,
+  },
+  { op: "page.read", input: { target: "Home/Papers" } },
   { op: "page.read", input: { target: "space" } },
   // A page grown past the library's budget, and back under it.
   ...[4_000, 4_000, 4_000, 4_000, 1_000].map((chars) => ({
@@ -576,6 +640,54 @@ describe("[S2.replay.pages] today's service requests through both backends: page
     "a page made on its task's project, read by heading and by node, edited, appended, set, its history, a finish's library, moved, the Trash and back",
     async () => {
       await replay(PAGES);
+    },
+    LONG,
+  );
+
+  // Where the backends differ by decision: on a tree a project's brief is one of its words, as
+  // its description is, so Undo takes a change of it back. Today's keeps the brief in the
+  // project's own row, which is no step, and its Undo passes it over to the step before.
+  test(
+    "Undo takes back a project's brief on a tree space, and passes it over today",
+    async () => {
+      const spaces = await newSpaces(w, "brief-undo");
+      const papers = async (space: string) => {
+        const side = backend(w.service.ops, () => space);
+        const session = await side.open();
+        const set = (texts: Record<string, string>): Step => ({
+          op: "page.write",
+          input: { action: "set", target: "Home/Papers", ...texts },
+          base: true,
+          user: true,
+        });
+        const steps: Step[] = [
+          {
+            op: "task.add",
+            input: { tasks: [{ title: "Renew the passport", area: "Home", project: "Papers" }] },
+            user: true,
+          },
+          set({ description: "Papers to keep at home." }),
+          set({ brief: "Papers we keep" }),
+          { op: "history.undo", input: {}, user: true },
+        ];
+        for (const step of steps)
+          expect(await side.step(session, step)).toMatchObject({ status: "ok" });
+        const read = await side.step(session, {
+          op: "page.read",
+          input: { target: "Home/Papers" },
+        });
+        const { brief, description } = read.said as { brief: string; description: string };
+        return { brief, description };
+      };
+      try {
+        expect(await papers(spaces.tree)).toEqual({
+          brief: "",
+          description: "Papers to keep at home.",
+        });
+        expect(await papers(spaces.today)).toEqual({ brief: "Papers we keep", description: "" });
+      } finally {
+        await spaces.close();
+      }
     },
     LONG,
   );
@@ -763,7 +875,7 @@ describe("[S2.replay.search] today's service requests through both backends: sea
 
 /** A backend whose reader then sees the feed: the snapshot, and the batch since the last step. */
 const feedBackend = (space: () => string): Side<Step, Session & { seq: number }> => {
-  const inner = backend(w.service.ops, space);
+  const inner = backend(w.service.ops, space, outside);
   const reader = (s: Session) => {
     const found = w.service.ops.spaces().find((x) => x.id === s.space)?.reader;
     if (found === undefined) throw new Error("The space is not served");
@@ -1044,8 +1156,8 @@ async function replayIn(name: string, steps: Sequence<Step>): Promise<void> {
   try {
     await both(
       {
-        today: backend(w.service.ops, () => spaces.today),
-        tree: backend(w.service.ops, () => spaces.tree),
+        today: backend(w.service.ops, () => spaces.today, outside),
+        tree: backend(w.service.ops, () => spaces.tree, outside),
       },
       steps,
     );
@@ -1180,6 +1292,150 @@ describe("[S2.replay.prefs] today's service requests through both backends: pref
     "the keys and their values; a number set, sent again, by an agent, from a stale read and reset; the levels added to, reordered, dropped with and without a move, previewed and renamed; Undo, which leaves a setting as it is",
     async () => {
       await replayIn("prefs", PREFS);
+    },
+    LONG,
+  );
+});
+
+const open = (input: Record<string, unknown>, more: Partial<Step> = {}): Step => ({
+  op: "launch.open",
+  input,
+  user: true,
+  ...more,
+});
+
+/** Copy and what an agent then reads: the brief, the pack, the launch's task, history and notes. */
+const OPEN: Sequence<Step> = [
+  {
+    op: "task.add",
+    input: {
+      tasks: [{ title: "Fix the gate", context: "It sticks.", area: "Garden", project: "Fence" }],
+    },
+    as: "gate",
+    user: true,
+  },
+  {
+    op: "entry.add",
+    input: { task: "{gate}", kind: "note", text: "Use the green paint", for_agents: true },
+    entry: "note",
+    user: true,
+  },
+  { op: "entry.add", input: { task: "{gate}", kind: "progress", text: "Sanded the hinge" } },
+  // Copy: the pointer brief, its lost reply, with words, and the context pack.
+  open({ task: "{gate}" }, { launch: "copied" }),
+  open({ task: "{gate}" }, { again: 4 }),
+  open({ task: "{gate}", text: "Start with the latch" }),
+  open({ task: "{gate}", pack: true }),
+  open({ task: "X-999" }),
+  open({ task: "{gate}", instance: "no-such-app" }),
+  // What the agent reads with the brief's reference, and by the task.
+  { op: "task.get", input: { launch: "{copied}" } },
+  { op: "task.get", input: { launch: "{copied}", sections: ["notes", "log"] } },
+  { op: "task.get", input: { launch: "LZZZZZ" } },
+  { op: "task.get", input: { task: "{gate}", notes: ["{note}"] }, user: true },
+  { op: "task.update", input: { task: "{gate}", set: { priority: 2 } }, base: true },
+  { op: "task.finish", input: { task: "{gate}", outcome: "It swings" }, base: true },
+  { op: "task.get", input: { task: "{gate}", sections: ["history"] }, user: true },
+  { op: "activity.list", input: {}, user: true },
+  { op: "activity.list", input: { limit: 2 }, user: true },
+  { op: "receipt.get", input: { request: "replay-1-request-000004" }, user: true },
+  // Open in a terminal: the session it leaves, what its agent reads, and the task found by it.
+  { op: "task.add", input: { tasks: [{ title: "Oil the hinge" }] }, as: "hinge", user: true },
+  { op: "world.launch", input: { task: "{hinge}" }, launch: "term" },
+  { op: "task.get", input: { launch: "{term}" } },
+  // The launch's agent in its app: bound to the task, it reads it, logs on it and adds a task.
+  {
+    op: "world.agent",
+    input: {
+      launch: "{term}",
+      calls: [
+        ["task.get", {}],
+        ["entry.add", { kind: "progress", text: "Oiled the top hinge" }],
+        ["task.add", { tasks: [{ title: "Buy more oil" }] }],
+        ["space.status", {}],
+      ],
+    },
+  },
+  { op: "task.search", input: { q: "is:bound" }, user: true },
+  { op: "space.status", input: {}, user: true },
+  { op: "task.delete", input: { tasks: ["{hinge}"] }, base: true, user: true },
+];
+
+/** A background run to its end, and what it leaves on its task. */
+const RUN: Sequence<Step> = [
+  { op: "task.add", input: { tasks: [{ title: "Look into the export" }] }, as: "t", user: true },
+  { op: "world.run", input: { task: "{t}" } },
+  { op: "world.runs", input: { task: "{t}" } },
+  { op: "task.get", input: { task: "{t}", sections: ["history", "log"] }, user: true },
+  { op: "activity.list", input: {}, user: true },
+  // `ttasks run` as a person starts one: queued with the machine's instance, and asked again.
+  { op: "world.queue", input: { task: "{t}", request: "Look into it" } },
+  { op: "world.queue", input: { task: "{t}", request: "Look into it" }, again: 6 },
+  { op: "world.queue", input: { task: "X-999" } },
+  { op: "task.finish", input: { task: "{t}", outcome: "Read" }, base: true, user: true },
+  { op: "world.queue", input: { task: "{t}" } },
+  { op: "world.runs", input: { task: "{t}" } },
+];
+
+/** The feed's rows of a task that was copied and one that is open in a terminal. */
+const FEED_OPEN: Sequence<Step> = [
+  { op: "task.add", input: { tasks: [{ title: "Fix the gate" }] }, as: "gate", user: true },
+  open({ task: "{gate}" }),
+  { op: "world.launch", input: { task: "{gate}" }, launch: "term" },
+  { op: "task.get", input: { launch: "{term}" } },
+  {
+    op: "world.agent",
+    input: {
+      launch: "{term}",
+      calls: [
+        ["entry.add", { kind: "question", text: "Which paint?" }],
+        ["task.add", { tasks: [{ title: "Buy the paint" }] }],
+      ],
+    },
+  },
+];
+
+describe("[S2.replay.open] today's service requests through both backends: Open and what it leaves", () => {
+  test(
+    "Copy, its lost reply, with words and as a pack; the launch's task read by its reference; a task's notes by reference and its history; the activity of agents",
+    async () => {
+      await replayIn("open", OPEN);
+    },
+    LONG,
+  );
+});
+
+describe("[S2.replay.feed] the feed of both backends: Open", () => {
+  test(
+    "a task's row once it was copied, opened in a terminal and read by its agent",
+    async () => {
+      const spaces = await newSpaces(w, "feed-open");
+      try {
+        await both(
+          { today: feedBackend(() => spaces.today), tree: feedBackend(() => spaces.tree) },
+          FEED_OPEN,
+        );
+      } finally {
+        await spaces.close();
+      }
+    },
+    LONG,
+  );
+});
+
+describe("[S2.replay.run] a background run through both backends", () => {
+  test(
+    "a run queued, started and ended with its answer; a task's runs listed; what the run leaves in the task's history and the feed",
+    async () => {
+      const spaces = await newSpaces(w, "run");
+      try {
+        await both(
+          { today: feedBackend(() => spaces.today), tree: feedBackend(() => spaces.tree) },
+          RUN,
+        );
+      } finally {
+        await spaces.close();
+      }
     },
     LONG,
   );

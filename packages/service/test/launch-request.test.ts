@@ -102,7 +102,7 @@ interface Rig {
 const copyOf = (r: Rig): string | undefined =>
   r.lab.running.ops.spaces().find((s) => s.id === r.lab.spaceId && s.reader !== undefined)?.copy;
 
-async function rig(label: string): Promise<Rig> {
+async function rig(label: string, tree = false): Promise<Rig> {
   const bin = tempRoot(`${label}-bin`);
   cleanups.push(bin.cleanup);
   if (!WINDOWS) {
@@ -156,6 +156,7 @@ async function rig(label: string): Promise<Rig> {
       ].join("");
     },
     launch: { terminals: { spawn: recordingSpawner } },
+    ...(tree ? { tree: true } : {}),
     ...(WINDOWS
       ? {}
       : { serviceEnv: { DISPLAY: ":0", PATH: `${bin.root}:${process.env["PATH"] ?? ""}` } }),
@@ -442,13 +443,18 @@ async function expectOnTask(
 }
 
 describe("[A4.5.routes.request] what a person types before Open is on the task at the click, reaches the agent through TTasks, and never a command line, a link, a log or a file outside the space", () => {
-  for (const instance of ["claude", "codex"] as const) {
+  // Claude Code's route once more on a tree space: Open to its end through the tree's storage.
+  for (const [instance, tree] of [
+    ["claude", false],
+    ["codex", false],
+    ["claude", true],
+  ] as const) {
     test(
-      `${instance}'s terminal route: the brief points at the request, the fake agent reads it with show --launch, the same each time, and the rest is in the note`,
+      `${instance}'s terminal route${tree ? " on a tree space" : ""}: the brief points at the request, the fake agent reads it with show --launch, the same each time, and the rest is in the note`,
       { timeout: 600_000 },
       async () => {
         opened.length = 0;
-        const r = await rig(`request-${instance}`);
+        const r = await rig(`request-${instance}${tree ? "-tree" : ""}`, tree);
         const task = await addTask(r, `folder-${instance}`);
         const marker = newMarker();
         const words = requestOf(marker);

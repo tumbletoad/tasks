@@ -736,6 +736,9 @@ export class TreeWriter {
         this.#conn.exec("RELEASE tree");
         return now("unchanged", said === undefined ? {} : { result: said });
       }
+      // A plan's rows in its operations' order, as today's writer writes them: a draft's log
+      // before its source, whichever the command made first.
+      if (request.command === PLAN) changes.sort((a, b) => (a.op ?? 0) - (b.op ?? 0));
       const insert = this.#conn.prepare(SQL.insertChange);
       changes.forEach((c, i) => {
         insert.run({
