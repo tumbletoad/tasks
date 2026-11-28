@@ -281,7 +281,8 @@ async function runTasks(
         ? { tasks: scripted[i] ?? [], own: [] }
         : callsOf(world, run);
       const calls = made.tasks;
-      const checks = own === undefined ? {} : task.check({ world, task: own, calls });
+      const files = [...new Set(made.own.flatMap((c) => c.files))].sort();
+      const checks = own === undefined ? {} : task.check({ world, task: own, calls, files });
       const usage = run === "" ? {} : usageOf(world, run);
       const tally = (tools: readonly string[]): Record<string, number> => {
         const by: Record<string, number> = {};
@@ -305,7 +306,7 @@ async function runTasks(
         calls: tally(calls.map((c) => c.tool)),
         own_calls: tally(made.own.map((c) => c.tool)),
         tool_calls: calls.length + made.own.length,
-        files: [...new Set(made.own.flatMap((c) => c.files))].sort(),
+        files,
         checks,
         pass: result["state"] === "succeeded" && Object.values(checks).every(Boolean),
       };
