@@ -251,7 +251,7 @@ const TREE_FOLDER_TASKS =
 const TREE_MOVED_BELOW =
   "SELECT c.entity_id AS id, n.id AS task_id FROM changes c JOIN main.nodes n ON n.kind = 'task' " +
   `AND c.entity_id IN (SELECT id FROM ${levelsAbove("n.id")}) WHERE c.seq > $after ` +
-  "AND c.entity = 'tasks' AND c.field = 'grouping'";
+  "AND c.seq <= $upto AND c.entity = 'tasks' AND c.field = 'grouping'";
 /**
  * The tasks of the runs a commit after `$after` changed. A run's changes name no task (it is no
  * child of its task, as a launch is not), but its task's row shows its newest run.
@@ -524,7 +524,7 @@ export async function readBatch(
     { sql: LAUNCH_TASKS, mode: "all", params: { after } },
     { sql: LATER, mode: "all", params: { upto: params.upto } },
     { sql: tree ? ROUTINE_ROWS : NO_ROWS, mode: "all", params },
-    { sql: tree ? TREE_MOVED_BELOW : NO_ROWS, mode: "all", params: { after } },
+    { sql: tree ? TREE_MOVED_BELOW : NO_ROWS, mode: "all", params },
     ...(folders
       ? [
           {
