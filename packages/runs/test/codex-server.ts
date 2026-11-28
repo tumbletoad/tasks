@@ -27,6 +27,8 @@ export interface FakeScenario {
   readonly fixture: string;
   /** The final answer's text in place of the recording's. */
   readonly answer?: string;
+  /** The HTTP status of every recorded stream disconnect, in place of the recording's none. */
+  readonly disconnectStatus?: number;
   /** Bytes of other output (a command's output) sent before the final answer. */
   readonly floodBytes?: number;
   /** Server requests sent once the turn started, each answered before the replay goes on. */
@@ -233,6 +235,14 @@ export function serveCodex(input: Readable, output: Writable, scenario: FakeScen
       return { ...message, id: ids.get(message["id"]) };
     }
     const params = isObject(message["params"]) ? message["params"] : undefined;
+    const error = isObject(params?.["error"]) ? params["error"] : undefined;
+    const info = isObject(error?.["codexErrorInfo"]) ? error["codexErrorInfo"] : undefined;
+    if (scenario.disconnectStatus !== undefined && isObject(info?.["responseStreamDisconnected"])) {
+      const codexErrorInfo = {
+        responseStreamDisconnected: { httpStatusCode: scenario.disconnectStatus },
+      };
+      return { ...message, params: { ...params, error: { ...error, codexErrorInfo } } };
+    }
     if (params === undefined || scenario.answer === undefined) return message;
     const item = isObject(params["item"]) ? params["item"] : undefined;
     if (item?.["type"] === "agentMessage" && item["phase"] === "final_answer") {

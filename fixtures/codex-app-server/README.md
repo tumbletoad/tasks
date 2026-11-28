@@ -16,5 +16,6 @@ Each line is `{"dir", "ms", "msg"}`: `send` (client to server), `recv` (server t
 | `windows-approval-file` | a file change asked about and declined (`on-request`, read-only) |
 | `windows-question` | a blocking question for the person in plan mode, left open and interrupted |
 | `windows-resume` | the `command` thread resumed in a new process, then deleted |
+| `windows-unreachable` | the provider out of reach (the process's proxy points at a closed local port), read-only, recorded with 0.172.0 and `--disable apps` on 2026-11-28: retried `error`s whose `codexErrorInfo` is `responseStreamDisconnected` with no HTTP status, then a failed turn whose own kind is `other` |
 
 Made by `tests/codex-app-server/record.ts` and `sanitise.ts`. The sanitiser keeps the protocol's own words, method names and field names; every other string becomes a synthetic ID, a fixture path, `Fixture text.` or a fixture name, times keep only their distance from the stream's first, and counts become fixture numbers. `tests/codex-app-server/content.test.ts` checks that every committed value is one the sanitiser can write. Never edit a fixture by hand.

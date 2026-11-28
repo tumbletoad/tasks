@@ -276,6 +276,8 @@ interface Turn {
   end: { readonly status: string; readonly error: string | null } | null;
   /** Its wait for a late answer is over. */
   waited: boolean;
+  /** The last kind of error it named said the provider gave no answer. */
+  unreachable: boolean;
 }
 
 const newTurn = (id: string | null): Turn => ({
@@ -284,6 +286,7 @@ const newTurn = (id: string | null): Turn => ({
   named: null,
   end: null,
   waited: false,
+  unreachable: false,
 });
 
 /** A message that began, with nothing said yet. */
@@ -347,6 +350,17 @@ function unanswered(method: string): Json {
     default:
       throw new RpcError(RPC_ERRORS.methodNotFound, `Method not found: ${method}`);
   }
+}
+
+/**
+ * Whether an error's kind (`codexErrorInfo`) says the provider gave no answer at all, or undefined
+ * when it names none. A turn that failed because the provider was out of reach ends with the kind
+ * `other`: the kind is on the errors Codex retried before it.
+ */
+function outOfReach(info: unknown): boolean | undefined {
+  if (info === undefined || info === null || info === "other") return undefined;
+  const disconnected = record(record(info)?.["responseStreamDisconnected"]);
+  return disconnected !== undefined && disconnected["httpStatusCode"] === null;
 }
 
 /** Words of an error that say the agent is not signed in. */
@@ -557,7 +571,10 @@ export function codexDriver(session: CodexSession): OpenDriver {
       } else if (status === "interrupted") {
         finish(asking() ? "needs_input" : "interrupted");
       } else {
-        finish("agent_error", errorText(error ?? state.lastError ?? ""));
+        finish(
+          turn.unreachable ? "unreachable" : "agent_error",
+          errorText(error ?? state.lastError ?? ""),
+        );
       }
     };
 
@@ -736,6 +753,8 @@ export function codexDriver(session: CodexSession): OpenDriver {
             status: string(ended["status"]) ?? "failed",
             error: string(record(ended["error"])?.["message"]) ?? null,
           };
+          turn.unreachable =
+            outOfReach(record(ended["error"])?.["codexErrorInfo"]) ?? turn.unreachable;
           // The summary holds the turn's messages whole, also one whose own completion is still to
           // come, and names the answer among them.
           for (const summarised of array(ended["items"]) ?? []) {
@@ -774,6 +793,7 @@ export function codexDriver(session: CodexSession): OpenDriver {
           if (!ours(params)) return;
           const error = record(params["error"]);
           if (params["willRetry"] !== true) state.lastError = string(error?.["message"]) ?? null;
+          turn.unreachable = outOfReach(error?.["codexErrorInfo"]) ?? turn.unreachable;
           return;
         }
         case "thread/tokenUsage/updated":

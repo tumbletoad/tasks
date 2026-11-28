@@ -289,6 +289,8 @@ export function claudeDriver(session: ClaudeSession): OpenDriver {
     /** Background work the program last listed: each brings a turn of its own when it ends. */
     let background = 0;
     let signedOut = false;
+    /** The failed turn says Claude Code could not connect to its provider. */
+    let unreachable = false;
     let next = 0;
     let settle: (work: Work) => void = () => undefined;
     const settled = new Promise<Work>((resolve) => {
@@ -363,6 +365,7 @@ export function claudeDriver(session: ClaudeSession): OpenDriver {
         case "judged":
           break;
       }
+      if (work.outcome === "agent_error" && unreachable) work = { ...work, outcome: "unreachable" };
       if (!work.ok && signedOut) {
         const said = `${(work.error ?? "Claude Code is not signed in.").trim()} Sign in with: claude auth login`;
         work = { ...work, error: capText(said, TEXT_CAP_BYTES).text };
@@ -453,6 +456,7 @@ export function claudeDriver(session: ClaudeSession): OpenDriver {
       if (message === undefined) return;
       switch (message["type"]) {
         case "result": {
+          if (message["api_error"] === "connection_failed") unreachable = true;
           const isError = message["is_error"];
           const failed =
             typeof isError === "boolean" ? isError : string(message["subtype"]) !== "success";
