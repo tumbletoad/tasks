@@ -173,7 +173,7 @@ export function RoutineCard({
               </Button>
               {routine.by === "you" ? null : (
                 <Button
-                  data-part="routine-run"
+                  data-part="routine-run-now"
                   onPress={() => {
                     actions.run(routine);
                   }}

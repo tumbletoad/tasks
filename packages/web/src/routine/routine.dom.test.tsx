@@ -339,7 +339,7 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule named 
       "claude-work, not set up on this computer",
     );
     act(() => {
-      container.querySelector<HTMLButtonElement>('[data-part="routine-run"]')?.click();
+      container.querySelector<HTMLButtonElement>('[data-part="routine-run-now"]')?.click();
     });
     expect(trashed).toEqual(["run Read the mail"]);
     const words = container.querySelector<HTMLTextAreaElement>('[data-part="routine-words"]');
@@ -360,7 +360,7 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule named 
 
   test("a routine you do has neither Run now nor an agent's words", () => {
     card(routine({ title: "Water the plants" }), []);
-    expect(container.querySelector('[data-part="routine-run"]')).toBeNull();
+    expect(container.querySelector('[data-part="routine-run-now"]')).toBeNull();
     expect(container.querySelector('[data-part="routine-words"]')).toBeNull();
   });
 });

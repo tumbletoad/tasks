@@ -367,7 +367,7 @@ test.describe("[A5.routines.e2e.agent] a routine an agent does, made on the page
     await openRoutines(page, world, 0);
     await main(page).locator('[data-part="routine-new"]').click();
     await main(page).locator('[data-part="routine-new-title"]').fill(MAIL);
-    await main(page).locator('[data-part="routine-new-schedule"]').fill("every weekday at 7");
+    await main(page).locator('[data-part="routine-new-schedule"]').fill("every day at 7");
     await main(page)
       .locator('[data-part="routine-new-who"]')
       .selectOption({ label: CODEX_INSTANCE.label });
@@ -379,9 +379,11 @@ test.describe("[A5.routines.e2e.agent] a routine an agent does, made on the page
       .fill("Read the new mail and add a task for what needs me.");
     await save.click();
     const line = item(page, MAIL);
-    await expect(line).toContainText(`Every weekday at 07:00 · ${CODEX_INSTANCE.label}`, {
+    await expect(line).toContainText(`Every day at 07:00 · ${CODEX_INSTANCE.label}`, {
       timeout: SLOW_MS,
     });
+    // A day on, its time has come: a run is for that time, the service's own or the person's.
+    await moveTo(page, world, 1);
     const opened = await card(page, MAIL);
     await expect(opened.locator('[data-part="routine-who"]')).toHaveValue(CODEX_INSTANCE.key);
     await expect(opened.locator('[data-part="routine-words"]')).toHaveValue(
@@ -389,7 +391,7 @@ test.describe("[A5.routines.e2e.agent] a routine an agent does, made on the page
     );
     // Run now: the fake agent answers without its complete_task, so the time still waits for the
     // person, on its line and on Today.
-    await opened.locator('[data-part="routine-run"]').click();
+    await opened.locator('[data-part="routine-run-now"]').click();
     await expect(line.locator('[data-part="routine-run"]')).toHaveText("ended without finishing", {
       timeout: SLOW_MS,
     });
@@ -407,7 +409,7 @@ test.describe("[A5.routines.e2e.agent] a routine an agent does, made on the page
         try {
           const shot = await context.newPage();
           const name = (what: string) => `routines-agent-${what}-${theme}-${String(width)}.png`;
-          await openRoutines(shot, world, 0);
+          await openRoutines(shot, world, 1);
           await expect(item(shot, MAIL).locator('[data-part="routine-run"]')).toBeVisible({
             timeout: SLOW_MS,
           });

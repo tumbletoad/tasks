@@ -7,11 +7,7 @@
 // an agent's to the slot after its open time, which the service's claim then runs once however
 // many passed. Who does it, its words and switching an agent's routine on are the person's alone.
 import { dateOf, dayNumber, isTimeZone, localDate } from "@ttasks/contracts/day";
-import {
-  ROUTINE_RETRIED,
-  ROUTINE_RETRY_MS,
-  RUN_REQUEST_MAX_BYTES,
-} from "@ttasks/contracts/runs";
+import { ROUTINE_RETRIED, ROUTINE_RETRY_MS, RUN_REQUEST_MAX_BYTES } from "@ttasks/contracts/runs";
 import {
   claim,
   following,

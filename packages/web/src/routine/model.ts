@@ -5,7 +5,7 @@ import { localDate } from "@ttasks/contracts/day";
 import { parseRule } from "@ttasks/contracts/schedule";
 import { ROUTINE_RETRY_MS, type Instance } from "@ttasks/contracts/runs";
 import { routineWait, type RoutineRow } from "@ttasks/client/store";
-import { formatDay, type Clock } from "@ttasks/client/today";
+import { formatDay, formatInstant, type Clock } from "@ttasks/client/today";
 import type { MessageId, Translate } from "../i18n/intl.tsx";
 import { scheduleWords, type ScheduleWording } from "../row/schedule.ts";
 
@@ -83,7 +83,7 @@ export function lastOf(row: RoutineRow, clock: Clock): Said | undefined {
 export function whoOf(row: RoutineRow, instances: readonly Instance[], t: Translate): string {
   if (row.by === "you") return t("routine.byYou");
   const label = instances.find((i) => i.key === row.by)?.label;
-  return label ?? t("routine.agentMissing", { key: row.by });
+  return label ?? t("routine.agentMissing", { label: row.by });
 }
 
 /** Its schedule in words, and who does it: "Every Saturday · you". */
@@ -99,11 +99,7 @@ export function lineOf(
 }
 
 const clockTime = (ms: number, clock: Clock): string =>
-  new Intl.DateTimeFormat(clock.locale, {
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: clock.timeZone,
-  }).format(ms);
+  formatInstant(ms, clock, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
 /**
  * What an agent's routine's open time waits on, in words: its run works, could not start and is
@@ -117,7 +113,7 @@ export function runOf(row: RoutineRow, clock: Clock): Said | undefined {
       id: "routine.couldNotStart",
       values: {
         time: clockTime(row.due_at, clock),
-        retry: clockTime(row.run_ended + ROUTINE_RETRY_MS, clock),
+        at: clockTime(row.run_ended + ROUTINE_RETRY_MS, clock),
       },
     };
   }
