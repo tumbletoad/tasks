@@ -13,7 +13,7 @@
 //
 // A view's name, a Today section's heading and a view's empty line are keys, never words: each app
 // maps them to its own.
-import type { AgentChange, RoutineRow, TaskRow } from "../store/rows.ts";
+import { routineWait, type AgentChange, type RoutineRow, type TaskRow } from "../store/rows.ts";
 import { isUnder, trail, type Nodes } from "../store/tree.ts";
 import { flatGroups, groupTasks, personGroups, type GroupTasks } from "./groups.ts";
 import {
@@ -360,7 +360,8 @@ export function todayOf(tasks: Iterable<TaskRow>, clock: Clock, options: TodayOp
  * The routines you do on Today, by their open time as a task's due date counts: in This week before
  * its day, on Today on the day, and late there until it is checked off or skipped. However many
  * times were missed, it is one row: its open time is the oldest still to do. A paused or finished
- * routine is on neither, nor is an agent's, which reaches Today only when it needs you.
+ * routine is on neither. An agent's is on Today only while its time needs you: its run asked you, or
+ * ended without its done.
  */
 function routinesOf(
   routines: Iterable<RoutineRow>,
@@ -368,8 +369,12 @@ function routinesOf(
 ): { today: RoutineRow[]; week: RoutineRow[] } {
   const days = new Map<string, RoutineRow>();
   const asDays = [];
+  const needed: RoutineRow[] = [];
   for (const r of routines) {
-    if (r.lifecycle !== "active" || r.paused || r.by !== "you" || r.deleted_at !== undefined) {
+    if (r.lifecycle !== "active" || r.paused || r.deleted_at !== undefined) continue;
+    if (r.by !== "you") {
+      const wait = routineWait(r);
+      if (wait === "asks" || wait === "unfinished") needed.push(r);
       continue;
     }
     days.set(r.id, r);
@@ -389,7 +394,7 @@ function routinesOf(
       const row = days.get(d.id);
       return row === undefined ? [] : [row];
     });
-  return { today: rows(today), week: rows(week) };
+  return { today: [...needed, ...rows(today)], week: rows(week) };
 }
 
 // ---------------------------------------------------------------------------------------------

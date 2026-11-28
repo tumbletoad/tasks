@@ -255,8 +255,8 @@ export function useKeptTitles(space: string, task: string): readonly KeptTitle[]
 
 /**
  * What a text editor corrects: a task's summary, its context, who it waits on, or an entry by
- * reference (n3, l4); a page's title, brief or body, and a node's brief, description or text for
- * agents. Each is kept under its owner's ID: the task's, the page's or the node's.
+ * reference (n3, l4); a page's title, brief or body, a node's brief, description or text for
+ * agents, and an agent's routine's words. Each is kept under its owner's ID: the task's, the page's or the node's.
  */
 export type TextPart =
   | "summary"
@@ -267,10 +267,11 @@ export type TextPart =
   | "brief"
   | "body"
   | "description"
-  | "for_agents";
+  | "for_agents"
+  | "words";
 
 const PART =
-  /^(?:summary|context|waiting_on|[nl][1-9][0-9]{0,5}|title|brief|body|description|for_agents)$/u;
+  /^(?:summary|context|waiting_on|[nl][1-9][0-9]{0,5}|title|brief|body|description|for_agents|words)$/u;
 
 export const isTextPart = (value: string): value is TextPart => PART.test(value);
 

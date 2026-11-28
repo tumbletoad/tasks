@@ -381,7 +381,13 @@ function ProjectRoutines({ project, clock }: { readonly project: string; readonl
     <section data-part="project-routines">
       <h2 className={styles.routines}>{t("project.routines")}</h2>
       {routines.map((routine) => (
-        <RoutineItem key={routine.id} routine={routine} clock={clock} actions={actions} />
+        <RoutineItem
+          key={routine.id}
+          routine={routine}
+          clock={clock}
+          actions={actions}
+          instances={state.instances}
+        />
       ))}
     </section>
   );

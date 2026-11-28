@@ -7,7 +7,7 @@
 // an agent's to the slot after its open time, which the service's claim then runs once however
 // many passed. Who does it, its words and switching an agent's routine on are the person's alone.
 import { dateOf, dayNumber, isTimeZone, localDate } from "@ttasks/contracts/day";
-import { RUN_REQUEST_MAX_BYTES } from "@ttasks/contracts/runs";
+import { ROUTINE_RETRIED, ROUTINE_RETRY_MS, RUN_REQUEST_MAX_BYTES } from "@ttasks/contracts/runs";
 import {
   claim,
   following,
@@ -43,18 +43,6 @@ import { asToday } from "./runs.ts";
 import type { Command, Tx } from "./tx.ts";
 
 type Run = Command["run"];
-
-/** The reasons a run could not start or reach its provider: its time is tried again. */
-const COULD_NOT_START = [
-  "spawn_failed",
-  "start_timed_out",
-  "no_output",
-  "service_ended",
-  "unreachable",
-];
-
-/** How long after a run that could not start its time is tried again. */
-const RETRY_MS = 15 * 60_000;
 
 const SQL = {
   routine:
@@ -484,12 +472,23 @@ const routineDone: Run = (tx, input) => {
     },
     runId === undefined,
   );
+  if (runId === undefined && entry.next !== undefined) settleQuestion(tx, r);
   return answer(tx, r, { entry, due: entry.next ?? timeOf(r) });
 };
+
+/**
+ * The person settled the open time by hand: a question its run asked waits no more, as Dismiss ends
+ * it, so the next time is claimed.
+ */
+function settleQuestion(tx: Tx, r: Row): void {
+  const id = String(r["id"]);
+  if (tx.get(SQL.question, { id }) !== undefined) tx.set("tasks", id, id, { reviewed_at: tx.at });
+}
 
 const routineSkip: Run = (tx, input) => {
   const r = active(liveRoutine(tx, input["routine"]));
   const entry = log(tx, r, timeOf(r), { state: "skipped", why: "you" }, true);
+  if (entry.next !== undefined) settleQuestion(tx, r);
   return answer(tx, r, { entry, due: entry.next ?? timeOf(r) });
 };
 
@@ -535,7 +534,7 @@ const routineEntry: Run = (tx, input) => {
  * waits and no run of it is queued or working, a later slot that has passed skips the open time (a
  * time that had a run is logged "skipped: its run failed"; one missed while nothing ran leaves no
  * row) and takes its place; the open time then gets a run when it has none, or when its last
- * could not start RETRY_MS ago or more. The run carries the due time.
+ * could not start ROUTINE_RETRY_MS ago or more. The run carries the due time.
  */
 const routineClaim: Run = (tx, input) => {
   const r = active(liveRoutine(tx, input["routine"]));
@@ -575,9 +574,9 @@ const routineClaim: Run = (tx, input) => {
   const last = tx.all(SQL.runsFor, { id, due: due.due_at, since })[0];
   const retry =
     last !== undefined &&
-    COULD_NOT_START.includes(String(last["reason"])) &&
+    (ROUTINE_RETRIED as readonly string[]).includes(String(last["reason"])) &&
     typeof last["ended_at"] === "number" &&
-    last["ended_at"] <= now - RETRY_MS;
+    last["ended_at"] <= now - ROUTINE_RETRY_MS;
   if (last !== undefined && !retry) return idle("waiting");
   const made = tx.call("run.create", {
     ...(input["run"] as Input),
