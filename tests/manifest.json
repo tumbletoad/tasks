@@ -2506,7 +2506,7 @@
     },
     {
       "id": "S2.tree.crash",
-      "title": "The tree writer killed for real in a child process before a COMMIT, after one and by a timer, each followed by a resend of the lost request: every acknowledged result stays, a decision killed before its COMMIT leaves no receipt, no request is applied twice, and every row is its history played back with each commit's receipt",
+      "title": "The tree writer killed for real in a child process before a COMMIT, after one and by a timer, in one of the tree's own commands and in a request of today's operations (a capture by two keys with its log, a finish with its wrap-up and a follow-up of the same ticket), each followed by a resend of the lost request: every acknowledged result stays, a decision killed before its COMMIT leaves no receipt, no request is applied twice, every row is its history played back with each commit's receipt, and no request of the run is one the writer refuses",
       "owner": "M3",
       "kind": "ci",
       "profiles": ["v1"]
