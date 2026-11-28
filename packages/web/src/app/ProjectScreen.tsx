@@ -5,6 +5,7 @@
 // with the way back. At a narrow width the breadcrumbs keep the last two levels.
 import { Link } from "@tanstack/react-router";
 import { Fragment, useCallback, useContext, useMemo, useState } from "react";
+import { Button } from "react-aria-components";
 import { useIntl } from "react-intl";
 import {
   childrenOf,
@@ -18,6 +19,7 @@ import { subtreeGroups, underFilter, type Clock, type GroupTasks } from "@ttasks
 import type { EffortLevel } from "@ttasks/contracts/preferences";
 import { projectStatus, type StatusPart } from "@ttasks/contracts/project-status";
 import { Session } from "../context.ts";
+import { NewProjectIn } from "../folder/NewProjectIn.tsx";
 import { ProjectFolder } from "../folder/ProjectFolder.tsx";
 import { useT, type Translate } from "../i18n/intl.tsx";
 import { LibraryLink, NodeLibrary } from "../library/Library.tsx";
@@ -32,6 +34,7 @@ import { TaskList } from "../views/TaskList.tsx";
 import { useRoutineActions } from "../routine/actions.ts";
 import { RoutineItem } from "../routine/Routine.tsx";
 import { ArchivedLine } from "./Archived.tsx";
+import { PlusIcon } from "./Icons.tsx";
 import { classes } from "./css.ts";
 import { useTitle } from "./frame.ts";
 import { useExpandInUrl } from "./pages.tsx";
@@ -50,6 +53,8 @@ const styles = classes(css, [
   "count",
   "line",
   "routines",
+  "bar",
+  "add",
 ]);
 
 /** A tab is current only on its own address: the task list's is not current under `/library`. */
@@ -289,12 +294,15 @@ export function ProjectScreen({
     [open, efforts, clock, t],
   );
   const group = useGroups(project, open, efforts, clock);
+  const [adding, setAdding] = useState(false);
   // The rows are known from the first snapshot on (an offline tab keeps them).
   const count = state.space === undefined ? undefined : open.length;
   if (row === undefined) return <p className={styles.line}>{t("view.noProject")}</p>;
   const below = childrenOf(state.nodes, project).some((node) => node.state !== "archived");
   // Every project of a tree keeps a folder on this machine; on today's storage, not an area.
   const folder = state.space?.tree === true || path.length > 1 || projectWithoutArea(project);
+  // A space on the new storage holds a project in any project. An archived one takes no new work.
+  const holds = row.state !== "archived" && state.space?.tree === true;
   return (
     <>
       <ArchivedLine project={project} />
@@ -311,8 +319,32 @@ export function ProjectScreen({
             ))}
           </p>
         )}
-        <Tabs project={project} tasks={count} />
+        <div className={styles.bar}>
+          <Tabs project={project} tasks={count} />
+          {holds ? (
+            <Button
+              className={styles.add}
+              data-part="new-project-in"
+              aria-label={t("project.newIn", { area: row.title })}
+              onPress={() => {
+                setAdding(true);
+              }}
+            >
+              <PlusIcon />
+              {t("project.new")}
+            </Button>
+          ) : null}
+        </div>
       </div>
+      {adding ? (
+        <NewProjectIn
+          space={state.space?.id ?? ""}
+          parent={row}
+          onClose={() => {
+            setAdding(false);
+          }}
+        />
+      ) : null}
       {tab === "library" ? (
         <NodeLibrary node={{ kind: "project", id: project }} />
       ) : (

@@ -33,6 +33,10 @@ the behaviour it describes, and keep each one to a sentence or two.
   missed leave one time still to do, never a pile. Undo takes back your own check-off or skip until
   anything of the routine changed since. Finishing it for good is its own action, and the Trash and
   archiving its project pause it.
+- Projects (at any depth only on a space on the new storage, until the switch) move with everything
+  under them. A move into the project itself or one below it is refused, and so is one beside a
+  project of the same name, also of the name it had before a rename. A rename and a move are not
+  on Undo: you rename or move it back.
 - Undo and Redo never write over a change made since: not where what your change wrote was changed
   again, by anyone, you included, not where a wrap-up was written since a finish, and never by
   taking a task or a note out of sight that someone else worked on since. What counts is what a

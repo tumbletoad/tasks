@@ -924,7 +924,7 @@
             "type": "string"
           },
           "path": {
-            "description": "\"Area\" or \"Area/Project\" by name, or an ID; list: that area and its projects",
+            "description": "\"Area/Project\", a path of any depth, or an ID; list: it and what is under it",
             "maxLength": 250,
             "type": "string"
           },
@@ -935,8 +935,8 @@
             "type": "string"
           },
           "to": {
-            "description": "rename: the new name; move: the new area",
-            "maxLength": 120,
+            "description": "rename: the new name; move: the area, or the path it goes in, or \"space\"",
+            "maxLength": 250,
             "type": "string"
           }
         },
@@ -958,6 +958,7 @@
         "project.archive",
         "area.unarchive",
         "project.unarchive",
+        "project.set",
         "project.folder_set",
         "project.folder_clear"
       ],
@@ -1056,6 +1057,10 @@
                         "description": "Name",
                         "type": "string"
                       },
+                      "path": {
+                        "description": "On the new storage: its names from the top, as path takes them",
+                        "type": "string"
+                      },
                       "ref": {
                         "description": "Its ID, for a path: its name alone does not name it",
                         "pattern": "^[ap]_[0-9a-hjkmnp-tv-z]{26}$",
@@ -1110,7 +1115,7 @@
           "cursor": {
             "description": "Pass it for the next page",
             "maxLength": 330,
-            "pattern": "^sp_[0-9a-hjkmnp-tv-z]{26}\\.(?:[0-9A-Za-z]{2,120}\\.a_[0-9a-hjkmnp-tv-z]{26}(?:\\.[0-9A-Za-z]{2,120}\\.p_[0-9a-hjkmnp-tv-z]{26})?|~\\.[0-9A-Za-z]{2,120}\\.p_[0-9a-hjkmnp-tv-z]{26})$",
+            "pattern": "^sp_[0-9a-hjkmnp-tv-z]{26}\\.(?:[0-9A-Za-z]{2,120}\\.a_[0-9a-hjkmnp-tv-z]{26}(?:\\.[0-9A-Za-z]{2,120}\\.p_[0-9a-hjkmnp-tv-z]{26})?|~\\.[0-9A-Za-z]{2,120}\\.p_[0-9a-hjkmnp-tv-z]{26}|p_[0-9a-hjkmnp-tv-z]{26})$",
             "type": "string"
           },
           "followed": {
@@ -1251,7 +1256,7 @@
             "type": "integer"
           },
           "projects": {
-            "description": "Projects without an area, after every area",
+            "description": "Projects without an area after every area; a tree space's: all, in tree order",
             "items": {
               "additionalProperties": false,
               "properties": {
@@ -1277,6 +1282,10 @@
                 },
                 "name": {
                   "description": "Name",
+                  "type": "string"
+                },
+                "path": {
+                  "description": "On the new storage: its names from the top, as path takes them",
                   "type": "string"
                 },
                 "ref": {
