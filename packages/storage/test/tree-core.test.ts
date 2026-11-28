@@ -151,6 +151,31 @@ describe("[S2.tree.core] the tree writer's commands in a disposable tree space",
     expect(readTreeTask(fx.conn, "M-3")?.in_trash).toBe(true);
   });
 
+  test("a restore by its change brings a subtree back once from its top, whichever of its tasks is named", () => {
+    add({ title: "Older child" });
+    add({ title: "Newer parent" });
+    add({ under: "M-2", title: "Its other child" });
+    expect(fx.send("task.move", { task: "M-1", under: "M-2" }).status).toBe("applied");
+    const change = String(fx.send("nodes.trash", { task: "M-2" }).commit);
+    // Named by the task below: it comes back with the one above it, and all of them are said.
+    const back = fx.send("nodes.restore", { task: "M-1", change }, { base: null });
+    expect(back.status).toBe("applied");
+    expect((back.result as { restored: string[] }).restored).toHaveLength(3);
+    for (const ref of ["M-1", "M-2", "M-3"]) {
+      expect(readTreeTask(fx.conn, ref)?.in_trash, ref).toBe(false);
+    }
+    // Again, by any of them: nothing is in the Trash from that change.
+    expect(fx.send("nodes.restore", { task: "M-2", change }, { base: null }).status).toBe(
+      "unchanged",
+    );
+    // In the Trash again by a later change, a task stays with that one.
+    fx.send("nodes.trash", { task: "M-1" });
+    expect(fx.send("nodes.restore", { task: "M-1", change }, { base: null }).result).toMatchObject({
+      tasks: 0,
+      later: true,
+    });
+  });
+
   test("a task never goes under itself or below itself", () => {
     add({ title: "Move house" });
     add({ under: "M-1", title: "Book the van" });

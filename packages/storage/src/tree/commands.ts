@@ -579,19 +579,32 @@ const nodesTrash: Run = (tx, input) => {
 
 const nodesRestore: Run = (tx, input) => {
   const task = liveTask(tx, input["task"], "task", "either", TRASHED);
-  const id = String(task["id"]);
-  if (task["deleted_at"] === null) return { task: { id, ref: refText(tx, task["ref"]) }, tasks: 0 };
-  const parent = tx.get(SQL.node, { id: String(task["parent_id"]) });
-  if (parent?.["deleted_at"] !== null) {
-    problem("INVALID_TRANSITION", "The task above it is in the Trash: restore that one", "task");
-  }
-  const fp = JSON.parse(String(task["node_fp"])) as Record<string, number>;
-  const seq = fp["deleted"] ?? Number(task["node_seq"]);
+  const named = { id: String(task["id"]), ref: refText(tx, task["ref"]) };
+  if (task["deleted_at"] === null) return { task: named, tasks: 0 };
+  const trashedAt = (fp: unknown, made: unknown): number =>
+    (JSON.parse(String(fp)) as Record<string, number>)["deleted"] ?? Number(made);
+  const seq = trashedAt(task["node_fp"], task["node_seq"]);
   // By its change: only what that change put in the Trash and is still there from it. One that
   // went there again since stays with the later change. The change guards it, in place of a base.
   const change = str(input, "change");
   if (change !== undefined && tx.get(SQL.commitSeq, { id: change })?.["seq"] !== seq) {
-    return { task: { id, ref: refText(tx, task["ref"]) }, tasks: 0, later: true };
+    return { task: named, tasks: 0, later: true };
+  }
+  // A change brings back the whole of what it took, from its top, whichever of its tasks is
+  // named: a task below comes back with the one above it, and only that way.
+  let id = named.id;
+  let parent = tx.get(SQL.node, { id: String(task["parent_id"]) });
+  while (
+    change !== undefined &&
+    parent !== undefined &&
+    parent["deleted_at"] !== null &&
+    trashedAt(parent["fp"], parent["created_seq"]) === seq
+  ) {
+    id = String(parent["id"]);
+    parent = tx.get(SQL.node, { id: String(parent["parent_id"]) });
+  }
+  if (parent?.["deleted_at"] !== null) {
+    problem("INVALID_TRANSITION", "The task above it is in the Trash: restore that one", "task");
   }
   const ids = [id, ...tx.all(SQL.trashedWith, { id, seq }).map((t) => String(t["id"]))];
   // An open task holds its keys again, except one another open task took meanwhile: that link is
@@ -616,11 +629,12 @@ const nodesRestore: Run = (tx, input) => {
   // The Undo of the Trash brings a routine back as it was (`paused: false`); a Restore leaves it
   // paused, to be resumed from its next time.
   if (task["kind"] === "routine" && input["paused"] === false) {
-    tx.set("routines", id, id, { paused: { paused: 0 } });
+    tx.set("routines", named.id, named.id, { paused: { paused: 0 } });
   }
   return {
-    task: { id, ref: refText(tx, task["ref"]) },
+    task: named,
     tasks: ids.length,
+    restored: ids,
     ...(held.length === 0 ? {} : { held_links: held }),
   };
 };

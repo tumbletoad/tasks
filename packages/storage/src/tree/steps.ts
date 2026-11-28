@@ -167,6 +167,7 @@ const OPPOSITES: Readonly<Record<string, string>> = {
  * (`task.delete`), of a finish, of an edit. An opposite only a tree has is named by its command.
  */
 export function oppositeName(conn: Connection, call: Call): { op?: string } {
+  if (call.op !== undefined) return { op: call.op };
   if (call.command === "task.finish") {
     return { op: call.input["status"] === "dropped" ? "task.archive" : "task.complete" };
   }
@@ -280,8 +281,17 @@ function oppositeOf(conn: Connection, changes: readonly Stored[]): Call[] {
             typeof was["archived_reason"] === "string" ? { reason: was["archived_reason"] } : {};
           calls.push({
             command: "task.finish",
-            input: { task: id, status: "dropped", subtasks: "only", ...reason, ...outcome },
+            input: { task: id, status: "dropped", subtasks: "only", ...reason },
           });
+          // A dropped task that was wrapped up goes back with its outcome, as a wrap-up of its
+          // own: a task's history names both.
+          if (outcome.outcome !== undefined) {
+            calls.push({
+              command: "task.finish",
+              input: { task: id, ...outcome },
+              op: "task.wrap_up",
+            });
+          }
         } else {
           calls.push({
             command: "task.finish",

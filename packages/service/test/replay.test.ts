@@ -1710,9 +1710,19 @@ const UNDONE: Sequence<Step> = [
   { op: "task.reopen", input: { task: "{t}" }, base: true, user: true },
   undo,
   historyOf("t"),
-  { op: "task.finish", input: { task: "{t}", status: "dropped" }, base: true, user: true },
+  // Open again, then dropped with an outcome, reopened, and the reopen undone: an archive and a
+  // wrap-up of its own.
+  { op: "task.reopen", input: { task: "{t}" }, base: true, user: true },
+  {
+    op: "task.finish",
+    input: { task: "{t}", status: "dropped", outcome: "Not needed" },
+    base: true,
+    user: true,
+  },
   { op: "task.reopen", input: { task: "{t}" }, base: true, user: true },
   undo,
+  historyOf("t"),
+  { op: "task.get", input: { task: "{t}", sections: ["outcome"] }, user: true },
   redo,
   historyOf("t"),
   { op: "task.delete", input: { tasks: ["{t}"] }, base: true, user: true },
@@ -1754,6 +1764,81 @@ const RUN_SINCE: Sequence<Step> = [
   undo,
   historyOf("t"),
 ];
+
+describe("[S2.replay.changes] a restore by its change on a tree space brings back a task with the tasks below it", () => {
+  test(
+    "a parent and its subtask come back together and both are named, whichever of the two was made first",
+    async () => {
+      const machine = w.service.ops.machine.id as `m_${string}`;
+      // Today's storage has no subtasks to compare with, and no entry makes one yet: the tree's
+      // own commands do, before the service opens the space.
+      const spaces = await newSpaces(w, "subtrees", (folder, checked) => {
+        const fx = openTree(checked, folder, false, undefined, { file: "space.db", machine });
+        try {
+          const sent = [
+            fx.send("tasks.add", {
+              tasks: [
+                { title: "Older child" },
+                { title: "Newer parent" },
+                { title: "Older parent" },
+              ],
+            }),
+            fx.send("task.move", { task: "M-1", under: "M-2" }),
+            fx.send("tasks.add", { tasks: [{ title: "Newer child", under: "M-3" }] }),
+          ];
+          expect(sent.map((result) => result.status)).toEqual(sent.map(() => "applied"));
+        } finally {
+          fx.close();
+        }
+      });
+      try {
+        const tree = backend(w.service.ops, () => spaces.tree);
+        const s = await tree.open();
+        try {
+          expect((await tree.step(s, { op: "space.status", input: {}, user: true })).status).toBe(
+            "ok",
+          );
+          // A task out of the Trash is found by its reference; one in it is not.
+          const found = async (task: string): Promise<number> => {
+            const got = await tree.step(s, { op: "task.search", input: { q: `id:${task}` } });
+            return (got.said as { total: number }).total;
+          };
+          for (const [parent, child] of [
+            ["M-2", "M-1"],
+            ["M-3", "M-4"],
+          ] as const) {
+            const trashed = await tree.step(s, {
+              op: "task.delete",
+              input: { tasks: [parent] },
+              base: true,
+              user: true,
+              change: "moved",
+            });
+            expect(trashed.status, parent).toBe("ok");
+            expect(await found(child), child).toBe(0);
+            const back = await tree.step(s, {
+              op: "task.delete",
+              input: { restore: true, change: "{moved}" },
+              base: true,
+              user: true,
+            });
+            expect(back, parent).toMatchObject({ status: "ok", said: { result: "restored" } });
+            const said = back.said as { restored: unknown[]; moved: unknown[]; already?: unknown };
+            expect(said.restored).toHaveLength(2);
+            expect(said.moved).toHaveLength(2);
+            expect(said.already).toBeUndefined();
+            for (const task of [parent, child]) expect(await found(task), task).toBe(1);
+          }
+        } finally {
+          tree.close(s);
+        }
+      } finally {
+        await spaces.close();
+      }
+    },
+    LONG,
+  );
+});
 
 describe("[S2.replay.changes] an Undo after a background run", () => {
   test(

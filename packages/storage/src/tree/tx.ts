@@ -475,6 +475,9 @@ export interface Command {
 export interface HistoryRun {
   kind: "undo" | "redo";
   target: number;
-  /** The opposite commands, in order. */
-  calls: { command: string; input: Record<string, unknown> }[];
+  /**
+   * The opposite commands, in order. `op`: the operation one stands for in the commit's record,
+   * where its command does not say.
+   */
+  calls: { command: string; input: Record<string, unknown>; op?: string }[];
 }
