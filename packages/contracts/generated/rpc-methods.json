@@ -4598,6 +4598,11 @@
             ],
             "type": "string"
           },
+          "agent": {
+            "description": "make, change: the agent instance that does it, such as codex-work; empty: you",
+            "maxLength": 64,
+            "type": "string"
+          },
           "base": {
             "description": "as_of: the get_task that showed the field, the add that made it, your set of it",
             "maxLength": 40,
@@ -4660,6 +4665,11 @@
             "description": "make: the project's ID or path; default the space",
             "maxLength": 250,
             "type": "string"
+          },
+          "words": {
+            "description": "make, change: what the agent does each time; an agent's routine only",
+            "maxLength": 65536,
+            "type": "string"
           }
         },
         "required": [
@@ -4719,8 +4729,8 @@
             "description": "The routine",
             "properties": {
               "by": {
-                "const": "you",
-                "description": "Who does it: you",
+                "description": "Who does it: you, or the agent instance that runs it, such as codex-work",
+                "maxLength": 200,
                 "type": "string"
               },
               "entries": {
@@ -6333,7 +6343,8 @@
         "source.add",
         "task.folder_set",
         "area.create",
-        "project.create"
+        "project.create",
+        "routine.done"
       ],
       "output": {
         "additionalProperties": false,
@@ -9407,8 +9418,8 @@
                 "description": "The routine",
                 "properties": {
                   "by": {
-                    "const": "you",
-                    "description": "Who does it: you",
+                    "description": "Who does it: you, or the agent instance that runs it, such as codex-work",
+                    "maxLength": 200,
                     "type": "string"
                   },
                   "context": {

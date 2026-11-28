@@ -428,9 +428,13 @@ export async function callTools(
       `${JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" })}\n`,
     );
     const results: unknown[] = [];
+    // An argument `{{as_of}}` is the `as_of` the answer before named, as an agent passes it on.
+    let asOf = "";
     for (const [n, tool] of call.calls.entries()) {
-      const answer = await ask(2 + n, "tools/call", { name: tool.name, arguments: tool.arguments });
+      const args = JSON.parse(JSON.stringify(tool.arguments).replaceAll("{{as_of}}", asOf)) as Json;
+      const answer = await ask(2 + n, "tools/call", { name: tool.name, arguments: args });
       results.push(answer["result"] ?? answer["error"]);
+      asOf = /as_of\W+(\d+\.\d+\.[0-9a-z]+)/.exec(JSON.stringify(answer["result"]))?.[1] ?? asOf;
     }
     return results;
   } finally {

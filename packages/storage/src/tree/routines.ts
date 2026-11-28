@@ -386,7 +386,16 @@ function fromTask(tx: Tx, input: Input) {
     zone,
   };
   if (readSchedule(schedule) === undefined) problem("VALIDATION_FAILED", "Not a schedule", "rule");
-  const open = openFrom(tx, id, schedule, firstFrom(schedule, false, tx.at));
+  const instance = (input["instance"] ?? null) as string | null;
+  const instruction = (input["instruction"] ?? null) as string | null;
+  if ((instance === null) !== (instruction === null)) {
+    problem(
+      "VALIDATION_FAILED",
+      "An agent's routine takes its words, and only an agent's",
+      "instruction",
+    );
+  }
+  const open = openFrom(tx, id, schedule, firstFrom(schedule, instance !== null, tx.at));
   tx.guard("nodes", id, id);
   tx.guard("tasks", id, id);
   tx.set("nodes", id, id, { kind: "routine" });
@@ -398,7 +407,17 @@ function fromTask(tx: Tx, input: Input) {
   });
   tx.create(
     "routines",
-    { id, rule: schedule.rule, start: schedule.start, tz: zone, ...open, paused: 0 },
+    {
+      id,
+      rule: schedule.rule,
+      start: schedule.start,
+      tz: zone,
+      ...open,
+      instance,
+      instruction,
+      paused: 0,
+      enabled_by: instance === null ? null : tx.request.actor.principal_id,
+    },
     id,
   );
   return { routine: { id, ref: refText(tx, task["ref"]), due: open } };
@@ -614,9 +633,8 @@ const checkSet: Check = (f) => {
     const other = ["routine", "id", "under", "title", "brief", "description", "priority"].find(
       (k) => out[k] !== undefined,
     );
-    const agents = out["instance"] !== undefined || out["instruction"] !== undefined;
-    if (other !== undefined || agents) {
-      f.fail("VALIDATION_FAILED", "A task becomes a routine you do as it is", other ?? "instance");
+    if (other !== undefined) {
+      f.fail("VALIDATION_FAILED", "A task becomes a routine as it is", other);
     }
   }
   if (!making && (out["id"] !== undefined || out["under"] !== undefined)) {

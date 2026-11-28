@@ -451,3 +451,4 @@ export { provenBackup } from "./backup/barrier.ts";
 export type { TreeConflict, TreeRequest } from "./tree/tx.ts";
 export type { TreeResult } from "./tree/core.ts";
 export { NO_TOP_FOLDER, planGap } from "./tree/plan.ts";
+export { claimRequestId } from "./tree/routines.ts";
