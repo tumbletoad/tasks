@@ -7422,6 +7422,14 @@
       "profiles": ["v1"]
     },
     {
+      "id": "A5.routines.e2e.refresh",
+      "title": "Refresh in the top bar against the real service on a tree space: none on a space on today's storage; its first press makes the space's Refresh with the app's words, this computer's first agent that runs in the background and every weekday at 07:00, and opens its card on Routines; its time that ended without its done marked on the button; a press runs it now; its card at 1,440 and 390 px in both themes, nothing sideways, no violation",
+      "source": "Routines design, pull request 235",
+      "owner": "M6",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "A5.routines.e2e.agent",
       "title": "A routine an agent does, against the real service on a tree space: made on the Routines page with its agent and its words, which it takes before it is made, its line naming the agent by its label, its card with the agent and words, Run now, a run that ended without its done said on its line with Run again and shown on Today, Skip moving it on, and the screens at 1,440 and 390 px in both themes",
       "owner": "M6",

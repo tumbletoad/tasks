@@ -1,6 +1,7 @@
 // The Routines page: every routine that comes back, Due, Coming and Paused, each opening its card in
 // place. The card's words, notes and times are get_task's routine view, read again when the
 // routine changes.
+import { useRouterState } from "@tanstack/react-router";
 import { Fragment, useContext, useEffect, useState } from "react";
 import type { RoutineRow } from "@ttasks/client/store";
 import { Session } from "../context.ts";
@@ -20,7 +21,12 @@ export function RoutinesPage() {
   const state = useLive();
   const clock = useClock(false);
   const actions = useRoutineActions();
-  const [open, setOpen] = useState<string | undefined>(undefined);
+  const asked = useRouterState({ select: (s) => s.location.state });
+  const [open, setOpen] = useState<string | undefined>(asked.routine);
+  // Each arrival with a routine named opens its card, also when the page is on screen already.
+  useEffect(() => {
+    if (asked.routine !== undefined) setOpen(asked.routine);
+  }, [asked]);
   const make = useMakeRoutine();
   return (
     <>
@@ -40,7 +46,9 @@ export function RoutinesPage() {
         <NewRoutine
           clock={clock}
           instances={state.instances}
-          onMake={(title, rule, agent) => make({ title }, rule, clock.timeZone, undefined, agent)}
+          onMake={(title, rule, agent) =>
+            make({ title }, rule, clock.timeZone, undefined, agent).then((m) => m !== undefined)
+          }
         />
       ) : null}
     </>

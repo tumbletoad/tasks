@@ -215,5 +215,7 @@ declare module "@tanstack/react-router" {
     from?: { readonly path: string; readonly label: string };
     /** A page the person just made: its body's pen is open. */
     pen?: "body";
+    /** Routines with this routine's card open: Refresh just made it, or shows it. */
+    routine?: string;
   }
 }

@@ -37,6 +37,8 @@ the behaviour it describes, and keep each one to a sentence or two.
   only when the agent says it did the work. A time missed while the computer was off or asleep runs
   once when it is back, and a run that could not start is tried again every 15 minutes until the
   next time comes. Only you make, change, pause or finish an agent's routine.
+- Refresh in the top bar is the space's own agent's routine: its first press makes it with the
+  app's words, which you read and change on its card, and after that a press runs it now.
 - Projects (at any depth only on a space on the new storage, until the switch) move with everything
   under them. A move into the project itself or one below it is refused, and so is one beside a
   project of the same name, also of the name it had before a rename. A rename and a move are not
@@ -616,6 +618,8 @@ the behaviour it describes, and keep each one to a sentence or two.
   routine ends it. A routine counts its days in the time zone it was made in.
 - An agent's routine runs only while TTasks runs on this computer, with an agent set up here: a time
   missed runs as soon as it is back, also when that is too late to be useful.
+- Refresh's words tell its agent only to read your mail, calendar and other sources, but the agent
+  keeps the rights its account has there: TTasks cannot stop it from sending or changing something.
 - In a tree space's readable files, an empty folder you made at a name the files later use (your
   own `_done/`) is removed when it is empty again. After a power cut a file being written may be
   left half-written: beside its place, named like `.M-214-fix.md.<hex>.<hex>.tmp`, which you may
