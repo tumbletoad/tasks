@@ -465,6 +465,44 @@ const reads = fc.oneof(
   fc.constant<Step>({ op: "space.status", input: {}, user: true }),
 );
 
+/**
+ * What a space knows: its tasks by their notes, questions and learnings, its pages and lessons
+ * searched by words, and a finish that names the pages it updated, or says there were none.
+ */
+const knowledge = fc.oneof(
+  fc
+    .record({
+      q: fc.constantFrom("has:notes", "has:questions", "has:learnings"),
+      scope: fc.constantFrom("active", "all"),
+      who,
+    })
+    .map((r): Step => ({ op: "task.search", input: { q: r.q, scope: r.scope }, ...r.who })),
+  fc
+    .record({
+      q: fc.constantFrom("photo", "passport OR invoice", "green", "office -photo"),
+      scope: fc.constantFrom("library", "learnings"),
+      who,
+    })
+    .map((r): Step => ({ op: "task.search", input: { q: r.q, scope: r.scope }, ...r.who })),
+  fc
+    .record({
+      task,
+      library: fc.oneof(
+        fc.constant("nothing reusable"),
+        page.map((p) => [`{${p}}`]),
+      ),
+      outcome: words,
+      who,
+      sent,
+    })
+    .map((r): Step => ({
+      op: "task.finish",
+      input: { task: `{${r.task}}`, outcome: r.outcome, library: r.library },
+      ...r.who,
+      ...r.sent,
+    })),
+);
+
 /** A folder of the space's own: a project's, a task's, and one inside another. */
 const where = fc.constantFrom("{dir:a}", "{dir:a/inner}", "{dir:b}", "{dir:c}");
 /** A project a folder call names: by its name, which two areas may both have, or by its path. */
@@ -713,6 +751,7 @@ const VOCABULARY: fc.Arbitrary<Step>[] = [
   preferences,
   openAndRun,
   sources,
+  knowledge,
 ];
 
 /** Steps that come together: a draft filed by its folder and sent twice, then Undo or Redo. */

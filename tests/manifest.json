@@ -2477,6 +2477,13 @@
       "profiles": ["v1"]
     },
     {
+      "id": "S2.replay.knowledge",
+      "title": "Today's service requests through both backends: a task's notes and questions by has:, for an agent and a person; the library searched by a word, by either of two and by one no page holds; the lessons searched; a finish that names the pages it updated, and one that says nothing was reusable; a finished task by has:questions. The learnings a space holds read the same on both: in a task's digest, its outcome, has:learnings and the searches of the lessons, the library and all, today's from a finish and a tree's as it brought them along; a finish that gives learnings on a tree space is told to give library",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "S2.replay.sources",
       "title": "Today's service requests through both backends: a capture by two keys found again by either and by both; a known key with a new one as new work that takes the known one as a plain reference; a match that takes the draft's sources; a new task whatever the key matches; a task's sources added, detached twice and put back on an update, with and without a base, refused while another open task holds the key; Undo and Redo around a detach; the search by a key; a restore that leaves a key another open task took; a source that differs from the one the space holds; a key two open tasks hold, and the capture that asks which; a finish with a follow-up of the same ticket, also of a task finished before; Undo and Redo of a restore that left a key with the task that took it",
       "owner": "M3",

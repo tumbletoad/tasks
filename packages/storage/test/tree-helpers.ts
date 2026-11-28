@@ -37,40 +37,52 @@ interface Send {
   extra: Record<string, unknown>;
 }
 
-const actor = (id: Id<"ac">, kind: "human" | "agent", scope: string): TreeActor => ({
+const actor = (
+  id: Id<"ac">,
+  kind: "human" | "agent",
+  scope: string,
+  machine: Id<"m">,
+): TreeActor => ({
   scope_id: scope,
   principal_id: id,
   actor_kind: kind,
-  machine_id: TEST_MACHINE,
+  machine_id: machine,
   origin: kind === "human" ? "ui" : "mcp",
 });
 
-/** Opens the tree space in `folder`, making it when `create`. */
+/**
+ * Opens the tree space in `folder`, making it when `create`. `on`: a space another made, by its
+ * database file and the machine that writes it.
+ */
 export function openTree(
   checked: CheckedDriver,
   folder: string,
   create: boolean,
   at?: ConstructorParameters<typeof TreeWriter>[1]["at"],
+  on: { readonly file: string; readonly machine: Id<"m"> } = {
+    file: TREE_FILE,
+    machine: TEST_MACHINE,
+  },
 ): TreeFixture {
-  const conn = openSpaceConnection(checked, join(folder, TREE_FILE), "writer", { create });
+  const conn = openSpaceConnection(checked, join(folder, on.file), "writer", { create });
   if (create) {
     createTreeSpace(conn, {
       name: "Mira",
       refPrefix: "M",
-      machineId: TEST_MACHINE,
+      machineId: on.machine,
       human: "user",
       at: 1_794_000_000_000,
     });
   }
   const spaceId = conn.prepare("SELECT space_id FROM space").get()?.["space_id"] as Id<"sp">;
   const writer = new TreeWriter(conn, {
-    machineId: TEST_MACHINE,
+    machineId: on.machine,
     ...(at === undefined ? {} : { at }),
   });
   // The machine and the agent join the space as the service has them join: by system commits.
   if (create) writer.registerMachine({ name: "test", os: "windows" });
-  const human = actor(writer.actor("human", "user"), "human", "ui:test");
-  const agent = actor(writer.actor("agent", "agent:codex"), "agent", "mcp:codex");
+  const human = actor(writer.actor("human", "user"), "human", "ui:test", on.machine);
+  const agent = actor(writer.actor("agent", "agent:codex"), "agent", "mcp:codex", on.machine);
   const asOf = (): string => {
     const r =
       conn
