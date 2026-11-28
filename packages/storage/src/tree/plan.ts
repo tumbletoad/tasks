@@ -63,6 +63,8 @@ const SQL = {
     "WHERE f.machine_id = $machine AND f.is_default = 1 AND f.deleted_at IS NULL",
   folderVersion: "SELECT version FROM folders WHERE id = $id",
   preference: "SELECT version FROM preferences WHERE key = $key",
+  launch: "SELECT version FROM launches WHERE id = $id",
+  run: "SELECT version FROM runs WHERE id = $id",
   /** Where a task is: its parent's kind and title, and its grandparent's. */
   place:
     "SELECT p.id AS parent, p.kind AS kind, p.title AS title, g.id AS grand, g.kind AS above, " +
@@ -91,6 +93,8 @@ const OPS: ReadonlySet<Operation["kind"]> = new Set([
   "note.restore",
   "area.create",
   "project.create",
+  "area.patch",
+  "project.patch",
   "node.set",
   "node.instruct",
   "page.create",
@@ -107,6 +111,10 @@ const OPS: ReadonlySet<Operation["kind"]> = new Set([
   "task.folder_clear",
   "project.folder_clear",
   "pref.set",
+  "launch.create",
+  "launch.transition",
+  "run.create",
+  "run.transition",
 ]);
 
 /** A task's fields the tree keeps, by today's name, and the tree's node or task column. */
@@ -188,8 +196,16 @@ export function planGap(op: Operation): string | undefined {
     case "area.create":
     case "project.create":
       return given(op, ["slug", "brief", "color"]);
+    // A group's brief is the page's to set; its name, colour and slug are organize's.
+    case "area.patch":
+    case "project.patch":
+      return Object.keys(op.set).find((key) => key !== "brief");
     case "page.set":
       return given(op, ["from_seq"]);
+    // A launch or a run names a place only in a space with places; the tree has folders.
+    case "launch.create":
+    case "run.create":
+      return op.place === null ? undefined : "place";
     default:
       return undefined;
   }
@@ -227,7 +243,8 @@ type Done = Omit<OpResult, "i" | "status" | "version"> & {
   readonly after?: () => Partial<OpResult>;
   /** The row whose version the result gives. */
   readonly row: {
-    readonly entity: "task" | "note" | "source" | "page" | "node" | "folder" | "preference";
+    readonly entity:
+      "task" | "note" | "source" | "page" | "node" | "folder" | "preference" | "launch" | "run";
     readonly id: string;
   };
 };
@@ -423,6 +440,10 @@ function versionOf(tx: Tx, row: Done["row"], status: string): number {
       return Number(tx.get(SQL.folderVersion, { id: row.id })?.["version"] ?? 0);
     case "preference":
       return Number(tx.get(SQL.preference, { key: row.id })?.["version"] ?? 0);
+    case "launch":
+      return Number(tx.get(SQL.launch, { id: row.id })?.["version"] ?? 0);
+    case "run":
+      return Number(tx.get(SQL.run, { id: row.id })?.["version"] ?? 0);
   }
 }
 
@@ -742,6 +763,15 @@ function runOne(plan: Plan, i: number): Done {
         after: () => ({ status: group.made ? "created" : "unchanged" }),
       };
     }
+    case "area.patch":
+    case "project.patch": {
+      const id =
+        op.kind === "area.patch"
+          ? madeGroup(plan, op.area, "area")
+          : madeGroup(plan, op.project, "project");
+      call(tx, "node.set", { node: id, brief: op.set.brief });
+      return { id, row: { entity: "node", id } };
+    }
     case "node.set":
     case "node.instruct": {
       const node = nodeKey(plan, op.node);
@@ -793,6 +823,27 @@ function runOne(plan: Plan, i: number): Done {
         ...(said.off_list === undefined ? {} : { off_list: said.off_list }),
         row: { entity: "preference", id: op.key },
       };
+    }
+    case "launch.create":
+    case "run.create": {
+      const { kind, place, ...rest } = op;
+      const said = call(tx, kind, { ...rest, folder: place }) as {
+        launch?: { id: string; existing?: true };
+        run?: { id: string };
+      };
+      const entity = kind === "launch.create" ? "launch" : "run";
+      const id = (said.launch ?? said.run)?.id ?? "";
+      // A second click gets the launch still opening, as today's writer answers it.
+      const again = said.launch?.existing === true ? { status: "existing" as const } : {};
+      return { id, ...again, row: { entity, id } };
+    }
+    case "launch.transition":
+    case "run.transition": {
+      const { kind, ...rest } = op;
+      call(tx, kind, rest);
+      return op.kind === "launch.transition"
+        ? { id: op.launch, row: { entity: "launch", id: op.launch } }
+        : { id: op.run, row: { entity: "run", id: op.run } };
     }
     case "page.create": {
       const said = call(tx, "page.create", {

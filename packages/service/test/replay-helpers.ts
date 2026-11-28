@@ -10,13 +10,27 @@ import { basename, join } from "node:path";
 import { expect } from "vitest";
 import { FOLDER_MARKER } from "@ttasks/brand";
 import { AppError, findEntry, type ErrorBody } from "@ttasks/contracts";
-import { CheckedDriver, createSpace, loadDriver, DEFAULT_DRIVER } from "@ttasks/storage";
+import {
+  CheckedDriver,
+  createSpace,
+  isLaunchRef,
+  loadDriver,
+  DEFAULT_DRIVER,
+} from "@ttasks/storage";
 import type { Side } from "../../storage/test/both-helpers.ts";
 
 export type { Side };
+import { lookPatience } from "../src/ops/folders.ts";
 import { opCall, type Caller, type OpsHost } from "../src/ops/index.ts";
-import type { ContractWorld } from "./contract/suite.ts";
+import { runView } from "../src/runs/verbs.ts";
+import { bridge, launchContext, Refused } from "./agents.ts";
+import type { ContractWorld, WorldLaunch } from "./contract/suite.ts";
+import { instanceToml } from "./harness.ts";
 import { classSession } from "./ops-helpers.ts";
+
+// The replay compares what two backends answer, not how fast this machine's disk does: a look at
+// a folder gets the time it needs, so a loaded machine refuses a folder that is fine on neither.
+lookPatience(60);
 
 /**
  * A new space of each backend in the world's service, named and prefixed alike, so what one
@@ -78,6 +92,8 @@ export interface Step {
   entry?: string;
   /** The page this call's answer names (its `target`), by a name later steps use. */
   page?: string;
+  /** The launch this call's answer names (its reference), by a name later steps use. */
+  launch?: string;
   user?: true;
   base?: true;
   /** A stale base: the as_of after that earlier step (1 is the first). */
@@ -147,14 +163,28 @@ export function normal(value: unknown, s: Session, task = ""): unknown {
         .replace(/\b\d+\.\d+\.[0-9a-z]{8,}\b/gu, (asOf) => token(s, "as_of", asOf))
         .replace(/\b\d{4}-\d\d-\d\dT[\d:.]+Z\b/gu, "<at>")
         .replace(/\b(?:[a-z]{1,3}_[0-9a-z]{26}|[A-Z]{1,6}-\d+)\b/gu, (id) => token(s, "", id))
+        // A launch's reference is random: its check character tells it from a word.
+        .replace(/\bL[0-9A-HJKMNP-TV-Z]{5}\b/gu, (ref) =>
+          isLaunchRef(ref) ? token(s, "launch", ref) : ref,
+        )
+        // An instance the test's world made for one launch, and its click, are numbered across
+        // the world's spaces.
+        .replace(/\bcontract-(agent|launch)-\d+\b/gu, (name, kind: string) => token(s, kind, name))
+        // A context pack's markers carry a random mark, so no task text can close one.
+        .replace(/\bttasks-data [0-9A-Z]{4}\b/gu, "ttasks-data <mark>")
         // A system commit's request ID ends in a random part of its own.
         .replace(/\b(register-[a-z]+)-[0-9a-z]{26}\b/gu, (_, name: string) => `${name}-<random>`)
+        // A launch's or a run's move is sent under a random request ID, never repeated.
+        .replace(/\blaunch-[0-9a-z]{26}\b/gu, "launch-<random>")
     );
   }
   if (Array.isArray(value)) return value.map((v) => normal(v, s, task));
   if (typeof value === "object" && value !== null) {
+    // What an answer says of one task is that task's: its entries are numbered in it.
     const own = (value as Record<string, unknown>)["task"];
-    const scope = typeof own === "string" ? own : task;
+    const named =
+      typeof own === "string" ? own : (own as { ref?: unknown } | null | undefined)?.ref;
+    const scope = typeof named === "string" ? named : task;
     // A batch's coverage is in commit seqs.
     const batch = (value as Record<string, unknown>)["type"] === "batch";
     // A version and a seq count the space's own commits; a time in milliseconds is a time.
@@ -169,7 +199,23 @@ export function normal(value: unknown, s: Session, task = ""): unknown {
           ? token(s, "v", String(v))
           : /(?:^|_)(?:at|since)$/u.test(k) && typeof v === "number"
             ? "<at>"
-            : normal(v, s, scope),
+            : k === "at" && typeof v === "object" && v !== null
+              ? // A launch's instants, by the state it entered at each.
+                Object.fromEntries(Object.keys(v as object).map((state) => [state, "<at>"]))
+              : k === "cursor" && typeof v === "string"
+                ? // A list's cursor: a commit number or a time of the space's own, then the number
+                  // of a task's reference (every space of the replay has the prefix M) or an ID.
+                  normal(
+                    v
+                      .replace(/^\d+/u, (n) => token(s, "v", n))
+                      .replace(/\.(\d+)$/u, (_, n: string) => `.${token(s, "", `M-${n}`)}`),
+                    s,
+                    scope,
+                  )
+                : k === "what" && typeof v === "string"
+                  ? // A history line names the entries its commit added.
+                    v.replace(/\b[nl][1-9]\d{0,5}\b/gu, (e) => token(s, "e", `${scope}|${e}`))
+                  : normal(v, s, scope),
       ]),
     );
   }
@@ -226,6 +272,18 @@ function markerOf(folder: string): unknown {
   }
 }
 
+/** What a click or an agent of the world did: its answer, or its refusal as an error's body. */
+async function outsideOf(act: () => Promise<Record<string, unknown>>): Promise<Sent> {
+  try {
+    return { ok: await act() };
+  } catch (error) {
+    if (error instanceof AppError) return { error: error.toBody() };
+    if (!(error instanceof Error)) throw error;
+    // A refusal of the launch or the run store, by its name: no entry's error.
+    return { error: { code: "internal", message: error.name, data: {} } };
+  }
+}
+
 export type Sent =
   { ok: Record<string, unknown>; error?: undefined } | { ok?: undefined; error: ErrorBody };
 
@@ -262,7 +320,120 @@ export const refsIn = (answer: unknown): string[] =>
   JSON.stringify(answer ?? {}).match(/\b[A-Z]{1,6}-\d+\b/gu) ?? [];
 
 /** One backend: the steps sent to its space, and the tasks they named read after each. */
-export const backend = (ops: OpsHost, space: () => string): Side<Step, Session> => ({
+/**
+ * What a step does that is no entry's call: a click or an agent of the test's world, by a name a
+ * step gives as its `op`, in the session's space. What it answers is compared as an answer is.
+ */
+export type Outside = Readonly<
+  Record<string, (s: Session, input: Record<string, unknown>) => Promise<Record<string, unknown>>>
+>;
+
+/** A generated agent of a background run: Node printing Claude's final answer. */
+const ANSWERS = `process.stdout.write(JSON.stringify({type:"result",subtype:"success",is_error:false,result:"Found it in the export."})+"\\n")`;
+
+/** The instance a background run of the replay names, for the world's machine.toml. */
+export const REPLAY_INSTANCES = instanceToml({
+  id: "claude-work",
+  target: "claude-cli",
+  label: "Claude · work",
+  exec: process.execPath,
+});
+
+/** The clicks and the agents of the test's world that a step names as its `op`. */
+export function worldSteps(w: ContractWorld): Outside {
+  /** The world's launches by their references, for the agents they started. */
+  const launches = new Map<string, WorldLaunch>();
+  return {
+    // A background run of a task, started as the service's own call starts one, to its end.
+    "world.run": async (s, input) => {
+      const read = (await opCall(
+        w.service.ops,
+        { class: "cli-interactive", env: {} },
+        { op: "task.get", input: { task: input["task"] }, space: s.space },
+      )) as { task: { id: string } };
+      const queued = await w.service.runs.start(
+        s.space,
+        {
+          task: read.task.id,
+          instance: "claude-work",
+          adapter: "claude-print",
+          place: null,
+          request: "Look into the export.",
+          briefHash: "0a1b2c3d".repeat(8),
+          permission: "auto-edit",
+          limits: { maxTurns: 50, wallMs: 10 * 60_000, idleMs: 10 * 60_000 },
+        },
+        // The step's own request ID in its space, as a call's is.
+        s.sent[s.sent.length - 1] ?? "",
+        () => ({
+          command: process.execPath,
+          args: ["-e", ANSWERS],
+          cwd: w.home,
+          env: Object.fromEntries(
+            Object.entries(process.env).filter((e): e is [string, string] => e[1] !== undefined),
+          ),
+        }),
+      );
+      const done = await w.service.runs.ended(s.space, queued.id);
+      return { queued: queued.state, run: done === undefined ? null : runView(done, null) };
+    },
+    // `ttasks run` of a task with the machine's own instance, to its end: the instance's command is
+    // no agent, so the run fails as it would on any machine without that app.
+    "world.queue": async (s, input) => {
+      const queued = await w.service.runs.queueTask(s.space, {
+        task: String(input["task"]),
+        request: typeof input["request"] === "string" ? input["request"] : null,
+        requestId: s.sent[s.sent.length - 1] ?? "",
+      });
+      const done = await w.service.runs.ended(s.space, queued.id);
+      const { state, reason } = done ?? queued;
+      return { queued: queued.state, run: { id: queued.id, state, reason } };
+    },
+    // The runs of a task as `ttasks run list` shows them.
+    "world.runs": async (s, input) => ({
+      runs: (await w.service.runs.list(s.space, String(input["task"]))).map(({ run, task }) =>
+        runView(run, task),
+      ),
+    }),
+    // Open in a terminal as a real click makes it: dispatched, claimed by its shim, its agent started.
+    "world.launch": async (s, input) => {
+      const made = await w.launch(String(input["task"]), { space: s.space });
+      launches.set(made.reference, made);
+      return { launch: { reference: made.reference, instance: made.instance } };
+    },
+    // The agent a launch started, through its app's bridge: it binds by its ticket, and each of
+    // `calls` is one of its tools, with what it answered as the agent reads it.
+    "world.agent": async (s, input) => {
+      const launch = launches.get(String(input["launch"]));
+      if (launch === undefined) throw new Error("NoSuchLaunch");
+      const agent = await bridge(w, launchContext(s.space, launch));
+      try {
+        const said: string[] = [];
+        const calls = input["calls"] as [string, Record<string, unknown>][];
+        for (const [k, [op, given]] of calls.entries()) {
+          // A write goes under a request ID of the step's own, one per call.
+          const id = `${s.sent[s.sent.length - 1] ?? ""}-${String(k)}`;
+          const args = findEntry(op)?.kind === "write" ? { ...given, request_id: id } : given;
+          said.push(
+            await agent.call(op, args as never).catch((error: unknown) => {
+              if (error instanceof Refused) return `refused: ${error.refusal.code}`;
+              throw error;
+            }),
+          );
+        }
+        return { binding: agent.binding, said };
+      } finally {
+        await agent.close();
+      }
+    },
+  };
+}
+
+export const backend = (
+  ops: OpsHost,
+  space: () => string,
+  outside: Outside = {},
+): Side<Step, Session> => ({
   open: () =>
     Promise.resolve({
       space: space(),
@@ -313,7 +484,11 @@ export const backend = (ops: OpsHost, space: () => string): Side<Step, Session> 
       ...(step.stale === true && s.after.length > 1 ? { base: s.after[s.after.length - 2] } : {}),
     };
     const caller = step.user === true ? USER : AGENT;
-    const got = await send(ops, s, step.op, input, caller);
+    const world = outside[step.op];
+    const got: Sent =
+      world === undefined
+        ? await send(ops, s, step.op, input, caller)
+        : await outsideOf(() => world(s, filled(step.input, s) as Record<string, unknown>));
     // An answer is its entry's: IDs compare as tokens, so their forms are held here.
     if (got.ok !== undefined) {
       const parsed = findEntry(step.op)?.output.safeParse(got.ok);
@@ -349,6 +524,10 @@ export const backend = (ops: OpsHost, space: () => string): Side<Step, Session> 
       if (step.entry !== undefined && typeof entry === "string") s.entries.set(step.entry, entry);
       const target = got.ok["target"];
       if (step.page !== undefined && typeof target === "string") s.entries.set(step.page, target);
+      const launched = (got.ok["launch"] as { reference?: unknown } | undefined)?.reference;
+      if (step.launch !== undefined && typeof launched === "string") {
+        s.entries.set(step.launch, launched);
+      }
       return { status: "ok", said: normal(got.ok, s) };
     }
     return { status: "error", code: got.error.code, said: normal(got.error, s) };

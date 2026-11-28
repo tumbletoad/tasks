@@ -1598,6 +1598,7 @@ ${instance}`;
         };
       };
     }
+    const file = choice.route === "clipboard" ? await request.file?.() : undefined;
     return (reference) =>
       renderBrief({
         kind: choice.kind,
@@ -1609,6 +1610,7 @@ ${instance}`;
         reference,
         composer: request.composer,
         ...(folder === undefined ? {} : { folder }),
+        ...(file === undefined ? {} : { file }),
         budget: choice.budget,
         names,
       });
