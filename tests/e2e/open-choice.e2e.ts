@@ -10,10 +10,10 @@ import type { FakeAgent } from "./fake-terminal.ts";
 import { built, test } from "./fixture.ts";
 import {
   axeFound,
+  eachTheme,
   openTask,
   picture,
   pictures,
-  themes,
   violations,
   watchViolations,
 } from "./page.ts";
@@ -167,8 +167,7 @@ test.describe("[M6.e2e.open-choice] One Open button names its agent; the others 
       const world = await startWorld(built(), { agents });
       try {
         const ref = await addTask(world, "Plan the move");
-        for (const theme of themes()) {
-          await world.machine("ui.theme", theme);
+        await eachTheme(world, async (theme) => {
           await page.setViewportSize({ width: 1440, height: 900 });
           await openTask(page, world, ref);
           for (const width of [1440, 390]) {
@@ -182,7 +181,7 @@ test.describe("[M6.e2e.open-choice] One Open button names its agent; the others 
               await page.keyboard.press("Escape");
             }
           }
-        }
+        });
       } finally {
         await world.close();
       }

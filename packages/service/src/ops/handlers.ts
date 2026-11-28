@@ -91,7 +91,7 @@ import {
   type Principal,
 } from "./caller.ts";
 import { createHash } from "node:crypto";
-import { isAbsolute } from "node:path";
+import { isAbsolute, join } from "node:path";
 import {
   ExecutionRefused,
   isLaunchRef,
@@ -222,7 +222,7 @@ import { readActivity } from "./activity.ts";
 import { digestFolderOf } from "./digest-folder.ts";
 import { checkOnToday, checkOnTree, checkPlan, isTree } from "./tree.ts";
 import { noRoutine, readRoutine, readTaskId, routineGet, routineView } from "./routines.ts";
-import { readTreeTask, treeTrail } from "./tree-read.ts";
+import { readTreeTask, treeTaskFile, treeTrail } from "./tree-read.ts";
 import {
   holderName,
   nodeView,
@@ -264,6 +264,8 @@ export interface ServedSpace {
   readonly reader: WorkerConnection | undefined;
   /** The space's folder on this machine. */
   readonly folder?: string;
+  /** The folder of its readable files, while the service keeps them in the tree's layout. */
+  readonly files?: string;
   /** A restored copy not claimed: when it was restored, and from which backup file. */
   readonly restored?: { readonly at: string; readonly backup?: string };
   /**
@@ -1559,6 +1561,26 @@ async function hereFor(
  */
 const digestFolder = (call: Call, folder: TaskFolder): Promise<DigestFolder | undefined> =>
   digestFolderOf(call.host, folder);
+
+/** The read of one task with what hangs from it, for the call's space: a tree space's is its own. */
+const taskReadOf = (call: Call): typeof readTreeTask =>
+  isTree(call.space) ? readTreeTask : readTask;
+
+/**
+ * A task's file among its space's readable files on this machine, where the service keeps them in
+ * the tree's layout; none elsewhere, and none for a task in the Trash.
+ */
+async function taskFile(call: Call, id: string): Promise<string | undefined> {
+  const { files } = call.space;
+  if (files === undefined) return undefined;
+  let file: string | undefined;
+  try {
+    file = await treeTaskFile(readerOf(call.space), id);
+  } catch (error) {
+    throw storageFailure(error);
+  }
+  return file === undefined ? undefined : join(files, ...file.split("/"));
+}
 
 function due(value: unknown, today: string, path: string): { date: string } | undefined {
   if (typeof value !== "string") return undefined;
@@ -3530,7 +3552,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       ? (input["notes"] as string[]).map((ref) => Number(ref.slice(1)))
       : undefined;
     // A task in the Trash reads as it is, marked so: an agent that gets not_found would add it again.
-    const read = await (isTree(call.space) ? readTreeTask : readTask)(reader, task, {
+    const read = await taskReadOf(call)(reader, task, {
       machine,
       ...ranges,
       ...(named === undefined ? {} : { named }),
@@ -3570,7 +3592,11 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
         ? listed
         : { ...listed, pages: [], count: 0 };
     if (sections.length === 0) {
-      const digest = digestOf(read, call.today, await digestFolder(call, read.folder));
+      const file = await taskFile(call, String(read.row["id"]));
+      const digest: Record<string, unknown> = {
+        ...digestOf(read, call.today, await digestFolder(call, read.folder)),
+        ...(file === undefined ? {} : { file }),
+      };
       const more = digest["more"] as Record<string, unknown>;
       answer = {
         view: "digest",
@@ -4134,7 +4160,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       }
       try {
         pack = packOf(
-          await readTask(readerOf(call.space), read.id, {
+          await taskReadOf(call)(readerOf(call.space), read.id, {
             machine: host.machine.id,
             instructions: { upto: null, limit: PACK_NOTES },
             notes: { upto: null, limit: 0 },
@@ -4152,6 +4178,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
         space,
         writer,
         task: read,
+        file: () => taskFile(call, read.id),
         instance,
         composer: text,
         ...(requestNote === undefined ? {} : { requestNote }),
@@ -5098,8 +5125,8 @@ function groupRefs(
 /**
  * The keys the `preferences` tool shows (A3 3.4.11), sorted: the registry's space keys whose value
  * is one of the tool's kinds, a word, a whole number, true or false, or a list of keys. An object
- * or a map (`grouping.names`, `autonomy.overrides`, `autonomy.areas`) has no form in the schema
- * grammar's outputs yet, and a machine key lives in machine.toml (A1 3.16).
+ * (`grouping.names`) has no form in the schema grammar's outputs yet, and a machine key lives in
+ * machine.toml (A1 3.16).
  */
 const TOOL_PREFERENCES: readonly PreferenceSpec[] = PREFERENCES.filter(
   (p) =>
@@ -5149,13 +5176,12 @@ const laterSet = (p: PreferenceSpec): string | undefined =>
   LATER_SETS.find((later) => later.key === p.key)?.step;
 
 /**
- * Whether the caller may set the key here (A1 3.16): a key this build lets be set,
- * never a policy key, else by its writers, and only for a caller who may set at all (later.ts).
+ * Whether the caller may set the key here (A1 3.16): a key this build lets be set, by its
+ * writers, and only for a caller who may set at all (later.ts).
  */
 const prefWritable = (p: PreferenceSpec, principal: Principal): boolean =>
   laterIn("prefs.manage", { action: "set" }, principal.audience) === undefined &&
   laterSet(p) === undefined &&
-  !p.policy &&
   mayWrite(p, principal.actorKind);
 
 /**
@@ -5361,7 +5387,6 @@ function prefRow(
     ...(action === "get" ? { value, is_default: samePrefValue(value, fallback) } : {}),
     default: fallback,
     writable: prefWritable(p, principal) && read?.state !== "newer",
-    ...(p.policy ? { policy: true } : {}),
     ...(laterSet(p) === undefined ? {} : { fixed: true }),
     ...(action === "get" && p.key === EFFORT_SCALE_KEY && held !== undefined ? { held } : {}),
   };

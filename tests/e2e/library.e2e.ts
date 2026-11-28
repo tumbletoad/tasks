@@ -5,7 +5,7 @@
 // through their own requests outside the page. Fixture text only.
 import { expect, type Page } from "@playwright/test";
 import { built, test as base } from "./fixture.ts";
-import { axeFound, picture, showsSpace, signIn, themes } from "./page.ts";
+import { axeFound, eachTheme, picture, showsSpace, signIn } from "./page.ts";
 import { SLOW_MS, startWorld, type World } from "./world.ts";
 
 /** A world of its own: its agents make, change and trash pages no other file may meet. */
@@ -277,8 +277,7 @@ test.describe("[A5.pages.e2e.library] the library in the page", () => {
       "Fixture zones for pictures",
       "# Zones\n\nStore UTC and the zone. See https://example.org/a/long/address/without/any/space/to/break/it/at/all",
     );
-    for (const theme of themes()) {
-      await world.machine("ui.theme", theme);
+    await eachTheme(world, async (theme) => {
       for (const width of [1440, 390]) {
         const context = await browser.newContext({
           bypassCSP: true,
@@ -302,7 +301,6 @@ test.describe("[A5.pages.e2e.library] the library in the page", () => {
           await context.close();
         }
       }
-    }
-    await world.machine("ui.theme", null);
+    });
   });
 });

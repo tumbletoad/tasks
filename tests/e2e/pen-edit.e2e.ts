@@ -8,11 +8,11 @@ import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
 import {
   axeFound,
+  eachTheme,
   picture,
   pictures,
   showsSpace,
   signIn,
-  themes,
   violations,
   watchViolations,
 } from "./page.ts";
@@ -240,7 +240,7 @@ test.describe("[A5.entry.correct.e2e.screens] The pens and the box, in both them
       const status = (await world.op(space, "space.status", {})) as { as_of: string };
       await world.op(space, "entry.edit", { task: ref, entry, text, base: status.as_of });
     }
-    for (const theme of themes()) {
+    await eachTheme(world, async (theme) => {
       const context = await browser.newContext({
         bypassCSP: true,
         viewport: { width: 1440, height: 1000 },
@@ -248,7 +248,6 @@ test.describe("[A5.entry.correct.e2e.screens] The pens and the box, in both them
       });
       try {
         const shot = await context.newPage();
-        await world.machine("ui.theme", theme);
         await signIn(shot, world, `/s/${space}/task/${ref}`);
         await showsSpace(shot, world.mira.name);
         const row = shot.locator(`li[data-task="${ref}"]`);
@@ -296,9 +295,7 @@ test.describe("[A5.entry.correct.e2e.screens] The pens and the box, in both them
         await shoot("adds");
       } finally {
         await context.close();
-        // The theme is the machine's, shared by the file's other tests: back to the default.
-        await world.machine("ui.theme", null);
       }
-    }
+    });
   });
 });

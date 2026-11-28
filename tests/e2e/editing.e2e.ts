@@ -10,12 +10,12 @@ import { day, onOneDay } from "./days.ts";
 import { test } from "./fixture.ts";
 import {
   axeFound,
+  eachTheme,
   picture,
   pictures,
   showsSpace,
   signIn,
   stopClock,
-  themes,
   violations,
   watchViolations,
 } from "./page.ts";
@@ -762,7 +762,7 @@ test.describe("[A7.3.12.m5-08.e2e.screens] Editing in both themes: screenshots a
       },
     ]);
     if (ref === undefined) throw new Error("the task was not added");
-    for (const theme of themes()) {
+    await eachTheme(world, async (theme) => {
       const context = await browser.newContext({
         bypassCSP: true,
         viewport: { width: 1440, height: 1000 },
@@ -770,7 +770,6 @@ test.describe("[A7.3.12.m5-08.e2e.screens] Editing in both themes: screenshots a
       });
       try {
         const page = await context.newPage();
-        await world.machine("ui.theme", theme);
         await signIn(page, world, `/s/${world.mira.id}/task/${ref}`);
         await showsSpace(page, world.mira.name);
         const row = rowOf(page, ref);
@@ -819,9 +818,7 @@ test.describe("[A7.3.12.m5-08.e2e.screens] Editing in both themes: screenshots a
       } finally {
         await context.close();
       }
-    }
-    // The tests of a file share its service: the theme goes back to its default.
-    await world.machine("ui.theme", null);
+    });
   });
 });
 

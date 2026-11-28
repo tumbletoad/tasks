@@ -2,12 +2,12 @@
 // against the real service: the side menu with its folds and counts, a project's screen at each
 // depth with its crumbs, brief, status line and groups, Today and the lists, a task's card with its
 // notes and Knowledge, a capture on a screen at the first and the third level, a move to the fourth,
-// a check-off and its Undo, search, the Library and a page. What the space cannot do yet stays out
-// of the way: no Open, Run or Copy, no folder line, and a quiet word on Activity and the Trash.
-// Its effort levels are its own to change. Then the screens at 1,440 and 390 px. Made-up text only.
+// a check-off and its Undo, search, the Library and a page, a project's brief changed with its pen,
+// Open and Copy on a row and a card, a project's folder line, Activity, the Trash and the effort
+// levels. Then the screens at 1,440 and 390 px. Made-up text only.
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { axeFound, drawnNow, hold, picture, signIn, themes } from "./page.ts";
+import { axeFound, drawnNow, eachTheme, hold, picture, signIn } from "./page.ts";
 import type { TreeProject, TreeSpace } from "./tree.ts";
 import { SLOW_MS, type SpaceInfo, type World } from "./world.ts";
 
@@ -79,8 +79,8 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
     // Today: the focused task, named by its own project at the fourth level.
     await menu(page).getByRole("link", { name: "Today" }).click();
     await expect(row(page, tree.measure.title)).toContainText("Worktop");
-    // No Open or Copy tile on a row: the space cannot open tasks yet.
-    await expect(main(page).locator('[data-part="tile"]')).toHaveCount(0);
+    // Each row offers its Open tile.
+    await expect(main(page).locator('[data-part="tile"]')).toHaveCount(3);
 
     // A project's screen at each depth: its crumbs, its brief, its status and the groups below.
     await goTo(page, tree.home);
@@ -126,18 +126,16 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
     }
 
     // A task's card at the fourth level: its notes and its Knowledge, its place by its own
-    // project; what the space cannot do yet is not offered.
+    // project, and Copy, Open and where it opens.
     await page.goto(`${world.origin}/s/${tree.id}/task/${tree.measure.ref}`);
     const card = row(page, tree.measure.title);
     await expect(card.getByText("The corner is not square")).toBeVisible({ timeout: SLOW_MS });
     await expect(card.getByText("Measured twice, both walls.")).toBeVisible();
     await expect(card.getByText("Corner measurements")).toBeVisible();
     await expect(card.getByRole("button", { name: "Area, Home › Worktop" })).toBeVisible();
-    await expect(card.locator('[data-part="copy"]')).toHaveCount(0);
-    await expect(card.getByRole("button", { name: /^Open in / })).toHaveCount(0);
-    await expect(card.getByRole("button", { name: /^Run with / })).toHaveCount(0);
-    await expect(card.locator('[data-part="place"]')).toHaveCount(0);
-    await expect(main(page).locator('[data-part="project-folder"]')).toHaveCount(0);
+    await expect(card.locator('[data-part="copy"]')).toBeVisible();
+    await expect(card.getByRole("button", { name: /^Open in / }).first()).toBeVisible();
+    await expect(card.locator('[data-part="place"]')).toBeVisible();
     await expect(card).not.toContainText("could not be read");
   });
 
@@ -191,7 +189,7 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
     await expect(entry(page, "Worktop")).toHaveAccessibleName("Worktop, 3 tasks");
   });
 
-  test("search, the Library and a page; a project's brief in its head; what the space cannot do yet is quiet", async ({
+  test("search, the Library and a page; a project's brief changed in its head; Activity, the Trash and the effort levels", async ({
     page,
     tree: world,
   }) => {
@@ -218,32 +216,28 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
       "What oak and stone each ask",
     );
 
-    // The brief in the head. The service does not set a project's brief on a tree space yet: the
-    // pen says so in plain words once, keeps the words typed, and then steps aside.
+    // The brief in the head, changed with its pen.
     await page.goto(`${world.origin}${at(tree, tree.worktop)}`);
     await expect(brief(page)).toHaveText(tree.worktop.brief, { timeout: SLOW_MS });
     await brief(page).getByRole("button", { name: "Edit the brief" }).click();
     const box = page.getByRole("textbox", { name: "Brief" });
     await box.fill("Oak, oiled, fitted by March");
     await box.press("Enter");
-    await expect(toast(page)).toHaveText("This space cannot do this yet.");
-    await expect(brief(page).getByRole("button", { name: "Edit the brief" })).toHaveCount(0);
-    await expect(brief(page)).toHaveText(tree.worktop.brief);
-    // The words typed wait under it, with Copy and Discard, until the person lets them go.
-    const kept = page.locator('[data-part="not-saved"]');
-    await expect(kept.locator('[data-part="not-saved-value"]')).toHaveText(
-      "Oak, oiled, fitted by March",
-    );
-    await kept.locator('[data-part="discard-not-saved"]').click();
-    await expect(kept).toHaveCount(0);
+    await expect(toast(page)).toHaveText("Brief changed");
+    await expect(brief(page)).toHaveText("Oak, oiled, fitted by March");
+    await expect(page.locator('[data-part="not-saved"]')).toHaveCount(0);
+    // The project's folder line is there to set one.
+    await expect(main(page).locator('[data-part="project-folder"]')).toBeVisible();
 
-    // What the space cannot do yet: a quiet word, nothing to try again.
+    // Activity reads the space: no agent worked in it, and it says so.
     await menu(page).getByRole("link", { name: "Activity" }).click();
-    await expect(main(page)).toContainText("This space does not show its activity yet.");
+    await expect(main(page)).toContainText("Nothing yet.", { timeout: SLOW_MS });
     await expect(main(page).getByRole("button", { name: "Try again" })).toHaveCount(0);
+    // The Trash reads it too.
     await menu(page).getByRole("link", { name: "Trash" }).click();
-    await expect(main(page)).toContainText("This space does not show its Trash yet.");
-    await expect(main(page).getByRole("button", { name: "Try again" })).toHaveCount(0);
+    await expect(main(page)).toContainText("Tasks stay here until you restore them.", {
+      timeout: SLOW_MS,
+    });
     // Its effort levels are its own to change: one more is offered, with how many it has.
     await page.goto(`${world.origin}/s/${tree.id}/settings`);
     await expect(page.locator('[data-part="level-add"]')).toBeEnabled({ timeout: SLOW_MS });
@@ -257,8 +251,7 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
   }) => {
     test.setTimeout(300_000);
     const tree = treeOf(world);
-    for (const theme of themes()) {
-      await world.machine("ui.theme", theme);
+    await eachTheme(world, async (theme) => {
       for (const width of [1440, 390]) {
         const context = await browser.newContext({
           bypassCSP: true,
@@ -294,7 +287,6 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
           await context.close();
         }
       }
-    }
-    await world.machine("ui.theme", null);
+    });
   });
 });

@@ -6,10 +6,10 @@ import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
 import {
   axeFound,
+  eachTheme,
   picture,
   showsSpace,
   signIn,
-  themes,
   violations,
   watchViolations,
 } from "./page.ts";
@@ -237,8 +237,7 @@ test.describe("[A5.activity.e2e] the Activity screen", () => {
       },
       "agent",
     );
-    for (const theme of themes()) {
-      await world.machine("ui.theme", theme);
+    await eachTheme(world, async (theme) => {
       for (const width of [1440, 390]) {
         const context = await browser.newContext({
           bypassCSP: true,
@@ -278,7 +277,6 @@ test.describe("[A5.activity.e2e] the Activity screen", () => {
           await context.close();
         }
       }
-    }
-    await world.machine("ui.theme", null);
+    });
   });
 });

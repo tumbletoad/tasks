@@ -3906,11 +3906,6 @@
                   "description": "The key",
                   "type": "string"
                 },
-                "policy": {
-                  "const": true,
-                  "description": "Policy: the user's own",
-                  "type": "boolean"
-                },
                 "shape": {
                   "description": "Its values, in words (describe)",
                   "type": "string"
@@ -4034,7 +4029,7 @@
       },
       "remote": "write",
       "scope": "space:write",
-      "summary": "Read and change the space's preferences that are not policy."
+      "summary": "Read and change the space's preferences."
     },
     {
       "actorKinds": [
@@ -7414,6 +7409,11 @@
                   },
                   "effort": {
                     "description": "Effort",
+                    "type": "string"
+                  },
+                  "file": {
+                    "description": "Its readable file on this machine, with its notes and what it holds beside it",
+                    "maxLength": 4096,
                     "type": "string"
                   },
                   "focus": {

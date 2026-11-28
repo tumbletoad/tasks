@@ -6,7 +6,7 @@
 // while the names fit. Screenshots go to the results folder for review. Fixture data only.
 import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { picture, showsSpace, signIn, themes } from "./page.ts";
+import { eachTheme, picture, showsSpace, signIn } from "./page.ts";
 import { SLOW_MS, startWorld, type World } from "./world.ts";
 
 const WIDTHS = [1280, 1440, 1920, 390] as const;
@@ -72,11 +72,10 @@ test.describe("[A5.3.3.e2e.owner-screens] a space the size of one in use, at eve
     if (client === undefined || project === undefined)
       throw new Error("the large space has no areas");
     const project_path = `project/${project.id}`;
-    for (const theme of themes()) {
+    await eachTheme(large, async (theme) => {
       const context = await browser.newContext({ reducedMotion: "reduce" });
       try {
         const page = await context.newPage();
-        await large.machine("ui.theme", theme);
         for (const width of WIDTHS) {
           await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
           for (const [name, path] of [
@@ -117,8 +116,7 @@ test.describe("[A5.3.3.e2e.owner-screens] a space the size of one in use, at eve
       } finally {
         await context.close();
       }
-    }
-    await large.machine("ui.theme", null);
+    });
   });
 
   test("the facts hold their block with two, four and six statuses and effort keys, and long names whole", async ({

@@ -746,8 +746,8 @@ const SQL = {
   // Preferences (A1 3.16): one row per key, which a reset keeps with the value null.
   preferenceRow: "SELECT * FROM preferences WHERE key = $id",
   insertPreference:
-    "INSERT INTO preferences (key, value, schema_ver, policy, created_seq, version, fv, fp) " +
-    "VALUES ($id, $value, $schema_ver, $policy, $seq, $seq, '{}', '{}')",
+    "INSERT INTO preferences (key, value, schema_ver, created_seq, version, fv, fp) " +
+    "VALUES ($id, $value, $schema_ver, $seq, $seq, '{}', '{}')",
   updatePreference:
     "UPDATE preferences SET value = $value, schema_ver = $schema_ver WHERE key = $id",
   preferenceVersions: "UPDATE preferences SET version = $seq, fv = $fv, fp = $fp WHERE key = $id",
@@ -2436,7 +2436,7 @@ export class SpaceWriter {
         }
         case "pref.set": {
           // Who may write the key is decided here, so the refusal has its receipt (A3 3.8.3
-          // step 4). The admin scope a policy key also needs is the caller's check (A6 3.6.3).
+          // step 4).
           const spec = must(preferenceSpec(op.key), "A checked pref.set names a declared key");
           const row = conn.prepare(SQL.preferenceRow).get({ id: op.key });
           const rule = prefSetRule(
@@ -4656,9 +4656,7 @@ function apply(conn: Connection, run: Execution, staged: StagedOp): void {
       if (conn.prepare(SQL.preferenceRow).get({ id: op.key }) === undefined) {
         // Nothing is set: a reset changes nothing.
         if (value === null) return;
-        conn
-          .prepare(SQL.insertPreference)
-          .run({ ...values, policy: spec.policy ? 1 : 0, seq: run.seq });
+        conn.prepare(SQL.insertPreference).run({ ...values, seq: run.seq });
         wrote(run, i, "preferences", op.key, null, null);
         return;
       }
@@ -4989,7 +4987,6 @@ function changeLevels(
       id: op.key,
       value: canonicalJson(now.value),
       schema_ver: spec.schemaVer,
-      policy: spec.policy ? 1 : 0,
       seq: 0,
     });
     const made = conn.prepare(SQL.preferenceRow).get({ id: op.key });

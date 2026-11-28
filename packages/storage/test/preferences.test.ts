@@ -57,11 +57,10 @@ describe("[A1.3.16.prefs.set] pref.set is an ordinary operation through the one 
       id: "tasks.statuses",
       version: result.seq,
     });
-    expect(row("SELECT key, value, schema_ver, policy FROM preferences")).toEqual({
+    expect(row("SELECT key, value, schema_ver FROM preferences")).toEqual({
       key: "tasks.statuses",
       value: '["open","doing"]',
       schema_ver: 1,
-      policy: 0,
     });
     const [change] = changesAt(result.seq);
     expect(change).toMatchObject({
@@ -135,14 +134,14 @@ describe("[A1.3.16.prefs.set] pref.set is an ordinary operation through the one 
       state: "default",
     });
     expectStatus(submit([set("grouping.names", null)]), "unchanged");
-    const never = submit([set("autonomy.areas", null)], { base: null });
+    const never = submit([set("tasks.dedupe_window_days", null)], { base: null });
     expectStatus(never, "unchanged");
     expect(never.results[0]).toMatchObject({
       status: "unchanged",
-      id: "autonomy.areas",
+      id: "tasks.dedupe_window_days",
       version: 0,
     });
-    expect(one("SELECT count(*) FROM preferences WHERE key = 'autonomy.areas'")).toBe(0);
+    expect(one("SELECT count(*) FROM preferences WHERE key = 'tasks.dedupe_window_days'")).toBe(0);
     // Set again after a reset: the row's value comes back, with a base.
     expectStatus(submit([set("grouping.names", { area: "A", project: "P" })]), "applied");
   });
@@ -199,11 +198,11 @@ describe("[A1.3.16.prefs.set] pref.set is an ordinary operation through the one 
       }),
     );
     expectStatus(renamed, "applied");
-    expectStatus(submit([set("autonomy.areas", { portal: "full" })]), "applied");
+    expectStatus(submit([set("tasks.dedupe_window_days", 7)]), "applied");
     const undone = fx.writer.submit(fx.request(fx.human, [{ kind: "undo" }]));
     expectStatus(undone, "applied");
     expect(one("SELECT title FROM tasks")).toBe("Plan the week");
-    expect(read("autonomy.areas").value).toEqual({ portal: "full" });
+    expect(read("tasks.dedupe_window_days").value).toBe(7);
   });
 
   test("every receipt of pref.set is receipt.get's result: applied, conflict and refused", () => {
@@ -212,7 +211,7 @@ describe("[A1.3.16.prefs.set] pref.set is an ordinary operation through the one 
     expectStatus(submit([set("tasks.statuses", ["open"])]), "applied");
     const outcomes = [
       fx.request(fx.human, [set("tasks.statuses", ["open", "later"])], { base: stale }),
-      fx.request(fx.codex, [set("autonomy.areas", { portal: "full" })]),
+      fx.request(fx.codex, [set("tasks.dedupe_window_days", 7)]),
       fx.request(fx.human, [set("grouping.names", { area: "A", project: "P" })]),
     ].map((request) => {
       fx.writer.submit(request);
@@ -229,14 +228,14 @@ describe("[A1.3.16.prefs.set] pref.set is an ordinary operation through the one 
     expectTypeOf<Entity>().toEqualTypeOf<ConflictEntity>();
   });
 
-  test("an agent writes only keys that list it; a policy key refuses it, decided with a receipt", () => {
+  test("an agent writes only keys that list it; another key refuses it, decided with a receipt", () => {
     expectStatus(
       submit([set("tasks.statuses", ["open", "doing"])], { actor: "codex", base: null }),
       "applied",
     );
     for (const [key, value] of [
-      ["autonomy.areas", { portal: "full" }],
-      ["autonomy.overrides", { "task.patch.due": "apply" }],
+      ["grouping.names", { area: "A", project: "P" }],
+      ["tasks.dedupe_window_days", 7],
       ["tasks.effort_scale", [{ key: "XS" }]],
     ] as const) {
       const refused = submit([set(key, value)], { actor: "codex" });
@@ -248,11 +247,10 @@ describe("[A1.3.16.prefs.set] pref.set is an ordinary operation through the one 
       });
     }
     expect(receipts("rejected")).toBe(3);
-    expect(one("SELECT count(*) FROM preferences WHERE policy = 1")).toBe(0);
-    // The user may: the row records that it is a policy key.
-    expectStatus(submit([set("autonomy.areas", { portal: "full" })]), "applied");
-    expect(one("SELECT policy FROM preferences WHERE key = 'autonomy.areas'")).toBe(1);
-    expect(read("autonomy.areas").value).toEqual({ portal: "full" });
+    expect(one("SELECT count(*) FROM preferences")).toBe(1);
+    // The user may.
+    expectStatus(submit([set("tasks.dedupe_window_days", 7)]), "applied");
+    expect(read("tasks.dedupe_window_days").value).toBe(7);
   });
 
   test("a value outside its shape, an unknown key, a machine key and a missing value are refused before the transaction", () => {

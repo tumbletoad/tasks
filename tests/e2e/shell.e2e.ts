@@ -8,6 +8,7 @@ import { expect, type Page, type WebSocketRoute } from "@playwright/test";
 import { CLI_NAME, PRODUCT_ID, PRODUCT_NAME } from "../../packages/brand/src/index.ts";
 import { test } from "./fixture.ts";
 import {
+  eachTheme,
   picture,
   pictures,
   showsSpace,
@@ -245,38 +246,36 @@ test.describe("[A5.3.19.e2e.screens] The shell in Sumi, Washi and System, wide a
     const row = page.locator(`li[data-task="${world.task.ref}"]`);
     await expect(row).toHaveAttribute("data-expanded", "true");
     // System is shown with the machine in light mode, so it differs from Sumi.
-    const shown = [
-      { theme: "sumi", scheme: "dark" },
-      { theme: "washi", scheme: "dark" },
-      { theme: "system", scheme: "light" },
-    ] as const;
-    for (const { theme, scheme } of pictures() ? shown : shown.slice(0, 1)) {
-      // Reduced motion: no transition is caught half way in a screenshot.
-      await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
-      await world.machine("ui.theme", theme);
-      await page.setViewportSize({ width: 1440, height: 900 });
-      await page.reload();
-      await expect(row).toHaveAttribute("data-expanded", "true");
-      for (const width of [1440, 390]) {
-        await page.setViewportSize({ width, height: 900 });
-        const scroll = await page.evaluate(
-          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-        );
-        expect(scroll, `horizontal scroll at ${String(width)} px`).toBeLessThanOrEqual(0);
-        await picture(page, `shell-${theme}-${String(width)}.png`, { fullPage: true });
-      }
-      await page.getByRole("button", { name: "Menu" }).click();
-      await expect(page.getByRole("dialog", { name: "Views and projects" })).toBeVisible();
-      await picture(page, `shell-${theme}-390-drawer.png`);
-      await page.keyboard.press("Escape");
-      await page.setViewportSize({ width: 1440, height: 900 });
-      await spaceSwitcher(page, world.mira.name).click();
-      await expect(spaces(page).getByRole("link", { name: world.studio.name })).toBeVisible();
-      await picture(page, `shell-${theme}-1440-spaces.png`);
-      await page.keyboard.press("Escape");
-    }
-    // The tests of a file share its service: the theme goes back to its default.
-    await world.machine("ui.theme", null);
+    const schemes = { sumi: "dark", washi: "dark", system: "light" } as const;
+    const shown = pictures() ? (["sumi", "washi", "system"] as const) : (["sumi"] as const);
+    await eachTheme(
+      world,
+      async (theme) => {
+        // Reduced motion: no transition is caught half way in a screenshot.
+        await page.emulateMedia({ colorScheme: schemes[theme], reducedMotion: "reduce" });
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.reload();
+        await expect(row).toHaveAttribute("data-expanded", "true");
+        for (const width of [1440, 390]) {
+          await page.setViewportSize({ width, height: 900 });
+          const scroll = await page.evaluate(
+            () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          );
+          expect(scroll, `horizontal scroll at ${String(width)} px`).toBeLessThanOrEqual(0);
+          await picture(page, `shell-${theme}-${String(width)}.png`, { fullPage: true });
+        }
+        await page.getByRole("button", { name: "Menu" }).click();
+        await expect(page.getByRole("dialog", { name: "Views and projects" })).toBeVisible();
+        await picture(page, `shell-${theme}-390-drawer.png`);
+        await page.keyboard.press("Escape");
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await spaceSwitcher(page, world.mira.name).click();
+        await expect(spaces(page).getByRole("link", { name: world.studio.name })).toBeVisible();
+        await picture(page, `shell-${theme}-1440-spaces.png`);
+        await page.keyboard.press("Escape");
+      },
+      shown,
+    );
   });
 });
 

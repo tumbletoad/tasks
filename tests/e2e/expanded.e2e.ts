@@ -10,12 +10,12 @@ import { test } from "./fixture.ts";
 import {
   axeFound,
   drawnNow,
+  eachTheme,
   hold,
   picture,
   pictures,
   showsSpace,
   signIn,
-  themes,
   threadDrawn,
   violations,
   watchViolations,
@@ -428,7 +428,7 @@ test.describe("[A7.3.12.m5-06.e2e.screens] The expanded task in both themes: scr
   }) => {
     const tag = `${test.info().project.name}-screens`;
     const { ref } = await richTask(world, tag);
-    for (const theme of themes()) {
+    await eachTheme(world, async (theme) => {
       // axe runs its own script in the page: a context of its own without the page's CSP.
       const context = await browser.newContext({
         bypassCSP: true,
@@ -437,7 +437,6 @@ test.describe("[A7.3.12.m5-06.e2e.screens] The expanded task in both themes: scr
       });
       try {
         const page = await context.newPage();
-        await world.machine("ui.theme", theme);
         // A task link: the sign-in's route is a path, and the route lands on the host view.
         await signIn(page, world, `/s/${world.mira.id}/task/${ref}`);
         await showsSpace(page, world.mira.name);
@@ -463,9 +462,7 @@ test.describe("[A7.3.12.m5-06.e2e.screens] The expanded task in both themes: scr
       } finally {
         await context.close();
       }
-    }
-    // The tests of a file share its service: the theme goes back to its default.
-    await world.machine("ui.theme", null);
+    });
   });
 });
 

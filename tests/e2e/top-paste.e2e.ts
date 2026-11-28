@@ -4,7 +4,7 @@
 // only.
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { axeFound, picture, showsSpace, signIn, themes } from "./page.ts";
+import { axeFound, eachTheme, picture, showsSpace, signIn } from "./page.ts";
 import { SLOW_MS } from "./world.ts";
 
 const field = (page: Page) => page.getByRole("textbox", { name: "New task" });
@@ -83,8 +83,7 @@ test.describe("[A5.top.e2e.paste] a paste that is more than a title loses no wor
     browser,
     world,
   }) => {
-    for (const theme of themes()) {
-      await world.machine("ui.theme", theme);
+    await eachTheme(world, async (theme) => {
       for (const width of [1440, 390]) {
         const context = await browser.newContext({
           bypassCSP: true,
@@ -105,7 +104,6 @@ test.describe("[A5.top.e2e.paste] a paste that is more than a title loses no wor
           await context.close();
         }
       }
-    }
-    await world.machine("ui.theme", null);
+    });
   });
 });

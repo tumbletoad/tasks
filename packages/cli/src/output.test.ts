@@ -354,6 +354,21 @@ describe("[A2.3.10.cli.exit-codes] exit codes and output", () => {
     expect(folderLine({ machine: "mira-laptop" })).toBe("  folder: on mira-laptop");
   });
 
+  test("a task's readable file is named where its space keeps one", () => {
+    const shown = (task: Record<string, unknown>) =>
+      render(
+        "task.get",
+        {
+          as_of: "1.1046.5n0w8k3q",
+          task: { ref: "M-25", title: "Fixture task", status: "open", priority: 2, ...task },
+        },
+        "Mira",
+      ).split("\n");
+    const file = "/srv/spaces/mira/view/garden/fence/M-25-fixture-task.md";
+    expect(shown({ file })).toContain(`  file: ${file}`);
+    expect(shown({}).filter((line) => line.startsWith("  file:"))).toEqual([]);
+  });
+
   test("a source's line says where captures of it go, and how many more tasks there are", () => {
     const line = (source: Record<string, unknown>) =>
       render(
@@ -703,15 +718,13 @@ describe("[A3.3.4.organize.list] [A3.3.4.prefs.tool] ttasks area and ttasks pref
         action: "get",
         as_of: "1.1046.5n0w8k3q",
         prefs: [
-          { key: "autonomy.level", value: "review", is_default: true, policy: true },
+          { key: "tasks.dedupe_window_days", value: 30, is_default: true },
           { key: "tasks.statuses", value: ["open", "parked"] },
         ],
       },
       "Mira",
     );
-    expect(got).toBe(
-      'autonomy.level: "review" (default) · policy\ntasks.statuses: ["open","parked"]\n',
-    );
+    expect(got).toBe('tasks.dedupe_window_days: 30 (default)\ntasks.statuses: ["open","parked"]\n');
     const described = render(
       "prefs.manage",
       {

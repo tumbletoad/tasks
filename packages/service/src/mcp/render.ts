@@ -587,6 +587,7 @@ function digestRendered(result: Digest, getTask: string): Rendered {
           `Status: ${join(task.status, task.effort !== undefined && `Effort: ${task.effort}`, group(task) !== undefined && `Group: ${group(task) ?? ""}`)}`,
         ],
         ...storedFolder(task.folder),
+        ...(task.file === undefined ? [] : [[`File: ${task.file}`]]),
         // One line with its own limit, and no section holds it: the digest is its only full read.
         ...(task.summary === "" ? [] : [[`Summary: ${task.summary}`]]),
       ],
@@ -1049,13 +1050,7 @@ function prefsRendered(result: Prefs): Rendered {
   const prefs = result.prefs ?? [];
   const row = (p: NonNullable<Prefs["prefs"]>[number]): string[] => {
     const who =
-      p.fixed === true
-        ? "fixed in this build"
-        : p.policy === true
-          ? "policy, the user's"
-          : p.writable
-            ? "you may set it"
-            : "the user's";
+      p.fixed === true ? "fixed in this build" : p.writable ? "you may set it" : "the user's";
     if (result.action === "describe") {
       return [
         `${p.key}: ${p.summary ?? ""}`,

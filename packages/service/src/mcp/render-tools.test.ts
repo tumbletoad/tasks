@@ -108,24 +108,23 @@ describe("[A3.3.4.tools.eleven] the texts of search, add_tasks, reopen_task, org
     expect(set.inside[0]).toBe('tasks.effort_scale: ["XS","S","M","L","XL"] -> ["S","M","L"]');
   });
 
-  test("describe says each key's values and who may set it; a policy key is the user's", () => {
+  test("describe says each key's values and who may set it", () => {
     const text = renderResult("prefs.manage", {
       action: "describe",
       as_of: AS_OF,
       prefs: [
         {
-          key: "autonomy.level",
-          summary: "How far agents may change tasks",
-          shape: "one of full, review, suggest",
-          default: "review",
+          key: "tasks.dedupe_window_days",
+          summary: "Days a finished task still matches a new draft by source key",
+          shape: "a whole number from 0 to 3650",
+          default: 30,
           writable: false,
-          policy: true,
         },
       ],
     });
     expect(split(text).inside).toEqual([
-      "autonomy.level: How far agents may change tasks",
-      '  one of full, review, suggest · default "review" · policy, the user\'s',
+      "tasks.dedupe_window_days: Days a finished task still matches a new draft by source key",
+      "  a whole number from 0 to 3650 · default 30 · the user's",
     ]);
   });
 
