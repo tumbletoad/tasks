@@ -7,8 +7,8 @@
 //
 // The world writes only under its own folder. The agents' instances come from the trial; their
 // app homes are never touched: the service looks for agent apps in an empty folder of the world.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import type { RpcSession } from "../../packages/bridge/src/protocol/index.ts";
 import { MCP_SERVER_KEY } from "../../packages/brand/src/index.ts";
 import { BIN } from "../../packages/cli/test/cli-harness.ts";
@@ -258,10 +258,14 @@ export async function makeWorld(
     });
     const setupSeq = Number(db.prepare("SELECT max(seq) AS n FROM commits").get()?.["n"] ?? 0);
     // The service writes the files a little after the commit: each run finds its task's.
+    // A task's file is `<reference>-<its words>.md`, in the folder of what holds it.
+    const written = (ref: string): boolean =>
+      existsSync(view) &&
+      readdirSync(view, { recursive: true }).some((name) =>
+        basename(String(name)).startsWith(`${ref}-`),
+      );
     for (const { ref } of tasks.values()) {
-      const got = (await op(person, "task.get", { task: ref }))["task"] as Json | undefined;
-      const file = typeof got?.["file"] === "string" ? got["file"] : "";
-      await waitFor(() => (file !== "" && existsSync(file) ? true : undefined), 60_000, ref);
+      await waitFor(() => (written(ref) ? true : undefined), 60_000, ref);
     }
     return {
       root,
