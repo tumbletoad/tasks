@@ -71,9 +71,7 @@ export function makeTreeSpace(
 export type TreeCall = (op: string, input: Record<string, unknown>) => Promise<unknown>;
 
 /** Fills the opened tree space through the service's entries. */
-export async function fillTreeSpace(
-  call: TreeCall,
-): Promise<Omit<TreeSpace, "folder" | "name">> {
+export async function fillTreeSpace(call: TreeCall): Promise<Omit<TreeSpace, "folder" | "name">> {
   let sent = 0;
   // Each change is based on the space as the one before it left it.
   let base: string | undefined;
@@ -83,7 +81,9 @@ export async function fillTreeSpace(
       ...input,
       request_id: `e2e-tree-fixture-${String(sent).padStart(4, "0")}`,
       // A finish and a text set whole change what is there: they go from the last read.
-      ...(base !== undefined && (op === "task.finish" || input["action"] === "set") ? { base } : {}),
+      ...(base !== undefined && (op === "task.finish" || input["action"] === "set")
+        ? { base }
+        : {}),
     })) as { as_of?: string };
     if (typeof answer.as_of === "string") base = answer.as_of;
     return answer;
@@ -137,7 +137,11 @@ export async function fillTreeSpace(
     kind: "note",
     text: "The corner is not square: allow two centimetres.",
   });
-  await send("entry.add", { task: measure.ref, kind: "progress", text: "Measured twice, both walls." });
+  await send("entry.add", {
+    task: measure.ref,
+    kind: "progress",
+    text: "Measured twice, both walls.",
+  });
   const page = "Worktop materials";
   await send("page.write", {
     action: "create",

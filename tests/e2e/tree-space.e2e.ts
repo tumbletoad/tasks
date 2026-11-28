@@ -318,7 +318,9 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
           expect(await sideways(p)).toBe(0);
           await picture(p, name("kitchen-head"));
           await newIn(p, tree.kitchen).click();
-          await expect(dialog(p, tree.kitchen).getByRole("textbox", { name: "Name" })).toBeFocused();
+          await expect(
+            dialog(p, tree.kitchen).getByRole("textbox", { name: "Name" }),
+          ).toBeFocused();
           expect(await axeFound(p)).toEqual([]);
           await picture(p, name("new-project-in"));
           await p.keyboard.press("Escape");
@@ -340,7 +342,9 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
     await expect(toast(page)).toContainText("Project Pantry added");
     await menu(page).getByRole("button", { name: "Unfold Kitchen" }).click();
     await expect(
-      menu(page).locator(`li[data-node="${tree.kitchen.id}"]`).getByRole("link", { name: "Pantry" }),
+      menu(page)
+        .locator(`li[data-node="${tree.kitchen.id}"]`)
+        .getByRole("link", { name: "Pantry" }),
     ).toBeVisible();
   });
 });

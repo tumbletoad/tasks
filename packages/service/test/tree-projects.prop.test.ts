@@ -49,12 +49,38 @@ const slot = fc.integer({ min: 0, max: SLOTS - 1 });
 const sent = fc.record({ stale: fc.boolean(), retry: fc.boolean() });
 const step: fc.Arbitrary<{ step: Step; sent: Sent }> = fc.record({
   step: fc.oneof(
-    { weight: 4, arbitrary: fc.record({ op: fc.constant("create" as const), under: fc.option(slot, { nil: null }), name, above: fc.boolean(), agent: fc.boolean() }) },
+    {
+      weight: 4,
+      arbitrary: fc.record({
+        op: fc.constant("create" as const),
+        under: fc.option(slot, { nil: null }),
+        name,
+        above: fc.boolean(),
+        agent: fc.boolean(),
+      }),
+    },
     fc.record({ op: fc.constant("rename" as const), p: slot, name }),
-    { weight: 3, arbitrary: fc.record({ op: fc.constant("move" as const), p: slot, to: fc.option(slot, { nil: null }) }) },
+    {
+      weight: 3,
+      arbitrary: fc.record({
+        op: fc.constant("move" as const),
+        p: slot,
+        to: fc.option(slot, { nil: null }),
+      }),
+    },
     fc.record({ op: fc.constantFrom("archive" as const, "unarchive" as const), p: slot }),
-    { weight: 2, arbitrary: fc.record({ op: fc.constant("add" as const), p: slot, title: fc.constantFrom("Fix the gate", "Call the bank") }) },
-    fc.record({ op: fc.constant("finish" as const), t: fc.integer({ min: 0, max: TASK_SLOTS - 1 }) }),
+    {
+      weight: 2,
+      arbitrary: fc.record({
+        op: fc.constant("add" as const),
+        p: slot,
+        title: fc.constantFrom("Fix the gate", "Call the bank"),
+      }),
+    },
+    fc.record({
+      op: fc.constant("finish" as const),
+      t: fc.integer({ min: 0, max: TASK_SLOTS - 1 }),
+    }),
     fc.record({ op: fc.constant("list" as const), archived: fc.boolean() }),
     fc.record({ op: fc.constant("search" as const), p: slot }),
   ),
@@ -85,7 +111,7 @@ class Model {
   /** `id` and every project above it, nearest first. */
   above(id: string): string[] {
     const out: string[] = [];
-    for (let at: string | undefined = id; at !== undefined && at !== this.space; ) {
+    for (let at: string | undefined = id; at !== undefined && at !== this.space;) {
       out.push(at);
       at = this.projects.get(at)?.parent;
     }
@@ -272,7 +298,9 @@ async function run(s: Space, m: Model, step: Step, how: Sent, bases: string[]): 
     case "search": {
       const id = m.at(step.p);
       if (id === undefined) return;
-      const found = (await s.call("task.search", { q: `in:${id}` })) as { rows: { ref?: string }[] };
+      const found = (await s.call("task.search", { q: `in:${id}` })) as {
+        rows: { ref?: string }[];
+      };
       const want = m.tasks.filter((t) => t.open && m.above(t.under).includes(id)).map((t) => t.ref);
       expect(found.rows.map((r) => r.ref).sort()).toEqual(want.sort());
     }
@@ -283,7 +311,8 @@ async function run(s: Space, m: Model, step: Step, how: Sent, bases: string[]): 
 async function compare(s: Space, m: Model): Promise<void> {
   for (const archived of [false, true]) {
     const rows = await listAll(s, archived);
-    const hidden = (id: string) => !archived && m.above(id).some((p) => m.projects.get(p)?.archived);
+    const hidden = (id: string) =>
+      !archived && m.above(id).some((p) => m.projects.get(p)?.archived);
     const want = [...m.projects.keys()].filter((id) => !hidden(id));
     expect(rows.map((r) => r["id"]).sort()).toEqual(want.sort());
     for (const r of rows) {

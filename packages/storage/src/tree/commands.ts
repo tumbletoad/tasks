@@ -869,7 +869,7 @@ const checkProjectCreate: Check = (f) => {
       if (!Array.isArray(list) || list.length > 20) {
         return f.fail("VALIDATION_FAILED", "Expected at most 20 names", k);
       }
-      const names = new Fields({ ...list }, k);
+      const names = new Fields(Object.fromEntries(list.map((v, i) => [String(i), v])), k);
       return list.map((_, i) => names.text(String(i), TITLE));
     },
     title: (k) => f.text(k, TITLE),

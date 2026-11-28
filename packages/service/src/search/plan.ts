@@ -26,8 +26,7 @@ import { normaliseSourceKey, separatorOf, SOURCE_KINDS } from "@ttasks/storage";
 import { CLI_NAME } from "@ttasks/brand";
 import { AppError, type SEARCH_SCOPES } from "@ttasks/contracts";
 import { addDays } from "../ops/dates.ts";
-import { lookupProject } from "../ops/tree-groups.ts";
-import type { TreeProject } from "../ops/tree-read.ts";
+import { lookupProject, type TreeProject } from "../ops/tree-groups.ts";
 import {
   isCalendarDate,
   queryProblem,

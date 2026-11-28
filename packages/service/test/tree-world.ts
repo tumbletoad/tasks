@@ -96,8 +96,8 @@ export async function treeWorld(name: string): Promise<TreeWorld> {
     const person = await classSession(home, service.endpoint.path, "cli-interactive");
     let id: string;
     try {
-      id = ((await person.call("space/open", { path: folder })) as { space: { id: string } })
-        .space.id;
+      id = ((await person.call("space/open", { path: folder })) as { space: { id: string } }).space
+        .id;
     } finally {
       person.close();
     }
@@ -136,7 +136,8 @@ export async function treeWorld(name: string): Promise<TreeWorld> {
       }
     };
     if (today) {
-      return { id, call, refused, seen: () => seen, problems: async () => [], close: shut };
+      const none = () => Promise.resolve([]);
+      return { id, call, refused, seen: () => seen, problems: none, close: shut };
     }
     const reader: WorkerConnection | undefined = service.ops
       .spaces()

@@ -111,10 +111,13 @@ describe("[S2.tree.projects.service] projects at any depth through organize on a
       "Grove",
     ]);
     const found = async (q: string) =>
-      (
-        (await w.call("task.search", { q })) as { rows: { title: string }[] }
-      ).rows.map((r) => r.title);
-    expect(await found("in:Home/Renovation")).toEqual(["Book the electrician", "Measure the corner"]);
+      ((await w.call("task.search", { q })) as { rows: { title: string }[] }).rows.map(
+        (r) => r.title,
+      );
+    expect(await found("in:Home/Renovation")).toEqual([
+      "Book the electrician",
+      "Measure the corner",
+    ]);
     expect(await found(`in:${kitchen}`)).toEqual(["Measure the corner"]);
     expect(await found("in:Writing")).toEqual([]);
     const unknown = await w.refused("task.search", { q: "in:Home/Attic" });
@@ -213,12 +216,17 @@ describe("[S2.tree.projects.today] a space on today's storage keeps its two leve
       action: "create",
       path: "Client work/Lumen Health",
     });
-    expect(made).toMatchObject({ result: "created", group: { kind: "project", name: "Lumen Health" } });
+    expect(made).toMatchObject({
+      result: "created",
+      group: { kind: "project", name: "Lumen Health" },
+    });
     const deep = await today.refused("group.manage", {
       action: "create",
       path: "Client work/Lumen Health/Portal",
     });
-    expect(deep.data["issues"]).toEqual([{ path: "path", message: "Expected Area or Area/Project" }]);
+    expect(deep.data["issues"]).toEqual([
+      { path: "path", message: "Expected Area or Area/Project" },
+    ]);
     const inside = await today.refused("task.search", { q: "in:Client work" });
     expect(inside.message).toBe(
       "in: works only on a space on the new storage, and this one is on today's.",

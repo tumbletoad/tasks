@@ -53,9 +53,9 @@ describe("[S2.tree.projects] projects at any depth on the tree's own commands", 
     const renamed = fx.send("project.set", { project: home, title: "House" });
     expect(renamed.result).toEqual({ project: { id: home }, renamed: true });
     expect(titleOf(home)).toBe("House");
-    expect(fx.conn.prepare("SELECT slug FROM nodes WHERE id = $id").get({ id: home })?.["slug"]).toBe(
-      "home",
-    );
+    expect(
+      fx.conn.prepare("SELECT slug FROM nodes WHERE id = $id").get({ id: home })?.["slug"],
+    ).toBe("home");
     expect(fx.send("project.set", { project: home, title: "House" }).status).toBe("unchanged");
   });
 

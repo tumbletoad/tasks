@@ -8,7 +8,19 @@ import { AppError, GROUP_PAGE } from "@ttasks/contracts";
 import { isId } from "@ttasks/storage";
 import { way, type Face } from "./errors.ts";
 import { fold, typoOf } from "./groups.ts";
-import type { TreeProject } from "./tree-read.ts";
+
+export /** A project of a tree space as organize names and lists it. */
+interface TreeProject {
+  readonly id: string;
+  /** The node it sits in: the space or another project. */
+  readonly parent: string;
+  readonly slug: string;
+  readonly title: string;
+  readonly position: string;
+  readonly archived: boolean;
+  /** Open tasks anywhere below it, its projects' and subtasks included, each once. */
+  readonly active: number;
+}
 
 /** At most this many close names or IDs in a refusal. */
 const SUGGESTIONS = 5;
@@ -19,10 +31,7 @@ const named = (project: TreeProject, wanted: string): boolean =>
 /** Of the projects a name matches, the one it names: exactly by its title, then a live one. */
 function narrowed(found: readonly TreeProject[], wanted: string): readonly TreeProject[] {
   let out = found;
-  for (const keep of [
-    (p: TreeProject) => p.title === wanted,
-    (p: TreeProject) => !p.archived,
-  ]) {
+  for (const keep of [(p: TreeProject) => p.title === wanted, (p: TreeProject) => !p.archived]) {
     const kept = out.filter(keep);
     if (kept.length > 0) out = kept;
   }
@@ -55,9 +64,15 @@ interface Walked {
   readonly level: readonly TreeProject[];
 }
 
-function walk(projects: readonly TreeProject[], space: string, given: string, field: string): Walked {
+function walk(
+  projects: readonly TreeProject[],
+  space: string,
+  given: string,
+  field: string,
+): Walked {
   const whole = given.trim();
-  const byId = (part: string) => (isId(part, "p") ? projects.find((p) => p.id === part) : undefined);
+  const byId = (part: string) =>
+    isId(part, "p") ? projects.find((p) => p.id === part) : undefined;
   const one = byId(whole);
   if (one !== undefined) return { found: one, rest: [], level: [] };
   const parts = whole.split("/").map((part) => part.trim());
@@ -73,7 +88,13 @@ function walk(projects: readonly TreeProject[], space: string, given: string, fi
   for (const [i, part] of parts.entries()) {
     const at = found?.id ?? space;
     const level = projects.filter((p) => p.parent === at);
-    const next = byId(part) ?? pick(level.filter((p) => named(p, part)), part, field);
+    const next =
+      byId(part) ??
+      pick(
+        level.filter((p) => named(p, part)),
+        part,
+        field,
+      );
     if (next === undefined) return { found, rest: parts.slice(i), level };
     found = next;
   }
@@ -140,7 +161,10 @@ export function projectToCreate(
       code: "invalid_input",
       message: "No project has this name, and one is close to it.",
       hint: `Use the existing name if it is the same project: see the suggestions. If it is another one, create it first${how}, then use its name.`,
-      data: { issues: [{ path: "path", message: "Close to an existing name" }], suggestions: close },
+      data: {
+        issues: [{ path: "path", message: "Close to an existing name" }],
+        suggestions: close,
+      },
     });
   }
   const names = [first, ...after];
@@ -198,7 +222,8 @@ export function treeGroupList(read: TreeGroups, scope: TreeListScope): Record<st
     }
     visit(root, above.join("/"), false);
   }
-  const start = scope.after === undefined ? -1 : order.findIndex((o) => o.project.id === scope.after);
+  const start =
+    scope.after === undefined ? -1 : order.findIndex((o) => o.project.id === scope.after);
   if (scope.after !== undefined && start < 0) {
     throw new AppError({
       code: "invalid_input",

@@ -6,6 +6,7 @@ import { nodePath, type Level } from "@ttasks/projection";
 import type { Row, WorkerConnection } from "@ttasks/storage";
 import { REMOVED_NOTES } from "@ttasks/contracts";
 import { pageRow } from "./library.ts";
+import type { TreeProject } from "./tree-groups.ts";
 import { treeTables } from "./tree.ts";
 import {
   notFound,
@@ -406,19 +407,6 @@ export async function treeTrail(
     pages: (pages as Row[]).map((p) => pageRow(space.refPrefix, p)),
     count: Number((count as Row | null)?.["n"] ?? 0),
   };
-}
-
-/** A project of a tree space as organize names and lists it. */
-export interface TreeProject {
-  readonly id: string;
-  /** The node it sits in: the space or another project. */
-  readonly parent: string;
-  readonly slug: string;
-  readonly title: string;
-  readonly position: string;
-  readonly archived: boolean;
-  /** Open tasks anywhere below it, its projects' and subtasks included, each once. */
-  readonly active: number;
 }
 
 const PROJECTS = {
