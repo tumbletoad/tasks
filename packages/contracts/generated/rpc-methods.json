@@ -10532,7 +10532,7 @@
                     },
                     "id": {
                       "description": "Learning ID",
-                      "pattern": "^lr_[0-9a-hjkmnp-tv-z]{26}$",
+                      "pattern": "^(?:lr|n)_[0-9a-hjkmnp-tv-z]{26}$",
                       "type": "string"
                     },
                     "kind": {
