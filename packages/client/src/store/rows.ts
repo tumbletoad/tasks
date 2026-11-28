@@ -618,6 +618,8 @@ export interface RoutineRow {
   readonly words?: string;
   /** A question waits for the person on it, by the writer's rule: a reply or a dismissal ends it. */
   readonly asks?: true;
+  /** The space's Refresh: the top bar's button runs it. */
+  readonly role?: "refresh";
 }
 
 /**
@@ -664,7 +666,8 @@ export function routineRow(value: unknown): RoutineRow | undefined {
     !optional(v["run_reason"], isString) ||
     !optional(v["run_ended"], isNumber) ||
     !optional(v["words"], isString) ||
-    !optional(v["asks"], (x) => x === true)
+    !optional(v["asks"], (x) => x === true) ||
+    !optional(v["role"], (x) => x === "refresh")
   ) {
     return undefined;
   }

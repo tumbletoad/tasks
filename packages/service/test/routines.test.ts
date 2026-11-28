@@ -673,6 +673,27 @@ describe("[S2.tree.routines.agent-rights] an agent's routine: who marks its time
     }
   });
 
+  test("the space's Refresh is the person's to make, marked on the page's row, and there is one", async () => {
+    now[0] = Date.parse("2027-02-04T10:00:00+01:00");
+    await feed.start();
+    const refresh = {
+      action: "make",
+      title: "Refresh",
+      rule: "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYHOUR=7;BYMINUTE=0",
+      tz: ZONE,
+      agent: "claude",
+      words: "Fixture bring the tasks up to date.",
+      role: "refresh",
+    };
+    expect((await refused("routine.manage", refresh, AGENT)).code).toBe("forbidden");
+    const made = (await call("routine.manage", refresh)) as { routine: { ref: string } };
+    const row = (await feed.caughtUp()).find((r) => r.ref === made.routine.ref);
+    expect(row).toMatchObject({ role: "refresh", by: "claude", title: "Refresh" });
+    expect((await refused("routine.manage", refresh)).code).toBe("conflict");
+    const change = { action: "change", routine: made.routine.ref, role: "refresh", base: seen };
+    expect((await refused("routine.manage", change)).code).toBe("invalid_input");
+  });
+
   test("a question its run asked waits until the person's note answers it, and a Skip settles it so the next time runs", async () => {
     now[0] = Date.parse("2027-02-05T10:00:00+01:00");
     const made = await said("make", {

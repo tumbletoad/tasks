@@ -19,7 +19,7 @@ const ENTRIES = 10;
 const COLUMNS =
   "n.id, n.title, n.brief, n.description, n.parent_id, n.position, n.deleted_at, t.ref, " +
   "t.lifecycle, t.completed_at, t.priority, max(n.version, t.version, r.version) AS version, r.rule, r.start, " +
-  "r.tz, r.due_date, r.due_at, r.paused, r.instance, r.instruction, (SELECT count(*) FROM occurrences o " +
+  "r.tz, r.due_date, r.due_at, r.paused, r.instance, r.instruction, r.role, (SELECT count(*) FROM occurrences o " +
   "WHERE o.routine_id = n.id AND o.deleted_at IS NULL) AS entries";
 const FROM =
   "FROM nodes n JOIN main.tasks t ON t.id = n.id JOIN routines r ON r.id = n.id " +
@@ -277,6 +277,7 @@ export function compactRoutine(
   if (typeof row["completed_at"] === "number") out["completed_at"] = row["completed_at"];
   if (typeof row["brief"] === "string" && row["brief"] !== "") out["summary"] = row["brief"];
   if (typeof row["instruction"] === "string") out["words"] = row["instruction"];
+  if (row["role"] === "refresh") out["role"] = "refresh";
   if (typeof last["state"] === "string") {
     out["last_state"] = last["state"];
     out["last_at"] = Number(last["at"]);

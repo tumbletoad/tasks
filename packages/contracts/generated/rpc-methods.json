@@ -4630,6 +4630,13 @@
             "pattern": "^[A-Za-z0-9_-]{16,64}$",
             "type": "string"
           },
+          "role": {
+            "description": "make: the space's Refresh, an agent's routine; at most one per space",
+            "enum": [
+              "refresh"
+            ],
+            "type": "string"
+          },
           "routine": {
             "description": "Every action but make: the routine, such as M-21",
             "maxLength": 40,

@@ -2213,6 +2213,7 @@ Make, change, pause, check off, skip or finish a routine: a task that comes back
 | `tz` | string, max 64 | no | make, change: the IANA time zone |
 | `agent` | string, max 64 | no | make, change: the agent instance that does it, such as codex-work; empty: you |
 | `words` | string, max 65536 | no | make, change: what the agent does each time; an agent's routine only |
+| `role` | "refresh" | no | make: the space's Refresh, an agent's routine; at most one per space |
 | `base` | string, max 40 | no | as_of: the get_task that showed the field, the add that made it, your set of it |
 | `request_id` | string, max 64 | yes | New per intended change; reuse it only to retry that call |
 
