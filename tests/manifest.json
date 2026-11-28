@@ -2469,6 +2469,13 @@
       "profiles": ["v1"]
     },
     {
+      "id": "S2.replay.changes",
+      "title": "Today's service requests through both backends: tasks by who made them (by:), by when they last changed (updated:) and in the order of their size (sort:); a restore by its change: what one move to the Trash took, the same again, a task a later move took, one already back by its name, and the refused forms; a task's history after an Undo and a Redo of an edit, a finish, a reopen, a dropped task, the Trash, a restore, a note taken back and a filing, each commit by its name",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "S2.replay.knowledge",
       "title": "Today's service requests through both backends: a task's notes and questions by has:, for an agent and a person; the library searched by a word, by either of two and by one no page holds; the lessons searched; a finish that names the pages it updated, and one that says nothing was reusable; a finished task by has:questions. The learnings a space holds read the same on both: in a task's digest, its outcome, has:learnings and the searches of the lessons, the library and all, today's from a finish and a tree's as it brought them along; a finish that gives learnings on a tree space is told to give library",
       "owner": "M3",

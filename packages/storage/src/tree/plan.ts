@@ -189,8 +189,6 @@ export function planGap(op: Operation): string | undefined {
       return (op.learnings?.add?.length ?? 0) + (op.learnings?.remove?.length ?? 0) > 0
         ? "learnings"
         : given(op, ["clear_planning"]);
-    case "task.restore":
-      return given(op, ["change"]);
     case "source.add":
       return op.role !== undefined && op.role !== "origin" ? "role" : undefined;
     case "log.add":
@@ -281,6 +279,8 @@ class Plan {
   readonly matched = new Map<string, Matched>();
   /** Operations a draft took into its `tasks.add`: their results, by index. */
   readonly taken = new Map<number, Done>();
+  /** The tasks a restore by its change brought back in this request. */
+  readonly restored = new Set<string>();
   /** The groups the request makes, by today's key. */
   readonly groups = new Map<string, Group>();
   /** Today's keys of the groups an operation puts a task in, or a project's area. */
@@ -697,14 +697,31 @@ function runOne(plan: Plan, i: number): Done {
       if (op.kind === "task.delete" && task["deleted_at"] === null) {
         for (const [entity, field] of GUARDED) tx.held(entity, id, id, [field]);
       }
+      // A restore by its change brings back a task with what the change took below it and
+      // above it. Each of those is back by this request, whichever of them an operation named.
+      if (op.kind === "task.restore" && plan.restored.has(id)) {
+        return { ...named(task, tx), task: id as Id<"t">, status: "updated", back: backOf(tx, id) };
+      }
       const said = call(tx, op.kind === "task.delete" ? "nodes.trash" : "nodes.restore", {
         task: id,
-      }) as { tasks: number; held_links?: { source: Id<"s">; by: string }[] };
+        ...(op.kind === "task.restore" && op.change !== undefined ? { change: op.change } : {}),
+      }) as {
+        tasks: number;
+        restored?: string[];
+        later?: true;
+        held_links?: { source: Id<"s">; by: string }[];
+      };
+      const back = op.kind === "task.restore" && said.tasks > 0;
+      if (op.kind === "task.restore" && op.change !== undefined) {
+        for (const one of said.restored ?? []) plan.restored.add(one);
+      }
       return {
         ...named(task, tx),
         task: id as Id<"t">,
+        ...(back ? { status: "updated" as const } : {}),
+        ...(said.later === true ? { later: true as const } : {}),
         ...(said.held_links === undefined ? {} : { held_links: said.held_links }),
-        ...(op.kind === "task.restore" && said.tasks > 0 ? { back: backOf(tx, id) } : {}),
+        ...(back ? { back: backOf(tx, id) } : {}),
       };
     }
     case "source.add": {
