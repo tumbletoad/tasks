@@ -96,6 +96,29 @@ function withoutTrashedSources(s: Session, seen: unknown): unknown {
 }
 
 /**
+ * A task's history names an Undo's or a Redo's commit by the operation it stands for on today's
+ * storage (`task.delete deleted`), and by its fields alone on the tree (`deleted`): the tree
+ * records the commit as an Undo. So once a sequence has an Undo or a Redo, a history row is
+ * compared by its fields and entries, without the operations' names. It closes with the reads of
+ * changes, where the tree names such a commit as today's does.
+ */
+const undone = new WeakSet<Session>();
+
+function withoutUndoNames(answer: Answer): Answer {
+  const said = answer.said as { sections?: { history?: { what?: string }[] } } | undefined;
+  const history = said?.sections?.history;
+  if (said === undefined || history === undefined) return answer;
+  const rows = history.map((row) => ({
+    ...row,
+    what: (row.what ?? "")
+      .split(" ")
+      .filter((word) => !/^[a-z_]+\.[a-z_]+,?$/u.test(word))
+      .join(" "),
+  }));
+  return { ...answer, said: { ...said, sections: { ...said.sections, history: rows } } };
+}
+
+/**
  * The refusals of the sequence that is running, by backend. Only that a step is refused is
  * compared, so a failure prints which refusal each backend gave.
  */
@@ -109,7 +132,8 @@ const marked = (name: string, side: Side<Step, Session>): Side<Step, Session> =>
       const said = got.said as { message?: string } | undefined;
       refusals.push(`${name}, ${step.op}: ${got.code ?? ""} ${said?.message ?? ""}`);
     }
-    const answer = known(got);
+    if (step.op === "history.undo" || step.op === "history.redo") undone.add(s);
+    const answer = undone.has(s) ? withoutUndoNames(known(got)) : known(got);
     if (step.op === "task.delete" && step.input["restore"] !== true) {
       for (const key of (step.input["tasks"] as string[] | undefined) ?? []) {
         trashedOf(s).add(key.replace(/^\{(\w+)\}$/u, "$1"));
@@ -708,7 +732,7 @@ const previewedThenSent: fc.Arbitrary<Step[]> = levels.map((change) => [
  */
 const followedAfter: fc.Arbitrary<Step[]> = fc
   .record({ as: task, key, outcome: words, who })
-  .map((r) => {
+  .map((r): Step[] => {
     const source = { key: r.key, kind: "ticket", title: "Fixture ticket" };
     const finish = { task: `{${r.as}}`, outcome: r.outcome };
     return [
@@ -732,7 +756,7 @@ const followedAfter: fc.Arbitrary<Step[]> = fc
  */
 const restoredAfterTaken: fc.Arbitrary<Step[]> = fc
   .record({ as: task, key, again: fc.boolean() })
-  .map((r) => {
+  .map((r): Step[] => {
     const draft = (title: string) => ({
       tasks: [{ title, sources: [{ key: r.key, kind: "ticket", title: "Fixture ticket" }] }],
     });
@@ -742,13 +766,14 @@ const restoredAfterTaken: fc.Arbitrary<Step[]> = fc
       user: true,
       base: true,
     });
+    const redo: Step = { op: "history.redo", input: {}, user: true };
     return [
       { op: "task.add", input: draft("Fix the gate"), as: r.as },
       trash(false),
       { op: "task.add", input: draft("Fix the gate, anew") },
       trash(true),
       { op: "history.undo", input: {}, user: true },
-      ...(r.again ? [{ op: "history.redo", input: {}, user: true }] : []),
+      ...(r.again ? [redo] : []),
     ];
   });
 
