@@ -55,7 +55,8 @@ const folder = (name: string): string => {
   return path;
 };
 /** A folder as get_task names it: its stored form ends with its name. */
-const stored = (name: string) => expect.stringMatching(new RegExp(String.raw`[\\/]${name}$`, "u"));
+const stored = (name: string): unknown =>
+  expect.stringMatching(new RegExp(String.raw`[\\/]${name}$`, "u")) as unknown;
 
 const opens = async (task: string) =>
   ((await w.call("task.get", { task: refs[task] })) as { task: { folder?: Json } }).task.folder;

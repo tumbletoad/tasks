@@ -171,7 +171,7 @@ describe("[S2.tree.folders.generated] random sequences of folders on a tree spac
                         ? {
                             path: expect.stringMatching(
                               new RegExp(String.raw`[\\/]${String(here.get(nearest))}$`, "u"),
-                            ),
+                            ) as unknown,
                             of: nearest === t ? "task" : "project",
                           }
                         : chain.some((node) => (elsewhere as readonly string[]).includes(node))
