@@ -17,7 +17,7 @@
 // - LATER examples need a feature a later step builds. Each names that step and the outcome it
 //   gives now. When the step lands, that outcome changes, the suite fails, and the step moves its
 //   example to VERIFIED. No example can be left out: the suite fails on an example in neither list.
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { CLI_NAME } from "@ttasks/brand";
@@ -31,12 +31,14 @@ import {
 } from "@ttasks/contracts";
 import { presetSession, SHIM_METHODS, type Attachment, type SpawnPlan } from "@ttasks/launch";
 import type { RpcSession } from "@ttasks/bridge/protocol";
+import { createSpace } from "@ttasks/storage";
+import { checkedDriver } from "@ttasks/testkit";
 import type { HttpStart } from "../../src/http/index.ts";
 import { startService, type RunningService, type StartOptions } from "../../src/hub/service.ts";
 import { renderError } from "../../src/mcp/index.ts";
 import { opCall } from "../../src/ops/index.ts";
 import type { Principal } from "../../src/ops/index.ts";
-import { registerSpaces, removeRuntimeDir, serviceEnv, tempRoot } from "../harness.ts";
+import { registerSpaces, removeRuntimeDir, serviceEnv, stateOf, tempRoot } from "../harness.ts";
 import { bridge, launchContext } from "../agents.ts";
 import { agentHomeOf, classSession, grantHome, revokeHome } from "../ops-helpers.ts";
 
@@ -196,6 +198,8 @@ export async function contractWorld(
     readonly launch?: StartOptions["launch"];
     /** The machine's instances, as machine.toml's `[[instance]]` tables (instanceToml). */
     readonly instances?: string;
+    /** Mira is a tree space of this machine's, opened, instead of one space/create made. */
+    readonly tree?: boolean;
   } = {},
 ): Promise<ContractWorld & { readonly root: string }> {
   const temp = tempRoot(label);
@@ -229,9 +233,23 @@ export async function contractWorld(
   const user = await classSession(home, service.endpoint.path, "cli-interactive");
   let created: { space?: { id?: string }; id?: string };
   try {
+    const mira = join(temp.root, "s", "mira");
+    if (options.tree === true) {
+      const { machine_id: machineId } = JSON.parse(
+        readFileSync(join(stateOf(home), "machine.json"), "utf8"),
+      ) as { machine_id: `m_${string}` };
+      mkdirSync(join(temp.root, "s"), { recursive: true });
+      createSpace(await checkedDriver(), mira, {
+        name: "Mira",
+        refPrefix: "M",
+        ownerLabel: "user",
+        machineId,
+        tree: true,
+      });
+    }
     created = (await user.call(
-      "space/create",
-      { name: "Mira", path: join(temp.root, "s", "mira"), ref_prefix: "M" },
+      options.tree === true ? "space/open" : "space/create",
+      options.tree === true ? { path: mira } : { name: "Mira", path: mira, ref_prefix: "M" },
       { timeoutMs: 120_000 },
     )) as typeof created;
   } finally {

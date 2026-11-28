@@ -17,7 +17,13 @@ import {
   resumesOf,
   whereProblem,
 } from "../write/launches.ts";
-import { launchAfter, launchMoveProblem, runAfter, runMoveProblem } from "../write/moves.ts";
+import {
+  launchAfter,
+  launchMoveProblem,
+  movesElsewhere,
+  runAfter,
+  runMoveProblem,
+} from "../write/moves.ts";
 import {
   launchCreateFields,
   launchTransitionFields,
@@ -46,6 +52,7 @@ const SQL = {
     "SELECT 1 FROM notes WHERE owner_id = $task AND ordinal = $ordinal AND deleted_at IS NULL",
   launch: "SELECT * FROM launches WHERE id = $id",
   run: "SELECT * FROM runs WHERE id = $id",
+  authoritySince: "SELECT authority_since FROM space WHERE one = 1",
   attempts:
     "SELECT count(*) AS n FROM runs WHERE task_id = $task AND json_extract(spec, '$.due_at') = $due",
 } as const;
@@ -125,10 +132,14 @@ const launchCreate: Run = (tx, input) => {
 const launchTransition: Run = (tx, input) => {
   const id = String(input["launch"]);
   const row = tx.get(SQL.launch, { id }) ?? problem("NOT_FOUND", "No launch has this ID", "launch");
-  if (row["machine_id"] !== tx.request.actor.machine_id) {
+  const op = input as unknown as Parameters<typeof launchAfter>[1];
+  const since = tx.get(SQL.authoritySince)?.["authority_since"];
+  if (
+    row["machine_id"] !== tx.request.actor.machine_id &&
+    !movesElsewhere(row["created_seq"], since, { launch: op })
+  ) {
     problem("VALIDATION_FAILED", "A launch moves only on the machine that dispatched it", "launch");
   }
-  const op = input as unknown as Parameters<typeof launchAfter>[1];
   const refused = launchMoveProblem(op);
   if (refused !== undefined) problem(refused.code, refused.message, refused.field);
   const after = launchAfter(decodeLaunch(asToday(row)), op, tx.at);
@@ -182,10 +193,14 @@ const runCreate: Run = (tx, input) => {
 const runTransition: Run = (tx, input) => {
   const id = String(input["run"]);
   const row = tx.get(SQL.run, { id }) ?? problem("NOT_FOUND", "No run has this ID", "run");
-  if (row["machine_id"] !== tx.request.actor.machine_id) {
+  const op = input as unknown as Parameters<typeof runAfter>[1];
+  const since = tx.get(SQL.authoritySince)?.["authority_since"];
+  if (
+    row["machine_id"] !== tx.request.actor.machine_id &&
+    !movesElsewhere(row["created_seq"], since, { run: op })
+  ) {
     problem("VALIDATION_FAILED", "A run moves only on the machine that runs it", "run");
   }
-  const op = input as unknown as Parameters<typeof runAfter>[1];
   const refused = runMoveProblem(op);
   if (refused !== undefined) problem(refused.code, refused.message, refused.field);
   const after = runAfter(decodeRun(asToday(row)), op, tx.at);

@@ -24,6 +24,7 @@ import { StorageWorker } from "../src/worker/client.ts";
 import { SpaceWriter } from "../src/write/writer.ts";
 import { SCHEMA_STEPS } from "../migrations/index.ts";
 import { backupsBeside, rawWriter, writeCommits } from "./backup-helpers.ts";
+import { treeHistoryProblems } from "./tree-helpers.ts";
 import { createRequest, ownerCredential } from "./fixture-requests.ts";
 import { STEPS_0_3 } from "./revisions.ts";
 import { checkedDriver, createFixtureSpace, TEST_MACHINE, tempFolders } from "./space-helpers.ts";
@@ -257,6 +258,39 @@ describe("[A1.5.restore.search-derived] a restore makes the search index again f
       expect(
         conn.prepare("SELECT count(*) AS n FROM search_docs WHERE entity_id = 't_stray'").get(),
       ).toEqual({ n: 0 });
+    });
+  });
+
+  test("a tree space's backup whose index lost a document and holds a stray one verifies, and restores with the index a rebuild makes of its own tasks", async () => {
+    const checked = await checkedDriver();
+    const { folder } = await createFixtureSpace(folders.make(), "mira", { tree: true });
+    await writeCommits(folder, 4, "tree");
+    const conn = await rawWriter(folder);
+    try {
+      conn.exec("DELETE FROM search_docs WHERE doc = (SELECT min(doc) FROM search_docs)");
+      conn.exec(
+        "INSERT INTO search_docs (kind, entity_id, node_id, seq) " +
+          "SELECT kind, 't_stray', node_id, seq FROM search_docs LIMIT 1",
+      );
+    } finally {
+      conn.close();
+    }
+    await read(folder, (live) => {
+      expect(
+        treeHistoryProblems(live).filter((p) => p.startsWith("search:")).length,
+      ).toBeGreaterThan(1);
+    });
+    const backup = await backupSpace(checked, folder, {
+      backupDir: backupsBeside(folder),
+      kind: "manual",
+    });
+    const [listed] = listBackups(backupsBeside(folder)).backups;
+    expect(listed?.name).toBe(backup.name);
+    if (listed === undefined) return;
+    expect((await verifyBackup(checked, listed)).state).toBe("verified");
+    const copy = await restoreBackup(checked, backup.file, join(folders.make(), "mira"));
+    await read(copy.folder, (restored) => {
+      expect(treeHistoryProblems(restored)).toEqual([]);
     });
   });
 });

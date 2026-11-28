@@ -41,14 +41,16 @@ async function upkeep(job: MaintenanceJob): Promise<MaintenanceReport> {
     incarnation: job.incarnation,
   });
   let searchIndexDamaged = false;
-  let after = clock;
   if (due) {
-    const taken = await backupSpace(checked, job.folder, { kind: "daily", backupDir: dir });
+    // Dated by the clock that found it due, so whether the next one is due, and which day it
+    // keeps, are decided on one clock.
+    const taken = await backupSpace(checked, job.folder, {
+      kind: "daily",
+      backupDir: dir,
+      now: () => job.now,
+    });
     searchIndexDamaged = taken.searchIndexRemade === true;
     listing = listBackups(dir);
-    // The backup is dated after the job's `now`, and retention leaves out a backup from its
-    // future: the clock moves up to it, so the backup just made is trial restored too.
-    if (taken.sidecar.created_at > after.now) after = { ...after, now: taken.sidecar.created_at };
   }
   // Retention verifies the newest backups in full, so it runs at the start and after a backup only.
   // Each history is kept on its own; the report is of this copy's.
@@ -57,7 +59,7 @@ async function upkeep(job: MaintenanceJob): Promise<MaintenanceReport> {
       ? await applyRetention(
           checked,
           listing,
-          planRetention(listing, after, { spaceId: job.spaceId }),
+          planRetention(listing, clock, { spaceId: job.spaceId }),
           { history: job.incarnation },
         )
       : undefined;
@@ -78,7 +80,7 @@ async function upkeep(job: MaintenanceJob): Promise<MaintenanceReport> {
           (b) =>
             b.state !== "ok" &&
             (newestKnown === undefined || compareInHistory(b, newestKnown) < 0) &&
-            b.createdAt <= after.now,
+            b.createdAt <= clock.now,
         ).length;
   const unchecked = retention?.unchecked;
   return {

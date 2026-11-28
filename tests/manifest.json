@@ -911,6 +911,14 @@
       "profiles": ["v1"]
     },
     {
+      "id": "A1.5.restore.tree-whole",
+      "title": "A tree space through the service: the daily backup comes when the space opens on a day without one and is trial restored, a backup by hand holds the space as it is, and a restore in place brings back every table's rows, a search index equal to a rebuild and the readable files the backup's state renders; a copy restored into a new folder is not opened beside its space and is read-only until claimed",
+      "source": "A1 3.18",
+      "owner": "M1",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "A1.5.search.repair",
       "title": "A space whose search index alone is damaged still backs up and its backup restores whole; a writer's open makes the index again from the tasks, gives a sound one filled by another definition this build's documents, and leaves a sound and current one as it is",
       "source": "A1 3.12, A1 3.18",

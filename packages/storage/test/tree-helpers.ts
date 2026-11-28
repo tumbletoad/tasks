@@ -141,10 +141,10 @@ export function treeHistoryProblems(conn: Connection): string[] {
     .get()?.["n"];
   if (unreceipted !== 0 || orphan !== 0) problems.push("receipt-per-commit");
   // A system commit holds exactly what it writes: the space's root, a machine's create row, or no
-  // change row at all for an actor joining.
+  // change row at all for an actor joining or a claim (`ops`: the claim's one `space.claim`).
   const system = conn
     .prepare(
-      "SELECT k.kind AS kind, (SELECT count(*) FROM changes c WHERE c.seq = k.seq) AS n, " +
+      "SELECT k.kind AS kind, k.ops AS ops, (SELECT count(*) FROM changes c WHERE c.seq = k.seq) AS n, " +
         "(SELECT group_concat(c.entity || ':' || c.action) FROM changes c WHERE c.seq = k.seq) AS rows " +
         "FROM commits k WHERE k.scope_id = 'system'",
     )
@@ -153,10 +153,14 @@ export function treeHistoryProblems(conn: Connection): string[] {
     "space.create": "nodes:create",
     "machine.register": "machines:create",
     "actor.register": null,
+    ops: null,
   };
   for (const k of system) {
     const kind = String(k["kind"]);
-    if (!(kind in holds) || (holds[kind] ?? null) !== (k["rows"] ?? null)) {
+    const claim =
+      kind !== "ops" ||
+      (JSON.parse(String(k["ops"])) as { op?: unknown }[]).every((o) => o.op === "space.claim");
+    if (!(kind in holds) || (holds[kind] ?? null) !== (k["rows"] ?? null) || !claim) {
       problems.push(`system-commit: ${kind} holds what it should not`);
     }
   }

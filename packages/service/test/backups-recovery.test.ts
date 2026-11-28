@@ -15,8 +15,9 @@ import {
   type Id,
 } from "@ttasks/storage";
 import { checkedDriver } from "@ttasks/testkit";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect } from "vitest";
 import { writeCommits } from "../../storage/test/backup-helpers.ts";
+import { eachBackend } from "../../storage/test/space-helpers.ts";
 import { restoreInPlace } from "../../storage/src/restore/restore.ts";
 import { FIXTURE_MACHINE } from "../../storage/test/fixture-requests.ts";
 import { Maintenance } from "../src/hub/maintenance.ts";
@@ -68,8 +69,9 @@ function setUp(label: string, machine: Id<"m">): { root: string; home: string; s
   return { root, home, spaces };
 }
 
-async function fixtureSpace(folder: string, machine: Id<"m">, name = "Work") {
+async function fixtureSpace(folder: string, machine: Id<"m">, tree: boolean, name = "Work") {
   return createSpace(await checkedDriver(), folder, {
+    tree,
     name,
     ownerLabel: "Mira Okafor",
     machineId: machine,
@@ -125,13 +127,13 @@ const rowOf = async (user: RpcSession, folder: string): Promise<Row | undefined>
   ((await call(user, "space/list", {}))["spaces"] as Row[]).find((r) => r.folder === folder);
 
 describe("[A1.5.restore.own-space] a restore takes only a backup of the space it is about", () => {
-  test(
+  eachBackend(
     "in a backups folder two spaces share, each lists only its own backups, and a restore by name refuses the other space's",
-    async () => {
+    async ({ tree }) => {
       const machine = newId("m");
       const { root, home, spaces } = setUp("shared-dir", machine);
-      const work = await fixtureSpace(join(spaces, "work"), machine);
-      const life = await fixtureSpace(join(spaces, "life"), machine, "Life");
+      const work = await fixtureSpace(join(spaces, "work"), machine, tree);
+      const life = await fixtureSpace(join(spaces, "life"), machine, tree, "Life");
       const shared = join(root, "shared-backups");
       mkdirSync(shared);
       for (const s of [work, life]) {
@@ -160,13 +162,13 @@ describe("[A1.5.restore.own-space] a restore takes only a backup of the space it
     SLOW,
   );
 
-  test(
+  eachBackend(
     "a restore in place over a space whose database and space.json are unreadable refuses another space's backup, and leaves the folder as it was",
-    async () => {
+    async ({ tree }) => {
       const machine = newId("m");
       const { home, spaces } = setUp("in-place-other", machine);
-      const work = await fixtureSpace(join(spaces, "work"), machine);
-      const life = await fixtureSpace(join(spaces, "life"), machine, "Life");
+      const work = await fixtureSpace(join(spaces, "work"), machine, tree);
+      const life = await fixtureSpace(join(spaces, "life"), machine, tree, "Life");
       // The work space's files are lost: its database is not one any more, its space.json gone.
       for (const name of ["space.db-wal", "space.db-shm", "space.json"]) {
         rmSync(join(work.folder, name), { force: true });
@@ -193,12 +195,12 @@ describe("[A1.5.restore.own-space] a restore takes only a backup of the space it
 });
 
 describe("[A1.5.restore.failed-keeps-state] a restore in place that fails leaves the space as the person left it", () => {
-  test(
+  eachBackend(
     "a closed space stays closed after a restore in place from a backup that is not there",
-    async () => {
+    async ({ tree }) => {
       const machine = newId("m");
       const { home, spaces } = setUp("closed-restore", machine);
-      const work = await fixtureSpace(join(spaces, "work"), machine);
+      const work = await fixtureSpace(join(spaces, "work"), machine, tree);
       const { user } = await start(home, [work.folder]);
       await call(user, "space/close", { space: work.folder });
       expect((await rowOf(user, work.folder))?.state).toBe("closed");
@@ -215,12 +217,12 @@ describe("[A1.5.restore.failed-keeps-state] a restore in place that fails leaves
 });
 
 describe("[A1.5.backup.own-folder] the daily backup goes to the folder this machine set for the space", () => {
-  test(
+  eachBackend(
     "also when the space's space.json is gone and the open writes it again",
-    async () => {
+    async ({ tree }) => {
       const machine = newId("m");
       const { root, home, spaces } = setUp("manifest-gone", machine);
-      const work = await fixtureSpace(join(spaces, "work"), machine);
+      const work = await fixtureSpace(join(spaces, "work"), machine, tree);
       const elsewhere = join(root, "elsewhere");
       mkdirSync(elsewhere);
       writeSettings(home, work.space.spaceId, { format: 1, backup: { dir: elsewhere } });
@@ -252,13 +254,13 @@ const noonAt = (now: number): number => {
 };
 
 describe("[A1.5.backup.newest-work] the newest backup is the one that holds the furthest saved work", () => {
-  test(
+  eachBackend(
     "after the clock was set back, restore latest takes the backup with the later commits, and the upkeep keeps it",
-    async () => {
+    async ({ tree }) => {
       // The machine the fixture commits are written as.
       const machine = FIXTURE_MACHINE.id;
       const { home, spaces } = setUp("clock-back", machine);
-      const work = await fixtureSpace(join(spaces, "work"), machine);
+      const work = await fixtureSpace(join(spaces, "work"), machine, tree);
       const checked = await checkedDriver();
       const now = Date.now();
       const outside = backupsOf(home, work.space.spaceId);
@@ -312,12 +314,12 @@ describe("[A1.5.backup.newest-work] the newest backup is the one that holds the 
 });
 
 describe("[A1.5.backup.histories] no history's backups are judged by another's", () => {
-  test(
+  eachBackend(
     "two copies claimed apart share a backups folder: restore latest of the served copy takes its own newest and names the other copy's, space backups tells them apart, and its upkeep makes its own daily",
-    async () => {
+    async ({ tree }) => {
       const machine = FIXTURE_MACHINE.id;
       const { root, home, spaces } = setUp("histories", machine);
-      const work = await fixtureSpace(join(spaces, "work"), machine);
+      const work = await fixtureSpace(join(spaces, "work"), machine, tree);
       const checked = await checkedDriver();
       const shared = join(root, "shared");
       mkdirSync(shared);
@@ -416,12 +418,12 @@ describe("[A1.5.backup.histories] no history's backups are judged by another's",
 });
 
 describe("[A1.5.backup.folder-away] a backups folder set for the space that is not there is said as such", () => {
-  test(
+  eachBackend(
     "the list, restore latest, a backup now and the upkeep say so with its path, and nothing makes a folder in its place",
-    async () => {
+    async ({ tree }) => {
       const machine = newId("m");
       const { root, home, spaces } = setUp("folder-away", machine);
-      const work = await fixtureSpace(join(spaces, "work"), machine);
+      const work = await fixtureSpace(join(spaces, "work"), machine, tree);
       const drive = join(root, "drive");
       const set = join(drive, "backups");
       mkdirSync(set, { recursive: true });
@@ -477,12 +479,12 @@ describe("[A1.5.backup.folder-away] a backups folder set for the space that is n
     SLOW,
   );
 
-  test(
+  eachBackend(
     "restore latest with no backup of the space says there is none, and names the backups folder",
-    async () => {
+    async ({ tree }) => {
       const machine = newId("m");
       const { home, spaces } = setUp("no-backup", machine);
-      const work = await fixtureSpace(join(spaces, "work"), machine);
+      const work = await fixtureSpace(join(spaces, "work"), machine, tree);
       const { user } = await start(home, [work.folder]);
       const body = await refused(
         call(user, "space/restore", {
@@ -499,12 +501,12 @@ describe("[A1.5.backup.folder-away] a backups folder set for the space that is n
 });
 
 describe("[A1.5.backup.outside-home] a space's backups are beside the TTasks home, and only there", () => {
-  test(
+  eachBackend(
     "a backup there is listed and restores by name and as latest; files in the space's own backups folder are neither read nor removed",
-    async () => {
+    async ({ tree }) => {
       const machine = newId("m");
       const { home, spaces } = setUp("outside-only", machine);
-      const work = await fixtureSpace(join(spaces, "work"), machine);
+      const work = await fixtureSpace(join(spaces, "work"), machine, tree);
       const id = work.space.spaceId;
       // A backup an older build made into the space's own folder.
       const own = join(work.folder, "backups");
@@ -565,12 +567,12 @@ describe("[A1.5.backup.outside-home] a space's backups are beside the TTasks hom
     SLOW,
   );
 
-  test(
+  eachBackend(
     "a backups folder beside the home that cannot be made: no backup goes elsewhere, the space's own folder included",
-    async () => {
+    async ({ tree }) => {
       const machine = newId("m");
       const { home, spaces } = setUp("outside-blocked", machine);
-      const work = await fixtureSpace(join(spaces, "work"), machine);
+      const work = await fixtureSpace(join(spaces, "work"), machine, tree);
       // A file where the space's folder beside the home goes.
       const blocked = backupsOf(home, work.space.spaceId);
       mkdirSync(dirname(blocked));
@@ -592,12 +594,12 @@ describe("[A1.5.backup.outside-home] a space's backups are beside the TTasks hom
 });
 
 describe("[A1.5.rescue.registered] a rescue takes only the rows of the space it is for", () => {
-  test(
+  eachBackend(
     "a rescue of a space the service has open reads it beside its writer and confirms which space it is",
-    async () => {
+    async ({ tree }) => {
       const machine = FIXTURE_MACHINE.id;
       const { home, spaces } = setUp("rescue-open", machine);
-      const work = await fixtureSpace(join(spaces, "work"), machine);
+      const work = await fixtureSpace(join(spaces, "work"), machine, tree);
       await writeCommits(work.folder, 3);
       const { user } = await start(home, [work.folder]);
       const done = (await call(user, "space/rescue", { space: work.folder }))["rescue"] as {
@@ -612,13 +614,13 @@ describe("[A1.5.rescue.registered] a rescue takes only the rows of the space it 
     SLOW,
   );
 
-  test(
+  eachBackend(
     "a rescue of a space whose folder now holds another space's files is refused, and writes no rows",
-    async () => {
+    async ({ tree }) => {
       const machine = newId("m");
       const { root, home, spaces } = setUp("rescue-other", machine);
-      const work = await fixtureSpace(join(spaces, "work"), machine);
-      const life = await fixtureSpace(join(spaces, "life"), machine, "Life");
+      const work = await fixtureSpace(join(spaces, "work"), machine, tree);
+      const life = await fixtureSpace(join(spaces, "life"), machine, tree, "Life");
       const { user } = await start(home, [work.folder, life.folder]);
       for (const s of [work, life]) await call(user, "space/close", { space: s.folder });
       // Life's folder is moved into the place of Work's.
