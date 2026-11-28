@@ -40,7 +40,13 @@ import { restoreLatest } from "../src/restore/rescue.ts";
 import { restoreBackup, restoreBackupWith, restoreInPlace } from "../src/restore/restore.ts";
 import { unpackBackup } from "../src/restore/unpack.ts";
 import { backupsBeside, rawWriter, readFacts, writeCommits } from "./backup-helpers.ts";
-import { checkedDriver, createFixtureSpace, tempFolders, TEST_MACHINE } from "./space-helpers.ts";
+import {
+  eachBackend,
+  checkedDriver,
+  createFixtureSpace,
+  tempFolders,
+  TEST_MACHINE,
+} from "./space-helpers.ts";
 import { STEPS_MARK_GUARD } from "./stand-in-steps.ts";
 
 const folders = tempFolders("retention");
@@ -561,41 +567,44 @@ describe("[A1.5.backup.newest-work] the newest backup is the one that holds the 
     expect(plan.remove).toEqual([]);
   });
 
-  test("on real files, the backup with the later commit is the newest that restores, and retention keeps it", async () => {
-    const checked = await checkedDriver();
-    const { folder, space } = await createFixtureSpace(folders.make());
-    const dir = backupsBeside(folder);
-    const noon = WED + 12 * HOUR;
-    const first = await backupSpace(checked, folder, {
-      backupDir: backupsBeside(folder),
-      kind: "daily",
-      now: () => noon,
-    });
-    await writeCommits(folder, 3);
-    const later = await backupSpace(checked, folder, {
-      backupDir: backupsBeside(folder),
-      kind: "daily",
-      now: () => noon - HOUR,
-    });
-    expect(later.sidecar.seq).toBeGreaterThan(first.sidecar.seq);
-    const listed = listBackups(dir);
-    expect(listed.backups.map((b) => b.name)).toEqual([later.name, first.name]);
-    const { backup } = await restoreLatest(
-      checked,
-      dir,
-      space.spaceId,
-      join(folders.make(), "copy"),
-    );
-    expect(backup).toBe(later.name);
-    const clock = { now: noon + HOUR, utcOffsetMinutes: 0 };
-    const applied = await applyRetention(
-      checked,
-      listed,
-      planRetention(listed, clock, { spaceId: space.spaceId }),
-    );
-    expect(applied).toMatchObject({ verified: later.name, removed: [first.name] });
-    expect(existsSync(later.file) && existsSync(later.sidecarFile)).toBe(true);
-  });
+  eachBackend(
+    "on real files, the backup with the later commit is the newest that restores, and retention keeps it",
+    async ({ tree }) => {
+      const checked = await checkedDriver();
+      const { folder, space } = await createFixtureSpace(folders.make(), "mira", { tree });
+      const dir = backupsBeside(folder);
+      const noon = WED + 12 * HOUR;
+      const first = await backupSpace(checked, folder, {
+        backupDir: backupsBeside(folder),
+        kind: "daily",
+        now: () => noon,
+      });
+      await writeCommits(folder, 3);
+      const later = await backupSpace(checked, folder, {
+        backupDir: backupsBeside(folder),
+        kind: "daily",
+        now: () => noon - HOUR,
+      });
+      expect(later.sidecar.seq).toBeGreaterThan(first.sidecar.seq);
+      const listed = listBackups(dir);
+      expect(listed.backups.map((b) => b.name)).toEqual([later.name, first.name]);
+      const { backup } = await restoreLatest(
+        checked,
+        dir,
+        space.spaceId,
+        join(folders.make(), "copy"),
+      );
+      expect(backup).toBe(later.name);
+      const clock = { now: noon + HOUR, utcOffsetMinutes: 0 };
+      const applied = await applyRetention(
+        checked,
+        listed,
+        planRetention(listed, clock, { spaceId: space.spaceId }),
+      );
+      expect(applied).toMatchObject({ verified: later.name, removed: [first.name] });
+      expect(existsSync(later.file) && existsSync(later.sidecarFile)).toBe(true);
+    },
+  );
 });
 
 describe("[A1.5.backup.outside-home] a backups folder that cannot be read", () => {
@@ -624,10 +633,10 @@ describe("[A1.5.backup.histories] no history's backups are judged by another's",
    * (more commits); the laptop's work is its own (tasks the desktop never had) and it was backed up
    * last. Each made a daily before today's 03:00 (the desktop) or after it (the laptop).
    */
-  async function twoCopies() {
+  async function twoCopies(tree: boolean) {
     const checked = await checkedDriver();
     const root = folders.make();
-    const { folder, space } = await createFixtureSpace(root);
+    const { folder, space } = await createFixtureSpace(root, "mira", { tree });
     const shared = join(root, "shared-backups");
     mkdirSync(shared);
     const first = await backupSpace(checked, folder, {
@@ -661,70 +670,80 @@ describe("[A1.5.backup.histories] no history's backups are judged by another's",
 
   const clock = { now: WED + 12 * HOUR, utcOffsetMinutes: 0 };
 
-  test("restore latest takes the newest backup of the served copy's own history; served nowhere, the history written to last, naming the other", async () => {
-    const { checked, space, shared, root, first, desktop, laptop, d2, l2 } = await twoCopies();
-    const target = (name: string) => join(root, name);
-    const ofLaptop = await restoreLatest(checked, shared, space.spaceId, target("a"), {
-      incarnation: laptop.incarnation,
-    });
-    expect(ofLaptop).toMatchObject({ backup: l2.name, own: true });
-    const ofDesktop = await restoreLatest(checked, shared, space.spaceId, target("b"), {
-      incarnation: desktop.incarnation,
-    });
-    expect(ofDesktop).toMatchObject({ backup: d2.name, own: true });
-    const unknown = await restoreLatest(checked, shared, space.spaceId, target("c"));
-    expect(unknown).toMatchObject({ backup: l2.name, own: false });
-    expect(unknown.history.incarnation).toBe(laptop.incarnation);
-    // The others, written to last first: the desktop's, then the original's first backup.
-    expect(unknown.others.map((h) => h.incarnation)).toEqual([
-      desktop.incarnation,
-      first.sidecar.incarnation,
-    ]);
-    expect(unknown.others[0]?.backups[0]?.name).toBe(d2.name);
-  });
+  eachBackend(
+    "restore latest takes the newest backup of the served copy's own history; served nowhere, the history written to last, naming the other",
+    async ({ tree }) => {
+      const { checked, space, shared, root, first, desktop, laptop, d2, l2 } =
+        await twoCopies(tree);
+      const target = (name: string) => join(root, name);
+      const ofLaptop = await restoreLatest(checked, shared, space.spaceId, target("a"), {
+        incarnation: laptop.incarnation,
+      });
+      expect(ofLaptop).toMatchObject({ backup: l2.name, own: true });
+      const ofDesktop = await restoreLatest(checked, shared, space.spaceId, target("b"), {
+        incarnation: desktop.incarnation,
+      });
+      expect(ofDesktop).toMatchObject({ backup: d2.name, own: true });
+      const unknown = await restoreLatest(checked, shared, space.spaceId, target("c"));
+      expect(unknown).toMatchObject({ backup: l2.name, own: false });
+      expect(unknown.history.incarnation).toBe(laptop.incarnation);
+      // The others, written to last first: the desktop's, then the original's first backup.
+      expect(unknown.others.map((h) => h.incarnation)).toEqual([
+        desktop.incarnation,
+        first.sidecar.incarnation,
+      ]);
+      expect(unknown.others[0]?.backups[0]?.name).toBe(d2.name);
+    },
+  );
 
-  test("the served copy's own backups are all cut short: restore latest restores nothing, never another copy's work in their place", async () => {
-    const { checked, space, shared, root, laptop, l1, l2 } = await twoCopies();
-    // A sync that stopped halfway: the files are there with their metadata, and are not whole.
-    for (const cut of [l1, l2]) writeFileSync(cut.file, "cut");
-    await expectCode(
-      () =>
-        restoreLatest(checked, shared, space.spaceId, join(root, "a"), {
-          incarnation: laptop.incarnation,
-        }),
-      "BACKUP_INVALID",
-    );
-    expect(existsSync(join(root, "a"))).toBe(false);
-  });
+  eachBackend(
+    "the served copy's own backups are all cut short: restore latest restores nothing, never another copy's work in their place",
+    async ({ tree }) => {
+      const { checked, space, shared, root, laptop, l1, l2 } = await twoCopies(tree);
+      // A sync that stopped halfway: the files are there with their metadata, and are not whole.
+      for (const cut of [l1, l2]) writeFileSync(cut.file, "cut");
+      await expectCode(
+        () =>
+          restoreLatest(checked, shared, space.spaceId, join(root, "a"), {
+            incarnation: laptop.incarnation,
+          }),
+        "BACKUP_INVALID",
+      );
+      expect(existsSync(join(root, "a"))).toBe(false);
+    },
+  );
 
-  test("a daily of one copy does not make the other's look done, and retention keeps each history's newest", async () => {
-    const { checked, space, shared, desktop, laptop, d1, d2, l1, l2 } = await twoCopies();
-    const listing = listBackups(shared);
-    const due = (incarnation: Id<"ai">) =>
-      dailyBackupDue(listing, clock, { atStart: false, spaceId: space.spaceId, incarnation });
-    expect(due(desktop.incarnation)).toBe(true);
-    expect(due(laptop.incarnation)).toBe(false);
+  eachBackend(
+    "a daily of one copy does not make the other's look done, and retention keeps each history's newest",
+    async ({ tree }) => {
+      const { checked, space, shared, desktop, laptop, d1, d2, l1, l2 } = await twoCopies(tree);
+      const listing = listBackups(shared);
+      const due = (incarnation: Id<"ai">) =>
+        dailyBackupDue(listing, clock, { atStart: false, spaceId: space.spaceId, incarnation });
+      expect(due(desktop.incarnation)).toBe(true);
+      expect(due(laptop.incarnation)).toBe(false);
 
-    const plan = planRetention(listing, clock, { spaceId: space.spaceId, rules: NEWEST_ONLY });
-    expect([...plan.remove].sort()).toEqual([d1.name, l1.name].sort());
-    // The desktop's upkeep runs it: each history's newest is trial restored before anything of it
-    // goes, and the laptop's work stays.
-    const applied = await applyRetention(checked, listing, plan, {
-      history: desktop.incarnation,
-    });
-    expect({ ...applied, removed: [...applied.removed].sort() }).toEqual({
-      removed: [d1.name, l1.name].sort(),
-      verified: d2.name,
-      unverified: [],
-    });
-    for (const kept of [d2, l2]) {
-      expect(existsSync(kept.file) && existsSync(kept.sidecarFile), kept.name).toBe(true);
-    }
-    const left = await restoreLatest(checked, shared, space.spaceId, join(folders.make(), "l"), {
-      incarnation: laptop.incarnation,
-    });
-    expect(left.backup).toBe(l2.name);
-  });
+      const plan = planRetention(listing, clock, { spaceId: space.spaceId, rules: NEWEST_ONLY });
+      expect([...plan.remove].sort()).toEqual([d1.name, l1.name].sort());
+      // The desktop's upkeep runs it: each history's newest is trial restored before anything of it
+      // goes, and the laptop's work stays.
+      const applied = await applyRetention(checked, listing, plan, {
+        history: desktop.incarnation,
+      });
+      expect({ ...applied, removed: [...applied.removed].sort() }).toEqual({
+        removed: [d1.name, l1.name].sort(),
+        verified: d2.name,
+        unverified: [],
+      });
+      for (const kept of [d2, l2]) {
+        expect(existsSync(kept.file) && existsSync(kept.sidecarFile), kept.name).toBe(true);
+      }
+      const left = await restoreLatest(checked, shared, space.spaceId, join(folders.make(), "l"), {
+        incarnation: laptop.incarnation,
+      });
+      expect(left.backup).toBe(l2.name);
+    },
+  );
 });
 
 describe("[A1.5.backup.rotation] rotation removes only what A1's retention allows", () => {
@@ -844,52 +863,55 @@ describe("[A1.5.backup.rotation] rotation removes only what A1's retention allow
     for (const b of [older, newer, future]) expect(existsSync(b.file)).toBe(true);
   });
 
-  test("applied to real files: manual backups and the newest verified one stay, a damaged newer one too", async () => {
-    const checked = await checkedDriver();
-    const { folder, space } = await createFixtureSpace(folders.make());
-    const dir = backupsBeside(folder);
-    const now = WED + 12 * HOUR;
-    const manual = [];
-    for (const days of [400, 200, 60]) {
-      manual.push(
-        await backupSpace(checked, folder, {
-          backupDir: backupsBeside(folder),
-          kind: "manual",
-          now: () => now - days * DAY,
-        }),
-      );
-    }
-    const dailies = [];
-    for (let i = 0; i < 12; i += 1) {
-      dailies.push(
-        await backupSpace(checked, folder, {
-          backupDir: backupsBeside(folder),
-          kind: "daily",
-          now: () => now - i * DAY - HOUR,
-        }),
-      );
-    }
-    // The newest backup no longer verifies, though its size is right.
-    const newest = dailies[0];
-    if (newest === undefined) throw new Error("no daily backup");
-    const bytes = readFileSync(newest.file);
-    bytes[bytes.length - 5] = (bytes[bytes.length - 5] ?? 0) ^ 1;
-    writeFileSync(newest.file, bytes);
-    const before = listBackups(dir);
-    const plan = planRetention(before, { now, utcOffsetMinutes: 0 }, { spaceId: space.spaceId });
-    const applied = await applyRetention(checked, before, plan);
-    expect(applied.verified).toBe(dailies[1]?.name);
-    expect(applied.unverified).toEqual([newest.name]);
-    expect(applied.removed.length).toBeGreaterThan(0);
-    const left = new Set(listBackups(dir).backups.map((b) => b.name));
-    for (const b of [...manual, newest, dailies[1]]) {
-      expect(b !== undefined && left.has(b.name), b?.name).toBe(true);
-    }
-    // Only dailies the plan named went.
-    for (const name of applied.removed) {
-      expect(dailies.some((d) => d.name === name) && plan.remove.includes(name), name).toBe(true);
-    }
-  });
+  eachBackend(
+    "applied to real files: manual backups and the newest verified one stay, a damaged newer one too",
+    async ({ tree }) => {
+      const checked = await checkedDriver();
+      const { folder, space } = await createFixtureSpace(folders.make(), "mira", { tree });
+      const dir = backupsBeside(folder);
+      const now = WED + 12 * HOUR;
+      const manual = [];
+      for (const days of [400, 200, 60]) {
+        manual.push(
+          await backupSpace(checked, folder, {
+            backupDir: backupsBeside(folder),
+            kind: "manual",
+            now: () => now - days * DAY,
+          }),
+        );
+      }
+      const dailies = [];
+      for (let i = 0; i < 12; i += 1) {
+        dailies.push(
+          await backupSpace(checked, folder, {
+            backupDir: backupsBeside(folder),
+            kind: "daily",
+            now: () => now - i * DAY - HOUR,
+          }),
+        );
+      }
+      // The newest backup no longer verifies, though its size is right.
+      const newest = dailies[0];
+      if (newest === undefined) throw new Error("no daily backup");
+      const bytes = readFileSync(newest.file);
+      bytes[bytes.length - 5] = (bytes[bytes.length - 5] ?? 0) ^ 1;
+      writeFileSync(newest.file, bytes);
+      const before = listBackups(dir);
+      const plan = planRetention(before, { now, utcOffsetMinutes: 0 }, { spaceId: space.spaceId });
+      const applied = await applyRetention(checked, before, plan);
+      expect(applied.verified).toBe(dailies[1]?.name);
+      expect(applied.unverified).toEqual([newest.name]);
+      expect(applied.removed.length).toBeGreaterThan(0);
+      const left = new Set(listBackups(dir).backups.map((b) => b.name));
+      for (const b of [...manual, newest, dailies[1]]) {
+        expect(b !== undefined && left.has(b.name), b?.name).toBe(true);
+      }
+      // Only dailies the plan named went.
+      for (const name of applied.removed) {
+        expect(dailies.some((d) => d.name === name) && plan.remove.includes(name), name).toBe(true);
+      }
+    },
+  );
 });
 
 async function expectCode(fn: () => unknown, code: string): Promise<void> {
@@ -904,51 +926,54 @@ async function expectCode(fn: () => unknown, code: string): Promise<void> {
 }
 
 describe("[A1.5.restore.not-the-backup] a trial restore the surroundings stop is no verdict on the backup", () => {
-  test("with no room to trial restore the newest backup, retention names it unchecked, calls no older one the newest, and removes nothing", async () => {
-    const checked = await checkedDriver();
-    const { folder, space } = await createFixtureSpace(folders.make());
-    const dir = backupsBeside(folder);
-    const now = WED + 12 * HOUR;
-    const oldest = await backupSpace(checked, folder, {
-      backupDir: backupsBeside(folder),
-      kind: "daily",
-      now: () => now - 3 * DAY,
-    });
-    const older = await backupSpace(checked, folder, {
-      backupDir: backupsBeside(folder),
-      kind: "daily",
-      now: () => now - 2 * DAY,
-    });
-    await writeCommits(folder, 60);
-    const newer = await backupSpace(checked, folder, {
-      backupDir: backupsBeside(folder),
-      kind: "daily",
-      now: () => now - DAY,
-    });
-    expect(newer.sidecar.size).toBeGreaterThan(older.sidecar.size);
-    const listing = listBackups(dir);
-    const plan = planRetention(
-      listing,
-      { now, utcOffsetMinutes: 0 },
-      { spaceId: space.spaceId, rules: NEWEST_ONLY },
-    );
-    expect([...plan.remove].sort()).toEqual([oldest.name, older.name].sort());
-    // Room on the backups' disk to trial restore the older databases, not the newest.
-    const room = BUNDLE_POLICY.freeSpaceReserveBytes + older.sidecar.size;
-    const applied = await applyRetention(checked, listing, plan, { freeBytes: () => room });
-    expect(applied).toEqual({
-      removed: [],
-      verified: undefined,
-      unverified: [],
-      unchecked: { name: newer.name, code: "BUNDLE_LIMIT_EXCEEDED" },
-    });
-    for (const b of [oldest, older, newer]) {
-      expect(existsSync(b.file) && existsSync(b.sidecarFile), b.name).toBe(true);
-    }
-    // With room, the newest restores and the plan is applied.
-    const roomy = await applyRetention(checked, listing, plan);
-    expect(roomy).toMatchObject({ verified: newer.name, unverified: [] });
-  });
+  eachBackend(
+    "with no room to trial restore the newest backup, retention names it unchecked, calls no older one the newest, and removes nothing",
+    async ({ tree }) => {
+      const checked = await checkedDriver();
+      const { folder, space } = await createFixtureSpace(folders.make(), "mira", { tree });
+      const dir = backupsBeside(folder);
+      const now = WED + 12 * HOUR;
+      const oldest = await backupSpace(checked, folder, {
+        backupDir: backupsBeside(folder),
+        kind: "daily",
+        now: () => now - 3 * DAY,
+      });
+      const older = await backupSpace(checked, folder, {
+        backupDir: backupsBeside(folder),
+        kind: "daily",
+        now: () => now - 2 * DAY,
+      });
+      await writeCommits(folder, 60);
+      const newer = await backupSpace(checked, folder, {
+        backupDir: backupsBeside(folder),
+        kind: "daily",
+        now: () => now - DAY,
+      });
+      expect(newer.sidecar.size).toBeGreaterThan(older.sidecar.size);
+      const listing = listBackups(dir);
+      const plan = planRetention(
+        listing,
+        { now, utcOffsetMinutes: 0 },
+        { spaceId: space.spaceId, rules: NEWEST_ONLY },
+      );
+      expect([...plan.remove].sort()).toEqual([oldest.name, older.name].sort());
+      // Room on the backups' disk to trial restore the older databases, not the newest.
+      const room = BUNDLE_POLICY.freeSpaceReserveBytes + older.sidecar.size;
+      const applied = await applyRetention(checked, listing, plan, { freeBytes: () => room });
+      expect(applied).toEqual({
+        removed: [],
+        verified: undefined,
+        unverified: [],
+        unchecked: { name: newer.name, code: "BUNDLE_LIMIT_EXCEEDED" },
+      });
+      for (const b of [oldest, older, newer]) {
+        expect(existsSync(b.file) && existsSync(b.sidecarFile), b.name).toBe(true);
+      }
+      // With room, the newest restores and the plan is applied.
+      const roomy = await applyRetention(checked, listing, plan);
+      expect(roomy).toMatchObject({ verified: newer.name, unverified: [] });
+    },
+  );
 });
 
 describe("[A1.5.backup.trial-restore] verified means the restore's own steps ran to their first write on a scratch copy", () => {
@@ -1028,56 +1053,62 @@ describe("[A1.5.backup.trial-restore] verified means the restore's own steps ran
     await restoreBackupWith(checked, older.file, join(parent, "b"), {}, { steps });
   });
 
-  test("a backup whose copy refuses a claim is never verified: the mark's transaction runs the claim and takes it back", async () => {
-    const checked = await checkedDriver();
-    const { folder, space } = await createFixtureSpace(folders.make());
-    const dir = backupsBeside(folder);
-    const now = WED + 12 * HOUR;
-    await writeCommits(folder, 2);
-    const older = await backupSpace(checked, folder, {
-      backupDir: backupsBeside(folder),
-      kind: "daily",
-      now: () => now - 90 * DAY,
-    });
-    // The space's own schema, with rows a claim cannot use: no system actor to write its commit.
-    const conn = await rawWriter(folder);
-    try {
-      conn.exec("UPDATE actors SET kind = 'agent' WHERE kind = 'system'");
-    } finally {
-      conn.close();
-    }
-    const newer = await backupSpace(checked, folder, {
-      backupDir: backupsBeside(folder),
-      kind: "daily",
-      now: () => now - 80 * DAY,
-    });
-    const listing = listBackups(dir);
-    const plan = planRetention(
-      listing,
-      { now, utcOffsetMinutes: 0 },
-      { spaceId: space.spaceId, rules: NEWEST_ONLY },
-    );
-    expect(plan.remove).toEqual([older.name]);
-    const applied = await applyRetention(checked, listing, plan);
-    expect(applied).toEqual({ removed: [], verified: older.name, unverified: [newer.name] });
+  eachBackend(
+    "a backup whose copy refuses a claim is never verified: the mark's transaction runs the claim and takes it back",
+    async ({ tree }) => {
+      const checked = await checkedDriver();
+      const { folder, space } = await createFixtureSpace(folders.make(), "mira", { tree });
+      const dir = backupsBeside(folder);
+      const now = WED + 12 * HOUR;
+      await writeCommits(folder, 2);
+      const older = await backupSpace(checked, folder, {
+        backupDir: backupsBeside(folder),
+        kind: "daily",
+        now: () => now - 90 * DAY,
+      });
+      // The space's own schema, with rows a claim cannot use: no system actor to write its commit.
+      const conn = await rawWriter(folder);
+      try {
+        conn.exec("UPDATE actors SET kind = 'agent' WHERE kind = 'system'");
+      } finally {
+        conn.close();
+      }
+      const newer = await backupSpace(checked, folder, {
+        backupDir: backupsBeside(folder),
+        kind: "daily",
+        now: () => now - 80 * DAY,
+      });
+      const listing = listBackups(dir);
+      const plan = planRetention(
+        listing,
+        { now, utcOffsetMinutes: 0 },
+        { spaceId: space.spaceId, rules: NEWEST_ONLY },
+      );
+      expect(plan.remove).toEqual([older.name]);
+      const applied = await applyRetention(checked, listing, plan);
+      expect(applied).toEqual({ removed: [], verified: older.name, unverified: [newer.name] });
 
-    // Neither restore takes it: into a new folder (its copy could never be claimed) nor in place.
-    const parent = folders.make();
-    await expectCode(() => restoreBackup(checked, newer.file, join(parent, "a")), "BACKUP_INVALID");
-    await expectCode(
-      () => restoreInPlace(checked, newer.file, folder, { machineId: TEST_MACHINE }),
-      "BACKUP_INVALID",
-    );
-    expect(readdirSync(parent)).toEqual([]);
-    // The older one restores, and the claim its restore ran was taken back: the copy keeps the
-    // backup's identity, last commit and rows.
-    const restored = await restoreBackup(checked, older.file, join(parent, "b"));
-    expect(restored.space.authority.epoch).toBe(older.sidecar.epoch);
-    expect(restored.space.authority.incarnation).toBe(older.sidecar.incarnation);
-    expect(restored.space.lastSeq).toBe(older.sidecar.seq);
-    expect(restored.space.lineage.incarnations).toHaveLength(1);
-    expect((await readFacts(restored.folder)).counts).toEqual(older.sidecar.counts);
-  });
+      // Neither restore takes it: into a new folder (its copy could never be claimed) nor in place.
+      const parent = folders.make();
+      await expectCode(
+        () => restoreBackup(checked, newer.file, join(parent, "a")),
+        "BACKUP_INVALID",
+      );
+      await expectCode(
+        () => restoreInPlace(checked, newer.file, folder, { machineId: TEST_MACHINE }),
+        "BACKUP_INVALID",
+      );
+      expect(readdirSync(parent)).toEqual([]);
+      // The older one restores, and the claim its restore ran was taken back: the copy keeps the
+      // backup's identity, last commit and rows.
+      const restored = await restoreBackup(checked, older.file, join(parent, "b"));
+      expect(restored.space.authority.epoch).toBe(older.sidecar.epoch);
+      expect(restored.space.authority.incarnation).toBe(older.sidecar.incarnation);
+      expect(restored.space.lastSeq).toBe(older.sidecar.seq);
+      expect(restored.space.lineage.incarnations).toHaveLength(1);
+      expect((await readFacts(restored.folder)).counts).toEqual(older.sidecar.counts);
+    },
+  );
 });
 
 describe("[A1.5.backup.held-files] a reader opens both files of a backup before it reads either, and holds them", () => {

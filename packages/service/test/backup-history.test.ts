@@ -12,14 +12,15 @@ import { RUN_LIMITS } from "@ttasks/contracts/runs";
 import { SpaceExecutionStore } from "@ttasks/launch";
 import { newId } from "@ttasks/storage";
 import type { ProcessGroups } from "@ttasks/runs";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect } from "vitest";
+import { eachBackend } from "../../storage/test/space-helpers.ts";
 import { COPY_HEADER, SPACE_HEADER } from "../src/http/app.ts";
 import { heldSessions } from "../src/monitor/held.ts";
 import { instanceToml, stateOf } from "./harness.ts";
 import { post } from "./http-client.ts";
 import { httpWorld, openFeed, signIn, type HttpWorld } from "./http-world.ts";
 
-const SLOW = { timeout: 300_000 };
+const SLOW = 300_000;
 const CALL = { timeoutMs: 120_000 };
 const HASH = "0123456789abcdef".repeat(4);
 /** Session IDs as the agent apps write them, and an agent home's digest: invented. */
@@ -61,14 +62,14 @@ interface Fixture {
 }
 
 describe("[A2.3.10.5.copies.recorded] what a backup recorded open is history: shown as recorded in a restored copy, ended as restored by a claim or a restore in place before either answers, and joined with no live agent", () => {
-  test(
+  eachBackend(
     "a backup with a working and a waiting run on an active, a finished, a dropped and a trashed task, and an open terminal session: every read of the read-only copy answers, and says recorded; the first reads after a claim and after a restore in place say restored; a claim on another machine ends them too; no session of them is held for the Agents page",
-    SLOW,
-    async () => {
+    async ({ tree }) => {
       const w = await httpWorld(
         "backup-history",
         {},
         {
+          tree,
           toml: instanceToml({
             id: "claude-work",
             target: "claude-cli",
@@ -432,5 +433,6 @@ describe("[A2.3.10.5.copies.recorded] what a backup recorded open is history: sh
       expect(elsewhere?.state).toBe("confirmed");
       expect(elsewhere?.evidence.restored_at).toEqual(expect.any(Number));
     },
+    SLOW,
   );
 });
