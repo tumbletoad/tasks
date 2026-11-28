@@ -616,19 +616,23 @@ export interface RoutineRow {
   readonly run_ended?: number;
   /** An agent's routine's words: what its agent does each time. */
   readonly words?: string;
+  /** A question waits for the person on it, by the writer's rule: a reply or a dismissal ends it. */
+  readonly asks?: true;
 }
 
 /**
- * What an agent's routine's open time waits on, from its latest run for it: the run works, it
- * could not start and is tried again, it asked the person, or it ended without its done. Undefined
- * for a routine you do, and for one whose time has no run yet.
+ * What an agent's routine's open time waits on: a question for the person, by the writer's rule,
+ * else its latest run for it: the run works, it could not start and is tried again, or it ended
+ * without its done (also one whose question was answered). Undefined for a routine you do, and for
+ * one whose time has no question and no run yet.
  */
 export type RoutineWait = "working" | "retry" | "asks" | "unfinished";
 
 export function routineWait(row: RoutineRow): RoutineWait | undefined {
-  if (row.by === "you" || row.run_state === undefined) return undefined;
+  if (row.by === "you") return undefined;
+  if (row.asks === true) return "asks";
+  if (row.run_state === undefined) return undefined;
   if (!(FINAL_RUN_STATES as readonly string[]).includes(row.run_state)) return "working";
-  if (row.run_reason === "needs_input") return "asks";
   if ((ROUTINE_RETRIED as readonly (string | undefined)[]).includes(row.run_reason)) return "retry";
   return "unfinished";
 }
@@ -659,7 +663,8 @@ export function routineRow(value: unknown): RoutineRow | undefined {
     !optional(v["run_state"], isString) ||
     !optional(v["run_reason"], isString) ||
     !optional(v["run_ended"], isNumber) ||
-    !optional(v["words"], isString)
+    !optional(v["words"], isString) ||
+    !optional(v["asks"], (x) => x === true)
   ) {
     return undefined;
   }

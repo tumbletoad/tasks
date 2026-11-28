@@ -616,13 +616,14 @@ describe("[A5.routines.today] a routine you do on Today, by its open time", () =
       routine({ title, by: "codex-work", due_date: "2026-11-12", ...patch });
     expect(
       placed([
-        agents("Asks", { run_state: "failed", run_reason: "needs_input" }),
+        agents("Asks", { run_state: "failed", run_reason: "needs_input", asks: true }),
+        agents("Answered", { run_state: "failed", run_reason: "needs_input" }),
         agents("Unfinished", { run_state: "succeeded" }),
         agents("Working", { run_state: "running" }),
         agents("Tried again", { run_state: "failed", run_reason: "unreachable" }),
         agents("No run yet", {}),
         agents("Paused", { run_state: "succeeded", paused: true }),
       ]),
-    ).toEqual({ focus: ["Asks", "Unfinished"] });
+    ).toEqual({ focus: ["Asks", "Answered", "Unfinished"] });
   });
 });
