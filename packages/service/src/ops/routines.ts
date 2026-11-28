@@ -3,6 +3,7 @@
 // An agent reads its schedule in English words (contracts' repeat.ts); the page says it in its own.
 import { AppError } from "@ttasks/contracts";
 import { repeatWords } from "@ttasks/contracts/repeat";
+import { OPEN_RUN_STATES } from "@ttasks/contracts/runs";
 import { parseRule } from "@ttasks/contracts/schedule";
 import {
   formatTaskRef,
@@ -32,13 +33,15 @@ const LAST =
   "ORDER BY o.at DESC, o.id DESC LIMIT 1) AS last";
 
 /**
- * The latest run for routine `n`'s open time, as JSON, and whether a question waits for the person
- * by the writer's rule: what its line says of it, and Today.
+ * The latest run of routine `n` for its open time or still working, an extra one too, as JSON, and
+ * whether a question waits for the person by the writer's rule: what its line says of it, Today
+ * and Refresh.
  */
 const RUN =
   "(SELECT json_object('state', u.state, 'reason', u.reason, 'ended_at', u.ended_at) " +
-  "FROM main.runs u WHERE u.task_id = n.id AND json_extract(u.spec, '$.due_at') = r.due_at " +
-  "ORDER BY u.attempt DESC LIMIT 1) AS run, " +
+  "FROM main.runs u WHERE u.task_id = n.id AND (json_extract(u.spec, '$.due_at') = r.due_at " +
+  `OR u.state IN (${OPEN_RUN_STATES.map((s) => `'${s}'`).join(", ")})) ` +
+  "ORDER BY u.queued_at DESC, u.attempt DESC LIMIT 1) AS run, " +
   `CASE WHEN ${treeQuestionWaits("main.")} THEN 1 ELSE 0 END AS asks`;
 
 const SQL = {

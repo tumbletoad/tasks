@@ -610,7 +610,10 @@ export interface RoutineRow {
   readonly last_due?: string;
   /** When it was finished for good, for Completed. */
   readonly completed_at?: number;
-  /** An agent's routine: the latest run for its open time, its state, why it ended and when. */
+  /**
+   * An agent's routine: its latest run for its open time or still working (an extra run too), its
+   * state, why it ended and when.
+   */
   readonly run_state?: string;
   readonly run_reason?: string;
   readonly run_ended?: number;

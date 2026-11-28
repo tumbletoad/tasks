@@ -692,6 +692,44 @@ describe("[S2.tree.routines.agent-rights] an agent's routine: who marks its time
     expect((await refused("routine.manage", refresh)).code).toBe("conflict");
     const change = { action: "change", routine: made.routine.ref, role: "refresh", base: seen };
     expect((await refused("routine.manage", change)).code).toBe("invalid_input");
+    // Pressed before its time, its run is an extra one: its row says it works until it ends.
+    const id = String(row?.id);
+    const owner = String(
+      (await reader.get("SELECT enabled_by FROM routines WHERE id = $id", { id }))?.["enabled_by"],
+    );
+    await send(
+      "run.create",
+      {
+        task: id,
+        instance: "claude",
+        request: "Fixture bring the tasks up to date.",
+        adapter: "claude-print",
+        folder: null,
+        brief_hash: HASH,
+        permission: "full-access",
+        limits: { max_turns: 150 },
+      },
+      owner,
+      "ui",
+    );
+    const working = (await feed.caughtUp()).find((r) => r.id === id);
+    expect(working).toMatchObject({ run_state: "queued" });
+    const run = String(
+      (await reader.get("SELECT id FROM runs WHERE task_id = $id", { id }))?.["id"],
+    );
+    for (const [from, next] of [
+      ["queued", "starting"],
+      ["starting", "running"],
+      ["running", "succeeded"],
+    ] as const) {
+      await send(
+        "run.transition",
+        { run, expect: from, expect_version: await version(run), next },
+        owner,
+        "ui",
+      );
+    }
+    expect((await feed.caughtUp()).find((r) => r.id === id)?.run_state).toBeUndefined();
   });
 
   test("a question its run asked waits until the person's note answers it, and a Skip settles it so the next time runs", async () => {
