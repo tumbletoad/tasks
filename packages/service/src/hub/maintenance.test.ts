@@ -42,7 +42,7 @@ describe("[A1.5.backup.failure-shown] the upkeep's verdict on a space's newest b
       // The service makes the write folder before a run (space-settings.ts readyBackupsFolder).
       const runner = new Maintenance();
       runners.push(runner);
-      // A job is made a moment before its worker takes the backup.
+      // A job is made a moment before its worker takes the backup, which is dated by the job.
       const start = Date.now() - 1000;
       const utcOffsetMinutes = noonAt(start);
       const job = {
@@ -60,7 +60,7 @@ describe("[A1.5.backup.failure-shown] the upkeep's verdict on a space's newest b
       const daily = listBackups(backupsBeside(space.folder)).backups.find(
         (b) => b.sidecar?.kind === "daily",
       );
-      expect(daily?.sidecar?.created_at).toBeGreaterThan(start);
+      expect(daily?.sidecar?.created_at).toBe(start);
       expect(first).toMatchObject({ checked: true, unverified: 0 });
       expect(first.verifiedAt).toBe(daily?.sidecar?.created_at);
 

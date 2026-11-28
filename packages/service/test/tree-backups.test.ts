@@ -145,9 +145,11 @@ describe("[A1.5.restore.tree-whole] a tree space is backed up daily and by hand 
       const project = join(root, "work", "fence");
       mkdirSync(project, { recursive: true });
       registerSpaces(home, [folder]);
-      // The service's clock, which decides when a daily backup is due, runs ahead by `ahead`; a
-      // backup is dated when it is made.
-      let ahead = 0;
+      // The service's clock, by which the upkeep decides and dates its daily backups: today's local
+      // noon as the test starts, moved on by whole days, so no 03:00 falls between two of its reads.
+      const noon = new Date();
+      noon.setHours(12, 0, 0, 0);
+      let ahead = noon.getTime() - Date.now();
       const service = await startService({
         env: serviceEnv(home),
         identity: () => ({ root: false, elevated: false, package: null }),
@@ -235,13 +237,13 @@ describe("[A1.5.restore.tree-whole] a tree space is backed up daily and by hand 
       ahead += DAY;
       await call("space/close", { space: folder });
       await call("space/open", { path: folder });
-      // Both dailies were made on one day of the real clock: clean-up keeps that day's newest, and
-      // the backup by hand stays.
-      expect(await upkeep(3)).toMatchObject({ backup: "taken", unverified: 0, removed: 1 });
+      // Each day keeps its daily, and the backup by hand stays.
+      expect(await upkeep(3)).toMatchObject({ backup: "taken", unverified: 0, removed: 0 });
       const all = listed();
       expect(all.map((b) => [b.sidecar?.kind, b.state])).toEqual([
         ["daily", "ok"],
         ["manual", "ok"],
+        ["daily", "ok"],
       ]);
       const daily = all[0];
       expect(daily?.sidecar?.seq).toBeGreaterThan(Number(made["seq"]));
