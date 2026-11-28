@@ -2160,6 +2160,13 @@
       "profiles": ["v1"]
     },
     {
+      "id": "S2.tree.projects",
+      "title": "Projects at any depth on the tree's own commands: one four levels deep, and the new levels above one made in the same commit; a rename keeps the slug and the same title again changes nothing; a move takes what is under it to another project or to the top, and one inside itself, below itself or under a task is refused; a move beside a project of the same name is refused in one sentence; every row is its history played back",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "S2.tree.undo",
       "title": "Undo and Redo on the tree writer: a new project walks back to archived and forth; a change of another kind is passed over; someone else's newer work keeps the step and names them; one Undo takes back a finish of a task and all its subtasks",
       "owner": "M3",
