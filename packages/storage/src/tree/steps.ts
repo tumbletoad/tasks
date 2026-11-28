@@ -45,10 +45,13 @@ const KINDS: KindRows = {
     `OR (c.entity IN ('routines', 'runs') AND c.field IN ('open', 'state') ` +
     `AND EXISTS (SELECT 1 FROM changes d WHERE d.seq = c.seq AND d.entity = 'occurrences' ` +
     "AND d.node_id = c.node_id))",
+  // A restore leaves a key another open task took with that task: the link it removed is part
+  // of the restore, and stays removed when the task goes back to the Trash.
   trash:
     `(c.entity = 'nodes' AND c.field = 'deleted' AND ${IS_TASK}) ` +
     "OR (c.entity = 'pages' AND c.field = 'deleted') " +
-    `OR (c.entity = 'routines' AND c.field = 'paused' AND ${sameNode("deleted")})`,
+    `OR (c.entity = 'routines' AND c.field = 'paused' AND ${sameNode("deleted")}) ` +
+    `OR (c.entity = 'links' AND c.field = 'removed' AND ${sameNode("deleted")})`,
   note: "c.entity = 'notes' AND c.field = 'deleted'",
   words:
     `(c.entity = 'nodes' AND c.field IN ('title', 'brief', 'description') AND ${IS_TASK}) ` +
@@ -327,7 +330,7 @@ function written(changes: readonly Stored[]): Stored[] {
   );
   const finished = new Set(changes.filter((c) => c.field === "lifecycle").map((c) => c.id));
   return changes.filter((c) => {
-    if (!isEntity(c.entity) || c.entity === "folders") return false;
+    if (!isEntity(c.entity) || c.entity === "folders" || c.entity === "links") return false;
     if (c.entity === "nodes" && deleted.has(c.id)) return c.field === "deleted";
     if (c.entity === "tasks" && finished.has(c.id))
       return c.field === "lifecycle" || c.field === "wrap";

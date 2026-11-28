@@ -1534,6 +1534,27 @@ const SOURCES: Sequence<Step> = [
     input: { tasks: [{ title: "Latch again", sources: [ticket("fixture:gate-6")] }] },
   },
   sourcesOf("latch"),
+  // A restore that left a key with the task that took it is a step: Undo puts the task back in
+  // the Trash, and Redo brings it back without the key again.
+  {
+    op: "task.add",
+    input: { tasks: [{ title: "Hinge", sources: [ticket("fixture:gate-7")] }] },
+    as: "hinge",
+  },
+  { op: "task.delete", input: { tasks: ["{hinge}"] }, base: true, user: true },
+  {
+    op: "task.add",
+    input: { tasks: [{ title: "Hinge, anew", sources: [ticket("fixture:gate-7")] }] },
+  },
+  { op: "task.delete", input: { tasks: ["{hinge}"], restore: true }, base: true, user: true },
+  { op: "history.undo", input: {}, user: true },
+  { op: "task.trash", input: {}, user: true },
+  { op: "history.redo", input: {}, user: true },
+  sourcesOf("hinge"),
+  {
+    op: "task.add",
+    input: { tasks: [{ title: "Hinge again", sources: [ticket("fixture:gate-7")] }] },
+  },
 ];
 
 describe("[S2.replay.sources] today's service requests through both backends: sources", () => {

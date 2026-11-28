@@ -726,6 +726,32 @@ const followedAfter: fc.Arbitrary<Step[]> = fc
     ];
   });
 
+/**
+ * A task from a ticket in the Trash, the ticket captured into a new task, and the first restored:
+ * the key stays with the task that took it, and the restore is a step Undo and Redo take.
+ */
+const restoredAfterTaken: fc.Arbitrary<Step[]> = fc
+  .record({ as: task, key, again: fc.boolean() })
+  .map((r) => {
+    const draft = (title: string) => ({
+      tasks: [{ title, sources: [{ key: r.key, kind: "ticket", title: "Fixture ticket" }] }],
+    });
+    const trash = (restore: boolean): Step => ({
+      op: "task.delete",
+      input: { tasks: [`{${r.as}}`], ...(restore ? { restore: true } : {}) },
+      user: true,
+      base: true,
+    });
+    return [
+      { op: "task.add", input: draft("Fix the gate"), as: r.as },
+      trash(false),
+      { op: "task.add", input: draft("Fix the gate, anew") },
+      trash(true),
+      { op: "history.undo", input: {}, user: true },
+      ...(r.again ? [{ op: "history.redo", input: {}, user: true }] : []),
+    ];
+  });
+
 /** A sequence starts by making something to act on. */
 const sequence: fc.Arbitrary<Step[]> = fc
   .tuple(
@@ -736,6 +762,7 @@ const sequence: fc.Arbitrary<Step[]> = fc
         filedThenHistory,
         previewedThenSent,
         followedAfter,
+        restoredAfterTaken,
       ),
       { minLength: 3, maxLength: 16 },
     ),

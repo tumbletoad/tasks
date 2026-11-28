@@ -165,6 +165,33 @@ describe("[S2.tree.sources] sources, links and the capture by source on the tree
     expect(again.follow_ups).toMatchObject([{ status: "exists", ref: first.follow_ups[0]?.ref }]);
   });
 
+  test("a restore leaves a key another open task took, and is a step Undo and Redo take", () => {
+    const ticket = { kind: "ticket", title: "LUM-212", key: "jira:LUM-212" };
+    const draft = (title: string) => ({ tasks: [{ title, sources: [ticket] }] });
+    const live = () =>
+      fx.conn
+        .prepare(
+          "SELECT t.ref FROM links l JOIN tasks t ON t.id = l.owner_id " +
+            "WHERE l.removed_at IS NULL ORDER BY t.ref",
+        )
+        .all();
+    const trashed = () =>
+      fx.conn
+        .prepare("SELECT deleted_at FROM nodes n JOIN tasks t USING (id) WHERE t.ref = 1")
+        .get()?.["deleted_at"] !== null;
+    ok(fx.send("tasks.add", draft("Fix the export")));
+    ok(fx.send("nodes.trash", { task: "M-1" }));
+    ok(fx.send("tasks.add", draft("Fix the export, anew")));
+    const restored = ok(fx.send("nodes.restore", { task: "M-1" })) as { held_links: unknown[] };
+    expect(restored.held_links).toMatchObject([{ by: "M-3" }]);
+    expect(live()).toEqual([{ ref: 3 }]);
+    ok(fx.send("undo", {}));
+    expect(trashed()).toBe(true);
+    ok(fx.send("redo", {}));
+    expect(trashed()).toBe(false);
+    expect(live()).toEqual([{ ref: 3 }]);
+  });
+
   test("a task lets go of a source and takes it back, while no other open task holds its key", () => {
     const ticket = { kind: "ticket", title: "LUM-212", key: "jira:LUM-212" };
     const capture = (title: string) =>
