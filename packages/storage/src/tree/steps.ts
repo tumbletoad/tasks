@@ -192,7 +192,15 @@ function oppositeOf(conn: Connection, changes: readonly Stored[]): Call[] {
       if (deleted !== undefined) {
         if (!trashed.has(String(node["parent_id"]))) {
           const command = tombstoned(deleted.before) ? "nodes.trash" : "nodes.restore";
-          calls.push({ command, input: { task: id } });
+          // The Trash paused a routine: its Undo brings it back as it was, its open time kept.
+          const pause = changes.find(
+            (c) => c.entity === "routines" && c.id === id && c.field === "paused",
+          );
+          const was =
+            command === "nodes.restore" &&
+            pause !== undefined &&
+            columns(pause.before)["paused"] === 0;
+          calls.push({ command, input: { task: id, ...(was ? { paused: false } : {}) } });
         }
         continue;
       }
@@ -256,8 +264,7 @@ function oppositeOf(conn: Connection, changes: readonly Stored[]): Call[] {
         calls.push({ command: "task.update", input: { task: id, set } });
       continue;
     }
-    // A time's entry is taken back or put back with the open time it moved; a routine's pause comes
-    // along with the Trash, and Restore leaves it paused.
+    // A time's entry is taken back or put back with the open time it moved.
     if (first.entity === "occurrences") {
       const deleted = of("deleted");
       const open = changes.find(

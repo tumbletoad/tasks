@@ -1,7 +1,7 @@
 // What the page asks of a routine: check off or skip its open time, pause, resume, finish it for
-// good. Each is a person's write in turn with the tab's others (edits.write), against what the
-// screen shows, and its toast offers Undo, which takes back a check-off or a skip until the routine
-// changes again, and a finish as a task's.
+// good, correct its words, move it to the Trash. Each is a person's write in turn with the tab's
+// others (edits.write), against what the screen shows, and its toast offers Undo, which takes back
+// a check-off or a skip until the routine changes again, and a finish or the Trash as a task's.
 import { useContext, useMemo } from "react";
 import type { RoutineRow } from "@ttasks/client/store";
 import { Session } from "../context.ts";
@@ -11,7 +11,6 @@ import { useT, type MessageId } from "../i18n/intl.tsx";
 import { useToast } from "../app/frame.ts";
 import type { Msg } from "../row/model.ts";
 import type { RoutineActions } from "./Routine.tsx";
-import type { RoutineCardActions } from "./RoutineCard.tsx";
 
 type Action = "done" | "skip" | "pause" | "resume" | "finish";
 
@@ -22,6 +21,26 @@ const SAID: Readonly<Record<Action, MessageId>> = {
   resume: "routine.saidResume",
   finish: "routine.saidFinish",
 };
+
+/** What a routine's card asks of it. */
+export interface RoutineCardActions {
+  readonly pause: (routine: RoutineRow) => void;
+  readonly resume: (routine: RoutineRow) => void;
+  readonly finish: (routine: RoutineRow) => void;
+  readonly trash: (routine: RoutineRow) => void;
+  /** A new title or schedule; true once it is saved. */
+  readonly change: (
+    routine: RoutineRow,
+    change: { readonly title: string } | { readonly rule: string },
+  ) => Promise<boolean>;
+  /** Its brief or description: resolves once saved, rejects with the refusal. */
+  readonly text: (
+    routine: RoutineRow,
+    part: "summary" | "context",
+    words: string,
+    base: string | undefined,
+  ) => Promise<unknown>;
+}
 
 export function useRoutineActions(): RoutineActions & RoutineCardActions {
   const t = useT();
@@ -51,6 +70,39 @@ export function useRoutineActions(): RoutineActions & RoutineCardActions {
             return false;
           },
         );
+    // A refusal rejects, so the editor keeps the person's words under the text as not saved.
+    const text: RoutineCardActions["text"] = (routine, part, words, base) =>
+      edits.write(
+        (request, sent) =>
+          api.client.routine.manage({
+            action: "change",
+            routine: routine.ref,
+            [part]: words,
+            request_id: request,
+            ...(sent === undefined ? {} : { base: sent }),
+          }),
+        () => ({
+          id: part === "summary" ? "toast.summary" : "toast.context",
+          values: { ref: routine.ref },
+        }),
+        { base, undo: true },
+      );
+    const trash = (routine: RoutineRow) => {
+      void edits
+        .write(
+          (request, base) =>
+            api.client.task.delete({
+              tasks: [routine.ref],
+              request_id: request,
+              ...(base === undefined ? {} : { base }),
+            }),
+          () => ({ id: "routine.saidTrash", values: { title: routine.title } }),
+          { undo: true },
+        )
+        .catch((failed: unknown) => {
+          if (!live.failed(failed)) say(refusalText(failed, t("routine.notSaved")));
+        });
+    };
     const act = (action: Action) => (routine: RoutineRow) => {
       void edits
         .write(
@@ -75,6 +127,8 @@ export function useRoutineActions(): RoutineActions & RoutineCardActions {
       resume: act("resume"),
       finish: act("finish"),
       change,
+      text,
+      trash,
     };
   }, [api, edits, live, say, t]);
 }
