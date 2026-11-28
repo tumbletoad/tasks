@@ -867,7 +867,7 @@ export class Edits {
    * Check-off: final at once, no model. The row stays checked and struck through
    * for the hold, then collapses; the toast's Undo names the commit.
    */
-  checkOff(task: TaskRow, again?: Again): void {
+  checkOff(task: TaskRow, again?: Again, subtasks?: "only" | "all"): void {
     const entry = this.#state.leaving.get(task.id);
     if (entry?.done === true) return;
     // Checked again after its undo: the row that waited to come back holds again.
@@ -875,7 +875,12 @@ export class Edits {
     this.#leave(task, {});
     // The store's row goes with the write, so the row never shows open again while it is on its
     // way, however late the feed confirms it.
-    const sent = this.#lifecycle("finish", task, again ?? { base: this.seen(task, ["lifecycle"]) });
+    const sent = this.#lifecycle(
+      "finish",
+      task,
+      again ?? { base: this.seen(task, ["lifecycle"]) },
+      subtasks,
+    );
     this.#checks.set(task.id, sent);
     this.#checkedOff.add(sent.request);
     this.#finishing(sent, { ...task, lifecycle: "completed", completed_at: Date.now() });
@@ -1683,7 +1688,12 @@ export class Edits {
    * A check-off or a reopen: one write of the task's lifecycle, kept as an action when the page
    * goes before its turn. `again` is its base, and a kept action's own request ID.
    */
-  #lifecycle(kind: "finish" | "reopen", task: Pick<TaskRow, "id" | "ref">, again: Partial<Again>) {
+  #lifecycle(
+    kind: "finish" | "reopen",
+    task: Pick<TaskRow, "id" | "ref">,
+    again: Partial<Again>,
+    subtasks?: "only" | "all",
+  ) {
     const { client } = this.#deps;
     type Result =
       Awaited<ReturnType<Client["task"]["finish"]>> | Awaited<ReturnType<Client["task"]["reopen"]>>;
@@ -1693,7 +1703,9 @@ export class Edits {
       again.base,
       (base, id) => {
         const input = { task: task.id, base: base ?? "", request_id: id };
-        return kind === "finish" ? client.task.finish(input) : client.task.reopen(input);
+        return kind === "finish"
+          ? client.task.finish({ ...input, ...(subtasks === undefined ? {} : { subtasks }) })
+          : client.task.reopen(input);
       },
       this.#keptAs(kind, task, again),
     );

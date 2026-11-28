@@ -1,0 +1,26 @@
+/* The finishing dialog's list of open subtasks and its three buttons. Tokens only. */
+.open {
+  margin: 0 0 16px;
+  padding-inline-start: 20px;
+  color: var(--k-text);
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+/* Stacked at a narrow width, Cancel last. */
+@media (max-width: 599px) {
+  .actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .cancel {
+    order: 1;
+  }
+}

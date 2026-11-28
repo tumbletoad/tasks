@@ -1,0 +1,75 @@
+/* A task's subtasks in its card, under its Knowledge. Tokens only. */
+.steps {
+  margin: 12px 0 0;
+}
+
+.label {
+  margin: 0 0 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1rem;
+  color: var(--k-muted);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step label {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 2px 0;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: var(--k-text);
+  overflow-wrap: anywhere;
+}
+
+.box {
+  flex: none;
+  margin: 0;
+  accent-color: var(--k-accent);
+}
+
+.add {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 0.875rem;
+  color: var(--k-muted);
+  cursor: pointer;
+}
+
+.add:hover {
+  color: var(--k-text);
+}
+
+.add:focus-visible {
+  outline: 2px solid var(--k-focus);
+  outline-offset: 1px;
+}
+
+.add svg {
+  width: 14px;
+  height: 14px;
+}
+
+.input {
+  width: 100%;
+  min-height: 28px;
+  padding: 2px 6px;
+  border: 1px solid var(--k-line-strong);
+  border-radius: 6px;
+  background: var(--k-control);
+  color: var(--k-text);
+  font: inherit;
+  font-size: 0.875rem;
+}
