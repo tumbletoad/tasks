@@ -44,14 +44,15 @@ export function RoutinesPage() {
 
 /**
  * An open routine's card, with what it reads: its description, notes and times done, read again
- * when the feed brings a change of the routine (its row, or a note on it) and after a fresh
- * snapshot. Only the newest read applies.
+ * when the feed brings a change of the routine (its row, or a note on it) and when the feed is back
+ * after a break. Only the newest read applies; a failed one keeps what shows, and says so.
  */
 export function OpenCard({ routine }: { readonly routine: RoutineRow }) {
   const { api, live } = useContext(Session);
   const clock = useClock(false);
   const actions = useRoutineActions();
   const [read, setRead] = useState<RoutineRead | undefined>(undefined);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     let current = true;
     let newest = 0;
@@ -70,20 +71,28 @@ export function OpenCard({ routine }: { readonly routine: RoutineRow }) {
               entries: got.history,
               base,
             });
+            setFailed(false);
           },
-          () => undefined,
+          (error: unknown) => {
+            if (!current || mine !== newest || live.failed(error)) return;
+            setFailed(true);
+          },
         );
     };
     load();
-    const stop = live.onChanges(({ changes, reset }) => {
-      if (reset || changes.some((c) => c.type === "routine" && c.id === routine.id)) load();
+    const changed = live.onChanges(({ changes }) => {
+      if (changes.some((c) => c.type === "routine" && c.id === routine.id)) load();
     });
+    const back = live.onBack(load);
     return () => {
       current = false;
-      stop();
+      changed();
+      back();
     };
   }, [api, live, routine.ref, routine.id]);
-  return <RoutineCard routine={routine} read={read} clock={clock} actions={actions} />;
+  return (
+    <RoutineCard routine={routine} read={read} failed={failed} clock={clock} actions={actions} />
+  );
 }
 
 /**

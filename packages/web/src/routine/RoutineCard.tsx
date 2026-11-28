@@ -20,13 +20,13 @@ import { Session } from "../context.ts";
 import { refusalText } from "../folder/FolderDialog.tsx";
 import { useList, useT } from "../i18n/intl.tsx";
 import { scheduleWords } from "../row/schedule.ts";
+import { Penned } from "../library/parts.tsx";
 import { useLive } from "../store/hooks.ts";
 import type { RoutineCardActions } from "./actions.ts";
 import { NoteComposer } from "../task/Composer.tsx";
 import type { DetailNote } from "../task/detail.ts";
 import { Context } from "../task/Expanded.tsx";
 import { useNoteWrites } from "../task/noteWrites.ts";
-import { Add, NotSaved, Pen, TextEditor, useEditing, useSaved } from "../task/TextEditor.tsx";
 import { useTextWrites } from "../task/textWrites.ts";
 import { Thread } from "../task/Thread.tsx";
 import { SUMMARY_MAX } from "../unsent.ts";
@@ -50,7 +50,7 @@ const styles = classes(css, [
   "where",
   "finishActions",
 ]);
-const card = classes(cardCss, ["body", "side", "content", "composer", "hairline", "dot"]);
+const card = classes(cardCss, ["body", "side", "content", "composer", "hairline", "dot", "line"]);
 const sheet = classes(setupCss, [
   "overlay",
   "modal",
@@ -81,12 +81,15 @@ export interface RoutineRead {
 export function RoutineCard({
   routine,
   read,
+  failed,
   clock,
   actions,
 }: {
   readonly routine: RoutineRow;
   /** None until the card's read is in: what it brings is drawn once, with it. */
   readonly read: RoutineRead | undefined;
+  /** The last read failed: what shows, if anything, is the read before it. */
+  readonly failed: boolean;
   readonly clock: Clock;
   readonly actions: RoutineCardActions;
 }) {
@@ -242,6 +245,11 @@ export function RoutineCard({
             )}
           </>
         )}
+        {failed ? (
+          <p className={card.line} role="status" data-part="routine-read-failed">
+            {t(read === undefined ? "routine.readFailed" : "routine.stale")}
+          </p>
+        ) : null}
       </div>
       {finishing ? (
         <ModalOverlay
@@ -286,10 +294,28 @@ export function RoutineCard({
 }
 
 /**
+ * A field's words: the row's until the person types, then theirs until the row changes, so an
+ * untouched field follows a change made elsewhere and a saved one shows what was saved. True once
+ * the person typed.
+ */
+function useTyped(shown: string): readonly [string, (typed: string) => void, boolean] {
+  const [typed, setTyped] = useState<{ readonly over: string; readonly words: string }>();
+  if (typed !== undefined && typed.over !== shown) setTyped(undefined);
+  const touched = typed !== undefined && typed.over === shown;
+  return [
+    touched ? typed.words : shown,
+    (words) => {
+      setTyped({ over: shown, words });
+    },
+    touched,
+  ];
+}
+
+/**
  * The routine's title, brief and schedule, each with its word above it. The title and the
- * schedule are corrected in place and saved with Enter or on leaving the field; the schedule is in
- * the words the row shows, read back as the person types, and words that are no schedule say so
- * and save nothing. A refused save keeps what was typed.
+ * schedule are corrected in place and saved with Enter or on leaving the field, and only once the
+ * person changed them; the schedule is in the words the row shows, read back as the person types,
+ * and words that are no schedule say so and save nothing. A refused save keeps what was typed.
  */
 function Fields({
   routine,
@@ -306,8 +332,8 @@ function Fields({
   const wording = { t, list, locale: clock.locale };
   const rule = parseRule(routine.rule);
   const shown = rule === undefined ? routine.rule : scheduleWords(rule, wording);
-  const [title, setTitle] = useState(routine.title);
-  const [words, setWords] = useState(shown);
+  const [title, setTitle, titled] = useTyped(routine.title);
+  const [words, setWords, worded] = useTyped(shown);
   const [saving, setSaving] = useState(false);
   const read = parseRepeat(words, clock.today);
   const save = (change: { readonly title: string } | { readonly rule: string }) => {
@@ -319,10 +345,10 @@ function Fields({
   };
   const saveTitle = () => {
     const next = title.trim();
-    if (next !== "" && next !== routine.title) save({ title: next });
+    if (titled && next !== "" && next !== routine.title) save({ title: next });
   };
   const saveRule = () => {
-    if (read === undefined) return;
+    if (!worded || read === undefined) return;
     const next = formatRule(read);
     if (next !== routine.rule) save({ rule: next });
   };
@@ -375,10 +401,7 @@ function Fields({
   );
 }
 
-/**
- * The brief, one line under the title, written and corrected behind its pen as a task's is; an
- * active routine without one has its Add where it would stand. Emptied, it is taken away.
- */
+/** The brief, one line under the title, written and corrected behind its pen as a task's is. */
 function Brief({
   routine,
   actions,
@@ -388,63 +411,34 @@ function Brief({
 }) {
   const t = useT();
   const { live } = useContext(Session);
-  const space = live.spaceId ?? "";
-  const active = routine.lifecycle === "active";
   const summary = routine.summary ?? "";
-  const [editing, setEditing] = useEditing(space, routine.id, "summary", summary, active);
-  const [text, saved] = useSaved(summary);
-  if (editing) {
-    return (
-      <div className={styles.brief}>
-        <TextEditor
-          space={space}
-          owner={routine.id}
-          part="summary"
-          label={t("task.summary")}
-          text={text}
-          line
-          clears
-          max={SUMMARY_MAX}
-          base={live.store.asOf}
-          save={(words, base) => actions.text(routine, "summary", words, base)}
-          onDone={(words) => {
-            saved(words);
-            setEditing(false);
-          }}
-          reopen={() => {
-            setEditing(true);
-          }}
-        />
-        <NotSaved space={space} owner={routine.id} part="summary" />
-      </div>
-    );
-  }
-  if (text === "" && !active) return null;
   return (
-    <div className={styles.brief} data-part="routine-brief">
-      {text === "" ? (
-        <Add
-          label={t("text.addSummary")}
-          part="add-summary"
-          onPress={() => {
-            setEditing(true);
-          }}
-        />
-      ) : (
-        <>
-          <span dir="auto">{text}</span>
-          {active ? (
-            <Pen
-              label={t("text.editSummary")}
-              onPress={() => {
-                setEditing(true);
-              }}
-            />
-          ) : null}
-        </>
-      )}
-      {active ? <NotSaved space={space} owner={routine.id} part="summary" /> : null}
-    </div>
+    <Penned
+      owner={routine.id}
+      part="summary"
+      label={t("task.summary")}
+      pen={t(summary === "" ? "text.addSummary" : "text.editSummary")}
+      text={summary}
+      base={live.store.asOf}
+      max={SUMMARY_MAX}
+      line
+      clears
+      save={
+        routine.lifecycle === "active"
+          ? (words, base) => actions.text(routine, "summary", words, base)
+          : undefined
+      }
+      view={(text, pen) =>
+        text === "" && pen === null ? null : (
+          <div className={styles.brief} data-part="routine-brief">
+            <span className={text === "" ? styles.preview : undefined} dir="auto">
+              {text === "" ? t("routine.briefNone") : text}
+            </span>
+            {pen}
+          </div>
+        )
+      }
+    />
   );
 }
 

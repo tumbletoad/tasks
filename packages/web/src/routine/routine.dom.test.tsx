@@ -17,6 +17,8 @@ import { NewRoutine } from "./NewRoutine.tsx";
 import { RoutineLists, type RoutineActions } from "./Routine.tsx";
 import type { RoutineCardActions } from "./actions.ts";
 import { RoutineCard, type RoutineEntryView } from "./RoutineCard.tsx";
+import { OpenCard } from "./RoutinesPage.tsx";
+import { nodesOf } from "@ttasks/client/test/nodes";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -172,6 +174,7 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule named 
             <RoutineCard
               routine={r}
               read={{ entries, context, notes: [], base: undefined }}
+              failed={false}
               clock={CLOCK}
               actions={cardActions}
             />
@@ -255,6 +258,28 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule named 
     expect(field("routine-schedule")?.value).toBe("every sunday");
   });
 
+  test("an untouched field follows a change made elsewhere, and leaving it writes nothing", async () => {
+    changed.length = 0;
+    const r = routine({ title: "Water the plants" });
+    card(r, []);
+    // An agent moves it to Mondays and renames it: the fields follow the row.
+    card({ ...r, title: "Water the ferns", rule: "FREQ=WEEKLY;BYDAY=MO", version: 2 }, []);
+    expect(field("routine-schedule")?.value).toBe("Every Monday");
+    expect(field("routine-title")?.value).toBe("Water the ferns");
+    for (const part of ["routine-title", "routine-schedule"]) {
+      act(() => {
+        field(part)?.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+      });
+      await enter(field(part));
+    }
+    expect(changed).toEqual([]);
+    // Typed words stay until the row changes them, and only they are written.
+    type(field("routine-schedule"), "every tuesday");
+    await enter(field("routine-schedule"));
+    expect(changed).toEqual(['{"rule":"FREQ=WEEKLY;BYDAY=TU"}']);
+    expect(field("routine-schedule")?.value).toBe("every tuesday");
+  });
+
   test("Pause, then Finish routine… asks first, and Cancel finishes nothing", () => {
     paused.length = 0;
     finished.length = 0;
@@ -301,6 +326,64 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule named 
       container.querySelector<HTMLButtonElement>('[data-part="move-to-trash"]')?.click();
     });
     expect(trashed).toEqual(["Weekly review"]);
+  });
+});
+
+describe("[A5.routines.web.card] an open routine's card whose read failed", () => {
+  test("says so, and reads again when the feed is back: its steps then show", async () => {
+    const space = { id: "sp_0123456789abcdefghjkmnpqrs", name: "Mira", ref_prefix: "M" };
+    let answer: () => Promise<unknown> = () => Promise.reject(new Error("offline"));
+    const api = {
+      client: { task: { get: () => answer() } },
+      unserved: new Unserved(),
+    } as unknown as Api;
+    const live = new Live({
+      api,
+      route: { space: space.id },
+      build: "",
+      onSpace: () => undefined,
+      onSignedOut: () => undefined,
+      frames: new FakeFrames(),
+    });
+    const r = routine({ title: "Weekly review" });
+    await act(async () => {
+      root.render(
+        <I18n>
+          <Session.Provider value={{ api, live }}>
+            <OpenCard routine={r} />
+          </Session.Provider>
+        </I18n>,
+      );
+      await Promise.resolve();
+    });
+    const said = () => container.querySelector('[data-part="routine-read-failed"]')?.textContent;
+    expect(said()).toContain("could not be read");
+    answer = () =>
+      Promise.resolve({
+        view: "routine",
+        as_of: "1.10.01234567",
+        say: "",
+        routine: { context: "1. Empty the inbox" },
+        history: [],
+        sections: { notes: [], instructions: [] },
+      });
+    // The feed is back: a fresh snapshot.
+    await act(async () => {
+      live.store.push({
+        type: "snapshot",
+        space,
+        cursor: { epoch: 1, incarnation: "ai_0123456789abcdefghjkmnpq", seq: 10 },
+        tasks: [],
+        nodes: nodesOf(space.id),
+        instances: [],
+      });
+      live.store.flush();
+      await Promise.resolve();
+    });
+    expect(said()).toBeUndefined();
+    expect(container.querySelector('[data-part="context"]')?.textContent).toContain(
+      "Empty the inbox",
+    );
   });
 });
 
