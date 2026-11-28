@@ -572,4 +572,20 @@ describe("[S2.tree.routines] routines on the tree writer, by a person and by the
       runs(id).map((r) => (JSON.parse(String(r["spec"])) as { due_at: number }).due_at),
     ).toEqual([t(14, "07:00"), t(15, "07:00")]);
   });
+
+  test("a run that could not reach its provider is tried again a quarter of an hour on, for the same time", () => {
+    const id = daily();
+    now = t(7, "07:00") + 30_000;
+    const first = claimed(id);
+    running(first);
+    move(first, "running", "failed", { reason: "unreachable" });
+    now = t(7, "07:10");
+    idle(id, "waiting");
+    now = t(7, "07:16") + 30_000;
+    claimed(id);
+    expect(
+      runs(id).map((r) => (JSON.parse(String(r["spec"])) as { due_at: number }).due_at),
+    ).toEqual([t(7, "07:00"), t(7, "07:00")]);
+    expect(entries(id)).toEqual([]);
+  });
 });
