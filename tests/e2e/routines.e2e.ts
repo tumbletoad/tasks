@@ -357,7 +357,7 @@ test.describe("[A5.routines.e2e] a routine a person does, through three weeks on
 
 test.describe("[A5.routines.e2e.agent] a routine an agent does, made on the page and run from its card", () => {
   const MAIL = "Read the mail";
-  test("made with its agent and words, Run now, a run that ended without its done on its line and on Today, and the screens", async ({
+  test("made with its agent and words, Run now, a run that ended without its done on its line with Run again and on Today, and the screens", async ({
     page,
     browser,
     agentRoutines: world,
@@ -386,12 +386,18 @@ test.describe("[A5.routines.e2e.agent] a routine an agent does, made on the page
     await moveTo(page, world, 1);
     const opened = await card(page, MAIL);
     await expect(opened.locator('[data-part="routine-who"]')).toHaveValue(CODEX_INSTANCE.key);
-    await expect(opened.locator('[data-part="routine-words"]')).toHaveValue(
+    await expect(opened.locator('[data-part="routine-words"]')).toContainText(
       "Read the new mail and add a task for what needs me.",
     );
     // Run now: the fake agent answers without its complete_task, so the time still waits for the
     // person, on its line and on Today.
     await opened.locator('[data-part="routine-run-now"]').click();
+    await expect(line.locator('[data-part="routine-run"]')).toHaveText("ended without finishing", {
+      timeout: SLOW_MS,
+    });
+    // The line offers Run again beside Skip: the next run ends the same way here.
+    await line.locator('[data-part="routine-run-again"]').click();
+    await expect(toast(page)).toContainText(`${MAIL} runs now`);
     await expect(line.locator('[data-part="routine-run"]')).toHaveText("ended without finishing", {
       timeout: SLOW_MS,
     });
