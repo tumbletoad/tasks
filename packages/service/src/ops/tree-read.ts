@@ -316,3 +316,64 @@ export async function treeTrail(
     count: Number((count as Row | null)?.["n"] ?? 0),
   };
 }
+
+/** A project of a tree space as organize names and lists it. */
+export interface TreeProject {
+  readonly id: string;
+  /** The node it sits in: the space or another project. */
+  readonly parent: string;
+  readonly slug: string;
+  readonly title: string;
+  readonly position: string;
+  readonly archived: boolean;
+  /** Open tasks anywhere below it, its projects' and subtasks included, each once. */
+  readonly active: number;
+}
+
+const PROJECTS = {
+  rows:
+    "SELECT id, parent_id, slug, title, position, archived_at FROM nodes WHERE kind = 'project' " +
+    "ORDER BY position, id",
+  /** For each project, the open tasks at any depth below it. */
+  active:
+    "WITH RECURSIVE up(task, at) AS (SELECT n.id, n.parent_id FROM nodes n JOIN tasks t " +
+    "ON t.id = n.id WHERE n.kind = 'task' AND n.deleted_at IS NULL AND t.lifecycle = 'active' " +
+    "UNION ALL SELECT up.task, p.parent_id FROM up JOIN nodes p ON p.id = up.at " +
+    "WHERE p.parent_id IS NOT NULL) SELECT up.at AS id, count(*) AS n FROM up " +
+    "JOIN nodes x ON x.id = up.at AND x.kind = 'project' GROUP BY up.at",
+  foldersHere:
+    "SELECT f.owner_id, f.path FROM folders f JOIN nodes o ON o.id = f.owner_id " +
+    "AND o.kind = 'project' WHERE f.machine_id = $machine AND f.is_default = 1 " +
+    "AND f.deleted_at IS NULL",
+} as const;
+
+/** Every project of a tree space in one snapshot, with each one's folder on `machine`. */
+export async function readTreeProjects(
+  served: WorkerConnection,
+  machine: string,
+): Promise<{
+  space: SpaceFacts;
+  projects: TreeProject[];
+  folders: ReadonlyMap<string, string>;
+}> {
+  const [space, rows, active, folders] = await treeTables(served).transaction("deferred", [
+    TREE["space"] as Statement,
+    { sql: PROJECTS.rows, mode: "all" },
+    { sql: PROJECTS.active, mode: "all" },
+    { sql: PROJECTS.foldersHere, mode: "all", params: { machine } },
+  ]);
+  const open = new Map((active as Row[]).map((r) => [text(r["id"]), Number(r["n"])]));
+  return {
+    space: spaceFacts(space),
+    projects: (rows as Row[]).map((r) => ({
+      id: text(r["id"]),
+      parent: text(r["parent_id"]),
+      slug: text(r["slug"]),
+      title: text(r["title"]),
+      position: text(r["position"]),
+      archived: r["archived_at"] !== null,
+      active: open.get(text(r["id"])) ?? 0,
+    })),
+    folders: new Map((folders as Row[]).map((f) => [text(f["owner_id"]), text(f["path"])])),
+  };
+}

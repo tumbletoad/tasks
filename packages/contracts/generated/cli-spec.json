@@ -344,14 +344,14 @@
         },
         {
           "field": "path",
-          "help": "\"Area\" or \"Area/Project\" by name, or an ID; list: that area and its projects",
+          "help": "\"Area/Project\", a path of any depth, or an ID; list: it and what is under it",
           "name": "path",
           "required": false,
           "type": "string"
         },
         {
           "field": "to",
-          "help": "rename: the new name; move: the new area",
+          "help": "rename: the new name; move: the area, or the path it goes in, or \"space\"",
           "name": "to",
           "required": false,
           "type": "string"

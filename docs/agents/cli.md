@@ -72,8 +72,8 @@ Usage: `ttasks area <action> [<path>] [<to>] [flags]`
 | Argument | Field | Type | Description |
 |---|---|---|---|
 | `<action>` | `action` | string | list reads; the others change a group |
-| `<path>` | `path` | string | "Area" or "Area/Project" by name, or an ID; list: that area and its projects |
-| `<to>` | `to` | string | rename: the new name; move: the new area |
+| `<path>` | `path` | string | "Area/Project", a path of any depth, or an ID; list: it and what is under it |
+| `<to>` | `to` | string | rename: the new name; move: the area, or the path it goes in, or "space" |
 | `--folder` | `folder` | string | create, set_folder: the project's folder here, "cwd" or an absolute path |
 | `--archived` | `archived` | boolean | list: true includes archived areas and projects |
 | `--cursor` | `cursor` | string | list: the last page's cursor, with the same path and archived |

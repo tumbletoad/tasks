@@ -6,6 +6,7 @@ export const QUERY_KEYS = [
   "status",
   "area",
   "project",
+  "in",
   "p",
   "effort",
   "due",

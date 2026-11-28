@@ -429,10 +429,10 @@ MCP tool `organize`, "List or shape areas and projects": The user's areas and pr
 | Scope | `space:write` |
 | Remote class | write |
 | Audience filter | caller |
-| A1 operations | `area.create`, `area.patch`, `area.move`, `area.archive`, `project.create`, `project.patch`, `project.move`, `project.archive`, `area.unarchive`, `project.unarchive`, `project.folder_set`, `project.folder_clear` |
+| A1 operations | `area.create`, `area.patch`, `area.move`, `area.archive`, `project.create`, `project.patch`, `project.move`, `project.archive`, `area.unarchive`, `project.unarchive`, `project.set`, `project.folder_set`, `project.folder_clear` |
 | Faces | MCP `organize`, CLI `ttasks area`, UI |
 | Errors | `invalid_input`, `not_found`, `ambiguous`, `conflict`, `forbidden`, `space_unavailable`, `request_id_conflict`, `applied_earlier` |
-| Definition, estimated tokens | 854, reported |
+| Definition, estimated tokens | 870, reported |
 | Result budget, estimated tokens | typical 400, max 1500 |
 
 ### Input
@@ -440,8 +440,8 @@ MCP tool `organize`, "List or shape areas and projects": The user's areas and pr
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `action` | "list" \| "create" \| "rename" \| "move" \| "archive" \| "unarchive" \| "set_folder" \| "clear_folder" | yes | list reads; the others change a group |
-| `path` | string, max 250 | no | "Area" or "Area/Project" by name, or an ID; list: that area and its projects |
-| `to` | string, max 120 | no | rename: the new name; move: the new area |
+| `path` | string, max 250 | no | "Area/Project", a path of any depth, or an ID; list: it and what is under it |
+| `to` | string, max 250 | no | rename: the new name; move: the area, or the path it goes in, or "space" |
 | `folder` | string, 1 to 4096 | no | create, set_folder: the project's folder here, "cwd" or an absolute path |
 | `archived` | boolean | no | list: true includes archived areas and projects |
 | `cursor` | string, max 330 | no | list: the last page's cursor, with the same path and archived |
@@ -471,7 +471,8 @@ MCP tool `organize`, "List or shape areas and projects": The user's areas and pr
 | `areas[].projects[].repo` | string, max 255 | no | The Git repository in its folder, by name |
 | `areas[].projects[].archived` | true | no | Archived |
 | `areas[].projects[].ref` | string | no | Its ID, for a path: its name alone does not name it |
-| `projects` | object[] | no | Projects without an area, after every area |
+| `areas[].projects[].path` | string | no | On the new storage: its names from the top, as path takes them |
+| `projects` | object[] | no | Projects without an area after every area; a tree space's: all, in tree order |
 | `projects[].id` | string | yes | Project ID |
 | `projects[].slug` | string | yes | Slug |
 | `projects[].name` | string | yes | Name |
@@ -480,6 +481,7 @@ MCP tool `organize`, "List or shape areas and projects": The user's areas and pr
 | `projects[].repo` | string, max 255 | no | The Git repository in its folder, by name |
 | `projects[].archived` | true | no | Archived |
 | `projects[].ref` | string | no | Its ID, for a path: its name alone does not name it |
+| `projects[].path` | string | no | On the new storage: its names from the top, as path takes them |
 | `total_areas` | integer, 0 to 1000000000 | no | Areas the whole list holds |
 | `total_projects` | integer, 0 to 1000000000 | no | Projects the whole list holds |
 | `cursor` | string, max 330 | no | Pass it for the next page |

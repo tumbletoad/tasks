@@ -47,6 +47,7 @@ const ON_TREE: Readonly<Record<string, readonly string[]>> = {
   "space.status": [],
   "task.finished": [],
   "routine.manage": [],
+  "group.manage": ["folder"],
 };
 
 /**
@@ -56,6 +57,7 @@ const ON_TREE: Readonly<Record<string, readonly string[]>> = {
  * sources, notes, learnings, proposals and live sessions), and come with their families.
  */
 const FILTERS: ReadonlySet<string> = new Set([
+  "in",
   "status",
   "effort",
   "area",
@@ -110,15 +112,37 @@ export function checkOnTree(entry: AnyEntry, input: Record<string, unknown>): vo
     later.find((key) => input[key] !== undefined) ??
     // A task's history is read from today's commits; the tree's comes with the reads.
     (entry.name === "task.get" ? listed("sections", "history") : undefined) ??
-    (entry.name === "task.search" ? searchGap(input) : undefined);
+    (entry.name === "task.search" ? searchGap(input) : undefined) ??
+    (entry.name === "group.manage" && /_folder$/u.test(String(input["action"]))
+      ? `action ${String(input["action"])}`
+      : undefined);
   if (field !== undefined) throw notOnTreeYet(`${entry.name} with ${field}`);
 }
 
+/** Whether a search names `in:`, a place at any depth, which only a tree has. */
+function searchesIn(input: Record<string, unknown>): boolean {
+  if (typeof input["q"] !== "string") return false;
+  try {
+    return termsOf(parseQuery(input["q"])).some((t) => t.type === "filter" && t.key === "in");
+  } catch {
+    // The search refuses a query it cannot read itself.
+    return false;
+  }
+}
+
 /**
- * Refuses on a space on today's storage what only the tree has: a routine, and a task's `repeat`.
- * Every space a person has is on today's storage until the switch.
+ * Refuses on a space on today's storage what only the tree has: a routine, a task's `repeat`, and
+ * a search `in:` a place. Every space a person has is on today's storage until the switch.
  */
 export function checkOnToday(entry: AnyEntry, input: Record<string, unknown>): void {
+  if (entry.name === "task.search" && searchesIn(input)) {
+    throw new AppError({
+      code: "invalid_input",
+      message: "in: works only on a space on the new storage, and this one is on today's.",
+      hint: "Use area: or project: here.",
+      data: { issues: [{ path: "q", message: "in: is for the new storage" }] },
+    });
+  }
   const drafts = Array.isArray(input["tasks"]) ? (input["tasks"] as unknown[]) : [];
   const repeats =
     entry.name === "routine.manage" ||

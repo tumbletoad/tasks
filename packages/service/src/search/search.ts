@@ -108,7 +108,7 @@ const HAS_FOLDERS: SqlQuery = {
  * The vocabulary's reads, with the folders' stamp when the space has its folders, and for an
  * `effort:` filter the sizes tasks hold, which the list may lack.
  */
-const vocabulary = (folders: boolean, held: boolean): SqlQuery[] => [
+const vocabulary = (folders: boolean, held: boolean, inside: boolean): SqlQuery[] => [
   SPACE,
   { sql: "SELECT value, schema_ver FROM preferences WHERE key = 'tasks.statuses'", mode: "get" },
   {
@@ -137,6 +137,14 @@ const vocabulary = (folders: boolean, held: boolean): SqlQuery[] => [
     sql: held
       ? "SELECT DISTINCT effort FROM tasks WHERE effort IS NOT NULL ORDER BY effort"
       : "SELECT NULL AS effort WHERE 0",
+    mode: "all",
+  },
+  // A tree space's projects, for an `in:` filter: only a tree answers one.
+  {
+    sql: inside
+      ? "SELECT id, parent_id, slug, title, position, archived_at FROM main.nodes " +
+        "WHERE kind = 'project' ORDER BY position, id"
+      : "SELECT NULL AS id WHERE 0",
     mode: "all",
   },
 ];
@@ -179,7 +187,8 @@ interface Known {
 }
 
 function vocabularyOf(results: readonly unknown[]): Known {
-  const [space, statuses, efforts, areas, projects, machines, indexed, folders, held] = results;
+  const [space, statuses, efforts, areas, projects, machines, indexed, folders, held, nodes] =
+    results;
   const decoded = decodeSpaceRow(space as Row);
   const groups = (value: unknown) =>
     rows(value).map((r) => ({ id: str(r["id"]), slug: str(r["slug"]), title: str(r["title"]) }));
@@ -195,6 +204,16 @@ function vocabularyOf(results: readonly unknown[]): Known {
       areas: groups(areas),
       projects: groups(projects),
       machines: rows(machines).map((r) => ({ id: str(r["id"]), name: str(r["name"]) })),
+      tree: rows(nodes).map((r) => ({
+        id: str(r["id"]),
+        parent: str(r["parent_id"]),
+        slug: str(r["slug"]),
+        title: str(r["title"]),
+        position: str(r["position"]),
+        archived: r["archived_at"] !== null,
+        active: 0,
+      })),
+      space: decoded.spaceId,
     },
   };
 }
@@ -262,6 +281,7 @@ export async function runSearch(
   const VOCABULARY = vocabulary(
     folders,
     termsOf(query).some((t) => t.type === "filter" && t.key === "effort"),
+    termsOf(query).some((t) => t.type === "filter" && t.key === "in"),
   );
   let known = vocabularyOf(await reader.transaction("deferred", [...VOCABULARY]));
   let here = cwd === undefined ? undefined : await env.here(cwd);
