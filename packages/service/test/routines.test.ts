@@ -480,11 +480,13 @@ describe("[S2.tree.routines.service] a routine a person does, through the reques
     await said("change", { routine: ref, summary: "" });
     expect((await row())?.summary).toBeUndefined();
 
-    // Moved to the Trash it leaves the store; Undo brings it back with its words and notes, paused.
+    // Moved to the Trash by a slip it leaves the store; Undo brings it back as it was, its open
+    // time today included, with its words and notes.
+    const before = await row();
     await call("task.delete", { tasks: [ref], base: seen });
     expect(await row()).toBeUndefined();
     expect(await call("history.undo", {})).toMatchObject({ result: "undone" });
-    expect(await row()).toMatchObject({ paused: true });
+    expect(await row()).toMatchObject({ paused: false, due_date: before?.due_date });
     expect(await read()).toMatchObject({
       routine: { context: steps },
       sections: { notes: [{ ref: "n1" }] },
