@@ -17,7 +17,7 @@ const sheet = classes(setup, [
   "secondary",
   "title",
 ]);
-const styles = classes(css, ["actions", "cancel", "open"]);
+const styles = classes(css, ["actions", "cancel", "open", "wide"]);
 
 /** How many open subtasks the dialog names; the rest it counts. */
 const NAMED = 3;
@@ -46,7 +46,7 @@ export function FinishDialog({
         if (!isOpen) onCancel();
       }}
     >
-      <Modal className={sheet.modal}>
+      <Modal className={`${sheet.modal} ${styles.wide}`}>
         <Dialog
           className={sheet.dialog}
           role="alertdialog"

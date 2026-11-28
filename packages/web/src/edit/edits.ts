@@ -361,6 +361,14 @@ function inPlace(part: Change, error: unknown): boolean {
 }
 
 /** An error the service sent (the generated client's AppError), read by its shape. */
+/** The open subtasks, by reference, a finish was refused for (OPEN_SUBTASKS), if that was why. */
+function openSubtasksOf(error: unknown): readonly string[] | undefined {
+  if (problemOf(error)?.cause !== "OPEN_SUBTASKS") return undefined;
+  const data = (error as Error & { data?: { subtasks?: unknown } }).data;
+  const list = data?.subtasks;
+  return Array.isArray(list) ? list.filter((r): r is string => typeof r === "string") : undefined;
+}
+
 function problemOf(error: unknown): Problem | undefined {
   if (!(error instanceof Error)) return undefined;
   const { code, data } = error as Error & { code?: unknown; data?: unknown };
@@ -867,7 +875,13 @@ export class Edits {
    * Check-off: final at once, no model. The row stays checked and struck through
    * for the hold, then collapses; the toast's Undo names the commit.
    */
-  checkOff(task: TaskRow, again?: Again, subtasks?: "only" | "all"): void {
+  checkOff(
+    task: TaskRow,
+    again?: Again,
+    subtasks?: "only" | "all",
+    /** The service named open subtasks the check-off did not choose for: the page asks. */
+    asked?: (open: readonly string[]) => void,
+  ): void {
     const entry = this.#state.leaving.get(task.id);
     if (entry?.done === true) return;
     // Checked again after its undo: the row that waited to come back holds again.
@@ -902,6 +916,12 @@ export class Edits {
         // The row came back when no answer came; a hold since is the person's new check-off.
         if (!late) this.#drop(task.id);
         if (this.#deps.failed(decision.error)) return;
+        const open = openSubtasksOf(decision.error);
+        if (open !== undefined && asked !== undefined) {
+          say(undefined);
+          asked(open);
+          return;
+        }
         const conflict = problemOf(decision.error)?.conflicts[0];
         say({
           kind: "error",

@@ -418,8 +418,8 @@ function repeatable(
   },
 ): boolean {
   if (state.space?.tree !== true || task.lifecycle !== "active") return false;
-  if (state.tasks.has(task.parent)) return false;
-  for (const other of state.tasks.values()) if (other.parent === task.id) return false;
+  if (task.above !== undefined) return false;
+  for (const other of state.tasks.values()) if (other.above === task.id) return false;
   return true;
 }
 

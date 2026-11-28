@@ -396,6 +396,13 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
           await expect(dialog(p)).toBeVisible();
           expect(await sideways(p)).toBe(0);
           expect(await axeFound(p)).toEqual([]);
+          // Its three buttons stand in one row where they fit.
+          if (width === 1440) {
+            const tops = await dialog(p)
+              .getByRole("button")
+              .evaluateAll((buttons) => buttons.map((b) => b.getBoundingClientRect().top));
+            expect(new Set(tops).size).toBe(1);
+          }
           await picture(p, name("finish-dialog"));
           await p.keyboard.press("Escape");
           await expect(dialog(p)).toHaveCount(0);
@@ -417,6 +424,56 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
     });
     await toastAction(page).click();
     await expect(entry(page, "Essays")).toHaveAccessibleName("Essays, 3 tasks", {
+      timeout: SLOW_MS,
+    });
+    // Neither a task with steps nor a step is offered Repeat….
+    await expect(card.getByRole("button", { name: "Repeat…" })).toHaveCount(0);
+    const refOf = async (title: string) =>
+      String(
+        await main(page)
+          .locator("li[data-task]")
+          .filter({ hasText: title })
+          .last()
+          .getAttribute("data-task"),
+      );
+    const sources = await refOf("Find three sources");
+    await page.goto(`${world.origin}/s/${tree.id}/task/${sources}`);
+    const middle = page.locator(`li[data-task="${sources}"]`);
+    await expect(middle.locator('[data-part="steps"]')).toBeVisible({ timeout: SLOW_MS });
+    await expect(middle.getByRole("button", { name: "Repeat…" })).toHaveCount(0);
+
+    // A step of a step, then the middle one finished alone and the other step done.
+    await middle.locator('[data-part="step-add"]').click();
+    const deeper = middle.getByRole("textbox", { name: "New subtask of Find three sources" });
+    await deeper.fill("Ask the library");
+    await deeper.press("Enter");
+    await expect(middle.getByRole("checkbox", { name: "Ask the library" })).toBeVisible({
+      timeout: SLOW_MS,
+    });
+    await deeper.press("Escape");
+    await middle.locator('[data-part="check"]').first().click();
+    await expect(dialog(page)).toContainText("Ask the library");
+    await dialog(page).getByRole("button", { name: "This task only" }).click();
+    await expect(toast(page)).toHaveText("Done");
+    const outline = main(page).locator("li[data-task]").filter({ hasText: "Write the outline" });
+    await outline.locator('[data-part="check"]').first().click();
+    await expect(outline).toHaveCount(0, { timeout: SLOW_MS });
+
+    // After a reload the page holds no open step under the task: the service names the one
+    // under the finished step, and the dialog asks.
+    await page.goto(`${world.origin}/s/${tree.id}/task/${tree.rivers.ref}`);
+    const top = page.locator(`li[data-task="${tree.rivers.ref}"]`);
+    await top.locator('[data-part="check"]').first().click();
+    await expect(dialog(page)).toContainText("1 subtask is still open:", { timeout: SLOW_MS });
+    await expect(dialog(page)).toContainText("Ask the library");
+    await dialog(page).getByRole("button", { name: "This task and all its subtasks" }).click();
+    await expect(toast(page)).toHaveText("Done");
+
+    // Completed reads the finished steps as any finished task.
+    await menu(page).getByRole("link", { name: "Completed" }).click();
+    await expect(
+      main(page).locator("li[data-task]").filter({ hasText: "Ask the library" }),
+    ).toBeVisible({
       timeout: SLOW_MS,
     });
   });

@@ -1,4 +1,9 @@
 /* The finishing dialog's list of open subtasks and its three buttons. Tokens only. */
+
+/* Wide enough for its three buttons in one row, where the window is. */
+.wide[class] {
+  width: min(600px, 100%);
+}
 .open {
   margin: 0 0 16px;
   padding-inline-start: 20px;

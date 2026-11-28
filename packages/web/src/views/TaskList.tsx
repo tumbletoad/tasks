@@ -204,7 +204,10 @@ export function TaskList({
   const [expanded, setExpanded] = useState<string | undefined>(undefined);
   const [current, setCurrent] = useState<string | undefined>(undefined);
   // A check-off of a task with open subtasks waits for the person's choice in the dialog.
-  const [toConfirm, setToConfirm] = useState<{ task: TaskRow; open: TaskRow[] }>();
+  const [toConfirm, setToConfirm] = useState<{
+    task: TaskRow;
+    open: readonly Pick<TaskRow, "id" | "ref" | "title">[];
+  }>();
   // The expanded one stays as the card shows it (below), with its newest data.
   const tasks = useMemo(() => {
     let merged: Map<string, TaskRow> | undefined;
@@ -1261,9 +1264,19 @@ export function TaskList({
           edits.uncheck(task.id);
           return;
         }
+        // Steps the page holds ask at once; the service names any it does not hold.
         const open = openBelow(live.getState().tasks.values(), task.id);
-        if (open.length > 0) setToConfirm({ task, open });
-        else edits.checkOff(task);
+        if (open.length > 0) {
+          setToConfirm({ task, open });
+          return;
+        }
+        edits.checkOff(task, undefined, undefined, (refs) => {
+          const rows = [...live.getState().tasks.values()];
+          setToConfirm({
+            task,
+            open: refs.map((ref) => rows.find((r) => r.ref === ref) ?? { id: ref, ref, title: "" }),
+          });
+        });
       },
       ask: (task, field) => {
         if (live.spaceId !== undefined) askFor(live.spaceId, task.id, field);
