@@ -299,8 +299,8 @@ export function ProjectScreen({
   const count = state.space === undefined ? undefined : open.length;
   if (row === undefined) return <p className={styles.line}>{t("view.noProject")}</p>;
   const below = childrenOf(state.nodes, project).some((node) => node.state !== "archived");
-  // What today's operations take as a project keeps its folder on this machine.
-  const folder = path.length > 1 || projectWithoutArea(project);
+  // Every project of a tree keeps a folder on this machine; on today's storage, not an area.
+  const folder = state.space?.tree === true || path.length > 1 || projectWithoutArea(project);
   // A space on the new storage holds a project in any project. An archived one takes no new work.
   const holds = row.state !== "archived" && state.space?.tree === true;
   return (

@@ -12,14 +12,18 @@ import {
   DATABASE_FILE,
   DEFAULT_DRIVER,
   loadDriver,
+  newId,
   openSpaceConnection,
+  type Id,
   type WorkerConnection,
 } from "@ttasks/storage";
+import { TreeWriter } from "../../storage/src/tree/core.ts";
 import { FilesProjector, readSnapshot as readFiles, renderTree } from "@ttasks/projection";
 import { LiveCore, messageOf } from "@ttasks/client/store";
 import { startService, type RunningService } from "../src/hub/service.ts";
 import { readBatch, readSnapshot } from "../src/http/feed.ts";
 import { opCall, type Caller } from "../src/ops/index.ts";
+import { osOf } from "../src/ops/folders.ts";
 import { classSession } from "./ops-helpers.ts";
 import { removeRuntimeDir, serviceEnv, tempRoot } from "./harness.ts";
 import { treeHistoryProblems } from "../../storage/test/tree-helpers.ts";
@@ -40,13 +44,23 @@ export interface Space {
   seen(): string | undefined;
   /** What breaks the tree's invariants now; none when they hold. */
   problems(): Promise<string[]>;
+  /** A task's row as the page's live store holds it after the last `problems`. */
+  row(ref: string): Json | undefined;
   close(): Promise<void>;
 }
 
+/**
+ * Sends one of the tree's own commands to a tree space before the service opens it, as the person
+ * on this machine or, with `machine`, on another one named so.
+ */
+export type Before = (command: string, input: Json, machine?: string) => Json;
+
 export interface TreeWorld {
   readonly service: RunningService;
-  /** A new space, on the new storage unless `today`. */
-  space(name: string, today?: boolean): Promise<Space>;
+  /** The service's home: what `~` is in a folder. */
+  readonly home: string;
+  /** A new space, on the new storage unless `today`, made first by `before` on a tree. */
+  space(name: string, today?: boolean, before?: (send: Before) => void): Promise<Space>;
   close(): Promise<void>;
 }
 
@@ -63,6 +77,67 @@ function heldOf(core: LiveCore): unknown {
   const sorted = <R extends { id: string }>(rows: ReadonlyMap<string, R>) =>
     [...rows.values()].sort((a, b) => a.id.localeCompare(b.id));
   return { tasks: sorted(held.tasks), routines: sorted(held.routines), nodes: sorted(held.nodes) };
+}
+
+/** Fills a tree space before the service opens it, each command based on the one before. */
+function fill(
+  checked: CheckedDriver,
+  folder: string,
+  machine: string,
+  before: (send: Before) => void,
+): void {
+  const conn = openSpaceConnection(checked, join(folder, DATABASE_FILE), "writer");
+  try {
+    const space = String(conn.prepare("SELECT space_id FROM space").get()?.["space_id"]);
+    // Another machine writes as the space's authority, as it did while the space was its: the
+    // authority comes back to this machine after each of its writes.
+    const as = (id: string) => {
+      conn.prepare("UPDATE space SET authority_machine = $id").run({ id });
+    };
+    const writers = new Map<string, { writer: TreeWriter; id: Id<"m"> }>();
+    const writerOn = (name?: string) => {
+      let found = writers.get(name ?? "");
+      if (found === undefined) {
+        const id = name === undefined ? (machine as Id<"m">) : newId("m");
+        const writer = new TreeWriter(conn, { machineId: id });
+        as(id);
+        // This machine as the system it runs on, as the service registers it; another one as
+        // Linux, which its fixture folders are written for.
+        writer.registerMachine({
+          name: name ?? "test-desktop",
+          os: name === undefined ? osOf(process.platform) : "linux",
+        });
+        as(machine);
+        found = { writer, id };
+        writers.set(name ?? "", found);
+      }
+      return found;
+    };
+    let n = 0;
+    before((command, input, on) => {
+      const { writer, id } = writerOn(on);
+      n += 1;
+      as(id);
+      const said = writer.submit({
+        space_id: space,
+        request_id: `fixture-before-${String(n).padStart(6, "0")}`,
+        actor: {
+          scope_id: "ui:test",
+          principal_id: writer.actor("human", "user"),
+          actor_kind: "human",
+          machine_id: id,
+          origin: "ui",
+        },
+        command,
+        input,
+      });
+      as(machine);
+      if (said.status !== "applied") throw new Error(`refused: ${JSON.stringify(said.error)}`);
+      return said.result as Json;
+    });
+  } finally {
+    conn.close();
+  }
 }
 
 /** Starts a service whose spaces `space` makes. */
@@ -82,7 +157,11 @@ export async function treeWorld(name: string): Promise<TreeWorld> {
   /** The connections of the trees still open, which the world closes last. */
   const open = new Set<{ close(): void }>();
 
-  const space = async (label: string, today = false): Promise<Space> => {
+  const space = async (
+    label: string,
+    today = false,
+    before?: (send: Before) => void,
+  ): Promise<Space> => {
     const root = join(temp.root, "s", label);
     mkdirSync(root, { recursive: true });
     const folder = join(root, "space");
@@ -93,6 +172,7 @@ export async function treeWorld(name: string): Promise<TreeWorld> {
       ownerLabel: "user",
       ...(today ? {} : { tree: true }),
     });
+    if (before !== undefined) fill(checked, folder, machine, before);
     const person = await classSession(home, service.endpoint.path, "cli-interactive");
     let id: string;
     try {
@@ -137,7 +217,15 @@ export async function treeWorld(name: string): Promise<TreeWorld> {
     };
     if (today) {
       const none = () => Promise.resolve([]);
-      return { id, call, refused, seen: () => seen, problems: none, close: shut };
+      return {
+        id,
+        call,
+        refused,
+        seen: () => seen,
+        problems: none,
+        row: () => undefined,
+        close: shut,
+      };
     }
     const reader: WorkerConnection | undefined = service.ops
       .spaces()
@@ -154,8 +242,9 @@ export async function treeWorld(name: string): Promise<TreeWorld> {
       record: join(root, "files.json"),
       timeZone: "UTC",
     });
+    const here = { machine, home: service.ops.home, platform: process.platform };
     const live = { core: new LiveCore(), cursor: 0 };
-    const first = await readSnapshot(reader);
+    const first = await readSnapshot(reader, here);
     live.core.receive(asRead(first));
     live.cursor = first.cursor.seq;
     return {
@@ -182,7 +271,7 @@ export async function treeWorld(name: string): Promise<TreeWorld> {
           if (!want.has(path)) problems.push(`files: ${path} is left over`);
         }
         for (;;) {
-          const { head, batch } = await readBatch(reader, live.cursor);
+          const { head, batch } = await readBatch(reader, live.cursor, { here });
           const outcome = live.core.receive(asRead(batch));
           if (outcome.kind === "resnapshot") {
             problems.push(`live: the store asked again (${outcome.reason})`);
@@ -192,12 +281,24 @@ export async function treeWorld(name: string): Promise<TreeWorld> {
           if (live.cursor >= head.cursor.seq) break;
         }
         const fresh = new LiveCore();
-        fresh.receive(asRead(await readSnapshot(reader)));
-        if (JSON.stringify(heldOf(live.core)) !== JSON.stringify(heldOf(fresh))) {
-          problems.push("live: the store moved on by the feed is not a fresh snapshot's");
+        fresh.receive(asRead(await readSnapshot(reader, here)));
+        const moved = heldOf(live.core) as Record<string, { id: string }[]> | undefined;
+        const loaded = heldOf(fresh) as Record<string, { id: string }[]> | undefined;
+        for (const kind of ["tasks", "routines", "nodes"]) {
+          const a = moved?.[kind] ?? [];
+          const b = loaded?.[kind] ?? [];
+          const differs = b.find((row, i) => JSON.stringify(row) !== JSON.stringify(a[i]));
+          if (a.length !== b.length || differs !== undefined) {
+            problems.push(
+              `live: the store's ${kind} moved on by the feed are not a fresh snapshot's (${differs?.id ?? "count"})`,
+            );
+          }
         }
         return problems;
       },
+      row: (ref) =>
+        [...(live.core.publish()?.tasks.values() ?? [])].find((t) => t.ref === ref) as
+          Json | undefined,
       close: async () => {
         open.delete(conn);
         conn.close();
@@ -208,6 +309,7 @@ export async function treeWorld(name: string): Promise<TreeWorld> {
 
   return {
     service,
+    home,
     space,
     close: async () => {
       for (const conn of open) conn.close();

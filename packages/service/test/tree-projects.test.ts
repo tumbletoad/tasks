@@ -125,8 +125,18 @@ describe("[S2.tree.projects.service] projects at any depth through organize on a
   });
 
   test("a rename, a move with what is under it, a loop refused in one sentence, and to the top", async () => {
+    const read = w.seen();
     const renamed = await organize("rename", { path: "Home/Renovation/Kitchen", to: "Galley" });
     expect(renamed).toMatchObject({ result: "renamed", group: { id: kitchen, name: "Galley" } });
+    // A rename from the read before is a conflict that says to list the projects again.
+    const stale = await w.refused("group.manage", {
+      action: "rename",
+      path: kitchen,
+      to: "Scullery",
+      base: read,
+    });
+    expect(stale.code).toBe("conflict");
+    expect(stale.hint).toMatch(/^List the projects again/u);
 
     const moved = await organize("move", { path: renovation, to: "Writing" });
     expect(moved["result"]).toBe("moved");
