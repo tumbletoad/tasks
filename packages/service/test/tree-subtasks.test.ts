@@ -78,6 +78,11 @@ describe("[S2.tree.subtasks.service] a task with subtasks on a tree space", () =
     await finish("paint", { subtasks: "all" }, USER);
     for (const t of ["paint", "tape", "coat"]) expect(await lifecycle(t)).toBe("completed");
     await step();
+    // Completed's list reads a step's row as any task's.
+    const done = (await w.call("task.finished", {})) as { rows: { ref: string }[] };
+    expect(done.rows.map((r) => r.ref)).toEqual(
+      expect.arrayContaining([refs["tape"], refs["coat"]]),
+    );
     await w.call("history.undo", {});
     for (const t of ["paint", "tape", "coat"]) expect(await lifecycle(t)).toBe("active");
     await step();
@@ -120,6 +125,11 @@ describe("[S2.tree.subtasks.service] a task with subtasks on a tree space", () =
     });
     await step();
     expect(w.row(refs["colour"])).toMatchObject({ parent: ids["garden"], above: ids["buy"] });
+    // get_task names a step's project as its row places it.
+    const step2 = (await w.call("task.get", { task: refs["colour"] })) as {
+      task: { area?: string };
+    };
+    expect(step2.task.area).toBe("Garden");
     // Never under itself or a step of its own.
     const loop = await w.refused("task.update", {
       task: refs["paint"],
@@ -149,6 +159,11 @@ describe("[S2.tree.subtasks.service] a task with subtasks on a tree space", () =
       ((await w.call("task.get", { task: refs[t] })) as { task: { deleted?: { change: string } } })
         .task.deleted?.change;
     for (const t of ["buy", "colour"]) expect(await trashed(t)).toBe(gone["commit"]);
+    // The Trash's list reads a step's row as any task's.
+    const bin = (await w.call("task.trash", {})) as { rows: { ref: string }[] };
+    expect(bin.rows.map((r) => r.ref)).toEqual(
+      expect.arrayContaining([refs["buy"], refs["colour"]]),
+    );
     await w.call("history.undo", {});
     await step();
     for (const t of ["buy", "colour"]) expect(await trashed(t)).toBeUndefined();

@@ -9,6 +9,7 @@ import type { TreeProject } from "./tree-groups.ts";
 import { treeTables } from "./tree.ts";
 import {
   foldersAbove,
+  levelsAbove,
   notFound,
   snapshot,
   spaceFacts,
@@ -84,7 +85,10 @@ const TREE: Record<string, Statement> = {
       "CASE WHEN p.kind = 'project' AND g.id IS NOT NULL THEN p.title END AS project_title, " +
       "c.id AS x_removed_change, c.at AS x_removed_at, 1 AS x_in_trash, " +
       "c.origin AS x_removed_origin, x.kind AS x_removed_kind, x.label AS x_removed_label " +
-      "FROM nodes n JOIN tasks t ON t.id = n.id LEFT JOIN nodes p ON p.id = n.parent_id " +
+      // A subtask's project is the nearest one above it, as its row says.
+      "FROM nodes n JOIN tasks t ON t.id = n.id LEFT JOIN nodes p ON p.id = (SELECT l.id FROM " +
+      `${levelsAbove("n.id")} l JOIN nodes x ON x.id = l.id WHERE x.kind <> 'task' ` +
+      "ORDER BY l.depth LIMIT 1) " +
       "LEFT JOIN nodes g ON g.id = p.parent_id AND g.kind = 'project' " +
       "LEFT JOIN commits c ON n.deleted_at IS NOT NULL AND c.seq = json_extract(n.fp, '$.deleted') " +
       `LEFT JOIN actors x ON x.id = c.author_id WHERE n.id = ${MATCH}`,

@@ -456,6 +456,7 @@ export const CompactTaskRow = z.strictObject({
   owner: z.string().describe("Owner").optional(),
   waiting_on: z.string().describe("Who or what it waits on").optional(),
   parent: z.string().describe("The node it sits under: a task, a project or the space"),
+  above: TaskId.describe("New storage: the task it is a step of").optional(),
   position: z.string().describe("Order key within its group"),
   wrap_state: WrapState.optional(),
   completed_at: Millis.describe("When it was completed").optional(),

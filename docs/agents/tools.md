@@ -3097,6 +3097,7 @@ Finished tasks, newest first, a page at a time: the page's Completed view.
 | `rows[].owner` | string | no | Owner |
 | `rows[].waiting_on` | string | no | Who or what it waits on |
 | `rows[].parent` | string | yes | The node it sits under: a task, a project or the space |
+| `rows[].above` | string | no | New storage: the task it is a step of |
 | `rows[].position` | string | yes | Order key within its group |
 | `rows[].wrap_state` | "pending" \| "wrapped" | no | Wrap-up state |
 | `rows[].completed_at` | integer, -8640000000000000 to 8640000000000000 | no | When it was completed |
@@ -4244,6 +4245,7 @@ What is in the Trash, newest change first, a page at a time.
 | `rows[].owner` | string | no | Owner |
 | `rows[].waiting_on` | string | no | Who or what it waits on |
 | `rows[].parent` | string | yes | The node it sits under: a task, a project or the space |
+| `rows[].above` | string | no | New storage: the task it is a step of |
 | `rows[].position` | string | yes | Order key within its group |
 | `rows[].wrap_state` | "pending" \| "wrapped" | no | Wrap-up state |
 | `rows[].completed_at` | integer, -8640000000000000 to 8640000000000000 | no | When it was completed |

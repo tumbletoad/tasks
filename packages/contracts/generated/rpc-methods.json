@@ -6607,6 +6607,11 @@
             "items": {
               "additionalProperties": false,
               "properties": {
+                "above": {
+                  "description": "New storage: the task it is a step of",
+                  "pattern": "^t_[0-9a-hjkmnp-tv-z]{26}$",
+                  "type": "string"
+                },
                 "completed_at": {
                   "description": "When it was completed",
                   "maximum": 8640000000000000,
@@ -10831,6 +10836,11 @@
             "items": {
               "additionalProperties": false,
               "properties": {
+                "above": {
+                  "description": "New storage: the task it is a step of",
+                  "pattern": "^t_[0-9a-hjkmnp-tv-z]{26}$",
+                  "type": "string"
+                },
                 "area": {
                   "description": "Its area's name, a deleted one too",
                   "type": "string"
