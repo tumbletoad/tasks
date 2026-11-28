@@ -56,7 +56,7 @@ export function createClient(transport: ClientTransport) {
       write: (input: InputOf<"page.write">): Promise<OutputOf<"page.write">> => call("page.write", input),
     },
     prefs: {
-      /** Read and change the space's preferences that are not policy. */
+      /** Read and change the space's preferences. */
       manage: (input: InputOf<"prefs.manage">): Promise<OutputOf<"prefs.manage">> => call("prefs.manage", input),
     },
     receipt: {

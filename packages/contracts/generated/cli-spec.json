@@ -943,7 +943,7 @@
           "type": "string"
         }
       ],
-      "summary": "Read and change the space's preferences that are not policy.",
+      "summary": "Read and change the space's preferences.",
       "verb": "prefs"
     },
     {

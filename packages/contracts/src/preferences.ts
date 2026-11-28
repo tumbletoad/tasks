@@ -1,6 +1,5 @@
 // The preferences registry: every preference, declared once with its
-// value shape, its default, its scope (the space or this machine), its writers and whether it is a
-// policy key. The writer checks `pref.set` against it, machine.toml's `[preferences]` is read with
+// value shape, its default, its scope (the space or this machine) and its writers. The writer checks `pref.set` against it, machine.toml's `[preferences]` is read with
 // it, and every reader takes a stored value through `preferenceValue`, so no reader keeps a rule of
 // its own.
 //
@@ -9,9 +8,8 @@
 //
 // Rules a declaration keeps (checkPreferences, tested):
 // - A value shape is one of the closed set below, never an unrestricted value. Every shape is
-//   bounded: lists, maps and text have a maximum.
+//   bounded: lists and text have a maximum.
 // - `null` is never a value: it resets a key to its default. A default may be null, meaning "none".
-// - A policy key has the human as its only writer (R7).
 // - A key's name is never reused once removed: it moves to RETIRED_PREFERENCES.
 
 /** Plain JSON data, as a preference's value is stored. */
@@ -43,12 +41,6 @@ export type ValueShape =
       readonly type: "object";
       readonly fields: Readonly<Record<string, ValueShape>>;
       readonly optional?: readonly string[];
-    }
-  | {
-      readonly type: "map";
-      readonly key: RegExp;
-      readonly value: ValueShape;
-      readonly max: number;
     };
 
 export interface PreferenceSpec {
@@ -58,8 +50,6 @@ export interface PreferenceSpec {
   /** The value of a key that is not set. Null: none. */
   readonly default: PrefValue | null;
   readonly writers: readonly PrefWriter[];
-  /** Autonomy, targets and the like: the human with `admin` only. */
-  readonly policy: boolean;
   /** The value shape's version. A stored value with a newer one is read-only here. */
   readonly schemaVer: number;
   /**
@@ -156,19 +146,12 @@ const EFFORT_TIME: ValueShape = {
   },
 };
 const EFFORT_ABOUT: ValueShape = { type: "text", max: EFFORT_ABOUT_MAX };
-/** An area's or project's slug. */
-const SLUG = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/;
-/** An autonomy action key: an operation kind, with the field for `task.patch`. */
-const ACTION_KEY = /^[a-z][a-z_]*(?:\.[a-z][a-z_]*){1,2}$/;
-
-const LEVELS = ["full", "review", "suggest"] as const;
-
 function pref(
   key: string,
-  spec: Omit<PreferenceSpec, "key" | "writers" | "policy" | "schemaVer"> &
-    Partial<Pick<PreferenceSpec, "writers" | "policy" | "schemaVer">>,
+  spec: Omit<PreferenceSpec, "key" | "writers" | "schemaVer"> &
+    Partial<Pick<PreferenceSpec, "writers" | "schemaVer">>,
 ): PreferenceSpec {
-  return { key, writers: ["human"], policy: false, schemaVer: 1, ...spec };
+  return { key, writers: ["human"], schemaVer: 1, ...spec };
 }
 
 /**
@@ -244,25 +227,6 @@ export const PREFERENCES: readonly PreferenceSpec[] = [
     default: { area: "Area", project: "Project" },
     summary: "What the space calls its areas and projects",
   }),
-  pref("autonomy.overrides", {
-    scope: "space",
-    policy: true,
-    shape: {
-      type: "map",
-      key: ACTION_KEY,
-      value: { type: "enum", values: ["apply", "mark", "propose", "deny"] },
-      max: 100,
-    },
-    default: {},
-    summary: "Per action key: apply, mark, propose or deny, over the level's default",
-  }),
-  pref("autonomy.areas", {
-    scope: "space",
-    policy: true,
-    shape: { type: "map", key: SLUG, value: { type: "enum", values: LEVELS }, max: 200 },
-    default: {},
-    summary: "Per area or project slug: its own level; the nearest wins",
-  }),
 ];
 
 /** Names of removed preferences. A name here is never declared again. */
@@ -273,6 +237,8 @@ export const RETIRED_PREFERENCES: readonly string[] = [
   "projection.enabled",
   "projection.dir",
   "features.search_trigram",
+  "autonomy.overrides",
+  "autonomy.areas",
 ];
 
 const BY_KEY = new Map(PREFERENCES.map((spec) => [spec.key, spec]));
@@ -471,14 +437,6 @@ export function fitsShape(shape: ValueShape, value: unknown): boolean {
         )
       );
     }
-    case "map": {
-      if (!isRecord(value)) return false;
-      const entries = Object.entries(value);
-      return (
-        entries.length <= shape.max &&
-        entries.every(([key, item]) => shape.key.test(key) && fitsShape(shape.value, item))
-      );
-    }
   }
 }
 
@@ -541,8 +499,6 @@ export function shapeText(shape: ValueShape): string {
     }
     case "object":
       return `the fields ${Object.keys(shape.fields).join(", ")}`;
-    case "map":
-      return `up to ${String(shape.max)} names, each with a value`;
   }
 }
 
@@ -645,9 +601,6 @@ export function checkPreferences(
     }
     if (spec.writers.length === 0 || !spec.writers.includes("human")) {
       problems.push(`${key}: the human must be a writer`);
-    }
-    if (spec.policy && spec.writers.some((w) => w !== "human")) {
-      problems.push(`${key}: a policy key has the human as its only writer`);
     }
     if (spec.scope === "machine" && spec.writers.includes("agent")) {
       problems.push(`${key}: a machine preference is the user's`);
