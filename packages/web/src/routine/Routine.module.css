@@ -102,6 +102,19 @@
 }
 
 /* The brief, under the title as a task's is under its title. */
+/* An agent's words: its label above, the words as written, the pen after them. */
+.words {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  white-space: pre-wrap;
+}
+
+.words > :first-child {
+  flex-basis: 100%;
+}
+
 .brief {
   display: flex;
   flex-wrap: wrap;

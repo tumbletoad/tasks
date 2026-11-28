@@ -61,6 +61,7 @@ const skipped: string[] = [];
 const actions: RoutineActions = {
   done: (r) => done.push(r.title),
   skip: (r) => skipped.push(r.title),
+  run: (r) => skipped.push(`run ${r.title}`),
 };
 
 beforeEach(() => {
@@ -156,7 +157,10 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule named 
       changed.push(JSON.stringify(change));
       return Promise.resolve(answer);
     },
-    text: () => Promise.resolve(),
+    text: (_r, part, words) => {
+      changed.push(JSON.stringify({ [part]: words }));
+      return Promise.resolve();
+    },
   };
   const api = { client: {}, unserved: new Unserved() } as unknown as Api;
   const live = new Live({
@@ -342,7 +346,16 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule named 
       container.querySelector<HTMLButtonElement>('[data-part="routine-run-now"]')?.click();
     });
     expect(trashed).toEqual(["run Read the mail"]);
-    const words = container.querySelector<HTMLTextAreaElement>('[data-part="routine-words"]');
+    // The words are corrected behind their pen, in the editor the description uses.
+    expect(container.querySelector('[data-part="routine-words"]')?.textContent).toContain(
+      "Read the new mail.",
+    );
+    act(() => {
+      [...container.querySelectorAll<HTMLButtonElement>("button")]
+        .find((b) => (b.getAttribute("aria-label") ?? b.textContent) === "Edit what the agent does")
+        ?.click();
+    });
+    const words = container.querySelector<HTMLTextAreaElement>('[data-part="text-edit"]');
     if (words === null) throw new Error("no words");
     act(() => {
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(
@@ -352,7 +365,14 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule named 
       words.dispatchEvent(new Event("input", { bubbles: true }));
     });
     await act(async () => {
-      words.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+      words.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "Enter",
+          ctrlKey: true,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
       await Promise.resolve();
     });
     expect(changed).toEqual([JSON.stringify({ words: "Read the new mail and the calendar." })]);
@@ -532,12 +552,23 @@ describe("[A5.routines.web.agent-line] an agent's routine's line: who does it an
     ]);
     expect(lines("routines-due")[0]).toContain("claude-work, not set up on this computer");
     expect(said()).toEqual(["could not start 07:00 · tries again 07:15"]);
-    show([daily({ run_state: "failed", run_reason: "needs_input" })]);
+    show([daily({ run_state: "failed", run_reason: "needs_input", asks: true })]);
     expect(said()).toEqual(["asks you something"]);
+    // Answered by the person's note: the writer's rule says no question waits, and the time is one
+    // whose run ended without its done.
+    show([daily({ run_state: "failed", run_reason: "needs_input" })]);
+    expect(said()).toEqual(["ended without finishing"]);
     show([daily({ run_state: "succeeded" })]);
     expect(said()).toEqual(["ended without finishing"]);
+    // A time whose run ended without its done, or could not start, offers Run again beside Skip.
+    skipped.length = 0;
+    act(() => {
+      container.querySelector<HTMLButtonElement>('[data-part="routine-run-again"]')?.click();
+    });
+    expect(skipped).toEqual([expect.stringMatching(/^run /)]);
     show([daily({ run_state: "running" })]);
     expect(said()).toEqual(["working now"]);
+    expect(container.querySelector('[data-part="routine-run-again"]')).toBeNull();
     show([daily({})]);
     expect(said()).toEqual([]);
   });

@@ -5,7 +5,7 @@
 // note, the description (where its steps are), and its notes. Finishing for good is the one action
 // behind a dialog: it is the only one that ends a routine, and the box never does it. A finished
 // routine's card reads its words and notes, and changes nothing but where it is: the Trash.
-import { useContext, useId, useState } from "react";
+import { useContext, useId, useRef, useState } from "react";
 import { Button, Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
 import type { OutputOf } from "@ttasks/contracts";
 import { localDate } from "@ttasks/contracts/day";
@@ -32,12 +32,16 @@ import { useNoteWrites } from "../task/noteWrites.ts";
 import { useTextWrites } from "../task/textWrites.ts";
 import { Thread } from "../task/Thread.tsx";
 import { SUMMARY_MAX } from "../unsent.ts";
+/** An agent's words: as many as a run's request holds. */
+const WORDS_MAX = 16_000;
+
 import setupCss from "../app/Setup.module.css";
 import cardCss from "../task/Expanded.module.css";
 import css from "./Routine.module.css";
 
 const styles = classes(css, [
   "card",
+  "words",
   "fields",
   "label",
   "field",
@@ -347,13 +351,16 @@ function Fields({
   const shown = rule === undefined ? routine.rule : scheduleWords(rule, wording);
   const [title, setTitle, titled] = useTyped(routine.title);
   const [words, setWords, worded] = useTyped(shown);
-  const [saving, setSaving] = useState(false);
+  // Each change goes through the edit queue in turn; only the same value of a field while it is on
+  // its way (Enter, then leaving the field) is not sent twice.
+  const sending = useRef(new Map<string, string>());
   const read = parseRepeat(words, clock.today);
   const save = (change: RoutineChange) => {
-    if (saving) return;
-    setSaving(true);
+    const [[field, value] = ["", ""]] = Object.entries(change);
+    if (sending.current.get(field) === value) return;
+    sending.current.set(field, value);
     void actions.change(routine, change).finally(() => {
-      setSaving(false);
+      if (sending.current.get(field) === value) sending.current.delete(field);
     });
   };
   const saveTitle = () => {
@@ -410,7 +417,7 @@ function Fields({
       >
         {read === undefined ? t("routine.notASchedule") : scheduleWords(read, wording)}
       </p>
-      {routine.by === "you" ? null : <Agent routine={routine} save={save} />}
+      {routine.by === "you" ? null : <Agent routine={routine} save={save} actions={actions} />}
     </div>
   );
 }
@@ -497,27 +504,27 @@ type NoteView = NonNullable<
 >[number];
 
 /**
- * An agent's routine's agent and words, each corrected in place: the agent among this computer's
- * that run in the background, and the one it has even when it is not set up here; the words saved
- * on leaving the field, once the person changed them.
+ * An agent's routine's agent and its words. The agent is picked among this computer's that run in
+ * the background, with the one it has even when it is not set up here, and saved at once. The words
+ * are written and corrected behind their pen as the description is, so a reload or a refusal keeps
+ * what was typed.
  */
 function Agent({
   routine,
   save,
+  actions,
 }: {
   readonly routine: RoutineRow;
   readonly save: (change: RoutineChange) => void;
+  readonly actions: RoutineCardActions;
 }) {
   const t = useT();
   const id = useId();
+  const { live } = useContext(Session);
   const { instances } = useLive();
   const agents = runners(instances);
   const here = agents.some((i) => i.key === routine.by);
-  const [words, setWords, worded] = useTyped(routine.words ?? "");
-  const saveWords = () => {
-    const next = words.trim();
-    if (worded && next !== "" && next !== routine.words) save({ words: next });
-  };
+  const words = routine.words ?? "";
   return (
     <>
       <label className={styles.label} htmlFor={`${id}-who`}>
@@ -539,19 +546,23 @@ function Agent({
           </option>
         ))}
       </select>
-      <label className={styles.label} htmlFor={`${id}-words`}>
-        {t("routine.words")}
-      </label>
-      <textarea
-        id={`${id}-words`}
-        className={styles.field}
-        data-part="routine-words"
-        rows={3}
-        value={words}
-        onChange={(event) => {
-          setWords(event.target.value);
-        }}
-        onBlur={saveWords}
+      <Penned
+        owner={routine.id}
+        part="words"
+        label={t("routine.words")}
+        pen={t("routine.editWords")}
+        text={words}
+        base={live.store.asOf}
+        max={WORDS_MAX}
+        paragraphs
+        save={(typed, base) => actions.text(routine, "words", typed, base)}
+        view={(text, pen) => (
+          <div className={styles.words} data-part="routine-words">
+            <span className={styles.label}>{t("routine.words")}</span>
+            <span dir="auto">{text}</span>
+            {pen}
+          </div>
+        )}
       />
     </>
   );

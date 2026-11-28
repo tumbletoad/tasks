@@ -43,7 +43,7 @@ export interface RoutineCardActions {
   /** Its brief or description: resolves once saved, rejects with the refusal. */
   readonly text: (
     routine: RoutineRow,
-    part: "summary" | "context",
+    part: "summary" | "context" | "words",
     words: string,
     base: string | undefined,
   ) => Promise<unknown>;
@@ -89,7 +89,12 @@ export function useRoutineActions(): RoutineActions & RoutineCardActions {
             ...(sent === undefined ? {} : { base: sent }),
           }),
         () => ({
-          id: part === "summary" ? "toast.summary" : "toast.context",
+          id:
+            part === "summary"
+              ? "toast.summary"
+              : part === "context"
+                ? "toast.context"
+                : "routine.saidWords",
           values: { ref: routine.ref },
         }),
         { base, undo: true },

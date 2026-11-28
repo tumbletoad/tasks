@@ -3,7 +3,7 @@
 // routine…" in its card does. Due routines offer Skip beside it.
 import { Fragment, type ReactNode } from "react";
 import { useIntl } from "react-intl";
-import type { RoutineRow } from "@ttasks/client/store";
+import { routineWait, type RoutineRow } from "@ttasks/client/store";
 import type { Clock } from "@ttasks/client/today";
 import type { Instance } from "@ttasks/contracts/runs";
 import { classes } from "../app/css.ts";
@@ -36,6 +36,8 @@ export const LoopIcon = () => (
 export interface RoutineActions {
   readonly done: (routine: RoutineRow) => void;
   readonly skip: (routine: RoutineRow) => void;
+  /** An agent's routine runs again for its open time. None: the line offers no Run again. */
+  readonly run?: (routine: RoutineRow) => void;
 }
 
 export function RoutineItem({
@@ -60,6 +62,8 @@ export function RoutineItem({
   const when = whenOf(routine, clock);
   const last = lastOf(routine, clock);
   const run = routine.paused ? undefined : runOf(routine, clock);
+  const wait = routine.paused ? undefined : routineWait(routine);
+  const again = actions.run !== undefined && (wait === "unfinished" || wait === "retry");
   const finished = routine.lifecycle !== "active";
   const due = !finished && !routine.paused && routine.due_date <= clock.today;
   return (
@@ -128,6 +132,19 @@ export function RoutineItem({
           )}
         </div>
       </div>
+      {again ? (
+        <button
+          type="button"
+          className={styles.skip}
+          data-part="routine-run-again"
+          aria-label={t("routine.runAgainThis", { title: routine.title })}
+          onClick={() => {
+            actions.run?.(routine);
+          }}
+        >
+          {t("routine.runAgain")}
+        </button>
+      ) : null}
       {due ? (
         <button
           type="button"
