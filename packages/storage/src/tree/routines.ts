@@ -6,7 +6,8 @@
 // stacks. A person's routine moves to the schedule's first time after both its open time and now;
 // an agent's to the slot after its open time, which the service's claim then runs once however
 // many passed. Who does it, its words and switching an agent's routine on are the person's alone.
-// The space's Refresh is an agent's routine marked at its making, at most one live and active.
+// The space's Refresh is an agent's routine marked at its making, at most one live and active, and
+// made paused: it runs when the person presses it.
 import { dateOf, dayNumber, isTimeZone, localDate } from "@ttasks/contracts/day";
 import { ROUTINE_RETRIED, ROUTINE_RETRY_MS, RUN_REQUEST_MAX_BYTES } from "@ttasks/contracts/runs";
 import {
@@ -357,7 +358,8 @@ function make(tx: Tx, input: Input) {
       instance,
       instruction,
       role,
-      paused: 0,
+      // Refresh runs when the person presses it, until they resume it on its schedule.
+      paused: role === null ? 0 : 1,
       enabled_by: instance === null ? null : tx.request.actor.principal_id,
     },
     id,

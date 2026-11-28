@@ -1,8 +1,9 @@
 // Refresh in the top bar: the space's own agent's routine that brings the person's tasks up to date
 // from what came in. Its first press makes it, with the app's words, the first agent of this
-// computer that runs in the background and weekdays at 07:00, and opens its card on Routines,
-// where the person reads and corrects all three. After that a press runs it now, or opens its card
-// while it works, asks something or its agent is not on this computer. Only a tree space has it.
+// computer that runs in the background and weekdays at 07:00, paused, so it runs only when pressed
+// until the person resumes it, and opens its card on Routines, where the person reads and corrects
+// all of it. After that a press runs it now, or opens its card while it works, asks something or
+// its agent is not on this computer. Only a tree space has it.
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { Button } from "react-aria-components";

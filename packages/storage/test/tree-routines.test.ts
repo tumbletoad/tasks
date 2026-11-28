@@ -544,7 +544,20 @@ describe("[S2.tree.routines] routines on the tree writer, by a person and by the
     const yours = { title: "Refresh", rule: "FREQ=DAILY", tz: ZONE, role: "refresh" };
     expect(send("routine.set", yours).error?.field).toBe("role");
     const first = (ok(send("routine.set", refresh)) as { routine: { id: string } }).routine.id;
-    expect(routine(first)["role"]).toBe("refresh");
+    expect(routine(first)).toMatchObject({ role: "refresh", paused: 1 });
+    // Paused, it runs when the person presses it: a run of their own is an extra one, also once
+    // its open time has passed, and nothing claims that time.
+    now = t(9, "08:00");
+    const pressed = ok(
+      send(
+        "run.create",
+        { ...RUN, task: first, instance: "codex-work", request: "Bring my tasks up to date." },
+        { base: null },
+      ),
+    ) as { run: { id: string } };
+    expect(JSON.parse(String(runs(first)[0]?.["spec"]))).not.toHaveProperty("due_at");
+    move(pressed.run.id, "queued", "cancelled");
+    expect(claimNow(first).result).toMatchObject({ claimed: false, why: "paused" });
     expect(send("routine.set", refresh).error).toMatchObject({
       code: "INVALID_TRANSITION",
       field: "role",

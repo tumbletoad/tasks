@@ -188,7 +188,10 @@ export function useMakeRoutine(): (
           }),
         (result): Msg | undefined =>
           "routine" in result
-            ? { id: "routine.saidMade", values: { title: result.routine.title } }
+            ? {
+                id: agent?.role === "refresh" ? "refresh.saidMade" : "routine.saidMade",
+                values: { title: result.routine.title },
+              }
             : undefined,
         base === undefined ? {} : { base },
       )

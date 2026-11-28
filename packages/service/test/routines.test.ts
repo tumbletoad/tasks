@@ -688,11 +688,11 @@ describe("[S2.tree.routines.agent-rights] an agent's routine: who marks its time
     expect((await refused("routine.manage", refresh, AGENT)).code).toBe("forbidden");
     const made = (await call("routine.manage", refresh)) as { routine: { ref: string } };
     const row = (await feed.caughtUp()).find((r) => r.ref === made.routine.ref);
-    expect(row).toMatchObject({ role: "refresh", by: "claude", title: "Refresh" });
+    expect(row).toMatchObject({ role: "refresh", by: "claude", title: "Refresh", paused: true });
     expect((await refused("routine.manage", refresh)).code).toBe("conflict");
     const change = { action: "change", routine: made.routine.ref, role: "refresh", base: seen };
     expect((await refused("routine.manage", change)).code).toBe("invalid_input");
-    // Pressed before its time, its run is an extra one: its row says it works until it ends.
+    // Paused, a press is an extra run: its row says it works until it ends.
     const id = String(row?.id);
     const owner = String(
       (await reader.get("SELECT enabled_by FROM routines WHERE id = $id", { id }))?.["enabled_by"],

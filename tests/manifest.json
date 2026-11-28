@@ -7423,7 +7423,7 @@
     },
     {
       "id": "A5.routines.e2e.refresh",
-      "title": "Refresh in the top bar against the real service on a tree space: none on a space on today's storage; its first press makes the space's Refresh with the app's words, this computer's first agent that runs in the background and every weekday at 07:00, and opens its card on Routines; its time that ended without its done marked on the button; a press runs it now; its card at 1,440 and 390 px in both themes, nothing sideways, no violation",
+      "title": "Refresh in the top bar against the real service on a tree space: none on a space on today's storage; its first press makes the space's Refresh, paused, with the app's words, this computer's first agent that runs in the background and every weekday at 07:00, and opens its card on Routines, which says it runs when pressed; a press runs it now; resumed, its time that ended without its done marked on the button; its card paused and resumed at 1,440 and 390 px in both themes, nothing sideways, no violation",
       "source": "Routines design, pull request 235",
       "owner": "M6",
       "kind": "ci",

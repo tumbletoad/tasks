@@ -447,7 +447,7 @@ test.describe("[A5.routines.e2e.agent] a routine an agent does, made on the page
 });
 
 test.describe("[A5.routines.e2e.refresh] Refresh in the top bar: made by its first press, run by the next", () => {
-  test("made with the app's words and this computer's agent, its card opened; its time that ended without its done marked on the button; a press runs it; none on today's storage; the screens", async ({
+  test("made paused with the app's words and this computer's agent, its card opened and saying so; a press runs it; resumed, its time that ended without its done marked on the button; none on today's storage; the screens", async ({
     page,
     browser,
     agentRoutines: world,
@@ -455,6 +455,30 @@ test.describe("[A5.routines.e2e.refresh] Refresh in the top bar: made by its fir
     test.setTimeout(240_000);
     const tree = treeOf(world);
     const refresh = (on: Page) => on.locator('[data-part="top-refresh"]');
+    /** Its card on Routines, `days` on, at 1,440 and 390 px in both themes. */
+    const screens = (what: string, days: number) =>
+      eachTheme(world, async (theme) => {
+        for (const width of [1440, 390]) {
+          const context = await browser.newContext({
+            bypassCSP: true,
+            viewport: { width, height: width === 1440 ? 1000 : 844 },
+            reducedMotion: "reduce",
+          });
+          try {
+            const shot = await context.newPage();
+            await openRoutines(shot, world, days);
+            await expect(refresh(shot)).toBeVisible();
+            await card(shot, "Refresh");
+            await picture(shot, `refresh-${what}-${theme}-${String(width)}.png`, {
+              fullPage: true,
+            });
+            expect(await sideways(shot)).toBe(0);
+            expect(await axeFound(shot, ["main", "header"])).toEqual([]);
+          } finally {
+            await context.close();
+          }
+        }
+      });
     // A day on, where the file's other agent test leaves the writer's clock, which only goes on.
     world.clock(DAY_MS);
     // A space on today's storage has no Refresh.
@@ -476,35 +500,28 @@ test.describe("[A5.routines.e2e.refresh] Refresh in the top bar: made by its fir
     await expect(item(page, "Refresh")).toContainText(
       `Every weekday at 07:00 · ${CODEX_INSTANCE.label}`,
     );
+    // Made paused: it runs when the person presses it, and its card says how to put it on.
+    await expect(main(page).locator('[data-part="routines-paused"]')).toContainText("Refresh");
+    await expect(opened.locator('[data-part="routine-on-request"]')).toHaveText(
+      "Runs when you press Refresh. Resume to run it every weekday at 07:00.",
+    );
     await expect(refresh(page)).toHaveAttribute("data-state", "ready");
+    await refresh(page).click();
+    await expect(toast(page)).toContainText("Refresh runs now");
+    await screens("on-request", 1);
 
-    // Three days on, a weekday's 07:00 has passed: the service ran it, and the fake agent ended
-    // without its done, so the button marks that it waits for the person. A press runs it again.
+    // Resumed, it runs at its time. Three days on, a weekday's 07:00 has passed: the service ran
+    // it, and the fake agent ended without its done, so the button marks that it waits for the
+    // person. A press runs it again.
+    await opened.locator('[data-part="routine-pause"]').click();
+    await expect(main(page).locator('[data-part="routines-paused"]')).toHaveCount(0, {
+      timeout: SLOW_MS,
+    });
     await moveTo(page, world, 4);
     await expect(refresh(page)).toHaveAttribute("data-state", "unfinished", { timeout: SLOW_MS });
     await refresh(page).click();
     await expect(toast(page)).toContainText("Refresh runs now");
 
-    await eachTheme(world, async (theme) => {
-      for (const width of [1440, 390]) {
-        const context = await browser.newContext({
-          bypassCSP: true,
-          viewport: { width, height: width === 1440 ? 1000 : 844 },
-          reducedMotion: "reduce",
-        });
-        try {
-          const shot = await context.newPage();
-          const name = (what: string) => `refresh-${what}-${theme}-${String(width)}.png`;
-          await openRoutines(shot, world, 4);
-          await expect(refresh(shot)).toBeVisible();
-          await card(shot, "Refresh");
-          await picture(shot, name("card"), { fullPage: true });
-          expect(await sideways(shot)).toBe(0);
-          expect(await axeFound(shot, ["main", "header"])).toEqual([]);
-        } finally {
-          await context.close();
-        }
-      }
-    });
+    await screens("card", 4);
   });
 });
