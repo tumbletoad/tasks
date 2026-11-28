@@ -65,6 +65,11 @@ export interface BriefInput {
   readonly composer?: string | undefined;
   /** The pointer brief's folder line. Required for `pointer`, ignored otherwise. */
   readonly folder?: BriefFolder;
+  /**
+   * The task's readable file on this machine, where the space keeps one: the pointer brief names
+   * it, for an app that reads files and has no tools.
+   */
+  readonly file?: string | undefined;
   /** The route's budget in characters. */
   readonly budget: number;
   readonly names: BriefNames;
@@ -148,10 +153,12 @@ export function folderLine(folder: BriefFolder): string {
   }
 }
 
-/** The pointer brief's two lines. */
-function pointerLines(folder: BriefFolder, names: BriefNames): string[] {
+/** The pointer brief's lines: its folder, its file when it has one, and the way to the pack. */
+function pointerLines(input: BriefInput, folder: BriefFolder): string[] {
+  const { names, file } = input;
   return [
     folderLine(folder),
+    ...(file === undefined ? [] : [`File: ${sanitisePath(file)}`]),
     `If you have no ${names.server} tools, ask me to paste the context pack ` +
       `(Shift+Copy in ${PRODUCT_NAME}).`,
   ];
@@ -162,7 +169,7 @@ function compose(input: BriefInput, reference: string, last: string | undefined)
   const lines = head(input, reference);
   if (input.kind === "pointer") {
     if (input.folder === undefined) throw new Error("A pointer brief needs its folder");
-    lines.push(...pointerLines(input.folder, input.names));
+    lines.push(...pointerLines(input, input.folder));
     if (last !== undefined) lines.push(last);
     return lines.join("\n");
   }
@@ -272,7 +279,7 @@ function done(
  * nothing but Copy's composer text spans lines. A brief that does not hold is never returned.
  */
 function checkShape(input: BriefInput, text: string, composer: BriefComposer): void {
-  const fixed = input.kind === "pointer" ? 6 : 4;
+  const fixed = input.kind !== "pointer" ? 4 : input.file === undefined ? 6 : 7;
   const lines = text.split("\n");
   const first = firstLine(input, input.reference);
   const ok =

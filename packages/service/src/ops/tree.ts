@@ -31,7 +31,10 @@ const ON_TREE: Readonly<Record<string, readonly string[]>> = {
   "task.finish": [],
   "task.reopen": [],
   "task.delete": [],
-  "task.get": ["launch", "notes"],
+  "task.get": [],
+  "launch.open": [],
+  "activity.list": [],
+  "task.trash": [],
   "entry.add": [],
   "entry.edit": [],
   "note.remove": [],
@@ -75,6 +78,7 @@ const IS: ReadonlySet<string> = new Set([
   "completed",
   "archived",
   "unwrapped",
+  "bound",
 ]);
 
 const HAS: ReadonlySet<string> = new Set(["folder"]);
@@ -104,12 +108,8 @@ function searchGap(input: Record<string, unknown>): string | undefined {
 export function checkOnTree(entry: AnyEntry, input: Record<string, unknown>): void {
   const later = ON_TREE[entry.name];
   if (later === undefined) throw notOnTreeYet(entry.name);
-  const listed = (key: string, value: string) =>
-    Array.isArray(input[key]) && (input[key] as unknown[]).includes(value) ? value : undefined;
   const field =
     later.find((key) => input[key] !== undefined) ??
-    // A task's history is read from today's commits; the tree's comes with the reads.
-    (entry.name === "task.get" ? listed("sections", "history") : undefined) ??
     (entry.name === "task.search" ? searchGap(input) : undefined);
   if (field !== undefined) throw notOnTreeYet(`${entry.name} with ${field}`);
 }
@@ -180,14 +180,19 @@ const PAGES =
   "p.version, p.fv, p.fp FROM main.pages p JOIN main.nodes o ON o.id = p.owner_id " +
   "LEFT JOIN main.nodes a ON a.id = o.parent_id)";
 
+/** The commit that last wrote field `$f` of node `n`, 0 for one never written. */
+const WRITTEN = (f: string) => `coalesce(json_extract(n.fv, '$.${f}'), 0)`;
+
 /**
  * A node's texts, once they were written: the space's brief is here, an area's and a project's in
- * their own rows.
+ * their own rows. Their version is that of the texts alone, as today's row of them has it.
  */
 const NODE_TEXTS =
   `node_texts AS (SELECT n.id AS owner_id, ${KIND_OF("n", "a")} AS owner_kind, ` +
   "CASE n.kind WHEN 'space' THEN n.brief ELSE '' END AS brief, n.description, n.for_agents, " +
-  "n.created_seq, n.version, n.fv, n.fp FROM main.nodes n LEFT JOIN main.nodes a " +
+  `n.created_seq, max(${WRITTEN("description")}, ${WRITTEN("for_agents")}, ` +
+  `CASE n.kind WHEN 'space' THEN ${WRITTEN("brief")} ELSE 0 END) AS version, n.fv, n.fp ` +
+  "FROM main.nodes n LEFT JOIN main.nodes a " +
   "ON a.id = n.parent_id WHERE (n.kind = 'space' AND json_type(n.fv, '$.brief') IS NOT NULL) " +
   "OR (n.kind IN ('space', 'project') AND (json_type(n.fv, '$.description') IS NOT NULL " +
   "OR json_type(n.fv, '$.for_agents') IS NOT NULL)))";
@@ -218,7 +223,8 @@ const AS_GROUPING = (side: "before" | "after") =>
  * The tree's changes under today's names: a task's node row and its task row are today's `tasks`,
  * a project's node row an area's or a project's, a node's texts its `node_texts`, a note by its
  * kind, a link a task's source. A place is today's `grouping`, an archive its lifecycle, a task's
- * brief and description its summary and context. A task's create is one row, as today's.
+ * brief and description its summary and context. A task's create is one row, as today's, and a
+ * task's and a project's say the area and project they were made in.
  */
 const CHANGES =
   "changes AS (SELECT c.seq, c.n, c.op, CASE " +
@@ -243,7 +249,7 @@ const CHANGES =
   "CASE WHEN c.entity = 'nodes' AND c.field = 'place' THEN " +
   `${AS_GROUPING("after")} WHEN c.entity = 'nodes' AND c.field = 'archived' THEN ` +
   "CASE WHEN json_extract(c.after, '$') IS NULL THEN '\"active\"' ELSE '\"archived\"' END " +
-  "WHEN c.entity = 'nodes' AND c.action = 'create' AND nk.kind = 'task' THEN " +
+  "WHEN c.entity = 'nodes' AND c.action = 'create' AND nk.kind IN ('task', 'project') THEN " +
   `json_patch(c.after, ${AS_GROUPING("after")}) ELSE c.after END AS after, ` +
   "c.before_ver, c.before_prov, c.after_prov FROM main.changes c " +
   "LEFT JOIN main.nodes nk ON c.entity = 'nodes' AND nk.id = c.entity_id " +
@@ -313,6 +319,9 @@ const COMMITS =
   "CASE WHEN c.kind IN ('undo', 'redo') THEN c.kind ELSE 'ops' END AS kind, c.ops, c.affected, " +
   "c.reason, c.undo_status, c.undone_by, c.undo_of, c.redo_of FROM main.commits c)";
 
+/** A run as today's row has it: the tree names a folder where today's names a place. */
+const RUNS = "runs AS (SELECT r.*, NULL AS place_id FROM main.runs r)";
+
 /** A tree space keeps no aliases: none is found. */
 const ALIASES =
   "aliases AS (SELECT NULL AS namespace, NULL AS alias, NULL AS entity_kind, NULL AS entity_id " +
@@ -333,6 +342,7 @@ const VIEWS = [
   SOURCES,
   TASK_SOURCES,
   FOLDERS,
+  RUNS,
   ALIASES,
 ].join(", ");
 

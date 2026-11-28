@@ -36,7 +36,7 @@ import { startService, type RunningService, type StartOptions } from "../../src/
 import { renderError } from "../../src/mcp/index.ts";
 import { opCall } from "../../src/ops/index.ts";
 import type { Principal } from "../../src/ops/index.ts";
-import { removeRuntimeDir, serviceEnv, tempRoot } from "../harness.ts";
+import { registerSpaces, removeRuntimeDir, serviceEnv, tempRoot } from "../harness.ts";
 import { bridge, launchContext } from "../agents.ts";
 import { agentHomeOf, classSession, grantHome, revokeHome } from "../ops-helpers.ts";
 
@@ -154,6 +154,8 @@ export interface LaunchAsks {
   readonly home?: WorldHome;
   /** The click presets a session ID, as it does for Claude Code in a terminal. */
   readonly preset?: boolean;
+  /** The space the task is in, when it is not the world's own: one the service serves. */
+  readonly space?: string;
 }
 
 /** Who writes in between two sends of an example (`ContractWorld.aside`). */
@@ -192,6 +194,8 @@ export async function contractWorld(
     readonly http?: HttpStart;
     /** Launching's clock and more, over the world's terminal and probe. */
     readonly launch?: StartOptions["launch"];
+    /** The machine's instances, as machine.toml's `[[instance]]` tables (instanceToml). */
+    readonly instances?: string;
   } = {},
 ): Promise<ContractWorld & { readonly root: string }> {
   const temp = tempRoot(label);
@@ -200,6 +204,7 @@ export async function contractWorld(
   const portal = join(work, "lumen", "portal");
   mkdirSync(portal, { recursive: true, mode: 0o700 });
   const tickets = new Map<string, string>();
+  if (options.instances !== undefined) registerSpaces(home, [], options.instances);
   const service = await startService({
     env: serviceEnv(home),
     identity: () => ({ root: false, elevated: false, package: null }),
@@ -255,11 +260,12 @@ export async function contractWorld(
     })());
   let launches = 0;
   const launch = async (task: string, launchOptions: LaunchAsks = {}): Promise<WorldLaunch> => {
-    // In the world's space by its ID: a test may serve more spaces beside it.
+    // In the world's space by its ID, or the one asked for: a test may serve more spaces beside it.
+    const at = launchOptions.space ?? space;
     const read = (await opCall(
       service.ops,
       { class: "cli-interactive", env: {} },
-      { op: "task.get", input: { task, sections: ["history"] }, space },
+      { op: "task.get", input: { task, sections: ["history"] }, space: at },
     )) as { task: { id: string } };
     // Taken once: launches opened at the same time each keep their own number across the awaits.
     const number = (launches += 1);
@@ -271,20 +277,20 @@ export async function contractWorld(
     let row: string | undefined;
     if (kind !== "no-app" && kind !== "no-row") {
       const setup = await person();
-      const where = kind === "other-space" ? await other() : space;
+      const where = kind === "other-space" ? await other() : at;
       row = await grantHome(home, path, { instance, space: where }, setup);
       if (kind === "revoked" && (await revokeHome(home, path, [row], setup)) !== 1) {
         throw new Error("the row was not revoked");
       }
     }
     const request = `contract-launch-${String(number).padStart(6, "0")}`;
-    const preset = launchOptions.preset === true ? presetSession(space, request) : undefined;
+    const preset = launchOptions.preset === true ? presetSession(at, request) : undefined;
     const given = {
       ...(kind === "no-app" ? { home: agent.home } : agent),
       ...(preset === undefined ? {} : { preset }),
     };
     const intent = await service.launches.open(
-      space,
+      at,
       {
         task: read.task.id,
         instance,
@@ -304,7 +310,7 @@ export async function contractWorld(
       row,
       preset,
     };
-    await service.launches.dispatch(space, intent.id);
+    await service.launches.dispatch(at, intent.id);
     const ticket = tickets.get(intent.id);
     if (ticket === undefined) throw new Error("the launch was not dispatched to its terminal");
     if (launchOptions.claimed === false) {

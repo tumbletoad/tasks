@@ -91,7 +91,7 @@ import {
   type Principal,
 } from "./caller.ts";
 import { createHash } from "node:crypto";
-import { isAbsolute } from "node:path";
+import { isAbsolute, join } from "node:path";
 import {
   ExecutionRefused,
   isLaunchRef,
@@ -222,7 +222,7 @@ import { readActivity } from "./activity.ts";
 import { digestFolderOf } from "./digest-folder.ts";
 import { checkOnToday, checkOnTree, checkPlan, isTree } from "./tree.ts";
 import { noRoutine, readRoutine, readTaskId, routineGet, routineView } from "./routines.ts";
-import { readTreeTask, treeTrail } from "./tree-read.ts";
+import { readTreeTask, treeTaskFile, treeTrail } from "./tree-read.ts";
 import {
   holderName,
   nodeView,
@@ -264,6 +264,8 @@ export interface ServedSpace {
   readonly reader: WorkerConnection | undefined;
   /** The space's folder on this machine. */
   readonly folder?: string;
+  /** The folder of its readable files, while the service keeps them in the tree's layout. */
+  readonly files?: string;
   /** A restored copy not claimed: when it was restored, and from which backup file. */
   readonly restored?: { readonly at: string; readonly backup?: string };
   /**
@@ -1559,6 +1561,26 @@ async function hereFor(
  */
 const digestFolder = (call: Call, folder: TaskFolder): Promise<DigestFolder | undefined> =>
   digestFolderOf(call.host, folder);
+
+/** The read of one task with what hangs from it, for the call's space: a tree space's is its own. */
+const taskReadOf = (call: Call): typeof readTreeTask =>
+  isTree(call.space) ? readTreeTask : readTask;
+
+/**
+ * A task's file among its space's readable files on this machine, where the service keeps them in
+ * the tree's layout; none elsewhere, and none for a task in the Trash.
+ */
+async function taskFile(call: Call, id: string): Promise<string | undefined> {
+  const { files } = call.space;
+  if (files === undefined) return undefined;
+  let file: string | undefined;
+  try {
+    file = await treeTaskFile(readerOf(call.space), id);
+  } catch (error) {
+    throw storageFailure(error);
+  }
+  return file === undefined ? undefined : join(files, ...file.split("/"));
+}
 
 function due(value: unknown, today: string, path: string): { date: string } | undefined {
   if (typeof value !== "string") return undefined;
@@ -3530,7 +3552,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       ? (input["notes"] as string[]).map((ref) => Number(ref.slice(1)))
       : undefined;
     // A task in the Trash reads as it is, marked so: an agent that gets not_found would add it again.
-    const read = await (isTree(call.space) ? readTreeTask : readTask)(reader, task, {
+    const read = await taskReadOf(call)(reader, task, {
       machine,
       ...ranges,
       ...(named === undefined ? {} : { named }),
@@ -3570,7 +3592,11 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
         ? listed
         : { ...listed, pages: [], count: 0 };
     if (sections.length === 0) {
-      const digest = digestOf(read, call.today, await digestFolder(call, read.folder));
+      const file = await taskFile(call, String(read.row["id"]));
+      const digest: Record<string, unknown> = {
+        ...digestOf(read, call.today, await digestFolder(call, read.folder)),
+        ...(file === undefined ? {} : { file }),
+      };
       const more = digest["more"] as Record<string, unknown>;
       answer = {
         view: "digest",
@@ -4134,7 +4160,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       }
       try {
         pack = packOf(
-          await readTask(readerOf(call.space), read.id, {
+          await taskReadOf(call)(readerOf(call.space), read.id, {
             machine: host.machine.id,
             instructions: { upto: null, limit: PACK_NOTES },
             notes: { upto: null, limit: 0 },
@@ -4146,12 +4172,14 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
         throw storageFailure(error);
       }
     }
+    const file = await taskFile(call, read.id);
     let opened: OpenTaskResult;
     try {
       opened = await launches.openTask({
         space,
         writer,
         task: read,
+        ...(file === undefined ? {} : { file }),
         instance,
         composer: text,
         ...(requestNote === undefined ? {} : { requestNote }),

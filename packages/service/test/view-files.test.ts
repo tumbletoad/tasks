@@ -39,39 +39,47 @@ afterEach(async () => {
   for (const cleanup of cleanups.splice(0)) cleanup();
 });
 
+/** A service of a temporary home that serves one tree space, open as this machine's. */
+async function treeService(
+  label: string,
+): Promise<{ service: RunningService; home: string; folder: string }> {
+  const { root, cleanup } = tempRoot(label);
+  cleanups.push(cleanup);
+  const machine = newId("m");
+  const home = join(root, "h");
+  mkdirSync(stateOf(home), { recursive: true, mode: 0o700 });
+  writeFileSync(
+    join(stateOf(home), "machine.json"),
+    JSON.stringify({
+      machine_id: machine,
+      name: "fixture-machine",
+      created_at: "2026-11-13T08:00:00.000Z",
+    }),
+    { mode: 0o600 },
+  );
+  mkdirSync(join(root, "spaces"));
+  const folder = join(root, "spaces", "tree");
+  createSpace(await checkedDriver(), folder, {
+    name: "Mira",
+    refPrefix: "M",
+    machineId: machine,
+    ownerLabel: "user",
+    tree: true,
+  });
+  registerSpaces(home, [folder]);
+  const service = await startService({
+    env: serviceEnv(home),
+    identity: () => ({ root: false, elevated: false, package: null }),
+    say: () => undefined,
+  });
+  running.push(service);
+  await service.spacesSettled;
+  return { service, home, folder };
+}
+
 describe("[S3.files.service] the service keeps a tree space's readable files, in the tree's layout", () => {
   test("an open tree space gets the tree's files and their record; a new task shows; a rebuild puts back an edit in files, and one that cannot run says so", async () => {
-    const { root, cleanup } = tempRoot("view-files");
-    cleanups.push(cleanup);
-    const machine = newId("m");
-    const home = join(root, "h");
-    mkdirSync(stateOf(home), { recursive: true, mode: 0o700 });
-    writeFileSync(
-      join(stateOf(home), "machine.json"),
-      JSON.stringify({
-        machine_id: machine,
-        name: "fixture-machine",
-        created_at: "2026-11-13T08:00:00.000Z",
-      }),
-      { mode: 0o600 },
-    );
-    mkdirSync(join(root, "spaces"));
-    const folder = join(root, "spaces", "tree");
-    createSpace(await checkedDriver(), folder, {
-      name: "Mira",
-      refPrefix: "M",
-      machineId: machine,
-      ownerLabel: "user",
-      tree: true,
-    });
-    registerSpaces(home, [folder]);
-    const service = await startService({
-      env: serviceEnv(home),
-      identity: () => ({ root: false, elevated: false, package: null }),
-      say: () => undefined,
-    });
-    running.push(service);
-    await service.spacesSettled;
+    const { service, home, folder } = await treeService("view-files");
 
     const view = join(folder, "view");
     await waitFor(
@@ -145,6 +153,60 @@ describe("[S3.files.service] the service keeps a tree space's readable files, in
       expect(errorOf(error).message).toContain("could not be checked");
     } finally {
       again.close();
+    }
+  }, 120_000);
+});
+
+describe("[S3.files.named] get_task and Copy's brief name a task's file among the readable files", () => {
+  test("the file a task's digest names is the one the service writes, also once the task is finished; Copy's brief names it; a task in the Trash has none", async () => {
+    const { service, home, folder } = await treeService("view-named");
+    const user = await classSession(home, service.endpoint.path, "cli-interactive");
+    let n = 0;
+    const call = async (op: string, input: Record<string, unknown>) =>
+      (await user.call(
+        "op/call",
+        {
+          op,
+          input:
+            op === "task.get"
+              ? input
+              : { ...input, request_id: `view-named-${String((n += 1)).padStart(6, "0")}` },
+        },
+        { timeoutMs: 30_000 },
+      )) as Record<string, unknown>;
+    const digest = async (task: string) =>
+      (await call("task.get", { task })) as { as_of: string; task: { file?: string } };
+    try {
+      const added = (await call("task.add", {
+        tasks: [{ title: "Fix the gate", area: "Garden", project: "Fence" }],
+      })) as { tasks: { ref: string }[] };
+      const ref = added.tasks[0]?.ref ?? "";
+
+      // In its project's folder, under the files' own folder, and written there.
+      const open = (await digest(ref)).task.file ?? "";
+      expect(open).toBe(join(folder, "view", "garden", "fence", `${ref}-fix-the-gate.md`));
+      await waitFor(() => (existsSync(open) ? true : undefined), 30_000, "the task's file");
+      expect(readFileSync(open, "utf8")).toContain("# Fix the gate");
+
+      const copied = (await call("launch.open", { task: ref })) as { copy: string };
+      expect(copied.copy.split("\n")).toContain(`File: ${open}`);
+
+      // Finished, it is named where the files move it.
+      const read = await digest(ref);
+      await call("task.finish", { task: ref, outcome: "It swings", base: read.as_of });
+      const done = (await digest(ref)).task.file ?? "";
+      expect(done).toBe(join(folder, "view", "garden", "fence", "_done", `${ref}-fix-the-gate.md`));
+      await waitFor(
+        () => (existsSync(done) ? true : undefined),
+        30_000,
+        "the finished task's file",
+      );
+
+      const last = await digest(ref);
+      await call("task.delete", { tasks: [ref], base: last.as_of });
+      expect((await digest(ref)).task.file).toBeUndefined();
+    } finally {
+      user.close();
     }
   }, 120_000);
 });

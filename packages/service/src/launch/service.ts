@@ -1609,6 +1609,7 @@ ${instance}`;
         reference,
         composer: request.composer,
         ...(folder === undefined ? {} : { folder }),
+        ...(choice.route === "clipboard" ? { file: request.file } : {}),
         budget: choice.budget,
         names,
       });

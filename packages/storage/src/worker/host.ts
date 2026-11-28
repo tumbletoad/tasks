@@ -620,13 +620,13 @@ export function serve(
         actor: ({ handle, actorKind, label }) => writer(handle).actor(actorKind, label),
         submit: ({ handle, request }) => writer(handle).submit(request),
         receipt: ({ handle, lookup }) => writer(handle).receipt(lookup) ?? null,
-        launch: ({ handle, launch }) => today(handle).launch(launch) ?? null,
-        openLaunches: ({ handle, machine }) => today(handle).openLaunches(machine),
+        launch: ({ handle, launch }) => writer(handle).launch(launch) ?? null,
+        openLaunches: ({ handle, machine }) => writer(handle).openLaunches(machine),
         projected: ({ handle, batch }) => today(handle).projected(batch),
         queueProjection: ({ handle, keys }) => today(handle).queueProjection(keys),
         repairSearchIndex: ({ handle }) => today(handle).repairSearchIndex(checked, steps),
-        run: ({ handle, run }) => today(handle).run(run) ?? null,
-        openRuns: ({ handle, machine }) => today(handle).openRuns(machine),
+        run: ({ handle, run }) => writer(handle).run(run) ?? null,
+        openRuns: ({ handle, machine }) => writer(handle).openRuns(machine),
         exec: ({ handle, sql }) => {
           connection(handle).exec(sql);
           return null;
