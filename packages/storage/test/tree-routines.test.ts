@@ -479,15 +479,28 @@ describe("[S2.tree.routines] routines on the tree writer, by a person and by the
     expect(open(id)).toEqual({ due_date: "2026-12-12", due_at: null });
   });
 
-  test("the Trash pauses a routine, and Restore or Undo brings it back paused", () => {
+  test("the Trash pauses a routine; its Undo brings it back as it was, and a Restore later paused", () => {
     const id = chore();
+    // Saturday's time is due today when it goes to the Trash by a slip.
+    now = t(5, "12:00");
+    const deleted = () =>
+      fx.conn.prepare("SELECT deleted_at FROM nodes WHERE id = $id").get({ id })?.["deleted_at"];
     ok(send("nodes.trash", { task: id }));
     expect(routine(id)["paused"]).toBe(1);
     expect(send("routine.resume", { routine: id }).error?.code).toBe("DELETED");
     ok(send("undo", {}));
+    expect(deleted()).toBeNull();
+    expect(routine(id)["paused"]).toBe(0);
+    expect(open(id)).toEqual({ due_date: "2026-12-05", due_at: null });
+    // Redo puts it in the Trash again, paused; a Restore from there leaves it paused.
+    ok(send("redo", {}));
     expect(routine(id)["paused"]).toBe(1);
-    ok(send("nodes.trash", { task: id }));
     ok(send("nodes.restore", { task: id }));
+    expect(routine(id)["paused"]).toBe(1);
+    // A routine paused before the Trash is paused after its Undo.
+    ok(send("nodes.trash", { task: id }));
+    ok(send("undo", {}));
+    expect(deleted()).toBeNull();
     expect(routine(id)["paused"]).toBe(1);
     ok(send("routine.resume", { routine: id }));
   });
