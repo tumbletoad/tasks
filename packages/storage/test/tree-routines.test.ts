@@ -585,4 +585,46 @@ describe("[S2.tree.routines] routines on the tree writer, by a person and by the
       runs(id).map((r) => (JSON.parse(String(r["spec"])) as { due_at: number }).due_at),
     ).toEqual([t(14, "07:00"), t(15, "07:00")]);
   });
+
+  test("a run the person starts is for the open time once it has come, else an extra run whose done leaves the open time", () => {
+    const id = daily();
+    const start = () =>
+      (
+        ok(
+          send(
+            "run.create",
+            { ...RUN, task: id, instance: "codex-work", request: "Read the new mail into tasks." },
+            { base: null },
+          ),
+        ) as { run: { id: string } }
+      ).run.id;
+    now = t(7, "06:30");
+    const early = start();
+    running(early);
+    ok(agentDone(id, early));
+    expect(entries(id)).toEqual([expect.objectContaining({ due_at: null, state: "done" })]);
+    expect(open(id)).toEqual({ due_date: "2026-12-07", due_at: t(7, "07:00") });
+    now = t(7, "07:30");
+    const late = start();
+    expect(JSON.parse(String(runs(id).at(-1)?.["spec"]))).toMatchObject({ due_at: t(7, "07:00") });
+    running(late);
+    ok(agentDone(id, late));
+    expect(open(id)).toEqual({ due_date: "2026-12-08", due_at: t(8, "07:00") });
+  });
+
+  test("a run that could not reach its provider is tried again a quarter of an hour on, for the same time", () => {
+    const id = daily();
+    now = t(7, "07:00") + 30_000;
+    const first = claimed(id);
+    running(first);
+    move(first, "running", "failed", { reason: "unreachable" });
+    now = t(7, "07:10");
+    idle(id, "waiting");
+    now = t(7, "07:16") + 30_000;
+    claimed(id);
+    expect(
+      runs(id).map((r) => (JSON.parse(String(r["spec"])) as { due_at: number }).due_at),
+    ).toEqual([t(7, "07:00"), t(7, "07:00")]);
+    expect(entries(id)).toEqual([]);
+  });
 });

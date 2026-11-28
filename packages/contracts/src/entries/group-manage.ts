@@ -42,10 +42,11 @@ const POSITION = "[0-9A-Za-z]{2,120}";
 const B32 = "[0-9a-hjkmnp-tv-z]{26}";
 /**
  * Where the next page starts: the space's ID, then after the last group's place in the list's
- * order, the position and ID of its area (`~`: none), then of the project.
+ * order, the position and ID of its area (`~`: none), then of the project. A tree space's: the
+ * space's ID, then the page's last project.
  */
 export const GROUP_CURSOR = new RegExp(
-  `^sp_${B32}\\.(?:${POSITION}\\.a_${B32}(?:\\.${POSITION}\\.p_${B32})?|~\\.${POSITION}\\.p_${B32})$`,
+  `^sp_${B32}\\.(?:${POSITION}\\.a_${B32}(?:\\.${POSITION}\\.p_${B32})?|~\\.${POSITION}\\.p_${B32}|p_${B32})$`,
   "u",
 );
 /** A cursor's longest form. */
@@ -54,9 +55,11 @@ const CURSOR_LENGTH = 330;
 export const GroupManageInput = z.strictObject({
   action: z.enum(GROUP_ACTIONS).describe("list reads; the others change a group"),
   path: safeLine(250)
-    .describe('"Area" or "Area/Project" by name, or an ID; list: that area and its projects')
+    .describe('"Area/Project", a path of any depth, or an ID; list: it and what is under it')
     .optional(),
-  to: safeLine(120).describe("rename: the new name; move: the new area").optional(),
+  to: safeLine(250)
+    .describe('rename: the new name; move: the area, or the path it goes in, or "space"')
+    .optional(),
   folder: FolderInput.describe(
     'create, set_folder: the project\'s folder here, "cwd" or an absolute path',
   ).optional(),
@@ -92,6 +95,10 @@ const ProjectRow = z.strictObject({
   repo: z.string().max(255).describe("The Git repository in its folder, by name").optional(),
   archived: z.literal(true).describe("Archived").optional(),
   ref: Ref.optional(),
+  path: z
+    .string()
+    .describe("On the new storage: its names from the top, as path takes them")
+    .optional(),
 });
 
 const AreaRow = z.strictObject({
@@ -108,7 +115,9 @@ const AreaRow = z.strictObject({
 const GroupList = {
   areas: z.array(AreaRow).describe("Areas in the space's order, each with its projects"),
   /** Projects without an area: a project's area is optional. */
-  projects: z.array(ProjectRow).describe("Projects without an area, after every area"),
+  projects: z
+    .array(ProjectRow)
+    .describe("Projects without an area after every area; a tree space's: all, in tree order"),
   total_areas: Count.describe("Areas the whole list holds"),
   total_projects: Count.describe("Projects the whole list holds"),
 };
@@ -210,6 +219,7 @@ export const groupManage = defineEntry({
     "project.archive",
     "area.unarchive",
     "project.unarchive",
+    "project.set",
     "project.folder_set",
     "project.folder_clear",
   ],

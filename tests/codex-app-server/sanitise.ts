@@ -84,6 +84,8 @@ export const VOCAB: ReadonlySet<string> = new Set([
   "active",
   "notLoaded",
   "systemError",
+  // An error's kind (`codexErrorInfo`) when it names none of its own.
+  "other",
   "inProgress",
   "completed",
   "interrupted",

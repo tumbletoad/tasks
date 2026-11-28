@@ -6,6 +6,7 @@ import { nodePath, type Level } from "@ttasks/projection";
 import type { Row, WorkerConnection } from "@ttasks/storage";
 import { REMOVED_NOTES } from "@ttasks/contracts";
 import { pageRow } from "./library.ts";
+import type { TreeProject } from "./tree-groups.ts";
 import { treeTables } from "./tree.ts";
 import {
   notFound,
@@ -55,6 +56,21 @@ const NOTE_COLUMNS =
   "e.ordinal, CASE WHEN e.for_agents = 1 THEN 'agents' END AS addressee, e.body, e.created_at, " +
   `${AUTHOR} AS author, ${REQUEST_FOR} AS request_for, ${EDITED} AS edited`;
 const LOG_KINDS = "e.kind NOT IN ('note', 'learning')";
+
+/**
+ * Where captures of a source's item go when this link does not decide it, as today's read says it
+ * (read.ts CAPTURES_TO): every open task that holds the key's source, by reference.
+ */
+const CAPTURES_TO =
+  "CASE WHEN l.removed_at IS NOT NULL OR s.source_key IS NULL THEN (SELECT json_group_array(r) " +
+  "FROM (SELECT (SELECT ref_prefix FROM space WHERE one = 1) || '-' || h.ref AS r FROM sources k " +
+  "JOIN links hl ON hl.target_id = k.id AND hl.origin = 1 JOIN tasks h ON h.id = hl.owner_id " +
+  "JOIN nodes hn ON hn.id = h.id WHERE k.source_key = coalesce(s.source_key, s.outside_ref) " +
+  "AND k.deleted_at IS NULL AND hl.removed_at IS NULL AND hn.deleted_at IS NULL " +
+  "AND h.lifecycle = 'active' ORDER BY h.ref)) END";
+const SOURCE_COLUMNS =
+  "s.id, s.source_key, s.kind, s.title, s.who, s.url, s.at, s.outside_ref AS ref, " +
+  `l.owner_id AS task_id, l.version, l.removed_at, ${CAPTURES_TO} AS captures_to`;
 
 const TREE: Record<string, Statement> = {
   space: { sql: "SELECT * FROM space WHERE one = 1", mode: "get" },
@@ -125,13 +141,23 @@ const TREE: Record<string, Statement> = {
     sql: `SELECT e.body, e.deleted_at FROM notes e WHERE e.owner_id = ${MATCH} AND e.kind = 'learning' ORDER BY e.ordinal`,
     mode: "all",
   },
-  /** The sources it holds and those its live links point at, as today's live links. */
+  /** The sources its live links point at, in the links' order, as today's live links. */
   sources: {
     sql:
-      "SELECT s.id, s.source_key, s.kind, s.title, s.who, s.url, s.at, s.outside_ref AS ref, " +
-      "$task AS task_id, s.version, NULL AS removed_at, NULL AS captures_to FROM sources s " +
-      `WHERE s.deleted_at IS NULL AND (s.owner_id = ${MATCH} OR EXISTS (SELECT 1 FROM links l ` +
-      `WHERE l.owner_id = ${MATCH} AND l.target_id = s.id AND l.removed_at IS NULL)) ORDER BY s.ref`,
+      `SELECT ${SOURCE_COLUMNS} FROM links l JOIN sources s ON s.id = l.target_id ` +
+      `WHERE l.owner_id = ${MATCH} AND l.removed_at IS NULL AND s.deleted_at IS NULL ` +
+      "ORDER BY l.position",
+    mode: "all",
+  },
+  /** The sources detached from the task, newest first, with who detached them. */
+  removedSources: {
+    sql:
+      `SELECT ${SOURCE_COLUMNS}, CASE WHEN c.origin = 'import' THEN 'import' ` +
+      "WHEN x.kind = 'human' THEN 'user' ELSE x.label END AS removed_by FROM links l " +
+      "JOIN sources s ON s.id = l.target_id " +
+      "JOIN commits c ON c.seq = json_extract(l.fp, '$.removed') " +
+      `JOIN actors x ON x.id = c.author_id WHERE l.owner_id = ${MATCH} ` +
+      "AND l.removed_at IS NOT NULL AND s.deleted_at IS NULL ORDER BY l.removed_at DESC, s.id",
     mode: "all",
   },
   folders: {
@@ -223,6 +249,7 @@ export async function readTreeTask(
     log,
     learnings,
     sources,
+    removedSources,
     folders,
     removed,
     projectFolders,
@@ -239,6 +266,7 @@ export async function readTreeTask(
       TREE["log"],
       TREE["learnings"],
       TREE["sources"],
+      TREE["removedSources"],
       TREE["folders"],
       TREE["removed"],
       TREE["projectFolders"],
@@ -253,7 +281,6 @@ export async function readTreeTask(
   if (task === null || key.alias !== null) throw notFound();
   if (task["deleted_at"] !== null && options.trash !== true) throw notFound();
   const c = (counts as Row | null) ?? {};
-  const sourceRows = (sources as Row[]).map((s) => ({ ...s, task_id: task["id"] }));
   return {
     space: facts,
     row: task,
@@ -261,8 +288,8 @@ export async function readTreeTask(
     notes: notes as Row[],
     named: named as Row[],
     log: log as Row[],
-    sources: sourceRows,
-    removedSources: [],
+    sources: sources as Row[],
+    removedSources: removedSources as Row[],
     removedNotes: removed as Row[],
     folder: taskFolderOf(folders as Row[], projectFolders as Row[], options.machine),
     history: history as Row[],
@@ -273,7 +300,7 @@ export async function readTreeTask(
       instructions: Number(c["i"] ?? 0),
       notes: Number(c["n"] ?? 0),
       log: Number(c["l"] ?? 0),
-      sources: sourceRows.length,
+      sources: (sources as Row[]).length,
     },
   };
 }
@@ -405,5 +432,53 @@ export async function treeTrail(
     trail,
     pages: (pages as Row[]).map((p) => pageRow(space.refPrefix, p)),
     count: Number((count as Row | null)?.["n"] ?? 0),
+  };
+}
+
+const PROJECTS = {
+  rows:
+    "SELECT id, parent_id, slug, title, position, archived_at FROM nodes WHERE kind = 'project' " +
+    "ORDER BY position, id",
+  /** For each project, the open tasks at any depth below it. */
+  active:
+    "WITH RECURSIVE up(task, at) AS (SELECT n.id, n.parent_id FROM nodes n JOIN tasks t " +
+    "ON t.id = n.id WHERE n.kind = 'task' AND n.deleted_at IS NULL AND t.lifecycle = 'active' " +
+    "UNION ALL SELECT up.task, p.parent_id FROM up JOIN nodes p ON p.id = up.at " +
+    "WHERE p.parent_id IS NOT NULL) SELECT up.at AS id, count(*) AS n FROM up " +
+    "JOIN nodes x ON x.id = up.at AND x.kind = 'project' GROUP BY up.at",
+  foldersHere:
+    "SELECT f.owner_id, f.path FROM folders f JOIN nodes o ON o.id = f.owner_id " +
+    "AND o.kind = 'project' WHERE f.machine_id = $machine AND f.is_default = 1 " +
+    "AND f.deleted_at IS NULL",
+} as const;
+
+/** Every project of a tree space in one snapshot, with each one's folder on `machine`. */
+export async function readTreeProjects(
+  served: WorkerConnection,
+  machine: string,
+): Promise<{
+  space: SpaceFacts;
+  projects: TreeProject[];
+  folders: ReadonlyMap<string, string>;
+}> {
+  const [space, rows, active, folders] = await treeTables(served).transaction("deferred", [
+    TREE["space"] as Statement,
+    { sql: PROJECTS.rows, mode: "all" },
+    { sql: PROJECTS.active, mode: "all" },
+    { sql: PROJECTS.foldersHere, mode: "all", params: { machine } },
+  ]);
+  const open = new Map((active as Row[]).map((r) => [text(r["id"]), Number(r["n"])]));
+  return {
+    space: spaceFacts(space),
+    projects: (rows as Row[]).map((r) => ({
+      id: text(r["id"]),
+      parent: text(r["parent_id"]),
+      slug: text(r["slug"]),
+      title: text(r["title"]),
+      position: text(r["position"]),
+      archived: r["archived_at"] !== null,
+      active: open.get(text(r["id"])) ?? 0,
+    })),
+    folders: new Map((folders as Row[]).map((f) => [text(f["owner_id"]), text(f["path"])])),
   };
 }

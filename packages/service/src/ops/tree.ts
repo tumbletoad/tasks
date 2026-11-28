@@ -25,7 +25,7 @@ export const notOnTreeYet = (what: string): AppError =>
 /** The entries a tree space serves, with the fields of each whose family has not moved yet. */
 const ON_TREE: Readonly<Record<string, readonly string[]>> = {
   "task.add": [],
-  "task.update": ["add_sources", "remove_sources", "put_back_sources"],
+  "task.update": [],
   "folder.manage": [],
   "prefs.manage": [],
   "task.finish": [],
@@ -50,15 +50,17 @@ const ON_TREE: Readonly<Record<string, readonly string[]>> = {
   "space.status": [],
   "task.finished": [],
   "routine.manage": [],
+  "group.manage": ["folder"],
 };
 
 /**
  * The search filters a tree space answers now: words, a task's status, size, priority, due date
- * and dates, its area and project, its folder and the machines it has one on, the Inbox, the star,
- * overdue, finished and wrapped, and `id:`. The others read what a tree keeps elsewhere (its
- * sources, notes, learnings, proposals and live sessions), and come with their families.
+ * and dates, its area and project, its folder and the machines it has one on, its sources, the
+ * Inbox, the star, overdue, finished and wrapped, live sessions, and `id:`. The others read what a
+ * tree keeps elsewhere (its notes, learnings and proposals), and come with their families.
  */
 const FILTERS: ReadonlySet<string> = new Set([
+  "in",
   "status",
   "effort",
   "area",
@@ -70,6 +72,7 @@ const FILTERS: ReadonlySet<string> = new Set([
   "id",
   "folder",
   "on",
+  "source",
 ]);
 const IS: ReadonlySet<string> = new Set([
   "inbox",
@@ -81,7 +84,7 @@ const IS: ReadonlySet<string> = new Set([
   "bound",
 ]);
 
-const HAS: ReadonlySet<string> = new Set(["folder"]);
+const HAS: ReadonlySet<string> = new Set(["folder", "sources"]);
 
 /** A search's part the tree does not answer yet, by its name. */
 function searchGap(input: Record<string, unknown>): string | undefined {
@@ -110,15 +113,37 @@ export function checkOnTree(entry: AnyEntry, input: Record<string, unknown>): vo
   if (later === undefined) throw notOnTreeYet(entry.name);
   const field =
     later.find((key) => input[key] !== undefined) ??
-    (entry.name === "task.search" ? searchGap(input) : undefined);
+    (entry.name === "task.search" ? searchGap(input) : undefined) ??
+    (entry.name === "group.manage" && /_folder$/u.test(String(input["action"]))
+      ? `action ${String(input["action"])}`
+      : undefined);
   if (field !== undefined) throw notOnTreeYet(`${entry.name} with ${field}`);
 }
 
+/** Whether a search names `in:`, a place at any depth, which only a tree has. */
+function searchesIn(input: Record<string, unknown>): boolean {
+  if (typeof input["q"] !== "string") return false;
+  try {
+    return termsOf(parseQuery(input["q"])).some((t) => t.type === "filter" && t.key === "in");
+  } catch {
+    // The search refuses a query it cannot read itself.
+    return false;
+  }
+}
+
 /**
- * Refuses on a space on today's storage what only the tree has: a routine, and a task's `repeat`.
- * Every space a person has is on today's storage until the switch.
+ * Refuses on a space on today's storage what only the tree has: a routine, a task's `repeat`, and
+ * a search `in:` a place. Every space a person has is on today's storage until the switch.
  */
 export function checkOnToday(entry: AnyEntry, input: Record<string, unknown>): void {
+  if (entry.name === "task.search" && searchesIn(input)) {
+    throw new AppError({
+      code: "invalid_input",
+      message: "in: works only on a space on the new storage, and this one is on today's.",
+      hint: "Use area: or project: here.",
+      data: { issues: [{ path: "q", message: "in: is for the new storage" }] },
+    });
+  }
   const drafts = Array.isArray(input["tasks"]) ? (input["tasks"] as unknown[]) : [];
   const repeats =
     entry.name === "routine.manage" ||
@@ -292,17 +317,11 @@ const SOURCES =
   "s.at, s.created_at, s.created_by, s.deleted_at, s.created_seq, s.version, s.fv, s.fp, " +
   "'{}' AS ext FROM main.sources s)";
 
-/**
- * A task's sources: those on it, in the order they came, then those it links to elsewhere, in
- * the links' order.
- */
+/** A task's sources: its links to them, held (`origin`) or made by hand, as today's links. */
 const TASK_SOURCES =
-  "task_sources AS (SELECT s.owner_id AS task_id, s.id AS source_id, 'origin' AS role, " +
-  "'0' || printf('%012d', s.created_seq) AS position, s.created_by AS added_by, " +
-  "NULL AS removed_at, s.created_seq, s.version, s.fv, s.fp FROM main.sources s " +
-  "JOIN main.nodes h ON h.id = s.owner_id AND h.kind = 'task' UNION ALL " +
-  "SELECT l.owner_id, l.target_id, 'related', l.position, l.added_by, l.removed_at, " +
-  "l.created_seq, l.version, l.fv, l.fp FROM main.links l " +
+  "task_sources AS (SELECT l.owner_id AS task_id, l.target_id AS source_id, " +
+  "CASE l.origin WHEN 1 THEN 'origin' ELSE 'related' END AS role, l.position, l.added_by, " +
+  "l.removed_at, l.created_seq, l.version, l.fv, l.fp FROM main.links l " +
   "JOIN main.sources s ON s.id = l.target_id)";
 
 /** A node's folder on each machine: its default one. */

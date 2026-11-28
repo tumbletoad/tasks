@@ -87,6 +87,8 @@ export const OPERATIONS: Readonly<Record<string, OpSpec>> = {
   "task.folder_clear": agent(false),
   ...group("area"),
   ...group("project"),
+  // A project's name on a space on the new storage.
+  "project.set": agent(true),
   // Pages and a node's texts (step 1). An edit, an append, a move and the Trash need no base:
   // an edit applies while its old words stand. A set replaces a text whole, against a base.
   "page.create": agent(false),
@@ -100,11 +102,12 @@ export const OPERATIONS: Readonly<Record<string, OpSpec>> = {
   // The person's standing instruction for every task below: the writer refuses it from others too.
   "node.instruct": { class: "user", scopes: WRITE, base: true },
   // A routine you do: agents set it and pause it by `repeat`; its times and its end are the
-  // person's.
+  // person's. An agent marks the time of its own run of an agent's routine: the writer holds it
+  // to that.
   "routine.set": agent(false),
   "routine.pause": agent(false),
   "routine.resume": user(),
-  "routine.done": user(),
+  "routine.done": agent(false),
   "routine.skip": user(),
   "routine.finish": user(),
   "routine.reopen": user(),

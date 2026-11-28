@@ -150,9 +150,11 @@ const SQL = {
     "SELECT s.id, s.ref, s.owner_id, s.kind, s.title, s.brief, s.body, s.who, s.outside_ref, " +
     `s.url, s.at, s.source_key, s.version, ${AT("s.version")} AS changed_at FROM sources s ` +
     "WHERE s.deleted_at IS NULL ORDER BY s.ref",
+  // A node holds the source that is on it through a link too: that one is its source, not a link.
   links:
-    "SELECT owner_id, target_id, position FROM links WHERE removed_at IS NULL " +
-    "ORDER BY owner_id, position, id",
+    "SELECT l.owner_id, l.target_id, l.position FROM links l WHERE l.removed_at IS NULL " +
+    "AND NOT EXISTS (SELECT 1 FROM sources s WHERE s.id = l.target_id " +
+    "AND s.owner_id = l.owner_id) ORDER BY l.owner_id, l.position, l.id",
   notes:
     "SELECT n.owner_id, n.ordinal, n.kind, n.for_agents, n.body, n.created_at, a.label AS author " +
     "FROM notes n JOIN actors a ON a.id = n.author_id WHERE n.deleted_at IS NULL " +

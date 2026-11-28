@@ -44,7 +44,7 @@ import {
   type FakeAgent,
   type TerminalCall,
 } from "./fake-terminal.ts";
-import { makeTreeSpace, type TreeSpace } from "./tree.ts";
+import { fillTreeSpace, makeTreeSpace, type TreeSpace } from "./tree.ts";
 
 /** The service runs as the sample's machine, so that machine's folders take this OS's form. */
 const OS =
@@ -302,7 +302,7 @@ export async function startWorld(ui: string, options: WorldOptions = {}): Promis
     }
     const treeMade =
       options.tree === true
-        ? makeTreeSpace(await checkedDriver(), join(spacesRoot, "grove"), machine, OS)
+        ? makeTreeSpace(await checkedDriver(), join(spacesRoot, "grove"), machine)
         : undefined;
     mkdirSync(stateOf(home), { recursive: true, mode: 0o700 });
     writeFileSync(
@@ -414,19 +414,18 @@ export async function startWorld(ui: string, options: WorldOptions = {}): Promis
       { name: "Quiet", path: join(spacesRoot, "quiet"), ref_prefix: "Q" },
       { timeoutMs: SLOW_MS },
     )) as { space: Described };
-    const tree =
-      treeMade === undefined
-        ? undefined
-        : {
-            ...treeMade,
-            id: (
-              (await user.call(
-                "space/open",
-                { path: treeMade.folder },
-                { timeoutMs: SLOW_MS },
-              )) as { space: Described }
-            ).space.id,
-          };
+    const openTree = async (made: { folder: string; name: string }) => {
+      const id = (
+        (await user.call("space/open", { path: made.folder }, { timeoutMs: SLOW_MS })) as {
+          space: Described;
+        }
+      ).space.id;
+      const filled = await fillTreeSpace((op, input) =>
+        user.call("op/call", { space: id, op, input }, { timeoutMs: SLOW_MS }),
+      );
+      return { ...made, ...filled, id };
+    };
+    const tree = treeMade === undefined ? undefined : await openTree(treeMade);
     // The sample's portal folders are on Mira's machine, which is not here: this machine's are
     // temporary folders, so a launch of her tasks opens somewhere real. Her first task's own
     // folder inside the portal's moves along with it.

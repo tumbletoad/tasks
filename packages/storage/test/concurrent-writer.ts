@@ -1,15 +1,19 @@
 // One of the writers for the backup test of A7 M1.06's Verify line ("a backup taken under 10
 // writers"). It runs in its own worker thread with its own connection and the real write path
-// (M1.04's SpaceWriter, opened in-thread as the testkit does), and creates one task per request
-// until the test sets the stop flag. Ten of them commit through ten connections at once, so their
-// transactions interleave in SQLite while the backup copies its snapshot. Each request writes one
-// commit, one task and its `create` change, and moves last_seq.
+// (M1.04's SpaceWriter, or a tree space's writer, opened in-thread as the testkit does), and
+// creates one task per request until the test sets the stop flag. Ten of them commit through ten
+// connections at once, so their transactions interleave in SQLite while the backup copies its
+// snapshot. Each request writes one commit and one task with its create changes, and moves
+// last_seq.
 import { parentPort, workerData } from "node:worker_threads";
 import { StorageError } from "../src/errors.ts";
 import { isId } from "../src/ids.ts";
 import { nodeSqliteDriver } from "../src/node-sqlite.ts";
+import { encodeRevision } from "../src/schema.ts";
 import { openSpace } from "../src/space.ts";
 import { CheckedDriver } from "../src/startup-check.ts";
+import { TREE_USER_VERSION } from "../src/tree/schema.ts";
+import { TreeSpaceWriter } from "../src/tree/space-writer.ts";
 import { SpaceWriter } from "../src/write/writer.ts";
 import { createRequest, FIXTURE_MACHINE, ownerCredential } from "./fixture-requests.ts";
 
@@ -46,7 +50,7 @@ function retrying<T>(fn: () => T): T {
 
 const checked = await CheckedDriver.check(nodeSqliteDriver);
 // A writer that fails to open has closed its connection, so a retry opens the space again.
-const { writer, owner } = retrying(() => {
+const { writer, owner, spaceId } = retrying(() => {
   const opened = openSpace(checked, folder, { role: "writer", busyTimeoutMs: 60_000 });
   let owner: unknown;
   try {
@@ -55,7 +59,18 @@ const { writer, owner } = retrying(() => {
     opened.conn.close();
     throw error;
   }
-  return { writer: SpaceWriter.open(opened, { machine: FIXTURE_MACHINE }), owner };
+  if (encodeRevision(opened.revision) !== TREE_USER_VERSION) {
+    const today = SpaceWriter.open(opened, { machine: FIXTURE_MACHINE });
+    return { writer: today, owner, spaceId: today.spaceId };
+  }
+  const tree = new TreeSpaceWriter(opened.conn, FIXTURE_MACHINE);
+  try {
+    tree.registerMachine();
+  } catch (error) {
+    tree.close();
+    throw error;
+  }
+  return { writer: tree, owner, spaceId: opened.space.spaceId };
 });
 try {
   if (!isId(owner, "ac")) throw new Error("the fixture space has no owner");
@@ -70,11 +85,11 @@ try {
   let commits = 0;
   while (Atomics.load(slots, 0) === 0) {
     // A request a busy database left undecided runs again with the same ID.
-    const request = createRequest(
-      writer.spaceId,
-      actor,
-      `Writer ${String(index)} task ${String(commits)}`,
-    );
+    const title = `Writer ${String(index)} task ${String(commits)}`;
+    const request = {
+      ...createRequest(spaceId, actor, title),
+      intent: { entry: "task.add", input: { tasks: [{ title }] } },
+    };
     const result = retrying(() => writer.submit(request));
     if (result.status !== "applied") throw new Error(`a write was ${result.status}`);
     commits += 1;

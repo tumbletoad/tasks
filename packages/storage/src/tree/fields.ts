@@ -69,7 +69,7 @@ export const isEntity = (value: string): value is Entity => Object.hasOwn(FIELDS
 /** The columns a create may set besides the fields' own. */
 export const KEYS: Record<Entity, readonly string[]> = {
   nodes: ["id", "slug", "created_at", "created_by"],
-  tasks: ["id", "ref", "origin_source_id", "created_session"],
+  tasks: ["id", "ref", "created_session"],
   notes: [
     "id",
     "owner_id",
@@ -97,7 +97,7 @@ export const KEYS: Record<Entity, readonly string[]> = {
     "created_at",
     "created_by",
   ],
-  links: ["id", "owner_id", "target_id", "position", "added_by"],
+  links: ["id", "owner_id", "target_id", "position", "added_by", "origin"],
   preferences: ["key"],
   machines: ["id", "name", "os", "first_seen"],
   folders: ["id", "owner_id", "machine_id", "is_default", "label", "created_at"],

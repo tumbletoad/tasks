@@ -73,7 +73,7 @@ import { repairSearchIndex } from "../search/remake.ts";
 import { hasSearchTables } from "../search/tables.ts";
 import type { OpenedSpace } from "../space.ts";
 import type { CheckedDriver } from "../startup-check.ts";
-import { Dedupe, type Match } from "./dedupe.ts";
+import { Dedupe, sourceDiffers, type Match } from "./dedupe.ts";
 import {
   CHILD_FIELDS,
   columnsValue,
@@ -131,20 +131,24 @@ import {
   type LaunchRecord,
 } from "./launches.ts";
 import { canonicalJson } from "./canonical.ts";
-import { launchAfter, launchMoveProblem, runAfter, runMoveProblem } from "./moves.ts";
+import {
+  launchAfter,
+  launchMoveProblem,
+  movesElsewhere,
+  runAfter,
+  runMoveProblem,
+} from "./moves.ts";
 import { markProjected, queueProjection, type ProjectedBatch } from "./outbox.ts";
 import { isPosition, positionBetween } from "./positions.ts";
 import { freeSlug } from "./slugs.ts";
 import {
   decodeRun,
-  FINAL_RUN_STATES,
   readOpenRuns,
   readRun,
   RUN_SQL,
   runDetailText,
   sortedJson,
   type RunRow,
-  type RunState,
 } from "./runs.ts";
 import {
   forgetRefusal,
@@ -189,7 +193,6 @@ import {
   type TextNode,
   type PrefSet,
   type Placement,
-  type SourceFields,
   type TaskLifecycle,
   type TaskValues,
   type TaskWrapUp,
@@ -650,10 +653,12 @@ const SQL = {
   insertActor:
     "INSERT INTO actors (id, kind, label, instance_id, routine_id, created_at) " +
     "VALUES ($id, $kind, $label, NULL, NULL, $at)",
+  // Only the columns a tree space's commits share, the rest at their defaults: a claim writes
+  // this commit into either.
   insertSystemCommit:
-    `INSERT INTO commits (${COMMIT_COLUMNS}) VALUES ($seq, $id, $epoch, $incarnation, $at, ` +
-    "'system', $actor, $actor, $scope, $machine, NULL, NULL, $origin, $request, $kind, $ops, 0, " +
-    "NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0)",
+    "INSERT INTO commits (seq, id, epoch, incarnation, at, actor_kind, principal_id, author_id, " +
+    "scope_id, machine_id, origin, request_id, kind, ops) VALUES ($seq, $id, $epoch, " +
+    "$incarnation, $at, 'system', $actor, $actor, $scope, $machine, $origin, $request, $kind, $ops)",
   // Notes and log entries (A1 3.6): append-only rows with the task's next ordinal.
   note: "SELECT * FROM notes WHERE id = $id",
   noteOf: "SELECT * FROM notes WHERE task_id = $task AND ordinal = $ordinal",
@@ -2361,17 +2366,11 @@ export class SpaceWriter {
             const row = conn.prepare(LAUNCH_SQL.launch).get({ id: op.launch });
             if (row === undefined)
               return problem("NOT_FOUND", "No launch has this ID", i, "launch");
-            // As a run's: a launch a claim or a restore in place brought back from a backup is
-            // ended as restored by the machine that holds the space, whichever machine made it.
-            const restored =
-              Number(row["created_seq"]) <
-              Number(conn.prepare(SQL.space).get()?.["authority_since"]);
-            const ends =
-              (op.next === "failed" && op.reason === "restored") ||
-              (op.expect === "confirmed" &&
-                op.next === "confirmed" &&
-                Object.keys(op.evidence ?? {}).join() === "restored_at");
-            if (row["machine_id"] !== request.actor.machine_id && !(restored && ends)) {
+            const since = conn.prepare(SQL.space).get()?.["authority_since"];
+            if (
+              row["machine_id"] !== request.actor.machine_id &&
+              !movesElsewhere(row["created_seq"], since, { launch: op })
+            ) {
               problem(
                 "VALIDATION_FAILED",
                 "A launch moves only on the machine that dispatched it",
@@ -2410,15 +2409,11 @@ export class SpaceWriter {
           if (!draftRuns.has(op.run)) {
             const row = conn.prepare(RUN_SQL.run).get({ id: op.run });
             if (row === undefined) return problem("NOT_FOUND", "No run has this ID", i, "run");
-            // A run a claim or a restore in place brought back from a backup runs nowhere now: the
-            // machine that holds the space settles it, whichever machine made it.
-            const restored =
-              Number(row["created_seq"]) <
-              Number(conn.prepare(SQL.space).get()?.["authority_since"]);
-            const settles =
-              op.next === "reconciling" ||
-              (FINAL_RUN_STATES as readonly RunState[]).includes(op.next);
-            if (row["machine_id"] !== request.actor.machine_id && !(restored && settles)) {
+            const since = conn.prepare(SQL.space).get()?.["authority_since"];
+            if (
+              row["machine_id"] !== request.actor.machine_id &&
+              !movesElsewhere(row["created_seq"], since, { run: op })
+            ) {
               problem(
                 "VALIDATION_FAILED",
                 "A run moves only on the machine that runs it",
@@ -4207,21 +4202,6 @@ function place(
   if (kept !== undefined) return { ...target, position: kept };
   const last = positionIn(conn, SQL.last, target, self);
   return { ...target, position: positionBetween(last, undefined) };
-}
-
-/** The fields of a source's input that an existing source holds otherwise (A1 3.6). */
-function sourceDiffers(row: Row, source: SourceFields): string[] {
-  const given: [string, unknown, unknown][] = [
-    ["kind", source.kind, row["kind"]],
-    ["title", source.title, row["title"]],
-    ["who", source.who, row["who"]],
-    ["ref", source.ref, row["ref"]],
-    ["url", source.url, row["url"]],
-    ["at", source.at, row["at"]],
-  ];
-  return given
-    .filter(([, input, stored]) => input !== undefined && input !== stored)
-    .map(([field]) => field);
 }
 
 function apply(conn: Connection, run: Execution, staged: StagedOp): void {

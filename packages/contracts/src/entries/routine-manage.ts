@@ -2,7 +2,8 @@
 // one, or turns an open task with no task above or below it into one; `change` sets its words,
 // priority or schedule; `pause` and `resume`; `done` and `skip` log its open time, and `extra` an
 // entry with no due time; `finish` ends it for good and `reopen` brings it back. Only on a space on
-// the new storage. Agents set a routine you do with `repeat` on add_tasks and update_task.
+// the new storage. An agent's routine names its agent and its words, and is the person's alone to
+// make or change. Agents set a routine you do with `repeat` on add_tasks and update_task.
 import { z } from "zod";
 import { defineEntry } from "../define.ts";
 import {
@@ -19,6 +20,7 @@ import {
   WriteAsOf,
   patterns,
 } from "../schemas.ts";
+import { RUN_REQUEST_MAX_BYTES } from "../runs.ts";
 import { requestId } from "./fixture.ts";
 
 export const ROUTINE_ACTIONS = [
@@ -64,7 +66,10 @@ export const Routine = z
     repeat: z.string().describe('Its schedule in words: "Every Saturday"'),
     rule: z.string().max(200).describe("Its schedule as stored: RRULE text"),
     tz: z.string().describe("The IANA time zone its days are counted in"),
-    by: z.literal("you").describe("Who does it: you"),
+    by: z
+      .string()
+      .max(200)
+      .describe("Who does it: you, or the agent instance that runs it, such as codex-work"),
     state: z.enum(["active", "paused", "finished"]).describe("Coming back, paused, or finished"),
     next: RoutineTime.describe("Its open time: the next, or the one still to do"),
     entries: z.int().min(0).max(1_000_000).describe("How many times it was done or skipped"),
@@ -88,6 +93,16 @@ export const RoutineManageInput = z.strictObject({
   rule: z.string().max(200).describe("make, change: the schedule, RRULE text").optional(),
   start: IsoDate.describe("make, change: the first date it may fall on").optional(),
   tz: z.string().max(64).describe("make, change: the IANA time zone").optional(),
+  agent: z
+    .string()
+    .max(64)
+    .describe("make, change: the agent instance that does it, such as codex-work; empty: you")
+    .optional(),
+  words: z
+    .string()
+    .max(RUN_REQUEST_MAX_BYTES)
+    .describe("make, change: what the agent does each time; an agent's routine only")
+    .optional(),
   base: Base.optional(),
   request_id: RequestId,
 });

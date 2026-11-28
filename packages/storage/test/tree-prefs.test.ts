@@ -139,12 +139,12 @@ describe("[S2.tree.prefs] a space's preferences on the tree", () => {
 
   test("a capture counts a finished task as its own within the space's window only", () => {
     const source = { kind: "ticket", title: "LUM-212", key: "jira:LUM-212" };
-    ok(fx.send("tasks.add", { tasks: [{ title: "Fix the export", source }] }));
+    ok(fx.send("tasks.add", { tasks: [{ title: "Fix the export", sources: [source] }] }));
     ok(fx.send("task.finish", { task: "M-1" }));
-    const within = fx.send("tasks.add", { tasks: [{ title: "Again", source }] });
+    const within = fx.send("tasks.add", { tasks: [{ title: "Again", sources: [source] }] });
     expect(within.result).toMatchObject({ tasks: [{ status: "exists", ref: "M-1" }] });
     ok(fx.send("pref.set", { key: "tasks.dedupe_window_days", value: 0 }));
-    const after = ok(fx.send("tasks.add", { tasks: [{ title: "Again", source }] }));
+    const after = ok(fx.send("tasks.add", { tasks: [{ title: "Again", sources: [source] }] }));
     expect(after.result).toMatchObject({ tasks: [{ status: "created" }] });
   });
 });

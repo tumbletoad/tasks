@@ -17,7 +17,13 @@ import {
   resumesOf,
   whereProblem,
 } from "../write/launches.ts";
-import { launchAfter, launchMoveProblem, runAfter, runMoveProblem } from "../write/moves.ts";
+import {
+  launchAfter,
+  launchMoveProblem,
+  movesElsewhere,
+  runAfter,
+  runMoveProblem,
+} from "../write/moves.ts";
 import {
   launchCreateFields,
   launchTransitionFields,
@@ -26,6 +32,7 @@ import {
   type Fields,
 } from "../write/request.ts";
 import { decodeRun, runDetailText, sortedJson } from "../write/runs.ts";
+import { TREE_REPLIED_SQL } from "../questions.ts";
 import { findNode, KEY, problem, read, required, str, type Check, type Input } from "./commands.ts";
 import type { Command, Tx } from "./tx.ts";
 
@@ -46,8 +53,12 @@ const SQL = {
     "SELECT 1 FROM notes WHERE owner_id = $task AND ordinal = $ordinal AND deleted_at IS NULL",
   launch: "SELECT * FROM launches WHERE id = $id",
   run: "SELECT * FROM runs WHERE id = $id",
+  authoritySince: "SELECT authority_since FROM space WHERE one = 1",
   attempts:
     "SELECT count(*) AS n FROM runs WHERE task_id = $task AND json_extract(spec, '$.due_at') = $due",
+  /** An agent's routine's open time, once it has come. */
+  passed:
+    "SELECT due_at FROM routines WHERE id = $task AND instance IS NOT NULL AND due_at <= $now",
 } as const;
 
 /** The request's machine, which must have its record in the space. */
@@ -125,10 +136,14 @@ const launchCreate: Run = (tx, input) => {
 const launchTransition: Run = (tx, input) => {
   const id = String(input["launch"]);
   const row = tx.get(SQL.launch, { id }) ?? problem("NOT_FOUND", "No launch has this ID", "launch");
-  if (row["machine_id"] !== tx.request.actor.machine_id) {
+  const op = input as unknown as Parameters<typeof launchAfter>[1];
+  const since = tx.get(SQL.authoritySince)?.["authority_since"];
+  if (
+    row["machine_id"] !== tx.request.actor.machine_id &&
+    !movesElsewhere(row["created_seq"], since, { launch: op })
+  ) {
     problem("VALIDATION_FAILED", "A launch moves only on the machine that dispatched it", "launch");
   }
-  const op = input as unknown as Parameters<typeof launchAfter>[1];
   const refused = launchMoveProblem(op);
   if (refused !== undefined) problem(refused.code, refused.message, refused.field);
   const after = launchAfter(decodeLaunch(asToday(row)), op, tx.at);
@@ -144,10 +159,20 @@ const runCreate: Run = (tx, input) => {
   const machine = machineOf(tx);
   const folder = folderOn(tx, input["folder"], machine);
   const id = tx.newId("ru");
-  const due = typeof input["due_at"] === "number" ? input["due_at"] : undefined;
   // A run for a routine's time carries its due time, and its attempt counts the runs for that time.
+  // A run the person starts on an agent's routine is for its open time once that has come, else an
+  // extra run, whose done is an entry of its own.
+  const passed = tx.get(SQL.passed, { task, now: tx.at })?.["due_at"];
+  const due =
+    typeof input["due_at"] === "number"
+      ? input["due_at"]
+      : typeof passed === "number"
+        ? passed
+        : undefined;
   const attempt =
     due === undefined ? 1 : Number(tx.get(SQL.attempts, { task, due })?.["n"] ?? 0) + 1;
+  // A run queued while a question waits is the reply to it: its brief quotes the question.
+  const replies = tx.all(TREE_REPLIED_SQL, { task }).map((row) => String(row["id"]));
   tx.create(
     "runs",
     {
@@ -164,6 +189,7 @@ const runCreate: Run = (tx, input) => {
         permission: input["permission"],
         limits: input["limits"],
         ...(due === undefined ? {} : { due_at: due }),
+        ...(replies.length === 0 ? {} : { replies }),
       }),
       attempt,
       state: "queued",
@@ -182,10 +208,14 @@ const runCreate: Run = (tx, input) => {
 const runTransition: Run = (tx, input) => {
   const id = String(input["run"]);
   const row = tx.get(SQL.run, { id }) ?? problem("NOT_FOUND", "No run has this ID", "run");
-  if (row["machine_id"] !== tx.request.actor.machine_id) {
+  const op = input as unknown as Parameters<typeof runAfter>[1];
+  const since = tx.get(SQL.authoritySince)?.["authority_since"];
+  if (
+    row["machine_id"] !== tx.request.actor.machine_id &&
+    !movesElsewhere(row["created_seq"], since, { run: op })
+  ) {
     problem("VALIDATION_FAILED", "A run moves only on the machine that runs it", "run");
   }
-  const op = input as unknown as Parameters<typeof runAfter>[1];
   const refused = runMoveProblem(op);
   if (refused !== undefined) problem(refused.code, refused.message, refused.field);
   const after = runAfter(decodeRun(asToday(row)), op, tx.at);

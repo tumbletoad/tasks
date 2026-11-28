@@ -1,0 +1,283 @@
+// organize on a tree space: a project named by its path of any depth, and the list as the tree.
+// Each part of a path is a project's ID, or the name or slug of a project in the level before it,
+// ignoring case; of several, the one named exactly wins, then a live one. A part that names nothing
+// is not found, with the close names in `data.suggestions` (stored names never reach a message).
+// Where a call creates a project, the parts after the last one found are new: the last is made as
+// named, and one above it that is close to an existing name is taken for a typo.
+import { AppError, GROUP_PAGE } from "@ttasks/contracts";
+import { isId } from "@ttasks/storage";
+import { way, type Face } from "./errors.ts";
+import { fold, typoOf } from "./groups.ts";
+
+export /** A project of a tree space as organize names and lists it. */
+interface TreeProject {
+  readonly id: string;
+  /** The node it sits in: the space or another project. */
+  readonly parent: string;
+  readonly slug: string;
+  readonly title: string;
+  readonly position: string;
+  readonly archived: boolean;
+  /** Open tasks anywhere below it, its projects' and subtasks included, each once. */
+  readonly active: number;
+}
+
+/** At most this many close names or IDs in a refusal. */
+const SUGGESTIONS = 5;
+
+const named = (project: TreeProject, wanted: string): boolean =>
+  project.slug === fold(wanted) || fold(project.title) === fold(wanted);
+
+/** Of the projects a name matches, the one it names: exactly by its title, then a live one. */
+function narrowed(found: readonly TreeProject[], wanted: string): readonly TreeProject[] {
+  let out = found;
+  for (const keep of [(p: TreeProject) => p.title === wanted, (p: TreeProject) => !p.archived]) {
+    const kept = out.filter(keep);
+    if (kept.length > 0) out = kept;
+  }
+  return out;
+}
+
+const closeTo = (projects: readonly TreeProject[], wanted: string): string[] =>
+  projects
+    .filter((p) => typoOf(fold(p.title), fold(wanted)) || typoOf(p.slug, fold(wanted)))
+    .slice(0, SUGGESTIONS)
+    .map((p) => p.title);
+
+function notFound(field: string, suggestions: readonly string[]): AppError {
+  return new AppError({
+    code: "not_found",
+    message: "No project has this name.",
+    hint: "Call organize with action list for the names.",
+    data: {
+      issues: [{ path: field, message: "No such project" }],
+      ...(suggestions.length === 0 ? {} : { suggestions }),
+    },
+  });
+}
+
+/** Where a path leads: the last project it found (none: the space) and the parts after it. */
+interface Walked {
+  readonly found: TreeProject | undefined;
+  readonly rest: readonly string[];
+  /** The projects in the level where the first part of `rest` was looked for. */
+  readonly level: readonly TreeProject[];
+}
+
+function walk(
+  projects: readonly TreeProject[],
+  space: string,
+  given: string,
+  field: string,
+): Walked {
+  const whole = given.trim();
+  const byId = (part: string) =>
+    isId(part, "p") ? projects.find((p) => p.id === part) : undefined;
+  const one = byId(whole);
+  if (one !== undefined) return { found: one, rest: [], level: [] };
+  const parts = whole.split("/").map((part) => part.trim());
+  if (parts.some((part) => part === "")) {
+    throw new AppError({
+      code: "invalid_input",
+      message: "Expected project names between slashes.",
+      hint: 'Name it as "Home/Renovation/Kitchen", or by its ID.',
+      data: { issues: [{ path: field, message: "An empty name in the path" }] },
+    });
+  }
+  let found: TreeProject | undefined;
+  for (const [i, part] of parts.entries()) {
+    const at = found?.id ?? space;
+    const level = projects.filter((p) => p.parent === at);
+    const next =
+      byId(part) ??
+      pick(
+        level.filter((p) => named(p, part)),
+        part,
+        field,
+      );
+    if (next === undefined) return { found, rest: parts.slice(i), level };
+    found = next;
+  }
+  return { found, rest: [], level: [] };
+}
+
+function pick(found: readonly TreeProject[], wanted: string, field: string) {
+  const [one, ...more] = narrowed(found, wanted);
+  if (more.length === 0) return one;
+  throw new AppError({
+    code: "ambiguous",
+    message: "Several projects have this name.",
+    hint: "Name it by its ID: organize with action list shows it beside the name.",
+    data: {
+      issues: [{ path: field, message: "Several have this name" }],
+      suggestions: found.map((p) => p.id).slice(0, SUGGESTIONS),
+    },
+  });
+}
+
+/** The project a path names, archived or not; not found when it names none. */
+export function lookupProject(
+  projects: readonly TreeProject[],
+  space: string,
+  given: string,
+  field: string,
+): TreeProject {
+  const { found, rest, level } = walk(projects, space, given, field);
+  const missing = rest[0];
+  if (missing === undefined && found !== undefined) return found;
+  throw notFound(field, missing === undefined ? [] : closeTo(level, missing));
+}
+
+/**
+ * What a create of `given` makes: nothing when the project is there already, else the new
+ * projects under the last one found (none: the space), top down, the last one as named.
+ */
+export function projectToCreate(
+  projects: readonly TreeProject[],
+  space: string,
+  given: string,
+  face: Face,
+):
+  | { readonly exists: TreeProject }
+  | { readonly under: string; readonly above: readonly string[]; readonly title: string } {
+  const { found, rest, level } = walk(projects, space, given, "path");
+  const [first, ...after] = rest;
+  if (first === undefined && found !== undefined) return { exists: found };
+  if (first === undefined || rest.some((part) => isId(part, "p"))) {
+    throw new AppError({
+      code: "not_found",
+      message: "No project has this ID.",
+      hint: "A new project takes a name: give it as a path of names, or under a project's ID.",
+      data: { issues: [{ path: "path", message: "No such project" }] },
+    });
+  }
+  // A level named only to hold the new project keeps the typo check.
+  const close = after.length > 0 ? closeTo(level, first) : [];
+  if (close.length > 0) {
+    const tool = way(face, "group.manage", 'create "<project>/<project>"');
+    const how =
+      tool === undefined ? "" : face === "mcp" ? ` with ${tool} action create` : `: ${tool}`;
+    throw new AppError({
+      code: "invalid_input",
+      message: "No project has this name, and one is close to it.",
+      hint: `Use the existing name if it is the same project: see the suggestions. If it is another one, create it first${how}, then use its name.`,
+      data: {
+        issues: [{ path: "path", message: "Close to an existing name" }],
+        suggestions: close,
+      },
+    });
+  }
+  const names = [first, ...after];
+  return {
+    under: found?.id ?? space,
+    above: names.slice(0, -1),
+    title: names.at(-1) ?? first,
+  };
+}
+
+/** The projects as organize lists them, with each one's folder here and the repository in it. */
+export interface TreeGroups {
+  readonly space: { readonly id: string; readonly asOf: string };
+  readonly projects: readonly TreeProject[];
+  readonly folders: ReadonlyMap<string, { readonly stored: string; readonly repo?: string }>;
+}
+
+/** Which projects a list holds, and where its page starts. */
+export interface TreeListScope {
+  readonly archived: boolean;
+  /** The project a path named: it and everything under it. */
+  readonly only?: string;
+  /** The project the page before ended with. */
+  readonly after?: string;
+  readonly shows?: ((page: Record<string, unknown>) => boolean) | undefined;
+}
+
+/** A cursor: the space, then the last project of the page. */
+export const treeCursor = (space: string, project: string): string => `${space}.${project}`;
+
+/**
+ * Every project in tree order, each after the one it is in, with the names from the top down
+ * (`path`). An archived project and what is under it are left out unless the caller asks for
+ * archived ones or names it. A page goes on after the project the cursor names, wherever it is
+ * now.
+ */
+export function treeGroupList(read: TreeGroups, scope: TreeListScope): Record<string, unknown> {
+  const children = new Map<string, TreeProject[]>();
+  for (const p of read.projects) children.set(p.parent, [...(children.get(p.parent) ?? []), p]);
+  const order: { project: TreeProject; path: string; shown: boolean }[] = [];
+  const visit = (p: TreeProject, above: string, hidden: boolean) => {
+    const path = above === "" ? p.title : `${above}/${p.title}`;
+    const shown = !hidden && (scope.archived || !p.archived || p.id === scope.only);
+    order.push({ project: p, path, shown });
+    for (const child of children.get(p.id) ?? []) visit(child, path, !shown);
+  };
+  const byId = new Map(read.projects.map((p) => [p.id, p]));
+  const root = scope.only === undefined ? undefined : byId.get(scope.only);
+  if (root === undefined) {
+    for (const top of children.get(read.space.id) ?? []) visit(top, "", false);
+  } else {
+    const above: string[] = [];
+    for (let at = byId.get(root.parent); at !== undefined; at = byId.get(at.parent)) {
+      above.unshift(at.title);
+    }
+    visit(root, above.join("/"), false);
+  }
+  const start =
+    scope.after === undefined ? -1 : order.findIndex((o) => o.project.id === scope.after);
+  if (scope.after !== undefined && start < 0) {
+    throw new AppError({
+      code: "invalid_input",
+      message: "The cursor names a project this list does not hold.",
+      hint: "Start the list again without a cursor, with the same path and archived.",
+      data: { issues: [{ path: "cursor", message: "Not this list's" }] },
+    });
+  }
+  const all = order.filter((o) => o.shown);
+  const rest = order.slice(start + 1).filter((o) => o.shown);
+  const ambiguous = (p: TreeProject) =>
+    p.title.includes("/") ||
+    (children.get(p.parent) ?? []).some((s) => s.id !== p.id && named(s, p.title));
+  const row = ({ project: p, path }: (typeof order)[number]) => {
+    const folder = read.folders.get(p.id);
+    return {
+      id: p.id,
+      slug: p.slug,
+      name: p.title,
+      active: p.active,
+      path,
+      ...(folder === undefined ? {} : { folder: folder.stored }),
+      ...(folder?.repo === undefined ? {} : { repo: folder.repo }),
+      ...(p.archived ? { archived: true } : {}),
+      ...(ambiguous(p) ? { ref: p.id } : {}),
+    };
+  };
+  const pageOf = (count: number): Record<string, unknown> => {
+    const page = rest.slice(0, count);
+    const last = page.at(-1);
+    return {
+      action: "list",
+      as_of: read.space.asOf,
+      areas: [],
+      projects: page.map(row),
+      total_areas: 0,
+      total_projects: all.length,
+      ...(rest.length > count && last !== undefined
+        ? { cursor: treeCursor(read.space.id, last.project.id) }
+        : {}),
+    };
+  };
+  // The most projects the caller's face shows whole: the next page starts at the first it would cut.
+  let count = Math.min(GROUP_PAGE, rest.length);
+  const { shows } = scope;
+  if (shows !== undefined && count > 1 && !shows(pageOf(count))) {
+    let low = 1;
+    let high = count - 1;
+    while (low < high) {
+      const mid = Math.ceil((low + high) / 2);
+      if (shows(pageOf(mid))) low = mid;
+      else high = mid - 1;
+    }
+    count = low;
+  }
+  return pageOf(count);
+}

@@ -263,7 +263,12 @@ describe("[A3.3.14.doctor.launch] the service's answers for doctor's launch rows
 describe("[A3.3.14.doctor.sessions] the service's answer for doctor's sessions row", () => {
   test("doctor/sessions: the bridge connections open now, and how many are a launch's or a run's session", () => {
     const home = {
-      launch: { of: "launch", app: "codex", home: undefined },
+      launch: {
+        of: "launch",
+        launch: "la_00000000000000000000000001",
+        app: "codex",
+        home: undefined,
+      },
       run: { of: "run", run: "ru_00000000000000000000000001", instance: "fixture-runner" },
     } as const;
     const bridges = new Bridges({

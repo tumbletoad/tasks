@@ -736,7 +736,7 @@
                 "type": "string"
               },
               "path": {
-                "description": "\"Area\" or \"Area/Project\" by name, or an ID; list: that area and its projects",
+                "description": "\"Area/Project\", a path of any depth, or an ID; list: it and what is under it",
                 "maxLength": 250,
                 "type": "string"
               },
@@ -747,8 +747,8 @@
                 "type": "string"
               },
               "to": {
-                "description": "rename: the new name; move: the new area",
-                "maxLength": 120,
+                "description": "rename: the new name; move: the area, or the path it goes in, or \"space\"",
+                "maxLength": 250,
                 "type": "string"
               }
             },
@@ -2009,7 +2009,7 @@
                 "type": "string"
               },
               "path": {
-                "description": "\"Area\" or \"Area/Project\" by name, or an ID; list: that area and its projects",
+                "description": "\"Area/Project\", a path of any depth, or an ID; list: it and what is under it",
                 "maxLength": 250,
                 "type": "string"
               },
@@ -2020,8 +2020,8 @@
                 "type": "string"
               },
               "to": {
-                "description": "rename: the new name; move: the new area",
-                "maxLength": 120,
+                "description": "rename: the new name; move: the area, or the path it goes in, or \"space\"",
+                "maxLength": 250,
                 "type": "string"
               }
             },

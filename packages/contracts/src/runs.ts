@@ -81,6 +81,9 @@ export type AppToolsState = (typeof APP_TOOLS_STATES)[number];
  * - `no_output`: the stream held no event at all (a startup failure; see stderr).
  * - `needs_input`: the agent asked for the person's own words and could not go on without them;
  *   its question is the result's text.
+ * - `unreachable`: the agent could not reach its provider, as its own protocol names it (Claude
+ *   Code's `api_error` `connection_failed`, Codex's retried `responseStreamDisconnected` with no
+ *   HTTP status). An agent's routine tries such a time again.
  */
 export const OUTCOME_REASONS = [
   "success",
@@ -92,6 +95,7 @@ export const OUTCOME_REASONS = [
   "no_result",
   "no_output",
   "needs_input",
+  "unreachable",
 ] as const;
 export type OutcomeReason = (typeof OUTCOME_REASONS)[number];
 
@@ -332,6 +336,7 @@ export const RUN_REASONS = {
     "no_result",
     "no_output",
     "needs_input",
+    "unreachable",
   ],
   /** The run's wall time, or its time without a stdout line, passed (RunLimits). */
   timed_out: ["wall", "idle"],
@@ -556,6 +561,8 @@ export interface RunRecord {
   briefHash: string;
   permission: RunPermission;
   limits: RunLimits;
+  /** The time of its routine the run is for (ms since 1970), on a tree space. */
+  dueAt?: number;
   state: RunState;
   /** Why it failed, timed out or is unknown. Null in every other state. */
   reason: RunReason | null;

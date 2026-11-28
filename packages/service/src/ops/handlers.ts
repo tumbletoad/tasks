@@ -222,7 +222,8 @@ import { readActivity } from "./activity.ts";
 import { digestFolderOf } from "./digest-folder.ts";
 import { checkOnToday, checkOnTree, checkPlan, isTree } from "./tree.ts";
 import { noRoutine, readRoutine, readTaskId, routineGet, routineView } from "./routines.ts";
-import { readTreeTask, treeTaskFile, treeTrail } from "./tree-read.ts";
+import { readTreeProjects, readTreeTask, treeTaskFile, treeTrail } from "./tree-read.ts";
+import { lookupProject, projectToCreate, treeGroupList, type TreeGroups } from "./tree-groups.ts";
 import {
   holderName,
   nodeView,
@@ -2343,8 +2344,20 @@ async function routineOf(call: Call, key: unknown): Promise<Row> {
 
 /** The fields each action of routine.manage takes besides the routine. */
 const ROUTINE_FIELDS: Readonly<Record<string, readonly string[]>> = {
-  make: ["from_task", "title", "summary", "context", "under", "priority", "rule", "start", "tz"],
-  change: ["title", "summary", "context", "priority", "rule", "start", "tz"],
+  make: [
+    "from_task",
+    "title",
+    "summary",
+    "context",
+    "under",
+    "priority",
+    "rule",
+    "start",
+    "tz",
+    "agent",
+    "words",
+  ],
+  change: ["title", "summary", "context", "priority", "rule", "start", "tz", "agent", "words"],
 };
 
 /** The command routine.manage's call sends, with the routine it is for. */
@@ -2368,6 +2381,10 @@ async function routineCommand(call: Call): Promise<{ id: string; sent: TreeComma
     ...given("context", "description"),
     ...given("priority"),
   };
+  // An empty agent is the person: their routine takes no words for an agent.
+  const agent =
+    input["agent"] === "" ? { instance: null, instruction: null } : given("agent", "instance");
+  const who = { ...agent, ...given("words", "instruction") };
   if (action === "make") {
     if (rule === undefined) throw invalid("rule", "make takes a schedule");
     const made = { ...schedule, tz: typeof input["tz"] === "string" ? input["tz"] : zoneOf(call) };
@@ -2377,19 +2394,22 @@ async function routineCommand(call: Call): Promise<{ id: string; sent: TreeComma
       if (named[0] !== undefined) throw invalid(named[0], "A task becomes a routine as it is");
       const id = await readTaskId(readerOf(call.space), from);
       if (id === undefined) throw invalid("from_task", "The space has no such task");
-      return { id, sent: { command: "routine.set", input: { task: id, ...made } } };
+      return { id, sent: { command: "routine.set", input: { task: id, ...who, ...made } } };
     }
     if (input["title"] === undefined) throw invalid("title", "make takes a title");
     const id = newId("t");
     return {
       id,
-      sent: { command: "routine.set", input: { id, ...words, ...given("under"), ...made } },
+      sent: {
+        command: "routine.set",
+        input: { id, ...words, ...who, ...given("under"), ...made },
+      },
     };
   }
   const id = String((await routineOf(call, input["routine"]))["id"]);
   const sent =
     action === "change"
-      ? { command: "routine.set", input: { routine: id, ...words, ...schedule } }
+      ? { command: "routine.set", input: { routine: id, ...words, ...who, ...schedule } }
       : action === "extra"
         ? { command: "routine.done", input: { routine: id, extra: true } }
         : { command: `routine.${action}`, input: { routine: id } };
@@ -2486,6 +2506,88 @@ async function updateRepeat(call: Call): Promise<Record<string, unknown>> {
     input: { task: id, rule: repeatRule(call, words, "repeat", zoneOf(call)), tz: zoneOf(call) },
   };
   return answerOf(call, await submit(call, sent, { answer: { routine: id } }));
+}
+
+const ROUTINE_RUN = {
+  /** A run of the routine, by its ID. */
+  own: "SELECT id FROM main.runs WHERE id = $run AND task_id = $id",
+  /** The run of the routine whose conversation the launch `$launch` continues. */
+  continued:
+    "SELECT u.id FROM main.launches l JOIN main.runs u ON u.task_id = $id " +
+    "AND json_extract(u.detail, '$.evidence.native_id') = json_extract(l.detail, '$.evidence.resumes') " +
+    "WHERE l.id = $launch ORDER BY u.queued_at DESC, u.id DESC LIMIT 1",
+} as const;
+
+/**
+ * complete_task on a routine marks a time, never the routine: the person's marks its open time; an
+ * agent's marks the time of the run of that routine it acts for, its own or the one its Continue goes
+ * on with, and nothing else. A routine you do is checked off by the person alone.
+ */
+async function finishTime(call: Call, row: Row): Promise<Record<string, unknown>> {
+  const { input } = call;
+  const other = ["status", "finished", "learnings", "library", "follow_ups"].find(
+    (k) => input[k] !== undefined && !(k === "status" && input[k] === "done"),
+  );
+  if (other !== undefined) {
+    throw invalid(other, "A routine's time takes only an outcome", "Add tasks with add_tasks.");
+  }
+  const id = String(row["id"]);
+  let run: string | undefined;
+  if (call.principal.actorKind !== "human") {
+    if (typeof row["instance"] !== "string") {
+      throw new AppError({
+        code: "forbidden",
+        message: "Checking off a routine the person does is theirs.",
+        hint: "Tell the person what you did: they check it off in the app.",
+        data: { rule: "user_only" },
+      });
+    }
+    const { run: own, launch } = call.principal;
+    const found =
+      own !== undefined
+        ? await readerOf(call.space).get(ROUTINE_RUN.own, { run: own, id })
+        : launch !== undefined
+          ? await readerOf(call.space).get(ROUTINE_RUN.continued, { launch, id })
+          : undefined;
+    if (found === undefined) {
+      throw new AppError({
+        code: "forbidden",
+        message: "A time of this routine is marked only by its own run, or a Continue of one.",
+        hint: "Tell the person what you did: they check it off in the app.",
+        data: { rule: "routine_run" },
+      });
+    }
+    run = String(found["id"]);
+  }
+  const outcome = typeof input["outcome"] === "string" ? input["outcome"] : undefined;
+  const sent = {
+    command: "routine.done",
+    input: {
+      routine: id,
+      ...(run === undefined ? {} : { run }),
+      ...(outcome === undefined ? {} : { note: outcome }),
+    },
+  };
+  return answerOf(call, await submit(call, sent, { answer: { routine: id } }));
+}
+
+/** complete_task's answer for a routine's time: the routine stays active. */
+async function timeDone(view: View, stored: WriteResult): Promise<Record<string, unknown>> {
+  const { reader, row, prefix } = await routineNow(view, stored);
+  const said = await routineView(reader, row, prefix);
+  const marked = stored.status === "applied";
+  return {
+    result: marked ? "completed" : "no_change",
+    task: said["ref"],
+    lifecycle: "active",
+    learnings: 0,
+    follow_ups: [],
+    ...(marked
+      ? {}
+      : { warnings: ["This run's time was done or skipped already: nothing was marked."] }),
+    as_of: stored.as_of,
+    ...replayed(stored),
+  };
 }
 
 /** The routine a write's record names, as it is now. */
@@ -2770,6 +2872,7 @@ const editAnswer: Answer = (_view, stored) => {
 };
 
 const finishAnswer: Answer = async (view, stored) => {
+  if (isRoutineRecord(stored)) return timeDone(view, stored);
   const result = ownResults(stored);
   const drafts = draftsOf(result, "follow_ups");
   // The task's own operations come first: its finish, and its wrap-up when the call gave one.
@@ -2962,6 +3065,17 @@ const groupAnswer: Answer = async (view, stored) => {
   const record = stored.answer ?? {};
   const action = textOf(record["action"]);
   const changed = stored.status === "applied";
+  if (isTree(view.space)) {
+    const written = record["group"] as { id: string };
+    return treeGroupAnswer(view, {
+      action,
+      as_of: stored.as_of,
+      result: changed ? textOf(record["done"]) : "no_change",
+      id: written.id,
+      archived: record["archived"] === true,
+      ...replayed(stored),
+    });
+  }
   const written = record["group"] as { kind: "area" | "project"; id: string; folder?: string };
   const read = await now(view, (reader) => readGroupsHere(view, reader));
   const answer = {
@@ -3919,6 +4033,10 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
   "task.finish": async (call) => {
     const { input } = call;
     const task = await taskOf(call);
+    if (isTree(call.space)) {
+      const routine = await readRoutine(readerOf(call.space), task);
+      if (routine !== undefined) return finishTime(call, routine.row);
+    }
     const learnings = Array.isArray(input["learnings"]) ? (input["learnings"] as string[]) : [];
     const dropped = input["status"] === "dropped";
     const unnamed = await checkLibrary(call, learnings);
@@ -4333,9 +4451,10 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
         );
       }
       if (input["cursor"] !== undefined) throw invalid("cursor", "Only a list takes a cursor");
-      return groupWrite(call, action);
+      return isTree(call.space) ? treeGroupWrite(call, action) : groupWrite(call, action);
     }
     if (input["folder"] !== undefined) throw invalid("folder", "A list takes no folder");
+    if (isTree(call.space)) return treeGroupListed(call);
     const reader = readerOf(call.space);
     let read;
     let names: GroupNames | undefined;
@@ -4838,6 +4957,189 @@ async function groupWrite(call: Call, action: string): Promise<unknown> {
   });
   await markersAfter(call, ops, result, { cleared });
   return answerOf(call, result);
+}
+
+/**
+ * organize's writes on a tree space, each one of the tree's own commands: create a project at any
+ * depth (the new levels above it too), rename one, move one with everything under it to another
+ * project or to the top, archive and unarchive one. A project that exists is `no_change` for
+ * create, and nothing is written.
+ */
+async function treeGroupWrite(call: Call, action: string): Promise<unknown> {
+  const { input } = call;
+  const to = typeof input["to"] === "string" ? input["to"].trim() : undefined;
+  if ((action === "rename" || action === "move") && (to === undefined || to === "")) {
+    throw invalid(
+      "to",
+      `Required to ${action}`,
+      action === "move" ? 'Name the project it goes in, or "space".' : undefined,
+    );
+  }
+  let read;
+  try {
+    read = await readTreeProjects(readerOf(call.space), call.host.machine.id);
+  } catch (error) {
+    throw storageFailure(error);
+  }
+  const { projects } = read;
+  const space = read.space.id;
+  const given = String(input["path"]);
+  const archived = input["archived"] === true;
+  let id: string;
+  let sent: TreeCommand;
+  if (action === "create") {
+    const made = projectToCreate(projects, space, given, call.principal.origin);
+    if ("exists" in made) {
+      return treeGroupAnswer(call, {
+        action,
+        as_of: read.space.asOf,
+        result: "no_change",
+        id: made.exists.id,
+        archived,
+      });
+    }
+    id = newId("p");
+    sent = {
+      command: "project.create",
+      input: {
+        id,
+        under: made.under,
+        title: made.title,
+        ...(made.above.length === 0 ? {} : { above: made.above }),
+      },
+    };
+  } else {
+    id = lookupProject(projects, space, given, "path").id;
+    if (action === "rename") {
+      sent = { command: "project.set", input: { project: id, title: to } };
+    } else if (action === "move") {
+      const under =
+        to?.toLowerCase() === "space"
+          ? undefined
+          : lookupProject(projects, space, to ?? "", "to").id;
+      sent = {
+        command: "project.move",
+        input: { project: id, ...(under === undefined ? {} : { under }) },
+      };
+    } else {
+      sent = { command: `project.${action}`, input: { project: id } };
+    }
+  }
+  try {
+    const result = await submit(call, sent, {
+      answer: {
+        action,
+        done: GROUP_DONE[action] ?? "no_change",
+        group: { kind: "project", id },
+        ...(archived ? { archived: true } : {}),
+      },
+    });
+    return await answerOf(call, result);
+  } catch (error) {
+    // The tree names where a project goes `under`; the caller named it `to`.
+    if (error instanceof AppError && error.data["field"] === "under") {
+      throw new AppError({
+        code: error.code,
+        message: error.message,
+        ...(error.hint === undefined ? {} : { hint: error.hint }),
+        data: { ...error.data, field: "to", issues: [{ path: "to", message: error.message }] },
+      });
+    }
+    throw error;
+  }
+}
+
+/** organize's list on a tree space: every project in tree order, or the one `path` names with all under it. */
+async function treeGroupListed(call: Call): Promise<unknown> {
+  const { input } = call;
+  let read;
+  try {
+    read = await treeGroupsHere(call, readerOf(call.space));
+  } catch (error) {
+    throw storageFailure(error);
+  }
+  const only =
+    typeof input["path"] === "string"
+      ? lookupProject(read.projects, read.space.id, input["path"], "path").id
+      : undefined;
+  const cursor = input["cursor"];
+  return treeGroupList(read, {
+    ...treeScope(call.caller, input["archived"] === true),
+    ...(only === undefined ? {} : { only }),
+    ...(typeof cursor === "string" ? { after: treeAfter(cursor, read.space.id) } : {}),
+  });
+}
+
+/** A tree list's archived projects when asked, and a page its face shows whole. */
+function treeScope(caller: Caller, archived: boolean, extra: Record<string, unknown> = {}) {
+  const { shows } = listScope(caller, archived, extra);
+  return { archived, ...(shows === undefined ? {} : { shows }) };
+}
+
+/** The project a tree list's cursor names, in the list of `space`, whose list gave it. */
+function treeAfter(cursor: string, space: string): string {
+  const [from, project] = cursor.split(".");
+  if (!GROUP_CURSOR.test(cursor) || project === undefined || !isId(project, "p")) {
+    throw invalid("cursor", "The cursor is damaged", "Start the list again without a cursor.");
+  }
+  if (from !== space) {
+    throw invalid(
+      "cursor",
+      "The cursor is from another space's list",
+      "Start the list again without a cursor, or pass it with the space it came from.",
+    );
+  }
+  return project;
+}
+
+/** A tree space's projects with each one's folder here and the repository in it. */
+async function treeGroupsHere(view: View, reader: WorkerConnection): Promise<TreeGroups> {
+  const read = await readTreeProjects(reader, view.host.machine.id);
+  const platform = view.host.platform ?? process.platform;
+  const folders = await Promise.all(
+    [...read.folders].map(async ([project, stored]) => {
+      const open = openPath(stored, view.host.home, platform);
+      const repo = open === undefined ? undefined : await repoName(open, platform);
+      return [project, { stored, ...(repo === undefined ? {} : { repo }) }] as const;
+    }),
+  );
+  return { space: read.space, projects: read.projects, folders: new Map(folders) };
+}
+
+/** What organize's write did on a tree space, with the list as it is now. */
+async function treeGroupAnswer(
+  view: View,
+  said: {
+    readonly action: string;
+    readonly as_of: string;
+    readonly result: string;
+    readonly id: string;
+    readonly archived: boolean;
+    readonly replayed?: boolean;
+  },
+): Promise<Record<string, unknown>> {
+  const read = await now(view, (reader) => treeGroupsHere(view, reader));
+  const project = read?.projects.find((p) => p.id === said.id);
+  const folder = read?.folders.get(said.id);
+  const answer = {
+    action: said.action,
+    as_of: said.as_of,
+    result: said.result,
+    group: {
+      kind: "project",
+      id: said.id,
+      ...(project === undefined ? {} : { name: project.title }),
+      ...(folder === undefined ? {} : { folder: folder.stored }),
+    },
+    ...(said.replayed === true ? { replayed: true } : {}),
+  };
+  // A write whose list could not be read leaves it out: never part of it shown as whole.
+  return {
+    ...(read === undefined
+      ? {}
+      : treeGroupList(read, treeScope(view.caller, said.archived, answer))),
+    ...answer,
+  };
 }
 
 /** The space's areas and projects, and the projects' folders on this machine. */
