@@ -114,7 +114,9 @@ export function stepsOf<T extends Pick<TaskRow, "id" | "above" | "position">>(
 ): T[] {
   return [...tasks]
     .filter((t) => t.above === id)
-    .sort((a, b) => (a.position < b.position ? -1 : a.position > b.position ? 1 : a.id < b.id ? -1 : 1));
+    .sort((a, b) =>
+      a.position < b.position ? -1 : a.position > b.position ? 1 : a.id < b.id ? -1 : 1,
+    );
 }
 
 /** The open tasks at any depth below task `id`, nearest first: what finishing it asks about. */

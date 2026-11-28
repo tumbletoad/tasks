@@ -23,9 +23,9 @@ beforeAll(async () => {
       ids[name] = String(one["id"]);
       refs[name] = String(one["ref"]);
     };
-    add("paint", "Paint the hall", String(ids["home"]));
-    add("tape", "Tape the skirting", String(ids["paint"]));
-    add("coat", "Give it two coats", String(ids["paint"]));
+    add("paint", "Paint the hall", ids["home"] ?? "");
+    add("tape", "Tape the skirting", ids["paint"] ?? "");
+    add("coat", "Give it two coats", ids["paint"] ?? "");
   });
   today = await world.space("today", true);
 }, 120_000);

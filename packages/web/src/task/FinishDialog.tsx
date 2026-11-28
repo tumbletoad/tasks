@@ -8,7 +8,15 @@ import setup from "../app/Setup.module.css";
 import { useT } from "../i18n/intl.tsx";
 import css from "./FinishDialog.module.css";
 
-const sheet = classes(setup, ["dialog", "lead", "modal", "overlay", "primary", "secondary", "title"]);
+const sheet = classes(setup, [
+  "dialog",
+  "lead",
+  "modal",
+  "overlay",
+  "primary",
+  "secondary",
+  "title",
+]);
 const styles = classes(css, ["actions", "cancel", "open"]);
 
 /** How many open subtasks the dialog names; the rest it counts. */
@@ -39,7 +47,12 @@ export function FinishDialog({
       }}
     >
       <Modal className={sheet.modal}>
-        <Dialog className={sheet.dialog} role="alertdialog" aria-label={title} data-part="finish-dialog">
+        <Dialog
+          className={sheet.dialog}
+          role="alertdialog"
+          aria-label={title}
+          data-part="finish-dialog"
+        >
           <Heading slot="title" level={2} className={sheet.title} dir="auto">
             {title}
           </Heading>
