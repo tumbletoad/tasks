@@ -199,14 +199,16 @@ export const TREE_STATEMENTS: readonly string[] = [
 ) STRICT`,
   "CREATE INDEX runs_task ON runs(task_id, queued_at)",
   // A routine's schedule and its open time: the time that comes next or, once it has come, the one
-  // still to do. `instance` is the agent instance that does it, null for the person.
+  // still to do. `instance` is the agent instance that does it, null for the person. `role`
+  // 'refresh' marks the space's Refresh, an agent's routine.
   `CREATE TABLE routines (
   id TEXT PRIMARY KEY REFERENCES tasks(id),
   rule TEXT NOT NULL, start TEXT NOT NULL, tz TEXT NOT NULL, due_date TEXT NOT NULL, due_at INTEGER,
-  instance TEXT, instruction TEXT,
+  instance TEXT, instruction TEXT, role TEXT CHECK (role IN ('refresh')),
   paused INTEGER NOT NULL DEFAULT 0 CHECK (paused IN (0,1)), enabled_by TEXT REFERENCES actors(id),
   ${VERSIONS},
   CHECK ((instance IS NULL) = (instruction IS NULL)),
+  CHECK (role IS NULL OR instance IS NOT NULL),
   CHECK (instance IS NULL OR (due_at IS NOT NULL AND enabled_by IS NOT NULL))
 ) STRICT`,
   // Each time of a routine done or skipped, once per due time; no due time is an extra run's.

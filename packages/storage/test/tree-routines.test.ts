@@ -531,6 +531,36 @@ describe("[S2.tree.routines] routines on the tree writer, by a person and by the
     ok(send("routine.set", { routine: own, rule: "FREQ=WEEKLY;BYDAY=SU" }, { who: fx.agent }));
   });
 
+  test("the space's Refresh: the person's, an agent's routine, and at most one that is live", () => {
+    const refresh = {
+      title: "Refresh",
+      rule: "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYHOUR=7;BYMINUTE=0",
+      tz: ZONE,
+      instance: "codex-work",
+      instruction: "Bring my tasks up to date.",
+      role: "refresh",
+    };
+    expect(send("routine.set", refresh, { who: fx.agent }).error?.code).toBe("USER_ONLY");
+    const yours = { title: "Refresh", rule: "FREQ=DAILY", tz: ZONE, role: "refresh" };
+    expect(send("routine.set", yours).error?.field).toBe("role");
+    const first = (ok(send("routine.set", refresh)) as { routine: { id: string } }).routine.id;
+    expect(routine(first)["role"]).toBe("refresh");
+    expect(send("routine.set", refresh).error).toMatchObject({
+      code: "INVALID_TRANSITION",
+      field: "role",
+    });
+    expect(send("routine.set", { routine: first, role: "refresh" }).error?.field).toBe("role");
+    expect(
+      send("routine.set", { routine: first, instance: null, instruction: null }).error?.field,
+    ).toBe("instance");
+    ok(send("routine.set", { routine: first, instance: "claude-home" }));
+    // Finished for good or in the Trash, it is the space's no more: the next press makes another.
+    ok(send("routine.finish", { routine: first }));
+    const second = (ok(send("routine.set", refresh)) as { routine: { id: string } }).routine.id;
+    ok(send("nodes.trash", { task: second }));
+    ok(send("routine.set", refresh));
+  });
+
   test("the claim: once its time has passed, never while its run is queued or working or a question waits", () => {
     const id = daily();
     now = t(7, "06:30");
