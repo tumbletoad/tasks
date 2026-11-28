@@ -96,29 +96,6 @@ function withoutTrashedSources(s: Session, seen: unknown): unknown {
 }
 
 /**
- * A task's history names an Undo's or a Redo's commit by the operation it stands for on today's
- * storage (`task.delete deleted`), and by its fields alone on the tree (`deleted`): the tree
- * records the commit as an Undo. So once a sequence has an Undo or a Redo, a history row is
- * compared by its fields and entries, without the operations' names. It closes with the reads of
- * changes, where the tree names such a commit as today's does.
- */
-const undone = new WeakSet<Session>();
-
-function withoutUndoNames(answer: Answer): Answer {
-  const said = answer.said as { sections?: { history?: { what?: string }[] } } | undefined;
-  const history = said?.sections?.history;
-  if (said === undefined || history === undefined) return answer;
-  const rows = history.map((row) => ({
-    ...row,
-    what: (row.what ?? "")
-      .split(" ")
-      .filter((word) => !/^[a-z_]+\.[a-z_]+,?$/u.test(word))
-      .join(" "),
-  }));
-  return { ...answer, said: { ...said, sections: { ...said.sections, history: rows } } };
-}
-
-/**
  * The refusals of the sequence that is running, by backend. Only that a step is refused is
  * compared, so a failure prints which refusal each backend gave.
  */
@@ -132,8 +109,7 @@ const marked = (name: string, side: Side<Step, Session>): Side<Step, Session> =>
       const said = got.said as { message?: string } | undefined;
       refusals.push(`${name}, ${step.op}: ${got.code ?? ""} ${said?.message ?? ""}`);
     }
-    if (step.op === "history.undo" || step.op === "history.redo") undone.add(s);
-    const answer = undone.has(s) ? withoutUndoNames(known(got)) : known(got);
+    const answer = known(got);
     if (step.op === "task.delete" && step.input["restore"] !== true) {
       for (const key of (step.input["tasks"] as string[] | undefined) ?? []) {
         trashedOf(s).add(key.replace(/^\{(\w+)\}$/u, "$1"));
@@ -335,7 +311,33 @@ const trash = fc
     input: { tasks: r.tasks.map((t) => `{${t}}`), ...(r.restore ? { restore: true } : {}) },
     user: true,
     ...r.sent,
+    // The newest move to the Trash, for a restore by its change.
+    ...(r.restore ? {} : { change: "moved" }),
   }));
+
+/**
+ * The reads and the restore of changes: tasks by who made them, by when they last changed and in
+ * the order of their size, and what the newest move to the Trash took, brought back together.
+ */
+const changes = fc.oneof(
+  fc
+    .constantFrom(
+      "by:user",
+      "by:agent",
+      "-by:user photo",
+      "updated:today",
+      "updated<2026-01-01",
+      "sort:effort",
+      "sort:-effort by:agent",
+    )
+    .chain((q) => who.map((by): Step => ({ op: "task.search", input: { q }, ...by }))),
+  sent.map((how): Step => ({
+    op: "task.delete",
+    input: { restore: true, change: "{moved}" },
+    user: true,
+    ...how,
+  })),
+);
 
 const entryAdd = fc
   .record({
@@ -752,6 +754,7 @@ const VOCABULARY: fc.Arbitrary<Step>[] = [
   openAndRun,
   sources,
   knowledge,
+  changes,
 ];
 
 /** Steps that come together: a draft filed by its folder and sent twice, then Undo or Redo. */

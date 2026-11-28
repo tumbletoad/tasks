@@ -178,11 +178,6 @@ export const TaskDetail = TaskRow.extend({
   folder: DigestFolder.describe(
     "Where it opens on this machine; none: in the space's work folder",
   ).optional(),
-  file: z
-    .string()
-    .max(4096)
-    .describe("Its readable file on this machine, with its notes and what it holds beside it")
-    .optional(),
   wrap_state: WrapState.optional(),
   outcome: z.string().describe("Outcome of the last completion").optional(),
   learnings: z

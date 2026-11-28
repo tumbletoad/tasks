@@ -587,7 +587,6 @@ function digestRendered(result: Digest, getTask: string): Rendered {
           `Status: ${join(task.status, task.effort !== undefined && `Effort: ${task.effort}`, group(task) !== undefined && `Group: ${group(task) ?? ""}`)}`,
         ],
         ...storedFolder(task.folder),
-        ...(task.file === undefined ? [] : [[`File: ${task.file}`]]),
         // One line with its own limit, and no section holds it: the digest is its only full read.
         ...(task.summary === "" ? [] : [[`Summary: ${task.summary}`]]),
       ],

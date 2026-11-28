@@ -3281,7 +3281,6 @@ When `view` is `"digest"`:
 | `task.folder.missing` | true | no | Not found on this machine now |
 | `task.folder.repo` | string, max 255 | no | The Git repository it holds, by name |
 | `task.folder.machine` | string | yes | The machine its folder is on: it opens there |
-| `task.file` | string, max 4096 | no | Its readable file on this machine, with its notes and what it holds beside it |
 | `task.wrap_state` | "pending" \| "wrapped" | no | Wrap-up state |
 | `task.outcome` | string | no | Outcome of the last completion |
 | `task.learnings` | string[], max 3 items | yes | Its first learnings: up to 3, each whole, up to 300 characters |

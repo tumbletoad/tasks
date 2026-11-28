@@ -7438,11 +7438,6 @@
                     "description": "Effort",
                     "type": "string"
                   },
-                  "file": {
-                    "description": "Its readable file on this machine, with its notes and what it holds beside it",
-                    "maxLength": 4096,
-                    "type": "string"
-                  },
                   "focus": {
                     "description": "Starred: in Today's Focus until the star is cleared",
                     "type": "boolean"

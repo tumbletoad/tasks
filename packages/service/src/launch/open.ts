@@ -164,11 +164,6 @@ export interface OpenTaskRequest {
    */
   readonly writer: SpaceWriterHandle;
   readonly task: LaunchTask;
-  /**
-   * The task's readable file on this machine, where the space keeps one. Asked only by the brief
-   * that names it: Copy's.
-   */
-  readonly file?: () => Promise<string | undefined>;
   /** The instance's key; undefined is Copy (A4 3.4.6). */
   readonly instance: string | undefined;
   /**

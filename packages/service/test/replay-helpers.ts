@@ -97,6 +97,8 @@ export interface Step {
   page?: string;
   /** The launch this call's answer names (its reference), by a name later steps use. */
   launch?: string;
+  /** The change this call's answer names (its `commit`), by a name later steps use. */
+  change?: string;
   user?: true;
   base?: true;
   /** A stale base: the as_of after that earlier step (1 is the first). */
@@ -527,6 +529,10 @@ export const backend = (
       if (step.entry !== undefined && typeof entry === "string") s.entries.set(step.entry, entry);
       const target = got.ok["target"];
       if (step.page !== undefined && typeof target === "string") s.entries.set(step.page, target);
+      const commit = got.ok["commit"];
+      if (step.change !== undefined && typeof commit === "string") {
+        s.entries.set(step.change, commit);
+      }
       const launched = (got.ok["launch"] as { reference?: unknown } | undefined)?.reference;
       if (step.launch !== undefined && typeof launched === "string") {
         s.entries.set(step.launch, launched);

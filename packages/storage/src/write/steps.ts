@@ -17,7 +17,13 @@ import { formatTaskRef } from "../refs.ts";
 import { invalidValue, RowReader } from "../rows.ts";
 import { CHILD_FIELDS, columnsValue, fieldJson, TASK_FIELDS } from "./fields.ts";
 import type { NewerWork, NodeSet, Operation, PageSet, TextNode } from "./request.ts";
-import { filedIntoNewGroup, undoRule, type KindRows } from "../undo-rule.ts";
+import {
+  filedIntoNewGroup,
+  newerSql,
+  RUNS_OF_TASK,
+  undoRule,
+  type KindRows,
+} from "../undo-rule.ts";
 
 /** A change row of commit `c` whose task `c` also changed `field`. */
 const sameTask = (field: string): string =>
@@ -322,38 +328,9 @@ export function oppositeOf(conn: Connection, changes: readonly StoredChange[]): 
   return ops;
 }
 
-/** A person's Stop of a run: a queued run straight to cancelled, a working one into cancelling. */
-const STOP =
-  "(c.entity = 'runs' AND c.field = 'state' AND (" +
-  "(json_extract(c.before, '$.state') = 'queued' AND json_extract(c.after, '$.state') = 'cancelled') " +
-  "OR (json_extract(c.after, '$.state') = 'cancelling' " +
-  "AND json_extract(c.before, '$.state') <> 'cancelling')))";
-
-/** A run's own change: every move of its state but a person's Stop. Its queue is the person's. */
-const RUN_WORK = `(c.entity = 'runs' AND c.action = 'set' AND NOT ${STOP})`;
-
-const RUNS_OF_TASK =
-  " OR (c.entity = 'runs' AND c.entity_id IN (SELECT id FROM runs WHERE task_id = $task))";
-
-/**
- * Who changed, after `$since`, field `$field` of row `$entity` `$id` (every field when it is
- * null), or anything of task `$task`: each author once with the time of their newest change. With
- * `$anyone` 0 the principal's own changes do not count, but for a run's own work, which the run
- * machine writes with the person's credential.
- */
-const newerSql = (runs: string): string =>
-  "SELECT coalesce(c.task_id, CASE c.entity WHEN 'runs' THEN $task END) AS task, " +
-  `(c.entity = 'runs' AND NOT ${STOP}) AS run, k.author_id AS actor, a.kind AS kind, ` +
-  "a.label AS label, k.origin AS origin, max(k.at) AS at " +
-  "FROM changes c JOIN commits k ON k.seq = c.seq JOIN actors a ON a.id = k.author_id " +
-  `WHERE c.seq > $since AND ($anyone = 1 OR NOT (k.principal_id = $principal AND NOT ${RUN_WORK})) ` +
-  "AND ((c.entity = $entity AND c.entity_id = $id AND ($field IS NULL OR c.field = $field)) " +
-  `OR ($task IS NOT NULL AND (c.task_id = $task${runs}))) ` +
-  "GROUP BY 1, 2, k.author_id, k.origin";
-
 const SQL = {
-  newer: newerSql(""),
-  newerWithRuns: newerSql(RUNS_OF_TASK),
+  newer: newerSql("c.task_id", ""),
+  newerWithRuns: newerSql("c.task_id", RUNS_OF_TASK),
   runs: "SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'runs'",
   taskRef: "SELECT ref FROM tasks WHERE id = $id",
   row: {

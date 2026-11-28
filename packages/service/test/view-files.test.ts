@@ -26,9 +26,7 @@ import {
   tempRoot,
   waitFor,
 } from "./harness.ts";
-import { bridge } from "./agents.ts";
-import { bridgeContext } from "./mcp-helpers.ts";
-import { classSession, errorOf, grantHome } from "./ops-helpers.ts";
+import { classSession, errorOf } from "./ops-helpers.ts";
 
 const running: RunningService[] = [];
 const cleanups: (() => void)[] = [];
@@ -159,72 +157,35 @@ describe("[S3.files.service] the service keeps a tree space's readable files, in
   }, 120_000);
 });
 
-describe("[S3.files.named] get_task and Copy's brief name a task's file among the readable files", () => {
-  test("the file a task's digest names is the one the service writes, also once the task is finished; Copy's brief names it, and an agent's get_task by the brief's reference; a task in the Trash has none", async () => {
-    const { service, home, folder } = await treeService("view-named");
+describe("[S3.files.service] an agent is not pointed at a tree space's readable files", () => {
+  test("a task's digest names no file and Copy's brief has no line for one, while the task's file is there", async () => {
+    const { service, home, folder } = await treeService("view-unnamed");
     const user = await classSession(home, service.endpoint.path, "cli-interactive");
-    let n = 0;
     const call = async (op: string, input: Record<string, unknown>) =>
-      (await user.call(
-        "op/call",
-        {
-          op,
-          input:
-            op === "task.get"
-              ? input
-              : { ...input, request_id: `view-named-${String((n += 1)).padStart(6, "0")}` },
-        },
-        { timeoutMs: 30_000 },
-      )) as Record<string, unknown>;
-    const digest = async (task: string) =>
-      (await call("task.get", { task })) as { as_of: string; task: { file?: string } };
+      (await user.call("op/call", { op, input }, { timeoutMs: 30_000 })) as Record<string, unknown>;
     try {
       const added = (await call("task.add", {
-        tasks: [{ title: "Fix the gate", area: "Garden", project: "Fence" }],
+        tasks: [{ title: "Fix the gate" }],
+        request_id: "view-unnamed-000001",
       })) as { tasks: { ref: string }[] };
       const ref = added.tasks[0]?.ref ?? "";
-
-      // In its project's folder, under the files' own folder, and written there.
-      const open = (await digest(ref)).task.file ?? "";
-      expect(open).toBe(join(folder, "view", "garden", "fence", `${ref}-fix-the-gate.md`));
-      await waitFor(() => (existsSync(open) ? true : undefined), 30_000, "the task's file");
-      expect(readFileSync(open, "utf8")).toContain("# Fix the gate");
-
-      const copied = (await call("launch.open", { task: ref })) as {
-        copy: string;
-        launch: { reference: string };
-      };
-      expect(copied.copy.split("\n")).toContain(`File: ${open}`);
-
-      // What an agent reads through its app's bridge, by the task and by the brief's reference.
-      const space = (
-        JSON.parse(readFileSync(join(folder, "space.json"), "utf8")) as { space_id: string }
-      ).space_id;
-      const served = { service, home, path: service.endpoint.path };
-      await grantHome(home, served.path, { instance: "test-agent", space });
-      const agent = await bridge(served, bridgeContext({ space }));
-      try {
-        for (const input of [{ task: ref }, { launch: copied.launch.reference }]) {
-          expect((await agent.call("task.get", input)).split("\n")).toContain(`File: ${open}`);
-        }
-      } finally {
-        await agent.close();
-      }
-
-      // Finished, it is named where the files move it.
-      const read = await digest(ref);
-      await call("task.finish", { task: ref, outcome: "It swings", base: read.as_of });
-      const done = (await digest(ref)).task.file ?? "";
-      expect(done).toBe(join(folder, "view", "garden", "fence", "_done", `${ref}-fix-the-gate.md`));
+      const view = join(folder, "view");
+      // The files' folder is made by the first pass.
       await waitFor(
-        () => (existsSync(done) ? true : undefined),
+        () =>
+          existsSync(view)
+            ? readdirSync(view).find((name) => name.endsWith("-fix-the-gate.md"))
+            : undefined,
         30_000,
-        "the finished task's file",
+        "the task's file",
       );
-
-      const last = await digest(ref);
-      await call("task.delete", { tasks: [ref], base: last.as_of });
-      expect((await digest(ref)).task.file).toBeUndefined();
+      const digest = (await call("task.get", { task: ref })) as { task: Record<string, unknown> };
+      expect(Object.keys(digest.task)).not.toContain("file");
+      const copied = (await call("launch.open", {
+        task: ref,
+        request_id: "view-unnamed-000002",
+      })) as { copy: string };
+      expect(copied.copy.split("\n").filter((line) => line.startsWith("File:"))).toEqual([]);
     } finally {
       user.close();
     }
