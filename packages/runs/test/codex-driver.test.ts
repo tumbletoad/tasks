@@ -829,4 +829,19 @@ describe("[A4.3.11.codex.driver] the codex driver against the recorded app serve
     silent.driver.ended({ code: 1, signal: null });
     expect(await silent.driver.settled).toEqual(done({ ok: false, outcome: "no_output" }));
   });
+
+  test("a turn that failed after Codex could not reach its provider ends unreachable, in its own words", async () => {
+    const { driver } = bench({ fixture: "windows-unreachable" }, { permission: "read-only" });
+    expect(await driver.settled).toEqual(
+      done({ ok: false, outcome: "unreachable", error: "Fixture text." }),
+    );
+  });
+
+  test("a provider that answered with a status before the turn failed is an ordinary failure", async () => {
+    const { driver } = bench(
+      { fixture: "windows-unreachable", disconnectStatus: 503 },
+      { permission: "read-only" },
+    );
+    expect(await driver.settled).toEqual(done({ ok: false, outcome: "agent_error" }));
+  });
 });

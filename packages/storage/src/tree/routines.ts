@@ -45,7 +45,13 @@ import type { Command, Tx } from "./tx.ts";
 type Run = Command["run"];
 
 /** The reasons a run could not start or reach its provider: its time is tried again. */
-const COULD_NOT_START = ["spawn_failed", "start_timed_out", "no_output", "service_ended"];
+const COULD_NOT_START = [
+  "spawn_failed",
+  "start_timed_out",
+  "no_output",
+  "service_ended",
+  "unreachable",
+];
 
 /** How long after a run that could not start its time is tried again. */
 const RETRY_MS = 15 * 60_000;

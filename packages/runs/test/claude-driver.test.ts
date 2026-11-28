@@ -691,6 +691,13 @@ describe("[A4.3.11.claude.driver] the claude driver against the recorded print m
     expect(work.error).toBe("Fixture text. Sign in with: claude auth login");
   });
 
+  test("a turn that failed because Claude Code could not connect to its provider ends unreachable", async () => {
+    const { driver } = bench({ fixture: "windows-unreachable" });
+    expect(await driver.settled).toEqual(
+      done({ ok: false, outcome: "unreachable", error: "Fixture text." }),
+    );
+  });
+
   test("an error that only mentions a login, such as a plugin's, gets no hint to sign in to Claude Code", async () => {
     const recorded = readClaudeFixture("windows-plain").filter((l) => l.dir === "recv");
     const init = recorded.find((l) => l.msg["subtype"] === "init")?.msg ?? {};
