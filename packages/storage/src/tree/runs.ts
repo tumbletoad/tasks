@@ -26,6 +26,7 @@ import {
   type Fields,
 } from "../write/request.ts";
 import { decodeRun, runDetailText, sortedJson } from "../write/runs.ts";
+import { TREE_REPLIED_SQL } from "../questions.ts";
 import { findNode, KEY, problem, read, required, str, type Check, type Input } from "./commands.ts";
 import type { Command, Tx } from "./tx.ts";
 
@@ -159,6 +160,8 @@ const runCreate: Run = (tx, input) => {
         : undefined;
   const attempt =
     due === undefined ? 1 : Number(tx.get(SQL.attempts, { task, due })?.["n"] ?? 0) + 1;
+  // A run queued while a question waits is the reply to it: its brief quotes the question.
+  const replies = tx.all(TREE_REPLIED_SQL, { task }).map((row) => String(row["id"]));
   tx.create(
     "runs",
     {
@@ -175,6 +178,7 @@ const runCreate: Run = (tx, input) => {
         permission: input["permission"],
         limits: input["limits"],
         ...(due === undefined ? {} : { due_at: due }),
+        ...(replies.length === 0 ? {} : { replies }),
       }),
       attempt,
       state: "queued",
