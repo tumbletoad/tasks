@@ -26,7 +26,19 @@ import {
   type WorkerConnection,
 } from "@ttasks/storage";
 import { folderState } from "./folders.ts";
-import { hasFolderTable } from "./read.ts";
+import { foldersAbove, hasFolderTable } from "./read.ts";
+
+/**
+ * Whether rows show where their task opens: not where the space keeps no folders; from the task's
+ * own folder or its project's on today's storage; on a tree, from its own or the nearest level's
+ * above it.
+ */
+export type RowFolders = boolean | "tree";
+
+export async function rowFolders(reader: WorkerConnection): Promise<RowFolders> {
+  if (!(await hasFolderTable(reader))) return false;
+  return reader.backend === "tree" ? "tree" : true;
+}
 
 const PREFIX_SQL = "SELECT ref_prefix FROM space WHERE one = 1";
 
@@ -106,6 +118,13 @@ const foldersOf = (kind: "task" | "project", owner: string): string =>
   `f.owner_kind = '${kind}' AND f.owner_id = ${owner} AND f.deleted_at IS NULL ` +
   "ORDER BY f.created_seq DESC, f.id) x)";
 
+/** On a tree, the folders of the levels above the row's task, nearest first. */
+const treeFolders =
+  "(SELECT json_group_array(json_object('id', x.id, 'machine', x.machine_id, 'name', x.name, " +
+  "'path', x.path, 'version', x.version)) FROM (SELECT a.*, m.name FROM " +
+  `${foldersAbove("t.id")} a JOIN machines m ON m.id = a.machine_id ` +
+  "ORDER BY a.depth, a.created_seq DESC, a.id) x)";
+
 /** How much of a waiting question a row carries: the thread has the rest. */
 export const QUESTION_CHARS = 300;
 /** At most this many waiting questions ride on a task's row, newest first; it counts the rest. */
@@ -174,7 +193,7 @@ export const PARENT_OF_TASK =
  * space served read-only at an older revision may have neither, and its rows show no folder and
  * no run.
  */
-export function taskColumns(folders: boolean): string {
+export function taskColumns(folders: RowFolders): string {
   return (
     "t.id, t.ref, t.title, t.summary, t.lifecycle, t.status, t.inbox, t.priority, t.effort, " +
     "t.due_date, t.due_at, t.due_tz, t.planned_for, t.focus_on, t.owner, t.waiting_on, " +
@@ -201,10 +220,10 @@ export function taskColumns(folders: boolean): string {
     "AS x_sources, " +
     "(SELECT count(*) FROM task_sources ts JOIN sources s ON s.id = ts.source_id WHERE " +
     "ts.task_id = t.id AND ts.removed_at IS NULL AND s.deleted_at IS NULL) AS x_source_count, " +
-    waitingQuestions(folders) +
+    waitingQuestions(folders !== false) +
     (folders
       ? `, ${foldersOf("task", "t.id")} AS x_folders_own, ` +
-        `${foldersOf("project", "t.project_id")} AS x_folders_project, ` +
+        `${folders === "tree" ? treeFolders : foldersOf("project", "t.project_id")} AS x_folders_project, ` +
         `${newestRun(` AND ${OPEN_RUN}`)} AS x_run_open, ` +
         `${newestRun(` AND ${RUN_WAITS}`, `${runAsked("r")} DESC`)} AS x_run_asks, ` +
         LAST_USED
@@ -520,7 +539,7 @@ export function endingOf(text: unknown): string | undefined {
  * Finished tasks newest first, from a key. The page's keys are chosen first and the rows built
  * only for them: a row's sources and place cost a read each, and a space finishes tasks for years.
  */
-function finishedSql(request: FinishedRequest, folders: boolean): string {
+function finishedSql(request: FinishedRequest, folders: RowFolders): string {
   const where = ["t.lifecycle IN ('completed', 'archived')", "t.deleted_at IS NULL"];
   if (request.checkedOff === true) where.push(CHECKED_OFF);
   if (request.checkedOff === false) where.push(`NOT ${CHECKED_OFF}`);
@@ -541,7 +560,7 @@ export async function readFinished(
   request: FinishedRequest,
   here?: FeedHere,
 ): Promise<{ rows: CompactRow[]; more: boolean }> {
-  const folders = await hasFolderTable(reader);
+  const folders = await rowFolders(reader);
   const [space, rows] = await reader.transaction("deferred", [
     { sql: PREFIX_SQL, mode: "get" },
     {

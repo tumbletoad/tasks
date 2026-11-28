@@ -626,7 +626,12 @@ export async function readTask(
       learned ? LEARNINGS : NOTHING,
       options.named === undefined || options.named.length === 0 ? NOTHING : NAMED,
       options.removed === true ? REMOVED_NOTE_ROWS : NOTHING,
-      ...(folders ? [OWN_FOLDERS_OF_MATCH, PROJECT_FOLDERS_OF_MATCH] : []),
+      ...(folders
+        ? [
+            OWN_FOLDERS_OF_MATCH,
+            reader.backend === "tree" ? FOLDERS_ABOVE_MATCH : PROJECT_FOLDERS_OF_MATCH,
+          ]
+        : []),
     ],
     params,
   );
@@ -1627,6 +1632,30 @@ const PROJECT_FOLDERS_OF_MATCH: Statement = {
   mode: "all",
 };
 
+/**
+ * On a tree, the folders of the levels above task `task` (an SQL expression), nearest level first,
+ * each level's newest first: the first on a machine is the one the task opens in there.
+ */
+export const foldersAbove = (task: string): string =>
+  "(SELECT f.id, f.machine_id, f.owner_id, f.path, f.version, f.created_seq, up.depth FROM " +
+  `${levelsAbove(task)} up JOIN main.folders f ON f.owner_id = up.id ` +
+  "WHERE f.deleted_at IS NULL AND f.is_default = 1)";
+
+/** On a tree, the nodes above task `task` (an SQL expression), with their distance from it. */
+export const levelsAbove = (task: string): string =>
+  "(WITH RECURSIVE up(id, depth) AS (SELECT a.parent_id, 1 FROM main.nodes a WHERE a.id = " +
+  `${task} UNION ALL SELECT a.parent_id, up.depth + 1 FROM main.nodes a JOIN up ON a.id = up.id ` +
+  "WHERE a.parent_id IS NOT NULL) SELECT id, depth FROM up)";
+
+/** On a tree, the live folders of the levels above the task `MATCH` names, nearest first. */
+const FOLDERS_ABOVE_MATCH: Statement = {
+  sql:
+    "SELECT f.*, m.name AS machine_name FROM " +
+    `${foldersAbove(MATCH)} a JOIN folders f ON f.id = a.id ` +
+    "JOIN machines m ON m.id = f.machine_id ORDER BY a.depth, f.created_seq DESC, f.id",
+  mode: "all",
+};
+
 /** What a launch reads about a task, in one snapshot: the task and the folder it opens in. */
 export interface LaunchTaskRead {
   readonly space: SpaceFacts;
@@ -1758,7 +1787,12 @@ export async function readLaunchTask(
       SPACE,
       PREFIX_ALIAS,
       TASK,
-      ...(folders ? [OWN_FOLDERS_OF_MATCH, PROJECT_FOLDERS_OF_MATCH] : []),
+      ...(folders
+        ? [
+            OWN_FOLDERS_OF_MATCH,
+            reader.backend === "tree" ? FOLDERS_ABOVE_MATCH : PROJECT_FOLDERS_OF_MATCH,
+          ]
+        : []),
     ],
     params,
   );

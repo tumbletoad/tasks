@@ -65,7 +65,6 @@ import {
   newId,
   normaliseSourceKey,
   normaliseStored,
-  NO_TOP_FOLDER,
   type InsideFolder,
   type Id,
   type EffortMove,
@@ -4466,23 +4465,24 @@ function projectNamed(names: GroupNames, given: string): { id: string; name: str
 
 /**
  * The project a folder is set on or cleared from. A tree space's project at the top reads as an
- * area, which takes no folder: it is refused in the plan's own words, not as a name no project has.
+ * area under today's names, and takes a folder as every project does.
  */
 function folderProject(call: Call, names: GroupNames, given: string): string {
   try {
     return projectNamed(names, given).id;
   } catch (error) {
-    if (isTree(call.space) && areaNamed(names, given)) throw invalid("project", NO_TOP_FOLDER);
+    const top = isTree(call.space) ? areaNamed(names, given) : undefined;
+    if (top !== undefined) return top;
     throw error;
   }
 }
 
-/** Whether `given` names an area, by name, slug or ID. */
-function areaNamed(names: GroupNames, given: string): boolean {
+/** The area `given` names, by name, slug or ID, if any. */
+function areaNamed(names: GroupNames, given: string): string | undefined {
   try {
-    return resolveGroup(names, "area", given.trim(), "project", { lookup: true }) !== undefined;
+    return resolveGroup(names, "area", given.trim(), "project", { lookup: true });
   } catch {
-    return false;
+    return undefined;
   }
 }
 

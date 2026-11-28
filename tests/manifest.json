@@ -2160,6 +2160,20 @@
       "profiles": ["v1"]
     },
     {
+      "id": "S2.tree.folders",
+      "title": "Folders inherited on a tree space, through folder.manage with the tree's invariants after every step: a project at the top takes a folder and a task four levels down opens in it, as get_task and its row say; a nearer level's folder wins and clearing it falls back to the next one up; the task's own folder wins over every level above; a folder set only on another machine is said in get_task and on the row, until a level here has one",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "S2.tree.folders.generated",
+      "title": "Generated sequences of folders set and cleared on a tree space's projects at every depth and on its tasks, with tasks moved between projects and some levels holding a folder on another machine only: after every step each task opens where the model says (its own folder here, else the nearest level's above it here, else the machine of the nearest folder anywhere), and the tree's invariants hold",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "S2.tree.undo",
       "title": "Undo and Redo on the tree writer: a new project walks back to archived and forth; a change of another kind is passed over; someone else's newer work keeps the step and names them; one Undo takes back a finish of a task and all its subtasks",
       "owner": "M3",
@@ -2428,7 +2442,7 @@
     },
     {
       "id": "S2.replay.folders",
-      "title": "Today's service requests through both backends: a project made for a folder in an area, another for the same folder and its retry, drafts filed by their folders, an agent's working folder, the searches that read folders, a project's folder set elsewhere with what stayed inside it and moved on disk with what moved along, a task's folder set and cleared twice, a stale set, Undo and Redo, with each folder's marker on disk, also of the folders inside one moved on disk; a move with more folders inside than an answer names, taken along and left, naming the same twenty by path when it is sent again and the tasks of one folder by their references; and a project at the top of a tree space refused a folder in one sentence, when it is made for one and when it is there already",
+      "title": "Today's service requests through both backends: a project made for a folder in an area, another for the same folder and its retry, drafts filed by their folders, an agent's working folder, the searches that read folders, a project's folder set elsewhere with what stayed inside it and moved on disk with what moved along, a task's folder set and cleared twice, a stale set, Undo and Redo, with each folder's marker on disk, also of the folders inside one moved on disk; a move with more folders inside than an answer names, taken along and left, naming the same twenty by path when it is sent again and the tasks of one folder by their references; and a project at the top of a tree space takes a folder, made with it or set later",
       "owner": "M3",
       "kind": "ci",
       "profiles": ["v1"]

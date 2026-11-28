@@ -8,6 +8,7 @@ import { REMOVED_NOTES } from "@ttasks/contracts";
 import { pageRow } from "./library.ts";
 import { treeTables } from "./tree.ts";
 import {
+  foldersAbove,
   notFound,
   snapshot,
   spaceFacts,
@@ -165,13 +166,15 @@ const TREE: Record<string, Statement> = {
       "AND ($hupto IS NULL OR seq <= $hupto)) ORDER BY k.seq DESC LIMIT $hlimit",
     mode: "all",
   },
-  /** The folders of the project the task sits in, which it opens in when it has none. */
+  /**
+   * The folders of the levels above the task, nearest first: it opens in the nearest one on this
+   * machine when it has none of its own.
+   */
   projectFolders: {
     sql:
-      "SELECT f.*, 'project' AS owner_kind, m.name AS machine_name FROM folders f " +
-      "JOIN machines m ON m.id = f.machine_id JOIN nodes n ON n.id = " +
-      `${MATCH} JOIN nodes p ON p.id = n.parent_id AND p.kind = 'project' ` +
-      "WHERE f.owner_id = p.id AND f.deleted_at IS NULL ORDER BY f.created_seq DESC, f.id",
+      "SELECT f.*, 'project' AS owner_kind, m.name AS machine_name FROM " +
+      `${foldersAbove(MATCH)} a JOIN folders f ON f.id = a.id ` +
+      "JOIN machines m ON m.id = f.machine_id ORDER BY a.depth, f.created_seq DESC, f.id",
     mode: "all",
   },
 };

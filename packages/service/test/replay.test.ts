@@ -7,13 +7,7 @@
 // Fixture text only.
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import {
-  CheckedDriver,
-  createSpace,
-  loadDriver,
-  DEFAULT_DRIVER,
-  NO_TOP_FOLDER,
-} from "@ttasks/storage";
+import { CheckedDriver, createSpace, loadDriver, DEFAULT_DRIVER } from "@ttasks/storage";
 import { both, type Sequence } from "../../storage/test/both-helpers.ts";
 import { contractWorld, type ContractWorld } from "./contract/suite.ts";
 import { classSession } from "./ops-helpers.ts";
@@ -1114,37 +1108,21 @@ describe("[S2.replay.folders] today's service requests through both backends: fo
     LONG,
   );
 
-  // Where the backends differ by decision: today's project without an area takes a folder. The
-  // tree keeps such a project at the top, read as an area, which has no folder under today's names.
+  // A project at the top of a tree space takes a folder as any project does: one made by
+  // add_project without an area, and one a draft made.
   test(
-    "a project at the top of a tree space is refused a folder by name, and nothing is made",
+    "a project at the top of a tree space takes a folder, made with it or set later",
     async () => {
       const side = backend(w.service.ops, () => tree);
       const session = await side.open();
       const alone = { action: "add_project", project: "Alone", folder: "{dir:alone}" };
-      expect(await side.step(session, manage(alone))).toMatchObject({
-        status: "error",
-        code: "invalid_input",
-        said: { data: { field: "project" } },
-      });
-      expect(
-        await side.step(session, { op: "page.read", input: { target: "Alone" } }),
-      ).toMatchObject({ status: "error", code: "not_found" });
-      expect(await side.seen(session)).toEqual({ "marker alone": [] });
-      // One it has already, made by a draft that names no area: the same sentence, and no folder.
+      expect((await side.step(session, manage(alone))).status).not.toBe("error");
       await side.step(session, {
         op: "task.add",
         input: { tasks: [{ title: "x", project: "Sole" }] },
       });
-      for (const step of [
-        manage(alone),
-        manage({ action: "set", project: "Sole", folder: "{dir:alone}" }, { base: true }),
-      ]) {
-        const refused = await side.step(session, step);
-        expect(refused).toMatchObject({ status: "error", code: "invalid_input" });
-        expect((refused.said as { message: string }).message).toContain(NO_TOP_FOLDER);
-      }
-      expect(((await side.seen(session)) as Record<string, unknown>)["marker alone"]).toEqual([]);
+      const set = manage({ action: "set", project: "Sole", folder: "{dir:sole}" }, { base: true });
+      expect((await side.step(session, set)).status).not.toBe("error");
     },
     LONG,
   );
