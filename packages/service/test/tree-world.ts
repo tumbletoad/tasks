@@ -23,6 +23,7 @@ import { LiveCore, messageOf } from "@ttasks/client/store";
 import { startService, type RunningService } from "../src/hub/service.ts";
 import { readBatch, readSnapshot } from "../src/http/feed.ts";
 import { opCall, type Caller } from "../src/ops/index.ts";
+import { osOf } from "../src/ops/folders.ts";
 import { classSession } from "./ops-helpers.ts";
 import { removeRuntimeDir, serviceEnv, tempRoot } from "./harness.ts";
 import { treeHistoryProblems } from "../../storage/test/tree-helpers.ts";
@@ -100,9 +101,11 @@ function fill(
         const id = name === undefined ? (machine as Id<"m">) : newId("m");
         const writer = new TreeWriter(conn, { machineId: id });
         as(id);
+        // This machine as the system it runs on, as the service registers it; another one as
+        // Linux, which its fixture folders are written for.
         writer.registerMachine({
           name: name ?? "test-desktop",
-          os: name === undefined ? "windows" : "linux",
+          os: name === undefined ? osOf(process.platform) : "linux",
         });
         as(machine);
         found = { writer, id };
