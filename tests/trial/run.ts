@@ -1,11 +1,12 @@
-// pnpm trial: step 1's trial of the library (README.md). For each agent it makes a fresh world,
+// pnpm trial: the trial of the library (README.md). For each agent and arm it makes a fresh world,
 // runs the twenty scripted tasks in order as background runs, task 15 as two runs at once, checks
 // what each left, and writes one JSON line per run and a summary table. Rule (a) runs task 1 again
-// in fresh worlds until it has ten runs.
+// in fresh worlds until it has ten runs. Arm `tools` gives the agent TTasks's tools; arm `files`
+// also lets it read the space's readable files and tells it so in one sentence.
 //
 //   pnpm trial --stand-in                                the run tests' stand-in agents
 //   pnpm trial --instances <file.toml> --agents <id,…>   agent instances the person gives
-//     [--tasks N] [--repeats N] [--only 1,2,9] [--out DIR] [--keep]
+//     [--arms tools,files] [--tasks N] [--repeats N] [--only 1,2,9] [--out DIR] [--keep]
 //
 // It writes only in its own temporary folders and in --out. It never writes into an agent's home:
 // the instances' programs keep their own, and the service looks for agent apps in an empty folder.
@@ -41,12 +42,21 @@ import {
 
 const USAGE =
   "usage: pnpm trial --stand-in | --instances <file.toml> --agents <id,...> " +
-  "[--tasks N] [--repeats N] [--only 1,2,9] [--out DIR] [--keep]";
+  "[--arms tools,files] [--tasks N] [--repeats N] [--only 1,2,9] [--out DIR] [--keep]";
+
+const ARMS = ["tools", "files"] as const;
+type Arm = (typeof ARMS)[number];
+
+/** What arm `files` adds to each request: the one sentence that says the files are there. */
+const FILES_SENTENCE =
+  "The file get_task names for this task is one of this space's readable files, there for you " +
+  "to read with your own file tools, with the files around it.";
 
 const STAND_IN = fileURLToPath(new URL("./stand-in.ts", import.meta.url));
 
 interface Options {
   readonly agents: readonly string[];
+  readonly arms: readonly Arm[];
   readonly instances: string;
   readonly standIn: boolean;
   readonly seedTasks: number;
@@ -62,6 +72,7 @@ function parse(): Options {
       "stand-in": { type: "boolean", default: false },
       instances: { type: "string" },
       agents: { type: "string" },
+      arms: { type: "string", default: ARMS.join(",") },
       tasks: { type: "string", default: "400" },
       repeats: { type: "string", default: "3" },
       only: { type: "string" },
@@ -74,6 +85,9 @@ function parse(): Options {
   if (standIn === (values.instances !== undefined)) throw new Error(USAGE);
   const agents = standIn ? ["stand-in"] : (values.agents ?? "").split(",").filter((a) => a !== "");
   if (agents.length === 0) throw new Error(USAGE);
+  const arms = values.arms.split(",").filter((a) => a !== "");
+  const isArm = (a: string): a is Arm => (ARMS as readonly string[]).includes(a);
+  if (arms.length === 0 || !arms.every(isArm)) throw new Error(USAGE);
   const seedTasks = Number(values.tasks);
   const repeats = Number(values.repeats);
   if (!Number.isInteger(seedTasks) || seedTasks < 1 || !Number.isInteger(repeats) || repeats < 0) {
@@ -83,6 +97,7 @@ function parse(): Options {
   if (!standIn) contained(instances);
   return {
     agents,
+    arms: arms.filter(isArm),
     instances,
     standIn,
     seedTasks,
@@ -137,8 +152,34 @@ const standInToml = (plan: string): string =>
     )
     .join("");
 
+type Field = string | boolean | readonly string[] | Readonly<Record<string, string>>;
+
+/**
+ * The instances of a world in `arm`. Arm `files` lets Claude Code read the files' folder
+ * (`--add-dir`): read only, it stops at a read outside its own folder. Codex's read-only sandbox
+ * reads anywhere already.
+ */
+function armInstances(text: string, arm: Arm): (view: string) => string {
+  if (arm === "tools") return () => text;
+  const parsed = parseToml(text);
+  const tables = parsed.ok && Array.isArray(parsed.doc["instance"]) ? parsed.doc["instance"] : [];
+  return (view) =>
+    (tables as Record<string, Field>[])
+      .map((table) => {
+        const given = table["args_prefix"];
+        const prefix: readonly string[] = Array.isArray(given) ? given : [];
+        return instanceToml(
+          table["target"] === "claude-cli"
+            ? { ...table, args_prefix: [...prefix, "--add-dir", view] }
+            : table,
+        );
+      })
+      .join("");
+}
+
 interface RunLine {
   readonly agent: string;
+  readonly arm: Arm;
   readonly world: string;
   readonly task: string;
   readonly counts: readonly string[];
@@ -152,7 +193,14 @@ interface RunLine {
     readonly output: number | null;
     readonly cost_usd: number | null;
   };
+  /** TTasks's tools, by tool. */
   readonly calls: Readonly<Record<string, number>>;
+  /** The agent's own tools (a file read, a search, a command), by tool. */
+  readonly own_calls: Readonly<Record<string, number>>;
+  /** Every tool call of the run: TTasks's and the agent's own. */
+  readonly tool_calls: number;
+  /** The readable files the agent's own calls named, relative to their folder. */
+  readonly files: readonly string[];
   readonly checks: Readonly<Record<string, boolean>>;
   readonly pass: boolean;
 }
@@ -166,15 +214,22 @@ interface Trial {
 const num = (value: unknown): number | null => (typeof value === "number" ? value : null);
 
 /** One background run of `task` with `instance`, to its end, as `ttasks run --wait` gives it. */
-async function backgroundRun(world: World, task: TrialTask, instance: string): Promise<Json> {
+async function backgroundRun(
+  world: World,
+  task: TrialTask,
+  instance: string,
+  arm: Arm,
+): Promise<Json> {
   const ref = world.tasks.get(task.n)?.ref ?? "";
   const ran = await runMain(["run", ref, "--instance", instance, "--wait", "--json", "-"], {
     home: world.home,
     tty: true,
-    stdin: task.request,
+    stdin: arm === "files" ? `${task.request} ${FILES_SENTENCE}` : task.request,
   });
   try {
-    return JSON.parse(ran.stdout) as Json;
+    const answer = JSON.parse(ran.stdout) as Json;
+    // A refused run answers with its error, and no state.
+    return "state" in answer ? answer : { state: "not_started", reason: ran.stdout.slice(0, 300) };
   } catch {
     return {
       state: "not_started",
@@ -187,7 +242,7 @@ async function backgroundRun(world: World, task: TrialTask, instance: string): P
 async function runTasks(
   trial: Trial,
   world: World,
-  label: { agent: string; world: string },
+  label: { agent: string; arm: Arm; world: string },
   tasks: readonly TrialTask[],
   planFile: string,
 ): Promise<void> {
@@ -213,7 +268,7 @@ async function runTasks(
       trial.options.standIn ? (i === 0 ? "stand-in" : "stand-in-b") : label.agent,
     );
     const results = await Promise.all(
-      group.map((task, i) => backgroundRun(world, task, instances[i] ?? "")),
+      group.map((task, i) => backgroundRun(world, task, instances[i] ?? "", label.arm)),
     );
     const ended = Date.now();
     group.forEach((task, i) => {
@@ -222,11 +277,18 @@ async function runTasks(
       const run = typeof result["id"] === "string" ? result["id"] : "";
       // The stand-in makes its calls itself, past the exchange it replays: its script is what it
       // called. A real agent's calls are in its own output.
-      const calls = trial.options.standIn ? (scripted[i] ?? []) : callsOf(world, run);
-      const checks = own === undefined ? {} : task.check({ world, task: own, calls });
+      const made = trial.options.standIn
+        ? { tasks: scripted[i] ?? [], own: [] }
+        : callsOf(world, run);
+      const calls = made.tasks;
+      const files = [...new Set(made.own.flatMap((c) => c.files))].sort();
+      const checks = own === undefined ? {} : task.check({ world, task: own, calls, files });
       const usage = run === "" ? {} : usageOf(world, run);
-      const tally: Record<string, number> = {};
-      for (const c of calls) tally[c.tool] = (tally[c.tool] ?? 0) + 1;
+      const tally = (tools: readonly string[]): Record<string, number> => {
+        const by: Record<string, number> = {};
+        for (const tool of tools) by[tool] = (by[tool] ?? 0) + 1;
+        return by;
+      };
       const line: RunLine = {
         ...label,
         task: task.n,
@@ -241,24 +303,28 @@ async function runTasks(
           output: num(usage["output_tokens"]),
           cost_usd: num(usage["cost_usd"]),
         },
-        calls: tally,
+        calls: tally(calls.map((c) => c.tool)),
+        own_calls: tally(made.own.map((c) => c.tool)),
+        tool_calls: calls.length + made.own.length,
+        files,
         checks,
         pass: result["state"] === "succeeded" && Object.values(checks).every(Boolean),
       };
       trial.lines.push(line);
       appendFileSync(join(trial.options.out, "runs.jsonl"), `${JSON.stringify(line)}\n`);
       process.stdout.write(
-        `trial: ${label.agent} task ${task.n}: ${line.state}, ${line.pass ? "pass" : "FAIL"} ` +
+        `trial: ${label.agent} ${label.arm} task ${task.n}: ${line.state}, ${line.pass ? "pass" : "FAIL"} ` +
           `${JSON.stringify(checks)}\n`,
       );
     });
   }
 }
 
-/** A world for `agent`, with `tasks` run in it. */
+/** A world for `agent` in `arm`, with `tasks` run in it. */
 async function inWorld(
   trial: Trial,
   agent: string,
+  arm: Arm,
   name: string,
   tasks: readonly TrialTask[],
 ): Promise<World> {
@@ -267,11 +333,14 @@ async function inWorld(
   writeFileSync(planFile, "{}");
   const world = await makeWorld(root, {
     seedTasks: trial.options.seedTasks,
-    instances: trial.options.standIn ? standInToml(planFile) : trial.options.instances,
+    instances: armInstances(
+      trial.options.standIn ? standInToml(planFile) : trial.options.instances,
+      arm,
+    ),
     titles: new Map(TASKS.map((t) => [t.n, t.title])),
   });
   try {
-    await runTasks(trial, world, { agent, world: name }, tasks, planFile);
+    await runTasks(trial, world, { agent, arm, world: name }, tasks, planFile);
   } catch (error) {
     await world.stop();
     throw error;
@@ -322,51 +391,81 @@ const median = (values: number[]): number | undefined => {
   return sorted.length === 0 ? undefined : sorted[Math.floor((sorted.length - 1) / 2)];
 };
 
-/** The summary table, one row per agent. */
+/** The median of `values` and their spread, as "median (least to most)". */
+const spread = (values: number[]): string =>
+  values.length === 0
+    ? "-"
+    : `${String(median(values))} (${String(Math.min(...values))} to ${String(Math.max(...values))})`;
+
+/** The summary tables: the counts, and what each arm cost and read, one row per agent and arm. */
 function summary(trial: Trial): string {
   const rows = [
-    "| agent | runs | succeeded | checks passed | (a) applied | (a) read the area page | (b) task 9 | (c) made / edits / same titles | (c) history bytes per edit | (d) median input tokens | (d) total input tokens | (e) both stand | (f) found, searched, on a page |",
+    "| agent, arm | runs | succeeded | checks passed | (a) applied | (a) read the area page | (b) task 9 | (c) made / edits / same titles | (c) history bytes per edit | (d) median input tokens | (d) total input tokens | (e) both stand | (f) found, searched, on a page |",
     "|---|---|---|---|---|---|---|---|---|---|---|---|---|",
   ];
-  for (const agent of trial.options.agents) {
-    const lines = trial.lines.filter((l) => l.agent === agent);
-    if (lines.length === 0) continue;
-    const dates = lines.filter((l) => DATE_TASKS.includes(l.task));
-    const nine = lines.find((l) => l.task === "9");
-    const eleven = lines.find((l) => l.task === "11");
-    const pair = lines.filter((l) => l.task.startsWith("15"));
-    const library = trial.worlds.find((w) => w.agent === agent)?.library;
-    const inputs = lines.map((l) => l.tokens.input).filter((t): t is number => t !== null);
-    rows.push(
-      [
-        agent,
-        String(lines.length),
-        pct(lines.filter((l) => l.state === "succeeded").length, lines.length),
-        pct(lines.filter((l) => l.pass).length, lines.length),
-        pct(dates.filter((l) => l.checks["applied"] === true).length, dates.length),
-        pct(dates.filter((l) => l.checks["read_area_page"] === true).length, dates.length),
-        nine === undefined ? "-" : nine.pass ? "yes" : "no",
-        library === undefined
-          ? "-"
-          : `${String(library["pages_made"])} / ${String(library["page_edits"])} / ${String(library["same_titles"])}`,
-        library === undefined || Number(library["page_edits"]) === 0
-          ? "-"
-          : String(Math.round(Number(library["history_bytes"]) / Number(library["page_edits"]))),
-        String(median(inputs) ?? "-"),
-        String(inputs.reduce((s, t) => s + t, 0)),
-        pair.length === 0 ? "-" : pair.every((l) => l.checks["stands"] === true) ? "yes" : "no",
-        eleven === undefined
-          ? "-"
-          : ["found_the_rule", "searched", "put_on_a_page"]
-              .map((k) => (eleven.checks[k] === true ? "yes" : "no"))
-              .join(", "),
-      ]
-        .join(" | ")
-        .replace(/^/u, "| ")
-        .replace(/$/u, " |"),
-    );
-  }
-  return rows.join("\n");
+  const cost = [
+    "| agent, arm | runs | checks passed | input tokens | output tokens | tool calls | TTasks calls | own calls | runs that read a file |",
+    "|---|---|---|---|---|---|---|---|---|",
+  ];
+  const sum = (by: Readonly<Record<string, number>>): number =>
+    Object.values(by).reduce((s, n) => s + n, 0);
+  const row = (cells: readonly string[]): string => `| ${cells.join(" | ")} |`;
+  for (const agent of trial.options.agents)
+    for (const arm of trial.options.arms) {
+      const lines = trial.lines.filter((l) => l.agent === agent && l.arm === arm);
+      if (lines.length === 0) continue;
+      const name = `${agent}, ${arm}`;
+      const known = (values: (number | null)[]): number[] =>
+        values.filter((t): t is number => t !== null);
+      cost.push(
+        row([
+          name,
+          String(lines.length),
+          pct(lines.filter((l) => l.pass).length, lines.length),
+          spread(known(lines.map((l) => l.tokens.input))),
+          spread(known(lines.map((l) => l.tokens.output))),
+          spread(lines.map((l) => l.tool_calls)),
+          spread(lines.map((l) => sum(l.calls))),
+          spread(lines.map((l) => sum(l.own_calls))),
+          pct(lines.filter((l) => l.files.length > 0).length, lines.length),
+        ]),
+      );
+      const dates = lines.filter((l) => DATE_TASKS.includes(l.task));
+      const nine = lines.find((l) => l.task === "9");
+      const eleven = lines.find((l) => l.task === "11");
+      const pair = lines.filter((l) => l.task.startsWith("15"));
+      const library = trial.worlds.find((w) => w.world === name)?.library;
+      const inputs = lines.map((l) => l.tokens.input).filter((t): t is number => t !== null);
+      rows.push(
+        [
+          name,
+          String(lines.length),
+          pct(lines.filter((l) => l.state === "succeeded").length, lines.length),
+          pct(lines.filter((l) => l.pass).length, lines.length),
+          pct(dates.filter((l) => l.checks["applied"] === true).length, dates.length),
+          pct(dates.filter((l) => l.checks["read_area_page"] === true).length, dates.length),
+          nine === undefined ? "-" : nine.pass ? "yes" : "no",
+          library === undefined
+            ? "-"
+            : `${String(library["pages_made"])} / ${String(library["page_edits"])} / ${String(library["same_titles"])}`,
+          library === undefined || Number(library["page_edits"]) === 0
+            ? "-"
+            : String(Math.round(Number(library["history_bytes"]) / Number(library["page_edits"]))),
+          String(median(inputs) ?? "-"),
+          String(inputs.reduce((s, t) => s + t, 0)),
+          pair.length === 0 ? "-" : pair.every((l) => l.checks["stands"] === true) ? "yes" : "no",
+          eleven === undefined
+            ? "-"
+            : ["found_the_rule", "searched", "put_on_a_page"]
+                .map((k) => (eleven.checks[k] === true ? "yes" : "no"))
+                .join(", "),
+        ]
+          .join(" | ")
+          .replace(/^/u, "| ")
+          .replace(/$/u, " |"),
+      );
+    }
+  return `${rows.join("\n")}\n\n${cost.join("\n")}`;
 }
 
 async function main(): Promise<number> {
@@ -378,13 +477,17 @@ async function main(): Promise<number> {
   );
   const repeat = TASKS.filter((t) => t.n === "1");
   for (const agent of options.agents) {
-    const world = await inWorld(trial, agent, agent, tasks);
-    trial.worlds.push({ agent, world: agent, library: libraryAfter(world, agent, options.out) });
-    await close(trial, world);
-    // Rule (a) needs ten runs: the sequence's date lines, then task 1 alone in fresh worlds.
-    if (tasks.some((t) => t.n === "1")) {
-      for (let r = 1; r <= options.repeats; r += 1) {
-        await close(trial, await inWorld(trial, agent, `${agent}-a${String(r)}`, repeat));
+    for (const arm of options.arms) {
+      const name = `${agent}, ${arm}`;
+      const world = await inWorld(trial, agent, arm, name, tasks);
+      const library = libraryAfter(world, `${agent}-${arm}`, options.out);
+      trial.worlds.push({ agent, world: name, library });
+      await close(trial, world);
+      // Rule (a) needs ten runs: the sequence's date lines, then task 1 alone in fresh worlds.
+      if (tasks.some((t) => t.n === "1")) {
+        for (let r = 1; r <= options.repeats; r += 1) {
+          await close(trial, await inWorld(trial, agent, arm, `${name} a${String(r)}`, repeat));
+        }
       }
     }
   }

@@ -92,7 +92,8 @@ export const checkedDriver = (): Promise<CheckedDriver> =>
 // ---------------------------------------------------------------------------------------------
 // Fixture text. Invented: no real people, employers or customers.
 
-const TITLES = [
+/** The sample's task titles: fixture text a trial seeds a space of its own with. */
+export const TITLES = [
   "Fix appointment time zones",
   "Review the invoice export",
   "Draft the Q1 portal roadmap",
