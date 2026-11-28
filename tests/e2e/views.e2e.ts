@@ -11,11 +11,11 @@ import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
 import {
   axeFound,
+  eachTheme,
   picture,
   pictures,
   showsSpace,
   signIn,
-  themes,
   violations,
   watchViolations,
 } from "./page.ts";
@@ -357,7 +357,7 @@ test.describe("[A7.3.12.m5-05.e2e.screens] the views in both themes at 1,440 and
       base: await asOf(world, done),
     });
     const areaId = world.task.area;
-    for (const theme of themes()) {
+    await eachTheme(world, async (theme) => {
       const context = await browser.newContext({
         bypassCSP: true,
         viewport: { width: 1440, height: 1000 },
@@ -365,7 +365,6 @@ test.describe("[A7.3.12.m5-05.e2e.screens] the views in both themes at 1,440 and
       });
       try {
         const page = await context.newPage();
-        await world.machine("ui.theme", theme);
         for (const [name, path, ref] of [
           ["waiting", "waiting", waiting],
           ["completed", "completed", done],
@@ -421,8 +420,6 @@ test.describe("[A7.3.12.m5-05.e2e.screens] the views in both themes at 1,440 and
       } finally {
         await context.close();
       }
-    }
-    // The tests of a file share its service: the theme goes back to its default.
-    await world.machine("ui.theme", null);
+    });
   });
 });

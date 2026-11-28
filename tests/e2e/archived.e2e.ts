@@ -5,7 +5,7 @@
 // 390 px in both themes. The file's other tests share Mira, so the groups here are this test's.
 import { expect, type Locator, type Page, type Route } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { axeFound, picture, pictures, showsSpace, signIn, themes } from "./page.ts";
+import { axeFound, eachTheme, picture, pictures, showsSpace, signIn } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
 const sidebar = (page: Page) => page.getByRole("navigation", { name: "Views and projects" });
@@ -39,8 +39,7 @@ async function shots(
   name: string,
   menu: "drawer" | "shelf" | "page" = "drawer",
 ): Promise<void> {
-  for (const theme of themes()) {
-    await world.machine("ui.theme", theme);
+  await eachTheme(world, async (theme) => {
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme, { timeout: SLOW_MS });
     await settled(page);
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -56,7 +55,7 @@ async function shots(
       await settled(page);
       await picture(page, `archived-${name}-${theme}-390.png`);
       if (pictures()) expect(await axeFound(page, [part]), `axe in ${theme}`).toEqual([]);
-      continue;
+      return;
     }
     await page.getByRole("button", { name: "Menu" }).click();
     const drawer = page.getByRole("dialog", { name: "Views and projects" });
@@ -68,8 +67,7 @@ async function shots(
       expect(await axeFound(page, ['[role="dialog"]']), `axe in ${theme}`).toEqual([]);
     await page.keyboard.press("Escape");
     await expect(drawer).toHaveCount(0);
-  }
-  await world.machine("ui.theme", null);
+  });
   await page.setViewportSize({ width: 1440, height: 900 });
 }
 
@@ -292,16 +290,14 @@ test.describe("[A5.archived.e2e.new-work] new work never lands in an archived gr
     await expect(note).toContainText(`An archived area is named ${loft}.`);
     await expect(dialog.getByRole("button", { name: "Without a folder" })).toBeDisabled();
     // The area field and its note only: the dialog's folder list names this machine's folders.
-    for (const theme of themes()) {
-      await world.machine("ui.theme", theme);
+    await eachTheme(world, async (theme) => {
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme, { timeout: SLOW_MS });
       for (const width of [1440, 390]) {
         await page.setViewportSize({ width, height: 900 });
         await settled(page);
         await picture(note.locator(".."), `archived-new-area-${theme}-${String(width)}.png`);
       }
-    }
-    await world.machine("ui.theme", null);
+    });
     await page.setViewportSize({ width: 1440, height: 900 });
     const crates = `Crates ${tag}`;
     await dialog.getByLabel("Name", { exact: true }).fill(crates);

@@ -6,7 +6,7 @@
 // through their own requests outside the page. Fixture text only.
 import { expect, type Page } from "@playwright/test";
 import { built, test as base } from "./fixture.ts";
-import { axeFound, picture, showsSpace, signIn, themes } from "./page.ts";
+import { axeFound, eachTheme, picture, showsSpace, signIn } from "./page.ts";
 import { SLOW_MS, startWorld, type World } from "./world.ts";
 
 /** A world of its own: its agents add tasks and make and change pages no other file may meet. */
@@ -198,8 +198,7 @@ test.describe("[A5.pages.e2e.knowledge] the library around a task", () => {
     const task = await addTask(world, area.name, project.name);
     await makePage(world, task, "Fixture measurements for pictures");
     await makePage(world, project.id, "Fixture rules for pictures");
-    for (const theme of themes()) {
-      await world.machine("ui.theme", theme);
+    await eachTheme(world, async (theme) => {
       for (const width of [1440, 390]) {
         const context = await browser.newContext({
           bypassCSP: true,
@@ -220,7 +219,6 @@ test.describe("[A5.pages.e2e.knowledge] the library around a task", () => {
           await context.close();
         }
       }
-    }
-    await world.machine("ui.theme", null);
+    });
   });
 });

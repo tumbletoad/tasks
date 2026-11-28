@@ -193,9 +193,28 @@ export const violations = (page: Page): Promise<string[]> =>
  */
 export const pictures = (): boolean => test.info().project.name === "chromium";
 
-/** The themes a screens test goes through in this browser (see `pictures`). */
-export const themes = (): readonly ("sumi" | "washi")[] =>
-  pictures() ? ["sumi", "washi"] : ["sumi"];
+type Theme = "sumi" | "washi";
+
+/**
+ * Runs `run` with each theme set as this machine's, by default the ones a screens test goes
+ * through in this browser (see `pictures`), and puts the machine's own theme back after, also
+ * when `run` fails: the tests of a file share its service and start from its theme.
+ */
+export async function eachTheme<T extends Theme | "system" = Theme>(
+  world: Pick<World, "machine">,
+  run: (theme: T) => Promise<void>,
+  list?: readonly T[],
+): Promise<void> {
+  const shown: readonly (Theme | "system")[] = list ?? (pictures() ? ["sumi", "washi"] : ["sumi"]);
+  try {
+    for (const theme of shown as readonly T[]) {
+      await world.machine("ui.theme", theme);
+      await run(theme);
+    }
+  } finally {
+    await world.machine("ui.theme", null);
+  }
+}
 
 /** The home folder as text on the page names it, with either slash. */
 const HOME = new RegExp(
@@ -207,11 +226,6 @@ const HOME = new RegExp(
   "i",
 );
 
-/**
- * Saves `name` in the test's results for review, in the browser that takes pictures. The pictures
- * go to a public pull request, so they hide this machine: what the page marks `data-machine` (its
- * folders, drives and files, and machine names), and any text naming the home folder.
- */
 /** Stops the page's clock, installed before, where it is now: its timers wait for `resume`. */
 export async function stopClock(page: Page): Promise<void> {
   for (;;) {
@@ -226,6 +240,11 @@ export async function stopClock(page: Page): Promise<void> {
   }
 }
 
+/**
+ * Saves `name` in the test's results for review, in the browser that takes pictures. The pictures
+ * go to a public pull request, so they hide this machine: what the page marks `data-machine` (its
+ * folders, drives and files, and machine names), and any text naming the home folder.
+ */
 export async function picture(
   target: Page | Locator,
   name: string,

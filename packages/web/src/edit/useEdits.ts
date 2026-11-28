@@ -28,6 +28,18 @@ export function editsOf(live: Live, api: Api): Edits {
       space: () => live.getState().space?.id,
       newRequest: requestId,
       alive: () => !live.stopped,
+      gone: (then) => {
+        const check = () => {
+          if (!live.stopped && live.getState().phase !== "offline") return false;
+          then();
+          return true;
+        };
+        if (check()) return () => undefined;
+        const stop = live.subscribe(() => {
+          if (check()) stop();
+        });
+        return stop;
+      },
       ...(live.spaceId === undefined
         ? {}
         : { keeper: unsavedKeeper(live.spaceId), actions: actionKeeper(live.spaceId) }),

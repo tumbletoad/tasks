@@ -10,13 +10,13 @@ import { FAKE_INSTANCE } from "./fake-terminal.ts";
 import { test } from "./fixture.ts";
 import {
   axeFound,
+  eachTheme,
   openTask,
   picture,
   pictures,
   showsSpace,
   signIn,
   stopClock,
-  themes,
   violations,
   watchViolations,
 } from "./page.ts";
@@ -517,14 +517,12 @@ test.describe("[A7.3.12.request.e2e.thread] What a person types before Open is o
     await page.reload();
     await expect(composer).toHaveValue(words, { timeout: SLOW_MS });
     await expect(open).toHaveAttribute("aria-disabled", "false");
-    for (const theme of themes()) {
-      await world.machine("ui.theme", theme);
+    await eachTheme(world, async (theme) => {
       await page.reload();
       await expect(open).toHaveAttribute("aria-disabled", "false", { timeout: SLOW_MS });
       await stripOf(page, ref).scrollIntoViewIfNeeded();
       await picture(page, `open-unanswered-${theme}.png`);
-    }
-    await world.machine("ui.theme", null);
+    });
     await open.click();
     await expect(composer).toHaveValue("", { timeout: SLOW_MS });
     const ids = opened.map((r) => (r.postDataJSON() as { request_id?: string }).request_id);
@@ -632,7 +630,7 @@ test.describe("[A7.3.12.request.e2e.screens] The thread's request line in both t
   }) => {
     const tag = `${test.info().project.name}-request`;
     const ref = await addTask(world, { title: `Renew the bike insurance (${tag})`, area: "home" });
-    for (const theme of themes()) {
+    await eachTheme(world, async (theme) => {
       const context = await browser.newContext({
         bypassCSP: true,
         viewport: { width: 1440, height: 1000 },
@@ -640,7 +638,6 @@ test.describe("[A7.3.12.request.e2e.screens] The thread's request line in both t
       });
       try {
         const page = await context.newPage();
-        await world.machine("ui.theme", theme);
         await openTask(page, world, ref);
         if (theme === "sumi") {
           await composerOf(page, ref).fill(
@@ -666,8 +663,7 @@ test.describe("[A7.3.12.request.e2e.screens] The thread's request line in both t
       } finally {
         await context.close();
       }
-    }
-    await world.machine("ui.theme", null);
+    });
   });
 });
 test.describe("[A7.3.12.m5-07.e2e.keys] The composer's keys: never while an input method composes, and listed on the sheet", () => {
@@ -1147,7 +1143,7 @@ test.describe("[A7.3.12.m5-07.e2e.screens] The composer's strip in both themes: 
       area: "home",
       context: "The appointment needs the old passport and two photos.",
     });
-    for (const theme of themes()) {
+    await eachTheme(world, async (theme) => {
       const context = await browser.newContext({
         bypassCSP: true,
         viewport: { width: 1440, height: 1000 },
@@ -1155,7 +1151,6 @@ test.describe("[A7.3.12.m5-07.e2e.screens] The composer's strip in both themes: 
       });
       try {
         const page = await context.newPage();
-        await world.machine("ui.theme", theme);
         await openTask(page, world, ref);
         const row = rowOf(page, ref);
         const composer = composerOf(page, ref);
@@ -1181,7 +1176,6 @@ test.describe("[A7.3.12.m5-07.e2e.screens] The composer's strip in both themes: 
       } finally {
         await context.close();
       }
-    }
-    await world.machine("ui.theme", null);
+    });
   });
 });

@@ -16,12 +16,12 @@ import { FAKE_QUESTION, FAKE_SIGNED_OUT } from "./codex-cases.ts";
 import { test } from "./fixture.ts";
 import {
   axeFound,
+  eachTheme,
   openTask,
   picture,
   pictures,
   showsSpace,
   signIn,
-  themes,
   threadDrawn,
   violations,
   watchViolations,
@@ -567,8 +567,7 @@ test.describe("[M6.page.e2e.screens] A run's states in both themes: screenshots 
           .fulfill({ response, json: { ...body, result: { ...body.result, runs } } })
           .catch(() => undefined);
       });
-      for (const theme of themes()) {
-        await world.machine("ui.theme", theme);
+      await eachTheme(world, async (theme) => {
         await openTask(page, world, ref);
         const entry = runsOf(page, ref).first();
         await expect(stateOf(entry)).toContainText(
@@ -589,9 +588,8 @@ test.describe("[M6.page.e2e.screens] A run's states in both themes: screenshots 
         expect(scroll, "horizontal scroll at 390 px").toBeLessThanOrEqual(0);
         await picture(page, `run-unknown-${theme}-390.png`);
         await page.setViewportSize({ width: 1440, height: 1000 });
-      }
+      });
     } finally {
-      await world.machine("ui.theme", null);
       await context.unrouteAll({ behavior: "ignoreErrors" });
       for (const open of context.pages()) await open.unrouteAll({ behavior: "ignoreErrors" });
       await context.close();
@@ -629,7 +627,7 @@ test.describe("[M6.page.e2e.screens] A run's states in both themes: screenshots 
     await expect(stateOf(runsOf(page, working).nth(1))).toContainText("Waiting to start");
     await page.context().close();
 
-    for (const theme of themes()) {
+    await eachTheme(world, async (theme) => {
       const context = await browser.newContext({
         bypassCSP: true,
         viewport: { width: 1440, height: 1000 },
@@ -637,7 +635,6 @@ test.describe("[M6.page.e2e.screens] A run's states in both themes: screenshots 
       });
       try {
         const shot = await context.newPage();
-        await world.machine("ui.theme", theme);
         for (const ref of [working, ended]) {
           await openTask(shot, world, ref);
           const row = rowOf(shot, ref);
@@ -692,8 +689,7 @@ test.describe("[M6.page.e2e.screens] A run's states in both themes: screenshots 
       } finally {
         await context.close();
       }
-    }
-    await world.machine("ui.theme", null);
+    });
     // The run that works is stopped, so the world ends with no run of this test left.
     const last = await (await browser.newContext()).newPage();
     await openTask(last, world, working);
@@ -720,7 +716,7 @@ test.describe("[M6.page.e2e.run-finished] A finished task offers Reopen where Ru
     };
     await world.op(world.mira.id, "task.finish", { task: ref, base: as_of });
     const reopen = (page: Page) => stripOf(page, ref).getByRole("button", { name: "Reopen" });
-    for (const theme of themes()) {
+    await eachTheme(world, async (theme) => {
       const context = await browser.newContext({
         bypassCSP: true,
         viewport: { width: 1440, height: 1000 },
@@ -728,7 +724,6 @@ test.describe("[M6.page.e2e.run-finished] A finished task offers Reopen where Ru
       });
       try {
         const shot = await context.newPage();
-        await world.machine("ui.theme", theme);
         await openTask(shot, world, ref);
         await expect(reopen(shot)).toHaveAttribute("aria-keyshortcuts", "Control+Shift+Enter");
         await expect(runButton(shot, ref)).toHaveCount(0);
@@ -742,8 +737,7 @@ test.describe("[M6.page.e2e.run-finished] A finished task offers Reopen where Ru
       } finally {
         await context.close();
       }
-    }
-    await world.machine("ui.theme", null);
+    });
     const page = await (await browser.newContext()).newPage();
     await openTask(page, world, ref);
     await composerOf(page, ref).press("Control+Shift+Enter");

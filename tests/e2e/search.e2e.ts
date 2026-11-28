@@ -7,7 +7,7 @@
 import { expect, type Page } from "@playwright/test";
 import { beforeMidnight, day, onOneDay } from "./days.ts";
 import { test } from "./fixture.ts";
-import { axeFound, picture, pictures, showsSpace, signIn, stopClock, themes } from "./page.ts";
+import { axeFound, eachTheme, picture, pictures, showsSpace, signIn, stopClock } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
 const adding = (page: Page) => page.getByRole("textbox", { name: "New task" });
@@ -757,7 +757,7 @@ test.describe("[A7.3.12.m5-10.e2e.screens] The capture and the search in both th
       outcome: "Eleven kilos, most of it for jam.",
       base: (await read(world, picked ?? "")).as_of,
     });
-    for (const theme of themes()) {
+    await eachTheme(world, async (theme) => {
       const context = await browser.newContext({
         bypassCSP: true,
         viewport: { width: 1440, height: 900 },
@@ -765,7 +765,6 @@ test.describe("[A7.3.12.m5-10.e2e.screens] The capture and the search in both th
       });
       try {
         const page = await context.newPage();
-        await world.machine("ui.theme", theme);
         await open(page, world, "/today");
         await adding(page).fill(`Order ${word} netting by fri p1 #home/garden * @Jonas`);
         await expect(panel(page).getByRole("listitem")).toHaveCount(5);
@@ -810,9 +809,7 @@ test.describe("[A7.3.12.m5-10.e2e.screens] The capture and the search in both th
       } finally {
         await context.close();
       }
-    }
-    // The tests of a file share its service: the theme goes back to its default.
-    await world.machine("ui.theme", null);
+    });
   });
 });
 

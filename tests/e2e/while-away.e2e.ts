@@ -7,7 +7,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { onOneDay } from "./days.ts";
 import { test } from "./fixture.ts";
-import { axeFound, openTask, picture, pictures, showsSpace, signIn, themes } from "./page.ts";
+import { axeFound, eachTheme, openTask, picture, pictures, showsSpace, signIn } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
 const group = (page: Page, name: string) =>
@@ -49,8 +49,7 @@ async function shots(
   part = "main",
   show?: Locator,
 ): Promise<void> {
-  for (const theme of themes()) {
-    await world.machine("ui.theme", theme);
+  await eachTheme(world, async (theme) => {
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme, { timeout: SLOW_MS });
     // Colours move to the theme's in a transition: the picture and axe take them once they are
     // there. A spinner never ends and is not waited for.
@@ -75,8 +74,7 @@ async function shots(
       );
       expect(scroll, `sideways scroll at ${String(width)} px`).toBe(0);
     }
-  }
-  await world.machine("ui.theme", null);
+  });
   await page.setViewportSize({ width: 1440, height: 1000 });
 }
 
