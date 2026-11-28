@@ -2,14 +2,16 @@
 
 Step 1's trial: do agents use and keep the library when TTasks gives it to them? Twenty
 scripted tasks run in order as background runs in one project of a temporary space. CI never
-runs this. Its result is in `docs/planning/STATUS.md`, and step 3.3 runs its tasks again.
+runs this. Step 1's result is in `docs/planning/STATUS.md`. Step 3.3 runs the tasks again on a
+tree space in two arms, to see whether the space's readable files help an agent: its result is
+in [RESULT.md](RESULT.md).
 
 ## How to run
 
 ```
 pnpm trial --stand-in
-pnpm trial --instances agents.toml --agents claude,codex [--tasks 400] [--repeats 3]
-           [--only 1,2,9] [--out DIR] [--keep]
+pnpm trial --instances agents.toml --agents claude,codex [--arms tools,files] [--tasks 400]
+           [--repeats 3] [--only 1,2,9] [--out DIR] [--keep]
 ```
 
 `--stand-in` runs against the run tests' fake Claude Code, which makes each task's calls as
@@ -21,17 +23,20 @@ For real agents, `agents.toml` holds machine.toml `[[instance]]` tables, for exa
 [[instance]]
 id = "claude"
 target = "claude-cli"
+exec = "<the path of claude>"
 label = "Claude Code"
 run_permission = "read-only"
 
 [[instance]]
 id = "codex"
 target = "codex-cli"
+exec = "<the path of codex>"
 label = "Codex"
 run_permission = "read-only"
 args_prefix = ["--disable", "apps"]
 ```
 
+Each instance names its program in `exec`: the world looks for agent apps in an empty folder.
 The trial refuses an instance that is not read only, and a Codex instance without
 `"--disable", "apps"`: the agent works in the person's own profile, where write access once let it
 edit a repository of theirs and Codex's app connectors searched the account's connected services.
@@ -42,22 +47,31 @@ new TTasks home in a temporary folder. The agent's program keeps its own sign-in
 tools come from the run's own folder. Run it against a real agent only with the owner's word: it
 spends their subscription.
 
-Every world seeds a space with `--tasks` tasks. It then adds project Trial in area Lumen, with:
+Every world is a tree space (one tree of nodes, its readable files in `view/`), seeded with
+`--tasks` open tasks. It then adds project Trial in area Lumen, with:
 
 - pages on the space, the area and the project;
 - a finished sibling task whose log holds a decision no page has;
 - two nodes without a brief and one with a poor one.
 
+Each agent runs in each arm, in a world of its own:
+
+- `tools`: TTasks's tools, as a run has them.
+- `files`: the same, and Claude Code may also read the files' folder (`--add-dir`; Codex's
+  read-only sandbox reads anywhere already). The request ends with one sentence: the file
+  `get_task` names is there to read, with the files around it.
+
 The checks read what each run left in the space, and the TTasks tool calls in the agent's own
 output as the run kept it. `--keep` keeps the worlds' folders. The trial writes into `--out`:
 
-- `runs.jsonl`: one line per run, with the task, agent, state, tokens, tool calls and each check;
-- `summary.md`: the table;
-- `pages-<agent>.md`: the pages after the twenty tasks, for count (c).
+- `runs.jsonl`: one line per run, with the task, agent, arm, state, tokens, TTasks's and the
+  agent's own tool calls, the readable files those named, and each check;
+- `summary.md`: the counts, and each arm's tokens, calls and file reads;
+- `pages-<agent>-<arm>.md`: the pages after the twenty tasks, for count (c).
 
 ## Cost
 
-For each agent: 21 runs (task 15 is two), and, when task 1 is among them, `--repeats` runs of
+For each agent and arm: 21 runs (task 15 is two), and, when task 1 is among them, `--repeats` runs of
 task 1 alone in fresh worlds (3 by default), so rule (a) has ten runs. A run takes a few minutes.
 
 ## What each count means
