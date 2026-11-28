@@ -762,7 +762,6 @@ export class SpaceManager {
               ? servedReader(space.reader)
               : undefined,
           folder: space.folder,
-          ...(space.projection instanceof FilesRunner ? { files: join(space.folder, "view") } : {}),
           ...(space.restored === undefined ? {} : { restored: space.restored }),
           ...(space.copy === undefined ? {} : { copy: space.copy }),
         };
