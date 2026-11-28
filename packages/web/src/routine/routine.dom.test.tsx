@@ -171,14 +171,16 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule named 
     onSignedOut: () => undefined,
     frames: new FakeFrames(),
   });
-  const card = (r: RoutineRow, entries: RoutineEntryView[], context = "") => {
+  const card = (r: RoutineRow, entries: RoutineEntryView[] | undefined, context = "") => {
     act(() => {
       root.render(
         <I18n>
           <Session.Provider value={{ api, live }}>
             <RoutineCard
               routine={r}
-              read={{ entries, context, notes: [], base: undefined }}
+              read={
+                entries === undefined ? undefined : { entries, context, notes: [], base: undefined }
+              }
               failed={false}
               clock={CLOCK}
               actions={cardActions}
@@ -334,6 +336,28 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule named 
     });
     expect(trashed).toEqual(["Weekly review"]);
   });
+  test("its actions stand where they were drawn when its times done arrive with the read", () => {
+    const water = routine({ title: "Water the plants", entries: 1 });
+    // What stands in the side column up to and with its actions, in document order.
+    const upToActions = () => {
+      const menu = container.querySelector('[data-part="routine-finish"]')?.parentElement;
+      const side = menu?.parentElement;
+      if (menu === null || menu === undefined || side === null || side === undefined) {
+        throw new Error("no actions");
+      }
+      return [...side.children]
+        .slice(0, [...side.children].indexOf(menu) + 1)
+        .map((e) => e.outerHTML);
+    };
+    card(water, undefined);
+    const before = upToActions();
+    card(water, [
+      { due: { date: "2026-12-05" }, state: "done", at: "2026-12-05T09:00:00.000Z", by: "user" },
+    ]);
+    expect(container.querySelectorAll('[data-part="routine-entry"]')).toHaveLength(1);
+    expect(upToActions()).toEqual(before);
+  });
+
   test("an agent's routine: who does it, Run now, and its words corrected on leaving the field", async () => {
     trashed.length = 0;
     changed.length = 0;

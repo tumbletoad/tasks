@@ -120,6 +120,50 @@ export function RoutineCard({
           <Brief routine={routine} actions={actions} />
         )}
         <Where routine={routine} />
+        {/* Its actions come before its times done: those arrive with the read, and nothing they bring
+            moves what is drawn under a click. */}
+        <div className={styles.menu}>
+          {active ? (
+            <>
+              <Button
+                data-part="routine-pause"
+                onPress={() => {
+                  (routine.paused ? actions.resume : actions.pause)(routine);
+                }}
+              >
+                {t(routine.paused ? "routine.resume" : "routine.pause")}
+              </Button>
+              {routine.by === "you" ? null : (
+                <Button
+                  data-part="routine-run-now"
+                  onPress={() => {
+                    actions.run(routine);
+                  }}
+                >
+                  {t("routine.run")}
+                </Button>
+              )}
+              <Button
+                data-part="routine-finish"
+                onPress={() => {
+                  setFinishing(true);
+                }}
+              >
+                {t("routine.finish")}
+              </Button>
+            </>
+          ) : null}
+          <Button
+            data-part="move-to-trash"
+            aria-label={t("fact.trash")}
+            data-tip={t("fact.trash")}
+            onPress={() => {
+              actions.trash(routine);
+            }}
+          >
+            <ViewIcon view="trash" />
+          </Button>
+        </div>
         {read === undefined ? null : (
           <>
             <h3 className={`${styles.label} ${styles.head}`}>{t("routine.entries")}</h3>
@@ -164,48 +208,6 @@ export function RoutineCard({
             )}
           </>
         )}
-        <div className={styles.menu}>
-          {active ? (
-            <>
-              <Button
-                data-part="routine-pause"
-                onPress={() => {
-                  (routine.paused ? actions.resume : actions.pause)(routine);
-                }}
-              >
-                {t(routine.paused ? "routine.resume" : "routine.pause")}
-              </Button>
-              {routine.by === "you" ? null : (
-                <Button
-                  data-part="routine-run-now"
-                  onPress={() => {
-                    actions.run(routine);
-                  }}
-                >
-                  {t("routine.run")}
-                </Button>
-              )}
-              <Button
-                data-part="routine-finish"
-                onPress={() => {
-                  setFinishing(true);
-                }}
-              >
-                {t("routine.finish")}
-              </Button>
-            </>
-          ) : null}
-          <Button
-            data-part="move-to-trash"
-            aria-label={t("fact.trash")}
-            data-tip={t("fact.trash")}
-            onPress={() => {
-              actions.trash(routine);
-            }}
-          >
-            <ViewIcon view="trash" />
-          </Button>
-        </div>
       </div>
       <div className={card.content}>
         {/* First in the content, from the card's first frame: nothing its read brings moves it. */}
