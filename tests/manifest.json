@@ -2196,6 +2196,13 @@
       "profiles": ["v1"]
     },
     {
+      "id": "S2.tree.subtasks.web.items",
+      "title": "A subtask in a list follows the task it is a step of, one level in per step, when that task is in the list too; a step whose task is not in the list stands on its own",
+      "owner": "M2",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "S2.tree.folders",
       "title": "Folders inherited on a tree space, through folder.manage with the tree's invariants after every step: a project at the top takes a folder and a task four levels down opens in it, as get_task, its row and Copy say, and has:folder, on:this-machine and folder: find it; a nearer level's folder wins and clearing it falls back to the next one up; the task's own folder wins over every level above; a folder set only on another machine is said in get_task, on the row and in Copy, and on: that machine finds it, until a level here has one",
       "owner": "M3",

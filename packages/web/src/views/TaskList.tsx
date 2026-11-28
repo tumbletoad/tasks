@@ -1328,6 +1328,7 @@ export function TaskList({
       fresh={fresh.has(item.key)}
       posinset={item.posinset}
       setsize={item.setsize}
+      depth={item.depth}
       actions={actions}
       leaving={leavingOf(item.key)}
       refused={refusals.get(item.key)}

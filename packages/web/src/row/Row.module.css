@@ -29,6 +29,11 @@
   transition: background-color var(--k-fast) var(--k-ease);
 }
 
+/* A subtask under its task in the list: indented one step per level. */
+.row[data-depth] > .line {
+  margin-inline-start: calc(var(--k-depth) * 24px);
+}
+
 .row:not([data-expanded="true"]) .line:hover {
   background: var(--k-hover);
 }

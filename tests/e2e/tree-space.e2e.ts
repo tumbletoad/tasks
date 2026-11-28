@@ -370,6 +370,8 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
       await expect(steps.getByRole("checkbox", { name: title })).toBeVisible({ timeout: SLOW_MS });
     }
     await box.press("Escape");
+    // In the project's list each step sits one level in, under its task.
+    await expect(main(page).locator('li[data-task][data-depth="1"]')).toHaveCount(2);
     await expect(entry(page, "Essays")).toHaveAccessibleName("Essays, 3 tasks");
 
     // The card's steps and the dialog, at both widths in both themes.

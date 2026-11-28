@@ -150,6 +150,8 @@ export interface RowProps {
   readonly index?: number;
   readonly start?: number;
   readonly measure?: ((element: HTMLElement | null) => void) | undefined;
+  /** A subtask's depth under the task above it in the list: its line is indented. */
+  readonly depth?: number;
 }
 
 /** A source opens in a new tab with no opener and no referrer. */
@@ -562,6 +564,7 @@ function RowView({
   index,
   start,
   measure,
+  depth = 0,
 }: RowProps) {
   const t = useT();
   const intl = useIntl();
@@ -659,7 +662,12 @@ function RowView({
   // The offset is a custom property set through the CSSOM (React's style object), which the CSP's
   // style-src allows; the stylesheet turns it into a transform. Nothing writes a style attribute.
   const position =
-    start === undefined ? undefined : ({ "--k-y": `${String(start)}px` } as CSSProperties);
+    start === undefined && depth === 0
+      ? undefined
+      : ({
+          ...(start === undefined ? {} : { "--k-y": `${String(start)}px` }),
+          ...(depth === 0 ? {} : { "--k-depth": String(depth) }),
+        } as CSSProperties);
   return (
     <li
       ref={measure}
@@ -673,6 +681,7 @@ function RowView({
       data-fresh={fresh || undefined}
       data-done={leaving?.done === true || undefined}
       data-muted={muted || undefined}
+      data-depth={depth === 0 ? undefined : depth}
       data-leaving={leaving === undefined ? undefined : leaving.out ? "out" : "hold"}
       aria-posinset={posinset}
       aria-setsize={setsize}
