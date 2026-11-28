@@ -2,7 +2,9 @@
 // weeks: the service's writer and the page each move their clock on together (WorldOptions.clock).
 // Made from the Routines page, checked off early, a missed week that stays one late time, Skip and
 // its Undo, a Done, Pause and Resume from its card, and Finish for good behind its dialog with its
-// Undo. Then the screens at 1,440 and 390 px in both themes. Made-up text only.
+// Undo. A weekly review's steps written into its description and read after a reload when it is
+// due, a note left on it, Done, and Move to Trash with its Undo. Then the screens at 1,440 and
+// 390 px in both themes. Made-up text only.
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
 import { day } from "./days.ts";
@@ -11,12 +13,15 @@ import { SLOW_MS, type World } from "./world.ts";
 
 const DAY_MS = 86_400_000;
 const TITLE = "Water the plants";
+const REVIEW = "Weekly review";
+const STEPS = ["Empty the inbox", "Read the plan for the week", "Clear the desk"];
 const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 
 const main = (page: Page) => page.getByRole("main");
 const section = (page: Page, key: "due" | "coming" | "paused") =>
   main(page).locator(`[data-part="routines-${key}"]`);
-const item = (page: Page) => main(page).locator('[data-part="routine"]').filter({ hasText: TITLE });
+const item = (page: Page, title = TITLE) =>
+  main(page).locator('[data-part="routine"]').filter({ hasText: title });
 const toast = (page: Page) => page.locator('[data-part="toast-text"]');
 const toastAction = (page: Page) => page.locator('[data-part="toast-action"]');
 const sideways = (page: Page) =>
@@ -42,9 +47,11 @@ async function openRoutines(page: Page, world: World, days: number): Promise<voi
 }
 
 /** The routine's card, opened from its title unless it is open. */
-async function card(page: Page) {
+async function card(page: Page, title = TITLE) {
   const opened = main(page).locator('[data-part="routine-card"]');
-  if (!(await opened.isVisible())) await item(page).locator('[data-part="routine-open"]').click();
+  if (!(await opened.isVisible())) {
+    await item(page, title).locator('[data-part="routine-open"]').click();
+  }
   await expect(opened).toBeVisible();
   return opened;
 }
@@ -189,6 +196,77 @@ test.describe("[A5.routines.e2e] a routine a person does, through three weeks on
     await expect(main(page)).toContainText(tree.handles.title, { timeout: SLOW_MS });
   });
 
+  test("a weekly review: its brief and steps written in its card, read after a reload when it is due, a note, Done, and Move to Trash with its Undo", async ({
+    page,
+    routines: world,
+  }) => {
+    test.setTimeout(240_000);
+    world.clock(16 * DAY_MS);
+    await openRoutines(page, world, 16);
+    await main(page).locator('[data-part="routine-new"]').click();
+    await main(page).locator('[data-part="routine-new-title"]').fill(REVIEW);
+    await main(page).locator('[data-part="routine-new-schedule"]').fill("every day");
+    await main(page).locator('[data-part="routine-new-save"]').click();
+    await expect(section(page, "due")).toContainText(REVIEW, { timeout: SLOW_MS });
+
+    // Its card names its two fields, and takes a brief and the steps, as a task's card does.
+    let opened = await card(page, REVIEW);
+    await expect(opened.getByLabel("Title", { exact: true })).toHaveValue(REVIEW);
+    await expect(opened.getByLabel("Schedule", { exact: true })).toHaveValue("Every day");
+    await opened.locator('[data-part="add-summary"]').click();
+    await page.keyboard.type("An hour, with coffee");
+    await page.keyboard.press("Enter");
+    await expect(opened.locator('[data-part="routine-brief"]')).toHaveText("An hour, with coffee", {
+      timeout: SLOW_MS,
+    });
+    await opened.locator('[data-part="add-context"]').click();
+    await page.keyboard.type(STEPS.map((step, i) => `${String(i + 1)}. ${step}`).join("\n"));
+    await page.keyboard.press("Control+Enter");
+    await expect(opened.locator('[data-part="context"] li')).toHaveText(STEPS, {
+      timeout: SLOW_MS,
+    });
+
+    // Back when it is due, the steps are read in its card.
+    await page.reload();
+    opened = await card(page, REVIEW);
+    await expect(opened.locator('[data-part="context"] li')).toHaveText(STEPS, {
+      timeout: SLOW_MS,
+    });
+    await expect(opened.locator('[data-part="routine-brief"]')).toHaveText("An hour, with coffee");
+
+    // A line left on it stays with it, and the time is checked off.
+    await opened.locator('[data-part="composer"]').fill("The filters are under Saved now");
+    await opened.locator('[data-part="composer"]').press("Enter");
+    await expect(opened.locator('[data-entry="note"]')).toContainText(
+      "The filters are under Saved now",
+      { timeout: SLOW_MS },
+    );
+    await expect(opened.locator('[data-part="composer"]')).toHaveValue("");
+    await item(page, REVIEW).locator('[data-part="routine-check"]').click();
+    await expect(toast(page)).toHaveText(`${REVIEW}: this time is done`);
+    await expect(section(page, "coming")).toContainText(REVIEW, { timeout: SLOW_MS });
+    await expect(opened.locator('[data-part="routine-entry"]')).toHaveCount(1);
+
+    // Moved to the Trash, it leaves the page; Undo brings it back paused, with all it held.
+    await opened.locator('[data-part="move-to-trash"]').click();
+    await expect(item(page, REVIEW)).toHaveCount(0, { timeout: SLOW_MS });
+    await expect(toast(page)).toHaveText(`Moved ${REVIEW} to the Trash`);
+    await picture(page, "routines-trashed-sumi-1440.png");
+    await toastAction(page).click();
+    await expect(section(page, "paused")).toContainText(REVIEW, { timeout: SLOW_MS });
+    await page.reload();
+    opened = await card(page, REVIEW);
+    await expect(opened.locator('[data-part="context"] li')).toHaveText(STEPS, {
+      timeout: SLOW_MS,
+    });
+    await expect(opened.locator('[data-entry="note"]')).toContainText(
+      "The filters are under Saved now",
+    );
+    await opened.locator('[data-part="routine-pause"]').click();
+    await expect(section(page, "coming")).toContainText(REVIEW, { timeout: SLOW_MS });
+    expect(await sideways(page)).toBe(0);
+  });
+
   test("the Routines page, its card, its dialog and Today at 1,440 and 390 px: nothing sideways, no violation", async ({
     browser,
     routines: world,
@@ -230,10 +308,20 @@ test.describe("[A5.routines.e2e] a routine a person does, through three weeks on
           const opened = await card(page);
           await expect(opened.locator('[data-part="routine-entry"]')).toHaveCount(2);
           await picture(page, name("card"), { fullPage: true });
+          expect(await sideways(page)).toBe(0);
+          expect(await axeFound(page, ["main"])).toEqual([]);
           await opened.locator('[data-part="routine-finish"]').click();
           await expect(page.getByRole("alertdialog")).toBeVisible();
           await picture(page, name("finish"));
           await page.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click();
+          // The weekly review's card: its brief, its steps, its note and its time done.
+          await item(page).locator('[data-part="routine-open"]').click();
+          const review = await card(page, REVIEW);
+          await expect(review.locator('[data-part="context"] li')).toHaveText(STEPS);
+          await expect(review.locator('[data-entry="note"]')).toHaveCount(1);
+          await picture(page, name("card-steps"), { fullPage: true });
+          expect(await sideways(page)).toBe(0);
+          expect(await axeFound(page, ["main"])).toEqual([]);
           await page.goto(`${world.origin}/s/${tree.id}/today`);
           await expect(main(page).locator('[data-part="today-routines"]')).toContainText(TITLE, {
             timeout: SLOW_MS,
@@ -246,6 +334,17 @@ test.describe("[A5.routines.e2e] a routine a person does, through three weeks on
             { timeout: SLOW_MS },
           );
           await picture(page, name("completed"), { fullPage: true });
+          expect(await sideways(page)).toBe(0);
+          expect(await axeFound(page, ["main"])).toEqual([]);
+          // A finished routine's card: where it lives and its time done, Move to Trash its one way.
+          const finished = main(page).locator('[data-part="routines-finished"]');
+          await finished.locator('[data-part="routine-open"]').click();
+          await expect(finished.locator('[data-part="routine-where"]')).toContainText(
+            tree.kitchen.title,
+          );
+          await expect(finished.locator('[data-part="routine-title"]')).toHaveCount(0);
+          await expect(finished).toContainText("No time done yet.");
+          await picture(page, name("completed-card"), { fullPage: true });
           expect(await sideways(page)).toBe(0);
           expect(await axeFound(page, ["main"])).toEqual([]);
         } finally {

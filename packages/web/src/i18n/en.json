@@ -1157,6 +1157,7 @@
   "routine.saidPause": "{title} is paused",
   "routine.saidResume": "{title} comes back again",
   "routine.saidFinish": "{title} is finished for good",
+  "routine.saidTrash": "Moved {title} to the Trash",
   "routine.notSaved": "It was not saved. Try again.",
   "routine.saidChange": "{title} is changed",
   "routine.saidMade": "{title} comes back on its schedule",
@@ -1166,5 +1167,9 @@
   "routine.newSchedulePlaceholder": "every saturday",
   "routine.newSave": "Make routine",
   "routine.newCancel": "Cancel",
-  "routine.notASchedule": "Not a schedule: try every saturday or weekdays at 7"
+  "routine.notASchedule": "Not a schedule: try every saturday or weekdays at 7",
+  "routine.title": "Title",
+  "routine.schedule": "Schedule",
+  "routine.notePlaceholder": "Add a note",
+  "routine.noteTip": "Save what you typed as a note on this routine"
 }

@@ -8,10 +8,15 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import type { RoutineRow } from "@ttasks/client/store";
 import type { Clock } from "@ttasks/client/today";
+import { Unserved, type Api } from "../api.ts";
+import { Session } from "../context.ts";
 import { I18n } from "../i18n/intl.tsx";
+import { Live } from "../live.ts";
+import { FakeFrames } from "../../test/fake-frames.ts";
 import { NewRoutine } from "./NewRoutine.tsx";
 import { RoutineLists, type RoutineActions } from "./Routine.tsx";
-import { RoutineCard, type RoutineCardActions, type RoutineEntryView } from "./RoutineCard.tsx";
+import type { RoutineCardActions } from "./actions.ts";
+import { RoutineCard, type RoutineEntryView } from "./RoutineCard.tsx";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -133,28 +138,51 @@ describe("[A5.routines.web.lists] a routine's row and the Routines page's lists"
   });
 });
 
-describe("[A5.routines.web.card] a routine's card: its title and schedule corrected in place, its times done, Pause, and Finish behind its dialog", () => {
+describe("[A5.routines.web.card] a routine's card: its title and schedule named and corrected in place, its times done, Pause, Finish behind its dialog, and Move to Trash", () => {
   const paused: string[] = [];
   const finished: string[] = [];
+  const trashed: string[] = [];
   const changed: string[] = [];
   let answer = true;
   const cardActions: RoutineCardActions = {
     pause: (r) => paused.push(`pause ${r.title}`),
     resume: (r) => paused.push(`resume ${r.title}`),
     finish: (r) => finished.push(r.title),
+    trash: (r) => trashed.push(r.title),
     change: (_r, change) => {
       changed.push(JSON.stringify(change));
       return Promise.resolve(answer);
     },
+    text: () => Promise.resolve(),
   };
-  const card = (r: RoutineRow, entries: RoutineEntryView[]) => {
+  const api = { client: {}, unserved: new Unserved() } as unknown as Api;
+  const live = new Live({
+    api,
+    route: { space: "sp_0123456789abcdefghjkmnpqrs" },
+    build: "",
+    onSpace: () => undefined,
+    onSignedOut: () => undefined,
+    frames: new FakeFrames(),
+  });
+  const card = (r: RoutineRow, entries: RoutineEntryView[], context = "") => {
     act(() => {
       root.render(
         <I18n>
-          <RoutineCard routine={r} entries={entries} clock={CLOCK} actions={cardActions} />
+          <Session.Provider value={{ api, live }}>
+            <RoutineCard
+              routine={r}
+              read={{ entries, context, notes: [], base: undefined }}
+              clock={CLOCK}
+              actions={cardActions}
+            />
+          </Session.Provider>
         </I18n>,
       );
     });
+  };
+  const named = (part: string) => {
+    const input = field(part);
+    return container.querySelector(`label[for="${input?.id ?? ""}"]`)?.textContent;
   };
   const entryLines = () =>
     [...container.querySelectorAll('[data-part="routine-entry"]')].map((li) =>
@@ -206,6 +234,8 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule correc
   test("its title and its schedule are corrected in place; words that are no schedule save nothing, and a refusal keeps them", async () => {
     changed.length = 0;
     card(routine({ title: "Water the plants" }), []);
+    expect(named("routine-title")).toBe("Title");
+    expect(named("routine-schedule")).toBe("Schedule");
     expect(field("routine-schedule")?.value).toBe("Every Saturday");
     type(field("routine-title"), "Water the ferns");
     await enter(field("routine-title"));
@@ -249,13 +279,28 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule correc
     expect(document.querySelector('[role="alertdialog"]')).toBeNull();
   });
 
-  test("a finished routine's card shows its times done only", () => {
-    card(routine({ title: "Weekly review", lifecycle: "completed" }), [
-      { due: { date: "2026-12-04" }, state: "done", at: "2026-12-04T15:00:00.000Z", by: "user" },
-    ]);
+  test("a finished routine's card reads its times done and its steps, and offers only Move to Trash", () => {
+    trashed.length = 0;
+    card(
+      routine({ title: "Weekly review", lifecycle: "completed", summary: "Inbox to zero" }),
+      [{ due: { date: "2026-12-04" }, state: "done", at: "2026-12-04T15:00:00.000Z", by: "user" }],
+      "1. Empty the inbox",
+    );
     expect(entryLines()).toEqual(["Fri 4 Dec"]);
+    expect(container.querySelector('[data-part="routine-brief"]')?.textContent).toBe(
+      "Inbox to zero",
+    );
+    expect(container.querySelector('[data-part="context"]')?.textContent).toContain(
+      "Empty the inbox",
+    );
     expect(field("routine-title")).toBeNull();
     expect(container.querySelector('[data-part="routine-finish"]')).toBeNull();
+    expect(container.querySelector('[data-part="composer"]')).toBeNull();
+    expect(container.querySelector('[data-part="pen"]')).toBeNull();
+    act(() => {
+      container.querySelector<HTMLButtonElement>('[data-part="move-to-trash"]')?.click();
+    });
+    expect(trashed).toEqual(["Weekly review"]);
   });
 });
 
