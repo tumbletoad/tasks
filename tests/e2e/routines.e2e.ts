@@ -517,10 +517,15 @@ test.describe("[A5.routines.e2e.refresh] Refresh in the top bar: made by its fir
     await expect(opened).toHaveCount(0);
     await refresh(page).click();
     await expect(opened).toBeVisible();
-    // It ends without its done: the button keeps saying so, after a reload too.
+    // The agent asks something and ends: the button says so, after a reload too.
     world.openGate(ref);
-    await expect(refresh(page)).toHaveAttribute("data-state", "unfinished", { timeout: SLOW_MS });
+    await expect(refresh(page)).toHaveAttribute("data-state", "asks", { timeout: SLOW_MS });
     await page.reload();
+    await expect(refresh(page)).toHaveAttribute("data-state", "asks", { timeout: SLOW_MS });
+    // The person's note answers it: the run still ended without its done, and the button keeps
+    // saying so until a later run or a Skip or Done.
+    await opened.locator('[data-part="composer"]').fill("Fixture: October");
+    await opened.locator('[data-part="composer"]').press("Enter");
     await expect(refresh(page)).toHaveAttribute("data-state", "unfinished", { timeout: SLOW_MS });
     await screens("on-request", 1);
 
