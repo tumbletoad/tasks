@@ -7,6 +7,8 @@
 export type SessionHome =
   | {
       readonly of: "launch";
+      /** The launch (`la_` ID) the session was opened by: a Continue names the run it goes on with. */
+      readonly launch: string;
       /** The agent app and home folder the click recorded. A click may record no folder. */
       readonly app: string;
       readonly home: string | undefined;

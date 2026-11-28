@@ -546,6 +546,7 @@ export function decodeRun(row: SpaceRunRow): RunRecord {
     row.result === null ? null : decodeResult(row.result as Readonly<Record<string, unknown>>);
   if (result === undefined) return bad("result");
   const budget = limits["budget_usd"];
+  const dueAt = spec["due_at"];
   return {
     id: row.id,
     task: row.task_id,
@@ -564,6 +565,7 @@ export function decodeRun(row: SpaceRunRow): RunRecord {
       ...(typeof limits["idle_ms"] === "number" ? { idleMs: limits["idle_ms"] } : {}),
       ...(typeof budget === "number" ? { budgetUsd: budget } : {}),
     },
+    ...(typeof dueAt === "number" ? { dueAt } : {}),
     state,
     reason: reason as RunRecord["reason"],
     attempt: row.attempt,

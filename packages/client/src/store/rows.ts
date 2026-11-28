@@ -605,6 +605,10 @@ export interface RoutineRow {
   readonly last_due?: string;
   /** When it was finished for good, for Completed. */
   readonly completed_at?: number;
+  /** An agent's routine: the latest run for its open time, its state, why it ended and when. */
+  readonly run_state?: string;
+  readonly run_reason?: string;
+  readonly run_ended?: number;
 }
 
 export function routineRow(value: unknown): RoutineRow | undefined {
@@ -629,7 +633,10 @@ export function routineRow(value: unknown): RoutineRow | undefined {
     !isNumber(v["version"]) ||
     !optional(v["due_at"], isNumber) ||
     !optional(v["deleted_at"], isNumber) ||
-    !optional(v["last_at"], isNumber)
+    !optional(v["last_at"], isNumber) ||
+    !optional(v["run_state"], isString) ||
+    !optional(v["run_reason"], isString) ||
+    !optional(v["run_ended"], isNumber)
   ) {
     return undefined;
   }

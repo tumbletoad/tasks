@@ -73,6 +73,8 @@ export interface Principal {
    * credential carries it too, so what the agent changes is recorded as the run's.
    */
   readonly run?: string;
+  /** The launch (`la_` ID) whose session this is, when TTasks opened its agent in a terminal. */
+  readonly launch?: string;
 }
 
 /**
@@ -143,7 +145,7 @@ export function sessionPrincipal(
     scope: `session:${session.session}`,
     origin,
     session: session.session,
-    ...(session.home.of === "run" ? { run: session.home.run } : {}),
+    ...(session.home.of === "run" ? { run: session.home.run } : { launch: session.home.launch }),
   };
 }
 

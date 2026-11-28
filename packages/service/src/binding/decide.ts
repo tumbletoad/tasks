@@ -50,7 +50,7 @@ function sessionOf(live: Live): Session | undefined {
     session: live.session,
     space: live.space,
     task: live.task,
-    home: { of: "launch", app: live.app, home: live.home },
+    home: { of: "launch", launch: live.launch, app: live.app, home: live.home },
     ...copy,
   };
 }
