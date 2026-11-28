@@ -41,6 +41,8 @@ import { namesLifecycle, parseQuery, printQuery, termsOf, type Query } from "./q
 /** What a search reads through: a space's reader connection (`WorkerConnection`). */
 export interface SearchReader {
   transaction(mode: TransactionMode, queries: SqlQuery[]): Promise<QueryResult[]>;
+  /** `tree` for a space on the new storage. */
+  readonly backend?: string;
 }
 
 /** A3 3.9.4's cuts. */
@@ -301,6 +303,7 @@ export async function runSearch(
         timeZone: env.timeZone,
         machine: env.machine,
         folders,
+        tree: reader.backend === "tree",
         keep,
         ...(env.boundTask === undefined ? {} : { boundTask: env.boundTask }),
         ...(here === undefined ? {} : { here }),

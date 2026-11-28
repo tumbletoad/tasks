@@ -11,7 +11,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { FolderManageResult, TaskAddResult, TaskUpdateResult } from "@ttasks/contracts";
 import type { RpcSession } from "@ttasks/bridge/protocol";
 import { startService, type RunningService } from "../src/hub/service.ts";
-import { readFolders, readLaunchFolder } from "../src/ops/read.ts";
+import { readFolders, readLaunchTask } from "../src/ops/read.ts";
 import { classSession, errorOf, type CliClass } from "./ops-helpers.ts";
 import { removeRuntimeDir, serviceEnv, tempRoot } from "./harness.ts";
 
@@ -153,9 +153,9 @@ describe("[A1.3.15.folders.request-path] folders through the request path of a r
     expect(own).toMatchObject({ result: "set", owner: { kind: "task", ref } });
     const taskId = own.owner.id;
     const machine = service.ops.machine.id;
-    expect(await readLaunchFolder(reader(), taskId, machine)).toMatchObject({
+    expect((await readLaunchTask(reader(), taskId, machine)).folder).toMatchObject({
       kind: "task",
-      folder: { path: own.folder },
+      path: own.folder,
     });
 
     // A project of its own inside the portal's folder, named after its folder.
@@ -183,8 +183,8 @@ describe("[A1.3.15.folders.request-path] folders through the request path of a r
         JSON.stringify({ kind: "project", name: "api", folder: `${changed.folder ?? ""}${s}api` }),
       ]),
     );
-    const after = await readLaunchFolder(reader(), taskId, machine);
-    expect(after.kind === "task" && after.folder.path).toBe(`${changed.folder ?? ""}${s}web`);
+    const after = (await readLaunchTask(reader(), taskId, machine)).folder;
+    expect(after.kind === "task" && after.path).toBe(`${changed.folder ?? ""}${s}web`);
     expect((await readFolders(reader(), "project", inner.owner.id)).map((f) => f.path)).toEqual([
       `${changed.folder ?? ""}${s}api`,
     ]);
@@ -214,7 +214,9 @@ describe("[A1.3.15.folders.request-path] folders through the request path of a r
         }),
       ),
     ).toMatchObject({ result: "cleared" });
-    expect(await readLaunchFolder(reader(), taskId, machine)).toMatchObject({ kind: "task" });
+    expect((await readLaunchTask(reader(), taskId, machine)).folder).toMatchObject({
+      kind: "task",
+    });
   });
 
   test("a folder given another while it is still there leaves the folders inside it where they are, and says which", async () => {
@@ -279,7 +281,7 @@ describe("[A1.3.15.folders.request-path] folders through the request path of a r
     );
     const s = made.folder?.includes("\\") === true ? "\\" : "/";
     const before = {
-      task: await readLaunchFolder(reader(), task?.id ?? "", service.ops.machine.id),
+      task: (await readLaunchTask(reader(), task?.id ?? "", service.ops.machine.id)).folder,
       project: (await readFolders(reader(), "project", inner.owner.id)).map((f) => f.path),
     };
     // The drive is unplugged: its folder is no longer seen, and the person points the project at
@@ -306,7 +308,7 @@ describe("[A1.3.15.folders.request-path] folders through the request path of a r
     );
     // The drive comes back: the folders inside it are still the task's and the project's.
     renameSync(away, drive);
-    expect(await readLaunchFolder(reader(), task?.id ?? "", service.ops.machine.id)).toEqual(
+    expect((await readLaunchTask(reader(), task?.id ?? "", service.ops.machine.id)).folder).toEqual(
       before.task,
     );
     expect((await readFolders(reader(), "project", inner.owner.id)).map((f) => f.path)).toEqual(
@@ -410,7 +412,7 @@ describe("[A1.3.15.folders.request-path] folders through the request path of a r
     ).tasks;
     const inner = await addProject(user, "Nested in the second", folder("second", "sub"));
     const before = {
-      task: await readLaunchFolder(reader(), task?.id ?? "", service.ops.machine.id),
+      task: (await readLaunchTask(reader(), task?.id ?? "", service.ops.machine.id)).folder,
       project: await projectPaths(inner.owner.id),
     };
     // The second folder's drive is away; the backup of the first is put back at a new path.
@@ -426,7 +428,7 @@ describe("[A1.3.15.folders.request-path] folders through the request path of a r
       stayed_because: "not_in_new_folder",
     });
     expect(changed.moved).toBeUndefined();
-    expect(await readLaunchFolder(reader(), task?.id ?? "", service.ops.machine.id)).toEqual(
+    expect((await readLaunchTask(reader(), task?.id ?? "", service.ops.machine.id)).folder).toEqual(
       before.task,
     );
     expect(await projectPaths(inner.owner.id)).toEqual(before.project);

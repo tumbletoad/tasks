@@ -1,0 +1,115 @@
+// Folders inherited on a space on the new storage: a task without a folder of its own on this
+// machine opens in the nearest level above that has one here, a project at the top included, and
+// says so when the nearest folder is on another machine only. Set and cleared through folder.manage
+// as the person does, the tree's invariants after every step (tree-world.ts), what get_task says
+// and what a row shows. Fixture text only.
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { treeWorld, type Json, type Space, type TreeWorld } from "./tree-world.ts";
+
+let world: TreeWorld;
+const work = mkdtempSync(join(tmpdir(), "tree-folders-"));
+let w: Space;
+const ids: Record<string, string> = {};
+const refs: Record<string, string> = {};
+
+beforeAll(async () => {
+  world = await treeWorld("tree-folders");
+  w = await world.space("tree", false, (send) => {
+    const project = (name: string, title: string, under?: string) => {
+      ids[name] = String(
+        (
+          send("project.create", { title, ...(under === undefined ? {} : { under: ids[under] }) })[
+            "project"
+          ] as Json
+        )["id"],
+      );
+    };
+    project("home", "Home");
+    project("renovation", "Renovation", "home");
+    project("kitchen", "Kitchen", "renovation");
+    project("worktop", "Worktop", "kitchen");
+    project("writing", "Writing");
+    project("essays", "Essays", "writing");
+    const task = (name: string, title: string, under: string) => {
+      const made = send("tasks.add", { tasks: [{ title, under: ids[under] }] });
+      refs[name] = String((made["tasks"] as Json[])[0]?.["ref"]);
+    };
+    task("measure", "Measure the corner", "worktop");
+    task("essay", "Draft the essay on rivers", "essays");
+    // Writing's folder is set on another machine only.
+    send("folder.set", { node: ids["writing"], path: "~/work/writing" }, "laptop");
+  });
+}, 120_000);
+afterAll(async () => {
+  await world.close();
+  rmSync(work, { recursive: true, force: true });
+});
+
+/** A folder of this test, made on disk. */
+const folder = (name: string): string => {
+  const path = join(work, name);
+  mkdirSync(path, { recursive: true });
+  return path;
+};
+/** A folder as get_task names it: its stored form ends with its name. */
+const stored = (name: string): unknown =>
+  expect.stringMatching(new RegExp(String.raw`[\\/]${name}$`, "u")) as unknown;
+
+const opens = async (task: string) =>
+  ((await w.call("task.get", { task: refs[task] })) as { task: { folder?: Json } }).task.folder;
+/** The references a search finds. */
+const found = async (q: string) =>
+  ((await w.call("task.search", { q })) as { rows: { ref?: string }[] }).rows.map((r) => r.ref);
+
+/** The pointer brief Open's Copy gives for the task. */
+const copied = async (task: string) =>
+  String((await w.call("launch.open", { task: refs[task] }))["copy"]);
+
+/** Where the task's row says it opens, in the page's live store. */
+const place = (task: string) => w.row(String(refs[task]))?.["place"];
+const manage = async (input: Json) => {
+  await w.call("folder.manage", { ...input, base: w.seen() });
+  expect(await w.problems()).toEqual([]);
+};
+
+describe("[S2.tree.folders] a task opens in the nearest folder above it on this machine", () => {
+  test("a project at the top takes a folder, and a task four levels down opens in it", async () => {
+    expect(await opens("measure")).toBeUndefined();
+    await manage({ action: "set", project: ids["home"], folder: folder("home") });
+    expect(await opens("measure")).toEqual({ path: stored("home"), of: "project" });
+    expect(place("measure")).toEqual({ state: "here" });
+    // Open's Copy points to it, and the searches by folder and machine find it.
+    expect(await copied("measure")).toContain(join(basename(work), "home"));
+    for (const q of ["has:folder", "on:this-machine", `folder:"${folder("home")}"`]) {
+      expect(await found(q), q).toContain(refs["measure"]);
+    }
+  });
+
+  test("a nearer level's folder wins, and clearing it falls back to the next one up", async () => {
+    await manage({ action: "set", project: ids["kitchen"], folder: folder("kitchen") });
+    expect(await opens("measure")).toEqual({ path: stored("kitchen"), of: "project" });
+    await manage({ action: "clear", project: ids["kitchen"] });
+    expect(await opens("measure")).toEqual({ path: stored("home"), of: "project" });
+  });
+
+  test("the task's own folder wins over every level above it", async () => {
+    await manage({ action: "set", task: refs["measure"], folder: folder("corner") });
+    expect(await opens("measure")).toEqual({ path: stored("corner"), of: "task" });
+    await manage({ action: "clear", task: refs["measure"] });
+    expect(await opens("measure")).toEqual({ path: stored("home"), of: "project" });
+  });
+
+  test("a folder set only on another machine is said, until a level here has one", async () => {
+    expect(await opens("essay")).toEqual({ machine: "laptop" });
+    expect(await w.problems()).toEqual([]);
+    expect(place("essay")).toEqual({ state: "elsewhere", machine: "laptop" });
+    expect(await copied("essay")).toContain("laptop");
+    expect(await found("on:laptop")).toContain(refs["essay"]);
+    expect(await found("on:this-machine")).not.toContain(refs["essay"]);
+    await manage({ action: "set", project: ids["essays"], folder: folder("essays") });
+    expect(await opens("essay")).toEqual({ path: stored("essays"), of: "project" });
+  });
+});

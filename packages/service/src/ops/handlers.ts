@@ -65,7 +65,6 @@ import {
   newId,
   normaliseSourceKey,
   normaliseStored,
-  NO_TOP_FOLDER,
   type InsideFolder,
   type Id,
   type EffortMove,
@@ -152,6 +151,8 @@ import {
   spaceUnavailable,
   refuseLater,
   storageFailure,
+  way,
+  type Face,
   type PathOf,
 } from "./errors.ts";
 import type { FolderMarkers } from "./marker.ts";
@@ -4594,23 +4595,24 @@ function projectNamed(names: GroupNames, given: string): { id: string; name: str
 
 /**
  * The project a folder is set on or cleared from. A tree space's project at the top reads as an
- * area, which takes no folder: it is refused in the plan's own words, not as a name no project has.
+ * area under today's names, and takes a folder as every project does.
  */
 function folderProject(call: Call, names: GroupNames, given: string): string {
   try {
     return projectNamed(names, given).id;
   } catch (error) {
-    if (isTree(call.space) && areaNamed(names, given)) throw invalid("project", NO_TOP_FOLDER);
+    const top = isTree(call.space) ? areaNamed(names, given) : undefined;
+    if (top !== undefined) return top;
     throw error;
   }
 }
 
-/** Whether `given` names an area, by name, slug or ID. */
-function areaNamed(names: GroupNames, given: string): boolean {
+/** The area `given` names, by name, slug or ID, if any. */
+function areaNamed(names: GroupNames, given: string): string | undefined {
   try {
-    return resolveGroup(names, "area", given.trim(), "project", { lookup: true }) !== undefined;
+    return resolveGroup(names, "area", given.trim(), "project", { lookup: true });
   } catch {
-    return false;
+    return undefined;
   }
 }
 
@@ -4963,9 +4965,22 @@ async function groupWrite(call: Call, action: string): Promise<unknown> {
   // after an undo removed the group says so again, and brings nothing back.
   const result = await submit(call, ops, {
     answer: record({ done, group, ...stayedOf(move), ...alsoOf(also, move, folder?.stored) }),
+    hints: { conflict: groupConflict(call.principal.origin) },
   });
   await markersAfter(call, ops, result, { cleared });
   return answerOf(call, result);
+}
+
+/** A group changed since the caller's read: what to read again is the list, in the caller's words. */
+function groupConflict(face: Face): string {
+  const tool = way(face, "group.manage", "list");
+  const read =
+    tool === undefined
+      ? "Read the projects again"
+      : face === "mcp"
+        ? `List the projects again with ${tool} action list`
+        : `List the projects again: ${tool}`;
+  return `${read}, then send the change with a new request ID.`;
 }
 
 /**
@@ -5042,6 +5057,7 @@ async function treeGroupWrite(call: Call, action: string): Promise<unknown> {
         group: { kind: "project", id },
         ...(archived ? { archived: true } : {}),
       },
+      hints: { conflict: groupConflict(call.principal.origin) },
     });
     return await answerOf(call, result);
   } catch (error) {
