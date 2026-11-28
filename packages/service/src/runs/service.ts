@@ -27,7 +27,7 @@ import {
   sessionOf,
   SpaceExecutionStore,
 } from "@ttasks/launch";
-import { decodeRunRow, type SpaceWriterHandle } from "@ttasks/storage";
+import { decodeRunRow, type SpaceWriterHandle, type WorkerConnection } from "@ttasks/storage";
 import {
   processGroups as platformGroups,
   FallbackProcessGroups,
@@ -76,6 +76,9 @@ import {
   type RunAgents,
 } from "./agent.ts";
 import { runAdapter, runsWith } from "./drivers.ts";
+import { claimRoutines } from "./routines.ts";
+import { isTree } from "../ops/tree.ts";
+import { readRoutine } from "../ops/routines.ts";
 
 /** How long Continue waits for a run it stopped to end before it gives up and opens nothing. */
 export const CONTINUE_STOP_MS = 120_000;
@@ -150,18 +153,31 @@ export interface RunRequest {
   readonly requestId: string;
 }
 
+/** An agent's routine's own agent and words, by its task ID; undefined for any other task. */
+async function routineAgent(
+  reader: WorkerConnection,
+  task: string | null,
+): Promise<{ instance: string; words: string } | undefined> {
+  if (reader.backend !== "tree" || task === null) return undefined;
+  const row = (await readRoutine(reader, task))?.row;
+  return typeof row?.["instance"] === "string"
+    ? { instance: row["instance"], words: String(row["instruction"]) }
+    : undefined;
+}
+
 /**
  * Whether `asked` asks for the run `run` was queued for: its task, its words, and its agent when one
  * was named. A task asked for that cannot be read is the same only when the run's own task cannot be
  * read either (deleted since); else it is another task, refused as not found.
  */
 async function sameAsked(
-  reader: Parameters<typeof readLaunchTask>[0],
+  reader: WorkerConnection,
   run: RunRecord,
   asked: RunRequest,
   machine: string,
 ): Promise<boolean> {
-  if (run.request !== normaliseRunText(asked.request ?? WORK_ON_IT)) return false;
+  const words = asked.request ?? (await routineAgent(reader, run.task))?.words ?? WORK_ON_IT;
+  if (run.request !== normaliseRunText(words)) return false;
   if (asked.instance !== undefined && run.instance !== asked.instance) return false;
   if (run.task === asked.task) return true;
   try {
@@ -362,7 +378,8 @@ export class RunService {
 
   /**
    * One round: a host, with its recovery, for every space that opened since, the end of the hosts
-   * whose space closed, and then the supervisor's round. Each space's recovery goes on by itself,
+   * whose space closed, each tree space's agent routines asked to claim their time
+   * (routines.ts), and then the supervisor's round. Each space's recovery goes on by itself,
    * so one whose store does not answer holds up no other space and no later round. Resolves once
    * this round's recoveries ended.
    */
@@ -377,7 +394,26 @@ export class RunService {
         .filter(isOpen)
         .map((space) => this.#space(space.id ?? "").catch(() => undefined)),
     );
+    this.#claim();
     await this.#supervisor.round();
+  }
+
+  /**
+   * Each open tree space's agent routines claim their time, each space by itself, as its recovery
+   * goes: a claim that queued a run starts a round of its own, and one that failed waits for the next.
+   */
+  #claim(): void {
+    const agents = this.#options.agents;
+    if (agents === undefined) return;
+    const look = { agents, machine: this.#options.machine, times: timeLimits(this.#settings()) };
+    for (const space of this.#options.spaces().filter((s) => isOpen(s) && isTree(s))) {
+      void claimRoutines(space, look).then(
+        (queued) => {
+          if (queued && !this.#stopped) void this.#supervisor.round();
+        },
+        () => undefined,
+      );
+    }
   }
 
   /** Ends hosting: the process groups of live runs are killed; the next start settles their runs. */
@@ -451,15 +487,19 @@ export class RunService {
       throw error;
     }
     if (!task.active) throw refusal("task_closed", "This task is done, or in the Trash.");
+    // An agent's routine runs with its own agent and words, unless the person names others.
+    const routine = await routineAgent(served.reader, task.id);
+    const words = asked.request ?? routine?.words ?? null;
+    const named = asked.instance ?? routine?.instance;
     const runnable = agents.instances().filter(runsWith);
     const able = runnable.filter((i) => servesSpace(i, { id: space, name: served.name }));
     const instance =
-      asked.instance === undefined
+      named === undefined
         ? able.length === 1
           ? able[0]
           : undefined
-        : able.find((i) => i.id === asked.instance);
-    if (instance === undefined && runnable.some((i) => i.id === asked.instance)) {
+        : able.find((i) => i.id === named);
+    if (instance === undefined && runnable.some((i) => i.id === named)) {
       throw refusal(
         "not_for_space",
         NOT_FOR_SPACE,
@@ -516,11 +556,12 @@ export class RunService {
           adapter: runAdapter(instance),
           place: null,
           // A task's run always holds what was asked: the person's words, else to work on the task.
-          request: asked.request ?? WORK_ON_IT,
+          request: words ?? WORK_ON_IT,
           briefHash: runBriefHash(
             task.ref,
             task.title,
-            asked.request !== null && asked.request.trim() !== "",
+            words !== null && words.trim() !== "",
+            routine !== undefined,
           ),
           permission: runPermission(instance),
           limits: { ...RUN_LIMITS.task, ...timeLimits(settings) },
