@@ -674,6 +674,7 @@ function runOne(plan: Plan, i: number): Done {
         ...(dropped ? { status: "dropped" } : {}),
         ...(op.kind === "task.complete" && op.at !== undefined ? { at: op.at } : {}),
         ...(op.kind === "task.archive" && op.reason !== undefined ? { reason: op.reason } : {}),
+        ...(op.subtasks === undefined ? {} : { subtasks: op.subtasks }),
       });
       return finished(tx, String(task["id"]), false);
     }

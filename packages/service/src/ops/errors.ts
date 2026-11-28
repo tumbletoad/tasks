@@ -228,6 +228,8 @@ function hintOf(code: string, face: Face): string | undefined {
   switch (code) {
     case "TASK_NOT_ACTIVE":
       return said("Reopen it first", way(face, "task.reopen", "<task> --reason <why>"));
+    case "OPEN_SUBTASKS":
+      return "Send it again with subtasks: only (this task alone) or all (its open subtasks too).";
     case "UNDO_BEFORE_FLOOR":
       return "Changes from before the space's last format change stay as they are.";
     case "USER_ONLY":
@@ -324,6 +326,9 @@ export function resultFailure(
   }
   if (problem?.holders !== undefined) {
     base = { ...base, data: { ...base.data, holders: problem.holders } };
+  }
+  if (problem?.subtasks !== undefined) {
+    base = { ...base, data: { ...base.data, subtasks: problem.subtasks } };
   }
   if (result.status !== "conflict") {
     return new AppError(result.replayed === true ? withReplay(base) : base);
