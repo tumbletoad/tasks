@@ -317,6 +317,8 @@ export interface OpsHost {
   readonly launches?: LaunchPort;
   /** Told of a write's answer that does not match its entry's contract (the service logs it). */
   readonly resultMismatch?: (entry: string) => void;
+  /** An agent instance's label in machine.toml, by its key: undefined for one not set up here. */
+  readonly agentLabel?: (key: string) => string | undefined;
 }
 
 /** What the request path needs of the launch service (launch/service.ts). */
@@ -3648,7 +3650,14 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       const routine = await readRoutine(reader, task);
       if (routine !== undefined) {
         const { asOf } = await readSpace(reader);
-        return routineGet(reader, routine.row, routine.prefix, asOf, sections);
+        return routineGet(
+          reader,
+          routine.row,
+          routine.prefix,
+          asOf,
+          sections,
+          call.host.agentLabel,
+        );
       }
     }
     const machine = call.host.machine.id;

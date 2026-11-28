@@ -852,6 +852,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
       ops: {
         machine,
         spaces: knownSpaces,
+        agentLabel: (key: string) => instances.find((i) => i.id === key)?.label,
         platform,
         ...(personHome === undefined ? {} : { home: personHome }),
         dataFolder: layout.data,
