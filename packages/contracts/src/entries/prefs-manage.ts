@@ -1,4 +1,4 @@
-// prefs.manage: read and change the space's non-policy preferences. `describe` and
+// prefs.manage: read and change the space's preferences. `describe` and
 // `get` read; `set` writes through A1's `pref.set`, for the user only until agents get it
 // (later.ts). The keys and their value schemas are contracts' declarations (preferences.ts).
 import { z } from "zod";
@@ -149,7 +149,6 @@ const PrefRow = z.strictObject({
   default: PrefValueOutput.describe("Its default"),
   is_default: z.boolean().describe("The value is the default (get)").optional(),
   writable: z.boolean().describe("Whether this caller may change it"),
-  policy: z.literal(true).describe("Policy: the user's own").optional(),
   fixed: z.literal(true).describe("Fixed in this build: nobody changes it").optional(),
   held: z
     .array(z.strictObject({ effort: Size.describe("The size"), ...Counts }))
@@ -190,7 +189,7 @@ export const PrefsReadResult = PrefsManageResult.extend({
 
 export const prefsManage = defineEntry({
   name: "prefs.manage",
-  summary: "Read and change the space's preferences that are not policy.",
+  summary: "Read and change the space's preferences.",
   kind: "write",
   actors: "agent",
   scope: "space:write",
@@ -213,7 +212,7 @@ export const prefsManage = defineEntry({
       tool: "preferences",
       title: "Read settings",
       description:
-        "Use when the user asks about a setting: describe lists the keys and who may change them, get reads their values. Only the user changes them, from a terminal: tell the user. A key marked fixed nobody changes in this build. Policy stays the user's.",
+        "Use when the user asks about a setting: describe lists the keys and who may change them, get reads their values. Only the user changes them, from a terminal: tell the user. A key marked fixed nobody changes in this build.",
     },
   },
   budget: { typical: 600, max: 2000 },

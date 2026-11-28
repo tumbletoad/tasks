@@ -60,8 +60,8 @@ export const A1_ERRORS = {
   NOTHING_TO_REDO: { code: "not_found" },
   UNDO_BEFORE_FLOOR: { code: "conflict" },
   HAS_ACTIVE_TASKS: { code: "conflict" },
-  /** A preference whose declaration does not list the actor: policy is the user's. */
-  PREFERENCE_FORBIDDEN: { code: "forbidden", rule: "policy" },
+  /** A preference whose declaration does not list the actor: the user's own. */
+  PREFERENCE_FORBIDDEN: { code: "forbidden", rule: "user_only" },
   /** The text for agents on a node: only a person writes a standing instruction. */
   USER_ONLY: { code: "forbidden" },
   /** An absolute path under no root of this machine. */

@@ -904,8 +904,6 @@ describe("[A3.3.4.prefs.tool] preferences: the declared keys, their values, and 
       ["ui.theme", "machine", "enum"],
       ["ui.single_keys", "machine", "boolean"],
       ["grouping.names", "space", "object"],
-      ["autonomy.overrides", "space", "map"],
-      ["autonomy.areas", "space", "map"],
     ]);
     // A script changes no key: the agents' set is a later step's (later.ts). The person does,
     // all but the statuses, whose change is a later step's too.
@@ -953,8 +951,10 @@ describe("[A3.3.4.prefs.tool] preferences: the declared keys, their values, and 
     ]);
     // A key no declaration has any more stays stored, unread: the space opens and lists the rest.
     await store("autonomy.level", JSON.stringify("suggest"));
+    await store("autonomy.areas", JSON.stringify({ portal: "full" }));
     const all = PrefsReadResult.parse(await call(edited, user, "prefs.manage", { action: "get" }));
     expect(all.prefs.map((p) => p.key)).not.toContain("autonomy.level");
+    expect(all.prefs.map((p) => p.key)).not.toContain("autonomy.areas");
     expect(all.prefs.map((p) => p.key)).toContain("tasks.statuses");
   });
 });

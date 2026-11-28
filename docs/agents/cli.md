@@ -22,7 +22,7 @@ and `cwd`.
 | `ttasks note` | `entry.add` | Append to a task's log, or record a note for the user. |
 | `ttasks note` | `note.remove` | Take back a note on a task, or put a removed one back. Nothing is deleted for good. |
 | `ttasks page` | `page.write` | Create, edit, append to, set, move, trash or restore a page, or set a node's texts. |
-| `ttasks prefs` | `prefs.manage` | Read and change the space's preferences that are not policy. |
+| `ttasks prefs` | `prefs.manage` | Read and change the space's preferences. |
 | `ttasks read` | `page.read` | Read a page, or a node's texts with what is known above it and its pages. |
 | `ttasks receipt` | `receipt.get` | The stored result of a write, by its request_id, in the caller's own writer scope. |
 | `ttasks redo` | `history.redo` | Redo the change you undid last, unless someone changed it since. |
@@ -203,7 +203,7 @@ Usage: `ttasks page <action> [<target>] [flags]`
 
 ## `ttasks prefs`
 
-Read and change the space's preferences that are not policy.
+Read and change the space's preferences.
 
 Usage: `ttasks prefs <action> [<key>] [<value>] [flags]`
 

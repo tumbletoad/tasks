@@ -703,15 +703,13 @@ describe("[A3.3.4.organize.list] [A3.3.4.prefs.tool] ttasks area and ttasks pref
         action: "get",
         as_of: "1.1046.5n0w8k3q",
         prefs: [
-          { key: "autonomy.level", value: "review", is_default: true, policy: true },
+          { key: "tasks.dedupe_window_days", value: 30, is_default: true },
           { key: "tasks.statuses", value: ["open", "parked"] },
         ],
       },
       "Mira",
     );
-    expect(got).toBe(
-      'autonomy.level: "review" (default) · policy\ntasks.statuses: ["open","parked"]\n',
-    );
+    expect(got).toBe('tasks.dedupe_window_days: 30 (default)\ntasks.statuses: ["open","parked"]\n');
     const described = render(
       "prefs.manage",
       {
