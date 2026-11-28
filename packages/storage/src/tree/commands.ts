@@ -496,6 +496,10 @@ const TRASHED = ["task", "routine"] as const;
 
 const nodesTrash: Run = (tx, input) => {
   const task = liveTask(tx, input["task"], "task", "either", TRASHED);
+  // A routine leaves only by the person's hand: its Trash pauses it, and the Trash lists no routine.
+  if (task["kind"] === "routine" && tx.request.actor.actor_kind !== "human") {
+    problem("USER_ONLY", "Only the person moves a routine to the Trash", "task");
+  }
   // A task in the Trash already is no change: two tabs that both asked get the same answer.
   if (task["deleted_at"] !== null)
     return { task: { id: task["id"], ref: refText(tx, task["ref"]) }, tasks: 0 };
