@@ -10,8 +10,14 @@ import {
   type WorkerConnection,
 } from "@ttasks/storage";
 import { byOf } from "./errors.ts";
-import { hasFolderTable } from "./read.ts";
-import { taskColumns, taskRows, type CompactRow, type FeedHere } from "./task-rows.ts";
+import {
+  rowFolders,
+  taskColumns,
+  taskRows,
+  type CompactRow,
+  type FeedHere,
+  type RowFolders,
+} from "./task-rows.ts";
 
 /** What a page of the Trash asks for. */
 export interface TrashRequest {
@@ -61,7 +67,7 @@ const HELD_TERMINALS = (t: string): string =>
   `SELECT 1 FROM launches l WHERE l.task_id = ${t}.id AND l.route = 'terminal' AND ` +
   `l.machine_id = $machine AND ${heldAgentSql("l")}`;
 
-function trashSql(request: TrashRequest, folders: boolean): string {
+function trashSql(request: TrashRequest, folders: RowFolders): string {
   const find: string[] = [];
   if (request.ref !== undefined) {
     find.push(
@@ -136,7 +142,7 @@ export async function readTrash(
   request: TrashRequest,
   here?: FeedHere,
 ): Promise<{ entries: TrashEntry[]; more: boolean }> {
-  const folders = await hasFolderTable(reader);
+  const folders = await rowFolders(reader);
   const [space, rows] = await reader.transaction("deferred", [
     { sql: "SELECT ref_prefix FROM space WHERE one = 1", mode: "get" },
     {

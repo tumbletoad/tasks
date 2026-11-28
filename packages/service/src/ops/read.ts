@@ -23,7 +23,6 @@ import {
   UNDO_TARGET_SQL,
   storedPreference,
   type FolderView,
-  type LaunchFolder,
   type Receipt,
   type ReceiptLookup,
   type Row,
@@ -626,7 +625,12 @@ export async function readTask(
       learned ? LEARNINGS : NOTHING,
       options.named === undefined || options.named.length === 0 ? NOTHING : NAMED,
       options.removed === true ? REMOVED_NOTE_ROWS : NOTHING,
-      ...(folders ? [OWN_FOLDERS_OF_MATCH, PROJECT_FOLDERS_OF_MATCH] : []),
+      ...(folders
+        ? [
+            OWN_FOLDERS_OF_MATCH,
+            reader.backend === "tree" ? FOLDERS_ABOVE_MATCH : PROJECT_FOLDERS_OF_MATCH,
+          ]
+        : []),
     ],
     params,
   );
@@ -1627,6 +1631,30 @@ const PROJECT_FOLDERS_OF_MATCH: Statement = {
   mode: "all",
 };
 
+/**
+ * On a tree, the folders of the levels above task `task` (an SQL expression), nearest level first,
+ * each level's newest first: the first on a machine is the one the task opens in there.
+ */
+export const foldersAbove = (task: string): string =>
+  "(SELECT f.id, f.machine_id, f.owner_id, f.path, f.version, f.created_seq, up.depth FROM " +
+  `${levelsAbove(task)} up JOIN main.folders f ON f.owner_id = up.id ` +
+  "WHERE f.deleted_at IS NULL AND f.is_default = 1)";
+
+/** On a tree, the nodes above task `task` (an SQL expression), with their distance from it. */
+export const levelsAbove = (task: string): string =>
+  "(WITH RECURSIVE up(id, depth) AS (SELECT a.parent_id, 1 FROM main.nodes a WHERE a.id = " +
+  `${task} UNION ALL SELECT a.parent_id, up.depth + 1 FROM main.nodes a JOIN up ON a.id = up.id ` +
+  "WHERE a.parent_id IS NOT NULL) SELECT id, depth FROM up)";
+
+/** On a tree, the live folders of the levels above the task `MATCH` names, nearest first. */
+const FOLDERS_ABOVE_MATCH: Statement = {
+  sql:
+    "SELECT f.*, m.name AS machine_name FROM " +
+    `${foldersAbove(MATCH)} a JOIN folders f ON f.id = a.id ` +
+    "JOIN machines m ON m.id = f.machine_id ORDER BY a.depth, f.created_seq DESC, f.id",
+  mode: "all",
+};
+
 /** What a launch reads about a task, in one snapshot: the task and the folder it opens in. */
 export interface LaunchTaskRead {
   readonly space: SpaceFacts;
@@ -1758,7 +1786,12 @@ export async function readLaunchTask(
       SPACE,
       PREFIX_ALIAS,
       TASK,
-      ...(folders ? [OWN_FOLDERS_OF_MATCH, PROJECT_FOLDERS_OF_MATCH] : []),
+      ...(folders
+        ? [
+            OWN_FOLDERS_OF_MATCH,
+            reader.backend === "tree" ? FOLDERS_ABOVE_MATCH : PROJECT_FOLDERS_OF_MATCH,
+          ]
+        : []),
     ],
     params,
   );
@@ -1968,14 +2001,6 @@ const OWNER_FOLDERS: Statement = {
     "ORDER BY f.created_seq DESC, f.id",
   mode: "all",
 };
-const TASK_PROJECT_FOLDERS: Statement = {
-  sql:
-    "SELECT f.*, m.name AS machine_name FROM folders f JOIN tasks t ON t.project_id = f.owner_id " +
-    "JOIN machines m ON m.id = f.machine_id WHERE t.id = $owner AND f.owner_kind = 'project' " +
-    "AND f.deleted_at IS NULL ORDER BY f.created_seq DESC, f.id",
-  mode: "all",
-};
-
 const ownerFolder = (row: Row): OwnerFolder => ({
   ...folderView(row),
   machineName: text(row["machine_name"]),
@@ -1989,27 +2014,6 @@ export async function readFolders(
 ): Promise<OwnerFolder[]> {
   const [rows] = await snapshot(reader, [OWNER_FOLDERS], { kind, owner });
   return (rows as Row[]).map(ownerFolder);
-}
-
-/**
- * The folder a launch of `task` uses on `machine` (storage's decideLaunchFolder): the task's own
- * folder there, else its project's there, else the machine where one of them is, else none, when
- * the launch uses the space's work folder. The one function the launch, the row, the digest and
- * the remote checks call.
- */
-export async function readLaunchFolder(
-  reader: WorkerConnection,
-  task: string,
-  machine: string,
-): Promise<LaunchFolder> {
-  const [own, project] = await snapshot(reader, [OWNER_FOLDERS, TASK_PROJECT_FOLDERS], {
-    kind: "task",
-    owner: task,
-  });
-  const ownRows = (own as Row[]).map(ownerFolder);
-  const projectRows = (project as Row[]).map(ownerFolder);
-  const names = new Map([...ownRows, ...projectRows].map((f) => [f.machine, f.machineName]));
-  return decideLaunchFolder(ownRows, projectRows, machine, (id) => names.get(id));
 }
 
 /** A live project's live folder on one machine. */

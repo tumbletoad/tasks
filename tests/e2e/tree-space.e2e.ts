@@ -226,8 +226,12 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
     await expect(toast(page)).toHaveText("Brief changed");
     await expect(brief(page)).toHaveText("Oak, oiled, fitted by March");
     await expect(page.locator('[data-part="not-saved"]')).toHaveCount(0);
-    // The project's folder line is there to set one.
+    // The project's folder line is there to set one, at every level, the top included.
     await expect(main(page).locator('[data-part="project-folder"]')).toBeVisible();
+    await page.goto(`${world.origin}${at(tree, tree.home)}`);
+    await expect(main(page).locator('[data-part="project-folder"]')).toBeVisible({
+      timeout: SLOW_MS,
+    });
 
     // Activity reads the space: no agent worked in it, and it says so.
     await menu(page).getByRole("link", { name: "Activity" }).click();

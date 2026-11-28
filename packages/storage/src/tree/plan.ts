@@ -916,18 +916,8 @@ function folderOwner(
     const id = String(task["id"]);
     return { id, task: { task: id as Id<"t">, ref: refText(plan.tx, task["ref"]) } };
   }
-  const id = madeGroup(plan, op.project ?? "", "project");
-  const above = plan.tx.get(SQL.node, { id: String(plan.tx.get(SQL.node, { id })?.["parent_id"]) });
-  if (above?.["kind"] !== "project") problem("VALIDATION_FAILED", NO_TOP_FOLDER, "project");
-  return { id };
+  return { id: madeGroup(plan, op.project ?? "", "project") };
 }
-
-/**
- * Under today's names a project at the top of the tree reads as an area, which has no folder: it
- * takes one with the tree's own names. The service refuses a folder for one it finds by name with
- * the same sentence.
- */
-export const NO_TOP_FOLDER = "On this space a folder goes on a project inside an area";
 
 /** A group an operation names: one the request makes is made now, as that operation uses it. */
 function madeGroup(plan: Plan, key: string, kind: "area" | "project"): string {
