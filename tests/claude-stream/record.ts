@@ -10,7 +10,8 @@
 // Its rules: the installed `claude`, the cheapest model, trivial requests in an empty folder inside
 // the scratch folder, no session kept on disk (`--no-session-persistence`), nothing written into
 // the Claude home and nothing in it opened or listed. The signed-out case starts with an empty home
-// of its own in the scratch folder. The console gets event kinds and times only.
+// of its own in the scratch folder; the unreachable case's proxy points at a closed local port. The
+// console gets event kinds and times only.
 import { spawn } from "node:child_process";
 import { closeSync, mkdirSync, openSync, writeSync } from "node:fs";
 import { join } from "node:path";
@@ -27,6 +28,8 @@ interface Case {
   readonly tools?: boolean;
   /** An empty Claude home of the case's own. */
   readonly signedOut?: boolean;
+  /** The process's proxy points at a closed port, so its service cannot be reached. */
+  readonly offline?: boolean;
   /** Interrupts this long after the first call of this tool. */
   readonly interruptOnTool?: string;
   /** Interrupts, and ends the input, this long after the first result. */
@@ -82,7 +85,15 @@ const CASES: Readonly<Record<string, Case>> = {
     mode: "bypassPermissions",
     signedOut: true,
   },
+  unreachable: {
+    request: "Reply with the word ok and nothing else.",
+    mode: "default",
+    offline: true,
+  },
 };
+
+/** A proxy on a local port nothing listens on: the process alone cannot reach its service. */
+const NOWHERE = "http://127.0.0.1:9";
 
 /** The environment of the session this runs in, without what marks it as an agent's. */
 function environment(): Record<string, string> {
@@ -109,6 +120,10 @@ function record(scratch: string, name: string, c: Case): Promise<void> {
     const home = join(scratch, `home-${name}`);
     mkdirSync(home, { recursive: true });
     env["CLAUDE_CONFIG_DIR"] = home;
+  }
+  if (c.offline === true) {
+    for (const name of ["HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY"]) env[name] = NOWHERE;
+    env["NO_PROXY"] = "";
   }
   const args = [
     "-p",
@@ -239,11 +254,14 @@ function record(scratch: string, name: string, c: Case): Promise<void> {
     type: "user",
     message: { role: "user", content: [{ type: "text", text: c.request }] },
   });
-  const guard = setTimeout(() => {
-    write("mark", { what: "time limit" });
-    end();
-    setTimeout(() => child.kill(), 15_000).unref();
-  }, 120_000);
+  const guard = setTimeout(
+    () => {
+      write("mark", { what: "time limit" });
+      end();
+      setTimeout(() => child.kill(), 15_000).unref();
+    },
+    c.offline === true ? 900_000 : 120_000,
+  );
   return new Promise((resolve) => {
     child.once("close", (code) => {
       clearTimeout(guard);

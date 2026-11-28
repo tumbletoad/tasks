@@ -131,6 +131,11 @@ export const VOCAB: ReadonlySet<string> = new Set([
   "permission-rule",
   "user-rejected",
   "authentication_failed",
+  // A failed call to the provider: its retries, the kind of error, and what failed.
+  "api_retry",
+  "unknown",
+  "server_error",
+  "connection_failed",
   "none",
   "off",
   "on",
