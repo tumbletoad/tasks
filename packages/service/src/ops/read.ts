@@ -23,7 +23,6 @@ import {
   UNDO_TARGET_SQL,
   storedPreference,
   type FolderView,
-  type LaunchFolder,
   type Receipt,
   type ReceiptLookup,
   type Row,
@@ -1958,14 +1957,6 @@ const OWNER_FOLDERS: Statement = {
     "ORDER BY f.created_seq DESC, f.id",
   mode: "all",
 };
-const TASK_PROJECT_FOLDERS: Statement = {
-  sql:
-    "SELECT f.*, m.name AS machine_name FROM folders f JOIN tasks t ON t.project_id = f.owner_id " +
-    "JOIN machines m ON m.id = f.machine_id WHERE t.id = $owner AND f.owner_kind = 'project' " +
-    "AND f.deleted_at IS NULL ORDER BY f.created_seq DESC, f.id",
-  mode: "all",
-};
-
 const ownerFolder = (row: Row): OwnerFolder => ({
   ...folderView(row),
   machineName: text(row["machine_name"]),
@@ -1979,27 +1970,6 @@ export async function readFolders(
 ): Promise<OwnerFolder[]> {
   const [rows] = await snapshot(reader, [OWNER_FOLDERS], { kind, owner });
   return (rows as Row[]).map(ownerFolder);
-}
-
-/**
- * The folder a launch of `task` uses on `machine` (storage's decideLaunchFolder): the task's own
- * folder there, else its project's there, else the machine where one of them is, else none, when
- * the launch uses the space's work folder. The one function the launch, the row, the digest and
- * the remote checks call.
- */
-export async function readLaunchFolder(
-  reader: WorkerConnection,
-  task: string,
-  machine: string,
-): Promise<LaunchFolder> {
-  const [own, project] = await snapshot(reader, [OWNER_FOLDERS, TASK_PROJECT_FOLDERS], {
-    kind: "task",
-    owner: task,
-  });
-  const ownRows = (own as Row[]).map(ownerFolder);
-  const projectRows = (project as Row[]).map(ownerFolder);
-  const names = new Map([...ownRows, ...projectRows].map((f) => [f.machine, f.machineName]));
-  return decideLaunchFolder(ownRows, projectRows, machine, (id) => names.get(id));
 }
 
 /** A live project's live folder on one machine. */

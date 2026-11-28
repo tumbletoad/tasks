@@ -26,6 +26,7 @@ import { normaliseSourceKey, separatorOf, SOURCE_KINDS } from "@ttasks/storage";
 import { CLI_NAME } from "@ttasks/brand";
 import { AppError, type SEARCH_SCOPES } from "@ttasks/contracts";
 import { addDays } from "../ops/dates.ts";
+import { foldersAbove } from "../ops/read.ts";
 import { lookupProject, type TreeProject } from "../ops/tree-groups.ts";
 import {
   isCalendarDate,
@@ -85,6 +86,8 @@ export interface PlanContext {
   readonly here?: HereSets;
   /** The space has its folders (schema 0.5 on): without them no task opens on any machine. */
   readonly folders: boolean;
+  /** The space is a tree: a task opens in its own folder, else the nearest level's above it. */
+  readonly tree?: boolean;
   /** How many IDs the search keeps (SearchEnv.keep): the plan reads one more, to tell there are more. */
   readonly keep: number;
   /** Tasks with a live session: `is:bound`. */
@@ -227,14 +230,32 @@ export interface HereSets {
  */
 function hereWhere(here: HereSets, ctx: PlanContext, b: Binder): string {
   if (!ctx.folders) return "0";
-  const own =
-    "EXISTS (SELECT 1 FROM folders f WHERE f.owner_kind = 'task' AND f.owner_id = t.id " +
-    `AND f.machine_id = ${b.bind(ctx.machine)} AND f.deleted_at IS NULL)`;
+  const machine = b.bind(ctx.machine);
+  const opensIn = ctx.tree === true ? nearestHere("owner_id", machine) : "t.project_id";
   return (
-    `(t.id IN ${b.list(here.tasks)} OR (t.project_id IN ${b.list(here.projects)} ` +
-    `AND NOT ${own}))`
+    `(t.id IN ${b.list(here.tasks)} OR (${opensIn} IN ${b.list(here.projects)} ` +
+    `AND NOT ${ownHere(machine)}))`
   );
 }
+
+/** Whether the task has a folder of its own on machine `machine` (a bound parameter). */
+const ownHere = (machine: string): string =>
+  "EXISTS (SELECT 1 FROM folders g WHERE g.owner_kind = 'task' AND g.owner_id = t.id " +
+  `AND g.machine_id = ${machine} AND g.deleted_at IS NULL)`;
+
+/**
+ * On a tree, `column` of the nearest folder on machine `machine` (a bound parameter) of the
+ * levels above the task: the one it opens in there when it has none of its own.
+ */
+const nearestHere = (column: "id" | "owner_id", machine: string): string =>
+  `(SELECT a.${column} FROM ${foldersAbove("t.id")} a WHERE a.machine_id = ${machine} ` +
+  "ORDER BY a.depth, a.created_seq DESC, a.id LIMIT 1)";
+
+/** Folder `f` is one a level above the task holds: its project's, or on a tree any level's. */
+const aboveTask = (ctx: PlanContext): string =>
+  ctx.tree === true
+    ? `f.id IN (SELECT a.id FROM ${foldersAbove("t.id")} a)`
+    : "(f.owner_kind = 'project' AND f.owner_id = t.project_id)";
 
 /** A task's due day for sorting and `due:none`: its date, or the UTC day of a timed due. */
 const DUE = "coalesce(t.due_date, date(t.due_at / 1000, 'unixepoch'))";
@@ -425,12 +446,15 @@ function folderCondition(term: FilterTerm, ctx: PlanContext, b: Binder): string 
   const sep = separatorOf(found.os);
   const prefix = path.endsWith(sep) ? path : `${path}${sep}`;
   const machine = b.bind(ctx.machine);
+  // Its own folder here, else the one it opens in: its project's, or on a tree the nearest above.
+  const opensIn =
+    ctx.tree === true
+      ? `f.id = ${nearestHere("id", machine)}`
+      : "(f.owner_kind = 'project' AND f.owner_id = t.project_id)";
   return (
     `EXISTS (SELECT 1 FROM folders f WHERE f.machine_id = ${machine} AND f.deleted_at IS NULL ` +
-    "AND ((f.owner_kind = 'task' AND f.owner_id = t.id) OR (f.owner_kind = 'project' " +
-    "AND f.owner_id = t.project_id AND NOT EXISTS (SELECT 1 FROM folders g WHERE " +
-    `g.owner_kind = 'task' AND g.owner_id = t.id AND g.machine_id = ${machine} ` +
-    `AND g.deleted_at IS NULL))) AND (${column} = ${b.bind(path)} ` +
+    `AND ((f.owner_kind = 'task' AND f.owner_id = t.id) OR (${opensIn} AND NOT ${ownHere(machine)})) ` +
+    `AND (${column} = ${b.bind(path)} ` +
     `OR substr(${column}, 1, ${b.bind(Array.from(prefix).length)}) = ${b.bind(prefix)}))`
   );
 }
@@ -499,11 +523,11 @@ function filterCondition(term: FilterTerm, ctx: PlanContext, b: Binder): string 
     case "has":
       switch (value) {
         case "folder":
-          // Its own folder or its project's, on any machine.
+          // Its own folder or one of a level above it (its project's), on any machine.
           return ctx.folders
             ? "(EXISTS (SELECT 1 FROM folders f WHERE f.owner_kind = 'task' AND f.owner_id = t.id " +
                 "AND f.deleted_at IS NULL) OR EXISTS (SELECT 1 FROM folders f WHERE " +
-                "f.owner_kind = 'project' AND f.owner_id = t.project_id AND f.deleted_at IS NULL))"
+                `${aboveTask(ctx)} AND f.deleted_at IS NULL))`
             : "0";
         case "place":
           return (
@@ -565,12 +589,11 @@ function filterCondition(term: FilterTerm, ctx: PlanContext, b: Binder): string 
         }
         return hereWhere(ctx.here, ctx, b);
       }
-      // A task works on a machine where it or its project has a folder.
+      // A task works on a machine where it or a level above it has a folder.
       const placed = (machines: string): string =>
         ctx.folders
           ? `EXISTS (SELECT 1 FROM folders f WHERE f.deleted_at IS NULL AND f.machine_id IN ${machines} ` +
-            "AND ((f.owner_kind = 'task' AND f.owner_id = t.id) OR (f.owner_kind = 'project' " +
-            "AND f.owner_id = t.project_id)))"
+            `AND ((f.owner_kind = 'task' AND f.owner_id = t.id) OR ${aboveTask(ctx)}))`
           : "0";
       if (value === "this-machine") return placed(b.list([ctx.machine]));
       const machines = v.machines.filter((m) => lowerOf(m.name) === value).map((m) => m.id);

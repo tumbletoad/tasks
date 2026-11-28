@@ -60,6 +60,10 @@ const stored = (name: string): unknown =>
 
 const opens = async (task: string) =>
   ((await w.call("task.get", { task: refs[task] })) as { task: { folder?: Json } }).task.folder;
+/** The references a search finds. */
+const found = async (q: string) =>
+  ((await w.call("task.search", { q })) as { rows: { ref?: string }[] }).rows.map((r) => r.ref);
+
 /** The pointer brief Open's Copy gives for the task. */
 const copied = async (task: string) =>
   String((await w.call("launch.open", { task: refs[task] }))["copy"]);
@@ -77,8 +81,11 @@ describe("[S2.tree.folders] a task opens in the nearest folder above it on this 
     await manage({ action: "set", project: ids["home"], folder: folder("home") });
     expect(await opens("measure")).toEqual({ path: stored("home"), of: "project" });
     expect(place("measure")).toEqual({ state: "here" });
-    // Open's Copy points to it.
+    // Open's Copy points to it, and the searches by folder and machine find it.
     expect(await copied("measure")).toContain(join(basename(work), "home"));
+    for (const q of ["has:folder", "on:this-machine", `folder:"${folder("home")}"`]) {
+      expect(await found(q), q).toContain(refs["measure"]);
+    }
   });
 
   test("a nearer level's folder wins, and clearing it falls back to the next one up", async () => {
@@ -100,6 +107,8 @@ describe("[S2.tree.folders] a task opens in the nearest folder above it on this 
     expect(await w.problems()).toEqual([]);
     expect(place("essay")).toEqual({ state: "elsewhere", machine: "laptop" });
     expect(await copied("essay")).toContain("laptop");
+    expect(await found("on:laptop")).toContain(refs["essay"]);
+    expect(await found("on:this-machine")).not.toContain(refs["essay"]);
     await manage({ action: "set", project: ids["essays"], folder: folder("essays") });
     expect(await opens("essay")).toEqual({ path: stored("essays"), of: "project" });
   });

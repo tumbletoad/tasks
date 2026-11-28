@@ -151,6 +151,8 @@ import {
   spaceUnavailable,
   refuseLater,
   storageFailure,
+  way,
+  type Face,
   type PathOf,
 } from "./errors.ts";
 import type { FolderMarkers } from "./marker.ts";
@@ -4848,9 +4850,22 @@ async function groupWrite(call: Call, action: string): Promise<unknown> {
   // after an undo removed the group says so again, and brings nothing back.
   const result = await submit(call, ops, {
     answer: record({ done, group, ...stayedOf(move), ...alsoOf(also, move, folder?.stored) }),
+    hints: { conflict: groupConflict(call.principal.origin) },
   });
   await markersAfter(call, ops, result, { cleared });
   return answerOf(call, result);
+}
+
+/** A group changed since the caller's read: what to read again is the list, in the caller's words. */
+function groupConflict(face: Face): string {
+  const tool = way(face, "group.manage", "list");
+  const read =
+    tool === undefined
+      ? "Read the projects again"
+      : face === "mcp"
+        ? `List the projects again with ${tool} action list`
+        : `List the projects again: ${tool}`;
+  return `${read}, then send the change with a new request ID.`;
 }
 
 /**
@@ -4927,6 +4942,7 @@ async function treeGroupWrite(call: Call, action: string): Promise<unknown> {
         group: { kind: "project", id },
         ...(archived ? { archived: true } : {}),
       },
+      hints: { conflict: groupConflict(call.principal.origin) },
     });
     return await answerOf(call, result);
   } catch (error) {
