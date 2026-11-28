@@ -7,8 +7,9 @@
 // The vocabulary is the list of step makers below, one per call. Each family that moves to the tree
 // adds its calls here. What the backends differ in by decision is left out of it, each with its
 // reason: a project without an area (S2.replay.projects marks it, and S2.replay.folders holds the
-// folder the tree refuses it), a node's history (marked in S2.replay.reviewed), and a task's
-// history section (refused on a tree for now). What the sequences meet that differs by decision is
+// folder the tree refuses it), a node's history (marked in S2.replay.reviewed), and a project's or
+// an area's brief set by the pen, which Undo takes back on a tree and passes over today
+// (S2.replay.pages holds both). What the sequences meet that differs by decision is
 // left out of both sides (`known`, `marked`).
 //
 // CI runs a fixed list of seeds, 13 sequences each, about a minute (`SEEDS`). A failure prints its
@@ -20,14 +21,25 @@ import fc from "fast-check";
 import { afterAll, beforeAll, describe, onTestFailed, test } from "vitest";
 import { both, type Answer, type Sequence, type Side } from "../../storage/test/both-helpers.ts";
 import { contractWorld, type ContractWorld } from "./contract/suite.ts";
-import { backend, foldersUnder, newSpaces, type Session, type Step } from "./replay-helpers.ts";
+import {
+  backend,
+  foldersUnder,
+  newSpaces,
+  REPLAY_INSTANCES,
+  worldSteps,
+  type Outside,
+  type Session,
+  type Step,
+} from "./replay-helpers.ts";
 
 /** The nightly deep job's 300 sequences take minutes. */
 const LONG = process.env["TTASKS_DEEP"] === "1" ? 3_600_000 : 600_000;
 let w: ContractWorld & { root: string };
+let outside: Outside;
 
 beforeAll(async () => {
-  w = await contractWorld("replay-prop");
+  w = await contractWorld("replay-prop", { instances: REPLAY_INSTANCES });
+  outside = worldSteps(w);
   foldersUnder(join(w.root, "work", "replay"));
 }, LONG);
 afterAll(async () => {
@@ -83,10 +95,21 @@ function withoutTrashedSources(s: Session, seen: unknown): unknown {
   return read;
 }
 
-const marked = (side: Side<Step, Session>): Side<Step, Session> => ({
+/**
+ * The refusals of the sequence that is running, by backend. Only that a step is refused is
+ * compared, so a failure prints which refusal each backend gave.
+ */
+const refusals: string[] = [];
+
+const marked = (name: string, side: Side<Step, Session>): Side<Step, Session> => ({
   ...side,
   step: async (s, step) => {
-    const answer = known(await side.step(s, step));
+    const got = await side.step(s, step);
+    if (got.status === "error") {
+      const said = got.said as { message?: string } | undefined;
+      refusals.push(`${name}, ${step.op}: ${got.code ?? ""} ${said?.message ?? ""}`);
+    }
+    const answer = known(got);
     if (step.op === "task.delete" && step.input["restore"] !== true) {
       for (const key of (step.input["tasks"] as string[] | undefined) ?? []) {
         trashedOf(s).add(key.replace(/^\{(\w+)\}$/u, "$1"));
@@ -359,6 +382,7 @@ const reads = fc.oneof(
     )
     .chain((q) => who.map((by): Step => ({ op: "task.search", input: { q }, ...by }))),
   fc.constant<Step>({ op: "task.finished", input: {}, user: true }),
+  fc.constant<Step>({ op: "task.trash", input: {}, user: true }),
   fc.constant<Step>({ op: "space.status", input: {}, user: true }),
 );
 
@@ -447,9 +471,58 @@ const folders = fc.oneof(
 );
 
 /**
- * Preferences: the keys read, a number set and reset, and the effort levels changed, with or
- * without the moves of the tasks on a level the change drops, as a preview or for real.
+ * A change of the effort levels: other levels, the same ones in another order, or the default
+ * again, with or without the moves of the tasks on a level the change drops. As a preview or for
+ * real, by its caller.
  */
+const levels = fc
+  .record({
+    change: fc.oneof(
+      fc
+        .constantFrom(
+          "XS, S, M, L, XL, Huge",
+          "S, M, L",
+          "L, M, S",
+          "M, S, Huge",
+          "XS, S, M, L, XL",
+          "XL, L, M, S, XS",
+        )
+        .map((value) => ({ value })),
+      fc.constant({ reset: true }),
+    ),
+    moves: fc.option(
+      fc.subarray(
+        [
+          { from: "XS", to: "S" },
+          { from: "XL", to: "Huge" },
+          { from: "XL", to: null },
+          { from: "Huge", to: "M" },
+          { from: "L", to: "M" },
+        ],
+        { minLength: 1 },
+      ),
+      { nil: undefined },
+    ),
+    sent,
+  })
+  .map((r) => (preview: boolean): Step => ({
+    op: "prefs.manage",
+    input: {
+      action: "set",
+      set: [
+        {
+          key: "tasks.effort_scale",
+          ...r.change,
+          ...(r.moves === undefined ? {} : { moves: r.moves }),
+        },
+      ],
+      ...(preview ? { dry_run: true } : {}),
+    },
+    user: true,
+    ...r.sent,
+  }));
+
+/** Preferences: the keys read, a number set and reset, and the effort levels changed. */
 const preferences = fc.oneof(
   fc
     .record({ action: fc.constantFrom("get", "describe"), who })
@@ -469,46 +542,75 @@ const preferences = fc.oneof(
       ...r.who,
       ...r.sent,
     })),
+  fc.tuple(levels, fc.boolean()).map(([change, preview]) => change(preview)),
+);
+
+/** The names steps give the launches they make. */
+const LAUNCHES = ["la0", "la1"] as const;
+const launched = fc.constantFrom(...LAUNCHES);
+
+/**
+ * Open and Run: Copy with and without words and as a pack, a terminal launch as a click makes
+ * one and its agent bound to the task in its app, what an agent reads by a launch's reference, a
+ * task's history and the notes it names, the activity of agents, the tasks with a session, and a
+ * background run to its end.
+ */
+const openAndRun = fc.oneof(
   fc
     .record({
-      change: fc.oneof(
-        fc
-          .constantFrom("XS, S, M, L, XL, Huge", "S, M, L", "M, S, Huge", "XS, S, M, L, XL")
-          .map((value) => ({ value })),
-        fc.constant({ reset: true }),
-      ),
-      moves: fc.option(
-        fc.subarray(
-          [
-            { from: "XS", to: "S" },
-            { from: "XL", to: "Huge" },
-            { from: "XL", to: null },
-            { from: "Huge", to: "M" },
-            { from: "L", to: "M" },
-          ],
-          { minLength: 1 },
-        ),
-        { nil: undefined },
-      ),
-      preview: fc.boolean(),
-      sent,
+      task,
+      as: launched,
+      text: fc.option(words, { nil: undefined }),
+      pack: fc.boolean(),
+      retry: fc.boolean(),
     })
     .map((r): Step => ({
-      op: "prefs.manage",
+      op: "launch.open",
       input: {
-        action: "set",
-        set: [
-          {
-            key: "tasks.effort_scale",
-            ...r.change,
-            ...(r.moves === undefined ? {} : { moves: r.moves }),
-          },
-        ],
-        ...(r.preview ? { dry_run: true } : {}),
+        task: `{${r.task}}`,
+        ...(r.text === undefined ? {} : { text: r.text }),
+        ...(r.pack ? { pack: true } : {}),
       },
+      launch: r.as,
       user: true,
-      ...r.sent,
+      ...(r.retry ? { retry: true } : {}),
     })),
+  fc
+    .record({ task, as: launched })
+    .map((r): Step => ({ op: "world.launch", input: { task: `{${r.task}}` }, launch: r.as })),
+  fc.record({ launch: launched, sections: fc.boolean(), who }).map((r): Step => ({
+    op: "task.get",
+    input: { launch: `{${r.launch}}`, ...(r.sections ? { sections: ["notes", "log"] } : {}) },
+    ...r.who,
+  })),
+  task.map((t): Step => ({
+    op: "task.get",
+    input: { task: `{${t}}`, sections: ["history"] },
+    user: true,
+  })),
+  fc.record({ task, entry }).map((r): Step => ({
+    op: "task.get",
+    input: { task: `{${r.task}}`, notes: [`{${r.entry}}`] },
+    user: true,
+  })),
+  fc.option(fc.constantFrom(1, 3), { nil: undefined }).map((limit): Step => ({
+    op: "activity.list",
+    input: limit === undefined ? {} : { limit },
+    user: true,
+  })),
+  fc.record({ launch: launched, text: words }).map((r): Step => ({
+    op: "world.agent",
+    input: {
+      launch: `{${r.launch}}`,
+      calls: [
+        ["task.get", {}],
+        ["entry.add", { kind: "progress", text: r.text }],
+      ],
+    },
+  })),
+  fc.constant<Step>({ op: "task.search", input: { q: "is:bound" }, user: true }),
+  task.map((t): Step => ({ op: "world.run", input: { task: `{${t}}` } })),
+  task.map((t): Step => ({ op: "world.runs", input: { task: `{${t}}` } })),
 );
 
 /** The vocabulary: one maker per call of the families on a tree space. */
@@ -530,6 +632,7 @@ const VOCABULARY: fc.Arbitrary<Step>[] = [
   reads,
   folders,
   preferences,
+  openAndRun,
 ];
 
 /** Steps that come together: a draft filed by its folder and sent twice, then Undo or Redo. */
@@ -537,14 +640,24 @@ const filedThenHistory: fc.Arbitrary<Step[]> = fc
   .tuple(filed, history)
   .map(([draft, after]) => [{ ...draft, retry: true }, after]);
 
+/** A change of the levels as a preview, then the same request for real. */
+const previewedThenSent: fc.Arbitrary<Step[]> = levels.map((change) => [
+  change(true),
+  change(false),
+]);
+
 /** A sequence starts by making something to act on. */
 const sequence: fc.Arbitrary<Step[]> = fc
   .tuple(
     add,
-    fc.array(fc.oneof(...VOCABULARY.map((one) => one.map((step) => [step])), filedThenHistory), {
-      minLength: 3,
-      maxLength: 16,
-    }),
+    fc.array(
+      fc.oneof(
+        ...VOCABULARY.map((one) => one.map((step) => [step])),
+        filedThenHistory,
+        previewedThenSent,
+      ),
+      { minLength: 3, maxLength: 16 },
+    ),
   )
   .map(([first, rest]) => [first, ...rest.flat()]);
 
@@ -563,18 +676,26 @@ describe("[S2.replay.generated] random ordinary sequences of the tree's families
       let seed = 0;
       onTestFailed(() => {
         console.error(`Replay with FC_SEED=${String(seed)} FC_RUNS=${String(runs)}`);
+        console.error(["Refused in the failing sequence:", ...refusals].join("\n  "));
       });
       let n = 0;
       for (seed of seeds) {
         await fc.assert(
           fc.asyncProperty(sequence, async (steps) => {
             n += 1;
+            refusals.length = 0;
             const spaces = await newSpaces(w, `gen-${String(n)}`);
             try {
               await both(
                 {
-                  today: marked(backend(w.service.ops, () => spaces.today)),
-                  tree: marked(backend(w.service.ops, () => spaces.tree)),
+                  today: marked(
+                    "today's",
+                    backend(w.service.ops, () => spaces.today, outside),
+                  ),
+                  tree: marked(
+                    "the tree",
+                    backend(w.service.ops, () => spaces.tree, outside),
+                  ),
                 },
                 steps as Sequence<Step>,
               );

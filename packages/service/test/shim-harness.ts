@@ -8,7 +8,7 @@
 // Tests only.
 import { spawn, type ChildProcess } from "node:child_process";
 import { mkdirSync, realpathSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { openRpc, type RpcSession } from "@ttasks/bridge/protocol";
 import {
@@ -19,7 +19,8 @@ import {
   type SpawnPlan,
 } from "@ttasks/launch";
 import { fakeAgentCommand } from "@ttasks/runs/fake-agents";
-import { layoutTestInstall, testEnv, type TestInstall } from "@ttasks/testkit";
+import { createSpace } from "@ttasks/storage";
+import { checkedDriver, layoutTestInstall, testEnv, type TestInstall } from "@ttasks/testkit";
 import { startService, type RunningService, type StartOptions } from "../src/hub/service.ts";
 import type { LaunchOptions, TerminalSeams } from "../src/launch/index.ts";
 import {
@@ -152,6 +153,8 @@ export interface LabOptions {
    * install's is: the agent homes registered before a restart are there at the next start.
    */
   readonly http?: boolean;
+  /** The lab's space is a tree space, as test and trial spaces are until every space is one. */
+  readonly tree?: boolean;
 }
 
 /**
@@ -220,9 +223,21 @@ export class ShimLab {
       const service = await lab.start();
       const user = await classSession(lab.home, service.endpoint.path, "cli-interactive");
       try {
+        if (options.tree === true) {
+          mkdirSync(dirname(lab.spaceFolder), { recursive: true, mode: 0o700 });
+          createSpace(await checkedDriver(), lab.spaceFolder, {
+            name: "Mira",
+            refPrefix: "M",
+            machineId: service.ops.machine.id as `m_${string}`,
+            ownerLabel: "user",
+            tree: true,
+          });
+        }
         const created = (await user.call(
-          "space/create",
-          { name: "Mira", path: lab.spaceFolder, ref_prefix: "M" },
+          options.tree === true ? "space/open" : "space/create",
+          options.tree === true
+            ? { path: lab.spaceFolder }
+            : { name: "Mira", path: lab.spaceFolder, ref_prefix: "M" },
           { timeoutMs: 60_000 },
         )) as { space: { id: string } };
         lab.spaceId = created.space.id;
