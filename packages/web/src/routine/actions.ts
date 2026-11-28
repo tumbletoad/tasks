@@ -4,6 +4,7 @@
 // a check-off or a skip until the routine changes again, and a finish or the Trash as a task's.
 import { useContext, useMemo } from "react";
 import type { RoutineRow } from "@ttasks/client/store";
+import { requestId } from "../api.ts";
 import { Session } from "../context.ts";
 import { useEdits } from "../edit/useEdits.ts";
 import { refusalText } from "../folder/FolderDialog.tsx";
@@ -13,6 +14,13 @@ import type { Msg } from "../row/model.ts";
 import type { RoutineActions } from "./Routine.tsx";
 
 type Action = "done" | "skip" | "pause" | "resume" | "finish";
+
+/** What the card corrects of a routine, one at a time. */
+export type RoutineChange =
+  | { readonly title: string }
+  | { readonly rule: string }
+  | { readonly agent: string }
+  | { readonly words: string };
 
 const SAID: Readonly<Record<Action, MessageId>> = {
   done: "routine.saidDone",
@@ -28,15 +36,14 @@ export interface RoutineCardActions {
   readonly resume: (routine: RoutineRow) => void;
   readonly finish: (routine: RoutineRow) => void;
   readonly trash: (routine: RoutineRow) => void;
-  /** A new title or schedule; true once it is saved. */
-  readonly change: (
-    routine: RoutineRow,
-    change: { readonly title: string } | { readonly rule: string },
-  ) => Promise<boolean>;
+  /** A new title, schedule, agent or words; true once it is saved. */
+  readonly change: (routine: RoutineRow, change: RoutineChange) => Promise<boolean>;
+  /** An agent's routine runs now: for its open time once that has come, else an extra time. */
+  readonly run: (routine: RoutineRow) => void;
   /** Its brief or description: resolves once saved, rejects with the refusal. */
   readonly text: (
     routine: RoutineRow,
-    part: "summary" | "context",
+    part: "summary" | "context" | "words",
     words: string,
     base: string | undefined,
   ) => Promise<unknown>;
@@ -82,7 +89,12 @@ export function useRoutineActions(): RoutineActions & RoutineCardActions {
             ...(sent === undefined ? {} : { base: sent }),
           }),
         () => ({
-          id: part === "summary" ? "toast.summary" : "toast.context",
+          id:
+            part === "summary"
+              ? "toast.summary"
+              : part === "context"
+                ? "toast.context"
+                : "routine.saidWords",
           values: { ref: routine.ref },
         }),
         { base, undo: true },
@@ -102,6 +114,16 @@ export function useRoutineActions(): RoutineActions & RoutineCardActions {
         .catch((failed: unknown) => {
           if (!live.failed(failed)) say(refusalText(failed, t("routine.notSaved")));
         });
+    };
+    const run = (routine: RoutineRow) => {
+      void api.startRun(routine.id, routine.by, requestId()).then(
+        () => {
+          say(t("routine.saidRun", { title: routine.title }));
+        },
+        (failed: unknown) => {
+          if (!live.failed(failed)) say(refusalText(failed, t("routine.notSaved")));
+        },
+      );
     };
     const act = (action: Action) => (routine: RoutineRow) => {
       void edits
@@ -129,22 +151,24 @@ export function useRoutineActions(): RoutineActions & RoutineCardActions {
       change,
       text,
       trash,
+      run,
     };
   }, [api, edits, live, say, t]);
 }
 
-/** Makes a routine you do: a new one with its title, or the task that becomes one. */
+/** Makes a routine: a new one with its title, or the task that becomes one; an agent's with its words. */
 export function useMakeRoutine(): (
   made: { readonly title: string } | { readonly task: string },
   rule: string,
   timeZone: string,
   base?: string,
+  agent?: { readonly key: string; readonly words: string },
 ) => Promise<boolean> {
   const t = useT();
   const say = useToast();
   const { api, live } = useContext(Session);
   const edits = useEdits();
-  return (made, rule, timeZone, base) =>
+  return (made, rule, timeZone, base, agent) =>
     edits
       .write(
         (request, seen) =>
@@ -153,6 +177,7 @@ export function useMakeRoutine(): (
             ...("task" in made ? { from_task: made.task } : { title: made.title }),
             rule,
             tz: timeZone,
+            ...(agent === undefined ? {} : { agent: agent.key, words: agent.words }),
             request_id: request,
             ...(seen === undefined ? {} : { base: seen }),
           }),
