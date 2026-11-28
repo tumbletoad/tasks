@@ -702,6 +702,30 @@ const previewedThenSent: fc.Arbitrary<Step[]> = levels.map((change) => [
   change(false),
 ]);
 
+/**
+ * A task from a ticket, finished, and finished again with a follow-up of that ticket: the second
+ * finish changes nothing and still says the task is done, so the follow-up is new work.
+ */
+const followedAfter: fc.Arbitrary<Step[]> = fc
+  .record({ as: task, key, outcome: words, who })
+  .map((r) => {
+    const source = { key: r.key, kind: "ticket", title: "Fixture ticket" };
+    const finish = { task: `{${r.as}}`, outcome: r.outcome };
+    return [
+      {
+        op: "task.add",
+        input: { tasks: [{ title: "Fix the gate", sources: [source] }] },
+        as: r.as,
+      },
+      { op: "task.finish", input: finish, base: true, ...r.who },
+      {
+        op: "task.finish",
+        input: { ...finish, follow_ups: [{ title: "Follow it up", sources: [source] }] },
+        base: true,
+      },
+    ];
+  });
+
 /** A sequence starts by making something to act on. */
 const sequence: fc.Arbitrary<Step[]> = fc
   .tuple(
@@ -711,6 +735,7 @@ const sequence: fc.Arbitrary<Step[]> = fc
         ...VOCABULARY.map((one) => one.map((step) => [step])),
         filedThenHistory,
         previewedThenSent,
+        followedAfter,
       ),
       { minLength: 3, maxLength: 16 },
     ),

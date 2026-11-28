@@ -1047,6 +1047,7 @@ function wrapUp(plan: Plan, key: string, outcome: string | undefined, once: bool
   const { tx } = plan;
   const task = taskRow(plan, key);
   const id = String(task["id"]);
+  tx.done.add(id);
   // A finish a base held back leaves the task open: the request is a conflict, its wrap-up's too.
   if (tx.conflicts.length > 0) {
     tx.held("tasks", id, id, ["wrap"]);

@@ -126,6 +126,11 @@ export class Tx {
   /** Each write in order, a row's creation with no field: what one of today's operations did. */
   readonly #log: { key: string; field: string | null }[] = [];
   readonly conflicts: TreeConflict[] = [];
+  /**
+   * The tasks the request finished or wrapped up, also where that changed nothing: it says they
+   * are done, and a draft after one is new work (commands.ts `matchOf`).
+   */
+  readonly done = new Set<string>();
 
   constructor(
     conn: Connection,
@@ -338,13 +343,6 @@ export class Tx {
       const where = `WHERE ${keyOf(entity)} = $id`;
       this.conn.prepare(`UPDATE ${entity} SET ${assign.join(", ")} ${where}`).run(params);
     }
-  }
-
-  /** The rows of `entity` that were there before the request and that it wrote one of `fields` of. */
-  wrote(entity: Entity, fields: readonly string[]): string[] {
-    return [...this.#rows.values()]
-      .filter((row) => row.entity === entity && fields.some((field) => row.fields.has(field)))
-      .map((row) => row.id);
   }
 
   /** Names operation `op` as the one that wrote row `id` of `entity`, made inside another's command. */

@@ -1512,6 +1512,28 @@ const SOURCES: Sequence<Step> = [
     input: { tasks: [{ title: "Fence again", sources: [ticket("fixture:gate-5")] }] },
   },
   sourcesOf("fence"),
+  // A task finished before, and finished again with a follow-up of its ticket: the request says
+  // the task is done, so the follow-up is new work also when the finish changes nothing.
+  {
+    op: "task.add",
+    input: { tasks: [{ title: "Latch", sources: [ticket("fixture:gate-6")] }] },
+    as: "latch",
+  },
+  { op: "task.finish", input: { task: "{latch}", outcome: "Latched" }, base: true, user: true },
+  {
+    op: "task.finish",
+    input: {
+      task: "{latch}",
+      outcome: "Latched",
+      follow_ups: [{ title: "Oil the latch", sources: [ticket("fixture:gate-6")] }],
+    },
+    base: true,
+  },
+  {
+    op: "task.add",
+    input: { tasks: [{ title: "Latch again", sources: [ticket("fixture:gate-6")] }] },
+  },
+  sourcesOf("latch"),
 ];
 
 describe("[S2.replay.sources] today's service requests through both backends: sources", () => {

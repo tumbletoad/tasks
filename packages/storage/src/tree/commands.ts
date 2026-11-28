@@ -261,7 +261,8 @@ const ON_EXISTING = ["return", "add_sources", "create_new"] as const;
 /**
  * What a draft's keys find, by today's rules (write/dedupe.ts) on the tree as the request has
  * left it: the task it is, and the keys an open task holds that a new task takes only as a plain
- * reference. A task this request finished or wrapped up is no match: a draft after it is new work.
+ * reference. A task this request finished or wrapped up is no match, also when that changed
+ * nothing: the request says it is done, and a draft after it is new work.
  */
 export function matchOf(
   tx: Tx,
@@ -270,7 +271,7 @@ export function matchOf(
 ): { match?: Match; held: ReadonlyMap<string, Id<"t">> } {
   if (keys.length === 0) return { held: new Map() };
   const dedupe = new Dedupe(tx.conn, [], tx.at, keys, DEDUPE);
-  for (const id of tx.wrote("tasks", ["lifecycle", "wrap"])) dedupe.wrapped(id as Id<"t">);
+  for (const id of tx.done) dedupe.wrapped(id as Id<"t">);
   if (onExisting === "create_new") return { held: dedupe.held(keys) };
   const found = dedupe.decide(keys, onExisting === "add_sources");
   return { ...(found.match === undefined ? {} : { match: found.match }), held: found.held };
@@ -469,6 +470,7 @@ function finishOne(tx: Tx, id: string, dropped: boolean, at: number, reason: str
 const taskFinish: Run = (tx, input) => {
   const task = liveTask(tx, input["task"]);
   const id = String(task["id"]);
+  tx.done.add(id);
   const dropped = input["status"] === "dropped";
   const outcome = str(input, "outcome");
   const reason = str(input, "reason") ?? null;

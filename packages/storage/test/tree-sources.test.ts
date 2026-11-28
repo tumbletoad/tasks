@@ -146,6 +146,25 @@ describe("[S2.tree.sources] sources, links and the capture by source on the tree
     expect(capture("By its mail again", [mail])).toMatchObject({ status: "exists", ref: "M-1" });
   });
 
+  test("a finish's follow-up of the same ticket is new work, also when the task was finished before", () => {
+    const ticket = { kind: "ticket", title: "LUM-212", key: "jira:LUM-212" };
+    const follow = (title: string) => ({
+      task: "M-1",
+      outcome: "Fixed",
+      follow_ups: [{ title, sources: [ticket] }],
+    });
+    ok(fx.send("tasks.add", { tasks: [{ title: "Fix the export", sources: [ticket] }] }));
+    ok(fx.send("task.finish", { task: "M-1", outcome: "Fixed" }));
+    // The finish changes nothing now, and still says the task is done.
+    const first = ok(fx.send("task.finish", follow("Check the export"))) as {
+      follow_ups: { status: string; ref: string }[];
+    };
+    expect(first.follow_ups).toMatchObject([{ status: "created" }]);
+    // The next one finds the follow-up, which is open and holds the key.
+    const again = fx.send("task.finish", follow("Check it again")).result as typeof first;
+    expect(again.follow_ups).toMatchObject([{ status: "exists", ref: first.follow_ups[0]?.ref }]);
+  });
+
   test("a task lets go of a source and takes it back, while no other open task holds its key", () => {
     const ticket = { kind: "ticket", title: "LUM-212", key: "jira:LUM-212" };
     const capture = (title: string) =>
