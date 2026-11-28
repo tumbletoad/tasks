@@ -538,6 +538,8 @@ export interface TaskRead {
   readonly removedNotes: Row[];
   /** Where the task opens on the read's machine. */
   readonly folder: TaskFolder;
+  /** A tree task's subtasks, the open ones first: at most SUBTASKS, and how many in all. */
+  readonly subtasks?: { readonly rows: readonly Row[]; readonly total: number };
   readonly history: Row[];
   /** The task's own learnings in their order, each with its rank among all of them (`key`). */
   readonly learnings: readonly { readonly key: number; readonly text: string }[];

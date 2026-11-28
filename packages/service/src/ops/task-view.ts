@@ -2,7 +2,7 @@
 // page of the sections asked for (pages.ts). Both are built by the request path from one snapshot,
 // so every face returns the same result; MCP's text is its rendering (mcp/render.ts).
 import { isStarred, REQUEST_CHARS } from "@ttasks/contracts";
-import type { Row } from "@ttasks/storage";
+import { formatTaskRef, type Row } from "@ttasks/storage";
 import { invalid } from "./errors.ts";
 import {
   buildPage,
@@ -101,6 +101,21 @@ export type DigestFolder =
   | { readonly path: string; readonly of: "task" | "project"; readonly missing?: true }
   | { readonly machine: string };
 
+/** A tree task's subtasks as the digest lists them, with how many more it has. */
+function subtasksOf(read: TaskRead): Record<string, unknown> {
+  const below = read.subtasks;
+  if (below === undefined || below.total === 0) return {};
+  const more = below.total - below.rows.length;
+  return {
+    subtasks: below.rows.map((r) => ({
+      ref: formatTaskRef(read.space.refPrefix, Number(r["ref"])),
+      title: text(r["title"]),
+      lifecycle: text(r["lifecycle"]),
+    })),
+    ...(more > 0 ? { subtasks_more: more } : {}),
+  };
+}
+
 /** The digest of A3 3.9.6, v0, with where the task opens on this machine. */
 export function digestOf(
   read: TaskRead,
@@ -148,6 +163,7 @@ export function digestOf(
       ? { created: new Date(row["created_at"]).toISOString() }
       : {}),
     ...(folder === undefined ? {} : { folder }),
+    ...subtasksOf(read),
     ...present("wrap_state", row["wrap_state"]),
     ...(outcome === "" ? {} : { outcome: field("outcome", outcome, DIGEST_LIMITS.outcome) }),
     learnings,

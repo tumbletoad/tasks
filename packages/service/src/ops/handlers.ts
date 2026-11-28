@@ -58,6 +58,7 @@ import { formatRule, parseRule } from "@ttasks/contracts/schedule";
 import {
   byFolder,
   folderKey,
+  formatTaskRef,
   freeSlug,
   insideKept,
   intentFingerprint,
@@ -221,7 +222,7 @@ import { readFinished } from "./task-rows.ts";
 import { readChangeTasks, readTrash } from "./trash.ts";
 import { readActivity } from "./activity.ts";
 import { digestFolderOf } from "./digest-folder.ts";
-import { checkOnToday, checkOnTree, checkPlan, isTree } from "./tree.ts";
+import { checkOnToday, checkOnTree, checkPlan, isTree, treeTables } from "./tree.ts";
 import { noRoutine, readRoutine, readTaskId, routineGet, routineView } from "./routines.ts";
 import { readTreeProjects, readTreeTask, treeTaskFile, treeTrail } from "./tree-read.ts";
 import { lookupProject, projectToCreate, treeGroupList, type TreeGroups } from "./tree-groups.ts";
@@ -2417,6 +2418,124 @@ async function routineCommand(call: Call): Promise<{ id: string; sent: TreeComma
   return { id, sent };
 }
 
+// ---------------------------------------------------------------------------------------------
+// Subtasks: a task's steps on a tree space, made and moved by the tree's own commands. Today's
+// operations have no form of a task under a task.
+
+/** What a subtask's draft takes: its words, its priority, size and status, and the task above it. */
+const SUBTASK_FIELDS = ["title", "summary", "context", "priority", "effort", "status", "under"];
+
+/** add_tasks with drafts `under` a task: the steps of a task, added in a call of their own. */
+async function addSubtasks(call: Call): Promise<Record<string, unknown>> {
+  const list = call.input["tasks"] as Record<string, unknown>[];
+  const made = list.map((draft, k) => {
+    const at = `tasks.${String(k)}`;
+    if (draft["under"] === undefined) {
+      throw invalid(
+        `${at}.under`,
+        "Subtasks are added in a call of their own",
+        "Add the others apart.",
+      );
+    }
+    const other = Object.keys(draft).find(
+      (key) => !SUBTASK_FIELDS.includes(key) && !(key === "inbox" && draft[key] === false),
+    );
+    if (other !== undefined) {
+      throw invalid(
+        `${at}.${other}`,
+        `A subtask is added without ${other}`,
+        "Change it after with update_task.",
+      );
+    }
+    const given = (key: string, as = key) => (draft[key] === undefined ? {} : { [as]: draft[key] });
+    return {
+      id: newId("t"),
+      title: draft["title"],
+      ...given("summary", "brief"),
+      ...given("context", "description"),
+      ...given("priority"),
+      ...given("effort"),
+      ...given("status"),
+      under: draft["under"],
+    };
+  });
+  const sent = { command: "tasks.add", input: { tasks: made } };
+  const result = await submit(call, sent, { answer: { subtasks: made.map((d) => d.id) } });
+  return answerOf(call, result);
+}
+
+/** update_task with `under`: the task moves under another task, or to a project, alone. */
+async function moveUnder(call: Call): Promise<Record<string, unknown>> {
+  const { input } = call;
+  const alone = ["task", "under", "base", "request_id", "reason", "mode", "cwd"];
+  const other = Object.keys(input).find((key) => !alone.includes(key));
+  if (other !== undefined) {
+    throw invalid(other, "under goes in a call of its own", "Send the other changes apart.");
+  }
+  const key = await taskOf(call);
+  const task = await readTaskId(readerOf(call.space), key);
+  if (task === undefined) throw invalid("task", "The space has no such task");
+  const under = String(input["under"]);
+  const sent = { command: "task.move", input: { task, under } };
+  return answerOf(call, await submit(call, sent, { answer: { under, task } }));
+}
+
+/** The references and titles of tasks by ID, as they are now, in the order given. */
+async function tasksNow(view: View, ids: readonly string[]): Promise<Record<string, unknown>[]> {
+  const reader = treeTables(readerOf(view.space));
+  const [space, rows] = await reader.transaction("deferred", [
+    { sql: "SELECT ref_prefix FROM space WHERE one = 1", mode: "get" },
+    {
+      sql:
+        "SELECT t.id, t.ref, n.title FROM tasks t JOIN nodes n ON n.id = t.id " +
+        "WHERE t.id IN (SELECT value FROM json_each($ids))",
+      mode: "all",
+      params: { ids: JSON.stringify(ids) },
+    },
+  ]);
+  const prefix = textOf((space as Row | null)?.["ref_prefix"]);
+  const byId = new Map((rows as Row[]).map((r) => [textOf(r["id"]), r]));
+  return ids.map((id) => {
+    const row = byId.get(id);
+    return {
+      id,
+      ...(row === undefined ? {} : { ref: formatTaskRef(prefix, Number(row["ref"])) }),
+      ...(row === undefined ? {} : { title: textOf(row["title"]) }),
+    };
+  });
+}
+
+/** add_tasks' answer for subtasks: each made, read as it is now. */
+async function subtasksAdded(view: View, stored: WriteResult): Promise<Record<string, unknown>> {
+  const ids = (stored.answer?.["subtasks"] as string[] | undefined) ?? [];
+  const rows = await tasksNow(view, ids);
+  return {
+    as_of: stored.as_of,
+    tasks: rows.map((row) => ({
+      result: "created",
+      ...row,
+      lifecycle: "active",
+      log_added: false,
+    })),
+    warnings: [],
+    ...replayed(stored),
+  };
+}
+
+/** update_task's answer for `under`. */
+async function subtaskMoved(view: View, stored: WriteResult): Promise<Record<string, unknown>> {
+  const moved = stored.status === "applied";
+  const [row] = await tasksNow(view, [String(stored.answer?.["task"])]);
+  return {
+    result: moved ? "updated" : "no_change",
+    task: row?.["ref"] ?? "",
+    fields: moved ? ["under"] : [],
+    as_of: stored.as_of,
+    warnings: [],
+    ...replayed(stored),
+  };
+}
+
 /** A draft that repeats: a routine you do, added alone. */
 async function addRoutine(call: Call): Promise<Record<string, unknown>> {
   const list = call.input["tasks"] as Record<string, unknown>[];
@@ -2781,6 +2900,7 @@ function draftWarnings(
 
 const addAnswer: Answer = async (view, stored) => {
   if (isRoutineRecord(stored)) return routineAdded(view, stored);
+  if (Array.isArray(stored.answer?.["subtasks"])) return subtasksAdded(view, stored);
   const result = ownResults(stored);
   const drafts = draftsOf(result, "tasks");
   const rows = await draftRows(view, result, drafts);
@@ -2811,6 +2931,7 @@ function changedOf(result: WriteResult, paths: readonly string[], named: readonl
 
 const updateAnswer: Answer = async (view, stored) => {
   if (isRoutineRecord(stored)) return repeatUpdated(view, stored);
+  if (typeof stored.answer?.["under"] === "string") return subtaskMoved(view, stored);
   const result = ownResults(stored);
   const updated = result.status === "applied";
   const record = stored.answer ?? {};
@@ -3765,6 +3886,9 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     if ((input["tasks"] as Record<string, unknown>[]).some((d) => d["repeat"] !== undefined)) {
       return addRoutine(call);
     }
+    if ((input["tasks"] as Record<string, unknown>[]).some((d) => d["under"] !== undefined)) {
+      return addSubtasks(call);
+    }
     const agent = call.principal.actorKind !== "human";
     const at = (k: number): string => `tasks.${String(k)}`;
     const named = await resolvedDrafts(call, drafts(input["tasks"]), at);
@@ -3795,6 +3919,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
   "task.update": async (call) => {
     const { input, today } = call;
     if (input["repeat"] !== undefined) return updateRepeat(call);
+    if (input["under"] !== undefined) return moveUnder(call);
     const task = await taskOf(call);
     const ops: Operation[] = [];
     /** The groups a new area or project name creates, before the task moves into them. */
@@ -4033,6 +4158,17 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
 
   "task.finish": async (call) => {
     const { input } = call;
+    const steps = Array.isArray(input["follow_ups"])
+      ? (input["follow_ups"] as Record<string, unknown>[])
+      : [];
+    const stepAt = steps.findIndex((d) => d["under"] !== undefined);
+    if (stepAt >= 0) {
+      throw invalid(
+        `follow_ups.${String(stepAt)}.under`,
+        "A follow-up is not added under a task",
+        "Add the subtask with add_tasks in a call of its own.",
+      );
+    }
     const task = await taskOf(call);
     if (isTree(call.space)) {
       const routine = await readRoutine(readerOf(call.space), task);
@@ -4055,14 +4191,17 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     // and the outcome and learnings are its wrap-up, `once`: a task wrapped already is no change
     // with the same outcome and a conflict otherwise. The operations follow from the input alone,
     // so a replay's stored result lines up with them whatever the task's state is now.
+    const subtasks = input["subtasks"] as "only" | "all" | undefined;
+    const below = subtasks === undefined ? {} : { subtasks };
     const ops: Operation[] = [
       dropped
-        ? { kind: "task.archive", task, if_active: true }
+        ? { kind: "task.archive", task, if_active: true, ...below }
         : {
             kind: "task.complete",
             task,
             if_active: true,
             ...(finishedAt === undefined ? {} : { at: finishedAt }),
+            ...below,
           },
     ];
     if (outcome !== undefined || learnings.length > 0) {

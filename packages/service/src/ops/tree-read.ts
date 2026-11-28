@@ -4,7 +4,7 @@
 // project as its area; under a project inside one, in both. Deeper levels show the nearest two.
 import { nodePath, type Level } from "@ttasks/projection";
 import type { Row, WorkerConnection } from "@ttasks/storage";
-import { REMOVED_NOTES } from "@ttasks/contracts";
+import { REMOVED_NOTES, SUBTASKS } from "@ttasks/contracts";
 import { pageRow } from "./library.ts";
 import type { TreeProject } from "./tree-groups.ts";
 import { treeTables } from "./tree.ts";
@@ -192,6 +192,20 @@ const TREE: Record<string, Statement> = {
       "AND ($hupto IS NULL OR seq <= $hupto)) ORDER BY k.seq DESC LIMIT $hlimit",
     mode: "all",
   },
+  /** Its subtasks, the open ones first, each kind in its order: SUBTASKS of them. */
+  subtasks: {
+    sql:
+      "SELECT t.ref, n.title, t.lifecycle FROM nodes n JOIN tasks t ON t.id = n.id " +
+      `WHERE n.parent_id = ${MATCH} AND n.kind = 'task' AND n.deleted_at IS NULL ` +
+      "ORDER BY t.lifecycle <> 'active', n.position, n.id LIMIT $subtasks",
+    mode: "all",
+  },
+  subtaskCount: {
+    sql:
+      "SELECT count(*) AS n FROM nodes WHERE parent_id = " +
+      `${MATCH} AND kind = 'task' AND deleted_at IS NULL`,
+    mode: "get",
+  },
   /**
    * The folders of the levels above the task, nearest first: it opens in the nearest one on this
    * machine when it has none of its own.
@@ -242,6 +256,7 @@ export async function readTreeTask(
     hlimit: options.history?.limit ?? 0,
     named: JSON.stringify(options.named ?? []),
     removed: options.removed === true ? REMOVED_NOTES : 0,
+    subtasks: SUBTASKS,
   };
   const [
     space,
@@ -258,6 +273,8 @@ export async function readTreeTask(
     projectFolders,
     history,
     named,
+    subtasks,
+    subtaskCount,
   ] = await snapshot(
     reader,
     [
@@ -275,6 +292,8 @@ export async function readTreeTask(
       TREE["projectFolders"],
       TREE["history"],
       TREE["named"],
+      TREE["subtasks"],
+      TREE["subtaskCount"],
     ].map((s) => s as Statement),
     params,
   );
@@ -295,6 +314,10 @@ export async function readTreeTask(
     removedSources: removedSources as Row[],
     removedNotes: removed as Row[],
     folder: taskFolderOf(folders as Row[], projectFolders as Row[], options.machine),
+    subtasks: {
+      rows: subtasks as Row[],
+      total: Number((subtaskCount as Row | null)?.["n"] ?? 0),
+    },
     history: history as Row[],
     learnings: (learnings as Row[]).flatMap((learning, k) =>
       learning["deleted_at"] === null ? [{ key: k + 1, text: text(learning["body"]) }] : [],

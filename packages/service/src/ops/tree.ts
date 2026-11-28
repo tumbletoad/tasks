@@ -136,6 +136,30 @@ function searchesIn(input: Record<string, unknown>): boolean {
  * a search `in:` a place. Every space a person has is on today's storage until the switch.
  */
 export function checkOnToday(entry: AnyEntry, input: Record<string, unknown>): void {
+  const drafted = (key: string) =>
+    Array.isArray(input[key]) &&
+    (input[key] as unknown[]).some((d) => typeof d === "object" && d !== null && "under" in d);
+  if (
+    (entry.name === "task.update" && input["under"] !== undefined) ||
+    (entry.name === "task.add" && drafted("tasks")) ||
+    (entry.name === "task.finish" && drafted("follow_ups"))
+  ) {
+    throw new AppError({
+      code: "invalid_input",
+      message:
+        "A task under a task is only on a space on the new storage, and this one is on today's.",
+      hint: "Leave out under: name its area or project.",
+      data: { issues: [{ path: "under", message: "under is for the new storage" }] },
+    });
+  }
+  if (entry.name === "task.finish" && input["subtasks"] !== undefined) {
+    throw new AppError({
+      code: "invalid_input",
+      message: "Subtasks are only on a space on the new storage, and this one is on today's.",
+      hint: "Leave out subtasks.",
+      data: { issues: [{ path: "subtasks", message: "subtasks is for the new storage" }] },
+    });
+  }
   if (entry.name === "task.search" && searchesIn(input)) {
     throw new AppError({
       code: "invalid_input",

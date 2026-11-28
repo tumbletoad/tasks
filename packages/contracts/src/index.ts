@@ -111,6 +111,7 @@ export {
 export {
   REMOVED_NOTES,
   REQUEST_CHARS,
+  SUBTASKS,
   REQUEST_LAUNCHES,
   TaskDetail,
   taskGet,
