@@ -16,5 +16,6 @@ Each line is `{"dir", "ms", "msg"}`: `send` (client to program), `recv` (program
 | `windows-question` | `AskUserQuestion` reaches the client as `can_use_tool` with `requires_user_interaction`; denied with `interrupt: true` and interrupted |
 | `windows-denied` | a permission prompt (`manual` mode) reaches the client as `can_use_tool` and is denied: the result counts it in `permission_denials` |
 | `windows-signed-out` | an empty home of its own: the program's own words, `is_error: true`, exit 1 |
+| `windows-unreachable` | the provider out of reach (the process's proxy points at a closed local port), in `default` mode, recorded with 2.1.332 on 2026-11-28: ten `api_retry` lines, then a failed turn whose assistant message and result say `api_error: "connection_failed"`, exit 1 |
 
 Made by `tests/claude-stream/record.ts` and `sanitise.ts`. The sanitiser keeps the protocol's own words, event types and field names and the built-in tools' names; every other string becomes a synthetic ID, a fixture path, a fixture name, a fixed time or `Fixture text.`, and numbers become fixture numbers. `tests/claude-stream/content.test.ts` checks that every committed value is one the sanitiser can write. Never edit a fixture by hand.

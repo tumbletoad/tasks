@@ -18,6 +18,8 @@ import { fileURLToPath } from "node:url";
 
 const MODEL = "gpt-5.6-luna";
 const EFFORT = "low";
+/** A proxy on a local port nothing listens on: the process alone cannot reach its service. */
+const NOWHERE = "http://127.0.0.1:9";
 
 type Message = Record<string, unknown>;
 
@@ -47,12 +49,17 @@ class Session {
     raw: string,
     cwd: string,
     onRequest: (session: Session, message: Message) => void = () => undefined,
+    env: NodeJS.ProcessEnv = process.env,
   ) {
     this.#fd = openSync(raw, "w", 0o600);
     this.#onRequest = (message) => {
       onRequest(this, message);
     };
-    this.child = spawn(process.execPath, [codexEntry(), "app-server"], { cwd, windowsHide: true });
+    this.child = spawn(process.execPath, [codexEntry(), "app-server", "--disable", "apps"], {
+      cwd,
+      env,
+      windowsHide: true,
+    });
     this.exited = new Promise((resolve) => {
       this.child.once("exit", (code) => {
         this.#write("exit", { code });
@@ -369,6 +376,21 @@ const CASES: Record<string, Case> = {
       await s.request("turn/interrupt", { threadId: thread, turnId });
       await completed(s, 60_000);
     } else console.log("  no question was asked");
+    console.log(`  exit ${String(await s.close())}`);
+  },
+
+  /** Its service out of reach: the process's proxy points at a closed local port. Read-only. */
+  async unreachable(scratch, work) {
+    const env = { ...process.env, HTTPS_PROXY: NOWHERE, HTTP_PROXY: NOWHERE, ALL_PROXY: NOWHERE };
+    const s = new Session(raw(scratch, "unreachable"), work, undefined, { ...env, NO_PROXY: "" });
+    await s.initialize();
+    const thread = await startThread(s, work, {
+      approvalPolicy: "never",
+      sandbox: "read-only",
+      ephemeral: true,
+    });
+    await turn(s, thread, "Reply with the word ok and nothing else.");
+    await completed(s, 900_000);
     console.log(`  exit ${String(await s.close())}`);
   },
 
