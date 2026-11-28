@@ -405,8 +405,14 @@ export class RunService {
   #claim(): void {
     const agents = this.#options.agents;
     if (agents === undefined) return;
-    const look = { agents, machine: this.#options.machine, times: timeLimits(this.#settings()) };
-    for (const space of this.#options.spaces().filter((s) => isOpen(s) && isTree(s))) {
+    const trees = this.#options.spaces().filter((s) => isOpen(s) && isTree(s));
+    if (trees.length === 0) return;
+    const look = {
+      agents,
+      machine: this.#options.machine,
+      times: () => timeLimits(this.#settings()),
+    };
+    for (const space of trees) {
       void claimRoutines(space, look).then(
         (queued) => {
           if (queued && !this.#stopped) void this.#supervisor.round();

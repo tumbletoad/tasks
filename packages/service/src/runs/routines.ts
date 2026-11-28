@@ -4,7 +4,7 @@
 // that could not start is due again, so this look assumes no time of its own. A claim that queued
 // a run leaves it to the round that follows, which starts it as any queued run.
 import { RUN_LIMITS, type RunLimits } from "@ttasks/contracts/runs";
-import { claimRequestId, formatTaskRef, type Row, type TreeResult } from "@ttasks/storage";
+import { claimRequestId, formatTaskRef, type Row } from "@ttasks/storage";
 import type { ServedSpace } from "../ops/index.ts";
 import { runBriefHash, runPermission, type RunAgents } from "./agent.ts";
 import { runAdapter, runsWith } from "./drivers.ts";
@@ -25,13 +25,13 @@ export interface RoutineLook {
   readonly agents: RunAgents;
   /** This machine (`m_` ID): the claims are its, and so are the runs they queue. */
   readonly machine: string;
-  /** The time limits machine.toml's `[runs]` sets now. */
-  readonly times: Pick<RunLimits, "wallMs" | "idleMs">;
+  /** The time limits machine.toml's `[runs]` sets now: read only for a routine that can be claimed. */
+  readonly times: () => Pick<RunLimits, "wallMs" | "idleMs">;
 }
 
 /**
  * Claims the open time of each of the space's agent routines that is on. Resolves with whether a
- * claim queued a run. A routine whose agent instance is not on this machine is not claimed.
+ * claim wrote, so may have queued a run. A routine whose agent instance is not on this machine is not claimed.
  */
 export async function claimRoutines(served: ServedSpace, look: RoutineLook): Promise<boolean> {
   const { reader, writer, id: space } = served;
@@ -42,14 +42,16 @@ export async function claimRoutines(served: ServedSpace, look: RoutineLook): Pro
   ]);
   const prefix = String((prefixRow as Row | undefined)?.["ref_prefix"]);
   let queued = false;
+  let times: Pick<RunLimits, "wallMs" | "idleMs"> | undefined;
   for (const row of rows as Row[]) {
     const instance = look.agents
       .instances()
       .find((i) => i.id === row["instance"] && runsWith(i) && i.exec !== undefined);
     if (instance === undefined) continue;
+    times ??= look.times();
     const id = String(row["id"]);
     const ref = formatTaskRef(prefix, Number(row["ref"]));
-    const result = (await writer.submit({
+    const result = await writer.submit({
       space_id: space,
       request_id: claimRequestId(id, Number(row["due_at"]), Number(row["attempts"]) + 1),
       actor: {
@@ -69,13 +71,14 @@ export async function claimRoutines(served: ServedSpace, look: RoutineLook): Pro
           permission: runPermission(instance),
           limits: {
             max_turns: RUN_LIMITS.routine.maxTurns,
-            ...(look.times.wallMs === undefined ? {} : { wall_ms: look.times.wallMs }),
-            ...(look.times.idleMs === undefined ? {} : { idle_ms: look.times.idleMs }),
+            ...(times.wallMs === undefined ? {} : { wall_ms: times.wallMs }),
+            ...(times.idleMs === undefined ? {} : { idle_ms: times.idleMs }),
           },
         },
       },
-    })) as unknown as TreeResult;
-    if ((result.result as { claimed?: unknown } | undefined)?.claimed === true) queued = true;
+    });
+    // A claim that wrote anything may have queued a run; one that found nothing to do writes nothing.
+    if (result.status === "applied") queued = true;
   }
   return queued;
 }
