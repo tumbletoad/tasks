@@ -38,7 +38,8 @@ the behaviour it describes, and keep each one to a sentence or two.
   once when it is back, and a run that could not start is tried again every 15 minutes until the
   next time comes. Only you make, change, pause or finish an agent's routine.
 - Refresh in the top bar is the space's own agent's routine: its first press makes it with the
-  app's words, which you read and change on its card, and after that a press runs it now.
+  app's words, which you read and change on its card, and after that a press runs it now. It runs
+  only when you press it until you resume it on its schedule.
 - Projects (at any depth only on a space on the new storage, until the switch) move with everything
   under them. A move into the project itself or one below it is refused, and so is one beside a
   project of the same name, also of the name it had before a rename. A rename and a move are not
