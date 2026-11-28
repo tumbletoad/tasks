@@ -1172,7 +1172,6 @@
   "routine.schedule": "Schedule",
   "routine.notePlaceholder": "Add a note",
   "routine.noteTip": "Save what you typed as a note on this routine",
-  "routine.briefNone": "No brief",
   "routine.readFailed": "Its steps and notes could not be read. They are read again once the connection is back.",
   "routine.stale": "This routine could not be read again. What shows may be out of date."
 }

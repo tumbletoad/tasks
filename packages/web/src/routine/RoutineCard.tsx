@@ -433,7 +433,7 @@ function Brief({
         text === "" && pen === null ? null : (
           <div className={styles.brief} data-part="routine-brief">
             <span className={text === "" ? styles.quiet : undefined} dir="auto">
-              {text === "" ? t("routine.briefNone") : text}
+              {text === "" ? t("text.addSummary") : text}
             </span>
             {pen}
           </div>

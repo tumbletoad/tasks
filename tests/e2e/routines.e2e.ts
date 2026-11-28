@@ -213,6 +213,7 @@ test.describe("[A5.routines.e2e] a routine a person does, through three weeks on
     let opened = await card(page, REVIEW);
     await expect(opened.getByLabel("Title", { exact: true })).toHaveValue(REVIEW);
     await expect(opened.getByLabel("Schedule", { exact: true })).toHaveValue("Every day");
+    await expect(opened.locator('[data-part="routine-brief"]')).toHaveText("Add a brief");
     await opened.locator('[data-part="routine-brief"] [data-part="pen"]').click();
     await page.keyboard.type("An hour, with coffee");
     await page.keyboard.press("Enter");
