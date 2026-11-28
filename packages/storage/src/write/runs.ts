@@ -79,6 +79,7 @@ export const RUN_REASONS: Readonly<Partial<Record<RunState, readonly string[]>>>
     "no_result",
     "no_output",
     "needs_input",
+    "unreachable",
   ],
   timed_out: ["wall", "idle"],
   unknown: ["stop_timed_out"],
@@ -109,6 +110,7 @@ export const RUN_OUTCOMES = [
   "no_result",
   "no_output",
   "needs_input",
+  "unreachable",
 ] as const;
 
 /** How a run's processes ended, which a result records. */
