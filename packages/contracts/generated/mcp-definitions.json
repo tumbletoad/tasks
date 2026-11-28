@@ -33,9 +33,9 @@
       "tokens": 854
     },
     {
-      "bytes": 767,
+      "bytes": 742,
       "name": "preferences",
-      "tokens": 384
+      "tokens": 371
     },
     {
       "bytes": 827,
@@ -69,8 +69,8 @@
     }
   ],
   "total": {
-    "bytes": 24735,
-    "tokens": 12370,
+    "bytes": 24710,
+    "tokens": 12357,
     "tools": 13
   }
 }

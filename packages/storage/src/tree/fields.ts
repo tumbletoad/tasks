@@ -98,7 +98,7 @@ export const KEYS: Record<Entity, readonly string[]> = {
     "created_by",
   ],
   links: ["id", "owner_id", "target_id", "position", "added_by"],
-  preferences: ["key", "policy"],
+  preferences: ["key"],
   machines: ["id", "name", "os", "first_seen"],
   folders: ["id", "owner_id", "machine_id", "is_default", "label", "created_at"],
   launches: [

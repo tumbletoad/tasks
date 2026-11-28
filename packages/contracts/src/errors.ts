@@ -41,7 +41,7 @@ export const ERROR_CODES = {
   launch_unknown: { class: "not_found", http: 404, when: "Unknown launch reference" },
   conflict: { class: "conflict", http: 409, when: "base older than a touched field" },
   wrong_tool: { class: "usage", http: 400, when: "Completing or reopening with the wrong tool" },
-  forbidden: { class: "forbidden", http: 403, when: "User-only, policy, grant or limit rule" },
+  forbidden: { class: "forbidden", http: 403, when: "User-only, grant or limit rule" },
   request_id_conflict: { class: "conflict", http: 409, when: "Same request_id, different intent" },
   applied_earlier: {
     class: "conflict",

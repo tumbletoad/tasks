@@ -62,8 +62,6 @@ describe("[A1.3.16.prefs.read] the service reads preferences through the registr
       "tasks.effort_scale",
       "tasks.dedupe_window_days",
       "grouping.names",
-      "autonomy.overrides",
-      "autonomy.areas",
     ]);
     expect(snapshot.preferences.find((p) => p.key === "tasks.dedupe_window_days")).toEqual({
       key: "tasks.dedupe_window_days",
@@ -95,7 +93,6 @@ describe("[A1.3.16.prefs.read] the service reads preferences through the registr
       value: "washi",
       state: "set",
       scope: "machine",
-      policy: false,
       writers: ["human"],
       default: "sumi",
       summary: expect.any(String) as string,
@@ -104,10 +101,6 @@ describe("[A1.3.16.prefs.read] the service reads preferences through the registr
       value: 9,
       state: "set",
       default: 30,
-    });
-    expect(all.find((p) => p.key === "autonomy.overrides")).toMatchObject({
-      policy: true,
-      writers: ["human"],
     });
     expect(all).toHaveLength(PREFERENCES.length);
   });

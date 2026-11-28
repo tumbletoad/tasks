@@ -110,10 +110,8 @@ export const OPERATIONS: Readonly<Record<string, OpSpec>> = {
   "routine.reopen": user(),
   "label.patch": agent(true),
   "label.delete": agent(true),
-  // Agents write only keys whose declaration lists them. Policy keys are human-only and need
-  // admin, so an entry for them may require admin. The handler refuses a policy key
-  // without both, with `forbidden` and rule `policy`.
-  "pref.set": { class: "agent", scopes: ["space:write", "admin"], base: true },
+  // Agents write only keys whose declaration lists them.
+  "pref.set": { class: "agent", scopes: ["space:write"], base: true },
   // No agent tool attaches files.
   "attachment.add": user(),
   "proposal.accept": user(),

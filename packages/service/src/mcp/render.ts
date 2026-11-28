@@ -1049,13 +1049,7 @@ function prefsRendered(result: Prefs): Rendered {
   const prefs = result.prefs ?? [];
   const row = (p: NonNullable<Prefs["prefs"]>[number]): string[] => {
     const who =
-      p.fixed === true
-        ? "fixed in this build"
-        : p.policy === true
-          ? "policy, the user's"
-          : p.writable
-            ? "you may set it"
-            : "the user's";
+      p.fixed === true ? "fixed in this build" : p.writable ? "you may set it" : "the user's";
     if (result.action === "describe") {
       return [
         `${p.key}: ${p.summary ?? ""}`,
