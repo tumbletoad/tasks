@@ -327,6 +327,8 @@ describe("[S3.files.content] what a tree's readable files hold", () => {
     expect(index).toContain(
       `- source [${t.mail}](_sources/${t.mail}-mail-launch-timing.md) Mail launch timing: Their dates · email`,
     );
+    // The project holds the source that is on it: its source, and no link beside it.
+    expect(index).not.toContain(`- link [${t.mail}]`);
     const site = text("client-work/bakery/website-relaunch/_index.md");
     expect(site).toContain(
       `- [${t.menu}](${t.menu}-fix-the-menu-layout.md) Fix the menu layout · open · P4`,

@@ -37,11 +37,11 @@ const SQL = {
   lastSeq: "SELECT last_seq FROM space WHERE one = 1",
   node: "SELECT n.*, t.ref, t.outcome FROM nodes n LEFT JOIN tasks t ON t.id = n.id WHERE n.id = $id",
   live: "SELECT id FROM nodes WHERE deleted_at IS NULL ORDER BY id",
-  /** A node's sources: those it holds, and those its live links point at, as today's links. */
+  /** A node's sources: those its live links point at, the ones on it too, as today's links. */
   sources:
-    "SELECT title, who, outside_ref, source_key, url FROM sources s WHERE s.deleted_at IS NULL " +
-    "AND (s.owner_id = $id OR EXISTS (SELECT 1 FROM links l WHERE l.owner_id = $id " +
-    "AND l.target_id = s.id AND l.removed_at IS NULL)) ORDER BY s.ref",
+    "SELECT s.title, s.who, s.outside_ref, s.source_key, s.url FROM links l " +
+    "JOIN sources s ON s.id = l.target_id WHERE l.owner_id = $id AND l.removed_at IS NULL " +
+    "AND s.deleted_at IS NULL ORDER BY s.ref",
   linkedTo: "SELECT owner_id AS id FROM links WHERE target_id = $id AND removed_at IS NULL",
   pages: "SELECT * FROM pages WHERE owner_id = $id AND deleted_at IS NULL ORDER BY ref",
   notes:

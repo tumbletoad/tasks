@@ -166,6 +166,16 @@ const sent = fc.record({ stale: fc.boolean(), retry: fc.boolean() }).map((r) => 
   ...(r.retry ? { retry: true as const } : {}),
 }));
 
+/** The keys captures name: few, so drafts and tasks meet each other's. */
+const KEYS = ["fixture:gen-1", "fixture:gen-2", "fixture:gen-3"] as const;
+const key = fc.constantFrom(...KEYS);
+/** A source by its key, at times with other words than the one the space holds. */
+const keyed = fc.record({ key, renamed: fc.boolean() }).map((r) => ({
+  key: r.key,
+  kind: "ticket",
+  title: r.renamed ? "Fixture ticket, renamed" : "Fixture ticket",
+}));
+
 const add = fc
   .record({
     as: task,
@@ -175,7 +185,12 @@ const add = fc
     focus: fc.boolean(),
     waiting: fc.option(fc.constantFrom("The bank", "A reply"), { nil: undefined }),
     effort: fc.option(size, { nil: undefined }),
-    key: fc.option(fc.constantFrom("fixture:gen-1", "fixture:gen-2"), { nil: undefined }),
+    sources: fc.array(keyed, { maxLength: 2 }),
+    // What a match takes: mostly nothing more, as a draft that says nothing asks.
+    existing: fc.oneof(
+      { weight: 3, arbitrary: fc.constant(undefined) },
+      { weight: 1, arbitrary: fc.constantFrom("return", "add_sources", "create_new") },
+    ),
     log: fc.option(words, { nil: undefined }),
     who,
     retry: fc.boolean(),
@@ -191,9 +206,8 @@ const add = fc
           ...(r.focus ? { focus: true } : {}),
           ...(r.waiting === undefined ? {} : { waiting_on: r.waiting }),
           ...(r.effort === undefined ? {} : { effort: r.effort }),
-          ...(r.key === undefined
-            ? {}
-            : { sources: [{ key: r.key, kind: "ticket", title: "Fixture ticket" }] }),
+          ...(r.sources.length === 0 ? {} : { sources: r.sources }),
+          ...(r.existing === undefined ? {} : { on_existing: r.existing }),
           ...(r.log === undefined ? {} : { log: r.log }),
         },
       ],
@@ -216,6 +230,9 @@ const update = fc
       fc.boolean().map((f) => ({ set: { focus: f } })),
       size.map((effort) => ({ set: { effort } })),
       fc.constant({ clear: ["due", "waiting_on"] }),
+      keyed.map((source) => ({ add_sources: [source] })),
+      key.map((k) => ({ remove_sources: [k] })),
+      key.map((k) => ({ put_back_sources: [k] })),
     ),
     who,
     sent,
@@ -227,14 +244,52 @@ const update = fc
     ...r.sent,
   }));
 
+/**
+ * A task's sources without a base, held to the link as it was read; its sources read; and the
+ * search by a key.
+ */
+const sources = fc.oneof(
+  fc.record({ task, key, back: fc.boolean(), who, retry: fc.boolean() }).map((r): Step => ({
+    op: "task.update",
+    input: {
+      task: `{${r.task}}`,
+      ...(r.back ? { put_back_sources: [r.key] } : { remove_sources: [r.key] }),
+    },
+    ...r.who,
+    ...(r.retry ? { retry: true } : {}),
+  })),
+  fc.record({ task, who }).map((r): Step => ({
+    op: "task.get",
+    input: { task: `{${r.task}}`, sections: ["sources"] },
+    ...r.who,
+  })),
+  fc
+    .oneof(
+      key.map((k) => `source:${k}`),
+      fc.constant("has:sources"),
+    )
+    .map((q): Step => ({ op: "task.search", input: { q } })),
+);
+
+/** A finish, at times with a follow-up from a ticket: the finished task's own, or another's. */
 const finish = fc
-  .record({ task, dropped: fc.boolean(), outcome: fc.option(words, { nil: undefined }), who, sent })
+  .record({
+    task,
+    dropped: fc.boolean(),
+    outcome: fc.option(words, { nil: undefined }),
+    follow: fc.option(keyed, { nil: undefined, freq: 4 }),
+    who,
+    sent,
+  })
   .map((r): Step => ({
     op: "task.finish",
     input: {
       task: `{${r.task}}`,
       ...(r.dropped ? { status: "dropped" } : {}),
       ...(r.outcome === undefined ? {} : { outcome: r.outcome }),
+      ...(r.follow === undefined
+        ? {}
+        : { follow_ups: [{ title: "Follow it up", sources: [r.follow] }] }),
     },
     ...r.who,
     ...r.sent,
@@ -633,6 +688,7 @@ const VOCABULARY: fc.Arbitrary<Step>[] = [
   folders,
   preferences,
   openAndRun,
+  sources,
 ];
 
 /** Steps that come together: a draft filed by its folder and sent twice, then Undo or Redo. */

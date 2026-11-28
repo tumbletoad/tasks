@@ -27,7 +27,7 @@ import {
   type TaskLifecycle,
   type TextNode,
 } from "../write/request.ts";
-import { captured, problem, refText } from "./commands.ts";
+import { keysOf, matchOf, problem, refText } from "./commands.ts";
 import { TreeProblem } from "./fields.ts";
 import type { TreeConflict, Tx } from "./tx.ts";
 import { carriedTo, FOLDER_HELD, machineOs } from "../write/folders.ts";
@@ -49,7 +49,8 @@ const SQL = {
   newestLog:
     "SELECT id, ordinal FROM notes WHERE owner_id = $owner AND body = $body AND deleted_at IS NULL " +
     "ORDER BY ordinal DESC LIMIT 1",
-  origin: "SELECT origin_source_id FROM tasks WHERE id = $id",
+  link: "SELECT version FROM links WHERE id = $id",
+  linkEnds: "SELECT owner_id, target_id FROM links WHERE id = $id",
   source: "SELECT version FROM sources WHERE id = $id",
   page: "SELECT id, ref, owner_id, version FROM pages WHERE id = $id",
   /** An owner's folder on a machine: its default one. */
@@ -85,6 +86,8 @@ const OPS: ReadonlySet<Operation["kind"]> = new Set([
   "task.delete",
   "task.restore",
   "source.add",
+  "source.unlink",
+  "source.relink",
   "log.add",
   "note.add",
   "note.patch",
@@ -146,6 +149,8 @@ const CLEARED: ReadonlySet<string> = new Set([
 const DRAFT_FIELDS: ReadonlySet<string> = new Set([
   "kind",
   "id",
+  "dedupe",
+  "link_sources",
   "title",
   "summary",
   "context",
@@ -170,10 +175,7 @@ export function planGap(op: Operation): string | undefined {
     keys.find((k) => (o as Record<string, unknown>)[k] !== undefined);
   switch (op.kind) {
     case "task.create":
-      return (
-        Object.keys(op).find((k) => !DRAFT_FIELDS.has(k)) ??
-        (op.dedupe === "new" ? "dedupe" : undefined)
-      );
+      return Object.keys(op).find((k) => !DRAFT_FIELDS.has(k));
     case "task.patch":
       return (
         Object.keys(op.set ?? {}).find((k) => !(k in NODE_TEXTS) && !TASK_FIELDS.includes(k)) ??
@@ -190,7 +192,7 @@ export function planGap(op: Operation): string | undefined {
     case "task.restore":
       return given(op, ["change"]);
     case "source.add":
-      return op.role !== undefined && op.role !== "origin" ? "role" : given(op, ["link_version"]);
+      return op.role !== undefined && op.role !== "origin" ? "role" : undefined;
     case "log.add":
       return given(op, ["at"]);
     case "area.create":
@@ -244,15 +246,24 @@ type Done = Omit<OpResult, "i" | "status" | "version"> & {
   /** The row whose version the result gives. */
   readonly row: {
     readonly entity:
-      "task" | "note" | "source" | "page" | "node" | "folder" | "preference" | "launch" | "run";
+      | "task"
+      | "note"
+      | "source"
+      | "link"
+      | "page"
+      | "node"
+      | "folder"
+      | "preference"
+      | "launch"
+      | "run";
     readonly id: string;
   };
 };
 
-/** A draft the tree matched by its source's key: its later operations are its match's. */
+/** A draft the tree matched by its sources' keys: its entries follow one open match. */
 interface Matched {
   readonly task: string;
-  readonly active: boolean;
+  readonly follows: boolean;
 }
 
 /** A group the request makes: its operation, the tree's ID for it, and whether it was made. */
@@ -394,6 +405,12 @@ function asToday(tx: Tx, c: TreeConflict, i: number): void {
   c.op = i;
   // A page's conflict names no task, as today's does.
   if (c.entity === "pages") delete c.task;
+  // A task's link to a source is today's row of the two.
+  if (c.entity === "links") {
+    const link = tx.get(SQL.linkEnds, { id: c.id });
+    c.entity = "task_sources";
+    c.id = `${String(link?.["owner_id"])}|${String(link?.["target_id"])}`;
+  }
   if (c.entity !== "nodes") return;
   const at = tx.get(SQL.node, { id: c.id });
   if (at?.["kind"] !== "task") {
@@ -436,6 +453,8 @@ function versionOf(tx: Tx, row: Done["row"], status: string): number {
       return Number(tx.get(SQL.note, { id: row.id })?.["version"] ?? 0);
     case "source":
       return Number(tx.get(SQL.source, { id: row.id })?.["version"] ?? 0);
+    case "link":
+      return Number(tx.get(SQL.link, { id: row.id })?.["version"] ?? 0);
     case "folder":
       return Number(tx.get(SQL.folderVersion, { id: row.id })?.["version"] ?? 0);
     case "preference":
@@ -584,7 +603,7 @@ function runOne(plan: Plan, i: number): Done {
   const op = plan.ops[i] as Operation;
   // A later operation of a matched draft: its entries go to an open match, the rest is left out.
   const on = "task" in op && typeof op.task === "string" ? plan.matched.get(op.task) : undefined;
-  if (on !== undefined && !((op.kind === "log.add" || op.kind === "note.add") && on.active)) {
+  if (on !== undefined && !((op.kind === "log.add" || op.kind === "note.add") && on.follows)) {
     const row = taskRow(plan, on.task);
     return { ...named(row, tx), task: String(row["id"]) as Id<"t">, status: "existing" };
   }
@@ -680,25 +699,34 @@ function runOne(plan: Plan, i: number): Done {
       }
       const said = call(tx, op.kind === "task.delete" ? "nodes.trash" : "nodes.restore", {
         task: id,
-      }) as { tasks: number };
+      }) as { tasks: number; held_links?: { source: Id<"s">; by: string }[] };
       return {
         ...named(task, tx),
         task: id as Id<"t">,
+        ...(said.held_links === undefined ? {} : { held_links: said.held_links }),
         ...(op.kind === "task.restore" && said.tasks > 0 ? { back: backOf(tx, id) } : {}),
       };
     }
     case "source.add": {
       const task = taskRow(plan, op.task);
       const id = String(task["id"]);
-      const said = call(tx, "source.add", { on: id, source: op.source }) as {
-        source: { id: string };
-      };
-      return {
-        id: said.source.id,
-        task: id as Id<"t">,
-        ref: refText(tx, task["ref"]),
-        row: { entity: "source", id: said.source.id },
-      };
+      const said = call(tx, "source.add", {
+        on: id,
+        source: op.source,
+        ...(op.link_version === undefined ? {} : { version: op.link_version }),
+      }) as Added;
+      return { ...addedOf(said), task: id as Id<"t">, ref: refText(tx, task["ref"]) };
+    }
+    case "source.unlink":
+    case "source.relink": {
+      const task = taskRow(plan, op.task);
+      const id = String(task["id"]);
+      const said = call(tx, op.kind === "source.unlink" ? "source.detach" : "source.attach", {
+        on: id,
+        source: op.source,
+        ...(op.link_version === undefined ? {} : { version: op.link_version }),
+      }) as Added;
+      return { ...addedOf(said), task: id as Id<"t">, ref: refText(tx, task["ref"]) };
     }
     case "log.add":
     case "note.add": {
@@ -1060,24 +1088,48 @@ function backOf(tx: Tx, id: string): NonNullable<OpResult["back"]> {
   };
 }
 
+/** What the tree's `source.add`, `source.detach` and `source.attach` say. */
+interface Added {
+  readonly source: { readonly id: string };
+  readonly link?: { readonly id: string };
+  readonly differs?: string[];
+  readonly shared_with?: string[];
+  readonly held_by?: string;
+}
+
+/** A source operation's result: the source, and its link's version as today's result gives it. */
+function addedOf(said: Added): Done {
+  const { id } = said.source;
+  return {
+    id,
+    ...(said.differs === undefined ? {} : { differs: said.differs }),
+    ...(said.held_by === undefined ? {} : { held_by: said.held_by }),
+    ...(said.shared_with === undefined ? {} : { shared_with: said.shared_with }),
+    row: said.link === undefined ? { entity: "source", id } : { entity: "link", id: said.link.id },
+  };
+}
+
 /**
- * A draft: the tree's `tasks.add` with its first log entry and its first source, which a capture
- * of the source's key finds again, and the groups it goes in, made only when it is added. A draft
- * that finds its task takes its log there while that task is open; its other operations are left
- * out, as today's rebinding rules leave them.
+ * A draft: the tree's `tasks.add` with its first log entry and its sources, whose keys find it
+ * again, and the groups it goes in, made only when it is added. A draft that finds its task takes
+ * its log there while that one task is open, and its sources when it says so; its other
+ * operations are left out, as today's rebinding rules leave them.
  */
 function taskCreate(plan: Plan, i: number, op: TaskCreate): Done {
   const { tx, ops } = plan;
   const id = op.id;
   const own = (kind: Operation["kind"]) =>
     id === undefined
-      ? -1
-      : ops.findIndex((o, k) => k > i && o.kind === kind && "task" in o && o.task === id);
-  const logAt = own("log.add");
-  const sourceAt = own("source.add");
+      ? []
+      : ops.flatMap((o, k) =>
+          k > i && o.kind === kind && "task" in o && o.task === id ? [k] : [],
+        );
+  const [logAt = -1] = own("log.add");
+  const sourcesAt = own("source.add");
   const log = logAt < 0 ? undefined : (ops[logAt] as Extract<Operation, { kind: "log.add" }>);
-  const source =
-    sourceAt < 0 ? undefined : (ops[sourceAt] as Extract<Operation, { kind: "source.add" }>);
+  const sources = sourcesAt.map(
+    (k) => (ops[k] as Extract<Operation, { kind: "source.add" }>).source,
+  );
   if (log !== undefined && log.log_kind !== undefined && log.log_kind !== "progress") {
     throw Object.assign(new TreeProblem("VALIDATION_FAILED", "A draft's log is progress"), {
       op: logAt,
@@ -1088,20 +1140,24 @@ function taskCreate(plan: Plan, i: number, op: TaskCreate): Done {
   if (id !== undefined) draft["id"] = id;
   if (where.under !== undefined) draft["under"] = where.under;
   for (const [key, value] of Object.entries(op)) {
-    if (["kind", "id", "title", "dedupe", "area", "project"].includes(key)) continue;
+    if (["kind", "id", "title", "dedupe", "link_sources", "area", "project"].includes(key)) {
+      continue;
+    }
     draft[NODE_TEXTS[key] ?? key] = value;
   }
   if (log !== undefined) draft["log"] = log.body;
-  if (source !== undefined) draft["source"] = source.source;
-  // The draft's groups are made only when it does not find its task by its source's key.
-  const key = source?.source.key;
-  if (key === undefined || captured(tx, key).task === undefined) make(plan, where.projects);
+  if (sources.length > 0) draft["sources"] = sources;
+  if (op.dedupe === "new") draft["on_existing"] = "create_new";
+  else if (op.link_sources === true) draft["on_existing"] = "add_sources";
+  // The draft's groups are made only when it does not find its task by its sources' keys.
+  const found = matchOf(tx, keysOf(sources), draft["on_existing"]).match;
+  if (found === undefined) make(plan, where.projects);
   const said = call(tx, "tasks.add", { tasks: [draft] }, "tasks.0.") as { tasks: Row[] };
   const made = said.tasks[0] as Row;
   const task = tx.get(SQL.task, { id: String(made["id"]) }) as Row;
   const exists = made["status"] === "exists";
   if (exists && id !== undefined) {
-    plan.matched.set(id, { task: String(task["id"]), active: task["lifecycle"] === "active" });
+    plan.matched.set(id, { task: String(task["id"]), follows: found?.follows === true });
   }
   const base = named(task, tx);
   const on = String(task["id"]) as Id<"t">;
@@ -1110,7 +1166,7 @@ function taskCreate(plan: Plan, i: number, op: TaskCreate): Done {
     const status =
       made["log_added"] === true
         ? "created"
-        : task["lifecycle"] === "active"
+        : !exists || found?.follows === true
           ? "unchanged"
           : "existing";
     const entry = tx.get(SQL.newestLog, { owner: on, body: log.body });
@@ -1125,17 +1181,18 @@ function taskCreate(plan: Plan, i: number, op: TaskCreate): Done {
       status,
     });
   }
-  if (source !== undefined) {
-    const held = tx.get(SQL.origin, { id: on })?.["origin_source_id"];
-    if (typeof held === "string") tx.retag("sources", held, sourceAt);
-    plan.taken.set(sourceAt, {
-      id: typeof held === "string" ? held : on,
-      task: on,
-      ref: base.ref,
-      row: typeof held === "string" ? { entity: "source", id: held } : base.row,
-      status: exists ? "existing" : "created",
-    });
-  }
+  // Each source is its own operation's change. One a match did not take is left out.
+  const added = (made["sources"] as Added[] | undefined) ?? [];
+  sourcesAt.forEach((at, k) => {
+    const said = added[k];
+    if (said === undefined) {
+      plan.taken.set(at, { id: on, task: on, ref: base.ref, row: base.row, status: "existing" });
+      return;
+    }
+    tx.retag("sources", said.source.id, at);
+    if (said.link !== undefined) tx.retag("links", said.link.id, at);
+    plan.taken.set(at, { ...addedOf(said), task: on, ref: base.ref });
+  });
   return exists
     ? {
         ...base,
@@ -1143,6 +1200,7 @@ function taskCreate(plan: Plan, i: number, op: TaskCreate): Done {
         task: on,
         matched_by: "source_key",
         lifecycle: task["lifecycle"] as TaskLifecycle,
+        ...(found?.ambiguous === undefined ? {} : { ambiguous: made["ambiguous"] as string[] }),
       }
     : base;
 }

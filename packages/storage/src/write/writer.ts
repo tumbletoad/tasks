@@ -73,7 +73,7 @@ import { repairSearchIndex } from "../search/remake.ts";
 import { hasSearchTables } from "../search/tables.ts";
 import type { OpenedSpace } from "../space.ts";
 import type { CheckedDriver } from "../startup-check.ts";
-import { Dedupe, type Match } from "./dedupe.ts";
+import { Dedupe, sourceDiffers, type Match } from "./dedupe.ts";
 import {
   CHILD_FIELDS,
   columnsValue,
@@ -189,7 +189,6 @@ import {
   type TextNode,
   type PrefSet,
   type Placement,
-  type SourceFields,
   type TaskLifecycle,
   type TaskValues,
   type TaskWrapUp,
@@ -4207,21 +4206,6 @@ function place(
   if (kept !== undefined) return { ...target, position: kept };
   const last = positionIn(conn, SQL.last, target, self);
   return { ...target, position: positionBetween(last, undefined) };
-}
-
-/** The fields of a source's input that an existing source holds otherwise (A1 3.6). */
-function sourceDiffers(row: Row, source: SourceFields): string[] {
-  const given: [string, unknown, unknown][] = [
-    ["kind", source.kind, row["kind"]],
-    ["title", source.title, row["title"]],
-    ["who", source.who, row["who"]],
-    ["ref", source.ref, row["ref"]],
-    ["url", source.url, row["url"]],
-    ["at", source.at, row["at"]],
-  ];
-  return given
-    .filter(([, input, stored]) => input !== undefined && input !== stored)
-    .map(([field]) => field);
 }
 
 function apply(conn: Connection, run: Execution, staged: StagedOp): void {

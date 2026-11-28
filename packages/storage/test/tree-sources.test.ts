@@ -1,8 +1,9 @@
 // Sources and links on the tree writer, in a disposable tree space: a source sits on one node and
 // takes the space's next reference; one live source holds a key, so the same key added elsewhere is
-// linked there; a capture finds its task again through the source the task was made from, wherever
-// that source has moved and also after the window for finished tasks; links come and go; a source's
-// fields and key are read as today's writer reads them. Fixture text only.
+// linked there; a capture finds the task that holds its source, wherever that source has moved and
+// also after the window for finished tasks, by any of its keys; a task lets go of a source and
+// takes it back; links come and go; a source's fields and key are read as today's writer reads
+// them. Fixture text only.
 import { afterAll, afterEach, beforeEach, describe, expect, test } from "vitest";
 import type { TreeResult } from "../src/tree/core.ts";
 import { checkedDriver, tempFolders } from "./space-helpers.ts";
@@ -26,8 +27,6 @@ describe("[S2.tree.sources] sources, links and the capture by source on the tree
     expect(result.status).toBe("applied");
     return result.result as Record<string, unknown>;
   };
-  const row = (table: string, id: unknown): Record<string, unknown> =>
-    fx.conn.prepare(`SELECT * FROM ${table} WHERE id = $id`).get({ id: String(id) }) ?? {};
   const task = (): string =>
     (
       ok(fx.send("tasks.add", { tasks: [{ title: "Renew the passport" }] })) as {
@@ -56,12 +55,18 @@ describe("[S2.tree.sources] sources, links and the capture by source on the tree
     const capture = (title: string, log?: string) =>
       // A capture that finds its task and adds nothing writes nothing: it is unchanged.
       (
-        fx.send("tasks.add", { tasks: [{ title, source, ...(log === undefined ? {} : { log }) }] })
-          .result as { tasks: { status: string; ref: string }[] }
+        fx.send("tasks.add", {
+          tasks: [{ title, sources: [source], ...(log === undefined ? {} : { log }) }],
+        }).result as { tasks: { status: string; ref: string }[] }
       ).tasks[0];
     expect(capture("Fix the export")).toMatchObject({ status: "created", ref: "M-1" });
     const made = fx.conn.prepare("SELECT id, ref, owner_id FROM sources").get() ?? {};
-    expect(row("tasks", made["owner_id"])["origin_source_id"]).toBe(made["id"]);
+    // The task holds its source: a link a capture made.
+    expect(
+      fx.conn
+        .prepare("SELECT origin, removed_at FROM links WHERE owner_id = $o AND target_id = $t")
+        .get({ o: String(made["owner_id"]), t: String(made["id"]) }),
+    ).toEqual({ origin: 1, removed_at: null });
     // The source moves to a project: the next capture still finds the task.
     ok(fx.send("source.move", { source: "M-2", on: project("Lumen") }));
     expect(capture("Fix the export again", "Asked again")).toMatchObject({
@@ -81,18 +86,100 @@ describe("[S2.tree.sources] sources, links and the capture by source on the tree
 
   test("a source key is read as today's writer reads it: trimmed, its namespace lower-cased", () => {
     const source = { kind: "ticket", title: "LUM-212", key: "  JIRA:LUM-212 " };
-    ok(fx.send("tasks.add", { tasks: [{ title: "Fix the export", source }] }));
+    ok(fx.send("tasks.add", { tasks: [{ title: "Fix the export", sources: [source] }] }));
     expect(fx.conn.prepare("SELECT source_key FROM sources").get()?.["source_key"]).toBe(
       "jira:LUM-212",
     );
     const bad = fx.send("tasks.add", {
-      tasks: [{ title: "A", source: { ...source, key: "no namespace" } }],
+      tasks: [{ title: "A", sources: [{ ...source, key: "no namespace" }] }],
     });
-    expect(bad.error).toMatchObject({ code: "VALIDATION_FAILED", field: "tasks.0.source.key" });
+    expect(bad.error).toMatchObject({ code: "VALIDATION_FAILED", field: "tasks.0.sources.0.key" });
     const kind = fx.send("tasks.add", {
-      tasks: [{ title: "A", source: { ...source, kind: "rumour" } }],
+      tasks: [{ title: "A", sources: [{ ...source, kind: "rumour" }] }],
     });
-    expect(kind.error?.field).toBe("tasks.0.source.kind");
+    expect(kind.error?.field).toBe("tasks.0.sources.0.kind");
+  });
+
+  test("a capture by two keys is found by either; a known key with a new one is new work; a match takes the draft's sources when it says so; a new task whatever matches", () => {
+    const ticket = { kind: "ticket", title: "LUM-212", key: "jira:LUM-212" };
+    const mail = { kind: "email", title: "About the export", key: "mail:212" };
+    const order = { kind: "ticket", title: "LUM-300", key: "jira:LUM-300" };
+    const capture = (title: string, sources: unknown[], onExisting?: string) =>
+      (
+        fx.send("tasks.add", {
+          tasks: [
+            { title, sources, ...(onExisting === undefined ? {} : { on_existing: onExisting }) },
+          ],
+        }).result as { tasks: { status: string; ref: string; sources?: { held_by?: string }[] }[] }
+      ).tasks[0];
+    expect(capture("Fix the export", [ticket, mail])).toMatchObject({
+      status: "created",
+      ref: "M-1",
+    });
+    expect(capture("By its mail", [mail])).toMatchObject({ status: "exists", ref: "M-1" });
+    expect(capture("By both", [mail, ticket])).toMatchObject({ status: "exists", ref: "M-1" });
+    // A key that finds nothing says this is another item: the known key stays with its task, and
+    // the new task takes that source as a plain reference.
+    const other = capture("Order the part", [ticket, order]);
+    expect(other).toMatchObject({ status: "created", sources: [{ held_by: "M-1" }, {}] });
+    expect(
+      fx.conn.prepare("SELECT source_key, outside_ref FROM sources ORDER BY ref").all(),
+    ).toEqual([
+      { source_key: "jira:LUM-212", outside_ref: null },
+      { source_key: "mail:212", outside_ref: null },
+      { source_key: null, outside_ref: "jira:LUM-212" },
+      { source_key: "jira:LUM-300", outside_ref: null },
+    ]);
+    expect(capture("The same draft again", [ticket, order])).toMatchObject({
+      status: "exists",
+      ref: other?.ref,
+    });
+    // What a match takes: the draft's new key finds the task from then on.
+    const note = { kind: "other", title: "Export notes", key: "doc:export" };
+    expect(capture("With its notes", [mail, note], "add_sources")).toMatchObject({
+      status: "exists",
+      ref: "M-1",
+    });
+    expect(capture("By its notes", [note])).toMatchObject({ status: "exists", ref: "M-1" });
+    const anew = capture("Another export", [mail], "create_new");
+    expect(anew).toMatchObject({ status: "created", sources: [{ held_by: "M-1" }] });
+    expect(capture("By its mail again", [mail])).toMatchObject({ status: "exists", ref: "M-1" });
+  });
+
+  test("a task lets go of a source and takes it back, while no other open task holds its key", () => {
+    const ticket = { kind: "ticket", title: "LUM-212", key: "jira:LUM-212" };
+    const capture = (title: string) =>
+      (
+        fx.send("tasks.add", { tasks: [{ title, sources: [ticket] }] }).result as {
+          tasks: { status: string; ref: string }[];
+        }
+      ).tasks[0];
+    expect(capture("Fix the export")).toMatchObject({ status: "created", ref: "M-1" });
+    const source = String(fx.conn.prepare("SELECT id FROM sources").get()?.["id"]);
+    expect(fx.send("source.detach", { on: "M-1", source }, { base: null }).error?.code).toBe(
+      "BASE_REQUIRED",
+    );
+    ok(fx.send("source.detach", { on: "M-1", source }));
+    expect(fx.send("source.detach", { on: "M-1", source }).status).toBe("unchanged");
+    // Captures stop finding it: the next one is new work, and holds the key.
+    const second = capture("Fix the export, anew");
+    expect(second).toMatchObject({ status: "created" });
+    const held = fx.send("source.attach", { on: "M-1", source });
+    expect(held.status).toBe("conflict");
+    ok(fx.send("task.finish", { task: second?.ref }));
+    ok(fx.send("source.attach", { on: "M-1", source }));
+    expect(capture("Once more")).toMatchObject({ status: "exists", ref: "M-1" });
+    // By the link's version as read, in place of a base.
+    const version = Number(
+      fx.conn.prepare("SELECT version FROM links ORDER BY created_seq").get()?.["version"],
+    );
+    expect(
+      fx.send("source.detach", { on: "M-1", source, version: version - 1 }, { base: null }).status,
+    ).toBe("conflict");
+    ok(fx.send("source.detach", { on: "M-1", source, version }, { base: null }));
+    expect(
+      fx.send("source.detach", { on: "M-2", source: "s_00000000000000000000000000" }).error?.code,
+    ).toBe("NOT_FOUND");
   });
 
   test("a source on a node; the same key elsewhere links it; links come and go; a held key stays put", () => {
@@ -104,12 +191,13 @@ describe("[S2.tree.sources] sources, links and the capture by source on the tree
     expect(ok(fx.send("source.add", { on: ref, source: reply }))).toMatchObject({
       status: "exists",
     });
+    // Each holds it: the project it is on, and the task it was added to.
     const links = () => fx.conn.prepare("SELECT removed_at FROM links").all();
-    expect(links()).toEqual([{ removed_at: null }]);
+    expect(links()).toEqual([{ removed_at: null }, { removed_at: null }]);
     const sourceRef = (added["source"] as { ref: string }).ref;
     ok(fx.send("link.remove", { on: ref, target: sourceRef }));
     ok(fx.send("link.add", { on: ref, target: sourceRef }));
-    expect(links()).toEqual([{ removed_at: null }]);
+    expect(links()).toEqual([{ removed_at: null }, { removed_at: null }]);
     ok(fx.send("source.remove", { source: sourceRef }));
     ok(fx.send("source.add", { on: ref, source: { ...reply, title: "Council reply, again" } }));
     expect(fx.send("source.put_back", { source: sourceRef }).error?.code).toBe(
