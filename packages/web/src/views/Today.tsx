@@ -39,18 +39,10 @@ import { TaskList, type GroupsOf } from "./TaskList.tsx";
 import { PageChanges } from "../library/PageChanges.tsx";
 import { useRoutineActions } from "../routine/actions.ts";
 import { RoutineItem } from "../routine/Routine.tsx";
+import routineCss from "../routine/Routine.module.css";
 
-const styles = classes(css, [
-  "day",
-  "date",
-  "numbers",
-  "number",
-  "value",
-  "label",
-  "sub",
-  "routines",
-  "routinesHead",
-]);
+const styles = classes(css, ["day", "date", "numbers", "number", "value", "label", "sub"]);
+const routineStyles = classes(routineCss, ["aligned", "alignedHead"]);
 
 /** Agents' changes may touch any task, so Today announces and fades in every agent's row. */
 const ANY = (): boolean => true;
@@ -142,10 +134,10 @@ function TodayRoutines({ today, clock }: { readonly today: Today; readonly clock
   return (
     <section
       data-part="today-routines"
-      className={styles.routines}
+      className={routineStyles.aligned}
       aria-label={t("today.routines")}
     >
-      <h2 className={styles.routinesHead}>{t("today.routines")}</h2>
+      <h2 className={routineStyles.alignedHead}>{t("today.routines")}</h2>
       {routines.map((routine) => (
         <RoutineItem key={routine.id} routine={routine} clock={clock} actions={actions} />
       ))}

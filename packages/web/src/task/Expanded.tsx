@@ -656,10 +656,10 @@ function asks(
 
 /**
  * The description, clamped at ten lines with More when it is longer, with its pen at its end: the
- * person corrects it in place, whoever wrote it. A task without one has its Add where it would
- * stand.
+ * person corrects it in place, whoever wrote it. A task or a routine without one has its Add where
+ * it would stand.
  */
-function Context({
+export function Context({
   task,
   text: read,
   base,
@@ -667,7 +667,7 @@ function Context({
   write,
   partial,
 }: {
-  readonly task: TaskRow;
+  readonly task: Pick<TaskRow, "id" | "ref">;
   readonly text: string;
   /** Where the feed was when the context was read: a correction is made from it. */
   readonly base: string | undefined;

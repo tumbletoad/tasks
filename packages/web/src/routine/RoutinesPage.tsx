@@ -1,5 +1,6 @@
 // The Routines page: every routine that comes back, Due, Coming and Paused, each opening its card in
-// place. The card's times are get_task's routine view, read again when the routine changes.
+// place. The card's words, notes and times are get_task's routine view, read again when the
+// routine changes.
 import { Fragment, useContext, useEffect, useState } from "react";
 import type { RoutineRow } from "@ttasks/client/store";
 import { Session } from "../context.ts";
@@ -11,9 +12,9 @@ import { classes } from "../app/css.ts";
 import { useT } from "../i18n/intl.tsx";
 import css from "./Routine.module.css";
 import { RoutineItem, RoutineLists } from "./Routine.tsx";
-import { RoutineCard, type RoutineEntryView } from "./RoutineCard.tsx";
+import { notesOf, RoutineCard, type RoutineRead } from "./RoutineCard.tsx";
 
-const styles = classes(css, ["group"]);
+const styles = classes(css, ["aligned", "alignedHead"]);
 
 export function RoutinesPage() {
   const state = useLive();
@@ -41,25 +42,57 @@ export function RoutinesPage() {
   );
 }
 
-/** An open routine's card, with its times read for the version the page shows. */
+/**
+ * An open routine's card, with what it reads: its description, notes and times done, read again
+ * when the feed brings a change of the routine (its row, or a note on it) and when the feed is back
+ * after a break. Only the newest read applies; a failed one keeps what shows, and says so.
+ */
 export function OpenCard({ routine }: { readonly routine: RoutineRow }) {
-  const { api } = useContext(Session);
+  const { api, live } = useContext(Session);
   const clock = useClock(false);
   const actions = useRoutineActions();
-  const [entries, setEntries] = useState<readonly RoutineEntryView[]>([]);
+  const [read, setRead] = useState<RoutineRead | undefined>(undefined);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
-    let live = true;
-    api.client.task.get({ task: routine.ref }).then(
-      (read) => {
-        if (live && read.view === "routine") setEntries(read.history);
-      },
-      () => undefined,
-    );
-    return () => {
-      live = false;
+    let current = true;
+    let newest = 0;
+    const load = () => {
+      newest += 1;
+      const mine = newest;
+      const base = live.store.asOf;
+      api.client.task
+        .get({ task: routine.ref, sections: ["context", "notes", "instructions"] })
+        .then(
+          (got) => {
+            if (!current || mine !== newest || got.view !== "routine") return;
+            setRead({
+              context: got.routine.context ?? "",
+              notes: notesOf(got.sections ?? {}),
+              entries: got.history,
+              base,
+            });
+            setFailed(false);
+          },
+          (error: unknown) => {
+            if (!current || mine !== newest || live.failed(error)) return;
+            setFailed(true);
+          },
+        );
     };
-  }, [api, routine.ref, routine.version]);
-  return <RoutineCard routine={routine} entries={entries} clock={clock} actions={actions} />;
+    load();
+    const changed = live.onChanges(({ changes }) => {
+      if (changes.some((c) => c.type === "routine" && c.id === routine.id)) load();
+    });
+    const back = live.onBack(load);
+    return () => {
+      current = false;
+      changed();
+      back();
+    };
+  }, [api, live, routine.ref, routine.id]);
+  return (
+    <RoutineCard routine={routine} read={read} failed={failed} clock={clock} actions={actions} />
+  );
 }
 
 /**
@@ -77,8 +110,8 @@ export function FinishedRoutines() {
     .sort((a, b) => (b.completed_at ?? 0) - (a.completed_at ?? 0));
   if (finished.length === 0) return null;
   return (
-    <section data-part="routines-finished">
-      <h2 className={styles.group}>{t("routines.finished")}</h2>
+    <section data-part="routines-finished" className={styles.aligned}>
+      <h2 className={styles.alignedHead}>{t("routines.finished")}</h2>
       {finished.map((routine) => (
         <Fragment key={routine.id}>
           <RoutineItem

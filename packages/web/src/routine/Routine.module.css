@@ -80,15 +80,50 @@
   content: " · ";
 }
 
-/* A routine's card: its kind and line, its times done, and its two actions. */
+/* A routine's card: a task card's two columns (task/Expanded.module.css), what it is and when
+   beside, its words and notes in the content. */
 .card {
-  display: grid;
-  gap: 8px;
-  padding: 8px 0 12px;
+  padding-bottom: 16px;
 }
 
-.kind {
+.fields {
+  display: grid;
+  gap: 6px;
+}
+
+.label {
   color: var(--k-muted);
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+
+.fields .label:not(:first-child) {
+  margin-top: 6px;
+}
+
+/* The brief, under the title as a task's is under its title. */
+.brief {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  color: var(--k-text-2);
+  font-size: 0.875em;
+  overflow-wrap: anywhere;
+}
+
+.quiet {
+  color: var(--k-muted);
+}
+
+.where {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 0;
+  color: var(--k-text-2);
+  font-size: 0.8125rem;
 }
 
 .entries {
@@ -98,17 +133,29 @@
 }
 
 .entry {
+  margin: 0;
   padding: 2px 0;
   color: var(--k-muted);
   font-size: 0.875em;
 }
 
+/* "Done", over the times done: a label as Title and Schedule are. */
+.head {
+  margin: 14px 0 4px;
+  font-weight: inherit;
+}
+
 .menu {
   display: flex;
+  align-items: center;
   gap: 12px;
+  margin: 12px 0 14px;
 }
 
 .menu button {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
   border: 0;
   background: transparent;
   color: var(--k-muted);
@@ -118,6 +165,11 @@
 
 .menu button:hover {
   color: var(--k-text);
+}
+
+.menu svg {
+  width: 16px;
+  height: 16px;
 }
 
 /* A routine's title opens its card, and reads as a title. */
@@ -184,13 +236,6 @@
   opacity: 0.6;
 }
 
-/* The card's title and schedule, corrected in place. */
-.edit {
-  display: grid;
-  gap: 6px;
-  max-width: 32rem;
-}
-
 /* The Finish dialog's buttons, with room above them at every width. */
 .finishActions {
   display: flex;
@@ -198,4 +243,19 @@
   justify-content: flex-end;
   gap: 12px;
   margin-top: 20px;
+}
+
+/* Routines among task rows (Today, Completed): their rows line up with the tasks', under a quiet
+   line like Focus's. */
+.aligned {
+  padding-inline-start: 20px;
+}
+
+.alignedHead {
+  margin: 0;
+  padding: 8px 0 6px 20px;
+  font-size: 0.78125rem;
+  font-weight: 500;
+  line-height: 1.125rem;
+  color: var(--k-muted);
 }
