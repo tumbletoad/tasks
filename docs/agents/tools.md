@@ -2209,6 +2209,8 @@ Make, change, pause, check off, skip or finish a routine: a task that comes back
 | `rule` | string, max 200 | no | make, change: the schedule, RRULE text |
 | `start` | string, max 10 | no | make, change: the first date it may fall on |
 | `tz` | string, max 64 | no | make, change: the IANA time zone |
+| `agent` | string, max 64 | no | make, change: the agent instance that does it, such as codex-work; empty: you |
+| `words` | string, max 65536 | no | make, change: what the agent does each time; an agent's routine only |
 | `base` | string, max 40 | no | as_of: the get_task that showed the field, the add that made it, your set of it |
 | `request_id` | string, max 64 | yes | New per intended change; reuse it only to retry that call |
 
@@ -2225,7 +2227,7 @@ Make, change, pause, check off, skip or finish a routine: a task that comes back
 | `routine.repeat` | string | yes | Its schedule in words: "Every Saturday" |
 | `routine.rule` | string, max 200 | yes | Its schedule as stored: RRULE text |
 | `routine.tz` | string | yes | The IANA time zone its days are counted in |
-| `routine.by` | "you" | yes | Who does it: you |
+| `routine.by` | string, max 200 | yes | Who does it: you, or the agent instance that runs it, such as codex-work |
 | `routine.state` | "active" \| "paused" \| "finished" | yes | Coming back, paused, or finished |
 | `routine.next` | object | yes | Its open time: the next, or the one still to do |
 | `routine.next.date` | string, max 10 | yes | Its date, on the routine's calendar |
@@ -2904,7 +2906,7 @@ MCP tool `complete_task`, "Complete a task": Use when a task is done or dropped:
 | Scope | `space:write` |
 | Remote class | write |
 | Audience filter | caller |
-| A1 operations | `task.complete`, `task.archive`, `task.wrap_up`, `task.create`, `log.add`, `source.add`, `task.folder_set`, `area.create`, `project.create` |
+| A1 operations | `task.complete`, `task.archive`, `task.wrap_up`, `task.create`, `log.add`, `source.add`, `task.folder_set`, `area.create`, `project.create`, `routine.done` |
 | Faces | MCP `complete_task`, CLI `ttasks done`, UI |
 | Errors | `invalid_input`, `not_found`, `unbound`, `conflict`, `forbidden`, `request_id_conflict`, `applied_earlier` |
 | Definition, estimated tokens | 2195, reported |
@@ -3591,7 +3593,7 @@ When `view` is `"routine"`:
 | `routine.repeat` | string | yes | Its schedule in words: "Every Saturday" |
 | `routine.rule` | string, max 200 | yes | Its schedule as stored: RRULE text |
 | `routine.tz` | string | yes | The IANA time zone its days are counted in |
-| `routine.by` | "you" | yes | Who does it: you |
+| `routine.by` | string, max 200 | yes | Who does it: you, or the agent instance that runs it, such as codex-work |
 | `routine.state` | "active" \| "paused" \| "finished" | yes | Coming back, paused, or finished |
 | `routine.next` | object | yes | Its open time: the next, or the one still to do |
 | `routine.next.date` | string, max 10 | yes | Its date, on the routine's calendar |
