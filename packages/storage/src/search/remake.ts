@@ -3,7 +3,8 @@
 // open to a space whose index is damaged. The index is derived (tables.ts), so the copy's own index
 // is never kept or judged: whatever stands under its names is dropped, the tables are made again
 // from the statements the schema steps use at the copy's revision, and they are filled from the
-// copy's tasks (documents.ts rebuildSearchIndex). A copy at a revision before the index gets none.
+// copy's tasks (documents.ts rebuildSearchIndex; tree/search.ts rebuildTreeIndex for a tree
+// space). A copy at a revision before the index gets none.
 // The owner's writer open brings a sound index's documents up to date instead (repairSearchIndex).
 import type { Connection } from "../driver.ts";
 import { StorageError } from "../errors.ts";
@@ -13,6 +14,8 @@ import { inRange } from "../rows.ts";
 import type { SchemaStep } from "../schema.ts";
 import type { CheckedDriver } from "../startup-check.ts";
 import { ALL_OBJECTS, referenceSearch } from "../backup/snapshot.ts";
+import { rebuildTreeIndex } from "../tree/search.ts";
+import { TREE_USER_VERSION } from "../tree/schema.ts";
 import { rebuildSearchIndex, refreshSearchIndex } from "./documents.ts";
 import { hasSearchTables, isSearchObject, SEARCH_FTS } from "./tables.ts";
 
@@ -94,6 +97,7 @@ export function remakeSearchIndex(
   }
   dropSearchObjects(conn);
   for (const statement of statements) conn.exec(statement);
+  if (userVersion === TREE_USER_VERSION) return rebuildTreeIndex(conn);
   return hasSearchTables(conn) ? rebuildSearchIndex(conn) : 0;
 }
 

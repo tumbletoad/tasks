@@ -194,3 +194,28 @@ export function runAfter(
     },
   };
 }
+
+/**
+ * Whether a machine other than the one that made a launch or a run moves it: only one a claim or a
+ * restore in place brought back from a backup (made before the space's authority began), which
+ * runs nowhere now, and only to end it as restored. The machine that holds the space settles it,
+ * whichever machine made it.
+ */
+export function movesElsewhere(
+  createdSeq: unknown,
+  authoritySince: unknown,
+  move: { launch: Omit<LaunchTransition, "kind"> } | { run: Omit<RunTransition, "kind"> },
+): boolean {
+  if (!(Number(createdSeq) < Number(authoritySince))) return false;
+  if ("run" in move) {
+    const { next } = move.run;
+    return next === "reconciling" || (FINAL_RUN_STATES as readonly RunState[]).includes(next);
+  }
+  const op = move.launch;
+  return (
+    (op.next === "failed" && op.reason === "restored") ||
+    (op.expect === "confirmed" &&
+      op.next === "confirmed" &&
+      Object.keys(op.evidence ?? {}).join() === "restored_at")
+  );
+}

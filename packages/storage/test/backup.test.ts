@@ -40,7 +40,7 @@ import {
   writeCommits,
 } from "./backup-helpers.ts";
 import type { ConcurrentWriterData } from "./concurrent-writer.ts";
-import { checkedDriver, createFixtureSpace, tempFolders } from "./space-helpers.ts";
+import { checkedDriver, createFixtureSpace, eachBackend, tempFolders } from "./space-helpers.ts";
 
 const folders = tempFolders("backup");
 const SIDECARS = ["space.db-shm", "space.db-wal"];
@@ -72,16 +72,35 @@ async function pad(folder: string, tasks: number): Promise<void> {
   const conn = await rawWriter(folder);
   try {
     const system = conn.prepare("SELECT id FROM actors WHERE kind = 'system'").get()?.["id"];
+    const rows =
+      "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < $count) ";
+    const tree =
+      conn.prepare("SELECT 1 FROM sqlite_schema WHERE name = 'nodes'").get() !== undefined;
     conn.transaction("immediate", () => {
-      conn
-        .prepare(
-          `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < $count)
-           INSERT INTO tasks (id, ref, title, context, position, created_at, created_by,
-             created_seq, version, touched)
-           SELECT 't_pad' || i, i, 'Padding task', hex(randomblob(512)), 'a0', 0, $actor, 0, 0, 0
-           FROM n`,
-        )
-        .run({ count: tasks, actor: String(system) });
+      if (tree) {
+        conn
+          .prepare(
+            `${rows}INSERT INTO nodes (id, kind, parent_id, position, title, description,
+               created_at, created_by, touched, created_seq, version)
+             SELECT 't_pad' || i, 'task', (SELECT id FROM nodes WHERE kind = 'space'), 'a0',
+               'Padding task', hex(randomblob(512)), 0, $actor, 0, 0, 0 FROM n`,
+          )
+          .run({ count: tasks, actor: String(system) });
+        conn
+          .prepare(
+            `${rows}INSERT INTO tasks (id, ref, created_seq, version) SELECT 't_pad' || i, i, 0, 0 FROM n`,
+          )
+          .run({ count: tasks });
+      } else {
+        conn
+          .prepare(
+            `${rows}INSERT INTO tasks (id, ref, title, context, position, created_at, created_by,
+               created_seq, version, touched)
+             SELECT 't_pad' || i, i, 'Padding task', hex(randomblob(512)), 'a0', 0, $actor, 0, 0, 0
+             FROM n`,
+          )
+          .run({ count: tasks, actor: String(system) });
+      }
       conn.prepare("UPDATE space SET next_ref = $next WHERE one = 1").run({ next: tasks + 1 });
     });
   } finally {
@@ -160,61 +179,68 @@ function startWriters(folder: string, count: number) {
 }
 
 describe("[A1.5.backup.under-writers] a backup taken under 10 writers", () => {
-  test("restores into a new folder with a passing integrity_check, last_seq and counts as in the sidecar", async () => {
-    const checked = await checkedDriver();
-    const { folder } = await createFixtureSpace(folders.make());
-    await pad(folder, 6000);
-    const writers = startWriters(folder, 10);
-    let backup: BackupRecord;
-    let before: number;
-    let after: number;
-    try {
-      await writers.running();
-      before = writers.committed();
-      backup = await backupSpace(checked, folder, {
-        backupDir: backupsBeside(folder),
-        kind: "manual",
-      });
-      after = writers.committed();
-    } finally {
-      await writers.stop();
-    }
-    // The writers kept committing while the backup ran: the snapshot is from the middle.
-    expect(after).toBeGreaterThan(before);
-    const live = await readFacts(folder);
-    expect(live.space.lastSeq).toBeGreaterThan(backup.sidecar.seq);
-    expect(backup.sidecar.seq).toBeGreaterThanOrEqual(before);
+  eachBackend(
+    "restores into a new folder with a passing integrity_check, last_seq and counts as in the sidecar",
+    async ({ tree }) => {
+      const checked = await checkedDriver();
+      const { folder } = await createFixtureSpace(folders.make(), "mira", { tree });
+      await pad(folder, 6000);
+      const writers = startWriters(folder, 10);
+      let backup: BackupRecord;
+      let before: number;
+      let after: number;
+      try {
+        await writers.running();
+        before = writers.committed();
+        backup = await backupSpace(checked, folder, {
+          backupDir: backupsBeside(folder),
+          kind: "manual",
+        });
+        after = writers.committed();
+      } finally {
+        await writers.stop();
+      }
+      // The writers kept committing while the backup ran: the snapshot is from the middle.
+      expect(after).toBeGreaterThan(before);
+      const live = await readFacts(folder);
+      expect(live.space.lastSeq).toBeGreaterThan(backup.sidecar.seq);
+      expect(backup.sidecar.seq).toBeGreaterThanOrEqual(before);
 
-    const restored = await restoreBackup(checked, backup.file, join(folders.make(), "mira"));
-    // The restored folder holds the database and its space.json, nothing else.
-    expect(readdirSync(restored.folder).sort()).toEqual(["space.db", "space.json"]);
-    const facts = await readFacts(restored.folder);
-    expect(facts.integrity).toBe("ok");
-    expect(facts.space.lastSeq).toBe(backup.sidecar.seq);
-    expect(facts.counts).toEqual(backup.sidecar.counts);
-    expect(facts.userVersion).toBe(backup.sidecar.user_version);
-    expect(facts.space.spaceId).toBe(backup.sidecar.space_id);
-    // A consistent snapshot: one commit per seq, and each commit's one change row with it. Every
-    // commit is a writer's task.create (one task, its create change) or the machine's register
-    // (one machine row, its create change).
-    expect(facts.counts["commits"]).toBe(backup.sidecar.seq);
-    expect(facts.counts["changes"]).toBe(backup.sidecar.seq);
-    expect(facts.counts["machines"]).toBe(1);
-    expect(facts.counts["tasks"]).toBe(6000 + backup.sidecar.seq - 1);
-    // The restored copy is read-only until it is claimed (A1 3.18).
-    const opened = openSpace(checked, restored.folder, { role: "reader" });
-    expect(opened.readOnlyReasons).toEqual(["read_only_copy"]);
-    const one = (sql: string): unknown => Object.values(opened.conn.prepare(sql).get() ?? {})[0];
-    expect(one("SELECT count(*) FROM changes WHERE seq NOT IN (SELECT seq FROM commits)")).toBe(0);
-    expect(one("SELECT count(*) FROM tasks WHERE created_seq > 0")).toBe(
-      one("SELECT count(*) FROM changes WHERE entity = 'tasks' AND action = 'create'"),
-    );
-    opened.conn.close();
-    await expectCode(
-      () => openSpace(checked, restored.folder, { role: "writer" }),
-      "SPACE_READ_ONLY_COPY",
-    );
-  }, 120_000);
+      const restored = await restoreBackup(checked, backup.file, join(folders.make(), "mira"));
+      // The restored folder holds the database and its space.json, nothing else.
+      expect(readdirSync(restored.folder).sort()).toEqual(["space.db", "space.json"]);
+      const facts = await readFacts(restored.folder);
+      expect(facts.integrity).toBe("ok");
+      expect(facts.space.lastSeq).toBe(backup.sidecar.seq);
+      expect(facts.counts).toEqual(backup.sidecar.counts);
+      expect(facts.userVersion).toBe(backup.sidecar.user_version);
+      expect(facts.space.spaceId).toBe(backup.sidecar.space_id);
+      // A consistent snapshot: one commit per seq, no change without its commit, and every task a
+      // commit created there with its create change. A tree space's first commit is its creation;
+      // every other commit is a writer's task.create or the machine's register.
+      expect(facts.counts["commits"]).toBe(backup.sidecar.seq);
+      // Today's writer writes one change row per such commit.
+      if (!tree) expect(facts.counts["changes"]).toBe(backup.sidecar.seq);
+      expect(facts.counts["machines"]).toBe(1);
+      expect(facts.counts["tasks"]).toBe(6000 + backup.sidecar.seq - (tree ? 2 : 1));
+      // The restored copy is read-only until it is claimed (A1 3.18).
+      const opened = openSpace(checked, restored.folder, { role: "reader" });
+      expect(opened.readOnlyReasons).toEqual(["read_only_copy"]);
+      const one = (sql: string): unknown => Object.values(opened.conn.prepare(sql).get() ?? {})[0];
+      expect(one("SELECT count(*) FROM changes WHERE seq NOT IN (SELECT seq FROM commits)")).toBe(
+        0,
+      );
+      expect(one("SELECT count(*) FROM tasks WHERE created_seq > 0")).toBe(
+        one("SELECT count(*) FROM changes WHERE entity = 'tasks' AND action = 'create'"),
+      );
+      opened.conn.close();
+      await expectCode(
+        () => openSpace(checked, restored.folder, { role: "writer" }),
+        "SPACE_READ_ONLY_COPY",
+      );
+    },
+    120_000,
+  );
 });
 
 describe("[A1.5.backup.verified] the backup and its sidecar", () => {
@@ -583,53 +609,56 @@ describe("[A1.5.backup.no-replace] a backup publishes its pair without replacing
     ["exclusive copies", noLinks],
   ];
 
-  test("a pair planted under the backup's names while it runs is never replaced", async () => {
-    const checked = await checkedDriver();
-    const at = Date.UTC(2026, 10, 14, 1, 2, 3, 4);
-    // Before the names are checked, after the check and before the data is published, and a
-    // sidecar alone after the data is published.
-    const plants: [BackupPoint, ("data" | "sidecar")[]][] = [
-      ["checked", ["data", "sidecar"]],
-      ["compressed", ["data", "sidecar"]],
-      ["compressed", ["data"]],
-      ["data-published", ["sidecar"]],
-    ];
-    for (const [way, io] of WAYS) {
-      for (const [point, which] of plants) {
-        const label = `${way}, ${point}, ${which.join("+")}`;
-        const { folder } = await createFixtureSpace(folders.make());
-        await writeCommits(folder, 2);
-        const dir = backupsBeside(folder);
-        const name = backupName({ kind: "manual", createdAt: at, epoch: 1, seq: 2 });
-        const planted = new Map<string, string>();
-        for (const part of which) {
-          const file = `${name}${part === "data" ? ".db.gz" : ".json"}`;
-          planted.set(file, `another program's ${part}`);
-        }
-        await expectCode(
-          () =>
-            backupSpaceWith(
-              checked,
-              folder,
-              { backupDir: backupsBeside(folder), kind: "manual", now: () => at },
-              {
-                io,
-                at: (p) => {
-                  if (p !== point) return;
-                  for (const [file, text] of planted) writeFileSync(join(dir, file), text);
+  eachBackend(
+    "a pair planted under the backup's names while it runs is never replaced",
+    async ({ tree }) => {
+      const checked = await checkedDriver();
+      const at = Date.UTC(2026, 10, 14, 1, 2, 3, 4);
+      // Before the names are checked, after the check and before the data is published, and a
+      // sidecar alone after the data is published.
+      const plants: [BackupPoint, ("data" | "sidecar")[]][] = [
+        ["checked", ["data", "sidecar"]],
+        ["compressed", ["data", "sidecar"]],
+        ["compressed", ["data"]],
+        ["data-published", ["sidecar"]],
+      ];
+      for (const [way, io] of WAYS) {
+        for (const [point, which] of plants) {
+          const label = `${way}, ${point}, ${which.join("+")}`;
+          const { folder } = await createFixtureSpace(folders.make(), "mira", { tree });
+          const seq = await writeCommits(folder, 2);
+          const dir = backupsBeside(folder);
+          const name = backupName({ kind: "manual", createdAt: at, epoch: 1, seq });
+          const planted = new Map<string, string>();
+          for (const part of which) {
+            const file = `${name}${part === "data" ? ".db.gz" : ".json"}`;
+            planted.set(file, `another program's ${part}`);
+          }
+          await expectCode(
+            () =>
+              backupSpaceWith(
+                checked,
+                folder,
+                { backupDir: backupsBeside(folder), kind: "manual", now: () => at },
+                {
+                  io,
+                  at: (p) => {
+                    if (p !== point) return;
+                    for (const [file, text] of planted) writeFileSync(join(dir, file), text);
+                  },
                 },
-              },
-            ),
-          "BACKUP_FAILED",
-        );
-        for (const [file, text] of planted) {
-          expect(readFileSync(join(dir, file), "utf8"), label).toBe(text);
+              ),
+            "BACKUP_FAILED",
+          );
+          for (const [file, text] of planted) {
+            expect(readFileSync(join(dir, file), "utf8"), label).toBe(text);
+          }
+          // Nothing of the backup's own is left beside them.
+          expect(readdirSync(dir).sort(), label).toEqual([...planted.keys()].sort());
         }
-        // Nothing of the backup's own is left beside them.
-        expect(readdirSync(dir).sort(), label).toEqual([...planted.keys()].sort());
       }
-    }
-  });
+    },
+  );
 
   test("a failure after the sidecar took its name (the folder's sync) removes nothing of the pair", async () => {
     const checked = await checkedDriver();

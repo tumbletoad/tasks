@@ -58,7 +58,7 @@
 import { existsSync, lstatSync, renameSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { SCHEMA_STEPS } from "../migrations/index.ts";
-import { seedTreeRoot, TREE_STEP, TREE_USER_VERSION } from "./tree/schema.ts";
+import { seedTreeRoot, TREE_STEP } from "./tree/schema.ts";
 import type { Connection, Row } from "./driver.ts";
 import { misuse, StorageError } from "./errors.ts";
 import {
@@ -446,11 +446,7 @@ function inspectDatabase(conn: Connection, steps: readonly SchemaStep[]): Databa
     }
     // A revision a registered step produced, newer than every step, or one this build never had.
     // An older known revision opens for a reader, and for the migration runner's writer.
-    // A tree space's database is built by the tree's step, outside the chain until the switch.
-    const position = stepPosition(
-      userVersion === TREE_USER_VERSION ? [TREE_STEP] : steps,
-      userVersion,
-    );
+    const position = stepPosition(steps, userVersion);
     if (position.state === "unknown") {
       throw new StorageError("SPACE_VERSION_UNKNOWN", "The schema revision is unknown");
     }
