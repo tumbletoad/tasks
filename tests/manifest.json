@@ -2342,15 +2342,7 @@
     },
     {
       "id": "S3.files.service",
-      "title": "The service keeps a tree space's readable files in the tree's layout: open as this machine's it gets README.md and _index.md and nothing of today's layout, with its record beside the space's settings; a task added through the request path shows; view/rebuild reads every file, puts back a person's edit after rescuing it to rescued/ and answers in files; one that cannot run, with a file where the files' folder goes, answers as a failure",
-      "source": "PLAN step 3",
-      "owner": "M3",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "S3.files.named",
-      "title": "On a tree space whose files the service keeps, a task's digest names its file as the files' own layout places it, in its project's folder and in _done once it is finished, where the service then writes it; Copy's brief names the same file; a task in the Trash has none",
+      "title": "The service keeps a tree space's readable files in the tree's layout: open as this machine's it gets README.md and _index.md and nothing of today's layout, with its record beside the space's settings; a task added through the request path shows; view/rebuild reads every file, puts back a person's edit after rescuing it to rescued/ and answers in files; one that cannot run, with a file where the files' folder goes, answers as a failure; an agent is not pointed at the files: a task's digest names no file and Copy's brief has no line for one",
       "source": "PLAN step 3",
       "owner": "M3",
       "kind": "ci",
@@ -2505,6 +2497,20 @@
       "profiles": ["v1"]
     },
     {
+      "id": "S2.replay.changes",
+      "title": "Today's service requests through both backends: tasks by who made them (by:), by when they last changed (updated:) and in the order of their size (sort:); a restore by its change: what one move to the Trash took, the same again, a task a later move took, one already back by its name, and the refused forms; a task's history after an Undo and a Redo of an edit, a finish, a reopen, a dropped task, the Trash, a restore, a note taken back and a filing, each commit by its name",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "S2.replay.knowledge",
+      "title": "Today's service requests through both backends: a task's notes and questions by has:, for an agent and a person; the library searched by a word, by either of two and by one no page holds; the lessons searched; a finish that names the pages it updated, and one that says nothing was reusable; a finished task by has:questions. The learnings a space holds read the same on both: in a task's digest, its outcome, has:learnings and the searches of the lessons, the library and all, today's from a finish and a tree's as it brought them along; a finish that gives learnings on a tree space is told to give library",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "S2.replay.sources",
       "title": "Today's service requests through both backends: a capture by two keys found again by either and by both; a known key with a new one as new work that takes the known one as a plain reference; a match that takes the draft's sources; a new task whatever the key matches; a task's sources added, detached twice and put back on an update, with and without a base, refused while another open task holds the key; Undo and Redo around a detach; the search by a key; a restore that leaves a key another open task took; a source that differs from the one the space holds; a key two open tasks hold, and the capture that asks which; a finish with a follow-up of the same ticket, also of a task finished before; Undo and Redo of a restore that left a key with the task that took it",
       "owner": "M3",
@@ -2527,7 +2533,7 @@
     },
     {
       "id": "S2.tree.crash",
-      "title": "The tree writer killed for real in a child process before a COMMIT, after one and by a timer, each followed by a resend of the lost request: every acknowledged result stays, a decision killed before its COMMIT leaves no receipt, no request is applied twice, and every row is its history played back with each commit's receipt",
+      "title": "The tree writer killed for real in a child process before a COMMIT, after one and by a timer, in one of the tree's own commands and in a request of today's operations (a capture by two keys with its log, a finish with its wrap-up and a follow-up of the same ticket), each followed by a resend of the lost request: every acknowledged result stays, a decision killed before its COMMIT leaves no receipt, no request is applied twice, every row is its history played back with each commit's receipt, and no request of the run is one the writer refuses",
       "owner": "M3",
       "kind": "ci",
       "profiles": ["v1"]
@@ -7436,6 +7442,20 @@
       "profiles": ["v1"]
     },
     {
+      "id": "A5.routines.web.agent-line",
+      "title": "An agent's routine's line on the page: who does it, by its label or as not set up on this computer, and what its open time waits on: a start that failed with when it is tried again, a question that waits by the writer's rule (an answered one is a run that ended without its done), a run that ended without its done, a run that works, or nothing yet; Run again beside Skip for a run that ended without its done or could not start",
+      "owner": "M6",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "A5.routines.e2e.agent",
+      "title": "A routine an agent does, against the real service on a tree space: made on the Routines page with its agent and its words, which it takes before it is made, its line naming the agent by its label, its card with the agent and words, Run now, a run that ended without its done said on its line with Run again and shown on Today, Skip moving it on, and the screens at 1,440 and 390 px in both themes",
+      "owner": "M6",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "A5.routines.web.card",
       "title": "A routine's card: its title and schedule named Title and Schedule and corrected in place (words that are no schedule save nothing, a refusal keeps what was typed), its times done newest first on the day each was done and for its own day when another (a skip, an extra time, a note), Pause, Finish routine… behind its dialog that finishes only on its own button, a finished routine's card that reads its brief, its description and its times done and offers only Move to Trash, an untouched field that follows a change made elsewhere and writes nothing, and a card whose read failed that says so and reads again when the feed is back",
       "source": "Routines design, pull request 235",
@@ -7485,7 +7505,7 @@
     },
     {
       "id": "S2.tree.routines.agent-rights",
-      "title": "An agent's routine through the request path on a tree space: an agent with no run of it marks no time, a Continue marks its own run's time and is told when that time was skipped, never this week's from last week's conversation; an agent moves no routine to the Trash, its own or the person's, and is told to tell the person; a task the person turns into a routine keeps the agent and words they chose",
+      "title": "An agent's routine through the request path on a tree space: an agent with no run of it marks no time, a Continue marks its own run's time and is told when that time was skipped, never this week's from last week's conversation; an agent moves no routine to the Trash, its own or the person's, and is told to tell the person; a question its run asked waits until the person's note answers it, and a Skip settles it so the next time is claimed; a task the person turns into a routine keeps the agent and words they chose",
       "source": "Routines design, pull request 235",
       "owner": "M6",
       "kind": "ci",

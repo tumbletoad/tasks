@@ -3,13 +3,14 @@
 // routine…" in its card does. Due routines offer Skip beside it.
 import { Fragment, type ReactNode } from "react";
 import { useIntl } from "react-intl";
-import type { RoutineRow } from "@ttasks/client/store";
+import { routineWait, type RoutineRow } from "@ttasks/client/store";
 import type { Clock } from "@ttasks/client/today";
+import type { Instance } from "@ttasks/contracts/runs";
 import { classes } from "../app/css.ts";
 import { Icon } from "../app/Icons.tsx";
 import { useList, useT } from "../i18n/intl.tsx";
 import css from "./Routine.module.css";
-import { lastOf, lineOf, routineGroups, whenOf } from "./model.ts";
+import { lastOf, lineOf, routineGroups, runOf, whenOf } from "./model.ts";
 
 const styles = classes(css, [
   "item",
@@ -35,6 +36,8 @@ export const LoopIcon = () => (
 export interface RoutineActions {
   readonly done: (routine: RoutineRow) => void;
   readonly skip: (routine: RoutineRow) => void;
+  /** An agent's routine runs again for its open time. None: the line offers no Run again. */
+  readonly run?: (routine: RoutineRow) => void;
 }
 
 export function RoutineItem({
@@ -42,19 +45,25 @@ export function RoutineItem({
   clock,
   actions,
   onOpen,
+  instances = [],
 }: {
   readonly routine: RoutineRow;
   readonly clock: Clock;
   readonly actions: RoutineActions;
+  /** This computer's agents: who does an agent's routine, by its label. */
+  readonly instances?: readonly Instance[];
   /** Its title opens the routine's card. */
   readonly onOpen?: ((routine: RoutineRow) => void) | undefined;
 }) {
   const t = useT();
   const list = useList();
   const { locale } = useIntl();
-  const line = lineOf(routine, t, { t, list, locale });
+  const line = lineOf(routine, instances, t, { t, list, locale });
   const when = whenOf(routine, clock);
   const last = lastOf(routine, clock);
+  const run = routine.paused ? undefined : runOf(routine, clock);
+  const wait = routine.paused ? undefined : routineWait(routine);
+  const again = actions.run !== undefined && (wait === "unfinished" || wait === "retry");
   const finished = routine.lifecycle !== "active";
   const due = !finished && !routine.paused && routine.due_date <= clock.today;
   return (
@@ -109,8 +118,33 @@ export function RoutineItem({
               {t(last.id, last.values)}
             </span>
           )}
+          {run === undefined ? null : (
+            <span
+              data-part="routine-run"
+              className={
+                run.id === "routine.running" || run.id === "routine.couldNotStart"
+                  ? styles.part
+                  : `${styles.part} ${styles.late}`
+              }
+            >
+              {t(run.id, run.values)}
+            </span>
+          )}
         </div>
       </div>
+      {again ? (
+        <button
+          type="button"
+          className={styles.skip}
+          data-part="routine-run-again"
+          aria-label={t("routine.runAgainThis", { title: routine.title })}
+          onClick={() => {
+            actions.run?.(routine);
+          }}
+        >
+          {t("routine.runAgain")}
+        </button>
+      ) : null}
       {due ? (
         <button
           type="button"
@@ -133,6 +167,7 @@ export function RoutineLists({
   routines,
   clock,
   actions,
+  instances = [],
   open,
   onOpen,
   below,
@@ -140,6 +175,7 @@ export function RoutineLists({
   readonly routines: Iterable<RoutineRow>;
   readonly clock: Clock;
   readonly actions: RoutineActions;
+  readonly instances?: readonly Instance[];
   /** The routine whose card is open, under its row. */
   readonly open?: string | undefined;
   readonly onOpen?: (routine: RoutineRow) => void;
@@ -157,7 +193,13 @@ export function RoutineLists({
         </h2>
         {rows.map((routine) => (
           <Fragment key={routine.id}>
-            <RoutineItem routine={routine} clock={clock} actions={actions} onOpen={onOpen} />
+            <RoutineItem
+              routine={routine}
+              clock={clock}
+              actions={actions}
+              instances={instances}
+              onOpen={onOpen}
+            />
             {open === routine.id ? below?.(routine) : null}
           </Fragment>
         ))}

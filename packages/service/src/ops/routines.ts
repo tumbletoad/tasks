@@ -4,7 +4,13 @@
 import { AppError } from "@ttasks/contracts";
 import { repeatWords } from "@ttasks/contracts/repeat";
 import { parseRule } from "@ttasks/contracts/schedule";
-import { formatTaskRef, parseTaskRef, type Row, type WorkerConnection } from "@ttasks/storage";
+import {
+  formatTaskRef,
+  parseTaskRef,
+  treeQuestionWaits,
+  type Row,
+  type WorkerConnection,
+} from "@ttasks/storage";
 
 /** At most this many of a routine's entries come with it, newest first (contracts' ROUTINE_ENTRIES). */
 const ENTRIES = 10;
@@ -25,11 +31,15 @@ const LAST =
   "FROM occurrences o WHERE o.routine_id = n.id AND o.deleted_at IS NULL " +
   "ORDER BY o.at DESC, o.id DESC LIMIT 1) AS last";
 
-/** The latest run for routine `n`'s open time, as JSON: what its line says of it, and Today. */
+/**
+ * The latest run for routine `n`'s open time, as JSON, and whether a question waits for the person
+ * by the writer's rule: what its line says of it, and Today.
+ */
 const RUN =
   "(SELECT json_object('state', u.state, 'reason', u.reason, 'ended_at', u.ended_at) " +
   "FROM main.runs u WHERE u.task_id = n.id AND json_extract(u.spec, '$.due_at') = r.due_at " +
-  "ORDER BY u.attempt DESC LIMIT 1) AS run";
+  "ORDER BY u.attempt DESC LIMIT 1) AS run, " +
+  `CASE WHEN ${treeQuestionWaits("main.")} THEN 1 ELSE 0 END AS asks`;
 
 const SQL = {
   byId: `SELECT ${COLUMNS} ${FROM} AND n.id = $id`,
@@ -154,13 +164,16 @@ export async function routineGet(
   prefix: string,
   asOf: string,
   sections: readonly string[] = [],
+  /** An agent instance's label by its key, as machine.toml names it. */
+  labelOf: (key: string) => string | undefined = () => undefined,
 ): Promise<Record<string, unknown>> {
   const routine = await routineView(reader, row, prefix);
   const next = routine["next"] as { date: string; at?: string };
   const state = routine["state"];
   const when = next.at ?? next.date;
-  const by = String(routine["by"]);
-  const agents = by !== "you";
+  const key = String(routine["by"]);
+  const agents = key !== "you";
+  const by = agents ? (labelOf(key) ?? key) : key;
   const say =
     state === "finished"
       ? `A routine, finished for good: ${String(routine["repeat"])}, by ${by}.`
@@ -263,11 +276,13 @@ export function compactRoutine(
   if (typeof row["deleted_at"] === "number") out["deleted_at"] = row["deleted_at"];
   if (typeof row["completed_at"] === "number") out["completed_at"] = row["completed_at"];
   if (typeof row["brief"] === "string" && row["brief"] !== "") out["summary"] = row["brief"];
+  if (typeof row["instruction"] === "string") out["words"] = row["instruction"];
   if (typeof last["state"] === "string") {
     out["last_state"] = last["state"];
     out["last_at"] = Number(last["at"]);
     if (typeof last["due_date"] === "string") out["last_due"] = last["due_date"];
   }
+  if (row["asks"] === 1) out["asks"] = true;
   const run =
     typeof row["run"] === "string" ? (JSON.parse(row["run"]) as Record<string, unknown>) : {};
   if (typeof run["state"] === "string") {

@@ -35,11 +35,13 @@ lookPatience(60);
 /**
  * A new space of each backend in the world's service, named and prefixed alike, so what one
  * shows of itself (its name, its prefix) is the other's too. `close` closes both, with their
- * workers: a run of many sequences holds only the spaces of the one it runs.
+ * workers: a run of many sequences holds only the spaces of the one it runs. `seed` writes to the
+ * tree space's folder before the service opens it: what a space brings along and no entry makes.
  */
 export async function newSpaces(
   w: ContractWorld & { root: string },
   name: string,
+  seed?: (folder: string, checked: CheckedDriver) => void,
 ): Promise<{ today: string; tree: string; close(): Promise<void> }> {
   const checked = await CheckedDriver.check(await loadDriver(DEFAULT_DRIVER));
   const person = await classSession(w.home, w.path, "cli-interactive");
@@ -55,6 +57,7 @@ export async function newSpaces(
         ownerLabel: "user",
         ...(tree ? { tree: true } : {}),
       });
+      if (tree) seed?.(folder, checked);
       const opened = (await person.call("space/open", { path: folder })) as {
         space: { id: string };
       };
@@ -94,6 +97,8 @@ export interface Step {
   page?: string;
   /** The launch this call's answer names (its reference), by a name later steps use. */
   launch?: string;
+  /** The change this call's answer names (its `commit`), by a name later steps use. */
+  change?: string;
   user?: true;
   base?: true;
   /** A stale base: the as_of after that earlier step (1 is the first). */
@@ -524,6 +529,10 @@ export const backend = (
       if (step.entry !== undefined && typeof entry === "string") s.entries.set(step.entry, entry);
       const target = got.ok["target"];
       if (step.page !== undefined && typeof target === "string") s.entries.set(step.page, target);
+      const commit = got.ok["commit"];
+      if (step.change !== undefined && typeof commit === "string") {
+        s.entries.set(step.change, commit);
+      }
       const launched = (got.ok["launch"] as { reference?: unknown } | undefined)?.reference;
       if (step.launch !== undefined && typeof launched === "string") {
         s.entries.set(step.launch, launched);

@@ -25,6 +25,37 @@ export const UNDO_KINDS = [
 
 export type UndoKind = (typeof UNDO_KINDS)[number];
 
+/** A person's Stop of a run: a queued run straight to cancelled, a working one into cancelling. */
+const STOP =
+  "(c.entity = 'runs' AND c.field = 'state' AND (" +
+  "(json_extract(c.before, '$.state') = 'queued' AND json_extract(c.after, '$.state') = 'cancelled') " +
+  "OR (json_extract(c.after, '$.state') = 'cancelling' " +
+  "AND json_extract(c.before, '$.state') <> 'cancelling')))";
+
+/** A run's own change: every move of its state but a person's Stop. Its queue is the person's. */
+const RUN_WORK = `(c.entity = 'runs' AND c.action = 'set' AND NOT ${STOP})`;
+
+/** A run of task `$task` is work on it. */
+export const RUNS_OF_TASK =
+  " OR (c.entity = 'runs' AND c.entity_id IN (SELECT id FROM runs WHERE task_id = $task))";
+
+/**
+ * Who changed, after `$since`, field `$field` of row `$entity` `$id` (every field when it is
+ * null), or anything of task `$task`: each author once with the time of their newest change. With
+ * `$anyone` 0 the principal's own changes do not count, but for a run's own work, which the run
+ * machine writes with the person's credential. `of`: the column of a change row that names its
+ * task, in each writer's schema.
+ */
+export const newerSql = (of: string, runs: string): string =>
+  `SELECT coalesce(${of}, CASE c.entity WHEN 'runs' THEN $task END) AS task, ` +
+  `(c.entity = 'runs' AND NOT ${STOP}) AS run, k.author_id AS actor, a.kind AS kind, ` +
+  "a.label AS label, k.origin AS origin, max(k.at) AS at " +
+  "FROM changes c JOIN commits k ON k.seq = c.seq JOIN actors a ON a.id = k.author_id " +
+  `WHERE c.seq > $since AND ($anyone = 1 OR NOT (k.principal_id = $principal AND NOT ${RUN_WORK})) ` +
+  "AND ((c.entity = $entity AND c.entity_id = $id AND ($field IS NULL OR c.field = $field)) " +
+  `OR ($task IS NOT NULL AND (${of} = $task${runs}))) ` +
+  "GROUP BY 1, 2, k.author_id, k.origin";
+
 /** For each kind, an SQL condition on change row `c`: that row is of the kind. */
 export type KindRows = Readonly<Record<UndoKind, string>>;
 

@@ -3288,7 +3288,6 @@ When `view` is `"digest"`:
 | `task.subtasks[].title` | string | yes | Title |
 | `task.subtasks[].lifecycle` | "active" \| "completed" \| "archived" | yes | Lifecycle |
 | `task.subtasks_more` | integer, 1 to 1000000 | no | Its subtasks not listed |
-| `task.file` | string, max 4096 | no | Its readable file on this machine, with its notes and what it holds beside it |
 | `task.wrap_state` | "pending" \| "wrapped" | no | Wrap-up state |
 | `task.outcome` | string | no | Outcome of the last completion |
 | `task.learnings` | string[], max 3 items | yes | Its first learnings: up to 3, each whole, up to 300 characters |

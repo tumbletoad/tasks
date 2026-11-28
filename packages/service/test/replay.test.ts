@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { CheckedDriver, createSpace, loadDriver, DEFAULT_DRIVER } from "@ttasks/storage";
 import { both, type Sequence } from "../../storage/test/both-helpers.ts";
+import { openTree } from "../../storage/test/tree-helpers.ts";
 import { contractWorld, type ContractWorld } from "./contract/suite.ts";
 import { classSession } from "./ops-helpers.ts";
 import { readBatch, readSnapshot } from "../src/http/feed.ts";
@@ -1527,7 +1528,9 @@ const SOURCES: Sequence<Step> = [
   { op: "task.delete", input: { tasks: ["{hinge}"], restore: true }, base: true, user: true },
   { op: "history.undo", input: {}, user: true },
   { op: "task.trash", input: {}, user: true },
+  { op: "task.get", input: { task: "{hinge}", sections: ["history"] }, user: true },
   { op: "history.redo", input: {}, user: true },
+  { op: "task.get", input: { task: "{hinge}", sections: ["history"] }, user: true },
   sourcesOf("hinge"),
   {
     op: "task.add",
@@ -1535,11 +1538,431 @@ const SOURCES: Sequence<Step> = [
   },
 ];
 
+/**
+ * What a space knows: a task's notes, questions and pages, found by `has:` and by a search of the
+ * library, and a finish that names the pages it updated.
+ */
+const KNOWLEDGE: Sequence<Step> = [
+  {
+    op: "task.add",
+    input: { tasks: [{ title: "Renew the passport", area: "Home", log: "Booked the slot" }] },
+    as: "passport",
+  },
+  { op: "task.add", input: { tasks: [{ title: "Book the van", area: "Home" }] }, as: "van" },
+  {
+    op: "entry.add",
+    input: { task: "{passport}", kind: "note", text: "Bring two photos" },
+    user: true,
+  },
+  { op: "entry.add", input: { task: "{van}", kind: "question", text: "Which size of van?" } },
+  {
+    op: "page.write",
+    input: {
+      action: "create",
+      task: "{passport}",
+      title: "Passports",
+      brief: "What a renewal needs",
+      body: "Photos must be recent.\n\nBook the slot a month ahead.",
+      why: "what the renewal needs",
+    },
+    page: "page",
+  },
+  { op: "task.search", input: { q: "has:notes" } },
+  { op: "task.search", input: { q: "has:notes" }, user: true },
+  { op: "task.search", input: { q: "has:questions" } },
+  { op: "task.search", input: { q: "has:learnings", scope: "all" } },
+  { op: "task.search", input: { q: "photos", scope: "library" } },
+  { op: "task.search", input: { q: "slot OR photos", scope: "library" } },
+  { op: "task.search", input: { q: "nothing-of-this", scope: "library" } },
+  { op: "task.search", input: { q: "photos", scope: "learnings" } },
+  // A finish names the pages it updated, or says there were none.
+  {
+    op: "task.finish",
+    input: { task: "{passport}", outcome: "Renewed", library: ["{page}"] },
+    base: true,
+  },
+  {
+    op: "task.finish",
+    input: { task: "{van}", outcome: "Booked", library: "nothing reusable" },
+    base: true,
+  },
+  { op: "task.get", input: { task: "{passport}", sections: ["outcome"] } },
+  { op: "task.search", input: { q: "photos", scope: "library" } },
+  { op: "task.search", input: { q: "has:questions", scope: "finished" } },
+];
+
 describe("[S2.replay.sources] today's service requests through both backends: sources", () => {
   test(
     "a capture by two keys found by either; a known key with a new one; a match that takes the draft's sources; a new task whatever matches; sources added, detached and put back on an update; Undo and Redo; the search by a key; the Trash",
     async () => {
       await replayIn("sources", SOURCES);
+    },
+    LONG,
+  );
+});
+
+/** Who made a task, when it last changed, and the order by size. */
+const CHANGES: Sequence<Step> = [
+  {
+    op: "task.add",
+    input: { tasks: [{ title: "Renew the passport", effort: "M" }] },
+    as: "passport",
+    user: true,
+  },
+  { op: "task.add", input: { tasks: [{ title: "Book the van", effort: "S" }] }, as: "van" },
+  { op: "task.add", input: { tasks: [{ title: "Pay the invoice", effort: "XL" }] }, as: "invoice" },
+  { op: "task.add", input: { tasks: [{ title: "Call the bank" }] }, as: "bank", user: true },
+  { op: "task.search", input: { q: "by:user" } },
+  { op: "task.search", input: { q: "by:agent" } },
+  { op: "task.search", input: { q: "-by:user" }, user: true },
+  { op: "task.search", input: { q: "by:agent:nobody" } },
+  { op: "task.search", input: { q: "sort:effort" } },
+  { op: "task.search", input: { q: "sort:-effort" } },
+  { op: "task.search", input: { q: "sort:effort by:agent" } },
+  { op: "task.search", input: { q: "sort:size" } },
+  { op: "task.search", input: { q: "updated:today" } },
+  { op: "task.search", input: { q: "updated<2026-01-01" } },
+  { op: "task.update", input: { task: "{van}", set: { priority: 1 } }, base: true },
+  { op: "task.search", input: { q: "updated>=today sort:effort" } },
+];
+
+const trashOf = (tasks: string[], change: string): Step => ({
+  op: "task.delete",
+  input: { tasks: tasks.map((task) => `{${task}}`) },
+  base: true,
+  user: true,
+  change,
+});
+const bringBack = (change: string): Step => ({
+  op: "task.delete",
+  input: { restore: true, change: `{${change}}` },
+  base: true,
+  user: true,
+});
+
+/**
+ * Restore by change: what one move to the Trash took comes back together, as the Trash's own
+ * button does it, and only what is still there from that move.
+ */
+const RESTORED: Sequence<Step> = [
+  { op: "task.add", input: { tasks: [{ title: "Renew the passport", area: "Home" }] }, as: "a" },
+  { op: "task.add", input: { tasks: [{ title: "Book the van" }] }, as: "b" },
+  { op: "task.add", input: { tasks: [{ title: "Pay the invoice" }] }, as: "c" },
+  trashOf(["a", "b"], "first"),
+  trashOf(["c"], "second"),
+  { op: "task.trash", input: {}, user: true },
+  bringBack("first"),
+  { op: "task.trash", input: {}, user: true },
+  // Again: nothing of that change is in the Trash any more.
+  bringBack("first"),
+  // A task that went to the Trash again by a later change stays with that one.
+  trashOf(["a"], "third"),
+  bringBack("first"),
+  bringBack("third"),
+  // One task of two brought back by its name: the change still brings back the other.
+  trashOf(["a", "b"], "fourth"),
+  { op: "task.delete", input: { tasks: ["{a}"], restore: true }, base: true, user: true },
+  bringBack("fourth"),
+  // What is no move to the Trash, what the space does not hold, and the forms that are refused.
+  { op: "task.update", input: { task: "{a}", set: { priority: 1 } }, base: true, user: true },
+  {
+    op: "task.delete",
+    input: { restore: true, change: "op_0000000000000000000000000a" },
+    base: true,
+    user: true,
+  },
+  {
+    op: "task.delete",
+    input: { restore: true, change: "{second}", tasks: ["{c}"] },
+    base: true,
+    user: true,
+  },
+  { op: "task.delete", input: { change: "{second}" }, base: true, user: true },
+  bringBack("second"),
+  { op: "task.search", input: { q: "passport OR van OR invoice" } },
+];
+
+const undo: Step = { op: "history.undo", input: {}, user: true };
+const redo: Step = { op: "history.redo", input: {}, user: true };
+const historyOf = (task: string): Step => ({
+  op: "task.get",
+  input: { task: `{${task}}`, sections: ["history"] },
+  user: true,
+});
+
+/** A task's history after an Undo and a Redo of each kind of step: what each commit did, by name. */
+const UNDONE: Sequence<Step> = [
+  { op: "task.add", input: { tasks: [{ title: "Renew the passport" }] }, as: "t", user: true },
+  {
+    op: "task.update",
+    input: { task: "{t}", set: { title: "Renew both" } },
+    base: true,
+    user: true,
+  },
+  undo,
+  historyOf("t"),
+  redo,
+  { op: "task.finish", input: { task: "{t}", outcome: "Renewed" }, base: true, user: true },
+  undo,
+  historyOf("t"),
+  redo,
+  historyOf("t"),
+  { op: "task.reopen", input: { task: "{t}" }, base: true, user: true },
+  undo,
+  historyOf("t"),
+  // Open again, then dropped with an outcome, reopened, and the reopen undone: an archive and a
+  // wrap-up of its own.
+  { op: "task.reopen", input: { task: "{t}" }, base: true, user: true },
+  {
+    op: "task.finish",
+    input: { task: "{t}", status: "dropped", outcome: "Not needed" },
+    base: true,
+    user: true,
+  },
+  { op: "task.reopen", input: { task: "{t}" }, base: true, user: true },
+  undo,
+  historyOf("t"),
+  { op: "task.get", input: { task: "{t}", sections: ["outcome"] }, user: true },
+  redo,
+  historyOf("t"),
+  { op: "task.delete", input: { tasks: ["{t}"] }, base: true, user: true },
+  undo,
+  { op: "task.delete", input: { tasks: ["{t}"] }, base: true, user: true },
+  { op: "task.delete", input: { tasks: ["{t}"], restore: true }, base: true, user: true },
+  undo,
+  redo,
+  historyOf("t"),
+  {
+    op: "entry.add",
+    input: { task: "{t}", kind: "note", text: "Bring two photos" },
+    user: true,
+    entry: "n",
+  },
+  { op: "note.remove", input: { task: "{t}", remove: "{n}" }, base: true, user: true },
+  undo,
+  { op: "task.update", input: { task: "{t}", set: { area: "Home" } }, base: true, user: true },
+  undo,
+  redo,
+  historyOf("t"),
+];
+
+/**
+ * A background run on a task is work on it: an Undo that would take the task out of sight keeps
+ * its step, and says the run worked on it.
+ */
+const RUN_SINCE: Sequence<Step> = [
+  { op: "task.add", input: { tasks: [{ title: "Renew the passport" }] }, as: "t" },
+  { op: "task.delete", input: { tasks: ["{t}"] }, base: true, user: true },
+  { op: "task.delete", input: { tasks: ["{t}"], restore: true }, base: true, user: true },
+  { op: "world.run", input: { task: "{t}" } },
+  undo,
+  historyOf("t"),
+  { op: "task.trash", input: {}, user: true },
+  { op: "task.finish", input: { task: "{t}", outcome: "Renewed" }, base: true, user: true },
+  { op: "task.reopen", input: { task: "{t}" }, base: true, user: true },
+  { op: "world.run", input: { task: "{t}" } },
+  undo,
+  historyOf("t"),
+];
+
+describe("[S2.replay.changes] a restore by its change on a tree space brings back a task with the tasks below it", () => {
+  test(
+    "a parent and its subtask come back together and both are named, whichever of the two was made first",
+    async () => {
+      const machine = w.service.ops.machine.id as `m_${string}`;
+      // Today's storage has no subtasks to compare with, and no entry makes one yet: the tree's
+      // own commands do, before the service opens the space.
+      const spaces = await newSpaces(w, "subtrees", (folder, checked) => {
+        const fx = openTree(checked, folder, false, undefined, { file: "space.db", machine });
+        try {
+          const sent = [
+            fx.send("tasks.add", {
+              tasks: [
+                { title: "Older child" },
+                { title: "Newer parent" },
+                { title: "Older parent" },
+              ],
+            }),
+            fx.send("task.move", { task: "M-1", under: "M-2" }),
+            fx.send("tasks.add", { tasks: [{ title: "Newer child", under: "M-3" }] }),
+          ];
+          expect(sent.map((result) => result.status)).toEqual(sent.map(() => "applied"));
+        } finally {
+          fx.close();
+        }
+      });
+      try {
+        const tree = backend(w.service.ops, () => spaces.tree);
+        const s = await tree.open();
+        try {
+          expect((await tree.step(s, { op: "space.status", input: {}, user: true })).status).toBe(
+            "ok",
+          );
+          // A task out of the Trash is found by its reference; one in it is not.
+          const found = async (task: string): Promise<number> => {
+            const got = await tree.step(s, { op: "task.search", input: { q: `id:${task}` } });
+            return (got.said as { total: number }).total;
+          };
+          for (const [parent, child] of [
+            ["M-2", "M-1"],
+            ["M-3", "M-4"],
+          ] as const) {
+            const trashed = await tree.step(s, {
+              op: "task.delete",
+              input: { tasks: [parent] },
+              base: true,
+              user: true,
+              change: "moved",
+            });
+            expect(trashed.status, parent).toBe("ok");
+            expect(await found(child), child).toBe(0);
+            const back = await tree.step(s, {
+              op: "task.delete",
+              input: { restore: true, change: "{moved}" },
+              base: true,
+              user: true,
+            });
+            expect(back, parent).toMatchObject({ status: "ok", said: { result: "restored" } });
+            const said = back.said as { restored: unknown[]; moved: unknown[]; already?: unknown };
+            expect(said.restored).toHaveLength(2);
+            expect(said.moved).toHaveLength(2);
+            expect(said.already).toBeUndefined();
+            for (const task of [parent, child]) expect(await found(task), task).toBe(1);
+          }
+        } finally {
+          tree.close(s);
+        }
+      } finally {
+        await spaces.close();
+      }
+    },
+    LONG,
+  );
+});
+
+describe("[S2.replay.changes] an Undo after a background run", () => {
+  test(
+    "a restore and a reopen a run worked on since are kept, and name the run",
+    async () => {
+      await replayIn("run-since", RUN_SINCE);
+    },
+    LONG,
+  );
+});
+
+describe("[S2.replay.changes] a task's history after Undo and Redo", () => {
+  test(
+    "what each commit did, by its name: an edit, a finish, a reopen, a dropped task, the Trash, a restore, a note taken back and a filing, each undone and some done again",
+    async () => {
+      await replayIn("undone", UNDONE);
+    },
+    LONG,
+  );
+});
+
+describe("[S2.replay.changes] today's service requests through both backends: changes", () => {
+  test(
+    "a restore by its change: what one move took, again, a task a later move took, one already back by its name, and the refused forms",
+    async () => {
+      await replayIn("restored", RESTORED);
+    },
+    LONG,
+  );
+
+  test(
+    "tasks by who made them, by when they last changed, and in the order of their size",
+    async () => {
+      await replayIn("changes", CHANGES);
+    },
+    LONG,
+  );
+});
+
+describe("[S2.replay.knowledge] today's service requests through both backends: what a space knows", () => {
+  test(
+    "a task's notes and questions by has:, the library searched by words, and a finish that names the pages it updated or none",
+    async () => {
+      await replayIn("knowledge", KNOWLEDGE);
+    },
+    LONG,
+  );
+});
+
+/** What a reader asks of a task's learnings: its digest, its outcome, and the searches. */
+const LEARNED: Sequence<Step> = [
+  { op: "task.get", input: { task: "M-1" } },
+  { op: "task.get", input: { task: "M-1", sections: ["outcome"] } },
+  { op: "task.search", input: { q: "has:learnings", scope: "all" } },
+  { op: "task.search", input: { q: "photos", scope: "learnings" } },
+  { op: "task.search", input: { q: "photos", scope: "library" } },
+  { op: "task.search", input: { q: "photos", scope: "all" } },
+];
+
+describe("[S2.replay.knowledge] the learnings a space holds read the same on both backends", () => {
+  test(
+    "a task's learnings in its digest, its outcome and the searches: today's from a finish, a tree's as it brought them along; a finish that gives learnings on a tree space is told to give library",
+    async () => {
+      const lessons = ["Bring two photos", "Book the slot a month ahead"];
+      const machine = w.service.ops.machine.id as `m_${string}`;
+      // No entry writes a learning on a tree space: it holds those it was made with.
+      const spaces = await newSpaces(w, "learned", (folder, checked) => {
+        const fx = openTree(checked, folder, false, undefined, { file: "space.db", machine });
+        try {
+          const sent = [
+            fx.send("tasks.add", { tasks: [{ title: "Renew the passport", inbox: true }] }),
+            fx.send("task.finish", { task: "M-1", outcome: "Renewed" }),
+            ...lessons.map((body) => fx.send("note.add", { on: "M-1", body, kind: "learning" })),
+          ];
+          expect(sent.map((result) => result.status)).toEqual(sent.map(() => "applied"));
+        } finally {
+          fx.close();
+        }
+      });
+      try {
+        const today = backend(w.service.ops, () => spaces.today);
+        const made = await today.open();
+        try {
+          for (const step of [
+            { op: "task.add", input: { tasks: [{ title: "Renew the passport" }] } },
+            {
+              op: "task.finish",
+              input: { task: "M-1", outcome: "Renewed", learnings: lessons },
+              base: true as const,
+            },
+          ]) {
+            expect((await today.step(made, step)).status).toBe("ok");
+          }
+        } finally {
+          today.close(made);
+        }
+        await both(
+          {
+            today: backend(w.service.ops, () => spaces.today),
+            tree: backend(w.service.ops, () => spaces.tree),
+          },
+          LEARNED,
+        );
+        const tree = backend(w.service.ops, () => spaces.tree);
+        const s = await tree.open();
+        try {
+          const refused = await tree.step(s, {
+            op: "task.finish",
+            input: { task: "M-1", outcome: "Renewed", learnings: ["One more"] },
+            base: true,
+          });
+          expect(refused).toMatchObject({ status: "error", code: "invalid_input" });
+          const said = refused.said as { message: string; hint: string };
+          expect(said.message).toBe(
+            "This space keeps its lessons in pages, and a finish takes no learnings.",
+          );
+          expect(said.hint).toContain("write_page");
+          expect(said.hint).toContain('library: "nothing reusable"');
+        } finally {
+          tree.close(s);
+        }
+      } finally {
+        await spaces.close();
+      }
     },
     LONG,
   );

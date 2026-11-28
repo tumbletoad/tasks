@@ -195,11 +195,6 @@ export const TaskDetail = TaskRow.extend({
     .describe("New storage: its subtasks, the open ones first, then the finished")
     .optional(),
   subtasks_more: z.int().min(1).max(1_000_000).describe("Its subtasks not listed").optional(),
-  file: z
-    .string()
-    .max(4096)
-    .describe("Its readable file on this machine, with its notes and what it holds beside it")
-    .optional(),
   wrap_state: WrapState.optional(),
   outcome: z.string().describe("Outcome of the last completion").optional(),
   learnings: z

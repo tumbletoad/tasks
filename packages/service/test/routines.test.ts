@@ -520,7 +520,12 @@ describe("[S2.tree.routines.agent-rights] an agent's routine: who marks its time
   const version = async (run: string) =>
     Number((await reader.get("SELECT version FROM runs WHERE id = $id", { id: run }))?.["version"]);
   /** A run of the routine for its open time that ended without its done, in conversation `native`. */
-  const failedRun = async (id: string, owner: string, native: string): Promise<string> => {
+  const failedRun = async (
+    id: string,
+    owner: string,
+    native: string,
+    reason = "agent_error",
+  ): Promise<string> => {
     await send(
       "routine.claim",
       {
@@ -546,7 +551,7 @@ describe("[S2.tree.routines.agent-rights] an agent's routine: who marks its time
     for (const [from, next, more] of [
       ["queued", "starting", {}],
       ["starting", "running", { evidence: { native_id: native } }],
-      ["running", "failed", { reason: "agent_error" }],
+      ["running", "failed", { reason }],
     ] as const) {
       await send(
         "run.transition",
@@ -668,8 +673,50 @@ describe("[S2.tree.routines.agent-rights] an agent's routine: who marks its time
     }
   });
 
+  test("a question its run asked waits until the person's note answers it, and a Skip settles it so the next time runs", async () => {
+    now[0] = Date.parse("2027-02-05T10:00:00+01:00");
+    const made = await said("make", {
+      title: "Fixture tidy the downloads",
+      rule: "FREQ=DAILY;BYHOUR=7;BYMINUTE=0",
+      tz: ZONE,
+      agent: "claude",
+      words: "Fixture tidy the downloads folder.",
+    });
+    const { id } = made as unknown as { id: string };
+    const owner = String(
+      (await reader.get("SELECT enabled_by FROM routines WHERE id = $id", { id }))?.["enabled_by"],
+    );
+    const row = async () =>
+      ((await readSnapshot(reader)) as unknown as { routines?: Json[] }).routines?.find(
+        (r) => r["id"] === id,
+      );
+    const runs = async () =>
+      Number(
+        (await reader.get("SELECT count(*) AS n FROM runs WHERE task_id = $id", { id }))?.["n"],
+      );
+    // Saturday's run asks the person: the row says so until their note answers it.
+    now[0] = at("2027-02-06") + 60_000;
+    await failedRun(id, owner, "fixture-saturday", "needs_input");
+    expect(await row()).toMatchObject({ asks: true, run_reason: "needs_input" });
+    await call("entry.add", { task: made.ref, kind: "note", text: "Fixture: keep the PDFs." });
+    expect((await row())?.["asks"]).toBeUndefined();
+    await call("task.get", { task: made.ref });
+    await said("skip", { routine: made.ref });
+    // Sunday's run asks again, and the person skips Sunday without a word: Monday still runs.
+    now[0] = at("2027-02-07") + 60_000;
+    await failedRun(id, owner, "fixture-sunday", "needs_input");
+    expect(await row()).toMatchObject({ asks: true });
+    await call("task.get", { task: made.ref });
+    await said("skip", { routine: made.ref });
+    expect(await row()).not.toHaveProperty("asks");
+    now[0] = at("2027-02-08") + 60_000;
+    const before = await runs();
+    await failedRun(id, owner, "fixture-monday");
+    expect(await runs()).toBe(before + 1);
+  });
+
   test("a task the person turns into a routine keeps the agent and the words they chose", async () => {
-    now[0] = Date.parse("2027-02-04T10:00:00+01:00");
+    now[0] = Date.parse("2027-02-09T10:00:00+01:00");
     const added = (await call("task.add", { tasks: [{ title: "Fixture weekly review" }] })) as {
       tasks: { ref: string }[];
     };

@@ -219,22 +219,6 @@ describe("[A4.5.brief.renderer] the brief renderer: templates, fences, budgets, 
     expect(missing.split("\n")[4]).toBe(
       "Folder: C:\\Users\\mira\\code\\portal (not found on this machine)",
     );
-    // The task's readable file, where the space keeps one: named after the folder, with words too.
-    const named = okText(
-      base({
-        kind: "pointer",
-        budget: 20_000,
-        folder: { kind: "folder", path: "~/work/lumen/portal", found: true },
-        file: "C:\\k\\spaces\\mira\\view\\lumen\\M-14-fix-appointment-time-zones.md",
-        composer: "Start with the tests",
-      }),
-    );
-    expect(named.split("\n").slice(4)).toEqual([
-      "Folder: ~/work/lumen/portal",
-      "File: C:\\k\\spaces\\mira\\view\\lumen\\M-14-fix-appointment-time-zones.md",
-      `If you have no ttasks tools, ask me to paste the context pack (Shift+Copy in ${PRODUCT_NAME}).`,
-      "Start with the tests",
-    ]);
   });
 
   test("no hostile title, folder or label leaves its place: the template's lines stay exactly as they are", () => {

@@ -1,26 +1,32 @@
-// One trial world: a temporary TTasks home with its own service, a seeded space of a few hundred
-// tasks, and the trial's part of it, made through the operations as the person and one agent:
-// project Trial in area Lumen with its tasks, pages on the space, the area and the project, a
-// finished sibling whose log holds a decision no page has, two nodes without a brief (Trial and
-// Lumen portal) and one with a poor one (Clinic sync). Every text is fixture text.
+// One trial world: a temporary TTasks home with its own service, a tree space (one tree of nodes,
+// with its readable files in `view/`) of a few hundred tasks, and the trial's part of it, made
+// through the operations as the person and one agent: project Trial in area Lumen with its tasks,
+// pages on the space, the area and the project, a finished sibling whose log holds a decision no
+// page has, two nodes without a brief (Trial and Lumen portal) and one with a poor one (Clinic
+// sync). Every text is fixture text.
 //
 // The world writes only under its own folder. The agents' instances come from the trial; their
 // app homes are never touched: the service looks for agent apps in an empty folder of the world.
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import type { RpcSession } from "../../packages/bridge/src/protocol/index.ts";
 import { MCP_SERVER_KEY } from "../../packages/brand/src/index.ts";
 import { BIN } from "../../packages/cli/test/cli-harness.ts";
 import { STDOUT_FILE } from "../../packages/runs/src/run-files.ts";
 import { startService, type RunningService } from "../../packages/service/src/hub/index.ts";
-import { registerSpaces, serviceEnv, stateOf } from "../../packages/service/test/harness.ts";
+import {
+  registerSpaces,
+  serviceEnv,
+  stateOf,
+  waitFor,
+} from "../../packages/service/test/harness.ts";
 import { classSession } from "../../packages/service/test/ops-helpers.ts";
 import type { Connection } from "../../packages/storage/src/driver.ts";
 import { newId } from "../../packages/storage/src/ids.ts";
 import { openSpaceConnection } from "../../packages/storage/src/open.ts";
-import { PAGE_SHOWN } from "../../packages/storage/src/write/pages.ts";
+import { createSpace } from "../../packages/storage/src/space.ts";
 import { checkedDriver } from "../../packages/storage/test/space-helpers.ts";
-import { seedMira } from "../../packages/testkit/src/mira.ts";
+import { MIRA, TITLES } from "../../packages/testkit/src/mira.ts";
 
 export type Json = Record<string, unknown>;
 
@@ -73,6 +79,8 @@ export const SIBLING = {
 export interface World {
   readonly root: string;
   readonly home: string;
+  /** The space's readable files, which the service keeps. */
+  readonly view: string;
   readonly service: RunningService;
   /** The space's database, read only: the checks read what the agents left. */
   readonly db: Connection;
@@ -99,16 +107,39 @@ async function op(session: RpcSession, name: string, input: Json): Promise<Json>
   return (await session.call("op/call", { op: name, input }, { timeoutMs: 60_000 })) as Json;
 }
 
+/** Where the seeded tasks go: most in the sample's projects, some in no project. */
+const SEED_PLACES = [
+  { area: "Lumen", project: "Lumen portal" },
+  { area: "Lumen", project: "Clinic sync" },
+  { area: "Home", project: "Garden" },
+  { area: "Lumen", project: "Clinic sync" },
+  {},
+] as const;
+
+/** `count` open tasks with the sample's titles, made as the person 25 at a time. */
+async function seed(person: RpcSession, count: number): Promise<void> {
+  const drafts = Array.from({ length: count }, (_, i) => {
+    const base = TITLES[i % TITLES.length] ?? "Task";
+    const title =
+      i < TITLES.length ? base : `${base} (${String(Math.floor(i / TITLES.length) + 1)})`;
+    return { title, ...SEED_PLACES[i % SEED_PLACES.length] };
+  });
+  for (let at = 0; at < drafts.length; at += 25) {
+    await op(person, "task.add", { tasks: drafts.slice(at, at + 25), request_id: rid() });
+  }
+}
+
 /**
- * Makes a world under `root`: seeds the space with `seedTasks` tasks, registers the agents'
- * `instances` (machine.toml `[[instance]]` tables), starts the service, and makes the trial's part
- * with one task per title in `titles`, keyed by its number.
+ * Makes a world under `root`: a tree space, the agents' `instances` (machine.toml `[[instance]]`
+ * tables, given the readable files' folder), the service, `seedTasks` tasks, and the trial's part
+ * with one task per title in `titles`, keyed by its number. It returns once the trial's tasks have
+ * their files.
  */
 export async function makeWorld(
   root: string,
   options: {
     readonly seedTasks: number;
-    readonly instances: string;
+    readonly instances: (view: string) => string;
     readonly titles: ReadonlyMap<string, string>;
   },
 ): Promise<World> {
@@ -126,14 +157,16 @@ export async function makeWorld(
   );
   mkdirSync(join(root, "spaces"));
   mkdirSync(join(root, "agent-apps"));
-  const os =
-    process.platform === "win32" ? "windows" : process.platform === "darwin" ? "macos" : "linux";
-  const seeded = await seedMira(join(root, "spaces"), {
-    tasks: options.seedTasks,
+  const folder = join(root, "spaces", MIRA.slug);
+  createSpace(await checkedDriver(), folder, {
+    name: MIRA.name,
+    refPrefix: MIRA.refPrefix,
     machineId: machine,
-    os,
+    ownerLabel: MIRA.owner,
+    tree: true,
   });
-  registerSpaces(home, [seeded.folder], options.instances);
+  const view = join(folder, "view");
+  registerSpaces(home, [folder], options.instances(view));
   // An agent's environment never holds a TTASKS_* variable, so the bridge it starts would look for
   // the default home: Node reads the world's from this file first. An installed build's launcher
   // finds its home by itself.
@@ -150,10 +183,11 @@ export async function makeWorld(
     agentApps: { env: {}, home: join(root, "agent-apps") },
   });
   await service.spacesSettled;
-  const db = openSpaceConnection(await checkedDriver(), join(seeded.folder, "space.db"), "reader");
+  const db = openSpaceConnection(await checkedDriver(), join(folder, "space.db"), "reader");
   const person = await classSession(home, service.endpoint.path, "cli-interactive");
   const agent = await classSession(home, service.endpoint.path, "cli-script");
   try {
+    await seed(person, options.seedTasks);
     const asOf = async () => String((await op(person, "space.status", {}))["as_of"]);
     const refPrefix = String(
       db.prepare("SELECT ref_prefix FROM space WHERE one = 1").get()?.["ref_prefix"],
@@ -171,19 +205,20 @@ export async function makeWorld(
     (added["tasks"] as Json[]).forEach((task, i) => {
       tasks.set(numbers[i] ?? "", { id: String(task["id"]), ref: String(task["ref"]) });
     });
-    const group = (table: "areas" | "projects", title: string): string =>
+    // An area is a project at the top of the tree.
+    const group = (title: string): string =>
       String(
         db
-          .prepare(`SELECT id FROM ${table} WHERE title = $title AND deleted_at IS NULL`)
+          .prepare("SELECT id FROM nodes WHERE kind = 'project' AND title = $title")
           .get({ title })?.["id"],
       );
-    const area = group("areas", AREA);
-    const projectId = group("projects", PROJECT);
+    const area = group(AREA);
+    const projectId = group(PROJECT);
     // The briefs: the space's and the area's good, Clinic sync's poor, Trial's and Lumen portal's none.
     for (const [target, brief] of [
       ["space", "Work for the Lumen clinic group, and the house"],
       [area, "The clinic group's portal, its sync and the weekly export"],
-      [group("projects", "Clinic sync"), "misc"],
+      [group("Clinic sync"), "misc"],
     ] as const) {
       await op(person, "page.write", {
         action: "set",
@@ -222,9 +257,20 @@ export async function makeWorld(
       request_id: rid(),
     });
     const setupSeq = Number(db.prepare("SELECT max(seq) AS n FROM commits").get()?.["n"] ?? 0);
+    // The service writes the files a little after the commit: each run finds its task's.
+    // A task's file is `<reference>-<its words>.md`, in the folder of what holds it.
+    const written = (ref: string): boolean =>
+      existsSync(view) &&
+      readdirSync(view, { recursive: true }).some((name) =>
+        basename(String(name)).startsWith(`${ref}-`),
+      );
+    for (const { ref } of tasks.values()) {
+      await waitFor(() => (written(ref) ? true : undefined), 60_000, ref);
+    }
     return {
       root,
       home,
+      view,
       service,
       db,
       refPrefix,
@@ -261,7 +307,6 @@ export interface PageNow {
   readonly title: string;
   readonly brief: string;
   readonly body: string;
-  readonly ownerKind: string;
   readonly createdSeq: number;
 }
 
@@ -269,8 +314,9 @@ export interface PageNow {
 export function livePages(world: World): PageNow[] {
   return world.db
     .prepare(
-      `SELECT p.ref, p.title, p.brief, p.body, p.owner_kind, p.created_seq FROM pages p ` +
-        `WHERE p.deleted_at IS NULL AND ${PAGE_SHOWN} ORDER BY p.ref`,
+      "SELECT p.ref, p.title, p.brief, p.body, p.created_seq FROM pages p " +
+        "JOIN nodes o ON o.id = p.owner_id WHERE p.deleted_at IS NULL AND o.deleted_at IS NULL " +
+        "ORDER BY p.ref",
     )
     .all()
     .map((row) => ({
@@ -278,7 +324,6 @@ export function livePages(world: World): PageNow[] {
       title: String(row["title"]),
       brief: String(row["brief"]),
       body: String(row["body"]),
-      ownerKind: String(row["owner_kind"]),
       createdSeq: Number(row["created_seq"]),
     }));
 }
@@ -294,7 +339,8 @@ export function taskText(world: World, id: string): string {
   const task = world.db.prepare("SELECT outcome FROM tasks WHERE id = $id").get({ id });
   const log = world.db
     .prepare(
-      "SELECT body FROM log_entries WHERE task_id = $id AND deleted_at IS NULL ORDER BY ordinal",
+      "SELECT body FROM notes WHERE owner_id = $id AND kind <> 'note' AND deleted_at IS NULL " +
+        "ORDER BY ordinal",
     )
     .all({ id })
     .map((row) => String(row["body"]));
@@ -329,7 +375,7 @@ export function historyBytes(world: World): number {
 
 /** The brief a project has now. */
 export const projectBrief = (world: World, id: string): string =>
-  textOf(world.db.prepare("SELECT brief FROM projects WHERE id = $id").get({ id })?.["brief"]);
+  textOf(world.db.prepare("SELECT brief FROM nodes WHERE id = $id").get({ id })?.["brief"]);
 
 /** A run's token counts, as its agent reported them. */
 export function usageOf(world: World, run: string): Json {
@@ -360,18 +406,64 @@ export function callLine(tool: string, args: unknown): CallLine {
 
 const CLAUDE_TOOL = `mcp__${MCP_SERVER_KEY}__`;
 
+/** A call of the agent's own tools (a file read, a search, a command): its tool and the files. */
+export interface OwnCall {
+  readonly tool: string;
+  /** The readable files it named, relative to their folder with `/`; "." for the folder. */
+  readonly files: readonly string[];
+}
+
+/** Every text in `value`, at any depth. */
+const textsOf = (value: unknown): string[] =>
+  typeof value === "string"
+    ? [value]
+    : Array.isArray(value)
+      ? value.flatMap(textsOf)
+      : isJson(value)
+        ? Object.values(value).flatMap(textsOf)
+        : [];
+
+/** The readable files a call's `input` names: each path under `view`, in any case and slash. */
+function filesIn(view: string, input: unknown): string[] {
+  const root = view.replaceAll("\\", "/").toLowerCase().replace(/\/+$/u, "");
+  const files = new Set<string>();
+  for (const text of textsOf(input)) {
+    const plain = text.replaceAll("\\", "/");
+    const lower = plain.toLowerCase();
+    for (let at = lower.indexOf(root); at !== -1; at = lower.indexOf(root, at + 1)) {
+      const rest = /^[^\s"'`*?]*/u.exec(plain.slice(at + root.length))?.[0] ?? "";
+      files.add(rest.replace(/^\/+|\/+$/gu, "") || ".");
+    }
+  }
+  return [...files];
+}
+
+/** Codex's items that are a call of a tool, beside TTasks's own. */
+const CODEX_OWN = new Set([
+  "commandExecution",
+  "fileChange",
+  "mcpToolCall",
+  "dynamicToolCall",
+  "webSearch",
+]);
+
 /**
- * The TTasks tool calls a run made, from its agent's own output as the run kept it: Claude Code's
- * `tool_use` blocks and Codex's `mcpToolCall` items as they start.
+ * The tool calls a run made, from its agent's own output as the run kept it: Claude Code's
+ * `tool_use` blocks and Codex's items as they start. `tasks` are TTasks's, `own` the agent's
+ * other tools, with the readable files each named.
  */
-export function callsOf(world: World, run: string): CallLine[] {
+export function callsOf(
+  world: World,
+  run: string,
+): { readonly tasks: CallLine[]; readonly own: OwnCall[] } {
+  const tasks: CallLine[] = [];
+  const own: OwnCall[] = [];
   let text: string;
   try {
     text = readFileSync(join(stateOf(world.home), "runs", run, STDOUT_FILE), "utf8");
   } catch {
-    return [];
+    return { tasks, own };
   }
-  const calls: CallLine[] = [];
   for (const line of text.split("\n")) {
     let message: unknown;
     try {
@@ -386,19 +478,20 @@ export function callsOf(world: World, run: string): CallLine[] {
         if (!isJson(block) || block["type"] !== "tool_use") continue;
         const name = typeof block["name"] === "string" ? block["name"] : "";
         if (name.startsWith(CLAUDE_TOOL)) {
-          calls.push(callLine(name.slice(CLAUDE_TOOL.length), block["input"]));
+          tasks.push(callLine(name.slice(CLAUDE_TOOL.length), block["input"]));
+        } else {
+          own.push({ tool: name, files: filesIn(world.view, block["input"]) });
         }
       }
     }
     const item = isJson(message["params"]) ? message["params"]["item"] : undefined;
-    if (
-      message["method"] === "item/started" &&
-      isJson(item) &&
-      item["type"] === "mcpToolCall" &&
-      item["server"] === MCP_SERVER_KEY
-    ) {
-      calls.push(callLine(String(item["tool"]), item["arguments"]));
+    if (message["method"] !== "item/started" || !isJson(item)) continue;
+    if (item["type"] === "mcpToolCall" && item["server"] === MCP_SERVER_KEY) {
+      tasks.push(callLine(String(item["tool"]), item["arguments"]));
+    } else if (CODEX_OWN.has(String(item["type"]))) {
+      // A command's folder counts: `cd` into the files and a bare name reads one.
+      own.push({ tool: String(item["type"]), files: filesIn(world.view, item) });
     }
   }
-  return calls;
+  return { tasks, own };
 }

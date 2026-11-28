@@ -64,7 +64,8 @@ export const SearchTaskRow = TaskRow.extend({
 /** A learning, in scope `learnings`: one row each, with the task it was learned on. */
 export const SearchLearningRow = z.strictObject({
   kind: z.literal("learning").describe("A learning"),
-  id: z.string().regex(idPattern("lr")).describe("Learning ID"),
+  // A tree space keeps a learning as a note.
+  id: z.string().regex(idPattern("(?:lr|n)")).describe("Learning ID"),
   task: TaskRef.describe("The task it was learned on"),
   title: z.string().describe("That task's title"),
   date: IsoDate.describe("When it was learned"),

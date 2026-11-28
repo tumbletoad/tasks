@@ -6,7 +6,12 @@
 //
 // Rows are the service's compact rows: a field that is null in the space is absent.
 import { EFFORT_LEVELS, effortLevels, type EffortLevel } from "@ttasks/contracts/preferences";
-import type { Instance, LastUsed } from "@ttasks/contracts/runs";
+import {
+  FINAL_RUN_STATES,
+  ROUTINE_RETRIED,
+  type Instance,
+  type LastUsed,
+} from "@ttasks/contracts/runs";
 
 export interface TaskRow {
   readonly id: string;
@@ -612,6 +617,27 @@ export interface RoutineRow {
   readonly run_state?: string;
   readonly run_reason?: string;
   readonly run_ended?: number;
+  /** An agent's routine's words: what its agent does each time. */
+  readonly words?: string;
+  /** A question waits for the person on it, by the writer's rule: a reply or a dismissal ends it. */
+  readonly asks?: true;
+}
+
+/**
+ * What an agent's routine's open time waits on: a question for the person, by the writer's rule,
+ * else its latest run for it: the run works, it could not start and is tried again, or it ended
+ * without its done (also one whose question was answered). Undefined for a routine you do, and for
+ * one whose time has no question and no run yet.
+ */
+export type RoutineWait = "working" | "retry" | "asks" | "unfinished";
+
+export function routineWait(row: RoutineRow): RoutineWait | undefined {
+  if (row.by === "you") return undefined;
+  if (row.asks === true) return "asks";
+  if (row.run_state === undefined) return undefined;
+  if (!(FINAL_RUN_STATES as readonly string[]).includes(row.run_state)) return "working";
+  if ((ROUTINE_RETRIED as readonly (string | undefined)[]).includes(row.run_reason)) return "retry";
+  return "unfinished";
 }
 
 export function routineRow(value: unknown): RoutineRow | undefined {
@@ -639,7 +665,9 @@ export function routineRow(value: unknown): RoutineRow | undefined {
     !optional(v["last_at"], isNumber) ||
     !optional(v["run_state"], isString) ||
     !optional(v["run_reason"], isString) ||
-    !optional(v["run_ended"], isNumber)
+    !optional(v["run_ended"], isNumber) ||
+    !optional(v["words"], isString) ||
+    !optional(v["asks"], (x) => x === true)
   ) {
     return undefined;
   }

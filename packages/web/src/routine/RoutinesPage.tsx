@@ -28,6 +28,7 @@ export function RoutinesPage() {
         routines={state.routines.values()}
         clock={clock}
         actions={actions}
+        instances={state.instances}
         open={open}
         onOpen={(routine) => {
           setOpen((now) => (now === routine.id ? undefined : routine.id));
@@ -36,7 +37,11 @@ export function RoutinesPage() {
       />
       {/* Only a space that keeps routines makes one, as the side menu lists them only there. */}
       {state.space?.tree === true ? (
-        <NewRoutine clock={clock} onMake={(title, rule) => make({ title }, rule, clock.timeZone)} />
+        <NewRoutine
+          clock={clock}
+          instances={state.instances}
+          onMake={(title, rule, agent) => make({ title }, rule, clock.timeZone, undefined, agent)}
+        />
       ) : null}
     </>
   );
@@ -118,6 +123,7 @@ export function FinishedRoutines() {
             routine={routine}
             clock={clock}
             actions={actions}
+            instances={state.instances}
             onOpen={(r) => {
               setOpen((now) => (now === r.id ? undefined : r.id));
             }}

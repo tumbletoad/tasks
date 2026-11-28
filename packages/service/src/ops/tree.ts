@@ -7,6 +7,7 @@ import { AppError, type AnyEntry } from "@ttasks/contracts";
 import type { Operation, Query, SpaceWriterHandle, WorkerConnection } from "@ttasks/storage";
 import { planGap } from "@ttasks/storage";
 import { parseQuery, termsOf } from "../search/query.ts";
+import { invalid } from "./errors.ts";
 
 /** Whether a space is a tree: its writer or its reader says so. */
 export const isTree = (space: {
@@ -73,6 +74,9 @@ const FILTERS: ReadonlySet<string> = new Set([
   "folder",
   "on",
   "source",
+  "by",
+  "updated",
+  "sort",
 ]);
 const IS: ReadonlySet<string> = new Set([
   "inbox",
@@ -84,11 +88,10 @@ const IS: ReadonlySet<string> = new Set([
   "bound",
 ]);
 
-const HAS: ReadonlySet<string> = new Set(["folder", "sources"]);
+const HAS: ReadonlySet<string> = new Set(["folder", "sources", "notes", "questions", "learnings"]);
 
 /** A search's part the tree does not answer yet, by its name. */
 function searchGap(input: Record<string, unknown>): string | undefined {
-  if (input["scope"] === "library") return "scope library";
   if (typeof input["q"] !== "string") return undefined;
   for (const term of termsOf(parseQuery(input["q"]))) {
     if (term.type !== "filter") continue;
@@ -111,6 +114,16 @@ function searchGap(input: Record<string, unknown>): string | undefined {
 export function checkOnTree(entry: AnyEntry, input: Record<string, unknown>): void {
   const later = ON_TREE[entry.name];
   if (later === undefined) throw notOnTreeYet(entry.name);
+  // A tree space keeps its lessons in pages. A session on a skill older than the library still
+  // sends them with its finish, and is told what to send.
+  const lessons = entry.name === "task.finish" ? input["learnings"] : undefined;
+  if (Array.isArray(lessons) && lessons.length > 0) {
+    throw invalid(
+      "learnings",
+      "This space keeps its lessons in pages, and a finish takes no learnings",
+      'Write each lesson into a page with write_page, then finish with library: the pages you updated, such as library: ["M-12"], or library: "nothing reusable".',
+    );
+  }
   const field =
     later.find((key) => input[key] !== undefined) ??
     (entry.name === "task.search" ? searchGap(input) : undefined) ??
