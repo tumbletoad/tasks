@@ -21,12 +21,13 @@ export function RoutinesPage() {
   const state = useLive();
   const clock = useClock(false);
   const actions = useRoutineActions();
-  const asked = useRouterState({ select: (s) => s.location.state });
-  const [open, setOpen] = useState<string | undefined>(asked.routine);
+  const asked = useRouterState({ select: (s) => s.location.state.routine });
+  const arrival = useRouterState({ select: (s) => s.location.state.__TSR_key });
+  const [open, setOpen] = useState<string | undefined>(asked);
   // Each arrival with a routine named opens its card, also when the page is on screen already.
   useEffect(() => {
-    if (asked.routine !== undefined) setOpen(asked.routine);
-  }, [asked]);
+    if (asked !== undefined) setOpen(asked);
+  }, [asked, arrival]);
   const make = useMakeRoutine();
   return (
     <>
