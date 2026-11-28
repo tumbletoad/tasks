@@ -21,7 +21,6 @@ export { PREFERENCE_ROWS, spacePreferencesOf };
 /** A preference as `describe` and `get` show it: its value and state with its declaration. */
 export interface PreferenceView extends PreferenceRead {
   readonly scope: PreferenceSpec["scope"];
-  readonly policy: boolean;
   readonly writers: PreferenceSpec["writers"];
   readonly default: PrefValue | null;
   readonly summary: string;
@@ -31,7 +30,6 @@ function viewOf(spec: PreferenceSpec, read: PreferenceRead): PreferenceView {
   return {
     ...read,
     scope: spec.scope,
-    policy: spec.policy,
     writers: spec.writers,
     default: spec.default,
     summary: spec.summary,

@@ -862,7 +862,7 @@ export function render(entry: string, result: Result, space: string, asked: Aske
             : `${prefShown(pref["value"])}${pref["is_default"] === true ? " (default)" : ""}`;
         const fixed = pref["fixed"] === true ? " · fixed in this build" : "";
         lines.push(
-          `${str(pref["key"])}: ${shown}${pref["policy"] === true ? " · policy" : ""}${fixed}`,
+          `${str(pref["key"])}: ${shown}${fixed}`,
           ...(result["action"] === "describe" ? [] : levelLines(pref["value"])),
         );
       }

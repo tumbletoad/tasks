@@ -5125,8 +5125,8 @@ function groupRefs(
 /**
  * The keys the `preferences` tool shows (A3 3.4.11), sorted: the registry's space keys whose value
  * is one of the tool's kinds, a word, a whole number, true or false, or a list of keys. An object
- * or a map (`grouping.names`, `autonomy.overrides`, `autonomy.areas`) has no form in the schema
- * grammar's outputs yet, and a machine key lives in machine.toml (A1 3.16).
+ * (`grouping.names`) has no form in the schema grammar's outputs yet, and a machine key lives in
+ * machine.toml (A1 3.16).
  */
 const TOOL_PREFERENCES: readonly PreferenceSpec[] = PREFERENCES.filter(
   (p) =>
@@ -5176,13 +5176,12 @@ const laterSet = (p: PreferenceSpec): string | undefined =>
   LATER_SETS.find((later) => later.key === p.key)?.step;
 
 /**
- * Whether the caller may set the key here (A1 3.16): a key this build lets be set,
- * never a policy key, else by its writers, and only for a caller who may set at all (later.ts).
+ * Whether the caller may set the key here (A1 3.16): a key this build lets be set, by its
+ * writers, and only for a caller who may set at all (later.ts).
  */
 const prefWritable = (p: PreferenceSpec, principal: Principal): boolean =>
   laterIn("prefs.manage", { action: "set" }, principal.audience) === undefined &&
   laterSet(p) === undefined &&
-  !p.policy &&
   mayWrite(p, principal.actorKind);
 
 /**
@@ -5388,7 +5387,6 @@ function prefRow(
     ...(action === "get" ? { value, is_default: samePrefValue(value, fallback) } : {}),
     default: fallback,
     writable: prefWritable(p, principal) && read?.state !== "newer",
-    ...(p.policy ? { policy: true } : {}),
     ...(laterSet(p) === undefined ? {} : { fixed: true }),
     ...(action === "get" && p.key === EFFORT_SCALE_KEY && held !== undefined ? { held } : {}),
   };

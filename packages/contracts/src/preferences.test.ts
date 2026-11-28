@@ -41,7 +41,6 @@ describe("[A1.3.16.prefs.registry] every preference is declared once, with a sha
       shape: { type: "boolean" },
       default: true,
       writers: ["human"],
-      policy: false,
       schemaVer: 1,
       summary: "A sample",
     };
@@ -49,7 +48,6 @@ describe("[A1.3.16.prefs.registry] every preference is declared once, with a sha
       [{ key: "Sample" }, "not a preference name"],
       [{ default: "yes" }, "the default does not fit"],
       [{ writers: ["agent"] }, "the human must be a writer"],
-      [{ policy: true, writers: ["human", "agent"] }, "a policy key has the human"],
       [{ scope: "machine", writers: ["human", "agent"] }, "a machine preference"],
       [{ schemaVer: 0 }, "the schema version"],
       [{ summary: "two\nlines" }, "the summary"],
@@ -63,17 +61,15 @@ describe("[A1.3.16.prefs.registry] every preference is declared once, with a sha
     expect(checkPreferences([base], ["ui.sample"])).toEqual(["ui.sample: a retired name"]);
   });
 
-  test("every preference is declared with its scope, policy and writers", () => {
-    const table = PREFERENCES.map((p) => [p.key, p.scope, p.policy, p.writers.join("+")]);
+  test("every preference is declared with its scope and writers", () => {
+    const table = PREFERENCES.map((p) => [p.key, p.scope, p.writers.join("+")]);
     expect(table).toEqual([
-      ["ui.theme", "machine", false, "human"],
-      ["ui.single_keys", "machine", false, "human"],
-      ["tasks.statuses", "space", false, "human+agent"],
-      ["tasks.effort_scale", "space", false, "human"],
-      ["tasks.dedupe_window_days", "space", false, "human"],
-      ["grouping.names", "space", false, "human"],
-      ["autonomy.overrides", "space", true, "human"],
-      ["autonomy.areas", "space", true, "human"],
+      ["ui.theme", "machine", "human"],
+      ["ui.single_keys", "machine", "human"],
+      ["tasks.statuses", "space", "human+agent"],
+      ["tasks.effort_scale", "space", "human"],
+      ["tasks.dedupe_window_days", "space", "human"],
+      ["grouping.names", "space", "human"],
     ]);
     expect(spec("ui.theme").default).toBe("sumi");
     expect(spec("tasks.dedupe_window_days").default).toBe(30);
@@ -81,19 +77,18 @@ describe("[A1.3.16.prefs.registry] every preference is declared once, with a sha
     expect(preferenceSpec("constructor")).toBeUndefined();
   });
 
-  test("policy keys refuse agent writers; an agent writes only keys that list it", () => {
+  test("an agent writes only keys that list it", () => {
     for (const p of PREFERENCES) {
       expect(mayWrite(p, "human"), p.key).toBe(true);
       expect(mayWrite(p, "agent"), p.key).toBe(p.writers.includes("agent"));
       expect(mayWrite(p, "routine"), p.key).toBe(p.writers.includes("agent"));
       for (const kind of ["system", "import", "other"]) expect(mayWrite(p, kind)).toBe(false);
-      if (p.policy) expect(mayWrite(p, "agent"), p.key).toBe(false);
     }
-    // The writer's refusal reaches a caller as forbidden with rule policy.
+    // The writer's refusal reaches a caller as forbidden, the user's own.
     expect(a1ErrorBody("PREFERENCE_FORBIDDEN", "Only the user changes this preference")).toEqual({
       code: "forbidden",
       message: "Only the user changes this preference",
-      data: { cause: "PREFERENCE_FORBIDDEN", rule: "policy" },
+      data: { cause: "PREFERENCE_FORBIDDEN", rule: "user_only" },
     });
   });
 
@@ -127,11 +122,6 @@ describe("[A1.3.16.prefs.registry] every preference is declared once, with a sha
         { type: "object", fields: { a: { type: "boolean" } } },
         [{ a: true }],
         [{}, { a: 1 }, { a: true, b: true }, [true], null],
-      ],
-      [
-        { type: "map", key: /^[a-z]+$/, value: { type: "boolean" }, max: 1 },
-        [{}, { a: true }],
-        [{ a: true, b: false }, { A: true }, { a: "yes" }, [], null],
       ],
     ];
     for (const [shape, good, bad] of cases) {

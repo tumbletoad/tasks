@@ -1762,14 +1762,11 @@ describe("[A3.5.registry.lint-rules] the registry check rejects each rule on a f
           examples: [{ ...example, actor: "user", input: { ...example.input, base: AS_OF } }],
         });
 
-      test("a run needs launch:run, and pref.set may need admin", () => {
+      test("a run needs launch:run", () => {
         expect(check(userEntry(["run.create"], "launch:run"))).toEqual([]);
         expect(check(userEntry(["run.create"], "admin"))).toEqual([
           'fixture.note: operation kind "run.create" needs scope "launch:run", not "admin"',
         ]);
-        // Policy keys travel in pref.set, so an entry for them may need admin. The handler
-        // refuses a policy key without it.
-        expect(check(userEntry(["pref.set"], "admin"))).toEqual([]);
         expect(check(userEntry(["pref.set"], "space:write"))).toEqual([]);
       });
     });
