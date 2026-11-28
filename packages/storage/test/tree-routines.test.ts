@@ -556,6 +556,36 @@ describe("[S2.tree.routines] routines on the tree writer, by a person and by the
       ),
     ) as { run: { id: string } };
     expect(JSON.parse(String(runs(first)[0]?.["spec"]))).not.toHaveProperty("due_at");
+    // A second press, or another tab's, while it is queued gets that run.
+    const again = send(
+      "run.create",
+      { ...RUN, task: first, instance: "codex-work", request: "Bring my tasks up to date." },
+      { base: null },
+    );
+    expect(again.error).toBeUndefined();
+    expect(again.result).toMatchObject({ run: { id: pressed.run.id } });
+    // As the run service sends it, an operation of a plan: the answer names that run too.
+    const planned = writer.submitPlan({
+      space_id: fx.spaceId,
+      request_id: newId("op").slice(3),
+      actor: fx.human,
+      ops: [
+        {
+          kind: "run.create",
+          task: first,
+          instance: "codex-work",
+          place: null,
+          request: "Bring my tasks up to date.",
+          adapter: RUN.adapter,
+          brief_hash: RUN.brief_hash,
+          permission: RUN.permission,
+          limits: RUN.limits,
+        },
+      ],
+    });
+    expect(planned.error).toBeUndefined();
+    expect(planned.results[0]?.id).toBe(pressed.run.id);
+    expect(runs(first)).toHaveLength(1);
     move(pressed.run.id, "queued", "cancelled");
     expect(claimNow(first).result).toMatchObject({ claimed: false, why: "paused" });
     expect(send("routine.set", refresh).error).toMatchObject({
@@ -645,6 +675,7 @@ describe("[S2.tree.routines] routines on the tree writer, by a person and by the
     const early = start();
     running(early);
     ok(agentDone(id, early));
+    move(early, "running", "succeeded");
     expect(entries(id)).toEqual([expect.objectContaining({ due_at: null, state: "done" })]);
     expect(open(id)).toEqual({ due_date: "2026-12-07", due_at: t(7, "07:00") });
     now = t(7, "07:30");

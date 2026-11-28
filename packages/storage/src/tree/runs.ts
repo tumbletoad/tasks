@@ -1,10 +1,12 @@
 // What Open and Run record on the tree, by today's rules (write/moves.ts, write/request.ts): a
 // launch and a run point at a task, start in the folder they name, and move only by an edge of
 // their state machine, one compare-and-set on what the caller saw, with evidence that only grows.
-// A second click on a task and an instance while a launch of it still opens gets that launch. Their
+// A second click on a task and an instance while a launch of it still opens gets that launch, and a
+// second Run of an agent's routine while a run of it is queued or working gets that run. Their
 // moves take no base: the compare-and-set guards them. A folder is a node's default one on the
 // request's machine, as that machine spells it.
 import type { Row } from "../driver.ts";
+import { OPEN_RUN } from "../questions.ts";
 import { FOLDER_HELD, folderProblem, machineOs } from "../write/folders.ts";
 import {
   decodeLaunch,
@@ -56,6 +58,10 @@ const SQL = {
   authoritySince: "SELECT authority_since FROM space WHERE one = 1",
   attempts:
     "SELECT count(*) AS n FROM runs WHERE task_id = $task AND json_extract(spec, '$.due_at') = $due",
+  /** The run of an agent's routine that is queued or working. */
+  routineRun:
+    "SELECT r.id FROM runs r JOIN routines o ON o.id = r.task_id WHERE r.task_id = $task " +
+    `AND o.instance IS NOT NULL AND ${OPEN_RUN} ORDER BY r.queued_at DESC LIMIT 1`,
   /** An agent's routine's open time, once it has come, while the routine is on. */
   passed:
     "SELECT due_at FROM routines WHERE id = $task AND instance IS NOT NULL AND paused = 0 " +
@@ -157,6 +163,8 @@ const launchTransition: Run = (tx, input) => {
 
 const runCreate: Run = (tx, input) => {
   const task = liveTask(tx, input["task"]);
+  const working = tx.get(SQL.routineRun, { task });
+  if (working !== undefined) return { run: { id: String(working["id"]) } };
   const machine = machineOf(tx);
   const folder = folderOn(tx, input["folder"], machine);
   const id = tx.newId("ru");
