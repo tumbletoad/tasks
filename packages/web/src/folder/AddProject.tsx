@@ -47,7 +47,7 @@ const NEW_AREA = "";
 const ARRIVE_MS = 10_000;
 
 /** Whether the feed brought the new project within `ARRIVE_MS`. */
-function arrival(live: Live, project: string): Promise<boolean> {
+export function arrival(live: Live, project: string): Promise<boolean> {
   const here = () => live.getState().nodes.has(project);
   if (here()) return Promise.resolve(true);
   return new Promise((resolve) => {

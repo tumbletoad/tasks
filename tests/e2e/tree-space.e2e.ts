@@ -289,4 +289,58 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
       }
     });
   });
+
+  test("New project in a project's screen at the third level opens the new one, in the side menu under its project", async ({
+    browser,
+    page,
+    tree: world,
+  }) => {
+    test.setTimeout(300_000);
+    const tree = treeOf(world);
+    const newIn = (p: Page, project: TreeProject) =>
+      main(p).getByRole("button", { name: `New project in ${project.title}` });
+    const dialog = (p: Page, project: TreeProject) =>
+      p.getByRole("dialog", { name: `New project in ${project.title}` });
+
+    // The head with New project, and its dialog, at both widths in both themes.
+    await eachTheme(world, async (theme) => {
+      for (const width of [1440, 390]) {
+        const context = await browser.newContext({
+          bypassCSP: true,
+          viewport: { width, height: width === 1440 ? 1000 : 844 },
+          reducedMotion: "reduce",
+        });
+        try {
+          const p = await context.newPage();
+          const name = (what: string) => `tree-${what}-${theme}-${String(width)}.png`;
+          await signIn(p, world, at(tree, tree.kitchen));
+          await expect(newIn(p, tree.kitchen)).toBeVisible({ timeout: SLOW_MS });
+          expect(await sideways(p)).toBe(0);
+          await picture(p, name("kitchen-head"));
+          await newIn(p, tree.kitchen).click();
+          await expect(dialog(p, tree.kitchen).getByRole("textbox", { name: "Name" })).toBeFocused();
+          expect(await axeFound(p)).toEqual([]);
+          await picture(p, name("new-project-in"));
+          await p.keyboard.press("Escape");
+          await expect(dialog(p, tree.kitchen)).toHaveCount(0);
+        } finally {
+          await context.close();
+        }
+      }
+    });
+
+    await open(page, world, `/project/${tree.kitchen.id}`);
+    await newIn(page, tree.kitchen).click();
+    await dialog(page, tree.kitchen).getByRole("textbox", { name: "Name" }).fill("Pantry");
+    await dialog(page, tree.kitchen).getByRole("button", { name: "Add project" }).click();
+    await expect(crumbs(page).getByRole("listitem")).toHaveText(
+      ["Home", "Renovation", "Kitchen", "Pantry"],
+      { timeout: SLOW_MS },
+    );
+    await expect(toast(page)).toContainText("Project Pantry added");
+    await menu(page).getByRole("button", { name: "Unfold Kitchen" }).click();
+    await expect(
+      menu(page).locator(`li[data-node="${tree.kitchen.id}"]`).getByRole("link", { name: "Pantry" }),
+    ).toBeVisible();
+  });
 });

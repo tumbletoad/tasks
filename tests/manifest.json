@@ -2167,6 +2167,27 @@
       "profiles": ["v1"]
     },
     {
+      "id": "S2.tree.projects.service",
+      "title": "Projects at any depth through organize on a tree space, the tree's invariants after every step (history played back, the search index, the readable files kept by one projector, the live store against a fresh snapshot): four levels made one by one, the new levels above one made in one call, one that exists is no_change with nothing written, an agent makes one inside a project named by ID; the list answers in tree order with each one's path and its open tasks below it counted once, and a path narrows it to that project and all under it; get_task's trail has a level per project above the task; in: a path or an ID finds everything under it and an unknown one is not found; a rename, a move with what is under it, a move inside itself refused in one sentence on to, and a move to the top; an archive leaves the project and what is under it out until asked; a typo of a level above is refused with the close name, a name nothing has is not found, and a list page goes on where the last ended; a folder through organize is refused by name",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "S2.tree.projects.today",
+      "title": "A space on today's storage keeps its two levels: an area and its project are made as before, a third level is refused by today's rule, and a search in: a place is refused in one plain sentence",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "S2.tree.projects.generated",
+      "title": "Generated sequences of organize and the task calls around it on a tree space against a model of the tree: creates at any depth with new levels above, by the person and an agent, renames, moves (into itself or below itself refused in one sentence, beside a project of its name refused, to the top), archives and unarchives, tasks added and finished, lists and searches in: a project; writes sent twice under one request ID answer the same, and from a stale base change nothing when they conflict; after every step every project is at the model's path with the model's open count, archived ones only when asked, and the tree's invariants hold",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "S2.tree.undo",
       "title": "Undo and Redo on the tree writer: a new project walks back to archived and forth; a change of another kind is passed over; someone else's newer work keeps the step and names them; one Undo takes back a finish of a task and all its subtasks",
       "owner": "M3",
