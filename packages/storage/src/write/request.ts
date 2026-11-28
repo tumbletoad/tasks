@@ -1579,6 +1579,17 @@ export class Fields {
     return Object.hasOwn(this.#value, key) ? this.#value[key] : undefined;
   }
 
+  /** The fields of each object of the list at `key`, at most `max`, each under its own path. */
+  each(key: string, max: number): Fields[] {
+    const list = this.raw(key);
+    if (!Array.isArray(list) || list.length > max) {
+      return this.fail("VALIDATION_FAILED", `Expected up to ${String(max)} of these`, key);
+    }
+    return list.map(
+      (value: unknown, i) => new Fields(value, this.#at(`${key}.${String(i)}`), this.#op),
+    );
+  }
+
   /** Text, normalised, single-line when `line`, within `max` characters or bytes. */
   text(key: string, limits: { chars?: number; bytes?: number; line?: boolean; empty?: boolean }) {
     const value = this.raw(key);

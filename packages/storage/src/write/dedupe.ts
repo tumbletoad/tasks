@@ -41,7 +41,20 @@ import type { Operation, TaskLifecycle } from "./request.ts";
 
 const DAY_MS = 86_400_000;
 
-const SQL = {
+/**
+ * What dedupe reads of a space: the live source of a key, a source's key, the tasks that hold each
+ * of some sources, a task as dedupe compares it, and the keys a task has. Today's tables here; the
+ * tree gives its own (tree/commands.ts), so both writers decide a draft by the same rules.
+ */
+export interface DedupeReads {
+  readonly sourceByKey: string;
+  readonly keyOf: string;
+  readonly holders: string;
+  readonly task: string;
+  readonly keysOf: string;
+}
+
+const SQL: DedupeReads & { readonly commitAt: string } = {
   sourceByKey: "SELECT id FROM sources WHERE source_key = $key AND deleted_at IS NULL",
   keyOf: "SELECT source_key FROM sources WHERE id = $id AND deleted_at IS NULL",
   holders:
@@ -138,12 +151,21 @@ export function dedupeWindowMs(conn: Connection): number {
   return days * DAY_MS;
 }
 
+/** The fields of a source's input that the source the space holds has otherwise (A1 3.6). */
+export function sourceDiffers(row: Row, source: object): string[] {
+  const given = source as Readonly<Record<string, unknown>>;
+  return ["kind", "title", "who", "ref", "url", "at"].filter(
+    (field) => given[field] !== undefined && given[field] !== row[field],
+  );
+}
+
 /**
  * One request's dedupe state, against the start state and the request's own staged work. Without a
  * keyed source in the request it reads nothing.
  */
 export class Dedupe {
   readonly #conn: Connection;
+  readonly #sql: DedupeReads;
   /** The request's instant: a task finished in the request finished then. */
   readonly #at: number;
   /**
@@ -171,13 +193,15 @@ export class Dedupe {
     ops: readonly Operation[],
     at: number,
     restored: Iterable<string> = [],
+    sql: DedupeReads = SQL,
   ) {
     this.#conn = conn;
+    this.#sql = sql;
     this.#at = at;
     const keys = new Set<string>(restored);
     for (const op of ops) {
       if (op.kind === "source.unlink" || op.kind === "source.relink") {
-        const row = conn.prepare(SQL.keyOf).get({ id: op.source });
+        const row = conn.prepare(sql.keyOf).get({ id: op.source });
         const key = row === undefined ? null : new RowReader("sources", row).optText("source_key");
         if (key !== null) keys.add(key);
         continue;
@@ -380,7 +404,7 @@ export class Dedupe {
    */
   #keysHad(task: Id<"t">): Set<string> {
     const keys = new Set<string>();
-    for (const row of this.#conn.prepare(SQL.keysOf).all({ task })) {
+    for (const row of this.#conn.prepare(this.#sql.keysOf).all({ task })) {
       const key = new RowReader("sources", row).text("k");
       if (this.#unlinked.get(key)?.has(task) !== true) keys.add(key);
     }
@@ -395,13 +419,13 @@ export class Dedupe {
     if (this.#start !== undefined) return this.#start;
     const sources = new Map<string, string>();
     for (const key of this.#keys) {
-      const row = this.#conn.prepare(SQL.sourceByKey).get({ key });
+      const row = this.#conn.prepare(this.#sql.sourceByKey).get({ key });
       if (row !== undefined) sources.set(new RowReader("sources", row).id("id", "s"), key);
     }
     const holders = new Map<string, Id<"t">[]>();
     if (sources.size > 0) {
       const rows = this.#conn
-        .prepare(SQL.holders)
+        .prepare(this.#sql.holders)
         .all({ sources: JSON.stringify([...sources.keys()]) });
       for (const row of rows) {
         const r = new RowReader("task_sources", row);
@@ -421,7 +445,7 @@ export class Dedupe {
   #holder(id: Id<"t">): Holder {
     const known = this.#holders.get(id);
     if (known !== undefined) return known;
-    const row = this.#conn.prepare(SQL.task).get({ id });
+    const row = this.#conn.prepare(this.#sql.task).get({ id });
     if (row === undefined) throw invalidValue("task_sources", "task_id");
     const r = new RowReader("tasks", row);
     const lifecycle = r.oneOf("lifecycle", ["active", "completed", "archived"]);

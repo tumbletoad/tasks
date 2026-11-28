@@ -154,7 +154,7 @@ const TREE: Side<Step, TreeSession> = {
               tasks: [
                 {
                   title: step.title,
-                  source: mail(step.mail),
+                  sources: [mail(step.mail)],
                   ...(step.log === undefined ? {} : { log: step.log }),
                 },
               ],
@@ -162,14 +162,16 @@ const TREE: Side<Step, TreeSession> = {
           ];
         case "add":
           return ["source.add", { on: s.task(step.task), source: mail(step.mail) }];
+        // As today's: the task that had it lets go of it, and the other takes it.
         case "move":
-          return ["source.move", { source: source(step.mail), on: s.task(step.to) }];
+          s.send("source.detach", { on: s.task(step.from), source: source(step.mail) });
+          return ["source.add", { on: s.task(step.to), source: mail(step.mail) }];
         case "remove":
-          return ["source.remove", { source: source(step.mail) }];
+          return ["source.detach", { on: s.task(step.task), source: source(step.mail) }];
         case "put back":
-          return ["source.put_back", { source: source(step.mail) }];
+          return ["source.attach", { on: s.task(step.task), source: source(step.mail) }];
         case "link":
-          return ["link.add", { on: s.task(step.task), target: source(step.mail) }];
+          return ["source.add", { on: s.task(step.task), source: mail(step.mail) }];
         case "archive":
           return [
             "task.finish",
@@ -199,9 +201,8 @@ const TREE: Side<Step, TreeSession> = {
         sources: sorted(
           s.fx.conn
             .prepare(
-              "SELECT s.title FROM sources s WHERE s.deleted_at IS NULL AND (s.owner_id = $id " +
-                "OR EXISTS (SELECT 1 FROM links l WHERE l.owner_id = $id AND l.target_id = s.id " +
-                "AND l.removed_at IS NULL))",
+              "SELECT s.title FROM links l JOIN sources s ON s.id = l.target_id " +
+                "WHERE l.owner_id = $id AND l.removed_at IS NULL AND s.deleted_at IS NULL",
             )
             .all({ id: String(t["id"]) }),
           "title",

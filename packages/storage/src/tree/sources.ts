@@ -1,12 +1,16 @@
 // The tree's commands for sources and links. A source is something from outside (a mail, a ticket,
-// a document) on one node; a link points from a node to a page or a source elsewhere in the space.
-// A source's key is its own column, and one live source holds it: a source added again with a key
-// the space holds is linked where it was asked for, never made twice. A task a capture made keeps
-// the source it came from (`tasks.origin_source_id`), so a repeat capture finds the task wherever
-// the source has moved since (commands.ts, `tasks.add`).
+// a document) on one node; a link points from a node to a page or a source. A source's key is its
+// own column, and one live source holds it: a source added again with a key the space holds is
+// linked where it was asked for, never made twice.
+//
+// A node holds a source through a link a capture or an added source made (`links.origin`), the
+// node the source is on too. A capture of a source's key finds the tasks that hold it
+// (commands.ts, `tasks.add`); a link made by hand (`link.add`) is only a link and never matches.
+// Detached, a node's link is removed and captures stop finding it; put back, it holds again.
 import type { Row } from "../driver.ts";
 import { alreadyThere } from "../write/pages.ts";
 import { positionBetween } from "../write/positions.ts";
+import { sourceDiffers } from "../write/dedupe.ts";
 import { sourceFields, type Fields } from "../write/request.ts";
 import {
   BRIEF,
@@ -14,6 +18,7 @@ import {
   findPage,
   KEY,
   NOTE,
+  otherHolders,
   problem,
   read,
   refText,
@@ -33,6 +38,8 @@ const SQL = {
     "WHERE s.id = $id OR s.ref = $ref",
   liveKey: "SELECT * FROM sources WHERE source_key = $key AND deleted_at IS NULL",
   link: "SELECT * FROM links WHERE owner_id = $owner AND target_id = $target",
+  byId: "SELECT * FROM sources WHERE id = $id",
+  lifecycle: "SELECT lifecycle FROM tasks WHERE id = $id",
   lastLink: "SELECT max(position) AS p FROM links WHERE owner_id = $owner",
 } as const;
 
@@ -57,7 +64,23 @@ const sourceAnswer = (tx: Tx, source: Row, status?: string) => ({
   source: { id: source["id"], ref: refText(tx, source["ref"]) },
 });
 
-/** A source on a node. One whose key the space holds already is linked there, not made twice. */
+/**
+ * The other open tasks that hold a keyed source with open task `owner`, by reference: a capture
+ * of the key asks between them.
+ */
+function sharedWith(tx: Tx, owner: string, source: Row): { shared_with?: string[] } {
+  if (source["source_key"] === null) return {};
+  if (tx.get(SQL.lifecycle, { id: owner })?.["lifecycle"] !== "active") return {};
+  const refs = otherHolders(tx, String(source["id"]), owner).map((holder) =>
+    refText(tx, holder["ref"]),
+  );
+  return refs.length === 0 ? {} : { shared_with: refs };
+}
+
+/**
+ * A source on a node, which holds it from then on. One whose key the space holds already is held
+ * there too, not made twice: its link made, or brought back at `version`, the link's as read.
+ */
 const sourceAdd: Run = (tx, input) => {
   const owner = String(liveNode(tx, input["on"], "on")["id"]);
   const given = input["source"] as Input;
@@ -65,8 +88,15 @@ const sourceAdd: Run = (tx, input) => {
   const held = key === undefined ? undefined : tx.get(SQL.liveKey, { key });
   if (held !== undefined) {
     // Also a source whose task is in the Trash: the key is its, and a new capture links to it.
-    if (held["owner_id"] !== owner) linkTo(tx, owner, String(held["id"]));
-    return sourceAnswer(tx, held, "exists");
+    const version = input["version"];
+    const based = typeof version === "number" ? { version } : true;
+    const differs = sourceDiffers({ ...held, ref: held["outside_ref"] }, given);
+    return {
+      ...sourceAnswer(tx, held, "exists"),
+      ...linkTo(tx, owner, String(held["id"]), true, based),
+      ...(differs.length === 0 ? {} : { differs }),
+      ...sharedWith(tx, owner, held),
+    };
   }
   const id = tx.newId("s");
   const ref = tx.ref();
@@ -90,8 +120,57 @@ const sourceAdd: Run = (tx, input) => {
     },
     owner,
   );
-  return { status: "created", source: { id, ref: refText(tx, ref) } };
+  return {
+    status: "created",
+    source: { id, ref: refText(tx, ref) },
+    ...linkTo(tx, owner, id, true),
+  };
 };
+
+/**
+ * A node lets go of a source it holds, or takes it back, against a base or the link's `version`
+ * as today's link is; one already so changes nothing. An open task takes a source back only while
+ * no other open task holds it: a key has one open holder, and captures of it go there.
+ */
+const sourceHeld =
+  (hold: boolean): Run =>
+  (tx, input) => {
+    const owner = String(liveNode(tx, input["on"], "on")["id"]);
+    const source = tx.get(SQL.byId, { id: String(input["source"]) });
+    const link =
+      source === undefined || source["deleted_at"] !== null
+        ? undefined
+        : tx.get(SQL.link, { owner, target: String(source["id"]) });
+    if (source === undefined || link === undefined || link["origin"] !== 1) {
+      return problem("NOT_FOUND", "The task has no link to this source", "source");
+    }
+    if (alreadyThere(link["removed_at"] !== null, hold)) return sourceAnswer(tx, source);
+    const target = String(source["id"]);
+    const open = tx.get(SQL.lifecycle, { id: owner })?.["lifecycle"] === "active";
+    if (hold && source["source_key"] !== null && open) {
+      const holders = otherHolders(tx, target, owner);
+      for (const holder of holders) {
+        if (holder["created_seq"] === tx.seq) {
+          problem(
+            "INVALID_TRANSITION",
+            "Another task of the request holds the source's key",
+            "source",
+          );
+        }
+        tx.clash("links", String(holder["id"]), String(holder["owner_id"]), "removed");
+      }
+      if (holders.length > 0) return sourceAnswer(tx, source);
+    }
+    const version = input["version"];
+    tx.set(
+      "links",
+      String(link["id"]),
+      owner,
+      { removed: hold ? null : tx.at },
+      typeof version === "number" ? { version } : true,
+    );
+    return sourceAnswer(tx, source);
+  };
 
 /** A source that is shown; a removed one too when `removed`. */
 function liveSource(tx: Tx, key: unknown, removed = false): Row {
@@ -149,10 +228,20 @@ const linkAdd: Run = (tx, input) =>
     tx,
     String(liveNode(tx, input["on"], "on")["id"]),
     String(target(tx, input["target"])["id"]),
+    false,
   );
 
-/** The link from `owner` to `to`, made or brought back. */
-function linkTo(tx: Tx, owner: string, to: string) {
+/**
+ * The link from `owner` to `to`, made or brought back. `origin`: the node holds the source, as a
+ * capture or an added source says; a link there already keeps what it is.
+ */
+function linkTo(
+  tx: Tx,
+  owner: string,
+  to: string,
+  origin: boolean,
+  based: boolean | { readonly version: number } = true,
+) {
   const link = tx.get(SQL.link, { owner, target: to });
   if (link === undefined) {
     const last = tx.get(SQL.lastLink, { owner })?.["p"];
@@ -165,12 +254,15 @@ function linkTo(tx: Tx, owner: string, to: string) {
         target_id: to,
         position: positionBetween(typeof last === "string" ? last : undefined, undefined),
         added_by: tx.author,
+        origin: origin ? 1 : 0,
       },
       owner,
     );
     return { link: { id } };
   }
-  if (link["removed_at"] !== null) tx.set("links", String(link["id"]), owner, { removed: null });
+  if (link["removed_at"] !== null) {
+    tx.set("links", String(link["id"]), owner, { removed: null }, based);
+  }
   return { link: { id: link["id"] } };
 }
 
@@ -197,6 +289,17 @@ const checkAdd: Check = (f) => {
     source: (k) => checkSource(f, k),
     brief: (k) => f.text(k, BRIEF),
     body: (k) => f.text(k, { ...NOTE, empty: true }),
+    version: (k) => f.int(k, 1, Number.MAX_SAFE_INTEGER),
+  });
+};
+
+const checkHeld: Check = (f) => {
+  required(f, "on");
+  required(f, "source");
+  return read(f, {
+    on: (k) => f.text(k, KEY),
+    source: (k) => f.text(k, KEY),
+    version: (k) => f.int(k, 1, Number.MAX_SAFE_INTEGER),
   });
 };
 
@@ -222,6 +325,8 @@ export const SOURCES: Readonly<Record<string, Command>> = {
   "source.move": { check: checkMove, run: sourceMove },
   "source.remove": { check: oneSource, run: sourceGone(true) },
   "source.put_back": { check: oneSource, run: sourceGone(false) },
+  "source.detach": { check: checkHeld, run: sourceHeld(false) },
+  "source.attach": { check: checkHeld, run: sourceHeld(true) },
   "link.add": { check: checkLink, run: linkAdd },
   "link.remove": { check: checkLink, run: linkRemove },
 };
