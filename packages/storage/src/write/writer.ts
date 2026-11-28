@@ -650,10 +650,12 @@ const SQL = {
   insertActor:
     "INSERT INTO actors (id, kind, label, instance_id, routine_id, created_at) " +
     "VALUES ($id, $kind, $label, NULL, NULL, $at)",
+  // Only the columns a tree space's commits share, the rest at their defaults: a claim writes
+  // this commit into either.
   insertSystemCommit:
-    `INSERT INTO commits (${COMMIT_COLUMNS}) VALUES ($seq, $id, $epoch, $incarnation, $at, ` +
-    "'system', $actor, $actor, $scope, $machine, NULL, NULL, $origin, $request, $kind, $ops, 0, " +
-    "NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0)",
+    "INSERT INTO commits (seq, id, epoch, incarnation, at, actor_kind, principal_id, author_id, " +
+    "scope_id, machine_id, origin, request_id, kind, ops) VALUES ($seq, $id, $epoch, " +
+    "$incarnation, $at, 'system', $actor, $actor, $scope, $machine, $origin, $request, $kind, $ops)",
   // Notes and log entries (A1 3.6): append-only rows with the task's next ordinal.
   note: "SELECT * FROM notes WHERE id = $id",
   noteOf: "SELECT * FROM notes WHERE task_id = $task AND ordinal = $ordinal",
