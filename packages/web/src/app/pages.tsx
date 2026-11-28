@@ -41,10 +41,10 @@ import { RoutinesPage } from "../routine/RoutinesPage.tsx";
  * the view's own route, so Back returns to the task. A task that does not exist leaves
  * the URL without a step to come back to.
  */
-export function useExpandInUrl(): (task: TaskRow | undefined, gone?: boolean) => void {
+export function useExpandInUrl(): (task: Pick<TaskRow, "ref"> | undefined, gone?: boolean) => void {
   const navigate = useNavigate();
   return useCallback(
-    (task: TaskRow | undefined, gone = false) => {
+    (task: Pick<TaskRow, "ref"> | undefined, gone = false) => {
       void navigate({
         to: ".",
         search: (prev: Record<string, unknown>) => {
@@ -74,7 +74,7 @@ export function ViewPage({
   if (view === "today") {
     return <TodayPage task={task} onExpand={onExpand} />;
   }
-  if (view === "routines") return <RoutinesPage />;
+  if (view === "routines") return <RoutinesPage open={task} onOpen={onExpand} />;
   if (view === "completed") return <CompletedPage task={task} onExpand={onExpand} />;
   if (view === "agents") return <AgentsPage task={task} onExpand={onExpand} />;
   if (view === "activity") return <ActivityPage />;

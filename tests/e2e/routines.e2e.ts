@@ -447,7 +447,7 @@ test.describe("[A5.routines.e2e.agent] a routine an agent does, made on the page
 });
 
 test.describe("[A5.routines.e2e.refresh] Refresh in the top bar: made by its first press, run by the next", () => {
-  test("made paused with the app's words and this computer's agent, its card opened and saying so; a press runs it; resumed, its time that ended without its done marked on the button; none on today's storage; the screens", async ({
+  test("made paused with the app's words and this computer's agent, its card opened and saying so; a press runs it, one that works opens its card, one that ended without its done is marked; resumed, its time that ended so marked; none on today's storage; the screens", async ({
     page,
     browser,
     agentRoutines: world,
@@ -506,8 +506,22 @@ test.describe("[A5.routines.e2e.refresh] Refresh in the top bar: made by its fir
       "Runs when you press Refresh. Resume to run it every weekday at 07:00.",
     );
     await expect(refresh(page)).toHaveAttribute("data-state", "ready");
+    // A press runs it now, and the agent holds its turn: Refresh works.
+    const ref = (await item(page, "Refresh").getAttribute("data-ref")) ?? "";
+    world.codex(ref, ["gate"]);
     await refresh(page).click();
     await expect(toast(page)).toContainText("Refresh runs now");
+    await expect(refresh(page)).toHaveAttribute("data-state", "working", { timeout: SLOW_MS });
+    // Its card closed, a press while it works opens it again, and starts no second run.
+    await item(page, "Refresh").locator('[data-part="routine-open"]').click();
+    await expect(opened).toHaveCount(0);
+    await refresh(page).click();
+    await expect(opened).toBeVisible();
+    // It ends without its done: the button keeps saying so, after a reload too.
+    world.openGate(ref);
+    await expect(refresh(page)).toHaveAttribute("data-state", "unfinished", { timeout: SLOW_MS });
+    await page.reload();
+    await expect(refresh(page)).toHaveAttribute("data-state", "unfinished", { timeout: SLOW_MS });
     await screens("on-request", 1);
 
     // Resumed, it runs at its time. Three days on, a weekday's 07:00 has passed: the service ran

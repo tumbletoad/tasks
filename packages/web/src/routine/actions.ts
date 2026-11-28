@@ -158,7 +158,7 @@ export function useRoutineActions(): RoutineActions & RoutineCardActions {
 
 /**
  * Makes a routine: a new one with its title, or the task that becomes one; an agent's with its
- * words, and the space's Refresh with its role. Resolves once saved with its ID when the answer
+ * words, and the space's Refresh with its role. Resolves once saved with its reference when the answer
  * names it, and to undefined when it was not saved.
  */
 export function useMakeRoutine(): (
@@ -167,7 +167,7 @@ export function useMakeRoutine(): (
   timeZone: string,
   base?: string,
   agent?: { readonly key: string; readonly words: string; readonly role?: "refresh" },
-) => Promise<{ readonly id?: string } | undefined> {
+) => Promise<{ readonly ref?: string } | undefined> {
   const t = useT();
   const say = useToast();
   const { api, live } = useContext(Session);
@@ -196,7 +196,7 @@ export function useMakeRoutine(): (
         base === undefined ? {} : { base },
       )
       .then(
-        (result) => ("routine" in result ? { id: result.routine.id } : {}),
+        (result) => ("routine" in result ? { ref: result.routine.ref } : {}),
         (failed: unknown) => {
           if (!live.failed(failed)) say(refusalText(failed, t("routine.notSaved")));
           return undefined;

@@ -1,7 +1,6 @@
 // The Routines page: every routine that comes back, Due, Coming and Paused, each opening its card in
 // place. The card's words, notes and times are get_task's routine view, read again when the
 // routine changes.
-import { useRouterState } from "@tanstack/react-router";
 import { Fragment, useContext, useEffect, useState } from "react";
 import type { RoutineRow } from "@ttasks/client/store";
 import { Session } from "../context.ts";
@@ -17,17 +16,21 @@ import { notesOf, RoutineCard, type RoutineRead } from "./RoutineCard.tsx";
 
 const styles = classes(css, ["aligned", "alignedHead"]);
 
-export function RoutinesPage() {
+/**
+ * `open`: the reference of the routine whose card is open, from the address, as a task's in a view,
+ * so a link or Refresh opens it whatever was open before.
+ */
+export function RoutinesPage({
+  open,
+  onOpen,
+}: {
+  readonly open?: string | undefined;
+  readonly onOpen: (routine: RoutineRow | undefined) => void;
+}) {
   const state = useLive();
   const clock = useClock(false);
   const actions = useRoutineActions();
-  const asked = useRouterState({ select: (s) => s.location.state.routine });
-  const arrival = useRouterState({ select: (s) => s.location.state.__TSR_key });
-  const [open, setOpen] = useState<string | undefined>(asked);
-  // Each arrival with a routine named opens its card, also when the page is on screen already.
-  useEffect(() => {
-    if (asked !== undefined) setOpen(asked);
-  }, [asked, arrival]);
+  const opened = [...state.routines.values()].find((r) => r.ref === open)?.id;
   const make = useMakeRoutine();
   return (
     <>
@@ -36,9 +39,9 @@ export function RoutinesPage() {
         clock={clock}
         actions={actions}
         instances={state.instances}
-        open={open}
+        open={opened}
         onOpen={(routine) => {
-          setOpen((now) => (now === routine.id ? undefined : routine.id));
+          onOpen(opened === routine.id ? undefined : routine);
         }}
         below={(routine) => <OpenCard routine={routine} />}
       />

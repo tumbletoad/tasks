@@ -58,12 +58,8 @@ export function Refresh({ space, live }: { readonly space: string; readonly live
   const shown: Shown = refresh === undefined ? "make" : !here ? "elsewhere" : (wait ?? "ready");
   // While it works, asks or cannot run here, its card is where the person goes on.
   const opens = shown === "working" || shown === "asks" || shown === "elsewhere";
-  const open = (id: string) =>
-    navigate({
-      to: "/s/$space/$view",
-      params: { space, view: "routines" },
-      state: { routine: id },
-    });
+  const open = (ref: string) =>
+    navigate({ to: "/s/$space/$view", params: { space, view: "routines" }, search: { task: ref } });
   const label = t(SAYS[shown]);
   return (
     <Button
@@ -75,7 +71,7 @@ export function Refresh({ space, live }: { readonly space: string; readonly live
       isDisabled={!live || making}
       onPress={() => {
         if (refresh !== undefined) {
-          if (opens) void open(refresh.id);
+          if (opens) void open(refresh.ref);
           else actions.run(refresh);
         } else {
           const agent = agents[0];
@@ -90,7 +86,7 @@ export function Refresh({ space, live }: { readonly space: string; readonly live
             role: "refresh",
           }).then((made) => {
             setMaking(false);
-            if (made?.id !== undefined) void open(made.id);
+            if (made?.ref !== undefined) void open(made.ref);
           });
         }
       }}
