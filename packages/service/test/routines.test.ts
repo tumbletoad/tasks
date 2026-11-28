@@ -10,6 +10,7 @@ import {
   createSpace,
   DEFAULT_DRIVER,
   loadDriver,
+  newId,
   StorageWorker,
   type WorkerConnection,
 } from "@ttasks/storage";
@@ -491,5 +492,198 @@ describe("[S2.tree.routines.service] a routine a person does, through the reques
       routine: { context: steps },
       sections: { notes: [{ ref: "n1" }] },
     });
+  });
+});
+
+describe("[S2.tree.routines.agent-rights] an agent's routine: who marks its time, who trashes it, and its making from a task", () => {
+  const HASH = "a1b2c3d4".repeat(8);
+  const at = (date: string): number => Date.parse(`${date}T07:00:00+01:00`);
+  /** A tree command as this machine's service sends it, as `who`. */
+  const send = async (command: string, input: Json, who: string, origin = "system") => {
+    const served = service.ops.spaces().find((s) => s.id === tree);
+    const result = (await served?.writer?.submit({
+      space_id: tree,
+      request_id: rid(),
+      actor: {
+        scope_id: "routines:fixture",
+        principal_id: who,
+        actor_kind: "human",
+        machine_id: service.ops.machine.id,
+        origin,
+      },
+      command,
+      input,
+    })) as { status: string; result?: Json; error?: unknown };
+    expect(result.error).toBeUndefined();
+    return result.result ?? {};
+  };
+  const version = async (run: string) =>
+    Number((await reader.get("SELECT version FROM runs WHERE id = $id", { id: run }))?.["version"]);
+  /** A run of the routine for its open time that ended without its done, in conversation `native`. */
+  const failedRun = async (id: string, owner: string, native: string): Promise<string> => {
+    await send(
+      "routine.claim",
+      {
+        routine: id,
+        run: {
+          adapter: "claude-print",
+          folder: null,
+          brief_hash: HASH,
+          permission: "full-access",
+          limits: { max_turns: 150 },
+        },
+      },
+      owner,
+    );
+    const run = String(
+      (
+        await reader.get(
+          "SELECT id FROM runs WHERE task_id = $id ORDER BY queued_at DESC, id DESC LIMIT 1",
+          { id },
+        )
+      )?.["id"],
+    );
+    for (const [from, next, more] of [
+      ["queued", "starting", {}],
+      ["starting", "running", { evidence: { native_id: native } }],
+      ["running", "failed", { reason: "agent_error" }],
+    ] as const) {
+      await send(
+        "run.transition",
+        { run, expect: from, expect_version: await version(run), next, ...more },
+        owner,
+        "ui",
+      );
+    }
+    return run;
+  };
+  /** An agent in the session of a terminal launch of the routine that continues `native`. */
+  const continuing = async (id: string, owner: string, native: string): Promise<Caller> => {
+    const session = newId("se");
+    await send(
+      "launch.create",
+      {
+        task: id,
+        instance: "claude",
+        route: "terminal",
+        folder: null,
+        task_version: 1,
+        brief_hash: HASH,
+        session,
+        evidence: { resumes: native },
+      },
+      owner,
+      "ui",
+    );
+    return {
+      class: "cli-script",
+      env: {},
+      principal: {
+        audience: "agent",
+        actorKind: "agent",
+        label: `agent:claude:${session}`,
+        scope: `session:${session}`,
+        origin: "mcp",
+        session,
+        launch: String(
+          (
+            await reader.get(
+              "SELECT id FROM launches WHERE task_id = $id AND json_extract(detail, '$.evidence.resumes') = $native",
+              { id, native },
+            )
+          )?.["id"],
+        ),
+      },
+    };
+  };
+  const finish = (ref: string, who: Caller) =>
+    call("task.finish", { task: ref, outcome: "Fixture outcome.", base: seen }, who);
+
+  test("an agent marks only the time of a run of that routine: a Continue's own run's time, told when that time was skipped, and never this week's from last week's conversation", async () => {
+    on(61);
+    const made = await said("make", {
+      title: "Fixture read the mail",
+      rule: "FREQ=DAILY;BYHOUR=7;BYMINUTE=0",
+      tz: ZONE,
+      agent: "claude",
+      words: "Fixture read the new mail into tasks.",
+    });
+    expect(made.next).toMatchObject({ at: new Date(at("2027-01-31")).toISOString() });
+    const { id } = made as unknown as { id: string };
+    const owner = String(
+      (await reader.get("SELECT enabled_by FROM routines WHERE id = $id", { id }))?.["enabled_by"],
+    );
+    // Sunday's run ends without its done, and the person skips Sunday; Monday's run fails too.
+    now[0] = at("2027-01-31") + 60_000;
+    await failedRun(id, owner, "fixture-sunday");
+    await call("task.get", { task: made.ref });
+    await said("skip", { routine: made.ref });
+    now[0] = at("2027-02-01") + 60_000;
+    await failedRun(id, owner, "fixture-monday");
+    // An agent with no run of the routine marks nothing.
+    await call("task.get", { task: made.ref });
+    const lone = await finish(made.ref, AGENT).catch((error: unknown) => error);
+    expect(lone).toMatchObject({ code: "forbidden" });
+    // A Continue of Sunday's conversation is told Sunday was skipped: Monday stays open.
+    const sunday = await finish(made.ref, await continuing(id, owner, "fixture-sunday"));
+    expect(sunday).toMatchObject({ result: "no_change", warnings: [expect.any(String)] });
+    let read = (await call("task.get", { task: made.ref })) as {
+      routine: { next: { at: string } };
+    };
+    expect(read.routine.next.at).toBe(new Date(at("2027-02-01")).toISOString());
+    // A Continue of Monday's conversation marks Monday, with its outcome.
+    const monday = await finish(made.ref, await continuing(id, owner, "fixture-monday"));
+    expect(monday).toMatchObject({ result: "completed", lifecycle: "active" });
+    read = (await call("task.get", { task: made.ref })) as typeof read & {
+      history: Json[];
+    };
+    expect(read.routine.next.at).toBe(new Date(at("2027-02-02")).toISOString());
+    expect((read as unknown as { history: Json[] }).history[0]).toMatchObject({
+      state: "done",
+      note: "Fixture outcome.",
+    });
+  });
+
+  test("an agent moves no routine to the Trash, its own or the person's, and is told to tell the person", async () => {
+    now[0] = Date.parse("2027-02-03T10:00:00+01:00");
+    const mine = await said("make", {
+      title: "Fixture tidy",
+      rule: "FREQ=WEEKLY;BYDAY=SA",
+      tz: ZONE,
+    });
+    const agents = await said("make", {
+      title: "Fixture refresh",
+      rule: "FREQ=DAILY;BYHOUR=7;BYMINUTE=0",
+      tz: ZONE,
+      agent: "claude",
+      words: "Fixture look for news.",
+    });
+    for (const ref of [mine.ref, agents.ref]) {
+      await call("task.get", { task: ref }, AGENT);
+      const error = await refused("task.delete", { tasks: [ref], base: seen }, AGENT);
+      expect(error.code).toBe("forbidden");
+      expect(error.hint).toMatch(/tell them/);
+      const still = (await call("task.get", { task: ref })) as { routine: { state: string } };
+      expect(still.routine.state).toBe("active");
+    }
+  });
+
+  test("a task the person turns into a routine keeps the agent and the words they chose", async () => {
+    now[0] = Date.parse("2027-02-04T10:00:00+01:00");
+    const added = (await call("task.add", { tasks: [{ title: "Fixture weekly review" }] })) as {
+      tasks: { ref: string }[];
+    };
+    const ref = added.tasks[0]?.ref ?? "";
+    await call("task.get", { task: ref });
+    const made = (await call("routine.manage", {
+      action: "make",
+      from_task: ref,
+      rule: "FREQ=WEEKLY;BYDAY=FR;BYHOUR=16;BYMINUTE=0",
+      tz: ZONE,
+      agent: "claude",
+      words: "Fixture write the weekly review.",
+      base: seen,
+    })) as { routine: Json };
+    expect(made.routine).toMatchObject({ ref, by: "claude" });
   });
 });

@@ -104,6 +104,8 @@ beforeAll(async () => {
       callTool: { calls: DONE, home },
     }) +
       claude("claude-plain", { fixture: "windows-plain" }) +
+      claude("claude-asks", { fixture: "windows-question" }) +
+      claude("claude-heard", { fixture: "windows-plain", log: join(root, "heard.jsonl") }) +
       claude("claude-gone", { fixture: "windows-plain" }, join(root, "missing", "claude.exe")),
   );
   service = await startService({
@@ -296,6 +298,27 @@ describe("[S2.tree.routines.agent-runs] a routine an agent does, through the req
       expect(retried[3]).toMatchObject({ dueAt: at(11, "07:00"), attempt: 2, state: "succeeded" });
       said = await read(ref);
       expect(said.history[0]).toMatchObject({ state: "done", due: { at: iso(at(11, "07:00")) } });
+
+      // Monday: the agent asks the person and ends needing them. No round claims it again; the
+      // person's reply is a run for the same time whose brief quotes the question.
+      await read(ref);
+      await call("routine.manage", { action: "change", routine: ref, agent: "claude-asks" });
+      await round(at(14, "07:00") + 30_000);
+      const asked = await settled(id, 5);
+      expect(asked[4]).toMatchObject({ reason: "needs_input", dueAt: at(14, "07:00") });
+      await round(at(14, "07:30"));
+      expect(await runsOf(id)).toHaveLength(5);
+      await service?.runs.queueTask(tree, {
+        task: id,
+        instance: "claude-heard",
+        request: "Fixture reply: blue.",
+        requestId: rid(),
+      });
+      const replied = await settled(id, 6);
+      expect(replied[5]).toMatchObject({ dueAt: at(14, "07:00") });
+      const reply = readFileSync(join(root, "heard.jsonl"), "utf8");
+      expect(reply).toContain("An earlier run on this task stopped to ask the person");
+      expect(reply).toContain("Fixture reply: blue.");
 
       // A space on today's storage: the rounds changed nothing in it.
       expect((await call("space.status", {}, today))["as_of"]).toBe(todayBefore);

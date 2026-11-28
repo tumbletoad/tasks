@@ -1737,6 +1737,13 @@
       "profiles": ["v1"]
     },
     {
+      "id": "A4.3.11.9.run.routine-look",
+      "title": "A round of the run service reads machine.toml's run settings only once it found an agent routine it can claim: a space on today's storage and a tree with no routine read none and ask nothing, and a tree whose routine's agent is on this machine reads them once and asks for its claim",
+      "owner": "M6",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "A4.3.11.9.run.service",
       "title": "The service probes its process groups at start and says why runs cannot be grouped where they cannot, refusing its internal call to start one there; on Windows it hosts a run started through that call to its answer, and a run left open by a stopped service ends at the next start as interrupted with its last saved answer",
       "source": "A4 3.11.9",
@@ -7385,7 +7392,15 @@
     },
     {
       "id": "S2.tree.routines.agent-runs",
-      "title": "A routine an agent does, through the request path on a tree space with a clock the test moves: made by the person with its agent and words, nothing runs before its time, at its time one run with its words whose complete_task marks that time with its outcome, a week away runs the latest missed time once, a run that ended without its done leaves the time open and is not claimed again, the person's Skip moves it on, a start that failed is tried again for the same time a quarter of an hour on and not before, and a space on today's storage is left as it was",
+      "title": "A routine an agent does, through the request path on a tree space with a clock the test moves: made by the person with its agent and words, nothing runs before its time, at its time one run with its words whose complete_task marks that time with its outcome, a week away runs the latest missed time once, a run that ended without its done leaves the time open and is not claimed again, the person's Skip moves it on, a start that failed is tried again for the same time a quarter of an hour on and not before, a run that asks the person is not claimed again and the person's reply is a run for the same time whose brief quotes the question, and a space on today's storage is left as it was",
+      "source": "Routines design, pull request 235",
+      "owner": "M6",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "S2.tree.routines.agent-rights",
+      "title": "An agent's routine through the request path on a tree space: an agent with no run of it marks no time, a Continue marks its own run's time and is told when that time was skipped, never this week's from last week's conversation; an agent moves no routine to the Trash, its own or the person's, and is told to tell the person; a task the person turns into a routine keeps the agent and words they chose",
       "source": "Routines design, pull request 235",
       "owner": "M6",
       "kind": "ci",

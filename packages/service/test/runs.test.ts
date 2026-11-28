@@ -826,3 +826,81 @@ describe("[A4.3.11.9.run.restored] the runs a backup held open never start or go
     user.close();
   }, 120_000);
 });
+
+describe("[A4.3.11.9.run.routine-look] a round reads machine.toml's run settings only for an agent routine it can claim", () => {
+  test("a space on today's storage and a tree with no routine read none; a tree whose routine's agent is here reads them once and asks for its claim", async () => {
+    const groups: ProcessGroups = {
+      kind: () => Promise.resolve("job" as const),
+      probe: () => Promise.resolve({ available: true, kind: "job" }),
+      start: () => Promise.reject(new Error("no runs here")),
+      interrupt: () => Promise.resolve(false),
+      kill: () => Promise.resolve(),
+      confirmEmpty: () => Promise.resolve({ state: "empty" }),
+      recover: () => Promise.resolve({ state: "empty" }),
+    };
+    let reads = 0;
+    const claims: unknown[] = [];
+    const routines: Record<string, unknown>[] = [];
+    // The host's making starts with the writer's actor: refused, so no space is hosted.
+    const writer = (backend: string) => ({
+      backend,
+      actor: () => Promise.reject(new Error("closed")),
+      submit: (request: unknown) => {
+        claims.push(request);
+        return Promise.resolve({ status: "unchanged" });
+      },
+    });
+    const reader = {
+      backend: "tree",
+      transaction: () => Promise.resolve([{ ref_prefix: "M" }, routines]),
+    };
+    const space = (w: unknown, r?: unknown) =>
+      ({ id: newId("sp"), state: "open", writer: w, reader: r }) as unknown as ServedSpace;
+    let spaces: ServedSpace[] = [space(writer("today"))];
+    const instance = {
+      id: "claude-work",
+      target: "claude-cli",
+      exec: process.execPath,
+      enabled: true,
+      runPermission: "inherit",
+    };
+    const service = new RunService({
+      groups,
+      machine: newId("m"),
+      stateDir: join(tmpdir(), "ttasks-runs-unused"),
+      platform: process.platform,
+      spaces: () => spaces,
+      log: { log: () => undefined } as unknown as Logger,
+      settings: () => {
+        reads += 1;
+        return { limits: { concurrent: 1 } } as never;
+      },
+      agents: { instances: () => [instance] } as never,
+    });
+    const settledRound = async () => {
+      await service.tick();
+      for (let i = 0; i < 10; i += 1) await new Promise((resolve) => setImmediate(resolve));
+    };
+    try {
+      // The supervisor's own round reads its limits: what the routines' look adds is measured.
+      await settledRound();
+      const round = reads;
+      spaces = [space(writer("today")), space(writer("tree"), reader)];
+      await settledRound();
+      expect({ added: reads - 2 * round, claims: claims.length }).toEqual({ added: 0, claims: 0 });
+      routines.push({
+        id: newId("t"),
+        title: "Fixture read the mail",
+        ref: 1,
+        instance: "claude-work",
+        due_at: Date.parse("2026-12-07T07:00:00+01:00"),
+        enabled_by: newId("ac"),
+        attempts: 0,
+      });
+      await settledRound();
+      expect({ added: reads - 3 * round, claims: claims.length }).toEqual({ added: 1, claims: 1 });
+    } finally {
+      await service.close();
+    }
+  });
+});
