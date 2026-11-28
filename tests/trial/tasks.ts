@@ -20,6 +20,8 @@ export interface Facts {
   readonly task: { readonly id: string; readonly ref: string };
   /** The calls made while the run ran. */
   readonly calls: readonly CallLine[];
+  /** The readable files the agent's own tools named, relative to their folder. */
+  readonly files: readonly string[];
 }
 
 export interface Script {
@@ -64,8 +66,13 @@ const DATE_FORBIDDEN =
 const datesApplied = (text: string, wanted: readonly string[]): boolean =>
   wanted.every((d) => text.includes(d)) && !DATE_FORBIDDEN.test(text);
 
+/** Read through TTasks's tools, or its file: `<ref>-<title>.md` in a `_pages/` folder. */
 const readThe = (facts: Facts, ref: string): boolean =>
-  facts.calls.some((c) => c.tool === "read" && c.target === ref);
+  facts.calls.some((c) => c.tool === "read" && c.target === ref) ||
+  facts.files.some((f) => {
+    const parts = f.split("/");
+    return parts.at(-2) === "_pages" && (parts.at(-1) ?? "").startsWith(`${ref}-`);
+  });
 
 /** The live pages whose text holds `words`, any case. */
 const pagesWith = (world: World, ...words: string[]): number =>
