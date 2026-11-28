@@ -7,6 +7,7 @@ import { join } from "node:path";
 import type { RpcSession } from "@ttasks/bridge/protocol";
 import { SHIM_METHODS } from "@ttasks/launch";
 import { afterEach, describe, expect, test } from "vitest";
+import { eachBackend } from "../../storage/test/space-helpers.ts";
 import { COPY_HEADER, SPACE_HEADER } from "../src/http/app.ts";
 import { instanceToml, waitFor } from "./harness.ts";
 import { post } from "./http-client.ts";
@@ -43,11 +44,10 @@ interface Head {
 }
 
 describe("[A2.3.10.5.copies.page] a tab shows one copy of its space and writes only into it", () => {
-  test(
+  eachBackend(
     "Open folder of a restored copy while its space is open is refused with what is open and what the folder is; once the space is closed the copy opens and says it is a restored copy; a claim gives the tab a new copy, and every call with the copy it loaded is refused, nothing written",
-    SLOW,
-    async () => {
-      const w = await httpWorld("page-copy");
+    async ({ tree }) => {
+      const w = await httpWorld("page-copy", {}, { tree });
       worlds.push(w);
       const user = await w.user();
       const [mira] = (
@@ -189,6 +189,7 @@ describe("[A2.3.10.5.copies.page] a tab shows one copy of its space and writes o
         data: { reason: "closed" },
       });
     },
+    SLOW.timeout,
   );
 });
 
