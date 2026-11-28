@@ -15,6 +15,7 @@ import {
   NO_TOP_FOLDER,
 } from "@ttasks/storage";
 import { both, type Sequence } from "../../storage/test/both-helpers.ts";
+import { openTree } from "../../storage/test/tree-helpers.ts";
 import { contractWorld, type ContractWorld } from "./contract/suite.ts";
 import { classSession } from "./ops-helpers.ts";
 import { readBatch, readSnapshot } from "../src/http/feed.ts";
@@ -1557,11 +1558,154 @@ const SOURCES: Sequence<Step> = [
   },
 ];
 
+/**
+ * What a space knows: a task's notes, questions and pages, found by `has:` and by a search of the
+ * library, and a finish that names the pages it updated.
+ */
+const KNOWLEDGE: Sequence<Step> = [
+  {
+    op: "task.add",
+    input: { tasks: [{ title: "Renew the passport", area: "Home", log: "Booked the slot" }] },
+    as: "passport",
+  },
+  { op: "task.add", input: { tasks: [{ title: "Book the van", area: "Home" }] }, as: "van" },
+  {
+    op: "entry.add",
+    input: { task: "{passport}", kind: "note", text: "Bring two photos" },
+    user: true,
+  },
+  { op: "entry.add", input: { task: "{van}", kind: "question", text: "Which size of van?" } },
+  {
+    op: "page.write",
+    input: {
+      action: "create",
+      task: "{passport}",
+      title: "Passports",
+      brief: "What a renewal needs",
+      body: "Photos must be recent.\n\nBook the slot a month ahead.",
+      why: "what the renewal needs",
+    },
+    page: "page",
+  },
+  { op: "task.search", input: { q: "has:notes" } },
+  { op: "task.search", input: { q: "has:notes" }, user: true },
+  { op: "task.search", input: { q: "has:questions" } },
+  { op: "task.search", input: { q: "has:learnings", scope: "all" } },
+  { op: "task.search", input: { q: "photos", scope: "library" } },
+  { op: "task.search", input: { q: "slot OR photos", scope: "library" } },
+  { op: "task.search", input: { q: "nothing-of-this", scope: "library" } },
+  { op: "task.search", input: { q: "photos", scope: "learnings" } },
+  // A finish names the pages it updated, or says there were none.
+  {
+    op: "task.finish",
+    input: { task: "{passport}", outcome: "Renewed", library: ["{page}"] },
+    base: true,
+  },
+  {
+    op: "task.finish",
+    input: { task: "{van}", outcome: "Booked", library: "nothing reusable" },
+    base: true,
+  },
+  { op: "task.get", input: { task: "{passport}", sections: ["outcome"] } },
+  { op: "task.search", input: { q: "photos", scope: "library" } },
+  { op: "task.search", input: { q: "has:questions", scope: "finished" } },
+];
+
 describe("[S2.replay.sources] today's service requests through both backends: sources", () => {
   test(
     "a capture by two keys found by either; a known key with a new one; a match that takes the draft's sources; a new task whatever matches; sources added, detached and put back on an update; Undo and Redo; the search by a key; the Trash",
     async () => {
       await replayIn("sources", SOURCES);
+    },
+    LONG,
+  );
+});
+
+describe("[S2.replay.knowledge] today's service requests through both backends: what a space knows", () => {
+  test(
+    "a task's notes and questions by has:, the library searched by words, and a finish that names the pages it updated or none",
+    async () => {
+      await replayIn("knowledge", KNOWLEDGE);
+    },
+    LONG,
+  );
+});
+
+/** What a reader asks of a task's learnings: its digest, its outcome, and the searches. */
+const LEARNED: Sequence<Step> = [
+  { op: "task.get", input: { task: "M-1" } },
+  { op: "task.get", input: { task: "M-1", sections: ["outcome"] } },
+  { op: "task.search", input: { q: "has:learnings", scope: "all" } },
+  { op: "task.search", input: { q: "photos", scope: "learnings" } },
+  { op: "task.search", input: { q: "photos", scope: "library" } },
+  { op: "task.search", input: { q: "photos", scope: "all" } },
+];
+
+describe("[S2.replay.knowledge] the learnings a space holds read the same on both backends", () => {
+  test(
+    "a task's learnings in its digest, its outcome and the searches: today's from a finish, a tree's as it brought them along; a finish that gives learnings on a tree space is told to give library",
+    async () => {
+      const lessons = ["Bring two photos", "Book the slot a month ahead"];
+      const machine = w.service.ops.machine.id as `m_${string}`;
+      // No entry writes a learning on a tree space: it holds those it was made with.
+      const spaces = await newSpaces(w, "learned", (folder, checked) => {
+        const fx = openTree(checked, folder, false, undefined, { file: "space.db", machine });
+        try {
+          const sent = [
+            fx.send("tasks.add", { tasks: [{ title: "Renew the passport", inbox: true }] }),
+            fx.send("task.finish", { task: "M-1", outcome: "Renewed" }),
+            ...lessons.map((body) => fx.send("note.add", { on: "M-1", body, kind: "learning" })),
+          ];
+          expect(sent.map((result) => result.status)).toEqual(sent.map(() => "applied"));
+        } finally {
+          fx.close();
+        }
+      });
+      try {
+        const today = backend(w.service.ops, () => spaces.today);
+        const made = await today.open();
+        try {
+          for (const step of [
+            { op: "task.add", input: { tasks: [{ title: "Renew the passport" }] } },
+            {
+              op: "task.finish",
+              input: { task: "M-1", outcome: "Renewed", learnings: lessons },
+              base: true as const,
+            },
+          ]) {
+            expect((await today.step(made, step)).status).toBe("ok");
+          }
+        } finally {
+          today.close(made);
+        }
+        await both(
+          {
+            today: backend(w.service.ops, () => spaces.today),
+            tree: backend(w.service.ops, () => spaces.tree),
+          },
+          LEARNED,
+        );
+        const tree = backend(w.service.ops, () => spaces.tree);
+        const s = await tree.open();
+        try {
+          const refused = await tree.step(s, {
+            op: "task.finish",
+            input: { task: "M-1", outcome: "Renewed", learnings: ["One more"] },
+            base: true,
+          });
+          expect(refused).toMatchObject({ status: "error", code: "invalid_input" });
+          const said = refused.said as { message: string; hint: string };
+          expect(said.message).toBe(
+            "This space keeps its lessons in pages, and a finish takes no learnings.",
+          );
+          expect(said.hint).toContain("write_page");
+          expect(said.hint).toContain('library: "nothing reusable"');
+        } finally {
+          tree.close(s);
+        }
+      } finally {
+        await spaces.close();
+      }
     },
     LONG,
   );
