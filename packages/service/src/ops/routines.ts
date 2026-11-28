@@ -154,13 +154,16 @@ export async function routineGet(
   prefix: string,
   asOf: string,
   sections: readonly string[] = [],
+  /** An agent instance's label by its key, as machine.toml names it. */
+  labelOf: (key: string) => string | undefined = () => undefined,
 ): Promise<Record<string, unknown>> {
   const routine = await routineView(reader, row, prefix);
   const next = routine["next"] as { date: string; at?: string };
   const state = routine["state"];
   const when = next.at ?? next.date;
-  const by = String(routine["by"]);
-  const agents = by !== "you";
+  const key = String(routine["by"]);
+  const agents = key !== "you";
+  const by = agents ? (labelOf(key) ?? key) : key;
   const say =
     state === "finished"
       ? `A routine, finished for good: ${String(routine["repeat"])}, by ${by}.`
@@ -263,6 +266,7 @@ export function compactRoutine(
   if (typeof row["deleted_at"] === "number") out["deleted_at"] = row["deleted_at"];
   if (typeof row["completed_at"] === "number") out["completed_at"] = row["completed_at"];
   if (typeof row["brief"] === "string" && row["brief"] !== "") out["summary"] = row["brief"];
+  if (typeof row["instruction"] === "string") out["words"] = row["instruction"];
   if (typeof last["state"] === "string") {
     out["last_state"] = last["state"];
     out["last_at"] = Number(last["at"]);

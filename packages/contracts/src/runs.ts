@@ -99,6 +99,18 @@ export const OUTCOME_REASONS = [
 ] as const;
 export type OutcomeReason = (typeof OUTCOME_REASONS)[number];
 
+/** The reasons a run of an agent's routine could not start or reach its provider: its time is tried again. */
+export const ROUTINE_RETRIED = [
+  "spawn_failed",
+  "start_timed_out",
+  "no_output",
+  "service_ended",
+  "unreachable",
+] as const;
+
+/** How long after such a run its time is tried again. */
+export const ROUTINE_RETRY_MS = 15 * 60_000;
+
 /** Token counts and cost. `inputTokens` includes cached input on both CLIs. */
 export interface Usage {
   inputTokens?: number;
