@@ -1,13 +1,16 @@
 // A tree space's writer as the storage worker hosts it, beside today's SpaceWriter: the calls the
 // service makes of a space's writer, answered by the tree's commands. Only test and trial spaces
 // are trees until the switch; what a later family of commands brings is refused until it comes.
-import type { Connection } from "../driver.ts";
+import type { Connection, Row, SqlValue } from "../driver.ts";
 import { StorageError } from "../errors.ts";
-import type { Id } from "../ids.ts";
+import { isId, type Id } from "../ids.ts";
+import { decodeLaunch, LAUNCH_SQL, type LaunchRecord } from "../write/launches.ts";
 import { readReceipt, type Receipt, type ReceiptLookup } from "../write/receipts.ts";
 import type { WriteResult } from "../write/request.ts";
+import { decodeRun, RUN_SQL, type RunRow } from "../write/runs.ts";
 import type { MachineInfo } from "../write/writer.ts";
 import { TreeWriter } from "./core.ts";
+import { asToday } from "./runs.ts";
 
 export class TreeSpaceWriter {
   readonly backend = "tree";
@@ -51,7 +54,35 @@ export class TreeSpaceWriter {
     return this.#conn.transaction("deferred", () => readReceipt(this.#conn, lookup));
   }
 
-  /** What Open and Run, the projector and today's index ask of a space: not on a tree yet. */
+  /** A launch record as it is now, or undefined: the execution store's read. */
+  launch(id: string): LaunchRecord | undefined {
+    return this.#rows(isId(id, "la"), LAUNCH_SQL.launch, { id }).map(decodeLaunch)[0];
+  }
+
+  /** Every launch of `machine` that is not final, oldest first. */
+  openLaunches(machine: string): LaunchRecord[] {
+    return this.#rows(isId(machine, "m"), LAUNCH_SQL.open, { machine }).map(decodeLaunch);
+  }
+
+  /** A run record as it is now, or undefined: the execution store's read. */
+  run(id: string): RunRow | undefined {
+    return this.#rows(isId(id, "ru"), RUN_SQL.run, { id }).map(decodeRun)[0];
+  }
+
+  /** Every run of `machine` that is not final, oldest first. */
+  openRuns(machine: string): RunRow[] {
+    return this.#rows(isId(machine, "m"), RUN_SQL.open, { machine }).map(decodeRun);
+  }
+
+  /** Launch or run rows as today's decoders read them, none for a key that is not one. */
+  #rows(valid: boolean, sql: string, params: Record<string, SqlValue>): Row[] {
+    if (!valid) return [];
+    return this.#conn.transaction("deferred", () =>
+      this.#conn.prepare(sql).all(params).map(asToday),
+    );
+  }
+
+  /** What the projector and today's index ask of a space: a tree has its own. */
   notYet(): never {
     throw new StorageError("STORAGE_UNSUPPORTED", "A tree space does not do this yet");
   }

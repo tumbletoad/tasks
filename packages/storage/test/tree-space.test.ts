@@ -57,7 +57,10 @@ describe("[S2.tree.space] a tree space in a folder, served by the storage worker
     expect(await conn.get("SELECT title FROM nodes WHERE kind = 'task'")).toEqual({
       title: "Fix the export",
     });
-    expect((await rejection(writer.openLaunches(TEST_MACHINE))).code).toBe("STORAGE_UNSUPPORTED");
+    // Open and Run read their records of a tree space; today's projector's queue is not a tree's.
+    expect(await writer.openLaunches(TEST_MACHINE)).toEqual([]);
+    expect(await writer.openRuns(TEST_MACHINE)).toEqual([]);
+    expect((await rejection(writer.queueProjection())).code).toBe("STORAGE_UNSUPPORTED");
     await conn.close();
     await writer.close();
   });
