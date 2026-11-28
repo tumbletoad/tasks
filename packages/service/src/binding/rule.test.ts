@@ -102,7 +102,7 @@ describe("[A3.3.7.binding.rule] the one rule, and the space a bridge's bind sett
         session: launch(1).session,
         space: S1,
         task: TASK,
-        home: { of: "launch", app: "codex", home: HOME },
+        home: { of: "launch", launch: "la_00000000000000000000000001", app: "codex", home: HOME },
       },
     });
     expect(decide(sources({ named: one(run) }), shell)).toMatchObject({
@@ -165,14 +165,24 @@ describe("[A3.3.7.binding.rule] the one rule, and the space a bridge's bind sett
       kind: "failed",
     });
     expect(
-      standing(sources({ rows: { kind: "failed" } }), { of: "launch", app: "codex", home: HOME }),
+      standing(sources({ rows: { kind: "failed" } }), {
+        of: "launch",
+        launch: "la_00000000000000000000000001",
+        app: "codex",
+        home: HOME,
+      }),
     ).toEqual({
       kind: "failed",
     });
   });
 
   test("what a session may do now: its home's live row, the instance a bridge bound with, the default as manual, a run while it runs", () => {
-    const home = { of: "launch", app: "codex", home: HOME } as const;
+    const home = {
+      of: "launch",
+      launch: "la_00000000000000000000000001",
+      app: "codex",
+      home: HOME,
+    } as const;
     const may = (rows: HomeRow[], instance?: string, machineDefault?: string) => {
       const read = standing(
         sources({
@@ -231,7 +241,7 @@ describe("[A3.3.7.binding.rule] the one rule, and the space a bridge's bind sett
         session: "se_1",
         space: S2,
         task: TASK,
-        home: { of: "launch", app: "codex", home: HOME },
+        home: { of: "launch", launch: "la_00000000000000000000000001", app: "codex", home: HOME },
       },
     };
     const opening = [{ id: undefined, registered: S1, name: undefined, state: "opening" }];

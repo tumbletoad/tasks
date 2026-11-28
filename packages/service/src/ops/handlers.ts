@@ -2393,7 +2393,7 @@ async function routineCommand(call: Call): Promise<{ id: string; sent: TreeComma
       if (named[0] !== undefined) throw invalid(named[0], "A task becomes a routine as it is");
       const id = await readTaskId(readerOf(call.space), from);
       if (id === undefined) throw invalid("from_task", "The space has no such task");
-      return { id, sent: { command: "routine.set", input: { task: id, ...made } } };
+      return { id, sent: { command: "routine.set", input: { task: id, ...who, ...made } } };
     }
     if (input["title"] === undefined) throw invalid("title", "make takes a title");
     const id = newId("t");
@@ -2507,12 +2507,20 @@ async function updateRepeat(call: Call): Promise<Record<string, unknown>> {
   return answerOf(call, await submit(call, sent, { answer: { routine: id } }));
 }
 
-const ROUTINE_RUNS = "SELECT id FROM runs WHERE task_id = $id ORDER BY queued_at DESC, id DESC";
+const ROUTINE_RUN = {
+  /** A run of the routine, by its ID. */
+  own: "SELECT id FROM main.runs WHERE id = $run AND task_id = $id",
+  /** The run of the routine whose conversation the launch `$launch` continues. */
+  continued:
+    "SELECT u.id FROM main.launches l JOIN main.runs u ON u.task_id = $id " +
+    "AND json_extract(u.detail, '$.evidence.native_id') = json_extract(l.detail, '$.evidence.resumes') " +
+    "WHERE l.id = $launch ORDER BY u.queued_at DESC, u.id DESC LIMIT 1",
+} as const;
 
 /**
  * complete_task on a routine marks a time, never the routine: the person's marks its open time; an
- * agent's marks the time of the run it acts for, or, in a session that continues a run, the time of
- * the routine's latest run. A routine you do is checked off by the person alone.
+ * agent's marks the time of the run of that routine it acts for, its own or the one its Continue goes
+ * on with, and nothing else. A routine you do is checked off by the person alone.
  */
 async function finishTime(call: Call, row: Row): Promise<Record<string, unknown>> {
   const { input } = call;
@@ -2533,12 +2541,22 @@ async function finishTime(call: Call, row: Row): Promise<Record<string, unknown>
         data: { rule: "user_only" },
       });
     }
-    run =
-      call.principal.run ??
-      (await readerOf(call.space).get(ROUTINE_RUNS, { id }))?.["id"]?.toString();
-    if (run === undefined) {
-      throw invalid("task", "The routine has had no run whose time this marks");
+    const { run: own, launch } = call.principal;
+    const found =
+      own !== undefined
+        ? await readerOf(call.space).get(ROUTINE_RUN.own, { run: own, id })
+        : launch !== undefined
+          ? await readerOf(call.space).get(ROUTINE_RUN.continued, { launch, id })
+          : undefined;
+    if (found === undefined) {
+      throw new AppError({
+        code: "forbidden",
+        message: "A time of this routine is marked only by its own run, or a Continue of one.",
+        hint: "Tell the person what you did: they check it off in the app.",
+        data: { rule: "routine_run" },
+      });
     }
+    run = String(found["id"]);
   }
   const outcome = typeof input["outcome"] === "string" ? input["outcome"] : undefined;
   const sent = {
@@ -2556,12 +2574,16 @@ async function finishTime(call: Call, row: Row): Promise<Record<string, unknown>
 async function timeDone(view: View, stored: WriteResult): Promise<Record<string, unknown>> {
   const { reader, row, prefix } = await routineNow(view, stored);
   const said = await routineView(reader, row, prefix);
+  const marked = stored.status === "applied";
   return {
-    result: stored.status === "applied" ? "completed" : "no_change",
+    result: marked ? "completed" : "no_change",
     task: said["ref"],
     lifecycle: "active",
     learnings: 0,
     follow_ups: [],
+    ...(marked
+      ? {}
+      : { warnings: ["This run's time was done or skipped already: nothing was marked."] }),
     as_of: stored.as_of,
     ...replayed(stored),
   };
