@@ -41,6 +41,10 @@ the behaviour it describes, and keep each one to a sentence or two.
   under them. A move into the project itself or one below it is refused, and so is one beside a
   project of the same name, also of the name it had before a rename. A rename and a move are not
   on Undo: you rename or move it back.
+- Subtasks (only on a space on the new storage, until the switch): finishing a task with open
+  subtasks asks first, this task alone or with all of them, and an agent must say which. "All" is
+  one step, and one Undo takes all of it back. The Trash takes a task with its subtasks, and they
+  come back together.
 - Undo and Redo never write over a change made since: not where what your change wrote was changed
   again, by anyone, you included, not where a wrap-up was written since a finish, and never by
   taking a task or a note out of sight that someone else worked on since. What counts is what a
