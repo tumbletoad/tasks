@@ -1,11 +1,13 @@
 // The child process of the tree writer's crash test (tree.test.ts): it opens the tree space its
-// plan names, sends the plan's requests one by one through an in-thread TreeWriter, and reports
-// each result reduced to statuses, sequence numbers and IDs. At the armed write point it reports
-// the request it is deciding and waits to be killed. No message carries task text.
+// plan names, sends the plan's requests one by one through an in-thread TreeWriter, each as one of
+// the tree's own commands or as today's operations (the service's requests until the switch), and
+// reports each result reduced to statuses, sequence numbers and IDs. At the armed write point it
+// reports the request it is deciding and waits to be killed. No message carries task text.
 import "../../packages/bridge/src/safe-exit.ts";
 import { nodeSqliteDriver } from "../../packages/storage/src/node-sqlite.ts";
 import { CheckedDriver } from "../../packages/storage/src/startup-check.ts";
 import type { TreeResult } from "../../packages/storage/src/tree/core.ts";
+import type { Operation, WriteResult } from "../../packages/storage/src/write/request.ts";
 import { openTree } from "../../packages/storage/test/tree-helpers.ts";
 import { writeSync } from "node:fs";
 import { KILL_WAIT_MS } from "./protocol.ts";
@@ -18,8 +20,8 @@ export interface TreePlanned {
    * request was first sent with, as a client resends it.
    */
   base: "none" | "fresh" | "stale" | { as_of: string };
-  command: string;
-  input: Record<string, unknown>;
+  /** One of the tree's own commands with its input, or today's operations as one request. */
+  send: { command: string; input: Record<string, unknown> } | { ops: Operation[] };
 }
 
 export interface TreePlan {
@@ -31,7 +33,16 @@ export interface TreePlan {
 export type TreeMessage =
   | { t: "ready" }
   | { t: "send"; request_id: string; base?: string }
-  | { t: "ack"; request_id: string; status: string; seq: number; commit?: string; replayed?: true }
+  | {
+      t: "ack";
+      request_id: string;
+      status: string;
+      seq: number;
+      commit?: string;
+      replayed?: true;
+      /** A refusal's code. */
+      code?: string;
+    }
   | { t: "at"; point: string; request_id: string; status: string }
   | { t: "done" }
   | { t: "error"; during: string; code: string };
@@ -43,13 +54,14 @@ function emit(message: TreeMessage): void {
   while (offset < line.length) offset += writeSync(1, line, offset, line.length - offset);
 }
 
-const reduce = (request_id: string, r: TreeResult): TreeMessage => ({
+const reduce = (request_id: string, r: TreeResult | WriteResult): TreeMessage => ({
   t: "ack",
   request_id,
   status: r.status,
   seq: r.seq,
   ...(r.commit === undefined ? {} : { commit: r.commit }),
   ...(r.replayed === true ? { replayed: true } : {}),
+  ...(r.error === undefined ? {} : { code: r.error.code }),
 });
 
 async function main(): Promise<void> {
@@ -80,11 +92,21 @@ async function main(): Promise<void> {
             ? seen[0]
             : undefined;
     emit({ t: "send", request_id: planned.request_id, ...(base === undefined ? {} : { base }) });
-    const result = fx.send(planned.command, planned.input, {
-      request_id: planned.request_id,
-      who: planned.agent ? fx.agent : fx.human,
-      base: base ?? null,
-    });
+    const who = planned.agent ? fx.agent : fx.human;
+    const result =
+      "ops" in planned.send
+        ? fx.writer.submitPlan({
+            space_id: fx.spaceId,
+            request_id: planned.request_id,
+            actor: who,
+            ops: planned.send.ops,
+            ...(base === undefined ? {} : { base }),
+          })
+        : fx.send(planned.send.command, planned.send.input, {
+            request_id: planned.request_id,
+            who,
+            base: base ?? null,
+          });
     seen.push(result.as_of);
     emit(reduce(planned.request_id, result));
   }
