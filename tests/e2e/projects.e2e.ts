@@ -195,6 +195,11 @@ test.describe("[A7.3.12.e2e.add-project-slow] New project on a slow connection",
     await expect(dialog.locator("form")).toHaveAttribute("aria-busy", "true");
     await expect(dialog.getByRole("alert")).toHaveCount(0);
     await expect(field).toHaveValue(name);
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await picture(dialog, `add-project-waiting-${String(width)}.png`);
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
     await release();
     await page.clock.runFor(1_000);
     await page.clock.resume();
