@@ -82,14 +82,17 @@ async function problemsOf(folder: string): Promise<string[]> {
 }
 
 /**
- * Every file under the space's `view/`, by path, with its content's hash. The README's line that
- * names the commit the files are as of is left out: a claim is a commit of its own.
+ * Every file under the space's `view/`, by path, with its content's hash, or undefined while the
+ * service is writing them (a file went away between the listing and its read). The README's line
+ * that names the commit the files are as of is left out: a claim is a commit of its own. The
+ * writer's own temporary files (`.<name>.<hash>.<tag>.tmp`) are not the space's files.
  */
-function viewOf(folder: string): Record<string, string> {
+function viewOf(folder: string): Record<string, string> | undefined {
   const view = join(folder, "view");
   const out: Record<string, string> = {};
   const walk = (dir: string): void => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (entry.name.startsWith(".") && entry.name.endsWith(".tmp")) continue;
       const path = join(dir, entry.name);
       if (entry.isDirectory()) walk(path);
       else {
@@ -101,7 +104,12 @@ function viewOf(folder: string): Record<string, string> {
       }
     }
   };
-  if (existsSync(view)) walk(view);
+  try {
+    if (existsSync(view)) walk(view);
+  } catch (error) {
+    if ((error as { code?: unknown }).code === "ENOENT") return undefined;
+    throw error;
+  }
   return out;
 }
 
@@ -215,7 +223,7 @@ describe("[A1.5.restore.tree-whole] a tree space is backed up daily and by hand 
       expect(made).toMatchObject({ kind: "manual", folder: backups });
       expect(await rowsOf(folder)).toEqual(kept);
       await call("view/rebuild", { space: folder });
-      const view = viewOf(folder);
+      const view = await waitFor(() => viewOf(folder), 60_000, "the readable files");
       expect(Object.keys(view).some((file) => file.endsWith("-fix-the-gate.md"))).toBe(true);
 
       // The same day's next open makes no daily backup. Work after the backup, which a restore of
