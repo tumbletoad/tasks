@@ -556,6 +556,8 @@ export interface RunRecord {
   briefHash: string;
   permission: RunPermission;
   limits: RunLimits;
+  /** The time of its routine the run is for (ms since 1970), on a tree space. */
+  dueAt?: number;
   state: RunState;
   /** Why it failed, timed out or is unknown. Null in every other state. */
   reason: RunReason | null;

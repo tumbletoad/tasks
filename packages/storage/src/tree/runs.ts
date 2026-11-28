@@ -48,6 +48,9 @@ const SQL = {
   run: "SELECT * FROM runs WHERE id = $id",
   attempts:
     "SELECT count(*) AS n FROM runs WHERE task_id = $task AND json_extract(spec, '$.due_at') = $due",
+  /** An agent's routine's open time, once it has come. */
+  passed:
+    "SELECT due_at FROM routines WHERE id = $task AND instance IS NOT NULL AND due_at <= $now",
 } as const;
 
 /** The request's machine, which must have its record in the space. */
@@ -144,8 +147,16 @@ const runCreate: Run = (tx, input) => {
   const machine = machineOf(tx);
   const folder = folderOn(tx, input["folder"], machine);
   const id = tx.newId("ru");
-  const due = typeof input["due_at"] === "number" ? input["due_at"] : undefined;
   // A run for a routine's time carries its due time, and its attempt counts the runs for that time.
+  // A run the person starts on an agent's routine is for its open time once that has come, else an
+  // extra run, whose done is an entry of its own.
+  const passed = tx.get(SQL.passed, { task, now: tx.at })?.["due_at"];
+  const due =
+    typeof input["due_at"] === "number"
+      ? input["due_at"]
+      : typeof passed === "number"
+        ? passed
+        : undefined;
   const attempt =
     due === undefined ? 1 : Number(tx.get(SQL.attempts, { task, due })?.["n"] ?? 0) + 1;
   tx.create(
