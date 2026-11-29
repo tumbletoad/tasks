@@ -1237,6 +1237,18 @@ When `view` is `"node"`:
 | `for_agents` | object | no | The user's instruction for every task below it |
 | `for_agents.text` | string | yes | The user's instruction for every task below |
 | `for_agents.at` | string | yes | When, ISO date and time |
+| `instructions` | object[], max 100 items | no | The user's notes to agents on it, newest first, on the first page |
+| `instructions[].ref` | string | yes | Its number: n3 for a note, l4 for a log entry |
+| `instructions[].kind` | "progress" \| "evidence" \| "blocker" \| "decision" \| "question" \| "handoff" \| "note" | yes | What it is |
+| `instructions[].by` | string | yes | Who wrote it |
+| `instructions[].at` | string | yes | When it was written |
+| `instructions[].text` | string | yes | Its words, in Markdown |
+| `instructions[].for_agents` | true | no | The user's note to agents: an instruction |
+| `instructions[].edited` | object | no | Its words were corrected since it was written |
+| `instructions[].edited.at` | string | yes | When, ISO date and time |
+| `instructions[].edited.by` | string | yes | Who corrected it |
+| `instructions[].cut` | integer, 0 to 1000000 | no | Characters left out: read it for them |
+| `instructions_more` | integer, 1 to 1000000 | no | The user's older notes to agents on it, not here |
 | `archived` | true | no | It is archived: tasks in it stay open, are found, and may be filed there |
 | `archived_in` | string, max 40 | no | The ID of the archived level above it: tasks in it stay open and found |
 | `open_tasks` | integer, 0 to 1000000 | no | Open tasks in it at any depth: search with in: and its ID lists them |

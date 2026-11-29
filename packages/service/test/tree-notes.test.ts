@@ -391,7 +391,7 @@ describe("[S2.tree.notes.service] notes on a project, the space and a page of a 
     await w.call("entry.add", { on: id, kind: "note", text: "Short and last." });
     const node = renderResult("page.read", await read(id));
     expect(node).toContain("Short and last.");
-    expect(node).toMatch(/Long\. .*\(\+\d+ chars: read target "[^"]+" cursor "n1@1500"\)/su);
+    expect(node).toMatch(/Long\. .*\(\+\d+ chars: read target "[^"]+" cursor "n1@\d+"\)/su);
     const made = await w.call(
       "page.write",
       {

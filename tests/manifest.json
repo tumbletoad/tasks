@@ -2210,8 +2210,15 @@
       "profiles": ["v1"]
     },
     {
+      "id": "S2.tree.reads-on.pages",
+      "title": "A node's read is paged by count: from its first read, every call any answer prints is followed once, no call is printed twice, every answer fits whole, every row the answer holds of its page is in its text, and every text and row is met exactly once: a long text for agents on the space with a long description and two rows, on both storages; the longest row of every list in four-byte script; the person's oversized note to agents as the oldest of 32, given first; four levels down, the instructions from above once, on the first page only, and later pages with rows only; a long description with a short and two long notes to agents on the space, a top project and four levels down; thirty short notes with a long one in the middle; and the worst case the write limits allow in every list at once on the space, a top project and four levels down, on both storages",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "S2.tree.reads-on.service",
-      "title": "What an agent's read of a tree space holds, followed as the text it reads: a project with a long description and long notes to agents is read by every call its answers print, each call printed once, the description and each note whole and once, the lists' cursor showing rows only; a project's read gives a long instruction from the level above whole and its own oversized note cut, with the read of the note's rest; a part of a note asked past its end after the person shortened it says it changed and reads it from its start; a project's read counts its open tasks, steps included, with the search that lists them; a trashed task's and its step's reads give the one restore call with its base, which works, the Trash and the restore say how many steps and pages went along, and a restore by its change counts no step it names; an archived project says so on its read, a project below it says which level is archived, and a task filed in or below it, also in a project the filing makes there, is filed with a warning; a finished task shows no status, and reopening it says its status",
+      "title": "What an agent's read of a tree space holds, followed as the text it reads: a part of a note asked past its end after the person shortened it says it changed and reads it from its start; a project's read counts its open tasks, steps included, with the search that lists them; a trashed task's and its step's reads give the one restore call with its base, which works, the Trash and the restore say how many steps and pages went along, and a restore by its change counts no step it names; an archived project says so on its read, a project below it says which level is archived, and a task filed in or below it, also in a project the filing makes there, is filed with a warning; a finished task shows no status, and reopening it says its status",
       "owner": "M3",
       "kind": "ci",
       "profiles": ["v1"]

@@ -5,6 +5,7 @@
 import {
   AppError,
   INSTRUCTIONS_SHOWN,
+  NODE_INSTRUCTIONS,
   SEARCH_SOURCES,
   TRAIL_KNOWN,
   TRAIL_LEVELS,
@@ -404,6 +405,12 @@ export async function nodeView(
   const noted = reader.backend === "tree" ? notesQueries("$owner", { owner: id }, ask) : [];
   const knownAsk = { limit: LIST, offset, whole: true } as const;
   const known = reader.backend === "tree" ? knownQueries(id, knownAsk) : [];
+  // The first answer gives the person's notes to agents on it apart, whatever their age; a later
+  // page of the lists gives rows only.
+  const first = offset === 0;
+  const instructed = { which: "instructions", limit: NODE_INSTRUCTIONS } as const;
+  const asked =
+    reader.backend === "tree" && first ? notesQueries("$owner", { owner: id }, instructed) : [];
   const placed =
     reader.backend === "tree" && node.kind !== "space"
       ? [
@@ -424,6 +431,7 @@ export async function nodeView(
       ...noted,
       ...known,
       ...placed,
+      ...asked,
     ]);
   const [noteRows, noteCount] = rest;
   const r = (row as Row | null) ?? undefined;
@@ -437,8 +445,12 @@ export async function nodeView(
       ? { sources: [], sourceTotal: 0, links: [], linkTotal: 0 }
       : knownFrom(space.refPrefix, rest.slice(noted.length), knownAsk);
   const [archivedAt, open] = rest.slice(noted.length + known.length) as (Row | null)[];
+  const [askedRows, askedCount] = rest.slice(noted.length + known.length + placed.length);
+  const instructions =
+    asked.length === 0 ? undefined : notesFrom(askedRows, askedCount, instructed);
+  const unshown = (instructions?.total ?? 0) - (instructions?.notes.length ?? 0);
   const above =
-    node.kind === "space"
+    node.kind === "space" || !first
       ? []
       : reader.backend === "tree"
         ? await treeLevelsAbove(reader, space, id)
@@ -467,7 +479,13 @@ export async function nodeView(
     id,
     title: node.kind === "space" ? space.name : text(r["title"]),
     brief: node.kind === "space" ? text(t?.["brief"]) : text(r["brief"]),
-    ...(forAgents === "" ? {} : { for_agents: { text: forAgents, at: iso(t?.["instructed_at"]) } }),
+    ...(forAgents === "" || !first
+      ? {}
+      : { for_agents: { text: forAgents, at: iso(t?.["instructed_at"]) } }),
+    ...(instructions === undefined || instructions.notes.length === 0
+      ? {}
+      : { instructions: instructions.notes }),
+    ...(unshown > 0 ? { instructions_more: unshown } : {}),
     ...(archivedAt === null || archivedAt === undefined
       ? {}
       : archivedAt["depth"] === 0

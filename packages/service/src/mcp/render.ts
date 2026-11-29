@@ -619,18 +619,6 @@ function nodeNoteLines(note: NodeNote, target?: string): string[] {
   );
 }
 
-/** A node's notes, newest first, as data: every one but the user's to agents. */
-function notesPart(all: readonly NodeNote[], more: number, target: string): Part {
-  const notes = all.filter((note) => !isNodeInstruction(note));
-  return {
-    data: true,
-    total: notes.length + more,
-    title: (kept, total) =>
-      total === 0 ? undefined : `Notes, newest (${String(kept)} of ${String(total)})`,
-    units: notes.map((note) => nodeNoteLines(note, target)),
-  };
-}
-
 /**
  * A page's comments, newest first: data, whoever wrote them and whatever their flag. Those cut, and
  * the older ones, are read on by the comments' own cursor.
@@ -1552,12 +1540,6 @@ function pageSized(result: PageView): Rendered {
   );
 }
 
-/**
- * A level above a node: its head line only, with how many pages it holds and how to read them.
- * Its rows are read with it, so the node's own rows have the answer's room.
- */
-const levelHead = (level: Level): Part => ({ ...levelPart(level), units: [], total: 0 });
-
 const searchTool = toolOf("task.search");
 
 /**
@@ -1582,192 +1564,251 @@ function placedLines(result: NodeView): string[] {
   ];
 }
 
-/** The read of the rest of a node's description, when the answer holds only its first part. */
-function descriptionWay(result: NodeView, target: string): string[] {
-  const { slice } = result;
-  if (slice === undefined || slice.to >= slice.of) return [];
-  const way = `${readTool} target "${target}" cursor "b${String(slice.to)}"`;
-  return [
-    slice.to === 0
-      ? `  (${String(slice.of)} chars, not shown here: ${way})`
-      : `  ... (+${String(slice.of - slice.to)} chars: ${way})`,
-  ];
+// A node's read is paged by count: row i of each of its lists is on page i div NODE_ROWS, and each
+// field of a row has a size in bytes it is cut to, so a page always holds its rows and no line of
+// it is ever left out. The first page also gives the person's instructions (with room of their
+// own), the description's start and the levels above; a later page gives rows only. A text cut
+// here ends with the call that reads its rest, which gives that text alone.
+
+/** Rows of each list on one page of a node's read. */
+const NODE_ROWS = 3;
+
+/** The most bytes of each field a node's read shows: the largest page still fits its answer. */
+const NODE_BYTES = {
+  title: 60,
+  brief: 60,
+  by: 24,
+  url: 80,
+  who: 30,
+  on: 40,
+  note: 160,
+  nodeTitle: 120,
+  nodeBrief: 160,
+  description: 400,
+} as const;
+
+/** The levels above a node whose head lines its first page gives; the rest are counted. */
+const NODE_LEVELS = 3;
+
+const utf8 = new TextEncoder();
+
+/** The code points of `text` within `max` bytes; a line break costs `indent` more, its indent. */
+function within(text: string, max: number, indent = 0): string[] {
+  const out: string[] = [];
+  let used = 0;
+  for (const cp of text) {
+    used += utf8.encode(cp).length + (cp === "\n" ? indent : 0);
+    if (used > max) break;
+    out.push(cp);
+  }
+  return out;
 }
 
-/** `inherited`: with the user's texts for agents on the levels above it, which have room of their own. */
-function nodeRendered(result: NodeView, inherited = true): Rendered {
-  const target = result.kind === "space" ? "space" : result.id;
-  const on = result.kind === "space" ? "the space" : result.id;
-  // Its own first, then those of every level above, as a task's read gives them: an agent that
-  // starts at a project works under the same instructions as one handed a task in it.
-  const forAgents = [
-    ...forAgentsLines(result.for_agents, on),
-    ...nodeInstructions(result.notes ?? [], on, 0, target),
-    ...(inherited ? levelInstructions(result.above) : []),
-  ];
+/** One line of stored text within `max` bytes, a cut said by "...". */
+const capped = (text: string, max: number): string =>
+  utf8.encode(text).length <= max ? text : `${within(text, max - 3).join("")}...`;
+
+const cappedPage = <P extends PageLine>(page: P): P => ({
+  ...page,
+  title: capped(page.title, NODE_BYTES.title),
+  brief: capped(page.brief, NODE_BYTES.brief),
+  by: capped(page.by, NODE_BYTES.by),
+});
+
+const cappedSource = (source: KnownSource): KnownSource => ({
+  ...source,
+  title: capped(source.title, NODE_BYTES.title),
+  ...(source.who === undefined ? {} : { who: capped(source.who, NODE_BYTES.who) }),
+  ...(source.url === undefined ? {} : { url: capped(source.url, NODE_BYTES.url) }),
+});
+
+const cappedLink = (link: NodeLink): NodeLink => ({
+  ...link,
+  title: capped(link.title, NODE_BYTES.title),
+  ...(link.brief === undefined ? {} : { brief: capped(link.brief, NODE_BYTES.brief) }),
+  ...(link.url === undefined ? {} : { url: capped(link.url, NODE_BYTES.url) }),
+  on: capped(link.on, NODE_BYTES.on),
+});
+
+/**
+ * A note as a row of a node's list: its words within NODE_BYTES.note, with the call that reads the
+ * rest. The person's note to agents is given with the instructions on the first page, whatever its
+ * age: its row only points there.
+ */
+function noteRow(note: NodeNote, target: string): string[] {
+  const head = nodeNoteHead({ ...note, by: capped(note.by, NODE_BYTES.by) });
+  if (isNodeInstruction(note)) {
+    return [`${head}the user's note to agents, given with the instructions on the first page`];
+  }
+  return entryLines(head, noteText(note, within(note.text, NODE_BYTES.note, 2), target));
+}
+
+/** One list of a node's page: its rows from `from` on, and where they stand in all of it. */
+function listPart(
+  name: string,
+  rows: readonly string[][],
+  from: number,
+  total: number,
+  none?: string,
+): Part {
+  const range = `${String(from + 1)}-${String(from + rows.length)} of ${String(total)}`;
   return {
-    parts: [
-      fixed(`${LEVEL_WORD[result.kind]} ${target} · as_of ${result.as_of}`),
-      ...(forAgents.length === 0 ? [] : [{ fixed: true, whole: true, units: [forAgents] }]),
-      {
-        data: true,
-        fixed: true,
-        units: [
-          [`Title: ${result.title}`],
-          [`Brief: ${result.brief === "" ? "none" : result.brief}`],
-        ],
-      },
-      fixed(...placedLines(result)),
-      {
-        data: true,
-        title: (_kept, total) =>
-          total === 0
-            ? undefined
-            : result.slice?.to === 0
-              ? "Description"
-              : `Description ${rangeOf(result.slice)}`.trimEnd(),
-        units:
-          result.description === "" && result.slice === undefined
-            ? []
-            : [
-                [
-                  ...(result.description === "" ? [] : textLines(result.description, "  ")),
-                  ...descriptionWay(result, target),
-                ],
-              ],
-      },
-      notesPart(result.notes ?? [], result.more.notes ?? 0, target),
-      {
-        data: true,
-        total: result.pages.length + result.more.pages,
-        title: (kept, all) =>
-          all === 0 ? "Pages: none" : `Pages (${String(kept)} of ${String(all)})`,
-        units: result.pages.map((page) => [pageLine(page)]),
-      },
-      {
-        data: true,
-        total: result.task_pages.length + result.more.task_pages,
-        title: (kept, all) =>
-          all === 0 ? undefined : `Pages of its tasks (${String(kept)} of ${String(all)})`,
-        units: result.task_pages.map((page) => [`${pageLine(page)} · on ${page.task}`]),
-      },
-      ...knownParts(
-        result.sources ?? [],
-        result.more.sources ?? 0,
-        result.links ?? [],
-        result.more.links ?? 0,
-        false,
-      ),
-      ...(result.above.length === 0
-        ? []
-        : [
-            {
-              data: true,
-              fixed: true,
-              units: [["Known above it, nearest first:"]],
-            } satisfies Part,
-          ]),
-      ...result.above.map(levelHead),
-      ...readTail(result.cursor, target, false),
+    data: true,
+    fixed: true,
+    units: [
+      ...(rows.length === 0 ? (none === undefined ? [] : [[none]]) : [[`${name}, ${range}`]]),
+      ...rows,
     ],
-    more: `Read the rest with ${readTool} target "${target}" and the cursor.`,
   };
 }
 
-/** A count of `more`, left out when there is none to tell. */
-const optionalCount = (key: string, n: number | undefined): Record<string, number> =>
-  n === undefined || n === 0 ? {} : { [key]: n };
+/** A level above a node, by its head line: its title, brief and pages, and the call that reads it. */
+function levelLine(level: Level): string {
+  const brief = level.brief === "" ? "no brief" : capped(level.brief, NODE_BYTES.brief);
+  const described = level.has_description ? " · description: read it" : "";
+  const count = `${String(level.count)} page${level.count === 1 ? "" : "s"}`;
+  return `${LEVEL_WORD[level.kind]} ${capped(level.title, NODE_BYTES.title)}: ${brief}${described} · ${count}, ${readTool} target "${level.read}"`;
+}
 
-/** `result` with the first `n` characters of its description, as far as the answer shows it. */
-function describedTo(result: NodeView, n: number): NodeView {
-  const chars = Array.from(result.description);
-  if (n >= chars.length) return result;
+/**
+ * The person's texts for agents a node's first page gives, whole, with room of their own: its own,
+ * then those of every level above.
+ */
+function nodeInstructionLines(result: NodeView, target: string): string[] {
+  const on = result.kind === "space" ? "the space" : result.id;
+  const older = result.instructions_more ?? 0;
+  return [
+    ...forAgentsLines(result.for_agents, on),
+    ...nodeInstructions(result.instructions ?? [], on, 0, target),
+    ...(older === 0
+      ? []
+      : [`+${String(older)} older notes to agents on ${on}, not shown: the newest are above`]),
+    ...levelInstructions(result.above),
+  ];
+}
+
+/** One page of a node's read, by count (above): `instructed`, with the person's texts for agents. */
+function nodeRendered(result: NodeView, instructed = true): Rendered {
+  const target = result.kind === "space" ? "space" : result.id;
+  const from = result.offset ?? 0;
+  const first = from === 0;
+  const page = <T>(rows: readonly T[] | undefined): readonly T[] =>
+    (rows ?? []).slice(0, NODE_ROWS);
+  const totalOf = (shown: readonly unknown[] | undefined, more: number | undefined) =>
+    from + (shown?.length ?? 0) + (more ?? 0);
+  const lists = [
+    {
+      name: "Pages",
+      total: totalOf(result.pages, result.more.pages),
+      rows: page(result.pages).map((p) => [pageLine(cappedPage(p))]),
+      none: first ? "Pages: none" : undefined,
+    },
+    {
+      name: "Pages of its tasks",
+      total: totalOf(result.task_pages, result.more.task_pages),
+      rows: page(result.task_pages).map((p) => [`${pageLine(cappedPage(p))} · on ${p.task}`]),
+    },
+    {
+      name: "Notes, newest",
+      total: totalOf(result.notes, result.more.notes),
+      rows: page(result.notes).map((note) => noteRow(note, target)),
+    },
+    {
+      name: "Sources",
+      total: totalOf(result.sources, result.more.sources),
+      rows: page(result.sources).map((source) => [knownSourceLine(cappedSource(source))]),
+    },
+    {
+      name: "Links to",
+      total: totalOf(result.links, result.more.links),
+      rows: page(result.links).map((link) => [linkLine(cappedLink(link))]),
+    },
+  ];
+  const next = from + NODE_ROWS;
+  const more = lists.some((list) => list.total > next);
+  const forAgents = first && instructed ? nodeInstructionLines(result, target) : [];
+  const description = Array.from(result.description);
+  const shown = within(result.description, NODE_BYTES.description, 2);
+  const of = result.slice?.of ?? description.length;
+  const above = result.above.slice(0, NODE_LEVELS);
+  const beyond = result.above[NODE_LEVELS - 1];
   return {
-    ...result,
-    description: chars.slice(0, n).join(""),
-    slice: { from: 0, to: n, of: result.slice?.of ?? chars.length },
+    parts: [
+      fixed(
+        first
+          ? `${LEVEL_WORD[result.kind]} ${target} · as_of ${result.as_of}`
+          : `${LEVEL_WORD[result.kind]} ${target}: its lists from row ${String(from + 1)} · as_of ${result.as_of}`,
+      ),
+      ...(forAgents.length === 0 ? [] : [{ fixed: true, whole: true, units: [forAgents] }]),
+      ...(first
+        ? [
+            {
+              data: true,
+              fixed: true,
+              units: [
+                [`Title: ${capped(result.title, NODE_BYTES.nodeTitle)}`],
+                [
+                  `Brief: ${result.brief === "" ? "none" : capped(result.brief, NODE_BYTES.nodeBrief)}`,
+                ],
+              ],
+            } satisfies Part,
+            fixed(...placedLines(result)),
+            {
+              data: true,
+              fixed: true,
+              units:
+                of === 0
+                  ? []
+                  : [
+                      [
+                        shown.length === 0
+                          ? "Description"
+                          : `Description (chars 1-${String(shown.length)} of ${String(of)})`,
+                        ...(shown.length === 0 ? [] : textLines(shown.join(""), "  ")),
+                        ...(shown.length >= of
+                          ? []
+                          : [
+                              `  ${shown.length === 0 ? `(${String(of)} chars, not shown here` : `... (+${String(of - shown.length)} chars`}: ${readTool} target "${target}" cursor "b${String(shown.length)}")`,
+                            ]),
+                      ],
+                    ],
+            } satisfies Part,
+          ]
+        : []),
+      ...lists.map((list) => listPart(list.name, list.rows, from, list.total, list.none)),
+      ...(first && above.length > 0
+        ? [
+            {
+              data: true,
+              fixed: true,
+              units: [
+                ["Known above it, nearest first:"],
+                ...above.map((level) => [levelLine(level)]),
+                ...(result.above.length > NODE_LEVELS && beyond !== undefined
+                  ? [
+                      [
+                        `+${String(result.above.length - NODE_LEVELS)} more levels above: ${readTool} target "${beyond.read}"`,
+                      ],
+                    ]
+                  : []),
+              ],
+            } satisfies Part,
+          ]
+        : []),
+      ...(more ? [fixed(`More: ${readTool} target "${target}" cursor "l${String(next)}"`)] : []),
+    ],
+    more: "",
   };
 }
 
 /**
- * A node's answer within the tool's budget: as many rows of its lists as fit, the same number of
- * each, so its one cursor reads them all on. When no row fits, the description and then the newest
- * note give way, each cut with the cursor that reads its own rest: an answer with rows always shows
- * one, so the lists' cursor always moves on, and a text's cursor never leads back to the lists. The
- * user's texts for agents above it have room on top of the budget, so they never take the room of
- * the node's own notes, its own instructions among them.
+ * A node's page, with the room of the person's texts for agents on top of the budget: they are
+ * never cut, and the rest of the page has a size of its own (NODE_BYTES).
  */
 function nodeSized(result: NodeView): Rendered & { extra: number } {
-  const extra = wholeTokens(nodeRendered(result)) - wholeTokens(nodeRendered(result, false));
-  const sized = (view: NodeView) => ({ ...nodeRendered(view), extra });
-  const max = budgetOf("page.read") + extra;
-  const fits = (view: NodeView) => fitsWhole(nodeRendered(view), max);
-  if (fits(result)) return sized(result);
-  const offset = result.offset ?? 0;
-  const notes = result.notes ?? [];
-  const sources = result.sources ?? [];
-  const links = result.links ?? [];
-  const rows = Math.max(
-    result.pages.length,
-    result.task_pages.length,
-    notes.length,
-    sources.length,
-    links.length,
-  );
-  const description = Array.from(result.description).length;
-  const describedFit = (view: NodeView) =>
-    describedTo(
-      view,
-      largest(0, description, (n) => fits(describedTo(view, n))),
-    );
-  if (rows === 0) return sized(describedFit(result));
-  const left = (shown: readonly unknown[], before: number | undefined, k: number) =>
-    shown.length === 0 && before === undefined
-      ? undefined
-      : (before ?? 0) + Math.max(0, shown.length - k);
-  const { cursor, ...bare } = result;
-  const withRows = (k: number): NodeView => ({
-    ...bare,
-    pages: result.pages.slice(0, k),
-    task_pages: result.task_pages.slice(0, k),
-    ...(notes.length === 0 ? {} : { notes: notes.slice(0, k) }),
-    ...(sources.length === 0 ? {} : { sources: sources.slice(0, k) }),
-    ...(links.length === 0 ? {} : { links: links.slice(0, k) }),
-    more: {
-      pages: result.more.pages + Math.max(0, result.pages.length - k),
-      task_pages: result.more.task_pages + Math.max(0, result.task_pages.length - k),
-      ...optionalCount("notes", left(notes, result.more.notes, k)),
-      ...optionalCount("sources", left(sources, result.more.sources, k)),
-      ...optionalCount("links", left(links, result.more.links, k)),
-    },
-    ...(k < rows ? { cursor: `l${String(offset + k)}` } : cursor === undefined ? {} : { cursor }),
-  });
-  const k = largest(0, rows - 1, (n) => fits(withRows(n)));
-  if (k > 0) return sized(withRows(k));
-  const one = withRows(1);
-  if (fits(describedTo(one, 0))) return sized(describedFit(one));
-  // Not even one row with no description: the newest note is the one row without a bound of its
-  // own. It is shown cut, with the cursor that reads it on.
-  const bare1 = describedTo(one, 0);
-  const note = bare1.notes?.[0];
-  if (note !== undefined) {
-    const chars = Array.from(note.text);
-    const cutTo = (n: number): NodeView => ({
-      ...bare1,
-      notes: [
-        { ...note, text: chars.slice(0, n).join(""), cut: (note.cut ?? 0) + chars.length - n },
-      ],
-    });
-    return sized(
-      cutTo(
-        Math.max(
-          1,
-          largest(0, chars.length - 1, (m) => fits(cutTo(m))),
-        ),
-      ),
-    );
-  }
-  return sized(bare1);
+  const rendered = nodeRendered(result);
+  const extra = wholeTokens(rendered) - wholeTokens(nodeRendered(result, false));
+  return { ...rendered, extra };
 }
 
 const counted = (n: number, word: string): string | false =>

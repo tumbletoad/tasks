@@ -3120,6 +3120,92 @@
                 "maxLength": 40,
                 "type": "string"
               },
+              "instructions": {
+                "description": "The user's notes to agents on it, newest first, on the first page",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "at": {
+                      "description": "When it was written",
+                      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{3})?Z$",
+                      "type": "string"
+                    },
+                    "by": {
+                      "description": "Who wrote it",
+                      "type": "string"
+                    },
+                    "cut": {
+                      "description": "Characters left out: read it for them",
+                      "maximum": 1000000,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "edited": {
+                      "additionalProperties": false,
+                      "description": "Its words were corrected since it was written",
+                      "properties": {
+                        "at": {
+                          "description": "When, ISO date and time",
+                          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{3})?Z$",
+                          "type": "string"
+                        },
+                        "by": {
+                          "description": "Who corrected it",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "at",
+                        "by"
+                      ],
+                      "type": "object"
+                    },
+                    "for_agents": {
+                      "const": true,
+                      "description": "The user's note to agents: an instruction",
+                      "type": "boolean"
+                    },
+                    "kind": {
+                      "description": "What it is",
+                      "enum": [
+                        "progress",
+                        "evidence",
+                        "blocker",
+                        "decision",
+                        "question",
+                        "handoff",
+                        "note"
+                      ],
+                      "type": "string"
+                    },
+                    "ref": {
+                      "description": "Its number: n3 for a note, l4 for a log entry",
+                      "pattern": "^[nl][1-9][0-9]{0,5}$",
+                      "type": "string"
+                    },
+                    "text": {
+                      "description": "Its words, in Markdown",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ref",
+                    "kind",
+                    "by",
+                    "at",
+                    "text"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
+              "instructions_more": {
+                "description": "The user's older notes to agents on it, not here",
+                "maximum": 1000000,
+                "minimum": 1,
+                "type": "integer"
+              },
               "kind": {
                 "description": "What it is",
                 "enum": [

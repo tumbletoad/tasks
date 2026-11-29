@@ -6,6 +6,7 @@ import { z } from "zod";
 import { defineEntry } from "../define.ts";
 import {
   ForAgents,
+  NODE_INSTRUCTIONS,
   KnownSource,
   LastChange,
   NODE_KINDS,
@@ -84,6 +85,17 @@ export const PageReadResult = z.union([
     title: z.string().describe("Its name"),
     brief: z.string().describe("One line: what it is"),
     for_agents: ForAgents.describe("The user's instruction for every task below it").optional(),
+    instructions: z
+      .array(NodeNote)
+      .max(NODE_INSTRUCTIONS)
+      .describe("The user's notes to agents on it, newest first, on the first page")
+      .optional(),
+    instructions_more: z
+      .int()
+      .min(1)
+      .max(1_000_000)
+      .describe("The user's older notes to agents on it, not here")
+      .optional(),
     archived: z
       .literal(true)
       .describe("It is archived: tasks in it stay open, are found, and may be filed there")

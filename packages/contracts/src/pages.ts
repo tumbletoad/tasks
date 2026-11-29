@@ -98,6 +98,12 @@ export const EntryOnAnswer = z
  */
 export const INSTRUCTIONS_SHOWN = 20;
 
+/**
+ * The user's notes to agents a read of their own node gives, whole: where a task's trail sends an
+ * agent for the rest, so far past what a person keeps on one node that it is all of them.
+ */
+export const NODE_INSTRUCTIONS = 100;
+
 /** The notes of each level a trail shows besides the user's instructions, and the characters of each. */
 export const TRAIL_NOTES = { notes: 1, chars: 300 } as const;
 
