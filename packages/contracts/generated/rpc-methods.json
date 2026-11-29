@@ -2697,7 +2697,7 @@
                       "type": "string"
                     },
                     "instructions": {
-                      "description": "The user's newest notes to agents on it, newest first",
+                      "description": "The user's notes to agents on it, newest first",
                       "items": {
                         "additionalProperties": false,
                         "properties": {
@@ -2773,8 +2773,14 @@
                         ],
                         "type": "object"
                       },
-                      "maxItems": 5,
+                      "maxItems": 20,
                       "type": "array"
+                    },
+                    "instructions_more": {
+                      "description": "The user's notes to agents not here: read it for them",
+                      "maximum": 1000000,
+                      "minimum": 0,
+                      "type": "integer"
                     },
                     "kind": {
                       "description": "What the level is",
@@ -8403,7 +8409,7 @@
                     "type": "boolean"
                   },
                   "instructions": {
-                    "description": "Notes from the user to agents, newest first: up to 5, each whole",
+                    "description": "Notes from the user to agents, newest first: up to 20, each whole",
                     "items": {
                       "additionalProperties": false,
                       "properties": {
@@ -8518,7 +8524,7 @@
                       ],
                       "type": "object"
                     },
-                    "maxItems": 5,
+                    "maxItems": 20,
                     "type": "array"
                   },
                   "learnings": {
@@ -9133,7 +9139,7 @@
                       "type": "string"
                     },
                     "instructions": {
-                      "description": "The user's newest notes to agents on it, newest first",
+                      "description": "The user's notes to agents on it, newest first",
                       "items": {
                         "additionalProperties": false,
                         "properties": {
@@ -9209,8 +9215,14 @@
                         ],
                         "type": "object"
                       },
-                      "maxItems": 5,
+                      "maxItems": 20,
                       "type": "array"
+                    },
+                    "instructions_more": {
+                      "description": "The user's notes to agents not here: read it for them",
+                      "maximum": 1000000,
+                      "minimum": 0,
+                      "type": "integer"
                     },
                     "kind": {
                       "description": "What the level is",
@@ -10538,7 +10550,7 @@
                       "type": "string"
                     },
                     "instructions": {
-                      "description": "The user's newest notes to agents on it, newest first",
+                      "description": "The user's notes to agents on it, newest first",
                       "items": {
                         "additionalProperties": false,
                         "properties": {
@@ -10614,8 +10626,14 @@
                         ],
                         "type": "object"
                       },
-                      "maxItems": 5,
+                      "maxItems": 20,
                       "type": "array"
+                    },
+                    "instructions_more": {
+                      "description": "The user's notes to agents not here: read it for them",
+                      "maximum": 1000000,
+                      "minimum": 0,
+                      "type": "integer"
                     },
                     "kind": {
                       "description": "What the level is",
