@@ -33,7 +33,7 @@ import {
   type WriteProblem,
   type WriteResult,
 } from "../write/request.ts";
-import { runPlan } from "./plan.ts";
+import { namedResults, runPlan } from "./plan.ts";
 import { checkHistory } from "./commands.ts";
 import { COMMANDS } from "./registry.ts";
 import { TreeProblem } from "./fields.ts";
@@ -105,46 +105,12 @@ const TODAY_FIELD: Readonly<Record<string, string>> = {
   description: "context",
 };
 
-const ROW_ID = /^[a-z]{1,2}_[0-9a-hjkmnp-tv-z]{26}$/u;
-
-/**
- * The rows one of the tree's own commands made or acted on, from what it said, in its order, as
- * today's results name them: each value of its answer that is a row (by `id`, a move's by `task`),
- * a list of rows, or a list of IDs.
- */
-function commandRows(command: string, result: TreeResult): OpResult[] {
-  const said = result.result;
-  if (typeof said !== "object" || said === null) return [];
-  const made = /\.(create|add)$/u.test(command);
-  const rows: OpResult[] = [];
-  for (const value of Object.values(said)) {
-    for (const item of Array.isArray(value) ? value : [value]) {
-      const row = (typeof item === "string" ? { id: item } : item) as Record<
-        string,
-        unknown
-      > | null;
-      const id = row?.["id"] ?? row?.["task"];
-      if (typeof id !== "string" || !ROW_ID.test(id)) continue;
-      const status =
-        row?.["status"] === "exists"
-          ? "existing"
-          : made
-            ? "created"
-            : result.status === "applied"
-              ? "updated"
-              : "unchanged";
-      rows.push({ i: rows.length, status, id, version: result.seq });
-    }
-  }
-  return rows;
-}
-
 /**
  * A plan's result as today's writer gives it: one result per operation, the conflicts on a task
  * named as a task's fields, and the space's authority. A result already in today's shape (from a
  * receipt) is returned as it is. Of one of the tree's own commands, the rows it named.
  */
-function written(result: TreeResult, space: SpaceState, command?: string): WriteResult {
+function written(result: TreeResult, space: SpaceState): WriteResult {
   const error = result.error;
   // An Undo's or a Redo's facts (steps.ts stepFacts), and whose work kept it.
   const history = isHistory(result.result) ? result.result : undefined;
@@ -158,9 +124,7 @@ function written(result: TreeResult, space: SpaceState, command?: string): Write
     results: Array.isArray(result.result)
       ? (result.result as OpResult[])
       : history === undefined
-        ? command === undefined || result.error !== undefined
-          ? []
-          : commandRows(command, result)
+        ? (result.rows ?? [])
         : [
             {
               i: 0,
@@ -247,6 +211,8 @@ export interface TreeResult {
   commit?: Id<"op">;
   /** What the command did, as it said: stored with the receipt and returned on a retry. */
   result?: unknown;
+  /** Of one of the tree's own commands, the rows it named, as today's results (namedResults). */
+  rows?: OpResult[];
   error?: {
     code: string;
     message: string;
@@ -544,7 +510,6 @@ export class TreeWriter {
     return written(
       result,
       this.#conn.transaction("deferred", () => this.#space()),
-      request.command,
     );
   }
 
@@ -706,9 +671,7 @@ export class TreeWriter {
         epoch: space.epoch,
         incarnation: space.incarnation,
         result: JSON.stringify(
-          request.plan === true
-            ? written(storedResult(result), space, request.command)
-            : storedResult(result),
+          request.plan === true ? written(storedResult(result), space) : storedResult(result),
         ),
         at: this.#instant(),
       });
@@ -775,6 +738,8 @@ export class TreeWriter {
         const message = "A field changed after the base: read again";
         throw new TreeProblem("VERSION_CONFLICT", message, undefined, tx.conflicts);
       }
+      const own = plan === undefined && request.command !== PLAN ? namedResults(tx) : [];
+      const rows = own.length === 0 ? {} : { rows: own };
       const changes = tx.finish();
       if (changes.length === 0) {
         // Already as it was: a step leaves the stack, as one newer work kept.
@@ -785,7 +750,7 @@ export class TreeWriter {
           });
         this.#conn.exec("ROLLBACK TO tree");
         this.#conn.exec("RELEASE tree");
-        return now("unchanged", said === undefined ? {} : { result: said });
+        return now("unchanged", { ...(said === undefined ? {} : { result: said }), ...rows });
       }
       // A plan's rows in its operations' order, as today's writer writes them: a draft's log
       // before its source, whichever the command made first.
@@ -827,6 +792,7 @@ export class TreeWriter {
         seq,
         commit,
         ...(said === undefined ? {} : { result: said }),
+        ...rows,
       };
     } catch (error) {
       this.#conn.exec("ROLLBACK TO tree");

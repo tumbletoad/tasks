@@ -320,6 +320,7 @@ const tasksAdd: Run = (tx, input) => {
           match.follows && match.linkSources
             ? sources.map((source) => tx.call("source.add", { on: id, source }) as Input)
             : [];
+        tx.named.push({ entity: "task", id, status: "existing" });
         return {
           status: "exists",
           id,
@@ -386,6 +387,7 @@ const tasksAdd: Run = (tx, input) => {
         }) as Input;
         return { ...made, held_by: refOf(tx, by) };
       });
+      tx.named.push({ entity: "task", id, status: "created" });
       return {
         status: "created",
         id,
@@ -444,6 +446,7 @@ const taskUpdate: Run = (tx, input) => {
 const taskMove: Run = (tx, input) => {
   const task = liveTask(tx, input["task"], "task", false, ["task", "routine"]);
   const id = String(task["id"]);
+  tx.named.push({ entity: "task", id });
   const kind = String(task["kind"]);
   const parent = parentFor(tx, input["under"], "under");
   const to = String(parent["id"]);
@@ -774,16 +777,16 @@ const projectCreate: Run = (tx, input) => {
   if (parent["kind"] === "task")
     problem("VALIDATION_FAILED", "A project sits in the space or a project", "under");
   let under = String(parent["id"]);
-  const above: string[] = [];
   for (const title of (input["above"] as string[] | undefined) ?? []) {
     const made = tx.newId("p");
     newProject(tx, under, title, "", made);
-    above.push(made);
+    tx.named.push({ entity: "node", id: made, status: "created" });
     under = made;
   }
   const id = str(input, "id") ?? tx.newId("p");
   const slug = newProject(tx, under, str(input, "title") ?? "", str(input, "brief") ?? "", id);
-  return { above, project: { id, slug } };
+  tx.named.push({ entity: "node", id, status: "created" });
+  return { project: { id, slug } };
 };
 
 /** A project by its key, refused by name when the space has none. */
@@ -797,6 +800,7 @@ function projectOf(tx: Tx, key: unknown): Row {
 const projectSet: Run = (tx, input) => {
   const project = projectOf(tx, input["project"]);
   const id = String(project["id"]);
+  tx.named.push({ entity: "node", id });
   const title = str(input, "title") ?? "";
   const renamed = project["title"] !== title;
   if (renamed) tx.set("nodes", id, id, { title });
@@ -807,6 +811,7 @@ const projectSet: Run = (tx, input) => {
 const projectMove: Run = (tx, input) => {
   const project = projectOf(tx, input["project"]);
   const id = String(project["id"]);
+  tx.named.push({ entity: "node", id });
   const parent = parentFor(tx, input["under"], "under");
   if (parent["kind"] === "task")
     problem("VALIDATION_FAILED", "A project sits in the space or a project", "under");
@@ -828,6 +833,7 @@ const projectArchived =
   (tx, input) => {
     const project = projectOf(tx, input["project"]);
     const id = String(project["id"]);
+    tx.named.push({ entity: "node", id });
     if ((project["archived_at"] !== null) === archived) return { project: { id } };
     tx.set("nodes", id, id, { archived: archived ? tx.at : null });
     // An archive pauses the routines in the project, and an unarchive leaves them paused.

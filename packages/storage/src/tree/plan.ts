@@ -29,7 +29,7 @@ import {
 } from "../write/request.ts";
 import { keysOf, matchOf, problem, refText } from "./commands.ts";
 import { TreeProblem } from "./fields.ts";
-import type { TreeConflict, Tx } from "./tx.ts";
+import type { RowEntity, TreeConflict, Tx } from "./tx.ts";
 import { carriedTo, FOLDER_HELD, machineOs } from "../write/folders.ts";
 import { TASK_FIELDS as TODAY_TASK_FIELDS } from "../write/fields.ts";
 
@@ -242,20 +242,7 @@ type Done = Omit<OpResult, "i" | "status" | "version"> & {
   /** What the result says as the whole request left it, read once every operation ran. */
   readonly after?: () => Partial<OpResult>;
   /** The row whose version the result gives. */
-  readonly row: {
-    readonly entity:
-      | "task"
-      | "note"
-      | "source"
-      | "link"
-      | "page"
-      | "node"
-      | "folder"
-      | "preference"
-      | "launch"
-      | "run";
-    readonly id: string;
-  };
+  readonly row: { readonly entity: RowEntity; readonly id: string };
 };
 
 /** A draft the tree matched by its sources' keys: its entries follow one open match. */
@@ -436,6 +423,18 @@ function asToday(tx: Tx, c: TreeConflict, i: number): void {
         : { area_id: parent, project_id: null };
   c.field = "grouping";
   c.value = { ...groups, position: was.position ?? null };
+}
+
+/**
+ * The result of one of the tree's own commands, by the rows it named: each with what it did (what
+ * the command said, else what its writes did) and its version as a plan's result gives it.
+ */
+export function namedResults(tx: Tx): OpResult[] {
+  const did = tx.did(0, tx.mark);
+  return tx.named.map((row, i) => {
+    const status = row.status ?? did;
+    return { i, status, id: row.id, version: versionOf(tx, row, status) };
+  });
 }
 
 function versionOf(tx: Tx, row: Done["row"], status: string): number {

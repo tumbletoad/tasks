@@ -51,21 +51,51 @@ describe("[S2.tree.space] a tree space in a folder, served by the storage worker
     // Another intent under the same ID is refused, as today's writer refuses it.
     const other = { ...request, intent: { entry: "task.add", input: { tasks: [{ title: "x" }] } } };
     expect((await writer.submit(other)).error?.code).toBe("REQUEST_ID_REUSED");
-    // A request of the tree's own command names the rows it made, in its receipt too.
-    const own = async (command: string, input: Record<string, unknown>) => {
+    // A request of the tree's own command names the rows it made or acted on, in its receipt too,
+    // each with what it did and its own version.
+    const own = async (command: string, input: Record<string, unknown>, base?: string) => {
       const { space_id, actor } = request;
-      const sent = { space_id, actor, request_id: newId("op").slice(3), command, input };
+      const sent = {
+        space_id,
+        actor,
+        request_id: newId("op").slice(3),
+        command,
+        input,
+        ...(base === undefined ? {} : { base }),
+      };
       const said = await writer.submit(sent);
       const kept = await writer.receipt({ scope_id: "cli:fixture", request_id: sent.request_id });
       expect(kept?.result.results).toEqual(said.results);
-      return said.results.map((r) => [r.status, r.id.slice(0, 2)]);
+      return said;
     };
-    expect(await own("project.create", { title: "Shed", above: ["Garden"] })).toEqual([
+    const kinds = (said: { results: { status: string; id: string }[] }) =>
+      said.results.map((r) => [r.status, r.id.slice(0, 2)]);
+    const made = await own("project.create", { title: "Shed", above: ["Garden"] });
+    expect(kinds(made)).toEqual([
       ["created", "p_"],
       ["created", "p_"],
     ]);
-    expect(await own("tasks.add", { tasks: [{ title: "Oil the hinge" }] })).toEqual([
-      ["created", "t_"],
+    const added = await own("tasks.add", { tasks: [{ title: "Oil the hinge" }] });
+    expect(kinds(added)).toEqual([["created", "t_"]]);
+    const [task] = added.results;
+    expect(task?.version).toBe(added.seq);
+    // After an unrelated write, a move to where the task is already changes nothing: its own version.
+    const renamed = await own(
+      "project.set",
+      { project: made.results[1]?.id, title: "Barn" },
+      added.as_of,
+    );
+    expect(kinds(renamed)).toEqual([["updated", "p_"]]);
+    const stayed = await own("task.move", { task: task?.id, under: "space" }, renamed.as_of);
+    const routine = await own("routine.set", {
+      title: "Water the plants",
+      rule: "FREQ=WEEKLY;BYDAY=SA",
+      tz: "UTC",
+    });
+    expect(routine.results.map((r) => r.status)).toEqual(["created"]);
+    expect(stayed.status).toBe("unchanged");
+    expect(stayed.results).toEqual([
+      { i: 0, status: "unchanged", id: task?.id, version: task?.version },
     ]);
     const { conn } = await worker.openSpaceReader(created.folder);
     // A reader alone says it reads a tree, so a space served read-only reads the tree's tables.
