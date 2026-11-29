@@ -301,8 +301,8 @@ export function dayNumbersOf(
 ): DayNumbers {
   // An agent's routine that needs the person stands on Today, but its time is the agent's to do.
   const shown = routinesOf(routines, clock).today.filter((r) => r.by === "you");
-  const lateRoutines = shown.filter((r) => r.due_date < clock.today).length;
-  const dueRoutines = shown.filter((r) => r.due_date === clock.today).length;
+  const lateRoutines = shown.filter((r) => (dueDayOf(r, clock) ?? "") < clock.today).length;
+  const dueRoutines = shown.filter((r) => dueDayOf(r, clock) === clock.today).length;
   let late = 0;
   let dueToday = 0;
   let waiting = 0;

@@ -629,6 +629,13 @@ describe("[A5.routines.today] a routine you do on Today, by its open time", () =
     expect(placed(routines.slice(-1)).focus).toHaveLength(1);
   });
 
+  test("a timed routine counts by the day its time falls on where the person is, as Today lists it", () => {
+    // 23:00 on the 12th in Amsterdam is the 13th where the routine was made.
+    const tonight = routine({ due_date: "2026-11-13", due_at: Date.UTC(2026, 10, 12, 22, 0) });
+    expect(dayNumbersOf([], CLOCK, [tonight])).toMatchObject({ lateRoutines: 0, dueRoutines: 1 });
+    expect(placed([tonight]).focus).toHaveLength(1);
+  });
+
   test("a paused, finished, trashed or agent's routine, or one due after this week, is on neither", () => {
     const off = [
       routine({ paused: true, due_date: "2026-11-12" }),
