@@ -453,6 +453,12 @@ function leave(token: string, how: "detached" | "in-group"): void {
   }).unref();
 }
 
+/**
+ * How long a fake agent lives at most, so a broken process group cannot leave it running for
+ * long. It ends no run a test waits for, however busy the machine: the test's own clock does that.
+ */
+export const LEAK_GUARD_MS = 600_000;
+
 /** Program mode. */
 async function main(): Promise<void> {
   const scenario = JSON.parse(process.env["FAKE_CODEX_SCENARIO"] ?? "{}") as FakeScenario;
@@ -462,8 +468,7 @@ async function main(): Promise<void> {
       .unref()
       .on("error", () => undefined);
   }
-  // Never outlives a minute, so a broken process group cannot leave it running for long.
-  setTimeout(() => process.exit(124), 60_000).unref();
+  setTimeout(() => process.exit(124), LEAK_GUARD_MS).unref();
   // As the real server, the thread works in the folder the program was started in.
   const fake = serveCodex(process.stdin, process.stdout, {
     ...scenario,

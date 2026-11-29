@@ -126,6 +126,8 @@ export interface AgentsSetupOptions {
   readonly liveMs?: number;
   /** Doctor: how long one bridge probe may take in all, its start included. Default: 20 s. */
   readonly bridgeProbeMs?: number;
+  /** Doctor and the status: how long each app's version and status command may take. Default: 3 s. */
+  readonly readinessMs?: number;
   /** macOS: the system's Applications folder (the Codex app's engine). Default: /Applications. */
   readonly systemApplications?: string;
 }
@@ -513,6 +515,9 @@ export async function setupInputOf(
       ...(options.agents?.systemApplications === undefined
         ? {}
         : { systemApplications: options.agents.systemApplications }),
+      ...(options.agents?.readinessMs === undefined
+        ? {}
+        : { readinessMs: options.agents.readinessMs }),
       isFolder,
       run: (argv, childEnv) =>
         runCommand(options.agents?.resolve?.(argv) ?? argv, childEnv, userHome),

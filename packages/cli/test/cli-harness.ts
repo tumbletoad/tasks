@@ -329,6 +329,12 @@ export async function runMain(
 }
 
 /**
+ * The clock of a test that runs a whole run and reads every process's command line: a busy machine
+ * stretches that work from seconds to minutes, and each wait in it has a bound of its own.
+ */
+export const WHOLE_RUN_MS = 600_000;
+
+/**
  * The command lines of every process this account runs now, as the system lists them. Asked
  * without blocking this process: a service started in it keeps answering meanwhile.
  */

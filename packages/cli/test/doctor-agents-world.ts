@@ -8,7 +8,7 @@ import { afterAll, beforeAll, expect } from "vitest";
 import { startService, type RunningService } from "@ttasks/service/hub";
 import { removeRuntimeDir, serviceEnv, tempRoot } from "@ttasks/service/test/harness";
 import { classSession } from "@ttasks/service/test/ops-helpers";
-import { installFakeAgents, type FakeAgents } from "@ttasks/testkit/fake-agents";
+import { ANSWER_MS, installFakeAgents, type FakeAgents } from "@ttasks/testkit/fake-agents";
 import type { AgentsSetupOptions } from "../src/setup-agents.ts";
 import { BIN, runMain } from "./cli-harness.ts";
 
@@ -153,6 +153,7 @@ export function agents(
     home: user,
     // macOS: never the machine's own Applications folder.
     systemApplications: join(root, "Applications"),
+    readinessMs: ANSWER_MS,
     resolve: (argv) =>
       scratchOnly(
         argv[0] === tasks

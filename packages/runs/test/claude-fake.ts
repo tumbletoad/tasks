@@ -16,7 +16,7 @@ import { createServer } from "node:net";
 import { join } from "node:path";
 import type { Readable, Writable } from "node:stream";
 import { createInterface } from "node:readline";
-import { callTools, heldWhile, type ToolCall } from "./codex-server.ts";
+import { callTools, heldWhile, LEAK_GUARD_MS, type ToolCall } from "./codex-server.ts";
 
 type Json = Record<string, unknown>;
 
@@ -442,8 +442,7 @@ async function main(): Promise<void> {
       .unref()
       .on("error", () => undefined);
   }
-  // Never outlives a minute, so a broken process group cannot leave it running for long.
-  setTimeout(() => process.exit(124), 60_000).unref();
+  setTimeout(() => process.exit(124), LEAK_GUARD_MS).unref();
   // A program that ignores the end of its input needs something to keep it alive.
   if (scenario.ignoreEnd === true) setInterval(() => undefined, 1 << 30);
   const args = process.argv.slice(2);

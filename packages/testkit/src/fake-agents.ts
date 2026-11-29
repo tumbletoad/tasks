@@ -208,6 +208,13 @@ export interface FakeAgentCall {
 /** The file whose presence in an app's home makes the fake's status command find a login. */
 export const FAKE_SIGNED_IN = ".fake-signed-in";
 
+/**
+ * The bound a test gives each app's version and status command when it asserts their answer. The
+ * stand-ins are Node programs, which a busy machine can take longer than the product's 3 s to
+ * start: only a stand-in that hangs reaches this.
+ */
+export const ANSWER_MS = 120_000;
+
 export interface FakeAgents {
   /** The folder on PATH that holds the fakes. */
   readonly bin: string;

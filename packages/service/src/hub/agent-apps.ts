@@ -87,6 +87,8 @@ export interface AgentAppsHost {
   readonly tasks: string;
   /** The account's home folder: where detection looks, and what a path shows as `~`. */
   readonly userHome: string | undefined;
+  /** How long each app's version and status command may take. Default: 3 s. */
+  readonly readinessMs?: number;
   /** The person's environment, as Open's agents get it, and what it is. */
   base(): Promise<AgentBase>;
   readonly homes: AgentHomesHost;
@@ -318,6 +320,7 @@ async function look(host: AgentAppsHost, space: string): Promise<Look> {
     detection,
     instances: machine.instances,
     managedPaths: machine.setup.managedPaths,
+    ...(host.readinessMs === undefined ? {} : { readinessMs: host.readinessMs }),
     rows,
     served: host.homes
       .spaces()

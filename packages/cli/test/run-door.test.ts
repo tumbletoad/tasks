@@ -25,7 +25,7 @@ import { seedTreeMira } from "@ttasks/testkit";
 import { afterAll, beforeAll, describe, expect, onTestFinished, test, vi } from "vitest";
 import { callTools, type ToolCall } from "../../runs/test/codex-server.ts";
 import { runLine } from "../src/runs.ts";
-import { BIN, commandLines, fileTexts, runMain } from "./cli-harness.ts";
+import { BIN, commandLines, fileTexts, runMain, WHOLE_RUN_MS } from "./cli-harness.ts";
 
 const windows = process.platform === "win32";
 const SERVER = fileURLToPath(new URL("../../runs/test/codex-server.ts", import.meta.url));
@@ -179,93 +179,97 @@ describe("[A4.3.11.run.door] ttasks run: a person starts a background run of a t
     expect(runLine(run)).not.toContain("refused");
   });
 
-  test("the request reaches the agent over its protocol only, the answer is in the run's record, and the agent's tool call is recorded as the run's", async () => {
-    // The run stays live until the checks below have read it.
-    writeFileSync(hold, "");
-    onTestFinished(() => {
-      rmSync(hold, { force: true });
-    });
-    const running = user(["run", task, "--wait", "-"], REQUEST_MARK);
-    // While the run runs, no process carries the request on its command line.
-    await waitFor(
-      () =>
-        readFileSync(log, { flag: "a+" }).toString().includes(REQUEST_MARK.slice(0, 12))
-          ? true
-          : undefined,
-      60_000,
-      "the request at the agent",
-    );
-    expect(await commandLines()).not.toContain("MARKREQ7Q2");
-    // The run's own calls may use its space, though the instance's home was never set up for it;
-    // no other connection of that home may.
-    const live = (await service?.runs.list(spaceId, task))?.[0]?.run.id ?? "";
-    expect(service?.runs.allows("codex", spaceId, live)).toBe(true);
-    expect(service?.ops.homes?.may("codex", spaceId)).toBe(false);
-    rmSync(hold);
-    const ran = await running;
-    expect(ran.code, ran.stdout + ran.stderr).toBe(0);
-    expect(ran.stdout).toContain(ANSWER_MARK);
+  test(
+    "the request reaches the agent over its protocol only, the answer is in the run's record, and the agent's tool call is recorded as the run's",
+    async () => {
+      // The run stays live until the checks below have read it.
+      writeFileSync(hold, "");
+      onTestFinished(() => {
+        rmSync(hold, { force: true });
+      });
+      const running = user(["run", task, "--wait", "-"], REQUEST_MARK);
+      // While the run runs, no process carries the request on its command line.
+      await waitFor(
+        () =>
+          readFileSync(log, { flag: "a+" }).toString().includes(REQUEST_MARK.slice(0, 12))
+            ? true
+            : undefined,
+        60_000,
+        "the request at the agent",
+      );
+      expect(await commandLines()).not.toContain("MARKREQ7Q2");
+      // The run's own calls may use its space, though the instance's home was never set up for it;
+      // no other connection of that home may.
+      const live = (await service?.runs.list(spaceId, task))?.[0]?.run.id ?? "";
+      expect(service?.runs.allows("codex", spaceId, live)).toBe(true);
+      expect(service?.ops.homes?.may("codex", spaceId)).toBe(false);
+      rmSync(hold);
+      const ran = await running;
+      expect(ran.code, ran.stdout + ran.stderr).toBe(0);
+      expect(ran.stdout).toContain(ANSWER_MARK);
 
-    const listed = await user(["run", "list", task, "--json"]);
-    const runs = (JSON.parse(listed.stdout) as { runs: Record<string, unknown>[] }).runs;
-    expect(runs).toHaveLength(1);
-    const run = runs[0] ?? {};
-    expect(run).toMatchObject({ state: "succeeded", outcome: "success", instance: "codex" });
-    expect(["confirmed", "ended_found"]).toContain(run["cleanup"]);
-    const id = String(run["id"]);
+      const listed = await user(["run", "list", task, "--json"]);
+      const runs = (JSON.parse(listed.stdout) as { runs: Record<string, unknown>[] }).runs;
+      expect(runs).toHaveLength(1);
+      const run = runs[0] ?? {};
+      expect(run).toMatchObject({ state: "succeeded", outcome: "success", instance: "codex" });
+      expect(["confirmed", "ended_found"]).toContain(run["cleanup"]);
+      const id = String(run["id"]);
 
-    const shown = await user(["run", "show", id, "--json"]);
-    expect(JSON.parse(shown.stdout)).toMatchObject({ answer: ANSWER_MARK, answer_final: true });
+      const shown = await user(["run", "show", id, "--json"]);
+      expect(JSON.parse(shown.stdout)).toMatchObject({ answer: ANSWER_MARK, answer_final: true });
 
-    // The agent's calls of TTasks's own tools as the run's session: it wrote as the run, read its
-    // own task as its session without naming it, and read another task by naming it.
-    const said = readFileSync(log, "utf8")
-      .split("\n")
-      .filter((l) => l.includes("tool_result"))
-      .slice(0, RUN_CALLS.length)
-      .map((l) => JSON.parse(l) as { tool: string; tool_result: unknown });
-    expect(said.map((c) => [c.tool, codeOf(c.tool_result)])).toEqual([
-      ["add_entry", undefined],
-      ["get_task", undefined],
-      ["status", undefined],
-      ["search", undefined],
-      ["get_task", undefined],
-    ]);
-    expect(JSON.stringify(said[1]?.tool_result)).toContain("Session: this task");
-    expect(JSON.stringify(said[4]?.tool_result)).toContain(
-      "Pass task M-1 on the calls that act on it",
-    );
-    const served = service?.ops.spaces().find((s) => s.id === spaceId);
-    const rows = (await served?.reader?.transaction("deferred", [
-      {
-        sql: "SELECT run_id, session_id FROM log_entries WHERE body = $body",
-        mode: "all",
-        params: { body: LOG_MARK },
-      },
-    ])) as unknown[][] | undefined;
-    expect(rows?.[0]).toEqual([
-      expect.objectContaining({ run_id: id, session_id: `se_${id.slice("ru_".length)}` }),
-    ]);
+      // The agent's calls of TTasks's own tools as the run's session: it wrote as the run, read its
+      // own task as its session without naming it, and read another task by naming it.
+      const said = readFileSync(log, "utf8")
+        .split("\n")
+        .filter((l) => l.includes("tool_result"))
+        .slice(0, RUN_CALLS.length)
+        .map((l) => JSON.parse(l) as { tool: string; tool_result: unknown });
+      expect(said.map((c) => [c.tool, codeOf(c.tool_result)])).toEqual([
+        ["add_entry", undefined],
+        ["get_task", undefined],
+        ["status", undefined],
+        ["search", undefined],
+        ["get_task", undefined],
+      ]);
+      expect(JSON.stringify(said[1]?.tool_result)).toContain("Session: this task");
+      expect(JSON.stringify(said[4]?.tool_result)).toContain(
+        "Pass task M-1 on the calls that act on it",
+      );
+      const served = service?.ops.spaces().find((s) => s.id === spaceId);
+      const rows = (await served?.reader?.transaction("deferred", [
+        {
+          sql: "SELECT run_id, session_id FROM log_entries WHERE body = $body",
+          mode: "all",
+          params: { body: LOG_MARK },
+        },
+      ])) as unknown[][] | undefined;
+      expect(rows?.[0]).toEqual([
+        expect.objectContaining({ run_id: id, session_id: `se_${id.slice("ru_".length)}` }),
+      ]);
 
-    // Once the run ended, its tools' entry (its ticket with it) may no longer use the space.
-    const thread = readFileSync(log, "utf8")
-      .split("\n")
-      .filter((l) => l.includes('"thread/start"'))
-      .map(
-        (l) => JSON.parse(l) as { params: { config: Record<string, Record<string, unknown>> } },
-      )[0];
-    const entry = thread?.params.config["mcp_servers.ttasks"] ?? {};
-    const late = await callTools(entry, { calls: [{ name: "status", arguments: {} }], home });
-    expect(codeOf(late[0])).toBe("forbidden");
-    expect(JSON.stringify(late[0])).toContain("not registered");
+      // Once the run ended, its tools' entry (its ticket with it) may no longer use the space.
+      const thread = readFileSync(log, "utf8")
+        .split("\n")
+        .filter((l) => l.includes('"thread/start"'))
+        .map(
+          (l) => JSON.parse(l) as { params: { config: Record<string, Record<string, unknown>> } },
+        )[0];
+      const entry = thread?.params.config["mcp_servers.ttasks"] ?? {};
+      const late = await callTools(entry, { calls: [{ name: "status", arguments: {} }], home });
+      expect(codeOf(late[0])).toBe("forbidden");
+      expect(JSON.stringify(late[0])).toContain("not registered");
 
-    // The request and the answer are in no file of the state folder but the run's own.
-    for (const [file, text] of fileTexts(stateOf(home))) {
-      if (file.includes(id)) continue;
-      expect(text.includes("MARKREQ7Q2"), file).toBe(false);
-      expect(text.includes("MARKANS9X4"), file).toBe(false);
-    }
-  });
+      // The request and the answer are in no file of the state folder but the run's own.
+      for (const [file, text] of fileTexts(stateOf(home))) {
+        if (file.includes(id)) continue;
+        expect(text.includes("MARKREQ7Q2"), file).toBe(false);
+        expect(text.includes("MARKANS9X4"), file).toBe(false);
+      }
+    },
+    WHOLE_RUN_MS,
+  );
 
   test("a run's right to use its space ends when the run does, not once its record is read again", async () => {
     // Each time the store says a run is final, its end recorded or read, that run's calls may no

@@ -5,7 +5,12 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { FAKE_SIGNED_IN, installFakeAgents, type FakeAgents } from "@ttasks/testkit/fake-agents";
+import {
+  ANSWER_MS,
+  FAKE_SIGNED_IN,
+  installFakeAgents,
+  type FakeAgents,
+} from "@ttasks/testkit/fake-agents";
 import { instanceReadiness, oneCall } from "../src/readiness.ts";
 import type { Instance } from "../src/sections.ts";
 
@@ -33,12 +38,14 @@ const claude = (env: Record<string, string> = {}): Checked => ({
   env,
   configHome: undefined,
 });
+/** The app's answer. Only the case of a status command that never ends sets its own bound. */
 const ready = (instance: Checked, more: Record<string, string> = {}) =>
   instanceReadiness(instance, {
     platform,
     base: { ...fakes.env, ...more },
     baseKind: "user",
     home,
+    timeoutMs: ANSWER_MS,
   });
 const logIn = (dir: string) => {
   mkdirSync(dir, { recursive: true });

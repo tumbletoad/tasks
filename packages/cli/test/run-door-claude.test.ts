@@ -22,9 +22,10 @@ import {
 import { classSession } from "@ttasks/service/test/ops-helpers";
 import { newId, type Id } from "@ttasks/storage";
 import { seedTreeMira } from "@ttasks/testkit";
+import { ANSWER_MS } from "@ttasks/testkit/fake-agents";
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from "vitest";
 import { callTools, type ToolCall } from "../../runs/test/codex-server.ts";
-import { BIN, commandLines, fileTexts, runMain } from "./cli-harness.ts";
+import { BIN, commandLines, fileTexts, runMain, WHOLE_RUN_MS } from "./cli-harness.ts";
 
 const windows = process.platform === "win32";
 const FAKE = fileURLToPath(new URL("../../runs/test/claude-fake.ts", import.meta.url));
@@ -152,109 +153,116 @@ const runsOf = async (): Promise<{ id: string; instance: string; state: string }
   ).runs;
 
 describe("[A4.3.11.run.door-claude] ttasks run with a Claude Code instance: the same door, the same record", () => {
-  test("the request is on the program's input only, the tools file is private with the only TTasks entry and a ticket no command line carries, and the agent's calls are recorded as the run's", async () => {
-    // The run stays live until the checks below have read it.
-    writeFileSync(hold, "");
-    onTestFinished(() => {
-      rmSync(hold, { force: true });
-    });
-    const running = user(["run", task, "--instance", "claude", "--wait", "-"], REQUEST_MARK);
-    await waitFor(
-      () =>
-        readFileSync(log, { flag: "a+" }).toString().includes("MARKREQ8C3") ? true : undefined,
-      60_000,
-      "the request at the agent",
-    );
-    const live = (await runsOf()).find((r) => r.instance === "claude")?.id ?? "";
-    const folder = join(stateOf(home), RUNS_FOLDER, live);
-    const toolsPath = join(folder, TOOLS_FILE);
-    const tools = JSON.parse(readFileSync(toolsPath, "utf8")) as {
-      mcpServers: Record<string, { args: string[]; env: Record<string, string> }>;
-    };
-    // One server, TTasks's own, for this run's instance, with the run's ticket.
-    expect(Object.keys(tools.mcpServers)).toEqual(["ttasks"]);
-    const entry = tools.mcpServers["ttasks"];
-    expect(entry?.args).toEqual(
-      expect.arrayContaining(["mcp", "--space", spaceId, "--instance", "claude", "--app"]),
-    );
-    const ticket = entry?.env["TTASKS_TICKET"] ?? "";
-    expect(ticket.length).toBeGreaterThan(10);
-    if (!windows) expect(statSync(toolsPath).mode & 0o777).toBe(0o600);
-    // The program was given the file, and neither the request nor the ticket, on its command line.
-    const started = JSON.parse(readFileSync(log, "utf8").split("\n")[0] ?? "{}") as {
-      argv: string[];
-    };
-    expect(started.argv).toEqual(expect.arrayContaining(["--mcp-config", toolsPath]));
-    const lines = await commandLines();
-    expect(lines).not.toContain("MARKREQ8C3");
-    expect(lines).not.toContain(ticket);
-    expect(service?.runs.allows("claude", spaceId, live)).toBe(true);
-    expect(service?.ops.homes?.may("claude", spaceId)).toBe(false);
-    // While the run runs, its ticket names it, as the session named after it, in the copy of the
-    // space it started in.
-    expect(service?.runs.liveByTicket(ticket)).toEqual({
-      run: live,
-      space: spaceId,
-      copy: service?.ops.spaces().find((s) => s.id === spaceId && s.reader !== undefined)?.copy,
-      task: expect.stringMatching(/^t_/) as unknown,
-      instance: "claude",
-      session: `se_${live.slice("ru_".length)}`,
-    });
-    rmSync(hold);
+  test(
+    "the request is on the program's input only, the tools file is private with the only TTasks entry and a ticket no command line carries, and the agent's calls are recorded as the run's",
+    async () => {
+      // The run stays live until the checks below have read it.
+      writeFileSync(hold, "");
+      onTestFinished(() => {
+        rmSync(hold, { force: true });
+      });
+      const running = user(["run", task, "--instance", "claude", "--wait", "-"], REQUEST_MARK);
+      await waitFor(
+        () =>
+          readFileSync(log, { flag: "a+" }).toString().includes("MARKREQ8C3") ? true : undefined,
+        60_000,
+        "the request at the agent",
+      );
+      const live = (await runsOf()).find((r) => r.instance === "claude")?.id ?? "";
+      const folder = join(stateOf(home), RUNS_FOLDER, live);
+      const toolsPath = join(folder, TOOLS_FILE);
+      const tools = JSON.parse(readFileSync(toolsPath, "utf8")) as {
+        mcpServers: Record<string, { args: string[]; env: Record<string, string> }>;
+      };
+      // One server, TTasks's own, for this run's instance, with the run's ticket.
+      expect(Object.keys(tools.mcpServers)).toEqual(["ttasks"]);
+      const entry = tools.mcpServers["ttasks"];
+      expect(entry?.args).toEqual(
+        expect.arrayContaining(["mcp", "--space", spaceId, "--instance", "claude", "--app"]),
+      );
+      const ticket = entry?.env["TTASKS_TICKET"] ?? "";
+      expect(ticket.length).toBeGreaterThan(10);
+      if (!windows) expect(statSync(toolsPath).mode & 0o777).toBe(0o600);
+      // The program was given the file, and neither the request nor the ticket, on its command line.
+      const started = JSON.parse(readFileSync(log, "utf8").split("\n")[0] ?? "{}") as {
+        argv: string[];
+      };
+      expect(started.argv).toEqual(expect.arrayContaining(["--mcp-config", toolsPath]));
+      const lines = await commandLines();
+      expect(lines).not.toContain("MARKREQ8C3");
+      expect(lines).not.toContain(ticket);
+      expect(service?.runs.allows("claude", spaceId, live)).toBe(true);
+      expect(service?.ops.homes?.may("claude", spaceId)).toBe(false);
+      // While the run runs, its ticket names it, as the session named after it, in the copy of the
+      // space it started in.
+      expect(service?.runs.liveByTicket(ticket)).toEqual({
+        run: live,
+        space: spaceId,
+        copy: service?.ops.spaces().find((s) => s.id === spaceId && s.reader !== undefined)?.copy,
+        task: expect.stringMatching(/^t_/) as unknown,
+        instance: "claude",
+        session: `se_${live.slice("ru_".length)}`,
+      });
+      rmSync(hold);
 
-    const ran = await running;
-    expect(ran.code, ran.stdout + ran.stderr).toBe(0);
-    expect(ran.stdout).toContain(ANSWER_MARK);
-    const shown = JSON.parse((await user(["run", "show", live, "--json"])).stdout) as Record<
-      string,
-      unknown
-    >;
-    expect(shown).toMatchObject({
-      state: "succeeded",
-      outcome: "success",
-      instance: "claude",
-      answer: ANSWER_MARK,
-      answer_final: true,
-    });
+      const ran = await running;
+      expect(ran.code, ran.stdout + ran.stderr).toBe(0);
+      expect(ran.stdout).toContain(ANSWER_MARK);
+      const shown = JSON.parse((await user(["run", "show", live, "--json"])).stdout) as Record<
+        string,
+        unknown
+      >;
+      expect(shown).toMatchObject({
+        state: "succeeded",
+        outcome: "success",
+        instance: "claude",
+        answer: ANSWER_MARK,
+        answer_final: true,
+      });
 
-    // The agent's calls through the file's entry bound to the run's session and wrote as the run.
-    const said = readFileSync(log, "utf8")
-      .split("\n")
-      .filter((l) => l.includes("tool_result"))
-      .map((l) => JSON.parse(l) as { tool: string; tool_result: unknown });
-    expect(said.map((c) => [c.tool, codeOf(c.tool_result)])).toEqual([
-      ["add_entry", undefined],
-      ["get_task", undefined],
-    ]);
-    const served = service?.ops.spaces().find((s) => s.id === spaceId);
-    const rows = (await served?.reader?.transaction("deferred", [
-      {
-        sql: "SELECT run_id FROM log_entries WHERE body = $body",
-        mode: "all",
-        params: { body: LOG_MARK },
-      },
-    ])) as unknown[][] | undefined;
-    expect(rows?.[0]).toEqual([expect.objectContaining({ run_id: live })]);
+      // The agent's calls through the file's entry bound to the run's session and wrote as the run.
+      const said = readFileSync(log, "utf8")
+        .split("\n")
+        .filter((l) => l.includes("tool_result"))
+        .map((l) => JSON.parse(l) as { tool: string; tool_result: unknown });
+      expect(said.map((c) => [c.tool, codeOf(c.tool_result)])).toEqual([
+        ["add_entry", undefined],
+        ["get_task", undefined],
+      ]);
+      const served = service?.ops.spaces().find((s) => s.id === spaceId);
+      const rows = (await served?.reader?.transaction("deferred", [
+        {
+          sql: "SELECT run_id FROM log_entries WHERE body = $body",
+          mode: "all",
+          params: { body: LOG_MARK },
+        },
+      ])) as unknown[][] | undefined;
+      expect(rows?.[0]).toEqual([expect.objectContaining({ run_id: live })]);
 
-    // Once the run ended, its ticket names nothing, and the file's entry no longer opens the space.
-    await waitFor(
-      () => (service?.runs.liveByTicket(ticket) === undefined ? true : undefined),
-      30_000,
-      "the run's ticket let go",
-    );
-    const late = await callTools(entry ?? {}, { calls: [{ name: "status", arguments: {} }], home });
-    expect(codeOf(late[0])).toBe("forbidden");
+      // Once the run ended, its ticket names nothing, and the file's entry no longer opens the space.
+      await waitFor(
+        () => (service?.runs.liveByTicket(ticket) === undefined ? true : undefined),
+        30_000,
+        "the run's ticket let go",
+      );
+      const late = await callTools(entry ?? {}, {
+        calls: [{ name: "status", arguments: {} }],
+        home,
+      });
+      expect(codeOf(late[0])).toBe("forbidden");
 
-    // The request and the answer are in no file of the state folder but the run's own, and the
-    // tools file is in the run's folder, which goes as a whole.
-    expect(toolsPath.startsWith(folder)).toBe(true);
-    for (const [file, text] of fileTexts(stateOf(home))) {
-      if (file.includes(live)) continue;
-      expect(text.includes("MARKREQ8C3"), file).toBe(false);
-      expect(text.includes("MARKANS2C7"), file).toBe(false);
-      expect(text.includes(ticket), file).toBe(false);
-    }
-  });
+      // The request and the answer are in no file of the state folder but the run's own, and the
+      // tools file is in the run's folder, which goes as a whole.
+      expect(toolsPath.startsWith(folder)).toBe(true);
+      for (const [file, text] of fileTexts(stateOf(home))) {
+        if (file.includes(live)) continue;
+        expect(text.includes("MARKREQ8C3"), file).toBe(false);
+        expect(text.includes("MARKANS2C7"), file).toBe(false);
+        expect(text.includes(ticket), file).toBe(false);
+      }
+    },
+    WHOLE_RUN_MS,
+  );
 
   test("with more than one instance that can run, a run names one, as before", async () => {
     const refused = await user(["run", task, "--json", "Again."]);
@@ -304,7 +312,13 @@ describe("[A4.3.11.run.door-claude] ttasks run with a Claude Code instance: the 
         env: { FAKE_CLAUDE_SIGNED_OUT: "1" },
         configHome: undefined,
       },
-      { platform: process.platform, base: {}, baseKind: "user", home: undefined },
+      {
+        platform: process.platform,
+        base: {},
+        baseKind: "user",
+        home: undefined,
+        timeoutMs: ANSWER_MS,
+      },
     );
     expect(found?.state).toBe("no_login");
     const ran = await user([
