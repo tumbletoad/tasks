@@ -275,9 +275,10 @@ describe("[A5.3.11.web.edits] one path for a person's edit: base, overlay, refus
       name: "history.undo",
       input: { commit: `op_${"12".padStart(26, "0")}` },
     });
-    // Undone: Undo keeps its place, with nothing older to take back, and Redo is beside it.
+    // Undone: Undo keeps its place, with nothing older to take back, and Redo is beside it. It
+    // names the task as it was when the person changed it.
     expect(w.lastToast()).toMatchObject({
-      text: { id: "toast.undone" },
+      text: { id: "toast.undid", values: { act: "other", title: "Task 1", more: 0 } },
       action: { label: { id: "toast.undo" }, disabled: true },
       second: { label: { id: "toast.redo" } },
     });
@@ -1411,6 +1412,38 @@ describe("[A5.3.12.web.undo-steps] Undo for the steps worth it, and Redo beside 
   });
   const history = (w: World) => w.calls.filter((c) => c.name.startsWith("history"));
 
+  test("Undo names what it did and to which task, and counts the other tasks it changed: a finish with its subtasks", async () => {
+    const w = new World([task(1, { title: "Fit the prototype" })]);
+    w.answer("task.finish", () => ({
+      result: "completed",
+      task: "M-1",
+      lifecycle: "completed",
+      learnings: 0,
+      follow_ups: [],
+      as_of: w.asOf(11),
+    }));
+    w.edits.checkOff(task(1, { title: "Fit the prototype" }), undefined, "all");
+    await flush();
+    w.feed(
+      [task(1, { title: "Fit the prototype", lifecycle: "completed", version: 2 })],
+      String(w.calls.at(-1)?.input["request_id"]),
+      ["lifecycle"],
+    );
+    w.answer("history.undo", () => ({
+      result: "undone",
+      commit: commitAt(11),
+      tasks: ["M-1", "M-2", "M-3"],
+      lifecycles: ["M-1", "M-2", "M-3"],
+      task_count: 3,
+      as_of: w.asOf(12),
+    }));
+    await w.edits.undo();
+    expect(w.lastToast()?.text).toEqual({
+      id: "toast.undid",
+      values: { act: "finish", title: "Fit the prototype", more: 2 },
+    });
+  });
+
   test("a priority change after a check-off shows no toast, takes the check-off's Undo away, and Ctrl+Z then undoes nothing", async () => {
     const w = new World([task(1), task(2)]);
     await checkedOff(w, 1, 11);
@@ -1525,9 +1558,10 @@ describe("[A5.3.12.web.undo-steps] Undo for the steps worth it, and Redo beside 
     w.lastToast()?.action?.run();
     await flush();
     const after = w.lastToast();
+    // Each names what it did to which task.
     expect(after).toMatchObject({
       kind: "undo",
-      text: { id: "toast.undone" },
+      text: { id: "toast.undid", values: { act: "finish", title: "Task 1", more: 0 } },
       action: { label: { id: "toast.undo" }, disabled: true },
       second: { label: { id: "toast.redo" } },
     });
@@ -1547,7 +1581,7 @@ describe("[A5.3.12.web.undo-steps] Undo for the steps worth it, and Redo beside 
       input: { commit: commitAt(11) },
     });
     expect(w.lastToast()).toMatchObject({
-      text: { id: "toast.redone" },
+      text: { id: "toast.redid", values: { act: "finish", title: "Task 1", more: 0 } },
       action: { label: { id: "toast.undo" } },
       second: { label: { id: "toast.redo" }, disabled: true },
     });
@@ -1720,7 +1754,7 @@ describe("[A5.3.12.web.undo-late] Undo and Redo when answers come late, or not a
     }));
     await w.edits.undo();
     expect(history(w).at(-1)?.input).toMatchObject({ commit: commitAt(11) });
-    expect(w.lastToast()?.text).toEqual({ id: "toast.undone" });
+    expect(w.lastToast()?.text).toMatchObject({ id: "toast.undid", values: { act: "finish" } });
   });
 
   test("a late answer offers nothing the person has moved past: no Undo after a priority, no Redo after a check-off", async () => {

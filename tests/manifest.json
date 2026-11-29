@@ -7937,6 +7937,13 @@
       "profiles": ["v1"]
     },
     {
+      "id": "P1.tree.e2e",
+      "title": "In Chromium and Firefox against the real service, on a tree space: a task set to Waiting in the Inbox offers Move to Waiting and leaves the Inbox as Waiting; a task finished alone, undone, redone and undone, then finished with all its steps takes every step off its project's list with no reload; Undo and Redo name what they did and the task, and count the others",
+      "owner": "M2",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "S2.tree.e2e",
       "title": "A space on the new storage, four levels of projects deep, against the real service at 1,440 and 390 px: the side menu, each level's screen with its crumbs, brief and status line, Today, the lists, a card, a capture into the screen's own project, a move, a check-off and Undo, search, a page found by its title, the Library and a page; the brief changed with its pen reaches another tab; what the space cannot do yet stays quiet",
       "owner": "M2",
