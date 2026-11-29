@@ -382,15 +382,19 @@ const sourceLine = (source: Source): string =>
 
 /**
  * A task in the Trash, before anything else of it: who moved it there, that the agent tells the
- * person rather than adding it again, and the call that restores it when the person asks.
+ * person rather than adding it again, and the call that restores it when the person asks, with
+ * this read as its base.
  */
-function trashLine(task: {
-  readonly ref: string;
-  readonly deleted?: { readonly at: string; readonly by: string } | undefined;
-}): string | undefined {
+function trashLine(
+  task: {
+    readonly ref: string;
+    readonly deleted?: { readonly at: string; readonly by: string } | undefined;
+  },
+  asOf: string,
+): string | undefined {
   if (task.deleted === undefined) return undefined;
   const who = task.deleted.by === "user" ? "the user" : task.deleted.by;
-  return `In the Trash: ${who} moved it there ${task.deleted.at}. Tell the user; do not add it again. Restore it only when the user asks: ${toolOf("task.delete")} with tasks ["${task.ref}"] and restore true.`;
+  return `In the Trash: ${who} moved it there ${task.deleted.at}. Tell the user; do not add it again. Restore it only when the user asks: ${toolOf("task.delete")} with tasks ["${task.ref}"], restore true and base "${asOf}".`;
 }
 
 function headerLine(
@@ -400,7 +404,7 @@ function headerLine(
   },
   asOf: string,
 ): string {
-  const trash = trashLine(task);
+  const trash = trashLine(task, asOf);
   return `${trash === undefined ? "" : `${trash}\n`}${join(
     task.ref,
     task.lifecycle,
@@ -412,6 +416,19 @@ function headerLine(
 }
 
 type DigestTask = Extract<TaskGet, { view: "digest" }>["task"];
+
+/**
+ * A finished task shows no status: the header says it is finished, and reopen_task gives it back
+ * the status it had, in its answer.
+ */
+function statusLine(task: DigestTask): string[][] {
+  const line = join(
+    task.lifecycle === "active" && `Status: ${task.status}`,
+    task.effort !== undefined && `Effort: ${task.effort}`,
+    group(task) !== undefined && `Group: ${group(task) ?? ""}`,
+  );
+  return line === "" ? [] : [[line]];
+}
 
 /**
  * The header's folder line, in fixed words: whose folder the task opens in on this machine and
@@ -524,18 +541,33 @@ function levelInstructions(trail: readonly Level[]): string[] {
             `For agents, from the user, on ${on} (${day(level.for_agents.at)}):`,
             ...entryLines("- ", level.for_agents.text),
           ]),
-      ...nodeInstructions(level.instructions ?? [], on),
+      ...nodeInstructions(level.instructions ?? [], on, level.read),
     ];
   });
 }
 
+/**
+ * A node's note as far as it is shown, and when it is cut, how many characters are left and the
+ * read of `target` that goes on from there.
+ */
+function noteText(note: NodeNote, shown: readonly string[], target: string | undefined): string {
+  const cut = (note.cut ?? 0) + Array.from(note.text).length - shown.length;
+  const text = shown.join("");
+  if (cut === 0) return text;
+  const way =
+    target === undefined
+      ? ""
+      : `: ${readTool} target "${target}" cursor "${note.ref}@${String(shown.length)}"`;
+  return `${text}... (+${String(cut)} chars${way})`;
+}
+
 /** The user's own notes to agents on a node, outside the data block, as its text for agents is. */
-function nodeInstructions(notes: readonly NodeNote[], on: string): string[] {
+function nodeInstructions(notes: readonly NodeNote[], on: string, target: string): string[] {
   return notes
     .filter(isNodeInstruction)
     .flatMap((note) => [
       `Note to agents, from the user, on ${on} (${note.ref}, ${day(note.at)}):`,
-      ...entryLines("- ", note.text),
+      ...entryLines("- ", noteText(note, Array.from(note.text), target)),
     ]);
 }
 
@@ -545,33 +577,37 @@ type NodeNote = NonNullable<Level["notes"]>[number];
 const isNodeInstruction = (note: NodeNote): boolean =>
   note.for_agents === true && note.by === "user";
 
-/** The characters of one note a read shows: a longer one is cut, and the read goes on to the next. */
+/**
+ * The characters of one note a read shows: a longer one is cut, with the read of its holder
+ * (`target`, none for a page's comment) that goes on in it, and the read goes on to the next.
+ */
 const NOTE_CHARS = 1_500;
 
-function nodeNoteLines(note: NodeNote): string[] {
-  const all = Array.from(note.text);
-  const cut = (note.cut ?? 0) + Math.max(0, all.length - NOTE_CHARS);
+const nodeNoteHead = (note: NodeNote): string =>
+  `- ${note.ref} ${day(note.at)} [${note.by}]${note.kind === "note" ? "" : ` ${note.kind}`}: `;
+
+function nodeNoteLines(note: NodeNote, target?: string): string[] {
   return entryLines(
-    `- ${note.ref} ${day(note.at)} [${note.by}]${note.kind === "note" ? "" : ` ${note.kind}`}: `,
-    withCut(all.slice(0, NOTE_CHARS).join(""), cut === 0 ? undefined : cut),
+    nodeNoteHead(note),
+    noteText(note, Array.from(note.text).slice(0, NOTE_CHARS), target),
   );
 }
 
 /** The user's notes to agents among a node's notes, as fixed lines. */
-function instructionsOf(notes: readonly NodeNote[], on: string): Part[] {
-  const lines = nodeInstructions(notes, on);
+function instructionsOf(notes: readonly NodeNote[], on: string, target: string): Part[] {
+  const lines = nodeInstructions(notes, on, target);
   return lines.length === 0 ? [] : [{ fixed: true, whole: true, units: [lines] }];
 }
 
 /** A node's notes, newest first, as data: every one but the user's to agents. */
-function notesPart(all: readonly NodeNote[], more: number): Part {
+function notesPart(all: readonly NodeNote[], more: number, target: string): Part {
   const notes = all.filter((note) => !isNodeInstruction(note));
   return {
     data: true,
     total: notes.length + more,
     title: (kept, total) =>
       total === 0 ? undefined : `Notes, newest (${String(kept)} of ${String(total)})`,
-    units: notes.map(nodeNoteLines),
+    units: notes.map((note) => nodeNoteLines(note, target)),
   };
 }
 
@@ -587,7 +623,7 @@ function commentsPart(result: PageView): Part {
     total: comments.length + (result.comments_more ?? 0),
     title: (kept, total) =>
       total === 0 ? undefined : `Comments, newest (${String(kept)} of ${String(total)})`,
-    units: comments.map(nodeNoteLines),
+    units: comments.map((comment) => nodeNoteLines(comment)),
     overflow: (kept, total) => [
       `+${String(total - kept)} more: ${readTool} target "${result.ref}" cursor "c${String(from + kept)}"`,
     ],
@@ -669,7 +705,7 @@ function levelNotes(level: Level): Part[] {
       data: true,
       total: notes.length + (level.notes_more ?? 0),
       title: (kept, all) => `  Its notes (${String(kept)} of ${String(all)})`,
-      units: notes.map(nodeNoteLines),
+      units: notes.map((note) => nodeNoteLines(note, level.read)),
       overflow: (kept, all) => [`+${String(all - kept)} more: ${readTool} target "${level.read}"`],
     },
   ];
@@ -770,9 +806,7 @@ function digestRendered(result: Digest, getTask: string): Rendered {
       fixed: true,
       units: [
         [`Title: ${withCut(task.title, cut.title)}`],
-        [
-          `Status: ${join(task.status, task.effort !== undefined && `Effort: ${task.effort}`, group(task) !== undefined && `Group: ${group(task) ?? ""}`)}`,
-        ],
+        ...statusLine(task),
         ...storedFolder(task),
         // One line with its own limit, and no section holds it: the digest is its only full read.
         ...(task.summary === "" ? [] : [[`Summary: ${task.summary}`]]),
@@ -1497,6 +1531,30 @@ function pageSized(result: PageView): Rendered {
  */
 const levelHead = (level: Level): Part => ({ ...levelPart(level), units: [], total: 0 });
 
+const searchTool = toolOf("task.search");
+
+/**
+ * Where a project stands, in the product's words and by IDs only: archived, itself or by a level
+ * above, which leaves its tasks open and filing there possible; and how many open tasks are in it,
+ * with the search that lists them.
+ */
+function placedLines(result: NodeView): string[] {
+  const kept = "Its tasks stay open and found, and tasks can still be filed in it.";
+  return [
+    ...(result.archived === true ? [`Archived. ${kept}`] : []),
+    ...(result.archived_in === undefined
+      ? []
+      : [`Archived above: ${result.archived_in} is archived. ${kept}`]),
+    ...(result.open_tasks === undefined
+      ? []
+      : [
+          result.open_tasks === 0
+            ? "Open tasks: none"
+            : `Open tasks: ${String(result.open_tasks)}, listed by ${searchTool} q "in:${result.id}"`,
+        ]),
+  ];
+}
+
 function nodeRendered(result: NodeView): Rendered {
   const target = result.kind === "space" ? "space" : result.id;
   return {
@@ -1516,7 +1574,11 @@ function nodeRendered(result: NodeView): Rendered {
               ],
             } satisfies Part,
           ]),
-      ...instructionsOf(result.notes ?? [], result.kind === "space" ? "the space" : result.id),
+      ...instructionsOf(
+        result.notes ?? [],
+        result.kind === "space" ? "the space" : result.id,
+        target,
+      ),
       {
         data: true,
         fixed: true,
@@ -1525,13 +1587,14 @@ function nodeRendered(result: NodeView): Rendered {
           [`Brief: ${result.brief === "" ? "none" : result.brief}`],
         ],
       },
+      fixed(...placedLines(result)),
       {
         data: true,
         title: (_kept, total) =>
           total === 0 ? undefined : `Description ${rangeOf(result.slice)}`.trimEnd(),
         units: result.description === "" ? [] : [textLines(result.description, "  ")],
       },
-      notesPart(result.notes ?? [], result.more.notes ?? 0),
+      notesPart(result.notes ?? [], result.more.notes ?? 0, target),
       {
         data: true,
         total: result.pages.length + result.more.pages,
@@ -1614,7 +1677,23 @@ function nodeSized(result: NodeView): Rendered {
     ...(described ? {} : { cursor: `l${String(offset + k)}` }),
   });
   const k = largest(0, rows - 1, (n) => fitsWhole(nodeRendered(withRows(n)), max));
-  if (k > 0 || fitsWhole(nodeRendered(withRows(0)), max)) return nodeRendered(withRows(k));
+  if (k > 0) return nodeRendered(withRows(k));
+  // No row fits whole: the newest note is the one row without a bound of its own. It is shown cut,
+  // with the cursor that reads it on, so the read always goes on to the next rows.
+  const first = withRows(1);
+  const note = first.notes?.[0];
+  if (note !== undefined) {
+    const chars = Array.from(note.text);
+    const cutTo = (n: number): NodeView => ({
+      ...first,
+      notes: [
+        { ...note, text: chars.slice(0, n).join(""), cut: (note.cut ?? 0) + chars.length - n },
+      ],
+    });
+    const n = largest(0, chars.length - 1, (m) => fitsWhole(nodeRendered(cutTo(m)), max));
+    if (n > 0) return nodeRendered(cutTo(n));
+  }
+  if (fitsWhole(nodeRendered(withRows(0)), max)) return nodeRendered(withRows(0));
   const chars = Array.from(result.description);
   const bare = withRows(0);
   const shown = (n: number) => nodeRendered(firstChars(bare, chars, n, "description"));
@@ -1626,13 +1705,86 @@ function nodeSized(result: NodeView): Rendered {
   );
 }
 
+const counted = (n: number, word: string): string | false =>
+  n > 0 && `${String(n)} ${word}${n === 1 ? "" : "s"}`;
+
+/** What went to the Trash with the tasks, or came back with them: ` with 1 step and 2 pages`. */
+function alongText(along: OutputOf<"task.delete">["along"]): string {
+  if (along === undefined) return "";
+  const said = [counted(along.steps, "step"), counted(along.pages, "page")].filter(
+    (part): part is string => part !== false,
+  );
+  return said.length === 0 ? "" : ` with ${said.join(" and ")}`;
+}
+
+type NoteView = Extract<PageRead, { view: "note" }>;
+
+/**
+ * A part of one note of a node: the user's note to agents outside the data block, as in the read of
+ * the node, any other inside it; and the cursor for the rest.
+ */
+function noteRendered(result: NoteView): Rendered {
+  const target = result.kind === "space" ? "space" : result.id;
+  const on = result.kind === "space" ? "the space" : result.id;
+  const { note } = result;
+  const { from, to, of } = result.slice;
+  const range = `chars ${String(from + 1)}-${String(to)} of ${String(of)}`;
+  return {
+    parts: [
+      fixed(`${note.ref} · note on ${result.kind} ${target} · as_of ${result.as_of}`),
+      isNodeInstruction(note)
+        ? {
+            fixed: true,
+            whole: true,
+            units: [
+              [
+                `Note to agents, from the user, on ${on} (${note.ref}, ${day(note.at)}), ${range}:`,
+                ...entryLines("- ", note.text),
+              ],
+            ],
+          }
+        : {
+            data: true,
+            fixed: true,
+            units: [entryLines(`${nodeNoteHead(note)}(${range}) `, note.text)],
+          },
+      ...readTail(result.cursor, target, false),
+    ],
+    more: "",
+  };
+}
+
+/** A note's part within the tool's budget, cut where the answer ends. */
+function noteSized(result: NoteView): Rendered {
+  const max = budgetOf("page.read");
+  if (fitsWhole(noteRendered(result), max)) return noteRendered(result);
+  const chars = Array.from(result.note.text);
+  const { from, of } = result.slice;
+  const shown = (n: number): NoteView => ({
+    ...result,
+    note: { ...result.note, text: chars.slice(0, n).join("") },
+    slice: { from, to: from + n, of },
+    cursor: `${result.note.ref}@${String(from + n)}`,
+  });
+  return noteRendered(
+    shown(
+      Math.max(
+        1,
+        largest(0, chars.length - 1, (n) => fitsWhole(noteRendered(shown(n)), max)),
+      ),
+    ),
+  );
+}
+
 const RENDERERS: Readonly<Record<string, Renderer>> = {
   "page.read": (result: PageRead, { getTask }) =>
     result.view === "page"
       ? pageSized(result)
       : result.view === "source"
         ? sourceRendered(result, getTask)
-        : nodeSized(result),
+        : result.view === "note"
+          ? noteSized(result)
+          : nodeSized(result),
   // The acknowledgement stands outside the data markers: it names the page by its reference and
   // nothing an agent can write, such as the title of what holds it.
   "page.write": (result: OutputOf<"page.write">) => {
@@ -1791,9 +1943,9 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
     const refs = (list: readonly string[] | undefined) => (list ?? []).join(", ");
     const head =
       result.result === "moved"
-        ? `moved to the Trash ${refs(result.moved)}`
+        ? `moved to the Trash ${refs(result.moved)}${alongText(result.along)}`
         : result.result === "restored"
-          ? `restored ${refs(result.moved)}`
+          ? `restored ${refs(result.moved)}${alongText(result.along)}`
           : "no change";
     return {
       parts: [

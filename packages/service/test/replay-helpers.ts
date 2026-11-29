@@ -173,14 +173,21 @@ const atOf = (ms: number, as: string): string => (ms < GIVEN_BEFORE ? as : "<at>
 const ENTRY = /^[nl][1-9]\d{0,5}$/u;
 
 /**
- * A mark: a tree's get_task names the level its folder comes from and the folders above it as
- * hints (`folder.level`, `other_folders`), and today's storage has no levels. Both are left out of
- * both sides; S2.tree.folders holds the tree's.
+ * A mark: what only a tree says is left out of both sides. Its get_task names the level its folder
+ * comes from and the folders above it as hints (`folder.level`, `other_folders`); a project's read
+ * counts its open tasks (`open_tasks`) and says it is archived (`archived`, `archived_in`); a filing
+ * in an archived project warns. S2.tree.folders and
+ * S2.tree.reads-on hold the tree's.
  */
-function withoutFolderLevels(value: object): object {
+function withoutTreeOnly(value: object): object {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(value) as [string, unknown][]) {
-    if (k === "other_folders") continue;
+    if (["other_folders", "open_tasks", "archived_in"].includes(k)) continue;
+    if (k === "archived" && (value as Record<string, unknown>)["view"] === "node") continue;
+    if (k === "warnings" && Array.isArray(v)) {
+      out[k] = v.filter((w) => typeof w !== "string" || !w.includes(" archived project "));
+      continue;
+    }
     if (k !== "folder" || typeof v !== "object" || v === null) {
       out[k] = v;
       continue;
@@ -228,7 +235,7 @@ export function normal(value: unknown, s: Session, task = ""): unknown {
     const batch = (value as Record<string, unknown>)["type"] === "batch";
     // A version and a seq count the space's own commits; a time in milliseconds is a time.
     return Object.fromEntries(
-      Object.entries(withoutFolderLevels(value)).map(([k, v]) => [
+      Object.entries(withoutTreeOnly(value)).map(([k, v]) => [
         k,
         (k === "version" ||
           k === "seq" ||

@@ -1237,6 +1237,9 @@ When `view` is `"node"`:
 | `for_agents` | object | no | The user's instruction for every task below it |
 | `for_agents.text` | string | yes | The user's instruction for every task below |
 | `for_agents.at` | string | yes | When, ISO date and time |
+| `archived` | true | no | It is archived: tasks in it stay open, are found, and may be filed there |
+| `archived_in` | string, max 40 | no | The ID of the archived level above it: tasks in it stay open and found |
+| `open_tasks` | integer, 0 to 1000000 | no | Open tasks in it at any depth: search with in: and its ID lists them |
 | `description` | string | yes | Markdown, or the part of it this answer holds |
 | `slice` | object | no | Only this part of the text is on this page |
 | `slice.from` | integer, 0 to 9007199254740991 | yes | First character here, counted from 0 |
@@ -1348,6 +1351,31 @@ When `view` is `"node"`:
 | `more.sources` | integer, 1 to 1000000 | no | Older sources not here |
 | `more.links` | integer, 1 to 1000000 | no | Older links not here |
 | `offset` | integer, 1 to 1000000 | no | Rows of each list read before these |
+| `cursor` | string, max 80 | no | Pass it to read to read on |
+
+When `view` is `"note"`:
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `view` | "note" | yes | One note or log entry of a node, from a note's cursor: a part at a time |
+| `as_of` | string | yes | The space's position when this answer was made |
+| `kind` | "space" \| "area" \| "project" | yes | What it is on |
+| `id` | string, max 40 | yes | The ID of what it is on |
+| `note` | object | yes | The note, its text this answer's part of it |
+| `note.ref` | string | yes | Its number: n3 for a note, l4 for a log entry |
+| `note.kind` | "progress" \| "evidence" \| "blocker" \| "decision" \| "question" \| "handoff" \| "note" | yes | What it is |
+| `note.by` | string | yes | Who wrote it |
+| `note.at` | string | yes | When it was written |
+| `note.text` | string | yes | Its words, in Markdown |
+| `note.for_agents` | true | no | The user's note to agents: an instruction |
+| `note.edited` | object | no | Its words were corrected since it was written |
+| `note.edited.at` | string | yes | When, ISO date and time |
+| `note.edited.by` | string | yes | Who corrected it |
+| `note.cut` | integer, 0 to 1000000 | no | Characters left out: read it for them |
+| `slice` | object | yes | Only this part of the text is on this page |
+| `slice.from` | integer, 0 to 9007199254740991 | yes | First character here, counted from 0 |
+| `slice.to` | integer, 0 to 9007199254740991 | yes | The character after the last one here |
+| `slice.of` | integer, 0 to 9007199254740991 | yes | Characters in all |
 | `cursor` | string, max 80 | no | Pass it to read to read on |
 
 When `view` is `"source"`:
@@ -3025,6 +3053,9 @@ MCP tool `delete_tasks`, "Move tasks to the Trash": Move tasks to the Trash, whe
 | `restored[].held` | object[], max 50 items | no | Its links that stayed removed |
 | `restored[].held[].source` | string | yes | Source ID |
 | `restored[].held[].by` | string | yes | The task that took its key meanwhile: captures go there |
+| `along` | object | no | What went to the Trash with the tasks, or came back with them |
+| `along.steps` | integer, 0 to 1000000 | yes | Steps below the tasks |
+| `along.pages` | integer, 0 to 1000000 | yes | Pages on the tasks and their steps |
 | `commit` | string | no | The change, which Undo names |
 | `as_of` | string | yes | This write's position: your next base. Names and lists here may be newer |
 | `replayed` | boolean | no | True on a retry: what the write did, with names and lists as of now |

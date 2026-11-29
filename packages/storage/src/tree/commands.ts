@@ -47,6 +47,8 @@ const SQL = {
     "AND l.removed_at IS NULL AND s.source_key IS NOT NULL AND s.deleted_at IS NULL " +
     "AND t.lifecycle = 'active' ORDER BY l.position",
   commitSeq: "SELECT seq FROM commits WHERE id = $id",
+  /** A node's own live pages: hidden while it is in the Trash, and back with it. */
+  pagesOn: "SELECT count(*) AS n FROM pages WHERE owner_id = $id AND deleted_at IS NULL",
   taskByRef: "SELECT id FROM tasks WHERE ref = $ref",
   refOf: "SELECT ref FROM tasks WHERE id = $id",
   /** A project inside another project. */
@@ -559,6 +561,13 @@ const taskReopen: Run = (tx, input) => {
 
 const TRASHED = ["task", "routine"] as const;
 
+/** What goes to the Trash with a task, or comes back with it: the tasks below it and the pages. */
+function along(tx: Tx, ids: readonly string[]): { steps: number; pages: number } {
+  let pages = 0;
+  for (const id of ids) pages += Number(tx.get(SQL.pagesOn, { id })?.["n"] ?? 0);
+  return { steps: ids.length - 1, pages };
+}
+
 const nodesTrash: Run = (tx, input) => {
   const task = liveTask(tx, input["task"], "task", "either", TRASHED);
   // A routine leaves only by the person's hand: its Trash pauses it, and the Trash lists no routine.
@@ -584,7 +593,11 @@ const nodesTrash: Run = (tx, input) => {
     const id = String(task["id"]);
     tx.set("routines", id, id, { paused: { paused: 1 } });
   }
-  return { task: { id: ids[0], ref: refText(tx, task["ref"]) }, tasks: ids.length };
+  return {
+    task: { id: ids[0], ref: refText(tx, task["ref"]) },
+    tasks: ids.length,
+    along: along(tx, ids),
+  };
 };
 
 const nodesRestore: Run = (tx, input) => {
@@ -645,6 +658,7 @@ const nodesRestore: Run = (tx, input) => {
     task: named,
     tasks: ids.length,
     restored: ids,
+    along: along(tx, ids),
     ...(held.length === 0 ? {} : { held_links: held }),
   };
 };

@@ -245,7 +245,9 @@ import { lookupProject, projectToCreate, treeGroupList, type TreeGroups } from "
 import {
   holderName,
   LIST,
+  nodeNoteView,
   nodeView,
+  NOTE_CURSOR,
   noLibrary,
   noPage,
   ownerOf,
@@ -2453,6 +2455,34 @@ async function underProjects(
   });
 }
 
+/**
+ * On a tree, a warning for each draft filed in an archived project or below one, by its ID: the
+ * filing stands, and the task is open and found as any other.
+ */
+async function archivedWarnings(
+  call: Call,
+  list: readonly Record<string, unknown>[],
+  path: (k: number) => string,
+): Promise<string[]> {
+  if (!isTree(call.space)) return [];
+  const places = list.map((draft) => draft["project"] ?? draft["area"]);
+  if (!places.some((place) => typeof place === "string")) return [];
+  const byId = new Map((await treeProjectsOf(call)).projects.map((p) => [p.id, p]));
+  return places.flatMap((place, k) => {
+    for (
+      let p = typeof place === "string" ? byId.get(place) : undefined;
+      p !== undefined;
+      p = byId.get(p.parent)
+    ) {
+      if (p.archived) {
+        const where = p.id === place ? "in archived project" : "below archived project";
+        return [`${path(k)}: filed ${where} ${p.id}; the task is open and found as any other`];
+      }
+    }
+    return [];
+  });
+}
+
 /** A tree space's projects, for a call that names one. */
 async function treeProjectsOf(call: Call): Promise<Awaited<ReturnType<typeof readTreeProjects>>> {
   try {
@@ -3310,6 +3340,11 @@ const deleteAnswer: Answer = (_view, stored) => {
           },
         ],
   );
+  const along = { steps: 0, pages: 0 };
+  for (const op of moved) {
+    along.steps += op.along?.steps ?? 0;
+    along.pages += op.along?.pages ?? 0;
+  }
   return Promise.resolve({
     // Only a restore that brought a task back says where it is back.
     result: moved.length === 0 ? "no_change" : restored.length > 0 ? "restored" : "moved",
@@ -3317,6 +3352,7 @@ const deleteAnswer: Answer = (_view, stored) => {
     ...(already.length === 0 ? {} : { already: refs(already) }),
     ...(later.length === 0 ? {} : { later: refs(later) }),
     ...(restored.length === 0 ? {} : { restored }),
+    ...(along.steps + along.pages === 0 ? {} : { along }),
     ...(stored.commit === undefined ? {} : { commit: stored.commit }),
     as_of: stored.as_of,
     ...replayed(stored),
@@ -3833,7 +3869,11 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const space = await readSpace(reader);
     const target = await targetIn(call, reader, String(input["target"]), space.refPrefix, "target");
     const cursor = typeof input["cursor"] === "string" ? input["cursor"] : undefined;
-    if ("node" in target) return nodeView(reader, target.node, cursor);
+    if ("node" in target) {
+      return cursor !== undefined && NOTE_CURSOR.test(cursor)
+        ? nodeNoteView(reader, target.node, cursor)
+        : nodeView(reader, target.node, cursor);
+    }
     const section = typeof input["section"] === "string" ? input["section"] : undefined;
     // The comments come with the page's first part, and read on by a cursor of their own (`c`),
     // in the same snapshot as the page and its as_of.
@@ -4326,13 +4366,14 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       ops.push(...draftOps(call, draft, ids[k] as Id<"t">, at(k), ops.length, sourcePaths, agent));
     });
     const duplicates = await duplicateWarnings(call, list, agent);
+    const archived = await archivedWarnings(call, list, at);
     ops.push(...folders.ops);
     // The folders' and the possible duplicates' warnings go with the request: the writer keeps
     // them with the result. New groups first, so the drafts can name them; the drafts' results
     // are read without them.
     const pathOf = draftPathOf(ops, ids, at, sourcePaths);
     const submitted = await submit(call, [...named.groups, ...ops], {
-      warnings: [...duplicates, ...folders.warnings],
+      warnings: [...archived, ...duplicates, ...folders.warnings],
       answer: { made: named.made, paths: pathsOf(ops, pathOf), shared: folders.shared },
       inserted: { at: 0, count: named.groups.length },
       pathOf,

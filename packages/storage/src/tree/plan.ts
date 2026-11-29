@@ -713,6 +713,7 @@ function runOne(plan: Plan, i: number): Done {
         restored?: string[];
         later?: true;
         held_links?: { source: Id<"s">; by: string }[];
+        along?: { steps: number; pages: number };
       };
       const back = op.kind === "task.restore" && said.tasks > 0;
       if (op.kind === "task.restore" && op.change !== undefined) {
@@ -724,6 +725,7 @@ function runOne(plan: Plan, i: number): Done {
         ...(back ? { status: "updated" as const } : {}),
         ...(said.later === true ? { later: true as const } : {}),
         ...(said.held_links === undefined ? {} : { held_links: said.held_links }),
+        ...(said.tasks > 0 && said.along !== undefined ? { along: said.along } : {}),
         ...(back ? { back: backOf(tx, id) } : {}),
       };
     }

@@ -21,6 +21,8 @@ import { byOf } from "./errors.ts";
 import {
   notesFrom,
   notesQueries,
+  oneNoteFrom,
+  oneNoteQuery,
   PAGE_HOLDER,
   readNodeNotes,
   type NodeNotesRead,
@@ -362,6 +364,22 @@ export async function levelsAbove(
   return Promise.all(nodes.map((node) => levelOf(reader, space, node)));
 }
 
+/** What a read of a project on a tree says of where it stands, in the read's own snapshot. */
+const PLACED = {
+  /** The nearest archived level at or above `$id`: depth 0 is `$id` itself. */
+  archived:
+    "WITH RECURSIVE up(id, depth) AS (SELECT $id, 0 UNION ALL SELECT n.parent_id, depth + 1 " +
+    "FROM main.nodes n JOIN up ON n.id = up.id WHERE n.parent_id IS NOT NULL) SELECT n.id, " +
+    "up.depth FROM up JOIN main.nodes n ON n.id = up.id WHERE n.archived_at IS NOT NULL " +
+    "ORDER BY up.depth LIMIT 1",
+  /** The open tasks at any depth below `$id`, as search's `in:` finds them. */
+  open:
+    "WITH RECURSIVE down(id) AS (SELECT id FROM main.nodes WHERE parent_id = $id UNION ALL " +
+    "SELECT n.id FROM main.nodes n JOIN down ON n.parent_id = down.id) SELECT count(*) AS n " +
+    "FROM down JOIN main.nodes n ON n.id = down.id JOIN main.tasks t ON t.id = n.id " +
+    "WHERE n.kind = 'task' AND n.deleted_at IS NULL AND t.lifecycle = 'active'",
+} as const;
+
 /** `read` of a node: its texts, the levels above it, and its pages and its tasks' pages. */
 export async function nodeView(
   reader: WorkerConnection,
@@ -385,6 +403,13 @@ export async function nodeView(
   const noted = reader.backend === "tree" ? notesQueries("$owner", { owner: id }, ask) : [];
   const knownAsk = { limit: LIST, offset, whole: true } as const;
   const known = reader.backend === "tree" ? knownQueries(id, knownAsk) : [];
+  const placed =
+    reader.backend === "tree" && node.kind !== "space"
+      ? [
+          { sql: PLACED.archived, mode: "get" as const, params: { id } },
+          { sql: PLACED.open, mode: "get" as const, params: { id } },
+        ]
+      : [];
   const [now, row, texts, who, pages, count, taskPages, taskCount, ...rest] =
     await reader.transaction("deferred", [
       { sql: SQL.space, mode: "get" },
@@ -397,6 +422,7 @@ export async function nodeView(
       { sql: SQL.taskCount, mode: "get", params: { id } },
       ...noted,
       ...known,
+      ...placed,
     ]);
   const [noteRows, noteCount] = rest;
   const r = (row as Row | null) ?? undefined;
@@ -409,6 +435,7 @@ export async function nodeView(
     known.length === 0
       ? { sources: [], sourceTotal: 0, links: [], linkTotal: 0 }
       : knownFrom(space.refPrefix, rest.slice(noted.length), knownAsk);
+  const [archivedAt, open] = rest.slice(noted.length + known.length) as (Row | null)[];
   const above =
     node.kind === "space"
       ? []
@@ -442,6 +469,12 @@ export async function nodeView(
     title: node.kind === "space" ? space.name : text(r["title"]),
     brief: node.kind === "space" ? text(t?.["brief"]) : text(r["brief"]),
     ...(forAgents === "" ? {} : { for_agents: { text: forAgents, at: iso(t?.["instructed_at"]) } }),
+    ...(archivedAt === null || archivedAt === undefined
+      ? {}
+      : archivedAt["depth"] === 0
+        ? { archived: true }
+        : { archived_in: text(archivedAt["id"]) }),
+    ...(placed.length === 0 ? {} : { open_tasks: Number(open?.["n"] ?? 0) }),
     description: description.text,
     ...(description.slice ? { slice: description.slice } : {}),
     ...(who === null || who === undefined ? {} : { last: lastOf(who as Row) }),
@@ -468,6 +501,47 @@ export async function nodeView(
       : more
         ? { cursor: `l${String(further)}` }
         : {}),
+  };
+}
+
+/** A cursor that reads one note or log entry of a node on from a character: `n2@1500`. */
+export const NOTE_CURSOR = /^([nl])([1-9][0-9]{0,5})@([0-9]{1,6})$/u;
+
+/**
+ * `read` of a node with a note's cursor: that note or log entry from the cursor's character on, a
+ * part at a time, so a note longer than one answer is read whole.
+ */
+export async function nodeNoteView(
+  reader: WorkerConnection,
+  node: Node,
+  cursor: string,
+): Promise<Record<string, unknown>> {
+  const [, letter = "", ordinal = "0", at = "0"] = NOTE_CURSOR.exec(cursor) ?? [];
+  const [spaceRow] = await reader.transaction("deferred", [{ sql: SQL.space, mode: "get" }]);
+  const space = spaceFacts(spaceRow);
+  const id = node.kind === "space" ? space.id : node.id;
+  const [now, found] =
+    reader.backend === "tree"
+      ? await reader.transaction("deferred", [
+          { sql: SQL.space, mode: "get" },
+          oneNoteQuery("$owner", { owner: id }, Number(ordinal)),
+        ])
+      : [spaceRow, undefined];
+  const note = oneNoteFrom(found);
+  if (note === undefined || !String(note["ref"]).startsWith(letter)) {
+    throw notFound("cursor", "note there");
+  }
+  const chars = Array.from(String(note["text"]));
+  const from = Math.min(Number(at), chars.length);
+  const to = Math.min(chars.length, from + TEXT_CHARS);
+  return {
+    view: "note",
+    as_of: spaceFacts(now).asOf,
+    kind: node.kind,
+    id,
+    note: { ...note, text: chars.slice(from, to).join("") },
+    slice: { from, to, of: chars.length },
+    ...(to < chars.length ? { cursor: `${String(note["ref"])}@${String(to)}` } : {}),
   };
 }
 
