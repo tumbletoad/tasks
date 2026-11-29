@@ -372,7 +372,7 @@ describe("[S2.tree.routines.service] a routine a person does, through the reques
       base: seen,
     });
     expect(none).toMatchObject({
-      code: "invalid_input",
+      code: "not_found",
       data: { issues: [{ path: "set.project" }] },
     });
     expect(await row()).toMatchObject({ parent: yard });
@@ -479,7 +479,7 @@ describe("[S2.tree.routines.service] a routine a person does, through the reques
     ).toMatchObject({ code: "invalid_input" });
     const nowhere = { title: "Fixture d", repeat: "every day", project: "Fixture nowhere" };
     expect(await refused("task.add", { tasks: [nowhere] }, AGENT)).toMatchObject({
-      code: "invalid_input",
+      code: "not_found",
       data: { issues: [{ path: "tasks.0.project" }] },
     });
     expect(

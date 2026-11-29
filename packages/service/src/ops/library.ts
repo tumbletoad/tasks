@@ -106,6 +106,16 @@ const notFound = (field: string, what: string): AppError =>
     data: { field },
   });
 
+/** A page by its reference or ID, or the space; undefined for anything else `given` names. */
+export function pageOrSpace(given: string, refPrefix: string): Target | undefined {
+  const whole = given.trim();
+  if (new RegExp(`^${refPrefix}-[1-9][0-9]{0,9}$`, "u").test(whole) || /^pg_/u.test(whole)) {
+    return { page: whole };
+  }
+  if (whole.toLowerCase() === "space") return { node: { kind: "space", id: "" } };
+  return undefined;
+}
+
 /**
  * The node `given` names: "space", an area's or a project's ID, "Area", or "Area/Project". A page
  * reference is a page; undefined for one, so the caller reads it as a page.
@@ -117,10 +127,8 @@ export function targetOf(
   field: string,
 ): Target {
   const whole = given.trim();
-  if (new RegExp(`^${refPrefix}-[1-9][0-9]{0,9}$`, "u").test(whole) || /^pg_/u.test(whole)) {
-    return { page: whole };
-  }
-  if (whole.toLowerCase() === "space") return { node: { kind: "space", id: "" } };
+  const head = pageOrSpace(whole, refPrefix);
+  if (head !== undefined) return head;
   // A group by its ID is what the space holds under it: a tree space's area has a project's ID.
   if (/^[ap]_/u.test(whole)) {
     const kind = names.areas.some((a) => a.id === whole)

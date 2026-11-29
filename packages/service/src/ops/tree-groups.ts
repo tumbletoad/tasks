@@ -1,9 +1,11 @@
 // organize on a tree space: a project named by its path of any depth, and the list as the tree.
 // Each part of a path is a project's ID, or the name or slug of a project in the level before it,
-// ignoring case; of several, the one named exactly wins, then a live one. A part that names nothing
-// is not found, with the close names in `data.suggestions` (stored names never reach a message).
-// Where a call creates a project, the parts after the last one found are new: the last is made as
-// named, and one above it that is close to an existing name is taken for a typo.
+// ignoring case; the first part may name a project at any depth when none at the top has its name.
+// Of several, the one named exactly wins, then a live one; still several is ambiguous, with their
+// paths in `data.suggestions`. A part that names nothing is not found, with the paths of close
+// names in `data.suggestions` (stored names never reach a message). Where a call makes a project,
+// the parts after the last one found are new: a new one close to an existing name is taken for a
+// typo, except the last when the call asks for a project by that name.
 import { AppError, GROUP_PAGE } from "@ttasks/contracts";
 import { isId } from "@ttasks/storage";
 import { way, type Face } from "./errors.ts";
@@ -42,11 +44,34 @@ function narrowed(found: readonly TreeProject[], wanted: string): readonly TreeP
   return out;
 }
 
-const closeTo = (projects: readonly TreeProject[], wanted: string): string[] =>
-  projects
-    .filter((p) => typoOf(fold(p.title), fold(wanted)) || typoOf(p.slug, fold(wanted)))
-    .slice(0, SUGGESTIONS)
-    .map((p) => p.title);
+/** A project's names from the top, as organize's list prints its path. */
+function pathOf(projects: readonly TreeProject[], project: TreeProject): string {
+  const names: string[] = [];
+  for (let at: TreeProject | undefined = project; at !== undefined;) {
+    names.unshift(at.title);
+    const parent: string = at.parent;
+    at = projects.find((p) => p.id === parent);
+  }
+  return names.join("/");
+}
+
+/** How to name each of `found` in a next call: its path, or its ID where another has that path. */
+function namesOf(projects: readonly TreeProject[], found: readonly TreeProject[]): string[] {
+  const paths = found.map((p) => pathOf(projects, p));
+  return found
+    .map((p, k) => (paths.filter((path) => path === paths[k]).length > 1 ? p.id : (paths[k] ?? "")))
+    .slice(0, SUGGESTIONS);
+}
+
+const closeTo = (
+  projects: readonly TreeProject[],
+  level: readonly TreeProject[],
+  wanted: string,
+): string[] =>
+  namesOf(
+    projects,
+    level.filter((p) => typoOf(fold(p.title), fold(wanted)) || typoOf(p.slug, fold(wanted))),
+  );
 
 function notFound(field: string, suggestions: readonly string[]): AppError {
   return new AppError({
@@ -64,7 +89,7 @@ function notFound(field: string, suggestions: readonly string[]): AppError {
 interface Walked {
   readonly found: TreeProject | undefined;
   readonly rest: readonly string[];
-  /** The projects in the level where the first part of `rest` was looked for. */
+  /** The projects the first part of `rest` was looked for among. */
   readonly level: readonly TreeProject[];
 }
 
@@ -88,33 +113,40 @@ function walk(
       data: { issues: [{ path: field, message: "An empty name in the path" }] },
     });
   }
+  const among = (level: readonly TreeProject[], part: string) =>
+    pick(
+      projects,
+      level.filter((p) => named(p, part)),
+      part,
+      field,
+    );
   let found: TreeProject | undefined;
   for (const [i, part] of parts.entries()) {
     const at = found?.id ?? space;
     const level = projects.filter((p) => p.parent === at);
-    const next =
-      byId(part) ??
-      pick(
-        level.filter((p) => named(p, part)),
-        part,
-        field,
-      );
-    if (next === undefined) return { found, rest: parts.slice(i), level };
+    const next = byId(part) ?? among(level, part) ?? (i === 0 ? among(projects, part) : undefined);
+    if (next === undefined)
+      return { found, rest: parts.slice(i), level: i === 0 ? projects : level };
     found = next;
   }
   return { found, rest: [], level: [] };
 }
 
-function pick(found: readonly TreeProject[], wanted: string, field: string) {
-  const [one, ...more] = narrowed(found, wanted);
-  if (more.length === 0) return one;
+function pick(
+  projects: readonly TreeProject[],
+  found: readonly TreeProject[],
+  wanted: string,
+  field: string,
+) {
+  const kept = narrowed(found, wanted);
+  if (kept.length < 2) return kept[0];
   throw new AppError({
     code: "ambiguous",
     message: "Several projects have this name.",
-    hint: "Name it by its ID: organize with action list shows it beside the name.",
+    hint: "Name the one you mean as in the suggestions: by its path, or by its ID.",
     data: {
       issues: [{ path: field, message: "Several have this name" }],
-      suggestions: found.map((p) => p.id).slice(0, SUGGESTIONS),
+      suggestions: namesOf(projects, kept),
     },
   });
 }
@@ -129,22 +161,24 @@ export function lookupProject(
   const { found, rest, level } = walk(projects, space, given, field);
   const missing = rest[0];
   if (missing === undefined && found !== undefined) return found;
-  throw notFound(field, missing === undefined ? [] : closeTo(level, missing));
+  throw notFound(field, missing === undefined ? [] : closeTo(projects, level, missing));
 }
 
 /**
- * What a create of `given` makes: nothing when the project is there already, else the new
- * projects under the last one found (none: the space), top down, the last one as named.
+ * What naming `given` makes: nothing when the project is there already, else the new projects
+ * under the last one found (none: the space), top down, the last one as named. `create`: the call
+ * asks for a project by this name (organize's create), so a last name close to another is new.
  */
 export function projectToCreate(
   projects: readonly TreeProject[],
   space: string,
   given: string,
   face: Face,
+  { field = "path", create = true }: { readonly field?: string; readonly create?: boolean } = {},
 ):
   | { readonly exists: TreeProject }
   | { readonly under: string; readonly above: readonly string[]; readonly title: string } {
-  const { found, rest, level } = walk(projects, space, given, "path");
+  const { found, rest, level } = walk(projects, space, given, field);
   const [first, ...after] = rest;
   if (first === undefined && found !== undefined) return { exists: found };
   if (first === undefined || rest.some((part) => isId(part, "p"))) {
@@ -152,11 +186,11 @@ export function projectToCreate(
       code: "not_found",
       message: "No project has this ID.",
       hint: "A new project takes a name: give it as a path of names, or under a project's ID.",
-      data: { issues: [{ path: "path", message: "No such project" }] },
+      data: { issues: [{ path: field, message: "No such project" }] },
     });
   }
   // A level named only to hold the new project keeps the typo check.
-  const close = after.length > 0 ? closeTo(level, first) : [];
+  const close = after.length > 0 || !create ? closeTo(projects, level, first) : [];
   if (close.length > 0) {
     const tool = way(face, "group.manage", 'create "<project>/<project>"');
     const how =
@@ -166,7 +200,7 @@ export function projectToCreate(
       message: "No project has this name, and one is close to it.",
       hint: `Use the existing name if it is the same project: see the suggestions. If it is another one, create it first${how}, then use its name.`,
       data: {
-        issues: [{ path: "path", message: "Close to an existing name" }],
+        issues: [{ path: field, message: "Close to an existing name" }],
         suggestions: close,
       },
     });
