@@ -461,6 +461,12 @@ const GROUPS: Sequence<Step> = [
     user: true,
   },
   { op: "history.undo", input: {}, user: true },
+  // A project's ID named beside an area it is not in.
+  { op: "group.manage", input: { action: "create", path: "Desk/Ledger" }, group: "ledger" },
+  {
+    op: "task.add",
+    input: { tasks: [{ title: "Misfiled", area: "Shared area", project: "{ledger}" }] },
+  },
   {
     step: {
       op: "task.add",

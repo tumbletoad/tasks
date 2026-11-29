@@ -1,8 +1,13 @@
 // One way to name a project on a tree space: the path organize prints, or the name of one project
 // at any depth, names the same project in every tool an agent calls (filing by area and project,
-// moving a task, reading and writing its Library, searching it), and a name two projects have is
-// answered with their paths. A renamed project moves where only its former name's slug is taken.
+// moving a task, reading and writing its Library, searching tasks and pages), and a name two
+// projects have is answered with their paths. A project a call makes is named from the top or under
+// an ID, and an ID after a named level lies in it. A renamed project moves where only its former
+// name's slug is taken.
 // Fixture text.
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { AGENT, treeWorld, USER, type Json, type Space, type TreeWorld } from "./tree-world.ts";
 
@@ -28,8 +33,10 @@ beforeAll(async () => {
     plates = String(((added["tasks"] as Json[])[0] ?? {})["ref"]);
   });
 }, 120_000);
+const work = mkdtempSync(join(tmpdir(), "tree-naming-"));
 afterAll(async () => {
   await world.close();
+  rmSync(work, { recursive: true, force: true });
 });
 
 const PROOFS = "Workshop/Maps/Print/Proofs";
@@ -175,6 +182,82 @@ describe("[S2.tree.naming] a tree project is named one way in every tool", () =>
     expect(titles).toContain("Order paper");
     const inProofs = await w.call("task.search", { q: `project:"${PROOFS}"` }, AGENT);
     expect((inProofs["rows"] as Json[]).map((t) => t["title"])).not.toContain("Order paper");
+  });
+
+  test("a name a nested project has is made at the top when the call makes it, as the page sends it", async () => {
+    // The page's New project at the top, with a folder, and the place picker's new project.
+    const made = await w.call(
+      "group.manage",
+      { action: "create", path: "Maps", folder: mkdtempSync(join(work, "maps-")) },
+      USER,
+    );
+    const top = String((made["group"] as Json)["id"]);
+    expect(top).not.toBe(ids["Maps"]);
+    const paths = await listed();
+    expect(paths.find((p) => p.id === top)?.path).toBe("Maps");
+    expect(paths.find((p) => p.id === ids["Maps"])?.path).toBe("Workshop/Maps");
+    const picked = await w.call("group.manage", { action: "create", path: "Print" }, USER);
+    expect((await listed()).find((p) => p.id === (picked["group"] as Json)["id"])?.path).toBe(
+      "Print",
+    );
+    // Under a parent the page sends it by its ID.
+    const under = await w.call(
+      "group.manage",
+      { action: "create", path: `${ids["Workshop"] ?? ""}/Plates` },
+      USER,
+    );
+    expect((await listed()).find((p) => p.id === (under["group"] as Json)["id"])?.path).toBe(
+      "Workshop/Plates",
+    );
+    // A draft names a project it makes from the top: a nested name above it is a typo.
+    const refused = await w.refused(
+      "task.add",
+      { tasks: [{ title: "Fixture sheets", project: "Stencils/Sheets" }] },
+      AGENT,
+    );
+    expect(refused.code).toBe("invalid_input");
+    expect(refused.data["suggestions"]).toEqual(["Workshop/Maps/Print/Stencils"]);
+    expect(await w.problems()).toEqual([]);
+  });
+
+  test("an ID after a named level must lie in that level", async () => {
+    const refused = await w.refused(
+      "task.add",
+      { tasks: [{ title: "Fixture misfile", area: "Archive desk", project: ids["Proofs"] }] },
+      AGENT,
+    );
+    expect(refused.code).toBe("invalid_input");
+    expect(refused.message).toBe("The area named holds no project of this name.");
+    expect(refused.data["suggestions"]).toEqual(["Workshop/Maps/Print"]);
+  });
+
+  test("the Library search takes a path, refuses a name two projects have, and takes what is under", async () => {
+    await w.call(
+      "page.write",
+      {
+        action: "create",
+        on: "Archive desk/Proofs",
+        title: "Desk proof notes",
+        brief: "Where old proofs go.",
+        body: "Shelve them by year.",
+        task: plates,
+        why: "Keep the shelving rule.",
+      },
+      AGENT,
+    );
+    const titles = async (q: string) =>
+      ((await w.call("task.search", { scope: "library", q }, AGENT))["rows"] as Json[]).map(
+        (r) => r["title"],
+      );
+    expect(await titles(`project:"${PROOFS}"`)).toEqual(["Proof guide"]);
+    expect(await titles("area:Workshop")).toEqual(["Proof guide"]);
+    expect(await titles('area:"Archive desk"')).toEqual(["Desk proof notes"]);
+    const refused = await w.refused(
+      "task.search",
+      { scope: "library", q: "project:Proofs" },
+      AGENT,
+    );
+    expect(refused.code).toBe("ambiguous");
   });
 
   test("a renamed project moves where only its former name is taken, and back", async () => {

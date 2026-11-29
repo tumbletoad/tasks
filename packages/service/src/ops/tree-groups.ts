@@ -1,12 +1,13 @@
 // A project of a tree space named by its path of any depth, as every tool names one, and organize's
 // list as the tree.
 // Each part of a path is a project's ID, or the name or slug of a project in the level before it,
-// ignoring case; the first part may name a project at any depth when none at the top has its name.
-// Of several, the one named exactly wins, then a live one; still several is ambiguous, with their
-// paths in `data.suggestions`. A part that names nothing is not found, with the paths of close
-// names in `data.suggestions` (stored names never reach a message). Where a call makes a project,
-// the parts after the last one found are new: a new one close to an existing name is taken for a
-// typo, except the last when the call asks for a project by that name.
+// ignoring case; an ID after the first part lies in the level before it. To find a project, the
+// first part may name one at any depth when none at the top has its name; a path that makes a
+// project is read from the top. Of several, the one named exactly wins, then a live one; still
+// several is ambiguous, with their paths in `data.suggestions`. A part that names nothing is not
+// found, with the paths of close names in `data.suggestions` (stored names never reach a message).
+// Where a call makes a project, the parts after the last one found are new: a new one close to an
+// existing name is taken for a typo, except the last when the call asks for a project by that name.
 import { AppError, GROUP_PAGE } from "@ttasks/contracts";
 import { isId } from "@ttasks/storage";
 import { way, type Face } from "./errors.ts";
@@ -94,11 +95,13 @@ interface Walked {
   readonly level: readonly TreeProject[];
 }
 
+/** `nested`: the first part may name a project at any depth, when none at the top has its name. */
 function walk(
   projects: readonly TreeProject[],
   space: string,
   given: string,
   field: string,
+  nested: boolean,
 ): Walked {
   const whole = given.trim();
   const byId = (part: string) =>
@@ -125,12 +128,29 @@ function walk(
   for (const [i, part] of parts.entries()) {
     const at = found?.id ?? space;
     const level = projects.filter((p) => p.parent === at);
-    const next = byId(part) ?? among(level, part) ?? (i === 0 ? among(projects, part) : undefined);
+    const id = byId(part);
+    if (id !== undefined && i > 0 && id.parent !== at) throw elsewhere(projects, id, field);
+    const next =
+      id ?? among(level, part) ?? (nested && i === 0 ? among(projects, part) : undefined);
     if (next === undefined)
       return { found, rest: parts.slice(i), level: i === 0 ? projects : level };
     found = next;
   }
   return { found, rest: [], level: [] };
+}
+
+/** An ID named after a level it does not lie in, with the words today's storage says it in. */
+function elsewhere(projects: readonly TreeProject[], id: TreeProject, field: string): AppError {
+  const parent = projects.find((p) => p.id === id.parent);
+  return new AppError({
+    code: "invalid_input",
+    message: "The area named holds no project of this name.",
+    hint: "Leave out area to use the project where it is, or name its own area: see the suggestions.",
+    data: {
+      issues: [{ path: field, message: "A project of another area" }],
+      ...(parent === undefined ? {} : { suggestions: [pathOf(projects, parent)] }),
+    },
+  });
 }
 
 function pick(
@@ -159,7 +179,7 @@ export function lookupProject(
   given: string,
   field: string,
 ): TreeProject {
-  const { found, rest, level } = walk(projects, space, given, field);
+  const { found, rest, level } = walk(projects, space, given, field, true);
   const missing = rest[0];
   if (missing === undefined && found !== undefined) return found;
   throw notFound(field, missing === undefined ? [] : closeTo(projects, level, missing));
@@ -168,7 +188,8 @@ export function lookupProject(
 /**
  * What naming `given` makes: nothing when the project is there already, else the new projects
  * under the last one found (none: the space), top down, the last one as named. `create`: the call
- * asks for a project by this name (organize's create), so a last name close to another is new.
+ * asks for a project by this name (organize's create), so it is read from the top and a last name
+ * close to another is new; else the call files a task, which a nested project's name finds.
  */
 export function projectToCreate(
   projects: readonly TreeProject[],
@@ -179,7 +200,11 @@ export function projectToCreate(
 ):
   | { readonly exists: TreeProject }
   | { readonly under: string; readonly above: readonly string[]; readonly title: string } {
-  const { found, rest, level } = walk(projects, space, given, field);
+  if (!create) {
+    const named = walk(projects, space, given, field, true);
+    if (named.rest.length === 0 && named.found !== undefined) return { exists: named.found };
+  }
+  const { found, rest, level } = walk(projects, space, given, field, false);
   const [first, ...after] = rest;
   if (first === undefined && found !== undefined) return { exists: found };
   if (first === undefined || rest.some((part) => isId(part, "p"))) {
