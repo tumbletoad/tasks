@@ -43,6 +43,11 @@ const SQL = {
   byId: "SELECT * FROM sources WHERE id = $id",
   lifecycle: "SELECT lifecycle FROM tasks WHERE id = $id",
   lastLink: "SELECT max(position) AS p FROM links WHERE owner_id = $owner",
+  kind: "SELECT kind FROM nodes WHERE id = $id",
+  /** The other nodes that hold or link to a source: a task by its key, a project by a link. */
+  holders:
+    "SELECT count(DISTINCT owner_id) AS n FROM links WHERE target_id = $id AND removed_at IS NULL " +
+    "AND owner_id <> $home",
 } as const;
 
 /** A source by its reference or ID while what holds it lives, or undefined. */
@@ -220,13 +225,40 @@ const sourceMove: Run = (tx, input) => {
 
 /**
  * A source removed, or put back, against a base as today's link is (`source.unlink`); one already
- * there changes nothing. Put back only while no other live source holds its key.
+ * there changes nothing. Removed from `on`, where the person saw it, only while it still lies
+ * there, on a project or the space, and no other node holds it, a task by its key or a project by a
+ * link: one removal never takes it from somewhere else, nor from a task, which lets go of it
+ * itself. Put back only while no other live source holds its key.
  */
 const sourceGone =
   (gone: boolean): Run =>
   (tx, input) => {
     const source = liveSource(tx, input["source"], true);
+    name(tx, "source", String(source["id"]));
     if (alreadyThere(source["deleted_at"] !== null, !gone)) return sourceAnswer(tx, source);
+    if (gone) {
+      const home = String(source["owner_id"]);
+      if (String(liveNode(tx, input["on"], "on")["id"]) !== home) {
+        problem("INVALID_TRANSITION", "The source moved: it no longer lies here", "on");
+      }
+      const kind = tx.get(SQL.kind, { id: home })?.["kind"];
+      if (kind === "task" || kind === "routine") {
+        problem(
+          "INVALID_TRANSITION",
+          "A source on a task is taken off on its card, or with update_task remove_sources",
+          "source",
+        );
+      }
+      const held = Number(
+        tx.get(SQL.holders, { id: String(source["id"]), home: String(source["owner_id"]) })?.[
+          "n"
+        ] ?? 0,
+      );
+      if (held > 0) {
+        const places = held === 1 ? "1 other place holds" : `${String(held)} other places hold`;
+        problem("INVALID_TRANSITION", `${places} this source: take it off there first`, "source");
+      }
+    }
     const key = source["source_key"];
     if (!gone && typeof key === "string" && tx.get(SQL.liveKey, { key }) !== undefined) {
       problem("INVALID_TRANSITION", "Another source holds its key now", "source");
@@ -345,6 +377,11 @@ const checkMove: Check = (f) => {
   return read(f, { source: (k) => f.text(k, KEY), on: (k) => f.text(k, KEY) });
 };
 
+const checkRemove: Check = (f) => {
+  required(f, "source");
+  required(f, "on");
+  return read(f, { source: (k) => f.text(k, KEY), on: (k) => f.text(k, KEY) });
+};
 const oneSource: Check = (f) => {
   required(f, "source");
   return read(f, { source: (k) => f.text(k, KEY) });
@@ -359,7 +396,7 @@ const checkLink: Check = (f) => {
 export const SOURCES: Readonly<Record<string, Command>> = {
   "source.add": { check: checkAdd, run: sourceAdd },
   "source.move": { check: checkMove, run: sourceMove },
-  "source.remove": { check: oneSource, run: sourceGone(true) },
+  "source.remove": { check: checkRemove, run: sourceGone(true) },
   "source.put_back": { check: oneSource, run: sourceGone(false) },
   "source.detach": { check: checkHeld, run: sourceHeld(false) },
   "source.attach": { check: checkHeld, run: sourceHeld(true) },

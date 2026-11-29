@@ -183,6 +183,65 @@ describe("[S2.tree.links.service] sources on any node and links across the tree"
     await step();
   });
 
+  test("the person's trail names where each source and link is, which an agent's leaves out", async () => {
+    const made = await write({
+      action: "create",
+      on: ids["home"],
+      source: { kind: "web", title: "Tile catalogue", url: "https://example.com/tiles" },
+    });
+    await write({ action: "link", on: ids["home"], target: soil });
+    const person = TaskGetResult.parse(await w.call("task.get", { task }, USER));
+    if (person.view !== "digest") throw new Error("not a digest");
+    const home = person.trail?.find((level) => level.id === ids["home"]);
+    expect(home?.sources).toEqual([
+      {
+        ref: made.target,
+        kind: "web",
+        title: "Tile catalogue",
+        url: "https://example.com/tiles",
+      },
+    ]);
+    expect(home?.links).toEqual([{ ref: soil, title: "Soil", on: "Garden" }]);
+    expect((await levelOf(ids["home"] ?? ""))?.sources).toEqual([
+      { ref: made.target, kind: "web", title: "Tile catalogue" },
+    ]);
+    await write({ action: "unlink", on: ids["home"], target: soil });
+    await write({ action: "trash", target: made.target, on: ids["home"], base: w.seen() }, USER);
+    await step();
+  });
+
+  test("the person's trash of a source another node holds is refused, naming how many; of one nothing else holds it removes it, and Undo puts it back", async () => {
+    const made = await write({
+      action: "create",
+      on: ids["garden"],
+      source: { kind: "doc", title: "Wrong sheet" },
+    });
+    const ref = made.target;
+    await write({ action: "link", on: ids["kitchen"], target: ref });
+    const held = await w.refused(
+      "page.write",
+      { action: "trash", target: ref, on: ids["garden"], why: "fixture", base: w.seen() },
+      USER,
+    );
+    expect(held.message).toContain("1 other place holds this source");
+    expect((await node(ids["kitchen"] ?? "")).links?.map((l) => l.ref)).toContain(ref);
+    await write({ action: "unlink", on: ids["kitchen"], target: ref }, USER);
+    expect(
+      await write({ action: "trash", target: ref, on: ids["garden"], base: w.seen() }, USER),
+    ).toMatchObject({
+      result: "trashed",
+      target: ref,
+      on: "Garden",
+    });
+    expect((await node(ids["garden"] ?? "")).sources?.map((s) => s.ref) ?? []).not.toContain(ref);
+    await step();
+    await w.call("history.undo", {});
+    expect((await node(ids["garden"] ?? "")).sources?.map((s) => s.ref)).toContain(ref);
+    await w.call("history.redo", {});
+    expect((await node(ids["garden"] ?? "")).sources?.map((s) => s.ref) ?? []).not.toContain(ref);
+    await step();
+  });
+
   test("a link is on a project or the space: a task in on is refused by name", async () => {
     const refused = await w.refused(
       "page.write",

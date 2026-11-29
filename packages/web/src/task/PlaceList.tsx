@@ -97,6 +97,20 @@ export function usePlaceFilter(
   return (text, input) => contains(text, input) || (tree && contains(text, asPath(input, t)));
 }
 
+/**
+ * Enter in a picker's field takes the option drawn as highlighted. React Aria forwards it to an
+ * option it tracks apart from the highlight, which a quick Down after typing leaves behind.
+ */
+export const enterTakes =
+  (onTake: (key: unknown) => void) => (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const dialog = e.currentTarget.closest('[role="dialog"]');
+    const option = dialog?.querySelector('[role="option"][data-focused="true"]');
+    if (option instanceof HTMLElement) onTake(option.dataset["key"]);
+  };
+
 export function PlaceList({
   label,
   search,
@@ -122,16 +136,6 @@ export function PlaceList({
   readonly onTake: (key: unknown) => void;
 }) {
   const t = useT();
-  // Enter takes the option drawn as highlighted. React Aria forwards it to an option it tracks
-  // apart from the highlight, which a quick Down after typing leaves behind.
-  const enter = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
-    e.preventDefault();
-    e.stopPropagation();
-    const dialog = e.currentTarget.closest('[role="dialog"]');
-    const option = dialog?.querySelector('[role="option"][data-focused="true"]');
-    if (option instanceof HTMLElement) onTake(option.dataset["key"]);
-  };
   return (
     <Dialog className={pickerStyles.dialog} aria-label={label}>
       <Autocomplete filter={filter} inputValue={typed} onInputChange={onTyped}>
@@ -140,7 +144,7 @@ export function PlaceList({
             className={pickerStyles.field}
             placeholder={search}
             {...(maxLength === undefined ? {} : { maxLength })}
-            onKeyDownCapture={enter}
+            onKeyDownCapture={enterTakes(onTake)}
           />
         </SearchField>
         <ListBox

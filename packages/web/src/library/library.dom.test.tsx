@@ -25,6 +25,7 @@ import { Session } from "../context.ts";
 import { I18n } from "../i18n/intl.tsx";
 import { Live } from "../live.ts";
 import type { SnapshotMessage, TaskRow } from "@ttasks/client/store";
+import type { TrailLevel } from "../task/detail.ts";
 import { TrashedPages } from "./TrashedPages.tsx";
 import { NodeLibrary } from "./Library.tsx";
 import { PageScreen } from "./PageScreen.tsx";
@@ -32,6 +33,7 @@ import { Knowledge } from "./Knowledge.tsx";
 import { FakeFrames } from "../../test/fake-frames.ts";
 import { keepRefusedText, keepTextDraft } from "../unsent.ts";
 import { editsOf } from "../edit/useEdits.ts";
+import { ToastContext, type ToastAction } from "../app/frame.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -134,6 +136,9 @@ beforeEach(() => {
         ),
         trashed: record("page.trashed", () => Promise.resolve(pageTrashed.examples[0]?.output)),
         write: record("page.write", () => written()),
+      },
+      history: {
+        undo: record("history.undo", () => Promise.resolve({ result: "undone", as_of: AS_OF })),
       },
       node: {
         instruct: record("node.instruct", () =>
@@ -755,6 +760,247 @@ describe("[A5.pages.web.card] a task's card shows its Knowledge", () => {
       on: "M-14",
       title: "Clinic offsets",
     });
+  });
+});
+
+describe("[A5.pages.web.card-known] a task's From above holds what its levels link to and their sources", () => {
+  test("each as what it is: a linked page names where it lives, a source opens its address, and the rest are in that level's Library", async () => {
+    const [, onTask] = PAGE_FEED_EXAMPLES.snapshotPages;
+    const task = {
+      id: onTask?.owner_id,
+      ref: "M-14",
+      title: "Fix appointment time zones",
+      status: "open",
+      inbox: false,
+      lifecycle: "active",
+      position: "a",
+      created_at: 0,
+      version: 1,
+      parent: PROJECT,
+    } as unknown as TaskRow;
+    const above = [
+      {
+        kind: "project",
+        id: PROJECT,
+        links: [{ ref: "M-300", title: "Drawer fitting checklist", on: "Billing" }],
+        sources: [
+          { ref: "M-301", kind: "doc", title: "Spacing sheet", url: "https://example.com/sheet" },
+        ],
+        sources_more: 2,
+      },
+      {
+        kind: "space",
+        id: SPACE_ID,
+        links: [
+          {
+            ref: "M-302",
+            kind: "web",
+            title: "Supplier",
+            on: "Billing",
+            url: "https://example.com",
+          },
+        ],
+      },
+    ] as unknown as TrailLevel[];
+    await mount(<Knowledge task={task} above={above} />, `/s/${SPACE_ID}/open?task=M-14`);
+    // The project's own page, its link, its source and two more; the space's one link.
+    expect(part("knowledge-above")?.textContent).toBe("From above (6)");
+    await click(part("knowledge-above"));
+    const linked = part("knowledge-link");
+    expect(linked?.getAttribute("href")).toBe(`/s/${SPACE_ID}/page/M-300`);
+    expect(linked?.textContent).toContain("on Billing");
+    const sources = parts("knowledge-source");
+    expect(sources.map((a) => [a.dataset["ref"], a.getAttribute("href")])).toEqual([
+      ["M-301", "https://example.com/sheet"],
+      ["M-302", "https://example.com/"],
+    ]);
+    expect(sources[0]?.getAttribute("target")).toBe("_blank");
+    const more = [...container.querySelectorAll("a")].find((a) => a.textContent === "2 more");
+    expect(more?.getAttribute("href")).toBe(`/s/${SPACE_ID}/project/${PROJECT}/library`);
+  });
+});
+
+describe("[A5.pages.web.add-known] the person adds a source and links a page in a Library on a tree", () => {
+  const tree = { ...snapshot, space: { ...snapshot.space, tree: true } } as SnapshotMessage;
+  let toasts: { text: string; action?: ToastAction | undefined }[];
+  const withToasts = (node: ReactNode) => (
+    <ToastContext.Provider
+      value={(text, action) => {
+        toasts.push({ text, action });
+      }}
+    >
+      {node}
+    </ToastContext.Provider>
+  );
+  const fill = (name: string, value: string) => {
+    const field = container.querySelector<HTMLInputElement>(`input[name="${name}"]`);
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(field, value);
+    });
+  };
+  const submit = async () => {
+    act(() => {
+      part("add-source-form")?.dispatchEvent(
+        new Event("submit", { bubbles: true, cancelable: true }),
+      );
+    });
+    await settle();
+  };
+  const writes = () => calls.filter(([name]) => name === "page.write").map(([, input]) => input);
+
+  beforeEach(() => {
+    toasts = [];
+  });
+
+  test("Add source files a title and an address on the project, and its Undo removes it against what the screen shows", async () => {
+    await mount(
+      withToasts(<NodeLibrary node={{ kind: "project", id: BILLING }} />),
+      "/",
+      undefined,
+      tree,
+    );
+    await click(part("add-source"));
+    const field = (name: string) => container.querySelector(`input[name="${name}"]`);
+    expect(document.activeElement).toBe(field("title"));
+    // An update of the Library while the person types leaves the focus where they put it.
+    act(() => {
+      (field("url") as HTMLInputElement).focus();
+    });
+    feed(batchOf(CURSOR.seq, [PAGE_FEED_EXAMPLES.pageLeaves]));
+    await settle();
+    expect(document.activeElement).toBe(field("url"));
+    fill("title", "Spacing sheet");
+    fill("url", "example.com/sheet");
+    written = () =>
+      Promise.resolve({ result: "created", target: "M-400", on: "Billing", as_of: AS_OF });
+    await submit();
+    expect(writes()[0]).toMatchObject({
+      action: "create",
+      on: BILLING,
+      source: { kind: "web", title: "Spacing sheet", url: "https://example.com/sheet" },
+    });
+    expect(writes()[0]).not.toHaveProperty("base");
+    expect(part("add-source-form")).toBeNull();
+    expect(toasts.map((toast) => toast.text)).toEqual(["Added Spacing sheet"]);
+
+    written = () => Promise.resolve({ result: "trashed", target: "M-400", as_of: AS_OF });
+    act(() => {
+      toasts[0]?.action?.run();
+    });
+    await settle();
+    expect(writes()[1]).toMatchObject({ action: "trash", target: "M-400", on: BILLING });
+    expect(typeof writes()[1]?.["base"]).toBe("string");
+  });
+
+  test("a source whose key the space holds is linked here, and its Undo removes that link; a refused key keeps what was typed", async () => {
+    await mount(
+      withToasts(<NodeLibrary node={{ kind: "project", id: BILLING }} />),
+      "/",
+      undefined,
+      tree,
+    );
+    await click(part("add-source"));
+    fill("title", "Quote");
+    fill("key", "not a key");
+    written = () =>
+      Promise.reject(
+        Object.assign(new Error("A source key is <namespace>:<id> of at most 512"), {
+          code: "invalid_input",
+        }),
+      );
+    await submit();
+    expect(container.querySelector<HTMLInputElement>('input[name="key"]')?.value).toBe("not a key");
+    expect(toasts.map((toast) => toast.text)).toEqual([
+      "Quote was not added. A source key is <namespace>:<id> of at most 512",
+    ]);
+
+    fill("key", "mail:quote-1");
+    nodeRead = (input) =>
+      input["target"] === "M-401"
+        ? { view: "source", ref: "M-401", kind: "email", title: "Quote from the fitter" }
+        : nodeExample;
+    written = () =>
+      Promise.resolve({ result: "linked", target: "M-401", on: "Lumen Health", as_of: AS_OF });
+    await submit();
+    expect(writes()[1]).toMatchObject({
+      action: "create",
+      source: { kind: "doc", title: "Quote", key: "mail:quote-1" },
+    });
+    // The space's source by the title it has, not the one just typed.
+    expect(toasts.at(-1)?.text).toBe("Linked the existing source Quote from the fitter");
+    written = () => Promise.resolve({ result: "unlinked", target: "M-401", as_of: AS_OF });
+    act(() => {
+      toasts[1]?.action?.run();
+    });
+    await settle();
+    expect(writes()[2]).toMatchObject({ action: "unlink", on: BILLING, target: "M-401" });
+  });
+
+  test("a source's bin removes it as a step of Undo, whose toast's Undo is the tab's own; a refusal says how many hold it; on today's storage neither action shows", async () => {
+    nodeRead = () => ({
+      ...nodeExample,
+      sources: [{ ref: "M-402", kind: "doc", title: "Old sheet" }],
+    });
+    const said: { text: unknown; action?: { run: () => void } | undefined }[] = [];
+    editsOf(live, api).onToast((toast) => {
+      if (toast !== undefined) said.push(toast);
+    });
+    await mount(
+      withToasts(<NodeLibrary node={{ kind: "project", id: PROJECT }} />),
+      "/",
+      undefined,
+      tree,
+    );
+    written = () =>
+      Promise.reject(
+        Object.assign(new Error("1 other place holds this source: take it off there first"), {
+          code: "conflict",
+        }),
+      );
+    await click(named("Remove Old sheet"));
+    expect(toasts.map((toast) => toast.text)).toEqual([
+      "Old sheet was not removed. 1 other place holds this source: take it off there first",
+    ]);
+
+    written = () => Promise.resolve({ result: "trashed", target: "M-402", as_of: AS_OF });
+    await click(named("Remove Old sheet"));
+    const sent = writes()[1];
+    // Removed from where the person saw it: the service removes it only while it lies there.
+    expect(sent).toMatchObject({ action: "trash", target: "M-402", on: PROJECT });
+    expect(typeof sent?.["base"]).toBe("string");
+    feed(
+      batchOf(CURSOR.seq, [
+        {
+          seq: CURSOR.seq + 1,
+          op_id: `op_${"12".padStart(26, "0")}`,
+          request_id: sent?.["request_id"],
+          actor: { kind: "human", label: "user" },
+          kind: "ops",
+          entities: [
+            { type: "source", id: "s_1", row: null, changed: ["deleted"], created: false },
+          ],
+        },
+      ]),
+    );
+    await settle();
+    const removed = said.at(-1);
+    expect(removed?.text).toEqual({ id: "known.removed", values: { title: "Old sheet" } });
+    act(() => {
+      removed?.action?.run();
+    });
+    await settle();
+    expect(calls.filter(([name]) => name === "history.undo").map(([, input]) => input)).toEqual([
+      expect.objectContaining({ commit: `op_${"12".padStart(26, "0")}` }),
+    ]);
+
+    act(() => {
+      root.unmount();
+    });
+    root = createRoot(container);
+    await mount(<NodeLibrary node={{ kind: "project", id: PROJECT }} />);
+    expect(part("new-page")).not.toBeNull();
+    expect(part("add-source")).toBeNull();
+    expect(part("link-page")).toBeNull();
   });
 });
 

@@ -141,6 +141,8 @@ export const pageWrite = defineEntry({
     "page.restore",
     "source.add",
     "source.move",
+    "source.remove",
+    "source.put_back",
     "link.add",
     "link.remove",
     "node.set",

@@ -3676,8 +3676,8 @@ function nodeKeyOf(owner: PageOwner): string {
 
 /**
  * A `write_page` call that writes a source or a link, as the tree's own command: a link or an
- * unlink, a create with `source`, a move of a source. Undefined for a page's write. On today's
- * storage these never come here: its check refuses them by name.
+ * unlink, a create with `source`, a move of a source, its removal and its way back. Undefined for
+ * a page's write. On today's storage these never come here: its check refuses them by name.
  */
 async function knownWrite(
   call: Call,
@@ -3726,6 +3726,17 @@ async function knownWrite(
   }
   const source = await sourceNamed(reader, space.refPrefix, target);
   if (source === undefined) return undefined;
+  // A person removes a source and puts it back; an agent takes it off where it is held.
+  if (trash && call.principal.audience === "user") {
+    if (action === "restore") return { command: "source.put_back", input: { source } };
+    // Removed from where the person saw it, and only while it still lies there.
+    const seen = given("on");
+    if (seen === undefined) {
+      throw invalid("on", 'A source is removed from where it lies: name its project, or "space".');
+    }
+    const on = nodeKeyOf(await holderFor(call, reader, space, seen, "on"));
+    return { command: "source.remove", input: { source, on } };
+  }
   if (trash) {
     throw invalid(
       "target",
@@ -4340,7 +4351,9 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     // read, since many agents read only sections. The trail is read after the task, in reads of
     // its own: when a write landed in between, both are read once more, so the answer's as_of
     // covers what it shows.
-    const trail = isTree(call.space) ? treeTrail : trailOf;
+    const forPerson = call.principal.audience === "user";
+    const trail = (on: WorkerConnection, space: SpaceFacts, row: Row) =>
+      isTree(call.space) ? treeTrail(on, space, row, forPerson) : trailOf(on, space, row);
     let read = await readTask();
     let listed = await trail(reader, read.space, read.row);
     if (isTree(call.space) && (await readSpace(reader)).asOf !== read.space.asOf) {

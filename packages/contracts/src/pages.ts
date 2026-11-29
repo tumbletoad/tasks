@@ -147,7 +147,7 @@ export const TRAIL_KNOWN = 1;
 
 /**
  * A source that lives on a node: a mail, a ticket, a document. A trail gives its reference, kind
- * and title; a read of the node also where it is, who sent it and when.
+ * and title, and the person's also where it is; a read of the node also who sent it and when.
  */
 export const KnownSource = z.strictObject({
   ref: PageRef.describe("Its reference, such as M-232"),
@@ -160,7 +160,8 @@ export const KnownSource = z.strictObject({
 
 /**
  * What a node links to: a page or a source that lives elsewhere in the tree, by reference, title
- * and where it lives. A read of the node also gives a page's brief and a source's address.
+ * and where it lives. A read of the node also gives a page's brief and a source's address, and
+ * the person's trail that address too.
  */
 export const NodeLink = z.strictObject({
   ref: PageRef.describe("The page's or the source's reference"),

@@ -1242,12 +1242,14 @@ const TREE_LEVELS = {
 /**
  * On a tree, every project above the task or project `id`, nearest first, then the space: each by
  * its own title, with its texts, first pages, newest source and link, and the person's
- * instructions there. A task above a step is not a level.
+ * instructions there. A task above a step is not a level. `addresses`: the source's and the link's
+ * address too, for the person, whose page opens them; an agent reads the level for them.
  */
 export async function treeLevelsAbove(
   served: WorkerConnection,
   space: SpaceFacts,
   id: string,
+  addresses = false,
 ): Promise<Record<string, unknown>[]> {
   const reader = treeTables(served);
   const [levels] = await reader.transaction("deferred", [
@@ -1258,7 +1260,7 @@ export async function treeLevelsAbove(
   return Promise.all(
     above.map(async (level) => {
       const levelId = text(level["id"]);
-      const known = { limit: TRAIL_KNOWN, whole: false } as const;
+      const known = { limit: TRAIL_KNOWN, whole: false, addresses } as const;
       const [own, total, instructed, ...knownRows] = await reader.transaction("deferred", [
         { sql: TREE_LEVELS.pages, mode: "all", params: { id: levelId, limit: LIST } },
         { sql: TREE_LEVELS.count, mode: "get", params: { id: levelId } },
@@ -1325,12 +1327,13 @@ async function levelNotes(served: WorkerConnection, id: string): Promise<Record<
 
 /**
  * The trail above a tree task, for get_task: every level above it, its own pages, and for a step
- * the tasks it is a step of.
+ * the tasks it is a step of. `addresses`: as `treeLevelsAbove` takes it.
  */
 export async function treeTrail(
   served: WorkerConnection,
   space: SpaceFacts,
   task: Row,
+  addresses = false,
 ): Promise<Trail> {
   const id = text(task["id"]);
   const [pages, count, above] = await treeTables(served).transaction("deferred", [
@@ -1345,7 +1348,7 @@ export async function treeTrail(
     ...(typeof t["trash"] === "string" ? { trash: t["trash"] as "together" | "apart" } : {}),
   }));
   return {
-    trail: await treeLevelsAbove(served, space, id),
+    trail: await treeLevelsAbove(served, space, id, addresses),
     pages: (pages as Row[]).map((p) => pageRow(space.refPrefix, p)),
     count: Number((count as Row | null)?.["n"] ?? 0),
     ...(stepOf.length === 0 ? {} : { stepOf }),
