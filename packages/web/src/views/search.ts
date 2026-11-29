@@ -1,7 +1,8 @@
 // Search results from the top field: the pure parts, so the paging, the rows and the groups are
 // unit tests. Open tasks and finished ones are two searches over `task.search`, each frozen at its
 // first page by the service's cursor (queries.ts treats them as frozen), shown as two groups of
-// one list: To do, then Completed. Every open match is read at once, because the space's open
+// one list: To do, then Completed. A search of words alone looks in the library too, and its pages
+// follow the tasks. Every open match is read at once, because the space's open
 // tasks are the live store's anyway; finished ones come a page at a time with "Show more".
 //
 // A row keeps the group it was found in. A task checked off from the results stays under To do,
@@ -207,6 +208,15 @@ export function wordsOf(q: string): string {
     )
     .filter((word) => word !== "")
     .join(" ");
+}
+
+/**
+ * What a search for pages takes: the query when it is words alone. A filter is about tasks (a
+ * status, a priority, a date), so a query with one searches tasks only.
+ */
+export function pageWords(q: string): string {
+  const terms = termsOf(q);
+  return hasWords(q) && terms.every((term) => !term.filter) ? q : "";
 }
 
 /** The query's filters alone, for a space without the word index. */

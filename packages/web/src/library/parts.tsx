@@ -200,6 +200,46 @@ export function useFocusReturn(root: RefObject<HTMLElement | null>, drawn = true
   }, [root, drawn]);
 }
 
+/** One page to open: its reference, title and brief, and a quiet line after them. */
+function PageLine({
+  page,
+  from,
+  meta,
+}: {
+  readonly page: { readonly ref: string; readonly title: string; readonly brief: string };
+  /** The name of where the person is: the page's way back. */
+  readonly from: string;
+  readonly meta: string;
+}) {
+  const { live } = useContext(Session);
+  return (
+    <li>
+      <Link
+        to="/s/$space/page/$ref"
+        params={{ space: live.spaceId ?? "", ref: page.ref }}
+        state={() => ({ from: fromHere(from) })}
+        className={styles.row}
+        data-part="page-row"
+        data-ref={page.ref}
+        onClick={() => {
+          noteFollowed(page.ref);
+        }}
+      >
+        <span className={styles.ref}>{page.ref}</span>
+        <span className={styles.title} dir="auto">
+          {page.title}
+        </span>
+        {page.brief === "" ? null : (
+          <span className={styles.brief} dir="auto">
+            {page.brief}
+          </span>
+        )}
+        <span className={styles.meta}>{meta}</span>
+      </Link>
+    </li>
+  );
+}
+
 /**
  * Pages to open, each one line wide (two at a narrow width): its reference, title and brief, and
  * who changed it last and when; a task's page names its task first.
@@ -217,39 +257,55 @@ export function PageList({
 }) {
   const t = useT();
   const changed = useChanged();
-  const { live } = useContext(Session);
-  const space = live.spaceId ?? "";
   return (
     <ul className={styles.rows} aria-label={label}>
       {pages.map((page) => (
-        <li key={page.id}>
-          <Link
-            to="/s/$space/page/$ref"
-            params={{ space, ref: page.ref }}
-            state={() => ({ from: fromHere(from) })}
-            className={styles.row}
-            data-part="page-row"
-            data-ref={page.ref}
-            onClick={() => {
-              noteFollowed(page.ref);
-            }}
-          >
-            <span className={styles.ref}>{page.ref}</span>
-            <span className={styles.title} dir="auto">
-              {page.title}
-            </span>
-            {page.brief === "" ? null : (
-              <span className={styles.brief} dir="auto">
-                {page.brief}
-              </span>
-            )}
-            <span className={styles.meta}>
-              {page.task === undefined
-                ? changed(page.by, page.at)
-                : t("library.onTask", { task: page.task.ref, changed: changed(page.by, page.at) })}
-            </span>
-          </Link>
-        </li>
+        <PageLine
+          key={page.id}
+          page={page}
+          from={from}
+          meta={
+            page.task === undefined
+              ? changed(page.by, page.at)
+              : t("library.on", { on: page.task.ref, changed: changed(page.by, page.at) })
+          }
+        />
+      ))}
+    </ul>
+  );
+}
+
+/** A page a search found: what holds it is named by its title. */
+export interface FoundPage {
+  readonly ref: string;
+  readonly title: string;
+  readonly brief: string;
+  readonly on: string;
+  readonly by: string;
+  readonly at: string;
+}
+
+/** Pages a search found, each with what holds it and who changed it last. */
+export function FoundPageList({
+  pages,
+  from,
+  label,
+}: {
+  readonly pages: readonly FoundPage[];
+  readonly from: string;
+  readonly label: string;
+}) {
+  const t = useT();
+  const changed = useChanged();
+  return (
+    <ul className={styles.rows} aria-label={label}>
+      {pages.map((page) => (
+        <PageLine
+          key={page.ref}
+          page={page}
+          from={from}
+          meta={t("library.on", { on: page.on, changed: changed(page.by, Date.parse(page.at)) })}
+        />
       ))}
     </ul>
   );

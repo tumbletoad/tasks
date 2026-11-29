@@ -47,3 +47,18 @@
 .line .action {
   margin-inline-start: 8px;
 }
+
+/* The pages the words find, after the tasks: rows where a task's title starts. */
+.pages {
+  margin: 16px 0 24px;
+}
+
+.pages > ul {
+  padding: 0 24px 0 40px;
+}
+
+@media (max-width: 599px) {
+  .pages > ul {
+    padding: 0 16px;
+  }
+}
