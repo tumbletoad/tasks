@@ -96,7 +96,7 @@ export function lineOf(
   const rule = parseRule(row.rule);
   // A paused Refresh runs when it is pressed, whatever schedule waits for its Resume.
   const schedule =
-    row.role === "refresh" && row.paused
+    row.role === "refresh" && row.paused && row.lifecycle === "active"
       ? t("refresh.pressed")
       : rule === undefined
         ? row.rule

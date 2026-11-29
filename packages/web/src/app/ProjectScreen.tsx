@@ -470,18 +470,20 @@ export function ProjectScreen({
         ) : null
       ) : (
         <>
-          {folder && !empty ? <ProjectFolder project={project} /> : null}
+          {/* One key in both places: the line moves when the first task arrives, and a chooser
+              open in it stays open. */}
+          {folder && !empty ? <ProjectFolder key="folder" project={project} /> : null}
           <TaskList
             view="area"
             grouping="project"
             group={group}
             filter={filter}
-            empty={empty ? t("project.noTasks") : undefined}
+            empty={empty ? t("project.noOpen") : undefined}
             expand={task}
             onExpand={onExpand}
           />
           {/* Under the empty line: a folder is not the next step of a project with no task. */}
-          {folder && empty ? <ProjectFolder project={project} /> : null}
+          {folder && empty ? <ProjectFolder key="folder" project={project} /> : null}
           <ProjectRoutines project={project} clock={clock} />
         </>
       )}

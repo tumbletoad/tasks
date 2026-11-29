@@ -1031,7 +1031,7 @@
   "project.status.unsized": "{count, plural, other {# not sized}}",
   "project.status.due": "next due {date}",
   "project.status.late": "late since {date}",
-  "project.noTasks": "No tasks yet",
+  "project.noOpen": "No open tasks",
   "project.new": "New project",
   "project.newIn": "New project in {area}",
   "project.name": "Name",
