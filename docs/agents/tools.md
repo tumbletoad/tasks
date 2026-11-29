@@ -4412,6 +4412,7 @@ MCP tool `search`, "Search tasks and learnings": Use to find tasks before you ad
 | `sources[].key` | string | no | Its key |
 | `sources[].url` | string | no | Where it is |
 | `sources[].on` | string | yes | What holds it, by name |
+| `sources[].owner_id` | string, max 40 | yes | The space's, a project's or a task's ID |
 | `try_scope` | "all" | no | library: no row holds every word; all also searches finished tasks' logs |
 
 ### Examples

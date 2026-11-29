@@ -107,6 +107,7 @@ describe("[S2.tree.reads.service] what an agent handed one reference reads on a 
       title: "Press manual",
       key: "doc:press-manual",
       on: "Print",
+      owner_id: ids["print"],
     };
     for (const q of [
       '"Press manual"',

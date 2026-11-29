@@ -959,6 +959,7 @@ export async function searchLibrary(
     title: text(hit["title"]),
     ...sourceFacts(hit),
     on: sourceOwner(space, hit).title,
+    owner_id: text(hit["owner_id"]),
   }));
   const rows: Record<string, unknown>[] = [];
   for (const [i, hit] of hits.entries()) {
