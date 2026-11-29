@@ -53,9 +53,17 @@ export function formatInstant(
   return formatter(clock.locale, clock.timeZone, options).format(ms);
 }
 
-/** "14:02" today, "23 Nov, 14:02" another day: when something happened. */
-export function formatWhen(ms: number, clock: Clock): string {
-  const time = formatInstant(ms, clock, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+/**
+ * "14:02" today, "23 Nov, 14:02" another day: when something happened. With `seconds`, "14:02:37",
+ * to tell apart two things of the same minute.
+ */
+export function formatWhen(ms: number, clock: Clock, seconds = false): string {
+  const time = formatInstant(ms, clock, {
+    hour: "2-digit",
+    minute: "2-digit",
+    ...(seconds ? { second: "2-digit" } : {}),
+    hourCycle: "h23",
+  });
   if (localDate(ms, clock.timeZone) === clock.today) return time;
   return `${formatInstant(ms, clock, { day: "numeric", month: "short" })}, ${time}`;
 }
