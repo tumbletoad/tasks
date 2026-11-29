@@ -251,6 +251,47 @@ describe("[A2.3.10.cli.exit-codes] exit codes and output", () => {
     expect(shown("active")).toBe("M-25  Fixture task  (open, p2)\n");
   });
 
+  test("a task's steps, each with whether it is open, and a tree space's projects by their paths", () => {
+    const shown = render(
+      "task.get",
+      {
+        as_of: "1.1046.5n0w8k3q",
+        task: {
+          ref: "M-25",
+          title: "Fixture task",
+          status: "open",
+          priority: 2,
+          lifecycle: "active",
+          subtasks: [
+            { ref: "M-31", title: "Find the form", lifecycle: "active" },
+            { ref: "M-30", title: "Book the slot", lifecycle: "completed" },
+          ],
+          subtasks_more: 3,
+        },
+      },
+      "Mira",
+    );
+    expect(shown.split("\n").slice(1, 4)).toEqual([
+      "  subtasks: 2 of 5",
+      "  subtask: M-31 open: Find the form",
+      "  subtask: M-30 completed: Book the slot",
+    ]);
+    const listed = render(
+      "group.manage",
+      {
+        action: "list",
+        as_of: "1.1046.5n0w8k3q",
+        areas: [],
+        projects: [
+          { name: "Home", active: 2, path: "Home" },
+          { name: "Tax", active: 0, path: "Home/Papers/Tax" },
+        ],
+      },
+      "Mira",
+    );
+    expect(listed).toBe("Home (2)\nHome/Papers/Tax (0)\n");
+  });
+
   test("a launch's request and every line of an entry stay inside their entry, whatever breaks the line", () => {
     const separator = String.fromCharCode(0x2028);
     const shown = render(
