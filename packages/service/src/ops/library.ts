@@ -4,6 +4,7 @@
 // row version, never its provenance, which an Undo can move back to an earlier author.
 import {
   AppError,
+  INSTRUCTIONS_SHOWN,
   SEARCH_SOURCES,
   TRAIL_KNOWN,
   TRAIL_LEVELS,
@@ -1116,7 +1117,7 @@ export async function treeLevelsAbove(
  */
 async function levelNotes(served: WorkerConnection, id: string): Promise<Record<string, unknown>> {
   const [instructions, notes] = await Promise.all([
-    readNodeNotes(served, id, { which: "instructions", limit: TRAIL_NOTES.instructions }),
+    readNodeNotes(served, id, { which: "instructions", limit: INSTRUCTIONS_SHOWN }),
     readNodeNotes(served, id, {
       which: "lead",
       limit: TRAIL_NOTES.notes,
@@ -1124,8 +1125,10 @@ async function levelNotes(served: WorkerConnection, id: string): Promise<Record<
     }),
   ]);
   const more = notes.total - notes.notes.length;
+  const unshown = instructions.total - instructions.notes.length;
   return {
     ...(instructions.notes.length === 0 ? {} : { instructions: instructions.notes }),
+    ...(unshown > 0 ? { instructions_more: unshown } : {}),
     ...(notes.notes.length === 0 ? {} : { notes: notes.notes }),
     ...(more > 0 ? { notes_more: more } : {}),
   };

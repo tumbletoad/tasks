@@ -92,8 +92,14 @@ export const EntryOnAnswer = z
   .max(40)
   .describe('What it is on: a project ID, "space" or a page');
 
+/**
+ * The user's notes to agents a read shows of one task or level: more than a person keeps there in
+ * ordinary use, so all of them. Past it, the read says how many it left out and how to read them.
+ */
+export const INSTRUCTIONS_SHOWN = 20;
+
 /** The notes of each level a trail shows besides the user's instructions, and the characters of each. */
-export const TRAIL_NOTES = { notes: 1, instructions: 5, chars: 300 } as const;
+export const TRAIL_NOTES = { notes: 1, chars: 300 } as const;
 
 /**
  * A note or a log entry on the space, a project or a page. `for_agents` marks the user's own note
@@ -168,9 +174,12 @@ export const TrailLevel = z.strictObject({
   count: Count.describe("Its pages in all"),
   instructions: z
     .array(NodeNote)
-    .max(TRAIL_NOTES.instructions)
-    .describe("The user's newest notes to agents on it, newest first")
+    .max(INSTRUCTIONS_SHOWN)
+    .describe("The user's notes to agents on it, newest first")
     .optional(),
+  instructions_more: Count.describe(
+    "The user's notes to agents not here: read it for them",
+  ).optional(),
   notes: z
     .array(NodeNote)
     .max(TRAIL_NOTES.notes)

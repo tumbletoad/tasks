@@ -120,6 +120,13 @@ describe("[A3.pages.render] read sizes its answer before its cursor; write_page 
       const rows = all.slice(offset, offset + 25);
       const result: NodeView = {
         ...nodeExample,
+        // The user's texts for agents above it have room of their own, past the budget held here.
+        above: nodeExample.above.map((level) => {
+          const plain = { ...level };
+          delete plain.for_agents;
+          delete plain.instructions;
+          return plain;
+        }),
         description: "",
         pages: rows,
         task_pages: [],
