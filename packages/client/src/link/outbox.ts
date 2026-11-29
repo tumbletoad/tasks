@@ -8,7 +8,8 @@
 //   - applied (also a replay of an earlier send): a check-off or reopening is remembered with the
 //     answer's `as_of` until the feed's cursor covers it, so the screen does not flicker back;
 //   - refused for good: it moves to the refusals the person reads, which outlast a restart.
-//   No answer, or one that says it may work later, leaves it for the next try under the same ID.
+//   No answer, one that says it may work later, or a space not open on the computer now, leaves it
+//   for the next try under the same ID.
 // - What the screen shows on top of the feed is derived from the entries and the remembered
 //   answers, in order: a task whose last word is a check-off is hidden.
 // - A check-off or a reopening goes from where the feed was when the person acted, or, when an
@@ -101,6 +102,9 @@ export function answerOf(status: number, body: unknown): Answer {
   const message = typeof error?.["message"] === "string" ? error["message"] : undefined;
   const data = isRecord(error?.["data"]) ? error["data"] : undefined;
   const retryable = data?.["retryable"];
+  // A space not open on the computer now is "not yet", whatever the flag: the person opens it
+  // there, and the tap waits as it does for a computer that is away.
+  if (error?.["code"] === "space_unavailable") return { kind: "again" };
   // A 5xx may work later unless it says it will not; a 4xx never will.
   if (status >= 500 && retryable !== false) return { kind: "again" };
   if (status < 400) return { kind: "again" };

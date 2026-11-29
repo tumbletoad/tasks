@@ -126,4 +126,16 @@ describe("[S5.phone.outbox] the phone's outbox keeps what waits until the comput
     });
     expect(answerOf(0, undefined)).toEqual({ kind: "again" });
   });
+
+  test("a space not open on the computer now is not yet: the tap waits, whatever the flag says", () => {
+    expect(
+      answerOf(503, {
+        error: {
+          code: "space_unavailable",
+          message: "This space is not open on the computer now.",
+          data: { retryable: false },
+        },
+      }),
+    ).toEqual({ kind: "again" });
+  });
 });
