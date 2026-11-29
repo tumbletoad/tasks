@@ -394,6 +394,49 @@ describe("[S2.tree.projects.service] projects at any depth through organize on a
       { path: "tasks.0.project", message: "A draft with under takes no project" },
     ]);
   });
+
+  test("what a draft names wins over where its folder lies: the top, another project, and a follow-up", async () => {
+    await organize("create", { path: "Depot", folder: folder("depot") });
+    await organize("create", { path: "Yard" });
+    const added = (await w.call(
+      "task.add",
+      {
+        tasks: [
+          { title: "At the top", under: "space", folder: folder("depot/tools") },
+          { title: "In the yard", under: "Yard", folder: folder("depot/yard") },
+        ],
+      },
+      AGENT,
+    )) as { tasks: { ref: string }[] };
+    const folderOf = async (ref: string | undefined) =>
+      ((await w.call("task.get", { task: ref })) as { task: Json }).task["folder"];
+    expect(await found("in:Depot")).toEqual([]);
+    expect(await found("in:Yard")).toEqual(["In the yard"]);
+    expect(await folderOf(added.tasks[0]?.ref)).toMatchObject({
+      path: stored("tools"),
+      of: "task",
+    });
+    expect(await folderOf(added.tasks[1]?.ref)).toMatchObject({ path: stored("yard"), of: "task" });
+
+    const done = (await w.call(
+      "task.finish",
+      {
+        task: added.tasks[1]?.ref,
+        outcome: "Swept",
+        library: "nothing reusable",
+        follow_ups: [{ title: "Top again", under: "space", folder: folder("depot/tools") }],
+        base: w.seen(),
+      },
+      AGENT,
+    )) as { follow_ups: { ref: string }[] };
+    expect(await found("in:Depot")).toEqual([]);
+    expect(await found("Top again")).toEqual(["Top again"]);
+    expect(await folderOf(done.follow_ups[0]?.ref)).toMatchObject({
+      path: stored("tools"),
+      of: "task",
+    });
+    expect(await w.problems()).toEqual([]);
+  });
 });
 
 describe("[S2.tree.projects.today] a space on today's storage keeps its two levels", () => {

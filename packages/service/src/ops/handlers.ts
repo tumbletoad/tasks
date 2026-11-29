@@ -1869,12 +1869,13 @@ interface DraftFolders {
 }
 
 /**
- * The folders of new tasks. A draft that names no area and no project goes to the project whose
- * folder holds its folder most closely (`deepestProject`), and keeps a folder of its own only when
- * it is not that project's folder itself. When several live projects have that folder, the task
- * goes to the project of the session's task if it is one of them, else to none, and `shared`
- * keeps them, so the answer names them as data. Archived projects count only when no live one has it: the task is in no project,
- * and the result says so. `ids` are the drafts' task IDs.
+ * The folders of new tasks. A draft that names no area, no project and nothing it is under goes to
+ * the project whose folder holds its folder most closely (`deepestProject`), and keeps a folder of
+ * its own only when it is not that project's folder itself. A draft that names where it goes is
+ * filed there, and keeps its folder. When several live projects have the folder, the task goes to
+ * the project of the session's task if it is one of them, else to none, and `shared` keeps them,
+ * so the answer names them as data. Archived projects count only when no live one has it: the
+ * task is in no project, and the result says so. `ids` are the drafts' task IDs.
  */
 async function draftFolders(
   call: Call,
@@ -1901,7 +1902,8 @@ async function draftFolders(
     const at = `${path(k)}.folder`;
     const folder = await taskFolder(call, value, at, facts);
     let own = true;
-    if (draft["area"] === undefined && draft["project"] === undefined) {
+    const placed = ["area", "project", "under"].some((key) => draft[key] !== undefined);
+    if (!placed) {
       try {
         projects ??= await readProjectFolders(readerOf(call.space), call.host.machine.id);
       } catch (error) {
@@ -3933,8 +3935,8 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     underAlone(drafts(input["tasks"]), at);
     const named = await resolvedDrafts(call, drafts(input["tasks"]), at);
     const ids = named.list.map(() => newId("t"));
-    const folders = await draftFolders(call, await underProjects(call, named.list, at), ids, at);
-    const { list } = folders;
+    const folders = await draftFolders(call, named.list, ids, at);
+    const list = await underProjects(call, folders.list, at);
     const ops: Operation[] = [];
     const sourcePaths = new Map<number, string>();
     list.forEach((draft, k) => {
@@ -4258,10 +4260,10 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     underAlone(steps, at);
     const named = await resolvedDrafts(call, drafts(input["follow_ups"]), at);
     const ids = named.list.map(() => newId("t"));
-    const folders = await draftFolders(call, await underProjects(call, named.list, at), ids, at);
+    const folders = await draftFolders(call, named.list, ids, at);
     const agent = call.principal.actorKind !== "human";
     const sourcePaths = new Map<number, string>();
-    const follow = folders.list;
+    const follow = await underProjects(call, folders.list, at);
     follow.forEach((draft, k) => {
       ops.push(...draftOps(call, draft, ids[k] as Id<"t">, at(k), ops.length, sourcePaths, agent));
     });
