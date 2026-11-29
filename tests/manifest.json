@@ -7449,6 +7449,14 @@
       "profiles": ["v1"]
     },
     {
+      "id": "A5.routines.e2e.refresh",
+      "title": "Refresh in the top bar against the real service on a tree space: none on a space on today's storage; its first press makes the space's Refresh, paused, with the app's words, this computer's first agent that runs in the background and every weekday at 07:00, and opens its card on Routines, which says it runs when pressed; a press runs it now; while it works a press opens its card, also one the person closed; its run that ended without its done marked on the button, after a reload too; resumed, its time that ended without its done marked on the button; its card paused and resumed at 1,440 and 390 px in both themes, nothing sideways, no violation",
+      "source": "Routines design, pull request 235",
+      "owner": "M6",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "A5.routines.e2e.agent",
       "title": "A routine an agent does, against the real service on a tree space: made on the Routines page with its agent and its words, which it takes before it is made, its line naming the agent by its label, its card with the agent and words, Run now, a run that ended without its done said on its line with Run again and shown on Today, Skip moving it on, and the screens at 1,440 and 390 px in both themes",
       "owner": "M6",
@@ -7550,6 +7558,14 @@
     {
       "id": "S5.link.unpaired",
       "title": "A peer that is not paired sees the open port and the certificate (a stable public key, the neutral name link, its dates) and nothing of a space: plain HTTP without TLS, a connection without a client certificate, another path and HTTP inside TLS that is no upgrade are closed with no answer; an unknown key or a wrong code gets no reply, and the right code still pairs",
+      "owner": "M6",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "S5.link.routines",
+      "title": "A paired phone does not act on a routine: Run with its own words, check off and reopen of a routine are refused by name, also with Run switched on, and a task stays the phone's as before",
+      "source": "Routines design, pull request 235",
       "owner": "M6",
       "kind": "ci",
       "profiles": ["v1"]

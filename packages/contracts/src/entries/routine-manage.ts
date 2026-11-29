@@ -3,7 +3,8 @@
 // priority or schedule; `pause` and `resume`; `done` and `skip` log its open time, and `extra` an
 // entry with no due time; `finish` ends it for good and `reopen` brings it back. Only on a space on
 // the new storage. An agent's routine names its agent and its words, and is the person's alone to
-// make or change. Agents set a routine you do with `repeat` on add_tasks and update_task.
+// make or change; `role` refresh makes it the space's Refresh, the top bar's. Agents set a routine
+// you do with `repeat` on add_tasks and update_task.
 import { z } from "zod";
 import { defineEntry } from "../define.ts";
 import {
@@ -102,6 +103,10 @@ export const RoutineManageInput = z.strictObject({
     .string()
     .max(RUN_REQUEST_MAX_BYTES)
     .describe("make, change: what the agent does each time; an agent's routine only")
+    .optional(),
+  role: z
+    .enum(["refresh"])
+    .describe("make: the space's Refresh, an agent's routine; at most one per space")
     .optional(),
   base: Base.optional(),
   request_id: RequestId,

@@ -596,4 +596,14 @@ describe("[A5.routines.web.agent-line] an agent's routine's line: who does it an
     show([daily({})]);
     expect(said()).toEqual([]);
   });
+
+  test("an extra run, or a paused routine's, that could not start is not tried again: it says how it ended, until settled", () => {
+    const failed = { run_state: "failed", run_reason: "spawn_failed", run_ended: CLOCK.now };
+    show([daily({ ...failed, run_extra: true })]);
+    expect(said()).toEqual(["ended without finishing"]);
+    show([daily({ ...failed, paused: true, run_extra: true })]);
+    expect(said()).toEqual(["ended without finishing"]);
+    show([daily({ run_state: "running", paused: true, run_extra: true })]);
+    expect(said()).toEqual(["working now"]);
+  });
 });

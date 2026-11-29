@@ -6,6 +6,8 @@
 // stacks. A person's routine moves to the schedule's first time after both its open time and now;
 // an agent's to the slot after its open time, which the service's claim then runs once however
 // many passed. Who does it, its words and switching an agent's routine on are the person's alone.
+// The space's Refresh is an agent's routine marked at its making, at most one live and active, and
+// made paused: it runs when the person presses it.
 import { dateOf, dayNumber, isTimeZone, localDate } from "@ttasks/contracts/day";
 import { ROUTINE_RETRIED, ROUTINE_RETRY_MS, RUN_REQUEST_MAX_BYTES } from "@ttasks/contracts/runs";
 import {
@@ -47,7 +49,7 @@ type Run = Command["run"];
 const SQL = {
   routine:
     "SELECT n.id, n.title, n.deleted_at, t.ref, t.lifecycle, r.rule, r.start, r.tz, r.due_date, " +
-    "r.due_at, r.instance, r.instruction, r.paused, r.enabled_by, " +
+    "r.due_at, r.instance, r.instruction, r.role, r.paused, r.enabled_by, " +
     "coalesce(json_extract(r.fv, '$.open'), r.created_seq) AS opened FROM nodes n " +
     "JOIN tasks t ON t.id = n.id JOIN routines r ON r.id = n.id WHERE n.id = $id",
   entry:
@@ -65,6 +67,9 @@ const SQL = {
     "SELECT n.deleted_at, t.ref, t.lifecycle, p.kind AS above FROM nodes n JOIN tasks t " +
     "ON t.id = n.id JOIN nodes p ON p.id = n.parent_id WHERE n.id = $id",
   child: "SELECT 1 FROM nodes WHERE parent_id = $id AND kind = 'task' AND deleted_at IS NULL",
+  refresh:
+    "SELECT 1 FROM routines r JOIN nodes n ON n.id = r.id JOIN tasks t ON t.id = r.id " +
+    "WHERE r.role = 'refresh' AND n.deleted_at IS NULL AND t.lifecycle = 'active'",
 } as const;
 
 /** A routine's time: a local date, with its instant when it has a time of day. */
@@ -254,6 +259,8 @@ const routineSet: Run = (tx, input) => {
     tx.set("tasks", id, id, { priority: Number(input["priority"]) });
   const instance = input["instance"] === undefined ? r["instance"] : input["instance"];
   const instruction = input["instruction"] === undefined ? r["instruction"] : input["instruction"];
+  if (r["role"] !== null && instance === null)
+    problem("VALIDATION_FAILED", "Refresh is an agent's routine", "instance");
   if ((instance === null) !== (instruction === null)) {
     problem(
       "VALIDATION_FAILED",
@@ -303,6 +310,12 @@ function make(tx: Tx, input: Input) {
       "instruction",
     );
   }
+  const role = (input["role"] ?? null) as string | null;
+  if (role !== null) {
+    if (instance === null) problem("VALIDATION_FAILED", "Refresh is an agent's routine", "role");
+    if (tx.get(SQL.refresh, {}) !== undefined)
+      problem("INVALID_TRANSITION", "The space has its Refresh already", "role");
+  }
   const zone = String(input["tz"]);
   const schedule: Schedule = {
     rule: String(input["rule"]),
@@ -344,7 +357,9 @@ function make(tx: Tx, input: Input) {
       ...open,
       instance,
       instruction,
-      paused: 0,
+      role,
+      // Refresh runs when the person presses it, until they resume it on its schedule.
+      paused: role === null ? 0 : 1,
       enabled_by: instance === null ? null : tx.request.actor.principal_id,
     },
     id,
@@ -627,11 +642,20 @@ const checkSet: Check = (f) => {
     },
     instance: (k) => (f.raw(k) === null ? null : f.key(k)),
     instruction: (k) => f.nullableText(k, INSTRUCTION),
+    role: (k) =>
+      f.raw(k) === "refresh" ? "refresh" : f.fail("VALIDATION_FAILED", "Expected refresh", k),
   });
   if (fromTask) {
-    const other = ["routine", "id", "under", "title", "brief", "description", "priority"].find(
-      (k) => out[k] !== undefined,
-    );
+    const other = [
+      "routine",
+      "id",
+      "under",
+      "title",
+      "brief",
+      "description",
+      "priority",
+      "role",
+    ].find((k) => out[k] !== undefined);
     if (other !== undefined) {
       f.fail("VALIDATION_FAILED", "A task becomes a routine as it is", other);
     }
@@ -642,6 +666,9 @@ const checkSet: Check = (f) => {
       "A routine is placed when it is made",
       out["id"] === undefined ? "under" : "id",
     );
+  }
+  if (!making && out["role"] !== undefined) {
+    f.fail("VALIDATION_FAILED", "A routine is marked when it is made", "role");
   }
   return out;
 };
