@@ -1123,6 +1123,9 @@
   "trash.pages": "Pages",
   "trash.pageMoved": "on {on} · moved here by {who} · {when}",
   "trash.pageMovedWhy": "on {on} · moved here by {who} · {when} · {why}",
+  "trash.routines": "Routines",
+  "trash.routineMoved": "{schedule} · {on} · moved here by {who} · {when}",
+  "trash.routineMovedWhy": "{schedule} · {on} · moved here by {who} · {when} · {why}",
 
   "toast.pageChanged": "{ref} changed",
   "toast.pageMade": "{ref} made",
@@ -1186,6 +1189,7 @@
   "routine.saidResume": "{title} comes back again",
   "routine.saidFinish": "{title} is finished for good",
   "routine.saidTrash": "Moved {title} to the Trash",
+  "routine.saidRestore": "{title} is back, paused",
   "routine.notSaved": "It was not saved. Try again.",
   "routine.saidChange": "{title} is changed",
   "routine.saidMade": "{title} comes back on its schedule",

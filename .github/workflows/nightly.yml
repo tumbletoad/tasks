@@ -20,8 +20,9 @@ jobs:
   crash:
     name: crash (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    # 30 minutes of rounds, the round that is running when they end, and the set-up.
-    timeout-minutes: 45
+    # 30 minutes of rounds and 10 on the tree's writer, the round that is running when each
+    # ends, and the set-up.
+    timeout-minutes: 55
     strategy:
       fail-fast: false
       matrix:
@@ -42,6 +43,7 @@ jobs:
       # A violation fails the job and prints the seed, the round, the kill and the invariant,
       # and the command that replays it.
       - run: pnpm crash --minutes 30
+      - run: pnpm crash --tree --minutes 10
 
   # The tests that run deeper with TTASKS_DEEP=1: the projection model's 2,000-run soak (its
   # failure prints the seed and path that become a counterexample), the launch state machine at

@@ -272,3 +272,8 @@
   line-height: 1.125rem;
   color: var(--k-muted);
 }
+
+/* A routine in the Trash: its round box marks it, as on its row, and checks nothing off. */
+.trashedBox {
+  align-self: center;
+}

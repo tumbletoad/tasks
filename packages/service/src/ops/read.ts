@@ -891,12 +891,16 @@ export async function readTaskRef(
   return typeof ref === "number" ? formatTaskRef(spaceFacts(space).refPrefix, ref) : undefined;
 }
 
+// A tree space's project at the top reads as an area: a task right under it is in that project.
 const TASK_PROJECT: Statement = {
-  sql: "SELECT project_id FROM tasks WHERE id = $id",
+  sql: "SELECT coalesce(project_id, area_id) AS project_id FROM tasks WHERE id = $id",
   mode: "get",
 };
 
-/** The project a task is in now, or undefined when it is in none or there is no such task. */
+/**
+ * The project a task is in now, or right under at the top of a tree, or undefined when it is in
+ * none or there is no such task.
+ */
 export async function readTaskProject(
   reader: WorkerConnection,
   id: string,
@@ -2056,11 +2060,13 @@ const FOLDER_HERE: Statement = {
     "AND machine_id = $machine AND deleted_at IS NULL",
   mode: "get",
 };
+// A tree space's project at the top reads as an area, and has a folder as any project has.
 const PROJECT_FOLDERS_HERE: Statement = {
   sql:
     "SELECT f.owner_id AS project, p.title AS name, f.path AS path, p.lifecycle AS lifecycle " +
-    "FROM folders f " +
-    "JOIN projects p ON p.id = f.owner_id WHERE f.machine_id = $machine " +
+    "FROM folders f JOIN (SELECT id, title, lifecycle, deleted_at FROM projects UNION ALL " +
+    "SELECT id, title, lifecycle, deleted_at FROM areas) p ON p.id = f.owner_id " +
+    "WHERE f.machine_id = $machine " +
     "AND f.owner_kind = 'project' AND f.deleted_at IS NULL AND p.deleted_at IS NULL " +
     "ORDER BY f.created_seq, f.id",
   mode: "all",

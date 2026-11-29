@@ -247,6 +247,23 @@ export function normal(value: unknown, s: Session, task = ""): unknown {
   return value;
 }
 
+/**
+ * A write of organize's as both backends answer it. The list after it is each storage's own
+ * (areas with their projects; a tree's projects, each with its path), and a project's area is
+ * named only where there are areas: what the write did is compared, and those are not.
+ */
+function organized(op: string, ok: Record<string, unknown>): Record<string, unknown> {
+  if (op !== "group.manage" || ok["action"] === "list") return ok;
+  const own = new Set(["areas", "projects", "total_areas", "total_projects", "cursor"]);
+  const said = Object.fromEntries(Object.entries(ok).filter(([key]) => !own.has(key)));
+  const group = said["group"] as Record<string, unknown> | undefined;
+  if (group === undefined) return said;
+  return {
+    ...said,
+    group: Object.fromEntries(Object.entries(group).filter(([key]) => key !== "area")),
+  };
+}
+
 /** Where each space's folders are made: steps name them `{dir:name}`. */
 let foldersRoot = "";
 
@@ -519,6 +536,9 @@ export const backend = (
       const parsed = findEntry(step.op)?.output.safeParse(got.ok);
       expect(parsed?.error?.issues, `${step.op} answers by its contract`).toBeUndefined();
     }
+    // A first send whose writer answered after its deadline is answered from its receipt, marked
+    // replayed: that says how busy the machine was, and nothing of either storage.
+    if (step.again === undefined && got.ok !== undefined) delete got.ok["replayed"];
     if (step.retry === true) {
       // A lost reply: the same request again is answered as it was decided, at that commit.
       const again = await send(ops, s, step.op, input, caller);
@@ -557,7 +577,7 @@ export const backend = (
       if (step.launch !== undefined && typeof launched === "string") {
         s.entries.set(step.launch, launched);
       }
-      return { status: "ok", said: normal(got.ok, s) };
+      return { status: "ok", said: normal(organized(step.op, got.ok), s) };
     }
     return { status: "error", code: got.error.code, said: normal(got.error, s) };
   },
