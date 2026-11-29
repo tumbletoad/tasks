@@ -493,17 +493,17 @@ function held(
           return result;
         };
         const broken = () => Promise.reject(new Error("Fixture: the read failed"));
+        /** A reader whose reads fail while the test says so, a tree's own tables behind it too. */
+        const failing = <T extends object>(target: T): T =>
+          wrap(target, (key) => {
+            if (typeof key === "string") return options.failing?.() === true ? broken : undefined;
+            const behind: unknown = Reflect.get(target, key, target);
+            return typeof behind === "object" && behind !== null ? failing(behind) : undefined;
+          });
         return {
           ...space,
           writer: wrap(writer, (key) => (key === "submit" ? submit : undefined)),
-          // Wrapped only where a test makes it fail: a tree's own reads find its tables by the
-          // served reader itself.
-          reader:
-            options.failing === undefined
-              ? reader
-              : wrap(reader, (key) =>
-                  options.failing?.() === true && typeof key === "string" ? broken : undefined,
-                ),
+          reader: options.failing === undefined ? reader : failing(reader),
         };
       }),
   };
@@ -984,7 +984,11 @@ describe("[A3.answers.earlier-version] a request another version applied is answ
         caller: AGENT,
         entry: "task.finish",
         input: { task: finished.ref, outcome: "Finished earlier." },
-        ops: [{ kind: "task.complete", task: finished.id, outcome: "Finished earlier." }],
+        // A finish as the service sends it: the task done, and wrapped up with its outcome.
+        ops: [
+          { kind: "task.complete", task: finished.id },
+          { kind: "task.wrap_up", task: finished.id, outcome: "Finished earlier." },
+        ],
       },
       {
         caller: USER,
