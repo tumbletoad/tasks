@@ -3735,9 +3735,9 @@ function answerOf(view: View, stored: WriteResult): Promise<Record<string, unkno
 }
 
 /**
- * The routines a search of plain words names on a tree, on its first page, when a routine's title
- * holds every word: a routine is no task row, so it is listed beside them. A filter, OR, a phrase
- * or a word left out ask what only a task's row answers, so they name none.
+ * The routines a search of plain words and phrases names on a tree, on its first page, when a
+ * routine's title holds every word and every phrase as it stands: a routine is no task row, so it
+ * is listed beside them. A filter, OR or a word left out name none: only a task's row answers them.
  */
 async function routinesFound(call: Call, input: SearchInput): Promise<Record<string, unknown>[]> {
   if (!isTree(call.space) || input.cursor !== undefined) return [];
@@ -3746,7 +3746,7 @@ async function routinesFound(call: Call, input: SearchInput): Promise<Record<str
   const words: string[] = [];
   for (const group of parseQuery(input.q ?? "").groups) {
     const term = group[0];
-    if (group.length !== 1 || term?.type !== "text" || term.phrase || term.negated) return [];
+    if (group.length !== 1 || term?.type !== "text" || term.negated) return [];
     words.push(term.text.toLowerCase());
   }
   if (words.length === 0) return [];

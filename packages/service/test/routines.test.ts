@@ -981,7 +981,7 @@ describe("[S2.tree.routines.agent-reads] an agent finds the routines you do in t
     expect(read.text).toContain(`${daily} · late, due 2027-02-15`);
   });
 
-  test("a search of plain words names a routine whose title holds every word, paused ones too; a filter, OR, a phrase or a word left out names none", async () => {
+  test("a search of plain words and phrases names a routine whose title holds every word and phrase, paused ones too; a filter, OR, a word left out or a broken phrase names none", async () => {
     const found = await search("fixture count the proofs");
     expect(findEntry("task.search")?.output.parse(found)).toMatchObject({
       routines: [{ title: "Fixture count the proofs", repeat: "Every day", state: "active" }],
@@ -992,11 +992,16 @@ describe("[S2.tree.routines.agent-reads] an agent finds the routines you do in t
     expect((await search("fixture sweep"))["routines"]).toEqual([
       expect.objectContaining({ title: "Fixture sweep the floor", state: "paused" }),
     ]);
+    // The exact call of an agent that knows the title: a phrase the title holds as it stands.
+    expect(await search('"Count the proofs"')).toMatchObject({
+      routines: [expect.objectContaining({ title: "Fixture count the proofs" })],
+    });
+    expect((await search('"the PROOFS" fixture'))["routines"]).toHaveLength(1);
     for (const q of [
       "fixture count status:open",
       "fixture count -proofs",
       "oil OR sweep",
-      '"Fixture count the proofs"',
+      '"Fixture proofs"',
       "fixture count stocktake",
     ]) {
       expect(await search(q), q).not.toHaveProperty("routines");

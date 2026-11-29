@@ -7604,7 +7604,7 @@
     },
     {
       "id": "S2.tree.routines.agent-reads",
-      "title": "The routines you do as an agent reads them on a tree space with a clock the test moves, as data and as text: status with today and week names a routine due today and, days on, the same one late on today, one due later in the week on week, never a paused one, each marked as a routine the person checks off; a search of plain words names a routine whose title holds every word, paused ones too, beside the tasks, and a query with a filter, OR, a phrase, a word left out or a word its title lacks names none; beside such a routine, the line for task rows that hold only some words speaks of the tasks",
+      "title": "The routines you do as an agent reads them on a tree space with a clock the test moves, as data and as text: status with today and week names a routine due today and, days on, the same one late on today, one due later in the week on week, never a paused one, each marked as a routine the person checks off; a search of plain words and quoted phrases names a routine whose title holds every word and every phrase as it stands, paused ones too, beside the tasks, and a query with a filter, OR, a word left out, a phrase its title does not hold as it stands or a word its title lacks names none; beside such a routine, the line for task rows that hold only some words speaks of the tasks",
       "owner": "M6",
       "kind": "ci",
       "profiles": ["v1"]
