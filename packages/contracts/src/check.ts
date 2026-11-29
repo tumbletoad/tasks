@@ -47,7 +47,7 @@ export const LIMITS = {
    * definition has no cap: its size is reported in `mcp-definitions.json`, so growth is a
    * reviewed change.
    */
-  result: 12_000,
+  result: 14_000,
 } as const;
 
 export interface CheckOptions {

@@ -291,9 +291,10 @@ the behaviour it describes, and keep each one to a sentence or two.
   that has them. Reading the project itself, it is given all of yours on it first, up to 100, and
   then every other note, list and description a part at a time, each part ending in the call for
   the next. Of the other notes it reads the newest of each level above. You correct one and take it
-  back as on a task. A question logged there does not wait under Needs you. Limit: such a read of a
-  project whose every title, brief and note is at its longest in a dense script, such as Chinese,
-  is up to 33,000 estimated tokens, more than some agent apps take in at once.
+  back as on a task. A question logged there does not wait under Needs you. Limit: the read's
+  budget of 14,000 estimated tokens holds it in Latin text; with every name, brief and note at its
+  longest in a dense script, such as Chinese, it can take up to four times that, more than some
+  agent apps take in at once.
 - You can write, correct or empty an open task's brief and description, and correct any note or log
   entry in its thread, whoever wrote them, behind the pen beside them. A finished task's brief and
   description are only read: reopen it to change them. The words before stay in the history and

@@ -231,8 +231,8 @@ export const pageRead = defineEntry({
     },
   },
   // A node's answer is sized by its counts, never cut: the largest in Latin text at every field's
-  // limit is about 10,500.
-  budget: { typical: 1_500, max: 12_000 },
+  // limit, four levels down, is about 12,100.
+  budget: { typical: 1_500, max: 14_000 },
   errors: ["invalid_input", "not_found", "ambiguous", "space_unavailable", "forbidden"],
   examples: [
     {

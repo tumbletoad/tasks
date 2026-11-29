@@ -1170,7 +1170,7 @@ MCP tool `read`, "Read a page or a project's library": Use to read a page (M-180
 | Faces | MCP `read`, CLI `ttasks read`, UI |
 | Errors | `invalid_input`, `not_found`, `ambiguous`, `space_unavailable`, `forbidden` |
 | Definition, estimated tokens | 433, reported |
-| Result budget, estimated tokens | typical 1500, max 12000 |
+| Result budget, estimated tokens | typical 1500, max 14000 |
 
 ### Input
 

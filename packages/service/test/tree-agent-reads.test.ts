@@ -323,12 +323,6 @@ const wide = (n: number, seed: number) =>
 const longText = (word: string, n: number) =>
   Array.from({ length: n }, (_, k) => `${word} ${String(k)}.`).join(" ");
 
-/**
- * The most estimated tokens a node's answer takes in the densest script the write limits allow,
- * the person's texts for agents aside: the stated limit of its budget.
- */
-const DENSE_TOKENS = 33_000;
-
 let pw: TreeWorld;
 let tree: Space;
 let today: Space;
@@ -702,13 +696,37 @@ describe("[S2.tree.reads-on.pages] a node's read is paged by count, and every ca
       lineOnce(answers, `Office note ${String(k)}: the printer is fixed.`);
   });
 
-  test("the largest answers the counts give fit the budget in Latin text, and stay under the stated figure in the densest script", async () => {
+  test("the largest answers the counts give, four levels down, fit the budget in Latin text, and at most four times it in the densest script", async () => {
     const budget = findEntry("page.read")?.budget?.max ?? 0;
     const latin = (n: number, seed: number) => `${String(seed)} ${"word ".repeat(n)}`.slice(0, n);
     // Each on a space of its own, so no other test's words are in it.
     const largest = async (letters: (n: number, seed: number) => string, name: string) => {
       const s = await pw.space(name.toLowerCase());
-      const target = await made(s, name);
+      // Four levels deep, every name at the longest an organize path takes (220 after an ID),
+      // each level and the space with its longest brief and a description, the top archived.
+      const brief = async (target: string, seed: number) => {
+        await s.call("page.read", { target }, USER);
+        await s.call(
+          "page.write",
+          { action: "set", target, brief: letters(400, seed), why: "Set it.", base: s.seen() },
+          USER,
+        );
+      };
+      await brief("space", 900);
+      await describeOn(s, "space", letters(100, 901));
+      const levels: string[] = [];
+      for (let k = 0; k < 4; k += 1) {
+        const above = levels.at(-1);
+        const title = letters(220, 910 + k);
+        levels.push(await made(s, above === undefined ? title : `${above}/${title}`));
+      }
+      for (const [k, level] of levels.slice(0, -1).entries()) {
+        await brief(level, 920 + k);
+        await describeOn(s, level, letters(100, 930 + k));
+      }
+      await s.call("group.manage", { action: "list" }, USER);
+      await s.call("group.manage", { action: "archive", path: levels[0], base: s.seen() }, USER);
+      const target = levels.at(-1) ?? "";
       await describeOn(s, target, letters(16_000, 1));
       await s.call("page.read", { target }, USER);
       await s.call(
@@ -723,6 +741,7 @@ describe("[S2.tree.reads-on.pages] a node's read is paged by count, and every ca
           ] as Json[]
         )[0] ?? {})["ref"],
       );
+      const away = await made(s, letters(220, 950));
       for (let k = 0; k < 26; k += 1) {
         const at = 10 + k * 7;
         await page(s, target, letters(300, at), letters(400, at + 1));
@@ -736,14 +755,36 @@ describe("[S2.tree.reads-on.pages] a node's read is paged by count, and every ca
               kind: "doc",
               title: letters(300, at + 4),
               who: letters(120, at + 5),
-              url: `https://example.org/${"c".repeat(2_020)}${String(k)}`,
+              url: `https://example.org/${letters(1_000, at + 7)}`,
               at: "2026-11-29T12:00:00+14:00",
             },
             why: "Keep it.",
           },
           USER,
         );
-        const elsewhere = await page(s, "space", letters(300, at + 5), letters(400, at + 6));
+        // What it links to lives on a project of the longest name: a page, or a source with the
+        // longest address.
+        const elsewhere =
+          k % 2 === 0
+            ? await page(s, away, letters(300, at + 5), letters(400, at + 6))
+            : String(
+                (
+                  await s.call(
+                    "page.write",
+                    {
+                      action: "create",
+                      on: away,
+                      source: {
+                        kind: "doc",
+                        title: letters(300, at + 5),
+                        url: `https://example.org/${letters(1_000, at + 8)}`,
+                      },
+                      why: "Keep it.",
+                    },
+                    USER,
+                  )
+                )["target"],
+              );
         await s.call(
           "page.write",
           { action: "link", on: target, target: elsewhere, why: "Link it." },
@@ -757,8 +798,10 @@ describe("[S2.tree.reads-on.pages] a node's read is paged by count, and every ca
     // Latin text at every field's limit: the budget holds it.
     const inLatin = await largest(latin, "Latin");
     expect(inLatin).toBeLessThanOrEqual(budget);
-    // Four bytes a character, every field at its limit: the stated limit holds it.
+    // Four bytes a character, every field at its limit: each field is cut by characters, so this
+    // is at most four times the answer in Latin text, the stated limit.
     const dense = await largest(wide, "Dense");
-    expect(dense).toBeLessThanOrEqual(DENSE_TOKENS);
+    expect(dense).toBeLessThanOrEqual(4 * inLatin);
+    expect(dense).toBeLessThanOrEqual(4 * budget);
   }, 120_000);
 });
