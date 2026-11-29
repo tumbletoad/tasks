@@ -516,6 +516,9 @@ export const backend = (
       const parsed = findEntry(step.op)?.output.safeParse(got.ok);
       expect(parsed?.error?.issues, `${step.op} answers by its contract`).toBeUndefined();
     }
+    // A first send whose writer answered after its deadline is answered from its receipt, marked
+    // replayed: that says how busy the machine was, and nothing of either storage.
+    if (step.again === undefined && got.ok !== undefined) delete got.ok["replayed"];
     if (step.retry === true) {
       // A lost reply: the same request again is answered as it was decided, at that commit.
       const again = await send(ops, s, step.op, input, caller);
