@@ -48,7 +48,7 @@ export interface Part {
   readonly units: readonly (readonly string[])[];
   /**
    * How many items the part stands for, when the renderer took only the first of them as units
-   * (A3 3.9.6's "at most 5"): the title and the overflow line count against it, so what the
+   * (the digest's newest notes to agents): the title and the overflow line count against it, so what the
    * renderer left out is said like what a cut left out. Default and minimum: the units.
    */
   readonly total?: number;

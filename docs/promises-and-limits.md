@@ -285,9 +285,11 @@ the behaviour it describes, and keep each one to a sentence or two.
   second, a launch it was the request of says the request was taken back, and Put back brings it
   back as it was. Only you take notes back, and nothing is deleted for good.
 - On a space on the new storage (until the switch), a project, the space and a Library page take
-  notes too, yours and agents': an agent reads the newest of every level above the task it takes
-  up, and a project's or a page's notes when it reads that. Only a note you wrote to agents is an
-  instruction to them: no agent can write one. You correct one and take it back as on a task. A
+  notes too, yours and agents'. Only a note you wrote to agents is an instruction to them: no agent
+  can write one. An agent that reads a task or a project is given every one of yours on each level
+  above it, nearest first; past 20 on one level it is told how many more there are and the read
+  that has them. Of the other notes it reads the newest of each level above, and all of a
+  project's or a page's when it reads that. You correct one and take it back as on a task. A
   question logged there does not wait under Needs you.
 - You can write, correct or empty an open task's brief and description, and correct any note or log
   entry in its thread, whoever wrote them, behind the pen beside them. A finished task's brief and

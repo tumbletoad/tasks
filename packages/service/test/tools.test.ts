@@ -7,7 +7,7 @@ import { mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { PRODUCT_NAME } from "@ttasks/brand";
-import { AppError, type ErrorBody } from "@ttasks/contracts";
+import { AppError, INSTRUCTIONS_SHOWN, type ErrorBody } from "@ttasks/contracts";
 import type { WriteRequest } from "@ttasks/storage";
 import { toolCaller } from "../src/mcp/index.ts";
 import { opCall, type Binding, type Caller, type OpsHost } from "../src/ops/index.ts";
@@ -496,7 +496,9 @@ describe("[A3.3.4.tools.five] get_task: digest v0, its folder, unbound candidate
         },
         USER,
       );
-      for (let i = 1; i <= 7; i += 1) {
+      // Two more notes to agents than a read shows.
+      const rules = INSTRUCTIONS_SHOWN + 2;
+      for (let i = 1; i <= rules; i += 1) {
         await call(
           "entry.add",
           {
@@ -541,22 +543,20 @@ describe("[A3.3.4.tools.five] get_task: digest v0, its folder, unbound candidate
       expect(digest["summary"]).toBe("s".repeat(300));
       expect(digest["context"]).toHaveLength(800);
       expect(digest["cut"]).toEqual({ title: 80, context: 100 });
-      expect((digest["instructions"] as Json[]).map((x) => x["ref"])).toEqual([
-        "n7",
-        "n6",
-        "n5",
-        "n4",
-        "n3",
-      ]);
+      expect((digest["instructions"] as Json[]).map((x) => x["ref"])).toEqual(
+        Array.from({ length: INSTRUCTIONS_SHOWN }, (_, k) => `n${String(rules - k)}`),
+      );
+      const n = (k: number) => `n${String(rules + k)}`;
       expect(
         (digest["notes"] as Json[]).map((x) => [x["ref"], (x["text"] as string).length, x["cut"]]),
       ).toEqual([
-        ["n12", 240, 60],
-        ["n11", 240, 60],
-        ["n10", 240, 60],
+        [n(5), 240, 60],
+        [n(4), 240, 60],
+        [n(3), 240, 60],
       ]);
-      // A task's entries are numbered in one thread: the ten log entries follow its twelve notes.
-      expect((digest["log"] as Json[]).map((x) => x["ref"])).toEqual(["l22", "l21", "l20"]);
+      // A task's entries are numbered in one thread: the ten log entries follow its notes.
+      const l = (k: number) => `l${String(rules + 5 + k)}`;
+      expect((digest["log"] as Json[]).map((x) => x["ref"])).toEqual([l(10), l(9), l(8)]);
       expect((digest["sources"] as Json[]).map((x) => x["cut"])).toEqual([51, 51, 51, 51, 51]);
       expect(digest["more"]).toEqual({
         instructions: 2,
@@ -575,7 +575,7 @@ describe("[A3.3.4.tools.five] get_task: digest v0, its folder, unbound candidate
       );
       const stopped = (await call("task.get", { task: ref }))["task"] as Json;
       expect(stopped["instructions"]).toEqual([]);
-      expect((stopped["more"] as Json)["instructions"]).toBe(8);
+      expect((stopped["more"] as Json)["instructions"]).toBe(rules + 1);
     },
     LONG,
   );
