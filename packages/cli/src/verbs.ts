@@ -127,6 +127,9 @@ function spaceName(session: Session, globals: Globals, result: Record<string, un
   );
 }
 
+/** The writes of a page that need no base. */
+const UNBASED_PAGE_WRITES: ReadonlySet<string> = new Set(["create", "move", "link", "unlink"]);
+
 /**
  * The read whose `as_of` is the base of a write that has none: for a verb about a task, that task,
  * or without one the session's bound task, as the write itself takes it; for a verb about several,
@@ -138,10 +141,12 @@ export function baseRead(
   verb: Pick<VerbSpec, "entry" | "actions" | "positionals" | "flags">,
   input: Readonly<Record<string, unknown>>,
 ): { readonly op: string; readonly input: Record<string, unknown> } | undefined {
-  // A page's write is based on the read of that page, or of the node whose texts it sets.
+  // A page's write is based on the read of that page, or of the node whose texts it sets. A
+  // create, a move and a link need none, and their target may be a source, which `read` does not
+  // read.
   if (verb.entry === "page.write") {
     const target = input["target"];
-    return typeof target === "string" && input["action"] !== "create"
+    return typeof target === "string" && !UNBASED_PAGE_WRITES.has(String(input["action"]))
       ? { op: "page.read", input: { target } }
       : undefined;
   }

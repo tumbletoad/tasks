@@ -1249,7 +1249,7 @@
             "openWorldHint": false,
             "readOnlyHint": false
           },
-          "description": "Keep the library: create a page (leave on empty for the task's project, then its area, then the task itself), edit it (old words become new), append, set title or brief, move, trash or restore it; or set a project's, an area's or the space's brief and description. why: one line.",
+          "description": "Library: create a page (on empty: the task's project, area, then task), edit (old words become new), append, set, move, trash, restore; set a node's brief and description. New storage: create with source makes a source, not a page; link, unlink a page or source. why: one line.",
           "inputSchema": {
             "additionalProperties": false,
             "properties": {
@@ -1262,7 +1262,9 @@
                   "set",
                   "move",
                   "trash",
-                  "restore"
+                  "restore",
+                  "link",
+                  "unlink"
                 ],
                 "type": "string"
               },
@@ -1297,7 +1299,7 @@
                 "type": "string"
               },
               "on": {
-                "description": "create: \"task\", a task, a project, an area or \"space\"",
+                "description": "create: \"task\", a task, project, area or \"space\"; link: a project or \"space\"",
                 "maxLength": 250,
                 "type": "string"
               },
@@ -1307,8 +1309,59 @@
                 "pattern": "^[A-Za-z0-9_-]{16,64}$",
                 "type": "string"
               },
+              "source": {
+                "additionalProperties": false,
+                "description": "create: a source on `on`, not a page; new storage",
+                "properties": {
+                  "at": {
+                    "description": "When it was sent: ISO date, or instant with its offset",
+                    "maxLength": 40,
+                    "type": "string"
+                  },
+                  "key": {
+                    "description": "<namespace>:<id>, such as jira:LUM-212",
+                    "maxLength": 512,
+                    "type": "string"
+                  },
+                  "kind": {
+                    "description": "Source kind",
+                    "enum": [
+                      "email",
+                      "chat",
+                      "ticket",
+                      "pr",
+                      "issue",
+                      "doc",
+                      "calendar",
+                      "session",
+                      "web"
+                    ],
+                    "type": "string"
+                  },
+                  "title": {
+                    "description": "Subject, chat or ticket title",
+                    "maxLength": 200,
+                    "type": "string"
+                  },
+                  "url": {
+                    "description": "Link",
+                    "maxLength": 2048,
+                    "type": "string"
+                  },
+                  "who": {
+                    "description": "Sender or counterpart",
+                    "maxLength": 120,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "title"
+                ],
+                "type": "object"
+              },
               "target": {
-                "description": "The page (M-180); set: or a project, area or \"space\" for its texts",
+                "description": "The page (M-180) or a source; set: or a project, area or \"space\"",
                 "maxLength": 250,
                 "type": "string"
               },
@@ -2550,7 +2603,7 @@
             "openWorldHint": false,
             "readOnlyHint": false
           },
-          "description": "Keep the library: create a page (leave on empty for the task's project, then its area, then the task itself), edit it (old words become new), append, set title or brief, move, trash or restore it; or set a project's, an area's or the space's brief and description. why: one line.",
+          "description": "Library: create a page (on empty: the task's project, area, then task), edit (old words become new), append, set, move, trash, restore; set a node's brief and description. New storage: create with source makes a source, not a page; link, unlink a page or source. why: one line.",
           "inputSchema": {
             "additionalProperties": false,
             "properties": {
@@ -2563,7 +2616,9 @@
                   "set",
                   "move",
                   "trash",
-                  "restore"
+                  "restore",
+                  "link",
+                  "unlink"
                 ],
                 "type": "string"
               },
@@ -2598,7 +2653,7 @@
                 "type": "string"
               },
               "on": {
-                "description": "create: \"task\", a task, a project, an area or \"space\"",
+                "description": "create: \"task\", a task, project, area or \"space\"; link: a project or \"space\"",
                 "maxLength": 250,
                 "type": "string"
               },
@@ -2608,8 +2663,59 @@
                 "pattern": "^[A-Za-z0-9_-]{16,64}$",
                 "type": "string"
               },
+              "source": {
+                "additionalProperties": false,
+                "description": "create: a source on `on`, not a page; new storage",
+                "properties": {
+                  "at": {
+                    "description": "When it was sent: ISO date, or instant with its offset",
+                    "maxLength": 40,
+                    "type": "string"
+                  },
+                  "key": {
+                    "description": "<namespace>:<id>, such as jira:LUM-212",
+                    "maxLength": 512,
+                    "type": "string"
+                  },
+                  "kind": {
+                    "description": "Source kind",
+                    "enum": [
+                      "email",
+                      "chat",
+                      "ticket",
+                      "pr",
+                      "issue",
+                      "doc",
+                      "calendar",
+                      "session",
+                      "web"
+                    ],
+                    "type": "string"
+                  },
+                  "title": {
+                    "description": "Subject, chat or ticket title",
+                    "maxLength": 200,
+                    "type": "string"
+                  },
+                  "url": {
+                    "description": "Link",
+                    "maxLength": 2048,
+                    "type": "string"
+                  },
+                  "who": {
+                    "description": "Sender or counterpart",
+                    "maxLength": 120,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "title"
+                ],
+                "type": "object"
+              },
               "target": {
-                "description": "The page (M-180); set: or a project, area or \"space\" for its texts",
+                "description": "The page (M-180) or a source; set: or a project, area or \"space\"",
                 "maxLength": 250,
                 "type": "string"
               },

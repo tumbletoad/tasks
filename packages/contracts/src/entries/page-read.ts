@@ -6,8 +6,10 @@ import { z } from "zod";
 import { defineEntry } from "../define.ts";
 import {
   ForAgents,
+  KnownSource,
   LastChange,
   NODE_KINDS,
+  NodeLink,
   NodeNote,
   PAGE_LIST,
   PAGE_OWNER_KINDS,
@@ -97,11 +99,19 @@ export const PageReadResult = z.union([
       .max(PAGE_LIST)
       .describe("Its notes and log entries, newest first")
       .optional(),
+    sources: z.array(KnownSource).max(PAGE_LIST).describe("Sources on it, newest first").optional(),
+    links: z
+      .array(NodeLink)
+      .max(PAGE_LIST)
+      .describe("Pages and sources elsewhere it links to, newest first")
+      .optional(),
     more: z
       .strictObject({
         pages: z.int().min(0).max(1_000_000).describe("Own pages not here"),
         task_pages: z.int().min(0).max(1_000_000).describe("Task pages not here"),
         notes: z.int().min(1).max(1_000_000).describe("Older notes not here").optional(),
+        sources: z.int().min(1).max(1_000_000).describe("Older sources not here").optional(),
+        links: z.int().min(1).max(1_000_000).describe("Older links not here").optional(),
       })
       .describe("What this answer left out: the cursor reads on"),
     offset: z

@@ -579,6 +579,70 @@ function commentsPart(result: PageView): Part {
   };
 }
 
+type KnownSource = NonNullable<Level["sources"]>[number];
+type NodeLink = NonNullable<Level["links"]>[number];
+
+/** A source on a node: its reference, kind and title, and in a read of the node where it is. */
+const knownSourceLine = (source: KnownSource): string =>
+  `- ${join(
+    `${source.ref} [${source.kind}] ${source.title}`,
+    source.who,
+    source.url,
+    source.at !== undefined && `at ${source.at}`,
+  )}`;
+
+/** What a node links to, and where that lives. */
+const linkLine = (link: NodeLink): string =>
+  `- ${join(
+    `${link.ref}${link.kind === undefined ? "" : ` [${link.kind}]`} ${link.title}` +
+      (link.brief === undefined ? "" : `: ${link.brief}`),
+    link.url,
+    `on ${link.on}`,
+  )}`;
+
+/**
+ * A node's sources and links, each a list of data: titles and addresses are text someone else
+ * wrote. A level of a trail counts the rest in the list's title and no more: its head line says
+ * how to read it, and the trail is read with every task.
+ */
+function knownParts(
+  sources: readonly KnownSource[],
+  sourcesMore: number,
+  links: readonly NodeLink[],
+  linksMore: number,
+  inLevel: boolean,
+): Part[] {
+  const [sourcesWord, linksWord] = inLevel
+    ? ["  Its sources", "  It links to"]
+    : ["Sources", "Links to"];
+  return [
+    {
+      data: true,
+      total: sources.length + sourcesMore,
+      title: (kept, all) =>
+        all === 0 ? undefined : `${sourcesWord} (${String(kept)} of ${String(all)})`,
+      units: sources.map((source) => [knownSourceLine(source)]),
+    },
+    {
+      data: true,
+      total: links.length + linksMore,
+      title: (kept, all) =>
+        all === 0 ? undefined : `${linksWord} (${String(kept)} of ${String(all)})`,
+      units: links.map((link) => [linkLine(link)]),
+    },
+  ];
+}
+
+/** A level's sources and links, below its pages, cut with them. */
+const levelKnown = (level: Level): Part[] =>
+  knownParts(
+    level.sources ?? [],
+    level.sources_more ?? 0,
+    level.links ?? [],
+    level.links_more ?? 0,
+    true,
+  );
+
 /** A level's newest notes, below its pages: data, whoever wrote them, and cut before the pages. */
 function levelNotes(level: Level): Part[] {
   const notes = [...(level.instructions ?? []), ...(level.notes ?? [])].filter(
@@ -634,7 +698,7 @@ function trailParts(pages: readonly PageLine[], more: number, trail: readonly Le
     ...(trail.length === 0
       ? []
       : [{ data: true, fixed: true, units: [["Known above this task, nearest first:"]] }]),
-    ...trail.flatMap((level) => [levelPart(level), ...levelNotes(level)]),
+    ...trail.flatMap((level) => [levelPart(level), ...levelKnown(level), ...levelNotes(level)]),
   ];
 }
 
@@ -1361,6 +1425,13 @@ function nodeRendered(result: NodeView): Rendered {
           all === 0 ? undefined : `Pages of its tasks (${String(kept)} of ${String(all)})`,
         units: result.task_pages.map((page) => [`${pageLine(page)} · on ${page.task}`]),
       },
+      ...knownParts(
+        result.sources ?? [],
+        result.more.sources ?? 0,
+        result.links ?? [],
+        result.more.links ?? 0,
+        false,
+      ),
       ...(result.above.length === 0
         ? []
         : [
@@ -1377,6 +1448,10 @@ function nodeRendered(result: NodeView): Rendered {
   };
 }
 
+/** A count of `more`, left out when there is none to tell. */
+const optionalCount = (key: string, n: number | undefined): Record<string, number> =>
+  n === undefined || n === 0 ? {} : { [key]: n };
+
 /**
  * A node's answer within the tool's budget: as many rows of its lists as fit, the same number of
  * each, so one cursor reads them all on; when no row fits, the description is cut instead.
@@ -1387,19 +1462,33 @@ function nodeSized(result: NodeView): Rendered {
   if (fitsWhole(whole, max)) return whole;
   const offset = result.offset ?? 0;
   const notes = result.notes ?? [];
-  const rows = Math.max(result.pages.length, result.task_pages.length, notes.length);
+  const sources = result.sources ?? [];
+  const links = result.links ?? [];
+  const rows = Math.max(
+    result.pages.length,
+    result.task_pages.length,
+    notes.length,
+    sources.length,
+    links.length,
+  );
+  const left = (shown: readonly unknown[], before: number | undefined, k: number) =>
+    shown.length === 0 && before === undefined
+      ? undefined
+      : (before ?? 0) + Math.max(0, shown.length - k);
   const described = result.cursor?.startsWith("b") === true;
   const withRows = (k: number): NodeView => ({
     ...result,
     pages: result.pages.slice(0, k),
     task_pages: result.task_pages.slice(0, k),
     ...(notes.length === 0 ? {} : { notes: notes.slice(0, k) }),
+    ...(sources.length === 0 ? {} : { sources: sources.slice(0, k) }),
+    ...(links.length === 0 ? {} : { links: links.slice(0, k) }),
     more: {
       pages: result.more.pages + Math.max(0, result.pages.length - k),
       task_pages: result.more.task_pages + Math.max(0, result.task_pages.length - k),
-      ...(notes.length === 0 && result.more.notes === undefined
-        ? {}
-        : { notes: (result.more.notes ?? 0) + Math.max(0, notes.length - k) }),
+      ...optionalCount("notes", left(notes, result.more.notes, k)),
+      ...optionalCount("sources", left(sources, result.more.sources, k)),
+      ...optionalCount("links", left(links, result.more.links, k)),
     },
     ...(described ? {} : { cursor: `l${String(offset + k)}` }),
   });

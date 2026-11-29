@@ -2785,6 +2785,68 @@
                       ],
                       "type": "string"
                     },
+                    "links": {
+                      "description": "Its newest link",
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "brief": {
+                            "description": "A page's brief",
+                            "type": "string"
+                          },
+                          "kind": {
+                            "description": "A source's kind; none: a page",
+                            "enum": [
+                              "email",
+                              "chat",
+                              "ticket",
+                              "pr",
+                              "issue",
+                              "doc",
+                              "calendar",
+                              "crash",
+                              "session",
+                              "book",
+                              "web",
+                              "other"
+                            ],
+                            "type": "string"
+                          },
+                          "on": {
+                            "description": "Where it lives, by name",
+                            "type": "string"
+                          },
+                          "ref": {
+                            "description": "The page's or the source's reference",
+                            "maxLength": 20,
+                            "pattern": "^[A-Z]{1,6}-[1-9][0-9]{0,9}$",
+                            "type": "string"
+                          },
+                          "title": {
+                            "description": "Its title",
+                            "type": "string"
+                          },
+                          "url": {
+                            "description": "A source's address",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "ref",
+                          "title",
+                          "on"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 1,
+                      "type": "array"
+                    },
+                    "links_more": {
+                      "description": "Its links not here: read it for them",
+                      "maximum": 1000000,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
                     "notes": {
                       "description": "One more: its newest decision, else its newest note; never progress",
                       "items": {
@@ -2917,6 +2979,68 @@
                       "maxLength": 40,
                       "type": "string"
                     },
+                    "sources": {
+                      "description": "Its newest source",
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "at": {
+                            "description": "When it was sent",
+                            "type": "string"
+                          },
+                          "kind": {
+                            "description": "What it is",
+                            "enum": [
+                              "email",
+                              "chat",
+                              "ticket",
+                              "pr",
+                              "issue",
+                              "doc",
+                              "calendar",
+                              "crash",
+                              "session",
+                              "book",
+                              "web",
+                              "other"
+                            ],
+                            "type": "string"
+                          },
+                          "ref": {
+                            "description": "Its reference, such as M-232",
+                            "maxLength": 20,
+                            "pattern": "^[A-Z]{1,6}-[1-9][0-9]{0,9}$",
+                            "type": "string"
+                          },
+                          "title": {
+                            "description": "Its title",
+                            "type": "string"
+                          },
+                          "url": {
+                            "description": "Where it is",
+                            "type": "string"
+                          },
+                          "who": {
+                            "description": "Its sender or counterpart",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "ref",
+                          "kind",
+                          "title"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 1,
+                      "type": "array"
+                    },
+                    "sources_more": {
+                      "description": "Its sources not here: read it for them",
+                      "maximum": 1000000,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
                     "title": {
                       "description": "Its name",
                       "type": "string"
@@ -3013,10 +3137,72 @@
                 ],
                 "type": "object"
               },
+              "links": {
+                "description": "Pages and sources elsewhere it links to, newest first",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "brief": {
+                      "description": "A page's brief",
+                      "type": "string"
+                    },
+                    "kind": {
+                      "description": "A source's kind; none: a page",
+                      "enum": [
+                        "email",
+                        "chat",
+                        "ticket",
+                        "pr",
+                        "issue",
+                        "doc",
+                        "calendar",
+                        "crash",
+                        "session",
+                        "book",
+                        "web",
+                        "other"
+                      ],
+                      "type": "string"
+                    },
+                    "on": {
+                      "description": "Where it lives, by name",
+                      "type": "string"
+                    },
+                    "ref": {
+                      "description": "The page's or the source's reference",
+                      "maxLength": 20,
+                      "pattern": "^[A-Z]{1,6}-[1-9][0-9]{0,9}$",
+                      "type": "string"
+                    },
+                    "title": {
+                      "description": "Its title",
+                      "type": "string"
+                    },
+                    "url": {
+                      "description": "A source's address",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ref",
+                    "title",
+                    "on"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 25,
+                "type": "array"
+              },
               "more": {
                 "additionalProperties": false,
                 "description": "What this answer left out: the cursor reads on",
                 "properties": {
+                  "links": {
+                    "description": "Older links not here",
+                    "maximum": 1000000,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
                   "notes": {
                     "description": "Older notes not here",
                     "maximum": 1000000,
@@ -3027,6 +3213,12 @@
                     "description": "Own pages not here",
                     "maximum": 1000000,
                     "minimum": 0,
+                    "type": "integer"
+                  },
+                  "sources": {
+                    "description": "Older sources not here",
+                    "maximum": 1000000,
+                    "minimum": 1,
                     "type": "integer"
                   },
                   "task_pages": {
@@ -3198,6 +3390,62 @@
                   "of"
                 ],
                 "type": "object"
+              },
+              "sources": {
+                "description": "Sources on it, newest first",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "at": {
+                      "description": "When it was sent",
+                      "type": "string"
+                    },
+                    "kind": {
+                      "description": "What it is",
+                      "enum": [
+                        "email",
+                        "chat",
+                        "ticket",
+                        "pr",
+                        "issue",
+                        "doc",
+                        "calendar",
+                        "crash",
+                        "session",
+                        "book",
+                        "web",
+                        "other"
+                      ],
+                      "type": "string"
+                    },
+                    "ref": {
+                      "description": "Its reference, such as M-232",
+                      "maxLength": 20,
+                      "pattern": "^[A-Z]{1,6}-[1-9][0-9]{0,9}$",
+                      "type": "string"
+                    },
+                    "title": {
+                      "description": "Its title",
+                      "type": "string"
+                    },
+                    "url": {
+                      "description": "Where it is",
+                      "type": "string"
+                    },
+                    "who": {
+                      "description": "Its sender or counterpart",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ref",
+                    "kind",
+                    "title"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 25,
+                "type": "array"
               },
               "task_pages": {
                 "description": "Pages on its tasks, open and finished",
@@ -3513,7 +3761,9 @@
               "set",
               "move",
               "trash",
-              "restore"
+              "restore",
+              "link",
+              "unlink"
             ],
             "type": "string"
           },
@@ -3554,7 +3804,7 @@
             "type": "string"
           },
           "on": {
-            "description": "create: \"task\", a task, a project, an area or \"space\"",
+            "description": "create: \"task\", a task, project, area or \"space\"; link: a project or \"space\"",
             "maxLength": 250,
             "type": "string"
           },
@@ -3564,8 +3814,59 @@
             "pattern": "^[A-Za-z0-9_-]{16,64}$",
             "type": "string"
           },
+          "source": {
+            "additionalProperties": false,
+            "description": "create: a source on `on`, not a page; new storage",
+            "properties": {
+              "at": {
+                "description": "When it was sent: ISO date, or instant with its offset",
+                "maxLength": 40,
+                "type": "string"
+              },
+              "key": {
+                "description": "<namespace>:<id>, such as jira:LUM-212",
+                "maxLength": 512,
+                "type": "string"
+              },
+              "kind": {
+                "description": "Source kind",
+                "enum": [
+                  "email",
+                  "chat",
+                  "ticket",
+                  "pr",
+                  "issue",
+                  "doc",
+                  "calendar",
+                  "session",
+                  "web"
+                ],
+                "type": "string"
+              },
+              "title": {
+                "description": "Subject, chat or ticket title",
+                "maxLength": 300,
+                "type": "string"
+              },
+              "url": {
+                "description": "Link",
+                "maxLength": 2048,
+                "type": "string"
+              },
+              "who": {
+                "description": "Sender or counterpart",
+                "maxLength": 120,
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "title"
+            ],
+            "type": "object"
+          },
           "target": {
-            "description": "The page (M-180); set: or a project, area or \"space\" for its texts",
+            "description": "The page (M-180) or a source; set: or a project, area or \"space\"",
             "maxLength": 250,
             "type": "string"
           },
@@ -3611,6 +3912,10 @@
         "page.move",
         "page.trash",
         "page.restore",
+        "source.add",
+        "source.move",
+        "link.add",
+        "link.remove",
         "node.set",
         "area.patch",
         "project.patch"
@@ -3640,7 +3945,7 @@
             "type": "integer"
           },
           "on": {
-            "description": "What holds the page now, by name",
+            "description": "What holds the page or the source now, by name",
             "type": "string"
           },
           "over": {
@@ -3670,6 +3975,8 @@
               "moved",
               "trashed",
               "restored",
+              "linked",
+              "unlinked",
               "no_change",
               "stale",
               "ambiguous"
@@ -3677,7 +3984,7 @@
             "type": "string"
           },
           "target": {
-            "description": "The page's reference, or the node's ID",
+            "description": "The page's or the source's reference, or the node's ID",
             "maxLength": 40,
             "type": "string"
           }
@@ -8730,6 +9037,68 @@
                       ],
                       "type": "string"
                     },
+                    "links": {
+                      "description": "Its newest link",
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "brief": {
+                            "description": "A page's brief",
+                            "type": "string"
+                          },
+                          "kind": {
+                            "description": "A source's kind; none: a page",
+                            "enum": [
+                              "email",
+                              "chat",
+                              "ticket",
+                              "pr",
+                              "issue",
+                              "doc",
+                              "calendar",
+                              "crash",
+                              "session",
+                              "book",
+                              "web",
+                              "other"
+                            ],
+                            "type": "string"
+                          },
+                          "on": {
+                            "description": "Where it lives, by name",
+                            "type": "string"
+                          },
+                          "ref": {
+                            "description": "The page's or the source's reference",
+                            "maxLength": 20,
+                            "pattern": "^[A-Z]{1,6}-[1-9][0-9]{0,9}$",
+                            "type": "string"
+                          },
+                          "title": {
+                            "description": "Its title",
+                            "type": "string"
+                          },
+                          "url": {
+                            "description": "A source's address",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "ref",
+                          "title",
+                          "on"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 1,
+                      "type": "array"
+                    },
+                    "links_more": {
+                      "description": "Its links not here: read it for them",
+                      "maximum": 1000000,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
                     "notes": {
                       "description": "One more: its newest decision, else its newest note; never progress",
                       "items": {
@@ -8861,6 +9230,68 @@
                       "description": "Pass it to read for its description and all its pages",
                       "maxLength": 40,
                       "type": "string"
+                    },
+                    "sources": {
+                      "description": "Its newest source",
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "at": {
+                            "description": "When it was sent",
+                            "type": "string"
+                          },
+                          "kind": {
+                            "description": "What it is",
+                            "enum": [
+                              "email",
+                              "chat",
+                              "ticket",
+                              "pr",
+                              "issue",
+                              "doc",
+                              "calendar",
+                              "crash",
+                              "session",
+                              "book",
+                              "web",
+                              "other"
+                            ],
+                            "type": "string"
+                          },
+                          "ref": {
+                            "description": "Its reference, such as M-232",
+                            "maxLength": 20,
+                            "pattern": "^[A-Z]{1,6}-[1-9][0-9]{0,9}$",
+                            "type": "string"
+                          },
+                          "title": {
+                            "description": "Its title",
+                            "type": "string"
+                          },
+                          "url": {
+                            "description": "Where it is",
+                            "type": "string"
+                          },
+                          "who": {
+                            "description": "Its sender or counterpart",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "ref",
+                          "kind",
+                          "title"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 1,
+                      "type": "array"
+                    },
+                    "sources_more": {
+                      "description": "Its sources not here: read it for them",
+                      "maximum": 1000000,
+                      "minimum": 0,
+                      "type": "integer"
                     },
                     "title": {
                       "description": "Its name",
@@ -9979,6 +10410,68 @@
                       ],
                       "type": "string"
                     },
+                    "links": {
+                      "description": "Its newest link",
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "brief": {
+                            "description": "A page's brief",
+                            "type": "string"
+                          },
+                          "kind": {
+                            "description": "A source's kind; none: a page",
+                            "enum": [
+                              "email",
+                              "chat",
+                              "ticket",
+                              "pr",
+                              "issue",
+                              "doc",
+                              "calendar",
+                              "crash",
+                              "session",
+                              "book",
+                              "web",
+                              "other"
+                            ],
+                            "type": "string"
+                          },
+                          "on": {
+                            "description": "Where it lives, by name",
+                            "type": "string"
+                          },
+                          "ref": {
+                            "description": "The page's or the source's reference",
+                            "maxLength": 20,
+                            "pattern": "^[A-Z]{1,6}-[1-9][0-9]{0,9}$",
+                            "type": "string"
+                          },
+                          "title": {
+                            "description": "Its title",
+                            "type": "string"
+                          },
+                          "url": {
+                            "description": "A source's address",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "ref",
+                          "title",
+                          "on"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 1,
+                      "type": "array"
+                    },
+                    "links_more": {
+                      "description": "Its links not here: read it for them",
+                      "maximum": 1000000,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
                     "notes": {
                       "description": "One more: its newest decision, else its newest note; never progress",
                       "items": {
@@ -10110,6 +10603,68 @@
                       "description": "Pass it to read for its description and all its pages",
                       "maxLength": 40,
                       "type": "string"
+                    },
+                    "sources": {
+                      "description": "Its newest source",
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "at": {
+                            "description": "When it was sent",
+                            "type": "string"
+                          },
+                          "kind": {
+                            "description": "What it is",
+                            "enum": [
+                              "email",
+                              "chat",
+                              "ticket",
+                              "pr",
+                              "issue",
+                              "doc",
+                              "calendar",
+                              "crash",
+                              "session",
+                              "book",
+                              "web",
+                              "other"
+                            ],
+                            "type": "string"
+                          },
+                          "ref": {
+                            "description": "Its reference, such as M-232",
+                            "maxLength": 20,
+                            "pattern": "^[A-Z]{1,6}-[1-9][0-9]{0,9}$",
+                            "type": "string"
+                          },
+                          "title": {
+                            "description": "Its title",
+                            "type": "string"
+                          },
+                          "url": {
+                            "description": "Where it is",
+                            "type": "string"
+                          },
+                          "who": {
+                            "description": "Its sender or counterpart",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "ref",
+                          "kind",
+                          "title"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 1,
+                      "type": "array"
+                    },
+                    "sources_more": {
+                      "description": "Its sources not here: read it for them",
+                      "maximum": 1000000,
+                      "minimum": 0,
+                      "type": "integer"
                     },
                     "title": {
                       "description": "Its name",

@@ -146,7 +146,8 @@ const NOTE_ENTRIES: ReadonlySet<string> = new Set(["entry.add", "entry.edit", "n
 
 /**
  * Refuses on a space on today's storage what only the tree has: a routine, a task's `repeat`, a
- * search `in:` a place, and a note `on` something other than a task. Every space a person has is
+ * search `in:` a place, and a note `on` something other than a task,
+ * a source on a project or the space, and a link. Every space a person has is
  * on today's storage until the switch.
  */
 export function checkOnToday(entry: AnyEntry, input: Record<string, unknown>): void {
@@ -173,6 +174,19 @@ export function checkOnToday(entry: AnyEntry, input: Record<string, unknown>): v
         "A note on a project, the space or a page is only on a space on the new storage, and this one is on today's.",
       hint: "Leave out on: name the task it belongs to.",
       data: { issues: [{ path: "on", message: "on is for the new storage" }] },
+    });
+  }
+  const linking = input["action"] === "link" || input["action"] === "unlink";
+  if (entry.name === "page.write" && (linking || input["source"] !== undefined)) {
+    const field = linking ? "action" : "source";
+    throw new AppError({
+      code: "invalid_input",
+      message:
+        "A source on a project or the space, and a link, are only on a space on the new storage, and this one is on today's.",
+      hint: linking
+        ? "Move the page up to the level both need it at."
+        : "Put the source on the task it belongs to with update_task add_sources.",
+      data: { issues: [{ path: field, message: `${field} is for the new storage` }] },
     });
   }
   if (entry.name === "task.finish" && input["subtasks"] !== undefined) {

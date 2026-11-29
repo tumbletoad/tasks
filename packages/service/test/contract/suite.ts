@@ -428,6 +428,16 @@ const LATER: Readonly<Record<string, Later>> = {
     why: "a note on a project is only on the new storage, and the contract world is on today's",
     now: { error: "invalid_input" },
   },
+  "page.write 7": {
+    owner: "the switch, after which the contract world is on the new storage",
+    why: "a source on a project is only on the new storage, and the contract world is on today's",
+    now: { error: "invalid_input" },
+  },
+  "page.write 8": {
+    owner: "the switch, after which the contract world is on the new storage",
+    why: "a link is only on the new storage, and the contract world is on today's",
+    now: { error: "invalid_input" },
+  },
   "launch.open 0": {
     owner: "the step that makes Open use folders",
     why: "the brief's folder line names the task's place, and the world's tasks have folders",

@@ -237,6 +237,35 @@ describe("[A3.pages.trail] the trail in get_task's first answer", () => {
     );
     expect(text).toContain("Area Client work: no brief");
   });
+
+  test("a level's newest source and link, inside the data block, cost the trail at most 150 tokens, and the rest are counted", () => {
+    const known: Partial<Level> = {
+      sources: [
+        { ref: "M-301", kind: "doc", title: "Booking API specification for the region v3" },
+      ],
+      sources_more: 4,
+      links: [
+        { ref: "M-401", title: "Time zone rules for clinic appointments, part 1", on: "Reports" },
+      ],
+      links_more: 4,
+    };
+    const trailOf = (extra: Partial<Level>) =>
+      digest([
+        level("project", PROJECT, "Lumen Health", pagesOf(180, 1), extra),
+        level("space", SPACE, "Mira", pagesOf(103, 1)),
+      ]);
+    const bare = renderResult("task.get", trailOf({}));
+    const text = renderResult("task.get", trailOf(known));
+    expect(resultTokens(text) - resultTokens(bare)).toBeLessThanOrEqual(150);
+    const { inside, outside } = blocks(text);
+    expect(inside).toContain("  Its sources (1 of 5)");
+    expect(inside).toContain("- M-301 [doc] Booking API specification for the region v3");
+    expect(inside).toContain("  It links to (1 of 5)");
+    expect(inside).toContain(
+      "- M-401 Time zone rules for clinic appointments, part 1 · on Reports",
+    );
+    expect(outside.join("\n")).not.toContain("M-301");
+  });
 });
 
 type Sections = Extract<OutputOf<"task.get">, { view: "sections" }>;

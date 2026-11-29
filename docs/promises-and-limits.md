@@ -114,6 +114,11 @@ the behaviour it describes, and keep each one to a sentence or two.
   purpose links it, and the answer says that a capture of it now asks which task.
 - A finished task takes a detached source back even while an active task holds its key, and
   captures still go to the active one. Reopening that finished task makes them ask which of the two.
+- On a space on the new storage (until the switch), a source can live on a project or the space,
+  and moving a captured task's source there leaves the capture finding that task: the same mail
+  never makes a second task, and the source is never made twice. A project or the space can link a
+  page or a source that lives elsewhere; the link follows it when it moves, is not shown while it
+  is in the Trash, and shows again when it comes back. Removing a link deletes nothing.
 
 ## Backups, restore and export
 

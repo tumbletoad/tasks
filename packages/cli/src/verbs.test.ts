@@ -28,8 +28,13 @@ describe("[A3.2.cli.base] every verb whose base the command line fills can read 
       expect(writes.length, verb.verb).toBeGreaterThan(0);
       for (const input of writes) {
         const read = baseRead(verb, input);
-        // A create makes something new: nothing to base it on.
-        if (input["action"] === "create") {
+        // A create makes something new, and a page's move and link write no field the person
+        // read: nothing to base them on.
+        const unbased =
+          input["action"] === "create" ||
+          (verb.entry === "page.write" &&
+            ["move", "link", "unlink"].includes(String(input["action"])));
+        if (unbased) {
           expect(read, JSON.stringify(input)).toBeUndefined();
           continue;
         }

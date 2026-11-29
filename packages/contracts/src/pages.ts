@@ -8,7 +8,7 @@
 // brief, a description on the space, an area or a project, and the person's text for agents there:
 // the one standing instruction for every task below it, which only a person writes.
 import { z } from "zod";
-import { idPattern, LOG_KINDS, patterns, TaskRef } from "./schemas.ts";
+import { idPattern, LOG_KINDS, patterns, SOURCE_KINDS, TaskRef } from "./schemas.ts";
 
 /** Who may hold a page, and who holds the texts every task below inherits. */
 export const PAGE_OWNER_KINDS = ["space", "area", "project", "task"] as const;
@@ -116,6 +116,38 @@ export const NodeNote = z.strictObject({
   cut: Count.describe("Characters left out: read it for them").optional(),
 });
 
+/**
+ * A level's sources and links a trail shows, each list: it is read with every task, so a level
+ * names its newest and counts the rest, and `read` of the level gives them all.
+ */
+export const TRAIL_KNOWN = 1;
+
+/**
+ * A source that lives on a node: a mail, a ticket, a document. A trail gives its reference, kind
+ * and title; a read of the node also where it is, who sent it and when.
+ */
+export const KnownSource = z.strictObject({
+  ref: PageRef.describe("Its reference, such as M-232"),
+  kind: z.enum(SOURCE_KINDS).describe("What it is"),
+  title: z.string().describe("Its title"),
+  url: z.string().describe("Where it is").optional(),
+  who: z.string().describe("Its sender or counterpart").optional(),
+  at: z.string().describe("When it was sent").optional(),
+});
+
+/**
+ * What a node links to: a page or a source that lives elsewhere in the tree, by reference, title
+ * and where it lives. A read of the node also gives a page's brief and a source's address.
+ */
+export const NodeLink = z.strictObject({
+  ref: PageRef.describe("The page's or the source's reference"),
+  title: z.string().describe("Its title"),
+  on: z.string().describe("Where it lives, by name"),
+  kind: z.enum(SOURCE_KINDS).describe("A source's kind; none: a page").optional(),
+  brief: z.string().describe("A page's brief").optional(),
+  url: z.string().describe("A source's address").optional(),
+});
+
 /** The most levels a trail holds: a tree is as deep as the work needs, and deeper is a limit. */
 export const TRAIL_LEVELS = 32;
 
@@ -145,6 +177,10 @@ export const TrailLevel = z.strictObject({
     .describe("One more: its newest decision, else its newest note; never progress")
     .optional(),
   notes_more: Count.describe("Its notes not here: read it for them").optional(),
+  sources: z.array(KnownSource).max(TRAIL_KNOWN).describe("Its newest source").optional(),
+  sources_more: Count.describe("Its sources not here: read it for them").optional(),
+  links: z.array(NodeLink).max(TRAIL_KNOWN).describe("Its newest link").optional(),
+  links_more: Count.describe("Its links not here: read it for them").optional(),
 });
 
 /**
