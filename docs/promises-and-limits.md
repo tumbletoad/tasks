@@ -118,7 +118,8 @@ the behaviour it describes, and keep each one to a sentence or two.
   and moving a captured task's source there leaves the capture finding that task: the same mail
   never makes a second task, and the source is never made twice. A project or the space can link a
   page or a source that lives elsewhere; the link follows it when it moves, is not shown while it
-  is in the Trash, and shows again when it comes back. Removing a link deletes nothing.
+  is in the Trash, and shows again when it comes back. Removing a link deletes nothing. A source
+  removed from a project or the space comes back with its Undo; it is not kept in the Trash.
 
 ## Backups, restore and export
 

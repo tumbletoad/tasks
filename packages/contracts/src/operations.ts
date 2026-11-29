@@ -105,10 +105,12 @@ export const OPERATIONS: Readonly<Record<string, OpSpec>> = {
   "page.trash": agent(false),
   "page.restore": agent(false),
   // On a space on the new storage, the tree's own: a link from a node to a page or a source
-  // elsewhere, and a source moved to the node it belongs on.
+  // elsewhere, a source moved to the node it belongs on, and a source removed and put back.
   "link.add": agent(false),
   "link.remove": agent(false),
   "source.move": agent(false),
+  "source.remove": agent(true),
+  "source.put_back": agent(true),
   "node.set": agent(true),
   // The person's standing instruction for every task below: the writer refuses it from others too.
   "node.instruct": { class: "user", scopes: WRITE, base: true },

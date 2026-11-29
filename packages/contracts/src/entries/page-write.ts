@@ -41,7 +41,9 @@ export const PAGE_ACTIONS = [
 const { user, agent } = PAGE_LIMITS;
 
 export const PageWriteInput = z.strictObject({
-  action: z.enum(PAGE_ACTIONS).describe("restore: back from the Trash"),
+  action: z
+    .enum(PAGE_ACTIONS)
+    .describe("restore: back from the Trash; a source: trash removes, restore puts back"),
   target: z
     .string()
     .max(250)
@@ -141,6 +143,8 @@ export const pageWrite = defineEntry({
     "page.restore",
     "source.add",
     "source.move",
+    "source.remove",
+    "source.put_back",
     "link.add",
     "link.remove",
     "node.set",

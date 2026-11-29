@@ -878,7 +878,7 @@
       "positionals": [
         {
           "field": "action",
-          "help": "restore: back from the Trash",
+          "help": "restore: back from the Trash; a source: trash removes, restore puts back",
           "name": "action",
           "required": true,
           "type": "string",

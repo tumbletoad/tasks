@@ -226,6 +226,7 @@ const sourceGone =
   (gone: boolean): Run =>
   (tx, input) => {
     const source = liveSource(tx, input["source"], true);
+    name(tx, "source", String(source["id"]));
     if (alreadyThere(source["deleted_at"] !== null, !gone)) return sourceAnswer(tx, source);
     const key = source["source_key"];
     if (!gone && typeof key === "string" && tx.get(SQL.liveKey, { key }) !== undefined) {

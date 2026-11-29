@@ -133,11 +133,15 @@ export const sourceFacts = (row: Row): Record<string, string> => ({
   ...given(row, "url"),
 });
 
-/** How many of each list to read, after `offset`; `whole`: with addresses and briefs, as a read gives them. */
+/**
+ * How many of each list to read, after `offset`; `whole`: with addresses and briefs, as a read
+ * gives them; `addresses`: with addresses alone, as the person's trail gives them.
+ */
 export interface KnownAsk {
   readonly limit: number;
   readonly offset?: number;
   readonly whole: boolean;
+  readonly addresses?: boolean;
 }
 
 /** The four queries of a node's sources and links: run them in the read's own transaction. */
@@ -165,12 +169,13 @@ const given = (row: Row, key: string): Record<string, string> =>
 export function knownFrom(prefix: string, answers: readonly unknown[], ask: KnownAsk): KnownRead {
   const [sources, sourceCount, links, linkCount] = answers;
   const ref = (row: Row) => formatTaskRef(prefix, Number(row["ref"]));
+  const url = (row: Row) => (ask.whole || ask.addresses === true ? given(row, "url") : {});
   return {
     sources: (sources as Row[]).map((row) => ({
       ref: ref(row),
       kind: String(row["kind"]),
       title: String(row["title"]),
-      ...(ask.whole ? given(row, "url") : {}),
+      ...url(row),
       ...(ask.whole ? given(row, "who") : {}),
       ...(ask.whole && typeof row["at"] === "number"
         ? { at: new Date(row["at"]).toISOString() }
@@ -183,7 +188,7 @@ export function knownFrom(prefix: string, answers: readonly unknown[], ask: Know
       on: String(row["home_name"]),
       ...given(row, "kind"),
       ...(ask.whole ? given(row, "brief") : {}),
-      ...(ask.whole ? given(row, "url") : {}),
+      ...url(row),
     })),
     linkTotal: Number((linkCount as Row | null)?.["n"] ?? 0),
   };

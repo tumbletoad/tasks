@@ -1254,7 +1254,7 @@
             "additionalProperties": false,
             "properties": {
               "action": {
-                "description": "restore: back from the Trash",
+                "description": "restore: back from the Trash; a source: trash removes, restore puts back",
                 "enum": [
                   "create",
                   "edit",
@@ -2608,7 +2608,7 @@
             "additionalProperties": false,
             "properties": {
               "action": {
-                "description": "restore: back from the Trash",
+                "description": "restore: back from the Trash; a source: trash removes, restore puts back",
                 "enum": [
                   "create",
                   "edit",

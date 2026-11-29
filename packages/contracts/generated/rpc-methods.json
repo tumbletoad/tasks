@@ -4136,7 +4136,7 @@
         "additionalProperties": false,
         "properties": {
           "action": {
-            "description": "restore: back from the Trash",
+            "description": "restore: back from the Trash; a source: trash removes, restore puts back",
             "enum": [
               "create",
               "edit",
@@ -4297,6 +4297,8 @@
         "page.restore",
         "source.add",
         "source.move",
+        "source.remove",
+        "source.put_back",
         "link.add",
         "link.remove",
         "node.set",
