@@ -3,6 +3,9 @@
 // task filed into a project the card's picker makes, a project renamed where its name stands and
 // moved with all it holds. Then the dialog, the pickers, the pen and Move to… at 1,440 and 390 px.
 // Made-up text only.
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
 import { axeFound, eachTheme, picture, signIn } from "./page.ts";
@@ -24,6 +27,8 @@ const moveTo = (page: Page) => main(page).getByRole("button", { name: "Move to�
 const pen = (page: Page) => crumbs(page).getByRole("button", { name: "Rename the project" });
 const adding = (page: Page) => page.getByRole("textbox", { name: "New task" });
 const dialog = (page: Page) => page.getByRole("dialog", { name: "New project" });
+/** The place list's choices, apart from the folder chooser's. */
+const places = (page: Page) => page.getByRole("listbox", { name: "Project" }).getByRole("option");
 const sideways = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
@@ -67,7 +72,7 @@ test.describe("[S2.tree.web.organize] a tree space organised from the page, with
     const place = dialog(page).getByRole("button", { name: "In, Garden" });
     await place.click();
     await page.keyboard.type("renovation/kitchen");
-    await expect(page.getByRole("option").first()).toHaveText("Home › Renovation › Kitchen");
+    await expect(places(page).first()).toHaveText("Home › Renovation › Kitchen");
     await page.keyboard.press("Enter");
     await expect(
       dialog(page).getByRole("button", { name: "In, Home › Renovation › Kitchen" }),
@@ -133,10 +138,10 @@ test.describe("[S2.tree.web.organize] a tree space organised from the page, with
           await dialog(page)
             .getByRole("button", { name: "In, Home › Renovation › Kitchen" })
             .click();
-          await expect(page.getByRole("option").first()).toHaveText("Top level");
+          await expect(places(page).first()).toHaveText("Top level");
           await picture(page, name("new-project-in"));
           await page.keyboard.press("Escape");
-          await expect(page.getByRole("listbox")).toHaveCount(0);
+          await expect(page.getByRole("listbox", { name: "Project" })).toHaveCount(0);
           await dialog(page).getByRole("button", { name: "Cancel" }).click();
           await expect(dialog(page)).toHaveCount(0);
 
@@ -309,5 +314,36 @@ test.describe("[S2.tree.web.organize] a tree space organised from the page, with
     await page.locator('[data-part="archived-line"]').getByRole("button").click();
     await expect(pen(page)).toBeVisible({ timeout: SLOW_MS });
     await expect(moveTo(page)).toBeVisible();
+  });
+
+  test("New project takes its folder in the same write, named after it unless named", async ({
+    page,
+    tree: world,
+  }) => {
+    const root = mkdtempSync(join(tmpdir(), "ttasks-e2e-tree-folder-"));
+    const folder = join(root, "Herb garden");
+    mkdirSync(folder);
+    try {
+      await open(page, world, "/today");
+      await menu(page).getByRole("button", { name: "New project", exact: true }).click();
+      await dialog(page).getByRole("combobox", { name: "Folder" }).fill(folder);
+      // The folder names it when no name is typed.
+      await expect(dialog(page).getByRole("textbox", { name: "Name" })).toHaveValue(
+        basename(folder),
+      );
+      await dialog(page).getByRole("button", { name: "Add project" }).click();
+      await expect(crumbs(page).getByRole("listitem")).toHaveText([basename(folder)], {
+        timeout: SLOW_MS,
+      });
+      // The project has the folder on this machine (its screen's folder line does not read a
+      // tree project's folder yet).
+      const listed = (await world.op(treeOf(world).id, "group.manage", { action: "list" })) as {
+        projects: { name: string; folder?: string }[];
+      };
+      const made = listed.projects.find((p) => p.name === basename(folder));
+      expect(made?.folder?.endsWith(basename(folder))).toBe(true);
+    } finally {
+      rmSync(root, { recursive: true, force: true, maxRetries: 60, retryDelay: 250 });
+    }
   });
 });
