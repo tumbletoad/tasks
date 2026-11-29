@@ -250,7 +250,13 @@ export default defineConfig([
   tseslint.configs.strictTypeChecked,
   {
     languageOptions: {
-      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
+      parserOptions: {
+        projectService: true,
+        tsconfigRootDir: import.meta.dirname,
+        // In CI and from ESLint's command, typescript-eslint would otherwise build a Program of its
+        // own for each tsconfig, which holds about a quarter more memory than the project service.
+        disallowAutomaticSingleRunInference: true,
+      },
     },
     linterOptions: { reportUnusedDisableDirectives: "error" },
     plugins: { ttasks },
