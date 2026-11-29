@@ -3,6 +3,10 @@
 // machine-local settings; `ttasks view rebuild` (`view/rebuild`) renders what is missing or
 // different again, for the user only; a close stops the worker. Services run in this process on
 // temporary homes; fixture spaces only.
+//
+// This is the projection of today's storage, with its queue in the space: the sample is the one on
+// today's storage, by name, and the suite goes with it. A tree space's files have their own
+// (view-files.test.ts).
 import {
   chmodSync,
   existsSync,

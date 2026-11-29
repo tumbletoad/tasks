@@ -1,6 +1,10 @@
 // The feed sends the space as a tree: the space, each area as a top-level project and each project
 // under its area or the space, with the IDs they have, and a `parent` on every task row. A real service in this process, a real ttasks-local/1 session and
 // fixture text.
+//
+// The first tests hold the adapter of today's storage (an area as a project at the top, a project
+// without an area after every area) on a space on today's storage by name, and go with it. The last
+// hold what the feed sends of a tree space itself.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
@@ -18,6 +22,8 @@ let cleanup: () => void;
 let user: RpcSession;
 let reader: WorkerConnection;
 let work: string;
+let home: string;
+let spaces: string;
 
 let n = 0;
 const rid = () => `fixture-feed-tree-${String((n += 1)).padStart(6, "0")}`;
@@ -28,7 +34,8 @@ const asOf = async () => (await call("space.status", {}))["as_of"] as string;
 beforeAll(async () => {
   const temp = tempRoot("feed-tree");
   cleanup = temp.cleanup;
-  const home = join(temp.root, "h");
+  home = join(temp.root, "h");
+  spaces = join(temp.root, "spaces");
   work = join(temp.root, "workroottree");
   mkdirSync(join(work, "garden"), { recursive: true });
   service = await startService({
@@ -41,7 +48,7 @@ beforeAll(async () => {
   await ownSpace(
     user,
     home,
-    { name: "Mira", path: join(temp.root, "spaces", "mira"), ref_prefix: "M" },
+    { name: "Mira", path: join(spaces, "mira"), ref_prefix: "M" },
     { today: true },
   );
   const served = service.ops.spaces().find((s) => s.reader !== undefined)?.reader;
@@ -222,6 +229,83 @@ describe("[A5.tree.http.feed] the feed sends the space as a tree: areas as top-l
     const { batch } = await readBatch(reader, start);
     const snapshot = await readSnapshot(reader);
     const garden = idOf(snapshot.nodes, "Garden");
+    const page = batch.events
+      .flatMap((e) => e.entities)
+      .find((x) => x.type === "page" && x.id === idOf(snapshot.pages ?? [], "Fixture login notes"));
+    expect(page?.row).toMatchObject({ under: garden });
+    expect(page?.row).toEqual(titled(snapshot.pages ?? [], "Fixture login notes"));
+  });
+});
+
+describe("[A5.tree.http.feed] the feed of a tree space: a project's brief, and a refiled task's page", () => {
+  let grove = "";
+  let tree: WorkerConnection;
+  const on = async (op: string, input: Record<string, unknown>) =>
+    (await user.call("op/call", { space: grove, op, input }, { timeoutMs: 30_000 })) as Record<
+      string,
+      unknown
+    >;
+  const seen = async () => (await on("space.status", {}))["as_of"] as string;
+
+  beforeAll(async () => {
+    const made = await ownSpace(user, home, {
+      name: "Grove",
+      path: join(spaces, "grove"),
+      ref_prefix: "G",
+    });
+    grove = made.space.id;
+    const served = service.ops.spaces().find((s) => s.id === grove)?.reader;
+    if (served === undefined) throw new Error("the tree space is not served");
+    tree = served;
+    await on("group.manage", { action: "create", path: "Client work/Portal", request_id: rid() });
+    await on("group.manage", { action: "create", path: "Garden", request_id: rid() });
+    const added = (await on("task.add", {
+      tasks: [{ title: "Fixture fix the login", under: "Client work/Portal" }],
+      request_id: rid(),
+    })) as { tasks: { ref: string }[] };
+    await on("page.write", {
+      action: "create",
+      on: added.tasks[0]?.ref ?? "",
+      title: "Fixture login notes",
+      brief: "Fixture brief",
+      body: "Fixture body.",
+      why: "fixture",
+      request_id: rid(),
+    });
+  }, 120_000);
+
+  test("a project's brief: its node row carries it, and the batch that changes it names it with the new row", async () => {
+    const garden = idOf((await readSnapshot(tree)).nodes, "Garden");
+    expect(titled((await readSnapshot(tree)).nodes, "Garden")).not.toHaveProperty("brief");
+    const start = (await readHead(tree)).cursor.seq;
+    await on("page.write", {
+      action: "set",
+      target: garden,
+      brief: "Beds, the shed and the hedge",
+      base: await seen(),
+      request_id: rid(),
+    });
+    const row = titled((await readSnapshot(tree)).nodes, "Garden");
+    expect(row).toMatchObject({ id: garden, brief: "Beds, the shed and the hedge" });
+    expect(CompactNode.parse(row)).toEqual(row);
+    const { batch } = await readBatch(tree, start);
+    const changed = batch.events.flatMap((e) => e.entities.filter((x) => x.type === "node"));
+    expect(changed).toEqual([expect.objectContaining({ id: garden, changed: ["brief"], row })]);
+  });
+
+  test("a batch: a task filed under another project carries its page's row, under the new project", async () => {
+    const start = (await readHead(tree)).cursor.seq;
+    const before = await readSnapshot(tree);
+    const ref = titled(before.tasks, "Fixture fix the login")?.["ref"] as string;
+    expect(titled(before.pages ?? [], "Fixture login notes")).toMatchObject({
+      under: idOf(before.nodes, "Portal"),
+    });
+    await on("task.update", { task: ref, under: "Garden", base: await seen(), request_id: rid() });
+
+    const { batch } = await readBatch(tree, start);
+    const snapshot = await readSnapshot(tree);
+    const garden = idOf(snapshot.nodes, "Garden");
+    expect(titled(snapshot.tasks, "Fixture fix the login")).toMatchObject({ parent: garden });
     const page = batch.events
       .flatMap((e) => e.entities)
       .find((x) => x.type === "page" && x.id === idOf(snapshot.pages ?? [], "Fixture login notes"));
