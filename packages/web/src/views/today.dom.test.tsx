@@ -370,6 +370,61 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
     expect(numbers()[1]?.[2]).toContain(`/s/${SPACE.id}/search?q=`);
   });
 
+  test("the questions agents asked that wait sit near the top, each under its task, newest first", async () => {
+    const asked = (ref: string, text: string, at: number) => ({ ref, by: "agent:codex", text, at });
+    const open = task(6, {
+      title: "Choose the cupboard handles",
+      questions: [asked("M-6.L1", "Use brass or steel for the prototype?", NOW - 60_000)],
+    });
+    const finishedAsking = task(7, {
+      title: "Measure the corner",
+      lifecycle: "completed",
+      questions: [asked("M-7.L2", "Round up to the next centimetre?", NOW - 30_000)],
+    });
+    const update = vi.fn(() => new Promise(() => undefined));
+    (api.client.task as unknown as { update: typeof update }).update = update;
+    const onExpand = vi.fn();
+    await mount(<TodayPage onExpand={onExpand} />);
+    apply({ ...snapshot([...TASKS, open]), asking: [finishedAsking] });
+    await settle();
+
+    const needs = container.querySelector<HTMLElement>('[data-part="today-questions"]');
+    expect(needs?.querySelector("h2")?.textContent).toBe("Needs you");
+    expect(
+      [...(needs?.querySelectorAll("li") ?? [])]
+        .filter((li) => li.parentElement?.parentElement === needs)
+        .map((li) => [
+          li.querySelector("button")?.textContent,
+          li.querySelector("p:last-child")?.textContent,
+        ]),
+    ).toEqual([
+      ["Measure the corner", "Round up to the next centimetre?"],
+      ["Choose the cupboard handles", "Use brass or steel for the prototype?"],
+    ]);
+    // It comes before the routines and the tasks, and the task keeps its own place below.
+    expect(container.querySelector("section")).toBe(needs);
+    expect(titleOf("Choose the cupboard handles")).toBeDefined();
+
+    // The title opens the task, where a note answers; Dismiss sets the question aside.
+    act(() => {
+      needs?.querySelector("button")?.click();
+    });
+    expect(onExpand).toHaveBeenCalledWith(finishedAsking);
+    act(() => {
+      needs?.querySelector<HTMLButtonElement>('[data-part="dismiss-question"]')?.click();
+    });
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({ task: finishedAsking.id, set: { reviewed: "M-7.L2" } }),
+    );
+  });
+
+  test("Today has no Needs you while no question waits", async () => {
+    await mount(<TodayPage onExpand={() => undefined} />);
+    apply(snapshot(TASKS));
+    await settle();
+    expect(container.querySelector('[data-part="today-questions"]')).toBeNull();
+  });
+
   test("done this week shows a dash until the service answers, and reads again when a task is finished", async () => {
     let release: () => void = () => undefined;
     finishedGate = new Promise((resolve) => {

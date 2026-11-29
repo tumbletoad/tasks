@@ -22,7 +22,6 @@
 import { useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { Client } from "@ttasks/contracts/generated/client.ts";
 import type { AgentsThread } from "@ttasks/contracts/monitor";
-import type { Instance } from "@ttasks/contracts/runs";
 import { changeLogOf } from "../app/changes.ts";
 import { classes } from "../app/css.ts";
 import { recentOf, formatDay, type Clock } from "@ttasks/client/today";
@@ -30,19 +29,16 @@ import { Session } from "../context.ts";
 import { useEdits } from "../edit/useEdits.ts";
 import type { Group } from "../list/items.ts";
 import { useT, type Translate } from "../i18n/intl.tsx";
-import { focusAfter } from "../row/Row.tsx";
 import { useClock } from "../row/useClock.ts";
-import { questionBy } from "../task/runs.ts";
 import { useLive } from "../store/hooks.ts";
 import { questionsWaiting, taskRow, type TaskRow } from "@ttasks/client/store";
 import { Latest } from "../latest.ts";
 import { linkedOutside, mergeAgents, type AgentState } from "./agents-merge.ts";
-import css from "./Computer.module.css";
 import trashCss from "./Trash.module.css";
 import { Computer, TaskAgents } from "./Computer.tsx";
+import { Questions } from "./Questions.tsx";
 import { TaskList, type GroupsOf, type HeldRow } from "./TaskList.tsx";
 
-const styles = classes(css, ["question", "asked", "count", "asks", "words", "more", "dismiss"]);
 const trash = classes(trashCss, ["where", "restore"]);
 
 /** Agents' changes may touch any task: its rows fade in and are announced like Today's. */
@@ -298,65 +294,6 @@ export function AgentsPage({ task, onExpand }: AgentsProps) {
         beneath={beneath}
       />
       <Computer shown={merged.shown} />
-    </div>
-  );
-}
-
-/**
- * The questions agents asked that wait for the person, newest first, each in its own words:
- * answered by a note on the task or a run after it, or set aside with Dismiss, which names the
- * newest one shown so that a question asked after it still waits. Without `onDismiss` (a task in
- * the Trash) there is no Dismiss.
- */
-function Questions({
-  row,
-  instances,
-  onDismiss,
-}: {
-  readonly row: TaskRow;
-  readonly instances: readonly Instance[];
-  readonly onDismiss: ((newest: string) => void) | undefined;
-}) {
-  const t = useT();
-  const questions = row.questions ?? [];
-  const count = questions.length + (row.questions_more ?? 0);
-  const more = count - questions.length;
-  const newest = questions[0];
-  if (newest === undefined) return null;
-  return (
-    <div className={styles.question} data-part="question">
-      <div className={styles.asked}>
-        {count > 1 ? <p className={styles.count}>{t("agents.questions", { count })}</p> : null}
-        <ul>
-          {questions.map((question) => (
-            <li key={question.ref}>
-              <p className={styles.asks}>
-                {t("agents.asks", { by: questionBy(question, instances) })}
-              </p>
-              <p className={styles.words} dir="auto">
-                {question.text}
-              </p>
-            </li>
-          ))}
-        </ul>
-        {more > 0 ? (
-          <p className={styles.more}>{t("agents.questionsMore", { count: more })}</p>
-        ) : null}
-      </div>
-      {onDismiss === undefined ? null : (
-        <button
-          type="button"
-          className={styles.dismiss}
-          data-part="dismiss-question"
-          aria-label={t("agents.dismissLabel", { count, ref: row.ref })}
-          onClick={(event) => {
-            focusAfter(event.currentTarget);
-            onDismiss(newest.ref);
-          }}
-        >
-          {t("agents.dismiss")}
-        </button>
-      )}
     </div>
   );
 }

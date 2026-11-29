@@ -1,5 +1,6 @@
-// Today: today's date and a few numbers about the day, then Focus, This week, Next and
-// Changes, with no heading above them, and after the tasks the pages agents changed (PageChanges).
+// Today: today's date and a few numbers about the day, the questions agents asked that wait for the
+// person, the routines, then Focus, This week, Next and Changes, with no heading above them, and
+// after the tasks the pages agents changed (PageChanges).
 // The sections and their membership are `todayOf` (@ttasks/client/today), a pure function of the
 // live rows; this component hands their rows to the one list (TaskList), which draws every row and
 // keeps the list's rules: nothing moves under focus, and the expanded task stays at its place in
@@ -30,9 +31,11 @@ import { Session } from "../context.ts";
 import type { Group } from "../list/items.ts";
 import { useT, type MessageId } from "../i18n/intl.tsx";
 import { affects } from "../store/queries.ts";
-import type { TaskRow } from "@ttasks/client/store";
+import { questionsWaiting, type TaskRow } from "@ttasks/client/store";
 import { useClock } from "../row/useClock.ts";
 import { useLive } from "../store/hooks.ts";
+import { useEdits } from "../edit/useEdits.ts";
+import { Questions } from "./Questions.tsx";
 import { countFinished, type FinishedCounts } from "./finished.ts";
 import css from "./Today.module.css";
 import { TaskList, type GroupsOf } from "./TaskList.tsx";
@@ -41,7 +44,17 @@ import { useRoutineActions } from "../routine/actions.ts";
 import { RoutineItem } from "../routine/Routine.tsx";
 import routineCss from "../routine/Routine.module.css";
 
-const styles = classes(css, ["day", "date", "numbers", "number", "value", "label", "sub"]);
+const styles = classes(css, [
+  "day",
+  "date",
+  "numbers",
+  "number",
+  "value",
+  "label",
+  "sub",
+  "asking",
+  "askingTask",
+]);
 const routineStyles = classes(routineCss, ["aligned", "alignedHead"]);
 
 /** Agents' changes may touch any task, so Today announces and fades in every agent's row. */
@@ -107,6 +120,7 @@ export function TodayPage({ task, onExpand }: TodayProps) {
   return (
     <div>
       <Day clock={clock} numbers={numbers} finished={finished} />
+      <TodayQuestions onExpand={onExpand} />
       <TodayRoutines today={today} clock={clock} />
       <TaskList
         key="today"
@@ -121,6 +135,60 @@ export function TodayPage({ task, onExpand }: TodayProps) {
       />
       <PageChanges />
     </div>
+  );
+}
+
+/**
+ * The questions agents asked that wait for the person, as Agents' Needs you lists them, under the
+ * title of their task, the task with the newest question first. The title expands the task here,
+ * where a note answers them; the task keeps its place in the sections below.
+ */
+function TodayQuestions({
+  onExpand,
+}: {
+  readonly onExpand: (task: TaskRow | undefined, gone?: boolean) => void;
+}) {
+  const t = useT();
+  const { tasks, asking, instances } = useLive();
+  const edits = useEdits();
+  const rows = useMemo(
+    () =>
+      [...asking.values(), ...[...tasks.values()].filter((row) => questionsWaiting(row) > 0)].sort(
+        (a, b) => (b.questions?.[0]?.at ?? 0) - (a.questions?.[0]?.at ?? 0),
+      ),
+    [tasks, asking],
+  );
+  if (rows.length === 0) return null;
+  return (
+    <section
+      data-part="today-questions"
+      className={routineStyles.aligned}
+      aria-label={t("agents.needsYou")}
+    >
+      <h2 className={routineStyles.alignedHead}>{t("agents.needsYou")}</h2>
+      <ul className={styles.asking}>
+        {rows.map((row) => (
+          <li key={row.id}>
+            <button
+              type="button"
+              className={styles.askingTask}
+              onClick={() => {
+                onExpand(row);
+              }}
+            >
+              {row.title}
+            </button>
+            <Questions
+              row={row}
+              instances={instances}
+              onDismiss={(newest) => {
+                edits.dismissQuestions(row, newest);
+              }}
+            />
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
