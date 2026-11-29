@@ -468,6 +468,9 @@ describe("[S2.tree.projects.service] projects at any depth through organize on a
       AGENT,
     );
     expect(await found(`in:${kitchen} is:completed`)).toEqual(["Fit the drawer"]);
+    // By its path too, quoted, as the project's screen links to it.
+    const path = (await organize("list", { path: kitchen })).projects[0]?.path ?? "";
+    expect(await found(`in:"${path}" is:completed`)).toEqual(["Fit the drawer"]);
     expect(await w.problems()).toEqual([]);
   });
 });

@@ -276,6 +276,15 @@ function MoveTo({ node }: { readonly node: NodeRow }) {
   );
 }
 
+/**
+ * A project as a search names it: its path, which the person reads, or its ID when a name holds
+ * what a path cannot.
+ */
+const searchPath = (path: readonly NodeRow[]): string =>
+  path.some((node) => /["/]/u.test(node.title))
+    ? (path.at(-1)?.id ?? "")
+    : `"${path.map((node) => node.title).join("/")}"`;
+
 /** Archive: the project goes under Archived, and its screen then offers Unarchive. */
 function Archive({ node }: { readonly node: NodeRow }) {
   const t = useT();
@@ -510,7 +519,7 @@ export function ProjectScreen({
               <Link
                 to="/s/$space/search"
                 params={{ space: state.space.id }}
-                search={{ q: `in:${project} is:completed` }}
+                search={{ q: `in:${searchPath(path)} is:completed` }}
                 data-part="project-completed"
               >
                 {t("project.completed")}
