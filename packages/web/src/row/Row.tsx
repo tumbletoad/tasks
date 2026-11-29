@@ -29,7 +29,7 @@ import { useEdits } from "../edit/useEdits.ts";
 import { useT, type Translate } from "../i18n/intl.tsx";
 import { is } from "../keys/keymap.ts";
 import { useIntl } from "react-intl";
-import { openBelow, type NodeRow, type TaskRow } from "@ttasks/client/store";
+import type { NodeRow, TaskRow } from "@ttasks/client/store";
 import { Expanded } from "../task/Expanded.tsx";
 import { Add, NotSaved, Pen, TextEditor, useEditing, useSaved } from "../task/TextEditor.tsx";
 import { useTextWrites } from "../task/textWrites.ts";
@@ -541,6 +541,30 @@ export function focusAfter(from: HTMLElement, leaving: ReadonlySet<string> = new
   (next ?? document.getElementById("main"))?.focus({ preventScroll: true });
 }
 
+/**
+ * Every task under `id`, finished or not, that the store holds or the list beside `from` shows:
+ * what a move to the Trash takes along. A view that reads its own rows (Completed, search) shows
+ * finished steps the store may not hold.
+ */
+export function under(from: HTMLElement, id: string, tasks: Iterable<TaskRow>): Set<string> {
+  const above = new Map<string, string>();
+  for (const task of tasks) if (task.above !== undefined) above.set(task.id, task.above);
+  const rows = from.closest("[data-list]")?.querySelectorAll<HTMLElement>("li[data-above]") ?? [];
+  for (const row of rows) above.set(row.dataset["key"] ?? "", row.dataset["above"] ?? "");
+  const found = new Set([id]);
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const [task, parent] of above) {
+      if (found.has(parent) && !found.has(task)) {
+        found.add(task);
+        grew = true;
+      }
+    }
+  }
+  found.delete(id);
+  return found;
+}
+
 function RowView({
   task,
   area,
@@ -686,6 +710,7 @@ function RowView({
       data-index={index}
       data-key={task.id}
       data-task={task.ref}
+      data-above={task.above}
       data-expanded={expanded}
       data-current={current}
       data-fresh={fresh || undefined}
@@ -776,9 +801,10 @@ function RowView({
                     event.preventDefault();
                     // A held key moves one task: its repeats reach the next row's title.
                     if (event.repeat || still) return;
-                    // The Trash takes the task's subtasks along: focus goes past them too.
-                    const below = openBelow(live.getState().tasks.values(), task.id);
-                    focusAfter(event.currentTarget, new Set(below.map((step) => step.id)));
+                    // The Trash takes the task's subtasks along, finished ones too: focus goes
+                    // past them.
+                    const from = event.currentTarget;
+                    focusAfter(from, under(from, task.id, live.getState().tasks.values()));
                     edits.trash(task);
                   }
                 }}

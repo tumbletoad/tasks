@@ -557,22 +557,57 @@ describe("[A5.3.11.web.inbox-exit] the Inbox's exit files the task with the stat
   });
 });
 
-describe("[P1.web.finish-focus] a check-off moves focus past the steps it may take along", () => {
-  test("checking off a task with open steps moves focus to the next task, not to one of its steps, so a step finished with it does not stay on the list under focus", () => {
-    const parent = task(1, { title: "Fit the prototype" });
-    const steps = [task(2, { above: parent.id }), task(3, { above: parent.id })];
-    const next = task(4, { title: "Order the hinges" });
+describe("[P1.web.finish-focus] after the finish dialog, focus goes where the answer leaves the person", () => {
+  const parent = task(1, { title: "Fit the prototype" });
+  const steps = [task(2, { above: parent.id }), task(3, { above: parent.id })];
+  const next = task(4, { title: "Order the hinges" });
+  /** The parent's box focused and checked: the dialog asks. */
+  const asked = () => {
     mount(<TaskList view="open" filter={OPEN} empty="" />);
     apply(snapshot([parent, ...steps, next]));
     const box = container.querySelector<HTMLInputElement>(
       `li[data-key="${parent.id}"] [data-part="check"]`,
     );
     act(() => {
+      box?.focus();
       box?.click();
     });
-    // The dialog asks; focus already waits past the steps, on the next task.
     expect(document.querySelector('[data-part="finish-dialog"]')).not.toBeNull();
-    expect(titleOf(next.id)).not.toBeNull();
+    // Focus stays on the box while the dialog asks.
+    expect(document.activeElement).toBe(box);
+    return box;
+  };
+  /** Presses a button of the dialog, then lets the frames after it pass. */
+  const answer = async (part: string) => {
+    const button = document.querySelector<HTMLElement>(`[data-part="${part}"]`);
+    await act(async () => {
+      button?.click();
+      await new Promise<void>((resolve) => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            resolve();
+          });
+        });
+      });
+    });
+    expect(document.querySelector('[data-part="finish-dialog"]')).toBeNull();
+  };
+
+  test("Cancel leaves focus on the task's box", async () => {
+    const box = asked();
+    await answer("finish-cancel");
+    expect(document.activeElement).toBe(box);
+  });
+
+  test("This task only moves focus to its first step, which stays open", async () => {
+    asked();
+    await answer("finish-only");
+    expect(document.activeElement).toBe(titleOf(steps[0]?.id ?? ""));
+  });
+
+  test("This task and all its subtasks moves focus past the steps it took, to the next task: a step finished with it never stays on the list held under focus", async () => {
+    asked();
+    await answer("finish-all");
     expect(document.activeElement).toBe(titleOf(next.id));
   });
 });

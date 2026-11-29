@@ -207,7 +207,23 @@ export function TaskList({
   const [toConfirm, setToConfirm] = useState<{
     task: TaskRow;
     open: readonly Pick<TaskRow, "id" | "ref" | "title">[];
+    /** The box the person checked: focus moves on from it once the dialog is answered. */
+    from?: HTMLElement;
   }>();
+  // The dialog's answer, for the focus move: past the steps "all" took, else to the next row.
+  const afterDialog = useRef<{ from: HTMLElement; leaving: ReadonlySet<string> }>(undefined);
+  useEffect(() => {
+    const next = afterDialog.current;
+    if (toConfirm !== undefined || next === undefined) return;
+    afterDialog.current = undefined;
+    // The closed dialog gives focus back to the box in the next frame; the move comes after it.
+    const frame = requestAnimationFrame(() => {
+      focusAfter(next.from, next.leaving);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+    };
+  }, [toConfirm]);
   // The expanded one stays as the card shows it (below), with its newest data.
   const tasks = useMemo(() => {
     let merged: Map<string, TaskRow> | undefined;
@@ -1264,15 +1280,14 @@ export function TaskList({
           edits.uncheck(task.id);
           return;
         }
-        // Steps the page holds ask at once; the service names any it does not hold.
+        // Steps the page holds ask at once; the service names any it does not hold. Focus
+        // stays on the box while the dialog asks: Cancel leaves it there.
         const open = openBelow(live.getState().tasks.values(), task.id);
-        // Focus moves on at once, past the steps "all" takes along: the list keeps a row that
-        // holds focus, so a step focused here would stay on the list after it was finished.
-        if (from !== undefined) focusAfter(from, new Set(open.map((step) => step.id)));
         if (open.length > 0) {
-          setToConfirm({ task, open });
+          setToConfirm({ task, open, ...(from === undefined ? {} : { from }) });
           return;
         }
+        if (from !== undefined) focusAfter(from);
         edits.checkOff(task, undefined, undefined, (refs) => {
           const rows = [...live.getState().tasks.values()];
           setToConfirm({
@@ -1381,8 +1396,14 @@ export function TaskList({
             setToConfirm(undefined);
           }}
           onChoose={(subtasks) => {
+            const { task, open, from } = toConfirm;
+            // The list keeps a row that holds focus, so focus never stays on a step "all" took.
+            if (from !== undefined) {
+              const leaving = subtasks === "all" ? open.map((step) => step.id) : [];
+              afterDialog.current = { from, leaving: new Set(leaving) };
+            }
             setToConfirm(undefined);
-            edits.checkOff(toConfirm.task, undefined, subtasks);
+            edits.checkOff(task, undefined, subtasks);
           }}
         />
       )}

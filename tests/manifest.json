@@ -6171,7 +6171,7 @@
     },
     {
       "id": "P1.web.finish-focus",
-      "title": "A check-off moves focus past the steps it may take along: checking off a task with open steps moves focus to the next task, never to one of its steps, so a step finished with the task does not stay on the list held under focus",
+      "title": "After the finish dialog, focus goes where the answer leaves the person: Cancel leaves it on the task's box, This task only moves it to the first step, which stays open, and This task and all its subtasks moves it past the steps it took, so a finished step never stays on the list held under focus",
       "source": "A5 3.15",
       "owner": "M5",
       "kind": "ci",
@@ -7938,7 +7938,7 @@
     },
     {
       "id": "P1.tree.e2e",
-      "title": "In Chromium and Firefox against the real service, on a tree space: a task set to Waiting in the Inbox offers Move to Waiting and leaves the Inbox as Waiting; a task finished alone, undone, redone and undone, then finished with all its steps takes every step off its project's list with no reload; Undo and Redo name what they did and the task, and count the others",
+      "title": "In Chromium and Firefox against the real service, on a tree space: a task set to Waiting in the Inbox offers Move to Waiting and leaves the Inbox as Waiting; by keyboard, Escape in the finish dialog leaves focus on the box, This task only moves it to the first step, and after Undo and Redo, which name what they did and the task, all its steps leave the project's list with no reload and Undo counts the others; Delete on a finished task in Completed takes its finished step along, with no row of either left",
       "owner": "M2",
       "kind": "ci",
       "profiles": ["v1"]

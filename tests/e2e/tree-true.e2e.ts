@@ -101,11 +101,33 @@ test.describe("[P1.tree.e2e] what the person just did stays true on a tree space
       await expect(row(page, title)).toBeVisible({ timeout: SLOW_MS });
     }
     const check = () => row(page, parent).locator('[data-part="check"]').first();
+    const titleOf = (title: string) => row(page, title).locator('[data-part="title"]');
+    /** The dialog is open and holds focus on its default answer, as a person sees it. */
+    const asks = async () => {
+      await expect(
+        dialog(page).getByRole("button", { name: "This task and all its subtasks" }),
+      ).toBeFocused();
+    };
 
-    // The task alone, then Undo, Redo and Undo: each names the task and what it did.
-    await check().click();
-    await dialog(page).getByRole("button", { name: "This task only" }).click();
+    // By keyboard. Escape changes nothing and leaves focus on the box.
+    await check().focus();
+    await page.keyboard.press("Space");
+    await asks();
+    await page.keyboard.press("Escape");
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(check()).toBeFocused();
+    await expect(check()).not.toBeChecked();
+
+    // The task alone: focus goes on to its first step, which stays open.
+    await page.keyboard.press("Space");
+    await asks();
+    await page.keyboard.press("Shift+Tab");
+    await expect(dialog(page).getByRole("button", { name: "This task only" })).toBeFocused();
+    await page.keyboard.press("Enter");
     await expect(toast(page)).toHaveText("Done");
+    await expect(titleOf(steps[0] ?? "")).toBeFocused();
+
+    // Undo, Redo and Undo: each names the task and what it did.
     await page.keyboard.press("ControlOrMeta+z");
     await expect(toast(page)).toHaveText(`Reopened ${parent}`, { timeout: SLOW_MS });
     await expect(row(page, parent)).toBeVisible({ timeout: SLOW_MS });
@@ -117,19 +139,48 @@ test.describe("[P1.tree.e2e] what the person just did stays true on a tree space
 
     // Then all of it: the task and both steps leave the list, with no reload.
     await expect(check()).toBeVisible({ timeout: SLOW_MS });
-    await check().click();
+    await check().focus();
+    await page.keyboard.press("Space");
+    await asks();
     await expect(dialog(page)).toContainText(steps[0] ?? "");
     await expect(dialog(page)).toContainText(steps[1] ?? "");
-    await dialog(page).getByRole("button", { name: "This task and all its subtasks" }).click();
+    await page.keyboard.press("Enter");
     await expect(toast(page)).toHaveText("Done");
     for (const title of [parent, ...steps]) {
       await expect(row(page, title)).toHaveCount(0, { timeout: SLOW_MS });
     }
+    // Focus went past the steps to a row that stays.
+    await expect(main(page).locator('li[data-task] [data-part="title"]:focus')).toHaveCount(1);
     await pictures(page, "finish-all-steps-gone");
     await page.keyboard.press("ControlOrMeta+z");
     await expect(toast(page)).toHaveText(`Reopened ${parent} and 2 more`, { timeout: SLOW_MS });
     for (const title of [parent, ...steps]) {
       await expect(row(page, title)).toBeVisible({ timeout: SLOW_MS });
+    }
+  });
+
+  test("Delete on a finished task in Completed takes its finished step along, and no row of either stays", async ({
+    page,
+    tree: world,
+  }) => {
+    const tree = treeOf(world);
+    const tag = test.info().project.name;
+    const parent = `Glue the drawer front (${tag})`;
+    const step = `Clamp it overnight (${tag})`;
+    const [ref] = await add(world, [{ title: parent, project: tree.essays.id }]);
+    if (ref === undefined) throw new Error("the task was not added");
+    await add(world, [{ title: step, under: ref }]);
+    const { as_of: base } = (await world.op(tree.id, "task.get", { task: ref })) as {
+      as_of: string;
+    };
+    await world.op(tree.id, "task.finish", { task: ref, subtasks: "all", base });
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await open(page, world, "/completed");
+    await expect(row(page, step)).toBeVisible({ timeout: SLOW_MS });
+    await row(page, parent).locator('[data-part="title"]').focus();
+    await page.keyboard.press("Delete");
+    for (const title of [parent, step]) {
+      await expect(row(page, title)).toHaveCount(0, { timeout: SLOW_MS });
     }
   });
 });
