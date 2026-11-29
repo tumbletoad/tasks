@@ -157,6 +157,8 @@ import {
   act,
   way,
   forFace,
+  AGAIN,
+  NO_LIBRARY,
   type Face,
   type PathOf,
 } from "./errors.ts";
@@ -3729,7 +3731,7 @@ async function knownWrite(
         faceOf(call),
         "Take it off a task with update_task remove_sources, a link with write_page unlink, or move it with write_page move.",
         (s) =>
-          `Take it off a task with ${act(s, "", ["set", "<task>", "--remove-source", target])}, a link with ${act(s, "", ["page", "unlink", target])}, or move it with ${act(s, "", ["page", "move", target])}.`,
+          `Take it off its task with ${act(s, "", ["set", "<task>", "--remove-source", source])}, a link with ${act(s, "", ["page", "unlink", target, "--on", "<project>", "--why", "<why>"])}, or move it with ${act(s, "", ["page", "move", target, "--to", "<project>", "--why", "<why>"])}.`,
       ),
     );
   }
@@ -5709,7 +5711,7 @@ function groupConflict(face: Face): string {
   return forFace(
     face,
     `${read}, then send the change with a new request ID.`,
-    () => `${read}, then run the command again.`,
+    () => `${read}. Then ${AGAIN}`,
   );
 }
 
@@ -6978,16 +6980,7 @@ ${line}`;
 async function checkLibrary(call: Call, learnings: readonly string[]): Promise<string[]> {
   const library = call.input["library"];
   if (library === undefined) {
-    return call.principal.audience === "agent" && learnings.length === 0
-      ? [
-          forFace(
-            faceOf(call),
-            'Next time give library: the pages you updated, or "nothing reusable".',
-            (s) =>
-              `Next time give library: the pages you updated, or "nothing reusable": ${act(s, "", ["done", "<task>", "--input", "-"])} with {"outcome": "<text>", "library": ["M-12"]} on stdin.`,
-          ),
-        ]
-      : [];
+    return call.principal.audience === "agent" && learnings.length === 0 ? [NO_LIBRARY] : [];
   }
   if (!Array.isArray(library)) return [];
   const reader = readerOf(call.space);

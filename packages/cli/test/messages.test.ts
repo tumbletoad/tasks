@@ -26,7 +26,7 @@ describe("[A3.3.4.finish.already-wrapped] ttasks done on a finished task", () =>
     "no outcome: already completed, exit 0; another outcome: a conflict that says so, never a stale base",
     async () => {
       expect((await tasks(["add", "Fixture finished task"])).stdout).toMatch(
-        /^1 created · 0 existing · as_of \S+\ntasks\.0: created M-1\n/u,
+        /^added M-1 · as_of \S+\n/u,
       );
       const done = await tasks(["done", "M-1", "--outcome", "Fixture outcome one"]);
       expect(done.code).toBe(0);
@@ -84,12 +84,8 @@ describe("[A3.3.7.actors.script-undo-note] ttasks undo after a script's change",
   test(
     "undo asks before it takes back an older change of the person's, and names the script's newer one",
     async () => {
-      expect((await tasks(["add", "Fixture second task"])).stdout).toContain(
-        "tasks.0: created M-2\n",
-      );
-      expect((await tasks(["add", "Fixture third task"])).stdout).toContain(
-        "tasks.0: created M-3\n",
-      );
+      expect((await tasks(["add", "Fixture second task"])).stdout).toMatch(/^added M-2 · /u);
+      expect((await tasks(["add", "Fixture third task"])).stdout).toMatch(/^added M-3 · /u);
       expect((await tasks(["set", "M-2", "title=Fixture second task, renamed"])).code).toBe(0);
       // A script (no terminal) completes M-3: the actor `script`, on no undo stack.
       const scripted = await tasks(["done", "M-3", "--outcome", "Fixture script outcome"], false);

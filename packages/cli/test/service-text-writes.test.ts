@@ -120,13 +120,21 @@ function sameLine(shellLine: string, toolLine: string): void {
   const said = `shell: ${shellLine}\ntool:  ${toolLine}`;
   const shellPart = shellLine.slice(before, shellLine.length - after);
   const toolPart = toolLine.slice(before, toolLine.length - after);
-  if (shellPart === RETRY[0] && toolPart === RETRY[1]) return;
+  if (toolPart.endsWith(RETRY[1])) {
+    // The shell reads again by a command, then runs its own command again.
+    expect(shellPart, said).toMatch(/ttasks (?:show|area list)\b.*run the command again/u);
+    return;
+  }
   expect(shellPart, said).toMatch(SHELL_ACTION);
   if (!TOOL_LEFT.test(toolPart)) expect(toolPart, said).toMatch(TOOL_ACTION);
 }
 
 function same(shellText: string, toolText: string): void {
-  const a = alike(shellText).trimEnd().split("\n");
+  // A command names the space it was given, which the tools' answer has no word for.
+  const a = alike(shellText)
+    .replace(/ in ID(?=[ ·(]|$)/gmu, "")
+    .trimEnd()
+    .split("\n");
   const b = alike(toolText).trimEnd().split("\n");
   expect(a.length, `${a.join("\n")}\n----\n${b.join("\n")}`).toBe(b.length);
   a.forEach((line, i) => {
@@ -167,7 +175,8 @@ function commandArgs(line: string): string[] {
 async function runPrinted(text: string): Promise<void> {
   const found = [...unmarked(text).matchAll(/ttasks [a-z][^\n]*?--space \S+/gu)]
     .map((m) => m[0])
-    .filter((line) => !/<[a-z]/u.test(line));
+    // A command that names a placeholder, or reads its input from stdin, is run by its own test.
+    .filter((line) => !/<[a-z]/u.test(line) && !line.includes("--input"));
   for (const line of found) {
     const ran = await runMain(commandArgs(line), {
       home: shellWorld.home,
@@ -329,7 +338,9 @@ describe("[A3.cli.service-text] a write's answer is the tool's, its next steps a
       const ref = (JSON.parse(added.stdout) as { tasks: { ref: string }[] }).tasks[0]?.ref ?? "";
       const done = await shell(["done", ref, "--outcome", "Fixture checked."]);
       expect(done.code, done.stderr).toBe(0);
-      expect(done.stdout).toMatch(/Next time give library: .*ttasks done <task> --input '?-'?/u);
+      expect(done.stdout).toMatch(
+        new RegExp(`Next time give library: .*ttasks done ${ref} --input '?-'?`, "u"),
+      );
       // --json holds the data as the tools have it: the warning in the tools' words.
       const again = await shell(["add", "Fixture second check", "--json"]);
       const other = (JSON.parse(again.stdout) as { tasks: { ref: string }[] }).tasks[0]?.ref ?? "";
@@ -422,4 +433,129 @@ describe("[A3.cli.service-text] a write's answer is the tool's, its next steps a
     },
     LONG,
   );
+
+  test(
+    "a stale write's way on reads the task by a command that runs, and says what a base in --input must be",
+    async () => {
+      const { as_of: base } = await shellWorld.aside("task.get", { task: "M-1" }, "person");
+      await person(shellWorld, "task.update", {
+        task: "M-1",
+        set: { summary: "Fixture new" },
+        base,
+      });
+      const ran = await shell(
+        ["set", "--input", "-"],
+        JSON.stringify({ task: "M-1", set: { summary: "Fixture old" }, base }),
+      );
+      expect(ran.code).toBe(4);
+      expect(ran.stderr).toContain("a base your --input gives must be the as_of of that read");
+      const read = /Read it again: (ttasks show \S+ --space \S+)\./u.exec(ran.stderr)?.[1];
+      if (read === undefined) throw new Error(ran.stderr);
+      const shown = await runMain(commandArgs(read), {
+        home: shellWorld.home,
+        tty: true,
+        env: { CLAUDECODE: "1" },
+      });
+      expect(shown.code, shown.stderr).toBe(0);
+      // With the base that read gives, the same change goes through.
+      const fresh = /· as_of (\S+)/u.exec(shown.stdout)?.[1] ?? "";
+      const again = await shell(
+        ["set", "--input", "-"],
+        JSON.stringify({ task: "M-1", set: { summary: "Fixture old" }, base: fresh }),
+      );
+      expect(again.code, again.stderr).toBe(0);
+    },
+    LONG,
+  );
+
+  test(
+    "a finish replayed in the other mode: --json holds the stored words, the text the shell's",
+    async () => {
+      const finish = async (json: boolean, ref: string, request: string) =>
+        shell([
+          "done",
+          ref,
+          "--outcome",
+          "Fixture done.",
+          "--request-id",
+          request,
+          ...(json ? ["--json"] : []),
+        ]);
+      const two = (await shell(["add", "Fixture replay one", "--json"])).stdout;
+      const three = (await shell(["add", "Fixture replay two", "--json"])).stdout;
+      const [one, other] = [two, three].map(
+        (out) => (JSON.parse(out) as { tasks: { ref: string }[] }).tasks[0]?.ref ?? "",
+      );
+      const stored = 'Next time give library: the pages you updated, or "nothing reusable".';
+      // Text first, then the same request as --json.
+      const textFirst = id();
+      expect((await finish(false, one ?? "", textFirst)).stdout).toContain("ttasks done");
+      const replay = JSON.parse((await finish(true, one ?? "", textFirst)).stdout) as Json;
+      expect(replay["replayed"]).toBe(true);
+      expect(replay["warnings"]).toEqual([stored]);
+      // --json first, then the same request as text.
+      const jsonFirst = id();
+      const first = JSON.parse((await finish(true, other ?? "", jsonFirst)).stdout) as Json;
+      expect(first["warnings"]).toEqual([stored]);
+      const text = (await finish(false, other ?? "", jsonFirst)).stdout;
+      expect(text).toContain("(replayed)");
+      expect(text).toMatch(/ttasks done M-\d+ --input '?-'?/u);
+    },
+    LONG,
+  );
+
+  test(
+    "a source refused the Trash names three ways to take it off, each a command that runs",
+    async () => {
+      const added = (await person(shellWorld, "task.add", {
+        tasks: [
+          {
+            title: "Fixture keyed source",
+            under: "Paper/Studio/Print",
+            sources: [{ kind: "doc", key: "review:card", title: "Fixture card" }],
+          },
+        ],
+      })) as { tasks: { ref: string }[] };
+      const holder = added.tasks[0]?.ref ?? "";
+      const found = (await shellWorld.aside(
+        "task.search",
+        { q: "source:review:card", scope: "library" },
+        "person",
+      )) as { sources?: { ref: string }[] };
+      const source = found.sources?.[0]?.ref ?? "";
+      const refused = await shell(["page", "trash", source, "--why", "Fixture tidy"]);
+      expect(refused.code).toBe(2);
+      const ways = [...unmarked(refused.stderr).matchAll(/ttasks [^,]*?--space [0-9a-z_]+/gu)].map(
+        (m) => m[0],
+      );
+      expect(ways).toHaveLength(3);
+      const fill = (line: string) =>
+        line
+          .replace("<task>", holder)
+          .replace("<project>", "Paper/Studio/Print")
+          .replace("<why>", "Fixture-tidy");
+      // Each is a command the command line reads whole, and none is a usage error.
+      const codes: number[] = [];
+      for (const line of ways) {
+        const ran = await runMain(commandArgs(fill(line ?? "")), {
+          home: shellWorld.home,
+          tty: true,
+          env: { CLAUDECODE: "1" },
+        });
+        expect(ran.code, `${line ?? ""}\n${ran.stderr}`).not.toBe(2);
+        codes.push(ran.code ?? -1);
+      }
+      // Taking it off its task works as printed.
+      expect(codes[0]).toBe(0);
+    },
+    LONG,
+  );
+
+  test("one task added says so first, in the space the command named", async () => {
+    const ran = await shell(["add", "Fixture plain add"]);
+    expect(ran.code, ran.stderr).toBe(0);
+    expect(ran.stdout).toMatch(new RegExp(`^added M-\\d+ in ${shellWorld.space} · as_of `, "u"));
+    const noted = await shell(["note", "M-1", "Fixture a note."]);
+    expect(noted.stdout).toMatch(new RegExp(`^noted n\\d+ on M-1 in ${shellWorld.space}`, "u"));
+  });
 });

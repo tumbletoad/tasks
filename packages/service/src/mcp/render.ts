@@ -14,7 +14,7 @@ import {
   type OutputOf,
 } from "@ttasks/contracts";
 import { listText, oneLine } from "../skills/index.ts";
-import { act, TOOL_SURFACE, type Surface } from "../ops/errors.ts";
+import { act, NO_LIBRARY, TOOL_SURFACE, type Surface } from "../ops/errors.ts";
 import { stayedWhy } from "../ops/folders.ts";
 import { FILTERS_ARE, parseQuery, termsOf } from "../search/query.ts";
 import { DATA_RULE, INSTRUCTIONS_RULE } from "./instructions.ts";
@@ -1362,13 +1362,14 @@ function draftLine(row: Added, path: string): string {
  * The project each draft's task is in now, or the projects that share its folder when it joined
  * none of them, by the draft's path: stored names, so data.
  */
-function projectLines(rows: readonly Added[], path: string): string[][] {
+function projectLines(rows: readonly Added[], path: string | undefined): string[][] {
   return rows.flatMap((row, k) => {
-    const at = `${path}.${String(k)}`;
+    // One task added alone is the answer's own: its line needs no path.
+    const at = path === undefined ? "It is" : `${path}.${String(k)}:`;
     const names = (row.folder_of ?? []).map((name) => clip(name, 120));
     return [
-      ...(row.project === undefined ? [] : [[`${at}: in ${clip(row.project, 120)}`]]),
-      ...(names.length === 0 ? [] : [[`${at}: its folder is the folder of ${names.join(", ")}`]]),
+      ...(row.project === undefined ? [] : [[`${at} in ${clip(row.project, 120)}`]]),
+      ...(names.length === 0 ? [] : [[`${at} its folder is the folder of ${names.join(", ")}`]]),
     ];
   });
 }
@@ -1419,14 +1420,31 @@ function addRendered(result: OutputOf<"task.add">, getTask: string, surface: Sur
   // An existing task's line shows only its reference: with no task written, the answer offers no
   // base for changing one.
   const asOf = created === 0 ? "" : ` · as_of ${result.as_of}`;
+  // One task added says so first, plainly; a batch counts its drafts and gives each its line.
+  const [only] = result.tasks;
+  const one =
+    result.tasks.length === 1 &&
+    only?.ref !== undefined &&
+    (only.result === "created" || only.result === "inbox") &&
+    result.proposal === undefined;
+  const head = one
+    ? join(
+        `added ${only.ref}${only.result === "inbox" ? " to the Inbox" : ""}${inSpace(surface)}`,
+        heldCount(only.held),
+      )
+    : join(
+        `${String(created)} created`,
+        `${String(result.tasks.length - created)} existing`,
+        result.proposal !== undefined && `proposal ${result.proposal}`,
+      );
   return {
     parts: [
       fixed(
-        `${join(`${String(created)} created`, `${String(result.tasks.length - created)} existing`, result.proposal !== undefined && `proposal ${result.proposal}`)}${asOf}${replayed(result)}`,
-        ...result.tasks.map((row, k) => draftLine(row, `tasks.${String(k)}`)),
+        `${head}${asOf}${replayed(result)}`,
+        ...(one ? [] : result.tasks.map((row, k) => draftLine(row, `tasks.${String(k)}`))),
         ...leftOutLog(result.tasks, surface),
       ),
-      { data: true, units: projectLines(result.tasks, "tasks") },
+      { data: true, units: projectLines(result.tasks, one ? undefined : "tasks") },
       { units: result.warnings.map((w) => [`warning: ${w}`]) },
       { units: heldLines(result.tasks, "tasks") },
     ],
@@ -1529,6 +1547,20 @@ function groupsRendered(result: Groups, organize: string, surface: Surface): Ren
         ? `Call ${organize} with action list and one ${tree ? "project" : "area"} as path.`
         : `Run ${act(surface, "", ["area", "list", `<${tree ? "project" : "area"}>`])} for one ${tree ? "project" : "area"}.`,
   };
+}
+
+/** The space a command named, which its answer names too: the caller's own word for it. */
+const inSpace = (surface: Surface): string =>
+  surface.face === "cli" && surface.space !== undefined ? ` in ${surface.space}` : "";
+
+/**
+ * A finish's warning for its reader: a command line is also told the command that names the pages,
+ * which no stored answer holds.
+ */
+function warningFor(warning: string, task: string, surface: Surface): string {
+  if (surface.face === "mcp" || warning !== NO_LIBRARY) return warning;
+  const command = act(surface, "", ["done", task, "--input", "-"]);
+  return `${warning.slice(0, -1)}: ${command} with {"outcome": "<text>", "library": ["M-12"]} on stdin.`;
 }
 
 /**
@@ -2240,11 +2272,11 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
       more: "",
     };
   },
-  "entry.add": (result: OutputOf<"entry.add">) => ({
+  "entry.add": (result: OutputOf<"entry.add">, { surface }) => ({
     parts: [
       fixed(
         // No as_of: the answer shows none of the task's fields, so it is no base for changing one.
-        `${result.kind === "note" ? `noted ${result.entry}` : `logged ${result.entry}`} on ${result.task ?? result.on ?? ""}${result.kind === "note" ? "" : ` (${result.kind})`}${replayed(result)}`,
+        `${result.kind === "note" ? `noted ${result.entry}` : `logged ${result.entry}`} on ${result.task ?? result.on ?? ""}${inSpace(surface)}${result.kind === "note" ? "" : ` (${result.kind})`}${replayed(result)}`,
       ),
     ],
     more: "",
@@ -2253,7 +2285,7 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
     const head =
       result.result === "completed"
         ? join(
-            `completed ${result.task}`,
+            `completed ${result.task}${inSpace(surface)}`,
             result.lifecycle !== "completed" && result.lifecycle,
             result.wrap_state,
             // Lessons now come only from a session that began before the library.
@@ -2278,7 +2310,7 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
           `${head} · as_of ${result.as_of}${replayed(result)}`,
           ...result.follow_ups.map((f, k) => draftLine(f, `follow_ups.${String(k)}`)),
           ...leftOutLog(result.follow_ups, surface),
-          ...(result.warnings ?? []).map((w) => `warning: ${w}`),
+          ...(result.warnings ?? []).map((w) => `warning: ${warningFor(w, result.task, surface)}`),
         ),
         { data: true, units: projectLines(result.follow_ups, "follow_ups") },
         { units: heldLines(result.follow_ups, "follow_ups") },
