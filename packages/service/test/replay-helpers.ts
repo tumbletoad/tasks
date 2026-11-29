@@ -247,23 +247,43 @@ export function normal(value: unknown, s: Session, task = ""): unknown {
   return value;
 }
 
-type Listed = { name: string; path?: string; projects?: Listed[] };
+type Listed = {
+  name: string;
+  path?: string;
+  archived?: true;
+  archived_in?: string;
+  projects?: Listed[];
+};
 
 /**
  * organize as both backends answer it. Its list is each storage's own (areas with their projects;
- * a tree's projects, each with its path): a list is compared by the paths it holds, and a write by
- * what it did, without the list after it.
+ * a tree's projects, each with its path): a list is compared by the paths it holds, each with
+ * whether it is archived and the archived level it is in, and a write by what it did, without the
+ * list after it. A list of one project (`path` with a slash) holds today's area only around it.
  */
-function organized(op: string, ok: Record<string, unknown>): Record<string, unknown> {
+function organized(
+  op: string,
+  ok: Record<string, unknown>,
+  input: Record<string, unknown>,
+): Record<string, unknown> {
   if (op !== "group.manage") return ok;
   const own = new Set(["areas", "projects", "total_areas", "total_projects", "cursor"]);
   const said = Object.fromEntries(Object.entries(ok).filter(([key]) => !own.has(key)));
   if (ok["action"] !== "list") return said;
+  const marked = (path: string, row: Listed, archivedIn: string | undefined) =>
+    `${path}${row.archived === true ? " (archived)" : ""}` +
+    (archivedIn === undefined ? "" : ` (in archived ${archivedIn})`);
+  const one = typeof input["path"] === "string" && input["path"].includes("/");
   const areas = (ok["areas"] ?? []) as Listed[];
   const projects = (ok["projects"] ?? []) as Listed[];
   const paths = [
-    ...areas.flatMap((a) => [a.name, ...(a.projects ?? []).map((p) => `${a.name}/${p.name}`)]),
-    ...projects.map((p) => p.path ?? p.name),
+    ...areas.flatMap((a) => [
+      ...(one ? [] : [marked(a.name, a, undefined)]),
+      ...(a.projects ?? []).map((p) =>
+        marked(`${a.name}/${p.name}`, p, a.archived === true ? a.name : undefined),
+      ),
+    ]),
+    ...projects.map((p) => marked(p.path ?? p.name, p, p.archived_in)),
   ];
   return { ...said, paths };
 }
@@ -581,7 +601,7 @@ export const backend = (
       if (step.launch !== undefined && typeof launched === "string") {
         s.entries.set(step.launch, launched);
       }
-      return { status: "ok", said: normal(organized(step.op, got.ok), s) };
+      return { status: "ok", said: normal(organized(step.op, got.ok, input), s) };
     }
     return { status: "error", code: got.error.code, said: normal(got.error, s) };
   },

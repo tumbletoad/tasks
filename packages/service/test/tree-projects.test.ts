@@ -199,6 +199,13 @@ describe("[S2.tree.projects.service] projects at any depth through organize on a
       "Renovation/Galley",
       "Renovation/Galley/Sink",
     ]);
+    // Each says the archived level it is in, also in a list of one project.
+    const galley = listed.projects.find((p) => p.path === "Renovation/Galley");
+    expect(galley?.["archived_in"]).toBe("Renovation");
+    const one = await organize("list", { path: "Renovation/Galley/Sink" });
+    expect(one.projects.map((p) => [p.path, p["archived_in"]])).toEqual([
+      ["Renovation/Galley/Sink", "Renovation"],
+    ]);
     expect(paths(await organize("list", { archived: true }))).toContain(
       "Renovation/Galley/Worktop",
     );

@@ -204,12 +204,17 @@ export const treeCursor = (space: string, project: string): string => `${space}.
 export function treeGroupList(read: TreeGroups, scope: TreeListScope): Record<string, unknown> {
   const children = new Map<string, TreeProject[]>();
   for (const p of read.projects) children.set(p.parent, [...(children.get(p.parent) ?? []), p]);
-  const order: { project: TreeProject; path: string; shown: boolean }[] = [];
-  const visit = (p: TreeProject, above: string): boolean => {
+  const order: { project: TreeProject; path: string; shown: boolean; archivedIn?: string }[] = [];
+  /** `archivedIn`: the path of the nearest level above that is archived. */
+  const visit = (p: TreeProject, above: string, archivedIn?: string): boolean => {
     const path = above === "" ? p.title : `${above}/${p.title}`;
-    const entry = { project: p, path, shown: scope.archived || !p.archived || p.id === scope.only };
+    const shown = scope.archived || !p.archived || p.id === scope.only;
+    const entry = { project: p, path, shown, ...(archivedIn === undefined ? {} : { archivedIn }) };
     order.push(entry);
-    for (const child of children.get(p.id) ?? []) entry.shown = visit(child, path) || entry.shown;
+    const below = p.archived ? path : archivedIn;
+    for (const child of children.get(p.id) ?? []) {
+      entry.shown = visit(child, path, below) || entry.shown;
+    }
     return entry.shown;
   };
   const byId = new Map(read.projects.map((p) => [p.id, p]));
@@ -217,11 +222,17 @@ export function treeGroupList(read: TreeGroups, scope: TreeListScope): Record<st
   if (root === undefined) {
     for (const top of children.get(read.space.id) ?? []) visit(top, "");
   } else {
-    const above: string[] = [];
+    const above: TreeProject[] = [];
     for (let at = byId.get(root.parent); at !== undefined; at = byId.get(at.parent)) {
-      above.unshift(at.title);
+      above.unshift(at);
     }
-    visit(root, above.join("/"));
+    const pathTo = (k: number) =>
+      above
+        .slice(0, k + 1)
+        .map((p) => p.title)
+        .join("/");
+    const nearest = above.findLastIndex((p) => p.archived);
+    visit(root, pathTo(above.length - 1), nearest < 0 ? undefined : pathTo(nearest));
   }
   const start =
     scope.after === undefined ? -1 : order.findIndex((o) => o.project.id === scope.after);
@@ -238,7 +249,7 @@ export function treeGroupList(read: TreeGroups, scope: TreeListScope): Record<st
   const ambiguous = (p: TreeProject) =>
     p.title.includes("/") ||
     (children.get(p.parent) ?? []).some((s) => s.id !== p.id && named(s, p.title));
-  const row = ({ project: p, path }: (typeof order)[number]) => {
+  const row = ({ project: p, path, archivedIn }: (typeof order)[number]) => {
     const folder = read.folders.get(p.id);
     return {
       id: p.id,
@@ -249,6 +260,7 @@ export function treeGroupList(read: TreeGroups, scope: TreeListScope): Record<st
       ...(folder === undefined ? {} : { folder: folder.stored }),
       ...(folder?.repo === undefined ? {} : { repo: folder.repo }),
       ...(p.archived ? { archived: true } : {}),
+      ...(archivedIn === undefined ? {} : { archived_in: archivedIn }),
       ...(ambiguous(p) ? { ref: p.id } : {}),
     };
   };

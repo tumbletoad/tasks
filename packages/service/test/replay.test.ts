@@ -1238,7 +1238,8 @@ const TOP: Sequence<Step> = [
 
 /**
  * The person's new project taken back by Undo is archived, with the new area or project above it.
- * What is made in it again, by organize, a draft's group or add_project, is listed with it.
+ * What is made in it again, by organize, a draft's group or add_project, is listed with it, as in
+ * that archived level, also in a list of it alone.
  */
 const REMADE: Sequence<Step> = [
   organize({ action: "create", path: "Top/One" }, { user: true }),
@@ -1251,6 +1252,12 @@ const REMADE: Sequence<Step> = [
     differs: "a group at the top: today's is an area, the tree's a project",
   },
   organize({ action: "list" }),
+  organize({ action: "list", path: "Top/Two" }),
+  {
+    op: "task.add",
+    input: { tasks: [{ title: "Filed in the archived level", area: "Top", project: "Two" }] },
+    user: true,
+  },
   organize({ action: "create", path: "Side/Three" }, { user: true }),
   { op: "history.undo", input: {}, user: true },
   {

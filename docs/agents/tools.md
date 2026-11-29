@@ -472,6 +472,7 @@ MCP tool `organize`, "List or shape areas and projects": The user's areas and pr
 | `areas[].projects[].archived` | true | no | Archived |
 | `areas[].projects[].ref` | string | no | Its ID, for a path: its name alone does not name it |
 | `areas[].projects[].path` | string | no | On the new storage: its names from the top, as path takes them |
+| `areas[].projects[].archived_in` | string | no | On the new storage: the nearest level above it that is archived, by its path |
 | `projects` | object[] | no | Projects without an area after every area; a tree space's: all, in tree order |
 | `projects[].id` | string | yes | Project ID |
 | `projects[].slug` | string | yes | Slug |
@@ -482,6 +483,7 @@ MCP tool `organize`, "List or shape areas and projects": The user's areas and pr
 | `projects[].archived` | true | no | Archived |
 | `projects[].ref` | string | no | Its ID, for a path: its name alone does not name it |
 | `projects[].path` | string | no | On the new storage: its names from the top, as path takes them |
+| `projects[].archived_in` | string | no | On the new storage: the nearest level above it that is archived, by its path |
 | `total_areas` | integer, 0 to 1000000000 | no | Areas the whole list holds |
 | `total_projects` | integer, 0 to 1000000000 | no | Projects the whole list holds |
 | `cursor` | string, max 330 | no | Pass it for the next page |

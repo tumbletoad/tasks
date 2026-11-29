@@ -1044,6 +1044,10 @@
                         "description": "Archived",
                         "type": "boolean"
                       },
+                      "archived_in": {
+                        "description": "On the new storage: the nearest level above it that is archived, by its path",
+                        "type": "string"
+                      },
                       "folder": {
                         "description": "Its folder on this machine, the home as ~",
                         "type": "string"
@@ -1270,6 +1274,10 @@
                   "const": true,
                   "description": "Archived",
                   "type": "boolean"
+                },
+                "archived_in": {
+                  "description": "On the new storage: the nearest level above it that is archived, by its path",
+                  "type": "string"
                 },
                 "folder": {
                   "description": "Its folder on this machine, the home as ~",
