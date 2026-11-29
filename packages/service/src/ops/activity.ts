@@ -5,17 +5,19 @@
 // at the end and a commit never changes, so a page is the commits before or after a number, read
 // by their key. Values travel only for fields that hold no free text, and a place by its name.
 //
-// The commit that ended a background run with an answer, a question or a failure is a line too,
-// the run's agent's: a run is written by the person who started it and the service, so what came
-// of it would show nowhere else. A stopped run has none: the person stopped it.
+// The commit that ended a background run is a line too, the run's agent's: a run is written by the
+// person who started it and the service, so what came of it would show nowhere else. It answered
+// only when its agent gave a final answer, as the thread says. A stopped run has none: the person
+// stopped it. A routine's run names the routine.
 import { runAsked, type Row, type WorkerConnection } from "@ttasks/storage";
 import { hasFolderTable, hasPageTable } from "./read.ts";
 
 /** The actors whose changes the Activity screen lists: not the person, the system or an import. */
 const ACTORS = "c.actor_kind IN ('agent', 'routine')";
-/** The runs that ended with an answer, a question or a failure, by the commit that ended them. */
+/** The runs that ended other than by a stop, by the commit that ended them. */
 const RUN_ENDS =
-  `SELECT ${runAsked("r")} AS seq, r.instance_id AS instance, r.state, r.reason FROM runs r ` +
+  `SELECT ${runAsked("r")} AS seq, r.instance_id AS instance, r.state, r.reason, ` +
+  "json_extract(r.result, '$.text_final') AS answered FROM runs r " +
   "WHERE r.state IN ('succeeded', 'failed', 'timed_out')";
 /** A task's fields of free text: a line says that they changed, not what they say. */
 const TASK_TEXT = "('title', 'summary', 'context', 'wrap', 'owner', 'waiting_on')";
@@ -35,8 +37,14 @@ const page = (order: "before" | "after", runs: boolean) =>
 const RUN_ENDS_IN = `SELECT * FROM (${RUN_ENDS}) WHERE seq IN (SELECT value FROM json_each($seqs))`;
 
 /** How a run ended, as its line's act says it. */
-const runEnd = (state: unknown, reason: unknown): "answered" | "asked" | "failed" =>
-  state === "succeeded" ? "answered" : reason === "needs_input" ? "asked" : "failed";
+const runEnd = (end: Row): "answered" | "finished" | "asked" | "failed" =>
+  end["state"] === "succeeded"
+    ? end["answered"] === 1
+      ? "answered"
+      : "finished"
+    : end["reason"] === "needs_input"
+      ? "asked"
+      : "failed";
 
 const SEQS = "SELECT value FROM json_each($seqs)";
 const OPS =
@@ -113,6 +121,12 @@ const PAGE_NAMES =
   " UNION ALL SELECT 'page', id, title, ref, deleted_at FROM pages WHERE id IN " +
   "(SELECT value FROM json_each($pages))";
 
+/** On a tree, the routines a page of lines touched: a routine's run names it. */
+const ROUTINE_NAMES =
+  " UNION ALL SELECT 'routine', n.id, n.title, t.ref, n.deleted_at FROM main.nodes n JOIN " +
+  "main.tasks t ON t.id = n.id WHERE n.kind = 'routine' AND n.id IN " +
+  "(SELECT value FROM json_each($tasks))";
+
 /** A value a line shows. */
 export type ActivityValue = string | number | boolean | null;
 
@@ -124,7 +138,7 @@ export interface ActivityAct {
 }
 
 export interface ActivityTarget {
-  readonly kind: "task" | "project" | "area" | "page";
+  readonly kind: "task" | "project" | "area" | "page" | "routine";
   readonly id: string;
   readonly name: string;
   readonly ref?: string;
@@ -164,7 +178,8 @@ const parse = (text: unknown): unknown => {
 const record = (value: unknown): Record<string, unknown> =>
   typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
 
-type Kind = ActivityTarget["kind"];
+/** What a change belongs to; a routine's run is found to be the routine's by its name. */
+type Kind = Exclude<ActivityTarget["kind"], "routine">;
 const isKind = (value: unknown): value is Kind =>
   value === "task" || value === "project" || value === "area" || value === "page";
 
@@ -291,7 +306,7 @@ export async function readActivity(
       target.seen.add(seen);
       target.acts.push(
         end !== undefined && change["entity"] === "runs"
-          ? { op, to: runEnd(end["state"], end["reason"]) }
+          ? { op, to: runEnd(end) }
           : ownField === undefined
             ? { op, ...placeOf(act) }
             : act,
@@ -303,7 +318,7 @@ export async function readActivity(
   const pages = pageIds.size > 0 && (await hasPageTable(reader));
   const [nameRows] = await reader.transaction("deferred", [
     {
-      sql: pages ? NAMES + PAGE_NAMES : NAMES,
+      sql: NAMES + (pages ? PAGE_NAMES : "") + (tree ? ROUTINE_NAMES : ""),
       mode: "all",
       params: {
         tasks: JSON.stringify([...taskIds]),
@@ -368,13 +383,17 @@ export async function readActivity(
       by: end === undefined ? String(commit["label"]) : `agent:${String(end["instance"])}`,
       ...(kind === "ops" ? {} : { kind }),
       targets: targets.slice(0, TARGETS).map((target): ActivityTarget => {
-        const row = named.get(`${target.kind}:${target.id}`);
+        // A routine's run belongs to the routine, which the tree keeps beside its tasks.
+        const row =
+          named.get(`${target.kind}:${target.id}`) ??
+          (target.kind === "task" ? named.get(`routine:${target.id}`) : undefined);
+        const kind = row?.["kind"] === "routine" ? "routine" : target.kind;
         const deleted = row?.["deleted_at"];
         return {
-          kind: target.kind,
+          kind,
           id: target.id,
           name: row === undefined ? "" : String(row["name"]),
-          ...((target.kind === "task" || target.kind === "page") && row !== undefined
+          ...(kind !== "project" && kind !== "area" && row !== undefined
             ? { ref: `${prefix}-${String(row["ref"])}` }
             : {}),
           ...(deleted === null || deleted === undefined ? {} : { trash: true as const }),

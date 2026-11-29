@@ -192,14 +192,15 @@ describe("[M6.page.run-words] a run's entry says what is the case and what the p
 });
 
 describe("[M6.page.run-words] how a task's newest run ended, beneath it in Agents", () => {
-  test("who ran and how: an answer, a question, a stop, a time limit, a restart, and a failure in the thread's words with its agent's error", () => {
-    const ended = (state: string, reason?: string, error?: string) => {
+  test("who ran, first, and how: an answer, a finish without one, a question, a stop, a time limit, a restart, a start that failed, and a failure in the thread's words with its agent's error", () => {
+    const ended = (state: string, reason?: string, error?: string, answered = false) => {
       const view = ranView(
         {
           id: "ru_1",
           state,
           instance: "codex-work",
           at: 1,
+          ...(answered ? { answered: true as const } : {}),
           ...(reason === undefined ? {} : { reason }),
           ...(error === undefined ? {} : { error }),
         },
@@ -207,7 +208,12 @@ describe("[M6.page.run-words] how a task's newest run ended, beneath it in Agent
       );
       return [view.tone, words({ status: [view.status] })[0], view.error];
     };
-    expect(ended("succeeded")).toEqual(["done", "Codex answered.", undefined]);
+    expect(ended("succeeded", undefined, undefined, true)).toEqual([
+      "done",
+      "Codex answered.",
+      undefined,
+    ]);
+    expect(ended("succeeded")).toEqual(["done", "Codex finished.", undefined]);
     expect(ended("failed", "needs_input")).toEqual([
       "done",
       "Codex stopped to ask you something.",
@@ -223,7 +229,7 @@ describe("[M6.page.run-words] how a task's newest run ended, beneath it in Agent
       "Codex was interrupted. Run it again to go on.",
     );
     expect(ended("failed", "folder_gone")[1]).toBe(
-      "Did not start: the task's folder was not found, or its marker changed.",
+      "Codex did not start: the task's folder was not found, or its marker changed.",
     );
     expect(ended("failed", "agent_error", "401 Unauthorized. Sign in with: codex login")).toEqual([
       "failed",

@@ -233,7 +233,8 @@
                           "task",
                           "project",
                           "area",
-                          "page"
+                          "page",
+                          "routine"
                         ],
                         "type": "string"
                       },
@@ -243,7 +244,7 @@
                         "type": "string"
                       },
                       "ref": {
-                        "description": "A task's or a page's reference, such as M-14",
+                        "description": "A task's, a routine's or a page's reference, such as M-14",
                         "maxLength": 20,
                         "type": "string"
                       },
@@ -7981,6 +7982,11 @@
                   "additionalProperties": false,
                   "description": "Its newest background run, once that ended",
                   "properties": {
+                    "answered": {
+                      "const": true,
+                      "description": "It ended with its agent's final answer",
+                      "type": "boolean"
+                    },
                     "at": {
                       "description": "When it ended",
                       "maximum": 8640000000000000,
@@ -13159,6 +13165,11 @@
                   "additionalProperties": false,
                   "description": "Its newest background run, once that ended",
                   "properties": {
+                    "answered": {
+                      "const": true,
+                      "description": "It ended with its agent's final answer",
+                      "type": "boolean"
+                    },
                     "at": {
                       "description": "When it ended",
                       "maximum": 8640000000000000,

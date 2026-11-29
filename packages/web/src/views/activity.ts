@@ -251,13 +251,16 @@ export interface Feed {
 
 /**
  * Reads newer lines when the feed brings an agent's change or a run's (a run ends in a commit of
- * the service's, which may be a line of its agent's), and once when the feed is live again
+ * the service's, which may be a line of its agent's; a routine's run comes as the routine's row),
+ * and once when the feed is live again
  * after it was not: a read that failed while the connection was down is not lost in a quiet space.
  * Returns the way to stop.
  */
 export function follow(log: ActivityLog, feed: Feed): () => void {
   const stopChanges = feed.onChanges(({ changes, reset }) => {
-    const read = changes.some((c) => AGENT_KINDS.has(c.actor.kind) || c.type === "run");
+    const read = changes.some(
+      (c) => AGENT_KINDS.has(c.actor.kind) || c.type === "run" || c.type === "routine",
+    );
     if (reset || read) void log.newer();
   });
   let live = feed.getState().phase === "live";

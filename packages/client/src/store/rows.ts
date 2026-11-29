@@ -123,6 +123,8 @@ export interface RowRan {
   readonly reason?: string;
   readonly instance: string;
   readonly at: number;
+  /** It ended with its agent's final answer; a success without one finished. */
+  readonly answered?: true;
   /** The start of its agent's error, on one line. Untrusted text. */
   readonly error?: string;
 }
@@ -509,6 +511,7 @@ const isRan = (v: unknown): boolean =>
   optional(v["reason"], isString) &&
   isString(v["instance"]) &&
   isNumber(v["at"]) &&
+  optional(v["answered"], (x) => x === true) &&
   optional(v["error"], isString);
 
 const isLast = (v: unknown): boolean =>

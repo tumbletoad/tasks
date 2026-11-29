@@ -1,7 +1,7 @@
 // What came of a background run on a space on the new storage, which the run's own records say and
 // no change of an agent does: the task's row tells how its newest run ended, also live, and
-// Activity has a line for a run that answered, asked or failed, its agent's, but none for one the
-// person stopped. Fixture text only.
+// Activity has a line for a run that answered, finished, asked or failed, its agent's, but none for
+// one the person stopped. A run answered only when its agent gave a final answer. Fixture text only.
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { ActivityListResult } from "@ttasks/contracts";
 import { treeWorld, type Json, type Space, type TreeWorld } from "./tree-world.ts";
@@ -14,7 +14,7 @@ const refs: Record<string, string> = {};
 beforeAll(async () => {
   world = await treeWorld("tree-run-ends");
   w = await world.space("tree", false, (send) => {
-    for (const name of ["answered", "asked", "failed", "stopped"]) {
+    for (const name of ["answered", "finished", "asked", "failed", "stopped"]) {
       const made = send("tasks.add", { tasks: [{ title: `Fixture ${name} task` }] });
       const one = (made["tasks"] as Json[])[0] ?? {};
       ids[name] = String(one["id"]);
@@ -50,13 +50,14 @@ async function send(command: string, input: Json): Promise<void> {
   expect(said.error).toBeUndefined();
 }
 
-const result = (outcome: string, text: string | null, error: string | null) => ({
+const result = (outcome: string, text: string | null, error: string | null, final = false) => ({
   ok: outcome === "success",
   outcome,
   exit_code: 0,
   signal: null,
   native_id: null,
   text,
+  ...(final ? { text_final: true } : {}),
   error,
   usage: null,
   app_tools: null,
@@ -97,10 +98,15 @@ const STARTED: [string, Json?][] = [["starting"], ["running"]];
 const SIGNED_OUT = "401 Unauthorized:\n  fixture not signed in.\n\nSign in with: codex login";
 
 describe("[S2.tree.run-ends] what came of a background run, on its task's row and in Activity", () => {
-  test("a run that answered, asked, failed or was stopped: the row says how and when; Activity has its agent's line for all but the stop", async () => {
+  test("a run that answered, finished, asked, failed or was stopped: the row says how and when; Activity has its agent's line for all but the stop", async () => {
     await run(ids["answered"] ?? "", [
       ...STARTED,
-      ["succeeded", { result: result("success", "Fixture the dates match.", null) }],
+      ["succeeded", { result: result("success", "Fixture the dates match.", null, true) }],
+    ]);
+    // A turn that ended after the agent's commentary alone: it finished, with no final answer.
+    await run(ids["finished"] ?? "", [
+      ...STARTED,
+      ["succeeded", { result: result("success", "Fixture looking at the dates.", null) }],
     ]);
     await run(ids["asked"] ?? "", [
       ...STARTED,
@@ -118,8 +124,16 @@ describe("[S2.tree.run-ends] what came of a background run, on its task's row an
     expect(await w.problems()).toEqual([]);
 
     const ran = (name: string) => w.row(refs[name] ?? "")?.["ran"] as Json | undefined;
-    expect(ran("answered")).toMatchObject({ state: "succeeded", instance: "codex-work" });
+    expect(ran("answered")).toMatchObject({
+      state: "succeeded",
+      instance: "codex-work",
+      answered: true,
+    });
     expect(ran("answered")).not.toHaveProperty("error");
+    expect(ran("finished")).toMatchObject({ state: "succeeded" });
+    expect(ran("finished")).not.toHaveProperty("answered");
+    // The newest run also names the agent the task last ran with, which Run offers again.
+    expect(w.row(refs["finished"] ?? "")?.["last"]).toEqual({ run: "codex-work" });
     expect(ran("asked")).toMatchObject({ state: "failed", reason: "needs_input" });
     // The agent's error on one line, its end too: a driver says there what to do.
     expect(ran("failed")).toMatchObject({
@@ -139,10 +153,11 @@ describe("[S2.tree.run-ends] what came of a background run, on its task's row an
     expect(ends).toEqual([
       [refs["failed"], "failed", "agent:codex-work"],
       [refs["asked"], "asked", "agent:codex-work"],
+      [refs["finished"], "finished", "agent:codex-work"],
       [refs["answered"], "answered", "agent:codex-work"],
     ]);
     // Only the end is a line: the run's start and its other steps are not.
-    expect(lines).toHaveLength(3);
+    expect(lines).toHaveLength(4);
     expect(lines.every((line) => line.actor === "agent")).toBe(true);
   });
 });

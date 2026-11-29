@@ -91,6 +91,8 @@ export interface CompactRan {
   readonly instance: string;
   /** When it ended. */
   readonly at: number;
+  /** It ended with its agent's final answer; a success without one finished. */
+  readonly answered?: true;
   /** Its agent's error on one line, at most `QUESTION_CHARS` characters. Untrusted text. */
   readonly error?: string;
 }
@@ -189,23 +191,25 @@ const newestRun = (where: string, order = "r.queued_at DESC, r.id DESC") =>
   "'reason', r.reason, 'instance', r.instance_id) " +
   `FROM runs r WHERE r.task_id = t.id${where} ORDER BY ${order} LIMIT 1)`;
 
-/** The task's newest run as JSON, whatever its state, with the start of its agent's error. */
+/**
+ * The task's newest run as JSON, whatever its state: its instance is the one the task last ran
+ * with, and once it ended it says how, whether with its agent's final answer, and the start of its
+ * agent's error.
+ */
 const NEWEST_RUN =
   "(SELECT json_object('id', r.id, 'state', r.state, 'reason', r.reason, 'instance', " +
-  `r.instance_id, 'at', r.ended_at, 'error', substr(json_extract(r.result, '$.error'), 1, ${CUT})) ` +
+  "r.instance_id, 'at', r.ended_at, 'answered', json_extract(r.result, '$.text_final'), " +
+  `'error', substr(json_extract(r.result, '$.error'), 1, ${CUT})) ` +
   "FROM runs r WHERE r.task_id = t.id ORDER BY r.queued_at DESC, r.id DESC LIMIT 1)";
 
 /**
- * The instances the task was last opened in and last ran with: what its Open and Run use. A copy of
- * the brief opens no agent, and a refused Open is not the person's choice of agent.
+ * The instance the task was last opened in: with the newest run's, what its Open and Run use. A
+ * copy of the brief opens no agent, and a refused Open is not the person's choice of agent.
  */
 const LAST_OPEN =
   "FROM launches l WHERE l.task_id = t.id AND l.route <> 'clipboard' AND l.state <> 'failed' " +
   "ORDER BY l.created_at DESC, l.id DESC LIMIT 1";
-const LAST_USED =
-  `json_object('open', (SELECT l.instance_id ${LAST_OPEN}), ` +
-  "'run', (SELECT r.instance_id FROM runs r WHERE r.task_id = t.id " +
-  "ORDER BY r.queued_at DESC, r.id DESC LIMIT 1)) AS x_last";
+const LAST_USED = `(SELECT l.instance_id ${LAST_OPEN}) AS x_last_open`;
 
 /**
  * The node a task `t` sits under in the tree, from today's columns: its project, else its area,
@@ -376,7 +380,7 @@ export function runOf(open: unknown, asks?: unknown): CompactRun | undefined {
 export function ranOf(value: unknown): CompactRan | undefined {
   const run = parsed(value);
   if (!isPlain(run)) return undefined;
-  const { id, state, reason, instance, at, error } = run;
+  const { id, state, reason, instance, at, answered, error } = run;
   if (
     typeof id !== "string" ||
     typeof instance !== "string" ||
@@ -393,15 +397,18 @@ export function ranOf(value: unknown): CompactRan | undefined {
     ...(typeof reason === "string" ? { reason } : {}),
     instance,
     at,
+    ...(answered === 1 || answered === true ? { answered: true as const } : {}),
     ...(line === "" ? {} : { error: cutQuestion(line) }),
   };
 }
 
-/** `x_last` as the row's `last`, or nothing when the task was never opened in an agent or run. */
-function lastOf(value: unknown): LastUsed | undefined {
-  const used = parsed(value);
-  if (!isPlain(used)) return undefined;
-  const { open, run } = used;
+/**
+ * The row's `last`, from the instance of its newest Open and of its newest run (`x_run_last`), or
+ * nothing when the task was never opened in an agent or run.
+ */
+function lastOf(open: unknown, newest: unknown): LastUsed | undefined {
+  const runRow = parsed(newest);
+  const run = isPlain(runRow) ? runRow["instance"] : undefined;
   if (typeof open !== "string" && typeof run !== "string") return undefined;
   return {
     ...(typeof open === "string" ? { open } : {}),
@@ -496,7 +503,7 @@ export async function taskRows(
         x_run_open: open,
         x_run_asks: asks,
         x_run_last: newest,
-        x_last: used,
+        x_last_open: opened,
         x_questions: asked,
         x_question_count: askedCount,
         x_reason: reason,
@@ -525,7 +532,7 @@ export async function taskRows(
       if (run !== undefined) out["run"] = run;
       const ran = ranOf(newest);
       if (ran !== undefined) out["ran"] = ran;
-      const last = lastOf(used);
+      const last = lastOf(opened, newest);
       if (last !== undefined) out["last"] = last;
       const questions = questionsOf(asked);
       if (questions.length > 0) out["questions"] = questions;

@@ -92,10 +92,10 @@ What agents and routines did in the space, one line per change, newest first.
 | `lines[].by` | string, max 200 | yes | The actor's label, such as agent:codex |
 | `lines[].kind` | string, max 40 | no | The change's kind when it is no plain change: undo, redo |
 | `lines[].targets` | object[], max 50 items | yes | What it touched, in order |
-| `lines[].targets[].kind` | "task" \| "project" \| "area" \| "page" | yes | What it is |
+| `lines[].targets[].kind` | "task" \| "project" \| "area" \| "page" \| "routine" | yes | What it is |
 | `lines[].targets[].id` | string, max 40 | yes | Its ID |
 | `lines[].targets[].name` | string, max 1000 | yes | Its title or name now |
-| `lines[].targets[].ref` | string, max 20 | no | A task's or a page's reference, such as M-14 |
+| `lines[].targets[].ref` | string, max 20 | no | A task's, a routine's or a page's reference, such as M-14 |
 | `lines[].targets[].trash` | true | no | It is in the Trash now |
 | `lines[].targets[].created` | true | no | The change made it |
 | `lines[].targets[].acts` | object[], max 40 items | yes | What the change did to it, in order |
@@ -3379,6 +3379,7 @@ Finished tasks, newest first, a page at a time: the page's Completed view.
 | `rows[].ran.reason` | string | no | Why it failed or timed out: the run's code |
 | `rows[].ran.instance` | string | yes | The run's agent instance |
 | `rows[].ran.at` | integer, -8640000000000000 to 8640000000000000 | yes | When it ended |
+| `rows[].ran.answered` | true | no | It ended with its agent's final answer |
 | `rows[].ran.error` | string, max 300 | no | Its agent's error, its first 300 characters |
 | `rows[].last` | object | no | The agent instances it was last opened in and last ran with |
 | `rows[].last.open` | string | no | The instance of its newest Open that was not refused |
@@ -4643,6 +4644,7 @@ What is in the Trash, newest change first, a page at a time.
 | `rows[].ran.reason` | string | no | Why it failed or timed out: the run's code |
 | `rows[].ran.instance` | string | yes | The run's agent instance |
 | `rows[].ran.at` | integer, -8640000000000000 to 8640000000000000 | yes | When it ended |
+| `rows[].ran.answered` | true | no | It ended with its agent's final answer |
 | `rows[].ran.error` | string, max 300 | no | Its agent's error, its first 300 characters |
 | `rows[].last` | object | no | The agent instances it was last opened in and last ran with |
 | `rows[].last.open` | string | no | The instance of its newest Open that was not refused |

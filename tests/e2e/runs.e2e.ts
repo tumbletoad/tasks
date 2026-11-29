@@ -455,9 +455,9 @@ test.describe("[M6.page.e2e.run-ends] What came of a background run, in Agents a
         .filter({ has: page.locator(`a[href$="/task/${ref}"]`) })
         .filter({ hasText: words });
     for (const [ref, words] of [
-      [answered, "ran in the background and answered"],
-      [failed, "ran in the background and asked you something"],
-      [failed, "ran in the background and failed"],
+      [answered, "run answered"],
+      [failed, "run asked a question"],
+      [failed, "run failed"],
     ] as const) {
       await expect(line(ref, words)).toHaveCount(1, { timeout: SLOW_MS });
       await expect(line(ref, words)).toContainText(label);

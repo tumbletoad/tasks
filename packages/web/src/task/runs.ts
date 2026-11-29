@@ -207,9 +207,9 @@ function stateView(run: Run, label: string, now: number): RunView {
 }
 
 /**
- * How a task's newest run ended, as Agents' Recent says it beneath the task: who ran and how, a
- * failure in the thread's own words, with the start of its agent's error, which often says what to
- * do (sign in).
+ * How a task's newest run ended, as Agents' Recent says it beneath the task: who ran, first, and
+ * how. It answered only with its agent's final answer, as the thread says; a failure is in the
+ * thread's own words, with the start of its agent's error, which often says what to do (sign in).
  */
 export function ranView(
   ran: RowRan,
@@ -220,7 +220,7 @@ export function ranView(
   const error = ran.error === undefined ? {} : { error: ran.error };
   switch (ran.state) {
     case "succeeded":
-      return { tone: "done", status: how("answered") };
+      return { tone: "done", status: how(ran.answered === true ? "answered" : "finished") };
     case "cancelled":
       return { tone: "stopped", status: how("stopped") };
     case "timed_out":
@@ -228,7 +228,7 @@ export function ranView(
     default:
       if (reason === "needs_input") return { tone: "done", status: how("asked") };
       if (NOT_STARTED.has(reason)) {
-        return { tone: "failed", status: msg("run.notStarted", { reason, label }) };
+        return { tone: "failed", status: msg("agents.ranNotStarted", { reason, label }) };
       }
       if (reason === "restored" || reason === "service_ended") {
         return { tone: "failed", status: how("interrupted") };

@@ -80,6 +80,16 @@ function TargetLink({ target, space }: { readonly target: Target; readonly space
       >
         {target.name}
       </Link>
+    ) : target.kind === "routine" && target.ref !== undefined && target.trash !== true ? (
+      <Link
+        to="/s/$space/$view"
+        params={{ space, view: "routines" }}
+        search={{ task: target.ref }}
+        className={styles.task}
+        dir="auto"
+      >
+        {target.name}
+      </Link>
     ) : target.kind === "project" && target.trash !== true ? (
       <Link
         to="/s/$space/project/$project"
