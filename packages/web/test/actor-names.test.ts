@@ -3,7 +3,8 @@
 import { describe, expect, test } from "vitest";
 import { bridgePrincipal } from "../../service/src/mcp/principal.ts";
 import { principalOf, sessionPrincipal } from "../../service/src/ops/caller.ts";
-import { actorName, actorShown, IN_TEXT } from "../src/actor.ts";
+import { createIntl } from "react-intl";
+import { actorName, actorShown, IN_TEXT, whoWords } from "../src/actor.ts";
 import en from "../src/i18n/en.json" with { type: "json" };
 
 const CATALOGUE: Readonly<Record<string, string>> = en;
@@ -51,5 +52,14 @@ describe("[A5.web.actor-names] the page names an agent by its instance's label, 
       mark: "CH",
     });
     expect(actorShown(shell, instances, t)).toEqual({ who: "Agent", mark: "A" });
+  });
+
+  test("a change whose author the page does not know names no one, and never an agent", () => {
+    const intl = createIntl({ locale: "en", messages: CATALOGUE });
+    const changed = (by: string | undefined) =>
+      intl.formatMessage({ id: "edit.changedBy" }, whoWords(by, instances, t));
+    expect(changed(undefined)).toBe("Changed elsewhere just now");
+    expect(changed("agent:unknown")).toBe("Changed by Agent just now");
+    expect(changed("agent:codex-work:se_fixture")).toBe("Changed by Codex · work just now");
   });
 });

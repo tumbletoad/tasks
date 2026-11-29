@@ -82,12 +82,16 @@ export function whoValues(
   return { who, by: name };
 }
 
-/** `whoValues` in words, for `t`. */
+/**
+ * `whoValues` in words, for `t`. A change whose author the page does not know (it came before a
+ * reload) names no one: the person's words for it ("Changed elsewhere") say only where.
+ */
 export function whoWords(
-  by: string,
+  by: string | undefined,
   instances: readonly Instance[],
   t: Translate,
 ): { readonly who: Actor["who"]; readonly by: string } {
+  if (by === undefined) return { who: "user", by: "" };
   return { who: actorOf(by, instances).who, by: actorName(by, instances, t) };
 }
 

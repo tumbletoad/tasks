@@ -142,7 +142,7 @@ function UnsavedLine({
           ? conflict
             ? t(
                 recent(unsaved.at) ? "edit.changedBy" : "edit.changedByEarlier",
-                whoWords(unsaved.by ?? "", state.instances, t),
+                whoWords(unsaved.by, state.instances, t),
               )
             : t("edit.notSaved")
           : why === "read_only"

@@ -128,7 +128,7 @@ export function DuePicker({
             clock={clock}
             changed={
               opened.current !== undefined && dueKey(task) !== opened.current.due
-                ? (edits.changedSince(task.id, "due", opened.current.mark)?.by ?? "")
+                ? { by: edits.changedSince(task.id, "due", opened.current.mark)?.by }
                 : undefined
             }
             onPick={apply}
@@ -158,8 +158,8 @@ function DueBody({
 }: {
   readonly task: TaskRow;
   readonly clock: Clock;
-  /** Who changed the due date since the popover opened, if anyone did. */
-  readonly changed: string | undefined;
+  /** The due date changed since the popover opened: by whom, when the page knows. */
+  readonly changed: { readonly by: string | undefined } | undefined;
   readonly onPick: (date: string | undefined) => void;
   readonly onRepeat?: (rule: string) => Promise<boolean>;
 }) {
@@ -244,7 +244,7 @@ function DueBody({
       </p>
       {changed === undefined ? null : (
         <p className={styles.remote} role="status" data-part="remote">
-          {t("edit.changedBy", whoWords(changed, instances, t))}
+          {t("edit.changedBy", whoWords(changed.by, instances, t))}
         </p>
       )}
       <div className={styles.picks} role="group" aria-label={t("due.picks")}>

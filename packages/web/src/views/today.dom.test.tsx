@@ -648,6 +648,36 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
     ).toBe(`Completed by Codex · work · ${time}`);
   });
 
+  test("a screen reader hears who updated tasks as the page names the agent", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"], now: NOW });
+    await mount(<TodayPage onExpand={() => undefined} />);
+    apply({
+      ...snapshot(TASKS),
+      instances: [{ key: "codex-work", app: "Codex", label: "Codex · work", glyph: "Cx", ring: 2 }],
+    });
+    // Two sessions of one instance, each changing a task: one name.
+    apply(
+      agentUpdate(
+        [{ ...(TASKS[0] as TaskRow), priority: 2, version: 2 }],
+        ["priority"],
+        "agent:codex-work:se_0123456789abcdefghjkmnpq",
+      ),
+    );
+    apply(
+      agentUpdate(
+        [{ ...(TASKS[1] as TaskRow), priority: 1, version: 2 }],
+        ["priority"],
+        "agent:codex-work:se_1123456789abcdefghjkmnpq",
+      ),
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2_000);
+    });
+    expect(container.querySelector('[role="status"][aria-live="polite"]')?.textContent).toBe(
+      "2 tasks updated by Codex · work",
+    );
+  });
+
   test("a tab that wakes on a later day and was never hidden moves on to it at the next minute", async () => {
     vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"], now: NOW });
     await mount(<TodayPage onExpand={() => undefined} />);

@@ -517,7 +517,7 @@ function TitleEditor({
       />
       {task.title === before ? null : (
         <span className={styles.remote} data-part="remote" role="status">
-          {t("edit.changedBy", whoWords(remote?.by ?? "", instances, t))}
+          {t("edit.changedBy", whoWords(remote?.by, instances, t))}
         </span>
       )}
     </span>
