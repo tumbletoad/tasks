@@ -12,7 +12,7 @@ import { hostname } from "node:os";
 import { join } from "node:path";
 import { openRpc } from "@ttasks/bridge/protocol";
 import { openSpace } from "@ttasks/storage";
-import { checkedDriver, seedMira } from "@ttasks/testkit";
+import { checkedDriver, seedTreeMira } from "@ttasks/testkit";
 import { afterEach, describe, expect, test } from "vitest";
 import { EXIT } from "../src/hub/exit.ts";
 import {
@@ -47,11 +47,10 @@ async function spaceText(folder: string): Promise<{ texts: string[]; machine: st
   try {
     const texts: string[] = [opened.space.name];
     const queries = [
-      "SELECT title AS t FROM tasks UNION ALL SELECT summary FROM tasks UNION ALL SELECT context FROM tasks",
-      "SELECT body AS t FROM notes UNION ALL SELECT body FROM log_entries",
+      // A tree's nodes are its projects and its tasks; its notes are notes and log entries.
+      "SELECT title AS t FROM nodes UNION ALL SELECT brief FROM nodes UNION ALL SELECT description FROM nodes",
+      "SELECT body AS t FROM notes UNION ALL SELECT outcome FROM tasks",
       "SELECT title AS t FROM sources UNION ALL SELECT label FROM actors",
-      "SELECT title AS t FROM areas UNION ALL SELECT title FROM projects",
-      "SELECT brief AS t FROM areas UNION ALL SELECT brief FROM projects",
       "SELECT name AS t FROM machines",
     ];
     for (const sql of queries) {
@@ -78,7 +77,7 @@ describe("[A2.3.13.hub.logs-content-free] logs and crash files of a running serv
     cleanups.push(cleanup);
     const spacesRoot = join(root, "Tasks-Mira-Okafor-fixture");
     mkdirSync(spacesRoot);
-    const seeded = await seedMira(spacesRoot, { tasks: 40 });
+    const seeded = await seedTreeMira(spacesRoot, { tasks: 40 });
     const { texts, machine } = await spaceText(seeded.folder);
     expect(texts.length).toBeGreaterThan(40);
 

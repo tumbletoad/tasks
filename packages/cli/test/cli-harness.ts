@@ -9,7 +9,7 @@
 // that need a test hook (a lost reply, a newer protocol) still run the CLI from source, against the
 // built service; `runMain` runs the CLI in this process, as a person at a terminal, also against it.
 import { spawn } from "node:child_process";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -32,7 +32,8 @@ import {
   type ServiceJson,
 } from "@ttasks/service/test/harness";
 import { classSession } from "@ttasks/service/test/ops-helpers";
-import { layoutTestInstall, type TestInstall } from "@ttasks/testkit";
+import { createSpace } from "@ttasks/storage";
+import { checkedDriver, layoutTestInstall, type TestInstall } from "@ttasks/testkit";
 import { main, type Io, type MainOptions } from "../src/main.ts";
 
 /** The built version folder the acceptance runs against, from `pnpm accept --installed`. */
@@ -113,11 +114,20 @@ export async function startWorld(
     const spaceFolder = join(temp.root, "s", "mira");
     const user = await classSession(home, path, "cli-interactive");
     try {
-      await user.call(
-        "space/create",
-        { name: "Mira", path: spaceFolder, ref_prefix: "M" },
-        { timeoutMs: 120_000 },
-      );
+      // Mira is a tree space of this machine's, opened: the product's own create makes today's
+      // storage until every space is a tree.
+      const { machine_id: machineId } = JSON.parse(
+        readFileSync(join(home, "state", "machine.json"), "utf8"),
+      ) as { machine_id: `m_${string}` };
+      mkdirSync(join(temp.root, "s"), { recursive: true });
+      createSpace(await checkedDriver(), spaceFolder, {
+        name: "Mira",
+        refPrefix: "M",
+        ownerLabel: "user",
+        machineId,
+        tree: true,
+      });
+      await user.call("space/open", { path: spaceFolder }, { timeoutMs: 120_000 });
     } finally {
       user.close();
     }

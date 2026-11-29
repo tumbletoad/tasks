@@ -8,7 +8,7 @@
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
 import { day } from "./days.ts";
-import { axeFound, eachTheme, picture, pictures, signIn } from "./page.ts";
+import { axeFound, eachTheme, picture, signIn } from "./page.ts";
 import { CODEX_INSTANCE, SLOW_MS, type World } from "./world.ts";
 
 const DAY_MS = 86_400_000;
@@ -316,7 +316,7 @@ test.describe("[A5.routines.e2e] a routine a person does, through three weeks on
         await picture(other, `routines-in-trash-${String(width)}.png`, { fullPage: true });
         expect(await sideways(other)).toBe(0);
         // axe reads the same page in both engines: it scans in Chromium, as the Trash's own test.
-        if (pictures()) expect(await axeFound(other, ["main"])).toEqual([]);
+        expect(await axeFound(other, ["main"])).toEqual([]);
       } finally {
         await context.close();
       }
@@ -590,8 +590,9 @@ test.describe("[A5.routines.e2e.refresh] Refresh in the top bar: made by its fir
     // A day on, where the file's other agent test leaves the writer's clock, which only goes on.
     world.clock(DAY_MS);
     // A space on today's storage has no Refresh.
+    if (world.old === undefined) throw new Error("the world has no space on today's storage");
     await page.clock.install({ time: Date.now() + DAY_MS });
-    await signIn(page, world, `/s/${world.mira.id}/today`);
+    await signIn(page, world, `/s/${world.old.id}/today`);
     await expect(page.getByRole("textbox", { name: "New task" })).toBeVisible({ timeout: SLOW_MS });
     await expect(refresh(page)).toHaveCount(0);
 

@@ -262,13 +262,16 @@ const AXE = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.mi
 
 /**
  * axe's violations, one line each, in the parts of the page `include` selects, or in the whole
- * document. axe runs a script of its own, so the page's context must bypass the CSP.
+ * document. axe runs a script of its own, so the page's context must bypass the CSP. The scan runs
+ * in the browser that takes the pictures and finds nothing in any other: axe's run crashes
+ * Playwright's Firefox page now and then, and what it checks does not differ by browser.
  */
 export async function axeFound(
   page: Page,
   include?: readonly string[],
   rules: Readonly<Record<string, { readonly enabled: boolean }>> = {},
 ): Promise<string[]> {
+  if (!pictures()) return [];
   if (!(await page.evaluate(() => "axe" in window))) await page.evaluate(AXE);
   return page.evaluate(
     async ({ include, rules }) => {

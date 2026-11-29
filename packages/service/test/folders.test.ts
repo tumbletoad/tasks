@@ -12,7 +12,7 @@ import { FolderManageResult, TaskAddResult, TaskUpdateResult } from "@ttasks/con
 import type { RpcSession } from "@ttasks/bridge/protocol";
 import { startService, type RunningService } from "../src/hub/service.ts";
 import { readFolders, readLaunchTask } from "../src/ops/read.ts";
-import { classSession, errorOf, type CliClass } from "./ops-helpers.ts";
+import { classSession, errorOf, ownSpace, type CliClass } from "./ops-helpers.ts";
 import { removeRuntimeDir, serviceEnv, tempRoot } from "./harness.ts";
 
 let service: RunningService;
@@ -99,11 +99,11 @@ beforeAll(async () => {
     say: () => undefined,
   });
   const user = await session("cli-interactive");
-  const created = (await user.call(
-    "space/create",
-    { name: "Mira", path: join(temp.root, "spaces", "mira"), ref_prefix: "M" },
-    { timeoutMs: 60_000 },
-  )) as { space: { state: string; id: string } };
+  const created = await ownSpace(user, home, {
+    name: "Mira",
+    path: join(temp.root, "spaces", "mira"),
+    ref_prefix: "M",
+  });
   expect(created.space.state).toBe("open");
   space = created.space.id;
 }, 120_000);
@@ -603,9 +603,9 @@ describe("[A1.3.15.folders.request-path] folders through the request path of a r
     expect(added.tasks[0]?.result).toBe("created");
     const user = await session("cli-interactive");
     const listed = (await call(user, "group.manage", { action: "list" })) as {
-      areas: { name: string; projects: { name: string; active: number }[] }[];
+      projects: { name: string; path: string; active: number }[];
     };
-    expect(listed.areas.find((a) => a.name === "Releases")?.projects).toEqual([
+    expect(listed.projects.filter((p) => p.path.startsWith("Releases/"))).toEqual([
       expect.objectContaining({ name: "Spring release", active: 1 }),
     ]);
   });
@@ -630,10 +630,10 @@ describe("[A1.3.15.folders.request-path] folders through the request path of a r
     );
     const user = await session("cli-interactive");
     const listed = (await call(user, "group.manage", { action: "list" })) as {
-      areas: { name: string; projects: { name: string; active: number }[] }[];
+      projects: { name: string; path: string; active: number }[];
     };
-    expect(listed.areas.filter((a) => a.name === "Launches")).toHaveLength(1);
-    expect(listed.areas.find((a) => a.name === "Launches")?.projects).toEqual([
+    expect(listed.projects.filter((p) => p.path === "Launches")).toHaveLength(1);
+    expect(listed.projects.filter((p) => p.path.startsWith("Launches/"))).toEqual([
       expect.objectContaining({ name: "Autumn launch", active: 2 }),
       expect.objectContaining({ name: "Winter launch", active: 2 }),
     ]);

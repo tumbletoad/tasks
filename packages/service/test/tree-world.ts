@@ -170,7 +170,7 @@ export async function treeWorld(name: string): Promise<TreeWorld> {
       refPrefix: "M",
       machineId: machine as `m_${string}`,
       ownerLabel: "user",
-      ...(today ? {} : { tree: true }),
+      tree: !today,
     });
     if (before !== undefined) fill(checked, folder, machine, before);
     const person = await classSession(home, service.endpoint.path, "cli-interactive");

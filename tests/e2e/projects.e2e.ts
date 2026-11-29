@@ -57,7 +57,7 @@ async function signedIn(page: Page, world: World, to: string): Promise<void> {
 test.describe("[A7.3.12.m5-14.e2e.add-project] New project from a folder, and its undo", () => {
   test("the folder's name and repository are shown, the project opens with its folder, and Undo and Redo take it out and back @one-browser", async ({
     page,
-    world,
+    today: world,
   }) => {
     const temp = scratch();
     try {
@@ -102,7 +102,7 @@ test.describe("[A7.3.12.m5-14.e2e.add-project] New project from a folder, and it
 
   test("by keyboard alone: a folder found by its parent, opened with the arrow keys, and added with Enter", async ({
     page,
-    world,
+    today: world,
   }) => {
     const temp = scratch();
     try {
@@ -141,7 +141,7 @@ test.describe("[A7.3.12.m5-14.e2e.add-project] New project from a folder, and it
 
   test("a folder that is a project's already: the same name opens that project, and a project can have no folder @one-browser", async ({
     page,
-    world,
+    today: world,
   }) => {
     const browser = test.info().project.name;
     await signedIn(page, world, `/s/${world.mira.id}/today`);
@@ -178,7 +178,7 @@ test.describe("[A7.3.12.m5-14.e2e.add-project] New project from a folder, and it
 test.describe("[A7.3.12.e2e.add-project-slow] New project on a slow connection", () => {
   test("held past the page's own wait, the dialog says nothing failed, keeps what was typed, and the project is added once when the answer comes", async ({
     page,
-    world,
+    today: world,
   }) => {
     const name = `Rain barrel ${test.info().project.name}`;
     await page.clock.install();
@@ -210,7 +210,7 @@ test.describe("[A7.3.12.e2e.add-project-slow] New project on a slow connection",
 
   test("when the receipt answers before the reply, the dialog opens the project the create made", async ({
     page,
-    world,
+    today: world,
   }) => {
     const name = `Water butt ${test.info().project.name}`;
     await page.clock.install();
@@ -439,14 +439,14 @@ test.describe("[A7.3.12.m5-14.e2e.open-refused] Open refused on its folder offer
 test.describe("[A7.3.12.m5-14.e2e.screens] New project, the chooser and the folder lines in both themes, wide and narrow", () => {
   test("in Sumi and Washi at 1,440 and 390 px: axe clean, no sideways scroll, saved for review", async ({
     browser: chrome,
-    world,
+    today: world,
   }) => {
     const temp = scratch();
     const shoot = async (page: Page, name: string, where: string): Promise<void> => {
       for (const width of [1440, 390]) {
         await page.setViewportSize({ width, height: 900 });
         expect(await sideScroll(page), `sideways scroll at ${String(width)} px`).toBe(0);
-        if (pictures()) expect(await axeFound(page, [where]), `axe on ${name}`).toEqual([]);
+        expect(await axeFound(page, [where]), `axe on ${name}`).toEqual([]);
         await picture(page, `${name}-${String(width)}.png`, { fullPage: true });
       }
       await page.setViewportSize({ width: 1440, height: 900 });
@@ -520,7 +520,7 @@ test.describe("[A7.3.12.m5-14.e2e.screens] New project, the chooser and the fold
 test.describe("[A7.3.12.e2e.pictures-hide-machine] Pictures for review hide this machine's folders and drives", () => {
   test("a picture of the open New project dialog has its folder field and list masked, and the rest shown", async ({
     page,
-    world,
+    today: world,
   }) => {
     test.skip(!pictures(), "this browser takes no pictures");
     await signedIn(page, world, `/s/${world.mira.id}/today`);
@@ -579,7 +579,7 @@ async function sideScroll(page: Page): Promise<number> {
 test.describe("[A7.3.12.e2e.folder-shared] A folder that is another project's is shared, and the page says whose it also is", () => {
   test("New project on the portal's folder: the dialog says it is also Lumen portal's, the project is added on it, and its Change says so too; at 1,440 and 390 px @one-browser", async ({
     page,
-    world,
+    today: world,
   }) => {
     const browser = test.info().project.name;
     const project = `Portal bugs ${browser}`;
@@ -588,7 +588,7 @@ test.describe("[A7.3.12.e2e.folder-shared] A folder that is another project's is
       for (const width of [1440, 390]) {
         await page.setViewportSize({ width, height: 900 });
         expect(await sideScroll(page), `sideways scroll at ${String(width)} px`).toBe(0);
-        if (pictures()) expect(await axeFound(page, ['[role="dialog"]'])).toEqual([]);
+        expect(await axeFound(page, ['[role="dialog"]'])).toEqual([]);
         await picture(page, `${name}-${String(width)}.png`, { fullPage: true });
       }
       await page.setViewportSize({ width: 1440, height: 900 });

@@ -102,7 +102,7 @@ interface Rig {
 const copyOf = (r: Rig): string | undefined =>
   r.lab.running.ops.spaces().find((s) => s.id === r.lab.spaceId && s.reader !== undefined)?.copy;
 
-async function rig(label: string, tree = false): Promise<Rig> {
+async function rig(label: string, tree = true): Promise<Rig> {
   const bin = tempRoot(`${label}-bin`);
   cleanups.push(bin.cleanup);
   if (!WINDOWS) {
@@ -156,7 +156,7 @@ async function rig(label: string, tree = false): Promise<Rig> {
       ].join("");
     },
     launch: { terminals: { spawn: recordingSpawner } },
-    ...(tree ? { tree: true } : {}),
+    tree,
     ...(WINDOWS
       ? {}
       : { serviceEnv: { DISPLAY: ":0", PATH: `${bin.root}:${process.env["PATH"] ?? ""}` } }),
@@ -443,18 +443,18 @@ async function expectOnTask(
 }
 
 describe("[A4.5.routes.request] what a person types before Open is on the task at the click, reaches the agent through TTasks, and never a command line, a link, a log or a file outside the space", () => {
-  // Claude Code's route once more on a tree space: Open to its end through the tree's storage.
+  // Claude Code's route once more on today's storage, by name: it goes with it.
   for (const [instance, tree] of [
-    ["claude", false],
-    ["codex", false],
     ["claude", true],
+    ["codex", true],
+    ["claude", false],
   ] as const) {
     test(
-      `${instance}'s terminal route${tree ? " on a tree space" : ""}: the brief points at the request, the fake agent reads it with show --launch, the same each time, and the rest is in the note`,
+      `${instance}'s terminal route${tree ? "" : " on today's storage"}: the brief points at the request, the fake agent reads it with show --launch, the same each time, and the rest is in the note`,
       { timeout: 600_000 },
       async () => {
         opened.length = 0;
-        const r = await rig(`request-${instance}${tree ? "-tree" : ""}`, tree);
+        const r = await rig(`request-${instance}${tree ? "" : "-today"}`, tree);
         const task = await addTask(r, `folder-${instance}`);
         const marker = newMarker();
         const words = requestOf(marker);

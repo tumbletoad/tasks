@@ -1,10 +1,40 @@
 // Test helpers for the request path: an rpc session of a chosen CLI class with a running service,
-// the error body of a failed call, and agent homes registered and revoked as setup does. Tests
-// only.
-import { join } from "node:path";
+// a test's own space, the error body of a failed call, and agent homes registered and revoked as
+// setup does. Tests only.
+import { mkdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { openRpc, RpcError, type RpcSession } from "@ttasks/bridge/protocol";
 import type { ErrorBody } from "@ttasks/contracts";
-import { keyOf, within } from "./harness.ts";
+import { createSpace } from "@ttasks/storage";
+import { checkedDriver } from "@ttasks/testkit";
+import { keyOf, within, stateOf } from "./harness.ts";
+
+/**
+ * A test's own space: a tree space of this machine's at `made.path`, opened by `user`, which
+ * answers as space/open does. With `today` it is on today's storage, for a test of what only
+ * that has. The product's space/create is for tests of creating a space.
+ */
+export async function ownSpace(
+  user: RpcSession,
+  home: string,
+  made: { name: string; path: string; ref_prefix?: string },
+  storage: { today?: boolean } = {},
+): Promise<{ space: { id: string; state: string } }> {
+  const { machine_id: machineId } = JSON.parse(
+    readFileSync(join(stateOf(home), "machine.json"), "utf8"),
+  ) as { machine_id: `m_${string}` };
+  mkdirSync(dirname(made.path), { recursive: true, mode: 0o700 });
+  createSpace(await checkedDriver(), made.path, {
+    name: made.name,
+    ownerLabel: "user",
+    machineId,
+    tree: storage.today !== true,
+    ...(made.ref_prefix === undefined ? {} : { refPrefix: made.ref_prefix }),
+  });
+  return (await user.call("space/open", { path: made.path }, { timeoutMs: 120_000 })) as {
+    space: { id: string; state: string };
+  };
+}
 
 export type CliClass = "cli-interactive" | "cli-script" | "cli-agent";
 

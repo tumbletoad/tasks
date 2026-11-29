@@ -7,7 +7,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
 import { eachTheme, picture, showsSpace, signIn } from "./page.ts";
-import { SLOW_MS, startWorld, type World } from "./world.ts";
+import { SLOW_MS, startWorld, topProjects, type World } from "./world.ts";
 
 const WIDTHS = [1280, 1440, 1920, 390] as const;
 
@@ -64,10 +64,7 @@ test.describe("[A5.3.3.e2e.owner-screens] a space the size of one in use, at eve
     large,
   }) => {
     test.setTimeout(600_000);
-    const areas = (await large.op(large.mira.id, "group.manage", { action: "list" })) as {
-      areas: { id: string; name: string; projects: { id: string; name: string }[] }[];
-    };
-    const client = areas.areas.find((a) => a.name === "Client work");
+    const client = (await topProjects(large)).find((a) => a.name === "Client work");
     const project = client?.projects[0];
     if (client === undefined || project === undefined)
       throw new Error("the large space has no areas");

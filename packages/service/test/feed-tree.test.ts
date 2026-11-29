@@ -10,7 +10,7 @@ import type { WorkerConnection } from "@ttasks/storage";
 import { startService, type RunningService } from "../src/hub/service.ts";
 import { readBatch, readHead, readSnapshot } from "../src/http/feed.ts";
 import { phoneBatch, phoneSnapshot } from "../src/link/rows.ts";
-import { classSession } from "./ops-helpers.ts";
+import { classSession, ownSpace } from "./ops-helpers.ts";
 import { removeRuntimeDir, serviceEnv, tempRoot } from "./harness.ts";
 
 let service: RunningService;
@@ -38,10 +38,11 @@ beforeAll(async () => {
     say: () => undefined,
   });
   user = await classSession(home, service.endpoint.path, "cli-interactive");
-  await user.call(
-    "space/create",
+  await ownSpace(
+    user,
+    home,
     { name: "Mira", path: join(temp.root, "spaces", "mira"), ref_prefix: "M" },
-    { timeoutMs: 60_000 },
+    { today: true },
   );
   const served = service.ops.spaces().find((s) => s.reader !== undefined)?.reader;
   if (served === undefined) throw new Error("no space is served");

@@ -13,7 +13,6 @@ import {
   eachTheme,
   openTask,
   picture,
-  pictures,
   showsSpace,
   signIn,
   stopClock,
@@ -651,8 +650,7 @@ test.describe("[A7.3.12.request.e2e.screens] The thread's request line in both t
         await expect(entry.locator('[data-part="asked"]')).toBeVisible({ timeout: SLOW_MS });
         await entry.scrollIntoViewIfNeeded();
         await picture(entry, `request-${theme}-1440.png`);
-        if (pictures())
-          expect(await axeFound(page, [`li[data-task="${ref}"]`]), `axe in ${theme}`).toEqual([]);
+        expect(await axeFound(page, [`li[data-task="${ref}"]`]), `axe in ${theme}`).toEqual([]);
         await page.setViewportSize({ width: 390, height: 900 });
         await entry.scrollIntoViewIfNeeded();
         const scroll = await page.evaluate(
@@ -1161,8 +1159,7 @@ test.describe("[A7.3.12.m5-07.e2e.screens] The composer's strip in both themes: 
         await stripOf(page, ref).locator('[data-part="note"]').focus();
         await picture(row, `strip-${theme}-1440-text.png`);
 
-        if (pictures())
-          expect(await axeFound(page, [`li[data-task="${ref}"]`]), `axe in ${theme}`).toEqual([]);
+        expect(await axeFound(page, [`li[data-task="${ref}"]`]), `axe in ${theme}`).toEqual([]);
 
         await page.setViewportSize({ width: 390, height: 900 });
         await stripOf(page, ref).scrollIntoViewIfNeeded();

@@ -11,6 +11,7 @@ import {
   ContractError,
   contractSuite,
   contractWorld,
+  exampleWorld,
   grantSuite,
   revokedSession,
   type ContractTransport,
@@ -23,7 +24,7 @@ contractSuite("[A3.3.2.ops.contract] the contract suite, over HTTP as the UI", a
   // The UI is the user: every example runs as one browser session, the `ui` class with its
   // grant's writer scope (A3 3.7.9). Every entry with a UI face goes over HTTP as the page sends
   // it; `receipt.get`, which has none, reads the same scope through the request path.
-  const w = await contractWorld("ch", { http: {} });
+  const w = await exampleWorld("ch", { http: {} });
   const sessions: RpcSession[] = [];
   const { token, session } = await signIn({
     user: async () => {
@@ -91,7 +92,7 @@ grantSuite(
 );
 
 contractSuite("[A3.3.2.ops.contract] the contract suite, over ttasks-local/1", async () => {
-  const w = await contractWorld("cr");
+  const w = await exampleWorld("cr");
   const sessions = {
     agent: await classSession(w.home, w.path, "cli-script"),
     user: await classSession(w.home, w.path, "cli-interactive"),

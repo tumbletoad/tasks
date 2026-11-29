@@ -14,7 +14,6 @@ import {
   eachTheme,
   openTask,
   picture,
-  pictures,
   showsSpace,
   signIn,
   violations,
@@ -472,14 +471,14 @@ test.describe("[A5.trash.e2e.screens] The Trash in both themes", () => {
           shot.locator("main li[data-task]").filter({ hasText: "Screens: " }),
         ).toHaveCount(3, { timeout: SLOW_MS });
         await picture(shot, `trash-${theme}-1440.png`);
-        if (pictures()) expect(await axeFound(shot, ["main"]), `axe in ${theme}`).toEqual([]);
+        expect(await axeFound(shot, ["main"]), `axe in ${theme}`).toEqual([]);
         await shot.setViewportSize({ width: 390, height: 900 });
         const scroll = await shot.evaluate(
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
         );
         expect(scroll, "horizontal scroll at 390 px").toBeLessThanOrEqual(0);
         await picture(shot, `trash-${theme}-390.png`);
-        if (pictures()) expect(await axeFound(shot, ["main"]), `axe in ${theme}`).toEqual([]);
+        expect(await axeFound(shot, ["main"]), `axe in ${theme}`).toEqual([]);
       } finally {
         await context.close();
       }

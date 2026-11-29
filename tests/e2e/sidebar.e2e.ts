@@ -131,11 +131,13 @@ test.describe("[A5.3.3.e2e.sidebar-folds] an area folds in the side menu and cou
     expect(await places(page)).toEqual(before);
   });
 
+  // The side menu's New project button of an area is today's storage's: on a tree a project's
+  // own screen starts a project inside it. This goes with today's storage.
   test("an area's count is never under its New project button, with a mouse or on a touch screen", async ({
     browser,
     browserName,
     page,
-    world,
+    today: world,
   }) => {
     /** The area's count and its New project button, where they are and whether the count shows. */
     const line = async (menu: Locator) => {
