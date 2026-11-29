@@ -7389,6 +7389,14 @@
       "profiles": ["v1"]
     },
     {
+      "id": "A5.pages.web.add-known",
+      "title": "In a Library on a tree, Add source files a title, an address and a key through write_page, a refused one keeps what was typed, a key the space holds is linked instead; a source's bin removes it; each toast's Undo takes the write back; on today's storage neither action shows",
+      "source": "A person's week, finding 6",
+      "owner": "M5",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "A5.pages.web.card-known",
       "title": "A task's From above also holds what each level links to and its sources, from the card's read: a linked page names where it lives, a source opens its address, and a level with more says how many and opens its Library",
       "source": "A person's week, finding 5",
@@ -7431,6 +7439,13 @@
     {
       "id": "A5.notes.e2e.nodes",
       "title": "Against the real service in Chromium and Firefox, on a tree space: a project's Notes tab takes the person's note from its field and lists it, an agent's decision arrives newest first without a reload, the pen corrects a note and says it was edited by you, the bin takes one back and the toast's Undo puts it back; a draft as long as a note gets says so and keeps across leaving and a reload; a note sent as the person leaves is written once and the field is empty on return; a page takes a comment under its words and an agent's comes in, also on a page a task holds, where the bin's Undo puts one back; Older notes reads on past a long description, and a new note keeps the older ones shown; the space's Library holds the space's notes; the Notes tab with a long code line, a page's comments and the space's notes at 1,440 and 390 px in Sumi and Washi, axe finds nothing and nothing scrolls sideways",
+      "owner": "M5",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "A5.library.e2e.add-known",
+      "title": "Against the real service in Chromium and Firefox, on a tree space: from the keyboard, Add source files a title and an address typed without its scheme, which opens as a web address, and Link a page finds a page by its title and links it where it lives, each showing at once and each taken back by its toast's Undo; a task's From above holds what its project links to and the source filed there, the link naming where the page lives and opening it, the source opening its address in a new tab; the Library's adds and a task's From above at 1,440 and 390 px in Sumi and Washi, axe finds nothing and nothing scrolls sideways",
       "owner": "M5",
       "kind": "ci",
       "profiles": ["v1"]

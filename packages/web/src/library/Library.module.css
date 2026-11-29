@@ -363,6 +363,56 @@
   color: var(--k-muted);
 }
 
+/* Add source: its fields on a line of their own under the actions, one under another when narrow. */
+.sourceForm {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 720px;
+}
+
+.sourceField {
+  box-sizing: border-box;
+  flex: 1 1 160px;
+  min-width: 0;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px var(--k-control);
+  background: var(--k-sunken);
+  font: inherit;
+  font-size: 0.875rem;
+  color: var(--k-text);
+}
+
+.sourceField::placeholder {
+  color: var(--k-muted);
+}
+
+.sourceAdd {
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px var(--k-control);
+  background: none;
+  font: inherit;
+  font-size: 0.8125rem;
+  color: var(--k-text);
+  cursor: pointer;
+}
+
+.sourceAdd:hover {
+  background: var(--k-hover);
+}
+
+.pickRef {
+  flex: none;
+  font-family: var(--k-font-mono);
+  font-size: 0.75rem;
+  color: var(--k-muted);
+}
+
 .fold {
   display: inline-flex;
   align-items: baseline;
@@ -1139,6 +1189,16 @@
   font-size: 0.8125rem;
   color: var(--k-muted);
   cursor: pointer;
+}
+
+.knownActs {
+  display: inline-flex;
+  gap: 2px;
+  margin-inline-start: auto;
+}
+
+.knownActs > .knownAct {
+  margin-inline-start: 0;
 }
 
 .knownAct:hover {
