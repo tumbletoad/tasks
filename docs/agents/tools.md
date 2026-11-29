@@ -1588,14 +1588,14 @@ MCP tool `write_page`, "Write a page": Library: create a page (on empty: the tas
 | A1 operations | `page.create`, `page.edit`, `page.append`, `page.set`, `page.move`, `page.trash`, `page.restore`, `source.add`, `source.move`, `link.add`, `link.remove`, `node.set`, `area.patch`, `project.patch` |
 | Faces | MCP `write_page`, CLI `ttasks page`, UI |
 | Errors | `invalid_input`, `not_found`, `ambiguous`, `unbound`, `conflict`, `forbidden`, `too_large`, `request_id_conflict`, `applied_earlier` |
-| Definition, estimated tokens | 1496, reported |
+| Definition, estimated tokens | 1484, reported |
 | Result budget, estimated tokens | typical 150, max 1500 |
 
 ### Input
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `action` | "create" \| "edit" \| "append" \| "set" \| "move" \| "trash" \| "restore" \| "link" \| "unlink" | yes | restore: back from the Trash; set from_seq: a version |
+| `action` | "create" \| "edit" \| "append" \| "set" \| "move" \| "trash" \| "restore" \| "link" \| "unlink" | yes | restore: back from the Trash |
 | `target` | string, max 250 | no | The page (M-180) or a source; set: or a project, area or "space" |
 | `on` | string, max 250 | no | create: "task", a task, project, area or "space"; link: a project or "space" |
 | `to` | string, max 250 | no | move: a task, a project, an area or "space" |

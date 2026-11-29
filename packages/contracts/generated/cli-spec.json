@@ -878,7 +878,7 @@
       "positionals": [
         {
           "field": "action",
-          "help": "restore: back from the Trash; set from_seq: a version",
+          "help": "restore: back from the Trash",
           "name": "action",
           "required": true,
           "type": "string",

@@ -3753,7 +3753,7 @@
         "additionalProperties": false,
         "properties": {
           "action": {
-            "description": "restore: back from the Trash; set from_seq: a version",
+            "description": "restore: back from the Trash",
             "enum": [
               "create",
               "edit",
