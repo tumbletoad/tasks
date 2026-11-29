@@ -85,11 +85,12 @@ describe("[A3.3.4.tools.eleven] the texts of search, add_tasks, reopen_task, org
 
     const list = split(renderResult("group.manage", example("group.manage", 0)));
     expect(list.outside).toEqual([`2 areas · 2 projects · as_of ${AS_OF}`]);
+    // Each group with its ID, which still names it after a rename.
     expect(list.inside).toEqual([
-      "Client work (7)",
-      "  Lumen Health (4)",
-      "  Brightside Bikes (3)",
-      "Learning (1)",
+      "Client work (7, id a_8n2r6v0z4c8f2j6n0r4v8z2c6f)",
+      "  Lumen Health (4, id p_4g8k2m6q0s4w8y2b6d0f4h8k2m)",
+      "  Brightside Bikes (3, id p_6j0n4r8v2z6c0f4j8n2r6v0z4c)",
+      "Learning (1, id a_1b5f9k3p7t1x5b9f3k7p1t5x9b)",
     ]);
     // A tree space's list: each project by its path, which is what a call names it by.
     const row = (path: string, n: number) => ({
@@ -110,7 +111,11 @@ describe("[A3.3.4.tools.eleven] the texts of search, add_tasks, reopen_task, org
     expect(entry("group.manage").output.safeParse(tree).error).toBeUndefined();
     const paths = split(renderResult("group.manage", tree));
     expect(paths.outside).toEqual([`3 projects · as_of ${AS_OF}`]);
-    expect(paths.inside).toEqual(["Home (2)", "Home/Papers (1)", "Home/Papers/Tax (0)"]);
+    expect(paths.inside).toEqual([
+      "Home (2, id p_2m3q7w1y5c9g3k7p1t5x9b3f7k)",
+      "Home/Papers (1, id p_1m3q7w1y5c9g3k7p1t5x9b3f7k)",
+      "Home/Papers/Tax (0, id p_0m3q7w1y5c9g3k7p1t5x9b3f7k)",
+    ]);
     const created = split(renderResult("group.manage", example("group.manage", 1)));
     expect(created.outside).toEqual([
       "created · project p_9m3q7w1y5c9g3k7p1t5x9b3f7k",

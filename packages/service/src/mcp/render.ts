@@ -33,8 +33,11 @@ import {
   type Rendered,
 } from "./text.ts";
 
-/** A3 3.2.5: an error, with up to three candidate rows. */
-export const ERROR_TOKENS = 300;
+/**
+ * An error, with up to three candidate rows: room for a way on that names a command with its space
+ * and for the value a conflict found, which is how an agent decides whether its change still holds.
+ */
+export const ERROR_TOKENS = 400;
 /**
  * The first answer of `get_task` without sections: the task's digest and the trail above it
  * together. A target: the request and the user's texts for agents get room of their own above it.
@@ -1529,9 +1532,9 @@ function insideOf(result: Inside): { counts: (string | undefined)[]; lines: stri
 }
 
 function groupsRendered(result: Groups, organize: string, surface: Surface): Rendered {
-  // A group's facts after its count: archived, and the ID that names it where its name does not.
-  const facts = (g: { archived?: true | undefined; ref?: string | undefined }) =>
-    `${g.archived === true ? ", archived" : ""}${g.ref === undefined ? "" : `, id ${g.ref}`}`;
+  // A group's facts after its count: archived, and its ID, which names it still after a rename.
+  const facts = (g: { archived?: true | undefined; id: string }) =>
+    `${g.archived === true ? ", archived" : ""}, id ${g.id}`;
   // A folder is shortened, so the line of any group fits a page and no group is left out of the text.
   // A tree space's project by its path, which is what a call names it by.
   const project = (p: NonNullable<Groups["projects"]>[number]) =>
@@ -2249,10 +2252,18 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
     }
     const word = result.result === "no_change" ? "no change" : result.result;
     const over = result.over ?? [];
+    // Where the page lies, by kind and the name a read takes: a page filed in the wrong place shows.
+    // A tree's project at the top is an area in the data, as its level is; its ID says project.
+    const holder = result.holder;
+    const kind = holder?.ref.startsWith("p_") === true ? "project" : holder?.kind;
+    const where =
+      holder === undefined
+        ? ""
+        : ` ${result.result === "moved" ? "to" : "on"} ${kind === "space" ? "the space" : `${String(kind)} ${holder.ref}`}`;
     return {
       parts: [
         fixed(
-          `${word} ${result.target} · as_of ${result.as_of}${replayed(result)}`,
+          `${word} ${result.target}${where} · as_of ${result.as_of}${replayed(result)}`,
           over.includes("page")
             ? `${result.target} is over ${String(LIBRARY_BUDGET.pageBytes / 1024)} KB: split it by subject into pages a reader takes in at once.`
             : undefined,

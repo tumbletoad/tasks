@@ -1250,7 +1250,7 @@ When `view` is `"node"`:
 | `instructions[].cut` | integer, 0 to 1000000 | no | Characters left out: read it for them |
 | `instructions_more` | integer, 1 to 1000000 | no | The user's older notes to agents on it, not here |
 | `archived` | true | no | It is archived: tasks in it stay open, are found, and may be filed there |
-| `archived_in` | string, max 40 | no | The ID of the archived level above it: tasks in it stay open and found |
+| `archived_in` | string, 1 to 40 | no | The ID of the archived level above it: tasks in it stay open and found |
 | `open_tasks` | integer, 0 to 1000000 | no | Open tasks in it at any depth: search with in: and its ID lists them |
 | `description` | string | yes | Markdown, or its first part: cursor b and slice.to read on; none on later pages |
 | `slice` | object | no | Only this part of the text is on this page |
@@ -1689,6 +1689,9 @@ MCP tool `write_page`, "Write a page": Library: create a page (on empty: the tas
 | `result` | "created" \| "edited" \| "appended" \| "set" \| "moved" \| "trashed" \| "restored" \| "linked" \| "unlinked" \| "no_change" \| "stale" \| "ambiguous" | yes | stale, ambiguous: nothing written |
 | `target` | string, max 40 | yes | The page's or the source's reference, or the node's ID |
 | `on` | string | no | What holds the page or the source now, by name |
+| `holder` | object | no | What holds the page now, as a read names it |
+| `holder.kind` | "space" \| "area" \| "project" \| "task" | yes | What kind of level holds it |
+| `holder.ref` | string, max 40 | yes | A task's reference, a project's or an area's ID, or space |
 | `found` | integer, 0 to 1000000 | no | stale: 0, ambiguous: how often the old words stand |
 | `excerpt` | string, max 1240 | no | stale, ambiguous: the page's start as it is now |
 | `cursor` | string, max 80 | no | stale, ambiguous: pass it to read for the whole page |

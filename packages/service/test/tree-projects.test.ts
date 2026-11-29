@@ -152,7 +152,9 @@ describe("[S2.tree.projects.service] projects at any depth through organize on a
       base: read,
     });
     expect(stale.code).toBe("conflict");
-    expect(stale.hint).toMatch(/^List the projects again/u);
+    expect(stale.hint).toMatch(
+      /^List the projects again.*\. If the newer value contradicts your change, keep it; else send the change/u,
+    );
 
     const moved = await organize("move", { path: renovation, to: "Writing" });
     expect(moved["result"]).toBe("moved");

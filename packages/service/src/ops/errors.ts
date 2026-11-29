@@ -266,11 +266,17 @@ export const forFace = (
  */
 export const NO_LIBRARY = 'Next time give library: the pages you updated, or "nothing reusable".';
 
+/** After a conflict, what was written since wins where it contradicts the change: a retry never undoes the person's newer word. */
+const STILL_HOLDS = "If the newer value contradicts your change, keep it; else";
+
 /**
  * After a conflict, a command line's way on: the command fills a new request ID and, where none is
  * given, reads a fresh base; a base it is given is sent as it is.
  */
-export const AGAIN = "run the command again: a --base it gives must be the as_of of that read.";
+export const AGAIN = `${STILL_HOLDS} run the command again with that read's as_of as its base.`;
+
+/** After a conflict, the tools' way on. */
+export const SEND_AGAIN = `${STILL_HOLDS} send the change with a new request ID.`;
 
 /** A word no shell needs quoted: a printed command names a space or a project so where it can. */
 export const PLAIN_WORD = /^[A-Za-z0-9][A-Za-z0-9._-]*$/u;
@@ -345,13 +351,13 @@ export function readAgainHints(
   if (typeof face !== "object") {
     return {
       BASE_REQUIRED: `Read it with ${tool}, then send base: the as_of of that read.`,
-      conflict: `Read it again with ${tool}, then send the change with a new request ID.`,
+      conflict: `Read it again with ${tool}. ${SEND_AGAIN}`,
     };
   }
   const read = act(face, "", argv);
   return {
     BASE_REQUIRED: `Read it: ${read}. If your change still holds, run the command again with --base and the as_of that read prints.`,
-    conflict: `Read it again: ${read}. If your change still holds, ${AGAIN}`,
+    conflict: `Read it again: ${read}. ${AGAIN}`,
   };
 }
 
@@ -499,18 +505,14 @@ export function resultFailure(
     hint:
       hint ??
       hints["conflict"] ??
-      forFace(
-        face,
-        "Read the task again, then send the change with a new request ID.",
-        (surface) => {
-          const ref = result.conflicts.find((c) => c.ref !== undefined)?.ref;
-          const read =
-            ref === undefined
-              ? "Read the task again"
-              : `Read it again: ${act(surface, "", ["show", ref])}`;
-          return `${read}. If your change still holds, ${AGAIN}`;
-        },
-      ),
+      forFace(face, `Read the task again. ${SEND_AGAIN}`, (surface) => {
+        const ref = result.conflicts.find((c) => c.ref !== undefined)?.ref;
+        const read =
+          ref === undefined
+            ? "Read the task again"
+            : `Read it again: ${act(surface, "", ["show", ref])}`;
+        return `${read}. ${AGAIN}`;
+      }),
     data: {
       ...base.data,
       ...(wrapped ? { reason: ALREADY_WRAPPED } : {}),

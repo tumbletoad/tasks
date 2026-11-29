@@ -158,6 +158,7 @@ import {
   way,
   forFace,
   AGAIN,
+  SEND_AGAIN,
   NO_LIBRARY,
   LISTED_BASE,
   PLAIN_WORD,
@@ -256,7 +257,7 @@ import {
   type TreeProject,
 } from "./tree-groups.ts";
 import {
-  holderName,
+  holderNow,
   LIST,
   nodePartView,
   nodeView,
@@ -1513,7 +1514,7 @@ async function holderOf(call: Call): Promise<{ owner: string; on: string } | und
  * `cwd` as candidates, best first, when it gave one. The working folder never picks the task:
  * the model or the user chooses from the candidates.
  */
-async function taskOf(call: Call): Promise<string> {
+async function taskOf(call: Call, place = false): Promise<string> {
   const task = call.input["task"];
   if (typeof task === "string") return task;
   const bound = sessionIn(call)?.task;
@@ -1529,12 +1530,21 @@ async function taskOf(call: Call): Promise<string> {
         .map(({ row }) => taskRow(row, read.space.refPrefix));
     }
   }
+  const face = faceOf(call);
   throw new AppError({
     code: "unbound",
-    message: "Name the task: this call is not bound to one.",
-    hint:
-      typeof faceOf(call) === "object"
-        ? `Name the task, such as M-14. ${String(way(faceOf(call), "space.status", ""))} lists the tasks for your folder.`
+    message: place
+      ? "Name where it goes: this call is not bound to a task."
+      : "Name the task: this call is not bound to one.",
+    hint: place
+      ? forFace(
+          face,
+          "Pass on: a project's path or ID for what other tasks reuse, or a task's reference for that task's own page.",
+          () =>
+            "Run it again with --on <project> for what other tasks reuse, or --on <task> for that task's own page.",
+        )
+      : typeof face === "object"
+        ? `Name the task, such as M-14. ${String(way(face, "space.status", ""))} lists the tasks for your folder.`
         : "Pass task, such as M-14. status with your cwd lists the tasks for your folder.",
     ...(candidates.length === 0 ? {} : { data: { candidates } }),
   });
@@ -1553,7 +1563,7 @@ async function holderFor(
   field: string,
 ): Promise<PageOwner> {
   if (given === undefined || given === "task") {
-    const task = await taskOf(call);
+    const task = await taskOf(call, given === undefined);
     if (given === "task") return { kind: "task", task };
     const groups = await taskGroups(reader, task);
     if (groups?.project != null) return { kind: "project", project: groups.project };
@@ -3820,10 +3830,10 @@ const pageAnswer: Answer = async (view, stored) => {
     : done.status === "unchanged"
       ? "no_change"
       : (PAGE_DONE[action] ?? "set");
-  const on =
+  const holder =
     done.owner === undefined
       ? undefined
-      : await now(view, (reader) => holderName(reader, done.owner as { kind: string; id: string }));
+      : await now(view, (reader) => holderNow(reader, done.owner as { kind: string; id: string }));
   const excerpt = done.excerpt ?? "";
   const over =
     unapplied || view.principal.audience !== "agent"
@@ -3832,7 +3842,12 @@ const pageAnswer: Answer = async (view, stored) => {
   return {
     result,
     target: done.ref ?? done.id,
-    ...(on === undefined ? {} : { on }),
+    ...(holder === undefined
+      ? {}
+      : {
+          on: holder.title,
+          holder: { kind: holder.kind, ref: holder.read },
+        }),
     ...(unapplied ? { found: done.found, excerpt } : {}),
     ...(unapplied && excerpt.endsWith(" chars)") ? { cursor: "b0" } : {}),
     ...(over === undefined || over.length === 0 ? {} : { over }),
@@ -5762,11 +5777,7 @@ function groupConflict(face: Face): string {
       : face === "mcp"
         ? `List the projects again with ${tool} action list`
         : `List the projects again: ${tool}`;
-  return forFace(
-    face,
-    `${read}, then send the change with a new request ID.`,
-    () => `${read}. Then ${AGAIN}`,
-  );
+  return forFace(face, `${read}. ${SEND_AGAIN}`, () => `${read}. ${AGAIN}`);
 }
 
 /**

@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { normaliseText, resultTokens } from "@ttasks/contracts";
 import { bridgePrincipal, toolCaller } from "../src/mcp/index.ts";
 import { SKILL_LIST_BYTES } from "../src/skills/index.ts";
-import { DIGEST_TOKENS } from "../src/mcp/render.ts";
+import { DIGEST_TOKENS, ERROR_TOKENS } from "../src/mcp/render.ts";
 import { DATA_WORD, closeMarker, openMarker } from "../src/mcp/text.ts";
 import { opCall, type Caller } from "../src/ops/index.ts";
 import { join } from "node:path";
@@ -161,7 +161,7 @@ function checkWayOn(text: string, what: string): void {
 
 /** A3 3.2.5's budget of a tool's result. */
 function budgetOf(tool: string, args: Json, isError: boolean): number {
-  if (isError) return 300;
+  if (isError) return ERROR_TOKENS;
   switch (tool) {
     case "status":
       // A skill's text has room of its own (a shipped one is at most 1,500: skills.test.ts), and

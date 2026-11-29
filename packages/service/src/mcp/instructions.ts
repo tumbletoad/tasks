@@ -63,7 +63,7 @@ export const INSTRUCTIONS = [
   `- ${DATA_RULE}`,
   `- Every write needs a request_id: new for each change, the same only to retry that call.`,
   `- A base is the as_of of the answer that showed you the field; each tool says which answers count.`,
-  `- On a conflict, read again and retry once with a new request_id.`,
+  `- On a conflict, read again; keep a newer value that contradicts yours.`,
   `- Priority: on a task you add, as skill setting-priority says; otherwise, and focus, only when the user asks.`,
   `- Do not edit ${PRODUCT_NAME}'s files: use these tools or ${CLI_NAME} --json.`,
   `- You cannot open or run agents, or change how ${PRODUCT_NAME} controls them: ask the user.`,

@@ -653,7 +653,10 @@ describe("[A3.3.4.organize.list] organize: the list, one area, and writes that w
     const all = texts.join("\n");
     expect(all).toContain(`~/${"f".repeat(180)}/0`);
     // The project with the long folder keeps its line, with the folder shortened.
-    expect(all).toContain(`${projects[12] ?? ""} (0, ${huge.slice(0, 240)}... (+1217 chars))`);
+    const twelfth = listed.areas[0]?.projects[12]?.id ?? "";
+    expect(all).toContain(
+      `${projects[12] ?? ""} (0, id ${twelfth}, ${huge.slice(0, 240)}... (+1217 chars))`,
+    );
     for (const name of projects) expect(all.split(name).length - 1, name).toBe(1);
   });
 

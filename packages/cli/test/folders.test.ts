@@ -159,7 +159,7 @@ describe("[A3.3.4.folders.cli] folders at the command line", () => {
     expect(cleared.code, cleared.stdout + cleared.stderr).toBe(0);
     expect(json(cleared)).toMatchObject({ result: "folder_cleared" });
     const listed = await tasks(["area", "list"], w.root);
-    expect(listed.stdout).toMatch(/\nFixture area\/Fixture ledger \(0\)\n/u);
+    expect(listed.stdout).toMatch(/\nFixture area\/Fixture ledger \(0, id p_[0-9a-z]{26}\)\n/u);
   });
 
   test("a refused call removes the folder --create made for it", async () => {

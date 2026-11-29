@@ -2460,8 +2460,8 @@ describe("[A3.3.6.mcp.skills] what a tree space's skills tell an agent is so", (
           await write("group.manage", { action: "create", path: long });
 
           const listed = await agent.call("group.manage", { action: "list", path: "Home/Papers" });
-          expect(listed).toContain("Home/Papers (0)");
-          expect(listed).toContain("Home/Papers/Tax (0)");
+          expect(listed).toMatch(/^Home\/Papers \(0, id p_[0-9a-z]{26}\)$/mu);
+          expect(listed).toMatch(/^Home\/Papers\/Tax \(0, id p_[0-9a-z]{26}\)$/mu);
           expect(listed).not.toContain("No area");
           expect(listed).toContain("2 projects");
           expect(listed).not.toContain("0 areas");
