@@ -729,7 +729,8 @@ describe("[A3.3.7.binding.model] who a connection is, under random interleavings
             expect(await run(initial, events)).toEqual([]);
           },
         ),
-        { numRuns: deep ? 1_000 : 60, seed: 4_221_122, endOnFailure: true },
+        // Every check runs a seed that reaches each kind of trouble listed below in 60 runs.
+        { numRuns: deep ? 1_000 : 60, ...(deep ? {} : { seed: 4_221_122 }), endOnFailure: true },
       );
       for (const what of [
         "restart",

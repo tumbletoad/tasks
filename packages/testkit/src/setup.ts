@@ -11,23 +11,37 @@
 //
 // Every generated test draws from one seed: a fixed one, so a pull request never meets a sequence
 // that is not its own by chance; FC_SEED to replay one; a new one in the nightly deep job
-// (TTASKS_DEEP=1). A failure inside a property prints it; `fc.readConfigureGlobal().seed` reads it.
+// (TTASKS_DEEP=1). A property that fails prints the one line that replays it whole: its seed, and
+// as many sequences as it took to fail (FC_RUNS, for a test that reads it; one that does not runs
+// at least that many).
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import fc from "fast-check";
+import { beforeEach } from "vitest";
 import { envVar } from "@ttasks/brand";
 import { NO_MONITOR } from "./no-monitor.ts";
 
 process.env[envVar("MONITOR")] = NO_MONITOR;
 
 const given = process.env["FC_SEED"];
+const deep = process.env["TTASKS_DEEP"] === "1";
 fc.configureGlobal({
   seed:
-    given !== undefined
-      ? Number(given)
-      : process.env["TTASKS_DEEP"] === "1"
-        ? Math.floor(Math.random() * 2 ** 31)
-        : 20_261_129,
+    given !== undefined ? Number(given) : deep ? Math.floor(Math.random() * 2 ** 31) : 20_261_129,
+});
+
+const FAILED = /Property failed after (\d+) tests?\s*\{ seed: (-?\d+)/;
+beforeEach(({ onTestFailed }) => {
+  onTestFailed(({ task }) => {
+    for (const error of task.result?.errors ?? []) {
+      const failed = FAILED.exec(error.message);
+      if (failed === null) continue;
+      const [, runs, seed] = failed;
+      console.error(
+        `Replay with ${deep ? "TTASKS_DEEP=1 " : ""}FC_SEED=${String(seed)} FC_RUNS=${String(runs)}`,
+      );
+    }
+  });
 });
 
 if (process.platform === "linux") {

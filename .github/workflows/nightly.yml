@@ -46,11 +46,11 @@ jobs:
       - run: pnpm crash --tree --minutes 10
 
   # The tests that run deeper with TTASKS_DEEP=1: the projection model's 2,000-run soak (its
-  # failure prints the seed and path that become a counterexample), the launch state machine at
-  # 50,000 runs in memory and 300 on the database, the bundle stress corpus at full size, the
-  # tree's generated replay with a new seed and 300 sequences, and the phone's outbox with a new
-  # seed and 100. The other generated tests run with a new seed at their usual size: every check
-  # runs them with the test kit's fixed one. Each failure prints its seed.
+  # failure prints the seed and path that become a counterexample), the bundle stress corpus at
+  # full size, and every test file that uses fast-check (scripts/fast-check-tests.ts) with a new
+  # seed, some at a deeper size: the launch state machine at 50,000 runs in memory and 300 on the
+  # database, the tree's generated replay at 300 sequences, the phone's outbox at 100. Every check
+  # runs them with the test kit's fixed seed. A failure prints the line that replays it.
   deep:
     name: deep (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
@@ -65,19 +65,7 @@ jobs:
       TTASKS_DEEP: "1"
       DEEP_TESTS: >-
         packages/projection/test/model-replay.test.ts
-        packages/launch/test/machine.prop.test.ts
         packages/storage/test/bundle.test.ts
-        packages/service/test/replay.prop.test.ts
-        packages/service/test/client-outbox.prop.test.ts
-        packages/service/test/budgets.prop.test.ts
-        packages/service/test/effort-scales.prop.test.ts
-        packages/launch/test/places.prop.test.ts
-        packages/launch/test/shim.prop.test.ts
-        packages/runs/src/streams/parsers.prop.test.ts
-        packages/runs/test/host.prop.test.ts
-        packages/runs/test/supervisor.prop.test.ts
-        packages/storage/src/ids.prop.test.ts
-        packages/storage/test/refs-restore.prop.test.ts
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -90,14 +78,17 @@ jobs:
       # Without the phone app (apps/phone): this job never builds, checks or tests it.
       - run: pnpm install --frozen-lockfile --filter '!@ttasks/phone'
 
+      - shell: bash
+        run: echo "FAST_CHECK_TESTS=$(pnpm --silent exec node scripts/fast-check-tests.ts)" >> "$GITHUB_ENV"
+
       # Linux under umask 002, as check.yml runs verify and for its reason: the default of a
       # desktop with user private groups, where every file a person or a test makes is
       # group-writable.
       - if: runner.os == 'Linux'
-        run: umask 002 && pnpm exec vitest run --project product $DEEP_TESTS
+        run: umask 002 && pnpm exec vitest run --project product $DEEP_TESTS $FAST_CHECK_TESTS
       - if: runner.os != 'Linux'
         shell: bash
-        run: pnpm exec vitest run --project product $DEEP_TESTS
+        run: pnpm exec vitest run --project product $DEEP_TESTS $FAST_CHECK_TESTS
 
   # A failed night is told in one open issue, so it is seen before the next release: a new issue,
   # or a comment on the one still open.

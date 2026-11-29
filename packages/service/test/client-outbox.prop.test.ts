@@ -10,11 +10,11 @@
 // each capture is on both, once; and nothing waits.
 //
 // The seed is the test kit's (packages/testkit/src/setup.ts): fixed in CI, new in the nightly deep
-// job, which runs 100 sequences. A failure prints its seed; FC_SEED replays it, and FC_RUNS sets
-// how many sequences run. Fixture text only.
+// job, which runs 100 sequences. A failure prints the FC_SEED and FC_RUNS that replay it. Fixture
+// text only.
 import { randomUUID } from "node:crypto";
 import fc from "fast-check";
-import { afterAll, beforeAll, describe, expect, onTestFailed, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { spaceSession, type Keep, type Saved, type SpaceView } from "@ttasks/client/link";
 import type { TaskRow } from "@ttasks/client/store";
 import { todayOf, type Clock } from "@ttasks/client/today";
@@ -169,10 +169,6 @@ describe("[S5.phone.interleavings] the phone's outbox through generated sequence
   test(
     "when all is quiet the phone shows what the computer holds, each capture once, nothing waiting",
     async () => {
-      const { seed } = fc.readConfigureGlobal();
-      onTestFailed(() => {
-        console.error(`Replay with FC_SEED=${String(seed)}`);
-      });
       await fc.assert(
         fc.asyncProperty(fc.array(step, { minLength: 1, maxLength: 12 }), async (steps) => {
           run += 1;
