@@ -200,6 +200,7 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
       await page.keyboard.press("Enter");
       await page.keyboard.type("Seed trays");
       await expect(nameField(page)).toHaveValue("Seed trays");
+      await picture(page, `dialogs-typed-${String(width)}.png`);
       await page.keyboard.press("Escape");
       await expect(dialog(page)).toHaveCount(0);
     }
