@@ -265,11 +265,13 @@ export async function contractWorld(
     (otherSpace ??= (async () => {
       const operator = await classSession(home, path, "cli-interactive");
       try {
-        const made = (await operator.call(
-          "space/create",
+        // As the world's own space is: a tree, or on today's storage where the world asks for it.
+        const made = await ownSpace(
+          operator,
+          home,
           { name: "Life", path: join(temp.root, "s", "life"), ref_prefix: "L" },
-          { timeoutMs: 120_000 },
-        )) as { space: { id: string } };
+          { today: options.tree === false },
+        );
         return made.space.id;
       } finally {
         operator.close();

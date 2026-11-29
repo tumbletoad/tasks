@@ -8,7 +8,7 @@ import { openLines, type JsonObject, type LineSession } from "@ttasks/bridge/pro
 import type { JSONRPCMessage, Transport } from "@modelcontextprotocol/client";
 import { startService, type RunningService } from "../src/hub/service.ts";
 import { keyOf, removeRuntimeDir, serviceEnv, tempRoot, within } from "./harness.ts";
-import { classSession } from "./ops-helpers.ts";
+import { classSession, ownSpace } from "./ops-helpers.ts";
 
 export type Json = Record<string, unknown>;
 
@@ -44,12 +44,12 @@ export async function world(label: string): Promise<{
   const user = await classSession(home, service.endpoint.path, "cli-interactive");
   let space: string;
   try {
-    const created = (await user.call(
-      "space/create",
-      { name: "Mira", path: join(temp.root, "s", "mira"), ref_prefix: "M" },
-      { timeoutMs: 120_000 },
-    )) as { space?: { id?: string }; id?: string };
-    space = created.space?.id ?? created.id ?? "";
+    const created = await ownSpace(user, home, {
+      name: "Mira",
+      path: join(temp.root, "s", "mira"),
+      ref_prefix: "M",
+    });
+    space = created.space.id;
   } finally {
     user.close();
   }

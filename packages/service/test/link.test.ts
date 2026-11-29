@@ -48,22 +48,18 @@ interface Page {
   code(): Promise<{ pairing: Pairing; ticket: string }>;
 }
 
-async function page(label: string, tree = false): Promise<Page> {
+async function page(label: string): Promise<Page> {
   let offset = 0;
-  const world = await httpWorld(
-    label,
-    {
-      now: () => Date.now() + offset,
-      link: {
-        host: "127.0.0.1",
-        ports: [0],
-        addresses: () => ["127.0.0.1"],
-        peerAllowed: () => true,
-        refuseMs: 10,
-      },
+  const world = await httpWorld(label, {
+    now: () => Date.now() + offset,
+    link: {
+      host: "127.0.0.1",
+      ports: [0],
+      addresses: () => ["127.0.0.1"],
+      peerAllowed: () => true,
+      refuseMs: 10,
     },
-    { tree },
-  );
+  });
   worlds.push(world);
   const { token } = await signIn(world);
   const machine = async (action: string, body: unknown) => {
@@ -341,7 +337,7 @@ describe("[S5.link.routines] a phone does not run, check off or change a routine
     "Run, check off and reopen of a routine are refused by name, whatever the phone's rights",
     SLOW,
     async () => {
-      const p = await page("link-routines", true);
+      const p = await page("link-routines");
       const { link, hello, pairing } = await paired(p);
       const phone = (hello["link"] as { phone: string }).phone;
       expect((await p.machine("phone_rights", { phone, run: true })).result).toEqual({ run: true });

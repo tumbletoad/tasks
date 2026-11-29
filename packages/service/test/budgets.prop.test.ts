@@ -15,7 +15,7 @@ import { DATA_WORD, closeMarker, openMarker } from "../src/mcp/text.ts";
 import { opCall, type Caller } from "../src/ops/index.ts";
 import { join } from "node:path";
 import { contractWorld } from "./contract/suite.ts";
-import { classSession, grantHome } from "./ops-helpers.ts";
+import { classSession, grantHome, ownSpace } from "./ops-helpers.ts";
 
 type Json = Record<string, unknown>;
 const LONG = 1_200_000;
@@ -228,16 +228,12 @@ async function runCorpus(size: number, pool: readonly string[], heavyCount: numb
   const session = await classSession(w.home, w.path, "cli-interactive");
   let space: string;
   try {
-    const created = (await session.call(
-      "space/create",
-      {
-        name: `Budget ${String(counter)}`,
-        path: join(w.root, "spaces", `b${String(counter)}`),
-        ref_prefix: "B",
-      },
-      { timeoutMs: 120_000 },
-    )) as { space?: { id?: string } };
-    space = created.space?.id ?? "";
+    const created = await ownSpace(session, w.home, {
+      name: `Budget ${String(counter)}`,
+      path: join(w.root, "spaces", `b${String(counter)}`),
+      ref_prefix: "B",
+    });
+    space = created.space.id;
   } finally {
     session.close();
   }
