@@ -9,8 +9,9 @@
 // touch is as the person's last tap left it (checked off, or open again by Undo), with no refusal;
 // each capture is on both, once; and nothing waits.
 //
-// A failure prints its seed; FC_SEED replays it, and FC_RUNS sets how many sequences run. Fixture
-// text only.
+// The seed is the test kit's (packages/testkit/src/setup.ts): fixed in CI, new in the nightly deep
+// job, which runs 100 sequences. A failure prints its seed; FC_SEED replays it, and FC_RUNS sets
+// how many sequences run. Fixture text only.
 import { randomUUID } from "node:crypto";
 import fc from "fast-check";
 import { afterAll, beforeAll, describe, expect, onTestFailed, test } from "vitest";
@@ -21,7 +22,7 @@ import { localDate } from "@ttasks/contracts/day";
 import type { PhoneKey } from "./phone-client.ts";
 import { faulty, memory, pairedPhone, phone, phoneWorld, until } from "./phone-link.ts";
 
-const RUNS = Number(process.env["FC_RUNS"] ?? 4);
+const RUNS = Number(process.env["FC_RUNS"] ?? (process.env["TTASKS_DEEP"] === "1" ? 100 : 4));
 const LONG = Math.max(600_000, RUNS * 90_000);
 
 let w: Awaited<ReturnType<typeof phoneWorld>>;
@@ -168,7 +169,7 @@ describe("[S5.phone.interleavings] the phone's outbox through generated sequence
   test(
     "when all is quiet the phone shows what the computer holds, each capture once, nothing waiting",
     async () => {
-      const seed = Number(process.env["FC_SEED"] ?? Math.floor(Math.random() * 2 ** 31));
+      const { seed } = fc.readConfigureGlobal();
       onTestFailed(() => {
         console.error(`Replay with FC_SEED=${String(seed)}`);
       });
@@ -329,7 +330,7 @@ describe("[S5.phone.interleavings] the phone's outbox through generated sequence
           expect(s.seen.view?.refused.filter((r) => r.kind === "add")).toEqual([]);
           s.live.stop();
         }),
-        { seed, numRuns: RUNS, endOnFailure: true },
+        { numRuns: RUNS, endOnFailure: true },
       );
     },
     LONG,

@@ -8,12 +8,27 @@
 // It also names an Agent Monitor that does not exist, so no service a test starts in its own
 // process runs the `ttam` of the machine the tests run on (a child started with a clean
 // environment gets the same from testEnv). A test of the monitor starts the test kit's fake.
+//
+// Every generated test draws from one seed: a fixed one, so a pull request never meets a sequence
+// that is not its own by chance; FC_SEED to replay one; a new one in the nightly deep job
+// (TTASKS_DEEP=1). A failure inside a property prints it; `fc.readConfigureGlobal().seed` reads it.
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import fc from "fast-check";
 import { envVar } from "@ttasks/brand";
 import { NO_MONITOR } from "./no-monitor.ts";
 
 process.env[envVar("MONITOR")] = NO_MONITOR;
+
+const given = process.env["FC_SEED"];
+fc.configureGlobal({
+  seed:
+    given !== undefined
+      ? Number(given)
+      : process.env["TTASKS_DEEP"] === "1"
+        ? Math.floor(Math.random() * 2 ** 31)
+        : 20_261_129,
+});
 
 if (process.platform === "linux") {
   // From the string, never through the global URL: a DOM test's environment replaces that.
