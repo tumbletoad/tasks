@@ -168,7 +168,7 @@
     },
     {
       "id": "A3.pages.service",
-      "title": "write_page puts an agent's page on its task's project and asks for a brief; read gives a page by heading and a node with what is above it; the digest lists the pages above; search scope library finds pages, applies its filters before the limit and puts the bound task's trail first; complete_task keeps the pages it names with the outcome; a page in the Trash is not read as live; the feed carries the pages",
+      "title": "write_page puts an agent's page on its task's project and asks for a brief; read gives a page by heading and a node with what is above it; the digest lists the pages above; search scope library finds pages, lists only those that hold every word when any does, counts every match beyond its limit and says how to reach the rest, applies its filters before the limit and puts the bound task's trail first; complete_task keeps the pages it names with the outcome; a page in the Trash is not read as live; the feed carries the pages",
       "source": "Step 1 design, pull request 228",
       "owner": "M4",
       "kind": "ci",
@@ -2211,7 +2211,7 @@
     },
     {
       "id": "S2.tree.reads.service",
-      "title": "What an agent handed one reference reads on a tree space, as data and as text: get_task of a step, digest and sections, names the task it is a step of and the tasks above that, each with its pages and the call that reads it, and a task in a project names none; read of a source's reference gives its kind, title, key, address and what holds it; a Library search lists a source in a list of its own beside the pages, outside their rows and count, when its title holds every word or id: or source: (its key or kind) names it, and a word it lacks lists none; write_page trash and restore of a source's reference are refused with what takes it off; a source on a task that became a routine is read as the task's, pointing to get_task; today's storage still refuses source: in the Library",
+      "title": "What an agent handed one reference reads on a tree space, as data and as text: get_task of a step, digest and sections, names the task it is a step of and the tasks above that, each with its pages and the call that reads it, and a task in a project names none; read of a source's reference gives its kind, title, key, address and what holds it; a Library search lists a source in a list of its own beside the pages, outside their rows and count, when its title holds every word or id: or source: (its key or kind) names it, and a word it lacks lists none; it counts every source that matches, says how to reach those it does not list, and names its first count as pages and lessons; write_page trash and restore of a source's reference are refused with what takes it off; a source on a task that became a routine is read as the task's, pointing to get_task; today's storage still refuses source: in the Library",
       "owner": "M3",
       "kind": "ci",
       "profiles": ["v1"]
@@ -5691,6 +5691,13 @@
       "profiles": ["v1"]
     },
     {
+      "id": "A5.3.13.e2e.search-kinds",
+      "title": "In Chromium and Firefox against the real service on a tree space: a search lists a routine, a task, a page and two sources by their titles, each as what it is and counted on the status line; the routine has no check-off and opens its card on the Routines page; a source with an address opens it in a new tab, one without opens the Library that holds it; Back focuses the row followed; a page's exact title lists that page alone beside a page that shares only a word; the screen at 1,440 and 390 px in Sumi and Washi, axe finds nothing and nothing scrolls sideways",
+      "owner": "M5",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "A5.3.13.e2e.search-address",
       "title": "In Chromium and Firefox against the real service: a capture draft switched to search, the search typed on and its expanded result leave the address free of the words, typing adds no history entry per keystroke, and a reload, Back and Forward bring the search back",
       "source": "A5 3.3, A5 3.13",
@@ -6255,7 +6262,7 @@
     },
     {
       "id": "A5.3.13.web.search",
-      "title": "Search results: every open match read at once and finished ones a page at a time by the service's cursor, an expired cursor starting the search again with one page more, two groups that keep their rows (the live row when the store holds it), the expanded task kept at its place, the filters alone for a space without the word index, To do split into one group per effort for a search sorted by effort, and the fields that make a change offer a refresh, and a search of words alone looking for pages too, a failed request for pages saying the search could not be read with Try again asking again",
+      "title": "Search results: every open match read at once and finished ones a page at a time by the service's cursor, an expired cursor starting the search again with one page more, two groups that keep their rows (the live row when the store holds it), the expanded task kept at its place, the filters alone for a space without the word index, To do split into one group per effort for a search sorted by effort, and the fields that make a change offer a refresh, and a search of words alone looking for pages and sources too, a failed request for pages saying the search could not be read with Try again asking again, and the routines the open search names drawn from the live store without a check-off, each linking to its card, beside sources that open their address, the Library that holds them or a routine's card, all counted on the status line with the pages and sources beyond the limit",
       "source": "A5 3.13, A3 3.9.5, A7 3.12 M5.10",
       "owner": "M5",
       "kind": "ci",

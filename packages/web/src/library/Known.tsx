@@ -2,9 +2,10 @@
 // each opening where it is, and the pages and sources elsewhere that it links to, each opening the
 // thing itself. A source moves to where it belongs with the project picker. The bin removes a
 // link, and the toast's Undo links it again: a link has no step in the history. A list longer
-// than one read says how many more it holds, and reads on.
+// than one read says how many more it holds, and reads on. A search's sources are drawn as these.
 import { Link } from "@tanstack/react-router";
 import { useContext, useState } from "react";
+import type { OutputOf } from "@ttasks/contracts";
 import { ViewIcon } from "../app/Icons.tsx";
 import { classes } from "../app/css.ts";
 import { useToast } from "../app/frame.ts";
@@ -19,7 +20,7 @@ import { LINK_REL } from "../task/markdown.tsx";
 import { PlacePicker } from "../task/PlacePicker.tsx";
 import type { NodeView } from "./calls.ts";
 import css from "./Library.module.css";
-import { fromHere } from "./parts.tsx";
+import { fromHere, noteFollowed } from "./parts.tsx";
 import type { LibraryNode } from "./lists.ts";
 
 const styles = classes(css, [
@@ -265,5 +266,87 @@ export function Known({
         </button>
       )}
     </>
+  );
+}
+
+type FoundSource = NonNullable<OutputOf<"task.search">["sources"]>[number];
+
+/**
+ * Sources a search found, each with what holds it. Its title opens its address in a new tab, or,
+ * without one, the Library that holds it: a task's card for a task's, a routine's for a routine's.
+ */
+export function FoundSources({
+  sources,
+  label,
+}: {
+  readonly sources: readonly FoundSource[];
+  readonly label: string;
+}) {
+  const t = useT();
+  const { space, nodes, routines } = useLive();
+  const id = space?.id ?? "";
+  return (
+    <ul className={styles.known} aria-label={label}>
+      {sources.map((source) => {
+        const holder = nodes.get(source.owner_id);
+        const routine = routines.get(source.owner_id);
+        const opens = {
+          className: styles.knownTitle,
+          "data-part": "source-holder",
+          "data-ref": source.ref,
+          dir: "auto",
+          onClick: () => {
+            noteFollowed(source.ref);
+          },
+        } as const;
+        return (
+          <li key={source.ref} className={styles.knownRow}>
+            <span
+              className={styles.knownIcon}
+              role="img"
+              aria-label={t("source.kind", { kind: source.kind })}
+            >
+              <SourceIcon kind={source.kind} />
+            </span>
+            <span className={styles.ref}>{source.ref}</span>
+            {source.url !== undefined && safeHref(source.url) !== undefined ? (
+              <Opener title={source.title} url={source.url} />
+            ) : holder?.kind === "space" ? (
+              <Link to="/s/$space/$view" params={{ space: id, view: "library" }} {...opens}>
+                {source.title}
+              </Link>
+            ) : holder?.kind === "project" ? (
+              <Link
+                to="/s/$space/project/$project/library"
+                params={{ space: id, project: holder.id }}
+                {...opens}
+              >
+                {source.title}
+              </Link>
+            ) : routine !== undefined ? (
+              <Link
+                to="/s/$space/$view"
+                params={{ space: id, view: "routines" }}
+                search={{ task: routine.ref }}
+                {...opens}
+              >
+                {source.title}
+              </Link>
+            ) : (
+              <Link
+                to="/s/$space/task/$task"
+                params={{ space: id, task: source.owner_id }}
+                {...opens}
+              >
+                {source.title}
+              </Link>
+            )}
+            <span className={styles.meta} dir="auto">
+              {t("known.on", { where: source.on })}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
