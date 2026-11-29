@@ -2253,11 +2253,13 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
     const word = result.result === "no_change" ? "no change" : result.result;
     const over = result.over ?? [];
     // Where the page lies, by kind and the name a read takes: a page filed in the wrong place shows.
+    // A tree's project at the top is an area in the data, as its level is; its ID says project.
     const holder = result.holder;
+    const kind = holder?.ref.startsWith("p_") === true ? "project" : holder?.kind;
     const where =
       holder === undefined
         ? ""
-        : ` ${result.result === "moved" ? "to" : "on"} ${holder.kind === "space" ? "the space" : `${holder.kind} ${holder.ref}`}`;
+        : ` ${result.result === "moved" ? "to" : "on"} ${kind === "space" ? "the space" : `${String(kind)} ${holder.ref}`}`;
     return {
       parts: [
         fixed(

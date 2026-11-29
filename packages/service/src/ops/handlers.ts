@@ -3846,11 +3846,7 @@ const pageAnswer: Answer = async (view, stored) => {
       ? {}
       : {
           on: holder.title,
-          // A tree has projects alone: the one at the top is stored as an area.
-          holder: {
-            kind: holder.kind === "area" && isTree(view.space) ? "project" : holder.kind,
-            ref: holder.read,
-          },
+          holder: { kind: holder.kind, ref: holder.read },
         }),
     ...(unapplied ? { found: done.found, excerpt } : {}),
     ...(unapplied && excerpt.endsWith(" chars)") ? { cursor: "b0" } : {}),
