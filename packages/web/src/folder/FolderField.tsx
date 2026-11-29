@@ -8,6 +8,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Button } from "react-aria-components";
 import type { Api, ExactFolder, FolderListing } from "../api.ts";
 import { classes } from "../app/css.ts";
+import { useFocusOnOpen } from "../app/focus.ts";
 import { useT } from "../i18n/intl.tsx";
 import { FolderIcon } from "../row/icons.tsx";
 import { Latest } from "../latest.ts";
@@ -66,7 +67,7 @@ export function FolderField({
 }) {
   const t = useT();
   const id = useId();
-  const input = useRef<HTMLInputElement>(null);
+  const input = useFocusOnOpen<HTMLInputElement>(autoFocus);
   const [listing, setListing] = useState<FolderListing | undefined>();
   const [failed, setFailed] = useState(false);
   const [active, setActive] = useState<number | undefined>();
@@ -209,7 +210,6 @@ export function FolderField({
         spellCheck={false}
         autoCapitalize="off"
         autoComplete="off"
-        autoFocus={autoFocus}
         placeholder={placeholder ?? t("folder.placeholder")}
         dir="ltr"
         onChange={(event) => {

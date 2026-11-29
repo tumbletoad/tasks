@@ -423,6 +423,11 @@ const LATER: Readonly<Record<string, Later>> = {
     why: "every task of the world was made after the example's since, so all of them changed",
     now: { result: "schema" },
   },
+  "entry.add 2": {
+    owner: "the switch, after which the contract world is on the new storage",
+    why: "a note on a project is only on the new storage, and the contract world is on today's",
+    now: { error: "invalid_input" },
+  },
   "launch.open 0": {
     owner: "the step that makes Open use folders",
     why: "the brief's folder line names the task's place, and the world's tasks have folders",

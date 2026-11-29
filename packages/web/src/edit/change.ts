@@ -31,6 +31,8 @@ export interface Change {
   readonly fields: readonly Field[];
   readonly set?: UpdateSet;
   readonly clear?: readonly Clearable[];
+  /** A tree space's move to its top, out of every project: a call of its own. */
+  readonly under?: "space";
   /** What the row shows until the feed confirms it. */
   readonly overlay: {
     readonly set: Partial<Omit<TaskRow, "id">>;
@@ -70,7 +72,8 @@ export type Source =
       readonly project?: Named;
       /** Filed as a tree space takes it (filedAs). */
       readonly tree?: true;
-    };
+    }
+  | { readonly kind: "unfiled"; readonly space: string };
 
 /** Words for a value: a message, or the person's own text. */
 export type Words = Msg | string;
@@ -271,6 +274,18 @@ export function groupingChange(
   };
 }
 
+/** Out of every project, to the top of a tree space: `space` is its node, the task's parent there. */
+export function unfiledChange(space: string): Change {
+  return {
+    fields: ["grouping"],
+    under: "space",
+    overlay: { set: { parent: space } },
+    said: { id: "toast.moved", values: { value: { id: "place.none" } } },
+    shown: { id: "place.none" },
+    source: { kind: "unfiled", space },
+  };
+}
+
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
@@ -337,6 +352,7 @@ export function joinChanges(changes: readonly Change[]): Change | undefined {
   const clear: Clearable[] = [];
   const overlaySet: Record<string, unknown> = {};
   const overlayClear: TaskField[] = [];
+  const under = changes.find((c) => c.under !== undefined)?.under;
   for (const change of changes) {
     Object.assign(set, change.set ?? {});
     clear.push(...(change.clear ?? []));
@@ -347,6 +363,7 @@ export function joinChanges(changes: readonly Change[]): Change | undefined {
     fields: changes.flatMap((c) => c.fields),
     ...(Object.keys(set).length > 0 ? { set: set } : {}),
     ...(clear.length > 0 ? { clear } : {}),
+    ...(under === undefined ? {} : { under }),
     overlay: {
       set: overlaySet,
       ...(overlayClear.length > 0 ? { clear: overlayClear } : {}),
@@ -420,6 +437,10 @@ export function changeOf(source: unknown): Change | undefined {
       }
       return groupingChange(area, project, s["tree"] === true);
     }
+    case "unfiled":
+      return typeof s["space"] === "string" && ID.test(s["space"])
+        ? unfiledChange(s["space"])
+        : undefined;
     default:
       return undefined;
   }

@@ -3,9 +3,9 @@
   "estimator": "ceil(utf8 bytes of the compact JSON / bytes_per_token), per tool",
   "tools": [
     {
-      "bytes": 1416,
+      "bytes": 1636,
       "name": "add_entry",
-      "tokens": 708
+      "tokens": 818
     },
     {
       "bytes": 3558,
@@ -69,8 +69,8 @@
     }
   ],
   "total": {
-    "bytes": 25281,
-    "tokens": 12643,
+    "bytes": 25501,
+    "tokens": 12753,
     "tools": 13
   }
 }

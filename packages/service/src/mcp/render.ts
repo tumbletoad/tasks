@@ -500,14 +500,100 @@ const pageLine = (page: PageLine): string =>
  * the user's instruction.
  */
 function levelInstructions(trail: readonly Level[]): string[] {
-  return trail.flatMap((level) =>
-    level.for_agents === undefined
-      ? []
-      : [
-          `For agents, from the user, on ${level.kind === "space" ? "the space" : level.id} (${day(level.for_agents.at)}):`,
-          ...entryLines("- ", level.for_agents.text),
-        ],
+  return trail.flatMap((level) => {
+    const on = level.kind === "space" ? "the space" : level.id;
+    return [
+      ...(level.for_agents === undefined
+        ? []
+        : [
+            `For agents, from the user, on ${on} (${day(level.for_agents.at)}):`,
+            ...entryLines("- ", level.for_agents.text),
+          ]),
+      ...nodeInstructions(level.instructions ?? [], on),
+    ];
+  });
+}
+
+/** The user's own notes to agents on a node, outside the data block, as its text for agents is. */
+function nodeInstructions(notes: readonly NodeNote[], on: string): string[] {
+  return notes
+    .filter(isNodeInstruction)
+    .flatMap((note) => [
+      `Note to agents, from the user, on ${on} (${note.ref}, ${day(note.at)}):`,
+      ...entryLines("- ", note.text),
+    ]);
+}
+
+type NodeNote = NonNullable<Level["notes"]>[number];
+
+/** A note the user wrote to agents themselves: the only one that reads as an instruction. */
+const isNodeInstruction = (note: NodeNote): boolean =>
+  note.for_agents === true && note.by === "user";
+
+/** The characters of one note a read shows: a longer one is cut, and the read goes on to the next. */
+const NOTE_CHARS = 1_500;
+
+function nodeNoteLines(note: NodeNote): string[] {
+  const all = Array.from(note.text);
+  const cut = (note.cut ?? 0) + Math.max(0, all.length - NOTE_CHARS);
+  return entryLines(
+    `- ${note.ref} ${day(note.at)} [${note.by}]${note.kind === "note" ? "" : ` ${note.kind}`}: `,
+    withCut(all.slice(0, NOTE_CHARS).join(""), cut === 0 ? undefined : cut),
   );
+}
+
+/** The user's notes to agents among a node's notes, as fixed lines. */
+function instructionsOf(notes: readonly NodeNote[], on: string): Part[] {
+  const lines = nodeInstructions(notes, on);
+  return lines.length === 0 ? [] : [{ fixed: true, whole: true, units: [lines] }];
+}
+
+/** A node's notes, newest first, as data: every one but the user's to agents. */
+function notesPart(all: readonly NodeNote[], more: number): Part {
+  const notes = all.filter((note) => !isNodeInstruction(note));
+  return {
+    data: true,
+    total: notes.length + more,
+    title: (kept, total) =>
+      total === 0 ? undefined : `Notes, newest (${String(kept)} of ${String(total)})`,
+    units: notes.map(nodeNoteLines),
+  };
+}
+
+/**
+ * A page's comments, newest first: data, whoever wrote them and whatever their flag. Those cut, and
+ * the older ones, are read on by the comments' own cursor.
+ */
+function commentsPart(result: PageView): Part {
+  const comments = result.comments ?? [];
+  const from = result.comments_from ?? 0;
+  return {
+    data: true,
+    total: comments.length + (result.comments_more ?? 0),
+    title: (kept, total) =>
+      total === 0 ? undefined : `Comments, newest (${String(kept)} of ${String(total)})`,
+    units: comments.map(nodeNoteLines),
+    overflow: (kept, total) => [
+      `+${String(total - kept)} more: ${readTool} target "${result.ref}" cursor "c${String(from + kept)}"`,
+    ],
+  };
+}
+
+/** A level's newest notes, below its pages: data, whoever wrote them, and cut before the pages. */
+function levelNotes(level: Level): Part[] {
+  const notes = [...(level.instructions ?? []), ...(level.notes ?? [])].filter(
+    (note) => !isNodeInstruction(note),
+  );
+  if (notes.length === 0) return [];
+  return [
+    {
+      data: true,
+      total: notes.length + (level.notes_more ?? 0),
+      title: (kept, all) => `  Its notes (${String(kept)} of ${String(all)})`,
+      units: notes.map(nodeNoteLines),
+      overflow: (kept, all) => [`+${String(all - kept)} more: ${readTool} target "${level.read}"`],
+    },
+  ];
 }
 
 /**
@@ -548,7 +634,7 @@ function trailParts(pages: readonly PageLine[], more: number, trail: readonly Le
     ...(trail.length === 0
       ? []
       : [{ data: true, fixed: true, units: [["Known above this task, nearest first:"]] }]),
-    ...trail.map(levelPart),
+    ...trail.flatMap((level) => [levelPart(level), ...levelNotes(level)]),
   ];
 }
 
@@ -1172,6 +1258,7 @@ function pageRendered(result: PageView): Rendered {
               units: [textLines(result.body, "  ")],
             },
           ]),
+      commentsPart(result),
       ...readTail(result.cursor, result.ref, result.section !== undefined),
     ],
     more: `Read it in parts with ${readTool} section or cursor.`,
@@ -1198,14 +1285,23 @@ function firstChars<T extends { slice?: Slice | undefined; cursor?: string | und
 /** A page's answer within the tool's budget, its body cut where the answer ends. */
 function pageSized(result: PageView): Rendered {
   const max = budgetOf("page.read");
-  const whole = pageRendered(result);
-  if (result.body === undefined || fitsWhole(whole, max)) return whole;
-  const chars = Array.from(result.body);
-  const shown = (n: number) => pageRendered(firstChars(result, chars, n, "body"));
-  return shown(
-    Math.max(
-      1,
-      largest(0, chars.length - 1, (n) => fitsWhole(shown(n), max)),
+  // The body is sized without the comments: they come after it, and give way first.
+  const { comments, comments_more, ...bare } = result;
+  const withComments = (page: PageView): Rendered =>
+    pageRendered({
+      ...page,
+      ...(comments === undefined ? {} : { comments }),
+      ...(comments_more === undefined ? {} : { comments_more }),
+    });
+  if (bare.body === undefined || fitsWhole(pageRendered(bare), max)) return withComments(bare);
+  const chars = Array.from(bare.body);
+  const shown = (n: number) => firstChars(bare, chars, n, "body");
+  return withComments(
+    shown(
+      Math.max(
+        1,
+        largest(0, chars.length - 1, (n) => fitsWhole(pageRendered(shown(n)), max)),
+      ),
     ),
   );
 }
@@ -1235,6 +1331,7 @@ function nodeRendered(result: NodeView): Rendered {
               ],
             } satisfies Part,
           ]),
+      ...instructionsOf(result.notes ?? [], result.kind === "space" ? "the space" : result.id),
       {
         data: true,
         fixed: true,
@@ -1249,6 +1346,7 @@ function nodeRendered(result: NodeView): Rendered {
           total === 0 ? undefined : `Description ${rangeOf(result.slice)}`.trimEnd(),
         units: result.description === "" ? [] : [textLines(result.description, "  ")],
       },
+      notesPart(result.notes ?? [], result.more.notes ?? 0),
       {
         data: true,
         total: result.pages.length + result.more.pages,
@@ -1280,23 +1378,28 @@ function nodeRendered(result: NodeView): Rendered {
 }
 
 /**
- * A node's answer within the tool's budget: as many rows of both lists as fit, the same number of
- * each, so one cursor reads both on; when no row fits, the description is cut instead.
+ * A node's answer within the tool's budget: as many rows of its lists as fit, the same number of
+ * each, so one cursor reads them all on; when no row fits, the description is cut instead.
  */
 function nodeSized(result: NodeView): Rendered {
   const max = budgetOf("page.read");
   const whole = nodeRendered(result);
   if (fitsWhole(whole, max)) return whole;
   const offset = result.offset ?? 0;
-  const rows = Math.max(result.pages.length, result.task_pages.length);
+  const notes = result.notes ?? [];
+  const rows = Math.max(result.pages.length, result.task_pages.length, notes.length);
   const described = result.cursor?.startsWith("b") === true;
   const withRows = (k: number): NodeView => ({
     ...result,
     pages: result.pages.slice(0, k),
     task_pages: result.task_pages.slice(0, k),
+    ...(notes.length === 0 ? {} : { notes: notes.slice(0, k) }),
     more: {
       pages: result.more.pages + Math.max(0, result.pages.length - k),
       task_pages: result.more.task_pages + Math.max(0, result.task_pages.length - k),
+      ...(notes.length === 0 && result.more.notes === undefined
+        ? {}
+        : { notes: (result.more.notes ?? 0) + Math.max(0, notes.length - k) }),
     },
     ...(described ? {} : { cursor: `l${String(offset + k)}` }),
   });
@@ -1405,7 +1508,7 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
     parts: [
       fixed(
         // No as_of: the answer shows none of the task's fields, so it is no base for changing one.
-        `${result.kind === "note" ? `noted ${result.entry}` : `logged ${result.entry}`} on ${result.task}${result.kind === "note" ? "" : ` (${result.kind})`}${replayed(result)}`,
+        `${result.kind === "note" ? `noted ${result.entry}` : `logged ${result.entry}`} on ${result.task ?? result.on ?? ""}${result.kind === "note" ? "" : ` (${result.kind})`}${replayed(result)}`,
       ),
     ],
     more: "",

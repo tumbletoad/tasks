@@ -5,6 +5,7 @@
 import { AppError } from "@ttasks/contracts";
 import { formatTaskRef, PAGE_SHOWN, type Row, type WorkerConnection } from "@ttasks/storage";
 import { byOf } from "./errors.ts";
+import { readNodeNotes } from "./node-notes.ts";
 import { PARENT_OF_TASK } from "./task-rows.ts";
 import { resolveGroup } from "./groups.ts";
 import { hasPageTable, spaceFacts, type GroupNames, type SpaceFacts } from "./read.ts";
@@ -345,6 +346,7 @@ export async function nodeView(
     throw notFound("target", "project or area");
   }
   const t = (texts as Row | null) ?? undefined;
+  const notes = await readNodeNotes(reader, id, { which: "all", limit: LIST, offset });
   const above =
     node.kind === "space"
       ? []
@@ -360,8 +362,10 @@ export async function nodeView(
   const taskTotal = Number((taskCount as Row | null)?.["n"] ?? 0);
   const listed = (pages as Row[]).length;
   const tasksListed = (taskPages as Row[]).length;
-  const further = offset + Math.max(listed, tasksListed);
-  const more = further < Math.max(ownTotal, taskTotal);
+  const notesListed = notes.notes.length;
+  const further = offset + Math.max(listed, tasksListed, notesListed);
+  const more = further < Math.max(ownTotal, taskTotal, notes.total);
+  const notesLeft = notes.total - offset - notesListed;
   return {
     view: "node",
     as_of: space.asOf,
@@ -380,9 +384,11 @@ export async function nodeView(
       ...pageRow(space.refPrefix, p),
       task: formatTaskRef(space.refPrefix, Number(p["task_ref"])),
     })),
+    ...(notesListed === 0 ? {} : { notes: notes.notes }),
     more: {
       pages: Math.max(0, ownTotal - offset - listed),
       task_pages: Math.max(0, taskTotal - offset - tasksListed),
+      ...(notesLeft > 0 ? { notes: notesLeft } : {}),
     },
     ...(offset === 0 ? {} : { offset }),
     ...(description.cursor

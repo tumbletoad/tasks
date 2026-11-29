@@ -3,8 +3,9 @@
 // brief is the summary, its description the context. A task under a top-level project is in that
 // project as its area; under a project inside one, in both. Deeper levels show the nearest two.
 import { formatTaskRef, type Row, type WorkerConnection } from "@ttasks/storage";
-import { REMOVED_NOTES, SUBTASKS } from "@ttasks/contracts";
+import { REMOVED_NOTES, SUBTASKS, TRAIL_NOTES } from "@ttasks/contracts";
 import { pageRow } from "./library.ts";
+import { readNodeNotes } from "./node-notes.ts";
 import type { ListedProject, TreeProject } from "./tree-groups.ts";
 import { treeTables } from "./tree.ts";
 import {
@@ -422,6 +423,7 @@ export async function treeTrail(
             }),
         pages: (own as Row[]).map((p) => pageRow(space.refPrefix, p)),
         count: Number((total as Row | null)?.["n"] ?? 0),
+        ...(await levelNotes(served, levelId)),
       };
     }),
   );
@@ -429,6 +431,27 @@ export async function treeTrail(
     trail,
     pages: (pages as Row[]).map((p) => pageRow(space.refPrefix, p)),
     count: Number((count as Row | null)?.["n"] ?? 0),
+  };
+}
+
+/**
+ * A level's notes as its trail shows them: the user's instructions whole, then one other, cut: the
+ * newest decision, else the newest note. Progress lines are left for an agent that reads the level.
+ */
+async function levelNotes(served: WorkerConnection, id: string): Promise<Record<string, unknown>> {
+  const [instructions, notes] = await Promise.all([
+    readNodeNotes(served, id, { which: "instructions", limit: TRAIL_NOTES.instructions }),
+    readNodeNotes(served, id, {
+      which: "lead",
+      limit: TRAIL_NOTES.notes,
+      chars: TRAIL_NOTES.chars,
+    }),
+  ]);
+  const more = notes.total - notes.notes.length;
+  return {
+    ...(instructions.notes.length === 0 ? {} : { instructions: instructions.notes }),
+    ...(notes.notes.length === 0 ? {} : { notes: notes.notes }),
+    ...(more > 0 ? { notes_more: more } : {}),
   };
 }
 
