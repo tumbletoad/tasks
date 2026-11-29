@@ -48,6 +48,7 @@ export function RoutinesPage({
       {/* Only a space that keeps routines makes one, as the side menu lists them only there. */}
       {state.space?.tree === true ? (
         <NewRoutine
+          space={state.space.id}
           clock={clock}
           instances={state.instances}
           onMake={(title, rule, agent) =>
