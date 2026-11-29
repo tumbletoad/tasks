@@ -42,13 +42,16 @@ describe("[S2.tree.sources] sources, links and the capture by source on the tree
     ok(fx.send("source.add", { on: home, source: { kind: "email", title: "Council reply" } }));
     const ref = String(fx.conn.prepare("SELECT ref FROM sources").get()?.["ref"]);
     const source = `M-${ref}`;
-    ok(fx.send("source.move", { source, on: project("Lumen") }, { base: null }));
+    const lumen = project("Lumen");
+    ok(fx.send("source.move", { source, on: lumen }, { base: null }));
     // The task it came from still holds it: it lets go first.
     const id = String(fx.conn.prepare("SELECT id FROM sources").get()?.["id"]);
     ok(fx.send("source.detach", { on: home, source: id }));
-    expect(fx.send("source.remove", { source }, { base: null }).error?.code).toBe("BASE_REQUIRED");
-    ok(fx.send("source.remove", { source }));
-    expect(fx.send("source.remove", { source }).status).toBe("unchanged");
+    expect(fx.send("source.remove", { source, on: lumen }, { base: null }).error?.code).toBe(
+      "BASE_REQUIRED",
+    );
+    ok(fx.send("source.remove", { source, on: lumen }));
+    expect(fx.send("source.remove", { source, on: lumen }).status).toBe("unchanged");
     ok(fx.send("source.put_back", { source }));
     expect(fx.send("source.put_back", { source }).status).toBe("unchanged");
   });
@@ -70,10 +73,39 @@ describe("[S2.tree.sources] sources, links and the capture by source on the tree
         ],
       }),
     );
-    const refused = fx.send("source.remove", { source });
+    const refused = fx.send("source.remove", { source, on: home });
     expect(refused.error).toMatchObject({ code: "INVALID_TRANSITION", field: "source" });
     expect(refused.error?.message).toContain("2 other places hold this source");
     expect(count("SELECT count(*) AS n FROM sources WHERE deleted_at IS NOT NULL")).toBe(0);
+  });
+
+  test("a source removed from where it was seen while it moved since, to a task or to a project, is not removed; one on a task never is", () => {
+    const seen = project("Lumen");
+    const add = (key: string) =>
+      (
+        ok(
+          fx.send("source.add", {
+            on: seen,
+            source: { kind: "web", title: "Catalogue", key },
+          }),
+        ) as { source: { ref: string } }
+      ).source.ref;
+    const removed = () => count("SELECT count(*) AS n FROM sources WHERE deleted_at IS NOT NULL");
+    // Moved to a task, which holds it now.
+    const toTask = add("web:catalogue-1");
+    const order = task();
+    ok(fx.send("source.move", { source: toTask, on: order }, { base: null }));
+    const moved = fx.send("source.remove", { source: toTask, on: seen });
+    expect(moved.error).toMatchObject({ code: "INVALID_TRANSITION", field: "on" });
+    expect(moved.error?.message).toContain("moved");
+    // Named where it lies now, a task's source is still not removed here.
+    const onTask = fx.send("source.remove", { source: toTask, on: order });
+    expect(onTask.error?.message).toContain("update_task remove_sources");
+    // Moved to another project.
+    const toProject = add("web:catalogue-2");
+    ok(fx.send("source.move", { source: toProject, on: project("Billing") }, { base: null }));
+    expect(fx.send("source.remove", { source: toProject, on: seen }).error?.field).toBe("on");
+    expect(removed()).toBe(0);
   });
 
   test("a removal is a step: Undo puts the source back and leaves an earlier edit alone, Redo removes it again", () => {
@@ -87,7 +119,7 @@ describe("[S2.tree.sources] sources, links and the capture by source on the tree
     const added = ok(
       fx.send("source.add", { on: home, source: { kind: "doc", title: "Wrong sheet" } }),
     ) as { source: { ref: string } };
-    ok(fx.send("source.remove", { source: added.source.ref }));
+    ok(fx.send("source.remove", { source: added.source.ref, on: home }));
     const body = () => String(fx.conn.prepare("SELECT body FROM pages").get()?.["body"]);
     const gone = () =>
       fx.conn.prepare("SELECT deleted_at FROM sources").get()?.["deleted_at"] !== null;
@@ -296,7 +328,7 @@ describe("[S2.tree.sources] sources, links and the capture by source on the tree
     expect(links()).toEqual([{ removed_at: null }, { removed_at: null }]);
     // Removed only once the task no longer holds it.
     ok(fx.send("link.remove", { on: ref, target: sourceRef }));
-    ok(fx.send("source.remove", { source: sourceRef }));
+    ok(fx.send("source.remove", { source: sourceRef, on: home }));
     ok(fx.send("source.add", { on: ref, source: { ...reply, title: "Council reply, again" } }));
     expect(fx.send("source.put_back", { source: sourceRef }).error?.code).toBe(
       "INVALID_TRANSITION",

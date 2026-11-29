@@ -104,6 +104,7 @@ const SQL = {
   ref: "SELECT ref FROM tasks WHERE id = $id",
   /** Who changed, after `$since`, field `$field` of row `$entity` `$id` (every field when null), or anything of node `$task`. */
   comments: "SELECT id FROM notes WHERE owner_id = $id",
+  sourceHome: "SELECT owner_id FROM sources WHERE id = $id",
   // Today's rule (undo-rule.ts): a background run on the task is work on it.
   newer: newerSql("c.node_id", RUNS_OF_TASK),
 } as const;
@@ -352,8 +353,13 @@ function oppositeOf(conn: Connection, changes: readonly Stored[]): Call[] {
     if (first.entity === "sources") {
       const deleted = of("deleted");
       if (deleted !== undefined) {
-        const command = tombstoned(deleted.before) ? "source.remove" : "source.put_back";
-        calls.push({ command, input: { source: id } });
+        // A removal again takes it from where it lies now, and only from there.
+        const on = conn.prepare(SQL.sourceHome).get({ id })?.["owner_id"];
+        calls.push(
+          tombstoned(deleted.before)
+            ? { command: "source.remove", input: { source: id, on } }
+            : { command: "source.put_back", input: { source: id } },
+        );
       }
       continue;
     }

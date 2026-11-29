@@ -1130,6 +1130,7 @@
   "known.unlinkFailed": "The link to {title} was not removed. {why}",
   "known.relinkFailed": "The link to {title} was not made again. {why}",
   "known.add": "Add source",
+  "known.sourceLabel": "Source",
   "known.addTitle": "Title",
   "known.addAddress": "Address",
   "known.addKey": "Key, such as jira:LUM-212",

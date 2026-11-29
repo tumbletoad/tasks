@@ -364,19 +364,28 @@
   color: var(--k-muted);
 }
 
-/* Add source: its fields on a line of their own under the actions, one under another when narrow. */
+/* Add source: its label and fields on a line of their own, one under another when narrow. */
 .sourceForm {
   display: flex;
-  flex: 1 0 100%;
+  flex: 0 0 100%;
   flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
-  max-width: 720px;
+}
+
+.sourceLabel {
+  flex: none;
+  margin-inline-end: 4px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--k-text-2);
 }
 
 .sourceField {
   box-sizing: border-box;
   flex: 1 1 160px;
   min-width: 0;
+  max-width: 240px;
   padding: 4px 8px;
   border: 0;
   border-radius: 6px;

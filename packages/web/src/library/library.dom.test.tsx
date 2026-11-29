@@ -888,7 +888,7 @@ describe("[A5.pages.web.add-known] the person adds a source and links a page in 
       toasts[0]?.action?.run();
     });
     await settle();
-    expect(writes()[1]).toMatchObject({ action: "trash", target: "M-400" });
+    expect(writes()[1]).toMatchObject({ action: "trash", target: "M-400", on: BILLING });
     expect(typeof writes()[1]?.["base"]).toBe("string");
   });
 
@@ -965,7 +965,8 @@ describe("[A5.pages.web.add-known] the person adds a source and links a page in 
     written = () => Promise.resolve({ result: "trashed", target: "M-402", as_of: AS_OF });
     await click(named("Remove Old sheet"));
     const sent = writes()[1];
-    expect(sent).toMatchObject({ action: "trash", target: "M-402" });
+    // Removed from where the person saw it: the service removes it only while it lies there.
+    expect(sent).toMatchObject({ action: "trash", target: "M-402", on: PROJECT });
     expect(typeof sent?.["base"]).toBe("string");
     feed(
       batchOf(CURSOR.seq, [

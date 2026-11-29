@@ -3725,7 +3725,14 @@ async function knownWrite(
   if (source === undefined) return undefined;
   // A person removes a source and puts it back; an agent takes it off where it is held.
   if (trash && call.principal.audience === "user") {
-    return { command: `source.${action === "trash" ? "remove" : "put_back"}`, input: { source } };
+    if (action === "restore") return { command: "source.put_back", input: { source } };
+    // Removed from where the person saw it, and only while it still lies there.
+    const seen = given("on");
+    if (seen === undefined) {
+      throw invalid("on", 'A source is removed from where it lies: name its project, or "space".');
+    }
+    const on = nodeKeyOf(await holderFor(call, reader, space, seen, "on"));
+    return { command: "source.remove", input: { source, on } };
   }
   if (trash) {
     throw invalid(

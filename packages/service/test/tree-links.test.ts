@@ -206,7 +206,7 @@ describe("[S2.tree.links.service] sources on any node and links across the tree"
       { ref: made.target, kind: "web", title: "Tile catalogue" },
     ]);
     await write({ action: "unlink", on: ids["home"], target: soil });
-    await write({ action: "trash", target: made.target, base: w.seen() }, USER);
+    await write({ action: "trash", target: made.target, on: ids["home"], base: w.seen() }, USER);
     await step();
   });
 
@@ -220,13 +220,15 @@ describe("[S2.tree.links.service] sources on any node and links across the tree"
     await write({ action: "link", on: ids["kitchen"], target: ref });
     const held = await w.refused(
       "page.write",
-      { action: "trash", target: ref, why: "fixture", base: w.seen() },
+      { action: "trash", target: ref, on: ids["garden"], why: "fixture", base: w.seen() },
       USER,
     );
     expect(held.message).toContain("1 other place holds this source");
     expect((await node(ids["kitchen"] ?? "")).links?.map((l) => l.ref)).toContain(ref);
     await write({ action: "unlink", on: ids["kitchen"], target: ref }, USER);
-    expect(await write({ action: "trash", target: ref, base: w.seen() }, USER)).toMatchObject({
+    expect(
+      await write({ action: "trash", target: ref, on: ids["garden"], base: w.seen() }, USER),
+    ).toMatchObject({
       result: "trashed",
       target: ref,
       on: "Garden",

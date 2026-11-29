@@ -30,7 +30,14 @@ import { useLive } from "../store/hooks.ts";
 import { enterTakes, pickerStyles } from "../task/PlaceList.tsx";
 import css from "./Library.module.css";
 
-const styles = classes(css, ["newPage", "sourceForm", "sourceField", "sourceAdd", "pickRef"]);
+const styles = classes(css, [
+  "newPage",
+  "sourceForm",
+  "sourceLabel",
+  "sourceField",
+  "sourceAdd",
+  "pickRef",
+]);
 
 /** An address typed without its scheme ("example.com/sheet") is a web address. */
 const SCHEME = /^[a-z][a-z0-9+.-]*:/iu;
@@ -108,7 +115,7 @@ export function useKnownWrites(on: string, onDone: () => void) {
       }).then(async (said) => {
         const ref = "target" in said ? said.target : "";
         if (said.result === "created") {
-          const back = () => write({ action: "trash", target: ref }, true);
+          const back = () => write({ action: "trash", target: ref, on }, true);
           offer(
             said,
             t("known.added", { title: source.title }),
@@ -137,13 +144,18 @@ export function useKnownWrites(on: string, onDone: () => void) {
             api.client.page.write({
               action: "trash",
               target,
+              on,
               ...(base === undefined ? {} : { base }),
               request_id: request,
             }),
           () => ({ id: "known.removed", values: { title } }),
           { undo: true },
         )
-        .then(onDone, failed("known.removeFailed", title)),
+        .then(onDone, (error: unknown) => {
+          // A source that moved meanwhile: the Library shows where it lies now.
+          onDone();
+          failed("known.removeFailed", title)(error);
+        }),
   };
 }
 
@@ -221,6 +233,10 @@ export function AddSource({ on, onDone }: { readonly on: string; readonly onDone
         setOpen(false);
       }}
     >
+      {/* What the fields are for, where the eye meets them first. */}
+      <span className={styles.sourceLabel} aria-hidden="true">
+        {t("known.sourceLabel")}
+      </span>
       <input
         ref={first}
         name="title"
