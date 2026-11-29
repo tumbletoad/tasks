@@ -32,6 +32,16 @@ const hidden = (result: FolderResult | GroupResult | WriteReceipt): boolean =>
   !("receipt" in result) &&
   ("owner" in result ? result.owner.area : result.group?.area)?.archived === true;
 
+/**
+ * The project a create made, when its receipt answered before its reply: the last project its
+ * operations acted on, named as asked.
+ */
+function madeOf(receipt: WriteReceipt, name: string): Pick<Written, "project"> {
+  const id =
+    receipt.result === "updated" ? receipt.ids.findLast((one) => one.startsWith("p_")) : undefined;
+  return id === undefined ? {} : { project: { id, name } };
+}
+
 /** At most this many folders that moved along or stayed are named in a toast. */
 const NAMED = 3;
 
@@ -136,12 +146,16 @@ export function folderWrites(
       )
       .then((result): Written => ({
         result: result.result,
-        ...("receipt" in result || result.owner.kind !== "project"
-          ? {}
-          : {
-              project: { id: result.owner.id, name: result.owner.name ?? "" },
-              ...(result.owner.area === undefined ? {} : { area: result.owner.area }),
-            }),
+        ...("receipt" in result
+          ? input.action === "add_project"
+            ? madeOf(result, input.project ?? "")
+            : {}
+          : result.owner.kind !== "project"
+            ? {}
+            : {
+                project: { id: result.owner.id, name: result.owner.name ?? "" },
+                ...(result.owner.area === undefined ? {} : { area: result.owner.area }),
+              }),
       }));
   return {
     setTask: (task, folder, base) => manage({ action: "set", task: task.ref, folder }, base),
@@ -183,13 +197,15 @@ export function folderWrites(
         )
         .then((result): Written => ({
           result: result.result ?? "",
-          ...("receipt" in result || result.group?.kind !== "project"
-            ? {}
-            : {
-                // An answer that could not read the name back names none: the one asked for.
-                project: { id: result.group.id, name: result.group.name ?? name },
-                ...(result.group.area === undefined ? {} : { area: result.group.area }),
-              }),
+          ...("receipt" in result
+            ? madeOf(result, name.trim())
+            : result.group?.kind !== "project"
+              ? {}
+              : {
+                  // An answer that could not read the name back names none: the one asked for.
+                  project: { id: result.group.id, name: result.group.name ?? name },
+                  ...(result.group.area === undefined ? {} : { area: result.group.area }),
+                }),
         }));
     },
   };

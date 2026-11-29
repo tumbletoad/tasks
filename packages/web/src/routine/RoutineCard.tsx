@@ -1,6 +1,7 @@
 // A routine's card: what a person needs each time it comes back, in a task card's two columns and
 // with its parts. Beside: its title, its brief and its schedule, each corrected in place (the
-// schedule in words, read back as the person types), the area it is in, its times done newest
+// schedule in words, read back as the person types), the area it is in (a task's picker, which moves
+// it as it moves a task), its times done newest
 // first, and Pause or Resume, "Finish routine…" and Move to Trash. In the content: the field for a
 // note, the description (where its steps are), and its notes. Finishing for good is the one action
 // behind a dialog: it is the only one that ends a routine, and the box never does it. A finished
@@ -11,12 +12,13 @@ import type { OutputOf } from "@ttasks/contracts";
 import { localDate } from "@ttasks/contracts/day";
 import { parseRepeat } from "@ttasks/contracts/repeat";
 import { formatRule, parseRule } from "@ttasks/contracts/schedule";
-import { placeOf, type RoutineRow } from "@ttasks/client/store";
+import { placeOf, type RoutineRow, type TaskRow } from "@ttasks/client/store";
 import { areaSlots, formatDay, type Clock } from "@ttasks/client/today";
 import { classes } from "../app/css.ts";
 import { useToast } from "../app/frame.ts";
 import { ViewIcon } from "../app/Icons.tsx";
 import { Session } from "../context.ts";
+import { Unsaved } from "../edit/Unsaved.tsx";
 import { refusalText } from "../folder/FolderDialog.tsx";
 import { useList, useT } from "../i18n/intl.tsx";
 import { scheduleWords } from "../row/schedule.ts";
@@ -25,6 +27,7 @@ import { useLive } from "../store/hooks.ts";
 import type { RoutineCardActions, RoutineChange } from "./actions.ts";
 import { runners } from "../task/runs.ts";
 import { whoOf } from "./model.ts";
+import { AreaPicker } from "../task/AreaPicker.tsx";
 import { NoteComposer } from "../task/Composer.tsx";
 import type { DetailNote } from "../task/detail.ts";
 import { Context } from "../task/Expanded.tsx";
@@ -468,16 +471,40 @@ function Brief({
   );
 }
 
-/** The area and project the routine is in, as a task's card names them; none in the space itself. */
+/**
+ * The routine as the task's picker reads a row: its place, reference and version. What it says of a
+ * task's list does not apply to a routine, which is in no list but Routines.
+ */
+const pickedAs = (routine: RoutineRow): TaskRow => ({
+  ...routine,
+  status: "",
+  inbox: false,
+  created_at: 0,
+});
+
+/**
+ * Where the routine is: a routine is a tree's, so its place is a project. One that comes back is
+ * moved by the task's picker; a finished one names the projects it is in, as a task's card does,
+ * and none in the space itself.
+ */
 function Where({ routine }: { readonly routine: RoutineRow }) {
   const t = useT();
   const state = useLive();
+  if (routine.lifecycle === "active") {
+    return (
+      <div className={styles.where} data-part="routine-where">
+        <span className={styles.label}>{t("fact.project")}</span>
+        <AreaPicker task={pickedAs(routine)} />
+        <Unsaved task={routine.id} field="grouping" />
+      </div>
+    );
+  }
   const [area, project] = placeOf(state.nodes, routine.parent);
   if (area === undefined) return null;
   const slot = areaSlots(state.nodes).get(area.id) ?? 1;
   return (
     <p className={styles.where} data-part="routine-where">
-      <span className={styles.label}>{t("fact.area")}</span>
+      <span className={styles.label}>{t("fact.project")}</span>
       <span className={`${card.dot} slot-${String(slot)}`} aria-hidden="true" data-slot={slot} />
       <span dir="auto">
         {project === undefined
