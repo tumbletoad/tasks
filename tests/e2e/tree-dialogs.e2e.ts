@@ -62,6 +62,15 @@ async function baseOf(world: World): Promise<string> {
   return listed.as_of;
 }
 
+/** Pictures of the page as it stands, at 1,440 and 390 px. */
+async function both(page: Page, name: string): Promise<void> {
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
+    await picture(page, `${name}-${String(width)}.png`);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+}
+
 /** Opens a task's card on its own address. */
 async function cardOf(page: Page, world: World, ref: string): Promise<void> {
   await page.goto(`${world.origin}/s/${treeOf(world).id}/task/${ref}`);
@@ -145,6 +154,7 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
     });
     await expect(crumbs(page).getByRole("listitem")).toHaveText(["Writing"]);
     await expect(link(page, "Writing")).toHaveCount(1);
+    await both(page, "dialogs-exists");
   });
 
   test("held past the page's own wait, the dialog says nothing failed, keeps what was typed, and the project is added once when the answer comes", async ({
@@ -328,6 +338,7 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
       timeout: SLOW_MS,
     });
     await expect(crumbs(page).getByRole("listitem")).toHaveText(["Writing", "Essays", "Letters"]);
+    await both(page, "dialogs-archived");
     await toastAction(page).filter({ hasText: "Unarchive Essays" }).click();
     await expect(page.locator('[data-part="archived-line"]')).toHaveCount(0, { timeout: SLOW_MS });
   });
