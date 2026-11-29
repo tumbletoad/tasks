@@ -5319,7 +5319,7 @@ async function treeFolderWrite(
       // retry after the folder was cleared sets nothing again.
       there = here !== undefined;
       done = there ? "no_change" : "folder_set";
-      folder = here?.stored ?? folder;
+      folder = here ?? folder;
     } else {
       let above = made.under === space ? undefined : made.under;
       id = newId("p");
