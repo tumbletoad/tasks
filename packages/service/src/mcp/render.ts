@@ -867,13 +867,14 @@ function sectionsRendered(
   parts.push(fixed(sessionOfRead(result.bound, task.ref)));
   parts.push(...requestPart(result.request, getTask, task.ref));
   const forAgents = levelInstructions(result.trail ?? []);
-  if (forAgents.length > 0) parts.push({ fixed: true, whole: true, units: [forAgents] });
   let byOthers: Note[] = [];
   if (sections.instructions !== undefined) {
     // Only what the user wrote stands outside the data block as instructions (A3 3.10).
     const mine = sections.instructions.filter(isInstruction);
     byOthers = sections.instructions.filter((note) => !isInstruction(note));
-    if (mine.length > 0 || byOthers.length === 0) {
+    // "None" only when no instruction is on screen: under those from above it would read as
+    // taking them back.
+    if (mine.length > 0 || (byOthers.length === 0 && forAgents.length === 0)) {
       parts.push(
         section(
           "From the user, for agents:",
@@ -883,6 +884,8 @@ function sectionsRendered(
       );
     }
   }
+  // The task's own first, then the levels above it, nearest first, as the digest has them.
+  if (forAgents.length > 0) parts.push({ fixed: true, whole: true, units: [forAgents] });
   // The title only names the task: A3 3.9.6's 200 characters, the rest said.
   parts.push({ data: true, fixed: true, units: [[`Title: ${clip(task.title, 200)}`]] });
   parts.push(...stepOfPart(result.step_of, getTask));

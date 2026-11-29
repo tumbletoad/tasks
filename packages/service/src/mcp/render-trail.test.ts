@@ -330,6 +330,28 @@ describe("[A3.pages.trail-sections] the trail in get_task with sections", () => 
     expect(outside).toContain(`For agents, from the user, on ${PROJECT} (2026-11-03):`);
   });
 
+  test("an instructions read names the task's own first, and says none only when no instruction is on screen", () => {
+    const inherited = renderResult("task.get", sectionsRead({ instructions: [] }, [project()]));
+    expect(inherited).toContain("- Never mail the clinic directly.");
+    expect(inherited).not.toContain("From the user, for agents: none");
+    const nothing = renderResult(
+      "task.get",
+      sectionsRead({ instructions: [] }, [level("area", AREA, "Client work", [])]),
+    );
+    expect(nothing).toContain("From the user, for agents: none");
+    const own = {
+      ref: "n2",
+      author: "user",
+      for_agents: true,
+      at: "2026-11-21T09:00:00Z",
+      text: "Use the staging export.",
+    };
+    const both = renderResult("task.get", sectionsRead({ instructions: [own] }, [project()]));
+    expect(both.indexOf("Use the staging export.")).toBeLessThan(
+      both.indexOf("Never mail the clinic directly."),
+    );
+  });
+
   test("a full page keeps every line it holds: the trail has room of its own, and gives way first", () => {
     const context = `${"a line of context that fills the page. ".repeat(100)}CONTEXT_TAIL`;
     const text = renderResult(
