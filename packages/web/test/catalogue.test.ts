@@ -105,6 +105,8 @@ const SAMPLE = {
   sourcesMore: 25,
   sourcesAll: 30,
   more: "yes",
+  act: "finish",
+  others: 2,
   search: "Ctrl K",
   version: "0.2.0",
   running: "0.1.0",

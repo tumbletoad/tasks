@@ -187,7 +187,7 @@ test.describe("[A7.3.12.m5-08.e2e.flow] Edit due, priority and effort, check off
     await page.keyboard.press("F6");
     await expect(toastAction(page)).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(toast(page)).toHaveText("Undone");
+    await expect(toast(page)).toHaveText(`Reopened Order the bookshelf (${tag})`);
     await expect(toastAction(page)).toHaveText(["Undo", "Redo"]);
     await expect(toastButton(page, "Undo")).toBeDisabled();
     await expect(toastButton(page, "Redo")).toBeEnabled();
@@ -200,7 +200,7 @@ test.describe("[A7.3.12.m5-08.e2e.flow] Edit due, priority and effort, check off
 
     // The toast's Redo checks it off again: the row leaves, and the toast offers Undo.
     await toastButton(page, "Redo").click();
-    await expect(toast(page)).toHaveText("Redone");
+    await expect(toast(page)).toHaveText(`Checked off Order the bookshelf (${tag})`);
     await expect(toastButton(page, "Undo")).toBeEnabled();
     await expect.poll(async () => (await read(world, ref)).task.lifecycle).toBe("completed");
     await expect(rowOf(page, ref)).toHaveCount(0, { timeout: SLOW_MS });
@@ -211,7 +211,7 @@ test.describe("[A7.3.12.m5-08.e2e.flow] Edit due, priority and effort, check off
     await expect(rowOf(page, ref)).toBeVisible({ timeout: SLOW_MS });
     await expect.poll(async () => (await read(world, ref)).task.lifecycle).toBe("active");
     await page.keyboard.press("Control+Shift+z");
-    await expect(toast(page)).toHaveText("Redone");
+    await expect(toast(page)).toHaveText(`Checked off Order the bookshelf (${tag})`);
     await expect.poll(async () => (await read(world, ref)).task.lifecycle).toBe("completed");
 
     // A priority chosen after a check-off takes the check-off's Undo away: Ctrl+Z then takes back
@@ -371,7 +371,7 @@ test.describe("[A5.3.12.e2e.redo-passed-over] Redo of a step an agent added to s
     // The next Redo brings back the title behind it.
     await page.locator("main").focus();
     await page.keyboard.press("Control+Shift+z");
-    await expect(toast(page)).toHaveText("Redone");
+    await expect(toast(page)).toHaveText(`Redone: Order the printer ink (${tag})`);
     await expect.poll(titleOf).toBe(renamed);
     expect((await read(world, removed)).task.deleted).toBeUndefined();
   });
@@ -452,7 +452,9 @@ test.describe("[A5.3.11.e2e.unanswered] An undo that gets no answer does not hol
     await star.click();
     await expect(star).toHaveAttribute("aria-pressed", "true");
     // The page asks for the undo's outcome by its ID, sends it again, and then the star.
-    await expect(toast(page)).toHaveText("Undone", { timeout: SLOW_MS });
+    await expect(toast(page)).toHaveText(`Undone: Book the boiler service (${tag})`, {
+      timeout: SLOW_MS,
+    });
     await expect
       .poll(async () => (await read(world, other)).task as unknown as { focus: unknown })
       .toMatchObject({ focus: true });
@@ -665,7 +667,7 @@ test.describe("[A5.3.11.e2e.new-area] The area picker makes a new area for a tas
     await expect(toastAction(page)).toHaveText("Undo");
     await page.locator("main").focus();
     await page.keyboard.press("Control+z");
-    await expect(toast(page)).toHaveText("Undone");
+    await expect(toast(page)).toHaveText(`Undone: Plant the tulips (${tag})`);
     await expect.poll(() => areaOf()).toBe("Home");
     await page.keyboard.press("Control+z");
     await expect(sidebarLink).toHaveCount(0, { timeout: SLOW_MS });
@@ -854,7 +856,7 @@ test.describe("[A7.3.12.m5-08.e2e.screens] Editing in both themes: screenshots a
 });
 
 test.describe("[A5.3.11.e2e.row-base] A row's button changes the task as its row shows it", () => {
-  test("an Inbox row held under focus after an agent moved the task to Waiting: Move to Open overwrites nothing and says who changed it", async ({
+  test("an Inbox row held under focus after an agent moved the task to Waiting: its Move to Open overwrites nothing and says who changed it", async ({
     page,
     world,
   }) => {

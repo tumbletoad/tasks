@@ -499,7 +499,7 @@ describe("[A5.3.22.web.list-keys] the list's keyboard and focus", () => {
 describe("[A5.3.11.web.row-base] a row's action goes with the base of the task as its row shows it", () => {
   const INBOX = (t: TaskRow) => t.inbox && t.lifecycle === "active";
 
-  test("an Inbox row held under focus after an agent moved it to Waiting sends Move to Open against what it shows, so the service sees the change", () => {
+  test("an Inbox row held under focus after an agent moved it to Waiting sends its exit against what it shows, so the service sees the change", () => {
     const tasks = [task(1, { inbox: true, version: 4 }), task(2, { inbox: true, version: 6 })];
     mount(<TaskList view="inbox" filter={INBOX} empty="" />);
     apply(snapshot(tasks));
@@ -519,6 +519,7 @@ describe("[A5.3.11.web.row-base] a row's action goes with the base of the task a
       `li[data-key="${id}"] [data-part="move"]`,
     );
     // Held under focus, the row still shows the Inbox task it was, with its Move to Open.
+    expect(move?.textContent).toBe("Move to Open");
     expect(move).not.toBeNull();
     act(() => {
       move?.click();
@@ -526,9 +527,87 @@ describe("[A5.3.11.web.row-base] a row's action goes with the base of the task a
     expect(updates).toEqual([
       expect.objectContaining({
         task: id,
-        set: { status: "open", inbox: false },
+        set: { inbox: false },
         base: "1.4.01234567",
       }),
     ]);
+  });
+});
+
+describe("[A5.3.11.web.inbox-exit] the Inbox's exit files the task with the status the person chose", () => {
+  const INBOX = (t: TaskRow) => t.inbox && t.lifecycle === "active";
+
+  test("a task set to Waiting in the Inbox offers Move to Waiting, and taking it leaves the status as it is", () => {
+    const waiting = task(1, { inbox: true, status: "waiting", waiting_on: "Timber yard" });
+    mount(<TaskList view="inbox" filter={INBOX} empty="" />);
+    apply(
+      snapshot([waiting, task(2, { inbox: true, status: "backlog" }), task(3, { inbox: true })]),
+    );
+    const exit = (n: number) =>
+      container.querySelector<HTMLButtonElement>(`li[data-key="${task(n).id}"] [data-part="move"]`);
+    expect([exit(1), exit(2), exit(3)].map((b) => b?.textContent)).toEqual([
+      "Move to Waiting",
+      "Move to Backlog",
+      "Move to Open",
+    ]);
+    act(() => {
+      exit(1)?.click();
+    });
+    expect(updates).toEqual([expect.objectContaining({ task: waiting.id, set: { inbox: false } })]);
+  });
+});
+
+describe("[P1.web.finish-focus] after the finish dialog, focus goes where the answer leaves the person", () => {
+  const parent = task(1, { title: "Fit the prototype" });
+  const steps = [task(2, { above: parent.id }), task(3, { above: parent.id })];
+  const next = task(4, { title: "Order the hinges" });
+  /** The parent's box focused and checked: the dialog asks. */
+  const asked = () => {
+    mount(<TaskList view="open" filter={OPEN} empty="" />);
+    apply(snapshot([parent, ...steps, next]));
+    const box = container.querySelector<HTMLInputElement>(
+      `li[data-key="${parent.id}"] [data-part="check"]`,
+    );
+    act(() => {
+      box?.focus();
+      box?.click();
+    });
+    expect(document.querySelector('[data-part="finish-dialog"]')).not.toBeNull();
+    // Focus stays on the box while the dialog asks.
+    expect(document.activeElement).toBe(box);
+    return box;
+  };
+  /** Presses a button of the dialog, then lets the frames after it pass. */
+  const answer = async (part: string) => {
+    const button = document.querySelector<HTMLElement>(`[data-part="${part}"]`);
+    await act(async () => {
+      button?.click();
+      await new Promise<void>((resolve) => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            resolve();
+          });
+        });
+      });
+    });
+    expect(document.querySelector('[data-part="finish-dialog"]')).toBeNull();
+  };
+
+  test("Cancel leaves focus on the task's box", async () => {
+    const box = asked();
+    await answer("finish-cancel");
+    expect(document.activeElement).toBe(box);
+  });
+
+  test("This task only moves focus to its first step, which stays open", async () => {
+    asked();
+    await answer("finish-only");
+    expect(document.activeElement).toBe(titleOf(steps[0]?.id ?? ""));
+  });
+
+  test("This task and all its subtasks moves focus past the steps it took, to the next task: a step finished with it never stays on the list held under focus", async () => {
+    asked();
+    await answer("finish-all");
+    expect(document.activeElement).toBe(titleOf(next.id));
   });
 });

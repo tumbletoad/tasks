@@ -470,7 +470,7 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
     await expect(toastAction(page)).toHaveText("Undo");
     await page.locator("main").focus();
     await page.keyboard.press("Control+z");
-    await expect(toast(page)).toHaveText("Undone");
+    await expect(toast(page)).toHaveText(`Undone: ${tree.handles.title}`);
     await expect(pill(page, tree.handles.ref)).toHaveAccessibleName(
       "Project, Home › Renovation › Kitchen",
       {
