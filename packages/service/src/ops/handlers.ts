@@ -2479,13 +2479,32 @@ async function moveUnder(
   return answerOf(call, await submit(call, sent, { answer: { under, task } }));
 }
 
-/** The place a `set` names when it names nothing else: its project, else its area. */
-function filedOnly(set: unknown): string | undefined {
-  if (!isRecord(set) || Object.keys(set).some((k) => k !== "area" && k !== "project")) {
-    return undefined;
+/** A `set` that names an area or a project and nothing else. */
+const filedOnly = (set: unknown): set is Record<string, unknown> =>
+  isRecord(set) &&
+  Object.keys(set).length > 0 &&
+  Object.keys(set).every((k) => k === "area" || k === "project");
+
+/**
+ * update_task with `set.area` or `set.project` alone on a routine: the names are read as a task's
+ * are, the project inside the area named, and the routine moves there. A routine makes no group:
+ * one that a task's update would make is refused.
+ */
+async function fileRoutine(
+  call: Call,
+  set: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  const resolved = await resolvedDrafts(call, [set], () => "set");
+  const [made] = resolved.made;
+  if (made !== undefined) {
+    throw invalid(
+      made.at,
+      `The space has no such ${made.kind}`,
+      "A routine moves into one that is there.",
+    );
   }
-  const place = set["project"] ?? set["area"];
-  return typeof place === "string" ? place : undefined;
+  const [group = set] = resolved.list;
+  return moveUnder(call, group["project"] ?? group["area"], "set");
 }
 
 /** The references and titles of tasks by ID, as they are now, in the order given. */
@@ -3933,9 +3952,11 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     if (input["under"] !== undefined) return moveUnder(call, input["under"], "under");
     const task = await taskOf(call);
     // A routine is filed by the tree's own move, into the project the call names alone.
-    const filed = isTree(call.space) ? filedOnly(input["set"]) : undefined;
-    if (filed !== undefined && (await readRoutine(readerOf(call.space), task)) !== undefined) {
-      return moveUnder(call, filed, "set");
+    const filed = input["set"];
+    if (isTree(call.space) && filedOnly(filed)) {
+      if ((await readRoutine(readerOf(call.space), task)) !== undefined) {
+        return fileRoutine(call, filed);
+      }
     }
     const ops: Operation[] = [];
     /** The groups a new area or project name creates, before the task moves into them. */
