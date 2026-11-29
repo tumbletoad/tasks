@@ -724,9 +724,10 @@ export function planSearch(query: Query, ctx: PlanContext): SearchPlan {
 
   if (negative !== null) {
     where.push(
+      // A document no task holds has no task: a null in a NOT IN would leave out every row.
       "t.id NOT IN (SELECT d.task_id FROM search_fts JOIN search_docs d " +
         `ON d.doc = search_fts.rowid WHERE search_fts MATCH ${b.bind(negative)} ` +
-        `AND d.kind IN ${TASK_TEXT}${audience})`,
+        `AND d.task_id IS NOT NULL AND d.kind IN ${TASK_TEXT}${audience})`,
     );
   }
   if (groups.length === 0) {
