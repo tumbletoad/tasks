@@ -565,12 +565,6 @@ function nodeNoteLines(note: NodeNote): string[] {
   );
 }
 
-/** The user's notes to agents among a node's notes, as fixed lines. */
-function instructionsOf(notes: readonly NodeNote[], on: string): Part[] {
-  const lines = nodeInstructions(notes, on);
-  return lines.length === 0 ? [] : [{ fixed: true, whole: true, units: [lines] }];
-}
-
 /** A node's notes, newest first, as data: every one but the user's to agents. */
 function notesPart(all: readonly NodeNote[], more: number): Part {
   const notes = all.filter((note) => !isNodeInstruction(note));
@@ -1507,24 +1501,18 @@ const levelHead = (level: Level): Part => ({ ...levelPart(level), units: [], tot
 
 function nodeRendered(result: NodeView): Rendered {
   const target = result.kind === "space" ? "space" : result.id;
+  const on = result.kind === "space" ? "the space" : result.id;
+  // Its own first, then those of every level above, as a task's read gives them: an agent that
+  // starts at a project works under the same instructions as one handed a task in it.
+  const forAgents = [
+    ...forAgentsLines(result.for_agents, on),
+    ...nodeInstructions(result.notes ?? [], on),
+    ...levelInstructions(result.above),
+  ];
   return {
     parts: [
       fixed(`${LEVEL_WORD[result.kind]} ${target} · as_of ${result.as_of}`),
-      ...(result.for_agents === undefined
-        ? []
-        : [
-            {
-              fixed: true,
-              whole: true,
-              units: [
-                [
-                  `For agents, from the user, on ${result.kind === "space" ? "the space" : result.id} (${day(result.for_agents.at)}):`,
-                  ...entryLines("- ", result.for_agents.text),
-                ],
-              ],
-            } satisfies Part,
-          ]),
-      ...instructionsOf(result.notes ?? [], result.kind === "space" ? "the space" : result.id),
+      ...(forAgents.length === 0 ? [] : [{ fixed: true, whole: true, units: [forAgents] }]),
       {
         data: true,
         fixed: true,
