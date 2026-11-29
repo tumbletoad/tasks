@@ -1,5 +1,6 @@
 // The search results (search.ts has the pure parts): what the top field's search finds, in the one
-// list, so every row expands, edits and checks off as in any view. The results are frozen: a
+// list, so every row expands, edits and checks off as in any view, and after them the pages the same
+// words find, each with what holds it, to open. The results are frozen: a
 // change that could alter what matches shows "Results changed" with Refresh instead of moving
 // rows, and an expired cursor starts the search again by itself. A space without the word index
 // (an older space this build could not update) says so and searches its filters alone.
@@ -11,13 +12,17 @@ import { Session } from "../context.ts";
 import { useEditState } from "../edit/useEdits.ts";
 import { useT } from "../i18n/intl.tsx";
 import { pageDay, useClock } from "../row/useClock.ts";
+import { FoundPageList, useFocusReturn, type FoundPage } from "../library/parts.tsx";
+import listCss from "../list/List.module.css";
 import { useLive, usePagedQuery } from "../store/hooks.ts";
 import type { TaskRow } from "@ttasks/client/store";
 import {
   filtersOnly,
+  findsNoPages,
   hasWords,
   isExpired,
   isUnindexed,
+  pageWords,
   rowOfFound,
   searchFields,
   searchGroups,
@@ -30,7 +35,60 @@ import {
 import css from "./Search.module.css";
 import { TaskList, type GroupsOf } from "./TaskList.tsx";
 
-const styles = classes(css, ["line", "status", "action", "foot", "offer"]);
+const styles = classes(css, ["line", "status", "action", "foot", "offer", "pages"]);
+const list = classes(listCss, ["label", "name"]);
+
+/** The most pages a search shows: the best of them, those that hold every word first. */
+const PAGES = 20;
+
+interface FoundPages {
+  /** Undefined until answered. */
+  readonly pages: readonly FoundPage[] | undefined;
+  /** The request failed: its pages are not known, and `again` asks once more. */
+  readonly failed: boolean;
+  readonly again: () => void;
+}
+
+/**
+ * The pages that hold every word of `q`, as the library's search finds them, read once; none for a
+ * query with filters, or a space without pages or the word index.
+ */
+function useFoundPages(q: string): FoundPages {
+  const { api } = useContext(Session);
+  const words = pageWords(q);
+  const [pages, setPages] = useState<readonly FoundPage[] | undefined>(
+    words === "" ? [] : undefined,
+  );
+  const [failed, setFailed] = useState(false);
+  const [round, setRound] = useState(0);
+  const again = useCallback(() => {
+    setRound((n) => n + 1);
+  }, []);
+  useEffect(() => {
+    if (words === "") return;
+    let current = true;
+    api.client.task.search({ q: words, scope: "library", limit: PAGES }).then(
+      (found) => {
+        if (!current) return;
+        setFailed(false);
+        // Rows that hold only some of the words are left to the search of tasks.
+        const rows = found.some_words === true ? [] : found.rows;
+        setPages(
+          rows.filter((row): row is Extract<SearchRow, { kind: "page" }> => row.kind === "page"),
+        );
+      },
+      (error: unknown) => {
+        if (!current) return;
+        setFailed(!findsNoPages(error));
+        setPages([]);
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [api, words, round]);
+  return { pages, failed, again };
+}
 
 /** Spaces this tab found without the word index: their searches leave the words out at once. */
 const unindexedSpaces = new Set<string>();
@@ -97,12 +155,13 @@ interface ResultsProps extends SearchPageProps {
   readonly onUnindexed: () => void;
 }
 
-/** The first result's title, the one in the list's tab order. */
+/** The first result: a task's title, the one in the list's tab order, else the first page. */
 function firstResult(): HTMLElement | null {
+  const main = document.getElementById("main");
   return (
-    document
-      .getElementById("main")
-      ?.querySelector<HTMLElement>('li[data-current="true"] [data-part="title"]') ?? null
+    main?.querySelector<HTMLElement>('li[data-current="true"] [data-part="title"]') ??
+    main?.querySelector<HTMLElement>('[data-part="found-pages"] [data-part="page-row"]') ??
+    null
   );
 }
 
@@ -132,6 +191,11 @@ function Results({ q, typed, task, onExpand, onUnindexed }: ResultsProps) {
   const options = useMemo(() => ({ expired: isExpired }), []);
   const open = usePagedQuery(def, sources.open, options);
   const done = usePagedQuery(def, sources.finished, options);
+  const found = useFoundPages(q);
+  const { pages } = found;
+  // Back from a page opened here: focus goes to its row again.
+  const pagesRoot = useRef<HTMLElement>(null);
+  useFocusReturn(pagesRoot, (pages?.length ?? 0) > 0);
 
   const failed = [open.state, done.state].find((s) => s.phase === "failed");
   const noIndex = failed !== undefined && isUnindexed(failed.error);
@@ -173,7 +237,7 @@ function Results({ q, typed, task, onExpand, onUnindexed }: ResultsProps) {
   const day = `${today} ${timeZone}`;
   const answered = useRef(day);
   const asked = useRef(day);
-  const ready = open.state.phase === "ready" && done.state.phase === "ready";
+  const ready = open.state.phase === "ready" && done.state.phase === "ready" && pages !== undefined;
   useEffect(() => {
     if (ready) answered.current = asked.current;
   }, [ready, open.state, done.state]);
@@ -194,6 +258,7 @@ function Results({ q, typed, task, onExpand, onUnindexed }: ResultsProps) {
   const refresh = () => {
     void open.query.refresh();
     void done.query.refresh();
+    found.again();
   };
   const invalid =
     failed !== undefined &&
@@ -203,7 +268,7 @@ function Results({ q, typed, task, onExpand, onUnindexed }: ResultsProps) {
 
   const openIds = new Set(open.state.rows.map((row) => row.id));
   const doneCount = done.state.rows.filter((row) => !openIds.has(row.id)).length;
-  const nothing = open.state.rows.length + doneCount === 0;
+  const nothing = open.state.rows.length + doneCount + (pages?.length ?? 0) === 0;
 
   // Enter in the field asked for this search's first result: focus it once it is drawn.
   const [asks, setAsks] = useState(0);
@@ -253,10 +318,11 @@ function Results({ q, typed, task, onExpand, onUnindexed }: ResultsProps) {
             open: open.state.rows.length,
             done: doneCount,
             more: done.state.more ? "yes" : "no",
+            pages: pages.length,
           })
         ) : null}
       </p>
-      {failed !== undefined && !noIndex ? (
+      {(failed !== undefined && !noIndex) || found.failed ? (
         <p className={styles.line} role="status">
           {invalid === undefined ? (
             <>
@@ -281,7 +347,7 @@ function Results({ q, typed, task, onExpand, onUnindexed }: ResultsProps) {
           grouping="flat"
           filter={filter}
           groups={groups}
-          empty={ready ? t("search.none") : undefined}
+          empty={ready && nothing && !found.failed ? t("search.none") : undefined}
           keepsFinished
           expand={task}
           onExpand={onExpand}
@@ -302,6 +368,14 @@ function Results({ q, typed, task, onExpand, onUnindexed }: ResultsProps) {
           </button>
         </p>
       ) : null}
+      {pages === undefined || pages.length === 0 ? null : (
+        <section ref={pagesRoot} className={styles.pages} data-part="found-pages">
+          <h2 className={list.label}>
+            <span className={list.name}>{t("library.pages")}</span>
+          </h2>
+          <FoundPageList pages={pages} from={t("nav.search")} label={t("library.pages")} />
+        </section>
+      )}
     </>
   );
 }

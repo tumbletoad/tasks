@@ -24,10 +24,35 @@
   color: var(--k-text);
 }
 
+/* Whose Library this is, on the space's: a project's name heads its screen instead. */
+.name {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.75rem;
+  color: var(--k-text);
+}
+
+/* The node's own texts: those written, and Details for the empty ones. */
 .texts {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.texts > .fold {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  color: var(--k-muted);
+}
+
+.fields {
   display: grid;
   grid-template-columns: 112px minmax(0, 1fr);
   gap: 16px 20px;
+  width: 100%;
   margin: 0;
 }
 
@@ -197,42 +222,66 @@
   color: var(--k-text);
 }
 
-/* An empty Library: its line, and the way to have an agent build it. */
-.empty {
+/* Under the pages: New page, a button of its own while there are none, and the agent's task. */
+.starts {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   gap: 8px 16px;
+  margin-top: 10px;
 }
 
-.build {
-  padding: 4px 12px;
+.starts > .newPage,
+.starts > .build {
+  margin-inline-start: -6px;
+}
+
+.firstPage {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px 6px 10px;
   border: 0;
   border-radius: 8px;
   box-shadow: inset 0 0 0 1px var(--k-control);
   background: none;
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
+  font-weight: 600;
   line-height: 1.25rem;
   color: var(--k-text);
   cursor: pointer;
 }
 
+.firstPage:hover {
+  background: var(--k-hover);
+}
+
+.firstPage svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* A task for an agent, to build or tidy the library: a quiet action, said in its own words. */
+.build {
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  color: var(--k-muted);
+  text-align: start;
+  cursor: pointer;
+}
+
 .build:hover {
   background: var(--k-hover);
+  color: var(--k-text);
 }
 
 .build[aria-disabled="true"] {
   color: var(--k-muted);
   cursor: default;
-}
-
-/* A list's heading with New page at its end. */
-.headed {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  max-width: 100%;
 }
 
 .newPage {
@@ -793,12 +842,12 @@
     padding: 8px 16px 48px;
   }
 
-  .texts {
+  .fields {
     grid-template-columns: minmax(0, 1fr);
     gap: 4px;
   }
 
-  .texts .value {
+  .fields .value {
     margin-bottom: 12px;
   }
 

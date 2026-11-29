@@ -12,16 +12,19 @@ import css from "./Library.module.css";
 import { fromHere } from "./parts.tsx";
 import { useLibraryWrites } from "./writes.ts";
 
-const styles = classes(css, ["newPage", "newTitle"]);
+const styles = classes(css, ["newPage", "firstPage", "newTitle"]);
 const TITLE_MAX = 300;
 
 export function NewPage({
   on,
   from,
   label,
+  first = false,
 }: {
   /** The button's words, when not "New page". */
   readonly label?: string;
+  /** The first action of an empty Library: a button of its own, not a quiet link. */
+  readonly first?: boolean;
   /** Where the page goes: a project's or an area's ID, or "space". */
   readonly on: string;
   /** The name of where the person is: the new page's way back. */
@@ -39,7 +42,7 @@ export function NewPage({
     return (
       <button
         type="button"
-        className={styles.newPage}
+        className={first ? styles.firstPage : styles.newPage}
         data-part="new-page"
         onClick={() => {
           setOpen(true);

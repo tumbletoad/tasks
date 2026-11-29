@@ -396,9 +396,12 @@ test.describe("[S2.tree.web.organize] a tree space organised from the page, with
     ).toBeVisible();
     await page.goto(at(`/project/${tree.home.id}/library`));
     // Build while it has no pages, Tidy once it has some.
-    await expect(main(page)).toContainText(/(?:Build|Tidy) this project's library/u, {
-      timeout: SLOW_MS,
-    });
+    await expect(main(page)).toContainText(
+      /Add a task for an agent to (?:build|tidy) this library/u,
+      {
+        timeout: SLOW_MS,
+      },
+    );
     await pictures("library");
 
     await adding(page).fill("Oil the hinges #ho");

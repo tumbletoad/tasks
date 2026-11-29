@@ -97,6 +97,7 @@ const SAMPLE = {
   message: "Unknown filter colour.",
   open: 3,
   done: 1,
+  pages: 2,
   more: "yes",
   search: "Ctrl K",
   version: "0.2.0",

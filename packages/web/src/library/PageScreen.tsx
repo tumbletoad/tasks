@@ -8,8 +8,9 @@
 // someone changed the body since, nothing is written, the page reads again and Restore is there on
 // the newest words.
 //
-// The feed never moves the reader's words: a newer change shows a line with the way to the newest
-// words, and an open pen keeps what the person typed. On a space on the new storage the page's
+// The feed never moves the reader's words: someone else's newer change shows a line with the way to
+// the newest words, and an open pen keeps what the person typed. The person's own change, an Undo
+// or a Redo from a toast included, shows at once. On a space on the new storage the page's
 // comments follow its words (Notes.tsx).
 import { Link, useRouter, useRouterState } from "@tanstack/react-router";
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -19,6 +20,7 @@ import { Session } from "../context.ts";
 import { refusalText } from "../folder/FolderDialog.tsx";
 import { useT } from "../i18n/intl.tsx";
 import { formatWhen } from "@ttasks/client/today";
+import { useEdits } from "../edit/useEdits.ts";
 import { useClock } from "../row/useClock.ts";
 import { useLive } from "../store/hooks.ts";
 import { trail, type PageRow } from "@ttasks/client/store";
@@ -66,6 +68,8 @@ const styles = classes(css, [
 ]);
 
 const TITLE_MAX = 300;
+/** The page's own words: the person's change of one shows at once. */
+const WORDS: ReadonlySet<string> = new Set(["title", "brief", "body"]);
 const BRIEF_MAX = 400;
 /** Parts of a long body read on with its cursor before the rest is left for another time. */
 const MAX_PARTS = 20;
@@ -316,9 +320,12 @@ export function PageScreen({ page: ref }: { readonly page: string }) {
   const { api, live } = useContext(Session);
   const state = useLive();
   const writes = useLibraryWrites();
+  const edits = useEdits();
   const changed = useChanged();
   const clock = useClock(true);
   const [read, setRead] = useState<Read | { inTrash: TrashedPage } | "gone" | "failed">();
+  /** The page's version the person's own newest change made: read again, never offered. */
+  const [mine, setMine] = useState(0);
   const [round, setRound] = useState(0);
   const [history, setHistory] = useState(0);
   const [open, setOpen] = useState(false);
@@ -362,7 +369,8 @@ export function PageScreen({ page: ref }: { readonly page: string }) {
   }, [api, live, ref, round]);
   const page = typeof read === "object" && "page" in read ? read.page : undefined;
   const id = page?.id;
-  // The Trash and back, from the feed: this tab's own and anyone's.
+  // The Trash and back, from the feed: this tab's own and anyone's. A change of the person's own
+  // to a page out of the Trash is read again at once.
   useEffect(
     () =>
       live.onChanges(({ changes }) => {
@@ -370,6 +378,12 @@ export function PageScreen({ page: ref }: { readonly page: string }) {
           if (change.type !== "page" || change.id !== id || change.after === undefined) continue;
           const after = change.after as PageRow;
           const before = change.before as PageRow | undefined;
+          const kept = after.deleted_at === undefined;
+          const words = change.changed.some((field) => WORDS.has(field));
+          if (kept && words && edits.isMine(change.request_id)) {
+            setMine((now) => Math.max(now, after.version));
+            again();
+          }
           setTrashed(
             after.deleted_at === undefined
               ? undefined
@@ -379,7 +393,7 @@ export function PageScreen({ page: ref }: { readonly page: string }) {
           );
         }
       }),
-    [live, id],
+    [live, id, edits, again],
   );
   useEffect(() => {
     if (shown !== undefined) banner.current?.focus({ preventScroll: false });
@@ -388,7 +402,9 @@ export function PageScreen({ page: ref }: { readonly page: string }) {
   // the reader is down the page leaves the words where they were on the screen.
   const words = useRef<HTMLDivElement>(null);
   const row = id === undefined ? undefined : state.pages.get(id);
-  const notices = `${String(row !== undefined && page !== undefined && row.version > page.version)}|${String(trashed)}`;
+  const behind = (seen: PageView) =>
+    row !== undefined && row.version > Math.max(seen.version, mine) ? row : undefined;
+  const notices = `${String(page !== undefined && behind(page) !== undefined)}|${String(trashed)}`;
   // After a Restore, the words it brought back have the focus.
   const focusWords = useRef(false);
   const shownNotices = useRef(notices);
@@ -451,7 +467,7 @@ export function PageScreen({ page: ref }: { readonly page: string }) {
     );
   }
   const { page: view, body, whole } = read;
-  const newer = row !== undefined && row.version > view.version ? row : undefined;
+  const newer = behind(view);
   const editable = state.space?.read_only === undefined && trashed === undefined;
   const base = view.as_of;
   const whenOf = (version: Version) => formatWhen(Date.parse(version.at), clock);

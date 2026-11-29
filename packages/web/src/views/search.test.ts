@@ -13,6 +13,7 @@ import {
   rowOfFound,
   searchFields,
   searchGroups,
+  pageWords,
   searchSource,
   sortsByEffort,
   wordsOf,
@@ -343,6 +344,14 @@ describe("[A5.3.13.web.search] search results read in pages, frozen, in two grou
     expect(wordsOf("fix bug:123 Status:open")).toBe("fix bug:123");
     expect(wordsOf("fence prio:1 re: gate")).toBe("fence re: gate");
     expect(wordsOf("sync P:\\repo folder://server/share/repo")).toBe("sync P:\\repo");
+  });
+
+  test("a search of words alone looks for pages too; one with a filter is about tasks", () => {
+    expect(pageWords("Finish samples")).toBe("Finish samples");
+    expect(pageWords('"time zone" -dst')).toBe('"time zone" -dst');
+    expect(pageWords("fence p<=2")).toBe("");
+    expect(pageWords("status:open")).toBe("");
+    expect(pageWords("")).toBe("");
   });
 
   test("the fields a search reads decide which changes offer a refresh", () => {

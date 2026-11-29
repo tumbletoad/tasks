@@ -1,10 +1,12 @@
 // A Library: what is known on the space, an area or a project, for the person to read and for
-// every agent working below it. Its own brief (a project's stands in its screen's head), the
-// person's text for agents and its description first, each with its pen; then its pages by title, the pages of its tasks, and, folded, what
-// comes from the levels above. The lists are the live store's, so an agent's page arrives without
-// a reload and one moved to the Trash leaves; the texts are read from the service, and read again
-// when the feed says they changed. A project's Library is a tab beside its tasks, the space's an
-// entry of the side menu, with the space's notes on a space on the new storage (Notes.tsx).
+// every agent working below it. Whose Library it is first (a project's name heads its screen), then
+// its own brief (a project's stands in its screen's head), the person's text for agents and its
+// description, each with its pen, those not written yet folded behind Details; then its pages by
+// title, New page first where there are none, the pages of its tasks, and, folded, what comes from
+// the levels above. The lists are the live store's, so an agent's page arrives without a reload and
+// one moved to the Trash leaves; the texts are read from the service, and read again when the feed
+// says they changed. A project's Library is a tab beside its tasks, the space's an entry of the side
+// menu, with the space's notes on a space on the new storage (Notes.tsx).
 import { Link } from "@tanstack/react-router";
 import {
   useContext,
@@ -20,9 +22,10 @@ import { useIntl } from "react-intl";
 import { classes } from "../app/css.ts";
 import { Session } from "../context.ts";
 import { useT } from "../i18n/intl.tsx";
+import { useEdits } from "../edit/useEdits.ts";
 import { useLive } from "../store/hooks.ts";
 import { Markdown } from "../task/markdown.tsx";
-import { TEXT_MAX } from "../unsent.ts";
+import { readTextDraft, TEXT_MAX, useRefusedTexts, type TextPart } from "../unsent.ts";
 import type { Client } from "@ttasks/contracts/generated/client.ts";
 import type { Change } from "@ttasks/client/store";
 import type { NodeView } from "./calls.ts";
@@ -39,6 +42,9 @@ const styles = classes(css, [
   "library",
   "brief",
   "texts",
+  "fields",
+  "name",
+  "starts",
   "label",
   "value",
   "quiet",
@@ -51,8 +57,6 @@ const styles = classes(css, [
   "fold",
   "level",
   "levelName",
-  "headed",
-  "empty",
   "notice",
   "act",
   "md",
@@ -107,7 +111,13 @@ export function LibraryLink({
   );
 }
 
-/** The node's own texts, as the service last read them. */
+/** Whether the person's words wait for a text: kept from before a reload, or refused by a save. */
+function useWaiting(space: string, owner: string, part: TextPart): boolean {
+  const refused = useRefusedTexts(space, owner, part);
+  return refused.length > 0 || readTextDraft(space, owner, part) !== undefined;
+}
+
+/** The node's own texts, as the service last read them: those it holds, and behind Details the empty ones. */
 function Texts({
   node,
   read,
@@ -118,132 +128,197 @@ function Texts({
   readonly onDone: () => void;
 }) {
   const t = useT();
+  const intl = useIntl();
   const { space } = useLive();
   const writes = useLibraryWrites();
   const changed = useChanged();
   const editable = space?.read_only === undefined;
   const { key, target } = idsOf(node, space?.id ?? "");
   const base = read.as_of;
+  const waiting = {
+    brief: useWaiting(space?.id ?? "", key, "brief"),
+    for_agents: useWaiting(space?.id ?? "", key, "for_agents"),
+    description: useWaiting(space?.id ?? "", key, "description"),
+  };
   const description = useRef<HTMLDivElement>(null);
   const [all, setAll] = useState(false);
   const [long, setLong] = useState(false);
+  const [details, setDetails] = useState(false);
   useLayoutEffect(() => {
     const box = description.current;
     if (box === null || all) return;
     setLong(box.scrollHeight > box.clientHeight + 1);
   }, [read.description, all]);
+  // A project's brief stands in its screen's head, above the tabs.
+  const fields = [
+    ...(node.kind === "project"
+      ? []
+      : [{ part: "brief" as const, label: t("library.brief"), text: read.brief }]),
+    {
+      part: "for_agents" as const,
+      label: t("library.forAgents"),
+      text: read.for_agents?.text ?? "",
+    },
+    { part: "description" as const, label: t("library.description"), text: read.description },
+  ];
+  // A field shows when it holds text, or words of the person's wait for it: those are never hidden.
+  const held = (field: (typeof fields)[number]) => field.text !== "" || waiting[field.part];
+  const empty = fields.filter((field) => !held(field)).map((field) => field.label);
+  // The fields keep their order and their place: one written from Details stays where it was.
+  const shows = (part: TextPart, text: string) =>
+    details || text !== "" || waiting[part as keyof typeof waiting];
+  const any = details || empty.length < fields.length;
   return (
-    <>
-      {node.kind === "project" ? null : (
-        <Penned
-          owner={key}
-          part="brief"
-          label={t("library.brief")}
-          pen={t("library.briefEdit")}
-          text={read.brief}
-          base={base}
-          max={BRIEF_MAX}
-          line
-          clears
-          save={editable ? (words, from) => writes.node(target, { brief: words }, from) : undefined}
-          onDone={onDone}
-          view={(text, pen) => (
-            <p className={styles.brief} data-part="node-brief">
-              <span className={text === "" ? styles.quiet : undefined} dir="auto">
-                {text === "" ? t("library.briefNone") : text}
-              </span>
-              {pen}
-            </p>
+    <div className={styles.texts}>
+      {empty.length === 0 ? null : (
+        <button
+          type="button"
+          className={styles.fold}
+          data-part="details"
+          aria-expanded={details}
+          onClick={() => {
+            setDetails(!details);
+          }}
+        >
+          {t("library.details")}
+          {details ? null : (
+            <span className={styles.line}>{intl.formatList(empty, { type: "conjunction" })}</span>
           )}
-        />
+        </button>
       )}
-      <dl className={styles.texts}>
-        <dt className={styles.label}>{t("library.forAgents")}</dt>
-        <dd className={styles.value} data-part="for-agents">
-          <Penned
-            owner={key}
-            part="for_agents"
-            label={t("library.forAgents")}
-            pen={t("library.forAgentsEdit")}
-            text={read.for_agents?.text ?? ""}
-            base={base}
-            max={TEXT_MAX}
-            clears
-            save={editable ? (words, from) => writes.instruct(target, words, from) : undefined}
-            onDone={onDone}
-            view={(text, pen) => (
-              <div className={styles.penned}>
-                {text === "" ? (
-                  <span className={styles.quiet}>{t("library.forAgentsNone")}</span>
-                ) : (
-                  <span>
-                    <span dir="auto">{text}</span>
-                    {read.for_agents === undefined ? null : (
-                      <span className={styles.line}>
-                        {changed("user", Date.parse(read.for_agents.at))}
-                      </span>
-                    )}
-                  </span>
-                )}
-                {pen}
-              </div>
-            )}
-          />
-        </dd>
-        <dt className={styles.label}>{t("library.description")}</dt>
-        <dd className={styles.value} data-part="description">
-          <Penned
-            owner={key}
-            part="description"
-            label={t("library.description")}
-            pen={t("library.descriptionEdit")}
-            text={read.description}
-            base={base}
-            max={TEXT_MAX}
-            paragraphs
-            clears
-            preview={(typed) => <Markdown text={typed} className={styles.md} headings />}
-            partial={read.slice === undefined ? undefined : t("text.partial")}
-            save={
-              editable
-                ? (words, from) => writes.node(target, { description: words }, from)
-                : undefined
-            }
-            onDone={onDone}
-            view={(text, pen) => (
-              <div className={styles.penned}>
-                {text === "" ? (
-                  <span className={styles.quiet}>{t("library.descriptionNone")}</span>
-                ) : (
-                  <div>
-                    <div
-                      ref={description}
-                      className={all ? styles.md : `${styles.md} ${styles.clamped}`}
-                      style={{ "--lines": DESCRIPTION_LINES } as CSSProperties}
-                    >
-                      <Markdown text={text} headings />
+      {!any ? null : (
+        <dl className={styles.fields}>
+          {node.kind === "project" || !shows("brief", read.brief) ? null : (
+            <>
+              <dt className={styles.label}>{t("library.brief")}</dt>
+              <dd className={styles.value} data-part="node-brief">
+                <Penned
+                  owner={key}
+                  part="brief"
+                  label={t("library.brief")}
+                  pen={t("library.briefEdit")}
+                  text={read.brief}
+                  base={base}
+                  max={BRIEF_MAX}
+                  line
+                  clears
+                  save={
+                    editable
+                      ? (words, from) => writes.node(target, { brief: words }, from)
+                      : undefined
+                  }
+                  onDone={onDone}
+                  view={(text, pen) => (
+                    <div className={styles.penned}>
+                      {text === "" ? (
+                        <span className={styles.quiet}>{t("library.briefNone")}</span>
+                      ) : (
+                        <span dir="auto">{text}</span>
+                      )}
+                      {pen}
                     </div>
-                    {long || all ? (
-                      <button
-                        type="button"
-                        className={styles.more}
-                        aria-expanded={all}
-                        onClick={() => {
-                          setAll(!all);
-                        }}
-                      >
-                        {t(all ? "library.showLess" : "library.showAll")}
-                      </button>
-                    ) : null}
-                  </div>
-                )}
-                {pen}
-              </div>
-            )}
-          />
-        </dd>
-      </dl>
-    </>
+                  )}
+                />
+              </dd>
+            </>
+          )}
+          {shows("for_agents", read.for_agents?.text ?? "") ? (
+            <>
+              <dt className={styles.label}>{t("library.forAgents")}</dt>
+              <dd className={styles.value} data-part="for-agents">
+                <Penned
+                  owner={key}
+                  part="for_agents"
+                  label={t("library.forAgents")}
+                  pen={t("library.forAgentsEdit")}
+                  text={read.for_agents?.text ?? ""}
+                  base={base}
+                  max={TEXT_MAX}
+                  clears
+                  save={
+                    editable ? (words, from) => writes.instruct(target, words, from) : undefined
+                  }
+                  onDone={onDone}
+                  view={(text, pen) => (
+                    <div className={styles.penned}>
+                      {text === "" ? (
+                        <span className={styles.quiet}>{t("library.forAgentsNone")}</span>
+                      ) : (
+                        <span>
+                          <span dir="auto">{text}</span>
+                          {read.for_agents === undefined ? null : (
+                            <span className={styles.line}>
+                              {changed("user", Date.parse(read.for_agents.at))}
+                            </span>
+                          )}
+                        </span>
+                      )}
+                      {pen}
+                    </div>
+                  )}
+                />
+              </dd>
+            </>
+          ) : null}
+          {shows("description", read.description) ? (
+            <>
+              <dt className={styles.label}>{t("library.description")}</dt>
+              <dd className={styles.value} data-part="description">
+                <Penned
+                  owner={key}
+                  part="description"
+                  label={t("library.description")}
+                  pen={t("library.descriptionEdit")}
+                  text={read.description}
+                  base={base}
+                  max={TEXT_MAX}
+                  paragraphs
+                  clears
+                  preview={(typed) => <Markdown text={typed} className={styles.md} headings />}
+                  partial={read.slice === undefined ? undefined : t("text.partial")}
+                  save={
+                    editable
+                      ? (words, from) => writes.node(target, { description: words }, from)
+                      : undefined
+                  }
+                  onDone={onDone}
+                  view={(text, pen) => (
+                    <div className={styles.penned}>
+                      {text === "" ? (
+                        <span className={styles.quiet}>{t("library.descriptionNone")}</span>
+                      ) : (
+                        <div>
+                          <div
+                            ref={description}
+                            className={all ? styles.md : `${styles.md} ${styles.clamped}`}
+                            style={{ "--lines": DESCRIPTION_LINES } as CSSProperties}
+                          >
+                            <Markdown text={text} headings />
+                          </div>
+                          {long || all ? (
+                            <button
+                              type="button"
+                              className={styles.more}
+                              aria-expanded={all}
+                              onClick={() => {
+                                setAll(!all);
+                              }}
+                            >
+                              {t(all ? "library.showLess" : "library.showAll")}
+                            </button>
+                          ) : null}
+                        </div>
+                      )}
+                      {pen}
+                    </div>
+                  )}
+                />
+              </dd>
+            </>
+          ) : null}
+        </dl>
+      )}
+    </div>
   );
 }
 
@@ -355,22 +430,30 @@ export function NodeLibrary({ node }: { readonly node: LibraryNode }) {
   // or to the area's or project's own row (its brief) reads them again; on a tree space also a
   // change to any source or link, a page moved to the Trash or back, or a page it links to.
   const tree = state.space?.tree === true;
+  const edits = useEdits();
   const linked = useRef(new Set<string>());
   linked.current = new Set((known?.links ?? []).map((link) => link.ref));
   useEffect(
     () =>
       live.onChanges(({ changes, reset }) => {
+        const ofTexts = (change: Change) => change.id === key && change.type !== "task";
         const touches = (change: Change) =>
-          (change.id === key && change.type !== "task") ||
+          ofTexts(change) ||
           (tree &&
             (change.type === "source" ||
               change.type === "link" ||
               (change.type === "page" &&
                 (change.changed.includes("deleted") ||
                   linked.current.has(refOf(change.after) ?? refOf(change.before) ?? "")))));
-        if (reset || changes.some(touches)) setRound((n) => n + 1);
+        if (!reset && !changes.some(touches)) return;
+        // The person's own change of these texts, an Undo of one included, shows at once. Their own
+        // change of anything else (a link, a source) leaves newer texts waiting behind their notice.
+        if (changes.some((change) => ofTexts(change) && edits.isMine(change.request_id))) {
+          own.current = true;
+        }
+        setRound((n) => n + 1);
       }),
-    [live, key, tree],
+    [live, key, tree, edits],
   );
   useEffect(() => {
     let current = true;
@@ -399,8 +482,16 @@ export function NodeLibrary({ node }: { readonly node: LibraryNode }) {
   );
   // Nothing until the texts are read: the lists below them are drawn once, in their place.
   if (read === undefined) return <div ref={root} className={styles.library} data-part="library" />;
+  const writable = state.space?.read_only === undefined;
+  const pages = lists.own.length + lists.tasks.length;
   return (
     <div ref={root} className={styles.library} data-part="library">
+      {/* A project's name heads its screen, above the tabs; the space's Library says whose it is. */}
+      {node.kind === "space" ? (
+        <h1 className={styles.name} dir="auto">
+          {from}
+        </h1>
+      ) : null}
       {read === "failed" ? (
         <p className={styles.quiet} role="status">
           {t("library.readFailed")}
@@ -443,23 +534,26 @@ export function NodeLibrary({ node }: { readonly node: LibraryNode }) {
         </p>
       )}
       <section className={styles.section} data-part="own-pages">
-        <div className={styles.headed}>
-          <h2 className={styles.heading}>{t("library.pages")}</h2>
-          {state.space?.read_only === undefined ? <NewPage on={target} from={from} /> : null}
-        </div>
+        <h2 className={styles.heading}>{t("library.pages")}</h2>
         {lists.own.length === 0 ? (
-          <div className={styles.empty}>
-            <p className={styles.quiet}>{t("library.empty")}</p>
-            {/* Nothing here yet, its tasks' pages included: an agent can build it from them. */}
-            {node.kind !== "space" &&
-            lists.tasks.length === 0 &&
-            state.space?.read_only === undefined ? (
-              <BuildLibrary node={node} job="build" />
-            ) : null}
-          </div>
+          <p className={styles.quiet}>{t("library.empty")}</p>
         ) : (
           <PageList pages={lists.own} from={from} label={t("library.pages")} />
         )}
+        {/* One New page in one place: a page that arrives while a title is typed keeps the field. */}
+        {writable ? (
+          <div className={styles.starts}>
+            <NewPage on={target} from={from} first={lists.own.length === 0} />
+            {node.kind === "space" ? null : (
+              // Nothing here yet, its tasks' pages included: an agent can build it from them.
+              <BuildLibrary
+                key={pages === 0 ? "build" : "tidy"}
+                node={node}
+                job={pages === 0 ? "build" : "tidy"}
+              />
+            )}
+          </div>
+        ) : null}
       </section>
       {lists.tasks.length === 0 ? null : (
         <section className={styles.section} data-part="task-pages">
@@ -477,13 +571,6 @@ export function NodeLibrary({ node }: { readonly node: LibraryNode }) {
           }}
         />
       )}
-      {node.kind !== "space" &&
-      lists.own.length + lists.tasks.length > 0 &&
-      state.space?.read_only === undefined ? (
-        <div>
-          <BuildLibrary node={node} job="tidy" />
-        </div>
-      ) : null}
       {node.kind === "space" && state.space?.tree === true ? (
         <Notes target="space" owner={spaceId} kind="notes" />
       ) : null}

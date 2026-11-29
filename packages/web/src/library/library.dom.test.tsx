@@ -30,6 +30,8 @@ import { NodeLibrary } from "./Library.tsx";
 import { PageScreen } from "./PageScreen.tsx";
 import { Knowledge } from "./Knowledge.tsx";
 import { FakeFrames } from "../../test/fake-frames.ts";
+import { keepRefusedText, keepTextDraft } from "../unsent.ts";
+import { editsOf } from "../edit/useEdits.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -167,7 +169,12 @@ afterEach(() => {
 });
 
 /** Renders `node` with its messages, its session and a router, at `at` with `state` in its entry. */
-async function mount(node: ReactNode, at = "/", state?: Record<string, unknown>) {
+async function mount(
+  node: ReactNode,
+  at = "/",
+  state?: Record<string, unknown>,
+  first: SnapshotMessage = snapshot,
+) {
   const history = createMemoryHistory({ initialEntries: [at] });
   if (state !== undefined) history.replace(at, state);
   const router = createRouter({
@@ -184,7 +191,7 @@ async function mount(node: ReactNode, at = "/", state?: Record<string, unknown>)
     await router.load();
     root.render(<RouterProvider router={router} />);
   });
-  feed(snapshot);
+  feed(first);
   await settle();
   return router;
 }
@@ -308,6 +315,40 @@ describe("[A5.pages.web.library] a project's Library against the contract's exam
     expect(part("texts-newer")).toBeNull();
   });
 
+  test("the person's own change of something else, a link on a tree space, leaves newer texts waiting behind their notice", async () => {
+    const tree = { ...snapshot, space: { ...snapshot.space, tree: true } } as SnapshotMessage;
+    await mount(<NodeLibrary node={{ kind: "project", id: PROJECT }} />, "/", undefined, tree);
+    nodeRead = () => ({ ...nodeExample, description: "Rewritten by an agent." });
+    feed(batchOf(CURSOR.seq, [{ ...PAGE_FEED_EXAMPLES.textChanged, seq: CURSOR.seq + 1 }]));
+    await settle();
+    expect(part("texts-newer")).not.toBeNull();
+
+    let request = "";
+    await act(async () => {
+      await editsOf(live, api).write(
+        (id) => {
+          request = id;
+          return Promise.resolve({ result: "unlinked", as_of: "1.1047.5n0w8k3q" });
+        },
+        () => undefined,
+      );
+    });
+    feed(
+      batchOf(CURSOR.seq + 1, [
+        {
+          seq: CURSOR.seq + 2,
+          request_id: request,
+          actor: { kind: "human", label: "user" },
+          kind: "ops",
+          entities: [{ type: "link", id: "lk_1", row: null, changed: ["removed"], created: false }],
+        },
+      ]),
+    );
+    await settle();
+    expect(part("texts-newer")).not.toBeNull();
+    expect(part("description")?.textContent).not.toContain("Rewritten by an agent.");
+  });
+
   test("the person writes the text for agents with the pen, from the base the Library read", async () => {
     await mount(<NodeLibrary node={{ kind: "project", id: PROJECT }} />);
     await click(named("Edit the text for agents"));
@@ -324,7 +365,111 @@ describe("[A5.pages.web.library] a project's Library against the contract's exam
   });
 });
 
+describe("[A5.pages.web.library] where the person is, and the pages first", () => {
+  test("the space's Library says whose it is; texts not written yet wait behind Details, which opens them with their pens", async () => {
+    nodeRead = () => ({ ...nodeExample, brief: "", description: "", for_agents: undefined });
+    await mount(<NodeLibrary node={{ kind: "space" }} />);
+    expect(container.querySelector("h1")?.textContent).toBe("Mira · Library");
+    for (const name of ["node-brief", "for-agents", "description"]) expect(part(name)).toBeNull();
+    const details = part("details");
+    expect(details?.getAttribute("aria-expanded")).toBe("false");
+    expect(details?.textContent).toContain("Brief, For agents, and Description");
+
+    await click(details);
+    for (const name of ["node-brief", "for-agents", "description"])
+      expect(part(name)).not.toBeNull();
+    await click(named("Edit the text for agents"));
+    expect(part("text-edit")).not.toBeNull();
+  });
+
+  test("an empty text the person's words wait for shows without Details: a draft kept over a reload, and a refused save", async () => {
+    nodeRead = () => ({ ...nodeExample, brief: "", description: "", for_agents: undefined });
+    keepTextDraft(SPACE_ID, SPACE_ID, "for_agents", { typed: "Cite the task", before: "" });
+    keepRefusedText(SPACE_ID, SPACE_ID, "description", { typed: "Refused words", before: "" });
+    await mount(<NodeLibrary node={{ kind: "space" }} />);
+    expect((part("text-edit") as HTMLTextAreaElement | null)?.value).toBe("Cite the task");
+    expect(part("for-agents")).not.toBeNull();
+    expect(part("not-saved-value")?.textContent).toBe("Refused words");
+    expect(part("node-brief")).toBeNull();
+    expect(part("details")?.getAttribute("aria-expanded")).toBe("false");
+    expect(part("details")?.textContent).toBe("DetailsBrief");
+  });
+
+  test("a text that is written shows as it is, and Details holds only the empty ones", async () => {
+    nodeRead = () => ({ ...nodeExample, description: "" });
+    await mount(<NodeLibrary node={{ kind: "project", id: PROJECT }} />);
+    // A project's name heads its screen, not its Library.
+    expect(container.querySelector("h1")).toBeNull();
+    expect(part("for-agents")?.textContent).toContain(nodeExample.for_agents.text);
+    expect(part("description")).toBeNull();
+    expect(part("details")?.textContent).toBe("DetailsDescription");
+  });
+
+  test("a Library whose texts are all written has no Details", async () => {
+    await mount(<NodeLibrary node={{ kind: "project", id: PROJECT }} />);
+    expect(part("details")).toBeNull();
+  });
+});
+
 describe("[A5.pages.web.new-page] the person makes a page with its title alone", () => {
+  test("an empty Library offers New page first, as a button of its own, and the agent's task after it in its own words", async () => {
+    await mount(<NodeLibrary node={{ kind: "project", id: BILLING }} />);
+    const pages = part("own-pages");
+    const newPage = parts("new-page");
+    expect(newPage).toHaveLength(1);
+    expect(pages?.querySelector("button")).toBe(newPage[0]);
+    expect(newPage[0]?.textContent).toBe("New page");
+    expect(part("build-library")?.textContent).toBe(
+      "Add a task for an agent to build this library",
+    );
+  });
+
+  test("a page that arrives while the person types the first title keeps the field and its words", async () => {
+    await mount(<NodeLibrary node={{ kind: "project", id: BILLING }} />);
+    await click(part("new-page"));
+    const field = part("new-page-title") as HTMLInputElement;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(
+        field,
+        "Billing cycle",
+      );
+    });
+    const [row] = PAGE_FEED_EXAMPLES.snapshotPages;
+    feed(
+      batchOf(CURSOR.seq, [
+        {
+          seq: 1046,
+          request_id: "r1046",
+          actor: { kind: "agent", label: "codex-work" },
+          kind: "ops",
+          entities: [
+            {
+              type: "page",
+              id: "pg_9x4c8g2k6p0t4x8c2g6k0p4t8x",
+              row: {
+                ...row,
+                id: "pg_9x4c8g2k6p0t4x8c2g6k0p4t8x",
+                ref: "M-240",
+                title: "Invoice rules",
+                owner_id: BILLING,
+                under: BILLING,
+                version: 1046,
+              },
+              changed: ["title"],
+              created: true,
+            },
+          ],
+        },
+      ]),
+    );
+    await settle();
+    expect(parts("page-row").map((a) => a.textContent)).toEqual([
+      expect.stringContaining("Invoice rules"),
+    ]);
+    expect(part("new-page-title")).toBe(field);
+    expect(field.value).toBe("Billing cycle");
+  });
+
   test("New page asks for a title, makes the page without a brief and opens it with the pen in its body; a row without a brief has no brief line", async () => {
     written = () =>
       Promise.resolve({ result: "created", target: "M-230", as_of: "1.1047.5n0w8k3q" });
@@ -462,6 +607,39 @@ describe("[A5.pages.web.page] a page's screen against the contract's examples", 
     expect(part("restore-shown")).toBeNull();
     expect(part("page-body")).not.toBeNull();
     expect(calls.filter(([name]) => name === "page.write")).toHaveLength(1);
+  });
+
+  test("the person's own change shows at once, read again with no line; someone else's after it is offered", async () => {
+    await mount(<PageScreen page={PAGE.ref} />);
+    await click(part("versions-toggle"));
+    await click(parts("version-restore")[0]);
+    expect(reads(PAGE.ref)).toBe(2);
+    const request = calls.find(([name]) => name === "page.write")?.[1]["request_id"];
+    const [row] = PAGE_FEED_EXAMPLES.snapshotPages;
+    const change = (seq: number, request_id: unknown, kind: string) => ({
+      seq,
+      request_id,
+      actor: { kind, label: kind === "agent" ? "codex-work" : "user" },
+      kind: "ops",
+      entities: [
+        {
+          type: "page",
+          id: PAGE.id,
+          row: { ...row, version: seq },
+          changed: ["body"],
+          created: false,
+        },
+      ],
+    });
+    feed(batchOf(CURSOR.seq, [change(1046, request, "human")]));
+    await settle();
+    expect(part("page-newer")).toBeNull();
+    expect(reads(PAGE.ref)).toBe(3);
+
+    feed(batchOf(1046, [change(1047, "r1047", "agent")]));
+    await settle();
+    expect(part("page-newer")?.textContent).toContain("Codex");
+    expect(reads(PAGE.ref)).toBe(3);
   });
 
   test("the feed never moves the reader's words: a newer change shows a line, and an open pen keeps what was typed", async () => {

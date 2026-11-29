@@ -8,7 +8,7 @@ import { expect, type Page } from "@playwright/test";
 import { beforeMidnight, day, onOneDay } from "./days.ts";
 import { test } from "./fixture.ts";
 import { axeFound, eachTheme, picture, showsSpace, signIn, stopClock } from "./page.ts";
-import { SLOW_MS, type World } from "./world.ts";
+import { SLOW_MS, topProjects, type World } from "./world.ts";
 
 const adding = (page: Page) => page.getByRole("textbox", { name: "New task" });
 const searching = (page: Page) => page.getByRole("textbox", { name: "Search" });
@@ -275,6 +275,41 @@ test.describe("[A7.3.12.m5-10.e2e.search] Search results are a list like any oth
     await expect(adding(page)).toHaveValue(`${word} pesto p1`);
     await expect(adding(page)).toBeFocused();
     await expect(panel(page).getByRole("listitem")).toHaveText(["P1"]);
+  });
+
+  test("a page is found by its title, with the project that holds it, and opens with the way back to the search, which focuses its row again", async ({
+    page,
+    world,
+  }) => {
+    const project = (await topProjects(world)).flatMap((area) => area.projects)[0];
+    if (project === undefined) throw new Error("the fixture has no project");
+    const title = "Fixture quince samples";
+    await world.op(world.mira.id, "page.write", {
+      action: "create",
+      on: project.id,
+      title,
+      brief: "Fixture brief of the samples",
+      body: "Fixture body.",
+      why: "fixture page",
+    });
+    await openSearch(page, world, "quince samples");
+    const found = page.locator('[data-part="found-pages"] [data-part="page-row"]');
+    await expect(found).toHaveCount(1, { timeout: SLOW_MS });
+    await expect(found).toContainText(title);
+    await expect(found).toContainText(project.name);
+    await expect(page.locator("main")).not.toContainText("Nothing matches.");
+    // A filter is about tasks: no pages.
+    await searching(page).fill("quince samples status:open");
+    await expect(page.locator("main")).toContainText("Nothing matches.", { timeout: SLOW_MS });
+    await expect(found).toHaveCount(0);
+
+    await searching(page).fill("quince samples");
+    await found.click();
+    await expect(page.locator('[data-part="page-body"]')).toContainText("Fixture body.");
+    await expect(page.locator('[data-part="page-back"]')).toHaveText("Search");
+    await page.locator('[data-part="page-back"]').click();
+    await expect(found).toContainText(title);
+    await expect(found).toBeFocused();
   });
 });
 

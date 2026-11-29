@@ -203,6 +203,12 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
     // Search finds a task at the fourth level.
     await page.goto(`${world.origin}/s/${tree.id}/search?q=${encodeURIComponent("corner")}`);
     await expect(row(page, tree.measure.title)).toBeVisible({ timeout: SLOW_MS });
+    // And a page by its title, with the project that holds it.
+    await page.goto(`${world.origin}/s/${tree.id}/search?q=${encodeURIComponent(tree.page)}`);
+    const found = page.locator('[data-part="found-pages"] [data-part="page-row"]');
+    await expect(found.filter({ hasText: tree.page })).toContainText(tree.kitchen.title, {
+      timeout: SLOW_MS,
+    });
 
     // The Library of the third level, and its page.
     // Its texts held as a slow connection holds them: nothing drawn meanwhile moves when they
@@ -212,7 +218,7 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
     await expect(crumbs(page)).toContainText(tree.kitchen.title, { timeout: SLOW_MS });
     const moved = await drawnNow(main(page));
     await release();
-    await expect(page.locator('[data-part="description"]')).toBeVisible({ timeout: SLOW_MS });
+    await expect(page.locator('[data-part="details"]')).toBeVisible({ timeout: SLOW_MS });
     expect(await moved()).toEqual([]);
     await page.getByRole("link", { name: new RegExp(tree.page) }).click();
     await expect(page.getByRole("heading", { name: tree.page })).toBeVisible();
