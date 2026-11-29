@@ -156,29 +156,6 @@ function skillsAfter(entryName: string, result: unknown): string {
   return listText(read.skills ?? [], status, read.skills_unread);
 }
 
-/** A routine as an agent reads it: what it is, its open time, and its newest entries. */
-function routineText(result: Extract<TaskGet, { view: "routine" }>): string {
-  const r = result.routine;
-  const s = result.sections;
-  const thread = [...(s?.instructions ?? []), ...(s?.notes ?? []), ...(s?.log ?? [])];
-  const next = r.next.at ?? r.next.date;
-  const lines = [
-    `${r.ref} ${r.title} · routine · ${r.repeat} · by ${r.by} · ${r.state} · next ${next} · as_of ${result.as_of}`,
-    result.say,
-    ...(r.summary === undefined ? [] : [r.summary]),
-    ...(r.context === undefined ? [] : ["", r.context]),
-    ...(result.history.length === 0 ? [] : ["", "Entries, newest first:"]),
-    ...result.history.map(
-      (e) =>
-        `- ${e.due === undefined ? "extra" : (e.due.at ?? e.due.date)} ${e.state} by ${e.by} at ${e.at}${e.note === undefined ? "" : `: ${e.note}`}`,
-    ),
-    ...(s?.context === undefined ? [] : ["", s.context]),
-    ...(thread.length === 0 ? [] : ["", "Notes and log, newest first:"]),
-    ...thread.map((e) => `- ${e.ref} ${e.author} at ${e.at}: ${e.text}`),
-  ];
-  return lines.join("\n");
-}
-
 function statusParts(result: Status): Part[] {
   const counts = result.counts;
   // No as_of: a status row is no base (instructions.ts), so the text offers none.
@@ -947,6 +924,56 @@ function sectionsRendered(
   return { parts, more: `Ask ${getTask} for fewer sections, or a smaller log_limit.` };
 }
 
+/**
+ * A routine as an agent reads it: what it is and its open time, then the user's notes for agents
+ * as instructions, outside the data block; everything anyone can write on it inside, as a task's.
+ */
+function routineRendered(result: Extract<TaskGet, { view: "routine" }>, getTask: string): Rendered {
+  const r = result.routine;
+  const s = result.sections ?? {};
+  const mine = (s.instructions ?? []).filter(isInstruction);
+  const byOthers = (s.instructions ?? []).filter((note) => !isInstruction(note));
+  const context = r.context ?? s.context;
+  const section = (title: string, units: string[][]): Part => ({
+    data: true,
+    clip: true,
+    title: () => (units.length === 0 ? undefined : title),
+    units,
+  });
+  return {
+    parts: [
+      fixed(
+        `${join(r.ref, "routine", r.state, `next ${r.next.at ?? r.next.date}`)} · as_of ${result.as_of}`,
+        result.say,
+      ),
+      {
+        fixed: true,
+        title: (kept) => (kept === 0 ? undefined : "From the user, for agents:"),
+        units: mine.map((note) => entryLines(`- ${day(note.at)} `, note.text)),
+      },
+      {
+        data: true,
+        fixed: true,
+        units: [
+          [`Title: ${clip(r.title, 200)}`],
+          ...(r.summary === undefined ? [] : [[`Summary: ${r.summary}`]]),
+        ],
+      },
+      section(
+        "Entries, newest first:",
+        result.history.map((e) => [
+          `- ${e.due === undefined ? "extra" : (e.due.at ?? e.due.date)} ${e.state} by ${e.by} at ${e.at}${e.note === undefined ? "" : `: ${e.note}`}`,
+        ]),
+      ),
+      section("Context:", context === undefined ? [] : [textLines(context, "  ")]),
+      section("Notes for agents:", byOthers.map(noteLines)),
+      section("Notes:", (s.notes ?? []).map(noteLines)),
+      section("Log, newest first:", (s.log ?? []).map(logLines)),
+    ],
+    more: `Ask ${getTask} for fewer sections.`,
+  };
+}
+
 // ---------------------------------------------------------------------------------------------
 // task.search (A3 3.4.3, 3.9.4)
 
@@ -1683,7 +1710,7 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
   }),
   "space.status": (result: Status) => ({ parts: statusParts(result), more: STATUS_MORE }),
   "task.get": (result: TaskGet, { getTask }) => {
-    if (result.view === "routine") return { parts: [fixed(routineText(result))], more: "" };
+    if (result.view === "routine") return routineRendered(result, getTask);
     const request = requestTokens(result.request, getTask, result.task.ref);
     if (result.view === "digest") {
       // The user's request has room of its own on top of the budget. Inside it, the user's texts
