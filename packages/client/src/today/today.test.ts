@@ -160,6 +160,7 @@ describe("[A5.3.4.web.today] Today's sections and numbers", () => {
       late: 0,
       lateRoutines: 0,
       dueToday: 0,
+      dueRoutines: 0,
       waiting: 1,
     });
   });
@@ -264,6 +265,7 @@ describe("[A5.3.4.web.today] Today's sections and numbers", () => {
       late: 2,
       lateRoutines: 0,
       dueToday: 2,
+      dueRoutines: 0,
       waiting: 1,
     });
     // The week starts on Monday: Thursday 12 November's is the 9th, a Monday's is itself.
@@ -529,6 +531,7 @@ describe("[A5.3.4.web.today-disjoint] property: no task in two sections", () => 
             late: active.filter((t) => (dueOf(t) ?? CLOCK.today) < CLOCK.today).length,
             lateRoutines: 0,
             dueToday: active.filter((t) => dueOf(t) === CLOCK.today).length,
+            dueRoutines: 0,
             waiting: active.filter((t) => t.status === "waiting" && !t.inbox).length,
           });
           // Holding the expanded task keeps every section disjoint and puts it where it was.
@@ -602,16 +605,28 @@ describe("[A5.routines.today] a routine you do on Today, by its open time", () =
     });
   });
 
-  test("a routine Today shows as late counts in Late; one due today, paused or an agent's at work does not", () => {
+  test("a routine Today shows counts in Late or Due today by its day; a paused one, one due later, an agent's at work or one asking before its day does not", () => {
     const routines = [
       routine({ due_date: "2026-11-07" }),
       routine({ by: "codex-work", due_date: "2026-11-10", run_state: "succeeded" }),
       routine({ due_date: "2026-11-12" }),
+      routine({ due_at: Date.UTC(2026, 10, 12, 15, 0), due_date: "2026-11-12" }),
+      routine({ due_date: "2026-11-13" }),
       routine({ due_date: "2026-11-07", paused: true }),
+      routine({ due_date: "2026-11-12", paused: true }),
       routine({ by: "codex-work", due_date: "2026-11-10", run_state: "running" }),
+      routine({ by: "codex-work", due_date: "2026-11-12", run_state: "running" }),
+      // Run before its day, its agent asks: on Today, but not due.
+      routine({ by: "codex-work", due_date: "2026-11-13", asks: true, run_extra: true }),
     ];
     const late = task({ title: "late", due_date: "2026-11-10" });
-    expect(dayNumbersOf([late], CLOCK, routines)).toMatchObject({ late: 1, lateRoutines: 2 });
+    expect(dayNumbersOf([late], CLOCK, routines)).toMatchObject({
+      late: 1,
+      lateRoutines: 2,
+      dueToday: 0,
+      dueRoutines: 2,
+    });
+    expect(placed(routines.slice(-1)).focus).toHaveLength(1);
   });
 
   test("a paused, finished, trashed or agent's routine, or one due after this week, is on neither", () => {

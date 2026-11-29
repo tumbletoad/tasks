@@ -109,7 +109,7 @@
                             "type": "null"
                           }
                         ],
-                        "description": "The value after, when it is no free text; for a create, where it was made"
+                        "description": "The value after if no free text; a create's place; a log entry's kind"
                       }
                     },
                     "required": [
@@ -206,7 +206,7 @@
                                   "type": "null"
                                 }
                               ],
-                              "description": "The value after, when it is no free text; for a create, where it was made"
+                              "description": "The value after if no free text; a create's place; a log entry's kind"
                             }
                           },
                           "required": [

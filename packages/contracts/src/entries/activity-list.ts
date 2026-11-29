@@ -30,7 +30,7 @@ export const ActivityAct = z.strictObject({
   field: z.string().max(60).describe("The field of the target it set").optional(),
   from: ActivityValue.describe("The value before, when it is no free text").optional(),
   to: ActivityValue.describe(
-    "The value after, when it is no free text; for a create, where it was made",
+    "The value after if no free text; a create's place; a log entry's kind",
   ).optional(),
 });
 

@@ -182,6 +182,18 @@ describe("[A5.activity.service] the lines of what agents did", () => {
     expect(JSON.stringify(lines)).not.toContain("Fixture note body");
   });
 
+  test("a log entry says its kind, never its words", async () => {
+    const task = create(fx.codex, "Fixture task an agent asks about");
+    const asked = submit(fx.codex, [
+      { kind: "log.add", task, body: "Fixture question body", log_kind: "question" },
+    ]);
+    const progress = submit(fx.codex, [{ kind: "log.add", task, body: "Fixture progress body" }]);
+    const { lines } = await activity();
+    expect(only(lines, asked).targets[0]?.acts).toEqual([{ op: "log.add", to: "question" }]);
+    expect(only(lines, progress).targets[0]?.acts).toEqual([{ op: "log.add", to: "progress" }]);
+    expect(JSON.stringify(lines)).not.toContain("Fixture question body");
+  });
+
   test("pages by commit number: older ones before the last, newer ones after the first, none twice", async () => {
     for (let i = 0; i < 7; i += 1) create(fx.codex, `Fixture paged ${String(i)}`);
     const every = (await activity({ limit: 200 })).lines;

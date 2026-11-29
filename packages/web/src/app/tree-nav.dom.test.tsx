@@ -393,4 +393,53 @@ describe("[S2.nav.screen] the side menu and a project's screen, four levels deep
     expect(portal()?.querySelector('[data-part="group-status"]')?.textContent).toBe("1 open");
     expect(row()?.dataset["expanded"]).toBe("true");
   });
+
+  test("on a tree, a project's screen offers Archive beside Move to…, and under its tasks the way to what was completed in it", async () => {
+    const manage = vi.fn<(input: Record<string, unknown>) => Promise<never>>(
+      () => new Promise(() => undefined),
+    );
+    (api.client as unknown as { group: { manage: typeof manage } }).group = { manage };
+    const tree = { ...SPACE, tree: true as const };
+    act(() => {
+      live.store.push({ ...snapshot, space: tree });
+      live.store.flush();
+    });
+    await mount(at(PORTAL));
+    const done = main()?.querySelector<HTMLAnchorElement>('[data-part="project-completed"]');
+    expect(done?.textContent).toBe("Completed in this project");
+    const href = new URL(done?.getAttribute("href") ?? "", "http://page");
+    expect(href.pathname).toBe(`/s/${SPACE.id}/search`);
+    expect(href.searchParams.get("q")).toBe('in:"Client work/Lumen Health/Portal" is:completed');
+
+    const archive = main()?.querySelector<HTMLElement>('[data-part="archive-project"]');
+    expect(archive?.textContent).toBe("Archive");
+    await click(archive);
+    expect(manage).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "archive", path: PORTAL, mode: "apply" }),
+    );
+
+    // Archived, the screen offers the way back in Archive's place, and still the completed ones.
+    act(() => {
+      live.store.push({
+        ...snapshot,
+        space: tree,
+        nodes: nodes.map((node) => (node.id === PORTAL ? { ...node, state: "archived" } : node)),
+      });
+      live.store.flush();
+    });
+    await act(async () => {
+      for (let i = 0; i < 5; i += 1) await Promise.resolve();
+    });
+    expect(main()?.querySelector('[data-part="archive-project"]')).toBeNull();
+    expect(main()?.querySelector('[data-part="archived-line"]')?.textContent).toContain(
+      "Unarchive",
+    );
+    expect(main()?.querySelector('[data-part="project-completed"]')).not.toBeNull();
+  });
+
+  test("on today's storage, a project's screen offers Archive but no completed line, which needs the tree's search", async () => {
+    await mount(at(PORTAL));
+    expect(main()?.querySelector('[data-part="archive-project"]')).not.toBeNull();
+    expect(main()?.querySelector('[data-part="project-completed"]')).toBeNull();
+  });
 });
