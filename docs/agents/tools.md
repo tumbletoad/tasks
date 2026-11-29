@@ -2650,10 +2650,10 @@ MCP tool `add_tasks`, "Add tasks": Work left for later and items from email, cha
 | Scope | `space:write` |
 | Remote class | write |
 | Audience filter | caller |
-| A1 operations | `task.create`, `log.add`, `source.add`, `task.folder_set`, `area.create`, `project.create`, `routine.set` |
+| A1 operations | `task.create`, `log.add`, `source.add`, `task.folder_set`, `area.create`, `project.create`, `routine.set`, `tasks.add` |
 | Faces | MCP `add_tasks`, CLI `ttasks add`, UI |
 | Errors | `invalid_input`, `too_large`, `forbidden`, `request_id_conflict`, `applied_earlier` |
-| Definition, estimated tokens | 1710, reported |
+| Definition, estimated tokens | 1764, reported |
 | Result budget, estimated tokens | typical 80, max 2000 |
 
 ### Input
@@ -2665,6 +2665,7 @@ MCP tool `add_tasks`, "Add tasks": Work left for later and items from email, cha
 | `tasks[].summary` | string, max 400; agents: string, max 240 | no | One line: the next step |
 | `tasks[].area` | string, max 120 | no | Area name or slug |
 | `tasks[].project` | string, max 120 | no | Project name or slug |
+| `tasks[].under` | string, max 40 | no | New storage only: the task it is a step of (M-14) |
 | `tasks[].status` | string, max 40 | no | A status of the space; default open |
 | `tasks[].inbox` | boolean | no | Put it in the Inbox for the user |
 | `tasks[].priority` | integer, 1 to 4 | no | 1 highest, 4 none: read skill setting-priority first |
@@ -2912,7 +2913,7 @@ MCP tool `complete_task`, "Complete a task": Use when a task is done or dropped:
 | A1 operations | `task.complete`, `task.archive`, `task.wrap_up`, `task.create`, `log.add`, `source.add`, `task.folder_set`, `area.create`, `project.create`, `routine.done` |
 | Faces | MCP `complete_task`, CLI `ttasks done`, UI |
 | Errors | `invalid_input`, `not_found`, `unbound`, `conflict`, `forbidden`, `request_id_conflict`, `applied_earlier` |
-| Definition, estimated tokens | 2195, reported |
+| Definition, estimated tokens | 2316, reported |
 | Result budget, estimated tokens | typical 100, max 1500 |
 
 ### Input
@@ -2929,6 +2930,7 @@ MCP tool `complete_task`, "Complete a task": Use when a task is done or dropped:
 | `follow_ups[].summary` | string, max 400; agents: string, max 240 | no | One line: the next step |
 | `follow_ups[].area` | string, max 120 | no | Area name or slug |
 | `follow_ups[].project` | string, max 120 | no | Project name or slug |
+| `follow_ups[].under` | string, max 40 | no | New storage only: the task it is a step of (M-14) |
 | `follow_ups[].status` | string, max 40 | no | A status of the space; default open |
 | `follow_ups[].inbox` | boolean | no | Put it in the Inbox for the user |
 | `follow_ups[].priority` | integer, 1 to 4 | no | 1 highest, 4 none: read skill setting-priority first |
@@ -2948,6 +2950,7 @@ MCP tool `complete_task`, "Complete a task": Use when a task is done or dropped:
 | `follow_ups[].context` | string, max 65536; agents: string, max 8000 | no | Markdown context |
 | `follow_ups[].log` | string, max 16384; agents: string, max 2000 | no | Log entry; also added to a matched task that lacks it |
 | `follow_ups[].on_existing` | "return" \| "add_sources" \| "create_new" | no | When a source key matches; default return |
+| `subtasks` | "only" \| "all" | no | A task with open subtasks: finish it alone, or its open subtasks too |
 | `finished` | string, max 40 | no | When it was done, only for work done before it was recorded: ISO date or instant |
 | `base` | string, max 40 | yes | as_of: the get_task that showed the field, the add that made it, your set of it |
 | `request_id` | string, max 64 | yes | New per intended change; reuse it only to retry that call |
@@ -3095,6 +3098,7 @@ Finished tasks, newest first, a page at a time: the page's Completed view.
 | `rows[].owner` | string | no | Owner |
 | `rows[].waiting_on` | string | no | Who or what it waits on |
 | `rows[].parent` | string | yes | The node it sits under: a task, a project or the space |
+| `rows[].above` | string | no | New storage: the task it is a step of |
 | `rows[].position` | string | yes | Order key within its group |
 | `rows[].wrap_state` | "pending" \| "wrapped" | no | Wrap-up state |
 | `rows[].completed_at` | integer, -8640000000000000 to 8640000000000000 | no | When it was completed |
@@ -3281,6 +3285,11 @@ When `view` is `"digest"`:
 | `task.folder.missing` | true | no | Not found on this machine now |
 | `task.folder.repo` | string, max 255 | no | The Git repository it holds, by name |
 | `task.folder.machine` | string | yes | The machine its folder is on: it opens there |
+| `task.subtasks` | object[], max 10 items | no | New storage: its subtasks, the open ones first, then the finished |
+| `task.subtasks[].ref` | string | yes | Task reference |
+| `task.subtasks[].title` | string | yes | Title |
+| `task.subtasks[].lifecycle` | "active" \| "completed" \| "archived" | yes | Lifecycle |
+| `task.subtasks_more` | integer, 1 to 1000000 | no | Its subtasks not listed |
 | `task.wrap_state` | "pending" \| "wrapped" | no | Wrap-up state |
 | `task.outcome` | string | no | Outcome of the last completion |
 | `task.learnings` | string[], max 3 items | yes | Its first learnings: up to 3, each whole, up to 300 characters |
@@ -4237,6 +4246,7 @@ What is in the Trash, newest change first, a page at a time.
 | `rows[].owner` | string | no | Owner |
 | `rows[].waiting_on` | string | no | Who or what it waits on |
 | `rows[].parent` | string | yes | The node it sits under: a task, a project or the space |
+| `rows[].above` | string | no | New storage: the task it is a step of |
 | `rows[].position` | string | yes | Order key within its group |
 | `rows[].wrap_state` | "pending" \| "wrapped" | no | Wrap-up state |
 | `rows[].completed_at` | integer, -8640000000000000 to 8640000000000000 | no | When it was completed |
@@ -4337,7 +4347,7 @@ MCP tool `update_task`, "Update a task": Use to change a task's fields, summary,
 | A1 operations | `task.patch`, `task.context_append`, `task.move`, `source.add`, `source.unlink`, `source.relink`, `task.folder_set`, `task.folder_clear`, `area.create`, `project.create`, `routine.set`, `routine.pause` |
 | Faces | MCP `update_task`, CLI `ttasks set`, UI |
 | Errors | `invalid_input`, `not_found`, `unbound`, `conflict`, `forbidden`, `wrong_tool`, `request_id_conflict`, `applied_earlier`, `ambiguous` |
-| Definition, estimated tokens | 1992, reported |
+| Definition, estimated tokens | 2055, reported |
 | Result budget, estimated tokens | typical 80, max 400 |
 
 ### Input
@@ -4372,6 +4382,7 @@ MCP tool `update_task`, "Update a task": Use to change a task's fields, summary,
 | `add_sources[].at` | string, max 40 | no | When it was sent: ISO date, or instant with its offset |
 | `remove_sources` | (string, max 2048)[], max 10 items | no | Sources to detach (ID, key or URL): captures stop finding this task |
 | `put_back_sources` | (string, max 2048)[], max 10 items | no | Detached sources to link again; refused on an active task if another has the key |
+| `under` | string, max 40 | no | New storage only, alone: the task it becomes a step of, or a project |
 | `repeat` | string, max 120 | no | A routine you do: "every saturday" makes or changes one; "" pauses it |
 | `base` | string, max 40 | no | as_of: the get_task that showed the field, the add that made it, your set of it |
 | `reason` | string, max 200 | no | Why, shown in history |

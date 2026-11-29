@@ -1,0 +1,204 @@
+// Subtasks on a space on the new storage, as a person and an agent work with them: a task broken
+// into steps, its subtasks made and moved under it, read with it, checked off, and the task
+// finished with them or alone; the Trash and Undo take a task with what is under it. The tree's
+// invariants hold after every step (tree-world.ts). A space on today's storage refuses what only
+// the tree has by name. Fixture text only.
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { AGENT, treeWorld, USER, type Json, type Space, type TreeWorld } from "./tree-world.ts";
+
+let world: TreeWorld;
+let w: Space;
+let today: Space;
+const ids: Record<string, string> = {};
+const refs: Record<string, string> = {};
+
+beforeAll(async () => {
+  world = await treeWorld("tree-subtasks");
+  w = await world.space("tree", false, (send) => {
+    ids["home"] = String((send("project.create", { title: "Home" })["project"] as Json)["id"]);
+    ids["garden"] = String((send("project.create", { title: "Garden" })["project"] as Json)["id"]);
+    const add = (name: string, title: string, under: string) => {
+      const made = send("tasks.add", { tasks: [{ title, under }] });
+      const one = (made["tasks"] as Json[])[0] ?? {};
+      ids[name] = String(one["id"]);
+      refs[name] = String(one["ref"]);
+    };
+    add("paint", "Paint the hall", ids["home"] ?? "");
+    add("tape", "Tape the skirting", ids["paint"] ?? "");
+    add("coat", "Give it two coats", ids["paint"] ?? "");
+  });
+  today = await world.space("today", true);
+}, 120_000);
+afterAll(async () => {
+  await world.close();
+});
+
+const finish = (task: string, more: Json = {}, who = AGENT) =>
+  w.call(
+    "task.finish",
+    { task: refs[task], outcome: "Done as asked.", base: w.seen(), ...more },
+    who,
+  );
+const lifecycle = async (task: string) =>
+  ((await w.call("task.get", { task: refs[task] })) as { task: { lifecycle: string } }).task
+    .lifecycle;
+const step = async () => {
+  expect(await w.problems()).toEqual([]);
+};
+
+describe("[S2.tree.subtasks.service] a task with subtasks on a tree space", () => {
+  test("an agent that finishes a task with open subtasks is told which, and nothing is written", async () => {
+    // The agent read the space first, as it does before a write.
+    await w.call("space.status", {});
+    let refused: unknown;
+    try {
+      await finish("paint");
+    } catch (error) {
+      refused = error;
+    }
+    expect(refused).toMatchObject({
+      code: "invalid_input",
+      data: { cause: "OPEN_SUBTASKS", subtasks: [refs["tape"], refs["coat"]] },
+    });
+    for (const t of ["paint", "tape", "coat"]) expect(await lifecycle(t)).toBe("active");
+    await step();
+  });
+
+  test("only: the task is finished, its subtasks stay open", async () => {
+    await finish("paint", { subtasks: "only" });
+    expect(await lifecycle("paint")).toBe("completed");
+    expect(await lifecycle("tape")).toBe("active");
+    await step();
+    await w.call("task.reopen", { task: refs["paint"], base: w.seen() });
+    await step();
+  });
+
+  test("all: the task and its open subtasks in one step, which one Undo takes back", async () => {
+    // The person's own step, which the person's Undo takes back.
+    await finish("paint", { subtasks: "all" }, USER);
+    for (const t of ["paint", "tape", "coat"]) expect(await lifecycle(t)).toBe("completed");
+    await step();
+    // Completed's list reads a step's row as any task's.
+    const done = (await w.call("task.finished", {})) as { rows: { ref: string }[] };
+    expect(done.rows.map((r) => r.ref)).toEqual(
+      expect.arrayContaining([refs["tape"], refs["coat"]]),
+    );
+    await w.call("history.undo", {});
+    for (const t of ["paint", "tape", "coat"]) expect(await lifecycle(t)).toBe("active");
+    await step();
+  });
+
+  test("a person and an agent add steps under a task and move one under another; get_task lists them", async () => {
+    const added = (await w.call("task.add", {
+      tasks: [
+        { title: "Buy the paint", under: refs["paint"] },
+        { title: "Pick the colour", under: refs["paint"], priority: 2 },
+      ],
+    })) as { tasks: { ref: string; title: string; result: string }[] };
+    expect(added.tasks.map((t) => [t.result, t.title])).toEqual([
+      ["created", "Buy the paint"],
+      ["created", "Pick the colour"],
+    ]);
+    refs["buy"] = added.tasks[0]?.ref ?? "";
+    ids["buy"] = (added.tasks[0] as { id?: string } | undefined)?.id ?? "";
+    refs["colour"] = added.tasks[1]?.ref ?? "";
+    await step();
+    // The colour is a step of buying the paint.
+    const moved = await w.call(
+      "task.update",
+      { task: refs["colour"], under: refs["buy"], base: w.seen() },
+      AGENT,
+    );
+    expect(moved).toMatchObject({ result: "updated", task: refs["colour"], fields: ["under"] });
+    await step();
+    const got = (await w.call("task.get", { task: refs["paint"] })) as {
+      task: { subtasks: { ref: string; title: string; lifecycle: string }[] };
+    };
+    expect(got.task.subtasks.map((t) => t.ref)).toEqual([refs["tape"], refs["coat"], refs["buy"]]);
+    // Each step's row sits in the task's project and names the task it is a step of.
+    expect(w.row(refs["colour"])).toMatchObject({ parent: ids["home"], above: ids["buy"] });
+    // A task moved to another project takes its steps along, in a fresh load and in a tab alike.
+    await w.call("task.update", {
+      task: refs["paint"],
+      set: { area: ids["garden"] },
+      base: w.seen(),
+    });
+    await step();
+    expect(w.row(refs["colour"])).toMatchObject({ parent: ids["garden"], above: ids["buy"] });
+    // get_task names a step's project as its row places it.
+    const step2 = (await w.call("task.get", { task: refs["colour"] })) as {
+      task: { area?: string };
+    };
+    expect(step2.task.area).toBe("Garden");
+    // Never under itself or a step of its own.
+    const loop = await w.refused("task.update", {
+      task: refs["paint"],
+      under: refs["colour"],
+      base: w.seen(),
+    });
+    expect(loop.message).toContain("A task cannot go under itself or its subtasks");
+    // A subtask is added alone, with its words, priority, size and status.
+    const mixed = await w.refused("task.add", {
+      tasks: [{ title: "Sand the door", under: refs["paint"], due: "2026-12-24" }],
+    });
+    expect(mixed.data["issues"]).toEqual([
+      { path: "tasks.0.due", message: "A subtask is added without due" },
+    ]);
+  });
+
+  test("its project counts each task once, and the Trash takes a task with its steps; one Undo brings them back", async () => {
+    const list = (await w.call("group.manage", { action: "list" })) as {
+      projects: { name: string; active: number }[];
+    };
+    // Paint the hall, its two steps, and the two steps of Buy the paint: five open tasks.
+    expect(list.projects.find((p) => p.name === "Garden")?.active).toBe(5);
+    const gone = await w.call("task.delete", { tasks: [refs["buy"]], base: w.seen() });
+    await step();
+    // One change took the task and the step under it.
+    const trashed = async (t: string) =>
+      ((await w.call("task.get", { task: refs[t] })) as { task: { deleted?: { change: string } } })
+        .task.deleted?.change;
+    for (const t of ["buy", "colour"]) expect(await trashed(t)).toBe(gone["commit"]);
+    // The Trash's list reads a step's row as any task's.
+    const bin = (await w.call("task.trash", {})) as { rows: { ref: string }[] };
+    expect(bin.rows.map((r) => r.ref)).toEqual(
+      expect.arrayContaining([refs["buy"], refs["colour"]]),
+    );
+    await w.call("history.undo", {});
+    await step();
+    for (const t of ["buy", "colour"]) expect(await trashed(t)).toBeUndefined();
+  });
+});
+
+describe("[S2.tree.subtasks.today] a space on today's storage has no subtasks", () => {
+  test("a finish that names subtasks is refused by name", async () => {
+    const added = (await today.call("task.add", { tasks: [{ title: "Paint the hall" }] })) as {
+      tasks: { ref: string }[];
+    };
+    const refused = await today.refused("task.finish", {
+      task: added.tasks[0]?.ref,
+      subtasks: "all",
+      outcome: "Done.",
+    });
+    expect(refused.message).toBe(
+      "Subtasks are only on a space on the new storage, and this one is on today's.",
+    );
+  });
+
+  test("a draft or an update under a task is refused by name", async () => {
+    const added = (await today.call("task.add", { tasks: [{ title: "Paint the door" }] })) as {
+      tasks: { ref: string }[];
+    };
+    const sentence =
+      "A task under a task is only on a space on the new storage, and this one is on today's.";
+    const draft = await today.refused("task.add", {
+      tasks: [{ title: "Sand it", under: added.tasks[0]?.ref }],
+    });
+    expect(draft.message).toBe(sentence);
+    const update = await today.refused("task.update", {
+      task: added.tasks[0]?.ref,
+      under: added.tasks[0]?.ref,
+    });
+    expect(update.message).toBe(sentence);
+  });
+});

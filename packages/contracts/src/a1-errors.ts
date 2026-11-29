@@ -50,6 +50,8 @@ export const A1_ERRORS = {
   EPOCH_CHANGED: { code: "conflict" },
   /** The task's lifecycle changed since the caller looked: read again. */
   INVALID_TRANSITION: { code: "conflict" },
+  /** A finish of a task with open subtasks that does not say whether they finish too. */
+  OPEN_SUBTASKS: { code: "invalid_input" },
   /** A request for an active task found it completed or archived: reopen it first. */
   TASK_NOT_ACTIVE: { code: "wrong_tool" },
   REQUEST_ID_REUSED: { code: "request_id_conflict" },

@@ -5679,6 +5679,11 @@
                   "maxLength": 300,
                   "type": "string"
                 },
+                "under": {
+                  "description": "New storage only: the task it is a step of (M-14)",
+                  "maxLength": 40,
+                  "type": "string"
+                },
                 "waiting_on": {
                   "description": "Who or what it waits on",
                   "maxLength": 80,
@@ -5710,7 +5715,8 @@
         "task.folder_set",
         "area.create",
         "project.create",
-        "routine.set"
+        "routine.set",
+        "tasks.add"
       ],
       "output": {
         "additionalProperties": false,
@@ -6255,6 +6261,11 @@
                   "maxLength": 300,
                   "type": "string"
                 },
+                "under": {
+                  "description": "New storage only: the task it is a step of (M-14)",
+                  "maxLength": 40,
+                  "type": "string"
+                },
                 "waiting_on": {
                   "description": "Who or what it waits on",
                   "maxLength": 80,
@@ -6324,6 +6335,14 @@
             "enum": [
               "done",
               "dropped"
+            ],
+            "type": "string"
+          },
+          "subtasks": {
+            "description": "A task with open subtasks: finish it alone, or its open subtasks too",
+            "enum": [
+              "only",
+              "all"
             ],
             "type": "string"
           },
@@ -6595,6 +6614,11 @@
             "items": {
               "additionalProperties": false,
               "properties": {
+                "above": {
+                  "description": "New storage: the task it is a step of",
+                  "pattern": "^t_[0-9a-hjkmnp-tv-z]{26}$",
+                  "type": "string"
+                },
                 "completed_at": {
                   "description": "When it was completed",
                   "maximum": 8640000000000000,
@@ -8075,6 +8099,46 @@
                   "status": {
                     "description": "Status key",
                     "type": "string"
+                  },
+                  "subtasks": {
+                    "description": "New storage: its subtasks, the open ones first, then the finished",
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "lifecycle": {
+                          "description": "Lifecycle",
+                          "enum": [
+                            "active",
+                            "completed",
+                            "archived"
+                          ],
+                          "type": "string"
+                        },
+                        "ref": {
+                          "description": "Task reference",
+                          "pattern": "^[A-Z]{1,6}-[1-9][0-9]{0,9}$",
+                          "type": "string"
+                        },
+                        "title": {
+                          "description": "Title",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "ref",
+                        "title",
+                        "lifecycle"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 10,
+                    "type": "array"
+                  },
+                  "subtasks_more": {
+                    "description": "Its subtasks not listed",
+                    "maximum": 1000000,
+                    "minimum": 1,
+                    "type": "integer"
                   },
                   "summary": {
                     "description": "One line: the next step, whole",
@@ -10779,6 +10843,11 @@
             "items": {
               "additionalProperties": false,
               "properties": {
+                "above": {
+                  "description": "New storage: the task it is a step of",
+                  "pattern": "^t_[0-9a-hjkmnp-tv-z]{26}$",
+                  "type": "string"
+                },
                 "area": {
                   "description": "Its area's name, a deleted one too",
                   "type": "string"
@@ -11414,6 +11483,11 @@
           },
           "task": {
             "description": "Task ref (M-14) or ID; default: this session's task",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "under": {
+            "description": "New storage only, alone: the task it becomes a step of, or a project",
             "maxLength": 40,
             "type": "string"
           }

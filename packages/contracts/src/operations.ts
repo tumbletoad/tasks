@@ -87,6 +87,8 @@ export const OPERATIONS: Readonly<Record<string, OpSpec>> = {
   "task.folder_clear": agent(false),
   ...group("area"),
   ...group("project"),
+  // Subtasks on a space on the new storage: the tree's own commands.
+  "tasks.add": agent(false),
   // A project's name on a space on the new storage.
   "project.set": agent(true),
   // Pages and a node's texts (step 1). An edit, an append, a move and the Trash need no base:

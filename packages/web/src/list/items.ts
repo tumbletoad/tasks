@@ -39,6 +39,8 @@ export interface RowItem {
   readonly project: NodeRow | undefined;
   /** Drawn as Completed draws its rows (`Group.finished`). */
   readonly finished: boolean;
+  /** How many tasks above it in its list it is a step of: 0 for one that stands on its own. */
+  readonly depth: number;
 }
 
 export type Item = GroupItem | SectionItem | RowItem;
@@ -72,7 +74,7 @@ export function itemsOf(
       if (section.title !== undefined) {
         items.push({ kind: "section", key: sectionKey, group: group.key, title: section.title });
       }
-      section.tasks.forEach((task, i) => {
+      nested(section.tasks).forEach(({ task, depth }, i) => {
         const [area, project] = placeOf(nodes, task.parent);
         items.push({
           kind: "row",
@@ -87,6 +89,7 @@ export function itemsOf(
           slot: area === undefined ? undefined : slots.get(area.id),
           project,
           finished: group.finished === true,
+          depth,
         });
         rows += 1;
       });
@@ -95,6 +98,28 @@ export function itemsOf(
   const index = new Map<string, number>();
   items.forEach((item, i) => index.set(item.key, i));
   return { items, index, rows };
+}
+
+/**
+ * A list's tasks with each subtask right after the task it is a step of, when that task is in the
+ * same list, and its depth under it; the rest keep their order.
+ */
+function nested(tasks: readonly TaskRow[]): { task: TaskRow; depth: number }[] {
+  const here = new Set(tasks.map((t) => t.id));
+  const steps = new Map<string, TaskRow[]>();
+  const tops: TaskRow[] = [];
+  for (const task of tasks) {
+    if (task.above !== undefined && here.has(task.above)) {
+      steps.set(task.above, [...(steps.get(task.above) ?? []), task]);
+    } else tops.push(task);
+  }
+  const out: { task: TaskRow; depth: number }[] = [];
+  const visit = (task: TaskRow, depth: number) => {
+    out.push({ task, depth });
+    for (const step of steps.get(task.id) ?? []) visit(step, depth + 1);
+  };
+  for (const task of tops) visit(task, 0);
+  return out;
 }
 
 /** A row's neighbour for keyboard movement: the next or previous row, the first or the last. */

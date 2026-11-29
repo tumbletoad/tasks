@@ -361,6 +361,14 @@ function inPlace(part: Change, error: unknown): boolean {
 }
 
 /** An error the service sent (the generated client's AppError), read by its shape. */
+/** The open subtasks, by reference, a finish was refused for (OPEN_SUBTASKS), if that was why. */
+function openSubtasksOf(error: unknown): readonly string[] | undefined {
+  if (problemOf(error)?.cause !== "OPEN_SUBTASKS") return undefined;
+  const data = (error as Error & { data?: { subtasks?: unknown } }).data;
+  const list = data?.subtasks;
+  return Array.isArray(list) ? list.filter((r): r is string => typeof r === "string") : undefined;
+}
+
 function problemOf(error: unknown): Problem | undefined {
   if (!(error instanceof Error)) return undefined;
   const { code, data } = error as Error & { code?: unknown; data?: unknown };
@@ -867,7 +875,13 @@ export class Edits {
    * Check-off: final at once, no model. The row stays checked and struck through
    * for the hold, then collapses; the toast's Undo names the commit.
    */
-  checkOff(task: TaskRow, again?: Again): void {
+  checkOff(
+    task: TaskRow,
+    again?: Again,
+    subtasks?: "only" | "all",
+    /** The service named open subtasks the check-off did not choose for: the page asks. */
+    asked?: (open: readonly string[]) => void,
+  ): void {
     const entry = this.#state.leaving.get(task.id);
     if (entry?.done === true) return;
     // Checked again after its undo: the row that waited to come back holds again.
@@ -875,7 +889,12 @@ export class Edits {
     this.#leave(task, {});
     // The store's row goes with the write, so the row never shows open again while it is on its
     // way, however late the feed confirms it.
-    const sent = this.#lifecycle("finish", task, again ?? { base: this.seen(task, ["lifecycle"]) });
+    const sent = this.#lifecycle(
+      "finish",
+      task,
+      again ?? { base: this.seen(task, ["lifecycle"]) },
+      subtasks,
+    );
     this.#checks.set(task.id, sent);
     this.#checkedOff.add(sent.request);
     this.#finishing(sent, { ...task, lifecycle: "completed", completed_at: Date.now() });
@@ -897,6 +916,12 @@ export class Edits {
         // The row came back when no answer came; a hold since is the person's new check-off.
         if (!late) this.#drop(task.id);
         if (this.#deps.failed(decision.error)) return;
+        const open = openSubtasksOf(decision.error);
+        if (open !== undefined && asked !== undefined) {
+          say(undefined);
+          asked(open);
+          return;
+        }
         const conflict = problemOf(decision.error)?.conflicts[0];
         say({
           kind: "error",
@@ -1683,7 +1708,12 @@ export class Edits {
    * A check-off or a reopen: one write of the task's lifecycle, kept as an action when the page
    * goes before its turn. `again` is its base, and a kept action's own request ID.
    */
-  #lifecycle(kind: "finish" | "reopen", task: Pick<TaskRow, "id" | "ref">, again: Partial<Again>) {
+  #lifecycle(
+    kind: "finish" | "reopen",
+    task: Pick<TaskRow, "id" | "ref">,
+    again: Partial<Again>,
+    subtasks?: "only" | "all",
+  ) {
     const { client } = this.#deps;
     type Result =
       Awaited<ReturnType<Client["task"]["finish"]>> | Awaited<ReturnType<Client["task"]["reopen"]>>;
@@ -1693,7 +1723,9 @@ export class Edits {
       again.base,
       (base, id) => {
         const input = { task: task.id, base: base ?? "", request_id: id };
-        return kind === "finish" ? client.task.finish(input) : client.task.reopen(input);
+        return kind === "finish"
+          ? client.task.finish({ ...input, ...(subtasks === undefined ? {} : { subtasks }) })
+          : client.task.reopen(input);
       },
       this.#keptAs(kind, task, again),
     );

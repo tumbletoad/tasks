@@ -55,7 +55,8 @@ import type { OpenWith, RowActions } from "../row/actions.ts";
 import { Row } from "../row/Row.tsx";
 import { useClock } from "../row/useClock.ts";
 import { useLive, useServes } from "../store/hooks.ts";
-import type { TaskRow } from "@ttasks/client/store";
+import { openBelow, type TaskRow } from "@ttasks/client/store";
+import { FinishDialog } from "../task/FinishDialog.tsx";
 import { rowOfFacts } from "../task/detail.ts";
 import { mergeRuns, runRefusal, withStops } from "../task/runs.ts";
 import css from "./TaskList.module.css";
@@ -202,6 +203,11 @@ export function TaskList({
   const { leaving: holding, finishing } = useEditState();
   const [expanded, setExpanded] = useState<string | undefined>(undefined);
   const [current, setCurrent] = useState<string | undefined>(undefined);
+  // A check-off of a task with open subtasks waits for the person's choice in the dialog.
+  const [toConfirm, setToConfirm] = useState<{
+    task: TaskRow;
+    open: readonly Pick<TaskRow, "id" | "ref" | "title">[];
+  }>();
   // The expanded one stays as the card shows it (below), with its newest data.
   const tasks = useMemo(() => {
     let merged: Map<string, TaskRow> | undefined;
@@ -1254,8 +1260,23 @@ export function TaskList({
       // Check-off, or during this tab's own hold, its undo.
       check: (task) => {
         const entry = edits.getState().leaving.get(task.id);
-        if (entry?.done === true) edits.uncheck(task.id);
-        else edits.checkOff(task);
+        if (entry?.done === true) {
+          edits.uncheck(task.id);
+          return;
+        }
+        // Steps the page holds ask at once; the service names any it does not hold.
+        const open = openBelow(live.getState().tasks.values(), task.id);
+        if (open.length > 0) {
+          setToConfirm({ task, open });
+          return;
+        }
+        edits.checkOff(task, undefined, undefined, (refs) => {
+          const rows = [...live.getState().tasks.values()];
+          setToConfirm({
+            task,
+            open: refs.map((ref) => rows.find((r) => r.ref === ref) ?? { id: ref, ref, title: "" }),
+          });
+        });
       },
       ask: (task, field) => {
         if (live.spaceId !== undefined) askFor(live.spaceId, task.id, field);
@@ -1320,6 +1341,7 @@ export function TaskList({
       fresh={fresh.has(item.key)}
       posinset={item.posinset}
       setsize={item.setsize}
+      depth={item.depth}
       actions={actions}
       leaving={leavingOf(item.key)}
       refused={refusals.get(item.key)}
@@ -1348,6 +1370,19 @@ export function TaskList({
       <div className={styles.announce} role="status" aria-live="polite">
         {announcement}
       </div>
+      {toConfirm === undefined ? null : (
+        <FinishDialog
+          task={toConfirm.task}
+          open={toConfirm.open}
+          onCancel={() => {
+            setToConfirm(undefined);
+          }}
+          onChoose={(subtasks) => {
+            setToConfirm(undefined);
+            edits.checkOff(toConfirm.task, undefined, subtasks);
+          }}
+        />
+      )}
     </>
   );
 }

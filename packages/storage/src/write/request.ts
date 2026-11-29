@@ -112,6 +112,7 @@ export const WRITE_ERROR_CODES = [
   "BASE_FROM_FUTURE",
   "EPOCH_CHANGED",
   "INVALID_TRANSITION",
+  "OPEN_SUBTASKS",
   "TASK_NOT_ACTIVE",
   "REQUEST_ID_REUSED",
   "REQUEST_ID_INVALID",
@@ -148,6 +149,8 @@ export interface WriteProblem {
   reason?: string;
   /** A change of levels that drops sizes tasks hold, without a move: each such size's tasks. */
   holders?: (EffortCount & { effort: string })[];
+  /** OPEN_SUBTASKS: the open subtasks, by reference, nearest first. */
+  subtasks?: string[];
 }
 
 /** Both writers' refusal of a lifecycle move a task's lifecycle does not allow. */
@@ -595,6 +598,8 @@ export interface TaskComplete {
   if_active?: boolean;
   /** `completed_at` of work done before it was recorded here. Absent: the commit's instant. */
   at?: number;
+  /** A task on the tree with open subtasks: finish it alone, or with all of them. */
+  subtasks?: "only" | "all";
 }
 
 export interface TaskReopen {
@@ -610,6 +615,8 @@ export interface TaskArchive {
   reason?: string;
   /** As for `task.complete`: a finished task is left as it is. */
   if_active?: boolean;
+  /** As for `task.complete`: alone, or with all its open subtasks. */
+  subtasks?: "only" | "all";
 }
 
 /**
@@ -1873,6 +1880,7 @@ function checkOperation(value: unknown, i: number): Operation {
       if (outcome !== undefined) complete.outcome = outcome;
       if (f.has("if_active")) complete.if_active = f.boolean("if_active");
       if (f.has("at")) complete.at = f.instant("at");
+      if (f.has("subtasks")) complete.subtasks = f.oneOf("subtasks", ["only", "all"]);
       op = complete;
       break;
     }
@@ -1881,6 +1889,7 @@ function checkOperation(value: unknown, i: number): Operation {
       const reason = f.optText("reason", { chars: WRITE_LIMITS.reason });
       if (reason !== undefined) archive.reason = reason;
       if (f.has("if_active")) archive.if_active = f.boolean("if_active");
+      if (f.has("subtasks")) archive.subtasks = f.oneOf("subtasks", ["only", "all"]);
       op = archive;
       break;
     }
