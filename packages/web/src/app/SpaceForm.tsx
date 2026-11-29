@@ -8,6 +8,7 @@ import { Refused, SignedOut, type MadeSpace } from "../api.ts";
 import { FolderField } from "../folder/FolderField.tsx";
 import { useT } from "../i18n/intl.tsx";
 import { classes } from "./css.ts";
+import { useFocusOnOpen } from "./focus.ts";
 import { useAuth, useMachineApi } from "./session.tsx";
 import css from "./Setup.module.css";
 
@@ -55,6 +56,7 @@ export function SpaceForm({
 function Field({
   label,
   onChange,
+  autoFocus = false,
   ...input
 }: {
   readonly label: string;
@@ -67,6 +69,7 @@ function Field({
   readonly "aria-describedby"?: string;
 }) {
   const id = useId();
+  const field = useFocusOnOpen<HTMLInputElement>(autoFocus);
   return (
     <div className={styles.field}>
       <label className={styles.label} htmlFor={id}>
@@ -74,6 +77,7 @@ function Field({
       </label>
       <input
         {...input}
+        ref={field}
         id={id}
         type="text"
         spellCheck={false}

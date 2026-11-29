@@ -185,6 +185,27 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
     }
   });
 
+  test("opened with Enter, from the side menu and from the narrow drawer, the dialog takes the first letters typed in its Name", async ({
+    page,
+    tree: world,
+  }) => {
+    await open(page, world, "/today");
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
+      if (width === 390) await page.getByRole("button", { name: "Menu" }).click();
+      const entry = page
+        .getByRole(width === 390 ? "dialog" : "navigation", { name: "Views and projects" })
+        .getByRole("button", { name: "New project", exact: true });
+      await entry.focus();
+      await page.keyboard.press("Enter");
+      await page.keyboard.type("Seed trays");
+      await expect(nameField(page)).toHaveValue("Seed trays");
+      await page.keyboard.press("Escape");
+      await expect(dialog(page)).toHaveCount(0);
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+  });
+
   test("a name already there opens that project and says so", async ({ page, tree: world }) => {
     await open(page, world, "/today");
     await newProject(page).click();
