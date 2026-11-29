@@ -190,11 +190,15 @@ describe("[A3.pages.service] the library through the request path", () => {
     expect(await first(papers)).toBe(page);
   });
 
-  test("search in scope library finds a page by any of its words, the pages with every word first", async () => {
-    const refs = async (q: string) =>
-      ((await call("task.search", { q, scope: "library" }))["rows"] as Json[]).map((r) => r["ref"]);
-    expect(await refs("consulate deadline")).toEqual([visa]);
-    expect(await refs("photos consulate")).toEqual([visa, page]);
+  test("search in scope library lists the pages that hold every word, and by any of its words when none does", async () => {
+    const search = (q: string) => call("task.search", { q, scope: "library" });
+    const refs = async (q: string) => ((await search(q))["rows"] as Json[]).map((r) => r["ref"]);
+    // Both pages hold "photos"; only the visa's holds "consulate".
+    expect(await refs("photos")).toEqual(expect.arrayContaining([visa, page]));
+    expect(await refs("photos consulate")).toEqual([visa]);
+    const some = await search("consulate photos zeppelin");
+    expect((some["rows"] as Json[]).map((r) => r["ref"])).toEqual([visa, page]);
+    expect(some["some_words"]).toBe(true);
   });
 
   test("complete_task takes the pages updated, refuses one the space does not show, and tells an agent that named none", async () => {

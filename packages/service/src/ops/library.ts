@@ -865,7 +865,8 @@ function sourceSearch(
 
 /**
  * `search` in scope `library`: pages and lessons together, those on the bound task's trail first,
- * then the best match, or with no words the changed last; one page of rows. Every filter applies
+ * then the best match, or with no words the changed last; one page of rows. Those that hold every
+ * word, when any does; else those that hold some, more of them first. Every filter applies
  * before the limit. A page shows what holds it by name; a lesson its task.
  */
 export async function searchLibrary(
@@ -903,8 +904,8 @@ export async function searchLibrary(
   const filters = libraryFilters(input.query, space.refPrefix, groups, named, input.tree, tree);
   Object.assign(params, named);
   const sources = tree ? sourceSearch(input.query, filters, named) : undefined;
-  // An agent names what it looks for in many words, some of them new: any word finds a page, and
-  // pages that hold every word come first.
+  // An agent names what it looks for in many words, some of them new: when no page holds every
+  // word, any word finds one.
   const match = anyWordsMatch(input.query);
   const every = wordsMatch(input.query);
   const without = negativeMatch(input.query);
@@ -939,7 +940,10 @@ export async function searchLibrary(
     { sql, mode: "all", params },
     ...(sources === undefined ? [] : [{ ...sources, mode: "all" as const }]),
   ]);
-  const hits = found as Row[];
+  // Beside a row that holds every word, one that holds only some is noise: it may share no more
+  // than "and".
+  const whole = (found as Row[]).some((hit) => hit["every"] === 1);
+  const hits = whole ? (found as Row[]).filter((hit) => hit["every"] === 1) : (found as Row[]);
   const sourceHits = (sourcesFound ?? []) as Row[];
   const reads = await reader.transaction(
     "deferred",
@@ -991,7 +995,7 @@ export async function searchLibrary(
     rows,
     ...(sourceRows.length === 0 ? {} : { sources: sourceRows }),
     // A decision may stand only in a finished task's log or outcome, which scope all searches.
-    ...(hits.some((hit) => hit["every"] === 1)
+    ...(whole
       ? {}
       : { ...(rows.length === 0 ? {} : { some_words: true }), try_scope: "all" }),
   };
