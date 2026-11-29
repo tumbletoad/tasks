@@ -889,6 +889,22 @@ describe("[S2.tree.routines.agent-rights] an agent's routine: who marks its time
     expect((await feed.caughtUp()).find((r) => r.id === id)?.run_state).toBeUndefined();
   });
 
+  test("a routine's last entry is the one written last, also when two share an instant", async () => {
+    now[0] = Date.parse("2027-02-14T10:00:00+01:00");
+    await feed.start();
+    const made = await said("make", { title: "Fixture water the plants", rule: "FREQ=DAILY", tz: ZONE });
+    const { id } = made as unknown as { id: string };
+    for (let i = 1; i <= 6; i += 1) {
+      now[0] = Date.parse("2027-02-14T10:00:00+01:00") + i * 86_400_000;
+      await call("task.get", { task: made.ref });
+      await said("done", { routine: made.ref });
+      await call("task.get", { task: made.ref });
+      expect((await said("skip", { routine: made.ref })).last).toMatchObject({ state: "skipped" });
+      const row = (await feed.caughtUp()).find((r) => r.id === id);
+      expect(row?.last_state).toBe("skipped");
+    }
+  });
+
   test("a task the person turns into a routine keeps the agent and the words they chose", async () => {
     now[0] = Date.parse("2027-02-09T10:00:00+01:00");
     const added = (await call("task.add", { tasks: [{ title: "Fixture weekly review" }] })) as {

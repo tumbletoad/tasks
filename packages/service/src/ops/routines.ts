@@ -27,11 +27,11 @@ const FROM =
   "FROM nodes n JOIN main.tasks t ON t.id = n.id JOIN routines r ON r.id = n.id " +
   "WHERE n.kind = 'routine'";
 
-/** The newest live entry of routine `n`, as JSON. */
+/** The newest live entry of routine `n`, as JSON: the one written last, as the history's first. */
 const LAST =
   "(SELECT json_object('state', o.state, 'due_date', o.due_date, 'due_at', o.due_at, 'at', o.at) " +
   "FROM occurrences o WHERE o.routine_id = n.id AND o.deleted_at IS NULL " +
-  "ORDER BY o.at DESC, o.id DESC LIMIT 1) AS last";
+  "ORDER BY o.created_seq DESC, o.id DESC LIMIT 1) AS last";
 
 /**
  * The latest run of routine `n`, for its open time or not (`own`), as JSON: one still working, or
@@ -60,7 +60,7 @@ const SQL = {
   entries:
     "SELECT o.due_date, o.due_at, o.state, o.at, o.why, o.note, a.kind AS by_kind, " +
     "a.label AS by_label FROM occurrences o JOIN actors a ON a.id = o.actor_id " +
-    "WHERE o.routine_id = $id AND o.deleted_at IS NULL ORDER BY o.at DESC, o.id DESC LIMIT $n",
+    "WHERE o.routine_id = $id AND o.deleted_at IS NULL ORDER BY o.created_seq DESC, o.id DESC LIMIT $n",
 } as const;
 
 /** Every routine out of the Trash, finished ones too (Completed lists them), as the snapshot sends it. */
