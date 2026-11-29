@@ -42,7 +42,8 @@ export function useLibraryWrites(): LibraryWrites {
       send: (request: string, base: string | undefined) => Promise<T>,
       msg: Msg,
       base?: string,
-    ) => edits.write(send, () => msg, { base, undo: true });
+      kept = false,
+    ) => edits.write(send, () => msg, { base, undo: true, kept });
     return {
       create: (on, title) =>
         edits
@@ -66,6 +67,7 @@ export function useLibraryWrites(): LibraryWrites {
             }),
           { id: "toast.pageChanged", values: { ref } },
           base,
+          true,
         ),
       restore: (ref, seq, when, base) =>
         write(
@@ -102,6 +104,7 @@ export function useLibraryWrites(): LibraryWrites {
             }),
           { id: set.brief === undefined ? "toast.description" : "toast.brief" },
           base,
+          true,
         ),
       instruct: (target, text, base) =>
         write(
@@ -109,6 +112,7 @@ export function useLibraryWrites(): LibraryWrites {
             calls.node.instruct({ target, text, base: sent ?? base ?? "", request_id: request }),
           { id: "toast.forAgents" },
           base,
+          true,
         ),
     } satisfies LibraryWrites;
   }, [api, edits]);
