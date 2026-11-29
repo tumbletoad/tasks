@@ -96,6 +96,8 @@ export interface Step {
   entry?: string;
   /** The page this call's answer names (its `target`), by a name later steps use. */
   page?: string;
+  /** The project this call's answer names (its `group`'s ID), by a name later steps use. */
+  group?: string;
   /** The launch this call's answer names (its reference), by a name later steps use. */
   launch?: string;
   /** The change this call's answer names (its `commit`), by a name later steps use. */
@@ -609,6 +611,8 @@ export const backend = (
       if (step.entry !== undefined && typeof entry === "string") s.entries.set(step.entry, entry);
       const target = got.ok["target"];
       if (step.page !== undefined && typeof target === "string") s.entries.set(step.page, target);
+      const group = (got.ok["group"] as { id?: unknown } | undefined)?.id;
+      if (step.group !== undefined && typeof group === "string") s.entries.set(step.group, group);
       const commit = got.ok["commit"];
       if (step.change !== undefined && typeof commit === "string") {
         s.entries.set(step.change, commit);

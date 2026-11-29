@@ -459,6 +459,30 @@ function folderCondition(term: FilterTerm, ctx: PlanContext, b: Binder): string 
   );
 }
 
+/** Every task below the tree's project `term` names. */
+function below(term: FilterTerm, ctx: PlanContext, b: Binder): string {
+  const v = ctx.vocabulary;
+  const id = lookupProject(v.tree, v.space, term.value, "q").id;
+  return (
+    "t.id IN (WITH RECURSIVE down(id) AS (SELECT id FROM main.nodes WHERE parent_id = " +
+    `${b.bind(id)} UNION ALL SELECT n.id FROM main.nodes n JOIN down ON n.parent_id = down.id) ` +
+    "SELECT id FROM down)"
+  );
+}
+
+/** Today's area or project by its name or slug. */
+function groupCondition(term: FilterTerm, v: PlanContext["vocabulary"], b: Binder): string {
+  if (term.key === "project") {
+    return `t.project_id IN ${b.list(groupIds(term, v.projects, "project"))}`;
+  }
+  // An area includes its projects (A3 3.9.2).
+  const ids = b.list(groupIds(term, v.areas, "area"));
+  return (
+    `(t.area_id IN ${ids} OR t.project_id IN ` +
+    `(SELECT p.id FROM projects p WHERE p.area_id IN ${ids}))`
+  );
+}
+
 function filterCondition(term: FilterTerm, ctx: PlanContext, b: Binder): string {
   const v = ctx.vocabulary;
   const value = lowerOf(term.value);
@@ -467,25 +491,12 @@ function filterCondition(term: FilterTerm, ctx: PlanContext, b: Binder): string 
       return `t.status IN ${b.list(namedValues(term, v.statuses, "status"))}`;
     case "effort":
       return `t.effort IN ${b.list(namedValues(term, [...new Set([...v.efforts, ...v.heldEfforts])], "effort"))}`;
-    case "area": {
-      // An area includes its projects (A3 3.9.2).
-      const ids = b.list(groupIds(term, v.areas, "area"));
-      return (
-        `(t.area_id IN ${ids} OR t.project_id IN ` +
-        `(SELECT p.id FROM projects p WHERE p.area_id IN ${ids}))`
-      );
-    }
+    case "area":
     case "project":
-      return `t.project_id IN ${b.list(groupIds(term, v.projects, "project"))}`;
-    case "in": {
-      // A project at any depth, by its path or ID: every task below it, subtasks too.
-      const id = lookupProject(v.tree, v.space, term.value, "q").id;
-      return (
-        "t.id IN (WITH RECURSIVE down(id) AS (SELECT id FROM main.nodes WHERE parent_id = " +
-        `${b.bind(id)} UNION ALL SELECT n.id FROM main.nodes n JOIN down ON n.parent_id = down.id) ` +
-        "SELECT id FROM down)"
-      );
-    }
+    case "in":
+      // On a tree, a project at any depth by its path or ID: every task below it, subtasks too.
+      if (ctx.tree === true || term.key === "in") return below(term, ctx, b);
+      return groupCondition(term, v, b);
     case "p":
       return `t.priority ${term.op === ":" ? "=" : (SQL_OP[term.op] ?? "=")} ${b.bind(Number(value))}`;
     case "due":
