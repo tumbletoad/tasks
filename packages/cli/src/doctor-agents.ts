@@ -482,6 +482,9 @@ async function readinessChecks(io: Io, options: AgentDoctorOptions): Promise<Che
         base,
         baseKind: "user",
         home: userHome,
+        ...(options.agents?.readinessMs === undefined
+          ? {}
+          : { timeoutMs: options.agents.readinessMs }),
       }),
     })),
   );

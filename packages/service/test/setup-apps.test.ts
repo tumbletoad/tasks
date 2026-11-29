@@ -25,7 +25,7 @@ import { dirname, join, relative, sep } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { MCP_SERVER_KEY } from "@ttasks/brand";
 import { detect, nodeDetectHost } from "@ttasks/launch";
-import { installFakeAgents, type FakeAgents } from "@ttasks/testkit/fake-agents";
+import { ANSWER_MS, installFakeAgents, type FakeAgents } from "@ttasks/testkit/fake-agents";
 import {
   applyHome,
   claudeDesktopFolders,
@@ -105,6 +105,7 @@ async function inputOf(w: World, extra: Record<string, string> = {}): Promise<Se
     instances: [],
     // macOS: never the machine's own Applications folder.
     systemApplications: join(w.root, "Applications"),
+    readinessMs: ANSWER_MS,
     isFolder: (path) => existsSync(path) && statSync(path).isDirectory(),
     run: (argv, childEnv) => runCommand(argv, childEnv, w.home),
   };

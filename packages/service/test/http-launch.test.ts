@@ -15,6 +15,7 @@ import {
   type OpenResult,
 } from "@ttasks/launch";
 import { FAKE_CLI_AGENT } from "@ttasks/testkit";
+import { ANSWER_MS } from "@ttasks/testkit/fake-agents";
 import type { TerminalStart } from "../src/launch/index.ts";
 import { post } from "./http-client.ts";
 import { httpWorld, openFeed, signIn, type HttpWorld } from "./http-world.ts";
@@ -458,7 +459,13 @@ describe("[A4.3.9.http.launch-tile] the page's launch tile on the hub's launch m
           env: fields.env,
           configHome: undefined,
         },
-        { platform: process.platform, base: {}, baseKind: "user", home: undefined },
+        {
+          platform: process.platform,
+          base: {},
+          baseKind: "user",
+          home: undefined,
+          timeoutMs: ANSWER_MS,
+        },
       );
       expect(found?.state).toBe("no_login");
       const w = await world(terminal.start, instanceToml(fields));

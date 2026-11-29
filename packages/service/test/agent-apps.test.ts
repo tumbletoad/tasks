@@ -13,7 +13,7 @@ import {
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CLI_NAME, MCP_SERVER_KEY } from "@ttasks/brand";
-import { FAKE_SIGNED_IN, installFakeAgents } from "@ttasks/testkit/fake-agents";
+import { ANSWER_MS, FAKE_SIGNED_IN, installFakeAgents } from "@ttasks/testkit/fake-agents";
 import { FixedEnvironment } from "@ttasks/launch";
 import {
   agentAppVerbs,
@@ -58,7 +58,7 @@ async function world(
     maintenance: false,
     say: () => undefined,
     http: { ports: [0], persist: false },
-    agentApps: { env: { ...fakes.env, ...extra(temp.root) }, home: user },
+    agentApps: { env: { ...fakes.env, ...extra(temp.root) }, home: user, readinessMs: ANSWER_MS },
   });
   const sessions: { close(): void }[] = [];
   const signed = await signIn({

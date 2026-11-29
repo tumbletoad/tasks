@@ -358,6 +358,8 @@ export interface SetupInput {
   readonly git?: readonly string[];
   /** macOS: the system's Applications folder (the Codex app's engine). Default: /Applications. */
   readonly systemApplications?: string;
+  /** How long each app's version and status command may take (homesReadiness). Default: 3 s. */
+  readonly readinessMs?: number;
   isFolder(path: string): boolean;
   /** Runs `argv` without a shell in `env`; true when it exits 0 within its bound (doctor's probes). */
   run(argv: readonly string[], env: Env): Promise<boolean>;

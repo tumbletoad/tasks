@@ -44,6 +44,7 @@ export function homesReadiness(
         base: input.env,
         baseKind: input.envKind ?? "user",
         home: userHome,
+        ...(input.readinessMs === undefined ? {} : { timeoutMs: input.readinessMs }),
       });
     }),
   );

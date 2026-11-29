@@ -262,10 +262,15 @@ export interface StartOptions {
   /** Background runs: the process groups, ttasks-run.exe and the host's times, for tests. */
   readonly runs?: RunOptions;
   /**
-   * The page's agent apps: the environment and home folder they are looked for in, and the home
-   * the page shows as `~`, for tests. Default: the person's own, as Open's agents get them.
+   * The page's agent apps: the environment and home folder they are looked for in, the home the
+   * page shows as `~`, and how long each app's version and status command may take, for tests.
+   * Default: the person's own, as Open's agents get them, and 3 s.
    */
-  readonly agentApps?: { readonly env?: Env; readonly home?: string };
+  readonly agentApps?: {
+    readonly env?: Env;
+    readonly home?: string;
+    readonly readinessMs?: number;
+  };
   /** The Agent Monitor to start, for tests. Default: `ttam` on the person's PATH. */
   readonly monitor?: {
     readonly command: () => Promise<MonitorCommand>;
@@ -1176,6 +1181,9 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
         stateDir: layout.state,
         tasks: join(layout.bin, platform === "win32" ? `${CLI_NAME}.exe` : CLI_NAME),
         userHome: options.agentApps?.home ?? personHome,
+        ...(options.agentApps?.readinessMs === undefined
+          ? {}
+          : { readinessMs: options.agentApps.readinessMs }),
         base: async () => {
           const given = options.agentApps?.env;
           if (given !== undefined) return { kind: "user", env: given };

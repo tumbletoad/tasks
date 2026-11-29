@@ -22,9 +22,10 @@ import {
 import { classSession } from "@ttasks/service/test/ops-helpers";
 import { newId, type Id } from "@ttasks/storage";
 import { seedTreeMira } from "@ttasks/testkit";
+import { ANSWER_MS } from "@ttasks/testkit/fake-agents";
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from "vitest";
 import { callTools, type ToolCall } from "../../runs/test/codex-server.ts";
-import { BIN, commandLines, fileTexts, runMain } from "./cli-harness.ts";
+import { BIN, commandLines, fileTexts, runMain, WHOLE_RUN_MS } from "./cli-harness.ts";
 
 const windows = process.platform === "win32";
 const FAKE = fileURLToPath(new URL("../../runs/test/claude-fake.ts", import.meta.url));
@@ -254,7 +255,7 @@ describe("[A4.3.11.run.door-claude] ttasks run with a Claude Code instance: the 
       expect(text.includes("MARKANS2C7"), file).toBe(false);
       expect(text.includes(ticket), file).toBe(false);
     }
-  });
+  }, WHOLE_RUN_MS);
 
   test("with more than one instance that can run, a run names one, as before", async () => {
     const refused = await user(["run", task, "--json", "Again."]);
@@ -304,7 +305,13 @@ describe("[A4.3.11.run.door-claude] ttasks run with a Claude Code instance: the 
         env: { FAKE_CLAUDE_SIGNED_OUT: "1" },
         configHome: undefined,
       },
-      { platform: process.platform, base: {}, baseKind: "user", home: undefined },
+      {
+        platform: process.platform,
+        base: {},
+        baseKind: "user",
+        home: undefined,
+        timeoutMs: ANSWER_MS,
+      },
     );
     expect(found?.state).toBe("no_login");
     const ran = await user([
