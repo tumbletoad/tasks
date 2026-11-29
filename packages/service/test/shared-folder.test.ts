@@ -161,7 +161,8 @@ describe("[A1.3.15.folders.shared] any number of projects on one folder", () => 
           request_id: rid(),
         }),
       );
-      const looseRef = /tasks\.0: created (M-\d+)/u.exec(loose)?.[1] ?? "";
+      const looseRef = /^added (M-\d+)/mu.exec(loose)?.[1] ?? "";
+      expect(looseRef, loose).not.toBe("");
       expect(await call("task.get", { task: looseRef })).toMatchObject({ task: { inbox: true } });
       expect(loose).not.toContain("tasks.0: in ");
       expect(loose).toContain(

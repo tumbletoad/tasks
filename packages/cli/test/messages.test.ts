@@ -25,17 +25,19 @@ describe("[A3.3.4.finish.already-wrapped] ttasks done on a finished task", () =>
   test(
     "no outcome: already completed, exit 0; another outcome: a conflict that says so, never a stale base",
     async () => {
-      expect((await tasks(["add", "Fixture finished task"])).stdout).toBe("Added M-1 to Mira\n");
+      expect((await tasks(["add", "Fixture finished task"])).stdout).toMatch(
+        /^added M-1 · as_of \S+\n/u,
+      );
       const done = await tasks(["done", "M-1", "--outcome", "Fixture outcome one"]);
       expect(done.code).toBe(0);
-      expect(done.stdout).toBe("Completed M-1 in Mira\n");
+      expect(done.stdout).toMatch(/^completed M-1 · /u);
 
       const again = await tasks(["done", "M-1"]);
       expect(again.code).toBe(0);
-      expect(again.stdout).toBe("M-1 is already completed in Mira\n");
+      expect(again.stdout).toMatch(/^no change M-1 \(already completed\) · /u);
       // The same outcome again changes nothing either.
-      expect((await tasks(["done", "M-1", "--outcome", "Fixture outcome one"])).stdout).toBe(
-        "M-1 is already completed in Mira\n",
+      expect((await tasks(["done", "M-1", "--outcome", "Fixture outcome one"])).stdout).toMatch(
+        /^no change M-1 \(already completed\) · /u,
       );
 
       const other = await tasks(["done", "M-1", "--outcome", "Fixture outcome two"]);
@@ -82,8 +84,8 @@ describe("[A3.3.7.actors.script-undo-note] ttasks undo after a script's change",
   test(
     "undo asks before it takes back an older change of the person's, and names the script's newer one",
     async () => {
-      expect((await tasks(["add", "Fixture second task"])).stdout).toBe("Added M-2 to Mira\n");
-      expect((await tasks(["add", "Fixture third task"])).stdout).toBe("Added M-3 to Mira\n");
+      expect((await tasks(["add", "Fixture second task"])).stdout).toMatch(/^added M-2 · /u);
+      expect((await tasks(["add", "Fixture third task"])).stdout).toMatch(/^added M-3 · /u);
       expect((await tasks(["set", "M-2", "title=Fixture second task, renamed"])).code).toBe(0);
       // A script (no terminal) completes M-3: the actor `script`, on no undo stack.
       const scripted = await tasks(["done", "M-3", "--outcome", "Fixture script outcome"], false);
@@ -184,7 +186,9 @@ describe("[A3.3.7.actors.script-undo-note] ttasks undo after a script's change",
       expect(result).toMatchObject({ result: "undone", tasks: ["M-2"] });
       expect(result).not.toHaveProperty("script_change");
       // The script's completion still stands.
-      expect((await tasks(["done", "M-3"])).stdout).toBe("M-3 is already completed in Mira\n");
+      expect((await tasks(["done", "M-3"])).stdout).toMatch(
+        /^no change M-3 \(already completed\) · /u,
+      );
     },
     LONG,
   );

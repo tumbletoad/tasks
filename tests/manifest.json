@@ -2805,6 +2805,13 @@
       "profiles": ["v1"]
     },
     {
+      "id": "A3.3.6.skills.shell-commands",
+      "title": "A skill read in a shell names only commands that run: every command its TTasks part teaches runs through the CLI's real entry against a space of its own, or for a write is read by the CLI's real argument parsing, and every option and verb its text names is the command line's",
+      "owner": "M5",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "A3.cli.service-text",
       "title": "ttasks show, find, status and read print the text the service renders for the command line: equal to the tool's text for the same call but for the next calls, which are commands that work as printed; the person's instructions from every level above; a routine; a source; status's rule on the data marks for an agent's shell; a refusal as the tool's; a search walked by its printed cursor command reaches every row once",
       "owner": "M5",

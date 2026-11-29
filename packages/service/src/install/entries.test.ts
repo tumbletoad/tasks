@@ -946,11 +946,12 @@ describe("[A2.3.3.5.service-install.commands] ttasks service install, uninstall,
     const ctx = { ...slow.ctx, readyTimeoutMs: 250 };
     slow.service.becomesReady = false;
     slow.service.probeMs = 1_000;
-    const t0 = performance.now();
     expect(await serviceEntry("start", {}, captureIO().io, () => ctx)).toBe(6);
-    // One probe before the start and the wait for ready, each within its 250 ms.
-    expect(performance.now() - t0).toBeLessThan(900);
+    // One probe before the start and the wait for ready, each within its 250 ms. A probe takes all
+    // the time it is given, so a wait that ends at its deadline asks only a few times: counted, not
+    // timed, since a loaded machine makes any of them late.
     expect(slow.service.budgets.every((ms) => ms !== undefined && ms <= 250)).toBe(true);
+    expect(slow.service.budgets.length).toBeLessThanOrEqual(4);
   });
 
   test("a preview of start, stop, restart or status is refused before anything runs: a running service and its runs are left alone", async () => {

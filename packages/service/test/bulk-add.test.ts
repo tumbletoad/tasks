@@ -193,7 +193,7 @@ describe("[A3.bulk.shared-key] a ticket two tasks share never swallows one of th
       expect(await sourceKeys(b?.["ref"])).toEqual(["planning:s-2", "-"]);
       // In a later call too, and the agent reads which source and who holds its key.
       const third = await tool("add_tasks", { tasks: [draft("s-3")], request_id: rid() });
-      expect(third).toMatch(/^tasks\.0: created [A-Z]+-\d+ · 1 source linked without its key$/mu);
+      expect(third).toMatch(/^added [A-Z]+-\d+ · 1 source linked without its key · as_of /mu);
       expect(third).toMatch(
         new RegExp(`^tasks\\.0\\.sources\\.1: its key is held by ${held}$`, "mu"),
       );
