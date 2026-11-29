@@ -414,9 +414,14 @@ const pageChange = fc
     input: { target: `{${r.page}}`, ...r.change, why: "a change" },
   }));
 
-const pageSet = fc.record({ page, title, sent }).map((r): Step => ({
+/** A title, or "Restore this version" of the oldest version a history listed. */
+const pageSet = fc.record({ page, title, restore: fc.boolean(), sent }).map((r): Step => ({
   op: "page.write",
-  input: { action: "set", target: `{${r.page}}`, title: r.title },
+  input: {
+    action: "set",
+    target: `{${r.page}}`,
+    ...(r.restore ? { from_seq: `{#${r.page}}` } : { title: r.title }),
+  },
   user: true,
   ...r.sent,
 }));
@@ -425,6 +430,7 @@ const pageRead = fc.record({ page, history: fc.boolean() }).map((r): Step => ({
   op: r.history ? "page.history" : "page.read",
   input: { target: `{${r.page}}` },
   user: true,
+  ...(r.history ? { version: r.page } : {}),
 }));
 
 const instruct = fc
