@@ -23,7 +23,14 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { listedAsManaged, trackedByAnotherRepository, type GitAsk } from "./managed.ts";
 
-const SLOW = 120_000;
+/**
+ * A test here is a chain of real git runs, and a busy machine stretches each from a tenth of a
+ * second to seconds (a submodule's clone to minutes). A git that hangs fails its own step
+ * (STEP_MS); the test's clock only stops a test that never ends.
+ */
+const CHAIN_MS = 900_000;
+/** One git run, setup's question included. */
+const STEP_MS = 300_000;
 const windows = process.platform === "win32";
 // Named here, made in beforeAll: a test file's top level runs at collection, its hooks do not.
 const base = join(
@@ -44,7 +51,7 @@ function git(args: string[], cwd: string): string {
   const run = spawnSync(
     "git",
     ["-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", ...args],
-    { cwd, env: GIT_ENV, encoding: "utf8", windowsHide: true },
+    { cwd, env: GIT_ENV, encoding: "utf8", windowsHide: true, timeout: STEP_MS },
   );
   if (run.status !== 0) throw new Error(`git ${args[0] ?? ""} failed: ${run.stderr}`);
   return run.stdout;
@@ -70,7 +77,7 @@ function userHome(name: string): { home: string; codex: string; file: string } {
 const tracked = (file: string, home: string, ask: Partial<GitAsk> = {}) =>
   trackedByAnotherRepository(process.platform, file, home, {
     env: GIT_ENV,
-    deadlineMs: 120_000,
+    deadlineMs: STEP_MS,
     ...ask,
   });
 
@@ -175,7 +182,7 @@ describe("[A3.3.12.setup.managed] a file another repository tracks, or machine.t
       git(["add", "config.toml"], own.codex);
       expect(await tracked(own.file, own.codex)).toBe(false);
     },
-    SLOW,
+    CHAIN_MS,
   );
 
   test(
@@ -236,7 +243,7 @@ describe("[A3.3.12.setup.managed] a file another repository tracks, or machine.t
       expect(await tracked(join(sub, "config.toml"), sub)).toBe(true);
       expect(await tracked(join(sub, "a.toml"), sub)).toBe(false);
     },
-    SLOW,
+    CHAIN_MS,
   );
 
   test(
@@ -261,7 +268,7 @@ describe("[A3.3.12.setup.managed] a file another repository tracks, or machine.t
       expect(gitTracks(folder, "config.toml")).toBe(true);
       expect(await tracked(join(folder, "config.toml"), folder)).toBe(true);
     },
-    SLOW,
+    CHAIN_MS,
   );
 
   test(
@@ -280,7 +287,7 @@ describe("[A3.3.12.setup.managed] a file another repository tracks, or machine.t
       }
       expect(await tracked(moved.file, moved.codex)).toBe(true);
     },
-    SLOW,
+    CHAIN_MS,
   );
 
   test(
@@ -303,7 +310,7 @@ describe("[A3.3.12.setup.managed] a file another repository tracks, or machine.t
       expect(await tracked(join(fsm.codex, "a.toml"), fsm.codex)).toBe(false);
       expect(existsSync(ran)).toBe(false);
     },
-    SLOW,
+    CHAIN_MS,
   );
 
   test(
@@ -374,7 +381,7 @@ describe("[A3.3.12.setup.managed] a file another repository tracks, or machine.t
         ],
       ]);
     },
-    SLOW,
+    CHAIN_MS,
   );
 
   test("rule 4: a listed file, or a listed folder above it, and nothing else", () => {
