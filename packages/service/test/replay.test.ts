@@ -1219,6 +1219,53 @@ const TOP: Sequence<Step> = [
   organize({ action: "create", path: "Home/Shed" }, { again: 11 }),
 ];
 
+/**
+ * The person's new project taken back by Undo is archived, with the new area or project above it.
+ * What is made in it again, by organize, a draft's group or add_project, is listed with it.
+ */
+const REMADE: Sequence<Step> = [
+  organize({ action: "create", path: "Top/One" }, { user: true }),
+  { op: "history.undo", input: {}, user: true },
+  organize({ action: "list" }),
+  organize({ action: "create", path: "Top/Two" }, { user: true }),
+  {
+    step: organize({ action: "create", path: "Top" }, { user: true }),
+    field: "answer.said.group.kind",
+    differs: "a group at the top: today's is an area, the tree's a project",
+  },
+  organize({ action: "list" }),
+  organize({ action: "create", path: "Side/Three" }, { user: true }),
+  { op: "history.undo", input: {}, user: true },
+  {
+    op: "task.add",
+    input: { tasks: [{ title: "Filed again", area: "Side", project: "Three" }] },
+    as: "filed",
+    user: true,
+  },
+  organize({ action: "create", path: "Far/Four" }, { user: true }),
+  { op: "history.undo", input: {}, user: true },
+  {
+    op: "task.update",
+    input: { task: "{filed}", set: { area: "Far", project: "Four" } },
+    base: true,
+    user: true,
+  },
+  manage({ action: "add_project", project: "Five", area: "Near", folder: "{dir:five}" }),
+  { op: "history.undo", input: {}, user: true },
+  manage({ action: "add_project", project: "Five", area: "Near", folder: "{dir:five}" }),
+  organize({ action: "list" }),
+];
+
+describe("[S2.replay.projects] today's service requests through both backends: a project an Undo took back", () => {
+  test(
+    "a new project an Undo took back is archived; what is made in it again by organize, a draft or add_project is listed with it",
+    async () => {
+      await replayIn("remade", REMADE);
+    },
+    LONG,
+  );
+});
+
 /** A sequence in a new space of each backend: what it sets is the space's, for every later read. */
 async function replayIn(name: string, steps: Sequence<Step>): Promise<void> {
   const spaces = await newSpaces(w, name);

@@ -227,15 +227,25 @@ export function normal(value: unknown, s: Session, task = ""): unknown {
   return value;
 }
 
+type Listed = { name: string; path?: string; projects?: Listed[] };
+
 /**
- * A write of organize's as both backends answer it. The list after it is each storage's own
- * (areas with their projects; a tree's projects, each with its path): what the write did is
- * compared, and the list is not.
+ * organize as both backends answer it. Its list is each storage's own (areas with their projects;
+ * a tree's projects, each with its path): a list is compared by the paths it holds, and a write by
+ * what it did, without the list after it.
  */
 function organized(op: string, ok: Record<string, unknown>): Record<string, unknown> {
-  if (op !== "group.manage" || ok["action"] === "list") return ok;
+  if (op !== "group.manage") return ok;
   const own = new Set(["areas", "projects", "total_areas", "total_projects", "cursor"]);
-  return Object.fromEntries(Object.entries(ok).filter(([key]) => !own.has(key)));
+  const said = Object.fromEntries(Object.entries(ok).filter(([key]) => !own.has(key)));
+  if (ok["action"] !== "list") return said;
+  const areas = (ok["areas"] ?? []) as Listed[];
+  const projects = (ok["projects"] ?? []) as Listed[];
+  const paths = [
+    ...areas.flatMap((a) => [a.name, ...(a.projects ?? []).map((p) => `${a.name}/${p.name}`)]),
+    ...projects.map((p) => p.path ?? p.name),
+  ];
+  return { ...said, paths };
 }
 
 /** Where each space's folders are made: steps name them `{dir:name}`. */
