@@ -19,7 +19,7 @@ import {
 } from "@ttasks/service/test/harness";
 import { classSession } from "@ttasks/service/test/ops-helpers";
 import { createSpace, DEFAULT_DRIVER, newId, StorageWorker } from "@ttasks/storage";
-import { checkedDriver, seedTreeMira } from "@ttasks/testkit";
+import { checkedDriver, seedMira } from "@ttasks/testkit";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import type { ToolCall } from "../../runs/test/codex-server.ts";
 import { BIN } from "./cli-harness.ts";
@@ -82,7 +82,8 @@ beforeAll(async () => {
   );
   mkdirSync(join(root, "spaces"));
   const os = windows ? "windows" : process.platform === "darwin" ? "macos" : "linux";
-  const seeded = await seedTreeMira(join(root, "spaces"), { tasks: 1, machineId: machine, os });
+  // Beside the tree space, one on today's storage by name: a round must change nothing in it.
+  const seeded = await seedMira(join(root, "spaces"), { tasks: 1, machineId: machine, os });
   const folder = join(root, "spaces", "okafor");
   createSpace(await checkedDriver(), folder, {
     name: "Okafor",
