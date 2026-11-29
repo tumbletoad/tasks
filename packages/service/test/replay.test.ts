@@ -1217,6 +1217,23 @@ const TOP: Sequence<Step> = [
   organize({ action: "create", path: "Home/Shed" }, { user: true }),
   { op: "history.undo", input: {}, user: true },
   organize({ action: "create", path: "Home/Shed" }, { again: 11, user: true }),
+  // An agent's draft from inside a top project's folder joins it.
+  {
+    step: {
+      op: "task.add",
+      input: { tasks: [{ title: "From inside", folder: "cwd" }], cwd: "{dir:held/inner/deep}" },
+      as: "inside",
+    },
+    field: [
+      "answer.said.tasks.0.project",
+      "seen.inside.task.area",
+      "seen.inside.task.project",
+      "seen.inside.trail.0.kind",
+      "seen.read Inner.kind",
+    ],
+    differs:
+      "a project without an area: today's is a project, the tree's a top-level project, read as an area",
+  },
 ];
 
 /**
