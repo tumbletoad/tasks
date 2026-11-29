@@ -245,7 +245,7 @@ describe("[S2.tree.notes.generated] random sequences of notes on a tree space", 
                   );
                   const all = newest(model[h] ?? []);
                   const others = all.filter((e) => !e.instruction);
-                  const where = `${HOLDERS[h] ?? ""}'s level after ${at}`;
+                  const where = `${HOLDERS[h]}'s level after ${at}`;
                   expect(
                     (level?.instructions ?? []).map((e) => e.ref),
                     where,

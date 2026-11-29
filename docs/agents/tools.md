@@ -268,7 +268,7 @@ Called by the agent.
 
 ```json
 {
-  "on": "Client work/Lumen",
+  "on": "Client work/Lumen Health",
   "kind": "decision",
   "text": "Every clinic's times are stored in UTC with its zone ID.",
   "request_id": "7f3c2a10-5d4e-4b8a-9c61-2e0f3a7b0098"

@@ -1471,8 +1471,8 @@ async function holderOf(call: Call): Promise<{ owner: string; on: string } | und
       };
     }
     if (isId(whole, "pg")) throw noPage("on");
-    (call.input as Record<string, unknown>)["task"] = whole;
-    delete (call.input as Record<string, unknown>)["on"];
+    call.input["task"] = whole;
+    delete call.input["on"];
     return undefined;
   }
   const project = lookupProject(read.projects, read.space.id, whole, "on");

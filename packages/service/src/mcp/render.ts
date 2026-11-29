@@ -556,7 +556,9 @@ function notesPart(name: string, all: readonly NodeNote[], more: number): Part {
 
 /** A level's newest notes, below its pages: data, whoever wrote them, and cut before the pages. */
 function levelNotes(level: Level): Part[] {
-  const notes = (level.notes ?? []).filter((note) => !isNodeInstruction(note));
+  const notes = [...(level.instructions ?? []), ...(level.notes ?? [])].filter(
+    (note) => !isNodeInstruction(note),
+  );
   if (notes.length === 0) return [];
   return [
     {
@@ -1473,7 +1475,7 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
     parts: [
       fixed(
         // No as_of: the answer shows none of the task's fields, so it is no base for changing one.
-        `${result.kind === "note" ? `noted ${result.entry}` : `logged ${result.entry}`} on ${result.task}${result.kind === "note" ? "" : ` (${result.kind})`}${replayed(result)}`,
+        `${result.kind === "note" ? `noted ${result.entry}` : `logged ${result.entry}`} on ${result.task ?? result.on ?? ""}${result.kind === "note" ? "" : ` (${result.kind})`}${replayed(result)}`,
       ),
     ],
     more: "",

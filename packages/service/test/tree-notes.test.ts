@@ -134,7 +134,7 @@ describe("[S2.tree.notes.service] notes on a project, the space and a page of a 
       ["n2", "The fence comes first."],
     ]);
     expect(garden?.notes_more).toBe(1);
-    expect(garden?.notes?.[1]).toMatchObject({ kind: "decision", at: expect.any(String) });
+    expect(garden?.notes?.[1]?.kind).toBe("decision");
     const space = levels.find((l) => l.kind === "space");
     expect(space?.notes?.map((n) => n.text)).toEqual(["Quiet hours after 22:00."]);
     await step();

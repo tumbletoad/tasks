@@ -207,7 +207,7 @@ export async function readActivity(
     const looseSeen = new Set<string>();
     for (const change of bySeq.get(seq) ?? []) {
       // One of a tree's own commands is the commit's one operation.
-      const op = opOf.get(`${String(seq)}:${String(change["op"] ?? 0)}`) || "change";
+      const op = opOf.get(`${String(seq)}:${String(Number(change["op"] ?? 0))}`) || "change";
       const kind = change["subject"];
       const id = change["subject_id"];
       const own = isKind(kind) && typeof id === "string";

@@ -125,7 +125,7 @@ export const entryAdd = defineEntry({
     {
       title: "Log a decision on a project",
       input: {
-        on: "Client work/Lumen",
+        on: "Client work/Lumen Health",
         kind: "decision",
         text: "Every clinic's times are stored in UTC with its zone ID.",
         request_id: requestId(98),
