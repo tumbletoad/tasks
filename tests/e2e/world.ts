@@ -219,6 +219,32 @@ export const CODEX_OTHER = { key: "codex-other", label: "Codex · other", glyph:
 
 const FAKE_CODEX = fileURLToPath(new URL("./fake-codex.ts", import.meta.url));
 
+/** A project at the top of a space, with the projects right under it. */
+export interface TopProject {
+  readonly id: string;
+  readonly name: string;
+  readonly projects: readonly { readonly id: string; readonly name: string }[];
+}
+
+/** Mira's projects at the top, each with the ones right under it, as organize lists the tree. */
+export async function topProjects(world: Pick<World, "op" | "mira">): Promise<TopProject[]> {
+  const { projects } = (await world.op(world.mira.id, "group.manage", { action: "list" })) as {
+    projects: { id: string; name: string; path: string }[];
+  };
+  return projects
+    .filter((top) => !top.path.includes("/"))
+    .map((top) => ({
+      id: top.id,
+      name: top.name,
+      projects: projects
+        .filter(
+          (p) =>
+            p.path.startsWith(`${top.path}/`) && !p.path.slice(top.path.length + 1).includes("/"),
+        )
+        .map((p) => ({ id: p.id, name: p.name })),
+    }));
+}
+
 export async function startWorld(ui: string, options: WorldOptions = {}): Promise<World> {
   const temp = tempRoot("e2e");
   const services = new Services();

@@ -232,10 +232,11 @@ test.describe("[A5.entry.correct.e2e.screens] The pens and the box, in both them
         tasks: [{ title: `Renew the library card (screens ${tag})`, area: "lumen" }],
       })) as Added
     ).tasks[0]?.ref;
-    // The agent's log entry and the person's own note, corrected.
+    // The agent's log entry and the person's own note, corrected: the second and the third entry
+    // of the task's one thread.
     for (const [entry, text] of [
-      ["l1", "Checked the site: it still lists the summer hours."],
-      ["n2", "Ask whether Saturdays and holidays change too."],
+      ["l2", "Checked the site: it still lists the summer hours."],
+      ["n3", "Ask whether Saturdays and holidays change too."],
     ]) {
       const status = (await world.op(space, "space.status", {})) as { as_of: string };
       await world.op(space, "entry.edit", { task: ref, entry, text, base: status.as_of });

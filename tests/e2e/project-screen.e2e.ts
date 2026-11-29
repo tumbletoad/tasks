@@ -6,19 +6,11 @@
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
 import { axeFound, eachTheme, picture, showsSpace, signIn } from "./page.ts";
-import { SLOW_MS, type World } from "./world.ts";
-
-interface Groups {
-  readonly areas: readonly {
-    readonly id: string;
-    readonly name: string;
-    readonly projects: readonly { readonly id: string; readonly name: string }[];
-  }[];
-}
+import { SLOW_MS, topProjects, type World } from "./world.ts";
 
 /** The fixture's Lumen and its portal project. */
 async function lumen(world: World) {
-  const { areas } = (await world.op(world.mira.id, "group.manage", { action: "list" })) as Groups;
+  const areas = await topProjects(world);
   const area = areas.find((a) => a.name === "Lumen");
   const project = area?.projects.find((p) => p.name === "Lumen portal");
   if (area === undefined || project === undefined) throw new Error("the fixture has no portal");
