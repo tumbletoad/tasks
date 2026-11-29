@@ -38,7 +38,9 @@ import {
 } from "./index.ts";
 
 const REPO_SKILLS = join(import.meta.dirname, "..", "..", "..", "..", "skills");
-const SCALE = { sizes: EFFORT_LEVELS };
+const SCALE = { sizes: EFFORT_LEVELS, tree: false };
+/** A space that is one tree: its agents are told of steps and of projects at any depth. */
+const TREE = { sizes: EFFORT_LEVELS, tree: true };
 /** What one shipped skill may cost an agent who reads it, in estimated tokens. */
 const SHIPPED_TOKENS = 1_500;
 
@@ -67,12 +69,42 @@ describe("[A3.3.6.mcp.skills] the shipped skills", () => {
     }
   });
 
-  test("each is ASCII and small enough to read before every add", async () => {
+  test("each is ASCII and small enough to read before every add, on either kind of space", async () => {
     for (const skill of (await listSkills(undefined)).skills) {
-      const text = servedText(skill, SCALE) ?? "";
-      expect(/^[\x20-\x7e\n]*$/u.test(text), skill.name).toBe(true);
-      expect(resultTokens(text), skill.name).toBeLessThanOrEqual(SHIPPED_TOKENS);
+      for (const space of [SCALE, TREE]) {
+        const text = servedText(skill, space) ?? "";
+        expect(/^[\x20-\x7e\n]*$/u.test(text), skill.name).toBe(true);
+        expect(resultTokens(text), skill.name).toBeLessThanOrEqual(SHIPPED_TOKENS);
+      }
     }
+  });
+
+  test("what only a tree has is said on a tree space alone, and costs it little", async () => {
+    // The fields a space on today's storage refuses by name, and the search it does not have.
+    const treeOnly = ["under", "subtasks", "in:<path>"];
+    const cost = { today: 0, tree: 0 };
+    for (const skill of (await listSkills(undefined)).skills) {
+      const today = servedText(skill, SCALE) ?? "";
+      const tree = servedText(skill, TREE) ?? "";
+      for (const word of treeOnly) expect(today, `${skill.name}: ${word}`).not.toContain(word);
+      cost.today += resultTokens(today);
+      cost.tree += resultTokens(tree);
+    }
+    const said = (name: string) => {
+      const skill = DEFAULTS.get(name);
+      if (skill === undefined) throw new Error(`no ${name}`);
+      return TTASKS_PARTS[name]?.(TREE, skill.body, false).ttasks.join("\n") ?? "";
+    };
+    expect(said("working-a-task")).toContain('subtasks, "all" only when this work did them all');
+    expect(said("writing-tasks")).toContain("a draft with under, that task's reference");
+    expect(said("organizing")).toContain("in:<path> keeps a search to one project");
+    expect(said("organizing")).toContain("create or set_folder gives a project one");
+    // What an agent is told to send is what the service takes (replay.test.ts sends each).
+    expect(said("organizing")).toContain("then one with set.status and set.inbox false");
+    expect(said("organizing")).toContain("Each takes base, the as_of of your");
+    expect(said("organizing")).toContain("its own name is not checked");
+    // All six skills together: a tree space's agent reads at most 200 tokens more.
+    expect(cost.tree - cost.today).toBeLessThanOrEqual(200);
   });
 
   test("the user's part of a default names no tool and no field; TTasks' part does", async () => {
@@ -138,7 +170,7 @@ describe("[A3.3.6.mcp.skills] sizing-effort in a space", () => {
         path: undefined,
         problem: undefined,
       },
-      { sizes },
+      { sizes, tree: false },
     ) ?? "";
   const served = (keys: readonly string[], body = sizing().body, edited = false) =>
     servedLevels(

@@ -60,6 +60,28 @@ function digest(trail: Level[], log?: Digest["task"]["log"]): Digest {
   };
 }
 
+describe("[S2.tree.subtasks.service] a task's steps in the digest an agent reads", () => {
+  test("each step with its reference, whether it is open and its title, and how many there are", () => {
+    const base = digest([]);
+    const text = renderResult("task.get", {
+      ...base,
+      task: {
+        ...base.task,
+        subtasks: [
+          { ref: "M-31", title: "Find the form", lifecycle: "active" },
+          { ref: "M-30", title: "Book the slot", lifecycle: "completed" },
+        ],
+        subtasks_more: 3,
+      },
+    });
+    expect(text).toContain("Subtasks (2 of 5)");
+    expect(text).toContain("M-31 open: Find the form");
+    expect(text).toContain("M-30 completed: Book the slot");
+    // A task without steps says nothing of them.
+    expect(renderResult("task.get", base)).not.toContain("Subtasks");
+  });
+});
+
 const project = (pages = pagesOf(180, 4)) =>
   level("project", PROJECT, "Lumen Health", pages, {
     for_agents: { text: "Never mail the clinic directly.", at: "2026-11-03T08:30:00Z" },
