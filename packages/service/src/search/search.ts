@@ -141,7 +141,7 @@ const vocabulary = (folders: boolean, held: boolean, inside: boolean): SqlQuery[
       : "SELECT NULL AS effort WHERE 0",
     mode: "all",
   },
-  // A tree space's projects, for an `in:` filter: only a tree answers one.
+  // A tree space's projects, for an `in:` filter, and on a tree an area or a project.
   {
     sql: inside
       ? "SELECT id, parent_id, slug, title, position, archived_at FROM main.nodes " +
@@ -282,7 +282,12 @@ export async function runSearch(
   const VOCABULARY = vocabulary(
     folders,
     termsOf(query).some((t) => t.type === "filter" && t.key === "effort"),
-    termsOf(query).some((t) => t.type === "filter" && t.key === "in"),
+    termsOf(query).some(
+      (t) =>
+        t.type === "filter" &&
+        (t.key === "in" ||
+          (reader.backend === "tree" && (t.key === "area" || t.key === "project"))),
+    ),
   );
   let known = vocabularyOf(await reader.transaction("deferred", [...VOCABULARY]));
   let here = cwd === undefined ? undefined : await env.here(cwd);

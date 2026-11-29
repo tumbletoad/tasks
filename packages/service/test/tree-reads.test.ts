@@ -114,6 +114,7 @@ describe("[S2.tree.reads.service] what an agent handed one reference reads on a 
       `id:${refs["manual"] ?? ""}`,
       "source:doc:press-manual",
       "source:doc",
+      "press project:Print",
     ]) {
       const found = await search(q);
       expect(found.data.sources, q).toEqual([expect.objectContaining(listed)]);

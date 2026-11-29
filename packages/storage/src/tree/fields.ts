@@ -11,6 +11,8 @@ export const FIELDS = {
     description: ["description"],
     for_agents: ["for_agents"],
     place: ["parent_id", "position"],
+    // A project's name in its path, free in the project or space it is in: a move may change it.
+    slug: ["slug"],
     color: ["color"],
     archived: ["archived_at"],
     deleted: ["deleted_at", "deleted_by"],
@@ -68,7 +70,7 @@ export const isEntity = (value: string): value is Entity => Object.hasOwn(FIELDS
 
 /** The columns a create may set besides the fields' own. */
 export const KEYS: Record<Entity, readonly string[]> = {
-  nodes: ["id", "slug", "created_at", "created_by"],
+  nodes: ["id", "created_at", "created_by"],
   tasks: ["id", "ref", "created_session"],
   notes: [
     "id",

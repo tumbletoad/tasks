@@ -400,7 +400,7 @@ describe("[S2.tree.projects.service] projects at any depth through organize on a
     );
     expect(typo.code).toBe("not_found");
     expect(typo.data["issues"]).toEqual([expect.objectContaining({ path: "tasks.0.under" })]);
-    expect(typo.data["suggestions"]).toEqual(["Herbs"]);
+    expect(typo.data["suggestions"]).toEqual(["Garden/Beds/Herbs"]);
     // Where it goes is said once.
     const twice = await w.refused(
       "task.add",

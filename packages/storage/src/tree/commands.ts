@@ -55,6 +55,8 @@ const SQL = {
     "WHERE p.id = $id AND p.kind = 'project' AND g.kind = 'project'",
   child:
     "SELECT * FROM nodes WHERE parent_id = $parent AND kind = 'project' AND (slug = $slug OR lower(title) = $title)",
+  titled:
+    "SELECT 1 FROM nodes WHERE parent_id = $parent AND kind = 'project' AND lower(title) = $title",
   lastPosition: "SELECT max(position) AS p FROM nodes WHERE parent_id = $parent AND kind = $kind",
   slugTaken: "SELECT 1 FROM nodes WHERE parent_id = $parent AND kind = 'project' AND slug = $slug",
   task:
@@ -818,7 +820,10 @@ const projectSet: Run = (tx, input) => {
   return { project: { id }, renamed };
 };
 
-/** A project moves with everything under it, to the end of the space's or another project's. */
+/**
+ * A project moves with everything under it, to the end of the space's or another project's. Only
+ * a project of the same name there refuses it; a slug taken there becomes a free one.
+ */
 const projectMove: Run = (tx, input) => {
   const project = projectOf(tx, input["project"]);
   const id = String(project["id"]);
@@ -831,11 +836,16 @@ const projectMove: Run = (tx, input) => {
     problem("INVALID_TRANSITION", "A project cannot go inside itself or a project in it", "under");
   }
   if (project["parent_id"] === to) return { project: { id }, moved: false };
-  const title = String(project["title"]).toLowerCase();
-  if (tx.get(SQL.child, { parent: to, slug: String(project["slug"]), title }) !== undefined) {
+  const title = String(project["title"]);
+  if (tx.get(SQL.titled, { parent: to, title: title.toLowerCase() }) !== undefined) {
     problem("INVALID_TRANSITION", "A project there has this name already", "under");
   }
-  tx.set("nodes", id, id, { place: { parent_id: to, position: endOf(tx, to, "project") } });
+  const taken = (slug: string) => tx.get(SQL.slugTaken, { parent: to, slug }) !== undefined;
+  const slug = taken(String(project["slug"])) ? freeSlug(title, "project", taken) : undefined;
+  tx.set("nodes", id, id, {
+    place: { parent_id: to, position: endOf(tx, to, "project") },
+    ...(slug === undefined ? {} : { slug }),
+  });
   return { project: { id }, moved: true };
 };
 

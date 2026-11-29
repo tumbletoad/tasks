@@ -162,7 +162,7 @@ import type { FolderMarkers } from "./marker.ts";
 import { repoName } from "./repo.ts";
 import { SearchCursors } from "../search/cursors.ts";
 import { runSearch, type SearchInput } from "../search/search.ts";
-import { parseQuery, printQuery } from "../search/query.ts";
+import { parseQuery, printQuery, termsOf } from "../search/query.ts";
 import { editDistance, fold, resolveGroup } from "./groups.ts";
 import {
   hasPageTable,
@@ -249,6 +249,7 @@ import {
   noLibrary,
   noPage,
   ownerOf,
+  pageOrSpace,
   pageView,
   readHistory,
   readPageRow,
@@ -1441,11 +1442,6 @@ const sessionIn = (call: Call): Session | undefined =>
   call.caller.binding?.kind === "session" ? call.caller.binding.session : undefined;
 
 /**
- * The task a call names, else its session's task, else `unbound` with the tasks for the caller's
- * `cwd` as candidates, best first, when it gave one. The working folder never picks the task:
- * the model or the user chooses from the candidates.
- */
-/**
  * What `on` names on a tree space, as its note commands take it (`owner`) and its answers name it
  * (`on`): the space, a project by its path or ID, or a page by its reference or ID. Undefined
  * without `on`; a task's reference in `on` stands for `task`, and the call goes on with it.
@@ -1462,12 +1458,7 @@ async function holderOf(call: Call): Promise<{ owner: string; on: string } | und
   }
   const reader = readerOf(call.space);
   const whole = given.trim();
-  let read: Awaited<ReturnType<typeof readTreeProjects>>;
-  try {
-    read = await readTreeProjects(reader, call.host.machine.id);
-  } catch (error) {
-    throw storageFailure(error);
-  }
+  const read = await treeProjectsOf(call);
   if (whole.toLowerCase() === "space") return { owner: read.space.id, on: "space" };
   const ref = parseTaskRef(whole);
   // Another space's reference never stands for this space's page or task of that number.
@@ -1496,6 +1487,11 @@ async function holderOf(call: Call): Promise<{ owner: string; on: string } | und
   return { owner: project.id, on: project.id };
 }
 
+/**
+ * The task a call names, else its session's task, else `unbound` with the tasks for the caller's
+ * `cwd` as candidates, best first, when it gave one. The working folder never picks the task:
+ * the model or the user chooses from the candidates.
+ */
 async function taskOf(call: Call): Promise<string> {
   const task = call.input["task"];
   if (typeof task === "string") return task;
@@ -1541,10 +1537,29 @@ async function holderFor(
     return { kind: "task", task };
   }
   if ((await taskGroups(reader, given)) !== undefined) return { kind: "task", task: given };
-  const target = targetOf(given, await readGroupNames(reader), space.refPrefix, field);
+  const target = await targetIn(call, reader, given, space.refPrefix, field);
   if ("page" in target)
     throw invalid(field, "A page holds no page: name a task, a project, an area or the space.");
   return textNode(target.node);
+}
+
+/**
+ * What a Library call's `given` names: a page, the space, or a node, which on a tree space is a
+ * project found as every tool finds one (tree-groups.ts). A project at the top is an area.
+ */
+async function targetIn(
+  call: Call,
+  reader: WorkerConnection,
+  given: string,
+  refPrefix: string,
+  field: string,
+): Promise<Target> {
+  if (!isTree(call.space)) return targetOf(given, await readGroupNames(reader), refPrefix, field);
+  const head = pageOrSpace(given, refPrefix);
+  if (head !== undefined) return head;
+  const read = await treeProjectsOf(call);
+  const project = lookupProject(read.projects, read.space.id, given, field);
+  return { node: { kind: project.parent === read.space.id ? "area" : "project", id: project.id } };
 }
 
 /** A launch as its reference finds it in the call's space. */
@@ -2082,7 +2097,7 @@ interface Made {
  * (groups.ts, A3 3.4.5), as the writer takes them; `path` gives each item's input path. A name no
  * group has, and none is close to, is a new group: its create goes with the request, once however
  * many drafts name it, so the drafts and their new groups are one commit and one undo. Without
- * names to resolve, nothing is read.
+ * names to resolve, nothing is read. A tree space reads them as one path (`treeDrafts`).
  */
 async function resolvedDrafts(
   call: Call,
@@ -2091,6 +2106,7 @@ async function resolvedDrafts(
 ): Promise<ResolvedDrafts> {
   const named = list.some((d) => d["area"] !== undefined || d["project"] !== undefined);
   if (!named) return { list: [...list], groups: [], made: [] };
+  if (isTree(call.space)) return treeDrafts(call, list, path);
   let names: GroupNames;
   try {
     names = await readGroupNames(readerOf(call.space));
@@ -2170,6 +2186,68 @@ async function resolvedDrafts(
   return { list: resolved, groups, made };
 }
 
+/**
+ * On a tree space, a draft's area and project are one path, `area/project`, found as organize and
+ * `under` find one (tree-groups.ts): the draft goes in the project it names, at any depth. The
+ * names after the last project found are new projects, one in the other, each made once however
+ * many drafts name it, with the slug the writer gives it; a new one close to an existing name is a
+ * typo. A made level is told as the field that named it.
+ */
+async function treeDrafts(
+  call: Call,
+  list: readonly Record<string, unknown>[],
+  path: (k: number) => string,
+): Promise<ResolvedDrafts> {
+  const read = await treeProjectsOf(call);
+  const space = read.space.id;
+  // The projects an earlier draft makes join the tree, so a later one finds them.
+  const projects = [...read.projects];
+  const groups: Operation[] = [];
+  const made: Made[] = [];
+  const resolved = list.map((draft, k) => {
+    const { area, project, ...rest } = draft;
+    const named = [area, project].filter((part) => typeof part === "string");
+    if (named.length === 0) return draft;
+    const at = path(k);
+    const field = `${at}.${typeof project === "string" ? "project" : "area"}`;
+    const to = projectToCreate(projects, space, named.join("/"), call.principal.origin, {
+      field,
+      create: false,
+    });
+    // A project at the top is an area, as a read of it says.
+    const placed = (id: string, parent: string) => ({
+      ...rest,
+      [parent === space ? "area" : "project"]: id,
+    });
+    if ("exists" in to) return placed(to.exists.id, to.exists.parent);
+    const names = [...to.above, to.title];
+    const fromArea =
+      (typeof area === "string" ? area.split("/").length : 0) -
+      (named.join("/").split("/").length - names.length);
+    let under = to.under;
+    let above = under;
+    for (const [n, title] of names.entries()) {
+      const id = newId("p");
+      const slug = freeSlug(title, "project", (taken) =>
+        projects.some((p) => p.parent === under && p.slug === taken),
+      );
+      groups.push({
+        kind: "project.create",
+        id,
+        title,
+        ...(under === space ? {} : { area: under }),
+      });
+      const kind = n < fromArea ? "area" : "project";
+      made.push({ kind, at: `${at}.${kind}` });
+      projects.push({ id, parent: under, slug, title, position: "", archived: false });
+      above = under;
+      under = id;
+    }
+    return placed(under, above);
+  });
+  return { list: resolved, groups, made };
+}
+
 /** At most this many paths of the names that made a group, then how many more. */
 const MADE_SHOWN = 5;
 
@@ -2192,7 +2270,8 @@ function madeOf(result: WriteResult, at: number): string[] {
 }
 
 function madeWarning(areas: readonly string[], projects: readonly string[]): string[] {
-  const paths = [...areas, ...projects];
+  // A path made of several new levels names its field once.
+  const paths = [...new Set([...areas, ...projects])];
   if (paths.length === 0) return [];
   const count = (n: number, one: string) =>
     n === 0 ? [] : [`${String(n)} ${one}${n === 1 ? "" : "s"}`];
@@ -2364,12 +2443,7 @@ async function underProjects(
   path: (k: number) => string,
 ): Promise<Record<string, unknown>[]> {
   if (!list.some((draft) => draft["under"] !== undefined)) return [...list];
-  let read: Awaited<ReturnType<typeof readTreeProjects>>;
-  try {
-    read = await readTreeProjects(readerOf(call.space), call.host.machine.id);
-  } catch (error) {
-    throw storageFailure(error);
-  }
+  const read = await treeProjectsOf(call);
   return list.map((draft, k) => {
     const { under, ...rest } = draft;
     if (typeof under !== "string") return draft;
@@ -2377,6 +2451,15 @@ async function underProjects(
     const at = `${path(k)}.under`;
     return { ...rest, project: lookupProject(read.projects, read.space.id, under, at).id };
   });
+}
+
+/** A tree space's projects, for a call that names one. */
+async function treeProjectsOf(call: Call): Promise<Awaited<ReturnType<typeof readTreeProjects>>> {
+  try {
+    return await readTreeProjects(readerOf(call.space), call.host.machine.id);
+  } catch (error) {
+    throw storageFailure(error);
+  }
 }
 
 /** The list a session's first call gives: every skill, and the folders it did not read. */
@@ -2587,7 +2670,13 @@ async function moveUnder(
   const key = await taskOf(call);
   const task = await readTaskId(readerOf(call.space), key);
   if (task === undefined) throw invalid("task", "The space has no such task");
-  const under = String(place);
+  const given = String(place).trim();
+  // A task, by reference or ID, or the space; else a project, found as every tool finds one.
+  const named =
+    parseTaskRef(given) !== undefined || isId(given, "t") || given.toLowerCase() === "space";
+  const read = named ? undefined : await treeProjectsOf(call);
+  const under =
+    read === undefined ? given : lookupProject(read.projects, read.space.id, given, field).id;
   const sent = { command: "task.move", input: { task, under } };
   return answerOf(call, await submit(call, sent, { answer: { under, task } }));
 }
@@ -2598,26 +2687,28 @@ const filedOnly = (set: unknown): set is Record<string, unknown> =>
   Object.keys(set).length > 0 &&
   Object.keys(set).every((k) => k === "area" || k === "project");
 
-/**
- * update_task with `set.area` or `set.project` alone on a routine: the names are read as a task's
- * are, the project inside the area named, and the routine moves there. A routine makes no group:
- * one that a task's update would make is refused.
- */
+/** update_task with `set.area` or `set.project` alone on a routine: it moves into that project. */
 async function fileRoutine(
   call: Call,
   set: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-  const resolved = await resolvedDrafts(call, [set], () => "set");
-  const [made] = resolved.made;
-  if (made !== undefined) {
-    throw invalid(
-      made.at,
-      `The space has no such ${made.kind}`,
-      "A routine moves into one that is there.",
-    );
-  }
-  const [group = set] = resolved.list;
-  return moveUnder(call, group["project"] ?? group["area"], "set");
+  return moveUnder(call, await routinePlace(call, set, "set"), "set");
+}
+
+/**
+ * The project a routine's area and project name, as one path found as every tool finds one, or
+ * undefined for none: a routine makes no project, so one the space does not have is not found.
+ */
+async function routinePlace(
+  call: Call,
+  named: Record<string, unknown>,
+  at: string,
+): Promise<string | undefined> {
+  const parts = [named["area"], named["project"]].filter((part) => typeof part === "string");
+  if (parts.length === 0) return undefined;
+  const field = `${at}.${typeof named["project"] === "string" ? "project" : "area"}`;
+  const read = await treeProjectsOf(call);
+  return lookupProject(read.projects, read.space.id, parts.join("/"), field).id;
 }
 
 /** The references and titles of tasks by ID, as they are now, in the order given. */
@@ -2693,13 +2784,7 @@ async function addRoutine(call: Call): Promise<Record<string, unknown>> {
   }
   const zone = zoneOf(call);
   const rule = repeatRule(call, draft["repeat"], "tasks.0.repeat", zone);
-  const { area, project } = draft;
-  const under =
-    typeof project === "string"
-      ? typeof area === "string"
-        ? `${area}/${project}`
-        : project
-      : area;
+  const under = await routinePlace(call, draft, "tasks.0");
   const id = newId("t");
   const sent = {
     command: "routine.set",
@@ -2709,25 +2794,12 @@ async function addRoutine(call: Call): Promise<Record<string, unknown>> {
       ...(draft["summary"] === undefined ? {} : { brief: draft["summary"] }),
       ...(draft["context"] === undefined ? {} : { description: draft["context"] }),
       ...(draft["priority"] === undefined ? {} : { priority: draft["priority"] }),
-      ...(typeof under === "string" ? { under } : {}),
+      ...(under === undefined ? {} : { under }),
       rule,
       tz: zone,
     },
   };
-  let result: WriteResult;
-  try {
-    result = await submit(call, sent, { answer: { routine: id } });
-  } catch (error) {
-    // The tree names where a routine goes `under`; the caller named its area and project.
-    if (error instanceof AppError && error.data["field"] === "under") {
-      throw invalid(
-        typeof project === "string" ? "tasks.0.project" : "tasks.0.area",
-        "No project of that name",
-      );
-    }
-    throw error;
-  }
-  return answerOf(call, result);
+  return answerOf(call, await submit(call, sent, { answer: { routine: id } }));
 }
 
 /** update_task with `repeat`: the task becomes a routine, or the routine's schedule changes. */
@@ -3759,12 +3831,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const reader = readerOf(call.space);
     if (!(await hasPageTable(reader))) throw noLibrary();
     const space = await readSpace(reader);
-    const target = targetOf(
-      String(input["target"]),
-      await readGroupNames(reader),
-      space.refPrefix,
-      "target",
-    );
+    const target = await targetIn(call, reader, String(input["target"]), space.refPrefix, "target");
     const cursor = typeof input["cursor"] === "string" ? input["cursor"] : undefined;
     if ("node" in target) return nodeView(reader, target.node, cursor);
     const section = typeof input["section"] === "string" ? input["section"] : undefined;
@@ -3833,8 +3900,8 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       if (value === undefined) throw invalid(key, `${action} takes ${key}.`);
       return value;
     };
-    const target = async (): Promise<Target> =>
-      targetOf(needs("target"), await readGroupNames(reader), space.refPrefix, "target");
+    const target = (): Promise<Target> =>
+      targetIn(call, reader, needs("target"), space.refPrefix, "target");
     const page = async (): Promise<string> => {
       const found = await target();
       if (!("page" in found)) throw invalid("target", `${action} takes a page, such as M-180.`);
@@ -3927,12 +3994,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const reader = readerOf(call.space);
     if (!(await hasPageTable(reader))) throw noLibrary();
     const space = await readSpace(reader);
-    const target = targetOf(
-      String(input["target"]),
-      await readGroupNames(reader),
-      space.refPrefix,
-      "target",
-    );
+    const target = await targetIn(call, reader, String(input["target"]), space.refPrefix, "target");
     let of: { entity: "pages" | "node_texts"; id: string };
     if ("page" in target) {
       const { row } = await readPageRow(reader, target.page);
@@ -3963,12 +4025,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const reader = readerOf(call.space);
     if (!(await hasPageTable(reader))) throw noLibrary();
     const space = await readSpace(reader);
-    const target = targetOf(
-      String(input["target"]),
-      await readGroupNames(reader),
-      space.refPrefix,
-      "target",
-    );
+    const target = await targetIn(call, reader, String(input["target"]), space.refPrefix, "target");
     if (!("node" in target))
       throw invalid("target", "A text for agents is on the space, an area or a project.");
     const op: Operation = {
@@ -4936,12 +4993,17 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     if (call.input["scope"] === "library") {
       if (!(await hasPageTable(reader))) throw noLibrary();
       const query = parseQuery(typeof call.input["q"] === "string" ? call.input["q"] : "");
+      const grouped = termsOf(query).some(
+        (t) => t.type === "filter" && (t.key === "project" || t.key === "area"),
+      );
+      const tree = isTree(call.space) && grouped ? await treeProjectsOf(call) : undefined;
       return searchLibrary(reader, {
         query,
         limit: typeof call.input["limit"] === "number" ? call.input["limit"] : 15,
         agent: call.principal.audience === "agent",
         parsed: printQuery(query),
         task: sessionIn(call)?.task,
+        ...(tree === undefined ? {} : { tree: { projects: tree.projects, space: tree.space.id } }),
       });
     }
     const { host } = call;
@@ -5560,12 +5622,7 @@ async function treeGroupWrite(call: Call, action: string): Promise<unknown> {
     folder === undefined || facts === undefined
       ? undefined
       : { facts, folder: folderOf(call, folder, "folder", facts) };
-  let read;
-  try {
-    read = await readTreeProjects(readerOf(call.space), call.host.machine.id);
-  } catch (error) {
-    throw storageFailure(error);
-  }
+  const read = await treeProjectsOf(call);
   if (bound !== undefined || action === "clear_folder") {
     return treeFolderWrite(call, action, read, bound);
   }
