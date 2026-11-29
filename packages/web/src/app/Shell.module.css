@@ -142,6 +142,16 @@
   flex: 1;
 }
 
+/* The sidebar fills the drawer through the wrapper that closes it on a link. */
+.drawerLinks {
+  display: flex;
+  flex-direction: column;
+}
+
+.drawerLinks > * {
+  flex: 1;
+}
+
 .drawerBody:focus-visible {
   outline: none;
 }

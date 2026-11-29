@@ -1,6 +1,6 @@
 // The expanded task's detail, live: read when the task expands, and again
-// whenever a frame of the feed touched the task (its row, a note, a log entry, a source) or a
-// fresh snapshot replaced the working set. A card that shows a source whose key another task may
+// whenever a frame of the feed touched the task (its row, a note, a log entry, a source) or one of
+// its steps, or a fresh snapshot replaced the working set. A card that shows a source whose key another task may
 // hold reads again on a frame that touched any task, since where captures go is decided there.
 // Only the newest read applies: an older one that answers late never replaces a newer detail, and
 // stops reading pages once it is not the newest. A read that fails keeps what is shown and says
@@ -130,10 +130,19 @@ export function useDetail(task: string, requests: readonly string[] = []): Detai
         });
     };
     load();
+    // Its steps, by ID, as the live rows have held them: a step leaves those rows once it is
+    // finished, and the card's read then names it among the finished.
+    const steps = new Set<string>();
+    const note = () => {
+      for (const row of live.getState().tasks.values()) if (row.above === task) steps.add(row.id);
+    };
+    note();
     const stop = live.onTouched((touched) => {
+      const stepped = [...touched.tasks].some((id) => steps.has(id));
+      note();
       // A fresh snapshot reads again whatever the task: one the working set does not hold (a
       // completed task) is in no snapshot's list, and what changed before it is unknown.
-      if (touched.reset || touched.tasks.has(task)) load();
+      if (touched.reset || touched.tasks.has(task) || stepped) load();
       else if (touched.tasks.size > 0 && holdersShown(held?.detail)) load();
     });
     return () => {

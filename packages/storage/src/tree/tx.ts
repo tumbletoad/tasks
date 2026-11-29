@@ -109,6 +109,26 @@ export interface SpaceState {
   machine: string;
 }
 
+/** What a row of today's result is, for its version (plan.ts versionOf). */
+export type RowEntity =
+  | "task"
+  | "note"
+  | "source"
+  | "link"
+  | "page"
+  | "node"
+  | "folder"
+  | "preference"
+  | "launch"
+  | "run";
+
+/** A row a command names in its result: what it made or acted on, and what it did when it knows. */
+export interface NamedRow {
+  readonly entity: RowEntity;
+  readonly id: string;
+  readonly status?: "created" | "existing";
+}
+
 /** What a command writes through, inside the request's transaction. */
 export class Tx {
   readonly conn: Connection;
@@ -131,6 +151,8 @@ export class Tx {
    * are done, and a draft after one is new work (commands.ts `matchOf`).
    */
   readonly done = new Set<string>();
+  /** The rows one of the tree's own commands names in its result, in order (plan.ts namedResults). */
+  readonly named: NamedRow[] = [];
 
   constructor(
     conn: Connection,

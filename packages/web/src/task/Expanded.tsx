@@ -862,6 +862,7 @@ export function Expanded({
             task={task}
             actions={actions}
             canAdd={writes !== undefined && task.lifecycle === "active"}
+            finished={detail?.task.subtasks?.filter((s) => s.lifecycle !== "active")}
           />
         ) : null}
       </div>
