@@ -1563,7 +1563,7 @@ const inSpace = (surface: Surface): string =>
 function warningFor(warning: string, task: string, surface: Surface): string {
   if (surface.face === "mcp" || warning !== NO_LIBRARY) return warning;
   const command = act(surface, "", ["done", task, "--input", "-"]);
-  return `${warning.slice(0, -1)}: ${command} with {"outcome": "<text>", "library": ["M-12"]} on stdin.`;
+  return `${warning.slice(0, -1)}: ${command} with {"outcome": "<text>", "library": ["<page-ref>"]} on stdin.`;
 }
 
 /**

@@ -121,7 +121,7 @@ export function checkOnTree(entry: AnyEntry, input: Record<string, unknown>): vo
     throw invalid(
       "learnings",
       "This space keeps its lessons in pages, and a finish takes no learnings",
-      'Write each lesson into a page with write_page, then finish with library: the pages you updated, such as library: ["M-12"], or library: "nothing reusable".',
+      'Write each lesson into a page with write_page, then finish with library: the pages you updated, such as library: ["<page-ref>"], or library: "nothing reusable".',
     );
   }
   const field =

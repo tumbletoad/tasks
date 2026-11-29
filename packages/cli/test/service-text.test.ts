@@ -441,7 +441,9 @@ describe("[A3.cli.service-text] a command prints the text the tools read, its ne
       expect(body.data["text"]).toBeUndefined();
       // As text, the same routine names its next steps as commands in the space it was read in.
       const text = (await shell(["show", routine])).stdout;
-      expect(text).toContain(`ttasks set ${routine} repeat=<rule> --space ${w.space}`);
+      expect(text).toContain(
+        `ttasks set ${routine} --repeat <rule> --base <as_of> --space ${w.space}`,
+      );
     },
     LONG,
   );

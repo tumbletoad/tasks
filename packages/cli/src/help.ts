@@ -234,7 +234,7 @@ export function shortHelp(): string {
  */
 const LIBRARY_LINES = [
   "The pages your work updated, or that nothing was reusable, go in the input:",
-  `  echo '{"outcome": "<text>", "library": ["M-12"]}' | ${CLI_NAME} done <task> --input -`,
+  `  echo '{"outcome": "<text>", "library": ["<page-ref>"]}' | ${CLI_NAME} done <task> --input -`,
   `  echo '{"outcome": "<text>", "library": "nothing reusable"}' | ${CLI_NAME} done <task> --input -`,
 ];
 
