@@ -202,6 +202,7 @@ export function normal(value: unknown, s: Session, task = ""): unknown {
         k,
         (k === "version" ||
           k === "seq" ||
+          k === "restored_from" ||
           k === "touched" ||
           (batch && (k === "from" || k === "through"))) &&
         typeof v === "number"
