@@ -6,7 +6,6 @@ import type { AnyEntry } from "@ttasks/contracts";
 import { AppError } from "@ttasks/contracts";
 import type { ConnectionClass } from "../local/index.ts";
 import type { Binding, Session } from "./binding.ts";
-import type { CliSurface } from "./errors.ts";
 
 export interface Caller {
   readonly class: ConnectionClass;
@@ -231,3 +230,21 @@ export function checkHiddenFields(entry: AnyEntry, input: unknown, audience: "us
     if (present(input, steps)) throw USER_ONLY();
   }
 }
+
+export type CliSurface = Extract<Surface, { face: "cli" }>;
+
+/**
+ * Who reads an answer's text: an agent's tools, or a command line, whose next calls are commands
+ * pasted into its shell. `space` is the `--space` the command was given, which every command it
+ * is told to run next carries too. `person`: a person at a terminal, not an agent's shell.
+ */
+export type Surface =
+  | { readonly face: "mcp" }
+  | {
+      readonly face: "cli";
+      readonly platform: NodeJS.Platform;
+      readonly space?: string | undefined;
+      readonly person: boolean;
+      /** The input the command sent: what a continuation asks for again. */
+      readonly input?: Readonly<Record<string, unknown>> | undefined;
+    };

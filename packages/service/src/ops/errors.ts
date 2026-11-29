@@ -14,7 +14,9 @@ import {
 } from "@ttasks/contracts";
 import { shellWord } from "@ttasks/launch/shell-line";
 import { StorageError, type Receipt, type WriteResult } from "@ttasks/storage";
-import { USER_ONLY } from "./caller.ts";
+import { USER_ONLY, type CliSurface, type Surface } from "./caller.ts";
+
+export type { CliSurface, Surface } from "./caller.ts";
 
 /**
  * Refuses a call that uses what a later step builds (contracts' later.ts), naming the step, on
@@ -215,24 +217,6 @@ export type PathOf = (op: number, field: string | undefined) => string | undefin
  * the space it named. A structured answer (`--json`) never gets the last.
  */
 export type Face = "cli" | "mcp" | "ui" | CliSurface;
-
-export type CliSurface = Extract<Surface, { face: "cli" }>;
-
-/**
- * Who reads an answer's text: an agent's tools, or a command line, whose next calls are commands
- * pasted into its shell. `space` is the `--space` the command was given, which every command it
- * is told to run next carries too. `person`: a person at a terminal, not an agent's shell.
- */
-export type Surface =
-  | { readonly face: "mcp" }
-  | {
-      readonly face: "cli";
-      readonly platform: NodeJS.Platform;
-      readonly space?: string | undefined;
-      readonly person: boolean;
-      /** The input the command sent: what a continuation asks for again. */
-      readonly input?: Readonly<Record<string, unknown>> | undefined;
-    };
 
 export const TOOL_SURFACE: Surface = { face: "mcp" };
 
