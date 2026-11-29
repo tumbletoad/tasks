@@ -66,10 +66,18 @@ test.describe("[P1.tree.e2e] what the person just did stays true on a tree space
     await pictures(page, "inbox-exit-waiting");
     await exit.click();
     await expect(toast(page)).toHaveText("Moved to Waiting", { timeout: SLOW_MS });
-    const read = (await world.op(treeOf(world).id, "task.get", { task: ref })) as {
-      task: { status: string; inbox: boolean };
-    };
-    expect(read.task).toMatchObject({ status: "waiting", inbox: false });
+    // The toast shows as the page sends the change: the service holds it a moment later.
+    await expect
+      .poll(
+        async () =>
+          (
+            (await world.op(treeOf(world).id, "task.get", { task: ref })) as {
+              task: { status: string; inbox: boolean };
+            }
+          ).task,
+        { timeout: SLOW_MS },
+      )
+      .toMatchObject({ status: "waiting", inbox: false });
     await menu(page)
       .getByRole("link", { name: /^Waiting, / })
       .click();

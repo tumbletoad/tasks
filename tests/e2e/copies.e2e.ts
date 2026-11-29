@@ -27,9 +27,16 @@ async function pictures(page: Page, name: string, at?: () => Promise<void>): Pro
   await page.setViewportSize({ width: 1440, height: 900 });
 }
 
-/** Open folder from the space switcher, whichever space the tab shows, or none. */
+/**
+ * Open folder from the space switcher, whichever space the tab shows, or none. The switcher asks
+ * for its list as it opens and shows the one it had meanwhile: when a space was closed since, a row
+ * goes and the actions under the list move up. The press waits for that list, as a person who reads
+ * the list does.
+ */
 const openFolder = async (page: Page, folder: string) => {
+  const listed = page.waitForResponse("**/api/v1/space/list", { timeout: SLOW_MS });
   await page.getByRole("button", { name: /Switch space$/u }).click();
+  await listed;
   await page
     .getByRole("dialog", { name: "Spaces on this machine" })
     .getByRole("button", { name: "Open folder" })
