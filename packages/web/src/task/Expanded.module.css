@@ -1074,6 +1074,10 @@ a + .muted,
       "content";
   }
 
+  .side {
+    margin-bottom: 18px;
+  }
+
   .facts {
     display: flex;
     flex-wrap: wrap;

@@ -174,7 +174,6 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
       "Home › Renovation › Kitchen › Worktop",
     );
     await page.keyboard.press("Enter");
-    await expect(toast(page)).toHaveText("Moved to Home › Renovation › Kitchen › Worktop");
     await expect(
       card.getByRole("button", { name: "Project, Home › Renovation › Kitchen › Worktop" }),
     ).toBeVisible();

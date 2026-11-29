@@ -127,6 +127,15 @@ describe("[A5.3.11.web.kept-edits] an edit the service did not take survives a r
     expect(unsentTasks(SPACE)).toHaveLength(list.length);
   });
 
+  test("a move on a tree names its place by every level, as the picker showed it", () => {
+    const moved = groupingChange(AREA, PROJECT, true, "Home › Renovation › Kitchen");
+    expect(moved.said).toEqual({
+      id: "toast.moved",
+      values: { value: "Home › Renovation › Kitchen" },
+    });
+    expect(changeOf(moved.source)?.said).toEqual(moved.said);
+  });
+
   test("a value no control could make, or not of the edit's shape, never comes back and is removed", () => {
     const good = unsaved(priorityChange(2));
     unsavedKeeper(SPACE).save(asMap([good]));
