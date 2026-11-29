@@ -809,8 +809,8 @@ function levelNotes(level: Level, calls: Calls): Part[] {
 }
 
 /**
- * One level of the trail: its head line with how many pages it holds and how to read them all,
- * whatever is cut, so the level is never lost from sight; then its pages.
+ * One level of the trail: its head line with how many pages it holds, whatever is cut, so the
+ * level is never lost from sight; then its pages. The call that reads it all follows the trail.
  */
 function levelPart(level: Level, calls: Calls): Part {
   const brief = level.brief === "" ? "no brief" : level.brief;
@@ -819,12 +819,24 @@ function levelPart(level: Level, calls: Calls): Part {
   return {
     data: true,
     total: level.count,
-    title: () =>
-      `${LEVEL_WORD[level.kind]} ${level.title}: ${brief}${described} · ${count}, ${calls.read(level.read)}`,
+    title: () => `${LEVEL_WORD[level.kind]} ${level.title}: ${brief}${described} · ${count}`,
     units: level.pages.map((page) => [pageLine(page)]),
     overflow: (kept, total) => [`+${String(total - kept)} more: ${calls.read(level.read)}`],
   };
 }
+
+/**
+ * The calls that read each level above whole, nearest first: TTasks's own words, so they stand
+ * outside the data the levels' names and briefs are.
+ */
+const levelReads = (levels: readonly Pick<Level, "read">[], calls: Calls): Part[] =>
+  levels.length === 0
+    ? []
+    : [
+        fixed(
+          `Read a level whole, nearest first: ${levels.map((level) => calls.read(level.read)).join("; ")}${calls.end}`,
+        ),
+      ];
 
 /**
  * The task's pages and the levels above it, nearest first. `fit` cuts lower parts first, so the
@@ -854,14 +866,16 @@ function trailParts(
       ...levelKnown(level),
       ...levelNotes(level, calls),
     ]),
+    ...levelReads(trail, calls),
   ];
 }
 
 type StepOf = NonNullable<Digest["step_of"]>;
 
 /**
- * The tasks a step is a step of, nearest first, each with its pages and the call that reads them:
- * never cut, so an agent handed a step always sees what commissioned it.
+ * The tasks a step is a step of, nearest first, each with its pages, then the calls that read
+ * them, outside the titles' data: never cut, so an agent handed a step always sees what
+ * commissioned it.
  */
 function stepOfPart(above: StepOf | undefined, calls: Calls): Part[] {
   if (above === undefined) return [];
@@ -871,9 +885,12 @@ function stepOfPart(above: StepOf | undefined, calls: Calls): Part[] {
       data: true,
       fixed: true,
       units: above.map((task, k) => [
-        `${k === 0 ? "Step of" : "  which is a step of"} ${task.ref} ${clip(task.title, SEARCH_CUTS.title)} · ${pages(task.pages)} · ${calls.task(task.ref)}`,
+        `${k === 0 ? "Step of" : "  which is a step of"} ${task.ref} ${clip(task.title, SEARCH_CUTS.title)} · ${pages(task.pages)}`,
       ]),
     },
+    fixed(
+      `Read ${above.length === 1 ? "it" : "them, nearest first"}: ${above.map((task) => calls.task(task.ref)).join("; ")}${calls.end}`,
+    ),
   ];
 }
 
@@ -1938,12 +1955,12 @@ function rowOf(
   }
 }
 
-/** A level above a node, by its head line: its title, brief and pages, and the call that reads it. */
-function levelLine(level: Level, calls: Calls): string {
+/** A level above a node, by its head line: its title, brief and pages. levelReads reads it. */
+function levelLine(level: Level): string {
   const brief = level.brief === "" ? "no brief" : clip(level.brief, NODE_CHARS.brief);
   const described = level.has_description ? " · description: read it" : "";
   const count = `${String(level.count)} page${level.count === 1 ? "" : "s"}`;
-  return `${LEVEL_WORD[level.kind]} ${clip(level.title, NODE_CHARS.title)}: ${brief}${described} · ${count}, ${calls.read(level.read)}`;
+  return `${LEVEL_WORD[level.kind]} ${clip(level.title, NODE_CHARS.title)}: ${brief}${described} · ${count}`;
 }
 
 /**
@@ -2058,16 +2075,17 @@ function nodeRendered(result: NodeView, calls: Calls): Rendered {
               fixed: true,
               units: [
                 ["Known above it, nearest first:"],
-                ...above.map((level) => [levelLine(level, calls)]),
-                ...(result.above.length > NODE_LEVELS && beyond !== undefined
-                  ? [
-                      [
-                        `+${String(result.above.length - NODE_LEVELS)} more levels above: ${calls.read(beyond.read)}`,
-                      ],
-                    ]
-                  : []),
+                ...above.map((level) => [levelLine(level)]),
               ],
             } satisfies Part,
+            ...levelReads(above, calls),
+            ...(result.above.length > NODE_LEVELS && beyond !== undefined
+              ? [
+                  fixed(
+                    `+${String(result.above.length - NODE_LEVELS)} more levels above: ${calls.read(beyond.read)}`,
+                  ),
+                ]
+              : []),
           ]
         : []),
     ],

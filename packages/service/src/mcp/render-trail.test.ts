@@ -93,7 +93,7 @@ const longLog: Digest["task"]["log"] = [3, 2, 1].map((n) => ({
   kind: "progress" as const,
   author: "agent:claude-code",
   at: `2026-11-1${String(n)}T10:00:00Z`,
-  text: `Entry ${String(n)}: ${"measured the offsets again. ".repeat(70)}`,
+  text: `Entry ${String(n)}: ${"measured the offsets again. ".repeat(64)}`,
 }));
 
 function blocks(text: string): { inside: string[]; outside: string[] } {
@@ -222,10 +222,10 @@ describe("[A3.pages.trail] the trail in get_task's first answer", () => {
   });
 
   test("a level whose rows all fit still says how many pages it holds and how to read them", () => {
-    const text = renderResult("task.get", digest([project()]));
-    expect(text).toContain(
-      `Project Lumen Health: Lumen Health in one line · 4 pages, read target "${PROJECT}"`,
-    );
+    const { inside, outside } = blocks(renderResult("task.get", digest([project()])));
+    expect(inside).toContain("Project Lumen Health: Lumen Health in one line · 4 pages");
+    // The read is TTasks's own next step: outside the data the level's name and brief are.
+    expect(outside).toContain(`Read a level whole, nearest first: read target "${PROJECT}".`);
   });
 
   test("under pressure the answer keeps its budget: the user's texts count first and page rows give way", () => {
