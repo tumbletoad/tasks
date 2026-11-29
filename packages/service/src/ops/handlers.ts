@@ -159,6 +159,9 @@ import {
   forFace,
   AGAIN,
   NO_LIBRARY,
+  LISTED_BASE,
+  PLAIN_WORD,
+  readAgainHints,
   type Face,
   type PathOf,
 } from "./errors.ts";
@@ -502,11 +505,7 @@ function checkActionFields(entry: AnyEntry, input: Record<string, unknown>): voi
   }
   const guarded = entry.ops.every((op) => opSpec(op)?.base === true);
   if (guarded && input["base"] === undefined) {
-    throw invalid(
-      "base",
-      `Required to ${action}`,
-      "Pass base: the as_of of the answer that last listed the group.",
-    );
+    throw invalid("base", `Required to ${action}`, LISTED_BASE);
   }
 }
 
@@ -3994,8 +3993,21 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       if (value === undefined) throw invalid(key, `${action} takes ${key}.`);
       return value;
     };
-    const target = (): Promise<Target> =>
-      targetIn(call, reader, needs("target"), space.refPrefix, "target");
+    // What the refusals name to read again: the target as given, or what it resolved to where a
+    // shell would need its name quoted.
+    let read: string | undefined;
+    const target = async (): Promise<Target> => {
+      const given = needs("target");
+      const found = await targetIn(call, reader, given, space.refPrefix, "target");
+      read = PLAIN_WORD.test(given)
+        ? given
+        : "page" in found
+          ? found.page
+          : found.node.kind === "space"
+            ? "space"
+            : found.node.id;
+      return found;
+    };
     const page = async (): Promise<string> => {
       const found = await target();
       if (!("page" in found)) throw invalid("target", `${action} takes a page, such as M-180.`);
@@ -4080,7 +4092,17 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       default:
         throw invalid("action", "Not an action of write_page.");
     }
-    return answerOf(call, await submit(call, [op], { answer: { action }, ...reason }));
+    const hints =
+      read === undefined
+        ? {}
+        : {
+            hints: readAgainHints(
+              faceOf(call),
+              `${String(way("mcp", "page.read", ""))} target "${read}"`,
+              ["read", read],
+            ),
+          };
+    return answerOf(call, await submit(call, [op], { answer: { action }, ...reason, ...hints }));
   },
 
   "page.history": async (call) => {
@@ -5681,7 +5703,7 @@ async function groupWrite(call: Call, action: string): Promise<unknown> {
   // after an undo removed the group says so again, and brings nothing back.
   const result = await submit(call, ops, {
     answer: record({ done, group, ...stayedOf(move), ...alsoOf(also, move, folder?.stored) }),
-    hints: { conflict: groupConflict(faceOf(call)) },
+    hints: groupHints(faceOf(call)),
   });
   await markersAfter(call, ops, result, { cleared });
   return answerOf(call, result);
@@ -5701,6 +5723,21 @@ function folderGiven(input: Record<string, unknown>, action: string): string | u
     );
   }
   return given;
+}
+
+/**
+ * A group's change refused without a base, or changed since the caller's read: what to read
+ * again is the list, in the caller's words.
+ */
+function groupHints(face: Face): Record<"BASE_REQUIRED" | "conflict", string> {
+  const tool = way(face, "group.manage", "list");
+  const base =
+    tool === undefined
+      ? "List the projects again."
+      : face === "mcp"
+        ? `List the projects with ${tool} action list, then send base: the as_of of that list.`
+        : `List the projects: ${tool}. If your change still holds, run the command again with --base and the as_of that list prints.`;
+  return { BASE_REQUIRED: base, conflict: groupConflict(face) };
 }
 
 /** A group changed since the caller's read: what to read again is the list, in the caller's words. */
@@ -5801,7 +5838,7 @@ async function treeGroupWrite(call: Call, action: string): Promise<unknown> {
         group: { kind: "project", id },
         ...(archived ? { archived: true } : {}),
       },
-      hints: { conflict: groupConflict(faceOf(call)) },
+      hints: groupHints(faceOf(call)),
     });
     return await answerOf(call, result);
   } catch (error) {
@@ -5920,7 +5957,7 @@ async function treeFolderWrite(
       ...stayedOf(move),
       ...alsoOf(also, move, bound?.folder.stored),
     },
-    hints: { conflict: groupConflict(faceOf(call)) },
+    hints: groupHints(faceOf(call)),
   });
   await markersAfter(call, ops, result, { cleared });
   return answerOf(call, result);

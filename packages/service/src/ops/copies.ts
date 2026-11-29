@@ -10,6 +10,7 @@
 import { isAbsolute, resolve } from "node:path";
 import { PRODUCT_NAME } from "@ttasks/brand";
 import { AppError } from "@ttasks/contracts";
+import { PLAIN_WORD } from "./errors.ts";
 
 /** What a lookup reads of a space. */
 export interface Copy {
@@ -104,7 +105,7 @@ export function findSpace<S extends Copy>(spaces: readonly S[], wanted: string):
  * else the ID of the space it names, which none does. A name that names no one space stays.
  */
 export function spaceWord(spaces: readonly Copy[], named: string): string {
-  if (/^[A-Za-z0-9][A-Za-z0-9._-]*$/u.test(named)) return named;
+  if (PLAIN_WORD.test(named)) return named;
   const found = findSpace(spaces, named);
   return found === undefined || isAmbiguity(found)
     ? named

@@ -62,7 +62,10 @@ interface Say {
   readonly allSubtasks: string;
   readonly followUps: string;
   readonly library: string;
-  readonly organize: string;
+  /** What lists the groups' names to file under. */
+  readonly names: string;
+  /** What gives a project a folder. */
+  readonly setFolder: string;
   readonly list: string;
   readonly archived: string;
   readonly createPath: (path: string) => string;
@@ -86,6 +89,14 @@ interface Say {
   readonly writes: string;
   readonly writesShort: string;
 }
+
+/**
+ * The base that protects a field, said once for both surfaces: the as_of of a read that showed
+ * it, of the add that made the task, or of the reader's own write that set it. A receipt of
+ * another change is no read of this one.
+ */
+const baseFrom = (read: string, add: string, own: string, field = "the field"): string =>
+  `the as_of of your last ${read} that showed ${field}, of the ${add} that created the task, or of your own ${own} that set it`;
 
 const tools = (): Say => {
   const updateTask = tool("task.update");
@@ -112,7 +123,8 @@ const tools = (): Say => {
     allSubtasks: 'with open subtasks also subtasks, "all" only when this work did them all',
     followUps: "its follow_ups",
     library: `${tool("task.finish")} with library, the references of the pages you updated, or "nothing reusable"`,
-    organize,
+    names: organize,
+    setFolder: `${organize} create or set_folder`,
     list: `${organize} action list, in pages (next: cursor, same path and archived)`,
     archived: "archived true adds archived ones",
     createPath: (path) => `${organize} action create with ${path}`,
@@ -124,8 +136,8 @@ const tools = (): Say => {
     folder: 'folder, "cwd" or an absolute path',
     effort: `effort takes exactly one size's name, in ${addTasks} or in ${updateTask}'s set (with base); ${updateTask} with clear ["effort"] empties it.`,
     changeTask: (field) =>
-      `${updateTask}. Pass base: the as_of of your last ${getTask} that showed the ${field}, of the ${addTasks} that created the task, or of your own ${updateTask} that set it. A context append needs none and is no base.`,
-    changeAny: `${updateTask}. set, clear and a context replace take base: the as_of of your last ${getTask} that showed the field, of the ${addTasks} that created the task, or of your own ${updateTask} that set it. A context append takes none.`,
+      `${updateTask}. Pass base: ${baseFrom(getTask, addTasks, updateTask, `the ${field}`)}. A context append needs none and is no base.`,
+    changeAny: `${updateTask}. set, clear and a context replace take base: ${baseFrom(getTask, addTasks, updateTask)}. A context append takes none.`,
     filing: `- Filing: ${updateTask} with area and project by name, a status, and inbox false. Pass base, the as_of of your ${getTask} that showed those fields, and a new request_id.`,
     filingTree: `- Filing: ${updateTask} with under alone, the project's path or ID; then one with set.status and set.inbox false. Each takes base, the as_of of your ${getTask} of the task, and a new request_id.`,
     groupChange: (what) =>
@@ -161,7 +173,7 @@ const commands = (surface: CliSurface, list?: Taught[]): Say => {
   // In an agent's shell the base is the agent's own read's; a person's command reads it itself.
   const base = surface.person
     ? "The command reads the base itself."
-    : `<as_of> is the as_of of your last ${cli("show <task>")}, or of your own last change of it.`;
+    : `<as_of> is ${baseFrom(cli("show <task>"), cli("add <title>"), "change")}: a change of another field is no read of this one.`;
   const onStdin = (words: string, stdin: string) => `${cli(words, stdin)} with ${stdin} on stdin`;
   return {
     status: cli("status"),
@@ -184,7 +196,8 @@ const commands = (surface: CliSurface, list?: Taught[]): Say => {
       '{"outcome": "<text>", "follow_ups": [{"title": "<title>"}]}',
     ),
     library: `${onStdin("done <task> --input -", '{"outcome": "<text>", "library": ["<ref>"]}')}, the references of the pages you updated, or "library": "nothing reusable"`,
-    organize: `${CLI_NAME} area`,
+    names: cli("area list"),
+    setFolder: `${cli("area create <path> --folder <folder>")} or ${cli("area set_folder <path> --folder <folder>")}`,
     list: `${cli("area list")}, in pages (next: the command each page ends with)`,
     archived: `${cli("area list --archived")} adds archived ones`,
     createPath: () => cli("area create <path>"),
@@ -193,14 +206,17 @@ const commands = (surface: CliSurface, list?: Taught[]): Say => {
     several: `- Several tasks, or a task with sources or a long context: ${onStdin("add --input -", '{"tasks": [{"title": "<title>"}, {"title": "<title>", "context": "<text>"}]}')}.`,
     read: cli("read <ref>"),
     section: "--section",
-    writePage: `${CLI_NAME} page: edit (--old: the exact words in the page now, standing once; --new: what they become), append (--text), set (--title, --brief or a node's --description, whole${surface.person ? "" : ", with --base: the as_of of your read of it"}), create (--title, --brief, --body; on your task's project unless --on names the task), move (--to), trash. --why is required: one line of what changed and why. Such as ${cli("page edit <ref> --old <text> --new <text> --why <text>")}, or ${cli("page create --on <task> --title <title> --brief <text> --body <text> --why <text>")}.`,
+    writePage: `${CLI_NAME} page: edit (--old: the exact words in the page now, standing once; --new: what they become), append (--text), set (--title, --brief or a node's --description, whole${surface.person ? "" : ", with --base: the as_of of your read of it"}), create (--title, --brief, --body; on your task's project unless --on names the task), move (--to), trash. --why is required: one line of what changed and why. Such as ${cli("page edit <ref> --old <text> --new <text> --why <text>")}, ${cli("page set <ref> --body <text> --why <text>")}, or ${cli("page create --on <task> --title <title> --brief <text> --body <text> --why <text>")}.`,
     folder: `a folder, "cwd" or an absolute path: ${cli("add <title> --folder cwd")}, or ${cli("set <task> folder=cwd")}`,
     effort: `effort takes exactly one size's name: ${cli("add <title> --effort <size>")}, or ${cli("set <task> effort=<size>")}; ${cli("set <task> --clear effort")} empties it.`,
     changeTask: (field) => `${cli(`set <task> ${field}=<text>`)}. ${base}`,
     changeAny: `${cli("set <task> <field>=<value>")}, ${cli("set <task> --clear <field>")} empties one, and ${onStdin("set <task> --input -", '{"context": {"mode": "append", "text": "<text>"}}')} adds to its context, which needs no base. ${base}`,
     filing: `- Filing: ${cli("set <task> area=<area> project=<project> status=<status> inbox=false")}. ${base}`,
     filingTree: `- Filing: ${cli("set <task> --under <path>")}; then ${cli("set <task> status=<status> inbox=false")}. ${base}`,
-    groupChange: () => "The command reads the base itself.",
+    groupChange: (what) =>
+      surface.person
+        ? "The command reads the base itself."
+        : `${cli("area rename <path> <to>")}, set_folder and clear_folder take --base: the as_of of the ${cli("area list")} that listed ${what}.`,
     writes: surface.person
       ? "A command gives a write its request ID and base itself. On a conflict, read the task again and run the command again once."
       : "A command gives a write its request ID itself. On a conflict, read the task again and run the command again once, with the as_of of that read.",
@@ -251,8 +267,8 @@ const organizing = (s: Say): string[] => [
   s.filing,
   `- A project: ${s.createPath('path "Area/Project"')} makes it as named. A name close to a group's is refused as a typo, in filing and as a path's new area: create it alone first.`,
   `- rename takes path and to; move takes path "Area/Project" and to, the new area; archive and unarchive. ${s.groupChange("the group (list with its path finds it, archived too)")}`,
-  `- A new name in a draft of ${s.addTasks} or ${s.updateTask} creates that group with the task: prefer the names ${s.organize} lists.`,
-  `- Folders: a project has one per machine; a task may have its own (a worktree). ${s.organize} create or set_folder, ${s.addTasks} and ${s.updateTask} take ${s.folder}. A new task with folder "cwd" and no project joins the project whose folder holds yours. ${PRODUCT_NAME} makes no folders: make one first.`,
+  `- A new name in a draft of ${s.addTasks} or ${s.updateTask} creates that group with the task: prefer the names ${s.names} lists.`,
+  `- Folders: a project has one per machine; a task may have its own (a worktree). ${s.setFolder}, ${s.addTasks} and ${s.updateTask} take ${s.folder}. A new task with folder "cwd" and no project joins the project whose folder holds yours. ${PRODUCT_NAME} makes no folders: make one first.`,
   DATA,
 ];
 
@@ -267,7 +283,7 @@ const organizingTree = (s: Say): string[] => [
   s.filingTree,
   `- A project: ${s.createPath("its path")} makes it as written, and the missing levels above it. A missing level above it named close to one that exists is refused as a typo; its own name is not checked.`,
   `- rename takes path and to, the new name; move takes path and to, a project's path or ID, or "space"; archive and unarchive. ${s.groupChange("the project")}`,
-  `- Folders: a task works in the nearest folder above it on this machine. ${s.organize} create or set_folder gives a project one, ${s.addTasks} and ${s.updateTask} a task its own: ${s.folder}. A new task with folder "cwd" and no project joins the project whose folder holds yours.`,
+  `- Folders: a task works in the nearest folder above it on this machine. ${s.setFolder} gives a project one, ${s.addTasks} and ${s.updateTask} a task its own: ${s.folder}. A new task with folder "cwd" and no project joins the project whose folder holds yours.`,
   DATA,
 ];
 

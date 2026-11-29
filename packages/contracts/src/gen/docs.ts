@@ -17,6 +17,7 @@ import {
 import { ERROR_CODES } from "../errors.ts";
 import { definitionTokens, mcpTool, toJsonSchema, type JsonSchema } from "../json-schema.ts";
 import { isOffered, laterIn } from "../later.ts";
+import { AGENT_BASE_WORDS } from "../cli.ts";
 import { offeredVerbs } from "./artefacts.ts";
 
 export interface DocNames {
@@ -263,8 +264,11 @@ export function cliMd(entries: readonly AnyEntry[], names: DocNames): string {
     "",
     "Every verb takes `--json` (print the result or the error as one JSON document) and",
     "`--input <file or ->` (read the whole input as JSON from a file or stdin). The CLI fills",
-    "`request_id` itself (pass `--request-id` to retry a call), `base` (it reads the task first)",
-    "and `cwd`.",
+    "`request_id` itself (pass `--request-id` to retry a call), `cwd`, and `base`: without",
+    "`--base` it reads first, except in an agent's shell for a change that replaces what a person",
+    `may have rewritten: ${AGENT_BASE_WORDS.map((words) => code(`${names.cli} ${words}`)).join(", ")}.`,
+    "There the agent gives `--base`, the as_of of its read that showed what it changes; a",
+    "context append needs none.",
     "",
     "| Verb | Entry | Summary |",
     "|---|---|---|",

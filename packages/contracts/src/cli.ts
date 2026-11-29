@@ -13,11 +13,25 @@ export const AUTO_FIELDS = ["base", "cwd", "request_id"] as const;
 
 /**
  * The commands an agent's shell sends with the base of the agent's own read, as its tools do,
- * because they replace words a person may have rewritten since: `set` of a task, and `page set`.
- * Without `--base` they are refused there; a person's terminal reads the base as it writes.
+ * because they replace what a person may have rewritten since: every `set` of a task, and these
+ * actions of `page` and `area`. Without `--base` they are refused there; a person's terminal reads
+ * the base as it writes.
  */
-export const agentGivesBase = (verb: string, action: unknown): boolean =>
-  verb === "set" || (verb === "page" && action === "set");
+export const AGENT_BASE: Readonly<Record<string, true | readonly string[]>> = {
+  set: true,
+  page: ["set"],
+  area: ["rename", "set_folder", "clear_folder"],
+};
+
+export function agentGivesBase(verb: string, action: unknown): boolean {
+  const rule = AGENT_BASE[verb];
+  return rule === true || (rule !== undefined && rule.includes(String(action)));
+}
+
+/** The commands AGENT_BASE names, as a reader says them: `set`, `page set`, `area rename`. */
+export const AGENT_BASE_WORDS: readonly string[] = Object.entries(AGENT_BASE).flatMap(
+  ([verb, rule]) => (rule === true ? [verb] : rule.map((action) => `${verb} ${action}`)),
+);
 
 export type ScalarType = "string" | "integer" | "number" | "boolean";
 

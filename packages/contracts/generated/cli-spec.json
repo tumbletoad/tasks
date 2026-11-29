@@ -1,6 +1,6 @@
 {
   "auto": {
-    "base": "Without --base, the CLI reads first and sends that read's as_of, except for set and page set in an agent's shell",
+    "base": "Without --base, the CLI reads first and sends that read's as_of, except in an agent's shell for set, page set, area rename, area set_folder, area clear_folder",
     "cwd": "The CLI's working folder",
     "request_id": "From --request-id, or generated and printed"
   },
@@ -321,7 +321,7 @@
         {
           "field": "base",
           "flag": "--base",
-          "help": "The as_of of the read this change is based on; else the command reads one",
+          "help": "The as_of of the read that showed what this changes, or of your own write that set it. An agent's shell must give it for rename, set_folder, clear_folder; elsewhere the command reads one",
           "repeat": false,
           "required": false,
           "type": "string"
@@ -473,7 +473,7 @@
         {
           "field": "base",
           "flag": "--base",
-          "help": "The as_of of the read this change is based on; else the command reads one",
+          "help": "The as_of of the read that showed what this changes, or of your own write that set it; else the command reads one",
           "repeat": false,
           "required": false,
           "type": "string"
@@ -546,7 +546,7 @@
         {
           "field": "base",
           "flag": "--base",
-          "help": "The as_of of the read this change is based on; else the command reads one",
+          "help": "The as_of of the read that showed what this changes, or of your own write that set it; else the command reads one",
           "repeat": false,
           "required": false,
           "type": "string"
@@ -781,7 +781,7 @@
         {
           "field": "base",
           "flag": "--base",
-          "help": "The as_of of the read this change is based on; else the command reads one",
+          "help": "The as_of of the read that showed what this changes, or of your own write that set it; else the command reads one",
           "repeat": false,
           "required": false,
           "type": "string"
@@ -905,7 +905,7 @@
         {
           "field": "base",
           "flag": "--base",
-          "help": "The as_of of the read this change is based on; else the command reads one",
+          "help": "The as_of of the read that showed what this changes, or of your own write that set it. An agent's shell must give it for set; elsewhere the command reads one",
           "repeat": false,
           "required": false,
           "type": "string"
@@ -980,7 +980,7 @@
         {
           "field": "base",
           "flag": "--base",
-          "help": "The as_of of the read this change is based on; else the command reads one",
+          "help": "The as_of of the read that showed what this changes, or of your own write that set it; else the command reads one",
           "repeat": false,
           "required": false,
           "type": "string"
@@ -1138,7 +1138,7 @@
         {
           "field": "base",
           "flag": "--base",
-          "help": "The as_of of the read this change is based on; else the command reads one",
+          "help": "The as_of of the read that showed what this changes, or of your own write that set it; else the command reads one",
           "repeat": false,
           "required": false,
           "type": "string"
@@ -1199,7 +1199,7 @@
         {
           "field": "base",
           "flag": "--base",
-          "help": "The as_of of the read this change is based on; else the command reads one",
+          "help": "The as_of of the read that showed what this changes, or of your own write that set it; else the command reads one",
           "repeat": false,
           "required": false,
           "type": "string"
@@ -1281,7 +1281,7 @@
         {
           "field": "base",
           "flag": "--base",
-          "help": "The as_of of the read this change is based on; else the command reads one",
+          "help": "The as_of of the read that showed what this changes, or of your own write that set it. An agent's shell must give it (a context append needs none); elsewhere the command reads one",
           "repeat": false,
           "required": false,
           "type": "string"

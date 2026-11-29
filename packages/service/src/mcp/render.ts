@@ -1246,7 +1246,7 @@ function searchRendered(
   surface: Surface,
 ): Rendered {
   const each = (tool: string, verb: string) =>
-    `each read with ${surface.face === "mcp" ? tool : act(surface, "", [verb, "<ref>"])}`;
+    `read each with ${surface.face === "mcp" ? tool : act(surface, "", [verb, "<ref>"])}`;
   const { rows, first, total } = result;
   const span =
     rows.length <= 1
@@ -1273,14 +1273,16 @@ function searchRendered(
         ? []
         : [{ data: true, fixed: true, units: [[`Query: ${result.parsed}`]] }]),
       { data: true, units: rows.map((row) => [searchLine(row)]) },
-      // A routine is no task: get_task of it says what may be done with it.
+      // A routine is no task: get_task of it says what may be done with it. The read is TTasks's
+      // own word, outside the rows' data.
+      ...((result.routines?.length ?? 0) === 0
+        ? []
+        : [fixed(`Routines below: ${each(getTask, "show")}${surface.face === "mcp" ? "." : ""}`)]),
       {
         data: true,
         total: result.routines?.length ?? 0,
         title: (kept, all) =>
-          all === 0
-            ? undefined
-            : `Routines (${String(kept)} of ${String(all)}), ${each(getTask, "show")}:`,
+          all === 0 ? undefined : `Routines (${String(kept)} of ${String(all)}):`,
         units: (result.routines ?? []).map((r) => [
           join(
             r.ref,
@@ -1292,13 +1294,18 @@ function searchRendered(
         ]),
       },
       // Beside the pages, outside their count and cursor.
+      ...(sources.length + (result.sources_more ?? 0) === 0
+        ? []
+        : [
+            fixed(
+              `Sources below: ${each(`${readTool} target`, "read")}${surface.face === "mcp" ? "." : ""}`,
+            ),
+          ]),
       {
         data: true,
         total: sources.length + (result.sources_more ?? 0),
         title: (kept, all) =>
-          all === 0
-            ? undefined
-            : `Sources (${String(kept)} of ${String(all)}), ${each(`${readTool} target`, "read")}:`,
+          all === 0 ? undefined : `Sources (${String(kept)} of ${String(all)}):`,
         units: sources.map((s) => [
           join(`${s.ref} [${s.kind}] ${s.title}`, s.key, s.url, `on ${s.on}`),
         ]),
@@ -1992,29 +1999,36 @@ function nodeInstructionLines(result: NodeView, target: string, calls: Calls): s
   ];
 }
 
-/** The description's start on a node's first answer, with the call that reads its rest. */
-function descriptionPart(result: NodeView, target: string, calls: Calls): Part {
+/**
+ * The description's start on a node's first answer, then the call that reads its rest, outside
+ * the description's data.
+ */
+function descriptionParts(result: NodeView, target: string, calls: Calls): Part[] {
   const all = Array.from(result.description);
   const shown = all.slice(0, NODE_CHARS.description);
   const of = result.slice?.of ?? all.length;
-  if (of === 0) return { units: [] };
-  return {
-    data: true,
-    fixed: true,
-    units: [
-      [
-        shown.length >= of
-          ? "Description"
-          : `Description (chars 1-${String(shown.length)} of ${String(of)})`,
-        ...textLines(shown.join(""), "  "),
-        ...(shown.length >= of
-          ? []
-          : [
-              `  ... (+${String(of - shown.length)} chars: ${calls.read(target, `b${String(shown.length)}`)})`,
-            ]),
+  if (of === 0) return [];
+  return [
+    {
+      data: true,
+      fixed: true,
+      units: [
+        [
+          shown.length >= of
+            ? "Description"
+            : `Description (chars 1-${String(shown.length)} of ${String(of)})`,
+          ...textLines(shown.join(""), "  "),
+        ],
       ],
-    ],
-  };
+    },
+    ...(shown.length >= of
+      ? []
+      : [
+          fixed(
+            `  ... (+${String(of - shown.length)} chars: ${calls.read(target, `b${String(shown.length)}`)})`,
+          ),
+        ]),
+  ];
 }
 
 /** One answer of a node's read, by count (above). */
@@ -2076,7 +2090,7 @@ function nodeRendered(result: NodeView, calls: Calls): Rendered {
               ],
             } satisfies Part,
             fixed(...placedLines(result, calls)),
-            descriptionPart(result, target, calls),
+            ...descriptionParts(result, target, calls),
           ]
         : []),
       ...listParts,

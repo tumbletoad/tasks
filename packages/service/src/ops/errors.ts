@@ -272,6 +272,9 @@ export const NO_LIBRARY = 'Next time give library: the pages you updated, or "no
  */
 export const AGAIN = "run the command again: a --base it gives must be the as_of of that read.";
 
+/** A word no shell needs quoted: a printed command names a space or a project so where it can. */
+export const PLAIN_WORD = /^[A-Za-z0-9][A-Za-z0-9._-]*$/u;
+
 /** What the reader fills in: `<name>`, a path of such, or a field's value such as `repeat=<rule>`. */
 const PLACEHOLDER = /^(?:[a-z_]+=|<[a-z]+>=)?<[a-z][a-z_ -]*>(?:\/<[a-z][a-z_ -]*>)*$/u;
 
@@ -319,31 +322,62 @@ function hintOf(code: string, face: Face): string | undefined {
 }
 
 /**
- * A change sent without the base of the read it was decided on: read it, and send that read's
- * `as_of`. A command line names the read of what the command changes.
+ * A task's change sent without the base of the read it was decided on: read it, and send that
+ * read's `as_of`. A command line reads the task it named, or without one its session's task.
+ * Other entries say their own read (readAgainHints).
  */
 function baseHint(face: Face): string {
   if (typeof face !== "object") return "Read it, then send base: the as_of of that read.";
-  const input = face.input ?? {};
-  const target = input["target"] ?? input["task"];
-  const read =
-    typeof target !== "string"
-      ? "Read it"
-      : `Read it: ${act(face, "", [input["target"] === undefined ? "show" : "read", target])}`;
-  return `${read}. If your change still holds, run the command again with --base and the as_of that read prints.`;
+  const task = face.input?.["task"];
+  const read = act(face, "", ["show", ...(typeof task === "string" ? [task] : [])]);
+  return `Read it: ${read}. If your change still holds, run the command again with --base and the as_of that read prints.`;
+}
+
+/**
+ * The refusals of a change whose read is not the task's, in the words of `face`: without a base,
+ * or with one older than a change since. `tool` is the tools' read, `argv` the command's.
+ */
+export function readAgainHints(
+  face: Face,
+  tool: string,
+  argv: readonly string[],
+): Record<"BASE_REQUIRED" | "conflict", string> {
+  if (typeof face !== "object") {
+    return {
+      BASE_REQUIRED: `Read it with ${tool}, then send base: the as_of of that read.`,
+      conflict: `Read it again with ${tool}, then send the change with a new request ID.`,
+    };
+  }
+  const read = act(face, "", argv);
+  return {
+    BASE_REQUIRED: `Read it: ${read}. If your change still holds, run the command again with --base and the as_of that read prints.`,
+    conflict: `Read it again: ${read}. If your change still holds, ${AGAIN}`,
+  };
 }
 
 /** The way on from a task no reference names in the space: find it by its words. */
 export const FIND_TASK = "Find the task with search (ttasks find).";
 
+/** The way on from a group's change sent without the base of a list that showed the group. */
+export const LISTED_BASE = "Pass base: the as_of of the answer that last listed the group.";
+
 /**
  * A refusal as a command line's text call says it: a way on that is a fixed sentence for every
  * reader becomes a command that runs in the space the command named.
  */
-export const refusalFor = (body: ErrorBody, surface: CliSurface): ErrorBody =>
-  body.hint === FIND_TASK
-    ? { ...body, hint: `Find the task with ${act(surface, "", ["find", "<text>"])}.` }
-    : body;
+export function refusalFor(body: ErrorBody, surface: CliSurface): ErrorBody {
+  if (body.hint === FIND_TASK) {
+    return { ...body, hint: `Find the task with ${act(surface, "", ["find", "<text>"])}.` };
+  }
+  if (body.hint === LISTED_BASE) {
+    const list = act(surface, "", ["area", "list"]);
+    return {
+      ...body,
+      hint: `List the projects: ${list}. If your change still holds, run the command again with --base and the as_of that list prints.`,
+    };
+  }
+  return body;
+}
 
 /** A conflict's `reason` when complete_task's wrap-up was held (A3 3.4.8). */
 export const ALREADY_WRAPPED = "already_wrapped";
