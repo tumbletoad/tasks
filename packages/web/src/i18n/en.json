@@ -1141,7 +1141,7 @@
   "known.removeFailed": "{title} was not removed. {why}",
   "known.linkPage": "Link a page",
   "known.linkSearch": "Find a page by its title",
-  "known.linkNone": "No page to link has that title",
+  "known.linkNone": "No page to link",
   "known.linked": "Linked {title}",
   "known.linkFailed": "{title} was not linked. {why}",
   "known.moveFailed": "{title} was not moved. {why}",

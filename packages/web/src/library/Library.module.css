@@ -220,7 +220,8 @@
 
 /* Where a linked page lives gives way before its title does. */
 .kOn {
-  flex: 0 4 auto;
+  flex: 0 1000 auto;
+  min-width: 3em;
   color: var(--k-muted);
 }
 

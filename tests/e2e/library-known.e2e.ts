@@ -299,7 +299,7 @@ test.describe("[A5.library.e2e.add-known] the person files a source and links a 
     const [here, home] = await Promise.all([fresh(world, hereName), fresh(world, homeName)]);
     const { page: ref, source } = await filed(world, here, home, 6);
     const task = await taskIn(world, hereName, "Fixture index the trial notes");
-    await signIn(page, world, `/s/${world.mira.id}/project/${here}?task=${task}`);
+    await signIn(page, world, `/s/${world.mira.id}/task/${task}`);
     const above = page.locator('[data-part="knowledge-above"]');
     await expect(above).toHaveText("From above (2)", { timeout: SLOW_MS });
     await above.click();
@@ -319,6 +319,12 @@ test.describe("[A5.library.e2e.add-known] the person files a source and links a 
     test.skip(!pictures(), "this browser takes no pictures");
     const [here, home] = await Promise.all([fresh(world, "L"), fresh(world, "M")]);
     await filed(world, here, home, 7);
+    await agent(world, {
+      action: "create",
+      on: home,
+      title: "Fixture drawer fitting checklist",
+      brief: "Fixture what to check",
+    });
     const task = await taskIn(world, "L", "Fixture index the trial notes");
     const sideways = (page: Page) =>
       page.evaluate(
@@ -336,17 +342,17 @@ test.describe("[A5.library.e2e.add-known] the person files a source and links a 
           await open(page, world, here);
           if (width !== 1440) await page.setViewportSize({ width, height: 844 });
           await expect(links(page).first()).toBeVisible({ timeout: SLOW_MS });
-          await page.getByRole("button", { name: "Add source" }).click();
-          await picture(page, `add-source-${theme}-${String(width)}.png`, { fullPage: true });
-          expect(await sideways(page)).toBe(0);
-          expect(await axeFound(page, ["main"])).toEqual([]);
-          await page.keyboard.press("Escape");
+          // The picker before any full-page picture: after one, the popover is not placed again.
           await page.getByRole("button", { name: "Link a page" }).click();
           await expect(page.getByRole("option").first()).toBeVisible();
           await picture(page, `link-page-${theme}-${String(width)}.png`);
           await page.keyboard.press("Escape");
+          await page.getByRole("button", { name: "Add source" }).click();
+          await picture(page, `add-source-${theme}-${String(width)}.png`, { fullPage: true });
+          expect(await sideways(page)).toBe(0);
+          expect(await axeFound(page, ["main"])).toEqual([]);
 
-          await page.goto(`${world.origin}/s/${world.mira.id}/project/${here}?task=${task}`);
+          await page.goto(`${world.origin}/s/${world.mira.id}/task/${task}`);
           await page.locator('[data-part="knowledge-above"]').click();
           await expect(page.locator('[data-part="knowledge-source"]')).toBeVisible();
           await picture(page, `task-above-${theme}-${String(width)}.png`, { fullPage: true });
