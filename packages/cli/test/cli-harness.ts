@@ -14,6 +14,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { LocalError } from "@ttasks/bridge/protocol";
+import { powershellPath } from "@ttasks/launch/process";
 import {
   diagnostics,
   openSession,
@@ -315,6 +316,44 @@ export async function runMain(
   };
   const code = await main(io, options.main);
   return { code, stdout, stderr };
+}
+
+/**
+ * The command lines of every process this account runs now, as the system lists them. Asked
+ * without blocking this process: a service started in it keeps answering meanwhile.
+ */
+export async function commandLines(): Promise<string> {
+  if (process.platform !== "win32") {
+    return readdirSync("/proc")
+      .filter((entry) => /^\d+$/.test(entry))
+      .map((entry) => {
+        try {
+          return readFileSync(join("/proc", entry, "cmdline"), "utf8");
+        } catch {
+          return "";
+        }
+      })
+      .join("\n");
+  }
+  const child = spawn(
+    powershellPath(process.env),
+    [
+      "-NoProfile",
+      "-NonInteractive",
+      "-Command",
+      "Get-CimInstance Win32_Process | ForEach-Object { [string]$_.CommandLine }",
+    ],
+    { stdio: ["ignore", "pipe", "ignore"], windowsHide: true },
+  );
+  let out = "";
+  child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
+    out += chunk;
+  });
+  const code = await new Promise<number | null>((resolve) => {
+    child.once("exit", resolve);
+  });
+  if (code !== 0 || out === "") throw new Error("the process list could not be read");
+  return out;
 }
 
 /**
