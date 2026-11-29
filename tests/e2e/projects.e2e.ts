@@ -139,6 +139,26 @@ test.describe("[A7.3.12.m5-14.e2e.add-project] New project from a folder, and it
     }
   });
 
+  test("opened with Enter from the narrow drawer, the dialog takes the first letters typed in its folder field", async ({
+    page,
+    today: world,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(page, world, `/s/${world.mira.id}/today`);
+    await page.getByRole("button", { name: "Menu" }).click();
+    await page
+      .getByRole("dialog", { name: "Views and projects" })
+      .getByRole("button", { name: "New project", exact: true })
+      .focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("~/");
+    const dialog = page.getByRole("dialog", { name: "New project" });
+    await expect(folderField(dialog)).toHaveValue("~/");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await page.setViewportSize({ width: 1440, height: 900 });
+  });
+
   test("a folder that is a project's already: the same name opens that project, and a project can have no folder @one-browser", async ({
     page,
     today: world,
