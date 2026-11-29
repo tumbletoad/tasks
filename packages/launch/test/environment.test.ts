@@ -878,7 +878,16 @@ describe("[A4.5.environment.snapshot] the login-shell snapshot: a deadline and a
         stateDir: temp(),
         home: temp(),
       });
-      const base = await env.base();
+      // The clock stands still: the read ends when Windows PowerShell has answered, however long
+      // a busy machine takes to start it. Its deadline gives way to the service's own environment,
+      // and is not what this test checks.
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      let base: Awaited<ReturnType<UserEnvironment["base"]>>;
+      try {
+        base = await env.base();
+      } finally {
+        vi.useRealTimers();
+      }
       expect(base.kind).toBe("user");
       const path = Object.entries(base.env).find(([n]) => n.toUpperCase() === "PATH")?.[1] ?? "";
       expect(path.toLowerCase()).toContain("system32");
