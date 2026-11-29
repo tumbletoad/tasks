@@ -7389,6 +7389,14 @@
       "profiles": ["v1"]
     },
     {
+      "id": "A5.pages.web.card-known",
+      "title": "A task's From above also holds what each level links to and its sources, from the card's read: a linked page names where it lives, a source opens its address, and a level with more says how many and opens its Library",
+      "source": "A person's week, finding 5",
+      "owner": "M5",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "A5.pages.web.build",
       "title": "On a project's Library with no pages, a button that says it adds a task for an agent to build the library: an ordinary task there with the person's note for agents saying what to build, then the task expanded in the project's list; a note that fails is tried again on the task made, never with a second task; a Library with pages has no such button",
       "source": "Step 1 design, pull request 228",

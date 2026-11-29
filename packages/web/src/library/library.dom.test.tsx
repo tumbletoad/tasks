@@ -25,6 +25,7 @@ import { Session } from "../context.ts";
 import { I18n } from "../i18n/intl.tsx";
 import { Live } from "../live.ts";
 import type { SnapshotMessage, TaskRow } from "@ttasks/client/store";
+import type { TrailLevel } from "../task/detail.ts";
 import { TrashedPages } from "./TrashedPages.tsx";
 import { NodeLibrary } from "./Library.tsx";
 import { PageScreen } from "./PageScreen.tsx";
@@ -755,6 +756,63 @@ describe("[A5.pages.web.card] a task's card shows its Knowledge", () => {
       on: "M-14",
       title: "Clinic offsets",
     });
+  });
+});
+
+describe("[A5.pages.web.card-known] a task's From above holds what its levels link to and their sources", () => {
+  test("each as what it is: a linked page names where it lives, a source opens its address, and the rest are in that level's Library", async () => {
+    const [, onTask] = PAGE_FEED_EXAMPLES.snapshotPages;
+    const task = {
+      id: onTask?.owner_id,
+      ref: "M-14",
+      title: "Fix appointment time zones",
+      status: "open",
+      inbox: false,
+      lifecycle: "active",
+      position: "a",
+      created_at: 0,
+      version: 1,
+      parent: PROJECT,
+    } as unknown as TaskRow;
+    const above = [
+      {
+        kind: "project",
+        id: PROJECT,
+        links: [{ ref: "M-300", title: "Drawer fitting checklist", on: "Billing" }],
+        sources: [
+          { ref: "M-301", kind: "doc", title: "Spacing sheet", url: "https://example.com/sheet" },
+        ],
+        sources_more: 2,
+      },
+      {
+        kind: "space",
+        id: SPACE_ID,
+        links: [
+          {
+            ref: "M-302",
+            kind: "web",
+            title: "Supplier",
+            on: "Billing",
+            url: "https://example.com",
+          },
+        ],
+      },
+    ] as unknown as TrailLevel[];
+    await mount(<Knowledge task={task} above={above} />, `/s/${SPACE_ID}/open?task=M-14`);
+    // The project's own page, its link, its source and two more; the space's one link.
+    expect(part("knowledge-above")?.textContent).toBe("From above (6)");
+    await click(part("knowledge-above"));
+    const linked = part("knowledge-link");
+    expect(linked?.getAttribute("href")).toBe(`/s/${SPACE_ID}/page/M-300`);
+    expect(linked?.textContent).toContain("on Billing");
+    const sources = parts("knowledge-source");
+    expect(sources.map((a) => [a.dataset["ref"], a.getAttribute("href")])).toEqual([
+      ["M-301", "https://example.com/sheet"],
+      ["M-302", "https://example.com/"],
+    ]);
+    expect(sources[0]?.getAttribute("target")).toBe("_blank");
+    const more = [...container.querySelectorAll("a")].find((a) => a.textContent === "2 more");
+    expect(more?.getAttribute("href")).toBe(`/s/${SPACE_ID}/project/${PROJECT}/library`);
   });
 });
 

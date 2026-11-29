@@ -120,13 +120,14 @@ describe("[A5.3.7.web.detail] the expanded task's detail from the pages of a sec
 });
 
 describe("[A5.while-away.web.thread-pages] a thread reads as many pages as the person asked for", () => {
+  const TRAIL = [{ kind: "space", id: "s_1", title: "Mira", links: [] }];
   /** A task whose sections come in `count` pages of one note each, newest first. */
   const client = (count: number, asked: string[]): Client =>
     ({
       task: {
         get: (input: { before?: string; sections?: readonly string[] }) => {
           if (input.sections === undefined) {
-            return Promise.resolve({ view: "digest", task: FACTS, as_of: "1.1.a" });
+            return Promise.resolve({ view: "digest", task: FACTS, trail: TRAIL, as_of: "1.1.a" });
           }
           const page = input.before === undefined ? 0 : Number(input.before);
           asked.push(String(page));
@@ -167,6 +168,8 @@ describe("[A5.while-away.web.thread-pages] a thread reads as many pages as the p
     const all = await readOlder(client(count, asked), "M-3", second);
     expect(asked).toHaveLength(5);
     expect(all.detail.partial).toBe(false);
+    // What the levels above know, read with the first pages, stays with the pages read on.
+    expect(all.detail.above).toEqual(TRAIL);
     expect(all.detail.notes.map((n) => n.text)).toEqual(
       Array.from({ length: count }, (_, k) => `Note ${String(k + 1)}`),
     );

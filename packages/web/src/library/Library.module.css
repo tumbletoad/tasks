@@ -198,6 +198,43 @@
   color: var(--k-text);
 }
 
+.kIcon {
+  display: inline-grid;
+  flex: none;
+  align-self: center;
+  color: var(--k-muted);
+}
+
+.kIcon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.kTitle,
+.kOn {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Where a linked page lives gives way before its title does. */
+.kOn {
+  flex: 0 4 auto;
+  color: var(--k-muted);
+}
+
+.kMore {
+  display: inline-block;
+  padding: 2px 0;
+  color: var(--k-muted);
+  text-decoration: none;
+}
+
+.kMore:hover {
+  color: var(--k-text);
+}
+
 .kValue .newPage {
   margin-inline-start: -6px;
 }
