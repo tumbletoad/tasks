@@ -61,11 +61,11 @@ beforeAll(async () => {
   });
   spaceFolder = join(temp.root, "spaces", "mira");
   const user = await session("cli-interactive");
-  const created = (await ownSpace(user, home, {
+  const created = await ownSpace(user, home, {
     name: "Mira",
     path: spaceFolder,
     ref_prefix: "M",
-  })) as { space: { state: string; id: string } };
+  });
   expect(created.space.state).toBe("open");
 }, 120_000);
 
