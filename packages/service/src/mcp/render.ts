@@ -1502,7 +1502,8 @@ function pageSized(result: PageView): Rendered {
  */
 const levelHead = (level: Level): Part => ({ ...levelPart(level), units: [], total: 0 });
 
-function nodeRendered(result: NodeView): Rendered {
+/** `inherited`: with the user's texts for agents on the levels above it, which have room of their own. */
+function nodeRendered(result: NodeView, inherited = true): Rendered {
   const target = result.kind === "space" ? "space" : result.id;
   const on = result.kind === "space" ? "the space" : result.id;
   // Its own first, then those of every level above, as a task's read gives them: an agent that
@@ -1510,7 +1511,7 @@ function nodeRendered(result: NodeView): Rendered {
   const forAgents = [
     ...forAgentsLines(result.for_agents, on),
     ...nodeInstructions(result.notes ?? [], on),
-    ...levelInstructions(result.above),
+    ...(inherited ? levelInstructions(result.above) : []),
   ];
   return {
     parts: [
@@ -1574,12 +1575,16 @@ const optionalCount = (key: string, n: number | undefined): Record<string, numbe
 
 /**
  * A node's answer within the tool's budget: as many rows of its lists as fit, the same number of
- * each, so one cursor reads them all on; when no row fits, the description is cut instead.
+ * each, so one cursor reads them all on; when no row fits, the description is cut instead. The
+ * user's texts for agents above it have room on top of the budget, so they never take the room of
+ * the node's own notes, its own instructions among them.
  */
-function nodeSized(result: NodeView): Rendered {
-  const max = budgetOf("page.read");
+function nodeSized(result: NodeView): Rendered & { extra: number } {
+  const extra = wholeTokens(nodeRendered(result)) - wholeTokens(nodeRendered(result, false));
+  const sized = (rendered: Rendered) => ({ ...rendered, extra });
+  const max = budgetOf("page.read") + extra;
   const whole = nodeRendered(result);
-  if (fitsWhole(whole, max)) return whole;
+  if (fitsWhole(whole, max)) return sized(whole);
   const offset = result.offset ?? 0;
   const notes = result.notes ?? [];
   const sources = result.sources ?? [];
@@ -1613,14 +1618,16 @@ function nodeSized(result: NodeView): Rendered {
     ...(described ? {} : { cursor: `l${String(offset + k)}` }),
   });
   const k = largest(0, rows - 1, (n) => fitsWhole(nodeRendered(withRows(n)), max));
-  if (k > 0 || fitsWhole(nodeRendered(withRows(0)), max)) return nodeRendered(withRows(k));
+  if (k > 0 || fitsWhole(nodeRendered(withRows(0)), max)) return sized(nodeRendered(withRows(k)));
   const chars = Array.from(result.description);
   const bare = withRows(0);
   const shown = (n: number) => nodeRendered(firstChars(bare, chars, n, "description"));
-  return shown(
-    Math.max(
-      1,
-      largest(0, chars.length - 1, (n) => fitsWhole(shown(n), max)),
+  return sized(
+    shown(
+      Math.max(
+        1,
+        largest(0, chars.length - 1, (n) => fitsWhole(shown(n), max)),
+      ),
     ),
   );
 }

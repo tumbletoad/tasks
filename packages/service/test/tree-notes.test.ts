@@ -222,6 +222,33 @@ describe("[S2.tree.notes.service] notes on a project, the space and a page of a 
     await step();
   });
 
+  test("a long instruction from above never takes the room of a project's own: its read shows both whole", async () => {
+    const guide = String(
+      ((await w.call("group.manage", { action: "create", path: "Guide" }))["group"] as Json)["id"],
+    );
+    const print = String(
+      ((await w.call("group.manage", { action: "create", path: "Guide/Print" }))["group"] as Json)[
+        "id"
+      ],
+    );
+    const own = `Print rule: ${"keep the bleed at three millimetres. ".repeat(80)}`.slice(0, 3_000);
+    const above = `Guide rule: ${"send every proof to the client first. ".repeat(80)}`.slice(
+      0,
+      3_000,
+    );
+    await w.call("entry.add", { on: print, kind: "note", text: own, for_agents: true });
+    const before = renderResult("page.read", await read(print));
+    expect(before).toContain(own);
+    await w.call("entry.add", { on: guide, kind: "note", text: above, for_agents: true });
+    const after = renderResult("page.read", await read(print));
+    expect(after).toContain(own);
+    expect(after).toContain(above);
+    // Nothing of its own is left for a cursor: the read is whole.
+    expect(after).not.toMatch(/Notes, newest \(0 of/u);
+    expect(after).not.toMatch(/cursor "l\d+"/u);
+    await step();
+  });
+
   test("the person corrects a project's note with the pen, takes it back and puts it back; Undo takes back a removal", async () => {
     const garden = ids["garden"] ?? "";
     expect(
