@@ -1,21 +1,22 @@
 // A Library's sources and links, on a space on the new storage: the sources that live on the node,
 // each opening where it is, and the pages and sources elsewhere that it links to, each opening the
 // thing itself. A source moves to where it belongs with the project picker. The bin removes a
-// link, and the toast's Undo links it again: a link has no step in the history.
+// link, and the toast's Undo links it again: a link has no step in the history. A list longer
+// than one read says how many more it holds, and reads on.
 import { Link } from "@tanstack/react-router";
-import { useContext } from "react";
+import { useContext, useState } from "react";
 import { ViewIcon } from "../app/Icons.tsx";
 import { classes } from "../app/css.ts";
 import { useToast } from "../app/frame.ts";
 import { Session } from "../context.ts";
 import { useEdits } from "../edit/useEdits.ts";
-import { useT } from "../i18n/intl.tsx";
+import { refusalText } from "../folder/FolderDialog.tsx";
+import { useT, type MessageId } from "../i18n/intl.tsx";
 import { SourceIcon } from "../row/icons.tsx";
 import { safeHref } from "../row/model.ts";
 import { useLive } from "../store/hooks.ts";
 import { LINK_REL } from "../task/markdown.tsx";
 import { PlacePicker } from "../task/PlacePicker.tsx";
-
 import type { NodeView } from "./calls.ts";
 import css from "./Library.module.css";
 import { fromHere } from "./parts.tsx";
@@ -31,10 +32,19 @@ const styles = classes(css, [
   "knownTitle",
   "meta",
   "knownAct",
+  "more",
 ]);
 
 type Source = NonNullable<NodeView["sources"]>[number];
 type Linked = NonNullable<NodeView["links"]>[number];
+
+/** The rows read on past a read's first ones, and what is left after them. */
+interface Older {
+  readonly base: NodeView;
+  readonly sources: readonly Source[];
+  readonly links: readonly Linked[];
+  readonly left: NodeView["more"];
+}
 
 /** Its title, opening its address in a new tab when the page allows that address. */
 function Opener({ title, url }: { readonly title: string; readonly url: string | undefined }) {
@@ -80,8 +90,18 @@ export function Known({
   const say = useToast();
   const editable = space?.read_only === undefined;
   const on = node.kind === "space" ? "space" : node.id;
-  const sources = read.sources ?? [];
-  const links = read.links ?? [];
+  // The older rows the person read on to, with what is left after them: for this read only.
+  const [older, setOlder] = useState<Older | undefined>(undefined);
+  const more = older?.base === read ? older : undefined;
+  const sources = [...(read.sources ?? []), ...(more?.sources ?? [])];
+  const links = [...(read.links ?? []), ...(more?.links ?? [])];
+  const left = more?.left ?? read.more;
+  const rest = (left.sources ?? 0) + (left.links ?? 0);
+  /** A refused write, by what it was: the list stays as read. */
+  const failed = (id: MessageId, title: string) => (error: unknown) => {
+    if (live.failed(error)) return;
+    say(t(id, { title, why: refusalText(error, "") }).trim());
+  };
   const link = (target: string, remove: boolean) =>
     edits.write(
       (request) =>
@@ -101,13 +121,11 @@ export function Known({
         say(t("known.unlinked", { title: row.title }), {
           label: { id: "toast.undo" },
           run: () => {
-            link(row.ref, false).then(onDone, () => undefined);
+            link(row.ref, false).then(onDone, failed("known.relinkFailed", row.title));
           },
         });
       },
-      (error: unknown) => {
-        live.failed(error);
-      },
+      failed("known.unlinkFailed", row.title),
     );
   };
   const move = (source: Source, to: string | undefined) => {
@@ -125,7 +143,25 @@ export function Known({
             ? { id: "known.moved", values: { title: source.title, to: said.on } }
             : undefined,
       )
-      .then(onDone, () => undefined);
+      .then(onDone, failed("known.moveFailed", source.title));
+  };
+  // The node's read gives every list from one offset on: past the rows shown of the longer one.
+  const readOn = () => {
+    const at = Math.max(sources.length, links.length);
+    api.client.page.read({ target: on, cursor: `l${String(at)}` }).then(
+      (next) => {
+        if (next.view !== "node") return;
+        setOlder({
+          base: read,
+          sources: [...(more?.sources ?? []), ...(next.sources ?? [])],
+          links: [...(more?.links ?? []), ...(next.links ?? [])],
+          left: next.more,
+        });
+      },
+      (error: unknown) => {
+        if (!live.failed(error)) say(t("known.olderFailed"));
+      },
+    );
   };
   return (
     <>
@@ -152,6 +188,7 @@ export function Known({
                 {editable ? (
                   <PlacePicker
                     label={t("known.moveTo", { title: source.title })}
+                    name={t("known.moveTo", { title: source.title })}
                     value={node.kind === "space" ? undefined : node.id}
                     onChange={(to) => {
                       move(source, to);
@@ -221,6 +258,11 @@ export function Known({
             ))}
           </ul>
         </section>
+      )}
+      {rest === 0 ? null : (
+        <button type="button" className={styles.more} data-part="known-older" onClick={readOn}>
+          {t("known.older", { count: rest })}
+        </button>
       )}
     </>
   );

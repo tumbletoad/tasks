@@ -133,7 +133,7 @@ const OPS: Readonly<Record<string, Words>> = {
   "link.add": said("activity.linked"),
   "link.remove": said("activity.unlinked"),
   "source.move": (act, { t }) =>
-    typeof act.to === "string" ? t("activity.moved", { to: act.to }) : t("activity.changed"),
+    typeof act.to === "string" ? t("activity.moved", { to: act.to }) : t("activity.sourceMoved"),
   "node.set": said("activity.description"),
 };
 
