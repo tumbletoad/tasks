@@ -190,12 +190,14 @@ export const PARENT_OF_TASK =
 
 /**
  * On a tree, where a row sits: `parent`, the nearest project above the task (or the space), where
- * every list and count places it; and `above`, the task it is a step of, when it is one.
+ * every list and count places it; and `above`, the task it is a step of, when it is one. Only a
+ * step walks up the levels: a snapshot reads every open task's row.
  */
 const TREE_PLACE =
-  "(SELECT l.id FROM " +
+  "(SELECT CASE WHEN b.kind <> 'task' THEN b.id ELSE (SELECT l.id FROM " +
   `${levelsAbove("t.id")} l JOIN main.nodes x ON x.id = l.id WHERE x.kind <> 'task' ` +
-  "ORDER BY l.depth LIMIT 1) AS parent, (SELECT a.parent_id FROM main.nodes a JOIN main.nodes b " +
+  "ORDER BY l.depth LIMIT 1) END FROM main.nodes a JOIN main.nodes b ON b.id = a.parent_id " +
+  "WHERE a.id = t.id) AS parent, (SELECT a.parent_id FROM main.nodes a JOIN main.nodes b " +
   "ON b.id = a.parent_id AND b.kind = 'task' WHERE a.id = t.id) AS above, ";
 
 /**

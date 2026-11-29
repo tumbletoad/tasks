@@ -655,6 +655,21 @@ export function driverContract(subject: DriverUnderTest): void {
         expect(conn.prepare(sql)).not.toBe(conn.prepare("SELECT 2 AS two"));
       });
 
+      test("a statement counts its steps since it was prepared, more for a read of more rows", () => {
+        const conn = writer();
+        conn.exec("CREATE TABLE s (v INTEGER) STRICT");
+        const insert = conn.prepare("INSERT INTO s (v) VALUES ($v)");
+        for (let v = 0; v < 100; v += 1) insert.run({ v });
+        const sum = conn.prepare("SELECT sum(v) AS total FROM s");
+        expect(sum.steps()).toBe(0);
+        sum.get();
+        const once = sum.steps();
+        expect(once).toBeGreaterThan(0);
+        conn.exec("INSERT INTO s (v) SELECT v FROM s");
+        sum.get();
+        expect(sum.steps() - once).toBeGreaterThan(once);
+      });
+
       test("pragma takes a plain name and value only", () => {
         const conn = writer();
         expect(conn.pragma("user_version")).toBe(0);

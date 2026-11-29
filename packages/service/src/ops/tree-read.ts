@@ -2,11 +2,11 @@
 // built by the same functions on both backends. The tree's columns are named as today's: a node's
 // brief is the summary, its description the context. A task under a top-level project is in that
 // project as its area; under a project inside one, in both. Deeper levels show the nearest two.
-import type { Row, WorkerConnection } from "@ttasks/storage";
+import { formatTaskRef, type Row, type WorkerConnection } from "@ttasks/storage";
 import { REMOVED_NOTES, SUBTASKS, TRAIL_NOTES } from "@ttasks/contracts";
 import { pageRow } from "./library.ts";
 import { readNodeNotes } from "./node-notes.ts";
-import type { TreeProject } from "./tree-groups.ts";
+import type { ListedProject, TreeProject } from "./tree-groups.ts";
 import { treeTables } from "./tree.ts";
 import {
   foldersAbove,
@@ -17,7 +17,10 @@ import {
   taskFolderOf,
   taskKey,
   text,
+  SIBLING_LIMIT,
+  type Destination,
   type EntryRange,
+  type Sibling,
   type SpaceFacts,
   type Statement,
   type TaskRead,
@@ -478,24 +481,92 @@ export async function readTreeProjects(
   projects: TreeProject[];
   folders: ReadonlyMap<string, string>;
 }> {
-  const [space, rows, active, folders] = await treeTables(served).transaction("deferred", [
+  const { space, projects, folders } = await projectsRead(served, machine, false);
+  return { space, projects, folders };
+}
+
+/**
+ * The projects as `readTreeProjects` reads them, each with its open tasks below it. The count
+ * walks every open task up the tree, so only the list reads it: a lookup by name stays the same
+ * size whatever the space holds.
+ */
+export async function readTreeProjectList(
+  served: WorkerConnection,
+  machine: string,
+): Promise<{
+  space: SpaceFacts;
+  projects: ListedProject[];
+  folders: ReadonlyMap<string, string>;
+}> {
+  const { active, ...read } = await projectsRead(served, machine, true);
+  return {
+    ...read,
+    projects: read.projects.map((p) => ({ ...p, active: active.get(p.id) ?? 0 })),
+  };
+}
+
+async function projectsRead(served: WorkerConnection, machine: string, counted: boolean) {
+  const [space, rows, folders, active] = await treeTables(served).transaction("deferred", [
     TREE["space"] as Statement,
     { sql: PROJECTS.rows, mode: "all" },
-    { sql: PROJECTS.active, mode: "all" },
     { sql: PROJECTS.foldersHere, mode: "all", params: { machine } },
+    ...(counted ? [{ sql: PROJECTS.active, mode: "all" } as const] : []),
   ]);
-  const open = new Map((active as Row[]).map((r) => [text(r["id"]), Number(r["n"])]));
   return {
     space: spaceFacts(space),
-    projects: (rows as Row[]).map((r) => ({
+    projects: (rows as Row[]).map((r): TreeProject => ({
       id: text(r["id"]),
       parent: text(r["parent_id"]),
       slug: text(r["slug"]),
       title: text(r["title"]),
       position: text(r["position"]),
       archived: r["archived_at"] !== null,
-      active: open.get(text(r["id"])) ?? 0,
     })),
     folders: new Map((folders as Row[]).map((f) => [text(f["owner_id"]), text(f["path"])])),
+    active: new Map(((active ?? []) as Row[]).map((r) => [text(r["id"]), Number(r["n"])])),
   };
+}
+
+/**
+ * A tree's tasks directly in the places named, and in the space's top level when `$loose`. The
+ * places come first (CROSS JOIN keeps SQLite's order): from the open tasks instead, the read would
+ * grow with the space.
+ */
+const SIBLINGS =
+  "SELECT t.ref, n.title, n.parent_id, w.top, t.inbox FROM (SELECT value AS id, 0 AS top " +
+  "FROM json_each($places) UNION ALL SELECT id, 1 FROM nodes WHERE parent_id IS NULL " +
+  "AND $loose = 1) w CROSS JOIN nodes n ON n.parent_id = w.id AND n.kind = 'task' " +
+  "CROSS JOIN tasks t ON t.id = n.id WHERE n.deleted_at IS NULL AND t.lifecycle = 'active' " +
+  `ORDER BY n.touched DESC, n.id LIMIT ${String(SIBLING_LIMIT)}`;
+
+/**
+ * The active tasks in the places of `destinations`, as `readSiblings` reads them, newest first. A
+ * place is the node a task sits in directly, read once however the drafts named it: a subtask is
+ * not a sibling of the tasks around its parent, and the read stays the size of the places, whatever
+ * the rest of the space holds.
+ */
+export async function readTreeSiblings(
+  served: WorkerConnection,
+  destinations: readonly Destination[],
+): Promise<Sibling[]> {
+  const places = new Set(destinations.flatMap((d) => d.project ?? d.area ?? []));
+  const loose = destinations.some((d) => d.project === null && d.area === null);
+  const [space, rows] = await treeTables(served).transaction("deferred", [
+    TREE["space"] as Statement,
+    {
+      sql: SIBLINGS,
+      mode: "all",
+      params: { places: JSON.stringify([...places]), loose: loose ? 1 : 0 },
+    },
+  ]);
+  const prefix = spaceFacts(space).refPrefix;
+  return (rows as Row[]).map((row) => ({
+    ref: formatTaskRef(prefix, Number(row["ref"])),
+    title: text(row["title"]),
+    destination: {
+      project: row["top"] === 1 ? null : text(row["parent_id"]),
+      area: null,
+      inbox: row["inbox"] === 1,
+    },
+  }));
 }

@@ -46,10 +46,14 @@ export function similarTitles(a: string, b: string): boolean {
   return (2 * shared) / (ga.size + gb.size) >= SIMILAR_DICE;
 }
 
+/**
+ * The group a task sits in directly: its project, else its area. Areas and projects of today's
+ * storage never share an ID, and on a tree both name the project node, however a draft named it.
+ */
+const placeOf = (d: Destination): string | null => d.project ?? d.area;
+
 const same = (a: Destination, b: Destination): boolean =>
-  a.project !== null
-    ? a.project === b.project
-    : b.project === null && a.area === b.area && (a.area !== null || a.inbox === b.inbox);
+  placeOf(a) === placeOf(b) && (placeOf(a) !== null || a.inbox === b.inbox);
 
 /** How a warning names the group the two share. */
 const where = (d: Destination): string =>

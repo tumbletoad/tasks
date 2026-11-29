@@ -107,6 +107,7 @@ class FaultingConnection implements Connection {
         boundary();
         return statement.iterate(params);
       }) as Statement["iterate"],
+      steps: () => statement.steps(),
     };
   }
 
