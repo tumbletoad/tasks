@@ -132,7 +132,9 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
     await expect(card.getByText("The corner is not square")).toBeVisible({ timeout: SLOW_MS });
     await expect(card.getByText("Measured twice, both walls.")).toBeVisible();
     await expect(card.getByText("Corner measurements")).toBeVisible();
-    await expect(card.getByRole("button", { name: "Project, Home › Worktop" })).toBeVisible();
+    await expect(
+      card.getByRole("button", { name: "Project, Home › Renovation › Kitchen › Worktop" }),
+    ).toBeVisible();
     await expect(card.locator('[data-part="copy"]')).toBeVisible();
     await expect(card.getByRole("button", { name: /^Open in / }).first()).toBeVisible();
     await expect(card.locator('[data-part="place"]')).toBeVisible();
@@ -165,14 +167,16 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
     // A move to the fourth level, from the card's place.
     await page.goto(`${world.origin}/s/${tree.id}/task/${tree.handles.ref}`);
     const card = row(page, tree.handles.title);
-    const pill = card.getByRole("button", { name: "Project, Home › Kitchen" });
+    const pill = card.getByRole("button", { name: "Project, Home › Renovation › Kitchen" });
     await pill.click();
     await page.keyboard.type("Worktop");
     await expect(page.getByRole("option").first()).toHaveText(
       "Home › Renovation › Kitchen › Worktop",
     );
     await page.keyboard.press("Enter");
-    await expect(card.getByRole("button", { name: "Project, Home › Worktop" })).toBeVisible();
+    await expect(
+      card.getByRole("button", { name: "Project, Home › Renovation › Kitchen › Worktop" }),
+    ).toBeVisible();
     await expect(entry(page, "Worktop")).toHaveAccessibleName("Worktop, 3 tasks", {
       timeout: SLOW_MS,
     });

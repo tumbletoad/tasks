@@ -12,7 +12,7 @@ import type { OutputOf } from "@ttasks/contracts";
 import { localDate } from "@ttasks/contracts/day";
 import { parseRepeat } from "@ttasks/contracts/repeat";
 import { formatRule, parseRule } from "@ttasks/contracts/schedule";
-import { placeOf, type RoutineRow, type TaskRow } from "@ttasks/client/store";
+import { trail, type RoutineRow, type TaskRow } from "@ttasks/client/store";
 import { areaSlots, formatDay, type Clock } from "@ttasks/client/today";
 import { classes } from "../app/css.ts";
 import { useToast } from "../app/frame.ts";
@@ -25,6 +25,7 @@ import { scheduleWords } from "../row/schedule.ts";
 import { Penned } from "../library/parts.tsx";
 import { useLive } from "../store/hooks.ts";
 import type { RoutineCardActions, RoutineChange } from "./actions.ts";
+import { PlacePath } from "../task/PlacePath.tsx";
 import { runners } from "../task/runs.ts";
 import { whoOf } from "./model.ts";
 import { AreaPicker } from "../task/AreaPicker.tsx";
@@ -499,18 +500,15 @@ function Where({ routine }: { readonly routine: RoutineRow }) {
       </div>
     );
   }
-  const [area, project] = placeOf(state.nodes, routine.parent);
+  const path = trail(state.nodes, routine.parent);
+  const [area] = path;
   if (area === undefined) return null;
   const slot = areaSlots(state.nodes).get(area.id) ?? 1;
   return (
     <p className={styles.where} data-part="routine-where">
       <span className={styles.label}>{t("fact.project")}</span>
       <span className={`${card.dot} slot-${String(slot)}`} aria-hidden="true" data-slot={slot} />
-      <span dir="auto">
-        {project === undefined
-          ? area.title
-          : t("fact.areaProject", { area: area.title, project: project.title })}
-      </span>
+      <PlacePath titles={path.map((node) => node.title)} />
     </p>
   );
 }

@@ -462,11 +462,68 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
     await page.locator("main").focus();
     await page.keyboard.press("Control+z");
     await expect(toast(page)).toHaveText("Undone");
-    await expect(pill(page, tree.handles.ref)).toHaveAccessibleName("Project, Home › Kitchen", {
-      timeout: SLOW_MS,
-    });
+    await expect(pill(page, tree.handles.ref)).toHaveAccessibleName(
+      "Project, Home › Renovation › Kitchen",
+      {
+        timeout: SLOW_MS,
+      },
+    );
     await page.keyboard.press("Control+z");
     await expect(link(page, "Sedling")).toHaveCount(0, { timeout: SLOW_MS });
+  });
+
+  test("the card's picker takes a filed task back to No project: offered first, found by its name and never offered as a new project, and it holds after a reload", async ({
+    page,
+    tree: world,
+  }) => {
+    const tree = treeOf(world);
+    const ref = tree.quote.ref;
+    await open(page, world, "/today");
+    await cardOf(page, world, ref);
+    await expect(pill(page, ref)).toHaveAccessibleName(
+      "Project, Home › Renovation › Kitchen › Worktop",
+    );
+    await pill(page, ref).click();
+    await expect(places(page).first()).toHaveText("No project");
+    await page.keyboard.type("no project");
+    await expect(places(page)).toHaveText(["No project"]);
+    await both(page, "picker-no-project");
+    await page.keyboard.press("Enter");
+    await expect(pill(page, ref)).toHaveAccessibleName("Project, No project");
+    await page.reload();
+    await expect(pill(page, ref)).toHaveAccessibleName("Project, No project", {
+      timeout: SLOW_MS,
+    });
+    await pill(page, ref).click();
+    await expect(places(page).first()).toHaveAttribute("data-current", "true");
+  });
+
+  test("the card names a task's place by its whole path where it fits; where it does not, the top, a cut and the levels nearest the task, with the whole path as the tip", async ({
+    page,
+    tree: world,
+  }) => {
+    const tree = treeOf(world);
+    await open(page, world, "/today");
+    const path = (ref: string) => pill(page, ref).locator('[data-part="place-path"]');
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
+      await cardOf(page, world, tree.handles.ref);
+      await expect(path(tree.handles.ref)).toHaveText("Home › Renovation › Kitchen");
+      await expect(path(tree.handles.ref)).not.toHaveAttribute("data-tip");
+      // A wide card gives its facts a narrow column; a phone's card wraps them on its whole width.
+      await cardOf(page, world, tree.measure.ref);
+      const whole = "Home › Renovation › Kitchen › Worktop";
+      if (width === 1440) {
+        await expect(path(tree.measure.ref)).toHaveText(/^Home › … › (?:Kitchen › )?Worktop$/u);
+        await expect(path(tree.measure.ref)).toHaveAttribute("data-tip", whole);
+      } else {
+        await expect(path(tree.measure.ref)).toHaveText(whole);
+        await expect(path(tree.measure.ref)).not.toHaveAttribute("data-tip");
+      }
+      await expect(pill(page, tree.measure.ref)).toHaveAccessibleName(`Project, ${whole}`);
+      await picture(page, `place-path-${String(width)}.png`);
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
   });
 
   test("Enter takes the highlighted choice when Down follows the last letter at once", async ({

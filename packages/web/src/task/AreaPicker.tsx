@@ -17,7 +17,7 @@ import { refusalText } from "../folder/FolderDialog.tsx";
 import { archivedGroup, areaSlots } from "@ttasks/client/today";
 import { useT } from "../i18n/intl.tsx";
 import { useLive } from "../store/hooks.ts";
-import { placeOf, topLevel, type TaskRow } from "@ttasks/client/store";
+import { topLevel, trail, type TaskRow } from "@ttasks/client/store";
 import { closeName, sameName } from "./areaNames.ts";
 import {
   PlaceList,
@@ -26,6 +26,7 @@ import {
   usePlaceFilter,
   type TreePlace,
 } from "./PlaceList.tsx";
+import { PlacePath, pathText } from "./PlacePath.tsx";
 
 /** The words of the control: a tree space has projects only. */
 const WORDS = {
@@ -159,14 +160,12 @@ export function AreaPicker({ task }: { readonly task: TaskRow }) {
       );
   };
 
-  const [area, project] = placeOf(state.nodes, task.parent);
+  const path = trail(state.nodes, task.parent);
+  const titles = path.map((node) => node.title);
+  const [area] = path;
+  const project = path.length > 1 ? path.at(-1) : undefined;
   const slot = area === undefined ? undefined : slots.get(area.id);
-  const shown =
-    area === undefined
-      ? undefined
-      : project === undefined
-        ? area.title
-        : t("fact.areaProject", { area: area.title, project: project.title });
+  const shown = area === undefined ? undefined : pathText(titles, 0, t);
   // A task stays in its area or project when that is archived: the pill says so.
   const shelved = archivedGroup(area, project) !== undefined;
   const current = task.parent;
@@ -204,7 +203,7 @@ export function AreaPicker({ task }: { readonly task: TaskRow }) {
         {area === undefined ? null : (
           <span className={`${styles.dot} slot-${String(slot ?? 1)}`} aria-hidden="true" />
         )}
-        <span dir="auto">{shown ?? t(w.none)}</span>
+        {shown === undefined ? <span>{t(w.none)}</span> : <PlacePath titles={titles} />}
         {shelved ? (
           <span className={styles.mark} aria-hidden="true">
             {t("area.archived")}
