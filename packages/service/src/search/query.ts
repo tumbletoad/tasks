@@ -121,12 +121,15 @@ export interface Query {
 // ---------------------------------------------------------------------------------------------
 // Errors
 
+/** The filters there are, for a query that went wrong or a filter that is none. */
+export const FILTERS_ARE = `The filters are ${KEYS.slice(0, -1).join(", ")} and ${KEYS.at(-1) ?? ""}.`;
+
 /** A refusal of the query: a fixed sentence at `q`, with a hint from the fixed vocabulary. */
 export function queryProblem(message: string, hint?: string, suggestions?: string[]): AppError {
   return new AppError({
     code: "invalid_input",
     message: `${message}.`,
-    hint: hint ?? "Run ttasks help find for the query language.",
+    hint: hint ?? FILTERS_ARE,
     data: {
       issues: [{ path: "q", message }],
       ...(suggestions === undefined || suggestions.length === 0 ? {} : { suggestions }),

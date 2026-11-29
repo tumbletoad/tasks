@@ -1332,7 +1332,7 @@ function linksNamed(links: readonly Row[], names: readonly string[], path: strin
     throw new AppError({
       code: "not_found",
       message: "No source of the task has this ID, key or URL.",
-      hint: "Read the task's sources for their IDs (ttasks show <task> --section sources).",
+      hint: 'Read their IDs with get_task, sections ["sources"] (ttasks show <task> --section sources).',
       data: { issues: [{ path: `${path}.${String(k)}`, message: "Names no source of the task" }] },
     });
   });
