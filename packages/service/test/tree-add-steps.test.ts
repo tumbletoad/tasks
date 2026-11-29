@@ -138,7 +138,7 @@ describe("[S2.tree.add.duplicates] a tree's duplicate check compares where the t
     });
     expect(added["warnings"]).toEqual([
       expect.stringMatching(
-        /^tasks\.0: possible duplicate of M-\d+ \(same project, similar title\)$/u,
+        /^tasks\.0: possible duplicate of M-\d+ \(same area, similar title\)$/u,
       ),
       expect.stringMatching(
         /^tasks\.1: possible duplicate of M-\d+, tasks\.0 \(same project, similar title\)$/u,

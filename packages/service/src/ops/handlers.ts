@@ -2188,8 +2188,8 @@ async function resolvedDrafts(
  * On a tree space, a draft's area and project are one path, `area/project`, found as organize and
  * `under` find one (tree-groups.ts): the draft goes in the project it names, at any depth. The
  * names after the last project found are new projects, one in the other, each made once however
- * many drafts name it; a new one close to an existing name is a typo. A made level is told as the
- * field that named it.
+ * many drafts name it, with the slug the writer gives it; a new one close to an existing name is a
+ * typo. A made level is told as the field that named it.
  */
 async function treeDrafts(
   call: Call,
@@ -2212,14 +2212,23 @@ async function treeDrafts(
       field,
       create: false,
     });
-    if ("exists" in to) return { ...rest, project: to.exists.id };
+    // A project at the top is an area, as a read of it says.
+    const placed = (id: string, parent: string) => ({
+      ...rest,
+      [parent === space ? "area" : "project"]: id,
+    });
+    if ("exists" in to) return placed(to.exists.id, to.exists.parent);
     const names = [...to.above, to.title];
     const fromArea =
       (typeof area === "string" ? area.split("/").length : 0) -
       (named.join("/").split("/").length - names.length);
     let under = to.under;
+    let above = under;
     for (const [n, title] of names.entries()) {
       const id = newId("p");
+      const slug = freeSlug(title, "project", (taken) =>
+        projects.some((p) => p.parent === under && p.slug === taken),
+      );
       groups.push({
         kind: "project.create",
         id,
@@ -2228,10 +2237,11 @@ async function treeDrafts(
       });
       const kind = n < fromArea ? "area" : "project";
       made.push({ kind, at: `${at}.${kind}` });
-      projects.push({ id, parent: under, slug: "", title, position: "", archived: false });
+      projects.push({ id, parent: under, slug, title, position: "", archived: false });
+      above = under;
       under = id;
     }
-    return { ...rest, project: under };
+    return placed(under, above);
   });
   return { list: resolved, groups, made };
 }
