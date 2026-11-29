@@ -2273,6 +2273,13 @@
       "profiles": ["v1"]
     },
     {
+      "id": "S2.tree.reader",
+      "title": "A tree space's reader takes today's statements under today's names, and the reads written for the tree find its own tables, also through a wrapper that passes the reader's properties on",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "S2.tree.pages",
       "title": "Notes, pages and a node's texts on the tree writer: notes on a task, a project, the space and a page, one thread per owner of any kind, a page's comments belonging to its node; a page takes the space's next reference on any node, and edits of different passages from one read both stand; old words gone or standing twice write nothing and the answer holds the page's start; an append, a set and a Restore that meets newer words as a conflict; a page under a task in the Trash is not found and comes back unwritten; a node's brief and description, and a text for agents that only a person writes and never on a task; text stored as today's writer stores it; a page's change rows belong to the node that holds it; a page larger than a page may be is refused, also when an append or an edit would make it so",
       "owner": "M3",
