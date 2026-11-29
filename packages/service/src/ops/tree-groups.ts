@@ -18,6 +18,10 @@ interface TreeProject {
   readonly title: string;
   readonly position: string;
   readonly archived: boolean;
+}
+
+/** A project as organize's list shows it. */
+export interface ListedProject extends TreeProject {
   /** Open tasks anywhere below it, its projects' and subtasks included, each once. */
   readonly active: number;
 }
@@ -178,7 +182,7 @@ export function projectToCreate(
 /** The projects as organize lists them, with each one's folder here and the repository in it. */
 export interface TreeGroups {
   readonly space: { readonly id: string; readonly asOf: string };
-  readonly projects: readonly TreeProject[];
+  readonly projects: readonly ListedProject[];
   readonly folders: ReadonlyMap<string, { readonly stored: string; readonly repo?: string }>;
 }
 
@@ -202,11 +206,11 @@ export const treeCursor = (space: string, project: string): string => `${space}.
  * projects. A page goes on after the project the cursor names, wherever it is now.
  */
 export function treeGroupList(read: TreeGroups, scope: TreeListScope): Record<string, unknown> {
-  const children = new Map<string, TreeProject[]>();
+  const children = new Map<string, ListedProject[]>();
   for (const p of read.projects) children.set(p.parent, [...(children.get(p.parent) ?? []), p]);
-  const order: { project: TreeProject; path: string; shown: boolean; archivedIn?: string }[] = [];
+  const order: { project: ListedProject; path: string; shown: boolean; archivedIn?: string }[] = [];
   /** `archivedIn`: the path of the nearest level above that is archived. */
-  const visit = (p: TreeProject, above: string, archivedIn?: string): boolean => {
+  const visit = (p: ListedProject, above: string, archivedIn?: string): boolean => {
     const path = above === "" ? p.title : `${above}/${p.title}`;
     const shown = scope.archived || !p.archived || p.id === scope.only;
     const entry = { project: p, path, shown, ...(archivedIn === undefined ? {} : { archivedIn }) };
@@ -222,7 +226,7 @@ export function treeGroupList(read: TreeGroups, scope: TreeListScope): Record<st
   if (root === undefined) {
     for (const top of children.get(read.space.id) ?? []) visit(top, "");
   } else {
-    const above: TreeProject[] = [];
+    const above: ListedProject[] = [];
     for (let at = byId.get(root.parent); at !== undefined; at = byId.get(at.parent)) {
       above.unshift(at);
     }

@@ -5,7 +5,7 @@
 import type { Row, WorkerConnection } from "@ttasks/storage";
 import { REMOVED_NOTES, SUBTASKS } from "@ttasks/contracts";
 import { pageRow } from "./library.ts";
-import type { TreeProject } from "./tree-groups.ts";
+import type { ListedProject, TreeProject } from "./tree-groups.ts";
 import { treeTables } from "./tree.ts";
 import {
   foldersAbove,
@@ -455,24 +455,50 @@ export async function readTreeProjects(
   projects: TreeProject[];
   folders: ReadonlyMap<string, string>;
 }> {
-  const [space, rows, active, folders] = await treeTables(served).transaction("deferred", [
+  const { space, projects, folders } = await projectsRead(served, machine, false);
+  return { space, projects, folders };
+}
+
+/**
+ * The projects as `readTreeProjects` reads them, each with its open tasks below it. The count
+ * walks every open task up the tree, so only the list reads it: a lookup by name stays the same
+ * size whatever the space holds.
+ */
+export async function readTreeProjectList(
+  served: WorkerConnection,
+  machine: string,
+): Promise<{
+  space: SpaceFacts;
+  projects: ListedProject[];
+  folders: ReadonlyMap<string, string>;
+}> {
+  const { active, ...read } = await projectsRead(served, machine, true);
+  return {
+    ...read,
+    projects: read.projects.map((p) => ({ ...p, active: active.get(p.id) ?? 0 })),
+  };
+}
+
+async function projectsRead(served: WorkerConnection, machine: string, counted: boolean) {
+  const [space, rows, folders, active] = await treeTables(served).transaction("deferred", [
     TREE["space"] as Statement,
     { sql: PROJECTS.rows, mode: "all" },
-    { sql: PROJECTS.active, mode: "all" },
     { sql: PROJECTS.foldersHere, mode: "all", params: { machine } },
+    ...(counted ? [{ sql: PROJECTS.active, mode: "all" } as const] : []),
   ]);
-  const open = new Map((active as Row[]).map((r) => [text(r["id"]), Number(r["n"])]));
   return {
     space: spaceFacts(space),
-    projects: (rows as Row[]).map((r) => ({
-      id: text(r["id"]),
-      parent: text(r["parent_id"]),
-      slug: text(r["slug"]),
-      title: text(r["title"]),
-      position: text(r["position"]),
-      archived: r["archived_at"] !== null,
-      active: open.get(text(r["id"])) ?? 0,
-    })),
+    projects: (rows as Row[]).map(
+      (r): TreeProject => ({
+        id: text(r["id"]),
+        parent: text(r["parent_id"]),
+        slug: text(r["slug"]),
+        title: text(r["title"]),
+        position: text(r["position"]),
+        archived: r["archived_at"] !== null,
+      }),
+    ),
     folders: new Map((folders as Row[]).map((f) => [text(f["owner_id"]), text(f["path"])])),
+    active: new Map(((active ?? []) as Row[]).map((r) => [text(r["id"]), Number(r["n"])])),
   };
 }

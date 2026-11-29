@@ -232,7 +232,7 @@ import {
   routineView,
   trashedRoutines,
 } from "./routines.ts";
-import { readTreeProjects, readTreeTask, treeTrail } from "./tree-read.ts";
+import { readTreeProjectList, readTreeProjects, readTreeTask, treeTrail } from "./tree-read.ts";
 import { lookupProject, projectToCreate, treeGroupList, type TreeGroups } from "./tree-groups.ts";
 import {
   holderName,
@@ -5486,7 +5486,7 @@ function treeAfter(cursor: string, space: string): string {
 
 /** A tree space's projects with each one's folder here and the repository in it. */
 async function treeGroupsHere(view: View, reader: WorkerConnection): Promise<TreeGroups> {
-  const read = await readTreeProjects(reader, view.host.machine.id);
+  const read = await readTreeProjectList(reader, view.host.machine.id);
   const platform = view.host.platform ?? process.platform;
   const folders = await Promise.all(
     [...read.folders].map(async ([project, stored]) => {
