@@ -623,6 +623,11 @@ const folders = fc.oneof(
         ...(r.action === "create" ? (r.sent.retry === true ? { retry: true } : {}) : r.sent),
       };
     }),
+  // The list, by the paths it holds.
+  fc.boolean().map((archived): Step => ({
+    op: "group.manage",
+    input: { action: "list", ...(archived ? { archived: true } : {}) },
+  })),
   fc
     .record({
       q: fc.constantFrom("has:folder", "on:this-machine", "on:cwd", "folder:cwd", "folder:{dir:a}"),

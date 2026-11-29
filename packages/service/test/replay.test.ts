@@ -1252,21 +1252,110 @@ describe("[S2.replay.folders] today's service requests through both backends: fo
     LONG,
   );
 
-  // A project at the top of a tree space takes a folder as any project does: one made by
-  // add_project without an area, and one a draft made.
   test(
-    "a project at the top of a tree space takes a folder, made with it or set later",
+    "projects at the top, named in what a folder write did; a project made in an archived one says so; a plain create that found its project keeps its receipt",
     async () => {
-      const side = backend(w.service.ops, () => tree);
-      const session = await side.open();
-      const alone = { action: "add_project", project: "Alone", folder: "{dir:alone}" };
-      expect((await side.step(session, manage(alone))).status).not.toBe("error");
-      await side.step(session, {
-        op: "task.add",
-        input: { tasks: [{ title: "x", project: "Sole" }] },
-      });
-      const set = manage({ action: "set", project: "Sole", folder: "{dir:sole}" }, { base: true });
-      expect((await side.step(session, set)).status).not.toBe("error");
+      await replayIn("top-projects", TOP);
+    },
+    LONG,
+  );
+});
+
+/**
+ * Projects at the top, as every project of a tree space's first level is: made for a folder,
+ * another for the same folder, one inside it, the first set elsewhere and the second moved on
+ * disk. A project made in an archived area by both writes. A plain create that found its project,
+ * its lost reply answered again after an Undo.
+ */
+const TOP: Sequence<Step> = [
+  manage({ action: "add_project", project: "Holder", folder: "{dir:held}" }),
+  manage({ action: "add_project", project: "Second", folder: "{dir:held}" }),
+  manage({ action: "add_project", project: "Inner", folder: "{dir:held/inner}" }),
+  manage({ action: "set", project: "Holder", folder: "{dir:elsewhere}" }, { base: true }),
+  manage(
+    { action: "set", project: "Second", folder: "{dir:barn}" },
+    { base: true, moved: ["held", "barn"] },
+  ),
+  { op: "task.add", input: { tasks: [{ title: "Old work", area: "Old" }] }, user: true },
+  {
+    step: organize({ action: "archive", path: "Old" }, { base: true }),
+    field: "answer.said.group.kind",
+    differs: "a group at the top: today's is an area, the tree's a project",
+  },
+  organize({ action: "create", path: "Old/New" }),
+  manage({ action: "add_project", project: "Newer", area: "Old", folder: "{dir:newer}" }),
+  organize({ action: "create", path: "Home/Shed" }, { user: true }),
+  organize({ action: "create", path: "Home/Shed" }, { user: true }),
+  { op: "history.undo", input: {}, user: true },
+  organize({ action: "create", path: "Home/Shed" }, { again: 11, user: true }),
+  // An agent's draft from inside a top project's folder joins it.
+  {
+    step: {
+      op: "task.add",
+      input: { tasks: [{ title: "From inside", folder: "cwd" }], cwd: "{dir:held/inner/deep}" },
+      as: "inside",
+    },
+    field: [
+      "answer.said.tasks.0.project",
+      "seen.inside.task.area",
+      "seen.inside.task.project",
+      "seen.inside.trail.0.kind",
+      "seen.read Inner.kind",
+    ],
+    differs:
+      "a project without an area: today's is a project, the tree's a top-level project, read as an area",
+  },
+];
+
+/**
+ * The person's new project taken back by Undo is archived, with the new area or project above it.
+ * What is made in it again, by organize, a draft's group or add_project, is listed with it, as in
+ * that archived level, also in a list of it alone.
+ */
+const REMADE: Sequence<Step> = [
+  organize({ action: "create", path: "Top/One" }, { user: true }),
+  { op: "history.undo", input: {}, user: true },
+  organize({ action: "list" }),
+  organize({ action: "create", path: "Top/Two" }, { user: true }),
+  {
+    step: organize({ action: "create", path: "Top" }, { user: true }),
+    field: "answer.said.group.kind",
+    differs: "a group at the top: today's is an area, the tree's a project",
+  },
+  organize({ action: "list" }),
+  organize({ action: "list", path: "Top/Two" }),
+  {
+    op: "task.add",
+    input: { tasks: [{ title: "Filed in the archived level", area: "Top", project: "Two" }] },
+    user: true,
+  },
+  organize({ action: "create", path: "Side/Three" }, { user: true }),
+  { op: "history.undo", input: {}, user: true },
+  {
+    op: "task.add",
+    input: { tasks: [{ title: "Filed again", area: "Side", project: "Three" }] },
+    as: "filed",
+    user: true,
+  },
+  organize({ action: "create", path: "Far/Four" }, { user: true }),
+  { op: "history.undo", input: {}, user: true },
+  {
+    op: "task.update",
+    input: { task: "{filed}", set: { area: "Far", project: "Four" } },
+    base: true,
+    user: true,
+  },
+  manage({ action: "add_project", project: "Five", area: "Near", folder: "{dir:five}" }),
+  { op: "history.undo", input: {}, user: true },
+  manage({ action: "add_project", project: "Five", area: "Near", folder: "{dir:five}" }),
+  organize({ action: "list" }),
+];
+
+describe("[S2.replay.projects] today's service requests through both backends: a project an Undo took back", () => {
+  test(
+    "a new project an Undo took back is archived; what is made in it again by organize, a draft or add_project is listed with it",
+    async () => {
+      await replayIn("remade", REMADE);
     },
     LONG,
   );
@@ -2250,11 +2339,7 @@ describe("[A3.3.6.mcp.skills] what a tree space's skills tell an agent is so", (
           });
           await ok(organize({ action: "create", path: "Home/Papers/Tax" }, false));
           const listed = await ok(organize({ action: "list", path: "Home" }, false));
-          expect((listed["projects"] as { path: string }[]).map((p) => p.path)).toEqual([
-            "Home",
-            "Home/Papers",
-            "Home/Papers/Tax",
-          ]);
+          expect(listed["paths"]).toEqual(["Home", "Home/Papers", "Home/Papers/Tax"]);
           await ok({ op: "task.add", input: { tasks: [{ title: "File the return" }] }, as: "t" });
           await ok({
             op: "task.update",

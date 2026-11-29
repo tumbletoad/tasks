@@ -527,3 +527,57 @@ describe("[A7.3.12.m5-14.folders-http] The page's folder calls over HTTP", () =>
     SLOW,
   );
 });
+
+describe("[A7.3.12.m5-14.folders-http] The page's folder calls over HTTP, on a tree space", () => {
+  let w: HttpWorld;
+  let token: string;
+  let space: string;
+  beforeAll(async () => {
+    w = await httpWorld("folders-http-tree", {}, { tree: true });
+    token = (await signIn(w)).token;
+    const listed = await post(w.port(), "/api/v1/space/list", {}, { token });
+    space =
+      (JSON.parse(listed.body) as { result: { spaces: { id: string }[] } }).result.spaces[0]?.id ??
+      "";
+  }, SLOW);
+  afterAll(async () => {
+    await w.close();
+  }, SLOW);
+
+  it(
+    "names the folder of a project at the top and of one three levels down",
+    async () => {
+      const work = join(w.root, "work");
+      const user = await w.user();
+      for (const [k, path] of ["Studio", "Studio/Sites/Portal"].entries()) {
+        const folder = join(work, `folder-${String(k)}`);
+        mkdirSync(folder, { recursive: true });
+        const made = (await user.call(
+          "op/call",
+          {
+            space,
+            op: "group.manage",
+            input: {
+              action: "create",
+              path,
+              folder,
+              request_id: `folders-http-tree-create-0${String(k)}`,
+            },
+          },
+          { timeoutMs: SLOW },
+        )) as { group: { id: string; folder: string } };
+        const reply = await post(
+          w.port(),
+          "/api/v1/machine/project_folder",
+          { project: made.group.id },
+          { token, headers: { [SPACE_HEADER]: space } },
+        );
+        expect((JSON.parse(reply.body) as { result: unknown }).result).toEqual({
+          here: { folder: made.group.folder, state: "here" },
+          elsewhere: [],
+        });
+      }
+    },
+    SLOW,
+  );
+});
