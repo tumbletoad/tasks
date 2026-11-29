@@ -15,6 +15,12 @@ import {
 export interface SpaceFacts {
   /** The space's effort levels, smallest first. */
   readonly sizes: readonly EffortLevel[];
+  /**
+   * The space is one tree: projects at any depth, and tasks with steps below them. A part says
+   * what only a tree has to an agent of such a space alone, so no agent is told of a field its
+   * space refuses.
+   */
+  readonly tree: boolean;
 }
 
 /** What an agent is handed of one default: TTasks' lines, then the person's part. */
@@ -76,6 +82,27 @@ const ORGANIZING = [
   `- Folders: a project has one per machine; a task may have its own (a worktree). ${organize} create or set_folder, ${addTasks} and ${updateTask} take folder, "cwd" or an absolute path. A new task with folder "cwd" and no project joins the project whose folder holds yours. ${PRODUCT_NAME} makes no folders: make one first.`,
   DATA,
 ];
+
+/** Finishing on a tree: a task may have steps, and its finish says what becomes of the open ones. */
+const DONE_TREE = `- Done: ${completeTask} with the outcome; with open subtasks also subtasks, "all" only when this work did them all. Work left for later goes in its follow_ups; folder "cwd" files one with the project of your folder.`;
+
+/**
+ * Organizing a tree: one kind of project at any depth, named by its path, where today's storage
+ * has areas with projects in them. organize takes no folder there yet.
+ */
+const ORGANIZING_TREE = [
+  `- The Inbox: ${status} with include ["inbox"]. Projects at any depth, each with its path and open tasks: ${organize} action list, in pages (next: cursor, same path and archived); path lists one project and all under it; archived true adds archived ones. Use the paths as written.`,
+  `- The same work elsewhere: ${search} the task's title words first; in:<path> keeps a search to one project and all under it.`,
+  `- While sorting, use ${addEntry} only for what the user must know.`,
+  `- Filing: ${updateTask} with under alone, the project's path or ID. A status and inbox false go in a call of their own, with base, the as_of of your ${getTask} that showed them. Each takes a new request_id.`,
+  `- A project: ${organize} action create with its path makes it and the missing levels above it. A level named close to one that exists is refused as a typo: use the listed name.`,
+  `- rename takes path and to, the new name; move takes path and to, a project's path or ID, or "space"; archive and unarchive. Each needs base, the as_of of an answer that listed the project, and a new request_id.`,
+  `- Folders: a task works in the nearest folder above it on this machine. ${addTasks} and ${updateTask} take folder for a task's own, "cwd" or an absolute path; a new task with folder "cwd" and no project joins the project whose folder holds yours. A project's folder is the user's to set.`,
+  DATA,
+];
+
+/** A step in place of a task. Only a tree has steps. */
+const STEP_DRAFT = `- A step of a task: a draft with under, that task's reference. A step only matters for finishing its task; work that stands on its own is a task.`;
 
 /** Days a finished task still matches a draft by source key, unless the space changed it. */
 const DEDUPE_DAYS = readPreference("tasks.dedupe_window_days", undefined).value as number;
@@ -143,16 +170,27 @@ const sizing: TtasksPart = ({ sizes }, body) => {
   };
 };
 
+/** The same lines for every space, or other lines for a space that is a tree. */
 const fixed =
-  (lines: readonly string[]): TtasksPart =>
-  (_space, body) => ({ ttasks: lines, body });
+  (lines: readonly string[], tree: readonly string[] = lines): TtasksPart =>
+  (space, body) => ({ ttasks: space.tree ? tree : lines, body });
+
+/** `lines` with `line` before the one at `before`, which closes the part. */
+const withLine = (lines: readonly string[], before: number, line: string): string[] => [
+  ...lines.slice(0, before),
+  line,
+  ...lines.slice(before),
+];
 
 /** TTasks' part of each default skill, by name. A skill of the person's own has none. */
 export const TTASKS_PARTS: Readonly<Record<string, TtasksPart>> = {
-  "working-a-task": fixed(WORKING),
+  "working-a-task": fixed(
+    WORKING,
+    WORKING.map((line) => (line.startsWith("- Done: ") ? DONE_TREE : line)),
+  ),
   "keeping-the-library": fixed(LIBRARY),
-  organizing: fixed(ORGANIZING),
-  "writing-tasks": fixed(WRITING),
+  organizing: fixed(ORGANIZING, ORGANIZING_TREE),
+  "writing-tasks": fixed(WRITING, withLine(WRITING, 1, STEP_DRAFT)),
   "sizing-effort": sizing,
   "setting-priority": fixed(PRIORITY),
 };

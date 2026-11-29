@@ -1968,6 +1968,122 @@ describe("[S2.replay.knowledge] the learnings a space holds read the same on bot
   );
 });
 
+describe("[A3.3.6.mcp.skills] a skill's text in a space of each storage", () => {
+  test(
+    "an agent of a tree space is told of steps, of projects by their path and of in:; one of a space on today's storage is told of none it would be refused",
+    async () => {
+      const spaces = await newSpaces(w, "skills");
+      try {
+        const read = async (space: string): Promise<string> => {
+          const side = backend(w.service.ops, () => space);
+          const s = await side.open();
+          try {
+            const got = await side.step(s, {
+              op: "space.status",
+              input: { skills: ["working-a-task", "writing-tasks", "organizing"] },
+            });
+            expect(got.status).toBe("ok");
+            const asked = (got.said as { asked: { text?: string }[] }).asked;
+            return asked.map((skill) => skill.text ?? "").join("\n");
+          } finally {
+            side.close(s);
+          }
+        };
+        const [today, tree] = [await read(spaces.today), await read(spaces.tree)];
+        const treeOnly = [
+          'subtasks, "all" only when this work did them all',
+          "a draft with under, that task's reference",
+          "in:<path> keeps a search to one project",
+        ];
+        for (const line of treeOnly) {
+          expect(tree, line).toContain(line);
+          expect(today, line).not.toContain(line);
+        }
+        // organize takes a folder on today's storage, and none on a tree yet.
+        expect(today).toContain("create or set_folder");
+        expect(tree).not.toContain("set_folder");
+      } finally {
+        await spaces.close();
+      }
+    },
+    LONG,
+  );
+});
+
+describe("[A3.3.6.mcp.skills] what a tree space's skills tell an agent is so", () => {
+  test(
+    "a project made by its path with the levels above it, a task filed by under alone, found by in:, a step under a task, a finish that asks about its open step, and no folder through organize",
+    async () => {
+      const spaces = await newSpaces(w, "skills-true");
+      try {
+        const tree = backend(w.service.ops, () => spaces.tree);
+        const s = await tree.open();
+        try {
+          const ok = async (step: Step): Promise<Record<string, unknown>> => {
+            const got = await tree.step(s, step);
+            expect(got.status, JSON.stringify(step.input)).toBe("ok");
+            return got.said as Record<string, unknown>;
+          };
+          const organize = (input: Record<string, unknown>, base = true): Step => ({
+            op: "group.manage",
+            input,
+            ...(base ? { base: true as const } : {}),
+          });
+          await ok(organize({ action: "create", path: "Home/Papers/Tax" }, false));
+          const listed = await ok(organize({ action: "list", path: "Home" }, false));
+          expect((listed["projects"] as { path: string }[]).map((p) => p.path)).toEqual([
+            "Home",
+            "Home/Papers",
+            "Home/Papers/Tax",
+          ]);
+          await ok({ op: "task.add", input: { tasks: [{ title: "File the return" }] }, as: "t" });
+          await ok({
+            op: "task.update",
+            input: { task: "{t}", under: "Home/Papers/Tax" },
+            base: true,
+          });
+          await ok({
+            op: "task.update",
+            input: { task: "{t}", set: { status: "waiting", inbox: false } },
+            base: true,
+          });
+          const found = await ok({ op: "task.search", input: { q: "in:Home/Papers" } });
+          expect(found["total"]).toBe(1);
+          // A step, and the finish that asks what becomes of it.
+          await ok({
+            op: "task.add",
+            input: { tasks: [{ title: "Find the form", under: "{t}" }] },
+          });
+          const asked = await tree.step(s, {
+            op: "task.finish",
+            input: { task: "{t}", outcome: "Filed" },
+            base: true,
+          });
+          expect(asked).toMatchObject({ status: "error", code: "invalid_input" });
+          await ok({
+            op: "task.finish",
+            input: { task: "{t}", outcome: "Filed", subtasks: "all", library: "nothing reusable" },
+            base: true,
+          });
+          await ok(organize({ action: "move", path: "Home/Papers/Tax", to: "space" }));
+          await ok(organize({ action: "rename", path: "Tax", to: "Taxes" }));
+          // A project's folder is the user's to set: organize takes none on a tree space.
+          const folder = await tree.step(
+            s,
+            organize({ action: "set_folder", path: "Taxes", folder: "{dir:a}" }),
+          );
+          expect(folder.status).toBe("error");
+        } finally {
+          tree.close(s);
+        }
+      } finally {
+        await spaces.close();
+      }
+    },
+    LONG,
+  );
+});
+
 describe("[S2.replay.prefs] today's service requests through both backends: preferences", () => {
   test(
     "the keys and their values; a number set, sent again, by an agent, from a stale read and reset; the levels added to, reordered, dropped with and without a move, previewed and renamed; Undo, which leaves a setting as it is",

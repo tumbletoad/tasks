@@ -3657,7 +3657,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     if (reading) {
       // Only the files asked for are read.
       const [space, read] = await Promise.all([
-        readEffortLevels(reader).then((sizes) => ({ sizes })),
+        readEffortLevels(reader).then((sizes) => ({ sizes, tree: isTree(call.space) })),
         readSkills(call.host.skillsFolder, asked),
       ]);
       skillFields = {
