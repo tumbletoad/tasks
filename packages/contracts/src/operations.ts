@@ -105,7 +105,9 @@ export const OPERATIONS: Readonly<Record<string, OpSpec>> = {
   "page.trash": agent(false),
   "page.restore": agent(false),
   // On a space on the new storage, the tree's own: a link from a node to a page or a source
-  // elsewhere, a source moved to the node it belongs on, and a source removed and put back.
+  // elsewhere, and a source moved to the node it belongs on. The person removes a source nothing
+  // else holds, and puts it back; write_page refuses both to an agent, which takes a source off
+  // where it is held.
   "link.add": agent(false),
   "link.remove": agent(false),
   "source.move": agent(false),

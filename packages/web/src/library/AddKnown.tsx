@@ -2,8 +2,9 @@
 // person files by hand where agents file most of it. Each goes through write_page as an agent's
 // does, shows in the Library once the feed brings it, and its toast's Undo takes it back: an added
 // source is removed, a link is removed. A source whose key the space holds already is linked here
-// instead of made twice, and its Undo removes that link.
-import { useContext, useMemo, useState, type SyntheticEvent } from "react";
+// instead of made twice, the toast naming it by the title it has, and its Undo removes that link.
+// A source's removal is a step of Undo and Redo, as a page's Trash is.
+import { useContext, useEffect, useMemo, useRef, useState, type SyntheticEvent } from "react";
 import type { Client } from "@ttasks/contracts/generated/client.ts";
 import {
   Autocomplete,
@@ -98,37 +99,51 @@ export function useKnownWrites(on: string, onDone: () => void) {
         },
         failed("known.unlinkFailed", title),
       ),
-    /** A source filed here, or linked here when the space holds its key already. */
+    /** A source filed here, or the source that holds its key linked here. */
     add: (source: { title: string; url?: string; key?: string }) =>
       write({
         action: "create",
         on,
         source: { kind: source.url === undefined ? "doc" : "web", ...source },
-      }).then((said) => {
+      }).then(async (said) => {
         const ref = "target" in said ? said.target : "";
-        const made = said.result === "created";
-        offer(
-          said,
-          t("known.added", { title: source.title }),
-          () => (made ? write({ action: "trash", target: ref }, true) : link(ref, true)),
-          made ? "known.removeFailed" : "known.unlinkFailed",
-          source.title,
-        );
-      }),
-    /** A source of this Library removed; its Undo puts it back. */
-    remove: (target: string, title: string) =>
-      write({ action: "trash", target }, true).then(
-        (said) => {
+        if (said.result === "created") {
+          const back = () => write({ action: "trash", target: ref }, true);
           offer(
             said,
-            t("known.removed", { title }),
-            () => write({ action: "restore", target }, true),
-            "known.putBackFailed",
-            title,
+            t("known.added", { title: source.title }),
+            back,
+            "known.removeFailed",
+            source.title,
           );
-        },
-        failed("known.removeFailed", title),
-      ),
+          return;
+        }
+        // The space's source with that key, by the title it has, not the one just typed.
+        const read = await api.client.page.read({ target: ref }).catch(() => undefined);
+        const title = read?.view === "source" ? read.title : ref;
+        offer(
+          said,
+          t("known.linkedExisting", { title }),
+          () => link(ref, true),
+          "known.unlinkFailed",
+          title,
+        );
+      }),
+    /** A source of this Library removed: a step of Undo, whose toast offers it. */
+    remove: (target: string, title: string) =>
+      edits
+        .write(
+          (request, base) =>
+            api.client.page.write({
+              action: "trash",
+              target,
+              ...(base === undefined ? {} : { base }),
+              request_id: request,
+            }),
+          () => ({ id: "known.removed", values: { title } }),
+          { undo: true },
+        )
+        .then(onDone, failed("known.removeFailed", title)),
   };
 }
 
@@ -140,6 +155,12 @@ export function AddSource({ on, onDone }: { readonly on: string; readonly onDone
   const writes = useKnownWrites(on, onDone);
   const [open, setOpen] = useState(false);
   const [sending, setSending] = useState(false);
+  const first = useRef<HTMLInputElement>(null);
+  // The form is what the person just asked for: its first field takes the focus once, when it
+  // opens, and a Library that updates meanwhile leaves the focus where the person put it.
+  useEffect(() => {
+    if (open) first.current?.focus();
+  }, [open]);
   if (!open) {
     return (
       <button
@@ -201,10 +222,7 @@ export function AddSource({ on, onDone }: { readonly on: string; readonly onDone
       }}
     >
       <input
-        ref={(field) => {
-          // The form is what the person just asked for.
-          field?.focus();
-        }}
+        ref={first}
         name="title"
         className={styles.sourceField}
         aria-label={t("known.addTitle")}

@@ -63,14 +63,14 @@
       "tokens": 2056
     },
     {
-      "bytes": 3011,
+      "bytes": 2967,
       "name": "write_page",
-      "tokens": 1506
+      "tokens": 1484
     }
   ],
   "total": {
-    "bytes": 26323,
-    "tokens": 13164,
+    "bytes": 26279,
+    "tokens": 13142,
     "tools": 13
   }
 }

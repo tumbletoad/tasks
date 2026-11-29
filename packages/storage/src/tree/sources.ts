@@ -43,6 +43,10 @@ const SQL = {
   byId: "SELECT * FROM sources WHERE id = $id",
   lifecycle: "SELECT lifecycle FROM tasks WHERE id = $id",
   lastLink: "SELECT max(position) AS p FROM links WHERE owner_id = $owner",
+  /** The other nodes that hold or link to a source: a task by its key, a project by a link. */
+  holders:
+    "SELECT count(DISTINCT owner_id) AS n FROM links WHERE target_id = $id AND removed_at IS NULL " +
+    "AND owner_id <> $home",
 } as const;
 
 /** A source by its reference or ID while what holds it lives, or undefined. */
@@ -220,7 +224,9 @@ const sourceMove: Run = (tx, input) => {
 
 /**
  * A source removed, or put back, against a base as today's link is (`source.unlink`); one already
- * there changes nothing. Put back only while no other live source holds its key.
+ * there changes nothing. Removed only while no other node holds it, a task by its key or a project
+ * by a link: one removal never takes it from somewhere else. Put back only while no other live
+ * source holds its key.
  */
 const sourceGone =
   (gone: boolean): Run =>
@@ -228,6 +234,17 @@ const sourceGone =
     const source = liveSource(tx, input["source"], true);
     name(tx, "source", String(source["id"]));
     if (alreadyThere(source["deleted_at"] !== null, !gone)) return sourceAnswer(tx, source);
+    if (gone) {
+      const held = Number(
+        tx.get(SQL.holders, { id: String(source["id"]), home: String(source["owner_id"]) })?.[
+          "n"
+        ] ?? 0,
+      );
+      if (held > 0) {
+        const places = held === 1 ? "1 other place holds" : `${String(held)} other places hold`;
+        problem("INVALID_TRANSITION", `${places} this source: take it off there first`, "source");
+      }
+    }
     const key = source["source_key"];
     if (!gone && typeof key === "string" && tx.get(SQL.liveKey, { key }) !== undefined) {
       problem("INVALID_TRANSITION", "Another source holds its key now", "source");

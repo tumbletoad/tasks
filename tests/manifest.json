@@ -2225,7 +2225,7 @@
     },
     {
       "id": "S2.tree.reads.service",
-      "title": "What an agent handed one reference reads on a tree space, as data and as text: get_task of a step, digest and sections, names the task it is a step of and the tasks above that, each with its pages and the call that reads it, and a task in a project names none; read of a source's reference gives its kind, title, key, address and what holds it; a Library search lists a source in a list of its own beside the pages, outside their rows and count, when its title holds every word or id: or source: (its key or kind) names it, and a word it lacks lists none; it counts every source that matches, says how to reach those it does not list, and names its first count as pages and lessons; write_page trash of a source's reference removes it against a base, a read then finds none, and restore puts it back; a source on a task that became a routine is read as the task's, pointing to get_task; today's storage still refuses source: in the Library",
+      "title": "What an agent handed one reference reads on a tree space, as data and as text: get_task of a step, digest and sections, names the task it is a step of and the tasks above that, each with its pages and the call that reads it, and a task in a project names none; read of a source's reference gives its kind, title, key, address and what holds it; a Library search lists a source in a list of its own beside the pages, outside their rows and count, when its title holds every word or id: or source: (its key or kind) names it, and a word it lacks lists none; it counts every source that matches, says how to reach those it does not list, and names its first count as pages and lessons; an agent's write_page trash and restore of a source's reference are refused with what takes it off, and the person's remove a source nothing else holds against a base, a read then finds none, and restore puts it back; a source on a task that became a routine is read as the task's, pointing to get_task; today's storage still refuses source: in the Library",
       "owner": "M3",
       "kind": "ci",
       "profiles": ["v1"]
@@ -2246,7 +2246,7 @@
     },
     {
       "id": "S2.tree.links.service",
-      "title": "Sources on a project and the space, and links across a tree space, the tree's invariants after every step: write_page create with source files a source that the project's read lists whole and the trail below names by reference, kind and title; a create with source and a page's text is refused by name; a page linked from a sibling project is listed with where it lives, once, and follows its target when it moves, leaves with it to the Trash and comes back with Restore; unlink and link again; a source moved to another project and linked from its first; a link on a task refused by name; a capture finds its task again after its source moved to the project, with one source; a keyed source on a project is held by the task a capture makes, and filed again is not made twice; the trail names each level's newest source and link inside the data block and counts the rest; a read's as_of covers the links it shows, and a trail read while a source lands is read again; a keyed source moved onto a task is held there, and a capture finds that task; a key filed again on a project after its link was removed comes back with no base; a key whose home is a task in the Trash, filed on a project, lives there and the task's Restore still finds it; the person's trail gives each source's and link's address, an agent's none; a source is removed with trash against a base, its links go with it, and restore puts both back",
+      "title": "Sources on a project and the space, and links across a tree space, the tree's invariants after every step: write_page create with source files a source that the project's read lists whole and the trail below names by reference, kind and title; a create with source and a page's text is refused by name; a page linked from a sibling project is listed with where it lives, once, and follows its target when it moves, leaves with it to the Trash and comes back with Restore; unlink and link again; a source moved to another project and linked from its first; a link on a task refused by name; a capture finds its task again after its source moved to the project, with one source; a keyed source on a project is held by the task a capture makes, and filed again is not made twice; the trail names each level's newest source and link inside the data block and counts the rest; a read's as_of covers the links it shows, and a trail read while a source lands is read again; a keyed source moved onto a task is held there, and a capture finds that task; a key filed again on a project after its link was removed comes back with no base; a key whose home is a task in the Trash, filed on a project, lives there and the task's Restore still finds it; the person's trail gives each source's and link's address, an agent's none; the person's trash of a source another node holds is refused, naming how many hold it, and of one nothing else holds removes it; restore puts it back",
       "owner": "M3",
       "kind": "ci",
       "profiles": ["v1"]
@@ -2800,6 +2800,13 @@
     {
       "id": "A3.trash.cli",
       "title": "ttasks delete, restore and trash as a person reads them: several tasks in one command, the Trash by change, find by words, show says it is in the Trash, restore by task and by change; an agent's shell is refused",
+      "owner": "M5",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "A3.3.6.skills.shell-commands",
+      "title": "A skill read in a shell names only commands that run: every command its TTasks part teaches runs through the CLI's real entry against a space of its own, or for a write is read by the CLI's real argument parsing, and every option and verb its text names is the command line's",
       "owner": "M5",
       "kind": "ci",
       "profiles": ["v1"]
@@ -7390,7 +7397,7 @@
     },
     {
       "id": "A5.pages.web.add-known",
-      "title": "In a Library on a tree, Add source files a title, an address and a key through write_page, a refused one keeps what was typed, a key the space holds is linked instead; a source's bin removes it; each toast's Undo takes the write back; on today's storage neither action shows",
+      "title": "In a Library on a tree, Add source focuses its first field once and a Library update leaves the focus where the person put it; it files a title, an address and a key through write_page, a refused one keeps what was typed, and a key the space holds links that source, the toast naming it by the title it has; a source's bin removes it as a step of the tab's Undo, and a refusal says how many hold it; each toast's Undo takes the write back; on today's storage neither action shows",
       "source": "A person's week, finding 6",
       "owner": "M5",
       "kind": "ci",

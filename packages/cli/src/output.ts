@@ -312,45 +312,6 @@ function trashLines(result: Result, space: string): string[] {
   return lines;
 }
 
-/**
- * A task draft's row: added, or found by its source key, with the lifecycle it
- * was found in, or the tasks that share its keys, and whether its log entry was added. `its` names
- * the draft: a follow-up's draft is not the task the line is about.
- */
-function draftLine(task: Result, space: string, its = "its"): string {
-  if (task["result"] !== "exists") {
-    const project = typeof task["project"] === "string" ? `, in ${task["project"]}` : "";
-    return `Added ${String(task["ref"])} to ${space}${project}`;
-  }
-  const ambiguous = task["ambiguous"];
-  const several = Array.isArray(ambiguous);
-  const logged =
-    task["log_added"] === true
-      ? ", log entry added"
-      : task["log_left_out"] === true
-        ? `; this command added ${its} log entry to no task: look at ${several ? "them" : "it"} first, as ${several ? "one" : "it"} may have it already, then add it with ${CLI_NAME} log`
-        : "";
-  if (several) {
-    return `Several tasks in ${space} have ${its} source key: ${ambiguous.map(String).join(", ")}${logged}`;
-  }
-  const lifecycle =
-    typeof task["lifecycle"] !== "string" || task["lifecycle"] === "active"
-      ? ""
-      : ` (${task["lifecycle"]})`;
-  return `Found ${String(task["ref"])}${lifecycle} in ${space} by ${its} source key${logged}`;
-}
-
-/**
- * The sources of a new task that were linked without their key, because another active task holds
- * it: which task, so the person knows where captures of the item go.
- */
-function heldLines(task: Result): string[] {
-  return ((task["held"] as Result[] | undefined) ?? []).map(
-    (held) =>
-      `  Its source ${String(Number(held["source"]) + 1)} is linked without its key: ${str(held["held_by"])} holds the key, and captures of it go there.`,
-  );
-}
-
 /** A change's operation kind as a verb on its task, for the undo's note on a script's change. */
 const SCRIPT_VERBS: Readonly<Record<string, string>> = {
   "task.create": "added",
@@ -363,67 +324,10 @@ const SCRIPT_VERBS: Readonly<Record<string, string>> = {
   "note.add": "added a note to",
 };
 
-/** Plain text for a person, per entry. `space` names the space a write went to. */
-/** What `ttasks area` says a write did, by its result. */
-const GROUP_DONE: Readonly<Record<string, string>> = {
-  created: "Created",
-  exists: "Another project has this folder:",
-  renamed: "Renamed",
-  moved: "Moved",
-  archived: "Archived",
-  unarchived: "Unarchived",
-  folder_set: "Folder set for",
-  folder_cleared: "Folder cleared for",
-  no_change: "No change to",
-  proposed: "Proposed for",
-};
-
-/** Why folders inside the old one stayed, by the answer's `stayed_because`. */
-const STAYED_WHY: Readonly<Record<string, string>> = {
-  old_folder_there: "the old folder is still there",
-  old_folder_unseen: "the old folder cannot be seen and nothing shows that the new one is it",
-  unchecked: "a folder could not be checked",
-  not_in_new_folder: "they are not in the new folder",
-};
-
-/** What a folder change did to the folders inside the old one, a line each. */
-function insideLines(result: Result): string[] {
-  const folders = (n: number) => `${String(n)} folder${n === 1 ? "" : "s"}`;
-  const listed = (key: string, count: number): string[] => {
-    const list = (result[key] as Result[] | undefined) ?? [];
-    const lines = list.map((f) => {
-      const who = f["kind"] === "task" ? str(f["ref"]) : `project ${str(f["name"])}`;
-      return `  ${who}  ${str(f["folder"])}`;
-    });
-    return count > list.length ? [...lines, `  and ${String(count - list.length)} more`] : lines;
-  };
-  const lines: string[] = [];
-  const moved = result["moved"];
-  if (typeof moved === "number") {
-    lines.push(`The old folder was moved: ${folders(moved)} inside it moved along.`);
-    lines.push(...listed("followed", moved));
-  }
-  const stayed = result["stayed"];
-  if (typeof stayed === "number") {
-    const because = str(result["stayed_because"]);
-    const why =
-      because === "not_in_new_folder" && stayed === 1
-        ? "it is not in the new folder"
-        : (STAYED_WHY[because] ?? "");
-    lines.push(
-      `${folders(stayed)} inside the old one ${stayed === 1 ? "stays where it is" : "stay where they are"}${why === "" ? "" : `: ${why}`}.`,
-    );
-    lines.push(...listed("kept", stayed));
-  }
-  return lines;
-}
-
 /** What the command asked that a command it prints must ask again. */
 export interface Asked {
   /** `--space` as given. */
   readonly space?: string | undefined;
-  /** `--archived`. */
-  readonly archived?: boolean;
   /** `ttasks restore`, not `ttasks delete`. */
   readonly restore?: boolean;
   /**
@@ -447,26 +351,6 @@ function next(asked: Asked, words: readonly string[]): string {
 export function render(entry: string, result: Result, space: string, asked: Asked = {}): string {
   const lines: string[] = [];
   switch (entry) {
-    case "task.add":
-      for (const task of (result["tasks"] as Result[] | undefined) ?? []) {
-        lines.push(`${draftLine(task, space)}${replay(result)}`, ...heldLines(task));
-      }
-      break;
-    case "task.update": {
-      const fields = (result["fields"] as string[] | undefined) ?? [];
-      lines.push(
-        result["result"] === "no_change"
-          ? `No change to ${String(result["task"])} in ${space}${replay(result)}`
-          : `Updated ${String(result["task"])} in ${space}: ${fields.join(", ")}${replay(result)}`,
-      );
-      lines.push(...insideLines(result));
-      break;
-    }
-    case "entry.add":
-      lines.push(
-        `${result["kind"] === "note" ? "Noted" : "Logged"} ${String(result["entry"])}${heldOn(result, " on")} in ${space}${replay(result)}`,
-      );
-      break;
     case "note.remove": {
       const note = str(result["note"]);
       const on = str(result["on"]);
@@ -481,21 +365,6 @@ export function render(entry: string, result: Result, space: string, asked: Aske
       );
       break;
     }
-    case "task.finish": {
-      const dropped = result["lifecycle"] === "archived";
-      lines.push(
-        result["result"] === "no_change"
-          ? `${String(result["task"])} is already ${dropped ? "dropped" : "completed"} in ${space}${replay(result)}`
-          : `${dropped ? "Dropped" : "Completed"} ${String(result["task"])} in ${space}${replay(result)}`,
-      );
-      for (const f of (result["follow_ups"] as Result[] | undefined) ?? []) {
-        lines.push(draftLine(f, space, "a follow-up's"), ...heldLines(f));
-      }
-      break;
-    }
-    case "task.reopen":
-      lines.push(`Reopened ${String(result["task"])} in ${space}${replay(result)}`);
-      break;
     case "task.delete":
       lines.push(...deleteLines(result, space, asked.restore === true));
       break;
@@ -539,53 +408,6 @@ export function render(entry: string, result: Result, space: string, asked: Aske
           : "No receipt for that request ID in this writer scope: nothing was written under it, and the request can be sent again.",
       );
       break;
-    case "group.manage": {
-      // `ttasks area list`: each area with its active tasks, its projects below it. A
-      // write says what it did to which group first.
-      const group = result["group"] as Result | undefined;
-      if (typeof result["result"] === "string" && group !== undefined) {
-        const done = GROUP_DONE[str(result["result"])] ?? str(result["result"]);
-        const folder = typeof group["folder"] === "string" ? `: ${group["folder"]}` : "";
-        lines.push(`${done} ${str(group["kind"])} ${str(group["name"] ?? group["id"])}${folder}`);
-        const also = (result["also"] as Result[] | undefined) ?? [];
-        if (also.length > 0)
-          lines.push(`Also the folder of ${listed(also.map((p) => str(p["name"])))}.`);
-        lines.push(...insideLines(result));
-      }
-      // A project a line, with the repository in its folder and the folder on this machine. A
-      // group's ID shows where its name alone does not name it.
-      const facts = (g: Result) =>
-        `${g["archived"] === true ? ", archived" : ""}${typeof g["ref"] === "string" ? `, id ${g["ref"]}` : ""}`;
-      const loose = (result["projects"] as Result[] | undefined) ?? [];
-      // A tree space lists projects alone, each by its path, which is what a command names it by.
-      const tree = loose.some((g) => typeof g["path"] === "string");
-      const project = (g: Result) =>
-        `${tree ? "" : "  "}${str(g["path"] ?? g["name"])}${typeof g["repo"] === "string" ? ` [${g["repo"]}]` : ""} (${str(g["active"])}${facts(g)})${typeof g["folder"] === "string" ? `  ${g["folder"]}` : ""}`;
-      for (const area of (result["areas"] as Result[] | undefined) ?? []) {
-        lines.push(`${str(area["name"])} (${str(area["active"])}${facts(area)})`);
-        lines.push(...((area["projects"] as Result[] | undefined) ?? []).map(project));
-      }
-      if (loose.length > 0) lines.push(...(tree ? [] : ["No area"]), ...loose.map(project));
-      // A write takes no cursor: the rest of the list is read with list, in the same space and with
-      // the same archived groups.
-      if (typeof result["cursor"] === "string") {
-        const argv = [
-          CLI_NAME,
-          "area",
-          "list",
-          ...(asked.space === undefined ? [] : ["--space", asked.space]),
-          ...(asked.archived === true ? ["--archived"] : []),
-          "--cursor",
-          result["cursor"],
-        ];
-        lines.push(
-          result["action"] === "list"
-            ? `More: the same command with --cursor ${result["cursor"]}`
-            : `More: ${shellLine(asked.platform ?? process.platform, argv) ?? argv.join(" ")}`,
-        );
-      }
-      break;
-    }
     case "prefs.manage":
       // `ttasks prefs`: one key a line, its value or what it takes; a set says what
       // it changed from and to, or that the value was so already.

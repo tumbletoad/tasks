@@ -137,6 +137,9 @@ beforeEach(() => {
         trashed: record("page.trashed", () => Promise.resolve(pageTrashed.examples[0]?.output)),
         write: record("page.write", () => written()),
       },
+      history: {
+        undo: record("history.undo", () => Promise.resolve({ result: "undone", as_of: AS_OF })),
+      },
       node: {
         instruct: record("node.instruct", () =>
           Promise.resolve({ result: "set", target: PROJECT, as_of: "1.1047.5n0w8k3q" }),
@@ -857,6 +860,15 @@ describe("[A5.pages.web.add-known] the person adds a source and links a page in 
       tree,
     );
     await click(part("add-source"));
+    const field = (name: string) => container.querySelector(`input[name="${name}"]`);
+    expect(document.activeElement).toBe(field("title"));
+    // An update of the Library while the person types leaves the focus where they put it.
+    act(() => {
+      (field("url") as HTMLInputElement).focus();
+    });
+    feed(batchOf(CURSOR.seq, [PAGE_FEED_EXAMPLES.pageLeaves]));
+    await settle();
+    expect(document.activeElement).toBe(field("url"));
     fill("title", "Spacing sheet");
     fill("url", "example.com/sheet");
     written = () =>
@@ -903,6 +915,10 @@ describe("[A5.pages.web.add-known] the person adds a source and links a page in 
     ]);
 
     fill("key", "mail:quote-1");
+    nodeRead = (input) =>
+      input["target"] === "M-401"
+        ? { view: "source", ref: "M-401", kind: "email", title: "Quote from the fitter" }
+        : nodeExample;
     written = () =>
       Promise.resolve({ result: "linked", target: "M-401", on: "Lumen Health", as_of: AS_OF });
     await submit();
@@ -910,6 +926,8 @@ describe("[A5.pages.web.add-known] the person adds a source and links a page in 
       action: "create",
       source: { kind: "doc", title: "Quote", key: "mail:quote-1" },
     });
+    // The space's source by the title it has, not the one just typed.
+    expect(toasts.at(-1)?.text).toBe("Linked the existing source Quote from the fitter");
     written = () => Promise.resolve({ result: "unlinked", target: "M-401", as_of: AS_OF });
     act(() => {
       toasts[1]?.action?.run();
@@ -918,10 +936,14 @@ describe("[A5.pages.web.add-known] the person adds a source and links a page in 
     expect(writes()[2]).toMatchObject({ action: "unlink", on: BILLING, target: "M-401" });
   });
 
-  test("a source's bin removes it, and its Undo puts it back; on today's storage neither action shows", async () => {
+  test("a source's bin removes it as a step of Undo, whose toast's Undo is the tab's own; a refusal says how many hold it; on today's storage neither action shows", async () => {
     nodeRead = () => ({
       ...nodeExample,
       sources: [{ ref: "M-402", kind: "doc", title: "Old sheet" }],
+    });
+    const said: { text: unknown; action?: { run: () => void } | undefined }[] = [];
+    editsOf(live, api).onToast((toast) => {
+      if (toast !== undefined) said.push(toast);
     });
     await mount(
       withToasts(<NodeLibrary node={{ kind: "project", id: PROJECT }} />),
@@ -929,16 +951,46 @@ describe("[A5.pages.web.add-known] the person adds a source and links a page in 
       undefined,
       tree,
     );
+    written = () =>
+      Promise.reject(
+        Object.assign(new Error("1 other place holds this source: take it off there first"), {
+          code: "conflict",
+        }),
+      );
+    await click(named("Remove Old sheet"));
+    expect(toasts.map((toast) => toast.text)).toEqual([
+      "Old sheet was not removed. 1 other place holds this source: take it off there first",
+    ]);
+
     written = () => Promise.resolve({ result: "trashed", target: "M-402", as_of: AS_OF });
     await click(named("Remove Old sheet"));
-    expect(writes()[0]).toMatchObject({ action: "trash", target: "M-402" });
-    expect(toasts.map((toast) => toast.text)).toEqual(["Old sheet removed"]);
-    written = () => Promise.resolve({ result: "restored", target: "M-402", as_of: AS_OF });
+    const sent = writes()[1];
+    expect(sent).toMatchObject({ action: "trash", target: "M-402" });
+    expect(typeof sent?.["base"]).toBe("string");
+    feed(
+      batchOf(CURSOR.seq, [
+        {
+          seq: CURSOR.seq + 1,
+          op_id: `op_${"12".padStart(26, "0")}`,
+          request_id: sent?.["request_id"],
+          actor: { kind: "human", label: "user" },
+          kind: "ops",
+          entities: [
+            { type: "source", id: "s_1", row: null, changed: ["deleted"], created: false },
+          ],
+        },
+      ]),
+    );
+    await settle();
+    const removed = said.at(-1);
+    expect(removed?.text).toEqual({ id: "known.removed", values: { title: "Old sheet" } });
     act(() => {
-      toasts[0]?.action?.run();
+      removed?.action?.run();
     });
     await settle();
-    expect(writes()[1]).toMatchObject({ action: "restore", target: "M-402" });
+    expect(calls.filter(([name]) => name === "history.undo").map(([, input]) => input)).toEqual([
+      expect.objectContaining({ commit: `op_${"12".padStart(26, "0")}` }),
+    ]);
 
     act(() => {
       root.unmount();

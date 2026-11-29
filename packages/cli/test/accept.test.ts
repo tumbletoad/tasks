@@ -192,7 +192,7 @@ describe("[A2.3.10.cli.accept] the M1 acceptance of the CLI", () => {
     const before = TaskGetResult.parse(json((await world.tasks(["show", "M-1", "--json"])).stdout));
     const first = await world.tasks(["set", "M-1", "summary=Fixture summary one"]);
     expect(first.code, first.stderr).toBe(0);
-    expect(first.stdout).toMatch(/^Updated M-1 in Mira: summary/);
+    expect(first.stdout).toMatch(/^updated M-1: summary · as_of /u);
     const stale = await world.tasks(["set", "--input", "-", "--json"], {
       stdin: JSON.stringify({
         task: "M-1",

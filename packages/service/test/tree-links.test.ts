@@ -210,7 +210,7 @@ describe("[S2.tree.links.service] sources on any node and links across the tree"
     await step();
   });
 
-  test("a source is removed with trash and comes back with restore, against a base, and its links with it", async () => {
+  test("the person's trash of a source another node holds is refused, naming how many; of one nothing else holds it removes it, and Undo puts it back", async () => {
     const made = await write({
       action: "create",
       on: ids["garden"],
@@ -218,28 +218,25 @@ describe("[S2.tree.links.service] sources on any node and links across the tree"
     });
     const ref = made.target;
     await write({ action: "link", on: ids["kitchen"], target: ref });
-    const unbased = await w.refused(
+    const held = await w.refused(
       "page.write",
-      { action: "trash", target: ref, why: "fixture" },
+      { action: "trash", target: ref, why: "fixture", base: w.seen() },
       USER,
     );
-    expect(unbased.code).toBe("conflict");
+    expect(held.message).toContain("1 other place holds this source");
+    expect((await node(ids["kitchen"] ?? "")).links?.map((l) => l.ref)).toContain(ref);
+    await write({ action: "unlink", on: ids["kitchen"], target: ref }, USER);
     expect(await write({ action: "trash", target: ref, base: w.seen() }, USER)).toMatchObject({
       result: "trashed",
       target: ref,
       on: "Garden",
     });
     expect((await node(ids["garden"] ?? "")).sources?.map((s) => s.ref) ?? []).not.toContain(ref);
-    expect((await node(ids["kitchen"] ?? "")).links?.map((l) => l.ref) ?? []).not.toContain(ref);
     await step();
-    expect(await write({ action: "restore", target: ref, base: w.seen() }, USER)).toMatchObject({
-      result: "restored",
-      target: ref,
-    });
+    await w.call("history.undo", {});
     expect((await node(ids["garden"] ?? "")).sources?.map((s) => s.ref)).toContain(ref);
-    expect((await node(ids["kitchen"] ?? "")).links?.map((l) => l.ref)).toContain(ref);
-    await write({ action: "unlink", on: ids["kitchen"], target: ref });
-    await write({ action: "trash", target: ref, base: w.seen() }, USER);
+    await w.call("history.redo", {});
+    expect((await node(ids["garden"] ?? "")).sources?.map((s) => s.ref) ?? []).not.toContain(ref);
     await step();
   });
 

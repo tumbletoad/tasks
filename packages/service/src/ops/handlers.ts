@@ -156,6 +156,9 @@ import {
   storageFailure,
   act,
   way,
+  forFace,
+  AGAIN,
+  NO_LIBRARY,
   type Face,
   type PathOf,
 } from "./errors.ts";
@@ -2686,7 +2689,11 @@ async function addSubtasks(call: Call): Promise<Record<string, unknown>> {
       throw invalid(
         `${at}.${other}`,
         `A subtask is added without ${other}`,
-        "Change it after with update_task.",
+        forFace(
+          faceOf(call),
+          "Change it after with update_task.",
+          (s) => `Change it after with ${act(s, "", ["set", "<task>", "<field>=<value>"])}.`,
+        ),
       );
     }
     const given = (key: string, as = key) => (draft[key] === undefined ? {} : { [as]: draft[key] });
@@ -2917,7 +2924,15 @@ async function finishTime(call: Call, row: Row): Promise<Record<string, unknown>
     (k) => input[k] !== undefined && !(k === "status" && input[k] === "done"),
   );
   if (other !== undefined) {
-    throw invalid(other, "A routine's time takes only an outcome", "Add tasks with add_tasks.");
+    throw invalid(
+      other,
+      "A routine's time takes only an outcome",
+      forFace(
+        faceOf(call),
+        "Add tasks with add_tasks.",
+        (s) => `Add tasks with ${act(s, "", ["add", "<title>"])}.`,
+      ),
+    );
   }
   const id = String(row["id"]);
   let run: string | undefined;
@@ -3708,8 +3723,22 @@ async function knownWrite(
   }
   const source = await sourceNamed(reader, space.refPrefix, target);
   if (source === undefined) return undefined;
-  if (trash)
+  // A person removes a source and puts it back; an agent takes it off where it is held.
+  if (trash && call.principal.audience === "user") {
     return { command: `source.${action === "trash" ? "remove" : "put_back"}`, input: { source } };
+  }
+  if (trash) {
+    throw invalid(
+      "target",
+      "A source does not go to the Trash",
+      forFace(
+        faceOf(call),
+        "Take it off a task with update_task remove_sources, a link with write_page unlink, or move it with write_page move.",
+        (s) =>
+          `Take it off its task with ${act(s, "", ["set", "<task>", "--remove-source", source])}, a link with ${act(s, "", ["page", "unlink", target, "--on", "<project>", "--why", "<why>"])}, or move it with ${act(s, "", ["page", "move", target, "--to", "<project>", "--why", "<why>"])}.`,
+      ),
+    );
+  }
   const to = given("to");
   if (to === undefined) throw invalid("to", "move takes to.");
   const on = nodeKeyOf(await holderFor(call, reader, space, to, "to"));
@@ -4149,7 +4178,11 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     if (reading) {
       // Only the files asked for are read.
       const [space, read] = await Promise.all([
-        readEffortLevels(reader).then((sizes) => ({ sizes, tree: isTree(call.space) })),
+        readEffortLevels(reader).then((sizes) => ({
+          sizes,
+          tree: isTree(call.space),
+          commandLine: typeof faceOf(call) === "object",
+        })),
         readSkills(call.host.skillsFolder, asked),
       ]);
       skillFields = {
@@ -4433,7 +4466,11 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       throw new AppError({
         code: "wrong_tool",
         message: "A task is finished, not given a status.",
-        hint: "Use complete_task with an outcome (ttasks done).",
+        hint: forFace(
+          faceOf(call),
+          "Use complete_task with an outcome (ttasks done).",
+          (s) => `Finish it with ${act(s, "", ["done", "<task>", "--outcome", "<text>"])}.`,
+        ),
         data: { issues: [{ path: "set.status", message: "Finish the task instead" }] },
       });
     }
@@ -4699,7 +4736,11 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       throw invalid(
         `follow_ups.${String(stepAt)}.under`,
         "A follow-up is not added under a task",
-        "Add the subtask with add_tasks in a call of its own.",
+        forFace(
+          faceOf(call),
+          "Add the subtask with add_tasks in a call of its own.",
+          (s) => `Add the subtask with ${act(s, "", ["add", "<title>", "--under", "<task>"])}.`,
+        ),
       );
     }
     const task = await taskOf(call);
@@ -5673,7 +5714,11 @@ function groupConflict(face: Face): string {
       : face === "mcp"
         ? `List the projects again with ${tool} action list`
         : `List the projects again: ${tool}`;
-  return `${read}, then send the change with a new request ID.`;
+  return forFace(
+    face,
+    `${read}, then send the change with a new request ID.`,
+    () => `${read}. Then ${AGAIN}`,
+  );
 }
 
 /**
@@ -6941,9 +6986,7 @@ ${line}`;
 async function checkLibrary(call: Call, learnings: readonly string[]): Promise<string[]> {
   const library = call.input["library"];
   if (library === undefined) {
-    return call.principal.audience === "agent" && learnings.length === 0
-      ? ['Next time give library: the pages you updated, or "nothing reusable".']
-      : [];
+    return call.principal.audience === "agent" && learnings.length === 0 ? [NO_LIBRARY] : [];
   }
   if (!Array.isArray(library)) return [];
   const reader = readerOf(call.space);
