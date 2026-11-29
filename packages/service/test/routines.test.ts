@@ -16,7 +16,7 @@ import {
 } from "@ttasks/storage";
 import { startService, type RunningService } from "../src/hub/service.ts";
 import { readBatch, readSnapshot } from "../src/http/feed.ts";
-import { LiveCore, messageOf, type RoutineRow } from "@ttasks/client/store";
+import { LiveCore, messageOf, routineWait, type RoutineRow } from "@ttasks/client/store";
 import { opCall, type Caller } from "../src/ops/index.ts";
 import { classSession } from "./ops-helpers.ts";
 import { removeRuntimeDir, serviceEnv, tempRoot } from "./harness.ts";
@@ -860,6 +860,33 @@ describe("[S2.tree.routines.agent-rights] an agent's routine: who marks its time
     const before = await runs();
     await failedRun(id, owner, "fixture-monday");
     expect(await runs()).toBe(before + 1);
+  });
+
+  test("a run that ends without its done after the service skipped the time before still needs the person, until they settle it", async () => {
+    now[0] = Date.parse("2027-02-10T10:00:00+01:00");
+    await feed.start();
+    const made = await said("make", {
+      title: "Fixture sort the inbox",
+      rule: "FREQ=DAILY;BYHOUR=7;BYMINUTE=0",
+      tz: ZONE,
+      agent: "claude",
+      words: "Fixture sort the new mail.",
+    });
+    const { id } = made as unknown as { id: string };
+    const owner = String(
+      (await reader.get("SELECT enabled_by FROM routines WHERE id = $id", { id }))?.["enabled_by"],
+    );
+    now[0] = at("2027-02-11") + 60_000;
+    await failedRun(id, owner, "fixture-thursday");
+    // Friday's claim skips Thursday and queues Friday's run in one commit, at one instant.
+    now[0] = at("2027-02-12") + 60_000;
+    await failedRun(id, owner, "fixture-friday");
+    const row = (await feed.caughtUp()).find((r) => r.id === id);
+    expect(row).toMatchObject({ run_state: "failed", last_state: "skipped" });
+    expect(row === undefined ? undefined : routineWait(row)).toBe("unfinished");
+    await call("task.get", { task: made.ref });
+    await said("skip", { routine: made.ref });
+    expect((await feed.caughtUp()).find((r) => r.id === id)?.run_state).toBeUndefined();
   });
 
   test("a task the person turns into a routine keeps the agent and the words they chose", async () => {

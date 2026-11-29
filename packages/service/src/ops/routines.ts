@@ -37,13 +37,14 @@ const LAST =
  * The latest run of routine `n`, for its open time or not (`own`), as JSON: one still working, or
  * one that ended and that no entry has settled since (a done, or the person's Skip or Done). And
  * whether a question waits for the person by the writer's rule: what its line says of it, Today
- * and Refresh.
+ * and Refresh. "Since" is by commit, not by clock: the service's claim skips the time before and
+ * queues the next time's run in one commit, and that skip settles only the runs before it.
  */
 const RUN =
   "(SELECT json_object('state', u.state, 'reason', u.reason, 'ended_at', u.ended_at, " +
   "'own', json_extract(u.spec, '$.due_at') IS r.due_at) FROM main.runs u WHERE u.task_id = n.id " +
-  `AND (u.state IN (${OPEN_RUN_STATES.map((s) => `'${s}'`).join(", ")}) OR u.queued_at > ` +
-  "coalesce((SELECT max(o.at) FROM occurrences o WHERE o.routine_id = n.id " +
+  `AND (u.state IN (${OPEN_RUN_STATES.map((s) => `'${s}'`).join(", ")}) OR u.created_seq >= ` +
+  "coalesce((SELECT max(o.created_seq) FROM occurrences o WHERE o.routine_id = n.id " +
   "AND o.deleted_at IS NULL), 0)) ORDER BY u.queued_at DESC, u.attempt DESC LIMIT 1) AS run, " +
   `CASE WHEN ${treeQuestionWaits("main.")} THEN 1 ELSE 0 END AS asks`;
 
