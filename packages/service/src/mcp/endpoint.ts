@@ -167,6 +167,9 @@ export async function textCall(
     platform: asked.platform as NodeJS.Platform,
     space: typeof params.space === "string" ? params.space : undefined,
     person: caller.class === "cli-interactive",
+    ...(typeof params.input === "object" && params.input !== null
+      ? { input: params.input as Record<string, unknown> }
+      : {}),
   };
   const op = String(params.op);
   try {

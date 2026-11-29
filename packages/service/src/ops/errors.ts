@@ -224,6 +224,8 @@ export type Surface =
       readonly platform: NodeJS.Platform;
       readonly space?: string | undefined;
       readonly person: boolean;
+      /** The input the command sent: what a continuation asks for again. */
+      readonly input?: Readonly<Record<string, unknown>> | undefined;
     };
 
 export const TOOL_SURFACE: Surface = { face: "mcp" };

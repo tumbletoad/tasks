@@ -854,4 +854,24 @@ describe("[A3.cli.service-text] a next call in the words of the surface that ask
     expect(text).toContain("--space 'Second space'");
     expect(text).not.toContain("get_task");
   });
+
+  test("a sections read's next page asks for the same sections and the same --log-limit", () => {
+    const page: Json = { ...example("task.get", 1), before: "t3" };
+    const ref = String((page["task"] as Json)["ref"]);
+    const asked = (input: Json): Surface => ({
+      face: "cli",
+      platform: "linux",
+      person: false,
+      input,
+    });
+    const sections = Object.keys(page["sections"] as Json)
+      .filter((key) => !key.endsWith("_slice"))
+      .flatMap((section) => ["--section", section]);
+    expect(renderResult("task.get", page, asked({ task: ref, log_limit: 5 }))).toContain(
+      `More: ttasks show ${ref} ${sections.join(" ")} --log-limit 5 --before t3`,
+    );
+    expect(renderResult("task.get", page, asked({ task: ref }))).toContain(
+      `More: ttasks show ${ref} ${sections.join(" ")} --before t3`,
+    );
+  });
 });
