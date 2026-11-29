@@ -81,7 +81,8 @@ describe("[A3.trash.cli] ttasks delete, restore and trash", () => {
         ),
       );
       expect((await agent(["restore", a])).code).toBe(0);
-      // Removed by the person, the task reads to an agent's shell as the agent's tools say it.
+      // Removed by the person, the task reads to an agent's shell as the agent's tools say it, with
+      // the command for a restore the person asks for.
       expect((await person(["delete", a])).code).toBe(0);
       const shown = await runMain(["show", a, "--space", w.space], {
         home: w.home,
@@ -89,9 +90,11 @@ describe("[A3.trash.cli] ttasks delete, restore and trash", () => {
         env: { CLAUDECODE: "1" },
       });
       expect(shown.stdout).toMatch(
-        /\nIn the Trash: the user moved it there at \S+\. Tell the user; do not add it again or restore it\.\n/u,
+        new RegExp(
+          `\\nIn the Trash: the user moved it there at \\S+\\. Tell the user; do not add it again\\. Restore it only when the user asks: ttasks restore ${a}\\b`,
+          "u",
+        ),
       );
-      expect(shown.stdout).not.toContain("ttasks restore");
     },
     LONG,
   );

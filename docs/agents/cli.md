@@ -134,7 +134,7 @@ Usage: `ttasks find [<q>] [flags]`
 | Argument | Field | Type | Description |
 |---|---|---|---|
 | `<q>` | `q` | string | Words, "phrases", filters such as status:open p<=2, and sort:effort |
-| `--scope` | `scope` | "active" \| "finished" \| "all" \| "learnings" \| "library" | active by default; finished: done or dropped; library: pages, sources, lessons |
+| `--scope` | `scope` | "active" \| "finished" \| "all" \| "learnings" \| "library" | active by default; finished: completed or archived; all: both, not the Trash |
 | `--limit` | `limit` | integer | Rows per page; default 15 |
 | `--cursor` | `cursor` | string | Next page: the last page's cursor, alone |
 
@@ -192,7 +192,7 @@ Usage: `ttasks page <action> [<target>] [flags]`
 
 | Argument | Field | Type | Description |
 |---|---|---|---|
-| `<action>` | `action` | string | restore: back from the Trash; set from_seq: a version |
+| `<action>` | `action` | string | restore: back from the Trash |
 | `<target>` | `target` | string | The page (M-180) or a source; set: or a project, area or "space" |
 | `--on` | `on` | string | create: "task", a task, project, area or "space"; link: a project or "space" |
 | `--to` | `to` | string | move: a task, a project, an area or "space" |

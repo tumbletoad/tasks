@@ -128,6 +128,41 @@ describe("[A3.3.4.tools.eleven] the texts of search, add_tasks, reopen_task, org
     expect(set.inside[0]).toBe('tasks.effort_scale: ["XS","S","M","L","XL"] -> ["S","M","L"]');
   });
 
+  test("a search that found nothing says a key:value word was no filter, and names the filters and the call for steps", () => {
+    const none = (parsed: string, scope = "active"): string[] =>
+      split(
+        renderResult("task.search", {
+          as_of: AS_OF,
+          scope,
+          parsed,
+          total: 0,
+          first: 0,
+          rows: [],
+        }),
+      ).outside;
+    for (const parsed of ["parent:M-37", "finished:last-week fixture", "-step:M-3"]) {
+      const [head, note] = none(parsed);
+      expect(head).toBe("0 of 0 · scope active");
+      expect(note).toMatch(
+        /^A key:value word in the query is no filter, so it was searched as words\. The filters are status, .* and sort\. A task's steps: get_task of that task\.$/u,
+      );
+      // The caller's words stay in the data block.
+      expect(note).not.toContain(parsed);
+    }
+    // A real filter, a phrase, a link, a time or a Windows path is no such word.
+    for (const parsed of [
+      "status:open",
+      '"parent:M-37"',
+      "https://example.com",
+      "10:30",
+      "C:\\fixture",
+    ]) {
+      expect(none(parsed)).toEqual(["0 of 0 · scope active"]);
+    }
+    // Every lifecycle is not the Trash, and an empty search of them says so.
+    expect(none("fixture", "all")).toEqual(["0 of 0 · scope all, not the Trash"]);
+  });
+
   test("describe says each key's values and who may set it", () => {
     const text = renderResult("prefs.manage", {
       action: "describe",

@@ -644,11 +644,12 @@ export function render(entry: string, result: Result, space: string, asked: Aske
       const trashed = task["deleted"] as Result | undefined;
       if (trashed !== undefined) {
         const at = str(trashed["at"]);
-        // A person is told how to bring it back; an agent's shell or a script, to tell the person.
+        // A person is told how to bring it back; an agent's shell or a script, to tell the person and
+        // restore it only when asked.
         lines.push(
           asked.person === true
             ? `In the Trash: ${mover(trashed["by"])} moved it there at ${at}. Restore it with ${next(asked, ["restore", str(task["ref"])])}`
-            : `In the Trash: ${trashed["by"] === "user" ? "the user" : str(trashed["by"])} moved it there at ${at}. Tell the user; do not add it again or restore it.`,
+            : `In the Trash: ${trashed["by"] === "user" ? "the user" : str(trashed["by"])} moved it there at ${at}. Tell the user; do not add it again. Restore it only when the user asks: ${next(asked, ["restore", str(task["ref"])])}`,
         );
       }
       // The user's request for the launch named: each line as typed after an indent.

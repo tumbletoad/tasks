@@ -3864,7 +3864,7 @@
         "additionalProperties": false,
         "properties": {
           "action": {
-            "description": "restore: back from the Trash; set from_seq: a version",
+            "description": "restore: back from the Trash",
             "enum": [
               "create",
               "edit",
@@ -11898,7 +11898,7 @@
             "type": "string"
           },
           "scope": {
-            "description": "active by default; finished: done or dropped; library: pages, sources, lessons",
+            "description": "active by default; finished: completed or archived; all: both, not the Trash",
             "enum": [
               "active",
               "finished",

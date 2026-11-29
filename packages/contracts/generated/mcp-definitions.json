@@ -48,9 +48,9 @@
       "tokens": 521
     },
     {
-      "bytes": 1120,
+      "bytes": 1118,
       "name": "search",
-      "tokens": 560
+      "tokens": 559
     },
     {
       "bytes": 1238,
@@ -63,14 +63,14 @@
       "tokens": 2056
     },
     {
-      "bytes": 2992,
+      "bytes": 2967,
       "name": "write_page",
-      "tokens": 1496
+      "tokens": 1484
     }
   ],
   "total": {
-    "bytes": 26306,
-    "tokens": 13155,
+    "bytes": 26279,
+    "tokens": 13142,
     "tools": 13
   }
 }

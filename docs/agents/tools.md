@@ -1608,14 +1608,14 @@ MCP tool `write_page`, "Write a page": Library: create a page (on empty: the tas
 | A1 operations | `page.create`, `page.edit`, `page.append`, `page.set`, `page.move`, `page.trash`, `page.restore`, `source.add`, `source.move`, `source.remove`, `source.put_back`, `link.add`, `link.remove`, `node.set`, `area.patch`, `project.patch` |
 | Faces | MCP `write_page`, CLI `ttasks page`, UI |
 | Errors | `invalid_input`, `not_found`, `ambiguous`, `unbound`, `conflict`, `forbidden`, `too_large`, `request_id_conflict`, `applied_earlier` |
-| Definition, estimated tokens | 1496, reported |
+| Definition, estimated tokens | 1484, reported |
 | Result budget, estimated tokens | typical 150, max 1500 |
 
 ### Input
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `action` | "create" \| "edit" \| "append" \| "set" \| "move" \| "trash" \| "restore" \| "link" \| "unlink" | yes | restore: back from the Trash; set from_seq: a version |
+| `action` | "create" \| "edit" \| "append" \| "set" \| "move" \| "trash" \| "restore" \| "link" \| "unlink" | yes | restore: back from the Trash |
 | `target` | string, max 250 | no | The page (M-180) or a source; set: or a project, area or "space" |
 | `on` | string, max 250 | no | create: "task", a task, project, area or "space"; link: a project or "space" |
 | `to` | string, max 250 | no | move: a task, a project, an area or "space" |
@@ -4329,7 +4329,7 @@ MCP tool `search`, "Search tasks and learnings": Use to find tasks before you ad
 | A1 operations | none |
 | Faces | MCP `search`, CLI `ttasks find`, UI |
 | Errors | `invalid_input`, `cursor_expired`, `space_unavailable`, `forbidden` |
-| Definition, estimated tokens | 560, reported |
+| Definition, estimated tokens | 559, reported |
 | Result budget, estimated tokens | typical 1000, max 3000 |
 
 ### Input
@@ -4337,7 +4337,7 @@ MCP tool `search`, "Search tasks and learnings": Use to find tasks before you ad
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `q` | string, max 500 | no | Words, "phrases", filters such as status:open p<=2, and sort:effort |
-| `scope` | "active" \| "finished" \| "all" \| "learnings" \| "library" | no | active by default; finished: done or dropped; library: pages, sources, lessons |
+| `scope` | "active" \| "finished" \| "all" \| "learnings" \| "library" | no | active by default; finished: completed or archived; all: both, not the Trash |
 | `limit` | integer, 1 to 50 | no | Rows per page; default 15 |
 | `cursor` | string, max 40 | no | Next page: the last page's cursor, alone |
 | `cwd` | string, max 4096 | no | Your working folder, as an absolute path |
