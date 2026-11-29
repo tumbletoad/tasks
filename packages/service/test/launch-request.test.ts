@@ -156,7 +156,7 @@ async function rig(label: string, tree = false): Promise<Rig> {
       ].join("");
     },
     launch: { terminals: { spawn: recordingSpawner } },
-    ...(tree ? { tree: true } : {}),
+    tree,
     ...(WINDOWS
       ? {}
       : { serviceEnv: { DISPLAY: ":0", PATH: `${bin.root}:${process.env["PATH"] ?? ""}` } }),

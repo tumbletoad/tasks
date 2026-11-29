@@ -234,7 +234,7 @@ export async function contractWorld(
   let created: { space?: { id?: string }; id?: string };
   try {
     const mira = join(temp.root, "s", "mira");
-    if (options.tree === true) {
+    {
       const { machine_id: machineId } = JSON.parse(
         readFileSync(join(stateOf(home), "machine.json"), "utf8"),
       ) as { machine_id: `m_${string}` };
@@ -244,12 +244,12 @@ export async function contractWorld(
         refPrefix: "M",
         ownerLabel: "user",
         machineId,
-        tree: true,
+        tree: options.tree ?? true,
       });
     }
     created = (await user.call(
-      options.tree === true ? "space/open" : "space/create",
-      options.tree === true ? { path: mira } : { name: "Mira", path: mira, ref_prefix: "M" },
+      "space/open",
+      { path: mira },
       { timeoutMs: 120_000 },
     )) as typeof created;
   } finally {

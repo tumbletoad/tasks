@@ -62,7 +62,13 @@ export async function createFixtureSpace(
   options: Partial<CreateSpaceOptions> = {},
   steps?: readonly SchemaStep[],
 ): Promise<CreatedSpace> {
-  const all = { name: "Mira", ownerLabel: "Mira Okafor", machineId: TEST_MACHINE, ...options };
+  const all = {
+    name: "Mira",
+    ownerLabel: "Mira Okafor",
+    machineId: TEST_MACHINE,
+    tree: false,
+    ...options,
+  };
   const checked = await checkedDriver();
   return steps === undefined
     ? createSpace(checked, join(parent, slug), all)

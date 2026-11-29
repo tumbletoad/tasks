@@ -417,6 +417,7 @@ export async function seedMira(
     machineId,
     now: () => start,
     random,
+    tree: false,
     ...(options.appVersion === undefined ? {} : { appVersion: options.appVersion }),
   };
   const folder = join(spacesRoot, MIRA.slug);

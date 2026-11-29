@@ -121,7 +121,7 @@ export async function httpWorld(
   if (options.space !== false) {
     const user = await world.user();
     const folder = join(temp.root, "s", "mira");
-    if (options.tree === true) {
+    {
       const { machine_id: machineId } = JSON.parse(
         readFileSync(join(stateOf(home), "machine.json"), "utf8"),
       ) as { machine_id: `m_${string}` };
@@ -131,15 +131,9 @@ export async function httpWorld(
         refPrefix: "M",
         ownerLabel: "user",
         machineId,
-        tree: true,
+        tree: options.tree ?? true,
       });
       await user.call("space/open", { path: folder }, { timeoutMs: 120_000 });
-    } else {
-      await user.call(
-        "space/create",
-        { name: "Mira", path: folder, ref_prefix: "M" },
-        { timeoutMs: 120_000 },
-      );
     }
   }
   return world;

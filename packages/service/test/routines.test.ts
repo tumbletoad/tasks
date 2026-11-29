@@ -76,7 +76,7 @@ beforeAll(async () => {
       refPrefix: "M",
       machineId: service.ops.machine.id as `m_${string}`,
       ownerLabel: "user",
-      ...(isTree ? { tree: true } : {}),
+      tree: isTree,
     });
     const opened = (await person.call("space/open", { path: folder })) as { space: { id: string } };
     return opened.space.id;
