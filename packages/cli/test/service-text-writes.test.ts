@@ -392,7 +392,7 @@ describe("[A3.cli.service-text] a write's answer is the tool's, its next steps a
         JSON.stringify({ task: "M-1", set: { title: "Fixture old title" }, base: shellBase }),
       );
       expect((JSON.parse(json.stdout) as { error: { hint: string } }).error.hint).toBe(
-        "Read the task again, then send the change with a new request ID.",
+        "Read the task again. If the newer value contradicts your change, keep it; else send the change with a new request ID.",
       );
       const shellLines = alike(ran.stderr).trimEnd().split("\n");
       const toolLines = alike(toolText).trimEnd().split("\n");
@@ -436,7 +436,7 @@ describe("[A3.cli.service-text] a write's answer is the tool's, its next steps a
         JSON.stringify({ task: "M-1", set: { summary: "Fixture old" }, base }),
       );
       expect(ran.code).toBe(4);
-      expect(ran.stderr).toContain("a --base it gives must be the as_of of that read");
+      expect(ran.stderr).toContain("run the command again with that read's as_of as its base");
       const read = /Read it again: (ttasks show \S+ --space \S+)\./u.exec(ran.stderr)?.[1];
       if (read === undefined) throw new Error(ran.stderr);
       const shown = await runMain(commandArgs(read), {
@@ -576,6 +576,9 @@ describe("[A3.cli.service-text] a write's answer is the tool's, its next steps a
       const stale = await shell(["set", ref, "summary=Fixture try the dry rack.", "--base", base]);
       expect(stale.code).toBe(4);
       expect(stale.stderr).toContain("Fixture person moved the swatches.");
+      expect(stale.stderr).toContain(
+        "If the newer value contradicts your change, keep it; else run the command again",
+      );
       // With the base of a fresh read: changed.
       const again = await shell(["show", ref]);
       const fresh = /· as_of (\S+)/u.exec(again.stdout)?.[1] ?? "";
@@ -603,7 +606,7 @@ describe("[A3.cli.service-text] a write's answer is the tool's, its next steps a
   );
 
   test(
-    "a skill's base is the read that showed the field, in the shell as in the tools, never another change's receipt",
+    "a skill's base is the read that showed the field, in the shell as in the tools, never another change's receipt, and after a conflict the newer value stands",
     async () => {
       const said = async (args: readonly string[]) => (await shell(args)).stdout;
       const toolSkill = await tool("status", { skills: ["working-a-task"] });
@@ -611,6 +614,10 @@ describe("[A3.cli.service-text] a write's answer is the tool's, its next steps a
       for (const text of [toolSkill, shellSkill]) {
         expect(text).toMatch(/that showed the (?:field|summary), of the .+ that created the task/u);
         expect(text).not.toContain("last change of it");
+        // After a conflict the person's newer value stands where it contradicts the change.
+        expect(text).toContain(
+          "On a conflict, read the task again. If the newer value contradicts your change, keep it; else",
+        );
       }
     },
     LONG,
@@ -643,6 +650,9 @@ describe("[A3.cli.service-text] a write's answer is the tool's, its next steps a
       const stale = await shell(["area", "rename", bench, "Fixture bench agent", "--base", base]);
       expect(stale.code, stale.stderr).toBe(4);
       expect(stale.stderr).toContain("Fixture bench person");
+      expect(stale.stderr).toContain(
+        "If the newer value contradicts your change, keep it; else run the command again",
+      );
       // A folder's replacement and its clearing take the base too.
       const folder = await shell(["area", "clear_folder", bench]);
       expect(folder.code).not.toBe(0);

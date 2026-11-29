@@ -158,6 +158,7 @@ import {
   way,
   forFace,
   AGAIN,
+  SEND_AGAIN,
   NO_LIBRARY,
   LISTED_BASE,
   PLAIN_WORD,
@@ -5764,8 +5765,8 @@ function groupConflict(face: Face): string {
         : `List the projects again: ${tool}`;
   return forFace(
     face,
-    `${read}, then send the change with a new request ID.`,
-    () => `${read}. Then ${AGAIN}`,
+    `${read}. ${SEND_AGAIN}`,
+    () => `${read}. ${AGAIN}`,
   );
 }
 

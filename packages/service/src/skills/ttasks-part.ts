@@ -12,7 +12,7 @@ import {
   readPreference,
   type EffortLevel,
 } from "@ttasks/contracts";
-import { act, type CliSurface } from "../ops/errors.ts";
+import { act, AGAIN, SEND_AGAIN, type CliSurface } from "../ops/errors.ts";
 
 /** What a TTasks part may say about the space it is served in, and who reads it. */
 export interface SpaceFacts {
@@ -143,7 +143,7 @@ const tools = (): Say => {
     groupChange: (what) =>
       `Each needs base, the as_of of an answer that listed ${what}, and a new request_id.`,
     writes:
-      "Every write takes a new request_id; reuse one only to retry that call. On a conflict, read the task again and retry once with a new request_id.",
+      `Every write takes a new request_id; reuse one only to retry that call. On a conflict, read the task again. ${SEND_AGAIN}`,
     writesShort: "Every write takes a new request_id; reuse one only to retry that call.",
   };
 };
@@ -219,7 +219,7 @@ const commands = (surface: CliSurface, list?: Taught[]): Say => {
         : `${cli("area rename <path> <to>")}, set_folder and clear_folder take --base: the as_of of the ${cli("area list")} that listed ${what}.`,
     writes: surface.person
       ? "A command gives a write its request ID and base itself. On a conflict, read the task again and run the command again once."
-      : "A command gives a write its request ID itself. On a conflict, read the task again and run the command again once, with the as_of of that read.",
+      : `A command gives a write its request ID itself. On a conflict, read the task again. ${AGAIN}`,
     writesShort: surface.person
       ? "A command gives a write its request ID and base itself."
       : "A command gives a write its request ID itself.",

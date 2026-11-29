@@ -33,8 +33,11 @@ import {
   type Rendered,
 } from "./text.ts";
 
-/** A3 3.2.5: an error, with up to three candidate rows. */
-export const ERROR_TOKENS = 300;
+/**
+ * An error, with up to three candidate rows: room for a way on that names a command with its space
+ * and for the value a conflict found, which is how an agent decides whether its change still holds.
+ */
+export const ERROR_TOKENS = 400;
 /**
  * The first answer of `get_task` without sections: the task's digest and the trail above it
  * together. A target: the request and the user's texts for agents get room of their own above it.

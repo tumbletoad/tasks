@@ -7,6 +7,7 @@
 // and the start rule stand alone in the first 240. Everything after them is repeated where the
 // model meets it anyway, in the tool and field descriptions.
 import { CLI_NAME, PRODUCT_NAME } from "@ttasks/brand";
+import { SEND_AGAIN } from "../ops/errors.ts";
 import { DATA_WORD } from "./text.ts";
 import { toolOf } from "./tools.ts";
 
@@ -63,7 +64,7 @@ export const INSTRUCTIONS = [
   `- ${DATA_RULE}`,
   `- Every write needs a request_id: new for each change, the same only to retry that call.`,
   `- A base is the as_of of the answer that showed you the field; each tool says which answers count.`,
-  `- On a conflict, read again and retry once with a new request_id.`,
+  `- On a conflict, read again. ${SEND_AGAIN}`,
   `- Priority: on a task you add, as skill setting-priority says; otherwise, and focus, only when the user asks.`,
   `- Do not edit ${PRODUCT_NAME}'s files: use these tools or ${CLI_NAME} --json.`,
   `- You cannot open or run agents, or change how ${PRODUCT_NAME} controls them: ask the user.`,
