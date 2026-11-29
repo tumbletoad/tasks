@@ -407,7 +407,8 @@ export function treeSql(sql: string): string {
 }
 
 const views = new WeakMap<WorkerConnection, WorkerConnection>();
-const tables = new WeakMap<WorkerConnection, WorkerConnection>();
+/** A served reader answers it with the tree's own tables, also through a wrapper that passes it on. */
+const TABLES = Symbol("tree tables");
 
 /**
  * A space's reader as the request path reads it: a tree space's with its tables under today's
@@ -422,6 +423,8 @@ export function servedReader(reader: WorkerConnection): WorkerConnection {
   const view = new Proxy(reader, {
     get(target, key) {
       switch (key) {
+        case TABLES:
+          return target;
         case "transaction":
           return (mode: Parameters<WorkerConnection["transaction"]>[0], queries: Query[]) =>
             target.transaction(mode, queries.map(named));
@@ -440,10 +443,9 @@ export function servedReader(reader: WorkerConnection): WorkerConnection {
     },
   });
   views.set(reader, view);
-  tables.set(view, reader);
   return view;
 }
 
 /** The tree's own tables behind a served reader, for the reads written for the tree. */
 export const treeTables = (reader: WorkerConnection): WorkerConnection =>
-  tables.get(reader) ?? reader;
+  (reader as WorkerConnection & { [TABLES]?: WorkerConnection })[TABLES] ?? reader;

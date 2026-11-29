@@ -200,8 +200,6 @@ export function planGap(op: Operation): string | undefined {
     case "area.patch":
     case "project.patch":
       return Object.keys(op.set).find((key) => key !== "brief");
-    case "page.set":
-      return given(op, ["from_seq"]);
     // A launch or a run names a place only in a space with places; the tree has folders.
     case "launch.create":
     case "run.create":

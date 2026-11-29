@@ -99,6 +99,8 @@ export interface Step {
   launch?: string;
   /** The change this call's answer names (its `commit`), by a name later steps use. */
   change?: string;
+  /** The oldest version this call's answer lists (its seq), by a name later steps use: `{#name}`. */
+  version?: string;
   user?: true;
   base?: true;
   /** A stale base: the as_of after that earlier step (1 is the first). */
@@ -121,6 +123,8 @@ export interface Session {
   names: Map<string, string>;
   /** The entries and pages steps named. */
   entries: Map<string, string>;
+  /** The versions steps named, by their seqs. */
+  versions: Map<string, number>;
   asOf: string | undefined;
   ids: Map<string, string>;
   sent: string[];
@@ -218,6 +222,7 @@ export function normal(value: unknown, s: Session, task = ""): unknown {
         k,
         (k === "version" ||
           k === "seq" ||
+          k === "restored_from" ||
           k === "touched" ||
           (batch && (k === "from" || k === "through"))) &&
         typeof v === "number"
@@ -285,6 +290,8 @@ function inDir(value: string, s: Session): string {
 
 const filled = (value: unknown, s: Session): unknown => {
   if (typeof value === "string") {
+    const version = /^\{#(\w+)\}$/u.exec(value)?.[1];
+    if (version !== undefined) return s.versions.get(version) ?? value;
     return value
       .replace(/\{dir:([\w/-]+)\}/gu, (_, name: string) => {
         const path = join(dirOf(s), ...name.split("/"));
@@ -481,6 +488,7 @@ export const backend = (
       space: space(),
       names: new Map(),
       entries: new Map(),
+      versions: new Map(),
       asOf: undefined,
       ids: new Map(),
       counts: new Map(),
@@ -572,6 +580,11 @@ export const backend = (
       const commit = got.ok["commit"];
       if (step.change !== undefined && typeof commit === "string") {
         s.entries.set(step.change, commit);
+      }
+      const listed = got.ok["versions"];
+      const oldest = Array.isArray(listed) ? (listed.at(-1) as { seq?: unknown }) : undefined;
+      if (step.version !== undefined && typeof oldest?.seq === "number") {
+        s.versions.set(step.version, oldest.seq);
       }
       const launched = (got.ok["launch"] as { reference?: unknown } | undefined)?.reference;
       if (step.launch !== undefined && typeof launched === "string") {
