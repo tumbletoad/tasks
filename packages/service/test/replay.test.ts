@@ -1153,6 +1153,9 @@ const ORGANIZE_FOLDERS: Sequence<Step> = [
   organize({ action: "set_folder", path: "Home/Second" }, { base: true }),
   organize({ action: "clear_folder", path: "Home/Holder" }, { base: true }),
   organize({ action: "clear_folder", path: "Home/Holder" }, { base: true }),
+  // The create that found the folder there, its reply lost, sent again after the clear: answered
+  // as it was, and nothing is set again.
+  organize({ action: "create", path: "Home/Holder", folder: "{dir:o-held}" }, { again: 2 }),
   // A project made for a folder is one step: its Undo, and its Redo.
   organize({ action: "create", path: "Home/Tried", folder: "{dir:o-tried}" }, { user: true }),
   { op: "history.undo", input: {}, user: true },

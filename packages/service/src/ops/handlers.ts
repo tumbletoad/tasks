@@ -5297,6 +5297,9 @@ async function treeFolderWrite(
   let move = NO_MOVE;
   let also: readonly ProjectFolderRow[] = [];
   let cleared: Cleared | undefined;
+  let there = false;
+  /** The folder the write sets, or found there: what its answer says, on a retry too. */
+  let folder = bound?.folder.stored;
   if (action === "create" && bound !== undefined) {
     const made = projectToCreate(projects, space, given, call.principal.origin);
     if ("exists" in made) {
@@ -5310,16 +5313,11 @@ async function treeFolderWrite(
           "Change it with action set_folder and base.",
         );
       }
-      if (here !== undefined) {
-        return treeGroupAnswer(call, {
-          action,
-          as_of: read.space.asOf,
-          result: "no_change",
-          id,
-          archived,
-        });
-      }
-      done = "folder_set";
+      // The folder is there already: nothing is written, and the request keeps its receipt, so a
+      // retry after the folder was cleared sets nothing again.
+      there = here !== undefined;
+      done = there ? "no_change" : "folder_set";
+      folder = here?.stored ?? folder;
     } else {
       let above = made.under === space ? undefined : made.under;
       id = newId("p");
@@ -5334,8 +5332,10 @@ async function treeFolderWrite(
         above = level;
       }
     }
-    also = await sharing(bound, id);
-    ops.push({ kind: "project.folder_set", project: id, path: bound.folder.stored });
+    if (!there) {
+      also = await sharing(bound, id);
+      ops.push({ kind: "project.folder_set", project: id, path: bound.folder.stored });
+    }
   } else {
     id = lookupProject(projects, space, given, "path").id;
     if (bound === undefined) {
@@ -5356,7 +5356,7 @@ async function treeFolderWrite(
     answer: {
       action,
       done,
-      group: { kind: "project", id },
+      group: { kind: "project", id, ...(folder === undefined ? {} : { folder }) },
       ...(archived ? { archived: true } : {}),
       ...stayedOf(move),
       ...alsoOf(also, move, bound?.folder.stored),
@@ -5439,7 +5439,12 @@ async function treeGroupAnswer(
 ): Promise<Record<string, unknown>> {
   const read = await now(view, (reader) => treeGroupsHere(view, reader));
   const project = read?.projects.find((p) => p.id === said.id);
-  const folder = read?.folders.get(said.id);
+  // A folder write says the folder it set or found, as it was decided; another write, the folder now.
+  const recorded = (stored?.answer?.["group"] as { folder?: string } | undefined)?.folder;
+  const folder =
+    recorded !== undefined || said.action.endsWith("_folder")
+      ? recorded
+      : read?.folders.get(said.id)?.stored;
   const names = read === undefined ? undefined : new Map(read.projects.map((p) => [p.id, p.title]));
   // A folder write's record: the other projects with the folder, each by its name now.
   const ids = stored?.answer?.["also"];
@@ -5455,7 +5460,7 @@ async function treeGroupAnswer(
       kind: "project",
       id: said.id,
       ...(project === undefined ? {} : { name: project.title }),
-      ...(folder === undefined ? {} : { folder: folder.stored }),
+      ...(folder === undefined ? {} : { folder }),
     },
     ...(also.length === 0 ? {} : { also }),
     ...(stored === undefined ? {} : movedOf(stored, names)),
