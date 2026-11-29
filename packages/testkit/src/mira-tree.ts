@@ -7,7 +7,6 @@
 // The generator writes today's sample as it draws it, so the requests are taken from a sample
 // made in a folder of its own. When today's storage goes, the generator sends them here alone.
 import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   createSpace,
@@ -28,11 +27,15 @@ import {
 } from "./mira.ts";
 import { Rng } from "./rng.ts";
 
-/** The sample's requests for `options`, from the sample on today's storage in a folder of its own. */
+/**
+ * The sample's requests for `options`, from the sample on today's storage in a folder of its own
+ * beside where the tree sample goes, removed before this returns.
+ */
 async function journalOf(
+  spacesRoot: string,
   options: Omit<MiraOptions, "steps" | "journal">,
 ): Promise<{ journal: MiraJournal; machine: Id<"m"> }> {
-  const scratch = mkdtempSync(join(tmpdir(), "mira-journal-"));
+  const scratch = mkdtempSync(join(spacesRoot, "mira-journal-"));
   try {
     const journal: MiraJournal = { human: undefined, agents: [], steps: [] };
     const seeded = await seedMira(scratch, { ...options, journal });
@@ -69,7 +72,7 @@ export async function seedTreeMira(
   spacesRoot: string,
   options: Omit<MiraOptions, "steps" | "journal"> = {},
 ): Promise<SeededSpace> {
-  const { journal, machine } = await journalOf(options);
+  const { journal, machine } = await journalOf(spacesRoot, options);
   const rng = new Rng(`mira-tree:${options.seed ?? "mira"}`);
   const start = Date.UTC(2026, 10, 2, 8, 0, 0);
   const driver = await checkedDriver();
