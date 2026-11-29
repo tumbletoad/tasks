@@ -17,6 +17,7 @@ export * from "./runs.ts";
 export * from "./safe-text.ts";
 export * from "./schemas.ts";
 export { checkRegistry, LIMITS, type CheckOptions } from "./check.ts";
+export { agentGivesBase } from "./cli.ts";
 export {
   agentInputJsonSchema,
   annotationsFor,

@@ -8,6 +8,9 @@ the behaviour it describes, and keep each one to a sentence or two.
 
 - An edit never silently overwrites a change to the same field that you had not seen. You are
   shown both values and choose.
+- An agent's change of a task's fields or a page's whole text, through its tools or in its shell,
+  is refused when you changed it after the agent read it, and the agent is shown your words. In
+  your own terminal, `ttasks set` and `ttasks page set` change what stands when you run them.
 - Changes sent together are saved together, or not at all.
 - A change that was reported as saved survives a crash of TTasks.
 - A change sent again with the same request ID after a lost reply is applied once: for an agent,

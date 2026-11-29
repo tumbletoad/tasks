@@ -2,13 +2,16 @@
 // tests. Output for people goes to stdout, diagnostics to stderr.
 import { isAgentMarker } from "@ttasks/bridge/protocol";
 
+/** Whether this command runs in an agent's shell: an agent marker in the environment. */
+export const agentShell = (io: Pick<Io, "env">): boolean =>
+  Object.entries(io.env).some(([n, v]) => v !== undefined && isAgentMarker(n));
+
 /**
  * Whether a person runs this command, as the service will class the connection: no agent marker in
  * the environment, and a terminal on at least one standard stream.
  */
 export function personAtTerminal(io: Pick<Io, "env" | "tty">): boolean {
-  const agent = Object.entries(io.env).some(([n, v]) => v !== undefined && isAgentMarker(n));
-  return !agent && (io.tty.stdin || io.tty.stdout || io.tty.stderr);
+  return !agentShell(io) && (io.tty.stdin || io.tty.stdout || io.tty.stderr);
 }
 
 export interface Io {

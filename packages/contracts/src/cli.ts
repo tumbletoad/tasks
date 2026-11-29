@@ -11,6 +11,14 @@ import { inputJsonSchema, type JsonSchema } from "./json-schema.ts";
  */
 export const AUTO_FIELDS = ["base", "cwd", "request_id"] as const;
 
+/**
+ * The commands an agent's shell sends with the base of the agent's own read, as its tools do,
+ * because they replace words a person may have rewritten since: `set` of a task, and `page set`.
+ * Without `--base` they are refused there; a person's terminal reads the base as it writes.
+ */
+export const agentGivesBase = (verb: string, action: unknown): boolean =>
+  verb === "set" || (verb === "page" && action === "set");
+
 export type ScalarType = "string" | "integer" | "number" | "boolean";
 
 export interface FieldInfo {

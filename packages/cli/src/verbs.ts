@@ -3,16 +3,17 @@
 //
 // Retries. A write gets a request ID from --request-id, or a new one that the CLI prints on stderr
 // with --json, and on a failure or a Ctrl+C after which the write may have applied, so a retry can
-// pass it. A write that needs a base reads one only when no
+// pass it. A write that needs a base and has no --base reads one only when no
 // receipt exists: with --request-id the CLI first asks for the receipt in its own writer scope
 // (`receipt.get`), and when there is one it sends the same input with the receipt's `as_of` as
 // base. The receipt's fingerprint covers the input without the base, so the service replays the
 // stored result and nothing is expanded again. Without a receipt it reads the base (baseRead) and
-// sends that read's `as_of`.
+// sends that read's `as_of`, except where an agent's shell gives the base of its own read
+// (agentGivesBase): a base read as it writes would hide a person's edit since that read.
 import { randomBytes } from "node:crypto";
 import { isAbsolute, join, resolve } from "node:path";
 import { LocalError } from "@ttasks/bridge/protocol";
-import { findEntry, type ErrorBody } from "@ttasks/contracts";
+import { agentGivesBase, findEntry, type ErrorBody } from "@ttasks/contracts";
 import {
   faceOfInput,
   isRequestId,
@@ -24,7 +25,7 @@ import {
   type VerbSpec,
 } from "./args.ts";
 import { connectService, transportError, type ConnectOptions, type Session } from "./connect.ts";
-import { personAtTerminal, type Io } from "./io.ts";
+import { agentShell, personAtTerminal, type Io } from "./io.ts";
 import { bodyOf, printError, printUsage, render } from "./output.ts";
 
 /** A new request ID: 128 random bits, 22 characters of base64url. */
@@ -294,7 +295,8 @@ export async function runVerb(
         };
         if (receipt.found && receipt.as_of !== undefined) input["base"] = receipt.as_of;
       }
-      const source = input["base"] === undefined ? baseRead(verb, input) : undefined;
+      const own = agentShell(io) && agentGivesBase(verb.verb, input["action"]);
+      const source = input["base"] === undefined && !own ? baseRead(verb, input) : undefined;
       if (source !== undefined) {
         const read = (await opCall(session, globals, source.op, source.input, io.platform).catch(
           (error: unknown) => {

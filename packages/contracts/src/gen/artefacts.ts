@@ -111,6 +111,8 @@ export function offeredVerbs(entries: readonly AnyEntry[]) {
     );
 }
 
+const BASE_FLAG = "The as_of of the read this change is based on; else the command reads one";
+
 /** One verb of `cli-spec.json`. */
 export function verbSpec(entry: AnyEntry, face: CliFace) {
   const fields = faceFields(entry, face);
@@ -121,15 +123,19 @@ export function verbSpec(entry: AnyEntry, face: CliFace) {
     ...positional,
     ...Object.keys(fixed),
     ...(face.exclude ?? []),
-    ...auto,
+    // The base is also a flag: an agent's shell gives the as_of of the agent's own read.
+    ...auto.filter((name) => name !== "base"),
     ...(face.keyValue === undefined ? [] : [face.keyValue]),
     ...(face.item === undefined ? [] : [face.item]),
   ]);
   const flags: ReturnType<typeof flagSpec>[] = [];
   const inputOnly: string[] = [];
   for (const field of fields.values()) {
-    const info = offered(entry, field);
-    if (skip.has(field.name) || info === undefined) continue;
+    const offer = offered(entry, field);
+    if (skip.has(field.name) || offer === undefined) continue;
+    // A base the command reads itself is never required of the person.
+    const info =
+      field.name === "base" ? { ...offer, description: BASE_FLAG, required: false } : offer;
     if (info.scalar !== undefined || info.repeatable !== undefined)
       flags.push(flagSpec(info, face));
     else inputOnly.push(info.path);
@@ -200,7 +206,7 @@ export function cliSpec(entries: readonly AnyEntry[]) {
       { flag: "--input", value: "<file or ->", help: "Read the input JSON from a file or stdin" },
     ],
     auto: {
-      base: "The CLI reads the task first and sends that read's as_of",
+      base: "Without --base, the CLI reads first and sends that read's as_of, except for set and page set in an agent's shell",
       cwd: "The CLI's working folder",
       request_id: "From --request-id, or generated and printed",
     },

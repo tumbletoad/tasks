@@ -1,6 +1,6 @@
 {
   "auto": {
-    "base": "The CLI reads the task first and sends that read's as_of",
+    "base": "Without --base, the CLI reads first and sends that read's as_of, except for set and page set in an agent's shell",
     "cwd": "The CLI's working folder",
     "request_id": "From --request-id, or generated and printed"
   },
@@ -319,6 +319,14 @@
           "type": "string"
         },
         {
+          "field": "base",
+          "flag": "--base",
+          "help": "The as_of of the read this change is based on; else the command reads one",
+          "repeat": false,
+          "required": false,
+          "type": "string"
+        },
+        {
           "field": "mode",
           "flag": "--mode",
           "help": "Always apply in this build",
@@ -461,6 +469,14 @@
           "repeat": false,
           "required": false,
           "type": "string"
+        },
+        {
+          "field": "base",
+          "flag": "--base",
+          "help": "The as_of of the read this change is based on; else the command reads one",
+          "repeat": false,
+          "required": false,
+          "type": "string"
         }
       ],
       "inputOnly": [],
@@ -523,6 +539,14 @@
           "field": "finished",
           "flag": "--finished",
           "help": "When it was done, only for work done before it was recorded: ISO date or instant",
+          "repeat": false,
+          "required": false,
+          "type": "string"
+        },
+        {
+          "field": "base",
+          "flag": "--base",
+          "help": "The as_of of the read this change is based on; else the command reads one",
           "repeat": false,
           "required": false,
           "type": "string"
@@ -753,6 +777,14 @@
           "repeat": false,
           "required": false,
           "type": "string"
+        },
+        {
+          "field": "base",
+          "flag": "--base",
+          "help": "The as_of of the read this change is based on; else the command reads one",
+          "repeat": false,
+          "required": false,
+          "type": "string"
         }
       ],
       "inputOnly": [],
@@ -869,6 +901,14 @@
           "repeat": false,
           "required": false,
           "type": "string"
+        },
+        {
+          "field": "base",
+          "flag": "--base",
+          "help": "The as_of of the read this change is based on; else the command reads one",
+          "repeat": false,
+          "required": false,
+          "type": "string"
         }
       ],
       "inputOnly": [
@@ -936,6 +976,14 @@
           "required": false,
           "type": "boolean",
           "userOnly": true
+        },
+        {
+          "field": "base",
+          "flag": "--base",
+          "help": "The as_of of the read this change is based on; else the command reads one",
+          "repeat": false,
+          "required": false,
+          "type": "string"
         },
         {
           "field": "mode",
@@ -1088,6 +1136,14 @@
           "type": "string"
         },
         {
+          "field": "base",
+          "flag": "--base",
+          "help": "The as_of of the read this change is based on; else the command reads one",
+          "repeat": false,
+          "required": false,
+          "type": "string"
+        },
+        {
           "field": "mode",
           "flag": "--mode",
           "help": "Always apply in this build",
@@ -1136,6 +1192,14 @@
           "field": "reason",
           "flag": "--reason",
           "help": "Why, for the history",
+          "repeat": false,
+          "required": false,
+          "type": "string"
+        },
+        {
+          "field": "base",
+          "flag": "--base",
+          "help": "The as_of of the read this change is based on; else the command reads one",
           "repeat": false,
           "required": false,
           "type": "string"
@@ -1210,6 +1274,14 @@
           "field": "repeat",
           "flag": "--repeat",
           "help": "A routine you do: \"every saturday\" makes or changes one; \"\" pauses it",
+          "repeat": false,
+          "required": false,
+          "type": "string"
+        },
+        {
+          "field": "base",
+          "flag": "--base",
+          "help": "The as_of of the read this change is based on; else the command reads one",
           "repeat": false,
           "required": false,
           "type": "string"
