@@ -307,13 +307,17 @@ async function run(s: Space, m: Model, step: Step, how: Sent, bases: string[]): 
   }
 }
 
-/** The list against the model: every project at its path, archived ones only when asked. */
+/**
+ * The list against the model: every project at its path, an archived one only when asked or when
+ * a project that is not archived is under it.
+ */
 async function compare(s: Space, m: Model): Promise<void> {
   for (const archived of [false, true]) {
     const rows = await listAll(s, archived);
-    const hidden = (id: string) =>
-      !archived && m.above(id).some((p) => m.projects.get(p)?.archived);
-    const want = [...m.projects.keys()].filter((id) => !hidden(id));
+    const ids = [...m.projects.keys()];
+    const shown = (id: string) =>
+      archived || ids.some((d) => m.above(d).includes(id) && m.projects.get(d)?.archived !== true);
+    const want = ids.filter(shown);
     expect(rows.map((r) => r["id"]).sort()).toEqual(want.sort());
     for (const r of rows) {
       const id = String(r["id"]);

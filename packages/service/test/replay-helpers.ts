@@ -260,21 +260,45 @@ export function normal(value: unknown, s: Session, task = ""): unknown {
   return value;
 }
 
+type Listed = {
+  name: string;
+  path?: string;
+  archived?: true;
+  archived_in?: string;
+  projects?: Listed[];
+};
+
 /**
- * A write of organize's as both backends answer it. The list after it is each storage's own
- * (areas with their projects; a tree's projects, each with its path), and a project's area is
- * named only where there are areas: what the write did is compared, and those are not.
+ * organize as both backends answer it. Its list is each storage's own (areas with their projects;
+ * a tree's projects, each with its path): a list is compared by the paths it holds, each with
+ * whether it is archived and the archived level it is in, and a write by what it did, without the
+ * list after it. A list of one project (`path` with a slash) holds today's area only around it.
  */
-function organized(op: string, ok: Record<string, unknown>): Record<string, unknown> {
-  if (op !== "group.manage" || ok["action"] === "list") return ok;
+function organized(
+  op: string,
+  ok: Record<string, unknown>,
+  input: Record<string, unknown>,
+): Record<string, unknown> {
+  if (op !== "group.manage") return ok;
   const own = new Set(["areas", "projects", "total_areas", "total_projects", "cursor"]);
   const said = Object.fromEntries(Object.entries(ok).filter(([key]) => !own.has(key)));
-  const group = said["group"] as Record<string, unknown> | undefined;
-  if (group === undefined) return said;
-  return {
-    ...said,
-    group: Object.fromEntries(Object.entries(group).filter(([key]) => key !== "area")),
-  };
+  if (ok["action"] !== "list") return said;
+  const marked = (path: string, row: Listed, archivedIn: string | undefined) =>
+    `${path}${row.archived === true ? " (archived)" : ""}` +
+    (archivedIn === undefined ? "" : ` (in archived ${archivedIn})`);
+  const one = typeof input["path"] === "string" && input["path"].includes("/");
+  const areas = (ok["areas"] ?? []) as Listed[];
+  const projects = (ok["projects"] ?? []) as Listed[];
+  const paths = [
+    ...areas.flatMap((a) => [
+      ...(one ? [] : [marked(a.name, a, undefined)]),
+      ...(a.projects ?? []).map((p) =>
+        marked(`${a.name}/${p.name}`, p, a.archived === true ? a.name : undefined),
+      ),
+    ]),
+    ...projects.map((p) => marked(p.path ?? p.name, p, p.archived_in)),
+  ];
+  return { ...said, paths };
 }
 
 /** Where each space's folders are made: steps name them `{dir:name}`. */
@@ -598,7 +622,7 @@ export const backend = (
       if (step.launch !== undefined && typeof launched === "string") {
         s.entries.set(step.launch, launched);
       }
-      return { status: "ok", said: normal(organized(step.op, got.ok), s) };
+      return { status: "ok", said: normal(organized(step.op, got.ok, input), s) };
     }
     return { status: "error", code: got.error.code, said: normal(got.error, s) };
   },
