@@ -12293,8 +12293,37 @@
             "description": "How the query was read",
             "type": "string"
           },
+          "projects": {
+            "description": "First page of words, new storage: projects whose name, brief or notes hold them",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "description": "Project ID",
+                  "pattern": "^p_[0-9a-hjkmnp-tv-z]{26}$",
+                  "type": "string"
+                },
+                "notes": {
+                  "const": true,
+                  "description": "The words are in its notes",
+                  "type": "boolean"
+                },
+                "title": {
+                  "description": "Its name",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "title"
+              ],
+              "type": "object"
+            },
+            "maxItems": 5,
+            "type": "array"
+          },
           "routines": {
-            "description": "A search of words: routines whose title holds them; get_task one to act on it",
+            "description": "First page, new storage: routines the query matches; get_task one to act on it",
             "items": {
               "additionalProperties": false,
               "properties": {

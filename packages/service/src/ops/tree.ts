@@ -239,17 +239,40 @@ const FIELD_SEQS = (map: "fp" | "fv") =>
   `'grouping', json_extract(n.${map}, '$.place'), ` +
   `'deleted', json_extract(n.${map}, '$.deleted')))`;
 
-const TASKS =
-  "tasks AS (SELECT t.id, t.ref, n.title, n.brief AS summary, n.description AS context, " +
-  "t.lifecycle, t.status, t.inbox, t.priority, t.effort, t.due_date, t.due_at, t.due_tz, " +
+/** What a search presents as tasks besides the tasks: a tree's routines, or its projects. */
+export type Presented = "routine" | "project";
+
+/** A project's lifecycle as a task's: archived or active. */
+const PROJECT_LIFECYCLE = (n: string) =>
+  `CASE WHEN ${n}.archived_at IS NULL THEN 'active' ELSE 'archived' END`;
+
+/**
+ * A routine is due at its open time only while the person does it: an agent's routine and a paused
+ * one wait on nobody.
+ */
+const ROUTINE_DUE =
+  "CASE WHEN r.instance IS NULL AND r.paused = 0 AND r.due_at IS NULL THEN r.due_date END AS due_date, " +
+  "CASE WHEN r.instance IS NULL AND r.paused = 0 THEN r.due_at END AS due_at, r.tz AS due_tz";
+
+/** Today's `tasks` over the tree's nodes of `kind`, with what a task's row holds where it has one. */
+const tasksOf = (kind: "task" | Presented): string =>
+  "tasks AS (SELECT n.id, t.ref, n.title, n.brief AS summary, n.description AS context, " +
+  `${kind === "project" ? PROJECT_LIFECYCLE("n") : "t.lifecycle"} AS lifecycle, ` +
+  "t.status, t.inbox, t.priority, t.effort, " +
+  `${kind === "routine" ? ROUTINE_DUE : "t.due_date, t.due_at, t.due_tz"}, ` +
   "t.planned_for, NULL AS owner, t.focus_on, t.waiting_on, t.source_at, t.completed_at, t.completed_by, t.outcome, t.archived_reason, " +
-  "t.wrap_state, t.reviewed_at, n.touched, max(n.version, t.version) AS version, n.deleted_at, " +
-  `n.deleted_by, n.created_at, n.created_by, t.created_seq, ${FIELD_SEQS("fp")} AS fp, ` +
+  `t.wrap_state, t.reviewed_at, n.touched, ${kind === "project" ? "n.version" : "max(n.version, t.version)"} AS version, ` +
+  "n.deleted_at, n.deleted_by, n.created_at, n.created_by, " +
+  `${kind === "project" ? "n" : "t"}.created_seq, ${FIELD_SEQS("fp")} AS fp, ` +
   `${FIELD_SEQS("fv")} AS fv, n.position, ` +
   "CASE WHEN p.kind = 'project' THEN coalesce(g.id, p.id) END AS area_id, " +
   "CASE WHEN p.kind = 'project' AND g.id IS NOT NULL THEN p.id END AS project_id " +
-  "FROM main.tasks t JOIN main.nodes n ON n.id = t.id LEFT JOIN main.nodes p ON p.id = n.parent_id " +
-  "LEFT JOIN main.nodes g ON g.id = p.parent_id AND g.kind = 'project' WHERE n.kind = 'task')";
+  (kind === "project"
+    ? "FROM main.nodes n LEFT JOIN main.tasks t ON t.id = n.id "
+    : "FROM main.tasks t JOIN main.nodes n ON n.id = t.id ") +
+  (kind === "routine" ? "JOIN main.routines r ON r.id = t.id " : "") +
+  "LEFT JOIN main.nodes p ON p.id = n.parent_id " +
+  `LEFT JOIN main.nodes g ON g.id = p.parent_id AND g.kind = 'project' WHERE n.kind = '${kind}')`;
 
 const GROUP_COLUMNS =
   "n.id, n.slug, n.title, n.brief, n.color, n.position, n.deleted_at, n.created_seq, n.version, " +
@@ -343,12 +366,19 @@ const CHANGES =
   "LEFT JOIN main.notes nt ON c.entity = 'notes' AND nt.id = c.entity_id " +
   "WHERE NOT (c.entity = 'tasks' AND c.action = 'create'))";
 
-/** A search document's task: the task that holds it, when a task holds it. */
-const DOCS =
-  "search_docs AS (SELECT d.doc, d.kind, d.entity_id, d.seq, " +
-  "CASE WHEN h.kind = 'task' THEN d.node_id END AS task_id, " +
-  "CASE WHEN h.kind = 'task' THEN ht.lifecycle END AS lifecycle, 'all' AS audience " +
-  "FROM main.search_docs d JOIN main.nodes h ON h.id = d.node_id " +
+/**
+ * A search document's task: the node of `kind` that holds it. A project's own document counts as a
+ * task's, so the search that finds tasks finds a project by its name and brief too.
+ */
+const docsOf = (kind: "task" | Presented): string =>
+  "search_docs AS (SELECT d.doc, " +
+  (kind === "project"
+    ? "CASE d.kind WHEN 'project' THEN 'task' ELSE d.kind END AS kind"
+    : "d.kind") +
+  ", d.entity_id, d.seq, " +
+  `CASE WHEN h.kind = '${kind}' THEN d.node_id END AS task_id, ` +
+  `CASE WHEN h.kind = '${kind}' THEN ${kind === "project" ? PROJECT_LIFECYCLE("h") : "ht.lifecycle"} END AS lifecycle, ` +
+  "'all' AS audience FROM main.search_docs d JOIN main.nodes h ON h.id = d.node_id " +
   "LEFT JOIN main.tasks ht ON ht.id = h.id)";
 
 /** A task's log: the entries of its one thread that are not notes. */
@@ -407,31 +437,42 @@ const ALIASES =
   "aliases AS (SELECT NULL AS namespace, NULL AS alias, NULL AS entity_kind, NULL AS entity_id " +
   "WHERE 0)";
 
-const VIEWS = [
-  TASKS,
-  AREAS,
-  PROJECTS,
-  PAGES,
-  NODE_TEXTS,
-  CHANGES,
-  COMMITS,
-  DOCS,
-  LOG_ENTRIES,
-  NOTES,
-  LEARNINGS,
-  SOURCES,
-  TASK_SOURCES,
-  FOLDERS,
-  RUNS,
-  ALIASES,
-].join(", ");
+const viewsOf = (kind: "task" | Presented): string =>
+  [
+    tasksOf(kind),
+    AREAS,
+    PROJECTS,
+    PAGES,
+    NODE_TEXTS,
+    CHANGES,
+    COMMITS,
+    docsOf(kind),
+    LOG_ENTRIES,
+    NOTES,
+    LEARNINGS,
+    SOURCES,
+    TASK_SOURCES,
+    FOLDERS,
+    RUNS,
+    ALIASES,
+  ].join(", ");
+
+const VIEWS = viewsOf("task");
+
+const withViews = (views: string, sql: string): string => {
+  const own = /^\s*WITH(\s+RECURSIVE)?\s/iu.exec(sql);
+  if (own === null) return `WITH ${views} ${sql}`;
+  return `WITH${own[1] ?? ""} ${views}, ${sql.slice(own[0].length)}`;
+};
 
 /** A statement of today's reads as it runs on a tree space. */
-export function treeSql(sql: string): string {
-  const own = /^\s*WITH(\s+RECURSIVE)?\s/iu.exec(sql);
-  if (own === null) return `WITH ${VIEWS} ${sql}`;
-  return `WITH${own[1] ?? ""} ${VIEWS}, ${sql.slice(own[0].length)}`;
-}
+export const treeSql = (sql: string): string => withViews(VIEWS, sql);
+
+/**
+ * A search's statement over a tree's routines or projects in place of its tasks, for the tree's own
+ * tables (`treeTables`): the one search finds them by the same words and filters.
+ */
+export const presentedSql = (sql: string, kind: Presented): string => withViews(viewsOf(kind), sql);
 
 const views = new WeakMap<WorkerConnection, WorkerConnection>();
 /** A served reader answers it with the tree's own tables, also through a wrapper that passes it on. */

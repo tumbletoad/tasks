@@ -4452,12 +4452,16 @@ MCP tool `search`, "Search tasks and learnings": Use to find tasks before you ad
 | `rows[].ref` | string | yes | Task reference |
 | `cursor` | string | no | Pass it for the next page |
 | `some_words` | true | no | No row holds every word: these hold some of them, more of them first |
-| `routines` | object[], max 5 items | no | A search of words: routines whose title holds them; get_task one to act on it |
+| `routines` | object[], max 5 items | no | First page, new storage: routines the query matches; get_task one to act on it |
 | `routines[].ref` | string | yes | Task reference |
 | `routines[].title` | string | yes | Title |
 | `routines[].repeat` | string | yes | Its schedule in words |
 | `routines[].state` | "active" \| "paused" \| "finished" | yes | Whether it comes back |
 | `routines[].next` | string | yes | The day of its open time |
+| `projects` | object[], max 5 items | no | First page of words, new storage: projects whose name, brief or notes hold them |
+| `projects[].id` | string | yes | Project ID |
+| `projects[].title` | string | yes | Its name |
+| `projects[].notes` | true | no | The words are in its notes |
 | `sources` | object[], max 5 items | no | library on new storage: sources whose title holds every word, or id: or source: |
 | `sources[].ref` | string, max 20 | yes | Page reference, such as M-180 |
 | `sources[].kind` | "email" \| "chat" \| "ticket" \| "pr" \| "issue" \| "doc" \| "calendar" \| "crash" \| "session" \| "book" \| "web" \| "other" | yes | What it is |

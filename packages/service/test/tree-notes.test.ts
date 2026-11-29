@@ -97,6 +97,19 @@ describe("[S2.tree.notes.service] notes on a project, the space and a page of a 
     await step();
   });
 
+  test("a search names a project by its name and by the words in its notes, once each, beside its tasks", async () => {
+    const projects = async (q: string) => (await w.call("task.search", { q }))["projects"];
+    expect(await projects("fitter")).toEqual([{ id: ids["garden"], title: "Garden", notes: true }]);
+    // Each word in a note of its own, the project still holds both.
+    expect(await projects("fence fitter")).toEqual([
+      { id: ids["garden"], title: "Garden", notes: true },
+    ]);
+    expect(await projects("garden")).toEqual([{ id: ids["garden"], title: "Garden" }]);
+    // A filter alone names none, and nor does a word no project holds.
+    expect(await projects("due:today")).toBeUndefined();
+    expect(await projects("fitter stocktake")).toBeUndefined();
+  });
+
   test("the space and a page take a note; a page's read brings its comments, an agent's too", async () => {
     expect(
       await w.call("entry.add", { on: "space", kind: "note", text: "Quiet hours after 22:00." }),

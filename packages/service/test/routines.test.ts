@@ -954,6 +954,8 @@ describe("[S2.tree.routines.agent-reads] an agent finds the routines you do in t
     return { today: of("today"), week: of("week"), text: renderResult("space.status", status) };
   };
   const search = (q: string) => call("task.search", { q }, AGENT, quiet);
+  const titles = async (q: string) =>
+    ((await search(q))["routines"] as { title: string }[] | undefined)?.map((r) => r.title);
 
   test("Today names a routine due today and, days on, late; the week one due later; never a paused one", async () => {
     now[0] = Date.parse("2027-02-15T10:00:00+01:00");
@@ -981,7 +983,7 @@ describe("[S2.tree.routines.agent-reads] an agent finds the routines you do in t
     expect(read.text).toContain(`${daily} · late, due 2027-02-15`);
   });
 
-  test("a search of plain words and phrases names a routine whose title holds every word and phrase, paused ones too; a filter, OR, a word left out or a broken phrase names none", async () => {
+  test("a search names the routines its words, phrases and filters match, paused ones too; a word left out or a broken phrase names none", async () => {
     const found = await search("fixture count the proofs");
     expect(findEntry("task.search")?.output.parse(found)).toMatchObject({
       routines: [{ title: "Fixture count the proofs", repeat: "Every day", state: "active" }],
@@ -997,15 +999,20 @@ describe("[S2.tree.routines.agent-reads] an agent finds the routines you do in t
       routines: [expect.objectContaining({ title: "Fixture count the proofs" })],
     });
     expect((await search('"the PROOFS" fixture'))["routines"]).toHaveLength(1);
-    for (const q of [
-      "fixture count status:open",
-      "fixture count -proofs",
-      "oil OR sweep",
-      '"Fixture proofs"',
-      "fixture count stocktake",
-    ]) {
+    expect(await titles("oil OR sweep")).toEqual(
+      expect.arrayContaining(["Fixture oil the press", "Fixture sweep the floor"]),
+    );
+    for (const q of ["fixture count -proofs", '"Fixture proofs"', "fixture count stocktake"]) {
       expect(await search(q), q).not.toHaveProperty("routines");
     }
+  });
+
+  test("Late and Due today find the routines Today counts: a time not done is late, a paused one is due never", async () => {
+    // The daily one waits since 2027-02-15; the paused one keeps a time it does not wait on.
+    expect(await titles("is:overdue")).toEqual(["Fixture count the proofs"]);
+    expect(await titles("due:today -is:completed -is:archived")).toBeUndefined();
+    now[0] = Date.parse("2027-02-18T10:00:00+01:00");
+    expect(await titles("due:today -is:completed -is:archived")).toEqual(["Fixture oil the press"]);
   });
 
   test("beside a routine that holds every word, the line for tasks that hold some speaks of the tasks", async () => {

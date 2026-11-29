@@ -35,7 +35,7 @@ import {
   type FrozenSearch,
   type SearchCursors,
 } from "./cursors.ts";
-import { planSearch, type HereSets, type Scope, type Vocabulary } from "./plan.ts";
+import { planSearch, type HereSets, type Scope, type SearchPlan, type Vocabulary } from "./plan.ts";
 import { namesLifecycle, parseQuery, printQuery, termsOf, type Query } from "./query.ts";
 
 /** What a search reads through: a space's reader connection (`WorkerConnection`). */
@@ -85,6 +85,11 @@ export interface SearchEnv {
   readonly shows?: (page: SearchResult) => boolean;
   /** How many IDs a search keeps: SEARCH_IDS. A test of the cap passes fewer. */
   readonly keep?: number;
+  /**
+   * Reads what a first page names beside its rows by the plan that holds every word, before the
+   * page is sized by `shows`.
+   */
+  readonly beside?: (plan: SearchPlan) => Promise<void>;
 }
 
 /** The structured result: `TaskSearchResult`. */
@@ -333,6 +338,7 @@ export async function runSearch(
     throw vocabularyChanging();
   };
   let settled = await settle(false);
+  await env.beside?.(settled.plan);
   // An agent names what it looks for in many words, some of them not in the space: when nothing
   // holds every word, what holds some of them answers better than nothing. A person's words narrow.
   const some =

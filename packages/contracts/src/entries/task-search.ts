@@ -17,8 +17,11 @@ export const SEARCH_SCOPES = ["active", "finished", "all", "learnings", "library
  */
 export const SEARCH_IDS = 10_000;
 
-/** At most this many routines a search of words names beside its tasks. */
+/** At most this many routines a search names beside its tasks. */
 export const SEARCH_ROUTINES = 5;
+
+/** At most this many projects a search of words names beside its tasks. */
+export const SEARCH_PROJECTS = 5;
 
 /** At most this many sources a library search lists beside its pages. */
 export const SEARCH_SOURCES = 5;
@@ -115,7 +118,18 @@ export const TaskSearchResult = z.strictObject({
       }),
     )
     .max(SEARCH_ROUTINES)
-    .describe("A search of words: routines whose title holds them; get_task one to act on it")
+    .describe("First page, new storage: routines the query matches; get_task one to act on it")
+    .optional(),
+  projects: z
+    .array(
+      z.strictObject({
+        id: z.string().regex(idPattern("p")).describe("Project ID"),
+        title: z.string().describe("Its name"),
+        notes: z.literal(true).describe("The words are in its notes").optional(),
+      }),
+    )
+    .max(SEARCH_PROJECTS)
+    .describe("First page of words, new storage: projects whose name, brief or notes hold them")
     .optional(),
   sources: z
     .array(SearchSourceRow)
