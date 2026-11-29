@@ -1,5 +1,6 @@
 // A task's subtasks on a tree space, in its card: each open one with its box, which checks it off as
-// its row's box does, then the finished ones, checked and quiet, and "+ Subtask", which adds one
+// its row's box does, then the finished ones, quiet: checked when done, and named "Dropped: …" with
+// an empty box when dropped, as Completed names it, and "+ Subtask", which adds one
 // under the task. A task in the Trash or finished takes no new one. The live rows hold open tasks
 // and the ones just finished; the card's read of the task names the others.
 import { useContext, useId, useMemo, useState, type SyntheticEvent } from "react";
@@ -26,7 +27,9 @@ export function Steps({
   readonly actions: Pick<RowActions, "check">;
   readonly canAdd: boolean;
   /** Its finished subtasks as the card's read of it names them. */
-  readonly finished?: readonly { readonly ref: string; readonly title: string }[] | undefined;
+  readonly finished?:
+    | readonly { readonly ref: string; readonly title: string; readonly lifecycle: string }[]
+    | undefined;
 }) {
   const t = useT();
   const say = useToast();
@@ -40,9 +43,9 @@ export function Steps({
   const steps = all.filter((s) => s.lifecycle === "active");
   // A step open now is not done, whatever an older read said.
   const open = new Set(steps.map((s) => s.ref));
-  const done = new Map<string, string>();
+  const done = new Map<string, { readonly title: string; readonly dropped: boolean }>();
   for (const s of [...(finished ?? []), ...all.filter((s) => s.lifecycle !== "active")]) {
-    if (!open.has(s.ref)) done.set(s.ref, s.title);
+    if (!open.has(s.ref)) done.set(s.ref, { title: s.title, dropped: s.lifecycle === "archived" });
   }
   if (steps.length === 0 && done.size === 0 && !canAdd) return null;
 
@@ -84,11 +87,17 @@ export function Steps({
               </label>
             </li>
           ))}
-          {[...done].map(([ref, title]) => (
+          {[...done].map(([ref, { title, dropped }]) => (
             <li key={ref} className={`${styles.step} ${styles.done}`} data-step={ref}>
               <label>
-                <input type="checkbox" className={styles.box} checked disabled />
-                <span dir="auto">{title}</span>
+                <input
+                  type="checkbox"
+                  className={styles.box}
+                  checked={!dropped}
+                  data-dropped={dropped || undefined}
+                  disabled
+                />
+                <span dir="auto">{dropped ? t("row.dropped", { title }) : title}</span>
               </label>
             </li>
           ))}
