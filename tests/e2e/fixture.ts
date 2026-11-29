@@ -1,10 +1,11 @@
 // The e2e tests' `test`: Playwright's, with worlds (world.ts) around the real service and the page
 // built once per run (global-setup.ts). A world belongs to one test file: the file's tests share
 // it, and no test meets what another file's tests added, finished, trashed or archived.
-import { test as base } from "@playwright/test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { test as base, type TestInfo } from "@playwright/test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { diagnostics, readLog } from "../../packages/service/test/harness.ts";
 import { FakeT3 } from "../../packages/testkit/src/fake-t3.ts";
 import { startWorld, type World, type WorldOptions } from "./world.ts";
 
@@ -24,6 +25,32 @@ export function built(): string {
   const ui = process.env["E2E_UI_BUILD"];
   if (ui === undefined) throw new Error("global-setup.ts did not build the page");
   return ui;
+}
+
+/**
+ * A failed test's report gets the service's log lines from `since` (an ISO time, as the log's `t`)
+ * and the world's crash reports: its home is deleted when the world closes. The log holds no task
+ * text, prompts or tokens (log.ts), so the report may carry it.
+ */
+async function attachService(world: World, since: string, info: TestInfo): Promise<void> {
+  if (info.status === info.expectedStatus) return;
+  const files = [
+    {
+      name: "service.log",
+      text: readLog(world.home)
+        .filter((event) => String(event["t"]) >= since)
+        .map((event) => JSON.stringify(event))
+        .join("\n"),
+    },
+    ...diagnostics(world.home)
+      .filter((d) => d.file.startsWith("crash/"))
+      .map((d) => ({ name: d.file.replace("/", "-"), text: d.text })),
+  ];
+  for (const { name, text } of files) {
+    const path = info.outputPath(name);
+    writeFileSync(path, text);
+    await info.attach(name, { path, contentType: "text/plain" });
+  }
 }
 
 /**
@@ -67,18 +94,23 @@ function fileWorld(
   key: string,
   options: WorldOptions = {},
 ): [
-  (fixtures: { ofFile: FileWorlds }, use: (world: World) => Promise<void>) => Promise<void>,
+  (
+    fixtures: { ofFile: FileWorlds },
+    use: (world: World) => Promise<void>,
+    info: TestInfo,
+  ) => Promise<void>,
   { timeout: number },
 ] {
   return [
-    async ({ ofFile }: { ofFile: FileWorlds }, use: (world: World) => Promise<void>) => {
-      await use(
-        await ofFile.get(
-          key,
-          () => startWorld(built(), options),
-          (world) => world.close(),
-        ),
+    async ({ ofFile }, use, info) => {
+      const since = new Date().toISOString();
+      const world = await ofFile.get(
+        key,
+        () => startWorld(built(), options),
+        (w) => w.close(),
       );
+      await use(world);
+      await attachService(world, since, info);
     },
     // Starting a world with thousands of tasks takes a while on a loaded machine.
     { timeout: 300_000 },
@@ -156,36 +188,37 @@ export const test = base.extend<
   agentRoutines: fileWorld("agent-routines", { tree: true, clock: true, runs: true, old: true }),
   // A T3 Code instance whose T3 is a fake server in this worker. Its T3 runs and is not paired.
   t3: [
-    async ({ ofFile }, use) => {
-      await use(
-        await ofFile.get(
-          "t3",
-          async () => {
-            const folder = mkdtempSync(join(tmpdir(), "ttasks-e2e-t3-"));
-            const fake = await FakeT3.start(join(folder, "t3home"));
-            try {
-              // The monitor too: the Agents page shows a task's T3 thread with its picture.
-              return {
-                world: await startWorld(built(), { t3: fake.home, monitor: true }),
-                fake,
-                folder,
-              };
-            } catch (error) {
-              await fake.stop();
-              rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
-              throw error;
-            }
-          },
-          async ({ world, fake, folder }) => {
-            try {
-              await world.close();
-            } finally {
-              await fake.stop();
-              rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
-            }
-          },
-        ),
+    async ({ ofFile }, use, info) => {
+      const since = new Date().toISOString();
+      const t3 = await ofFile.get(
+        "t3",
+        async () => {
+          const folder = mkdtempSync(join(tmpdir(), "ttasks-e2e-t3-"));
+          const fake = await FakeT3.start(join(folder, "t3home"));
+          try {
+            // The monitor too: the Agents page shows a task's T3 thread with its picture.
+            return {
+              world: await startWorld(built(), { t3: fake.home, monitor: true }),
+              fake,
+              folder,
+            };
+          } catch (error) {
+            await fake.stop();
+            rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+            throw error;
+          }
+        },
+        async ({ world, fake, folder }) => {
+          try {
+            await world.close();
+          } finally {
+            await fake.stop();
+            rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+          }
+        },
       );
+      await use(t3);
+      await attachService(t3.world, since, info);
     },
     { timeout: 240_000 },
   ],
@@ -194,10 +227,12 @@ export const test = base.extend<
   // backup can hold a run that works.
   copies: [
     // eslint-disable-next-line no-empty-pattern
-    async ({}, use) => {
+    async ({}, use, info) => {
+      const since = new Date().toISOString();
       const world = await startWorld(built(), { runs: true });
       try {
         await use(world);
+        await attachService(world, since, info);
       } finally {
         await world.close();
       }
