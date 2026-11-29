@@ -953,7 +953,11 @@ function pickByRule(host: OpsHost, caller: Caller, named: string | undefined): U
     return answerFor(live, found, wanted);
   }
   if (caller.class === "cli-agent") {
-    throw invalid("space", "Name the space", "Pass --space, or set TTASKS_SPACE.");
+    throw invalid(
+      "space",
+      "Name the space",
+      "Pass --space with an ID or a name from ttasks space list, or set TTASKS_SPACE.",
+    );
   }
   const defaultId = host.defaultSpace?.();
   if (defaultId !== undefined) return answerFor(live, copyOf(live, defaultId), defaultId);

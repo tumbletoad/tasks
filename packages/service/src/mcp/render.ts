@@ -346,15 +346,24 @@ function removedPart(removed: readonly RemovedNote[], ref: string, calls: Calls)
 
 type RemovedNote = NonNullable<Extract<TaskGet, { view: "digest" }>["removed_notes"]>[number];
 
-/** Whether the reader is the task's session, or names the task on the calls that act on it. */
-const sessionOfRead = (bound: boolean, ref: string, surface: Surface): string =>
+/**
+ * Whether the reader is the task's session, or names the task on the calls that act on it. A
+ * person's terminal is no agent's session, and is told nothing of one.
+ */
+const sessionOfRead = (bound: boolean, ref: string, surface: Surface): string | undefined =>
   surface.face === "mcp"
     ? bound
       ? "Session: this task's, so calls without task act on it"
       : `Pass task ${ref} on the calls that act on it: this connection is not its session`
-    : bound
-      ? "Session: this task's, so commands without a task act on it"
-      : `Name ${ref} in the commands that act on it: this shell is not its session`;
+    : surface.person
+      ? undefined
+      : bound
+        ? "Session: this task's, so commands without a task act on it"
+        : `Name ${ref} in the commands that act on it: this shell is not its session`;
+
+/** A finished task's wrap-up, in words: what is still to come of it, or that it is done. */
+const wrapWords = (state: string | undefined): string | undefined =>
+  state === "pending" ? "wrap-up pending" : state;
 
 /** Whose request a note was: launches of other sessions, which the reader only learns from. */
 const requestFor = (note: Note): string =>
@@ -445,7 +454,7 @@ function headerLine(
   return `${trash === undefined ? "" : `${trash}\n`}${join(
     task.ref,
     task.lifecycle,
-    task.wrap_state,
+    wrapWords(task.wrap_state),
     `P${String(task.priority)}`,
     task.due !== undefined && `due ${dueText(task.due) ?? ""}`,
     task.inbox && "inbox",
@@ -941,7 +950,10 @@ function digestRendered(result: Digest, calls: Calls): Rendered {
     {
       data: true,
       units: [
-        ...(task.waiting_on === undefined ? [] : [[`Waiting on: ${clip(task.waiting_on, 80)}`]]),
+        // Kept for a reopen, and no blocker of a finished task.
+        ...(task.waiting_on === undefined || task.lifecycle !== "active"
+          ? []
+          : [[`Waiting on: ${clip(task.waiting_on, 80)}`]]),
         ...(task.focus ? [["Focus: today"]] : []),
       ],
     },
@@ -1072,7 +1084,7 @@ function sectionsRendered(result: Extract<TaskGet, { view: "sections" }>, calls:
   }
   if (sections.outcome !== undefined) {
     const { outcome, wrap_state: wrap, learnings, slice } = sections.outcome;
-    const state = wrap === undefined ? "" : ` (${wrap})`;
+    const state = wrap === undefined ? "" : ` (${wrapWords(wrap) ?? ""})`;
     // A page that holds learnings without the outcome's text may continue an earlier page, so it
     // names them alone rather than saying there is no outcome.
     const text = outcome !== undefined || slice !== undefined || learnings.length === 0;
@@ -2308,7 +2320,7 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
         ? join(
             `completed ${result.task}${inSpace(surface)}`,
             result.lifecycle !== "completed" && result.lifecycle,
-            result.wrap_state,
+            wrapWords(result.wrap_state),
             // Lessons now come only from a session that began before the library.
             result.learnings > 0 &&
               `${String(result.learnings)} learning${result.learnings === 1 ? "" : "s"}`,
