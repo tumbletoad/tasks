@@ -7372,6 +7372,13 @@
       "profiles": ["v1"]
     },
     {
+      "id": "A5.library.e2e.known",
+      "title": "Against the real service in Chromium and Firefox, on a tree space: an agent's source filed on a project and its link to a sibling project's page arrive in the project's Library without a reload; the source opens its address in a new tab, the linked page says where it lives and opens the page itself; the bin removes the link and the toast's Undo links it again; Move, named by its source, takes a source to another project with the project picker, whose Library lists it then; a linked page restored while the Library is open comes back without a reload; while a newer description waits behind its notice, a new link shows and a removed one leaves; Undo of a removed link whose page went to the Trash says the link was not made again; a list longer than one read says how many more it holds and reads on; the Library with sources and links at 1,440 and 390 px in Sumi and Washi, axe finds nothing and nothing scrolls sideways",
+      "owner": "M5",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "A5.pages.e2e.library",
       "title": "Against the real service in Chromium and Firefox: a project's Library lists an agent's page as it comes and Back returns focus to its row; an agent's edit while the page is read is offered, never put in place; the pen corrects the body across a reload, a version is shown and restored with an Undo and focus on the words; a Restore that meets newer words writes nothing and shows them; New page opens with its pen and its row has no brief line; Move to Trash, the page's address saying it is in the Trash with its Restore, the page in the Trash and Restore; the space's text for agents keeps across a reload; screenshots at 1,440 and 390 px in Sumi and Washi, axe finds nothing and nothing scrolls sideways",
       "source": "Step 1 design, pull request 228",

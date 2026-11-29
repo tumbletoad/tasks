@@ -25,6 +25,7 @@ export function PlacePicker({
   exclude,
   isDisabled = false,
   className,
+  name,
   children,
 }: {
   /** What the place is for, which the pill's name begins with ("In"). */
@@ -34,8 +35,9 @@ export function PlacePicker({
   readonly onChange: (place: string | undefined) => void;
   readonly exclude?: string;
   readonly isDisabled?: boolean;
-  /** The caller's own button: its class and its words, which name it. */
+  /** The caller's own button: its class and its words, which name it, or `name` when given. */
   readonly className?: string;
+  readonly name?: string;
   readonly children?: ReactNode;
 }) {
   const t = useT();
@@ -78,7 +80,11 @@ export function PlacePicker({
           <span dir="auto">{shown?.text ?? t("place.top")}</span>
         </Button>
       ) : (
-        <Button {...(className === undefined ? {} : { className })} isDisabled={isDisabled}>
+        <Button
+          {...(className === undefined ? {} : { className })}
+          {...(name === undefined ? {} : { "aria-label": name })}
+          isDisabled={isDisabled}
+        >
           {children}
         </Button>
       )}
