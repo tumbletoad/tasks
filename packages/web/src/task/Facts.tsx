@@ -26,7 +26,7 @@ import { areaSlots, formatDay, formatInstant, type Clock } from "@ttasks/client/
 import { useT, type MessageId, type Translate } from "../i18n/intl.tsx";
 import { localDate } from "@ttasks/contracts/day";
 import { EFFORT_NAME_MAX } from "@ttasks/contracts/preferences";
-import { contextFor, effortLevelOf, levelMsg, renderRow } from "../row/model.ts";
+import { contextFor, effortLevelOf, levelMsg, renderRow, statusWords } from "../row/model.ts";
 import { sayMsg } from "../row/say.ts";
 import { PlacePath } from "./PlacePath.tsx";
 import { useLive } from "../store/hooks.ts";
@@ -60,6 +60,7 @@ const STATUS_LABEL: Readonly<Record<string, MessageId>> = {
 /** The facts whose unsaved value a finished task still shows, with their labels. */
 const UNSAVED_FACTS: readonly (readonly [Field, MessageId])[] = [
   ["status", "fact.status"],
+  ["inbox", "status.inbox"],
   ["waiting_on", "fact.waitingOn"],
   ["priority", "fact.priority"],
   ["effort", "fact.effort"],
@@ -592,13 +593,14 @@ export function Facts({ task, clock }: { readonly task: TaskRow; readonly clock:
             className={styles.move}
             data-part="triage"
             onClick={() => {
-              edits.edit(task, triageChange());
+              edits.edit(task, triageChange(task.status));
             }}
           >
-            {t("fact.moveToOpen")}
+            {sayMsg(t, { id: "fact.moveTo", values: { status: statusWords(task.status) } })}
           </button>
         ) : null}
         <Unsaved task={task.id} field="status" />
+        <Unsaved task={task.id} field="inbox" />
       </Fact>
       {task.status === "waiting" || waitingOpen || waitingKept ? (
         <Fact label={t("fact.waitingOn")}>
