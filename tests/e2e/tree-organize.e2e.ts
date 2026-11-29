@@ -100,6 +100,7 @@ test.describe("[S2.tree.web.organize] a tree space organised from the page, with
       timeout: SLOW_MS,
     });
     await expect(entry(page, "Shed")).toHaveAccessibleName("Shed, 1 task");
+    await expect(card).not.toContainText(/\barea\b/iu);
   });
 
   test("New project, its place and the card's picker at 1,440 and 390 px: nothing sideways, no violation", async ({
