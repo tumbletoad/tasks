@@ -66,7 +66,11 @@ export function FinishDialog({
             {more > 0 ? <li>{t("finish.more", { count: more })}</li> : null}
           </ul>
           <div className={styles.actions}>
-            <Button className={`${sheet.secondary} ${styles.cancel}`} slot="close">
+            <Button
+              className={`${sheet.secondary} ${styles.cancel}`}
+              slot="close"
+              data-part="finish-cancel"
+            >
               {t("finish.cancel")}
             </Button>
             <Button

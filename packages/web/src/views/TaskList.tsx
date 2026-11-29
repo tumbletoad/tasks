@@ -52,7 +52,7 @@ import { readOnlyReason, readOnlyWhy } from "../edit/read-only.ts";
 import { contextFor, type RowView } from "../row/model.ts";
 import { sayMsg } from "../row/say.ts";
 import type { OpenWith, RowActions } from "../row/actions.ts";
-import { Row } from "../row/Row.tsx";
+import { focusAfter, Row } from "../row/Row.tsx";
 import { useClock } from "../row/useClock.ts";
 import { useLive, useServes } from "../store/hooks.ts";
 import { openBelow, type TaskRow } from "@ttasks/client/store";
@@ -207,7 +207,23 @@ export function TaskList({
   const [toConfirm, setToConfirm] = useState<{
     task: TaskRow;
     open: readonly Pick<TaskRow, "id" | "ref" | "title">[];
+    /** The box the person checked: focus moves on from it once the dialog is answered. */
+    from?: HTMLElement;
   }>();
+  // The dialog's answer, for the focus move: past the steps "all" took, else to the next row.
+  const afterDialog = useRef<{ from: HTMLElement; leaving: ReadonlySet<string> }>(undefined);
+  useEffect(() => {
+    const next = afterDialog.current;
+    if (toConfirm !== undefined || next === undefined) return;
+    afterDialog.current = undefined;
+    // The closed dialog gives focus back to the box in the next frame; the move comes after it.
+    const frame = requestAnimationFrame(() => {
+      focusAfter(next.from, next.leaving);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+    };
+  }, [toConfirm]);
   // The expanded one stays as the card shows it (below), with its newest data.
   const tasks = useMemo(() => {
     let merged: Map<string, TaskRow> | undefined;
@@ -1255,21 +1271,23 @@ export function TaskList({
       },
       // The view's move out of it: through the one edit path, with its toast and undo.
       move: (task, kind) => {
-        edits.edit(task, kind === "triage" ? triageChange() : statusChange("open"));
+        edits.edit(task, kind === "triage" ? triageChange(task.status) : statusChange("open"));
       },
       // Check-off, or during this tab's own hold, its undo.
-      check: (task) => {
+      check: (task, from) => {
         const entry = edits.getState().leaving.get(task.id);
         if (entry?.done === true) {
           edits.uncheck(task.id);
           return;
         }
-        // Steps the page holds ask at once; the service names any it does not hold.
+        // Steps the page holds ask at once; the service names any it does not hold. Focus
+        // stays on the box while the dialog asks: Cancel leaves it there.
         const open = openBelow(live.getState().tasks.values(), task.id);
         if (open.length > 0) {
-          setToConfirm({ task, open });
+          setToConfirm({ task, open, ...(from === undefined ? {} : { from }) });
           return;
         }
+        if (from !== undefined) focusAfter(from);
         edits.checkOff(task, undefined, undefined, (refs) => {
           const rows = [...live.getState().tasks.values()];
           setToConfirm({
@@ -1378,8 +1396,14 @@ export function TaskList({
             setToConfirm(undefined);
           }}
           onChoose={(subtasks) => {
+            const { task, open, from } = toConfirm;
+            // The list keeps a row that holds focus, so focus never stays on a step "all" took.
+            if (from !== undefined) {
+              const leaving = subtasks === "all" ? open.map((step) => step.id) : [];
+              afterDialog.current = { from, leaving: new Set(leaving) };
+            }
             setToConfirm(undefined);
-            edits.checkOff(toConfirm.task, undefined, subtasks);
+            edits.checkOff(task, undefined, subtasks);
           }}
         />
       )}

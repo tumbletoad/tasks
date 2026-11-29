@@ -6,7 +6,7 @@
 // `grouping` the area and project, `focus` the star), so a conflict and a remote change name the
 // same field the edit does.
 import type { Client } from "@ttasks/contracts/generated/client.ts";
-import type { Msg } from "../row/model.ts";
+import { statusWords, type Msg } from "../row/model.ts";
 import { filedAs, type TaskField, type TaskRow } from "@ttasks/client/store";
 
 type UpdateInput = Parameters<Client["task"]["update"]>[0];
@@ -64,7 +64,7 @@ export type Source =
   | { readonly kind: "effort"; readonly effort?: string; readonly levels?: string }
   | { readonly kind: "due"; readonly date?: string; readonly words?: string }
   | { readonly kind: "status"; readonly status: string }
-  | { readonly kind: "inbox" }
+  | { readonly kind: "inbox"; readonly status: string }
   | { readonly kind: "waiting"; readonly person?: string }
   | {
       readonly kind: "grouping";
@@ -178,18 +178,6 @@ export function dueChange(date: string | undefined, words: Words | undefined): C
       };
 }
 
-const STATUS_WORDS: Readonly<Record<string, Msg["id"]>> = {
-  open: "status.open",
-  waiting: "status.waiting",
-  review: "status.review",
-  backlog: "status.backlog",
-};
-
-export const statusWords = (status: string): Words => {
-  const id = STATUS_WORDS[status];
-  return id === undefined ? plain(status) : { id };
-};
-
 export function statusChange(status: string): Change {
   return {
     fields: ["status"],
@@ -201,18 +189,19 @@ export function statusChange(status: string): Change {
   };
 }
 
-/** Out of the Inbox, into Open. */
-export function triageChange(): Change {
-  const out: Change = {
+/**
+ * Out of the Inbox, with the status the task has: a task the person set to Waiting is filed as
+ * Waiting. The status is only the toast's word.
+ */
+export function triageChange(status: string): Change {
+  return {
     fields: ["inbox"],
     set: { inbox: false },
     overlay: { set: { inbox: false } },
-    said: { id: "toast.triaged" },
+    said: { id: "toast.triaged", values: { status: statusWords(status) } },
     shown: { id: "edit.outOfInbox" },
-    source: { kind: "inbox" },
+    source: { kind: "inbox", status },
   };
-  const joined = joinChanges([out, statusChange("open")]);
-  return { ...(joined ?? out), said: { id: "toast.triaged" }, shown: { id: "status.open" } };
 }
 
 export function waitingChange(person: string | undefined): Change {
@@ -432,7 +421,7 @@ export function changeOf(source: unknown): Change | undefined {
         ? statusChange(s["status"])
         : undefined;
     case "inbox":
-      return triageChange().parts?.find((part) => part.fields[0] === "inbox");
+      return text(s["status"], 40) ? triageChange(s["status"]) : undefined;
     case "waiting":
       if (s["person"] === undefined) return waitingChange(undefined);
       return text(s["person"], 300) ? waitingChange(s["person"]) : undefined;

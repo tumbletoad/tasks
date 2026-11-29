@@ -523,18 +523,46 @@ function TitleEditor({
 }
 /**
  * After a check-off or a dismissed question, focus moves to the next row, or else the previous
- * one, or else the view: never to a row that is itself leaving. A row that holds focus
- * stays where it is, so the row the person acted on is free to move.
+ * one, or else the view: never to a row that is itself leaving, nor to one of `leaving`, the
+ * tasks the same action may take along (a task's open subtasks). A row that holds focus stays
+ * where it is, so the row the person acted on is free to move.
  */
-export function focusAfter(from: HTMLElement): void {
+export function focusAfter(from: HTMLElement, leaving: ReadonlySet<string> = new Set()): void {
   const list = from.closest("[data-list]");
   const own = from.closest("li")?.querySelector<HTMLElement>('[data-part="title"]');
   const titles = [...(list?.querySelectorAll<HTMLElement>('[data-part="title"]') ?? [])];
   const at = own === null || own === undefined ? -1 : titles.indexOf(own);
-  const open = (e: HTMLElement) => e.closest('li[data-done="true"]') === null;
+  const open = (e: HTMLElement) => {
+    const row = e.closest<HTMLElement>("li[data-key]");
+    return row?.dataset["done"] !== "true" && !leaving.has(row?.dataset["key"] ?? "");
+  };
   const next =
     titles.slice(at + 1).find(open) ?? titles.slice(0, Math.max(at, 0)).reverse().find(open);
   (next ?? document.getElementById("main"))?.focus({ preventScroll: true });
+}
+
+/**
+ * Every task under `id`, finished or not, that the store holds or the list beside `from` shows:
+ * what a move to the Trash takes along. A view that reads its own rows (Completed, search) shows
+ * finished steps the store may not hold.
+ */
+export function under(from: HTMLElement, id: string, tasks: Iterable<TaskRow>): Set<string> {
+  const above = new Map<string, string>();
+  for (const task of tasks) if (task.above !== undefined) above.set(task.id, task.above);
+  const rows = from.closest("[data-list]")?.querySelectorAll<HTMLElement>("li[data-above]") ?? [];
+  for (const row of rows) above.set(row.dataset["key"] ?? "", row.dataset["above"] ?? "");
+  const found = new Set([id]);
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const [task, parent] of above) {
+      if (found.has(parent) && !found.has(task)) {
+        found.add(task);
+        grew = true;
+      }
+    }
+  }
+  found.delete(id);
+  return found;
 }
 
 function RowView({
@@ -682,6 +710,7 @@ function RowView({
       data-index={index}
       data-key={task.id}
       data-task={task.ref}
+      data-above={task.above}
       data-expanded={expanded}
       data-current={current}
       data-fresh={fresh || undefined}
@@ -721,9 +750,7 @@ function RowView({
               disabled={!checkable}
               tabIndex={tab}
               onChange={(event) => {
-                // Focus moves on at once, so the row that stays for its hold is not in the way.
-                if (!checked) focusAfter(event.currentTarget);
-                actions.check(task);
+                actions.check(task, event.currentTarget);
               }}
             />
           )}
@@ -774,7 +801,10 @@ function RowView({
                     event.preventDefault();
                     // A held key moves one task: its repeats reach the next row's title.
                     if (event.repeat || still) return;
-                    focusAfter(event.currentTarget);
+                    // The Trash takes the task's subtasks along, finished ones too: focus goes
+                    // past them.
+                    const from = event.currentTarget;
+                    focusAfter(from, under(from, task.id, live.getState().tasks.values()));
                     edits.trash(task);
                   }
                 }}
