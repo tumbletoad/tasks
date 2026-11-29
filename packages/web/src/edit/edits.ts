@@ -234,6 +234,17 @@ interface Again {
 /** An undo's commit: named, or the commit of the tab's own write, resolved in the undo's turn. */
 export type Named = string | Pick<Sent<unknown>, "commit" | "request">;
 
+/** A check-off, a reopen, the Trash and out of it: what Undo and Redo of one say they did. */
+type Act = "finish" | "reopen" | "trash" | "restore";
+
+/** The task a step changed, as its row was when the person acted, and what the step did to it. */
+interface StepOn {
+  readonly task: string;
+  readonly ref: string;
+  readonly title?: string;
+  readonly act?: Act;
+}
+
 /** The call that carries a request once it is sent (none when it was not). */
 type Carried<T> = Promise<Pick<Call<T>, "decided"> | undefined>;
 
@@ -625,9 +636,12 @@ export class Edits {
   #toasts = 0;
   /** Kept edits let go elsewhere while they are sent again from here: a refusal keeps none. */
   readonly #letGo = new Set<Unsaved>();
-  /** The task of each step that has one: a kept undo or redo of it is shown there. */
-  readonly #stepTask = new Map<Named, { readonly task: string; readonly ref: string }>();
-  /** What the Undo of a step says in place of "Undone", when its write gave words for it. */
+  /**
+   * The task of each step that has one: a kept undo or redo of it is shown there, and its Undo and
+   * Redo name it and what they did to it.
+   */
+  readonly #stepTask = new Map<Named, StepOn>();
+  /** What the Undo of a step says instead of naming it, when its write gave words for it. */
   readonly #undoneWords = new Map<Named, Msg>();
   /** This tab's undoable steps since the person's last other change, oldest first. */
   #undoable: Named[] = [];
@@ -909,7 +923,7 @@ export class Edits {
     const done: Omit<Toast, "key"> = {
       kind: "undo",
       text: { id: "toast.done" },
-      action: this.#stepped(sent, task),
+      action: this.#stepped(sent, task, "finish"),
     };
     const toast = this.#toast(done);
     void this.#outcome(
@@ -953,7 +967,7 @@ export class Edits {
     const reopened: Omit<Toast, "key"> = {
       kind: "undo",
       text: { id: "toast.reopened" },
-      action: this.#stepped(sent, task),
+      action: this.#stepped(sent, task, "reopen"),
     };
     const toast = this.#toast(reopened);
     void this.#outcome(
@@ -994,7 +1008,7 @@ export class Edits {
         id: task.run?.state === "working" ? "toast.trashedWorking" : "toast.trashed",
         values: { ref: task.ref },
       },
-      action: this.#stepped(sent, task),
+      action: this.#stepped(sent, task, "trash"),
     };
     const toast = this.#toast(moved);
     void this.#outcome(
@@ -1029,7 +1043,7 @@ export class Edits {
    */
   restore(task: Pick<TaskRow, "id" | "ref" | "version">, again?: Again): void {
     const sent = this.#trashing("restore", task, again ?? { base: this.seen(task, ["deleted"]) });
-    const undo = this.#stepped(sent, task);
+    const undo = this.#stepped(sent, task, "restore");
     const toast = this.#toast({
       kind: "undo",
       text: { id: "toast.restoredTask", values: { ref: task.ref } },
@@ -1218,9 +1232,10 @@ export class Edits {
       this.#sameTask(named, result.commit);
       if (fresh) this.#redoable.push(result.commit);
       const offer = fresh ? this.#pair() : {};
+      // A write's own words for its Undo win: they say what the step's name alone leaves out.
       const words = named === undefined ? undefined : this.#undoneWords.get(named);
       if (named !== undefined) this.#undoneWords.delete(named);
-      const text = words ?? { id: "toast.undone" };
+      const text = words ?? this.#did("undo", named, result);
       say({ kind: fresh ? "undo" : "info", text, ...offer });
     });
   }
@@ -1272,7 +1287,7 @@ export class Edits {
       this.#sameTask(named, result.commit);
       if (fresh) this.#undoable.push(result.commit);
       const offer = fresh ? this.#pair() : {};
-      say({ kind: fresh ? "undo" : "info", text: { id: "toast.redone" }, ...offer });
+      say({ kind: fresh ? "undo" : "info", text: this.#did("redo", named, result), ...offer });
     });
   }
 
@@ -1484,6 +1499,20 @@ export class Edits {
     void call.decided.then(() => {
       this.#deps.actions?.done(request);
     });
+  }
+
+  /**
+   * What an undo or redo of `step` did, by its task: "Reopened Fit the prototype", with how many
+   * more tasks it changed. A step of no task, or of one the page no longer holds, says "Undone".
+   */
+  #did(kind: "undo" | "redo", step: Named | undefined, result: HistoryResult): Msg {
+    const on = step === undefined ? undefined : this.#stepTask.get(step);
+    const title = on === undefined ? undefined : (on.title ?? this.#deps.rowOf(on.ref)?.title);
+    if (title === undefined) return { id: kind === "undo" ? "toast.undone" : "toast.redone" };
+    return {
+      id: kind === "undo" ? "toast.undid" : "toast.redid",
+      values: { act: on?.act ?? "other", title, others: Math.max(0, result.task_count - 1) },
+    };
   }
 
   /** The commit an undo or redo of `step` made is a step of the same task. */
@@ -2062,12 +2091,20 @@ export class Edits {
    */
   #stepped(
     sent: Pick<Sent<unknown>, "commit" | "request" | "answer">,
-    task?: Pick<TaskRow, "id" | "ref">,
+    task?: Pick<TaskRow, "id" | "ref"> & { readonly title?: string },
+    act?: Act,
   ): ToastAction {
     this.#era += 1;
     this.#undoable.push(sent);
     this.#redoable = [];
-    if (task !== undefined) this.#stepTask.set(sent, { task: task.id, ref: task.ref });
+    if (task !== undefined) {
+      this.#stepTask.set(sent, {
+        task: task.id,
+        ref: task.ref,
+        ...(task.title === undefined ? {} : { title: task.title }),
+        ...(act === undefined ? {} : { act }),
+      });
+    }
     const leave = () => {
       this.#undoable = this.#undoable.filter((step) => step !== sent);
     };

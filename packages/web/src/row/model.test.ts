@@ -281,10 +281,11 @@ describe("[A5.3.6.web.render-row] renderRow, one case per view", () => {
 
   test("Inbox and Review: the view's move out of it is a visible button on the row", () => {
     const capture = task({ title: "Call the plumber", inbox: true });
-    expect(renderRow(row(capture), ctx("inbox", "flat")).move).toEqual({
-      kind: "triage",
-      text: { id: "fact.moveToOpen" },
-    });
+    const exit = renderRow(row(capture), ctx("inbox", "flat")).move;
+    expect([exit?.kind, say(exit?.text)]).toEqual(["triage", "Move to Open"]);
+    // It names the status the task leaves the Inbox with: the one the person chose.
+    const waiting = task({ title: "Confirm the slot", inbox: true, status: "waiting" });
+    expect(say(renderRow(row(waiting), ctx("inbox", "flat")).move?.text)).toBe("Move to Waiting");
     const docs = task({ title: "Check the docs", status: "review" });
     const back = renderRow(row(docs, LUMEN), ctx("review", "flat")).move;
     expect([back?.kind, say(back?.text)]).toEqual(["reopen", "Back to open"]);

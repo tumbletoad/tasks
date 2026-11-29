@@ -275,9 +275,10 @@ describe("[A5.3.11.web.edits] one path for a person's edit: base, overlay, refus
       name: "history.undo",
       input: { commit: `op_${"12".padStart(26, "0")}` },
     });
-    // Undone: Undo keeps its place, with nothing older to take back, and Redo is beside it.
+    // Undone: Undo keeps its place, with nothing older to take back, and Redo is beside it. It
+    // names the task as it was when the person changed it.
     expect(w.lastToast()).toMatchObject({
-      text: { id: "toast.undone" },
+      text: { id: "toast.undid", values: { act: "other", title: "Task 1", others: 0 } },
       action: { label: { id: "toast.undo" }, disabled: true },
       second: { label: { id: "toast.redo" } },
     });
@@ -502,7 +503,7 @@ describe("[A5.3.11.web.edits] one path for a person's edit: base, overlay, refus
     ]);
   });
 
-  test("Move to Open right after choosing a status moves past the person's own status change, never over someone else's", async () => {
+  test("the Inbox's exit right after choosing a status moves past the person's own status change, never over someone else's, and keeps the status", async () => {
     const inbox = task(1, { inbox: true });
     const w = new World([inbox]);
     let answerFirst!: (value: unknown) => void;
@@ -514,9 +515,9 @@ describe("[A5.3.11.web.edits] one path for a person's edit: base, overlay, refus
       as_of: w.asOf(12),
       warnings: [],
     }));
-    // Waiting, then Move to Open at once, both seeing seq 10; the feed brings neither yet.
+    // Waiting, then out of the Inbox at once, both seeing seq 10; the feed brings neither yet.
     w.edits.edit(inbox, statusChange("waiting"));
-    w.edits.edit(inbox, triageChange());
+    w.edits.edit(inbox, triageChange("waiting"));
     await flush();
     // The Waiting commit is seq 11, the next after what the person saw: nobody else wrote between.
     answerFirst({
@@ -527,10 +528,8 @@ describe("[A5.3.11.web.edits] one path for a person's edit: base, overlay, refus
       warnings: [],
     });
     await flush();
-    expect(w.calls[1]?.input).toMatchObject({
-      set: { inbox: false, status: "open" },
-      base: w.asOf(11),
-    });
+    expect(w.calls[1]?.input).toMatchObject({ set: { inbox: false }, base: w.asOf(11) });
+    expect(w.calls[1]?.input["set"]).not.toHaveProperty("status");
 
     // The same, with another actor's commit (seq 13) before the person's own (seq 14): the
     // Inbox field keeps what the person saw, so a change by someone else is never overwritten.
@@ -545,7 +544,7 @@ describe("[A5.3.11.web.edits] one path for a person's edit: base, overlay, refus
       warnings: [],
     }));
     w2.edits.edit(inbox, statusChange("waiting"));
-    w2.edits.edit(inbox, triageChange());
+    w2.edits.edit(inbox, triageChange("waiting"));
     await flush();
     answerOwn({
       result: "updated",
@@ -1413,6 +1412,38 @@ describe("[A5.3.12.web.undo-steps] Undo for the steps worth it, and Redo beside 
   });
   const history = (w: World) => w.calls.filter((c) => c.name.startsWith("history"));
 
+  test("Undo names what it did and to which task, and counts the other tasks it changed: a finish with its subtasks", async () => {
+    const w = new World([task(1, { title: "Fit the prototype" })]);
+    w.answer("task.finish", () => ({
+      result: "completed",
+      task: "M-1",
+      lifecycle: "completed",
+      learnings: 0,
+      follow_ups: [],
+      as_of: w.asOf(11),
+    }));
+    w.edits.checkOff(task(1, { title: "Fit the prototype" }), undefined, "all");
+    await flush();
+    w.feed(
+      [task(1, { title: "Fit the prototype", lifecycle: "completed", version: 2 })],
+      String(w.calls.at(-1)?.input["request_id"]),
+      ["lifecycle"],
+    );
+    w.answer("history.undo", () => ({
+      result: "undone",
+      commit: commitAt(11),
+      tasks: ["M-1", "M-2", "M-3"],
+      lifecycles: ["M-1", "M-2", "M-3"],
+      task_count: 3,
+      as_of: w.asOf(12),
+    }));
+    await w.edits.undo();
+    expect(w.lastToast()?.text).toEqual({
+      id: "toast.undid",
+      values: { act: "finish", title: "Fit the prototype", others: 2 },
+    });
+  });
+
   test("a priority change after a check-off shows no toast, takes the check-off's Undo away, and Ctrl+Z then undoes nothing", async () => {
     const w = new World([task(1), task(2)]);
     await checkedOff(w, 1, 11);
@@ -1493,7 +1524,7 @@ describe("[A5.3.12.web.undo-steps] Undo for the steps worth it, and Redo beside 
       warnings: [],
     });
     w.answer("task.update", answered("M-1"));
-    w.edits.edit(task(1, { inbox: true }), triageChange());
+    w.edits.edit(task(1, { inbox: true }), triageChange("open"));
     expect(w.lastToast()).toMatchObject({ kind: "undo", action: { label: { id: "toast.undo" } } });
     w.answer("task.update", answered("M-2"));
     w.edits.edit(task(2), groupingChange({ id: "a_home", title: "Home" }, undefined));
@@ -1527,9 +1558,10 @@ describe("[A5.3.12.web.undo-steps] Undo for the steps worth it, and Redo beside 
     w.lastToast()?.action?.run();
     await flush();
     const after = w.lastToast();
+    // Each names what it did to which task.
     expect(after).toMatchObject({
       kind: "undo",
-      text: { id: "toast.undone" },
+      text: { id: "toast.undid", values: { act: "finish", title: "Task 1", others: 0 } },
       action: { label: { id: "toast.undo" }, disabled: true },
       second: { label: { id: "toast.redo" } },
     });
@@ -1549,7 +1581,7 @@ describe("[A5.3.12.web.undo-steps] Undo for the steps worth it, and Redo beside 
       input: { commit: commitAt(11) },
     });
     expect(w.lastToast()).toMatchObject({
-      text: { id: "toast.redone" },
+      text: { id: "toast.redid", values: { act: "finish", title: "Task 1", others: 0 } },
       action: { label: { id: "toast.undo" } },
       second: { label: { id: "toast.redo" }, disabled: true },
     });
@@ -1753,7 +1785,7 @@ describe("[A5.3.12.web.undo-late] Undo and Redo when answers come late, or not a
     }));
     await w.edits.undo();
     expect(history(w).at(-1)?.input).toMatchObject({ commit: commitAt(11) });
-    expect(w.lastToast()?.text).toEqual({ id: "toast.undone" });
+    expect(w.lastToast()?.text).toMatchObject({ id: "toast.undid", values: { act: "finish" } });
   });
 
   test("a late answer offers nothing the person has moved past: no Undo after a priority, no Redo after a check-off", async () => {
