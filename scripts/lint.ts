@@ -6,6 +6,7 @@
 // good, and the process would then end with 0 without that thread's files. So the step passes only
 // when ESLint returned.
 import { enableCompileCache } from "node:module";
+import { getHeapStatistics } from "node:v8";
 
 // As ESLint's own command does, before ESLint and the rules it loads are compiled.
 enableCompileCache();
@@ -21,6 +22,14 @@ const eslint = new ESLint({ concurrency: 2 });
 let results: Awaited<ReturnType<typeof eslint.lintFiles>>;
 try {
   results = await eslint.lintFiles(["."]);
+} catch (error) {
+  if (error instanceof Error && "code" in error && error.code === "ERR_WORKER_OUT_OF_MEMORY") {
+    returned = true;
+    const limit = Math.round(getHeapStatistics().heap_size_limit / 2 ** 20);
+    console.error(`lint: a lint thread ran out of memory: its limit is ${String(limit)} MB`);
+    process.exit();
+  }
+  throw error;
 } finally {
   returned = true;
 }

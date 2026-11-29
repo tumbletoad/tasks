@@ -49,10 +49,21 @@ export interface Captured {
   output: string;
 }
 
+/**
+ * Node's flags for a lint. Each ESLint thread holds the type-checked program of every tsconfig, and
+ * Node's own heap limit on a 16 GB machine is about 4 GB, which they outgrew. A worker thread takes
+ * the process's limit.
+ */
+export const LINT_NODE_FLAGS = ["--max-old-space-size=6144"];
+
 /** Runs `node <script> <args>` with the running Node binary, without waiting, output captured. */
-export function runNodeCaptured(script: string, args: readonly string[]): Promise<Captured> {
+export function runNodeCaptured(
+  script: string,
+  args: readonly string[],
+  nodeFlags: readonly string[] = [],
+): Promise<Captured> {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [script, ...args], {
+    const child = spawn(process.execPath, [...nodeFlags, script, ...args], {
       cwd: repoRoot,
       stdio: ["ignore", "pipe", "pipe"],
       windowsHide: true,
