@@ -1387,6 +1387,32 @@ describe("[S2.replay.projects] today's service requests through both backends: a
   );
 });
 
+/**
+ * A write's receipt, as the page asks for it when a reply is slow: the rows a create made, the
+ * level above it too, the project a rename acted on, and none of a create that found its project.
+ * Each sequence of a new space is its first run there, so its request IDs are known.
+ */
+const RECEIPTS: Sequence<Step> = [
+  organize({ action: "create", path: "Home/Shed" }, { user: true }),
+  { op: "receipt.get", input: { request: "replay-1-request-000001" }, user: true },
+  organize({ action: "create", path: "Garden/Beds" }, { user: true }),
+  { op: "receipt.get", input: { request: "replay-1-request-000003" }, user: true },
+  organize({ action: "rename", path: "Home/Shed", to: "Barn" }, { base: true, user: true }),
+  { op: "receipt.get", input: { request: "replay-1-request-000005" }, user: true },
+  organize({ action: "create", path: "Home/Barn" }, { user: true }),
+  { op: "receipt.get", input: { request: "replay-1-request-000007" }, user: true },
+];
+
+describe("[S2.replay.projects] today's service requests through both backends: a write's receipt", () => {
+  test(
+    "the receipt of a create names the rows it made, the level above too; of a rename, the project; of a create that found its project, none",
+    async () => {
+      await replayIn("receipts", RECEIPTS);
+    },
+    LONG,
+  );
+});
+
 /** A sequence in a new space of each backend: what it sets is the space's, for every later read. */
 async function replayIn(name: string, steps: Sequence<Step>): Promise<void> {
   const spaces = await newSpaces(w, name);
