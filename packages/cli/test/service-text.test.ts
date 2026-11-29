@@ -418,6 +418,24 @@ describe("[A3.cli.service-text] a command prints the text the tools read, its ne
         .join("\n");
       expect(inside).toContain("Step of");
       expect(inside).not.toContain("ttasks ");
+      // A search's sources and a long description's rest: their reads stand outside too.
+      const found = unmarked(
+        (await shell(["find", "source:press:card", "--scope", "library"])).stdout,
+      );
+      expect(outside(found)).toContain(
+        `Sources below: read each with ttasks read <ref> --space ${w.space}`,
+      );
+      const { as_of: base } = await w.aside("page.read", { target: "Paper/Studio" }, "person");
+      await person("page.write", {
+        action: "set",
+        target: "Paper/Studio",
+        description: "Fixture a long description. ".repeat(70),
+        base,
+      });
+      const read = unmarked((await shell(["read", "Paper/Studio"])).stdout);
+      expect(
+        outside(read).some((line) => /^ {2}\.\.\. \(\+\d+ chars: ttasks read /u.test(line)),
+      ).toBe(true);
     },
     LONG,
   );

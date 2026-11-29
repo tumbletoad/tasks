@@ -120,7 +120,8 @@ describe("[S2.tree.reads.service] what an agent handed one reference reads on a 
       const found = await search(q);
       expect(found.data.sources, q).toEqual([expect.objectContaining(listed)]);
       expect(found.data.rows, q).toEqual([]);
-      expect(found.text, q).toContain("Sources (1 of 1), each read with read target:");
+      expect(found.text, q).toContain("Sources below: read each with read target.");
+      expect(found.text, q).toContain("Sources (1 of 1):");
       expect(found.text, q).toContain(
         `${refs["manual"] ?? ""} [doc] Press manual · doc:press-manual`,
       );
@@ -157,7 +158,8 @@ describe("[S2.tree.reads.service] what an agent handed one reference reads on a 
     expect(found.data.sources).toHaveLength(5);
     expect(found.data.sources_more).toBe(2);
     expect(found.text.split("\n")[0]).toBe("0 of 0 pages and lessons · scope library");
-    expect(found.text).toContain("Sources (5 of 7), each read with read target:");
+    expect(found.text).toContain("Sources below: read each with read target.");
+    expect(found.text).toContain("Sources (5 of 7):");
     expect(found.text).toContain(
       "+2 more: add words, name one with id: or source:, or narrow with project:.",
     );

@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { taught, TTASKS_PARTS } from "@ttasks/service/skills";
 import { contractWorld, type ContractWorld } from "@ttasks/service/test/contract";
 import { classSession, ownSpace } from "@ttasks/service/test/ops-helpers";
+import { agentGivesBase } from "@ttasks/contracts";
 import { CLI_SPEC, faceOfInput, parseVerb, splitGlobals, verbSpec, writes } from "../src/args.ts";
 import { LOCAL_COMMANDS } from "../src/help.ts";
 import { runMain, shellWords, SHELL, type Ran } from "./cli-harness.ts";
@@ -16,6 +17,8 @@ import { runMain, shellWords, SHELL, type Ran } from "./cli-harness.ts";
 const LONG = 240_000;
 const id = (): string => randomBytes(16).toString("base64url");
 const NAME = "Maker's Studio";
+/** A project whose name a shell needs quoted. */
+const RACK = "Paper/Binder's Rack";
 
 let w: ContractWorld & { root: string };
 let space = "";
@@ -40,6 +43,7 @@ async function person(entry: string, input: Record<string, unknown>, read = fals
 const run = (args: readonly string[], agent = true, stdin?: string): Promise<Ran> =>
   runMain(args, {
     home: w.home,
+    cwd: w.portal,
     tty: true,
     env: agent ? { CLAUDECODE: "1" } : {},
     ...(stdin === undefined ? {} : { stdin }),
@@ -55,6 +59,16 @@ beforeAll(async () => {
     user.close();
   }
   await person("group.manage", { action: "create", path: "Paper/Studio/Print" });
+  await person("group.manage", { action: "create", path: RACK });
+  const { as_of: described } = (await person("page.read", { target: RACK }, true)) as {
+    as_of: string;
+  };
+  await person("page.write", {
+    action: "set",
+    target: RACK,
+    description: "Fixture the person's description.",
+    base: described,
+  });
   const added = (await person("task.add", {
     tasks: [
       { title: "Fixture check pigments", under: "Paper/Studio/Print", summary: "Fixture rack" },
@@ -106,6 +120,8 @@ beforeAll(async () => {
     "<number>": "1",
     "<why>": "Fixture-why",
     "<names>": "working-a-task",
+    "<to>": "Fixture renamed",
+    "<folder>": w.portal,
   };
   refs = { task, other, holder, step, routine, source: found.sources?.[0]?.ref ?? "" };
 }, LONG);
@@ -129,7 +145,7 @@ function wordsOf(line: string): string[] {
 
 /**
  * A printed command, read whole by the command line's own parsing and in the space it was asked
- * in; a read is also run in an agent's shell.
+ * in; a read is also run in an agent's shell. A write is run only by `written`.
  */
 async function works(line: string, stdin?: string): Promise<void> {
   const argv = wordsOf(line);
@@ -149,6 +165,55 @@ async function works(line: string, stdin?: string): Promise<void> {
   if (writes(verb, parsed.input)) return;
   const ran = await run(argv, true, stdin);
   expect(ran.code, `${line}\n${ran.stderr}`).toBe(0);
+}
+
+/**
+ * A printed write an agent's shell sends with the base of its own read, run there with the base
+ * of a real read of what it changes: it changes what it says it does.
+ */
+async function written(line: string): Promise<void> {
+  const words = wordsOf(
+    line.includes("--remove-source") ? line.replace("<task>", refs.holder) : line,
+  );
+  const [verb = "", target = ""] = words;
+  const read =
+    verb === "set"
+      ? ["show", target]
+      : verb === "page"
+        ? ["read", words[2] ?? ""]
+        : ["area", "list"];
+  const base = /as_of (\S+)/u.exec((await run([...read, "--space", space])).stdout)?.[1] ?? "";
+  const argv = words.map((word) => (word === fill["<as_of>"] ? base : word));
+  const ran = await run(argv);
+  expect(ran.code, `${line}\n${ran.stderr}`).toBe(0);
+}
+
+/** The words of a printed line that a writer of it would send with an agent's own base. */
+const agentBased = (line: string): boolean => {
+  const [, verb = "", action] = shellWords(line, SHELL);
+  return agentGivesBase(verb, action) && line.includes("--base <as_of>");
+};
+
+/** The command line's own verbs: a command naming one acts in a space, and must say which. */
+const SPACED = new Set(CLI_SPEC.verbs.map((v) => v.verb));
+
+/**
+ * Every command a text names, found by its verb and whatever follows: each names the space it was
+ * asked in, by its ID here, however it ends.
+ */
+function namesTheSpace(text: string): number {
+  let found = 0;
+  for (const line of text.split("\n")) {
+    for (const m of line.matchAll(/\bttasks ([a-z][a-z-]*)(?=[ .,;)]|$)/gu)) {
+      if (!SPACED.has(m[1] ?? "")) continue;
+      const rest = line.slice(m.index);
+      const next = rest.indexOf(" ttasks ", 1);
+      const command = next < 0 ? rest : rest.slice(0, next);
+      expect(command, line).toContain(`--space ${space}`);
+      found += 1;
+    }
+  }
+  return found;
 }
 
 /** Every command a text prints in a space, as printed: each ends with that space. */
@@ -218,12 +283,47 @@ describe("[A3.3.6.skills.shell-commands] every command a shell is taught or told
       await say(["show", other]);
       await say(["page", "trash", source, "--why", "Fixture tidy"]);
       await say(["add", "Fixture plain add"]);
-      const lines = texts.flatMap(printed);
-      // A space a shell would need quoted is named by its ID.
-      expect(texts.join("\n")).not.toMatch(/--space '/u);
-      // Each answer above that offers a way on names one.
+      // Replacements without a base, and a page's from a read the person changed since: each
+      // names the read that gives one, a project by its ID where its name needs quoting.
+      await say(["area", "rename", "Paper", "Fixture other"]);
+      await say(["page", "set", RACK, "--description", "Fixture agent's", "--why", "Fixture"]);
+      const page = fill["<ref>"] ?? "";
+      const read = await run(["read", page, ...S]);
+      const pageBase = /as_of (\S+)/u.exec(read.stdout)?.[1] ?? "";
+      await person("page.write", {
+        action: "set",
+        target: page,
+        body: "Fixture the person's body.",
+        base: pageBase,
+      });
+      await say([
+        "page",
+        "set",
+        page,
+        "--body",
+        "Fixture agent's",
+        "--why",
+        "Fixture",
+        "--base",
+        pageBase,
+      ]);
+      // Every command named anywhere names the space, also one the extractor below would miss.
+      const all = texts.join("\n");
+      expect(namesTheSpace(all)).toBeGreaterThan(60);
+      expect(all).not.toMatch(/--space '/u);
+      const lines = [...new Set(texts.flatMap(printed))];
       expect(lines.length).toBeGreaterThan(40);
-      for (const line of new Set(lines)) await works(line);
+      for (const line of lines) await works(line);
+      // The printed writes an agent sends with its own base run with a real read's, a rename last.
+      const based = lines.filter((line) => agentBased(line) && !line.includes("--input"));
+      for (const want of ["ttasks set ", "ttasks page set ", "ttasks area rename "]) {
+        expect(
+          based.some((line) => line.startsWith(want)),
+          want,
+        ).toBe(true);
+      }
+      const order = (line: string) => (line.startsWith("ttasks area rename") ? 1 : 0);
+      for (const line of based.sort((a, b) => order(a) - order(b))) await written(line);
       // The cold start says how to find a space, which no space can carry.
       const cold = await run(["status"]);
       expect(cold.stderr).toContain("ttasks space list");

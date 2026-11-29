@@ -602,6 +602,66 @@ describe("[A3.cli.service-text] a write's answer is the tool's, its next steps a
     LONG,
   );
 
+  test(
+    "a skill's base is the read that showed the field, in the shell as in the tools, never another change's receipt",
+    async () => {
+      const said = async (args: readonly string[]) => (await shell(args)).stdout;
+      const toolSkill = await tool("status", { skills: ["working-a-task"] });
+      const shellSkill = await said(["status", "--skill", "working-a-task"]);
+      for (const text of [toolSkill, shellSkill]) {
+        expect(text).toMatch(/that showed the (?:field|summary), of the .+ that created the task/u);
+        expect(text).not.toContain("last change of it");
+      }
+    },
+    LONG,
+  );
+
+  test(
+    "an agent's rename of a project in a shell takes the base of its list: a person's new name is never replaced unseen",
+    async () => {
+      const made = (await person(shellWorld, "group.manage", {
+        action: "create",
+        path: "Fixture bench",
+      })) as { group: { id: string } };
+      const bench = made.group.id;
+      const listed = await shell(["area", "list"]);
+      const base = /as_of (\S+)/u.exec(listed.stdout)?.[1] ?? "";
+      const { as_of: now } = await shellWorld.aside("group.manage", { action: "list" }, "person");
+      await person(shellWorld, "group.manage", {
+        action: "rename",
+        path: bench,
+        to: "Fixture bench person",
+        base: now,
+      });
+      // Without a base: refused, with the list that gives one.
+      const plain = await shell(["area", "rename", bench, "Fixture bench agent"]);
+      expect(plain.code, plain.stdout).not.toBe(0);
+      expect(plain.stderr).toContain(
+        `List the projects: ttasks area list --space ${shellWorld.space}`,
+      );
+      // With the earlier list's base: refused, the person's name shown.
+      const stale = await shell(["area", "rename", bench, "Fixture bench agent", "--base", base]);
+      expect(stale.code, stale.stderr).toBe(4);
+      expect(stale.stderr).toContain("Fixture bench person");
+      // A folder's replacement and its clearing take the base too.
+      const folder = await shell(["area", "clear_folder", bench]);
+      expect(folder.code).not.toBe(0);
+      expect(folder.stderr).toContain("--base");
+      // With a fresh list's base: renamed.
+      const fresh = /as_of (\S+)/u.exec((await shell(["area", "list"])).stdout)?.[1] ?? "";
+      const renamed = await shell([
+        "area",
+        "rename",
+        bench,
+        "Fixture bench agent",
+        "--base",
+        fresh,
+      ]);
+      expect(renamed.code, renamed.stderr).toBe(0);
+    },
+    LONG,
+  );
+
   test("one task added says so first, in the space the command named", async () => {
     const ran = await shell(["add", "Fixture plain add"]);
     expect(ran.code, ran.stderr).toBe(0);
