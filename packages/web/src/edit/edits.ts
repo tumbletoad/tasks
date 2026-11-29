@@ -292,6 +292,8 @@ function receiptError(found: Found): Error {
 export interface WriteReceipt {
   readonly result: "updated" | "no_change";
   readonly as_of: string;
+  /** The rows its operations acted on, in their order: what a create made, when it answers first. */
+  readonly ids: readonly string[];
   readonly receipt: true;
 }
 
@@ -300,11 +302,12 @@ const WROTE_NOTHING: ReadonlySet<string> = new Set(["no_change", "exists"]);
 
 /** A write's receipt as its answer: where it landed, and whether it changed anything. */
 function writeOf(found: Found): Decision<Omit<WriteReceipt, "receipt">> {
+  const ids = found.results.map((r) => r.id);
   if (found.status === "applied" || found.status === "proposed") {
-    return { ok: true, value: { result: "updated", as_of: found.as_of } };
+    return { ok: true, value: { result: "updated", as_of: found.as_of, ids } };
   }
   if (found.status === "unchanged") {
-    return { ok: true, value: { result: "no_change", as_of: found.as_of } };
+    return { ok: true, value: { result: "no_change", as_of: found.as_of, ids } };
   }
   return { ok: false, error: receiptError(found) };
 }

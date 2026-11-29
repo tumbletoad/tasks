@@ -3,24 +3,11 @@
 //
 // Verify line: Open sends the shim to the fake terminal, the session runs, a log entry appears.
 // Two tabs on two spaces stay on their own space.
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  realpathSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect } from "@playwright/test";
-import {
-  CLI_NAME,
-  FOLDER_MARKER,
-  PRODUCT_ID,
-  PRODUCT_NAME,
-} from "../../packages/brand/src/index.ts";
+import { CLI_NAME, PRODUCT_ID, PRODUCT_NAME } from "../../packages/brand/src/index.ts";
 import { FAKE_INSTANCE } from "./fake-terminal.ts";
 import { test } from "./fixture.ts";
 import { picture, showsSpace, signIn, violations, watchViolations } from "./page.ts";
@@ -277,11 +264,9 @@ test.describe("[A4.5.e2e.open-marker] Open asks before it opens a folder that ma
       await expect(line).toContainText(`${set.folder} [portal-web]`);
       await picture(page, "open-marker-repo.png");
 
-      // The checkout is moved aside, once its marker is there (a busy machine writes it after the
-      // set answers), and an unrelated folder made at its path.
-      await expect
-        .poll(() => existsSync(join(folder, FOLDER_MARKER, "owners.json")), { timeout: SLOW_MS })
-        .toBe(true);
+      // The set answered once the folder was marked, by its marker or, when a busy disk did not
+      // write that in time, by what identifies the folder. The checkout is moved aside and an
+      // unrelated folder made at its path.
       renameSync(folder, join(temp, "portal-aside"));
       mkdirSync(folder);
       const before = world.terminal().length;
@@ -305,14 +290,13 @@ test.describe("[A4.5.e2e.open-marker] Open asks before it opens a folder that ma
 
       // Nothing started, so the words wait in the field.
       await expect(composer).toHaveValue("Tag it after the tests pass");
-      // The person uses this folder: it opens there with the words, is marked as the task's, and
-      // the field clears once the agent has them, as after any Open.
+      // The person uses this folder: it opens there with the words, and the field clears once the
+      // agent has them, as after any Open. The folder is the task's now: the next Open asks nothing.
       await said.getByRole("button", { name: "Use this folder" }).click();
       await expect.poll(() => world.terminal().length, { timeout: SLOW_MS }).toBe(before + 1);
-      await expect
-        .poll(() => existsSync(join(folder, FOLDER_MARKER, "owners.json")), { timeout: SLOW_MS })
-        .toBe(true);
       await expect(composer).toHaveValue("", { timeout: SLOW_MS });
+      await open.click();
+      await expect.poll(() => world.terminal().length, { timeout: SLOW_MS }).toBe(before + 2);
       expect(await violations(page)).toEqual([]);
     } finally {
       // The fake agent works in the folder for a few seconds, and Windows keeps a folder in use.

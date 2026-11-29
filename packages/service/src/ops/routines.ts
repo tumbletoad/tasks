@@ -2,6 +2,7 @@
 // schedule, its open time and its entries. Each is read from the tree's own tables (`treeTables`).
 // An agent reads its schedule in English words (contracts' repeat.ts); the page says it in its own.
 import { AppError } from "@ttasks/contracts";
+import { byOf as changedBy } from "./errors.ts";
 import { repeatWords } from "@ttasks/contracts/repeat";
 import { OPEN_RUN_STATES } from "@ttasks/contracts/runs";
 import { parseRule } from "@ttasks/contracts/schedule";
@@ -298,6 +299,73 @@ export function compactRoutine(
     if (run["own"] !== 1) out["run_extra"] = true;
   }
   return out;
+}
+
+/**
+ * The routines in the Trash, newest change first: those someone moved there, not one whose making
+ * was undone. Where each was is named as a task's: its project's and the one above.
+ */
+const TRASHED =
+  "SELECT n.id, t.ref, n.title, r.rule, max(n.version, t.version, r.version) AS version, " +
+  "CASE WHEN p.kind = 'project' THEN coalesce(g.title, p.title) END AS area, " +
+  "CASE WHEN p.kind = 'project' AND g.id IS NOT NULL THEN p.title END AS project, " +
+  "c.id AS change, c.at, c.reason, c.origin, x.kind AS by_kind, x.label AS by_label, " +
+  "count(*) OVER (PARTITION BY c.seq) AS count FROM nodes n JOIN main.tasks t ON t.id = n.id " +
+  "JOIN routines r ON r.id = n.id LEFT JOIN nodes p ON p.id = n.parent_id " +
+  "LEFT JOIN nodes g ON g.id = p.parent_id AND g.kind = 'project' " +
+  "JOIN main.commits c ON c.seq = json_extract(n.fp, '$.deleted') " +
+  "LEFT JOIN actors x ON x.id = c.author_id WHERE n.kind = 'routine' AND n.deleted_at IS NOT NULL " +
+  "AND c.undo_of IS NOT n.created_seq ORDER BY c.seq DESC, t.ref";
+
+/**
+ * What finds a routine in the Trash: every word in its title, or its reference's number, typed
+ * with this space's prefix or none.
+ */
+export interface TrashFind {
+  readonly words: readonly string[];
+  readonly ref?: number | undefined;
+  readonly prefix?: string | undefined;
+}
+
+/** The routines in the Trash that `find` finds, as task.trash answers them (contracts' TrashRoutine). */
+export async function trashedRoutines(
+  reader: WorkerConnection,
+  find: TrashFind,
+): Promise<Record<string, unknown>[]> {
+  const [prefixRow, rows] = await reader.transaction("deferred", [
+    { sql: SQL.prefix, mode: "get" },
+    { sql: TRASHED, mode: "all" },
+  ]);
+  const prefix = String((prefixRow as Row | undefined)?.["ref_prefix"]);
+  const ref = find.prefix === undefined || find.prefix === prefix.toUpperCase() ? find.ref : -1;
+  const found = (rows as Row[]).filter((row) => {
+    const title = String(row["title"]).toLowerCase();
+    const named = find.words.length > 0 && find.words.every((w) => title.includes(w));
+    const nothing = find.words.length === 0 && find.ref === undefined;
+    return nothing || named || Number(row["ref"]) === ref;
+  });
+  return found.map((row) => ({
+    id: String(row["id"]),
+    ref: formatTaskRef(prefix, Number(row["ref"])),
+    title: String(row["title"]),
+    repeat: wordsOf(row["rule"]),
+    version: Number(row["version"]),
+    ...(typeof row["area"] === "string" ? { area: row["area"] } : {}),
+    ...(typeof row["project"] === "string" ? { project: row["project"] } : {}),
+    removed: {
+      id: String(row["change"]),
+      at: iso(Number(row["at"])),
+      by: changedBy({
+        kind: String(row["by_kind"]),
+        label: String(row["by_label"]),
+        origin: String(row["origin"]),
+      }),
+      ...(typeof row["reason"] === "string" && row["reason"] !== ""
+        ? { reason: row["reason"] }
+        : {}),
+      count: Number(row["count"]),
+    },
+  }));
 }
 
 /** A task's ID by its reference or ID, of any kind, in or out of the Trash; undefined for none. */
