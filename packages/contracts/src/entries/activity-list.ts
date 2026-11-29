@@ -2,8 +2,9 @@
 // first, for the page's Activity screen. A line is a commit: who, when, and each thing it touched
 // (a task, a project or an area) with what it did to that thing, as the operations and the fields
 // they set. The page words each line; a field of free text says that it changed, never what it
-// says. Read by commit number, a page at a time: `before` reads further back, `after` the lines
-// that came since.
+// says. A background run that ended with an answer, a question or a failure is a line of its
+// agent's, on its task. Read by commit number, a page at a time: `before` reads further back,
+// `after` the lines that came since.
 import { z } from "zod";
 import { defineEntry } from "../define.ts";
 import { M14 } from "./fixture.ts";
@@ -30,16 +31,20 @@ export const ActivityAct = z.strictObject({
   field: z.string().max(60).describe("The field of the target it set").optional(),
   from: ActivityValue.describe("The value before, when it is no free text").optional(),
   to: ActivityValue.describe(
-    "The value after if no free text; a create's place; a log entry's kind",
+    "The value after if no free text; a create's place; a log entry's or run's end",
   ).optional(),
 });
 
 /** A thing a change touched, as it is now, with what the change did to it. */
 export const ActivityTarget = z.strictObject({
-  kind: z.enum(["task", "project", "area", "page"]).describe("What it is"),
+  kind: z.enum(["task", "project", "area", "page", "routine"]).describe("What it is"),
   id: z.string().max(40).describe("Its ID"),
   name: z.string().max(1000).describe("Its title or name now"),
-  ref: z.string().max(20).describe("A task's or a page's reference, such as M-14").optional(),
+  ref: z
+    .string()
+    .max(20)
+    .describe("A task's, a routine's or a page's reference, such as M-14")
+    .optional(),
   trash: z.literal(true).describe("It is in the Trash now").optional(),
   created: z.literal(true).describe("The change made it").optional(),
   acts: z.array(ActivityAct).max(40).describe("What the change did to it, in order"),

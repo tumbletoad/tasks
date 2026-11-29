@@ -2476,6 +2476,13 @@
       "profiles": ["v1"]
     },
     {
+      "id": "S2.tree.run-ends",
+      "title": "On the new storage: a task's row says how its newest background run ended and when, the start of its agent's error on one line included, also as the feed brings it, and a success without the agent's final answer is no answer; the newest run also names the instance the task last ran with; Activity has the run's agent's line for a run that answered, finished, asked or failed, and none for its start or for a stop",
+      "owner": "M6",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "S2.tree.routines",
       "title": "Routines on the tree writer, walked through a month with one open time and exactly one entry per time after every step: a weekly chore checked off early, kept done through a pause and resume that day, late, skipped, undone and redone, its Undo kept back by a new start, held to the person's read, found as a task and taken by no task command; a weekday agent routine whose failed start is retried at the service's own request IDs because a look that queued nothing keeps no receipt, a second start replayed, an agent's done always for its run's time, a check-off by hand that cancels the queued run and whose Undo opens the time for a fresh claim, a check-off while a run works that the run's done leaves alone, a done after the next time has come, a question that holds the time for two working days, and a reply's done for its own time with the missed slots run once; a monthly routine from the 31st on each month's last day; an archived project's routine paused and left paused by Undo and unarchive; a pause over two weeks; Undo of a done and a skip; finished for good by the person only; the Trash pauses it; an agent's routine is the person's to make, change, pause and switch on; the claim never while a run is queued or working or a question waits; one claim after a week with the computer off, and a failed run's time skipped by the next slot; a task with no task above or below becomes a routine you do with its reference and notes; an extra time is an entry without a due time that leaves the open time",
       "owner": "M3",
@@ -3440,6 +3447,20 @@
     {
       "id": "M6.page.e2e.needs",
       "title": "In the browser: a run that needs the person shows its question and is findable from the row and Agents; a signed-out agent's failure is said in its own words",
+      "owner": "M6",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "A5.routines.e2e.agent-activity",
+      "title": "In Chromium and Firefox on a tree space: a run of an agent's routine that ends while Activity is open in another tab comes in without a reload as a line of the routine's agent that names the routine, and the routine's name opens it on the Routines page",
+      "owner": "M6",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "M6.page.e2e.run-ends",
+      "title": "In Chromium and Firefox: a background run that answered and one that failed, neither changing its task, are under Agents' Recent with how each ended, the failure in its agent's own words; Activity has a line for a run's question, its answer and its failure, named by the run's agent; a run answered only with its agent's final answer",
       "owner": "M6",
       "kind": "ci",
       "profiles": ["v1"]

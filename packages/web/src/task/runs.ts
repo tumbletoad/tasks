@@ -7,7 +7,7 @@ import { Refused, type Run } from "../api.ts";
 import type { Instance } from "@ttasks/contracts/runs";
 import type { MessageId } from "../i18n/intl.tsx";
 import type { MarkerFact, Msg } from "../row/model.ts";
-import type { RowQuestion, RowRun } from "@ttasks/client/store";
+import type { RowQuestion, RowRan, RowRun } from "@ttasks/client/store";
 
 /**
  * How a run's entry looks: the one state that asks for attention is `needs_you`. `recorded` is a
@@ -203,6 +203,37 @@ function stateView(run: Run, label: string, now: number): RunView {
     }
     default:
       return { tone: "working", status: [msg("run.working", { label })], stoppable: false };
+  }
+}
+
+/**
+ * How a task's newest run ended, as Agents' Recent says it beneath the task: who ran, first, and
+ * how. It answered only with its agent's final answer, as the thread says; a failure is in the
+ * thread's own words, with the start of its agent's error, which often says what to do (sign in).
+ */
+export function ranView(
+  ran: RowRan,
+  label: string,
+): { readonly tone: "done" | "failed" | "stopped"; readonly status: Msg; readonly error?: string } {
+  const how = (end: string) => msg("agents.ran", { how: end, label });
+  const reason = ran.reason ?? "";
+  const error = ran.error === undefined ? {} : { error: ran.error };
+  switch (ran.state) {
+    case "succeeded":
+      return { tone: "done", status: how(ran.answered === true ? "answered" : "finished") };
+    case "cancelled":
+      return { tone: "stopped", status: how("stopped") };
+    case "timed_out":
+      return { tone: "failed", status: how(reason === "idle" ? "idle" : "timed_out"), ...error };
+    default:
+      if (reason === "needs_input") return { tone: "done", status: how("asked") };
+      if (NOT_STARTED.has(reason)) {
+        return { tone: "failed", status: msg("agents.ranNotStarted", { reason, label }) };
+      }
+      if (reason === "restored" || reason === "service_ended") {
+        return { tone: "failed", status: how("interrupted") };
+      }
+      return { tone: "failed", status: msg("run.failed", { reason, label }), ...error };
   }
 }
 

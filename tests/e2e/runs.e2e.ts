@@ -407,6 +407,69 @@ test.describe("[M6.page.e2e.needs] A run that needs the person, and one that fai
   });
 });
 
+test.describe("[M6.page.e2e.run-ends] What came of a background run, in Agents and in Activity", () => {
+  test("a run that answered and one that failed are under Recent with how each ended, the failure in the agent's own words; Activity has a line for the question, the answer and the failure", async ({
+    page,
+    runs: world,
+  }) => {
+    const label = CODEX_INSTANCE.label;
+    const answered = await addTask(world, "Check the delivery dates");
+    const failed = await addTask(world, "Sort the receipts");
+    world.codex(answered, ["answer"]);
+    world.codex(failed, ["ask", "fail"]);
+
+    await openTask(page, world, answered);
+    await runButton(page, answered).click();
+    await expect(stateOf(runsOf(page, answered).first())).toContainText("Done.", {
+      timeout: SLOW_MS,
+    });
+    await openTask(page, world, failed);
+    await runButton(page, failed).click();
+    await expect(stateOf(runsOf(page, failed).first())).toContainText("Needs you", {
+      timeout: SLOW_MS,
+    });
+    await runButton(page, failed).click();
+    await expect(stateOf(runsOf(page, failed).nth(1))).toContainText("ended with an error.", {
+      timeout: SLOW_MS,
+    });
+
+    // Neither run changed its task, and Agents still says what came of each without opening it.
+    await signIn(page, world, `/s/${world.mira.id}/agents`);
+    await showsSpace(page, world.mira.name);
+    const ranOf = (ref: string) => rowOf(page, ref).locator('[data-part="ran"]');
+    await expect(ranOf(answered)).toHaveText(`${label} answered.`, { timeout: SLOW_MS });
+    await expect(ranOf(failed)).toContainText(`${label} ended with an error.`);
+    await expect(ranOf(failed).locator('[data-part="ran-error"]')).toHaveText(
+      `${FAKE_SIGNED_OUT} Sign in with: codex login`,
+    );
+    await runPictures(page, "agents-run-ends", async () => {
+      await rowOf(page, failed).scrollIntoViewIfNeeded();
+    });
+
+    await signIn(page, world, `/s/${world.mira.id}/activity`);
+    await showsSpace(page, world.mira.name);
+    const line = (ref: string, words: string) =>
+      page
+        .getByRole("list", { name: "What agents did" })
+        .locator("> li")
+        .filter({ has: page.locator(`a[href$="/task/${ref}"]`) })
+        .filter({ hasText: words });
+    for (const [ref, words] of [
+      [answered, "run answered"],
+      [failed, "run asked a question"],
+      [failed, "run failed"],
+    ] as const) {
+      await expect(line(ref, words)).toHaveCount(1, { timeout: SLOW_MS });
+      await expect(line(ref, words)).toContainText(label);
+    }
+    await runPictures(page, "activity-run-ends", async () => {
+      await page.evaluate(() => {
+        window.scrollTo(0, 0);
+      });
+    });
+  });
+});
+
 test.describe("[M6.page.e2e.earlier-asks] An earlier run's question stays in sight until it is answered", () => {
   test("a run queued before the question works while the question waits on the row and under Needs you, with its words; stopped, the question stays; a reply run answers it", async ({
     page,

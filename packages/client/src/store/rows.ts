@@ -68,6 +68,8 @@ export interface TaskRow {
   readonly place?: RowPlace;
   /** Its background run that works, else the one whose question waits for the person. */
   readonly run?: RowRun;
+  /** Its newest background run, once that ended. */
+  readonly ran?: RowRan;
   /** The agent instances it was last opened in (an Open the service took) and last ran with. */
   readonly last?: LastUsed;
   /** The questions agents asked on it that wait for the person, newest first. */
@@ -110,6 +112,21 @@ export interface RowRun {
   readonly state: string;
   /** The computer's own: a phone's feed leaves it out. */
   readonly instance?: string;
+}
+
+/** How a task's newest background run ended, and when. */
+export interface RowRan {
+  readonly id: string;
+  /** `succeeded`, `failed`, `timed_out` or `cancelled`. */
+  readonly state: string;
+  /** Why it failed or timed out: the run's code. */
+  readonly reason?: string;
+  readonly instance: string;
+  readonly at: number;
+  /** It ended with its agent's final answer; a success without one finished. */
+  readonly answered?: true;
+  /** The start of its agent's error, on one line. Untrusted text. */
+  readonly error?: string;
 }
 
 /** A source as the row shows it: its kind and its own text, never a label. */
@@ -164,6 +181,7 @@ const TASK_COLUMNS: ReadonlySet<string> = new Set([
   "sources_more",
   "place",
   "run",
+  "ran",
   "questions",
   "questions_more",
   "waiting_since",
@@ -486,6 +504,16 @@ const isPlace = (v: unknown): boolean =>
 const isRun = (v: unknown): boolean =>
   isRecord(v) && isString(v["id"]) && isString(v["state"]) && optional(v["instance"], isString);
 
+const isRan = (v: unknown): boolean =>
+  isRecord(v) &&
+  isString(v["id"]) &&
+  isString(v["state"]) &&
+  optional(v["reason"], isString) &&
+  isString(v["instance"]) &&
+  isNumber(v["at"]) &&
+  optional(v["answered"], (x) => x === true) &&
+  optional(v["error"], isString);
+
 const isLast = (v: unknown): boolean =>
   isRecord(v) && optional(v["open"], isString) && optional(v["run"], isString);
 
@@ -526,6 +554,7 @@ export function taskRow(value: unknown): TaskRow | undefined {
     !optional(v["sources_more"], isNumber) ||
     !optional(v["place"], isPlace) ||
     !optional(v["run"], isRun) ||
+    !optional(v["ran"], isRan) ||
     !optional(v["last"], isLast) ||
     !optional(v["questions"], (q) => Array.isArray(q) && q.every(isQuestion)) ||
     !optional(v["questions_more"], isNumber) ||

@@ -92,23 +92,23 @@ What agents and routines did in the space, one line per change, newest first.
 | `lines[].by` | string, max 200 | yes | The actor's label, such as agent:codex |
 | `lines[].kind` | string, max 40 | no | The change's kind when it is no plain change: undo, redo |
 | `lines[].targets` | object[], max 50 items | yes | What it touched, in order |
-| `lines[].targets[].kind` | "task" \| "project" \| "area" \| "page" | yes | What it is |
+| `lines[].targets[].kind` | "task" \| "project" \| "area" \| "page" \| "routine" | yes | What it is |
 | `lines[].targets[].id` | string, max 40 | yes | Its ID |
 | `lines[].targets[].name` | string, max 1000 | yes | Its title or name now |
-| `lines[].targets[].ref` | string, max 20 | no | A task's or a page's reference, such as M-14 |
+| `lines[].targets[].ref` | string, max 20 | no | A task's, a routine's or a page's reference, such as M-14 |
 | `lines[].targets[].trash` | true | no | It is in the Trash now |
 | `lines[].targets[].created` | true | no | The change made it |
 | `lines[].targets[].acts` | object[], max 40 items | yes | What the change did to it, in order |
 | `lines[].targets[].acts[].op` | string, max 60 | yes | The operation, such as task.patch or note.add |
 | `lines[].targets[].acts[].field` | string, max 60 | no | The field of the target it set |
 | `lines[].targets[].acts[].from` | string, max 300 \| number, -8640000000000000 to 8640000000000000 \| boolean \| null | no | The value before, when it is no free text |
-| `lines[].targets[].acts[].to` | string, max 300 \| number, -8640000000000000 to 8640000000000000 \| boolean \| null | no | The value after if no free text; a create's place; a log entry's kind |
+| `lines[].targets[].acts[].to` | string, max 300 \| number, -8640000000000000 to 8640000000000000 \| boolean \| null | no | The value after if no free text; a create's place; a log entry's or run's end |
 | `lines[].count` | integer, 0 to 1000000 | yes | How many things it touched |
 | `lines[].acts` | object[], max 40 items | yes | What it did that touched no task, project or area, such as a setting |
 | `lines[].acts[].op` | string, max 60 | yes | The operation, such as task.patch or note.add |
 | `lines[].acts[].field` | string, max 60 | no | The field of the target it set |
 | `lines[].acts[].from` | string, max 300 \| number, -8640000000000000 to 8640000000000000 \| boolean \| null | no | The value before, when it is no free text |
-| `lines[].acts[].to` | string, max 300 \| number, -8640000000000000 to 8640000000000000 \| boolean \| null | no | The value after if no free text; a create's place; a log entry's kind |
+| `lines[].acts[].to` | string, max 300 \| number, -8640000000000000 to 8640000000000000 \| boolean \| null | no | The value after if no free text; a create's place; a log entry's or run's end |
 | `more` | boolean | yes | More lines lie past this page: older ones, or with `after`, newer ones |
 
 ### Examples
@@ -3373,6 +3373,14 @@ Finished tasks, newest first, a page at a time: the page's Completed view.
 | `rows[].run.id` | string | yes | The run's ID |
 | `rows[].run.state` | "working" \| "needs_you" \| "recorded" | yes | It works, ended asking the person, or was open when this copy's backup was made |
 | `rows[].run.instance` | string | yes | The run's agent instance |
+| `rows[].ran` | object | no | Its newest background run, once that ended |
+| `rows[].ran.id` | string | yes | The run's ID |
+| `rows[].ran.state` | "succeeded" \| "failed" \| "timed_out" \| "cancelled" | yes | How it ended |
+| `rows[].ran.reason` | string | no | Why it failed or timed out: the run's code |
+| `rows[].ran.instance` | string | yes | The run's agent instance |
+| `rows[].ran.at` | integer, -8640000000000000 to 8640000000000000 | yes | When it ended |
+| `rows[].ran.answered` | true | no | It ended with its agent's final answer |
+| `rows[].ran.error` | string, max 300 | no | Its agent's error, its first 300 characters |
 | `rows[].last` | object | no | The agent instances it was last opened in and last ran with |
 | `rows[].last.open` | string | no | The instance of its newest Open that was not refused |
 | `rows[].last.run` | string | no | The instance of its newest run |
@@ -4635,6 +4643,14 @@ What is in the Trash, newest change first, a page at a time.
 | `rows[].run.id` | string | yes | The run's ID |
 | `rows[].run.state` | "working" \| "needs_you" \| "recorded" | yes | It works, ended asking the person, or was open when this copy's backup was made |
 | `rows[].run.instance` | string | yes | The run's agent instance |
+| `rows[].ran` | object | no | Its newest background run, once that ended |
+| `rows[].ran.id` | string | yes | The run's ID |
+| `rows[].ran.state` | "succeeded" \| "failed" \| "timed_out" \| "cancelled" | yes | How it ended |
+| `rows[].ran.reason` | string | no | Why it failed or timed out: the run's code |
+| `rows[].ran.instance` | string | yes | The run's agent instance |
+| `rows[].ran.at` | integer, -8640000000000000 to 8640000000000000 | yes | When it ended |
+| `rows[].ran.answered` | true | no | It ended with its agent's final answer |
+| `rows[].ran.error` | string, max 300 | no | Its agent's error, its first 300 characters |
 | `rows[].last` | object | no | The agent instances it was last opened in and last ran with |
 | `rows[].last.open` | string | no | The instance of its newest Open that was not refused |
 | `rows[].last.run` | string | no | The instance of its newest run |

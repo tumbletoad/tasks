@@ -36,6 +36,9 @@ const task = (patch: Partial<TaskRow> & { title: string }): TaskRow => {
   };
 };
 
+/** The clock the Recent tests read at: 12 November 2026, 09:00 UTC. */
+const AT_NINE = { now: Date.UTC(2026, 10, 12, 9), timeZone: "UTC" };
+
 const lumen = areaNode({ id: "ar_lumen", title: "Lumen Health", position: "a1" });
 const home = areaNode({ id: "ar_home", title: "Home", position: "a0" });
 const portal = projectNode("ar_lumen", { id: "pj_portal", title: "Portal", position: "b1" });
@@ -135,14 +138,35 @@ describe("[A5.3.5.web.view-groups] each view's grouping", () => {
     emit({ changes: [change(open, done, "agent"), change(other, other, "agent")], reset: false });
     // The live rows no longer hold the finished task: the log's row shows it.
     const live = new Map([[other.id, other]]);
-    expect(recentOf(log.getEntries(), live, "UTC")).toEqual([
+    expect(recentOf(log.getEntries(), live, AT_NINE)).toEqual([
       { date: "2026-11-12", tasks: [other, done] },
     ]);
     // The person's later change keeps the task where it is, with its newest row.
     const deleted: TaskRow = { ...done, deleted_at: Date.UTC(2026, 10, 12, 10), version: 3 };
     emit({ changes: [change(done, deleted, "human")], reset: false });
-    expect(recentOf(log.getEntries(), live, "UTC")).toEqual([
+    expect(recentOf(log.getEntries(), live, AT_NINE)).toEqual([
       { date: "2026-11-12", tasks: [other] },
+    ]);
+  });
+
+  test("Agents: a run that ended puts its task in Recent on that day, also when it changed nothing", () => {
+    const DAY = 86_400_000;
+    const ran = (at: number, state = "succeeded") => ({ id: "ru_1", state, instance: "codex", at });
+    const answered = task({ title: "Answered", ran: ran(AT_NINE.now - DAY) });
+    const failed = task({ title: "Failed", ran: ran(AT_NINE.now - 3_600_000, "failed") });
+    const old = task({ title: "Old", ran: ran(AT_NINE.now - 8 * DAY) });
+    const changed = task({ title: "Changed", ran: ran(AT_NINE.now - 2 * DAY) });
+    const live = new Map([answered, failed, old, changed].map((t) => [t.id, t]));
+    // An agent's change a day after the run is the later of the two; a run older than a week is gone.
+    const changes = [{ task: changed.id, actor: "agent:codex", at: AT_NINE.now - DAY - 1 }];
+    expect(recentOf(changes, live, AT_NINE)).toEqual([
+      { date: "2026-11-12", tasks: [failed] },
+      { date: "2026-11-11", tasks: [answered, changed] },
+    ]);
+    // A run that ends after an agent's change dates the task by its end.
+    const later = { ...changed, ran: ran(AT_NINE.now - 60_000) };
+    expect(recentOf(changes, new Map([[later.id, later]]), AT_NINE)).toEqual([
+      { date: "2026-11-12", tasks: [later] },
     ]);
   });
 });
@@ -183,7 +207,7 @@ describe("[A5.while-away.web.recent] the agents' changes a snapshot brings", () 
         { task: one.id, actor: "Codex", at: NOW - 86_400_000 },
       ],
     });
-    expect(recentOf(log.getEntries(), live, "UTC")).toEqual([
+    expect(recentOf(log.getEntries(), live, AT_NINE)).toEqual([
       { date: "2026-11-12", tasks: [done] },
       { date: "2026-11-11", tasks: [one] },
     ]);

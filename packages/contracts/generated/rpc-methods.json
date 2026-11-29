@@ -109,7 +109,7 @@
                             "type": "null"
                           }
                         ],
-                        "description": "The value after if no free text; a create's place; a log entry's kind"
+                        "description": "The value after if no free text; a create's place; a log entry's or run's end"
                       }
                     },
                     "required": [
@@ -206,7 +206,7 @@
                                   "type": "null"
                                 }
                               ],
-                              "description": "The value after if no free text; a create's place; a log entry's kind"
+                              "description": "The value after if no free text; a create's place; a log entry's or run's end"
                             }
                           },
                           "required": [
@@ -233,7 +233,8 @@
                           "task",
                           "project",
                           "area",
-                          "page"
+                          "page",
+                          "routine"
                         ],
                         "type": "string"
                       },
@@ -243,7 +244,7 @@
                         "type": "string"
                       },
                       "ref": {
-                        "description": "A task's or a page's reference, such as M-14",
+                        "description": "A task's, a routine's or a page's reference, such as M-14",
                         "maxLength": 20,
                         "type": "string"
                       },
@@ -7977,6 +7978,57 @@
                   "minimum": 0,
                   "type": "integer"
                 },
+                "ran": {
+                  "additionalProperties": false,
+                  "description": "Its newest background run, once that ended",
+                  "properties": {
+                    "answered": {
+                      "const": true,
+                      "description": "It ended with its agent's final answer",
+                      "type": "boolean"
+                    },
+                    "at": {
+                      "description": "When it ended",
+                      "maximum": 8640000000000000,
+                      "minimum": -8640000000000000,
+                      "type": "integer"
+                    },
+                    "error": {
+                      "description": "Its agent's error, its first 300 characters",
+                      "maxLength": 300,
+                      "type": "string"
+                    },
+                    "id": {
+                      "description": "The run's ID",
+                      "type": "string"
+                    },
+                    "instance": {
+                      "description": "The run's agent instance",
+                      "type": "string"
+                    },
+                    "reason": {
+                      "description": "Why it failed or timed out: the run's code",
+                      "type": "string"
+                    },
+                    "state": {
+                      "description": "How it ended",
+                      "enum": [
+                        "succeeded",
+                        "failed",
+                        "timed_out",
+                        "cancelled"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "state",
+                    "instance",
+                    "at"
+                  ],
+                  "type": "object"
+                },
                 "ref": {
                   "description": "Task reference",
                   "pattern": "^[A-Z]{1,6}-[1-9][0-9]{0,9}$",
@@ -13142,6 +13194,57 @@
                   "maximum": 9007199254740991,
                   "minimum": 0,
                   "type": "integer"
+                },
+                "ran": {
+                  "additionalProperties": false,
+                  "description": "Its newest background run, once that ended",
+                  "properties": {
+                    "answered": {
+                      "const": true,
+                      "description": "It ended with its agent's final answer",
+                      "type": "boolean"
+                    },
+                    "at": {
+                      "description": "When it ended",
+                      "maximum": 8640000000000000,
+                      "minimum": -8640000000000000,
+                      "type": "integer"
+                    },
+                    "error": {
+                      "description": "Its agent's error, its first 300 characters",
+                      "maxLength": 300,
+                      "type": "string"
+                    },
+                    "id": {
+                      "description": "The run's ID",
+                      "type": "string"
+                    },
+                    "instance": {
+                      "description": "The run's agent instance",
+                      "type": "string"
+                    },
+                    "reason": {
+                      "description": "Why it failed or timed out: the run's code",
+                      "type": "string"
+                    },
+                    "state": {
+                      "description": "How it ended",
+                      "enum": [
+                        "succeeded",
+                        "failed",
+                        "timed_out",
+                        "cancelled"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "state",
+                    "instance",
+                    "at"
+                  ],
+                  "type": "object"
                 },
                 "ref": {
                   "description": "Task reference",

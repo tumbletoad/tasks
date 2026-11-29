@@ -8,7 +8,7 @@
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
 import { day } from "./days.ts";
-import { axeFound, eachTheme, picture, signIn } from "./page.ts";
+import { axeFound, eachTheme, picture, showsSpace, signIn } from "./page.ts";
 import { CODEX_INSTANCE, SLOW_MS, type World } from "./world.ts";
 
 const DAY_MS = 86_400_000;
@@ -614,6 +614,48 @@ test.describe("[A5.routines.e2e.agent] a routine an agent does, made on the page
     await expect(item(page, MAIL).locator('[data-part="routine-run"]')).toHaveCount(0, {
       timeout: SLOW_MS,
     });
+  });
+});
+
+test.describe("[A5.routines.e2e.agent-activity] a routine's run in Activity", () => {
+  test("a run of an agent's routine that ends while Activity is open comes in as its agent's line, naming the routine, which opens it", async ({
+    page,
+    agentRoutines: world,
+  }) => {
+    test.setTimeout(180_000);
+    const TIDY = "Tidy the downloads";
+    const tree = treeOf(world);
+    await openRoutines(page, world, 0);
+    await main(page).locator('[data-part="routine-new"]').click();
+    await main(page).locator('[data-part="routine-new-title"]').fill(TIDY);
+    await main(page).locator('[data-part="routine-new-schedule"]').fill("every day at 8");
+    await main(page)
+      .locator('[data-part="routine-new-who"]')
+      .selectOption({ label: CODEX_INSTANCE.label });
+    await main(page)
+      .locator('[data-part="routine-new-words"]')
+      .fill("Move what is older than a month to the archive.");
+    await main(page).locator('[data-part="routine-new-save"]').click();
+    await expect(item(page, TIDY)).toBeVisible({ timeout: SLOW_MS });
+    const ref = (await item(page, TIDY).getAttribute("data-ref")) ?? "";
+
+    // Activity is open in another tab before the run starts.
+    const activity = await page.context().newPage();
+    await signIn(activity, world, `/s/${tree.id}/activity`);
+    await showsSpace(activity, tree.name);
+    const line = activity
+      .getByRole("list", { name: "What agents did" })
+      .locator("> li")
+      .filter({ hasText: TIDY });
+    await expect(line).toHaveCount(0);
+
+    world.codex(ref, ["answer"]);
+    await (await card(page, TIDY)).locator('[data-part="routine-run-now"]').click();
+    await expect(line).toContainText(/run (answered|finished)/u, { timeout: SLOW_MS });
+    await expect(line).toContainText(CODEX_INSTANCE.label);
+    await line.getByRole("link", { name: TIDY }).click();
+    await expect(activity).toHaveURL(/\/routines\?task=/u);
+    await activity.close();
   });
 });
 

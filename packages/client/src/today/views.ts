@@ -412,8 +412,9 @@ function routinesOf(
 
 // ---------------------------------------------------------------------------------------------
 // Agents' "Recent": the tasks an agent or a routine changed in the last seven days (the change log
-// Today's Changes reads), newest first, one group per day of the change. A task the agent
-// finished stays, with the newest row the page has of it; a deleted one leaves.
+// Today's Changes reads) and those whose newest background run ended in them (the row's `ran`: a run
+// that changes nothing writes no change), newest first, one group per day of the later of the two.
+// A task the agent finished stays, with the newest row the page has of it; a deleted one leaves.
 
 export interface RecentDay {
   /** `YYYY-MM-DD` on the viewer's calendar. */
@@ -421,17 +422,27 @@ export interface RecentDay {
   readonly tasks: readonly TaskRow[];
 }
 
-/** The changed tasks, by the day of their newest change, newest first. */
+/** The tasks agents changed or ran on, by the day of the newest of that, newest first. */
 export function recentOf(
   changes: readonly TaskChange[],
   tasks: ReadonlyMap<string, TaskRow>,
-  timeZone: string,
+  clock: Pick<Clock, "now" | "timeZone">,
 ): RecentDay[] {
-  const days: { date: string; tasks: TaskRow[] }[] = [];
+  const since = clock.now - CHANGES_DAYS * DAY_MS;
+  const newest = new Map<string, { readonly task: TaskRow; readonly at: number }>();
+  const add = (task: TaskRow, at: number): void => {
+    if (task.deleted_at !== undefined || at < since) return;
+    const held = newest.get(task.id);
+    if (held === undefined || at > held.at) newest.set(task.id, { task, at });
+  };
   for (const change of changes) {
     const task = tasks.get(change.task) ?? change.row;
-    if (task === undefined || task.deleted_at !== undefined) continue;
-    const date = localDate(change.at, timeZone);
+    if (task !== undefined) add(task, Math.max(change.at, task.ran?.at ?? change.at));
+  }
+  for (const task of tasks.values()) if (task.ran !== undefined) add(task, task.ran.at);
+  const days: { date: string; tasks: TaskRow[] }[] = [];
+  for (const { task, at } of [...newest.values()].sort((a, b) => b.at - a.at)) {
+    const date = localDate(at, clock.timeZone);
     const last = days.at(-1);
     if (last?.date === date) last.tasks.push(task);
     else days.push({ date, tasks: [task] });

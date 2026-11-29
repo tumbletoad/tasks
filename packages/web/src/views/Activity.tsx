@@ -1,5 +1,5 @@
-// Activity: what agents and routines did in the space, one line per change, newest on top
-// (activity.ts reads, shapes and words them). A line names its time, the agent by its app's name,
+// Activity: what agents and routines did in the space, one line per change and per background run
+// that answered, asked or failed, newest on top (activity.ts reads, shapes and words them). A line names its time, the agent by its app's name,
 // and each thing the change touched as a link to it (a task in the Trash opens there) with what the
 // change did to it; several things that the same happened to are a count that opens their list. A
 // change the feed tells of brings its line without a reload. While the person reads (scrolled down,
@@ -75,6 +75,16 @@ function TargetLink({ target, space }: { readonly target: Target; readonly space
       <Link
         to="/s/$space/task/$task"
         params={{ space, task: target.ref }}
+        className={styles.task}
+        dir="auto"
+      >
+        {target.name}
+      </Link>
+    ) : target.kind === "routine" && target.ref !== undefined && target.trash !== true ? (
+      <Link
+        to="/s/$space/$view"
+        params={{ space, view: "routines" }}
+        search={{ task: target.ref }}
         className={styles.task}
         dir="auto"
       >

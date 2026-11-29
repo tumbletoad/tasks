@@ -8,7 +8,16 @@ import { Refused, type Run } from "../api.ts";
 import type { Instance } from "@ttasks/contracts/runs";
 import en from "../i18n/en.json" with { type: "json" };
 import { continueRefusal } from "../row/launch.ts";
-import { mergeRuns, agentMarker, runRefusal, runners, runView, withStops } from "./runs.ts";
+import type { Msg } from "../row/model.ts";
+import {
+  mergeRuns,
+  agentMarker,
+  ranView,
+  runRefusal,
+  runners,
+  runView,
+  withStops,
+} from "./runs.ts";
 
 const run = (patch: Partial<Run> = {}): Run => ({
   id: "ru_00r5mfcw5rfzxb9enb2vg50z3g",
@@ -29,7 +38,7 @@ const run = (patch: Partial<Run> = {}): Run => ({
 const ids = (view: ReturnType<typeof runView>) => view.status.map((m) => m.id);
 
 /** A view's state as the page words it, in the source catalogue: formatting errors fail. */
-function words(view: ReturnType<typeof runView>): string[] {
+function words(view: { readonly status: readonly Msg[] }): string[] {
   const intl = createIntl({
     locale: "en",
     messages: en,
@@ -178,6 +187,54 @@ describe("[M6.page.run-words] a run's entry says what is the case and what the p
     expect(ended.stoppable).toBe(false);
     expect(words(ended)).toEqual([
       "Interrupted when the space was restored from a backup. Run it again to go on.",
+    ]);
+  });
+});
+
+describe("[M6.page.run-words] how a task's newest run ended, beneath it in Agents", () => {
+  test("who ran, first, and how: an answer, a finish without one, a question, a stop, a time limit, a restart, a start that failed, and a failure in the thread's words with its agent's error", () => {
+    const ended = (state: string, reason?: string, error?: string, answered = false) => {
+      const view = ranView(
+        {
+          id: "ru_1",
+          state,
+          instance: "codex-work",
+          at: 1,
+          ...(answered ? { answered: true as const } : {}),
+          ...(reason === undefined ? {} : { reason }),
+          ...(error === undefined ? {} : { error }),
+        },
+        "Codex",
+      );
+      return [view.tone, words({ status: [view.status] })[0], view.error];
+    };
+    expect(ended("succeeded", undefined, undefined, true)).toEqual([
+      "done",
+      "Codex answered.",
+      undefined,
+    ]);
+    expect(ended("succeeded")).toEqual(["done", "Codex finished.", undefined]);
+    expect(ended("failed", "needs_input")).toEqual([
+      "done",
+      "Codex stopped to ask you something.",
+      undefined,
+    ]);
+    expect(ended("cancelled")).toEqual(["stopped", "Codex was stopped.", undefined]);
+    expect(ended("timed_out", "idle")).toEqual([
+      "failed",
+      "Codex said nothing for too long and was stopped.",
+      undefined,
+    ]);
+    expect(ended("failed", "service_ended")[1]).toBe(
+      "Codex was interrupted. Run it again to go on.",
+    );
+    expect(ended("failed", "folder_gone")[1]).toBe(
+      "Codex did not start: the task's folder was not found, or its marker changed.",
+    );
+    expect(ended("failed", "agent_error", "401 Unauthorized. Sign in with: codex login")).toEqual([
+      "failed",
+      "Codex ended with an error.",
+      "401 Unauthorized. Sign in with: codex login",
     ]);
   });
 });
