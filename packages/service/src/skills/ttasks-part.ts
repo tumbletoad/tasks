@@ -104,8 +104,8 @@ const ORGANIZING_TREE = [
   DATA,
 ];
 
-/** A step in place of a task. Only a tree has steps. */
-const STEP_DRAFT = `- A step of a task: a draft with under, that task's reference. A step only matters for finishing its task; work that stands on its own is a task.`;
+/** Where a draft goes by `under`: a project at any depth, or a task as its step. Only a tree has either. */
+const STEP_DRAFT = `- under in a draft: a project's path or ID files it there; a task's reference makes it a step of that task. A step only matters for finishing its task; work that stands on its own is a task.`;
 
 /** Days a finished task still matches a draft by source key, unless the space changed it. */
 const DEDUPE_DAYS = readPreference("tasks.dedupe_window_days", undefined).value as number;

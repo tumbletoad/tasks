@@ -2061,7 +2061,7 @@ describe("[A3.3.6.mcp.skills] a skill's text in a space of each storage", () => 
         const [today, tree] = [await read(spaces.today), await read(spaces.tree)];
         const treeOnly = [
           'subtasks, "all" only when this work did them all',
-          "a draft with under, that task's reference",
+          "a task's reference makes it a step of that task",
           "in:<path> keeps a search to one project",
         ];
         for (const line of treeOnly) {
@@ -2118,6 +2118,13 @@ describe("[A3.3.6.mcp.skills] what a tree space's skills tell an agent is so", (
           });
           const found = await ok({ op: "task.search", input: { q: "in:Home/Papers" } });
           expect(found["total"]).toBe(1);
+          // A draft filed by under, three levels deep.
+          await ok({
+            op: "task.add",
+            input: { tasks: [{ title: "Keep the receipts", under: "Home/Papers/Tax" }] },
+          });
+          const filed = await ok({ op: "task.search", input: { q: "in:Home/Papers/Tax" } });
+          expect(filed["total"]).toBe(2);
           // A step, and the finish that asks what becomes of it.
           await ok({
             op: "task.add",
