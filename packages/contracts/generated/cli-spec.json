@@ -1021,7 +1021,7 @@
       "positionals": [
         {
           "field": "target",
-          "help": "A page (M-180), a project or area by path or ID, or \"space\"",
+          "help": "A page or a source (M-180), a project or area by path or ID, or \"space\"",
           "name": "target",
           "required": true,
           "type": "string"

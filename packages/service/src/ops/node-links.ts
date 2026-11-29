@@ -88,6 +88,51 @@ export async function knownTarget(
   return { ref: formatTaskRef(prefix, Number(row["ref"])), on: String(row["home_name"]) };
 }
 
+/**
+ * What holds a source (`h`, its parent `a`), by today's kinds, with its title and, for a task, its
+ * reference. A routine is a task that comes back: its sources are read as a task's.
+ */
+export const SOURCE_HOLDER =
+  "CASE h.kind WHEN 'project' THEN CASE a.kind WHEN 'space' THEN 'area' ELSE 'project' END " +
+  "WHEN 'routine' THEN 'task' ELSE h.kind END AS owner_kind, h.title AS owner_title, " +
+  "(SELECT t.ref FROM main.tasks t WHERE t.id = h.id) AS owner_ref";
+
+/** A live source by its reference, shown only while what holds it is out of the Trash. */
+const SOURCE_READ =
+  "SELECT s.id, s.ref, s.kind, s.title, s.source_key, s.url, s.who, s.at, s.owner_id, " +
+  `${SOURCE_HOLDER} FROM main.sources s JOIN main.nodes h ON h.id = s.owner_id ` +
+  "LEFT JOIN main.nodes a ON a.id = h.parent_id " +
+  "WHERE s.ref = $ref AND s.deleted_at IS NULL AND h.deleted_at IS NULL";
+
+/** What holds a source that `SOURCE_HOLDER` read, as a read names it: a task by its reference. */
+export function sourceOwner(
+  space: { readonly name: string; readonly refPrefix: string },
+  row: Row,
+): { kind: string; id: string; title: string; read: string } {
+  const kind = String(row["owner_kind"]);
+  const id = String(row["owner_id"]);
+  if (kind === "space") return { kind, id, title: space.name, read: "space" };
+  const read = kind === "task" ? formatTaskRef(space.refPrefix, Number(row["owner_ref"])) : id;
+  return { kind, id, title: String(row["owner_title"]), read };
+}
+
+/** The source a tree space holds under reference `ref` (M-73), or undefined. */
+export async function readSource(
+  reader: WorkerConnection,
+  prefix: string,
+  ref: string,
+): Promise<Row | undefined> {
+  const parsed = parseTaskRef(ref);
+  if (parsed === undefined || parsed.prefix !== prefix) return undefined;
+  return treeTables(reader).get(SOURCE_READ, { ref: parsed.ref });
+}
+
+/** A source's own fields as a read and a search give them: its key and address when it has them. */
+export const sourceFacts = (row: Row): Record<string, string> => ({
+  ...(typeof row["source_key"] === "string" ? { key: row["source_key"] } : {}),
+  ...given(row, "url"),
+});
+
 /** How many of each list to read, after `offset`; `whole`: with addresses and briefs, as a read gives them. */
 export interface KnownAsk {
   readonly limit: number;

@@ -304,6 +304,23 @@ const Skills = z
   .describe("The user's skills: read the ones you need with status skills")
   .optional();
 
+/**
+ * A step's task, and that task's when it is a step too, nearest first: what commissioned the work,
+ * and how many pages each holds, read with get_task of it.
+ */
+const StepOf = z
+  .array(
+    z.strictObject({
+      ref: TaskRef,
+      title: z.string().describe("Title"),
+      pages: z.int().min(0).max(1_000_000).describe("Pages on it: get_task it to read them"),
+    }),
+  )
+  .min(1)
+  .max(TRAIL_LEVELS)
+  .describe("A step: the task it is a step of, then the tasks above that, nearest first")
+  .optional();
+
 const NamedNotes = z
   .array(NoteOutput)
   .max(NAMED_NOTES)
@@ -317,6 +334,7 @@ export const TaskGetResult = z.union([
     bound: Bound,
     request: Request,
     task: TaskDetail.describe("The task"),
+    step_of: StepOf,
     trail: z
       .array(TrailLevel)
       .max(TRAIL_LEVELS)
@@ -341,6 +359,7 @@ export const TaskGetResult = z.union([
     before: z.string().describe("Paging token for the rest").optional(),
     pages: z.array(PageRow).max(PAGE_LIST).describe("Pages on this task, by title").optional(),
     pages_more: Count.describe("Pages on this task not here").optional(),
+    step_of: StepOf,
     trail: z
       .array(TrailLevel)
       .max(TRAIL_LEVELS)

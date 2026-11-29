@@ -5,7 +5,7 @@ import { TIME_ZONE } from "../day.ts";
 import { defineEntry } from "../define.ts";
 import { safeLine } from "../safe-text.ts";
 import { AsOf, Cwd, idPattern, patterns, TaskRef, TaskRow } from "../schemas.ts";
-import { SearchPageRow } from "../pages.ts";
+import { SearchPageRow, SearchSourceRow } from "../pages.ts";
 import { AS_OF, M14, M3 } from "./fixture.ts";
 
 /** What a search looks in: `finished` is completed or archived. */
@@ -16,6 +16,12 @@ export const SEARCH_SCOPES = ["active", "finished", "all", "learnings", "library
  * a page at a time. A broader search says it found more.
  */
 export const SEARCH_IDS = 10_000;
+
+/** At most this many routines a search of words names beside its tasks. */
+export const SEARCH_ROUTINES = 5;
+
+/** At most this many sources a library search lists beside its pages. */
+export const SEARCH_SOURCES = 5;
 
 /** A search cursor: `c_` and 16 base32 characters. */
 export const CURSOR_PATTERN = /^c_[0-9a-hjkmnp-tv-z]{16}$/u;
@@ -97,6 +103,24 @@ export const TaskSearchResult = z.strictObject({
   some_words: z
     .literal(true)
     .describe("No row holds every word: these hold some of them, more of them first")
+    .optional(),
+  routines: z
+    .array(
+      z.strictObject({
+        ref: TaskRef,
+        title: z.string().describe("Title"),
+        repeat: z.string().describe("Its schedule in words"),
+        state: z.enum(["active", "paused", "finished"]).describe("Whether it comes back"),
+        next: IsoDate.describe("The day of its open time"),
+      }),
+    )
+    .max(SEARCH_ROUTINES)
+    .describe("A search of words: routines whose title holds them; get_task one to act on it")
+    .optional(),
+  sources: z
+    .array(SearchSourceRow)
+    .max(SEARCH_SOURCES)
+    .describe("library on new storage: sources whose title holds every word, or id: or source:")
     .optional(),
   try_scope: z
     .literal("all")

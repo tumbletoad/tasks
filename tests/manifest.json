@@ -2210,6 +2210,13 @@
       "profiles": ["v1"]
     },
     {
+      "id": "S2.tree.reads.service",
+      "title": "What an agent handed one reference reads on a tree space, as data and as text: get_task of a step, digest and sections, names the task it is a step of and the tasks above that, each with its pages and the call that reads it, and a task in a project names none; read of a source's reference gives its kind, title, key, address and what holds it; a Library search lists a source in a list of its own beside the pages, outside their rows and count, when its title holds every word or id: or source: (its key or kind) names it, and a word it lacks lists none; write_page trash and restore of a source's reference are refused with what takes it off; a source on a task that became a routine is read as the task's, pointing to get_task; today's storage still refuses source: in the Library",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "S2.tree.naming",
       "title": "On a tree space a project is named one way in every tool: add_tasks' and update_task's area and project, read and write_page, search's area: and project:, and under take the path organize prints or a nested project's name, a name two projects have is answered with their paths, and a renamed project moves where only its former name's slug is taken",
       "owner": "M3",
@@ -7605,6 +7612,13 @@
       "id": "S2.tree.routines.agent-runs",
       "title": "A routine an agent does, through the request path on a tree space with a clock the test moves: made by the person with its agent and words, nothing runs before its time, at its time one run with its words whose complete_task marks that time with its outcome, a week away runs the latest missed time once, a run that ended without its done leaves the time open and is not claimed again, the person's Skip moves it on, a start that failed is tried again for the same time a quarter of an hour on and not before, a run that asks the person is not claimed again and the person's reply is a run for the same time whose brief quotes the question, and a space on today's storage is left as it was",
       "source": "Routines design, pull request 235",
+      "owner": "M6",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "S2.tree.routines.agent-reads",
+      "title": "The routines you do as an agent reads them on a tree space with a clock the test moves, as data and as text: status with today and week names a routine due today and, days on, the same one late on today, one due later in the week on week, never a paused one, each marked as a routine the person checks off; a search of plain words and quoted phrases names a routine whose title holds every word and every phrase as it stands, paused ones too, beside the tasks, and a query with a filter, OR, a word left out, a phrase its title does not hold as it stands or a word its title lacks names none; beside such a routine, the line for task rows that hold only some words speaks of the tasks",
       "owner": "M6",
       "kind": "ci",
       "profiles": ["v1"]

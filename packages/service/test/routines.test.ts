@@ -18,6 +18,7 @@ import { startService, type RunningService } from "../src/hub/service.ts";
 import { readBatch, readSnapshot } from "../src/http/feed.ts";
 import { LiveCore, messageOf, routineWait, type RoutineRow } from "@ttasks/client/store";
 import { opCall, type Caller } from "../src/ops/index.ts";
+import { renderResult } from "../src/mcp/index.ts";
 import { classSession } from "./ops-helpers.ts";
 import { removeRuntimeDir, serviceEnv, tempRoot } from "./harness.ts";
 
@@ -46,6 +47,8 @@ let service: RunningService;
 let cleanup: () => void;
 let tree: string;
 let today: string;
+/** A tree space of its own, for what reads every routine of a space. */
+let quiet: string;
 let reader: WorkerConnection;
 
 beforeAll(async () => {
@@ -84,6 +87,7 @@ beforeAll(async () => {
   try {
     tree = await open("Mira", true);
     today = await open("Okafor", false);
+    quiet = await open("Lark", true);
   } finally {
     person.close();
   }
@@ -935,5 +939,84 @@ describe("[S2.tree.routines.agent-rights] an agent's routine: who marks its time
       base: seen,
     })) as { routine: Json };
     expect(made.routine).toMatchObject({ ref, by: "claude" });
+  });
+});
+
+describe("[S2.tree.routines.agent-reads] an agent finds the routines you do in the tools' Today and by their title", () => {
+  type Made = { as_of: string; routine: { ref: string } };
+  const make = async (title: string, rule: string): Promise<Made> =>
+    (await call("routine.manage", { action: "make", title, rule, tz: ZONE }, USER, quiet)) as Made;
+  type Section = { name: string; routines?: { ref: string; due: string }[] };
+  const day = async () => {
+    const status = await call("space.status", { include: ["today", "week"] }, AGENT, quiet);
+    const parsed = findEntry("space.status")?.output.parse(status) as { sections: Section[] };
+    const of = (name: string) => parsed.sections.find((s) => s.name === name)?.routines ?? [];
+    return { today: of("today"), week: of("week"), text: renderResult("space.status", status) };
+  };
+  const search = (q: string) => call("task.search", { q }, AGENT, quiet);
+
+  test("Today names a routine due today and, days on, late; the week one due later; never a paused one", async () => {
+    now[0] = Date.parse("2027-02-15T10:00:00+01:00");
+    const daily = (await make("Fixture count the proofs", "FREQ=DAILY")).routine.ref;
+    const weekly = (await make("Fixture oil the press", "FREQ=WEEKLY;BYDAY=TH")).routine.ref;
+    const paused = await make("Fixture sweep the floor", "FREQ=DAILY");
+    await call(
+      "routine.manage",
+      { action: "pause", routine: paused.routine.ref, base: paused.as_of },
+      USER,
+      quiet,
+    );
+    let read = await day();
+    expect(read.today).toEqual([
+      { ref: daily, title: "Fixture count the proofs", due: "2027-02-15" },
+    ]);
+    expect(read.week).toEqual([{ ref: weekly, title: "Fixture oil the press", due: "2027-02-18" }]);
+    expect(read.text).toContain("today routines (1 of 1), each checked off by the person:");
+    expect(read.text).toContain(`${daily} · due 2027-02-15 (Mon) · Fixture count the proofs`);
+
+    // Two days on, the time not checked off is late on Today.
+    now[0] = Date.parse("2027-02-17T10:00:00+01:00");
+    read = await day();
+    expect(read.today).toEqual([expect.objectContaining({ ref: daily, due: "2027-02-15" })]);
+    expect(read.text).toContain(`${daily} · late, due 2027-02-15`);
+  });
+
+  test("a search of plain words and phrases names a routine whose title holds every word and phrase, paused ones too; a filter, OR, a word left out or a broken phrase names none", async () => {
+    const found = await search("fixture count the proofs");
+    expect(findEntry("task.search")?.output.parse(found)).toMatchObject({
+      routines: [{ title: "Fixture count the proofs", repeat: "Every day", state: "active" }],
+    });
+    expect(renderResult("task.search", found)).toMatch(
+      /M-\d+ · routine · Every day · next 2027-02-15 · Fixture count the proofs/u,
+    );
+    expect((await search("fixture sweep"))["routines"]).toEqual([
+      expect.objectContaining({ title: "Fixture sweep the floor", state: "paused" }),
+    ]);
+    // The exact call of an agent that knows the title: a phrase the title holds as it stands.
+    expect(await search('"Count the proofs"')).toMatchObject({
+      routines: [expect.objectContaining({ title: "Fixture count the proofs" })],
+    });
+    expect((await search('"the PROOFS" fixture'))["routines"]).toHaveLength(1);
+    for (const q of [
+      "fixture count status:open",
+      "fixture count -proofs",
+      "oil OR sweep",
+      '"Fixture proofs"',
+      "fixture count stocktake",
+    ]) {
+      expect(await search(q), q).not.toHaveProperty("routines");
+    }
+  });
+
+  test("beside a routine that holds every word, the line for tasks that hold some speaks of the tasks", async () => {
+    await call("task.add", { tasks: [{ title: "Fixture oil stocktake" }] }, USER, quiet);
+    const found = await search("fixture oil press");
+    expect(found).toMatchObject({
+      some_words: true,
+      routines: [expect.objectContaining({ title: "Fixture oil the press" })],
+    });
+    const text = renderResult("task.search", found);
+    expect(text).toContain("No task holds every word; these rows hold some of them.");
+    expect(text).not.toContain("Nothing holds every word");
   });
 });

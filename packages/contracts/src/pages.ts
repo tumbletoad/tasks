@@ -234,6 +234,16 @@ export const SearchPageRow = z.strictObject({
   changed: z.literal(true).describe("Changed since the search ran").optional(),
 });
 
+/** A source that a search in scope `library` lists: by its title, its reference or its key. */
+export const SearchSourceRow = z.strictObject({
+  ref: PageRef,
+  kind: z.enum(SOURCE_KINDS).describe("What it is"),
+  title: z.string().describe("Title"),
+  key: z.string().describe("Its key").optional(),
+  url: z.string().describe("Where it is").optional(),
+  on: z.string().describe("What holds it, by name"),
+});
+
 /** One earlier version of a page's body or a node's description: never its words in a list. */
 export const PageVersion = z.strictObject({
   seq: Seq.describe("The change that made this version"),

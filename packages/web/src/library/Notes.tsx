@@ -149,7 +149,7 @@ export function useNotesRead(
         setRead((was) =>
           answer.view === "node"
             ? merged(was, answer)
-            : { notes: answer.comments ?? [], base: answer.as_of },
+            : { notes: answer.view === "page" ? (answer.comments ?? []) : [], base: answer.as_of },
         );
       },
       (error: unknown) => {

@@ -228,7 +228,12 @@ describe("[S2.tree.notes.generated] random sequences of notes on a tree space", 
                   const view = PageReadResult.parse(
                     await s.call("page.read", { target: target[h] }),
                   );
-                  const got = (view.view === "node" ? view.notes : view.comments) ?? [];
+                  const got =
+                    (view.view === "node"
+                      ? view.notes
+                      : view.view === "page"
+                        ? view.comments
+                        : undefined) ?? [];
                   expect(
                     got.map((e) => [e.ref, e.text, e.for_agents === true]),
                     `${HOLDERS[h] ?? ""} after ${at}`,

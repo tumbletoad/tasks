@@ -234,7 +234,7 @@ Usage: `ttasks read <target> [flags]`
 
 | Argument | Field | Type | Description |
 |---|---|---|---|
-| `<target>` | `target` | string | A page (M-180), a project or area by path or ID, or "space" |
+| `<target>` | `target` | string | A page or a source (M-180), a project or area by path or ID, or "space" |
 | `--section` | `section` | string | Only the part under this heading |
 | `--cursor` | `cursor` | string | Pass it to read to read on |
 

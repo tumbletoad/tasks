@@ -232,6 +232,7 @@ import {
   RESUMED_BY_PERSON,
   routineGet,
   routineView,
+  routinesTitled,
   trashedRoutines,
 } from "./routines.ts";
 import {
@@ -261,7 +262,7 @@ import {
   treeTrail,
   type Target,
 } from "./library.ts";
-import { knownTarget, sourceNamed } from "./node-links.ts";
+import { knownTarget, readSource, sourceFacts, sourceNamed, sourceOwner } from "./node-links.ts";
 import { listSkills, readSkills, servedText, type Catalog, type Skill } from "../skills/index.ts";
 
 /** A space as the request path sees it. The hub's space manager provides them. */
@@ -3635,9 +3636,19 @@ async function knownWrite(
     return { command, input: { on: nodeKeyOf(on), target } };
   }
   const target = given("target");
-  if (action !== "move" || target === undefined || !isTree(call.space)) return undefined;
+  const trash = action === "trash" || action === "restore";
+  if ((action !== "move" && !trash) || target === undefined || !isTree(call.space)) {
+    return undefined;
+  }
   const source = await sourceNamed(reader, space.refPrefix, target);
   if (source === undefined) return undefined;
+  if (trash) {
+    throw invalid(
+      "target",
+      "A source does not go to the Trash",
+      "Take it off a task with update_task remove_sources, a link with write_page unlink, or move it with write_page move.",
+    );
+  }
   const to = given("to");
   if (to === undefined) throw invalid("to", "move takes to.");
   const on = nodeKeyOf(await holderFor(call, reader, space, to, "to"));
@@ -3795,6 +3806,25 @@ function answerOf(view: View, stored: WriteResult): Promise<Record<string, unkno
   return answer(view, stored);
 }
 
+/**
+ * The routines a search of plain words and phrases names on a tree, on its first page, when a
+ * routine's title holds every word and every phrase as it stands: a routine is no task row, so it
+ * is listed beside them. A filter, OR or a word left out name none: only a task's row answers them.
+ */
+async function routinesFound(call: Call, input: SearchInput): Promise<Record<string, unknown>[]> {
+  if (!isTree(call.space) || input.cursor !== undefined) return [];
+  const scope = input.scope ?? "active";
+  if (scope !== "active" && scope !== "all") return [];
+  const words: string[] = [];
+  for (const group of parseQuery(input.q ?? "").groups) {
+    const term = group[0];
+    if (group.length !== 1 || term?.type !== "text" || term.negated) return [];
+    words.push(term.text.toLowerCase());
+  }
+  if (words.length === 0) return [];
+  return routinesTitled(readerOf(call.space), words, scope === "all");
+}
+
 const HANDLERS: Readonly<Record<string, Handler>> = {
   "page.read": async (call) => {
     const { input } = call;
@@ -3815,8 +3845,28 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       row,
       comments,
     } = await readPageRow(reader, target.page, alone ? undefined : ask);
-    // A page in the Trash is read only by its history and Restore.
-    if (row?.["shown"] !== 1 || row["deleted_at"] !== null) throw noPage("target");
+    // A page in the Trash is read only by its history and Restore. A source shares the pages'
+    // references, so a reference that names no page may name one.
+    if (row?.["shown"] !== 1 || row["deleted_at"] !== null) {
+      const source = isTree(call.space)
+        ? await readSource(reader, read.refPrefix, target.page)
+        : undefined;
+      if (source === undefined) throw noPage("target");
+      return {
+        view: "source",
+        as_of: read.asOf,
+        id: String(source["id"]),
+        ref: formatTaskRef(read.refPrefix, Number(source["ref"])),
+        kind: String(source["kind"]),
+        title: String(source["title"]),
+        ...sourceFacts(source),
+        ...(typeof source["who"] === "string" && source["who"] !== ""
+          ? { who: source["who"] }
+          : {}),
+        ...(typeof source["at"] === "number" ? { at: new Date(source["at"]).toISOString() } : {}),
+        owner: sourceOwner(read, source),
+      };
+    }
     const owner = await ownerOf(reader, read, row);
     const view = pageView(read, row, owner, section, from === undefined ? cursor : undefined);
     if (alone) return view;
@@ -4203,6 +4253,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       read.row["deleted_at"] === undefined
         ? listed
         : { ...listed, pages: [], count: 0 };
+    const stepOf = listed?.stepOf === undefined ? {} : { step_of: listed.stepOf };
     if (sections.length === 0) {
       const digest = digestOf(read, call.today, await digestFolder(call, read.folder));
       const more = digest["more"] as Record<string, unknown>;
@@ -4219,6 +4270,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
                 pages: library.pages,
                 more: { ...more, pages: library.count - library.pages.length },
               },
+        ...stepOf,
         ...(library === undefined ? {} : { trail: library.trail }),
         ...notes,
         ...(removed.length === 0 ? {} : { removed_notes: removed }),
@@ -4234,6 +4286,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
         task: taskRow(read.row, read.space.refPrefix),
         sections: page.sections,
         ...(page.before === undefined ? {} : { before: page.before }),
+        ...stepOf,
         ...(library === undefined
           ? {}
           : {
@@ -4965,7 +5018,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     try {
       // The input passed the entry's schema (TaskSearchInput) and its SafeText.
       const input: SearchInput = call.input;
-      return await runSearch(reader, input, {
+      const found = await runSearch(reader, input, {
         cursors: cursorsOf(host),
         // A cursor serves the binding it was issued to (A3 3.9.5): the scope the call acts in.
         owner: call.principal.scope,
@@ -4995,6 +5048,8 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
           return typeof form === "string" ? undefined : { stored: form.stored, os: osOf(platform) };
         },
       });
+      const routines = await routinesFound(call, input);
+      return routines.length === 0 ? found : { ...found, routines };
     } catch (error) {
       throw storageFailure(error);
     }

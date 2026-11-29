@@ -237,6 +237,19 @@ function statusParts(result: Status): Part[] {
         `${section.name} (${String(kept)} of ${String(total)}${section.more === true ? "+" : ""}${section.above === undefined ? "" : `, ${String(section.above)} listed above`}):`,
       units: section.tasks.map((row) => [`  ${rowLine(row)}`]),
     });
+    // A routine is no task: checking one off is the person's, and get_task of it says so.
+    const routines = section.routines ?? [];
+    if (routines.length > 0) {
+      parts.push({
+        data: true,
+        total: routines.length + (section.routines_more ?? 0),
+        title: (kept, total) =>
+          `${section.name} routines (${String(kept)} of ${String(total)}), each checked off by the person:`,
+        units: routines.map((r) => [
+          `  ${join(r.ref, r.due < result.date ? `late, due ${r.due}` : `due ${withWeekday(r.due)}${r.at === undefined ? "" : ` ${r.at}`}`, r.title)}`,
+        ]),
+      });
+    }
   }
   if (result.hint !== undefined) parts.push(fixed(result.hint));
   return parts;
@@ -704,6 +717,26 @@ function trailParts(pages: readonly PageLine[], more: number, trail: readonly Le
   ];
 }
 
+type StepOf = NonNullable<Digest["step_of"]>;
+
+/**
+ * The tasks a step is a step of, nearest first, each with its pages and the call that reads them:
+ * never cut, so an agent handed a step always sees what commissioned it.
+ */
+function stepOfPart(above: StepOf | undefined, getTask: string): Part[] {
+  if (above === undefined) return [];
+  const pages = (n: number) => `${String(n)} page${n === 1 ? "" : "s"}`;
+  return [
+    {
+      data: true,
+      fixed: true,
+      units: above.map((task, k) => [
+        `${k === 0 ? "Step of" : "  which is a step of"} ${task.ref} ${clip(task.title, SEARCH_CUTS.title)} · ${pages(task.pages)} · ${getTask} task "${task.ref}"`,
+      ]),
+    },
+  ];
+}
+
 function trailRoom(result: Extract<TaskGet, { view: "sections" }>): number {
   const trail = result.trail ?? [];
   const forAgents = levelInstructions(trail);
@@ -745,6 +778,7 @@ function digestRendered(result: Digest, getTask: string): Rendered {
         ...(task.summary === "" ? [] : [[`Summary: ${task.summary}`]]),
       ],
     },
+    ...stepOfPart(result.step_of, getTask),
     {
       data: true,
       units: [
@@ -849,6 +883,7 @@ function sectionsRendered(
   }
   // The title only names the task: A3 3.9.6's 200 characters, the rest said.
   parts.push({ data: true, fixed: true, units: [[`Title: ${clip(task.title, 200)}`]] });
+  parts.push(...stepOfPart(result.step_of, getTask));
   if (byOthers.length > 0) parts.push(section("Notes for agents:", byOthers.map(noteLines)));
   if (sections.context !== undefined) {
     parts.push({
@@ -984,11 +1019,48 @@ function searchRendered(result: Search, search: string, getTask: string): Render
         ? []
         : [{ data: true, fixed: true, units: [[`Query: ${result.parsed}`]] }]),
       { data: true, units: rows.map((row) => [searchLine(row)]) },
+      // A routine is no task: get_task of it says what may be done with it.
+      {
+        data: true,
+        total: result.routines?.length ?? 0,
+        title: (kept, all) =>
+          all === 0
+            ? undefined
+            : `Routines (${String(kept)} of ${String(all)}), each read with ${getTask}:`,
+        units: (result.routines ?? []).map((r) => [
+          join(
+            r.ref,
+            r.state === "active" ? "routine" : `routine, ${r.state}`,
+            r.repeat,
+            `next ${r.next}`,
+            clip(r.title, SEARCH_CUTS.title),
+          ),
+        ]),
+      },
+      // Beside the pages, outside their count and cursor.
+      {
+        data: true,
+        total: result.sources?.length ?? 0,
+        title: (kept, all) =>
+          all === 0
+            ? undefined
+            : `Sources (${String(kept)} of ${String(all)}), each read with ${readTool} target:`,
+        units: (result.sources ?? []).map((s) => [
+          join(`${s.ref} [${s.kind}] ${s.title}`, s.key, s.url, `on ${s.on}`),
+        ]),
+      },
       ...(result.cursor === undefined
         ? []
         : [fixed(`Next page: ${search} with cursor "${result.cursor}" and nothing else.`)]),
       ...(result.some_words === true
-        ? [fixed("Nothing holds every word; these hold some of them.")]
+        ? [
+            fixed(
+              // The routines and sources listed hold every word: the line speaks of the rows.
+              result.routines === undefined && result.sources === undefined
+                ? "Nothing holds every word; these hold some of them."
+                : `No ${result.scope === "library" ? "page or lesson" : "task"} holds every word; these rows hold some of them.`,
+            ),
+          ]
         : []),
       ...(total === 0 && holdsNoFilter(result.parsed)
         ? [
@@ -1284,6 +1356,7 @@ type Renderer = (
 type PageRead = OutputOf<"page.read">;
 type PageView = Extract<PageRead, { view: "page" }>;
 type NodeView = Extract<PageRead, { view: "node" }>;
+type SourceView = Extract<PageRead, { view: "source" }>;
 
 /** The largest n from `low` to `high` for which `fits(n)`, with `fits` true up to some n; `low` when none. */
 function largest(low: number, high: number, fits: (n: number) => boolean): number {
@@ -1344,6 +1417,36 @@ function pageRendered(result: PageView): Rendered {
       ...readTail(result.cursor, result.ref, result.section !== undefined),
     ],
     more: `Read it in parts with ${readTool} section or cursor.`,
+  };
+}
+
+/** A source: its own fields as data, and the call that reads what holds it. */
+function sourceRendered(result: SourceView, getTask: string): Rendered {
+  const { owner } = result;
+  return {
+    parts: [
+      fixed(
+        `${result.ref} · ${result.kind} source on ${owner.kind} ${owner.read} · as_of ${result.as_of}`,
+      ),
+      {
+        data: true,
+        fixed: true,
+        units: [
+          [`Title: ${result.title}`],
+          ...(result.key === undefined ? [] : [[`Key: ${result.key}`]]),
+          ...(result.url === undefined ? [] : [[`URL: ${result.url}`]]),
+          ...(result.who === undefined ? [] : [[`Who: ${result.who}`]]),
+          ...(result.at === undefined ? [] : [[`Sent: ${result.at}`]]),
+          [`On: ${owner.title}`],
+        ],
+      },
+      fixed(
+        owner.kind === "task"
+          ? `What holds it: ${getTask} task "${owner.read}"`
+          : `What holds it: ${readTool} target "${owner.read}"`,
+      ),
+    ],
+    more: "",
   };
 }
 
@@ -1524,8 +1627,12 @@ function nodeSized(result: NodeView): Rendered {
 }
 
 const RENDERERS: Readonly<Record<string, Renderer>> = {
-  "page.read": (result: PageRead) =>
-    result.view === "page" ? pageSized(result) : nodeSized(result),
+  "page.read": (result: PageRead, { getTask }) =>
+    result.view === "page"
+      ? pageSized(result)
+      : result.view === "source"
+        ? sourceRendered(result, getTask)
+        : nodeSized(result),
   // The acknowledgement stands outside the data markers: it names the page by its reference and
   // nothing an agent can write, such as the title of what holds it.
   "page.write": (result: OutputOf<"page.write">) => {

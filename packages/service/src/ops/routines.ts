@@ -1,7 +1,7 @@
 // A routine as the service reads and answers it, on a tree space: one task that comes back on a
 // schedule, its open time and its entries. Each is read from the tree's own tables (`treeTables`).
 // An agent reads its schedule in English words (contracts' repeat.ts); the page says it in its own.
-import { AppError } from "@ttasks/contracts";
+import { AppError, SEARCH_ROUTINES } from "@ttasks/contracts";
 import { byOf as changedBy } from "./errors.ts";
 import { repeatWords } from "@ttasks/contracts/repeat";
 import { OPEN_RUN_STATES } from "@ttasks/contracts/runs";
@@ -370,6 +370,38 @@ export async function trashedRoutines(
       count: Number(row["count"]),
     },
   }));
+}
+
+/**
+ * The routines out of the Trash whose title holds every word of `words`, finished ones only when
+ * `finished`: what a search of plain words names beside its tasks.
+ */
+export async function routinesTitled(
+  reader: WorkerConnection,
+  words: readonly string[],
+  finished: boolean,
+): Promise<Record<string, unknown>[]> {
+  const [prefixRow, rows] = await reader.transaction("deferred", [
+    { sql: SQL.prefix, mode: "get" },
+    {
+      sql: `SELECT ${COLUMNS} ${FROM} AND n.deleted_at IS NULL ORDER BY n.position, n.id`,
+      mode: "all",
+    },
+  ]);
+  const prefix = String((prefixRow as Row | undefined)?.["ref_prefix"]);
+  return (rows as Row[])
+    .filter((row) => {
+      const title = String(row["title"]).toLowerCase();
+      return (finished || row["lifecycle"] === "active") && words.every((w) => title.includes(w));
+    })
+    .slice(0, SEARCH_ROUTINES)
+    .map((row) => ({
+      ref: formatTaskRef(prefix, Number(row["ref"])),
+      title: String(row["title"]),
+      repeat: wordsOf(row["rule"]),
+      state: stateOf(row),
+      next: String(row["due_date"]),
+    }));
 }
 
 /** A task's ID by its reference or ID, of any kind, in or out of the Trash; undefined for none. */
