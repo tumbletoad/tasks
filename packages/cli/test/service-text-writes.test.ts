@@ -633,6 +633,13 @@ describe("[A3.cli.service-text] a write's answer is the tool's, its next steps a
       const bench = made.group.id;
       const listed = await shell(["area", "list"]);
       const base = /as_of (\S+)/u.exec(listed.stdout)?.[1] ?? "";
+      // The list shows each project's ID beside its path, and the skill renames by it.
+      expect(listed.stdout).toContain(`Fixture bench (0, id ${bench})`);
+      const skill = (await shell(["status", "--skill", "organizing"])).stdout;
+      expect(skill).toContain("Across reads, give a project by its ID: a rename changes paths.");
+      expect(skill).toContain(
+        `ttasks area rename <project-id> <to> --base <as_of> --space ${shellWorld.space}`,
+      );
       const { as_of: now } = await shellWorld.aside("group.manage", { action: "list" }, "person");
       await person(shellWorld, "group.manage", {
         action: "rename",

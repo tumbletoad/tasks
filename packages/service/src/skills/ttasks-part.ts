@@ -142,7 +142,7 @@ const tools = (): Say => {
       `${updateTask}. Pass base: ${baseFrom(getTask, addTasks, updateTask, `the ${field}`)}. A context append needs none and is no base.`,
     changeAny: `${updateTask}. clear empties ${CLEARED}; context takes mode "replace" (an empty text clears it) or "append". set, clear and a context replace take base: ${baseFrom(getTask, addTasks, updateTask)}. A context append takes none.`,
     filing: `- Filing: ${updateTask} with area and project by name, a status, and inbox false. Pass base, the as_of of your ${getTask} that showed those fields, and a new request_id.`,
-    filingTree: `- Filing: ${updateTask} with under alone, the project's path or ID; then one with set.status and set.inbox false. Each takes base, the as_of of your ${getTask} of the task, and a new request_id.`,
+    filingTree: `- Filing: ${updateTask} with under alone, the project's path or ID; then one with set.status and set.inbox false. Each takes base, the as_of of your ${getTask}, and a new request_id.`,
     groupChange: (what) =>
       `Each needs base, the as_of of an answer that listed ${what}, and a new request_id.`,
     writes: `A write takes a new request_id, reused only to retry it. On a conflict, read the task again. ${SEND_AGAIN}`,
@@ -218,7 +218,7 @@ const commands = (surface: CliSurface, list?: Taught[]): Say => {
     groupChange: (what) =>
       surface.person
         ? "The command reads the base itself."
-        : `${cli("area rename <path> <to>")}, set_folder and clear_folder take --base: the as_of of the ${cli("area list")} that listed ${what}.`,
+        : `${cli("area rename <project-id> <to>")}, set_folder and clear_folder take --base: the as_of of the ${cli("area list")} that listed ${what}.`,
     writes: surface.person
       ? "A command gives a write its request ID and base itself. On a conflict, read the task again and run the command again once."
       : `A command gives a write its request ID itself. On a conflict, read the task again. ${AGAIN}`,
@@ -279,12 +279,12 @@ const organizing = (s: Say): string[] => [
  * has areas with projects in them.
  */
 const organizingTree = (s: Say): string[] => [
-  `- The Inbox: ${s.inbox}. Projects at any depth, each with its path and open tasks: ${s.list}; path lists one project and all under it; ${s.archived}. Use the paths as written.`,
+  `- The Inbox: ${s.inbox}. Projects at any depth, each with its path and open tasks: ${s.list}; path lists one project and all under it; ${s.archived}.`,
   `- The same work elsewhere: ${s.search} the task's title words first; in:<path> keeps a search to one project and all under it.`,
   `- While sorting, use ${s.addEntry} only for what the user must know.`,
   s.filingTree,
-  `- A project: ${s.createPath("its path")} makes it as written, and the missing levels above it. A missing level above it named close to one that exists is refused as a typo; its own name is not checked.`,
-  `- rename takes path and to, the new name; move takes path and to, a project's path or ID, or "space"; archive and unarchive. ${s.groupChange("the project")}`,
+  `- A project: ${s.createPath("its path")} makes it as written, and the missing levels above it. A missing level named close to an existing one is refused as a typo; its own name is not checked.`,
+  `- rename takes path and to; move takes path and to, a project or "space"; archive and unarchive. Across reads, give a project by its ID: a rename changes paths. ${s.groupChange("the project")}`,
   `- Folders: a task works in the nearest folder above it on this machine. ${s.setFolder} gives a project one, ${s.addTasks} and ${s.updateTask} a task its own: ${s.folder}. A new task with folder "cwd" and no project joins the project whose folder holds yours.`,
   DATA,
 ];

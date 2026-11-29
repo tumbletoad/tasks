@@ -1532,9 +1532,9 @@ function insideOf(result: Inside): { counts: (string | undefined)[]; lines: stri
 }
 
 function groupsRendered(result: Groups, organize: string, surface: Surface): Rendered {
-  // A group's facts after its count: archived, and the ID that names it where its name does not.
-  const facts = (g: { archived?: true | undefined; ref?: string | undefined }) =>
-    `${g.archived === true ? ", archived" : ""}${g.ref === undefined ? "" : `, id ${g.ref}`}`;
+  // A group's facts after its count: archived, and its ID, which names it still after a rename.
+  const facts = (g: { archived?: true | undefined; id: string }) =>
+    `${g.archived === true ? ", archived" : ""}, id ${g.id}`;
   // A folder is shortened, so the line of any group fits a page and no group is left out of the text.
   // A tree space's project by its path, which is what a call names it by.
   const project = (p: NonNullable<Groups["projects"]>[number]) =>
