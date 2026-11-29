@@ -886,12 +886,16 @@ export async function readTaskRef(
   return typeof ref === "number" ? formatTaskRef(spaceFacts(space).refPrefix, ref) : undefined;
 }
 
+// A tree space's project at the top reads as an area: a task right under it is in that project.
 const TASK_PROJECT: Statement = {
-  sql: "SELECT project_id FROM tasks WHERE id = $id",
+  sql: "SELECT coalesce(project_id, area_id) AS project_id FROM tasks WHERE id = $id",
   mode: "get",
 };
 
-/** The project a task is in now, or undefined when it is in none or there is no such task. */
+/**
+ * The project a task is in now, or right under at the top of a tree, or undefined when it is in
+ * none or there is no such task.
+ */
 export async function readTaskProject(
   reader: WorkerConnection,
   id: string,

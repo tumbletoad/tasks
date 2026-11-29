@@ -1253,6 +1253,56 @@ const MANY: Sequence<Step> = [
   ),
 ];
 
+describe("[S2.replay.folders] a session's new task from a folder that two projects at the top of a tree share", () => {
+  test(
+    "it joins the project its own task is right under",
+    async () => {
+      const spaces = await newSpaces(w, "bound-shared");
+      try {
+        const side = backend(w.service.ops, () => spaces.tree, outside);
+        const s = await side.open();
+        try {
+          const ok = async (step: Step): Promise<Record<string, unknown>> => {
+            const got = await side.step(s, step);
+            expect(got.status, JSON.stringify(step.input)).toBe("ok");
+            return got.said as Record<string, unknown>;
+          };
+          await ok(organize({ action: "create", path: "Left", folder: "{dir:b-shared}" }));
+          await ok(organize({ action: "create", path: "Right", folder: "{dir:b-shared}" }));
+          await ok({
+            op: "task.add",
+            input: { tasks: [{ title: "Mend the left side", under: "Left" }] },
+            as: "t",
+            user: true,
+          });
+          await ok({ op: "world.launch", input: { task: "{t}" }, launch: "term" });
+          await ok({
+            op: "world.agent",
+            input: {
+              launch: "{term}",
+              calls: [
+                [
+                  "task.add",
+                  { tasks: [{ title: "Found on the way", folder: "cwd" }], cwd: "{dir:b-shared}" },
+                ],
+              ],
+            },
+          });
+          const left = await ok({ op: "task.search", input: { q: "in:Left" } });
+          expect(left["total"]).toBe(2);
+          const right = await ok({ op: "task.search", input: { q: "in:Right" } });
+          expect(right["total"]).toBe(0);
+        } finally {
+          side.close(s);
+        }
+      } finally {
+        await spaces.close();
+      }
+    },
+    LONG,
+  );
+});
+
 describe("[S2.replay.folders] today's service requests through both backends: many folders inside one", () => {
   test(
     "a move with more folders inside than an answer names, taken along and left: the same twenty by path when it is sent again, and the tasks of one folder by their references",
