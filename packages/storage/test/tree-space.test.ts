@@ -51,6 +51,22 @@ describe("[S2.tree.space] a tree space in a folder, served by the storage worker
     // Another intent under the same ID is refused, as today's writer refuses it.
     const other = { ...request, intent: { entry: "task.add", input: { tasks: [{ title: "x" }] } } };
     expect((await writer.submit(other)).error?.code).toBe("REQUEST_ID_REUSED");
+    // A request of the tree's own command names the rows it made, in its receipt too.
+    const own = async (command: string, input: Record<string, unknown>) => {
+      const { space_id, actor } = request;
+      const sent = { space_id, actor, request_id: newId("op").slice(3), command, input };
+      const said = await writer.submit(sent);
+      const kept = await writer.receipt({ scope_id: "cli:fixture", request_id: sent.request_id });
+      expect(kept?.result.results).toEqual(said.results);
+      return said.results.map((r) => [r.status, r.id.slice(0, 2)]);
+    };
+    expect(await own("project.create", { title: "Shed", above: ["Garden"] })).toEqual([
+      ["created", "p_"],
+      ["created", "p_"],
+    ]);
+    expect(await own("tasks.add", { tasks: [{ title: "Oil the hinge" }] })).toEqual([
+      ["created", "t_"],
+    ]);
     const { conn } = await worker.openSpaceReader(created.folder);
     // A reader alone says it reads a tree, so a space served read-only reads the tree's tables.
     expect(conn.backend).toBe("tree");

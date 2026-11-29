@@ -774,14 +774,16 @@ const projectCreate: Run = (tx, input) => {
   if (parent["kind"] === "task")
     problem("VALIDATION_FAILED", "A project sits in the space or a project", "under");
   let under = String(parent["id"]);
+  const above: string[] = [];
   for (const title of (input["above"] as string[] | undefined) ?? []) {
     const made = tx.newId("p");
     newProject(tx, under, title, "", made);
+    above.push(made);
     under = made;
   }
   const id = str(input, "id") ?? tx.newId("p");
   const slug = newProject(tx, under, str(input, "title") ?? "", str(input, "brief") ?? "", id);
-  return { project: { id, slug } };
+  return { above, project: { id, slug } };
 };
 
 /** A project by its key, refused by name when the space has none. */
