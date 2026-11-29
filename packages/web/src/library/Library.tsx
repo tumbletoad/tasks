@@ -24,6 +24,7 @@ import { useLive } from "../store/hooks.ts";
 import { Markdown } from "../task/markdown.tsx";
 import { TEXT_MAX } from "../unsent.ts";
 import type { Client } from "@ttasks/contracts/generated/client.ts";
+import type { Change } from "@ttasks/client/store";
 import type { NodeView } from "./calls.ts";
 import css from "./Library.module.css";
 import { listsOf, type Level, type LibraryNode } from "./lists.ts";
@@ -315,6 +316,12 @@ async function readNode(calls: Client, target: string): Promise<NodeView | undef
   return slice !== undefined && slice.to < slice.of ? { ...rest, slice } : rest;
 }
 
+/** A page row's reference, when the feed carried the row. */
+const refOf = (row: unknown): string | undefined =>
+  typeof row === "object" && row !== null && "ref" in row && typeof row.ref === "string"
+    ? row.ref
+    : undefined;
+
 /** The texts a person reads in a Library: the same, or not. */
 const sameTexts = (a: NodeView, b: NodeView): boolean =>
   a.brief === b.brief &&
@@ -342,33 +349,35 @@ export function NodeLibrary({ node }: { readonly node: LibraryNode }) {
   /** The next read follows the person's own pen: it takes the texts' place. */
   const own = useRef(false);
   const [round, setRound] = useState(0);
-  // The texts, the sources and the links change with no row in the feed: a change to the texts,
-  // to the area's or project's own row (its brief), to any source or link, or to a page it links
-  // to reads them again.
+  // The sources and links as last read: shown at once, also while newer texts wait above.
+  const [known, setKnown] = useState<NodeView | undefined>(undefined);
+  // The texts, the sources and the links change with no row in the feed: a change to the texts
+  // or to the area's or project's own row (its brief) reads them again; on a tree space also a
+  // change to any source or link, a page moved to the Trash or back, or a page it links to.
+  const tree = state.space?.tree === true;
   const linked = useRef(new Set<string>());
-  const livePages = useRef(state.pages);
-  livePages.current = state.pages;
-  linked.current = new Set(
-    typeof read === "object" ? (read.links ?? []).map((link) => link.ref) : [],
-  );
+  linked.current = new Set((known?.links ?? []).map((link) => link.ref));
   useEffect(
     () =>
       live.onChanges(({ changes, reset }) => {
-        const pages = livePages.current;
-        const touches = (change: { readonly id: string; readonly type: string }) =>
+        const touches = (change: Change) =>
           (change.id === key && change.type !== "task") ||
-          change.type === "source" ||
-          change.type === "link" ||
-          (change.type === "page" && linked.current.has(pages.get(change.id)?.ref ?? ""));
+          (tree &&
+            (change.type === "source" ||
+              change.type === "link" ||
+              (change.type === "page" &&
+                (change.changed.includes("deleted") ||
+                  linked.current.has(refOf(change.after) ?? refOf(change.before) ?? "")))));
         if (reset || changes.some(touches)) setRound((n) => n + 1);
       }),
-    [live, key],
+    [live, key, tree],
   );
   useEffect(() => {
     let current = true;
     readNode(api.client, target).then(
       (answer) => {
         if (!current || answer === undefined) return;
+        setKnown(answer);
         const now = shown.current;
         if (typeof now !== "object" || own.current || sameTexts(now, answer)) {
           setRead(answer);
@@ -461,7 +470,7 @@ export function NodeLibrary({ node }: { readonly node: LibraryNode }) {
       {read === "failed" ? null : (
         <Known
           node={node}
-          read={read}
+          read={known ?? read}
           from={from}
           onDone={() => {
             setRound((n) => n + 1);
