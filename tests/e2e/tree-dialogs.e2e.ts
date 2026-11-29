@@ -1,0 +1,490 @@
+// The tree's New project dialog and the card's place picker, held as today's tests hold today's:
+// a project from a folder with its facts and its Undo, by keyboard alone, a name already there, a
+// slow answer and a receipt that answers first, the picture's masks, a folder another project has,
+// a place archived meanwhile; in the picker a typo, the highlighted choice, and a filing made
+// elsewhere while a project is made. Made-up text only.
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
+import { expect, type Locator, type Page } from "@playwright/test";
+import { test } from "./fixture.ts";
+import { picture, pictures, signIn, stopClock } from "./page.ts";
+import type { TreeSpace } from "./tree.ts";
+import { SLOW_MS, type SpaceInfo, type World } from "./world.ts";
+
+type Tree = TreeSpace & SpaceInfo;
+
+const menu = (page: Page) => page.getByRole("navigation", { name: "Views and projects" });
+const main = (page: Page) => page.getByRole("main");
+const crumbs = (page: Page) => page.locator('[data-part="crumbs"]');
+const toast = (page: Page) => page.locator('[data-part="toast-text"]');
+const toastAction = (page: Page) => page.locator('[data-part="toast-action"]');
+const dialog = (page: Page) => page.getByRole("dialog", { name: "New project" });
+const folderField = (scope: Page | Locator) => scope.getByRole("combobox", { name: "Folder" });
+const nameField = (page: Page) => dialog(page).getByRole("textbox", { name: "Name" });
+const newProject = (page: Page) =>
+  menu(page).getByRole("button", { name: "New project", exact: true });
+const card = (page: Page, ref: string) => page.locator(`main li[data-task="${ref}"]`);
+const pill = (page: Page, ref: string) => card(page, ref).locator('[data-part="area"]');
+const places = (page: Page) => page.getByRole("listbox", { name: "Project" }).getByRole("option");
+const link = (page: Page, name: string) =>
+  menu(page).getByRole("link", { name: new RegExp(`^${name}(?:,|$)`, "u") });
+
+function treeOf(world: World): Tree {
+  if (world.tree === undefined) throw new Error("the world has no tree space");
+  return world.tree;
+}
+
+async function open(page: Page, world: World, path: string): Promise<void> {
+  const tree = treeOf(world);
+  await signIn(page, world, `/s/${tree.id}${path}`);
+  await expect(
+    menu(page).getByRole("button", { name: new RegExp(`^Space ${tree.name}[.] `) }),
+  ).toBeVisible({ timeout: SLOW_MS });
+}
+
+/** A scratch folder of this test, removed by its full name at the end. */
+function scratch(): { root: string; done: () => void } {
+  const root = mkdtempSync(join(tmpdir(), "ttasks-e2e-tree-dialogs-"));
+  return {
+    root,
+    done: () => {
+      rmSync(root, { recursive: true, force: true, maxRetries: 60, retryDelay: 250 });
+    },
+  };
+}
+
+/** The base a write of the tree space goes from: the list's read. */
+async function baseOf(world: World): Promise<string> {
+  const listed = (await world.op(treeOf(world).id, "group.manage", { action: "list" })) as {
+    as_of: string;
+  };
+  return listed.as_of;
+}
+
+/** Opens a task's card on its own address. */
+async function cardOf(page: Page, world: World, ref: string): Promise<void> {
+  await page.goto(`${world.origin}/s/${treeOf(world).id}/task/${ref}`);
+  await expect(pill(page, ref)).toBeVisible({ timeout: SLOW_MS });
+}
+
+test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as today's are held", () => {
+  test("a project from a folder: its facts and its name, it opens, and Undo takes it back and Redo brings it again", async ({
+    page,
+    tree: world,
+  }) => {
+    const temp = scratch();
+    try {
+      const folder = join(temp.root, "Herb bed");
+      mkdirSync(folder);
+      await open(page, world, "/today");
+      await newProject(page).click();
+      await folderField(dialog(page)).fill(folder);
+      await expect(dialog(page).locator('[data-part="folder-facts"]')).toHaveText(
+        "The folder Herb bed.",
+      );
+      await expect(nameField(page)).toHaveValue("Herb bed");
+      await dialog(page).getByRole("button", { name: "Add project" }).click();
+      await expect(crumbs(page).getByRole("listitem")).toHaveText(["Herb bed"], {
+        timeout: SLOW_MS,
+      });
+      await expect(toast(page)).toHaveText("Project Herb bed added");
+      await toastAction(page).click();
+      await expect(toast(page)).toHaveText("Undone");
+      await expect(link(page, "Herb bed")).toHaveCount(0, { timeout: SLOW_MS });
+      await toastAction(page).filter({ hasText: "Redo" }).click();
+      await expect(toast(page)).toHaveText("Redone");
+      await expect(link(page, "Herb bed")).toBeVisible({ timeout: SLOW_MS });
+    } finally {
+      temp.done();
+    }
+  });
+
+  test("by keyboard alone: a folder found by its parent, opened with the arrow keys, added with Enter, and Ctrl+Z takes it back", async ({
+    page,
+    tree: world,
+  }) => {
+    const temp = scratch();
+    try {
+      mkdirSync(join(temp.root, "Cold frame"));
+      await open(page, world, "/today");
+      await newProject(page).focus();
+      await page.keyboard.press("Enter");
+      await expect(nameField(page)).toBeFocused();
+      const field = folderField(dialog(page));
+      for (let i = 0; i < 6 && !(await field.evaluate((e) => e === document.activeElement)); i++) {
+        await page.keyboard.press("Tab");
+      }
+      await expect(field).toBeFocused();
+      const sep = process.platform === "win32" ? "\\" : "/";
+      await page.keyboard.type(`${temp.root}${sep}`);
+      const option = dialog(page).getByRole("option", { name: "Cold frame" });
+      await expect(option).toBeVisible();
+      await page.keyboard.press("ArrowDown");
+      await expect(option).toHaveAttribute("aria-selected", "true");
+      await page.keyboard.press("Enter");
+      await expect(field).toHaveValue(/Cold frame[\\/]$/u);
+      await page.keyboard.press("Enter");
+      await expect(crumbs(page).getByRole("listitem")).toHaveText(["Cold frame"], {
+        timeout: SLOW_MS,
+      });
+      await page.locator("body").press("Control+z");
+      await expect(link(page, "Cold frame")).toHaveCount(0, { timeout: SLOW_MS });
+    } finally {
+      temp.done();
+    }
+  });
+
+  test("a name already there opens that project and says so", async ({ page, tree: world }) => {
+    await open(page, world, "/today");
+    await newProject(page).click();
+    await nameField(page).fill("Writing");
+    await dialog(page).getByRole("button", { name: "Add project" }).click();
+    await expect(toast(page)).toHaveText("Writing is there already: here it is.", {
+      timeout: SLOW_MS,
+    });
+    await expect(crumbs(page).getByRole("listitem")).toHaveText(["Writing"]);
+    await expect(link(page, "Writing")).toHaveCount(1);
+  });
+
+  test("held past the page's own wait, the dialog says nothing failed, keeps what was typed, and the project is added once when the answer comes", async ({
+    page,
+    tree: world,
+  }) => {
+    await page.clock.install();
+    await open(page, world, "/today");
+    await newProject(page).click();
+    await nameField(page).fill("Rain barrel");
+    const url = "**/api/v1/op/group.manage";
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const held: Promise<void>[] = [];
+    await page.route(url, (route) => {
+      held.push(gate.then(() => route.continue()));
+    });
+    await dialog(page).getByRole("button", { name: "Add project" }).click();
+    await expect(dialog(page).locator("form")).toHaveAttribute("aria-busy", "true");
+    await page.clock.runFor(30_000);
+    await expect(dialog(page).locator("form")).toHaveAttribute("aria-busy", "true");
+    await expect(dialog(page).getByRole("alert")).toHaveCount(0);
+    await expect(nameField(page)).toHaveValue("Rain barrel");
+    release();
+    await Promise.all(held);
+    await page.unroute(url);
+    await page.clock.runFor(1_000);
+    await page.clock.resume();
+    await expect(crumbs(page).getByRole("listitem")).toHaveText(["Rain barrel"], {
+      timeout: SLOW_MS,
+    });
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    await expect(link(page, "Rain barrel")).toHaveCount(1);
+  });
+
+  // The tree's create leaves a receipt that names no rows yet, so the page cannot tell which
+  // project it made: on for the day the service lists it.
+  test.fixme("when the receipt answers before the reply, the dialog opens the project the create made", async ({
+    page,
+    tree: world,
+  }) => {
+    await page.clock.install();
+    await open(page, world, "/today");
+    await newProject(page).click();
+    await nameField(page).fill("Water butt");
+    // Every create reaches the service and is written, but its reply is held: only the receipt
+    // the page looks up after its wait can answer.
+    const url = "**/api/v1/op/group.manage";
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const held: Promise<void>[] = [];
+    await page.route(url, (route) => {
+      held.push(
+        route.fetch().then(async (response) => {
+          await gate;
+          await route.fulfill({ response }).catch(() => undefined);
+        }),
+      );
+    });
+    await dialog(page).getByRole("button", { name: "Add project" }).click();
+    await expect.poll(() => held.length).toBeGreaterThan(0);
+    await page.clock.runFor(30_000);
+    await page.clock.resume();
+    await expect(crumbs(page).getByRole("listitem")).toHaveText(["Water butt"], {
+      timeout: SLOW_MS,
+    });
+    await expect(link(page, "Water butt")).toHaveCount(1);
+    release();
+    await Promise.all(held);
+    await page.unroute(url);
+  });
+
+  test("a picture of the open New project dialog has its folder field and list masked, and the rest shown", async ({
+    page,
+    tree: world,
+  }) => {
+    test.skip(!pictures(), "this browser takes no pictures");
+    await open(page, world, "/today");
+    await newProject(page).click();
+    await expect(dialog(page).getByRole("option", { name: "Home (~)" })).toBeVisible({
+      timeout: SLOW_MS,
+    });
+    const centre = async (part: Locator) => {
+      const box = await part.boundingBox();
+      if (box === null) throw new Error("the part is not shown");
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    };
+    const points = {
+      list: await centre(dialog(page).locator('[data-part="folder-browser"]')),
+      field: await centre(folderField(dialog(page))),
+      heading: await centre(dialog(page).getByRole("heading", { name: "New project" })),
+    };
+    await picture(page, "tree-masked.png");
+    const png = readFileSync(test.info().outputPath("tree-masked.png")).toString("base64");
+    // The picture is read back in a page of its own, without the product's CSP.
+    const reader = await page.context().newPage();
+    const colours = await reader.evaluate(
+      async ({ png, points, scale }) => {
+        const image = new Image();
+        image.src = `data:image/png;base64,${png}`;
+        await image.decode();
+        const canvas = document.createElement("canvas");
+        canvas.width = image.width;
+        canvas.height = image.height;
+        const context = canvas.getContext("2d");
+        if (context === null) throw new Error("no canvas");
+        context.drawImage(image, 0, 0);
+        return Object.fromEntries(
+          Object.entries(points).map(([name, p]) => {
+            const [r, g, b] = context.getImageData(p.x * scale, p.y * scale, 1, 1).data;
+            return [name, [r, g, b]];
+          }),
+        );
+      },
+      { png, points, scale: await page.evaluate(() => devicePixelRatio) },
+    );
+    await reader.close();
+    // Playwright paints a mask in magenta.
+    const masked = [255, 0, 255];
+    expect(colours["list"]).toEqual(masked);
+    expect(colours["field"]).toEqual(masked);
+    expect(colours["heading"]).not.toEqual(masked);
+  });
+
+  test("a folder that is another project's: the dialog says whose it also is, and the project is added on it", async ({
+    page,
+    tree: world,
+  }) => {
+    const tree = treeOf(world);
+    const temp = scratch();
+    try {
+      const folder = join(temp.root, "Quarterly");
+      mkdirSync(folder);
+      await world.op(tree.id, "group.manage", {
+        action: "set_folder",
+        path: tree.writing.id,
+        folder,
+        base: await baseOf(world),
+      });
+      await open(page, world, "/today");
+      await newProject(page).click();
+      await folderField(dialog(page)).fill(folder);
+      await expect(dialog(page).locator('[data-part="folder-also"]')).toHaveText(
+        "Also the folder of Writing.",
+      );
+      await nameField(page).fill("Notebook");
+      await dialog(page).getByRole("button", { name: "Add project" }).click();
+      await expect(crumbs(page).getByRole("listitem")).toHaveText(["Notebook"], {
+        timeout: SLOW_MS,
+      });
+      await expect(toast(page)).toHaveText(/^Project Notebook added/u);
+      const listed = (await world.op(tree.id, "group.manage", { action: "list" })) as {
+        projects: { name: string; folder?: string }[];
+      };
+      const folders = listed.projects.filter((p) => p.folder?.endsWith(basename(folder)));
+      expect(folders.map((p) => p.name).sort()).toEqual(["Notebook", "Writing"]);
+    } finally {
+      temp.done();
+    }
+  });
+
+  test("a project whose place is archived while the dialog is open says where it went and offers its Unarchive", async ({
+    page,
+    tree: world,
+  }) => {
+    const tree = treeOf(world);
+    await open(page, world, `/project/${tree.essays.id}`);
+    await main(page).getByRole("button", { name: "New project in Essays" }).click();
+    await nameField(page).fill("Letters");
+    await world.op(tree.id, "group.manage", {
+      action: "archive",
+      path: tree.essays.id,
+      base: await baseOf(world),
+    });
+    await dialog(page).getByRole("button", { name: "Add project" }).click();
+    await expect(toast(page)).toHaveText("Project Letters added in Essays, which is archived", {
+      timeout: SLOW_MS,
+    });
+    await expect(crumbs(page).getByRole("listitem")).toHaveText(["Writing", "Essays", "Letters"]);
+    await toastAction(page).filter({ hasText: "Unarchive Essays" }).click();
+    await expect(page.locator('[data-part="archived-line"]')).toHaveCount(0, { timeout: SLOW_MS });
+  });
+
+  test("the card's picker: a typo takes the live project it is close to, never an archived one; a new name close to one is one Down away; Enter makes it and files the task, and Ctrl+Z takes back the filing, then the project", async ({
+    page,
+    tree: world,
+  }) => {
+    const tree = treeOf(world);
+    await world.op(tree.id, "group.manage", { action: "create", path: "Seedlings" });
+    await open(page, world, "/today");
+    const field = page.getByRole("searchbox", { name: "Find a project" });
+
+    // A typo: the project it is close to comes first and Enter takes it; a new one is only offered.
+    await cardOf(page, world, tree.insurance.ref);
+    await pill(page, tree.insurance.ref).click();
+    await expect(field).toBeFocused();
+    await page.keyboard.type("Sedlings");
+    await expect(places(page).first()).toHaveText("Seedlings");
+    await expect(page.locator('[data-part="new-area"]')).toHaveText("New project “Sedlings”");
+    await expect(places(page).first()).toHaveAttribute("data-focused", "true");
+    await page.keyboard.press("Enter");
+    await expect(pill(page, tree.insurance.ref)).toHaveAccessibleName("Project, Seedlings", {
+      timeout: SLOW_MS,
+    });
+
+    // The same typo once Seedlings is archived: it comes last, marked, and Enter makes the one typed.
+    await world.op(tree.id, "group.manage", {
+      action: "archive",
+      path: "Seedlings",
+      base: await baseOf(world),
+    });
+    await cardOf(page, world, tree.electrician.ref);
+    await expect(link(page, "Seedlings")).toHaveCount(0, { timeout: SLOW_MS });
+    await pill(page, tree.electrician.ref).click();
+    await page.keyboard.type("Sedlings");
+    await expect(places(page).first()).toHaveText("New project “Sedlings”");
+    await expect(places(page).last()).toHaveAccessibleName("Seedlings");
+    await expect(places(page).last()).toHaveAccessibleDescription("archived");
+    await page.keyboard.press("Enter");
+    await expect(pill(page, tree.electrician.ref)).toHaveAccessibleName("Project, Sedlings", {
+      timeout: SLOW_MS,
+    });
+
+    // A new name close to a live one: that one first, the new one a Down away; Enter makes it.
+    await cardOf(page, world, tree.handles.ref);
+    await pill(page, tree.handles.ref).click();
+    await page.keyboard.type("Sedling");
+    await expect(places(page).first()).toHaveText("Sedlings");
+    await expect(places(page).nth(1)).toHaveText("New project “Sedling”");
+    await page.keyboard.press("ArrowDown");
+    await expect(places(page).nth(1)).toHaveAttribute("data-focused", "true");
+    await page.keyboard.press("Enter");
+    await expect(pill(page, tree.handles.ref)).toHaveAccessibleName("Project, Sedling", {
+      timeout: SLOW_MS,
+    });
+    await expect(link(page, "Sedling")).toBeVisible();
+
+    // A project made by mistake has no other way back here: Ctrl+Z takes back the filing, then it.
+    await expect(toastAction(page)).toHaveText("Undo");
+    await page.locator("main").focus();
+    await page.keyboard.press("Control+z");
+    await expect(toast(page)).toHaveText("Undone");
+    await expect(pill(page, tree.handles.ref)).toHaveAccessibleName("Project, Home › Kitchen", {
+      timeout: SLOW_MS,
+    });
+    await page.keyboard.press("Control+z");
+    await expect(link(page, "Sedling")).toHaveCount(0, { timeout: SLOW_MS });
+  });
+
+  test("Enter takes the highlighted choice when Down follows the last letter at once", async ({
+    page,
+    tree: world,
+  }) => {
+    const tree = treeOf(world);
+    // The new name minus its last letter is not close to the existing one.
+    const existing = "Sapplings";
+    const garden = "Sapling";
+    await world.op(tree.id, "group.manage", { action: "create", path: existing });
+    const sent: unknown[] = [];
+    page.on("request", (request) => {
+      if (request.url().endsWith("/api/v1/op/group.manage")) sent.push(request.postDataJSON());
+    });
+    // React Aria publishes the option reached by typing up to 500 ms later; the page's clock
+    // decides when, so the keys below always fall inside that wait.
+    await page.clock.install();
+    await open(page, world, "/today");
+    await cardOf(page, world, tree.rivers.ref);
+    await pill(page, tree.rivers.ref).click();
+    await expect(page.getByRole("searchbox", { name: "Find a project" })).toBeFocused();
+    await stopClock(page);
+    await page.keyboard.type(garden.slice(0, -1));
+    await page.clock.runFor(1_000);
+    await expect(places(page).first()).toHaveText(`New project “${garden.slice(0, -1)}”`);
+    await expect(places(page).first()).toHaveAttribute("data-focused", "true");
+    await page.keyboard.type(garden.slice(-1));
+    await expect(places(page).first()).toHaveText(existing);
+    await page.keyboard.press("ArrowDown");
+    await expect(places(page).nth(1)).toHaveText(`New project “${garden}”`);
+    await expect(places(page).nth(1)).toHaveAttribute("data-focused", "true");
+    await expect(page.locator('[role="option"][data-focused="true"]')).toHaveCount(1);
+    await page.keyboard.press("Enter");
+    await page.clock.resume();
+    await expect(pill(page, tree.rivers.ref)).toHaveAccessibleName(`Project, ${garden}`, {
+      timeout: SLOW_MS,
+    });
+    expect(sent).toEqual([expect.objectContaining({ action: "create", path: garden })]);
+  });
+
+  test("a filing made elsewhere while the project is being made stays: the project is added, the task is not moved, and the toast says both", async ({
+    page,
+    tree: world,
+  }) => {
+    const tree = treeOf(world);
+    await world.op(tree.id, "group.manage", { action: "create", path: "Shed" });
+    // The project's creation waits until an agent has filed the task elsewhere. The page's clock
+    // stands still meanwhile: the page gives up on a request held for a few seconds.
+    await page.clock.install();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let asked!: () => void;
+    const sent = new Promise<void>((resolve) => {
+      asked = resolve;
+    });
+    await open(page, world, "/today");
+    await page.route("**/api/v1/op/group.manage", async (route) => {
+      asked();
+      await gate;
+      await route.continue();
+    });
+    await cardOf(page, world, tree.quote.ref);
+    await pill(page, tree.quote.ref).click();
+    await expect(page.getByRole("searchbox", { name: "Find a project" })).toBeFocused();
+    await page.keyboard.type("Orchard");
+    await stopClock(page);
+    await page.keyboard.press("Enter");
+    await sent;
+    const { as_of } = (await world.op(tree.id, "task.get", { task: tree.quote.ref })) as {
+      as_of: string;
+    };
+    await world.op(
+      tree.id,
+      "task.update",
+      { task: tree.quote.ref, set: { area: "Shed" }, base: as_of },
+      "agent",
+    );
+    release();
+    await page.clock.resume();
+    await expect(toast(page)).toHaveText(
+      /^Project Orchard added, and the task stayed where it was\. .+ changed the project/u,
+      { timeout: SLOW_MS },
+    );
+    await expect(link(page, "Orchard")).toBeVisible();
+    await expect(pill(page, tree.quote.ref)).toHaveAccessibleName("Project, Shed", {
+      timeout: SLOW_MS,
+    });
+  });
+});

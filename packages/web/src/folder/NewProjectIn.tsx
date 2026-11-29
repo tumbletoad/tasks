@@ -1,6 +1,8 @@
 // New project on a tree space: its name, where it goes (at the top or inside any live project) and,
 // if the person wants, its folder, which names it when no name is typed. One write makes it; the
-// page then opens the new project.
+// page then opens the new project, or the one already there by that name, and says so. A project
+// that lands in an archived one (archived while the dialog was open) is out of sight: the toast
+// says where and offers its Unarchive.
 import { useNavigate } from "@tanstack/react-router";
 import { useContext, useId, useState, type SyntheticEvent } from "react";
 import { Button, Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
@@ -8,6 +10,9 @@ import { classes } from "../app/css.ts";
 import setup from "../app/Setup.module.css";
 import { Session } from "../context.ts";
 import { useT } from "../i18n/intl.tsx";
+import { trail } from "@ttasks/client/store";
+import { useUnarchive } from "../app/Archived.tsx";
+import { useToast } from "../app/frame.ts";
 import { arrival } from "./AddProject.tsx";
 import { chosenFolder } from "./chooser.ts";
 import { FolderFacts, refusalText } from "./FolderDialog.tsx";
@@ -44,6 +49,8 @@ export function NewProjectIn({
   const navigate = useNavigate();
   const { api, live } = useContext(Session);
   const writes = useFolderWrites();
+  const say = useToast();
+  const unarchive = useUnarchive();
   const nameId = useId();
   const [name, setName] = useState<string>();
   const [place, setPlace] = useState(parent);
@@ -51,6 +58,8 @@ export function NewProjectIn({
   const [look, setLook] = useState<FolderLook>();
   const folder = chosenFolder(text);
   const named = name ?? (look?.text === text ? look.exact?.name : undefined) ?? "";
+  // Sent before the chooser has read the folder, the name is still the folder's own.
+  const own = folder?.split(/[\\/]/u).findLast((part) => part !== "") ?? "";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const heading = t("project.new");
@@ -58,7 +67,8 @@ export function NewProjectIn({
   const submit = (event: SyntheticEvent) => {
     event.preventDefault();
     if (busy) return;
-    if (named.trim() === "") {
+    const sent = named.trim() === "" ? own : named;
+    if (sent.trim() === "") {
       setError(t("project.needsName"));
       return;
     }
@@ -66,7 +76,7 @@ export function NewProjectIn({
     setError(undefined);
     writes
       .addProject({
-        name: named,
+        name: sent,
         tree: true,
         ...(place === undefined ? {} : { area: place }),
         ...(folder === undefined ? {} : { folder }),
@@ -75,7 +85,20 @@ export function NewProjectIn({
         async (written) => {
           onClose();
           const made = written.project;
-          if (made === undefined || !(await arrival(live, made.id))) return;
+          if (made === undefined) return;
+          if (written.result === "no_change") say(t("place.exists", { project: made.name }));
+          if (!(await arrival(live, made.id))) return;
+          const shelved = trail(live.getState().nodes, made.id).find(
+            (node) => node.state === "archived",
+          );
+          if (shelved !== undefined && written.result !== "no_change") {
+            say(t("toast.projectAddedArchived", { name: made.name, area: shelved.title }), {
+              label: { id: "archived.unarchiveArea", values: { area: shelved.title } },
+              run: () => {
+                void unarchive(shelved);
+              },
+            });
+          }
           void navigate({ to: "/s/$space/project/$project", params: { space, project: made.id } });
         },
         (failed: unknown) => {
