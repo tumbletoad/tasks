@@ -72,6 +72,15 @@ async function seed(world: World): Promise<Project> {
   return { id: project.id, name: project.name };
 }
 
+/** The screen as it stands at 1,440 and at 390 px. */
+async function widths(page: Page, name: string): Promise<void> {
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: width === 1440 ? 1000 : 844 });
+    await picture(page, `${name}-${String(width)}.png`, { fullPage: true });
+  }
+  await page.setViewportSize({ width: 1440, height: 1000 });
+}
+
 /** A search's own address, as a link opens it: the sign-in's route holds no query. */
 async function openSearch(page: Page, world: World, q: string): Promise<void> {
   await signIn(page, world, `/s/${world.mira.id}/today`);
@@ -170,6 +179,7 @@ test.describe("[A5.3.13.e2e.search-kinds] the search finds a routine, a page and
       await expect(listed.filter({ hasText: title })).toBeVisible();
       const found = routines(page).locator('[data-part="routine"]');
       expect((await listed.count()) + (await found.count())).toBe(counted);
+      await widths(page, "search-due-today");
       await page.goBack();
     });
   });
@@ -190,6 +200,7 @@ test.describe("[A5.3.13.e2e.search-kinds] the search finds a routine, a page and
     await expect(projects(page)).toContainText(project.name);
     await expect(projects(page)).toContainText("In its notes");
     await expect(main(page)).not.toContainText("Nothing matches.");
+    await widths(page, "search-project-notes");
     await projects(page).click();
     await expect(page).toHaveURL(new RegExp(`/project/${project.id}/notes$`, "u"));
     await expect(main(page)).toContainText("Fixture use vermilion for the last impression", {
