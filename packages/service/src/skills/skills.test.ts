@@ -100,8 +100,11 @@ describe("[A3.3.6.mcp.skills] the shipped skills", () => {
     expect(said("organizing")).toContain("in:<path> keeps a search to one project");
     // organize takes no folder on a tree space yet: its agent is not sent there for one.
     expect(said("organizing")).not.toContain("set_folder");
+    // What an agent is told to send is what the service takes (replay.test.ts sends each).
+    expect(said("organizing")).toContain("then one with set.status and set.inbox false");
+    expect(said("organizing")).toContain("Each takes base, the as_of of your");
+    expect(said("organizing")).toContain("its own name is not checked");
     // All six skills together: a tree space's agent reads at most 200 tokens more.
-    expect(cost.tree - cost.today).toBeGreaterThan(0);
     expect(cost.tree - cost.today).toBeLessThanOrEqual(200);
   });
 

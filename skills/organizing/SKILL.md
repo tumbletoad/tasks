@@ -5,8 +5,8 @@ description: Use when you sort the Inbox or shape areas and projects, and to dec
 
 # Organizing
 
-Areas are the lasting parts of the user's life and work. A project is a piece of work with an
-end, inside one area.
+Areas, at the top, are the lasting parts of the user's life and work. A project is a piece of
+work with an end.
 
 - File a task where the user would look for it. Prefer an area or project that exists over a new
   one.

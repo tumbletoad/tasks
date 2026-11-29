@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { CheckedDriver, createSpace, loadDriver, DEFAULT_DRIVER } from "@ttasks/storage";
 import { both, type Sequence } from "../../storage/test/both-helpers.ts";
 import { openTree } from "../../storage/test/tree-helpers.ts";
+import { bridge, launchContext, Refused } from "./agents.ts";
 import { contractWorld, type ContractWorld } from "./contract/suite.ts";
 import { classSession } from "./ops-helpers.ts";
 import { readBatch, readSnapshot } from "../src/http/feed.ts";
@@ -2075,6 +2076,95 @@ describe("[A3.3.6.mcp.skills] what a tree space's skills tell an agent is so", (
           expect(folder.status).toBe("error");
         } finally {
           tree.close(s);
+        }
+      } finally {
+        await spaces.close();
+      }
+    },
+    LONG,
+  );
+
+  // Through an agent's own tools, in the text it reads: what it is told to send is what it can
+  // take from an answer.
+  test(
+    "an agent reads each project by its path and files by one, each filing call with the as_of of its get_task; a long path; a last name made as written; a task's steps before its finish",
+    async () => {
+      const spaces = await newSpaces(w, "skills-agent");
+      try {
+        // The agent of a task the person opened: it may write in the space.
+        const person = backend(w.service.ops, () => spaces.tree);
+        const opened = await person.open();
+        await person.step(opened, {
+          op: "task.add",
+          input: { tasks: [{ title: "File the return" }] },
+          as: "t",
+          user: true,
+        });
+        const ref = opened.names.get("t") ?? "";
+        const launch = await w.launch(ref, { space: spaces.tree });
+        const agent = await bridge(w, launchContext(spaces.tree, launch));
+        try {
+          let sent = 0;
+          const write = (op: string, input: Record<string, unknown>): Promise<string> => {
+            sent += 1;
+            return agent.call(op, { ...input, request_id: `skills-agent-${String(sent)}-000000` });
+          };
+          const refused = (op: string, input: Record<string, unknown>): Promise<string> =>
+            write(op, input).then(
+              () => "",
+              (error: unknown) => (error instanceof Refused ? error.refusal.text : ""),
+            );
+          const asOf = (text: string): string => /as_of (\S+)/u.exec(text)?.[1] ?? "";
+          const long = "Home/Workshop renovations/Procurement and scheduling";
+          await write("group.manage", { action: "create", path: "Home/Papers/Tax" });
+          await write("group.manage", { action: "create", path: long });
+
+          const listed = await agent.call("group.manage", { action: "list", path: "Home/Papers" });
+          expect(listed).toContain("Home/Papers (0)");
+          expect(listed).toContain("Home/Papers/Tax (0)");
+          expect(listed).not.toContain("No area");
+          expect(listed).toContain("2 projects");
+          expect(listed).not.toContain("0 areas");
+
+          // A level above named close to one that exists is a typo; the last name is made.
+          expect(
+            await refused("group.manage", { action: "create", path: "Home/Paprs/Fixture" }),
+          ).toContain("one is close to it");
+          expect(await write("group.manage", { action: "create", path: "Home/Paprs" })).toContain(
+            "created",
+          );
+
+          // Without base the move is not taken; with the as_of of get_task both calls are.
+          expect(await refused("task.update", { task: ref, under: "Home/Papers/Tax" })).toContain(
+            "base",
+          );
+          const base = asOf(await agent.call("task.get", { task: ref }));
+          await write("task.update", { task: ref, under: "Home/Papers/Tax", base });
+          await write("task.update", {
+            task: ref,
+            set: { status: "waiting", inbox: false },
+            base,
+          });
+          const filed = await agent.call("task.search", { q: 'in:"Home/Papers"' });
+          expect(filed).toContain(ref);
+          const moved = asOf(await agent.call("task.get", { task: ref }));
+          await write("task.update", { task: ref, under: long, base: moved });
+          expect(await agent.call("task.search", { q: `in:"${long}"` })).toContain(ref);
+
+          // Its steps, each with whether it is open, stand in what the agent reads of the task.
+          await write("task.add", { tasks: [{ title: "Find the form", under: ref }] });
+          await write("task.add", { tasks: [{ title: "Sign it", under: ref }] });
+          const read = await agent.call("task.get", { task: ref });
+          expect(read).toContain("Subtasks (2 of 2)");
+          expect(read).toMatch(/M-\d+ open: Find the form/u);
+          expect(read).toMatch(/M-\d+ open: Sign it/u);
+          const finish = { task: ref, outcome: "Filed", library: "nothing reusable" };
+          expect(await refused("task.finish", { ...finish, base: asOf(read) })).toContain(
+            'subtasks: "all" only if this work finished its open subtasks',
+          );
+          await write("task.finish", { ...finish, subtasks: "all", base: asOf(read) });
+        } finally {
+          await agent.close();
         }
       } finally {
         await spaces.close();
