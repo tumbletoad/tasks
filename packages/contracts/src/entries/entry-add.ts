@@ -1,5 +1,6 @@
 // entry.add: append to a task's log, or record a note for the user. Only the user can
-// address a note to agents (for_agents).
+// address a note to agents (for_agents). On a space on the new storage `on` writes it on a project,
+// the space or a page instead: what belongs to the work above one task, or a comment on a page.
 import { z } from "zod";
 import { defineEntry } from "../define.ts";
 import { safeLine, safeText } from "../safe-text.ts";
@@ -15,10 +16,13 @@ import {
   USER_LIMITS,
   patterns,
 } from "../schemas.ts";
+import { EntryOn, EntryOnAnswer } from "../pages.ts";
 import { AS_OF_NEXT, requestId } from "./fixture.ts";
+import { LUMEN } from "./page-read.ts";
 
 export const EntryAddInput = z.strictObject({
   task: SessionTask,
+  on: EntryOn.optional(),
   kind: z
     .enum(ENTRY_KINDS_IN)
     .describe("question: the user sees it until they answer; note: a note for the user")
@@ -45,7 +49,8 @@ export const EntryAddInput = z.strictObject({
 
 export const EntryAddResult = z.strictObject({
   result: z.enum(["logged"]).describe("The entry was added"),
-  task: TaskRef,
+  task: TaskRef.optional(),
+  on: EntryOnAnswer.optional(),
   entry: z
     .string()
     .regex(patterns.entryRef)
@@ -79,7 +84,8 @@ export const entryAdd = defineEntry({
       title: "Log on a task",
       description:
         "Use often while working: log progress, evidence, decisions, blockers or questions on " +
-        "a task. kind note records a note for the user, only when the user asks for one.",
+        "a task. kind note records a note for the user, only when the user asks for one. With " +
+        "on, instead of task: a decision or fact that belongs to a project, the space or a page.",
     },
   },
   budget: { typical: 40, max: 80 },
@@ -115,6 +121,22 @@ export const entryAdd = defineEntry({
         request_id: requestId(4),
       },
       output: { result: "logged", task: "M-14", entry: "n2", kind: "note", as_of: AS_OF_NEXT },
+    },
+    {
+      title: "Log a decision on a project",
+      input: {
+        on: "Client work/Lumen",
+        kind: "decision",
+        text: "Every clinic's times are stored in UTC with its zone ID.",
+        request_id: requestId(98),
+      },
+      output: {
+        result: "logged",
+        on: LUMEN.project,
+        entry: "l1",
+        kind: "decision",
+        as_of: AS_OF_NEXT,
+      },
     },
   ],
 });

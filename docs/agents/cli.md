@@ -20,7 +20,7 @@ and `cwd`.
 | `ttasks find` | `task.search` | Find active tasks, finished tasks and learnings: rows only, a page at a time. |
 | `ttasks log` | `entry.add` | Append to a task's log, or record a note for the user. |
 | `ttasks note` | `entry.add` | Append to a task's log, or record a note for the user. |
-| `ttasks note` | `note.remove` | Take back a note on a task, or put a removed one back. Nothing is deleted for good. |
+| `ttasks note` | `note.remove` | Take back a note, or put a removed one back. Nothing is deleted for good. |
 | `ttasks page` | `page.write` | Create, edit, append to, set, move, trash or restore a page, or set a node's texts. |
 | `ttasks prefs` | `prefs.manage` | Read and change the space's preferences. |
 | `ttasks read` | `page.read` | Read a page, or a node's texts with what is known above it and its pages. |
@@ -148,6 +148,7 @@ Usage: `ttasks log [<task>] <text> [flags]`
 |---|---|---|---|
 | `<task>` | `task` | string | Task ref (M-14) or ID; default: this session's task |
 | `<text>` | `text` | string | The entry, in Markdown |
+| `--on` | `on` | string | A project by path or ID, "space", or a page (M-180), in place of task |
 | `--kind` | `kind` | "progress" \| "evidence" \| "decision" \| "blocker" \| "question" \| "note" | question: the user sees it until they answer; note: a note for the user |
 | `--at` | `at` | string | When a log entry was made, only for older work: ISO date or instant |
 
@@ -165,19 +166,21 @@ Sets `kind: "note"`.
 |---|---|---|---|
 | `<task>` | `task` | string | Task ref (M-14) or ID; default: this session's task |
 | `<text>` | `text` | string | The entry, in Markdown |
+| `--on` | `on` | string | A project by path or ID, "space", or a page (M-180), in place of task |
 | `--for-agents` | `for_agents` | boolean | Address the note to agents (user only) |
 
 Only through `--input`: `links`.
 
 ## `ttasks note`
 
-Take back a note on a task, or put a removed one back. Nothing is deleted for good.
+Take back a note, or put a removed one back. Nothing is deleted for good.
 
-Usage: `ttasks note <task> [flags]`
+Usage: `ttasks note [<task>] [flags]`
 
 | Argument | Field | Type | Description |
 |---|---|---|---|
-| `<task>` | `task` | string | Task ref (M-14) or ID |
+| `<task>` | `task` | string | Task ref (M-14) or ID; default: this session's task |
+| `--on` | `on` | string | A project by path or ID, "space", or a page (M-180), in place of task |
 | `--remove` | `remove` | string | Take back this note: its number, such as 3 or n3 |
 | `--put-back` | `put_back` | string | Put back this removed note |
 

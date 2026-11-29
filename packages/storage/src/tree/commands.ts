@@ -79,6 +79,7 @@ const SQL = {
     "ON n.id = up.id WHERE n.parent_id IS NOT NULL) SELECT 1 FROM up WHERE id = $id",
   lastOrdinal: "SELECT max(ordinal) AS o FROM notes WHERE owner_id = $owner",
   note: "SELECT * FROM notes WHERE id = $id",
+  actorKind: "SELECT kind FROM actors WHERE id = $id",
   noteAt: "SELECT * FROM notes WHERE owner_id = $owner AND ordinal = $ordinal",
   /** A page, with whether what holds it lives: one under a task in the Trash is hidden. */
   page:
@@ -703,6 +704,13 @@ const noteAdd: Run = (tx, input) => {
   const { owner, node } = noteHolder(tx, input["on"]);
   const kind = str(input, "kind") ?? "note";
   const body = String(input["body"]);
+  // A note to agents is an instruction: only the person gives one.
+  if (
+    input["for_agents"] === true &&
+    tx.get(SQL.actorKind, { id: tx.author })?.["kind"] !== "human"
+  ) {
+    problem("USER_ONLY", "Only the person addresses a note to agents", "for_agents");
+  }
   return {
     note: addNote(
       tx,
@@ -743,6 +751,8 @@ const noteGone =
   (gone: boolean): Run =>
   (tx, input) => {
     const note = personsNote(tx, input);
+    // A log entry is a record of the work: it is corrected, never taken back.
+    if (note["kind"] !== "note") problem("NOT_FOUND", "The space has no such note", "note");
     // As today: a note removed already, or there already, changes nothing.
     const done = alreadyThere(note["deleted_at"] !== null, !gone);
     if (!done) {

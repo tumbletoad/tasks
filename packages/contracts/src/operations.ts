@@ -68,6 +68,10 @@ export const OPERATIONS: Readonly<Record<string, OpSpec>> = {
   "note.patch": { class: "user", scopes: WRITE, base: true },
   "note.delete": { class: "user", scopes: WRITE, base: true },
   "note.restore": { class: "user", scopes: WRITE, base: true },
+  // The same on a space on the new storage, also on a project, the space or a page: the tree's own.
+  "note.edit": { class: "user", scopes: WRITE, base: true },
+  "note.remove": { class: "user", scopes: WRITE, base: true },
+  "note.put_back": { class: "user", scopes: WRITE, base: true },
   "log.add": agent(false),
   "log.patch": { class: "user", scopes: WRITE, base: true },
   "log.delete": agent(true),

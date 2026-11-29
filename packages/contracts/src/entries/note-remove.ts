@@ -1,4 +1,5 @@
-// note.remove: the person takes back a note on a task, or puts a removed note back. Nothing is
+// note.remove: the person takes back a note on a task, or on a project, the space or a page (`on`, on
+// a space on the new storage), or puts a removed note back. Nothing is
 // deleted for good: the note keeps its number, author and audience, every read of notes skips it,
 // and it is listed with the task's removed items until it is put back. For the person only: an
 // agent never takes back what the person wrote.
@@ -10,9 +11,10 @@ import {
   Replayed,
   RequestId,
   TaskRef,
-  TaskRefInput,
+  SessionTask,
   patterns,
 } from "../schemas.ts";
+import { EntryOn, EntryOnAnswer } from "../pages.ts";
 import { AS_OF, AS_OF_NEXT, requestId } from "./fixture.ts";
 
 /** A note's number as the person reads it in the thread: `3`, or its reference `n3`. */
@@ -22,7 +24,8 @@ export const NoteNumber = z
   .regex(/^n?[1-9][0-9]{0,5}$/u);
 
 export const NoteRemoveInput = z.strictObject({
-  task: TaskRefInput.describe("Task ref (M-14) or ID"),
+  task: SessionTask,
+  on: EntryOn.optional(),
   remove: NoteNumber.describe("Take back this note: its number, such as 3 or n3").optional(),
   put_back: NoteNumber.describe("Put back this removed note").optional(),
   base: Base,
@@ -33,7 +36,8 @@ export const NoteRemoveResult = z.strictObject({
   result: z
     .enum(["removed", "put_back", "no_change"])
     .describe("removed, put back, or the note was that way already"),
-  task: TaskRef,
+  task: TaskRef.optional(),
+  on: EntryOnAnswer.optional(),
   note: z.string().regex(patterns.entryRef).describe("The note, such as n3"),
   as_of: WriteAsOf,
   replayed: Replayed.optional(),
@@ -41,13 +45,13 @@ export const NoteRemoveResult = z.strictObject({
 
 export const noteRemove = defineEntry({
   name: "note.remove",
-  summary: "Take back a note on a task, or put a removed one back. Nothing is deleted for good.",
+  summary: "Take back a note, or put a removed one back. Nothing is deleted for good.",
   kind: "write",
   actors: "user",
   scope: "space:write",
   remote: "write",
   audience: "none",
-  ops: ["note.delete", "note.restore"],
+  ops: ["note.delete", "note.restore", "note.remove", "note.put_back"],
   input: NoteRemoveInput,
   output: NoteRemoveResult,
   faces: {
@@ -58,6 +62,7 @@ export const noteRemove = defineEntry({
   },
   errors: [
     "invalid_input",
+    "unbound",
     "not_found",
     "conflict",
     "forbidden",

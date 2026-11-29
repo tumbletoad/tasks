@@ -616,6 +616,14 @@
       "entry": "entry.add",
       "flags": [
         {
+          "field": "on",
+          "flag": "--on",
+          "help": "A project by path or ID, \"space\", or a page (M-180), in place of task",
+          "repeat": false,
+          "required": false,
+          "type": "string"
+        },
+        {
           "field": "kind",
           "flag": "--kind",
           "help": "question: the user sees it until they answer; note: a note for the user",
@@ -674,6 +682,14 @@
       },
       "flags": [
         {
+          "field": "on",
+          "flag": "--on",
+          "help": "A project by path or ID, \"space\", or a page (M-180), in place of task",
+          "repeat": false,
+          "required": false,
+          "type": "string"
+        },
+        {
           "field": "for_agents",
           "flag": "--for-agents",
           "help": "Address the note to agents",
@@ -715,6 +731,14 @@
       "entry": "note.remove",
       "flags": [
         {
+          "field": "on",
+          "flag": "--on",
+          "help": "A project by path or ID, \"space\", or a page (M-180), in place of task",
+          "repeat": false,
+          "required": false,
+          "type": "string"
+        },
+        {
           "field": "remove",
           "flag": "--remove",
           "help": "Take back this note: its number, such as 3 or n3",
@@ -736,13 +760,13 @@
       "positionals": [
         {
           "field": "task",
-          "help": "Task ref (M-14) or ID",
+          "help": "Task ref (M-14) or ID; default: this session's task",
           "name": "task",
-          "required": true,
+          "required": false,
           "type": "string"
         }
       ],
-      "summary": "Take back a note on a task, or put a removed one back. Nothing is deleted for good.",
+      "summary": "Take back a note, or put a removed one back. Nothing is deleted for good.",
       "verb": "note",
       "when": [
         "--remove",

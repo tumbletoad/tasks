@@ -7,7 +7,7 @@
         "openWorldHint": false,
         "readOnlyHint": false
       },
-      "description": "Use often while working: log progress, evidence, decisions, blockers or questions on a task. kind note records a note for the user, only when the user asks for one.",
+      "description": "Use often while working: log progress, evidence, decisions, blockers or questions on a task. kind note records a note for the user, only when the user asks for one. With on, instead of task: a decision or fact that belongs to a project, the space or a page.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -53,6 +53,11 @@
             },
             "maxItems": 5,
             "type": "array"
+          },
+          "on": {
+            "description": "A project by path or ID, \"space\", or a page (M-180), in place of task",
+            "maxLength": 250,
+            "type": "string"
           },
           "request_id": {
             "description": "New per intended change; reuse it only to retry that call",

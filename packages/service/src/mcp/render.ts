@@ -500,14 +500,73 @@ const pageLine = (page: PageLine): string =>
  * the user's instruction.
  */
 function levelInstructions(trail: readonly Level[]): string[] {
-  return trail.flatMap((level) =>
-    level.for_agents === undefined
-      ? []
-      : [
-          `For agents, from the user, on ${level.kind === "space" ? "the space" : level.id} (${day(level.for_agents.at)}):`,
-          ...entryLines("- ", level.for_agents.text),
-        ],
+  return trail.flatMap((level) => {
+    const on = level.kind === "space" ? "the space" : level.id;
+    return [
+      ...(level.for_agents === undefined
+        ? []
+        : [
+            `For agents, from the user, on ${on} (${day(level.for_agents.at)}):`,
+            ...entryLines("- ", level.for_agents.text),
+          ]),
+      ...nodeInstructions(level.instructions ?? [], on),
+    ];
+  });
+}
+
+/** The user's own notes to agents on a node, outside the data block, as its text for agents is. */
+function nodeInstructions(notes: readonly NodeNote[], on: string): string[] {
+  return notes
+    .filter(isNodeInstruction)
+    .flatMap((note) => [
+      `Note to agents, from the user, on ${on} (${note.ref}, ${day(note.at)}):`,
+      ...entryLines("- ", note.text),
+    ]);
+}
+
+type NodeNote = NonNullable<Level["notes"]>[number];
+
+/** A note the user wrote to agents themselves: the only one that reads as an instruction. */
+const isNodeInstruction = (note: NodeNote): boolean =>
+  note.for_agents === true && note.by === "user";
+
+const nodeNoteLines = (note: NodeNote): string[] =>
+  entryLines(
+    `- ${note.ref} ${day(note.at)} [${note.by}]${note.kind === "note" ? "" : ` ${note.kind}`}: `,
+    withCut(note.text, note.cut),
   );
+
+/** The user's notes to agents among a node's or a page's notes, as fixed lines. */
+function instructionsOf(notes: readonly NodeNote[], on: string): Part[] {
+  const lines = nodeInstructions(notes, on);
+  return lines.length === 0 ? [] : [{ fixed: true, whole: true, units: [lines] }];
+}
+
+/** A node's or a page's notes, newest first, as data: every one but the user's to agents. */
+function notesPart(name: string, all: readonly NodeNote[], more: number): Part {
+  const notes = all.filter((note) => !isNodeInstruction(note));
+  return {
+    data: true,
+    total: notes.length + more,
+    title: (kept, total) =>
+      total === 0 ? undefined : `${name}, newest (${String(kept)} of ${String(total)})`,
+    units: notes.map(nodeNoteLines),
+  };
+}
+
+/** A level's newest notes, below its pages: data, whoever wrote them, and cut before the pages. */
+function levelNotes(level: Level): Part[] {
+  const notes = (level.notes ?? []).filter((note) => !isNodeInstruction(note));
+  if (notes.length === 0) return [];
+  return [
+    {
+      data: true,
+      total: notes.length + (level.notes_more ?? 0),
+      title: (kept, all) => `  Its notes, newest (${String(kept)} of ${String(all)})`,
+      units: notes.map(nodeNoteLines),
+      overflow: (kept, all) => [`+${String(all - kept)} more: ${readTool} target "${level.read}"`],
+    },
+  ];
 }
 
 /**
@@ -548,7 +607,7 @@ function trailParts(pages: readonly PageLine[], more: number, trail: readonly Le
     ...(trail.length === 0
       ? []
       : [{ data: true, fixed: true, units: [["Known above this task, nearest first:"]] }]),
-    ...trail.map(levelPart),
+    ...trail.flatMap((level) => [levelPart(level), ...levelNotes(level)]),
   ];
 }
 
@@ -1172,6 +1231,8 @@ function pageRendered(result: PageView): Rendered {
               units: [textLines(result.body, "  ")],
             },
           ]),
+      ...instructionsOf(result.comments ?? [], result.ref),
+      notesPart("Comments", result.comments ?? [], result.comments_more ?? 0),
       ...readTail(result.cursor, result.ref, result.section !== undefined),
     ],
     more: `Read it in parts with ${readTool} section or cursor.`,
@@ -1235,6 +1296,7 @@ function nodeRendered(result: NodeView): Rendered {
               ],
             } satisfies Part,
           ]),
+      ...instructionsOf(result.notes ?? [], result.kind === "space" ? "the space" : result.id),
       {
         data: true,
         fixed: true,
@@ -1249,6 +1311,7 @@ function nodeRendered(result: NodeView): Rendered {
           total === 0 ? undefined : `Description ${rangeOf(result.slice)}`.trimEnd(),
         units: result.description === "" ? [] : [textLines(result.description, "  ")],
       },
+      notesPart("Notes", result.notes ?? [], result.more.notes ?? 0),
       {
         data: true,
         total: result.pages.length + result.more.pages,
@@ -1280,23 +1343,28 @@ function nodeRendered(result: NodeView): Rendered {
 }
 
 /**
- * A node's answer within the tool's budget: as many rows of both lists as fit, the same number of
- * each, so one cursor reads both on; when no row fits, the description is cut instead.
+ * A node's answer within the tool's budget: as many rows of its lists as fit, the same number of
+ * each, so one cursor reads them all on; when no row fits, the description is cut instead.
  */
 function nodeSized(result: NodeView): Rendered {
   const max = budgetOf("page.read");
   const whole = nodeRendered(result);
   if (fitsWhole(whole, max)) return whole;
   const offset = result.offset ?? 0;
-  const rows = Math.max(result.pages.length, result.task_pages.length);
+  const notes = result.notes ?? [];
+  const rows = Math.max(result.pages.length, result.task_pages.length, notes.length);
   const described = result.cursor?.startsWith("b") === true;
   const withRows = (k: number): NodeView => ({
     ...result,
     pages: result.pages.slice(0, k),
     task_pages: result.task_pages.slice(0, k),
+    ...(notes.length === 0 ? {} : { notes: notes.slice(0, k) }),
     more: {
       pages: result.more.pages + Math.max(0, result.pages.length - k),
       task_pages: result.more.task_pages + Math.max(0, result.task_pages.length - k),
+      ...(notes.length === 0 && result.more.notes === undefined
+        ? {}
+        : { notes: (result.more.notes ?? 0) + Math.max(0, notes.length - k) }),
     },
     ...(described ? {} : { cursor: `l${String(offset + k)}` }),
   });

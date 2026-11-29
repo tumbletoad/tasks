@@ -1,4 +1,5 @@
-// entry.edit: the person corrects the words of a note or a log entry on a task, whoever wrote it.
+// entry.edit: the person corrects the words of a note or a log entry on a task, whoever wrote it,
+// or, on a space on the new storage, on a project, the space or a page (`on`).
 // The entry keeps its number, author and time; the words before stay in the history, and Undo
 // puts them back. For the person only: an agent never rewrites what someone else wrote.
 import { z } from "zod";
@@ -10,14 +11,16 @@ import {
   Replayed,
   RequestId,
   TaskRef,
-  TaskRefInput,
+  SessionTask,
   USER_LIMITS,
   patterns,
 } from "../schemas.ts";
+import { EntryOn, EntryOnAnswer } from "../pages.ts";
 import { AS_OF, AS_OF_NEXT, requestId } from "./fixture.ts";
 
 export const EntryEditInput = z.strictObject({
-  task: TaskRefInput.describe("Task ref (M-14) or ID"),
+  task: SessionTask,
+  on: EntryOn.optional(),
   entry: z
     .string()
     .max(7)
@@ -30,7 +33,8 @@ export const EntryEditInput = z.strictObject({
 
 export const EntryEditResult = z.strictObject({
   result: z.enum(["edited", "no_change"]).describe("edited, or the words were these already"),
-  task: TaskRef,
+  task: TaskRef.optional(),
+  on: EntryOnAnswer.optional(),
   entry: z.string().regex(patterns.entryRef).describe("The entry, such as n2"),
   as_of: WriteAsOf,
   replayed: Replayed.optional(),
@@ -44,12 +48,13 @@ export const entryEdit = defineEntry({
   scope: "space:write",
   remote: "write",
   audience: "none",
-  ops: ["note.patch", "log.patch"],
+  ops: ["note.patch", "log.patch", "note.edit"],
   input: EntryEditInput,
   output: EntryEditResult,
   faces: { ui: true },
   errors: [
     "invalid_input",
+    "unbound",
     "not_found",
     "conflict",
     "forbidden",

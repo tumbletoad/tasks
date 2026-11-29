@@ -279,6 +279,11 @@ the behaviour it describes, and keep each one to a sentence or two.
   from then on no agent and no search reads it, the task's readable file loses it within about a
   second, a launch it was the request of says the request was taken back, and Put back brings it
   back as it was. Only you take notes back, and nothing is deleted for good.
+- On a space on the new storage (until the switch), a project, the space and a Library page take
+  notes too, yours and agents': an agent reads the newest of every level above the task it takes
+  up, and a project's or a page's notes when it reads that. Only a note you wrote to agents is an
+  instruction to them: no agent can write one. You correct one and take it back as on a task. A
+  question logged there does not wait under Needs you.
 - You can write, correct or empty an open task's brief and description, and correct any note or log
   entry in its thread, whoever wrote them, behind the pen beside them. A finished task's brief and
   description are only read: reopen it to change them. The words before stay in the history and
