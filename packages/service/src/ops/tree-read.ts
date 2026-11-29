@@ -3,10 +3,7 @@
 // brief is the summary, its description the context. A task under a top-level project is in that
 // project as its area; under a project inside one, in both. Deeper levels show the nearest two.
 import { formatTaskRef, type Row, type WorkerConnection } from "@ttasks/storage";
-import { REMOVED_NOTES, SUBTASKS, TRAIL_KNOWN, TRAIL_NOTES } from "@ttasks/contracts";
-import { pageRow } from "./library.ts";
-import { knownFrom, knownQueries } from "./node-links.ts";
-import { readNodeNotes } from "./node-notes.ts";
+import { REMOVED_NOTES, SUBTASKS } from "@ttasks/contracts";
 import type { ListedProject, TreeProject } from "./tree-groups.ts";
 import { treeTables } from "./tree.ts";
 import {
@@ -350,120 +347,6 @@ export async function readTreeTask(
       log: Number(c["l"] ?? 0),
       sources: (sources as Row[]).length,
     },
-  };
-}
-
-const LEVELS = {
-  /** Every project above the task, nearest first. */
-  above:
-    "WITH RECURSIVE up(id, depth) AS (SELECT parent_id, 1 FROM nodes WHERE id = $id " +
-    "UNION ALL SELECT n.parent_id, depth + 1 FROM nodes n JOIN up ON n.id = up.id " +
-    "WHERE n.parent_id IS NOT NULL) SELECT n.id, n.kind, n.title, n.brief, n.description, " +
-    "n.for_agents, n.fp, n.created_seq FROM up JOIN nodes n ON n.id = up.id ORDER BY up.depth",
-  pages:
-    "SELECT p.ref, p.title, p.brief, k.at AS at, k.reason AS why, a.kind AS actor_kind, " +
-    "a.label AS label, k.origin AS origin FROM pages p JOIN commits k ON k.seq = p.version " +
-    "JOIN actors a ON a.id = k.author_id WHERE p.owner_id = $id AND p.deleted_at IS NULL " +
-    "ORDER BY p.title, p.ref LIMIT $limit",
-  count: "SELECT count(*) AS n FROM pages WHERE owner_id = $id AND deleted_at IS NULL",
-  instructedAt:
-    "SELECT at FROM commits WHERE seq = coalesce(json_extract($fp, '$.for_agents'), $seq)",
-} as const;
-
-/** Pages in a list, as many as today's trail shows. */
-const LIST = 25;
-
-/**
- * The trail above a tree task, as today's digest shows it: its project, its area and the space,
- * nearest first, each with its texts and first pages, and the task's own pages.
- */
-export async function treeTrail(
-  served: WorkerConnection,
-  space: SpaceFacts,
-  task: Row,
-): Promise<{ trail: Record<string, unknown>[]; pages: unknown[]; count: number }> {
-  const reader = treeTables(served);
-  const id = text(task["id"]);
-  const [levels, pages, count] = await reader.transaction("deferred", [
-    { sql: LEVELS.above, mode: "all", params: { id } },
-    { sql: LEVELS.pages, mode: "all", params: { id, limit: LIST } },
-    { sql: LEVELS.count, mode: "get", params: { id } },
-  ]);
-  const above = (levels as Row[]).filter((l) => l["kind"] !== "task");
-  const projects = above.filter((l) => l["kind"] === "project");
-  const trail = await Promise.all(
-    above.map(async (level) => {
-      const levelId = text(level["id"]);
-      const known = { limit: TRAIL_KNOWN, whole: false } as const;
-      const [own, total, instructed, ...knownRows] = await reader.transaction("deferred", [
-        { sql: LEVELS.pages, mode: "all", params: { id: levelId, limit: LIST } },
-        { sql: LEVELS.count, mode: "get", params: { id: levelId } },
-        {
-          sql: LEVELS.instructedAt,
-          mode: "get",
-          params: { fp: text(level["fp"]), seq: Number(level["created_seq"]) },
-        },
-        ...knownQueries(levelId, known),
-      ]);
-      const held = knownFrom(space.refPrefix, knownRows, known);
-      const forAgents = text(level["for_agents"]);
-      const space_ = level["kind"] === "space";
-      // The project nearest the space is today's area; one inside it, today's project.
-      const kind = space_ ? "space" : level === projects.at(-1) ? "area" : "project";
-      return {
-        kind,
-        id: space_ ? space.id : levelId,
-        title: space_ ? space.name : text(level["title"]),
-        brief: text(level["brief"]),
-        read: space_ ? "space" : levelId,
-        has_description: text(level["description"]) !== "",
-        ...(forAgents === ""
-          ? {}
-          : {
-              for_agents: {
-                text: forAgents,
-                at: new Date(Number((instructed as Row | null)?.["at"])).toISOString(),
-              },
-            }),
-        pages: (own as Row[]).map((p) => pageRow(space.refPrefix, p)),
-        count: Number((total as Row | null)?.["n"] ?? 0),
-        ...(held.sources.length === 0 ? {} : { sources: held.sources }),
-        ...(held.sourceTotal > held.sources.length
-          ? { sources_more: held.sourceTotal - held.sources.length }
-          : {}),
-        ...(held.links.length === 0 ? {} : { links: held.links }),
-        ...(held.linkTotal > held.links.length
-          ? { links_more: held.linkTotal - held.links.length }
-          : {}),
-        ...(await levelNotes(served, levelId)),
-      };
-    }),
-  );
-  return {
-    trail,
-    pages: (pages as Row[]).map((p) => pageRow(space.refPrefix, p)),
-    count: Number((count as Row | null)?.["n"] ?? 0),
-  };
-}
-
-/**
- * A level's notes as its trail shows them: the user's instructions whole, then one other, cut: the
- * newest decision, else the newest note. Progress lines are left for an agent that reads the level.
- */
-async function levelNotes(served: WorkerConnection, id: string): Promise<Record<string, unknown>> {
-  const [instructions, notes] = await Promise.all([
-    readNodeNotes(served, id, { which: "instructions", limit: TRAIL_NOTES.instructions }),
-    readNodeNotes(served, id, {
-      which: "lead",
-      limit: TRAIL_NOTES.notes,
-      chars: TRAIL_NOTES.chars,
-    }),
-  ]);
-  const more = notes.total - notes.notes.length;
-  return {
-    ...(instructions.notes.length === 0 ? {} : { instructions: instructions.notes }),
-    ...(notes.notes.length === 0 ? {} : { notes: notes.notes }),
-    ...(more > 0 ? { notes_more: more } : {}),
   };
 }
 
