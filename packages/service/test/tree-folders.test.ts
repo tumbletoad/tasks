@@ -40,6 +40,7 @@ beforeAll(async () => {
       refs[name] = String((made["tasks"] as Json[])[0]?.["ref"]);
     };
     task("measure", "Measure the corner", "worktop");
+    task("boiler", "Book the boiler service", "home");
     task("essay", "Draft the essay on rivers", "essays");
     // Writing's folder is set on another machine only.
     send("folder.set", { node: ids["writing"], path: "~/work/writing" }, "laptop");
@@ -86,6 +87,9 @@ describe("[S2.tree.folders] a task opens in the nearest folder above it on this 
     await manage({ action: "set", project: ids["home"], folder: folder("home") });
     expect(await opens("measure")).toEqual({ path: stored("home"), of: "project", level: "Home" });
     expect(await hints("measure")).toBeUndefined();
+    // A task right under the project at the top: the same folder and level, and nothing above.
+    expect(await opens("boiler")).toEqual({ path: stored("home"), of: "project", level: "Home" });
+    expect(await hints("boiler")).toBeUndefined();
     expect(place("measure")).toEqual({ state: "here" });
     // Open's Copy points to it, and the searches by folder and machine find it.
     expect(await copied("measure")).toContain(join(basename(work), "home"));
