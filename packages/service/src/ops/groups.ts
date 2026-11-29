@@ -10,7 +10,7 @@
 // up (organize's list), an unknown one is `not_found`. Where the caller asks to create the group by
 // that name, a close one is new too: "Release 2" beside "Release 1" is meant.
 import { AppError } from "@ttasks/contracts";
-import { way, type Face } from "./errors.ts";
+import { forFace, way, type Face } from "./errors.ts";
 import type { GroupName, GroupNames } from "./read.ts";
 
 /** A3 3.4.5: an unknown name this close to an existing one is a typo, not a new group. */
@@ -140,7 +140,12 @@ export function resolveGroup(
     throw new AppError({
       code: "ambiguous",
       message: `Several ${kind === "area" ? "areas" : "projects"} have this name.`,
-      hint: "Name it by its ID: organize with action list shows it beside the name.",
+      hint: forFace(
+        options.face ?? "mcp",
+        "Name it by its ID: organize with action list shows it beside the name.",
+        (s) =>
+          `Name it by its ID: ${String(way(s, "group.manage", "list"))} shows it beside the name.`,
+      ),
       data: {
         issues: [{ path, message: "Several have this name" }],
         suggestions: found.map((group) => group.id).slice(0, SUGGESTIONS),

@@ -241,8 +241,18 @@ export function act(surface: Surface, tool: string, argv: readonly string[]): st
     : `${CLI_NAME} help ${argv[0] ?? ""}`.trimEnd();
 }
 
+/**
+ * A hint in the words of `face`: the tools' own sentence for every structured answer, and for a
+ * command line's text call the sentence `shell` makes with its commands.
+ */
+export const forFace = (
+  face: Face,
+  tools: string,
+  shell: (surface: CliSurface) => string,
+): string => (typeof face === "object" ? shell(face) : tools);
+
 /** What the reader fills in: `<name>`, a path of such, or a field's value such as `repeat=<rule>`. */
-const PLACEHOLDER = /^(?:[a-z_]+=)?<[a-z][a-z ]*>(?:\/<[a-z][a-z ]*>)*$/u;
+const PLACEHOLDER = /^(?:[a-z_]+=|<[a-z]+>=)?<[a-z][a-z ]*>(?:\/<[a-z][a-z ]*>)*$/u;
 
 /**
  * How the caller on `face` does `entry`: the command or the tool, or nothing in the UI. For a
@@ -397,7 +407,11 @@ export function resultFailure(
     hint:
       hint ??
       hints["conflict"] ??
-      "Read the task again, then send the change with a new request ID.",
+      forFace(
+        face,
+        "Read the task again, then send the change with a new request ID.",
+        () => "Read the task again, then run the command again.",
+      ),
     data: {
       ...base.data,
       ...(wrapped ? { reason: ALREADY_WRAPPED } : {}),

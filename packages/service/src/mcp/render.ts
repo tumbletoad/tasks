@@ -1374,10 +1374,11 @@ function projectLines(rows: readonly Added[], path: string): string[][] {
 }
 
 /** What to do with a log entry this request added to no task: a matched one may hold it already. */
-function leftOutLog(rows: readonly Added[]): string[] {
+function leftOutLog(rows: readonly Added[], surface: Surface): string[] {
+  const add = act(surface, toolOf("entry.add"), ["log", "<task>", "<text>"]);
   return rows.some((row) => row.log_left_out === true)
     ? [
-        `A log not added here was added to no task by this request. Look at the tasks on its line first, as one may hold it already, then add it with ${toolOf("entry.add")} where it belongs.`,
+        `A log not added here was added to no task by this request. Look at the tasks on its line first, as one may hold it already, then add it with ${add} where it belongs.`,
       ]
     : [];
 }
@@ -1413,7 +1414,7 @@ function heldLines(rows: readonly { held?: Held }[], at: string): string[][] {
  * the tasks were added and where to read on, never to send them again: a draft without a source
  * key sent again is a task of its own.
  */
-function addRendered(result: OutputOf<"task.add">, getTask: string): Rendered {
+function addRendered(result: OutputOf<"task.add">, getTask: string, surface: Surface): Rendered {
   const created = result.tasks.filter((t) => t.result !== "exists").length;
   // An existing task's line shows only its reference: with no task written, the answer offers no
   // base for changing one.
@@ -1423,13 +1424,13 @@ function addRendered(result: OutputOf<"task.add">, getTask: string): Rendered {
       fixed(
         `${join(`${String(created)} created`, `${String(result.tasks.length - created)} existing`, result.proposal !== undefined && `proposal ${result.proposal}`)}${asOf}${replayed(result)}`,
         ...result.tasks.map((row, k) => draftLine(row, `tasks.${String(k)}`)),
-        ...leftOutLog(result.tasks),
+        ...leftOutLog(result.tasks, surface),
       ),
       { data: true, units: projectLines(result.tasks, "tasks") },
       { units: result.warnings.map((w) => [`warning: ${w}`]) },
       { units: heldLines(result.tasks, "tasks") },
     ],
-    more: `The tasks above are added or found as their lines say: send none of them again. Read one with ${getTask} for its sources and folder.`,
+    more: `The tasks above are added or found as their lines say: ${surface.face === "mcp" ? "send none of them again" : "run none of them again"}. Read one with ${act(surface, getTask, ["show", "<task>"])} for its sources and folder.`,
   };
 }
 
@@ -1470,7 +1471,7 @@ function insideOf(result: Inside): { counts: (string | undefined)[]; lines: stri
   };
 }
 
-function groupsRendered(result: Groups, organize: string): Rendered {
+function groupsRendered(result: Groups, organize: string, surface: Surface): Rendered {
   // A group's facts after its count: archived, and the ID that names it where its name does not.
   const facts = (g: { archived?: true | undefined; ref?: string | undefined }) =>
     `${g.archived === true ? ", archived" : ""}${g.ref === undefined ? "" : `, id ${g.ref}`}`;
@@ -1521,14 +1522,35 @@ function groupsRendered(result: Groups, organize: string): Rendered {
       },
       ...(result.cursor === undefined
         ? []
-        : [
-            fixed(
-              `Next page: ${organize} with action list, cursor "${result.cursor}", and the same ${result.action === "list" ? "path and archived" : "archived"}.`,
-            ),
-          ]),
+        : [fixed(`Next page: ${groupsNext(result, organize, surface, result.cursor)}`)]),
     ],
-    more: `Call ${organize} with action list and one ${tree ? "project" : "area"} as path.`,
+    more:
+      surface.face === "mcp"
+        ? `Call ${organize} with action list and one ${tree ? "project" : "area"} as path.`
+        : `Run ${act(surface, "", ["area", "list", `<${tree ? "project" : "area"}>`])} for one ${tree ? "project" : "area"}.`,
   };
+}
+
+/**
+ * The list's next page: with the same path and archived groups as the list, or after a write the
+ * whole list with its archived ones. A path is a name someone wrote, so a command that would hold
+ * it says only to run the same command with the cursor.
+ */
+function groupsNext(result: Groups, organize: string, surface: Surface, cursor: string): string {
+  if (surface.face === "mcp") {
+    return `${organize} with action list, cursor "${cursor}", and the same ${result.action === "list" ? "path and archived" : "archived"}.`;
+  }
+  const input = surface.input ?? {};
+  if (result.action === "list" && typeof input["path"] === "string") {
+    return `the same command with --cursor ${cursor}`;
+  }
+  return act(surface, "", [
+    "area",
+    "list",
+    ...(input["archived"] === true ? ["--archived"] : []),
+    "--cursor",
+    cursor,
+  ]);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -2130,7 +2152,8 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
   },
   // The acknowledgement stands outside the data markers: it names the page by its reference and
   // nothing an agent can write, such as the title of what holds it.
-  "page.write": (result: OutputOf<"page.write">) => {
+  "page.write": (result: OutputOf<"page.write">, { surface }) => {
+    const calls = callsOf(surface);
     if (result.result === "stale" || result.result === "ambiguous") {
       return {
         parts: [
@@ -2138,11 +2161,11 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
             result.result === "stale"
               ? `nothing written: the old words are not in ${result.target} now`
               : `nothing written: the old words stand ${String(result.found ?? 0)} times in ${result.target}: give more of them`,
-            `The page as it is now${result.cursor === undefined ? "" : `, its start (read the rest: ${readTool} target "${result.target}")`}:`,
+            `The page as it is now${result.cursor === undefined ? "" : `, its start (read the rest: ${calls.read(result.target)})`}:`,
           ),
           { data: true, clip: true, units: [textLines(result.excerpt ?? "", "  ")] },
         ],
-        more: `Read the page with ${readTool} target "${result.target}".`,
+        more: `Read the page with ${calls.read(result.target)}${calls.end}`,
       };
     }
     const word = result.result === "no_change" ? "no change" : result.result;
@@ -2226,7 +2249,7 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
     ],
     more: "",
   }),
-  "task.finish": (result: OutputOf<"task.finish">, { getTask }) => {
+  "task.finish": (result: OutputOf<"task.finish">, { getTask, surface }) => {
     const head =
       result.result === "completed"
         ? join(
@@ -2254,18 +2277,19 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
         fixed(
           `${head} · as_of ${result.as_of}${replayed(result)}`,
           ...result.follow_ups.map((f, k) => draftLine(f, `follow_ups.${String(k)}`)),
-          ...leftOutLog(result.follow_ups),
+          ...leftOutLog(result.follow_ups, surface),
           ...(result.warnings ?? []).map((w) => `warning: ${w}`),
         ),
         { data: true, units: projectLines(result.follow_ups, "follow_ups") },
         { units: heldLines(result.follow_ups, "follow_ups") },
       ],
-      more: `Read them with ${getTask}.`,
+      more: `Read them with ${act(surface, getTask, ["show", "<task>"])}${surface.face === "mcp" ? "." : ""}`,
     };
   },
   "task.search": (result: Search, { tool, getTask, surface }) =>
     searchRendered(result, tool, getTask, surface),
-  "task.add": (result: OutputOf<"task.add">, { getTask }) => addRendered(result, getTask),
+  "task.add": (result: OutputOf<"task.add">, { getTask, surface }) =>
+    addRendered(result, getTask, surface),
   "task.reopen": (result: OutputOf<"task.reopen">) => {
     const head =
       result.result === "reopened"
@@ -2317,7 +2341,7 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
       more: "",
     };
   },
-  "group.manage": (result: Groups, { tool }) => groupsRendered(result, tool),
+  "group.manage": (result: Groups, { tool, surface }) => groupsRendered(result, tool, surface),
   "prefs.manage": (result: Prefs) => prefsRendered(result),
 };
 
