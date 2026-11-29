@@ -36,6 +36,7 @@ describe(
         name: "Crash",
         ownerLabel: "Crash owner",
         machineId: FIXTURE_MACHINE.id,
+        tree: false,
       });
       const reader = openSpace(checked, created.folder, { role: "reader" }).conn;
       const seen: { point: WritePoint; seq: unknown; receipts: unknown }[] = [];

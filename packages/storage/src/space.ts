@@ -282,7 +282,8 @@ export function createSpace(
   folder: string,
   options: CreateSpaceOptions,
 ): CreatedSpace {
-  return createSpaceWith(checked, folder, options, {});
+  // The probe: every space is a tree unless its maker asks for today's storage.
+  return createSpaceWith(checked, folder, { ...options, tree: options.tree ?? true }, {});
 }
 
 /** createSpace with test seams. */
