@@ -408,7 +408,8 @@ export function TopBar({
   // What the text's shortcuts became, an archived group a `#name` named instead, or the Inbox.
   const read = capture.chips.length > 0 || capture.archived !== undefined || toInbox;
   const typed = searching ? undefined : groupTyped(text, caret);
-  const suggestions = typed === undefined ? [] : groupSuggestions(typed.typed, areas, projects);
+  const suggestions =
+    typed === undefined ? [] : groupSuggestions(typed.typed, areas, projects, 5, tree);
 
   const take = (insert: string) => {
     if (typed === undefined) return;

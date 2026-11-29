@@ -22,6 +22,9 @@ import {
   type TaskRead,
 } from "./read.ts";
 
+/** At most this many folders above a task are named as hints: the nearest. */
+const FOLDER_HINTS = 3;
+
 /** The task a key names: its ID or its reference, among the tree's tasks. */
 const MATCH = "(SELECT id FROM tasks WHERE id = $id OR ref = $ref LIMIT 1)";
 
@@ -215,9 +218,10 @@ const TREE: Record<string, Statement> = {
    */
   projectFolders: {
     sql:
-      "SELECT f.*, 'project' AS owner_kind, m.name AS machine_name FROM " +
+      "SELECT f.*, 'project' AS owner_kind, m.name AS machine_name, o.title AS owner_title FROM " +
       `${foldersAbove(MATCH)} a JOIN folders f ON f.id = a.id ` +
-      "JOIN machines m ON m.id = f.machine_id ORDER BY a.depth, f.created_seq DESC, f.id",
+      "JOIN machines m ON m.id = f.machine_id JOIN nodes o ON o.id = f.owner_id " +
+      "ORDER BY a.depth, f.created_seq DESC, f.id",
     mode: "all",
   },
 };
@@ -306,6 +310,15 @@ export async function readTreeTask(
   if (task === null || key.alias !== null) throw notFound();
   if (task["deleted_at"] !== null && options.trash !== true) throw notFound();
   const c = (counts as Row | null) ?? {};
+  const above = projectFolders as Row[];
+  const folder = taskFolderOf(folders as Row[], above, options.machine);
+  const level = (owner: string) =>
+    text(above.find((r) => text(r["owner_id"]) === owner)?.["owner_title"]);
+  const start = folder.kind === "task" || folder.kind === "project" ? folder : undefined;
+  const hints = above
+    .filter((r) => r["machine_id"] === options.machine && text(r["owner_id"]) !== start?.owner)
+    .slice(0, FOLDER_HINTS)
+    .map((r) => ({ path: text(r["path"]), level: text(r["owner_title"]) }));
   return {
     space: facts,
     row: task,
@@ -316,7 +329,8 @@ export async function readTreeTask(
     sources: sources as Row[],
     removedSources: removedSources as Row[],
     removedNotes: removed as Row[],
-    folder: taskFolderOf(folders as Row[], projectFolders as Row[], options.machine),
+    folder: start?.kind === "project" ? { ...start, level: level(start.owner) } : folder,
+    hints,
     subtasks: {
       rows: subtasks as Row[],
       total: Number((subtaskCount as Row | null)?.["n"] ?? 0),

@@ -132,7 +132,7 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
     await expect(card.getByText("The corner is not square")).toBeVisible({ timeout: SLOW_MS });
     await expect(card.getByText("Measured twice, both walls.")).toBeVisible();
     await expect(card.getByText("Corner measurements")).toBeVisible();
-    await expect(card.getByRole("button", { name: "Area, Home › Worktop" })).toBeVisible();
+    await expect(card.getByRole("button", { name: "Project, Home › Worktop" })).toBeVisible();
     await expect(card.locator('[data-part="copy"]')).toBeVisible();
     await expect(card.getByRole("button", { name: /^Open in / }).first()).toBeVisible();
     await expect(card.locator('[data-part="place"]')).toBeVisible();
@@ -165,14 +165,14 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
     // A move to the fourth level, from the card's place.
     await page.goto(`${world.origin}/s/${tree.id}/task/${tree.handles.ref}`);
     const card = row(page, tree.handles.title);
-    const pill = card.getByRole("button", { name: "Area, Home › Kitchen" });
+    const pill = card.getByRole("button", { name: "Project, Home › Kitchen" });
     await pill.click();
     await page.keyboard.type("Worktop");
     await expect(page.getByRole("option").first()).toHaveText(
       "Home › Renovation › Kitchen › Worktop",
     );
     await page.keyboard.press("Enter");
-    await expect(card.getByRole("button", { name: "Area, Home › Worktop" })).toBeVisible();
+    await expect(card.getByRole("button", { name: "Project, Home › Worktop" })).toBeVisible();
     await expect(entry(page, "Worktop")).toHaveAccessibleName("Worktop, 3 tasks", {
       timeout: SLOW_MS,
     });
@@ -329,8 +329,7 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
     const tree = treeOf(world);
     const newIn = (p: Page, project: TreeProject) =>
       main(p).getByRole("button", { name: `New project in ${project.title}` });
-    const dialog = (p: Page, project: TreeProject) =>
-      p.getByRole("dialog", { name: `New project in ${project.title}` });
+    const dialog = (p: Page) => p.getByRole("dialog", { name: "New project" });
 
     // The head with New project, and its dialog, at both widths in both themes.
     await eachTheme(world, async (theme) => {
@@ -348,13 +347,11 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
           expect(await sideways(p)).toBe(0);
           await picture(p, name("kitchen-head"));
           await newIn(p, tree.kitchen).click();
-          await expect(
-            dialog(p, tree.kitchen).getByRole("textbox", { name: "Name" }),
-          ).toBeFocused();
+          await expect(dialog(p).getByRole("textbox", { name: "Name" })).toBeFocused();
           expect(await axeFound(p)).toEqual([]);
           await picture(p, name("new-project-in"));
           await p.keyboard.press("Escape");
-          await expect(dialog(p, tree.kitchen)).toHaveCount(0);
+          await expect(dialog(p)).toHaveCount(0);
         } finally {
           await context.close();
         }
@@ -363,8 +360,8 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
 
     await open(page, world, `/project/${tree.kitchen.id}`);
     await newIn(page, tree.kitchen).click();
-    await dialog(page, tree.kitchen).getByRole("textbox", { name: "Name" }).fill("Pantry");
-    await dialog(page, tree.kitchen).getByRole("button", { name: "Add project" }).click();
+    await dialog(page).getByRole("textbox", { name: "Name" }).fill("Pantry");
+    await dialog(page).getByRole("button", { name: "Add project" }).click();
     await expect(crumbs(page).getByRole("listitem")).toHaveText(
       ["Home", "Renovation", "Kitchen", "Pantry"],
       { timeout: SLOW_MS },

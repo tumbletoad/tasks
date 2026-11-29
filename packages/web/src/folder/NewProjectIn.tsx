@@ -1,4 +1,6 @@
-// New project inside the project on screen: its name, done. The page then opens the new project.
+// New project on a tree space: its name, where it goes (at the top or inside any live project) and,
+// if the person wants, its folder, which names it when no name is typed. One write makes it; the
+// page then opens the new project.
 import { useNavigate } from "@tanstack/react-router";
 import { useContext, useId, useState, type SyntheticEvent } from "react";
 import { Button, Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
@@ -7,7 +9,10 @@ import setup from "../app/Setup.module.css";
 import { Session } from "../context.ts";
 import { useT } from "../i18n/intl.tsx";
 import { arrival } from "./AddProject.tsx";
-import { refusalText } from "./FolderDialog.tsx";
+import { chosenFolder } from "./chooser.ts";
+import { FolderFacts, refusalText } from "./FolderDialog.tsx";
+import { FolderField, type FolderLook } from "./FolderField.tsx";
+import { PlacePicker } from "../task/PlacePicker.tsx";
 import { useFolderWrites } from "./writes.ts";
 
 const sheet = classes(setup, [
@@ -31,40 +36,53 @@ export function NewProjectIn({
   onClose,
 }: {
   readonly space: string;
-  readonly parent: { readonly id: string; readonly title: string };
+  /** The project it goes in unless the person chooses another; none: the top level. */
+  readonly parent: string | undefined;
   readonly onClose: () => void;
 }) {
   const t = useT();
   const navigate = useNavigate();
-  const { live } = useContext(Session);
+  const { api, live } = useContext(Session);
   const writes = useFolderWrites();
   const nameId = useId();
-  const [name, setName] = useState("");
+  const [name, setName] = useState<string>();
+  const [place, setPlace] = useState(parent);
+  const [text, setText] = useState("");
+  const [look, setLook] = useState<FolderLook>();
+  const folder = chosenFolder(text);
+  const named = name ?? (look?.text === text ? look.exact?.name : undefined) ?? "";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const heading = t("project.newIn", { area: parent.title });
+  const heading = t("project.new");
 
   const submit = (event: SyntheticEvent) => {
     event.preventDefault();
     if (busy) return;
-    if (name.trim() === "") {
+    if (named.trim() === "") {
       setError(t("project.needsName"));
       return;
     }
     setBusy(true);
     setError(undefined);
-    writes.addProject({ name, area: parent.id }).then(
-      async (written) => {
-        onClose();
-        const made = written.project;
-        if (made === undefined || !(await arrival(live, made.id))) return;
-        void navigate({ to: "/s/$space/project/$project", params: { space, project: made.id } });
-      },
-      (failed: unknown) => {
-        setError(refusalText(failed, t("project.notAdded")));
-        setBusy(false);
-      },
-    );
+    writes
+      .addProject({
+        name: named,
+        tree: true,
+        ...(place === undefined ? {} : { area: place }),
+        ...(folder === undefined ? {} : { folder }),
+      })
+      .then(
+        async (written) => {
+          onClose();
+          const made = written.project;
+          if (made === undefined || !(await arrival(live, made.id))) return;
+          void navigate({ to: "/s/$space/project/$project", params: { space, project: made.id } });
+        },
+        (failed: unknown) => {
+          setError(refusalText(failed, t("project.notAdded")));
+          setBusy(false);
+        },
+      );
   };
 
   return (
@@ -90,7 +108,7 @@ export function NewProjectIn({
                 id={nameId}
                 type="text"
                 className={sheet.input}
-                value={name}
+                value={named}
                 maxLength={120}
                 dir="auto"
                 autoFocus
@@ -100,6 +118,28 @@ export function NewProjectIn({
                 }}
               />
             </div>
+            <div className={sheet.field}>
+              <span className={sheet.label} aria-hidden="true">
+                {t("place.in")}
+              </span>
+              <PlacePicker
+                label={t("place.in")}
+                value={place}
+                onChange={setPlace}
+                isDisabled={busy}
+              />
+            </div>
+            <FolderField
+              api={api}
+              label={t("folder.label")}
+              value={text}
+              onChange={(value) => {
+                setText(value);
+                setError(undefined);
+              }}
+              onLook={setLook}
+            />
+            <FolderFacts look={look} text={text} />
             {error === undefined ? null : (
               <p className={sheet.error} role="alert" data-machine="">
                 {error}

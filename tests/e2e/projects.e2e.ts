@@ -207,6 +207,43 @@ test.describe("[A7.3.12.e2e.add-project-slow] New project on a slow connection",
     await expect(page.getByRole("alert")).toHaveCount(0);
     await expect(page.getByRole("navigation").getByRole("link", { name })).toHaveCount(1);
   });
+
+  test("when the receipt answers before the reply, the dialog opens the project the create made", async ({
+    page,
+    world,
+  }) => {
+    const name = `Water butt ${test.info().project.name}`;
+    await page.clock.install();
+    await signedIn(page, world, `/s/${world.mira.id}/today`);
+    await page.getByRole("button", { name: "New project in Home" }).click();
+    const dialog = page.getByRole("dialog", { name: "New project" });
+    await dialog.getByRole("textbox", { name: "Name", exact: true }).fill(name);
+    // Every create reaches the service and is written, but its reply is held: only the receipt
+    // the page looks up after its wait can answer.
+    const url = "**/api/v1/op/group.manage";
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const held: Promise<void>[] = [];
+    await page.route(url, (route) => {
+      held.push(
+        route.fetch().then(async (response) => {
+          await gate;
+          await route.fulfill({ response }).catch(() => undefined);
+        }),
+      );
+    });
+    await dialog.getByRole("button", { name: "Without a folder" }).click();
+    await expect.poll(() => held.length).toBeGreaterThan(0);
+    await page.clock.runFor(30_000);
+    await page.clock.resume();
+    await expect(page).toHaveURL(/\/project\/p_/u, { timeout: SLOW_MS });
+    await expect(page.getByRole("navigation").getByRole("link", { name })).toHaveCount(1);
+    release();
+    await Promise.all(held);
+    await page.unroute(url);
+  });
 });
 
 test.describe("[A7.3.12.m5-14.e2e.project-folder] A project's folder changed after a move takes its tasks' folders along", () => {
