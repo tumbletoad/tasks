@@ -222,19 +222,18 @@
   color: var(--k-text);
 }
 
-/* An empty Library: its line, New page first, then the task for an agent to build it. */
-.empty {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
-}
-
+/* Under the pages: New page, a button of its own while there are none, and the agent's task. */
 .starts {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 16px;
+  margin-top: 10px;
+}
+
+.starts > .newPage,
+.starts > .build {
+  margin-inline-start: -6px;
 }
 
 .firstPage {
@@ -265,7 +264,6 @@
 /* A task for an agent, to build or tidy the library: a quiet action, said in its own words. */
 .build {
   padding: 2px 6px;
-  margin-inline-start: -6px;
   border: 0;
   border-radius: 6px;
   background: none;
@@ -276,10 +274,6 @@
   cursor: pointer;
 }
 
-.starts .build {
-  margin-inline-start: 0;
-}
-
 .build:hover {
   background: var(--k-hover);
   color: var(--k-text);
@@ -288,15 +282,6 @@
 .build[aria-disabled="true"] {
   color: var(--k-muted);
   cursor: default;
-}
-
-/* A list's heading with New page at its end. */
-.headed {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  max-width: 100%;
 }
 
 .newPage {

@@ -25,7 +25,7 @@ import { useT } from "../i18n/intl.tsx";
 import { useEdits } from "../edit/useEdits.ts";
 import { useLive } from "../store/hooks.ts";
 import { Markdown } from "../task/markdown.tsx";
-import { TEXT_MAX } from "../unsent.ts";
+import { readTextDraft, TEXT_MAX, useRefusedTexts, type TextPart } from "../unsent.ts";
 import type { Client } from "@ttasks/contracts/generated/client.ts";
 import type { Change } from "@ttasks/client/store";
 import type { NodeView } from "./calls.ts";
@@ -57,8 +57,6 @@ const styles = classes(css, [
   "fold",
   "level",
   "levelName",
-  "headed",
-  "empty",
   "notice",
   "act",
   "md",
@@ -113,6 +111,12 @@ export function LibraryLink({
   );
 }
 
+/** Whether the person's words wait for a text: kept from before a reload, or refused by a save. */
+function useWaiting(space: string, owner: string, part: TextPart): boolean {
+  const refused = useRefusedTexts(space, owner, part);
+  return refused.length > 0 || readTextDraft(space, owner, part) !== undefined;
+}
+
 /** The node's own texts, as the service last read them: those it holds, and behind Details the empty ones. */
 function Texts({
   node,
@@ -131,6 +135,11 @@ function Texts({
   const editable = space?.read_only === undefined;
   const { key, target } = idsOf(node, space?.id ?? "");
   const base = read.as_of;
+  const waiting = {
+    brief: useWaiting(space?.id ?? "", key, "brief"),
+    for_agents: useWaiting(space?.id ?? "", key, "for_agents"),
+    description: useWaiting(space?.id ?? "", key, "description"),
+  };
   const description = useRef<HTMLDivElement>(null);
   const [all, setAll] = useState(false);
   const [long, setLong] = useState(false);
@@ -142,13 +151,22 @@ function Texts({
   }, [read.description, all]);
   // A project's brief stands in its screen's head, above the tabs.
   const fields = [
-    ...(node.kind === "project" ? [] : [{ label: t("library.brief"), text: read.brief }]),
-    { label: t("library.forAgents"), text: read.for_agents?.text ?? "" },
-    { label: t("library.description"), text: read.description },
+    ...(node.kind === "project"
+      ? []
+      : [{ part: "brief" as const, label: t("library.brief"), text: read.brief }]),
+    {
+      part: "for_agents" as const,
+      label: t("library.forAgents"),
+      text: read.for_agents?.text ?? "",
+    },
+    { part: "description" as const, label: t("library.description"), text: read.description },
   ];
-  const empty = fields.filter((field) => field.text === "").map((field) => field.label);
+  // A field shows when it holds text, or words of the person's wait for it: those are never hidden.
+  const held = (field: (typeof fields)[number]) => field.text !== "" || waiting[field.part];
+  const empty = fields.filter((field) => !held(field)).map((field) => field.label);
   // The fields keep their order and their place: one written from Details stays where it was.
-  const shows = (text: string) => text !== "" || details;
+  const shows = (part: TextPart, text: string) =>
+    details || text !== "" || waiting[part as keyof typeof waiting];
   const any = details || empty.length < fields.length;
   return (
     <div className={styles.texts}>
@@ -170,7 +188,7 @@ function Texts({
       )}
       {!any ? null : (
         <dl className={styles.fields}>
-          {node.kind === "project" || !shows(read.brief) ? null : (
+          {node.kind === "project" || !shows("brief", read.brief) ? null : (
             <>
               <dt className={styles.label}>{t("library.brief")}</dt>
               <dd className={styles.value} data-part="node-brief">
@@ -204,7 +222,7 @@ function Texts({
               </dd>
             </>
           )}
-          {shows(read.for_agents?.text ?? "") ? (
+          {shows("for_agents", read.for_agents?.text ?? "") ? (
             <>
               <dt className={styles.label}>{t("library.forAgents")}</dt>
               <dd className={styles.value} data-part="for-agents">
@@ -242,7 +260,7 @@ function Texts({
               </dd>
             </>
           ) : null}
-          {shows(read.description) ? (
+          {shows("description", read.description) ? (
             <>
               <dt className={styles.label}>{t("library.description")}</dt>
               <dd className={styles.value} data-part="description">
@@ -463,6 +481,7 @@ export function NodeLibrary({ node }: { readonly node: LibraryNode }) {
   // Nothing until the texts are read: the lists below them are drawn once, in their place.
   if (read === undefined) return <div ref={root} className={styles.library} data-part="library" />;
   const writable = state.space?.read_only === undefined;
+  const pages = lists.own.length + lists.tasks.length;
   return (
     <div ref={root} className={styles.library} data-part="library">
       {/* A project's name heads its screen, above the tabs; the space's Library says whose it is. */}
@@ -513,26 +532,26 @@ export function NodeLibrary({ node }: { readonly node: LibraryNode }) {
         </p>
       )}
       <section className={styles.section} data-part="own-pages">
-        <div className={styles.headed}>
-          <h2 className={styles.heading}>{t("library.pages")}</h2>
-          {writable && lists.own.length > 0 ? <NewPage on={target} from={from} /> : null}
-        </div>
+        <h2 className={styles.heading}>{t("library.pages")}</h2>
         {lists.own.length === 0 ? (
-          <div className={styles.empty}>
-            <p className={styles.quiet}>{t("library.empty")}</p>
-            {writable ? (
-              <div className={styles.starts}>
-                <NewPage on={target} from={from} first />
-                {/* Nothing here yet, its tasks' pages included: an agent can build it from them. */}
-                {node.kind !== "space" && lists.tasks.length === 0 ? (
-                  <BuildLibrary node={node} job="build" />
-                ) : null}
-              </div>
-            ) : null}
-          </div>
+          <p className={styles.quiet}>{t("library.empty")}</p>
         ) : (
           <PageList pages={lists.own} from={from} label={t("library.pages")} />
         )}
+        {/* One New page in one place: a page that arrives while a title is typed keeps the field. */}
+        {writable ? (
+          <div className={styles.starts}>
+            <NewPage on={target} from={from} first={lists.own.length === 0} />
+            {node.kind === "space" ? null : (
+              // Nothing here yet, its tasks' pages included: an agent can build it from them.
+              <BuildLibrary
+                key={pages === 0 ? "build" : "tidy"}
+                node={node}
+                job={pages === 0 ? "build" : "tidy"}
+              />
+            )}
+          </div>
+        ) : null}
       </section>
       {lists.tasks.length === 0 ? null : (
         <section className={styles.section} data-part="task-pages">
@@ -550,11 +569,6 @@ export function NodeLibrary({ node }: { readonly node: LibraryNode }) {
           }}
         />
       )}
-      {node.kind !== "space" && lists.own.length + lists.tasks.length > 0 && writable ? (
-        <div>
-          <BuildLibrary node={node} job="tidy" />
-        </div>
-      ) : null}
       {node.kind === "space" && state.space?.tree === true ? (
         <Notes target="space" owner={spaceId} kind="notes" />
       ) : null}

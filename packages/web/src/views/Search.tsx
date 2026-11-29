@@ -12,12 +12,13 @@ import { Session } from "../context.ts";
 import { useEditState } from "../edit/useEdits.ts";
 import { useT } from "../i18n/intl.tsx";
 import { pageDay, useClock } from "../row/useClock.ts";
-import { FoundPageList, type FoundPage } from "../library/parts.tsx";
+import { FoundPageList, useFocusReturn, type FoundPage } from "../library/parts.tsx";
 import listCss from "../list/List.module.css";
 import { useLive, usePagedQuery } from "../store/hooks.ts";
 import type { TaskRow } from "@ttasks/client/store";
 import {
   filtersOnly,
+  findsNoPages,
   hasWords,
   isExpired,
   isUnindexed,
@@ -40,37 +41,53 @@ const list = classes(listCss, ["label", "name"]);
 /** The most pages a search shows: the best of them, those that hold every word first. */
 const PAGES = 20;
 
+interface FoundPages {
+  /** Undefined until answered. */
+  readonly pages: readonly FoundPage[] | undefined;
+  /** The request failed: its pages are not known, and `again` asks once more. */
+  readonly failed: boolean;
+  readonly again: () => void;
+}
+
 /**
  * The pages that hold every word of `q`, as the library's search finds them, read once; none for a
- * query with filters, or a space without pages or the word index. Undefined until answered.
+ * query with filters, or a space without pages or the word index.
  */
-function useFoundPages(q: string): readonly FoundPage[] | undefined {
+function useFoundPages(q: string): FoundPages {
   const { api } = useContext(Session);
   const words = pageWords(q);
   const [pages, setPages] = useState<readonly FoundPage[] | undefined>(
     words === "" ? [] : undefined,
   );
+  const [failed, setFailed] = useState(false);
+  const [round, setRound] = useState(0);
+  const again = useCallback(() => {
+    setRound((n) => n + 1);
+  }, []);
   useEffect(() => {
     if (words === "") return;
     let current = true;
     api.client.task.search({ q: words, scope: "library", limit: PAGES }).then(
       (found) => {
         if (!current) return;
+        setFailed(false);
         // Rows that hold only some of the words are left to the search of tasks.
         const rows = found.some_words === true ? [] : found.rows;
         setPages(
           rows.filter((row): row is Extract<SearchRow, { kind: "page" }> => row.kind === "page"),
         );
       },
-      () => {
-        if (current) setPages([]);
+      (error: unknown) => {
+        if (!current) return;
+        setFailed(!findsNoPages(error));
+        setPages([]);
       },
     );
     return () => {
       current = false;
     };
-  }, [api, words]);
-  return pages;
+  }, [api, words, round]);
+  return { pages, failed, again };
 }
 
 /** Spaces this tab found without the word index: their searches leave the words out at once. */
@@ -174,7 +191,11 @@ function Results({ q, typed, task, onExpand, onUnindexed }: ResultsProps) {
   const options = useMemo(() => ({ expired: isExpired }), []);
   const open = usePagedQuery(def, sources.open, options);
   const done = usePagedQuery(def, sources.finished, options);
-  const pages = useFoundPages(q);
+  const found = useFoundPages(q);
+  const { pages } = found;
+  // Back from a page opened here: focus goes to its row again.
+  const pagesRoot = useRef<HTMLElement>(null);
+  useFocusReturn(pagesRoot, (pages?.length ?? 0) > 0);
 
   const failed = [open.state, done.state].find((s) => s.phase === "failed");
   const noIndex = failed !== undefined && isUnindexed(failed.error);
@@ -237,6 +258,7 @@ function Results({ q, typed, task, onExpand, onUnindexed }: ResultsProps) {
   const refresh = () => {
     void open.query.refresh();
     void done.query.refresh();
+    found.again();
   };
   const invalid =
     failed !== undefined &&
@@ -300,7 +322,7 @@ function Results({ q, typed, task, onExpand, onUnindexed }: ResultsProps) {
           })
         ) : null}
       </p>
-      {failed !== undefined && !noIndex ? (
+      {(failed !== undefined && !noIndex) || found.failed ? (
         <p className={styles.line} role="status">
           {invalid === undefined ? (
             <>
@@ -325,7 +347,7 @@ function Results({ q, typed, task, onExpand, onUnindexed }: ResultsProps) {
           grouping="flat"
           filter={filter}
           groups={groups}
-          empty={ready && nothing ? t("search.none") : undefined}
+          empty={ready && nothing && !found.failed ? t("search.none") : undefined}
           keepsFinished
           expand={task}
           onExpand={onExpand}
@@ -347,7 +369,7 @@ function Results({ q, typed, task, onExpand, onUnindexed }: ResultsProps) {
         </p>
       ) : null}
       {pages === undefined || pages.length === 0 ? null : (
-        <section className={styles.pages} data-part="found-pages">
+        <section ref={pagesRoot} className={styles.pages} data-part="found-pages">
           <h2 className={list.label}>
             <span className={list.name}>{t("library.pages")}</span>
           </h2>

@@ -277,7 +277,7 @@ test.describe("[A7.3.12.m5-10.e2e.search] Search results are a list like any oth
     await expect(panel(page).getByRole("listitem")).toHaveText(["P1"]);
   });
 
-  test("a page is found by its title, with the project that holds it, and opens with the way back to the search", async ({
+  test("a page is found by its title, with the project that holds it, and opens with the way back to the search, which focuses its row again", async ({
     page,
     world,
   }) => {
@@ -309,6 +309,7 @@ test.describe("[A7.3.12.m5-10.e2e.search] Search results are a list like any oth
     await expect(page.locator('[data-part="page-back"]')).toHaveText("Search");
     await page.locator('[data-part="page-back"]').click();
     await expect(found).toContainText(title);
+    await expect(found).toBeFocused();
   });
 });
 

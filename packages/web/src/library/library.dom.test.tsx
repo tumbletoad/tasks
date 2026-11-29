@@ -30,6 +30,7 @@ import { NodeLibrary } from "./Library.tsx";
 import { PageScreen } from "./PageScreen.tsx";
 import { Knowledge } from "./Knowledge.tsx";
 import { FakeFrames } from "../../test/fake-frames.ts";
+import { keepRefusedText, keepTextDraft } from "../unsent.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -341,6 +342,19 @@ describe("[A5.pages.web.library] where the person is, and the pages first", () =
     expect(part("text-edit")).not.toBeNull();
   });
 
+  test("an empty text the person's words wait for shows without Details: a draft kept over a reload, and a refused save", async () => {
+    nodeRead = () => ({ ...nodeExample, brief: "", description: "", for_agents: undefined });
+    keepTextDraft(SPACE_ID, SPACE_ID, "for_agents", { typed: "Cite the task", before: "" });
+    keepRefusedText(SPACE_ID, SPACE_ID, "description", { typed: "Refused words", before: "" });
+    await mount(<NodeLibrary node={{ kind: "space" }} />);
+    expect((part("text-edit") as HTMLTextAreaElement | null)?.value).toBe("Cite the task");
+    expect(part("for-agents")).not.toBeNull();
+    expect(part("not-saved-value")?.textContent).toBe("Refused words");
+    expect(part("node-brief")).toBeNull();
+    expect(part("details")?.getAttribute("aria-expanded")).toBe("false");
+    expect(part("details")?.textContent).toBe("DetailsBrief");
+  });
+
   test("a text that is written shows as it is, and Details holds only the empty ones", async () => {
     nodeRead = () => ({ ...nodeExample, description: "" });
     await mount(<NodeLibrary node={{ kind: "project", id: PROJECT }} />);
@@ -368,6 +382,52 @@ describe("[A5.pages.web.new-page] the person makes a page with its title alone",
     expect(part("build-library")?.textContent).toBe(
       "Add a task for an agent to build this library",
     );
+  });
+
+  test("a page that arrives while the person types the first title keeps the field and its words", async () => {
+    await mount(<NodeLibrary node={{ kind: "project", id: BILLING }} />);
+    await click(part("new-page"));
+    const field = part("new-page-title") as HTMLInputElement;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(
+        field,
+        "Billing cycle",
+      );
+    });
+    const [row] = PAGE_FEED_EXAMPLES.snapshotPages;
+    feed(
+      batchOf(CURSOR.seq, [
+        {
+          seq: 1046,
+          request_id: "r1046",
+          actor: { kind: "agent", label: "codex-work" },
+          kind: "ops",
+          entities: [
+            {
+              type: "page",
+              id: "pg_9x4c8g2k6p0t4x8c2g6k0p4t8x",
+              row: {
+                ...row,
+                id: "pg_9x4c8g2k6p0t4x8c2g6k0p4t8x",
+                ref: "M-240",
+                title: "Invoice rules",
+                owner_id: BILLING,
+                under: BILLING,
+                version: 1046,
+              },
+              changed: ["title"],
+              created: true,
+            },
+          ],
+        },
+      ]),
+    );
+    await settle();
+    expect(parts("page-row").map((a) => a.textContent)).toEqual([
+      expect.stringContaining("Invoice rules"),
+    ]);
+    expect(part("new-page-title")).toBe(field);
+    expect(field.value).toBe("Billing cycle");
   });
 
   test("New page asks for a title, makes the page without a brief and opens it with the pen in its body; a row without a brief has no brief line", async () => {

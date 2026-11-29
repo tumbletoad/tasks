@@ -118,6 +118,13 @@ export function searchSource(options: SourceOptions): PageSource<FoundRow> {
 /** Whether an error is the service saying a search cursor expired: the search starts again. */
 export const isExpired = (error: unknown): boolean => codeOf(error) === "cursor_expired";
 
+/**
+ * Whether an error of the library's search means only that there are no pages to find: a space at
+ * an older version has no library, one without the word index finds no words.
+ */
+export const findsNoPages = (error: unknown): boolean =>
+  codeOf(error) === "not_found" || isUnindexed(error);
+
 /** Whether an error is the service saying the space has no word index (an older space). */
 export const isUnindexed = (error: unknown): boolean =>
   codeOf(error) === "space_unavailable" && dataOf(error)?.["reason"] === "not_indexed";
