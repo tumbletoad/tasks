@@ -11,6 +11,7 @@ import {
 } from "@ttasks/contracts";
 import { describe, expect, test } from "vitest";
 import { SKILL_LINE_BYTES, SKILL_LIST_BYTES, SKILL_LIST_ROWS } from "../skills/index.ts";
+import { act, TOOL_SURFACE, type Surface } from "../ops/errors.ts";
 import { DIGEST_TOKENS, ERROR_TOKENS, hasRenderer, renderError, renderResult } from "./render.ts";
 import { DATA_WORD, closeMarker, openMarker } from "./text.ts";
 import { TOOLS } from "./tools.ts";
@@ -774,5 +775,36 @@ describe("[A3.answers.absent] a write's answer renders without any field it may 
         expect(() => renderResult(tool.name, answer), key).not.toThrow();
       });
     }
+  });
+});
+
+describe("[A3.cli.service-text] a next call in the words of the surface that asked", () => {
+  const cli = (platform: NodeJS.Platform, space?: string): Surface => ({
+    face: "cli",
+    platform,
+    space,
+    person: false,
+  });
+
+  test("a command quoted for its shell, in the space it was run for; a tool call for the tools", () => {
+    expect(act(TOOL_SURFACE, 'read target "M-36"', ["read", "M-36"])).toBe('read target "M-36"');
+    expect(act(cli("linux", "My space"), "", ["read", "Print proofs"])).toBe(
+      "ttasks read 'Print proofs' --space 'My space'",
+    );
+    expect(act(cli("win32"), "", ["find", "it's"])).toBe("ttasks find 'it''s'");
+    expect(act(cli("linux"), "", ["find", "it's"])).toBe(String.raw`ttasks find 'it'\''s'`);
+    // What the reader fills in stands as it is.
+    expect(act(cli("win32"), "", ["status", "--skill", "<name>"])).toBe(
+      "ttasks status --skill <name>",
+    );
+  });
+
+  test("a task's read names its next reads as commands for a command line", () => {
+    const digest = example("task.get", 0);
+    const text = renderResult("task.get", digest, cli("linux", "Second space"));
+    const ref = String((digest["task"] as Json)["ref"]);
+    expect(text).toContain(`More: ttasks show ${ref} --section context`);
+    expect(text).toContain("--space 'Second space'");
+    expect(text).not.toContain("get_task");
   });
 });

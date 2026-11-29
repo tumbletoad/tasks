@@ -49,7 +49,7 @@ describe("[A3.note.retract.cli] ttasks note --remove and --put-back", () => {
       expect(shown.stdout).not.toContain("Fixture note for another task");
       const digest = await person(["show", task]);
       expect(digest.stdout).toMatch(
-        /\n {2}n2 removed \S+ by user: Fixture note for another task\nPut a note back with ttasks note M-\d+ --put-back <number>\n/u,
+        /\nTaken back:\n- n2 removed \S+ by user: Fixture note for another task\n<<end ttasks-data \w+>>\nPut a note back with ttasks note M-\d+ --put-back <number>\n/u,
       );
 
       const back = await person(["note", task, "--put-back", "2"]);

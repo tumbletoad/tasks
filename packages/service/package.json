@@ -20,6 +20,7 @@
     "./test/install-fakes": "./test/install-fakes.ts",
     "./test/http-client": "./test/http-client.ts",
     "./test/http-world": "./test/http-world.ts",
+    "./test/mcp-helpers": "./test/mcp-helpers.ts",
     "./test/ops-helpers": "./test/ops-helpers.ts",
     "./local": "./src/local/index.ts",
     "./candidate": "./src/version/candidate.ts",

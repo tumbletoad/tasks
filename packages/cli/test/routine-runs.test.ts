@@ -251,7 +251,8 @@ describe("[S2.tree.routines.agent-runs] a routine an agent does, through the req
       });
       expect(said.history[0]?.by).toMatch(/^agent:claude:/);
       expect(said.routine.next.at).toBe(iso(at(8, "07:00")));
-      expect(said.say).toContain("Call complete_task when its work is done");
+      // Read at the command line, the way to mark the time is a command.
+      expect(said.say).toContain(`Run ttasks done ${ref} when its work is done`);
       expect(said.say).toContain("by Claude Code.");
       // What the agent heard: its routine's words, and that only its complete_task marks the time.
       const heard = readFileSync(join(root, "fake.jsonl"), "utf8");

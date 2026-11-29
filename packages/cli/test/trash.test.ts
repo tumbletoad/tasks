@@ -46,7 +46,7 @@ describe("[A3.trash.cli] ttasks delete, restore and trash", () => {
       expect((await person(["trash", "SECOND"])).stdout).toContain(`  ${b}  Fixture trash second`);
       expect((await person(["show", a])).stdout).toMatch(
         new RegExp(
-          `\\nIn the Trash: You moved it there at \\S+\\. Restore it with ttasks restore ${a}`,
+          `^In the Trash: you moved it there \\S+\\. Restore it with ttasks restore ${a}\\n`,
           "u",
         ),
       );
@@ -91,7 +91,7 @@ describe("[A3.trash.cli] ttasks delete, restore and trash", () => {
       });
       expect(shown.stdout).toMatch(
         new RegExp(
-          `\\nIn the Trash: the user moved it there at \\S+\\. Tell the user; do not add it again\\. Restore it only when the user asks: ttasks restore ${a}\\b`,
+          `^In the Trash: the user moved it there \\S+\\. Tell the user; do not add it again\\. Restore it only when the user asks: ttasks restore ${a} --space \\S+\\n`,
           "u",
         ),
       );

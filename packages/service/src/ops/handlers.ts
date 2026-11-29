@@ -4188,6 +4188,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
           asOf,
           sections,
           call.host.agentLabel,
+          call.principal.origin,
         );
       }
     }
