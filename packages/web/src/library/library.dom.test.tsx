@@ -85,9 +85,12 @@ let noted: () => Promise<unknown>;
 let nodeRead: (input: Record<string, unknown>) => unknown;
 /** Answers page.write: the next write's answer, or its refusal. */
 let written: () => Promise<unknown>;
+/** Answers page.history's list of versions. */
+let history: () => unknown;
 
 beforeEach(() => {
   calls = [];
+  history = () => versionsExample;
   nodeRead = () => nodeExample;
   noted = () =>
     Promise.resolve({
@@ -125,7 +128,7 @@ beforeEach(() => {
           Promise.resolve(input["target"] === PAGE.ref ? PAGE : nodeRead(input)),
         ),
         history: record("page.history", (input) =>
-          Promise.resolve(input["seq"] === undefined ? versionsExample : versionExample),
+          Promise.resolve(input["seq"] === undefined ? history() : versionExample),
         ),
         trashed: record("page.trashed", () => Promise.resolve(pageTrashed.examples[0]?.output)),
         write: record("page.write", () => written()),
@@ -422,6 +425,26 @@ describe("[A5.pages.web.page] a page's screen against the contract's examples", 
     expect(part("page-version")).toBeNull();
     expect(reads(PAGE.ref)).toBe(2);
     expect(document.activeElement).toBe(part("page-words"));
+  });
+
+  test("versions saved in the same minute are told apart by their seconds; the others keep the minute", async () => {
+    history = () => ({
+      ...versionsExample,
+      versions: [
+        { seq: 1033, at: "2026-11-10T15:02:48Z", by: "user", chars: 220 },
+        { seq: 1032, at: "2026-11-10T15:02:12Z", by: "user", chars: 216 },
+        { seq: 1031, at: "2026-11-10T14:10:00Z", by: "user", chars: 212 },
+      ],
+      cursor: undefined,
+    });
+    await mount(<PageScreen page={PAGE.ref} />, "/s/x/page/M-180");
+    await click(part("versions-toggle"));
+    const whens = parts("version").map((row) => row.querySelector("span")?.textContent ?? "");
+    expect(whens[0]).toMatch(/\d\d:\d\d:48$/u);
+    expect(whens[1]).toMatch(/\d\d:\d\d:12$/u);
+    expect(whens[2]).toMatch(/\d\d:\d\d$/u);
+    const shows = parts("version-show").map((button) => button.getAttribute("aria-label"));
+    expect(new Set(shows).size).toBe(shows.length);
   });
 
   test("a Restore that meets a newer body writes nothing and goes back to the current words, read anew, before Restore can be pressed again", async () => {

@@ -11,6 +11,7 @@ import {
   effortChange,
   levelsKey,
   groupingChange,
+  unfiledChange,
   priorityChange,
   starChange,
   statusChange,
@@ -58,6 +59,7 @@ const effect = (change: Change | undefined) =>
         fields: change.fields,
         set: change.set,
         clear: change.clear,
+        under: change.under,
         overlay: change.overlay,
         said: change.said,
         shown: change.shown,
@@ -94,6 +96,7 @@ describe("[A5.3.11.web.kept-edits] an edit the service did not take survives a r
       waitingChange(undefined),
       groupingChange(AREA, PROJECT),
       groupingChange(AREA, undefined),
+      unfiledChange("sp_0123456789abcdefghjkmnpqrs"),
     ];
     const list = changes.map((change, i) =>
       unsaved(
