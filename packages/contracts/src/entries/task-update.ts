@@ -87,6 +87,9 @@ export const TaskUpdateInput = z.strictObject({
     .max(10)
     .describe("Detached sources to link again; refused on an active task if another has the key")
     .optional(),
+  under: safeLine(40)
+    .describe("New storage only, alone: the task it becomes a step of, or a project")
+    .optional(),
   repeat: RepeatWords.describe(
     'A routine you do: "every saturday" makes or changes one; "" pauses it',
   ).optional(),

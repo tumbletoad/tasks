@@ -65,6 +65,7 @@ import { actorOf, Thread } from "./Thread.tsx";
 import { useDetail } from "./useDetail.ts";
 import { useServes } from "../store/hooks.ts";
 import { Knowledge } from "../library/Knowledge.tsx";
+import { Steps } from "./Steps.tsx";
 
 const styles = classes(css, [
   "body",
@@ -856,6 +857,13 @@ export function Expanded({
         <Facts task={facts} clock={clock} />
         {/* Under the facts, from the card's first frame: it never moves what is drawn. */}
         <Knowledge task={task} />
+        {live.getState().space?.tree === true ? (
+          <Steps
+            task={task}
+            actions={actions}
+            canAdd={writes !== undefined && task.lifecycle === "active"}
+          />
+        ) : null}
       </div>
       <div className={styles.content}>
         {/* First in the content, above all that its reads bring in: the composer and its strip

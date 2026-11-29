@@ -3,12 +3,13 @@
 // brief is the summary, its description the context. A task under a top-level project is in that
 // project as its area; under a project inside one, in both. Deeper levels show the nearest two.
 import type { Row, WorkerConnection } from "@ttasks/storage";
-import { REMOVED_NOTES } from "@ttasks/contracts";
+import { REMOVED_NOTES, SUBTASKS } from "@ttasks/contracts";
 import { pageRow } from "./library.ts";
 import type { TreeProject } from "./tree-groups.ts";
 import { treeTables } from "./tree.ts";
 import {
   foldersAbove,
+  levelsAbove,
   notFound,
   snapshot,
   spaceFacts,
@@ -84,7 +85,10 @@ const TREE: Record<string, Statement> = {
       "CASE WHEN p.kind = 'project' AND g.id IS NOT NULL THEN p.title END AS project_title, " +
       "c.id AS x_removed_change, c.at AS x_removed_at, 1 AS x_in_trash, " +
       "c.origin AS x_removed_origin, x.kind AS x_removed_kind, x.label AS x_removed_label " +
-      "FROM nodes n JOIN tasks t ON t.id = n.id LEFT JOIN nodes p ON p.id = n.parent_id " +
+      // A subtask's project is the nearest one above it, as its row says.
+      "FROM nodes n JOIN tasks t ON t.id = n.id LEFT JOIN nodes p ON p.id = (SELECT l.id FROM " +
+      `${levelsAbove("n.id")} l JOIN nodes x ON x.id = l.id WHERE x.kind <> 'task' ` +
+      "ORDER BY l.depth LIMIT 1) " +
       "LEFT JOIN nodes g ON g.id = p.parent_id AND g.kind = 'project' " +
       "LEFT JOIN commits c ON n.deleted_at IS NOT NULL AND c.seq = json_extract(n.fp, '$.deleted') " +
       `LEFT JOIN actors x ON x.id = c.author_id WHERE n.id = ${MATCH}`,
@@ -191,6 +195,20 @@ const TREE: Record<string, Statement> = {
       "AND ($hupto IS NULL OR seq <= $hupto)) ORDER BY k.seq DESC LIMIT $hlimit",
     mode: "all",
   },
+  /** Its subtasks, the open ones first, each kind in its order: SUBTASKS of them. */
+  subtasks: {
+    sql:
+      "SELECT t.ref, n.title, t.lifecycle FROM nodes n JOIN tasks t ON t.id = n.id " +
+      `WHERE n.parent_id = ${MATCH} AND n.kind = 'task' AND n.deleted_at IS NULL ` +
+      "ORDER BY t.lifecycle <> 'active', n.position, n.id LIMIT $subtasks",
+    mode: "all",
+  },
+  subtaskCount: {
+    sql:
+      "SELECT count(*) AS n FROM nodes WHERE parent_id = " +
+      `${MATCH} AND kind = 'task' AND deleted_at IS NULL`,
+    mode: "get",
+  },
   /**
    * The folders of the levels above the task, nearest first: it opens in the nearest one on this
    * machine when it has none of its own.
@@ -241,6 +259,7 @@ export async function readTreeTask(
     hlimit: options.history?.limit ?? 0,
     named: JSON.stringify(options.named ?? []),
     removed: options.removed === true ? REMOVED_NOTES : 0,
+    subtasks: SUBTASKS,
   };
   const [
     space,
@@ -257,6 +276,8 @@ export async function readTreeTask(
     projectFolders,
     history,
     named,
+    subtasks,
+    subtaskCount,
   ] = await snapshot(
     reader,
     [
@@ -274,6 +295,8 @@ export async function readTreeTask(
       TREE["projectFolders"],
       TREE["history"],
       TREE["named"],
+      TREE["subtasks"],
+      TREE["subtaskCount"],
     ].map((s) => s as Statement),
     params,
   );
@@ -294,6 +317,10 @@ export async function readTreeTask(
     removedSources: removedSources as Row[],
     removedNotes: removed as Row[],
     folder: taskFolderOf(folders as Row[], projectFolders as Row[], options.machine),
+    subtasks: {
+      rows: subtasks as Row[],
+      total: Number((subtaskCount as Row | null)?.["n"] ?? 0),
+    },
     history: history as Row[],
     learnings: (learnings as Row[]).flatMap((learning, k) =>
       learning["deleted_at"] === null ? [{ key: k + 1, text: text(learning["body"]) }] : [],

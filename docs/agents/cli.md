@@ -47,6 +47,7 @@ Usage: `ttasks add <title> [flags]`
 | `--summary` | `tasks[].summary` | string | One line: the next step |
 | `--area` | `tasks[].area` | string | Area name or slug |
 | `--project` | `tasks[].project` | string | Project name or slug |
+| `--under` | `tasks[].under` | string | New storage only: the task it is a step of (M-14) |
 | `--status` | `tasks[].status` | string | A status of the space; default open |
 | `--inbox` | `tasks[].inbox` | boolean | Put it in the Inbox for the user |
 | `-p`, `--priority` | `tasks[].priority` | integer | 1 highest, 4 none: read skill setting-priority first |
@@ -118,6 +119,7 @@ Usage: `ttasks done [<task>] [flags]`
 | `<task>` | `task` | string | Task ref (M-14) or ID; default: this session's task |
 | `--status` | `status` | "done" \| "dropped" | dropped: abandoned |
 | `--outcome` | `outcome` | string | What changed and the evidence; agents must give it, in at most 600 characters |
+| `--subtasks` | `subtasks` | "only" \| "all" | A task with open subtasks: finish it alone, or its open subtasks too |
 | `--finished` | `finished` | string | When it was done, only for work done before it was recorded: ISO date or instant |
 | `--mode` | `mode` | "apply" | Always apply in this build |
 
@@ -289,6 +291,7 @@ Usage: `ttasks set [<task>] <key>=<value>... [flags]`
 | `--clear` | `clear` | "summary" \| "priority" \| "effort" \| "due" \| "waiting_on" \| "folder" \| "focus" | Fields to clear (repeatable) |
 | `--remove-source` | `remove_sources` | string | Sources to detach (ID, key or URL): captures stop finding this task (repeatable) |
 | `--put-back-source` | `put_back_sources` | string | Detached sources to link again; refused on an active task if another has the key (repeatable) |
+| `--under` | `under` | string | New storage only, alone: the task it becomes a step of, or a project |
 | `--repeat` | `repeat` | string | A routine you do: "every saturday" makes or changes one; "" pauses it |
 | `--reason` | `reason` | string | Why, shown in history |
 | `--mode` | `mode` | "apply" | Always apply in this build |

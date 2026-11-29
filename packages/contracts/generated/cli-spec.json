@@ -144,6 +144,14 @@
           "type": "string"
         },
         {
+          "field": "tasks[].under",
+          "flag": "--under",
+          "help": "New storage only: the task it is a step of (M-14)",
+          "repeat": false,
+          "required": false,
+          "type": "string"
+        },
+        {
           "field": "tasks[].status",
           "flag": "--status",
           "help": "A status of the space; default open",
@@ -498,6 +506,18 @@
           "repeat": false,
           "required": false,
           "type": "string"
+        },
+        {
+          "field": "subtasks",
+          "flag": "--subtasks",
+          "help": "A task with open subtasks: finish it alone, or its open subtasks too",
+          "repeat": false,
+          "required": false,
+          "type": "string",
+          "values": [
+            "only",
+            "all"
+          ]
         },
         {
           "field": "finished",
@@ -1147,6 +1167,14 @@
           "flag": "--put-back-source",
           "help": "Detached sources to link again; refused on an active task if another has the key",
           "repeat": true,
+          "required": false,
+          "type": "string"
+        },
+        {
+          "field": "under",
+          "flag": "--under",
+          "help": "New storage only, alone: the task it becomes a step of, or a project",
+          "repeat": false,
           "required": false,
           "type": "string"
         },

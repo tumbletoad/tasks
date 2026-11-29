@@ -47,6 +47,10 @@ export const TaskFinishInput = z.strictObject({
     .describe("Before library: lessons beyond this task; give library instead")
     .optional(),
   follow_ups: z.array(TaskDraft).max(10).describe("Tasks to create, as for task.add").optional(),
+  subtasks: z
+    .enum(["only", "all"])
+    .describe("A task with open subtasks: finish it alone, or its open subtasks too")
+    .optional(),
   finished: PastInput.describe(
     "When it was done, only for work done before it was recorded: ISO date or instant",
   ).optional(),

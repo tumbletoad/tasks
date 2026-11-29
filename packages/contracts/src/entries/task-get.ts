@@ -12,10 +12,15 @@ import {
   SessionTask,
   SkillRow,
   SkillsUnread,
+  Lifecycle,
+  TaskRef,
   TaskRow,
   WrapState,
   patterns,
 } from "../schemas.ts";
+
+/** At most this many of a task's subtasks in its digest. */
+export const SUBTASKS = 10;
 import { Routine, RoutineEntry, ROUTINE_ENTRIES } from "./routine-manage.ts";
 import { AS_OF, M14, M3 } from "./fixture.ts";
 
@@ -178,6 +183,18 @@ export const TaskDetail = TaskRow.extend({
   folder: DigestFolder.describe(
     "Where it opens on this machine; none: in the space's work folder",
   ).optional(),
+  subtasks: z
+    .array(
+      z.strictObject({
+        ref: TaskRef,
+        title: z.string().describe("Title"),
+        lifecycle: Lifecycle,
+      }),
+    )
+    .max(SUBTASKS)
+    .describe("New storage: its subtasks, the open ones first, then the finished")
+    .optional(),
+  subtasks_more: z.int().min(1).max(1_000_000).describe("Its subtasks not listed").optional(),
   wrap_state: WrapState.optional(),
   outcome: z.string().describe("Outcome of the last completion").optional(),
   learnings: z

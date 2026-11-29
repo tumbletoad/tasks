@@ -167,12 +167,19 @@ function written(result: TreeResult, space: SpaceState): WriteResult {
               : { field: TODAY_FIELD[error.field] ?? error.field }),
             ...(error.at === undefined ? {} : { at: error.at }),
             ...holdersOf(error.data),
+            ...subtasksOf(error.data),
           },
         }),
     warnings: result.warnings ?? [],
     ...(result.answer === undefined ? {} : { answer: result.answer }),
     ...(result.replayed === true ? { replayed: true } : {}),
   };
+}
+
+/** The open subtasks a finish that did not say only or all met, by reference (commands.ts). */
+function subtasksOf(data: unknown): Pick<WriteProblem, "subtasks"> {
+  const open = (data as { subtasks?: { ref: string }[] } | undefined)?.subtasks;
+  return open === undefined ? {} : { subtasks: open.map((t) => t.ref) };
 }
 
 /** The tasks that hold a size a refused change of levels drops (prefs.ts). */

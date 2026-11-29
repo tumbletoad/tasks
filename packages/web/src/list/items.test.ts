@@ -79,3 +79,23 @@ describe("[A5.3.25.web.items] a grouped list as one sequence of items", () => {
     expect(key(moveFrom(items, at("t4"), "previous-group"))).toBe("t1");
   });
 });
+
+describe("[S2.tree.subtasks.web.items] a subtask in a list", () => {
+  test("follows the task it is a step of, one level in, when that task is in the list too", () => {
+    const rows = [
+      task("s2", { parent: "a2", above: "s1", position: "a" }),
+      task("s1", { parent: "a2", position: "b" }),
+      task("s3", { parent: "a2", above: "s2", position: "c" }),
+      task("s4", { parent: "a2", above: "gone", position: "d" }),
+    ];
+    const { items } = itemsOf(groupTasks(rows, NODES), NODES, areaSlots(NODES));
+    const shown = items.flatMap((i) => (i.kind === "row" ? [[i.key, i.depth, i.posinset]] : []));
+    // A step whose task is not in the list stands on its own.
+    expect(shown).toEqual([
+      ["s1", 0, 1],
+      ["s2", 1, 2],
+      ["s3", 2, 3],
+      ["s4", 0, 4],
+    ]);
+  });
+});

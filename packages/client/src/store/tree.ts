@@ -1,6 +1,6 @@
 // The space's tree as the store holds it: nodes by ID, the space at the root and each project under
 // its parent. A task's `parent` names a node. The page calls a project at the top an area.
-import type { NodeRow } from "./rows.ts";
+import type { NodeRow, TaskRow } from "./rows.ts";
 
 export type Nodes = ReadonlyMap<string, NodeRow>;
 
@@ -105,4 +105,32 @@ export function nodeNamed(nodes: Nodes, area?: string, project?: string): string
       : (tops.find((a) => a.title === area && !projectWithoutArea(a.id)) ??
         tops.find((a) => a.title === area)));
   return named?.id ?? [...nodes.values()].find((n) => n.kind === "space")?.id ?? "";
+}
+
+/** A task's steps on a tree: the tasks whose `above` it is, in their order. */
+export function stepsOf<T extends Pick<TaskRow, "id" | "above" | "position">>(
+  tasks: Iterable<T>,
+  id: string,
+): T[] {
+  return [...tasks]
+    .filter((t) => t.above === id)
+    .sort((a, b) =>
+      a.position < b.position ? -1 : a.position > b.position ? 1 : a.id < b.id ? -1 : 1,
+    );
+}
+
+/** The open tasks at any depth below task `id`, nearest first: what finishing it asks about. */
+export function openBelow<T extends Pick<TaskRow, "id" | "above" | "position" | "lifecycle">>(
+  tasks: Iterable<T>,
+  id: string,
+): T[] {
+  const all = [...tasks];
+  const out: T[] = [];
+  let level = [id];
+  while (level.length > 0) {
+    const next = level.flatMap((above) => stepsOf(all, above));
+    out.push(...next.filter((t) => t.lifecycle === "active"));
+    level = next.map((t) => t.id);
+  }
+  return out;
 }

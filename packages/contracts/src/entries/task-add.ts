@@ -86,6 +86,7 @@ export const taskAdd = defineEntry({
     "area.create",
     "project.create",
     "routine.set",
+    "tasks.add",
   ],
   input: TaskAddInput,
   agent: { max: under("tasks[]", DRAFT_AGENT_MAX) },
