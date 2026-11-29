@@ -4096,14 +4096,26 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       ? (input["notes"] as string[]).map((ref) => Number(ref.slice(1)))
       : undefined;
     // A task in the Trash reads as it is, marked so: an agent that gets not_found would add it again.
-    const read = await taskReadOf(call)(reader, task, {
-      machine,
-      ...ranges,
-      ...(named === undefined ? {} : { named }),
-      trash: true,
-      // The notes the person took back are theirs to read and put back, never an agent's.
-      removed: sections.length === 0 && call.principal.audience === "user",
-    });
+    const readTask = () =>
+      taskReadOf(call)(reader, task, {
+        machine,
+        ...ranges,
+        ...(named === undefined ? {} : { named }),
+        trash: true,
+        // The notes the person took back are theirs to read and put back, never an agent's.
+        removed: sections.length === 0 && call.principal.audience === "user",
+      });
+    // What is known above the task, and its own pages: with the digest and with every sections
+    // read, since many agents read only sections. The trail is read after the task, in reads of
+    // its own: when a write landed in between, both are read once more, so the answer's as_of
+    // covers what it shows.
+    const trail = isTree(call.space) ? treeTrail : trailOf;
+    let read = await readTask();
+    let listed = await trail(reader, read.space, read.row);
+    if (isTree(call.space) && (await readSpace(reader)).asOf !== read.space.asOf) {
+      read = await readTask();
+      listed = await trail(reader, read.space, read.row);
+    }
     const notes = named === undefined ? {} : { notes: read.named.map(noteOf) };
     const removed = read.removedNotes.map(noteOf);
     // The connection is this task's session: its later calls need no task.
@@ -4123,10 +4135,6 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
         body === undefined ? { note: asked, removed: true } : { note: asked, ...requestText(body) };
     }
     let answer: Record<string, unknown>;
-    // What is known above the task, and its own pages: with the digest and with every sections
-    // read, since many agents read only sections.
-    const trail = isTree(call.space) ? treeTrail : trailOf;
-    const listed = await trail(reader, read.space, read.row);
     // A page is read only while what holds it is out of the Trash (page.read): a task in the Trash
     // lists none of its own.
     const library =
