@@ -14,7 +14,6 @@ import type { TaskRow } from "@ttasks/client/store";
 import type { EffortLevel } from "@ttasks/contracts/preferences";
 import { dayNumber, isStarred, localDate } from "@ttasks/contracts/day";
 import { formatDay, formatInstant, type Clock, type Grouping } from "@ttasks/client/today";
-import { statusWords } from "../edit/change.ts";
 import { launchOf, type BusyOf, type LaunchBlock, type LaunchModel } from "./launch.ts";
 
 /** A message's values: plain values, or other messages that are formatted first. */
@@ -25,6 +24,19 @@ export interface Msg {
   readonly id: MessageId;
   readonly values?: MsgValues;
 }
+
+const STATUS_WORDS: Readonly<Record<string, Msg["id"]>> = {
+  open: "status.open",
+  waiting: "status.waiting",
+  review: "status.review",
+  backlog: "status.backlog",
+};
+
+/** A status in words: the catalogue's for the four of every space, else its own key. */
+export const statusWords = (status: string): Msg | string => {
+  const id = STATUS_WORDS[status];
+  return id === undefined ? status : { id };
+};
 
 /** The views a row appears in. Search joins with its step. */
 export type RowView =

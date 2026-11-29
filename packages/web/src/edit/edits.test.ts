@@ -278,7 +278,7 @@ describe("[A5.3.11.web.edits] one path for a person's edit: base, overlay, refus
     // Undone: Undo keeps its place, with nothing older to take back, and Redo is beside it. It
     // names the task as it was when the person changed it.
     expect(w.lastToast()).toMatchObject({
-      text: { id: "toast.undid", values: { act: "other", title: "Task 1", more: 0 } },
+      text: { id: "toast.undid", values: { act: "other", title: "Task 1", others: 0 } },
       action: { label: { id: "toast.undo" }, disabled: true },
       second: { label: { id: "toast.redo" } },
     });
@@ -1440,7 +1440,7 @@ describe("[A5.3.12.web.undo-steps] Undo for the steps worth it, and Redo beside 
     await w.edits.undo();
     expect(w.lastToast()?.text).toEqual({
       id: "toast.undid",
-      values: { act: "finish", title: "Fit the prototype", more: 2 },
+      values: { act: "finish", title: "Fit the prototype", others: 2 },
     });
   });
 
@@ -1561,7 +1561,7 @@ describe("[A5.3.12.web.undo-steps] Undo for the steps worth it, and Redo beside 
     // Each names what it did to which task.
     expect(after).toMatchObject({
       kind: "undo",
-      text: { id: "toast.undid", values: { act: "finish", title: "Task 1", more: 0 } },
+      text: { id: "toast.undid", values: { act: "finish", title: "Task 1", others: 0 } },
       action: { label: { id: "toast.undo" }, disabled: true },
       second: { label: { id: "toast.redo" } },
     });
@@ -1581,7 +1581,7 @@ describe("[A5.3.12.web.undo-steps] Undo for the steps worth it, and Redo beside 
       input: { commit: commitAt(11) },
     });
     expect(w.lastToast()).toMatchObject({
-      text: { id: "toast.redid", values: { act: "finish", title: "Task 1", more: 0 } },
+      text: { id: "toast.redid", values: { act: "finish", title: "Task 1", others: 0 } },
       action: { label: { id: "toast.undo" } },
       second: { label: { id: "toast.redo" }, disabled: true },
     });

@@ -1502,7 +1502,7 @@ export class Edits {
     if (title === undefined) return { id: kind === "undo" ? "toast.undone" : "toast.redone" };
     return {
       id: kind === "undo" ? "toast.undid" : "toast.redid",
-      values: { act: on?.act ?? "other", title, more: Math.max(0, result.task_count - 1) },
+      values: { act: on?.act ?? "other", title, others: Math.max(0, result.task_count - 1) },
     };
   }
 

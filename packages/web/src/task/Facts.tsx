@@ -13,7 +13,6 @@ import {
   levelsKey,
   priorityChange,
   statusChange,
-  statusWords,
   triageChange,
   waitingChange,
   type Field,
@@ -27,7 +26,7 @@ import { areaSlots, formatDay, formatInstant, type Clock } from "@ttasks/client/
 import { useT, type MessageId, type Translate } from "../i18n/intl.tsx";
 import { localDate } from "@ttasks/contracts/day";
 import { EFFORT_NAME_MAX } from "@ttasks/contracts/preferences";
-import { contextFor, effortLevelOf, levelMsg, renderRow } from "../row/model.ts";
+import { contextFor, effortLevelOf, levelMsg, renderRow, statusWords } from "../row/model.ts";
 import { sayMsg } from "../row/say.ts";
 import { PlacePath } from "./PlacePath.tsx";
 import { useLive } from "../store/hooks.ts";

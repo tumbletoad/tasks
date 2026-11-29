@@ -6,7 +6,7 @@
 // `grouping` the area and project, `focus` the star), so a conflict and a remote change name the
 // same field the edit does.
 import type { Client } from "@ttasks/contracts/generated/client.ts";
-import type { Msg } from "../row/model.ts";
+import { statusWords, type Msg } from "../row/model.ts";
 import { filedAs, type TaskField, type TaskRow } from "@ttasks/client/store";
 
 type UpdateInput = Parameters<Client["task"]["update"]>[0];
@@ -177,18 +177,6 @@ export function dueChange(date: string | undefined, words: Words | undefined): C
         source: { kind: "due", date, ...(typeof words === "string" ? { words } : {}) },
       };
 }
-
-const STATUS_WORDS: Readonly<Record<string, Msg["id"]>> = {
-  open: "status.open",
-  waiting: "status.waiting",
-  review: "status.review",
-  backlog: "status.backlog",
-};
-
-export const statusWords = (status: string): Words => {
-  const id = STATUS_WORDS[status];
-  return id === undefined ? plain(status) : { id };
-};
 
 export function statusChange(status: string): Change {
   return {
