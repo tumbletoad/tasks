@@ -4361,7 +4361,7 @@ MCP tool `update_task`, "Update a task": Use to change a task's fields, summary,
 | A1 operations | `task.patch`, `task.context_append`, `task.move`, `source.add`, `source.unlink`, `source.relink`, `task.folder_set`, `task.folder_clear`, `area.create`, `project.create`, `routine.set`, `routine.pause` |
 | Faces | MCP `update_task`, CLI `ttasks set`, UI |
 | Errors | `invalid_input`, `not_found`, `unbound`, `conflict`, `forbidden`, `wrong_tool`, `request_id_conflict`, `applied_earlier`, `ambiguous` |
-| Definition, estimated tokens | 2055, reported |
+| Definition, estimated tokens | 2056, reported |
 | Result budget, estimated tokens | typical 80, max 400 |
 
 ### Input
@@ -4396,7 +4396,7 @@ MCP tool `update_task`, "Update a task": Use to change a task's fields, summary,
 | `add_sources[].at` | string, max 40 | no | When it was sent: ISO date, or instant with its offset |
 | `remove_sources` | (string, max 2048)[], max 10 items | no | Sources to detach (ID, key or URL): captures stop finding this task |
 | `put_back_sources` | (string, max 2048)[], max 10 items | no | Detached sources to link again; refused on an active task if another has the key |
-| `under` | string, max 40 | no | New storage only, alone: the task it becomes a step of, or a project |
+| `under` | string, max 250 | no | New storage only, alone: the task it becomes a step of, or a project |
 | `repeat` | string, max 120 | no | A routine you do: "every saturday" makes or changes one; "" pauses it |
 | `base` | string, max 40 | no | as_of: the get_task that showed the field, the add that made it, your set of it |
 | `reason` | string, max 200 | no | Why, shown in history |

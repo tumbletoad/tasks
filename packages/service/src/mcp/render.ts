@@ -598,6 +598,16 @@ function digestRendered(result: Digest, getTask: string): Rendered {
         ...(task.focus ? [["Focus: today"]] : []),
       ],
     },
+    // Its steps, with which are open: what a finish with subtasks "all" would finish too.
+    {
+      data: true,
+      total: (task.subtasks?.length ?? 0) + (task.subtasks_more ?? 0),
+      title: (kept, total) =>
+        total === 0 ? undefined : `Subtasks (${String(kept)} of ${String(total)})`,
+      units: (task.subtasks ?? []).map((step) => [
+        `${step.ref} ${step.lifecycle === "active" ? "open" : step.lifecycle}: ${step.title}`,
+      ]),
+    },
     {
       data: true,
       total: task.notes.length + more.notes,
@@ -980,16 +990,22 @@ function groupsRendered(result: Groups, organize: string): Rendered {
   const facts = (g: { archived?: true | undefined; ref?: string | undefined }) =>
     `${g.archived === true ? ", archived" : ""}${g.ref === undefined ? "" : `, id ${g.ref}`}`;
   // A folder is shortened, so the line of any group fits a page and no group is left out of the text.
+  // A tree space's project by its path, which is what a call names it by.
   const project = (p: NonNullable<Groups["projects"]>[number]) =>
-    `${p.name}${p.repo === undefined ? "" : ` [${p.repo}]`} (${String(p.active)}${facts(p)}${p.folder === undefined ? "" : `, ${clip(p.folder, LIST_FOLDER)}`})`;
+    `${p.path ?? p.name}${p.repo === undefined ? "" : ` [${p.repo}]`} (${String(p.active)}${facts(p)}${p.folder === undefined ? "" : `, ${clip(p.folder, LIST_FOLDER)}`})`;
   const { counts: insideCounts, lines: insideLines } = insideOf(result);
   const areas = result.areas ?? [];
   const projects = result.projects ?? [];
+  // A tree space lists projects alone, each with its path: it has no areas to count or to head.
+  const tree = projects.some((p) => p.path !== undefined);
+  const count = (n: number, one: string) => `${String(n)} ${one}${n === 1 ? "" : "s"}`;
   // A write whose list could not be read has none: it says so rather than count nothing.
   const counted =
     result.total_areas === undefined || result.total_projects === undefined
       ? "list not read"
-      : `${String(result.total_areas)} area${result.total_areas === 1 ? "" : "s"} · ${String(result.total_projects)} project${result.total_projects === 1 ? "" : "s"}`;
+      : tree
+        ? count(result.total_projects, "project")
+        : `${count(result.total_areas, "area")} · ${count(result.total_projects, "project")}`;
   const head = `${counted} · as_of ${result.as_of}${replayed(result)}`;
   const done =
     result.result === undefined
@@ -1014,8 +1030,8 @@ function groupsRendered(result: Groups, organize: string): Rendered {
             [`${area.name} (${String(area.active)}${facts(area)})`],
             ...area.projects.map((p) => [`  ${project(p)}`]),
           ]),
-          ...(projects.length === 0 ? [] : [["No area:"]]),
-          ...projects.map((p) => [`  ${project(p)}`]),
+          ...(projects.length === 0 || tree ? [] : [["No area:"]]),
+          ...projects.map((p) => [tree ? project(p) : `  ${project(p)}`]),
         ],
       },
       ...(result.cursor === undefined
@@ -1026,7 +1042,7 @@ function groupsRendered(result: Groups, organize: string): Rendered {
             ),
           ]),
     ],
-    more: `Call ${organize} with action list and one area as path.`,
+    more: `Call ${organize} with action list and one ${tree ? "project" : "area"} as path.`,
   };
 }
 

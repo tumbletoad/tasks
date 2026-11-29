@@ -674,6 +674,16 @@ export function render(entry: string, result: Result, space: string, asked: Aske
       } else if (typeof folder?.["machine"] === "string") {
         lines.push(`  folder: on ${folder["machine"]}`);
       }
+      // Its steps, with which are open: what `done --subtasks all` would finish too.
+      const steps = (task["subtasks"] as Result[] | undefined) ?? [];
+      const allSteps = steps.length + Number(task["subtasks_more"] ?? 0);
+      if (allSteps > steps.length) {
+        lines.push(`  subtasks: ${String(steps.length)} of ${String(allSteps)}`);
+      }
+      for (const step of steps) {
+        const state = finished(step["lifecycle"]) ?? "open";
+        lines.push(`  subtask: ${str(step["ref"])} ${state}: ${str(step["title"])}`);
+      }
       const sections = (result["sections"] ?? task) as Result;
       for (const note of (sections["instructions"] as Result[] | undefined) ?? []) {
         lines.push(`  ${String(note["ref"])} user → agents: ${entryText(note["text"])}`);
@@ -824,14 +834,16 @@ export function render(entry: string, result: Result, space: string, asked: Aske
       // group's ID shows where its name alone does not name it.
       const facts = (g: Result) =>
         `${g["archived"] === true ? ", archived" : ""}${typeof g["ref"] === "string" ? `, id ${g["ref"]}` : ""}`;
+      const loose = (result["projects"] as Result[] | undefined) ?? [];
+      // A tree space lists projects alone, each by its path, which is what a command names it by.
+      const tree = loose.some((g) => typeof g["path"] === "string");
       const project = (g: Result) =>
-        `  ${str(g["name"])}${typeof g["repo"] === "string" ? ` [${g["repo"]}]` : ""} (${str(g["active"])}${facts(g)})${typeof g["folder"] === "string" ? `  ${g["folder"]}` : ""}`;
+        `${tree ? "" : "  "}${str(g["path"] ?? g["name"])}${typeof g["repo"] === "string" ? ` [${g["repo"]}]` : ""} (${str(g["active"])}${facts(g)})${typeof g["folder"] === "string" ? `  ${g["folder"]}` : ""}`;
       for (const area of (result["areas"] as Result[] | undefined) ?? []) {
         lines.push(`${str(area["name"])} (${str(area["active"])}${facts(area)})`);
         lines.push(...((area["projects"] as Result[] | undefined) ?? []).map(project));
       }
-      const loose = (result["projects"] as Result[] | undefined) ?? [];
-      if (loose.length > 0) lines.push("No area", ...loose.map(project));
+      if (loose.length > 0) lines.push(...(tree ? [] : ["No area"]), ...loose.map(project));
       // A write takes no cursor: the rest of the list is read with list, in the same space and with
       // the same archived groups.
       if (typeof result["cursor"] === "string") {

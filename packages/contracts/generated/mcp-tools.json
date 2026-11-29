@@ -1174,7 +1174,7 @@
           },
           "under": {
             "description": "New storage only, alone: the task it becomes a step of, or a project",
-            "maxLength": 40,
+            "maxLength": 250,
             "type": "string"
           }
         },

@@ -229,7 +229,10 @@ function hintOf(code: string, face: Face): string | undefined {
     case "TASK_NOT_ACTIVE":
       return said("Reopen it first", way(face, "task.reopen", "<task> --reason <why>"));
     case "OPEN_SUBTASKS":
-      return "Send it again with subtasks: only (this task alone) or all (its open subtasks too).";
+      // An agent is told when "all" is right: a person chooses in the dialog.
+      return face === "mcp"
+        ? 'Send it again with subtasks: "all" only if this work finished its open subtasks, else "only" (this task alone).'
+        : "Send it again with subtasks: only (this task alone) or all (its open subtasks too).";
     case "UNDO_BEFORE_FLOOR":
       return "Changes from before the space's last format change stay as they are.";
     case "USER_ONLY":
