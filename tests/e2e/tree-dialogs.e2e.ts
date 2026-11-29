@@ -109,6 +109,47 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
     }
   });
 
+  test("a new project's folder shows on its screen, at the top and deep, on arrival and after a reload", async ({
+    page,
+    tree: world,
+  }) => {
+    const tree = treeOf(world);
+    const temp = scratch();
+    try {
+      const line = page.locator('[data-part="project-folder"]');
+      const shows = async (name: string) => {
+        await expect(line).toHaveAttribute("data-state", "here", { timeout: SLOW_MS });
+        await expect(line).toContainText(name);
+      };
+      await open(page, world, "/today");
+      for (const [name, place, trail] of [
+        ["Potting bench", undefined, ["Potting bench"]],
+        ["Spice rack", tree.kitchen, ["Home", "Renovation", "Kitchen", "Spice rack"]],
+      ] as const) {
+        const folder = join(temp.root, name);
+        mkdirSync(folder);
+        if (place === undefined) await newProject(page).click();
+        else {
+          await page.goto(`${world.origin}/s/${tree.id}/project/${place.id}`);
+          await main(page)
+            .getByRole("button", { name: `New project in ${place.title}` })
+            .click();
+        }
+        await folderField(dialog(page)).fill(folder);
+        await expect(nameField(page)).toHaveValue(name);
+        await dialog(page).getByRole("button", { name: "Add project" }).click();
+        await expect(crumbs(page).getByRole("listitem")).toHaveText([...trail], {
+          timeout: SLOW_MS,
+        });
+        await shows(name);
+        await page.reload();
+        await shows(name);
+      }
+    } finally {
+      temp.done();
+    }
+  });
+
   test("by keyboard alone: a folder found by its parent, opened with the arrow keys, added with Enter, and Ctrl+Z takes it back", async ({
     page,
     tree: world,

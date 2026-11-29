@@ -7803,7 +7803,7 @@
     },
     {
       "id": "S2.tree.web.dialogs",
-      "title": "The tree's New project dialog and place picker hold what today's tests hold of today's: a project from a folder with its facts, Undo and Redo, by keyboard alone, a name already there opening that project, a slow answer kept and added once, a receipt that answers first, the picture's masks, a folder another project has, a place archived meanwhile with its Unarchive; in the picker a typo, the highlighted choice, and a filing made elsewhere while a project is made",
+      "title": "The tree's New project dialog and place picker hold what today's tests hold of today's: a project from a folder with its facts, Undo and Redo, its folder on its screen at the top and deep, by keyboard alone, a name already there opening that project, a slow answer kept and added once, a receipt that answers first, the picture's masks, a folder another project has, a place archived meanwhile with its Unarchive; in the picker a typo, the highlighted choice, and a filing made elsewhere while a project is made",
       "owner": "M2",
       "kind": "ci",
       "profiles": ["v1"]

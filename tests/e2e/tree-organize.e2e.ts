@@ -335,13 +335,9 @@ test.describe("[S2.tree.web.organize] a tree space organised from the page, with
       await expect(crumbs(page).getByRole("listitem")).toHaveText([basename(folder)], {
         timeout: SLOW_MS,
       });
-      // The project has the folder on this machine (its screen's folder line does not read a
-      // tree project's folder yet).
-      const listed = (await world.op(treeOf(world).id, "group.manage", { action: "list" })) as {
-        projects: { name: string; folder?: string }[];
-      };
-      const made = listed.projects.find((p) => p.name === basename(folder));
-      expect(made?.folder?.endsWith(basename(folder))).toBe(true);
+      const line = main(page).locator('[data-part="project-folder"]');
+      await expect(line).toHaveAttribute("data-state", "here", { timeout: SLOW_MS });
+      await expect(line).toContainText(basename(folder));
     } finally {
       rmSync(root, { recursive: true, force: true, maxRetries: 60, retryDelay: 250 });
     }
