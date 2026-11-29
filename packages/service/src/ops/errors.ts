@@ -505,18 +505,14 @@ export function resultFailure(
     hint:
       hint ??
       hints["conflict"] ??
-      forFace(
-        face,
-        `Read the task again. ${SEND_AGAIN}`,
-        (surface) => {
-          const ref = result.conflicts.find((c) => c.ref !== undefined)?.ref;
-          const read =
-            ref === undefined
-              ? "Read the task again"
-              : `Read it again: ${act(surface, "", ["show", ref])}`;
-          return `${read}. ${AGAIN}`;
-        },
-      ),
+      forFace(face, `Read the task again. ${SEND_AGAIN}`, (surface) => {
+        const ref = result.conflicts.find((c) => c.ref !== undefined)?.ref;
+        const read =
+          ref === undefined
+            ? "Read the task again"
+            : `Read it again: ${act(surface, "", ["show", ref])}`;
+        return `${read}. ${AGAIN}`;
+      }),
     data: {
       ...base.data,
       ...(wrapped ? { reason: ALREADY_WRAPPED } : {}),

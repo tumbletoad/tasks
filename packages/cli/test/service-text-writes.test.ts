@@ -672,6 +672,28 @@ describe("[A3.cli.service-text] a write's answer is the tool's, its next steps a
     LONG,
   );
 
+  test("a page made in an unbound shell without --on is told both places, and one made says where it lies", async () => {
+    const page = [
+      "--title",
+      "Fixture drying",
+      "--brief",
+      "Fixture times",
+      "--body",
+      "Fixture an hour.",
+    ];
+    const why = ["--why", "Fixture for the next print."];
+    const unplaced = await shell(["page", "create", ...page, ...why]);
+    expect(unplaced.code, unplaced.stdout).not.toBe(0);
+    expect(unplaced.stderr).toContain(
+      "Run it again with --on <project> for what other tasks reuse, or --on <task> for that task's own page.",
+    );
+    const reused = await shell(["page", "create", "--on", "Paper/Studio/Print", ...page, ...why]);
+    expect(reused.code, reused.stderr).toBe(0);
+    expect(reused.stdout).toMatch(/^created M-\d+ on project p_[0-9a-z]{26} · as_of /u);
+    const own = await shell(["page", "create", "--on", "M-1", ...page, ...why]);
+    expect(own.stdout).toMatch(/^created M-\d+ on task M-1 · as_of /u);
+  });
+
   test("one task added says so first, in the space the command named", async () => {
     const ran = await shell(["add", "Fixture plain add"]);
     expect(ran.code, ran.stderr).toBe(0);

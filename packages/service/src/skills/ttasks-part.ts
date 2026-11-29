@@ -132,7 +132,7 @@ const tools = (): Say => {
     draft: `A draft in ${addTasks}: title`,
     read: tool("page.read"),
     section: "section",
-    writePage: `${tool("page.write")}: edit (old: the exact words in the page now, standing once; new: what they become), append, set (title, brief or a node's description, whole, with base), create (title, brief, body; on your task's project unless on names the task), move (to), trash. why is required: one line of what changed and why.`,
+    writePage: `${tool("page.write")}: edit (old: the exact words in the page now, standing once; new: what they become), append, set (title, brief or a node's description, whole, with base), create (title, brief, body; on a project for what other tasks reuse, or a task for that task's own page; without on, your task's project), move (to), trash. why is required: one line of what changed and why.`,
     folder: 'folder, "cwd" or an absolute path',
     effort: `effort takes exactly one size's name, in ${addTasks} or in ${updateTask}'s set (with base); ${updateTask} with clear ["effort"] empties it.`,
     changeTask: (field) =>
@@ -142,8 +142,7 @@ const tools = (): Say => {
     filingTree: `- Filing: ${updateTask} with under alone, the project's path or ID; then one with set.status and set.inbox false. Each takes base, the as_of of your ${getTask} of the task, and a new request_id.`,
     groupChange: (what) =>
       `Each needs base, the as_of of an answer that listed ${what}, and a new request_id.`,
-    writes:
-      `Every write takes a new request_id; reuse one only to retry that call. On a conflict, read the task again. ${SEND_AGAIN}`,
+    writes: `Every write takes a new request_id; reuse one only to retry that call. On a conflict, read the task again. ${SEND_AGAIN}`,
     writesShort: "Every write takes a new request_id; reuse one only to retry that call.",
   };
 };
@@ -206,7 +205,7 @@ const commands = (surface: CliSurface, list?: Taught[]): Say => {
     several: `- Several tasks, or a task with sources or a long context: ${onStdin("add --input -", '{"tasks": [{"title": "<title>"}, {"title": "<title>", "context": "<text>"}]}')}.`,
     read: cli("read <ref>"),
     section: "--section",
-    writePage: `${CLI_NAME} page: edit (--old: the exact words in the page now, standing once; --new: what they become), append (--text), set (--title, --brief or a node's --description, whole${surface.person ? "" : ", with --base: the as_of of your read of it"}), create (--title, --brief, --body; on your task's project unless --on names the task), move (--to), trash. --why is required: one line of what changed and why. Such as ${cli("page edit <ref> --old <text> --new <text> --why <text>")}, ${cli("page set <ref> --body <text> --why <text>")}, or ${cli("page create --on <task> --title <title> --brief <text> --body <text> --why <text>")}.`,
+    writePage: `${CLI_NAME} page: edit (--old: the exact words in the page now, standing once; --new: what they become), append (--text), set (--title, --brief or a node's --description, whole${surface.person ? "" : ", with --base: the as_of of your read of it"}), create (--title, --brief, --body; --on a project for what other tasks reuse, or a task for that task's own page; without --on, your task's project), move (--to), trash. --why is required: one line of what changed and why. Such as ${cli("page edit <ref> --old <text> --new <text> --why <text>")}, ${cli("page set <ref> --body <text> --why <text>")}, or ${cli("page create --on <project> --title <title> --brief <text> --body <text> --why <text>")}.`,
     folder: `a folder, "cwd" or an absolute path: ${cli("add <title> --folder cwd")}, or ${cli("set <task> folder=cwd")}`,
     effort: `effort takes exactly one size's name: ${cli("add <title> --effort <size>")}, or ${cli("set <task> effort=<size>")}; ${cli("set <task> --clear effort")} empties it.`,
     changeTask: (field) => `${cli(`set <task> ${field}=<text>`)}. ${base}`,

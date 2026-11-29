@@ -542,6 +542,46 @@ describe("[S2.tree.reads-on.pages] a node's read is paged by count, and every ca
     wholeOnce(answers, holder, `${ref}@`, text);
   });
 
+  test("a page an agent makes or moves says where it lies, and a make that names no place in an unbound call is told both", async () => {
+    const finishing = ids["finishing"] ?? "";
+    const ink = refs["ink"] ?? "";
+    const page = {
+      title: "Fixture press notes",
+      brief: "Fixture how it runs",
+      body: "Fixture oil it.",
+      why: "Fixture for the press.",
+    };
+    const reused = await w.call(
+      "page.write",
+      { action: "create", on: "Shelf/Finishing", ...page },
+      AGENT,
+    );
+    expect(reused).toMatchObject({ holder: { kind: "project", ref: finishing } });
+    expect(renderResult("page.write", reused)).toMatch(
+      new RegExp(`^created ${String(reused["target"])} on project ${finishing} · `, "u"),
+    );
+    // A project at the top is a project too.
+    const top = await w.call("page.write", { action: "create", on: "Press", ...page }, AGENT);
+    expect(renderResult("page.write", top)).toContain(` on project ${ids["press"] ?? ""} · `);
+    const own = await w.call("page.write", { action: "create", on: ink, ...page }, AGENT);
+    expect(renderResult("page.write", own)).toMatch(
+      new RegExp(`^created ${String(own["target"])} on task ${ink} · `, "u"),
+    );
+    const moved = await w.call(
+      "page.write",
+      { action: "move", target: own["target"], to: "space", why: "Fixture for all." },
+      AGENT,
+    );
+    expect(renderResult("page.write", moved)).toMatch(/^moved \S+ to the space · /u);
+
+    const unplaced = await w.refused("page.write", { action: "create", ...page }, AGENT);
+    expect(unplaced.code).toBe("unbound");
+    expect(unplaced.hint).toBe(
+      "Pass on: a project's path or ID for what other tasks reuse, or a task's reference for that task's own page.",
+    );
+    expect(await w.problems()).toEqual([]);
+  });
+
   test("the worst case the write limits allow, in every list at once, fits each page whole: on the space, a top project and four levels down, on both storages", async () => {
     const set = async (s: Space, target: string, input: Json) => {
       await s.call("page.read", { target }, USER);

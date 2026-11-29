@@ -808,14 +808,14 @@ export async function taskGroups(
   };
 }
 
-/** What holds a page now, by name. */
-export async function holderName(
+/** What holds a page now: its kind, its name, and how a read names it. */
+export async function holderNow(
   reader: WorkerConnection,
   owner: { kind: string; id: string },
-): Promise<string> {
+): Promise<{ kind: string; title: string; read: string }> {
   const [spaceRow] = await reader.transaction("deferred", [{ sql: SQL.space, mode: "get" }]);
   const space = spaceFacts(spaceRow);
-  return (await ownerOf(reader, space, { owner_kind: owner.kind, owner_id: owner.id })).title;
+  return ownerOf(reader, space, { owner_kind: owner.kind, owner_id: owner.id });
 }
 
 /** A node as the writer's operations name it. */

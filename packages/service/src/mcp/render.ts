@@ -2252,10 +2252,16 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
     }
     const word = result.result === "no_change" ? "no change" : result.result;
     const over = result.over ?? [];
+    // Where the page lies, by kind and the name a read takes: a page filed in the wrong place shows.
+    const holder = result.holder;
+    const where =
+      holder === undefined
+        ? ""
+        : ` ${result.result === "moved" ? "to" : "on"} ${holder.kind === "space" ? "the space" : `${holder.kind} ${holder.ref}`}`;
     return {
       parts: [
         fixed(
-          `${word} ${result.target} · as_of ${result.as_of}${replayed(result)}`,
+          `${word} ${result.target}${where} · as_of ${result.as_of}${replayed(result)}`,
           over.includes("page")
             ? `${result.target} is over ${String(LIBRARY_BUDGET.pageBytes / 1024)} KB: split it by subject into pages a reader takes in at once.`
             : undefined,
