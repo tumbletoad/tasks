@@ -17,6 +17,7 @@ import { knownFrom, knownQueries } from "./node-links.ts";
 import { PARENT_OF_TASK } from "./task-rows.ts";
 import { resolveGroup } from "./groups.ts";
 import { treeTables } from "./tree.ts";
+import { lookupProject, type TreeProject } from "./tree-groups.ts";
 import { hasPageTable, spaceFacts, type GroupNames, type SpaceFacts } from "./read.ts";
 import { anyWordsMatch, negativeMatch, wordsMatch } from "../search/plan.ts";
 import { queryProblem, type FilterTerm, type Query } from "../search/query.ts";
@@ -709,12 +710,22 @@ interface GroupRow {
   readonly title: string;
 }
 
-/** A query's filters as conditions on the library's rows (`lib`), each applied before the limit. */
+/** A tree space's projects, which its `project:` and `area:` name as every tool does. */
+interface LibraryTree {
+  readonly projects: readonly TreeProject[];
+  readonly space: string;
+}
+
+/**
+ * A query's filters as conditions on the library's rows (`lib`), each applied before the limit. On
+ * a tree, `project:` and `area:` take the documents on the project named and on everything under it.
+ */
 function libraryFilters(
   query: Query,
   refPrefix: string,
   groups: { readonly areas: readonly GroupRow[]; readonly projects: readonly GroupRow[] },
   params: Record<string, string | number | null>,
+  tree: LibraryTree | undefined,
 ): string[] {
   let n = 0;
   const bind = (value: string | number): string => {
@@ -740,9 +751,18 @@ function libraryFilters(
         return ref[1]?.toUpperCase() === refPrefix ? `lib.ref = ${bind(Number(ref[2]))}` : "0";
       }
       case "project":
-        return `lib.project_id IN ${named(term, groups.projects, "project")}`;
       case "area":
-        return `lib.area_id IN ${named(term, groups.areas, "area")}`;
+        if (tree !== undefined) {
+          const id = lookupProject(tree.projects, tree.space, term.value, "q").id;
+          return (
+            "lib.owner_id IN (WITH RECURSIVE down(id) AS (SELECT " +
+            `${bind(id)} UNION ALL SELECT n.id FROM main.nodes n JOIN down ON n.parent_id = down.id) ` +
+            "SELECT id FROM down)"
+          );
+        }
+        return term.key === "project"
+          ? `lib.project_id IN ${named(term, groups.projects, "project")}`
+          : `lib.area_id IN ${named(term, groups.areas, "area")}`;
       default:
         throw queryProblem(
           "A search in scope library takes words, id:, project: and area:",
@@ -774,6 +794,7 @@ export async function searchLibrary(
     agent: boolean;
     parsed: string;
     task?: string | undefined;
+    tree?: LibraryTree | undefined;
   },
 ): Promise<Record<string, unknown>> {
   const [spaceRow, areas, projects, bound] = await reader.transaction("deferred", [
@@ -795,7 +816,7 @@ export async function searchLibrary(
     areas: areas as unknown as GroupRow[],
     projects: projects as unknown as GroupRow[],
   };
-  const filters = libraryFilters(input.query, space.refPrefix, groups, params);
+  const filters = libraryFilters(input.query, space.refPrefix, groups, params, input.tree);
   // An agent names what it looks for in many words, some of them new: any word finds a page, and
   // pages that hold every word come first.
   const match = anyWordsMatch(input.query);

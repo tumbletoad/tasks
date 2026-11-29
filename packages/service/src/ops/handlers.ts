@@ -162,7 +162,7 @@ import type { FolderMarkers } from "./marker.ts";
 import { repoName } from "./repo.ts";
 import { SearchCursors } from "../search/cursors.ts";
 import { runSearch, type SearchInput } from "../search/search.ts";
-import { parseQuery, printQuery } from "../search/query.ts";
+import { parseQuery, printQuery, termsOf } from "../search/query.ts";
 import { editDistance, fold, resolveGroup } from "./groups.ts";
 import {
   hasPageTable,
@@ -4940,12 +4940,17 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     if (call.input["scope"] === "library") {
       if (!(await hasPageTable(reader))) throw noLibrary();
       const query = parseQuery(typeof call.input["q"] === "string" ? call.input["q"] : "");
+      const grouped = termsOf(query).some(
+        (t) => t.type === "filter" && (t.key === "project" || t.key === "area"),
+      );
+      const tree = isTree(call.space) && grouped ? await treeProjectsOf(call) : undefined;
       return searchLibrary(reader, {
         query,
         limit: typeof call.input["limit"] === "number" ? call.input["limit"] : 15,
         agent: call.principal.audience === "agent",
         parsed: printQuery(query),
         task: sessionIn(call)?.task,
+        ...(tree === undefined ? {} : { tree: { projects: tree.projects, space: tree.space.id } }),
       });
     }
     const { host } = call;
