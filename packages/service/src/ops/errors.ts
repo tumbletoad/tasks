@@ -241,8 +241,31 @@ export function act(surface: Surface, tool: string, argv: readonly string[]): st
     : `${CLI_NAME} help ${argv[0] ?? ""}`.trimEnd();
 }
 
+/**
+ * A hint in the words of `face`: the tools' own sentence for every structured answer, and for a
+ * command line's text call the sentence `shell` makes with its commands.
+ */
+export const forFace = (
+  face: Face,
+  tools: string,
+  shell: (surface: CliSurface) => string,
+): string => (typeof face === "object" ? shell(face) : tools);
+
+/**
+ * A finish that named no pages: stored as said to every reader, and given a command line's way to
+ * name them when its answer is rendered (render.ts), so a replay reads right in either mode.
+ */
+export const NO_LIBRARY = 'Next time give library: the pages you updated, or "nothing reusable".';
+
+/**
+ * After a conflict, a command line's way on: the command fills a new request ID and reads a fresh
+ * base, but a base its input names is sent as it is.
+ */
+export const AGAIN =
+  "run the command again: a base your --input gives must be the as_of of that read.";
+
 /** What the reader fills in: `<name>`, a path of such, or a field's value such as `repeat=<rule>`. */
-const PLACEHOLDER = /^(?:[a-z_]+=)?<[a-z][a-z ]*>(?:\/<[a-z][a-z ]*>)*$/u;
+const PLACEHOLDER = /^(?:[a-z_]+=|<[a-z]+>=)?<[a-z][a-z ]*>(?:\/<[a-z][a-z ]*>)*$/u;
 
 /**
  * How the caller on `face` does `entry`: the command or the tool, or nothing in the UI. For a
@@ -273,7 +296,9 @@ function hintOf(code: string, face: Face): string | undefined {
       // An agent is told when "all" is right: a person chooses in the dialog.
       return face === "mcp"
         ? 'Send it again with subtasks: "all" only if this work finished its open subtasks, else "only" (this task alone).'
-        : "Send it again with subtasks: only (this task alone) or all (its open subtasks too).";
+        : typeof face === "object"
+          ? "Run the command again with --subtasks all only if this work finished its open subtasks, else --subtasks only (this task alone)."
+          : "Send it again with subtasks: only (this task alone) or all (its open subtasks too).";
     case "UNDO_BEFORE_FLOOR":
       return "Changes from before the space's last format change stay as they are.";
     case "USER_ONLY":
@@ -397,7 +422,18 @@ export function resultFailure(
     hint:
       hint ??
       hints["conflict"] ??
-      "Read the task again, then send the change with a new request ID.",
+      forFace(
+        face,
+        "Read the task again, then send the change with a new request ID.",
+        (surface) => {
+          const ref = result.conflicts.find((c) => c.ref !== undefined)?.ref;
+          const read =
+            ref === undefined
+              ? "Read the task again"
+              : `Read it again: ${act(surface, "", ["show", ref])}`;
+          return `${read}. If your change still holds, ${AGAIN}`;
+        },
+      ),
     data: {
       ...base.data,
       ...(wrapped ? { reason: ALREADY_WRAPPED } : {}),

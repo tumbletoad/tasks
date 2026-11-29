@@ -189,8 +189,16 @@ function sameLine(shellLine: string, toolLine: string): void {
     after += 1;
   }
   const said = `shell: ${shellLine}\ntool:  ${toolLine}`;
-  expect(shellLine.slice(before, shellLine.length - after), said).toMatch(SHELL_ACTION);
-  expect(toolLine.slice(before, toolLine.length - after), said).toMatch(TOOL_ACTION);
+  const shellPart = shellLine.slice(before, shellLine.length - after);
+  const toolPart = toolLine.slice(before, toolLine.length - after);
+  // The one sentence a shell says in its own words: it reads again by a command, then runs its own
+  // command again, which sends the change with a new request ID itself.
+  if (toolPart.endsWith("send the change with a new request ID")) {
+    expect(shellPart, said).toMatch(/ttasks (?:show|area list)\b.*run the command again/u);
+    return;
+  }
+  expect(shellPart, said).toMatch(SHELL_ACTION);
+  expect(toolPart, said).toMatch(TOOL_ACTION);
 }
 
 /**

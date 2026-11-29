@@ -220,9 +220,23 @@ export function shortHelp(): string {
   }
   lines.push("");
   for (const c of LOCAL_COMMANDS) lines.push(`  ${c.name.padEnd(width)}  ${c.summary}`);
-  lines.push("", `${CLI_NAME} help <command> shows the help of one command.`);
+  lines.push(
+    "",
+    `${CLI_NAME} help <command> shows the help of one command.`,
+    `An agent starts with ${CLI_NAME} status, then ${CLI_NAME} show <task>, and reads the skills status names with ${CLI_NAME} status --skill <name> before it acts.`,
+  );
   return `${lines.join("\n")}\n`;
 }
+
+/**
+ * How a finish names the pages its work updated, or that nothing was reusable: in the input, which
+ * the same line gives in PowerShell and in a POSIX shell.
+ */
+const LIBRARY_LINES = [
+  "The pages your work updated, or that nothing was reusable, go in the input:",
+  `  echo '{"outcome": "<text>", "library": ["M-12"]}' | ${CLI_NAME} done <task> --input -`,
+  `  echo '{"outcome": "<text>", "library": "nothing reusable"}' | ${CLI_NAME} done <task> --input -`,
+];
 
 /** A flag's placeholder in a usage line: `--reason <reason>`, or the flag alone for a switch. */
 const withValue = (flag: VerbSpec["flags"][number]): string =>
@@ -291,6 +305,10 @@ export function verbHelp(verb: VerbSpec): string {
     "  --input <file or ->  The whole input as JSON",
     "  --json  Print the result as JSON",
   );
+  // The pages a finish updated have no flag of their own: they go in the input.
+  if (verb.entry === "task.finish") {
+    lines.push("", ...LIBRARY_LINES);
+  }
   if (verb.actors === "user") lines.push("", "Only the user can run this, from a terminal.");
   return `${lines.join("\n")}\n`;
 }

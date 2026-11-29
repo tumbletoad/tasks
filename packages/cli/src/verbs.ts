@@ -12,7 +12,7 @@
 import { randomBytes } from "node:crypto";
 import { isAbsolute, join, resolve } from "node:path";
 import { LocalError } from "@ttasks/bridge/protocol";
-import type { ErrorBody } from "@ttasks/contracts";
+import { findEntry, type ErrorBody } from "@ttasks/contracts";
 import {
   faceOfInput,
   isRequestId,
@@ -92,15 +92,27 @@ function absoluteFolders(input: Record<string, unknown>, cwd: string): void {
 }
 
 /**
- * The entries whose result a command prints as the service's text: the text an agent's tools
- * read, with its next calls as commands. The others print their result here (output.ts).
+ * What a command prints for a person at a terminal itself, because only the command line says it:
+ * where each restored task is back and what went to the Trash (`delete`, `restore`), and the
+ * preferences with their descriptions and the levels' moves (`prefs`). A dry run's answer is the
+ * command line's for everyone: it says what would change and that nothing did.
  */
-export const SERVICE_TEXT: ReadonlySet<string> = new Set([
-  "task.get",
-  "task.search",
-  "space.status",
-  "page.read",
-]);
+const FOR_A_PERSON: ReadonlySet<string> = new Set(["task.delete", "prefs.manage"]);
+
+/**
+ * Whether a command prints the service's text: the text an agent's tools read, with its next
+ * steps as commands, for every entry with a tool beside it. The rest (FOR_A_PERSON, a dry run, and
+ * the entries with no tool: undo and redo, a note taken back, the Trash, a receipt, a brief) print
+ * their result here (output.ts).
+ */
+export function printsServiceText(
+  entry: string,
+  sent: Readonly<Record<string, unknown>>,
+  person: boolean,
+): boolean {
+  if (findEntry(entry)?.faces.mcp === undefined || sent["dry_run"] === true) return false;
+  return !(person && FOR_A_PERSON.has(entry));
+}
 
 /**
  * One `op/call` with the call's time limit. Without --json the service sends every refusal with
@@ -299,8 +311,12 @@ export async function runVerb(
       }
     }
     const open = session;
-    const text = !globals.json && SERVICE_TEXT.has(verb.entry);
     const send = async (sent: Record<string, unknown>): Promise<number> => {
+      // A quiet write prints nothing, so it asks for no text.
+      const text =
+        !globals.json &&
+        !(globals.quiet && write) &&
+        printsServiceText(verb.entry, sent, personAtTerminal(io));
       const result = (await opCall(open, globals, verb.entry, sent, io.platform, text)) as Record<
         string,
         unknown
@@ -313,7 +329,6 @@ export async function runVerb(
           : !globals.quiet || !write
             ? render(verb.entry, result, spaceName(open, globals, result), {
                 space: globals.space,
-                archived: sent["archived"] === true,
                 restore: sent["restore"] === true,
                 person: personAtTerminal(io),
                 platform: io.platform,
