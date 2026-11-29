@@ -2231,6 +2231,13 @@
       "profiles": ["v1"]
     },
     {
+      "id": "S2.tree.add.steps",
+      "title": "Adding a task on a tree space, into a project by its path or to the Inbox, takes no more of SQLite's steps in a space with 600 more tasks elsewhere than in a small one, and its duplicate check still names the close task beside it",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "S2.tree.projects.today",
       "title": "A space on today's storage keeps its two levels: an area and its project are made as before, a third level is refused by today's rule, and a search in: a place is refused in one plain sentence",
       "owner": "M3",

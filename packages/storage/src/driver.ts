@@ -129,6 +129,11 @@ export interface Statement {
    * left unfinished holds it until the statement's next use or the connection closes.
    */
   iterate<T = Row>(params?: Params): IterableIterator<T>;
+  /**
+   * The steps SQLite's machine has taken for this statement since it was prepared: how much work
+   * its runs did, the same on every machine and under any load.
+   */
+  steps(): number;
 }
 /* eslint-enable @typescript-eslint/no-unnecessary-type-parameters */
 
