@@ -1,7 +1,8 @@
-// A space for the launch tests: a fixture space, its writer with a clock the test moves,
-// and tasks and places made through the write path. Launch code never imports storage,
-// so its tests reach a space through this module, in the calling thread or through a storage
-// worker as the service does. Fixture text only.
+// A space for the launch tests: a fixture space, its writer with a clock the test moves, and tasks
+// made through the write path. Launch code never imports storage, so its tests reach a space
+// through this module, in the calling thread or through a storage worker as the service does. The
+// space is a tree; a test of what only today's storage has (a place) asks for today's by name.
+// Fixture text only.
 import { join } from "node:path";
 import {
   createSpace,
@@ -9,6 +10,7 @@ import {
   openSpace,
   SpaceWriter,
   StorageWorker,
+  TreeSpaceWriter,
   type Credential,
   type Id,
   type MachineInfo,
@@ -25,8 +27,16 @@ export const LAUNCH_MACHINE: MachineInfo = {
   os: "linux",
 };
 
-/** The writer as launch tests use it: the in-thread SpaceWriter or the worker's handle. */
-type Writer = Pick<SpaceWriter, "submit"> | Pick<SpaceWriterHandle, "submit">;
+/** A space's writer in this thread: the tree's, or today's where a test asks for it. */
+type ThreadWriter = TreeSpaceWriter | SpaceWriter;
+
+/** The writer as launch tests use it: one in this thread or the worker's handle. */
+type Writer = Pick<ThreadWriter, "submit"> | Pick<SpaceWriterHandle, "submit">;
+
+/** Which storage a fixture space is on: a tree, unless a test asks for today's. */
+export interface LaunchStorage {
+  today?: boolean;
+}
 
 interface Fixture<W> {
   folder: string;
@@ -38,16 +48,19 @@ interface Fixture<W> {
   writer: W;
   /** A new task, through the write path. */
   task(): Promise<Id<"t">>;
-  /** A new task with a place on this machine, through the write path: the place's ID. */
-  place(): Promise<Id<"pl">>;
+  /**
+   * A new task with a place on this machine, through the write path: the place's ID. On today's
+   * storage only: a tree has folders and no places.
+   */
+  place?: () => Promise<Id<"pl">>;
 }
 
-export interface LaunchSpace extends Fixture<SpaceWriter> {
+export interface LaunchSpace extends Fixture<ThreadWriter> {
   /** The writer's clock. */
   now(): number;
   advance(ms: number): void;
   /** Closes the writer, as a crash or a stop would, and opens a new one on the same space. */
-  restart(): SpaceWriter;
+  restart(): ThreadWriter;
   close(): void;
 }
 
@@ -61,20 +74,28 @@ export interface LaunchSpaceFolder {
   folder: string;
   spaceId: Id<"sp">;
   credential: Credential;
+  /** The space is on today's storage. */
+  today: boolean;
 }
 
 /** Creates a fixture space under `parent` and opens no writer. */
-export function createLaunchSpace(parent: string): Promise<LaunchSpaceFolder> {
-  return created(parent);
+export function createLaunchSpace(
+  parent: string,
+  storage: LaunchStorage = {},
+): Promise<LaunchSpaceFolder> {
+  return created(parent, storage);
 }
 
-async function created(parent: string): Promise<LaunchSpaceFolder> {
+async function created(parent: string, storage: LaunchStorage): Promise<LaunchSpaceFolder> {
+  const today = storage.today === true;
   const space = createSpace(await checkedDriver(), join(parent, "mira"), {
     name: "Mira",
     ownerLabel: "Mira Okafor",
     machineId: LAUNCH_MACHINE.id,
+    tree: !today,
   });
   return {
+    today,
     folder: space.folder,
     spaceId: space.space.spaceId,
     credential: {
@@ -87,10 +108,9 @@ async function created(parent: string): Promise<LaunchSpaceFolder> {
   };
 }
 
-/** Tasks and places for a fixture, made through whichever writer is open. */
+/** Tasks for a fixture, and places on today's storage, made through whichever writer is open. */
 function makers(
-  spaceId: Id<"sp">,
-  credential: Credential,
+  { spaceId, credential, today }: LaunchSpaceFolder,
   writer: () => Writer,
 ): Pick<Fixture<unknown>, "task" | "place"> {
   let counter = 0;
@@ -117,7 +137,7 @@ function makers(
     ]);
     return result.results[0]?.id as Id<"pl">;
   };
-  return { task, place };
+  return today ? { task, place } : { task };
 }
 
 /**
@@ -126,9 +146,9 @@ function makers(
  */
 export async function openLaunchSpace(
   parent: string,
-  options: { now?: () => number } = {},
+  options: { now?: () => number } & LaunchStorage = {},
 ): Promise<LaunchSpace> {
-  return openLaunchSpaceAt(await created(parent), options);
+  return openLaunchSpaceAt(await created(parent, options), options);
 }
 
 /** A writer in this thread on a fixture space createLaunchSpace made, maybe in another process. */
@@ -139,16 +159,18 @@ export async function openLaunchSpaceAt(
   const checked = await checkedDriver();
   let time = Date.UTC(2026, 10, 13, 9, 0, 0);
   const now = options.now ?? (() => (time += 1));
-  const open = (): SpaceWriter =>
-    SpaceWriter.open(openSpace(checked, base.folder, { role: "writer" }), {
-      machine: LAUNCH_MACHINE,
-      now,
-    });
+  const open = (): ThreadWriter => {
+    const opened = openSpace(checked, base.folder, { role: "writer" });
+    if (base.today) return SpaceWriter.open(opened, { machine: LAUNCH_MACHINE, now });
+    const writer = new TreeSpaceWriter(opened.conn, LAUNCH_MACHINE, now);
+    writer.registerMachine();
+    return writer;
+  };
   const fixture: LaunchSpace = {
     ...base,
     machine: LAUNCH_MACHINE.id,
     writer: open(),
-    ...makers(base.spaceId, base.credential, () => fixture.writer),
+    ...makers(base, () => fixture.writer),
     now,
     advance: (ms) => {
       time += ms;
@@ -166,8 +188,11 @@ export async function openLaunchSpaceAt(
 }
 
 /** A fixture space whose writer runs in a storage worker, as the service runs it. */
-export async function openLaunchSpaceInWorker(parent: string): Promise<WorkerLaunchSpace> {
-  const base = await created(parent);
+export async function openLaunchSpaceInWorker(
+  parent: string,
+  storage: LaunchStorage = {},
+): Promise<WorkerLaunchSpace> {
+  const base = await created(parent, storage);
   const worker = await StorageWorker.start({ driver: DEFAULT_DRIVER });
   const open = (): Promise<SpaceWriterHandle> =>
     worker.openSpaceWriter(base.folder, { machine: LAUNCH_MACHINE });
@@ -182,7 +207,7 @@ export async function openLaunchSpaceInWorker(parent: string): Promise<WorkerLau
     ...base,
     machine: LAUNCH_MACHINE.id,
     writer: handle,
-    ...makers(base.spaceId, base.credential, () => fixture.writer),
+    ...makers(base, () => fixture.writer),
     restart: async () => {
       await fixture.writer.close();
       fixture.writer = await open();

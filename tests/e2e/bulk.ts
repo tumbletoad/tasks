@@ -1,13 +1,13 @@
 // Fixture tasks in bulk for the list's end-to-end tests (the design scale is 5,000 open
-// tasks): written straight through the space's writer, before the service opens the space, in
-// requests of 50 creates. Deterministic: task n is the same on every run, and its dates are set
-// relative to the day the test runs, so the rows show late, soon and later dues, planned days,
+// tasks): written straight through the tree space's writer, before the service opens the space,
+// in requests of 50 creates. Deterministic: task n is the same on every run, and its dates are set
+// relative to the day the test runs, so the rows show late, soon and later dues,
 // stars, every status chip, long titles and summaries. Fixture text only. Tests only.
 import {
   formatAsOf,
   newId,
   openSpace,
-  SpaceWriter,
+  TreeSpaceWriter,
   type Credential,
   type Id,
   type Operation,
@@ -67,7 +67,6 @@ export function bulkTask(n: number): Operation {
     ...(project === undefined ? {} : { project }),
     ...(status === "waiting" && n % 5 !== 3 ? { waiting_on: person } : {}),
     ...(n % 5 === 0 ? { due: { date: day((n % 23) - 4).iso } } : {}),
-    ...(n % 9 === 0 ? { planned_for: day(n % 6).iso } : {}),
     ...(n % 17 === 0 ? { focus: day(0).iso } : {}),
   };
 }
@@ -95,17 +94,29 @@ async function writeRequests(
 ): Promise<void> {
   const opened = openSpace(await checkedDriver(), folder, { role: "writer" });
   const human = opened.conn
-    .prepare("SELECT id FROM actors WHERE kind = 'human' ORDER BY created_at LIMIT 1")
+    .prepare("SELECT id FROM actors WHERE kind = 'human' ORDER BY rowid LIMIT 1")
     .get<{ id: string }>();
   if (human === undefined) {
     opened.conn.close();
     throw new Error("the space has no owner actor");
   }
   let request = 0;
-  const writer = SpaceWriter.open(opened, {
-    machine: { id: machine.id as Id<"m">, name: machine.name, os: machine.os },
-    now: () => now(request),
-  });
+  const writer = new TreeSpaceWriter(
+    opened.conn,
+    { id: machine.id as Id<"m">, name: machine.name, os: machine.os },
+    () => now(request),
+  );
+  /** The space as it stands: what the next request saw. */
+  const asOf = (): string => {
+    const row = opened.conn
+      .prepare("SELECT authority_epoch AS e, last_seq AS s, authority_incarnation AS i FROM space")
+      .get();
+    return formatAsOf({
+      epoch: Number(row?.["e"]),
+      seq: Number(row?.["s"]),
+      incarnation: String(row?.["i"]) as Id<"ai">,
+    });
+  };
   try {
     const actor: Credential = {
       scope_id: "cli:e2e-bulk",
@@ -125,7 +136,7 @@ async function writeRequests(
         space_id: opened.space.spaceId,
         request_id: newId("op").slice(3),
         actor,
-        base: formatAsOf(writer.asOf()),
+        base: asOf(),
         ops,
       });
       request += 1;
@@ -269,7 +280,8 @@ export async function setScales(folder: string, machine: Machine, scales: Scales
     [
       (read) =>
         read(
-          "SELECT id, status FROM tasks WHERE lifecycle = 'active' AND deleted_at IS NULL",
+          "SELECT t.id, t.status FROM tasks t JOIN nodes n ON n.id = t.id " +
+            "WHERE t.lifecycle = 'active' AND n.deleted_at IS NULL",
         ).flatMap((task): Operation[] =>
           scales.statuses.includes(String(task["status"]))
             ? []
@@ -350,15 +362,19 @@ export async function addFinishedTasks(
           summary: "Check the beds after the frost",
           project: "garden",
         })),
-        ...ids.map((task, i): Operation => {
+        ...ids.flatMap((task, i): Operation[] => {
           const turn = (from + i) % 3;
           const reason = REASONS[turn];
           if (how === "dropped") {
-            return { kind: "task.archive", task, ...(reason === undefined ? {} : { reason }) };
+            return [{ kind: "task.archive", task, ...(reason === undefined ? {} : { reason }) }];
           }
+          // A finish as the service sends it: done, and wrapped up with what came of it.
           return how === "pending"
-            ? { kind: "task.complete", task }
-            : { kind: "task.complete", task, outcome: OUTCOMES[turn] ?? "" };
+            ? [{ kind: "task.complete", task }]
+            : [
+                { kind: "task.complete", task },
+                { kind: "task.wrap_up", task, outcome: OUTCOMES[turn] ?? "" },
+              ];
         }),
       ]);
     }

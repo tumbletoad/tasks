@@ -17,7 +17,7 @@
 // - LATER examples need a feature a later step builds. Each names that step and the outcome it
 //   gives now. When the step lands, that outcome changes, the suite fails, and the step moves its
 //   example to VERIFIED. No example can be left out: the suite fails on an example in neither list.
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { CLI_NAME } from "@ttasks/brand";
@@ -31,16 +31,14 @@ import {
 } from "@ttasks/contracts";
 import { presetSession, SHIM_METHODS, type Attachment, type SpawnPlan } from "@ttasks/launch";
 import type { RpcSession } from "@ttasks/bridge/protocol";
-import { createSpace } from "@ttasks/storage";
-import { checkedDriver } from "@ttasks/testkit";
 import type { HttpStart } from "../../src/http/index.ts";
 import { startService, type RunningService, type StartOptions } from "../../src/hub/service.ts";
 import { renderError } from "../../src/mcp/index.ts";
 import { opCall } from "../../src/ops/index.ts";
 import type { Principal } from "../../src/ops/index.ts";
-import { registerSpaces, removeRuntimeDir, serviceEnv, stateOf, tempRoot } from "../harness.ts";
+import { registerSpaces, removeRuntimeDir, serviceEnv, tempRoot } from "../harness.ts";
 import { bridge, launchContext } from "../agents.ts";
-import { agentHomeOf, classSession, grantHome, revokeHome } from "../ops-helpers.ts";
+import { agentHomeOf, classSession, grantHome, ownSpace, revokeHome } from "../ops-helpers.ts";
 
 /** The request IDs of the registry's examples (contracts' entries/fixture.ts). */
 const requestIdOf = (n: number): string =>
@@ -189,6 +187,16 @@ const WORLD_PLAN: SpawnPlan = {
  * `work/lumen/portal`, and one space, Mira (prefix M), created by the user. Every folder and file
  * is created with its mode, so the umask does not matter.
  */
+/**
+ * The world of the contract suite, on today's storage: the contract's examples say what the
+ * product answers, a task's entry numbers and its learnings among them, and the product's own
+ * spaces are on today's storage until the switch. The examples change with it.
+ */
+export const exampleWorld = (
+  label: string,
+  options: Parameters<typeof contractWorld>[1] = {},
+): ReturnType<typeof contractWorld> => contractWorld(label, { ...options, tree: false });
+
 export async function contractWorld(
   label: string,
   options: {
@@ -198,7 +206,10 @@ export async function contractWorld(
     readonly launch?: StartOptions["launch"];
     /** The machine's instances, as machine.toml's `[[instance]]` tables (instanceToml). */
     readonly instances?: string;
-    /** Mira is a tree space of this machine's, opened, instead of one space/create made. */
+    /**
+     * Mira is a tree space of this machine's, opened. With false it is on today's storage, made
+     * by space/create: for a test of what only today's storage does, which goes with it.
+     */
     readonly tree?: boolean;
   } = {},
 ): Promise<ContractWorld & { readonly root: string }> {
@@ -234,24 +245,12 @@ export async function contractWorld(
   let created: { space?: { id?: string }; id?: string };
   try {
     const mira = join(temp.root, "s", "mira");
-    if (options.tree === true) {
-      const { machine_id: machineId } = JSON.parse(
-        readFileSync(join(stateOf(home), "machine.json"), "utf8"),
-      ) as { machine_id: `m_${string}` };
-      mkdirSync(join(temp.root, "s"), { recursive: true });
-      createSpace(await checkedDriver(), mira, {
-        name: "Mira",
-        refPrefix: "M",
-        ownerLabel: "user",
-        machineId,
-        tree: true,
-      });
-    }
-    created = (await user.call(
-      options.tree === true ? "space/open" : "space/create",
-      options.tree === true ? { path: mira } : { name: "Mira", path: mira, ref_prefix: "M" },
-      { timeoutMs: 120_000 },
-    )) as typeof created;
+    created = await ownSpace(
+      user,
+      home,
+      { name: "Mira", path: mira, ref_prefix: "M" },
+      { today: options.tree === false },
+    );
   } finally {
     user.close();
   }

@@ -56,7 +56,7 @@ export async function newSpaces(
         refPrefix: "M",
         machineId: w.service.ops.machine.id as `m_${string}`,
         ownerLabel: "user",
-        ...(tree ? { tree: true } : {}),
+        tree,
       });
       if (tree) seed?.(folder, checked);
       const opened = (await person.call("space/open", { path: folder })) as {

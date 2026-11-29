@@ -13,7 +13,7 @@ import type { RpcSession } from "@ttasks/bridge/protocol";
 import type { WorkerConnection } from "@ttasks/storage";
 import { startService, type RunningService } from "../src/hub/service.ts";
 import { readBatch, readHead, readSnapshot, type FeedHere } from "../src/http/feed.ts";
-import { classSession } from "./ops-helpers.ts";
+import { classSession, ownSpace } from "./ops-helpers.ts";
 import { removeRuntimeDir, serviceEnv, tempRoot } from "./harness.ts";
 
 let service: RunningService;
@@ -51,11 +51,11 @@ beforeAll(async () => {
     say: () => undefined,
   });
   user = await classSession(home, service.endpoint.path, "cli-interactive");
-  await user.call(
-    "space/create",
-    { name: "Mira", path: join(temp.root, "spaces", "mira"), ref_prefix: "M" },
-    { timeoutMs: 60_000 },
-  );
+  await ownSpace(user, home, {
+    name: "Mira",
+    path: join(temp.root, "spaces", "mira"),
+    ref_prefix: "M",
+  });
   const served = service.ops.spaces().find((s) => s.reader !== undefined)?.reader;
   if (served === undefined) throw new Error("no space is served");
   reader = served;
@@ -77,6 +77,9 @@ type Rows = readonly Readonly<Record<string, unknown>>[];
 const byTitle = (rows: Rows, title: string) => rows.find((r) => r["title"] === title);
 
 describe("[A5.3.6.http.row-children] a task's row carries its sources and where it opens here", () => {
+  /** The second and third tasks of the first test, by the references the space gave them. */
+  let gone = "";
+  let plainRef = "";
   test("the snapshot: three sources with their own text, how many more, a folder here and one missing", async () => {
     await call("folder.manage", {
       action: "add_project",
@@ -100,9 +103,11 @@ describe("[A5.3.6.http.row-children] a task's row carries its sources and where 
         request_id: rid(),
       }),
     );
+    gone = added.tasks[1]?.ref ?? "";
+    plainRef = added.tasks[2]?.ref ?? "";
     await call("folder.manage", {
       action: "set",
-      task: added.tasks[1]?.ref,
+      task: gone,
       folder: join(work, "lumen", "api"),
       request_id: rid(),
     });
@@ -141,9 +146,9 @@ describe("[A5.3.6.http.row-children] a task's row carries its sources and where 
 
   test("a batch that changes a source, a link or a folder of a task, or its project's folder, carries the task's row with it", async () => {
     const start = (await readHead(reader)).cursor.seq;
-    const read = TaskGetResult.parse(await call("task.get", { task: "M-3" }));
+    const read = TaskGetResult.parse(await call("task.get", { task: plainRef }));
     await call("task.update", {
-      task: "M-3",
+      task: plainRef,
       add_sources: [source(9)],
       base: read.as_of,
       request_id: rid(),
@@ -151,7 +156,7 @@ describe("[A5.3.6.http.row-children] a task's row carries its sources and where 
     const asOf = async () => ((await call("space.status", {})) as { as_of: string }).as_of;
     await call("folder.manage", {
       action: "clear",
-      task: "M-2",
+      task: gone,
       base: await asOf(),
       request_id: rid(),
     });

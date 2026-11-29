@@ -295,6 +295,9 @@ test.describe("[A4.5.e2e.open-marker] Open asks before it opens a folder that ma
       await said.getByRole("button", { name: "Use this folder" }).click();
       await expect.poll(() => world.terminal().length, { timeout: SLOW_MS }).toBe(before + 1);
       await expect(composer).toHaveValue("", { timeout: SLOW_MS });
+      // While that Open is on its way the button holds a click, which would return the same
+      // launch: the next Open is pressed once the button takes one again.
+      await expect(open).not.toHaveAttribute("aria-disabled", "true", { timeout: SLOW_MS });
       await open.click();
       await expect.poll(() => world.terminal().length, { timeout: SLOW_MS }).toBe(before + 2);
       expect(await violations(page)).toEqual([]);

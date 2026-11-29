@@ -29,16 +29,17 @@ describe("[A1.5.projection.cli] ttasks view rebuild from the CLI", () => {
 
     const added = await script(["add", "Fixture for the view", "--json"]);
     expect(added.code, added.stdout).toBe(0);
-    const open = join(world.spaceFolder, "view", "open");
+    // A task in no project has its file in the view's own folder, by its reference and title.
+    const view = join(world.spaceFolder, "view");
     const name = await waitFor(
       () =>
-        existsSync(open)
-          ? readdirSync(open).find((file) => file.endsWith("-fixture-for-the-view.md"))
+        existsSync(view)
+          ? readdirSync(view).find((file) => file.endsWith("-fixture-for-the-view.md"))
           : undefined,
       30_000,
       "the task's file",
     );
-    const file = join(open, name);
+    const file = join(view, name);
     chmodSync(file, 0o600);
     rmSync(file);
 
@@ -51,12 +52,13 @@ describe("[A1.5.projection.cli] ttasks view rebuild from the CLI", () => {
           .slice(-10),
       );
     expect(rebuilt.code, `${rebuilt.stdout} ${events()}`).toBe(0);
-    expect(parsed(rebuilt.stdout)).toMatchObject({ queued: 1, forgotten: 0 });
+    // A tree space keeps no queue: the rebuild writes what is missing itself, and says how much.
+    expect(parsed(rebuilt.stdout)).toMatchObject({ rewritten: 1 });
     await waitFor(() => (existsSync(file) ? true : undefined), 30_000, "the file again");
 
     const text = await user(["view", "rebuild"]);
     expect(text.code).toBe(0);
-    expect(text.stdout).toMatch(/^Checked \d+ generated files\. 1 task is rendered again/);
+    expect(text.stdout).toMatch(/^Checked \d+ generated files\. 0 were missing or changed/);
     const help = await user(["help", "view"]);
     expect(help.stdout).toContain("rebuild [<space>]");
     expect((await user(["view"])).code).not.toBe(0);

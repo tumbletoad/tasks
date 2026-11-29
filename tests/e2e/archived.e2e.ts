@@ -5,7 +5,7 @@
 // 390 px in both themes. The file's other tests share Mira, so the groups here are this test's.
 import { expect, type Locator, type Page, type Route } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { axeFound, eachTheme, picture, pictures, showsSpace, signIn } from "./page.ts";
+import { axeFound, eachTheme, picture, showsSpace, signIn } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
 const sidebar = (page: Page) => page.getByRole("navigation", { name: "Views and projects" });
@@ -45,7 +45,7 @@ async function shots(
     await page.setViewportSize({ width: 1440, height: 900 });
     await picture(page, `archived-${name}-${theme}-1440.png`);
     const part = menu === "page" ? "main" : "nav";
-    if (pictures()) expect(await axeFound(page, [part]), `axe in ${theme}`).toEqual([]);
+    expect(await axeFound(page, [part]), `axe in ${theme}`).toEqual([]);
     await page.setViewportSize({ width: 390, height: 900 });
     const scroll = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -54,7 +54,7 @@ async function shots(
     if (menu === "page") {
       await settled(page);
       await picture(page, `archived-${name}-${theme}-390.png`);
-      if (pictures()) expect(await axeFound(page, [part]), `axe in ${theme}`).toEqual([]);
+      expect(await axeFound(page, [part]), `axe in ${theme}`).toEqual([]);
       return;
     }
     await page.getByRole("button", { name: "Menu" }).click();
@@ -63,8 +63,7 @@ async function shots(
     if (menu === "shelf") await expect(shelf(drawer)).toHaveAttribute("aria-expanded", "true");
     await settled(page);
     await picture(page, `archived-${name}-${theme}-390.png`);
-    if (pictures())
-      expect(await axeFound(page, ['[role="dialog"]']), `axe in ${theme}`).toEqual([]);
+    expect(await axeFound(page, ['[role="dialog"]']), `axe in ${theme}`).toEqual([]);
     await page.keyboard.press("Escape");
     await expect(drawer).toHaveCount(0);
   });
@@ -81,7 +80,7 @@ async function archive(world: World, path: string): Promise<void> {
 test.describe("[A5.archived.e2e.sidebar] an archived area or project is out of the way on the page, findable, and comes back", () => {
   test("archived while the page is open and after a reload: Archived holds it with its count, its page says so and takes no new work, Unarchive brings it back and Undo puts it away again", async ({
     page,
-    world,
+    today: world,
   }) => {
     const tag = test.info().project.name;
     const attic = `Attic ${tag}`;
@@ -180,7 +179,7 @@ test.describe("[A5.archived.e2e.sidebar] an archived area or project is out of t
 
   test("a project without an area is listed, archived and brought back like any other; a project brought back inside an archived area says it stays there and offers the area's Unarchive; at 390 px the drawer keeps Archived open or folded", async ({
     page,
-    world,
+    today: world,
   }) => {
     const tag = test.info().project.name;
     const kiln = `Kiln ${tag}`;
@@ -257,7 +256,7 @@ test.describe("[A5.archived.e2e.sidebar] an archived area or project is out of t
 test.describe("[A5.archived.e2e.new-work] new work never lands in an archived group unless the screen says so", () => {
   test("New project sends the area it shows, also after that area is archived meanwhile; a new area's name that an archived area has offers its Unarchive and adds nothing before; a submitted #name of an archived area files to the Inbox, not to a live project of that name", async ({
     page,
-    world,
+    today: world,
   }) => {
     const tag = test.info().project.name;
     const loft = `Loft room ${tag}`;
@@ -344,7 +343,7 @@ test.describe("[A5.archived.e2e.new-work] new work never lands in an archived gr
 test.describe("[A5.archived.e2e.added-where] New project says where the project is, from the service's answer", () => {
   test("a slug of an archived area, and an area archived between the press and the write: the toast names the archived area, and its Unarchive brings the area back with the project", async ({
     page,
-    world,
+    today: world,
   }) => {
     const tag = test.info().project.name;
     const amber = `Amber Deck ${tag}`;

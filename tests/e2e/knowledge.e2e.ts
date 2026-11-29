@@ -7,7 +7,7 @@
 import { expect, type Page } from "@playwright/test";
 import { built, test as base } from "./fixture.ts";
 import { axeFound, eachTheme, picture, showsSpace, signIn } from "./page.ts";
-import { SLOW_MS, startWorld, type World } from "./world.ts";
+import { SLOW_MS, startWorld, topProjects, type World } from "./world.ts";
 
 /** A world of its own: its agents add tasks and make and change pages no other file may meet. */
 const test = base.extend<object, { knowledge: World }>({
@@ -25,17 +25,9 @@ const test = base.extend<object, { knowledge: World }>({
   ],
 });
 
-interface Groups {
-  readonly areas: readonly {
-    readonly id: string;
-    readonly name: string;
-    readonly projects: readonly { readonly id: string; readonly name: string }[];
-  }[];
-}
-
 /** The fixture's first area with two projects: the first gets pages, the second none. */
 async function place(world: World) {
-  const { areas } = (await world.op(world.mira.id, "group.manage", { action: "list" })) as Groups;
+  const areas = await topProjects(world);
   const area = areas.find((a) => a.projects.length > 1);
   const [project, bare] = area?.projects ?? [];
   if (area === undefined || project === undefined || bare === undefined) {
