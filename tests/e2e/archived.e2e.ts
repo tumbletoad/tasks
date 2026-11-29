@@ -506,9 +506,9 @@ test.describe("[A5.archived.e2e.address] a project's screen keeps its one addres
     await expect(listedTask).toBeVisible({ timeout: SLOW_MS });
     const door = `Fix the door (${tag})`;
     await adding(page).fill(door);
-    await expect(chips).toHaveText([`${yard} › ${hut}`]);
+    await expect(chips).toHaveText([hut]);
     await adding(page).press("Enter");
-    await expect(toast(page)).toHaveText(`Added to ${yard} › ${hut}`);
+    await expect(toast(page)).toHaveText(`Added to ${hut}`);
     expect(await taskOf(world, door)).toMatchObject({ area: yard, project: hut });
     await expect(page.locator("main li[data-task]").filter({ hasText: door })).toBeVisible();
   });

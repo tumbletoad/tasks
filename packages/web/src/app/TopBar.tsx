@@ -37,13 +37,14 @@ import { parseRule } from "@ttasks/contracts/schedule";
 import { joinRest, splitPaste } from "../capture/paste.ts";
 import { requestId } from "../api.ts";
 import { Session } from "../context.ts";
-import { placeOf } from "@ttasks/client/store";
+import { placeOf, trail } from "@ttasks/client/store";
 import { formatDay, LANDING } from "@ttasks/client/today";
 import { useT, type Translate } from "../i18n/intl.tsx";
 import { tabKept } from "../kept.ts";
 import { readOnlyReason, readOnlyWhy } from "../edit/read-only.ts";
 import { searchQueryOf } from "../route.ts";
 import { Refresh } from "../routine/Refresh.tsx";
+import { pathText } from "../task/PlacePath.tsx";
 import { CopyIcon } from "../row/icons.tsx";
 import { sayMsg } from "../row/say.ts";
 import { scheduleWords } from "../row/schedule.ts";
@@ -177,8 +178,13 @@ function forget(space: string, text: string): void {
   if (readTop(space)?.text === text) keepTop(space, undefined);
 }
 
-/** What a chip shows: the value its words became. */
-function chipLabel(t: Translate, chip: Chip, locale: string): string {
+/** What a chip shows: the value its words became; `place` names a project by its ID. */
+function chipLabel(
+  t: Translate,
+  chip: Chip,
+  locale: string,
+  place: (id: string) => string,
+): string {
   switch (chip.kind) {
     case "due":
       return t("capture.due", {
@@ -187,9 +193,7 @@ function chipLabel(t: Translate, chip: Chip, locale: string): string {
     case "priority":
       return t("capture.priority", { level: chip.level });
     case "area":
-      return chip.project === undefined
-        ? t("capture.area", { area: chip.area.title })
-        : t("capture.project", { area: chip.area.title, project: chip.project.title });
+      return place(chip.project?.id ?? chip.area.id);
     case "waiting":
       return t("capture.waiting", { who: chip.who });
     case "star":
@@ -407,6 +411,11 @@ export function TopBar({
     !capture.chips.some((chip) => chip.kind === "area" || chip.kind === "waiting");
   // What the text's shortcuts became, an archived group a `#name` named instead, or the Inbox.
   const read = capture.chips.length > 0 || capture.archived !== undefined || toInbox;
+  // The project the screen shows goes by its name alone; any other by its path from the top.
+  const place = (id: string) => {
+    const titles = trail(state.nodes, id).map((node) => node.title);
+    return id === params.project ? (titles.at(-1) ?? "") : pathText(titles, 0, t);
+  };
   const typed = searching ? undefined : groupTyped(text, caret);
   const suggestions =
     typed === undefined ? [] : groupSuggestions(typed.typed, areas, projects, 5, tree);
@@ -441,7 +450,7 @@ export function TopBar({
           ? draft.status === "waiting"
             ? t("nav.waiting")
             : t("capture.inbox")
-          : chipLabel(t, area, clock.locale);
+          : chipLabel(t, area, clock.locale, place);
     // Through the live store: no optimistic row, and the text goes when the feed confirms the
     // add, so the new row is on screen when it does. Only the text that was added goes: whatever
     // the person typed meanwhile stays, here and in the space's kept draft.
@@ -622,7 +631,7 @@ export function TopBar({
             {!read ? null : (
               <ul className={styles.chips}>
                 {capture.chips.map((chip) => {
-                  const shown = chipLabel(t, chip, clock.locale);
+                  const shown = chipLabel(t, chip, clock.locale, place);
                   return (
                     <li key={chip.key} className={styles.chip} data-kind={chip.kind}>
                       <span dir="auto">{shown}</span>

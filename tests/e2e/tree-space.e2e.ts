@@ -149,10 +149,10 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
     await open(page, world, at(tree, tree.kitchen).slice(`/s/${tree.id}`.length));
     await menu(page).getByRole("button", { name: "Unfold Kitchen" }).click();
 
-    // At the third level: the task lands in Kitchen itself.
+    // At the third level: the task lands in Kitchen itself, named as the screen names it.
     await adding(page).fill("Order oak samples");
     await adding(page).press("Enter");
-    await expect(toast(page)).toHaveText("Added to Home › Kitchen");
+    await expect(toast(page)).toHaveText("Added to Kitchen");
     await expect(row(page, "Order oak samples")).toBeVisible();
     await expect(entry(page, "Kitchen")).toHaveAccessibleName("Kitchen, 4 tasks");
 
@@ -174,6 +174,7 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
       "Home › Renovation › Kitchen › Worktop",
     );
     await page.keyboard.press("Enter");
+    await expect(toast(page)).toHaveText("Moved to Home › Renovation › Kitchen › Worktop");
     await expect(
       card.getByRole("button", { name: "Project, Home › Renovation › Kitchen › Worktop" }),
     ).toBeVisible();

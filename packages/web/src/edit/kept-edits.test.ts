@@ -96,6 +96,7 @@ describe("[A5.3.11.web.kept-edits] an edit the service did not take survives a r
       waitingChange(undefined),
       groupingChange(AREA, PROJECT),
       groupingChange(AREA, undefined),
+      groupingChange(AREA, PROJECT, true, "Home › Renovation › Kitchen"),
       unfiledChange("sp_0123456789abcdefghjkmnpqrs"),
     ];
     const list = changes.map((change, i) =>
