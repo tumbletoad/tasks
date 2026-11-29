@@ -2235,11 +2235,7 @@ describe("[A3.3.6.mcp.skills] what a tree space's skills tell an agent is so", (
           });
           await ok(organize({ action: "create", path: "Home/Papers/Tax" }, false));
           const listed = await ok(organize({ action: "list", path: "Home" }, false));
-          expect((listed["projects"] as { path: string }[]).map((p) => p.path)).toEqual([
-            "Home",
-            "Home/Papers",
-            "Home/Papers/Tax",
-          ]);
+          expect(listed["paths"]).toEqual(["Home", "Home/Papers", "Home/Papers/Tax"]);
           await ok({ op: "task.add", input: { tasks: [{ title: "File the return" }] }, as: "t" });
           await ok({
             op: "task.update",
