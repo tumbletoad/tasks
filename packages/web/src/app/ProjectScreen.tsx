@@ -410,6 +410,9 @@ export function ProjectScreen({
   const count = state.space === undefined ? undefined : open.length;
   if (row === undefined) return <p className={styles.line}>{t("view.noProject")}</p>;
   const below = childrenOf(state.nodes, project).some((node) => node.state !== "archived");
+  // A folded group hides its rows, not the project's tasks, and a project below is a heading with
+  // nothing open too: the project is empty only when there is neither.
+  const empty = count === 0 && !below;
   // Every project of a tree keeps a folder on this machine; on today's storage, not an area.
   const folder = state.space?.tree === true || path.length > 1 || projectWithoutArea(project);
   // A space on the new storage holds a project in any project. An archived one, or one inside an
@@ -467,18 +470,18 @@ export function ProjectScreen({
         ) : null
       ) : (
         <>
-          {folder ? <ProjectFolder project={project} /> : null}
+          {folder && !empty ? <ProjectFolder project={project} /> : null}
           <TaskList
             view="area"
             grouping="project"
             group={group}
             filter={filter}
-            // A folded group hides its rows, not the project's tasks, and a project below is a
-            // heading with nothing open too: the line says only when there is neither.
-            empty={count === 0 && !below ? t("view.empty") : undefined}
+            empty={empty ? t("project.noTasks") : undefined}
             expand={task}
             onExpand={onExpand}
           />
+          {/* Under the empty line: a folder is not the next step of a project with no task. */}
+          {folder && empty ? <ProjectFolder project={project} /> : null}
           <ProjectRoutines project={project} clock={clock} />
         </>
       )}

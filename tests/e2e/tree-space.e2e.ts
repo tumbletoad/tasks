@@ -372,6 +372,12 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
       { timeout: SLOW_MS },
     );
     await expect(toast(page)).toContainText("Project Pantry added");
+    // Empty, it says so first; its folder line is not offered as the next step above that.
+    const none = main(page).getByText("No tasks yet", { exact: true });
+    await expect(none).toBeVisible();
+    const folderLine = main(page).locator('[data-part="project-folder"]');
+    const top = async (part: typeof none) => (await part.boundingBox())?.y ?? Number.NaN;
+    expect(await top(folderLine)).toBeGreaterThan(await top(none));
     await menu(page).getByRole("button", { name: "Unfold Kitchen" }).click();
     await expect(
       menu(page)

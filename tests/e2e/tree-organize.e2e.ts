@@ -328,6 +328,7 @@ test.describe("[S2.tree.web.organize] a tree space organised from the page, with
     try {
       await open(page, world, "/today");
       await menu(page).getByRole("button", { name: "New project", exact: true }).click();
+      await dialog(page).getByRole("button", { name: "Choose folder (optional)" }).click();
       await dialog(page).getByRole("combobox", { name: "Folder" }).fill(folder);
       // The folder names it when no name is typed.
       await expect(dialog(page).getByRole("textbox", { name: "Name" })).toHaveValue(

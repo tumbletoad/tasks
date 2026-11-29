@@ -1,5 +1,5 @@
 // New project on a tree space: its name, where it goes (at the top or inside any live project) and,
-// if the person wants, its folder, which names it when no name is typed. One write makes it; the
+// if the person asks for it, its folder, which names it when no name is typed. One write makes it; the
 // page then opens the new project, or the one already there by that name, and says so. A project
 // that lands in an archived one (archived while the dialog was open) is out of sight: the toast
 // says where and offers its Unarchive.
@@ -16,8 +16,9 @@ import { useUnarchive } from "../app/Archived.tsx";
 import { useToast } from "../app/frame.ts";
 import { arrival } from "./AddProject.tsx";
 import { chosenFolder } from "./chooser.ts";
-import { FolderFacts, refusalText } from "./FolderDialog.tsx";
-import { FolderField, type FolderLook } from "./FolderField.tsx";
+import { refusalText } from "./FolderDialog.tsx";
+import type { FolderLook } from "./FolderField.tsx";
+import { OptionalFolder } from "./OptionalFolder.tsx";
 import { PlacePicker } from "../task/PlacePicker.tsx";
 import { useFolderWrites } from "./writes.ts";
 
@@ -154,17 +155,17 @@ export function NewProjectIn({
                 isDisabled={busy}
               />
             </div>
-            <FolderField
+            <OptionalFolder
               api={api}
-              label={t("folder.label")}
               value={text}
+              look={look}
               onChange={(value) => {
                 setText(value);
                 setError(undefined);
               }}
               onLook={setLook}
+              isDisabled={busy}
             />
-            <FolderFacts look={look} text={text} />
             {error === undefined ? null : (
               <p className={sheet.error} role="alert" data-machine="">
                 {error}
