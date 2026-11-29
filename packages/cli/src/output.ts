@@ -188,6 +188,12 @@ type Result = Record<string, unknown>;
 
 const replay = (r: Result) => (r["replayed"] === true ? " (replayed)" : "");
 
+/** What a note is on, after `word`: a task, a project, "space" or a page; none when neither is said. */
+const heldOn = (r: Result, word: string): string => {
+  const on = str(r["on"]) || str(r["task"]);
+  return on === "" ? "" : `${word} ${on}`;
+};
+
 /**
  * A finished task's state as a person says it: completed, or dropped for an archived one.
  * Undefined while the task is active, whose state is its status.
@@ -564,19 +570,20 @@ export function render(entry: string, result: Result, space: string, asked: Aske
     }
     case "entry.add":
       lines.push(
-        `${result["kind"] === "note" ? "Noted" : "Logged"} ${String(result["entry"])} on ${String(result["task"])} in ${space}${replay(result)}`,
+        `${result["kind"] === "note" ? "Noted" : "Logged"} ${String(result["entry"])}${heldOn(result, " on")} in ${space}${replay(result)}`,
       );
       break;
     case "note.remove": {
       const note = str(result["note"]);
-      const task = str(result["task"]);
+      const on = str(result["on"]);
+      const holder = on === "" ? [str(result["task"])] : ["--on", on];
       const number = note.replace(/^n/u, "");
       lines.push(
         result["result"] === "removed"
-          ? `Removed note ${note} from ${task} in ${space}: put it back with ${next(asked, ["note", task, "--put-back", number])}${replay(result)}`
+          ? `Removed note ${note}${heldOn(result, " from")} in ${space}: put it back with ${next(asked, ["note", ...holder, "--put-back", number])}${replay(result)}`
           : result["result"] === "put_back"
-            ? `Put back note ${note} on ${task} in ${space}${replay(result)}`
-            : `No change to note ${note} on ${task} in ${space}${replay(result)}`,
+            ? `Put back note ${note}${heldOn(result, " on")} in ${space}${replay(result)}`
+            : `No change to note ${note}${heldOn(result, " on")} in ${space}${replay(result)}`,
       );
       break;
     }

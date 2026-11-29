@@ -2182,6 +2182,27 @@
       "profiles": ["v1"]
     },
     {
+      "id": "S2.tree.notes.service",
+      "title": "Notes on a project, the space and a Library page of a tree space, the tree's invariants after every step: a person writes one on a project by its path and reads its notes newest first; an agent logs a decision on a project by its ID and a retry under the same request ID answers the same; the space takes one, and a page's read brings its comments; a task's reference in on writes on the task; get_task's trail gives each level's newest notes with who and when and how many more; only the person's own note to agents at a level above a task reads as an instruction, outside the data block, and an agent cannot address one; the person corrects one with the pen, takes it back and puts it back, Undo takes back a removal, and an agent cannot correct one; a log entry is never taken back; a typo in a project's path is refused with the close name; Activity lists a note on a project",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "S2.tree.notes.generated",
+      "title": "Generated sequences of notes on a tree space against a model of each holder's notes: add_entry with on a project, the space, a page or a task, by the person and an agent, of each kind, sometimes to agents (an agent's, or a log entry's, refused); the person's pen on any entry and the bin on any (a log entry's refused); an agent's pen and bin refused; writes sent twice under one request ID answer the same; after every step each holder's read lists its live entries newest first with the person's notes to agents marked, the trail of a task under the project gives each level's instructions, newest notes and how many more, and the tree's invariants hold",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "S2.tree.notes.today",
+      "title": "A space on today's storage writes notes on tasks only: add_entry, the pen and the bin that name on are refused by name, and a note on a task is written as before",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "S2.tree.subtasks.today",
       "title": "A space on today's storage has no subtasks: a finish that names subtasks, a draft under a task and an update under a task are refused by name",
       "owner": "M3",

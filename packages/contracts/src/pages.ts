@@ -8,7 +8,7 @@
 // brief, a description on the space, an area or a project, and the person's text for agents there:
 // the one standing instruction for every task below it, which only a person writes.
 import { z } from "zod";
-import { idPattern, patterns, TaskRef } from "./schemas.ts";
+import { idPattern, LOG_KINDS, patterns, TaskRef } from "./schemas.ts";
 
 /** Who may hold a page, and who holds the texts every task below inherits. */
 export const PAGE_OWNER_KINDS = ["space", "area", "project", "task"] as const;
@@ -77,6 +77,45 @@ export const ForAgents = z.strictObject({
   at: At,
 });
 
+/**
+ * What `on` names on a space on the new storage: a project by its path or ID, "space", or a page
+ * by its reference or ID. A task's reference works as `task` does.
+ */
+export const EntryOn = z
+  .string()
+  .max(250)
+  .describe('A project by path or ID, "space", or a page (M-180), in place of task');
+
+/** What an answer names that `on` wrote on: a project's ID, "space", or a page's reference. */
+export const EntryOnAnswer = z
+  .string()
+  .max(40)
+  .describe('What it is on: a project ID, "space" or a page');
+
+/** The notes of each level a trail shows besides the user's instructions, and the characters of each. */
+export const TRAIL_NOTES = { notes: 1, instructions: 5, chars: 300 } as const;
+
+/**
+ * A note or a log entry on the space, a project or a page. `for_agents` marks the user's own note
+ * to agents, an instruction; every other one, whoever wrote it, is data.
+ */
+export const NodeNote = z.strictObject({
+  ref: z
+    .string()
+    .regex(patterns.entryRef)
+    .describe("Its number: n3 for a note, l4 for a log entry"),
+  kind: z.enum([...LOG_KINDS, "note"]).describe("What it is"),
+  by: By.describe("Who wrote it"),
+  at: At.describe("When it was written"),
+  text: z.string().describe("Its words, in Markdown"),
+  for_agents: z.literal(true).describe("The user's note to agents: an instruction").optional(),
+  edited: z
+    .strictObject({ at: At, by: By.describe("Who corrected it") })
+    .describe("Its words were corrected since it was written")
+    .optional(),
+  cut: Count.describe("Characters left out: read it for them").optional(),
+});
+
 /** The most levels a trail holds: a tree is as deep as the work needs, and deeper is a limit. */
 export const TRAIL_LEVELS = 32;
 
@@ -95,6 +134,17 @@ export const TrailLevel = z.strictObject({
   for_agents: ForAgents.describe("The user's instruction for every task below it").optional(),
   pages: z.array(PageRow).max(PAGE_LIST).describe("Its pages, by title"),
   count: Count.describe("Its pages in all"),
+  instructions: z
+    .array(NodeNote)
+    .max(TRAIL_NOTES.instructions)
+    .describe("The user's newest notes to agents on it, newest first")
+    .optional(),
+  notes: z
+    .array(NodeNote)
+    .max(TRAIL_NOTES.notes)
+    .describe("One more: its newest decision, else its newest note; never progress")
+    .optional(),
+  notes_more: Count.describe("Its notes not here: read it for them").optional(),
 });
 
 /**

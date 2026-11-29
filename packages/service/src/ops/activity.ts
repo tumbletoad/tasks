@@ -25,23 +25,43 @@ const page = (order: "before" | "after") =>
 
 const SEQS = "SELECT value FROM json_each($seqs)";
 const OPS =
-  "SELECT c.seq, j.key AS i, json_extract(j.value, '$.op') AS op FROM commits c, " +
+  // One of a tree's own commands is recorded by its name.
+  "SELECT c.seq, j.key AS i, coalesce(json_extract(j.value, '$.op'), " +
+  "json_extract(j.value, '$.command')) AS op FROM commits c, " +
   `json_each(c.ops) j WHERE c.seq IN (${SEQS})`;
 /** A field set by a change whose value a line may show. */
 const VALUED =
   `action = 'set' AND ((entity = 'tasks' AND field NOT IN ${TASK_TEXT}) OR ` +
   "(entity = 'projects' AND field = 'grouping'))";
+/**
+ * On a tree space, what holds a note: a page (also one a task holds, whose change belongs to the
+ * task), else a project at either level, else the task it is on.
+ */
+const NOTE_HOLDER = "(SELECT o.owner_id FROM main.notes o WHERE o.id = entity_id)";
+const NOTE = "entity IN ('notes', 'log_entries')";
+const ON_PAGE = `${NOTE} AND EXISTS (SELECT 1 FROM pages p WHERE p.id = ${NOTE_HOLDER})`;
+const NOTE_ON =
+  `WHEN ${NOTE} AND task_id IS NULL THEN CASE ` +
+  `WHEN EXISTS (SELECT 1 FROM areas g WHERE g.id = ${NOTE_HOLDER}) THEN 'area' ` +
+  `WHEN EXISTS (SELECT 1 FROM projects g WHERE g.id = ${NOTE_HOLDER}) THEN 'project' END `;
+
 /** The thing a change belongs to: its kind and ID. */
-const subject = (folders: boolean) =>
-  "CASE WHEN task_id IS NOT NULL THEN 'task' WHEN entity = 'areas' THEN 'area' " +
+const subject = (folders: boolean, tree: boolean) =>
+  "CASE " +
+  (tree ? `WHEN ${ON_PAGE} THEN 'page' ` : "") +
+  "WHEN task_id IS NOT NULL THEN 'task' WHEN entity = 'areas' THEN 'area' " +
   "WHEN entity = 'projects' THEN 'project' WHEN entity = 'pages' THEN 'page' " +
+  (tree ? NOTE_ON : "") +
   (folders
     ? "WHEN entity = 'folders' THEN (SELECT owner_kind FROM folders f WHERE f.id = entity_id) " +
       "WHEN entity = 'runs' AND (SELECT task_id FROM runs r WHERE r.id = entity_id) IS NOT NULL " +
       "THEN 'task' "
     : "") +
-  "END AS subject, CASE WHEN task_id IS NOT NULL THEN task_id " +
+  "END AS subject, CASE " +
+  (tree ? `WHEN ${ON_PAGE} THEN ${NOTE_HOLDER} ` : "") +
+  "WHEN task_id IS NOT NULL THEN task_id " +
   "WHEN entity IN ('areas', 'projects', 'pages') THEN entity_id " +
+  (tree ? `WHEN ${NOTE} AND task_id IS NULL THEN ${NOTE_HOLDER} ` : "") +
   (folders
     ? "WHEN entity = 'folders' THEN (SELECT owner_id FROM folders f WHERE f.id = entity_id) " +
       "WHEN entity = 'runs' THEN (SELECT task_id FROM runs r WHERE r.id = entity_id) "
@@ -51,8 +71,8 @@ const subject = (folders: boolean) =>
  * The changes of the page's commits, without their values of free text: of a field that holds
  * none its value, of a created task or project its place.
  */
-const changes = (folders: boolean) =>
-  `SELECT seq, op, entity, entity_id, action, field, ${subject(folders)}, ` +
+const changes = (folders: boolean, tree: boolean) =>
+  `SELECT seq, op, entity, entity_id, action, field, ${subject(folders, tree)}, ` +
   `CASE WHEN ${VALUED} THEN before END AS before, ` +
   `CASE WHEN ${VALUED} THEN after ` +
   "WHEN action = 'create' AND entity IN ('tasks', 'projects') THEN json_object('project_id', " +
@@ -168,7 +188,7 @@ export async function readActivity(
   const folders = await hasFolderTable(reader);
   const [opRows, changeRows] = await reader.transaction("deferred", [
     { sql: OPS, mode: "all", params: { seqs } },
-    { sql: changes(folders), mode: "all", params: { seqs } },
+    { sql: changes(folders, reader.backend === "tree"), mode: "all", params: { seqs } },
   ]);
 
   const opOf = new Map<string, string>();
@@ -194,7 +214,8 @@ export async function readActivity(
     const loose: RawAct[] = [];
     const looseSeen = new Set<string>();
     for (const change of bySeq.get(seq) ?? []) {
-      const op = opOf.get(`${String(seq)}:${String(change["op"])}`) || "change";
+      // One of a tree's own commands is the commit's one operation.
+      const op = opOf.get(`${String(seq)}:${String(Number(change["op"] ?? 0))}`) || "change";
       const kind = change["subject"];
       const id = change["subject_id"];
       const own = isKind(kind) && typeof id === "string";

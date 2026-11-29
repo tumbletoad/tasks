@@ -58,6 +58,7 @@ import { formatRule, parseRule } from "@ttasks/contracts/schedule";
 import {
   byFolder,
   folderKey,
+  formatEntryRef,
   formatTaskRef,
   parseTaskRef,
   freeSlug,
@@ -233,9 +234,11 @@ import {
   trashedRoutines,
 } from "./routines.ts";
 import { readTreeProjects, readTreeTask, treeTrail } from "./tree-read.ts";
+import { readNodeNotes } from "./node-notes.ts";
 import { lookupProject, projectToCreate, treeGroupList, type TreeGroups } from "./tree-groups.ts";
 import {
   holderName,
+  LIST,
   nodeView,
   noLibrary,
   noPage,
@@ -1434,6 +1437,57 @@ const sessionIn = (call: Call): Session | undefined =>
  * `cwd` as candidates, best first, when it gave one. The working folder never picks the task:
  * the model or the user chooses from the candidates.
  */
+/**
+ * What `on` names on a tree space, as its note commands take it (`owner`) and its answers name it
+ * (`on`): the space, a project by its path or ID, or a page by its reference or ID. Undefined
+ * without `on`; a task's reference in `on` stands for `task`, and the call goes on with it.
+ */
+async function holderOf(call: Call): Promise<{ owner: string; on: string } | undefined> {
+  const given = call.input["on"];
+  if (typeof given !== "string") return undefined;
+  if (call.input["task"] !== undefined) {
+    throw invalid(
+      "on",
+      "Name one place: task or on",
+      "Pass task for a task, or on for a project, the space or a page.",
+    );
+  }
+  const reader = readerOf(call.space);
+  const whole = given.trim();
+  let read: Awaited<ReturnType<typeof readTreeProjects>>;
+  try {
+    read = await readTreeProjects(reader, call.host.machine.id);
+  } catch (error) {
+    throw storageFailure(error);
+  }
+  if (whole.toLowerCase() === "space") return { owner: read.space.id, on: "space" };
+  const ref = parseTaskRef(whole);
+  // Another space's reference never stands for this space's page or task of that number.
+  if (ref !== undefined && ref.prefix !== read.space.refPrefix) {
+    throw new AppError({
+      code: "not_found",
+      message: `${whole} is a reference of another space.`,
+      hint: `This space's references start with ${read.space.refPrefix}-.`,
+      data: { field: "on" },
+    });
+  }
+  if (ref !== undefined || isId(whole, "pg") || isId(whole, "t")) {
+    const { row } = await readPageRow(reader, whole);
+    if (row !== undefined) {
+      return {
+        owner: String(row["id"]),
+        on: formatTaskRef(read.space.refPrefix, Number(row["ref"])),
+      };
+    }
+    if (isId(whole, "pg")) throw noPage("on");
+    call.input["task"] = whole;
+    delete call.input["on"];
+    return undefined;
+  }
+  const project = lookupProject(read.projects, read.space.id, whole, "on");
+  return { owner: project.id, on: project.id };
+}
+
 async function taskOf(call: Call): Promise<string> {
   const task = call.input["task"];
   if (typeof task === "string") return task;
@@ -3035,36 +3089,64 @@ const updateAnswer: Answer = async (view, stored) => {
   };
 };
 
-const entryAnswer: Answer = (_view, stored) => {
-  const done = opAt(stored, 0);
-  return Promise.resolve({
+/** What `on` named, when a write named it: the answer names it so, and never a task. */
+const heldOn = (stored: WriteResult): string | undefined =>
+  typeof stored.answer?.["on"] === "string" ? stored.answer["on"] : undefined;
+
+/** The note a write on `on` made: the one its commit created on what it is on. */
+async function madeEntry(view: View, stored: WriteResult): Promise<string> {
+  const owner = String(stored.answer?.["owner"]);
+  const row = await now(view, async (reader) => {
+    const [made] = await treeTables(reader).transaction("deferred", [
+      {
+        sql: "SELECT ordinal, kind FROM notes WHERE owner_id = $owner AND created_seq = $seq",
+        mode: "get",
+        params: { owner, seq: stored.seq },
+      },
+    ]);
+    return (made as Row | null) ?? undefined;
+  });
+  if (row === undefined) {
+    throw new AppError({ code: "internal", message: "The entry written is not found." });
+  }
+  return formatEntryRef(row["kind"] === "note" ? "note" : "log", Number(row["ordinal"]));
+}
+
+const entryAnswer: Answer = async (view, stored) => {
+  const on = heldOn(stored);
+  const done = on === undefined ? opAt(stored, 0) : undefined;
+  return {
     result: "logged",
-    task: refOf(done),
-    entry: done.entry,
+    ...(done === undefined ? { on } : { task: refOf(done) }),
+    entry: done === undefined ? await madeEntry(view, stored) : done.entry,
     kind: stored.answer?.["kind"],
     as_of: stored.as_of,
     ...replayed(stored),
-  });
+  };
 };
 
 const noteAnswer: Answer = (_view, stored) => {
-  const done = opAt(stored, 0);
+  const on = heldOn(stored);
+  const done = on === undefined ? opAt(stored, 0) : undefined;
+  const changed = done === undefined ? stored.status === "applied" : done.status === "updated";
   const removed = stored.answer?.["action"] === "remove";
   return Promise.resolve({
-    result: done.status !== "updated" ? "no_change" : removed ? "removed" : "put_back",
-    task: refOf(done),
-    note: done.entry,
+    result: !changed ? "no_change" : removed ? "removed" : "put_back",
+    ...(done === undefined ? { on } : { task: refOf(done) }),
+    note: done === undefined ? stored.answer?.["ref"] : done.entry,
     as_of: stored.as_of,
     ...replayed(stored),
   });
 };
 
 const editAnswer: Answer = (_view, stored) => {
-  const done = opAt(stored, 0);
+  const on = heldOn(stored);
+  const done = on === undefined ? opAt(stored, 0) : undefined;
+  const changed = done === undefined ? stored.status === "applied" : done.status === "updated";
   return Promise.resolve({
-    result: done.status === "updated" ? "edited" : "no_change",
-    task: refOf(done),
-    entry: done.entry,
+    result: changed ? "edited" : "no_change",
+    ...(done === undefined ? { on } : { task: refOf(done) }),
+    entry: done === undefined ? stored.answer?.["ref"] : done.entry,
     as_of: stored.as_of,
     ...replayed(stored),
   });
@@ -3552,7 +3634,31 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     // A page in the Trash is read only by its history and Restore.
     if (row?.["shown"] !== 1 || row["deleted_at"] !== null) throw noPage("target");
     const section = typeof input["section"] === "string" ? input["section"] : undefined;
-    return pageView(read, row, await ownerOf(reader, read, row), section, cursor);
+    // The comments come with the page's first part, and read on by a cursor of their own (`c`).
+    const from = cursor?.startsWith("c") === true ? Number(cursor.slice(1)) || 0 : undefined;
+    const owner = await ownerOf(reader, read, row);
+    const view = pageView(read, row, owner, section, from === undefined ? cursor : undefined);
+    if (from === undefined && (cursor !== undefined || section !== undefined)) return view;
+    const said = await readNodeNotes(reader, String(row["id"]), {
+      which: "all",
+      limit: LIST,
+      offset: from ?? 0,
+      data: true,
+    });
+    const older = said.total - (from ?? 0) - said.notes.length;
+    // A read of the comments alone carries none of the body.
+    const head = { ...view };
+    if (from !== undefined) {
+      delete head["body"];
+      delete head["slice"];
+      delete head["cursor"];
+    }
+    return {
+      ...head,
+      ...(said.notes.length === 0 ? {} : { comments: said.notes }),
+      ...(older > 0 ? { comments_more: older } : {}),
+      ...(from === undefined || from === 0 ? {} : { comments_from: from }),
+    };
   },
 
   "page.write": async (call) => {
@@ -4204,6 +4310,20 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       throw invalid("at", "A note is dated when it is written", "Give the entry a log kind.");
     }
     const at = pastAt(call, input["at"], "at");
+    const holder = await holderOf(call);
+    if (holder !== undefined) {
+      const sent: TreeCommand = {
+        command: "note.add",
+        input: {
+          on: holder.owner,
+          body,
+          kind,
+          ...(input["for_agents"] === true ? { for_agents: true } : {}),
+          ...(at === undefined ? {} : { at }),
+        },
+      };
+      return answerOf(call, await submit(call, sent, { answer: { kind, ...holder } }));
+    }
     const task = await taskOf(call);
     const op: Operation =
       kind === "note"
@@ -4236,9 +4356,19 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       );
     }
     const ordinal = Number(given.replace(/^n/u, ""));
+    const action = remove === undefined ? "put_back" : "remove";
+    const holder = await holderOf(call);
+    if (holder !== undefined) {
+      const sent: TreeCommand = {
+        command: remove === undefined ? "note.put_back" : "note.remove",
+        input: { on: holder.owner, ordinal },
+      };
+      const answer = { action, ref: `n${String(ordinal)}`, ...holder };
+      return answerOf(call, await submit(call, sent, { answer }));
+    }
     const kind = remove === undefined ? "note.restore" : "note.delete";
-    const result = await submit(call, [{ kind, task: String(input["task"]), ordinal }], {
-      answer: { action: remove === undefined ? "put_back" : "remove" },
+    const result = await submit(call, [{ kind, task: await taskOf(call), ordinal }], {
+      answer: { action },
     });
     return answerOf(call, result);
   },
@@ -4246,10 +4376,18 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
   "entry.edit": async (call) => {
     const { input } = call;
     const entry = String(input["entry"]);
+    const holder = await holderOf(call);
+    if (holder !== undefined) {
+      const sent: TreeCommand = {
+        command: "note.edit",
+        input: { on: holder.owner, ordinal: Number(entry.slice(1)), body: String(input["text"]) },
+      };
+      return answerOf(call, await submit(call, sent, { answer: { ref: entry, ...holder } }));
+    }
     const kind = entry.startsWith("n") ? "note.patch" : "log.patch";
     const op: Operation = {
       kind,
-      task: String(input["task"]),
+      task: await taskOf(call),
       ordinal: Number(entry.slice(1)),
       body: String(input["text"]),
     };

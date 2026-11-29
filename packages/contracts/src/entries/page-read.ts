@@ -8,6 +8,7 @@ import {
   ForAgents,
   LastChange,
   NODE_KINDS,
+  NodeNote,
   PAGE_LIST,
   PAGE_OWNER_KINDS,
   PageId,
@@ -59,6 +60,18 @@ export const PageReadResult = z.union([
       .max(200)
       .describe("No heading matched: the page's headings")
       .optional(),
+    comments: z
+      .array(NodeNote)
+      .max(PAGE_LIST)
+      .describe("Its comments, newest first: with its first part, or on their own cursor")
+      .optional(),
+    comments_more: z
+      .int()
+      .min(1)
+      .max(1_000_000)
+      .describe("Older comments not here: read them with cursor c and the count before")
+      .optional(),
+    comments_from: z.int().min(1).max(1_000_000).describe("Comments read before these").optional(),
     cursor: ReadCursor.optional(),
   }),
   z.strictObject({
@@ -79,10 +92,16 @@ export const PageReadResult = z.union([
       .array(TaskPageRow)
       .max(PAGE_LIST)
       .describe("Pages on its tasks, open and finished"),
+    notes: z
+      .array(NodeNote)
+      .max(PAGE_LIST)
+      .describe("Its notes and log entries, newest first")
+      .optional(),
     more: z
       .strictObject({
         pages: z.int().min(0).max(1_000_000).describe("Own pages not here"),
         task_pages: z.int().min(0).max(1_000_000).describe("Task pages not here"),
+        notes: z.int().min(1).max(1_000_000).describe("Older notes not here").optional(),
       })
       .describe("What this answer left out: the cursor reads on"),
     offset: z

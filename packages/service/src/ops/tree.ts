@@ -141,9 +141,13 @@ function searchesIn(input: Record<string, unknown>): boolean {
   }
 }
 
+/** The entries that write a note, which a tree space also takes `on` a project, the space or a page. */
+const NOTE_ENTRIES: ReadonlySet<string> = new Set(["entry.add", "entry.edit", "note.remove"]);
+
 /**
- * Refuses on a space on today's storage what only the tree has: a routine, a task's `repeat`, and
- * a search `in:` a place. Every space a person has is on today's storage until the switch.
+ * Refuses on a space on today's storage what only the tree has: a routine, a task's `repeat`, a
+ * search `in:` a place, and a note `on` something other than a task. Every space a person has is
+ * on today's storage until the switch.
  */
 export function checkOnToday(entry: AnyEntry, input: Record<string, unknown>): void {
   const drafted = (key: string) =>
@@ -160,6 +164,15 @@ export function checkOnToday(entry: AnyEntry, input: Record<string, unknown>): v
         "A task under a task is only on a space on the new storage, and this one is on today's.",
       hint: "Leave out under: name its area or project.",
       data: { issues: [{ path: "under", message: "under is for the new storage" }] },
+    });
+  }
+  if (NOTE_ENTRIES.has(entry.name) && input["on"] !== undefined) {
+    throw new AppError({
+      code: "invalid_input",
+      message:
+        "A note on a project, the space or a page is only on a space on the new storage, and this one is on today's.",
+      hint: "Leave out on: name the task it belongs to.",
+      data: { issues: [{ path: "on", message: "on is for the new storage" }] },
     });
   }
   if (entry.name === "task.finish" && input["subtasks"] !== undefined) {

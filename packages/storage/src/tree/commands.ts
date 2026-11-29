@@ -743,6 +743,8 @@ const noteGone =
   (gone: boolean): Run =>
   (tx, input) => {
     const note = personsNote(tx, input);
+    // A log entry is a record of the work: it is corrected, never taken back.
+    if (note["kind"] !== "note") problem("NOT_FOUND", "The space has no such note", "note");
     // As today: a note removed already, or there already, changes nothing.
     const done = alreadyThere(note["deleted_at"] !== null, !gone);
     if (!done) {
