@@ -53,6 +53,8 @@ type FoundRoutine = NonNullable<OutputOf<"task.search">["routines"]>[number];
 interface FoundLibrary {
   /** Undefined until answered. */
   readonly pages: readonly FoundPage[] | undefined;
+  /** The entries that hold the words beyond the limit, not listed. */
+  readonly pagesMore: number;
   readonly sources: readonly FoundSource[];
   /** The sources that match and are not listed. */
   readonly sourcesMore: number;
@@ -61,18 +63,19 @@ interface FoundLibrary {
   readonly again: () => void;
 }
 
+const NO_SOURCES = { rows: [], more: 0 } as const;
+
 /**
  * The pages that hold every word of `q`, as the library's search finds them, and the sources whose
  * title does, read once; none for a query with filters, or a space without pages or the word index.
  */
-const NO_SOURCES = { rows: [], more: 0 } as const;
-
 function useFoundLibrary(q: string): FoundLibrary {
   const { api } = useContext(Session);
   const words = pageWords(q);
   const [pages, setPages] = useState<readonly FoundPage[] | undefined>(
     words === "" ? [] : undefined,
   );
+  const [pagesMore, setPagesMore] = useState(0);
   const [sources, setSources] = useState<{
     readonly rows: readonly FoundSource[];
     readonly more: number;
@@ -94,12 +97,16 @@ function useFoundLibrary(q: string): FoundLibrary {
         setPages(
           rows.filter((row): row is Extract<SearchRow, { kind: "page" }> => row.kind === "page"),
         );
+        setPagesMore(
+          rows.length === 0 || typeof found.total !== "number" ? 0 : found.total - rows.length,
+        );
         setSources({ rows: found.sources ?? [], more: found.sources_more ?? 0 });
       },
       (error: unknown) => {
         if (!current) return;
         setFailed(!findsNoPages(error));
         setPages([]);
+        setPagesMore(0);
         setSources(NO_SOURCES);
       },
     );
@@ -107,7 +114,7 @@ function useFoundLibrary(q: string): FoundLibrary {
       current = false;
     };
   }, [api, words, round]);
-  return { pages, sources: sources.rows, sourcesMore: sources.more, failed, again };
+  return { pages, pagesMore, sources: sources.rows, sourcesMore: sources.more, failed, again };
 }
 
 /** Spaces this tab found without the word index: their searches leave the words out at once. */
@@ -362,6 +369,8 @@ function Results({ q, typed, task, onExpand, onUnindexed }: ResultsProps) {
             done: doneCount,
             more: done.state.more ? "yes" : "no",
             pages: pages.length,
+            pagesMore: found.pagesMore,
+            pagesAll: pages.length + found.pagesMore,
             routines: routines.length,
             sources: found.sources.length,
             sourcesMore: found.sourcesMore,
@@ -440,6 +449,9 @@ function Results({ q, typed, task, onExpand, onUnindexed }: ResultsProps) {
               <span className={list.name}>{t("library.pages")}</span>
             </h2>
             <FoundPageList pages={pages} from={t("nav.search")} label={t("library.pages")} />
+            {found.pagesMore === 0 ? null : (
+              <p className={styles.rest}>{t("search.narrow", { count: found.pagesMore })}</p>
+            )}
           </section>
         )}
         {found.sources.length === 0 ? null : (
@@ -449,7 +461,7 @@ function Results({ q, typed, task, onExpand, onUnindexed }: ResultsProps) {
             </h2>
             <FoundSources sources={found.sources} label={t("known.sources")} />
             {found.sourcesMore === 0 ? null : (
-              <p className={styles.rest}>{t("search.sourcesMore", { count: found.sourcesMore })}</p>
+              <p className={styles.rest}>{t("search.narrow", { count: found.sourcesMore })}</p>
             )}
           </section>
         )}

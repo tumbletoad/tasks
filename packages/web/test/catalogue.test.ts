@@ -98,6 +98,8 @@ const SAMPLE = {
   open: 3,
   done: 1,
   pages: 2,
+  pagesMore: 3,
+  pagesAll: 5,
   routines: 1,
   sources: 5,
   sourcesMore: 25,

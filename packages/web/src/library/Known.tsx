@@ -273,7 +273,7 @@ type FoundSource = NonNullable<OutputOf<"task.search">["sources"]>[number];
 
 /**
  * Sources a search found, each with what holds it. Its title opens its address in a new tab, or,
- * without one, the Library that holds it: a task's card for a task's.
+ * without one, the Library that holds it: a task's card for a task's, a routine's for a routine's.
  */
 export function FoundSources({
   sources,
@@ -283,12 +283,13 @@ export function FoundSources({
   readonly label: string;
 }) {
   const t = useT();
-  const { space, nodes } = useLive();
+  const { space, nodes, routines } = useLive();
   const id = space?.id ?? "";
   return (
     <ul className={styles.known} aria-label={label}>
       {sources.map((source) => {
         const holder = nodes.get(source.owner_id);
+        const routine = routines.get(source.owner_id);
         const opens = {
           className: styles.knownTitle,
           "data-part": "source-holder",
@@ -318,6 +319,15 @@ export function FoundSources({
               <Link
                 to="/s/$space/project/$project/library"
                 params={{ space: id, project: holder.id }}
+                {...opens}
+              >
+                {source.title}
+              </Link>
+            ) : routine !== undefined ? (
+              <Link
+                to="/s/$space/$view"
+                params={{ space: id, view: "routines" }}
+                search={{ task: routine.ref }}
                 {...opens}
               >
                 {source.title}

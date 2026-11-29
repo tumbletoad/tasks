@@ -77,6 +77,14 @@ const SOURCES = [
     owner_id: KITCHEN,
   },
   { ref: "M-41", kind: "web", title: "Finish samples receipt", on: "Kitchen", owner_id: KITCHEN },
+  // On a task that was made to repeat: its card is the routine's.
+  {
+    ref: "M-42",
+    kind: "web",
+    title: "Finish samples rota notes",
+    on: "Finish the samples rota",
+    owner_id: ROUTINE.id,
+  },
 ];
 
 let live: Live;
@@ -101,7 +109,8 @@ beforeEach(() => {
             as_of: "1.10.01234567",
             scope: input.scope,
             parsed: "finish samples",
-            total: 0,
+            // The library holds four entries with the words; the page asked for fewer.
+            total: input.scope === "library" && tree ? 4 : 0,
             first: 0,
             rows: input.scope === "library" ? [PAGE] : [],
             // A routine gone from the live store since is not drawn.
@@ -206,7 +215,7 @@ describe("[A5.3.13.web.search] the pages a search of words finds", () => {
     show();
     await settle();
     expect(container.querySelector('p[role="status"]')?.textContent).toBe(
-      "1 routine, 0 to do, 0 completed, 1 page, 2 of 5 sources",
+      "1 routine, 0 to do, 0 completed, 1 of 4 pages, 3 of 6 sources",
     );
     expect(container.querySelector('[data-part="found-sources"]')?.textContent).toContain(
       "3 more: add a word to narrow the search.",
@@ -227,13 +236,19 @@ describe("[A5.3.13.web.search] the pages a search of words finds", () => {
     );
     expect(parts).toEqual(["found-routines", "found-pages", "found-sources"]);
 
-    const [sheet, receipt] = container.querySelectorAll('[data-part="found-sources"] li');
+    expect(container.querySelector('[data-part="found-pages"]')?.textContent).toContain(
+      "3 more: add a word to narrow the search.",
+    );
+    const [sheet, receipt, notes] = container.querySelectorAll('[data-part="found-sources"] li');
     expect(sheet?.textContent).toContain("on Kitchen");
     const address = sheet?.querySelector("a");
     expect(address?.getAttribute("href")).toBe("https://example.com/finish.pdf");
     expect(address?.getAttribute("target")).toBe("_blank");
     expect(receipt?.querySelector('[data-part="source-holder"]')?.getAttribute("href")).toBe(
       `/s/${SPACE.id}/project/${KITCHEN}/library`,
+    );
+    expect(notes?.querySelector('[data-part="source-holder"]')?.getAttribute("href")).toBe(
+      `/s/${SPACE.id}/routines?task=M-30`,
     );
   });
 });
