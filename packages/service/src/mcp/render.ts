@@ -400,30 +400,36 @@ type DigestTask = Extract<TaskGet, { view: "digest" }>["task"];
 
 /**
  * The header's folder line, in fixed words: whose folder the task opens in on this machine and
- * whether it is there now, or that it opens on another machine.
+ * whether it is there now, or that it opens on another machine; and that the folders above it
+ * are hints.
  */
-function folderLine(folder: NonNullable<DigestTask["folder"]>): string {
-  if ("machine" in folder) return "Folder: on another machine, where it opens";
+function folderLine(task: DigestTask): string | undefined {
+  const { folder } = task;
+  const hints = task.other_folders === undefined ? "" : "; folders above it are hints";
+  if (folder === undefined) return hints === "" ? undefined : `Folder: none${hints}`;
+  if ("machine" in folder) return `Folder: on another machine, where it opens${hints}`;
   const whose = folder.of === "task" ? "its own folder" : "its project's folder";
   return folder.missing === true
-    ? `Folder: ${whose}, not found on this machine`
-    : `Folder: ${whose} on this machine`;
+    ? `Folder: ${whose}, not found on this machine${hints}`
+    : `Folder: ${whose} on this machine${hints}`;
 }
 
 /**
- * The folder's path, or the machine it is on: text someone wrote, so it stands inside the data
- * block (A3 3.10).
+ * The folder's path and the project it comes from, or the machine it is on, and the folders above
+ * it: text someone wrote, so it stands inside the data block (A3 3.10).
  */
-const storedFolder = (folder: DigestTask["folder"]): string[][] =>
-  folder === undefined
+const storedFolder = ({ folder, other_folders: above = [] }: DigestTask): string[][] => [
+  ...(folder === undefined
     ? []
     : "machine" in folder
       ? [[`Opens on: ${clip(folder.machine, 80)}`]]
       : [
           [
-            `Folder: ${clip(folder.path, 200)}${folder.repo === undefined ? "" : ` [${clip(folder.repo, 80)}]`}`,
+            `Folder: ${clip(folder.path, 200)}${folder.repo === undefined ? "" : ` [${clip(folder.repo, 80)}]`}${folder.level === undefined ? "" : ` (from ${clip(folder.level, 80)})`}`,
           ],
-        ];
+        ]),
+  ...above.map((hint) => [`Above: ${clip(hint.path, 200)} (from ${clip(hint.level, 80)})`]),
+];
 
 const SECTION_NAMES = ["context", "notes", "log", "sources", "outcome", "history"];
 
@@ -565,11 +571,7 @@ function digestRendered(result: Digest, getTask: string): Rendered {
   const cut = task.cut ?? {};
   const forAgents = levelInstructions(result.trail ?? []);
   const parts: Part[] = [
-    fixed(
-      headerLine(task, result.as_of),
-      task.folder === undefined ? undefined : folderLine(task.folder),
-      sessionOfRead(result.bound, task.ref),
-    ),
+    fixed(headerLine(task, result.as_of), folderLine(task), sessionOfRead(result.bound, task.ref)),
     ...requestPart(result.request, getTask, task.ref),
     instructionsPart(
       task.instructions,
@@ -586,7 +588,7 @@ function digestRendered(result: Digest, getTask: string): Rendered {
         [
           `Status: ${join(task.status, task.effort !== undefined && `Effort: ${task.effort}`, group(task) !== undefined && `Group: ${group(task) ?? ""}`)}`,
         ],
-        ...storedFolder(task.folder),
+        ...storedFolder(task),
         // One line with its own limit, and no section holds it: the digest is its only full read.
         ...(task.summary === "" ? [] : [[`Summary: ${task.summary}`]]),
       ],

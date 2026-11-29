@@ -665,7 +665,11 @@ export function render(entry: string, result: Result, space: string, asked: Aske
       const folder = task["folder"] as Result | undefined;
       if (typeof folder?.["path"] === "string") {
         const notes = [
-          folder["of"] === "project" ? "its project's" : undefined,
+          folder["of"] !== "project"
+            ? undefined
+            : typeof folder["level"] === "string"
+              ? `from ${folder["level"]}`
+              : "its project's",
           folder["missing"] === true ? "not found on this machine" : undefined,
         ].filter((note) => note !== undefined);
         lines.push(
@@ -673,6 +677,9 @@ export function render(entry: string, result: Result, space: string, asked: Aske
         );
       } else if (typeof folder?.["machine"] === "string") {
         lines.push(`  folder: on ${folder["machine"]}`);
+      }
+      for (const hint of (task["other_folders"] as Result[] | undefined) ?? []) {
+        lines.push(`  above: ${str(hint["path"])} (from ${str(hint["level"])})`);
       }
       // Its steps, with which are open: what `done --subtasks all` would finish too.
       const steps = (task["subtasks"] as Result[] | undefined) ?? [];
