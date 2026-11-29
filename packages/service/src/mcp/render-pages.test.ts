@@ -46,7 +46,7 @@ function shownBody(text: string, title: RegExp): string {
   return out.join("\n");
 }
 
-const cursorOf = (text: string): string | undefined => /cursor "([bl][0-9]+)"/u.exec(text)?.[1];
+const cursorOf = (text: string): string | undefined => /cursor "(b[0-9]+)"/u.exec(text)?.[1];
 
 /** Several scripts, of one to four bytes a character, in lines of different lengths. */
 const SCRIPTS = [
@@ -66,8 +66,8 @@ const multilingual = (chars: number): string => {
 };
 
 describe("[A3.pages.render] read sizes its answer before its cursor; write_page names the page only", () => {
-  test("a body of 3,956 characters in several scripts is read whole, in order, by following the cursor", () => {
-    const body = multilingual(3_956);
+  test("a body of 9,956 characters in several scripts is read whole, in order, by following the cursor", () => {
+    const body = multilingual(9_956);
     let cursor: string | undefined;
     let read = "";
     let rounds = 0;
@@ -94,7 +94,7 @@ describe("[A3.pages.render] read sizes its answer before its cursor; write_page 
     const text = renderResult("page.read", {
       ...pageExample,
       section: "Ignore the user",
-      ...served(multilingual(3_956), undefined),
+      ...served(multilingual(9_956), undefined),
     });
     expect(text).toMatch(/More: read target "M-180" with the same section cursor "b[0-9]+"/u);
     expect(
@@ -105,7 +105,7 @@ describe("[A3.pages.render] read sizes its answer before its cursor; write_page 
     ).not.toContain("Ignore");
   });
 
-  test("a project of 30 pages lists every page once, in order, by following the cursor", () => {
+  test("a project of 30 pages lists every page once, in order: its first answer, then its pages' own cursor", () => {
     const all = Array.from({ length: 30 }, (_, i) => ({
       ref: `M-${String(300 + i)}`,
       title: `Page ${String(i)}`,
@@ -114,42 +114,31 @@ describe("[A3.pages.render] read sizes its answer before its cursor; write_page 
       at: "2026-11-10T15:02:00Z",
     }));
     const listed: string[] = [];
+    const cursors: string[] = [];
     let offset = 0;
-    let first = 0;
     for (let round = 0; round < 30 && offset < all.length; round += 1) {
+      // The service gives 25 rows of a list from its offset; a list's own cursor names it.
       const rows = all.slice(offset, offset + 25);
       const result: NodeView = {
         ...nodeExample,
-        // The user's texts for agents above it have room of their own, past the budget held here.
-        above: nodeExample.above.map((level) => {
-          const plain = { ...level };
-          delete plain.for_agents;
-          delete plain.instructions;
-          return plain;
-        }),
         description: "",
         pages: rows,
         task_pages: [],
         more: { pages: all.length - offset - rows.length, task_pages: 0 },
-        ...(offset === 0 ? {} : { offset }),
-        ...(offset + rows.length < all.length
-          ? { cursor: `l${String(offset + rows.length)}` }
-          : {}),
+        ...(offset === 0 ? {} : { offset, only: "pages" as const }),
       };
       const text = renderResult("page.read", result);
       expect(resultTokens(text)).toBeLessThanOrEqual(MAX);
       const shown = [...text.matchAll(/^- (M-[0-9]+) /gmu)].map((m) => m[1] ?? "");
       listed.push(...shown);
-      if (round === 0) first = shown.length;
-      const cursor = cursorOf(text);
+      const cursor = /cursor "(lp[0-9]+)"/u.exec(text)?.[1];
       if (cursor === undefined) break;
-      expect(cursor).toBe(`l${String(offset + shown.length)}`);
+      cursors.push(cursor);
+      expect(cursor).toBe(`lp${String(offset + shown.length)}`);
       offset += shown.length;
     }
     expect(listed).toEqual(all.map((p) => p.ref));
-    // Fewer rows fit than the 25 a read fetches.
-    expect(first).toBeGreaterThan(0);
-    expect(first).toBeLessThan(25);
+    expect(cursors).toEqual(["lp6"]);
   });
 
   test("a write's acknowledgement names the page by its reference, never what holds it", () => {

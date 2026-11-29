@@ -374,17 +374,16 @@ function Above({ levels, from }: { readonly levels: readonly Level[]; readonly f
 /** Parts of a long description read on with its cursor before the rest is left for another time. */
 const MAX_PARTS = 20;
 
-/** A node's texts, its description whole: a long one is read on with the answer's cursor. */
+/** A node's texts, its description whole: a long one is read on by its own cursor, `b` and where it stops. */
 async function readNode(calls: Client, target: string): Promise<NodeView | undefined> {
   const first = await calls.page.read({ target });
   if (first.view !== "node") return undefined;
-  let { description, slice, cursor } = first;
-  const short = () => slice !== undefined && slice.to < slice.of && cursor !== undefined;
-  for (let part = 0; short() && part < MAX_PARTS; part += 1) {
-    const next = await calls.page.read({ target, ...(cursor === undefined ? {} : { cursor }) });
-    if (next.view !== "node") break;
-    description += next.description;
-    ({ slice, cursor } = next);
+  let { description, slice } = first;
+  for (let part = 0; slice !== undefined && slice.to < slice.of && part < MAX_PARTS; part += 1) {
+    const next = await calls.page.read({ target, cursor: `b${String(slice.to)}` });
+    if (next.view !== "part" || next.note !== undefined || next.changed === true) break;
+    description += next.text;
+    ({ slice } = next);
   }
   const rest = { ...first, description };
   delete rest.slice;

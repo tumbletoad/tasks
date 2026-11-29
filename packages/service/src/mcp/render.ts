@@ -6,6 +6,7 @@ import { CLI_NAME, PRODUCT_NAME } from "@ttasks/brand";
 import {
   LIBRARY_BUDGET,
   LIMITS,
+  TRAIL_NOTES,
   findEntry,
   messageWithHint,
   resultTokens,
@@ -394,23 +395,35 @@ const sourceLine = (source: Source): string =>
 
 /**
  * A task in the Trash, before anything else of it: who moved it there, that the agent tells the
- * person rather than adding it again, and the call that restores it when the person asks. A
- * person at a terminal is told how to restore it.
+ * person rather than adding it again, and the call that restores it when the person asks, with
+ * this read as its base. A step under a task in the Trash comes back only after that task: the
+ * call names the farthest such task, which brings the step back when they went there together.
  */
 function trashLine(
   task: {
     readonly ref: string;
     readonly deleted?: { readonly at: string; readonly by: string } | undefined;
   },
+  asOf: string,
+  stepOf: StepOf | undefined,
   calls: Calls,
 ): string | undefined {
   if (task.deleted === undefined) return undefined;
-  const { surface } = calls;
-  const restore = act(
-    surface,
-    `${toolOf("task.delete")} with tasks ["${task.ref}"] and restore true.`,
-    ["restore", task.ref],
-  );
+  const { surface, end } = calls;
+  const above = stepOf?.findLast((t) => t.trash !== undefined);
+  // A command reads its base itself.
+  const call = (ref: string) =>
+    act(
+      surface,
+      `${toolOf("task.delete")} with tasks ["${ref}"], restore true and base "${asOf}"`,
+      ["restore", ref],
+    );
+  const restore =
+    above === undefined
+      ? `${call(task.ref)}${end}`
+      : above.trash === "together"
+        ? `it went there with ${above.ref}, and comes back with it: ${call(above.ref)}${end}`
+        : `${above.ref} above it is in the Trash and comes back first: ${call(above.ref)}, then this one.`;
   if (surface.face === "cli" && surface.person) {
     const who = task.deleted.by === "user" ? "you" : task.deleted.by;
     return `In the Trash: ${who} moved it there ${task.deleted.at}. Restore it with ${restore}`;
@@ -426,8 +439,9 @@ function headerLine(
   },
   asOf: string,
   calls: Calls,
+  stepOf?: StepOf,
 ): string {
-  const trash = trashLine(task, calls);
+  const trash = trashLine(task, asOf, stepOf, calls);
   return `${trash === undefined ? "" : `${trash}\n`}${join(
     task.ref,
     task.lifecycle,
@@ -439,6 +453,19 @@ function headerLine(
 }
 
 type DigestTask = Extract<TaskGet, { view: "digest" }>["task"];
+
+/**
+ * A finished task shows no status: the header says it is finished, and reopen_task gives it back
+ * the status it had, in its answer.
+ */
+function statusLine(task: DigestTask): string[][] {
+  const line = join(
+    task.lifecycle === "active" && `Status: ${task.status}`,
+    task.effort !== undefined && `Effort: ${task.effort}`,
+    group(task) !== undefined && `Group: ${group(task) ?? ""}`,
+  );
+  return line === "" ? [] : [[line]];
+}
 
 /**
  * The header's folder line, in fixed words: whose folder the task opens in on this machine and
@@ -599,6 +626,24 @@ function levelInstructions(trail: readonly Level[], calls: Calls): string[] {
   });
 }
 
+/**
+ * A node's note as far as it is shown, and when it is cut, how many characters are left and the
+ * read of `target` that goes on from there.
+ */
+function noteText(
+  note: NodeNote,
+  shown: readonly string[],
+  target: string | undefined,
+  calls: Calls,
+): string {
+  const cut = (note.cut ?? 0) + Array.from(note.text).length - shown.length;
+  const text = shown.join("");
+  if (cut === 0) return text;
+  const way =
+    target === undefined ? "" : `: ${calls.read(target, `${note.ref}@${String(shown.length)}`)}`;
+  return `${text}... (+${String(cut)} chars${way})`;
+}
+
 /** A node's text for agents, outside the data block. */
 const forAgentsLines = (forAgents: Level["for_agents"], on: string): string[] =>
   forAgents === undefined
@@ -610,7 +655,8 @@ const forAgentsLines = (forAgents: Level["for_agents"], on: string): string[] =>
 
 /**
  * The user's own notes to agents on a node, outside the data block under one label, and how many
- * more there are with the read that has them: a left-out instruction is never silent.
+ * more there are with the read that has them: a left-out instruction is never silent. One cut to
+ * fit a read ends with the read of its rest.
  */
 function nodeInstructions(
   notes: readonly NodeNote[],
@@ -623,7 +669,12 @@ function nodeInstructions(
   if (mine.length === 0 && more === 0) return [];
   return [
     `Notes to agents, from the user, on ${on}:`,
-    ...mine.flatMap((note) => entryLines(`- ${note.ref} ${day(note.at)}: `, note.text)),
+    ...mine.flatMap((note) =>
+      entryLines(
+        `- ${note.ref} ${day(note.at)}: `,
+        noteText(note, Array.from(note.text), read === "" ? undefined : read, calls),
+      ),
+    ),
     ...(more === 0 ? [] : [`+${String(more)} more: ${calls.read(read)}`]),
   ];
 }
@@ -634,28 +685,20 @@ type NodeNote = NonNullable<Level["notes"]>[number];
 const isNodeInstruction = (note: NodeNote): boolean =>
   note.for_agents === true && note.by === "user";
 
-/** The characters of one note a read shows: a longer one is cut, and the read goes on to the next. */
+/**
+ * The characters of one note a read shows: a longer one is cut, with the read of its holder
+ * (`target`, none for a page's comment) that goes on in it, and the read goes on to the next.
+ */
 const NOTE_CHARS = 1_500;
 
-function nodeNoteLines(note: NodeNote): string[] {
-  const all = Array.from(note.text);
-  const cut = (note.cut ?? 0) + Math.max(0, all.length - NOTE_CHARS);
-  return entryLines(
-    `- ${note.ref} ${day(note.at)} [${note.by}]${note.kind === "note" ? "" : ` ${note.kind}`}: `,
-    withCut(all.slice(0, NOTE_CHARS).join(""), cut === 0 ? undefined : cut),
-  );
-}
+const nodeNoteHead = (note: NodeNote): string =>
+  `- ${note.ref} ${day(note.at)} [${note.by}]${note.kind === "note" ? "" : ` ${note.kind}`}: `;
 
-/** A node's notes, newest first, as data: every one but the user's to agents. */
-function notesPart(all: readonly NodeNote[], more: number): Part {
-  const notes = all.filter((note) => !isNodeInstruction(note));
-  return {
-    data: true,
-    total: notes.length + more,
-    title: (kept, total) =>
-      total === 0 ? undefined : `Notes, newest (${String(kept)} of ${String(total)})`,
-    units: notes.map(nodeNoteLines),
-  };
+function nodeNoteLines(note: NodeNote, calls: Calls, target?: string): string[] {
+  return entryLines(
+    nodeNoteHead(note),
+    noteText(note, Array.from(note.text).slice(0, NOTE_CHARS), target, calls),
+  );
 }
 
 /**
@@ -670,7 +713,7 @@ function commentsPart(result: PageView, calls: Calls): Part {
     total: comments.length + (result.comments_more ?? 0),
     title: (kept, total) =>
       total === 0 ? undefined : `Comments, newest (${String(kept)} of ${String(total)})`,
-    units: comments.map(nodeNoteLines),
+    units: comments.map((comment) => nodeNoteLines(comment, calls)),
     overflow: (kept, total) => [
       `+${String(total - kept)} more: ${calls.read(result.ref, `c${String(from + kept)}`)}`,
     ],
@@ -752,7 +795,7 @@ function levelNotes(level: Level, calls: Calls): Part[] {
       data: true,
       total: notes.length + (level.notes_more ?? 0),
       title: (kept, all) => `  Its notes (${String(kept)} of ${String(all)})`,
-      units: notes.map(nodeNoteLines),
+      units: notes.map((note) => nodeNoteLines(note, calls, level.read)),
       overflow: (kept, all) => [`+${String(all - kept)} more: ${calls.read(level.read)}`],
     },
   ];
@@ -847,7 +890,7 @@ function digestRendered(result: Digest, calls: Calls): Rendered {
   const forAgents = levelInstructions(result.trail ?? [], calls);
   const parts: Part[] = [
     fixed(
-      headerLine(task, result.as_of, calls),
+      headerLine(task, result.as_of, calls, result.step_of),
       folderLine(task),
       sessionOfRead(result.bound, task.ref, calls.surface),
     ),
@@ -864,9 +907,7 @@ function digestRendered(result: Digest, calls: Calls): Rendered {
       fixed: true,
       units: [
         [`Title: ${withCut(task.title, cut.title)}`],
-        [
-          `Status: ${join(task.status, task.effort !== undefined && `Effort: ${task.effort}`, group(task) !== undefined && `Group: ${group(task) ?? ""}`)}`,
-        ],
+        ...statusLine(task),
         ...storedFolder(task),
         // One line with its own limit, and no section holds it: the digest is its only full read.
         ...(task.summary === "" ? [] : [[`Summary: ${task.summary}`]]),
@@ -956,7 +997,7 @@ function sectionsRendered(result: Extract<TaskGet, { view: "sections" }>, calls:
     title: () => (units.length === 0 ? `${title} none` : title),
     units,
   });
-  const parts: Part[] = [fixed(headerLine(task, result.as_of, calls))];
+  const parts: Part[] = [fixed(headerLine(task, result.as_of, calls, result.step_of))];
   parts.push(fixed(sessionOfRead(result.bound, task.ref, calls.surface)));
   parts.push(...requestPart(result.request, calls, task.ref));
   const forAgents = levelInstructions(result.trail ?? [], calls);
@@ -1166,9 +1207,9 @@ function searchRendered(
   getTask: string,
   surface: Surface,
 ): Rendered {
-  const { rows, first, total } = result;
   const each = (tool: string, verb: string) =>
     surface.face === "mcp" ? `each read with ${tool}` : `each read with ${CLI_NAME} ${verb} <ref>`;
+  const { rows, first, total } = result;
   const span =
     rows.length <= 1
       ? String(rows.length === 0 ? 0 : first)
@@ -1702,147 +1743,368 @@ function pageSized(result: PageView, calls: Calls): Rendered {
 }
 
 /**
- * A level above a node: its head line only, with how many pages it holds and how to read them.
- * Its rows are read with it, so the node's own rows have the answer's room.
+ * Where a project stands, in the product's words and by IDs only: archived, itself or by a level
+ * above, which leaves its tasks open and filing there possible; and how many open tasks are in it,
+ * with the search that lists them.
  */
-const levelHead = (level: Level, calls: Calls): Part => ({
-  ...levelPart(level, calls),
-  units: [],
-  total: 0,
+function placedLines(result: NodeView, calls: Calls): string[] {
+  const kept = "Its tasks stay open and found, and tasks can still be filed in it.";
+  return [
+    ...(result.archived === true ? [`Archived. ${kept}`] : []),
+    ...(result.archived_in === undefined
+      ? []
+      : [`Archived above: ${result.archived_in} is archived. ${kept}`]),
+    ...(result.open_tasks === undefined
+      ? []
+      : [
+          result.open_tasks === 0
+            ? "Open tasks: none"
+            : `Open tasks: ${String(result.open_tasks)}, listed by ${act(calls.surface, `${toolOf("task.search")} q "in:${result.id}"`, ["find", `in:${result.id}`])}`,
+        ]),
+  ];
+}
+
+// A node's read is paged by count. Its first answer gives the first NODE_FIRST rows of each list,
+// with each list's total; past them, each list reads on by a call of its own (`lp6`: the pages
+// from their 7th row), which gives that list's next NODE_PAGE rows alone. Each field of a row is
+// cut to a number of characters, so an answer's size follows from its counts alone and nothing of
+// it is ever left out. The first answer also gives the person's instructions (whole, with room of
+// their own), the description's start and the levels above. A text cut here ends with the call
+// that reads its rest, which gives that text alone.
+
+/** Rows of each list in a node's first answer. */
+const NODE_FIRST = 6;
+
+/** Rows of one list on a page of its own: the operation's own page of a list. */
+const NODE_PAGE = 25;
+
+/** The characters of each field a node's read shows, whole in ordinary use; the rest is said. */
+const NODE_CHARS = {
+  title: 120,
+  brief: 200,
+  url: 200,
+  by: 40,
+  who: 120,
+  on: 120,
+  note: TRAIL_NOTES.chars,
+  description: 1_500,
+} as const;
+
+/** The levels above a node whose head lines its first answer gives; the rest are counted. */
+const NODE_LEVELS = 3;
+
+/** A node's lists, in the order an answer gives them, each with the letter of its own cursor. */
+const NODE_LIST_ORDER = [
+  ["p", "pages", "Pages"],
+  ["t", "task_pages", "Pages of its tasks"],
+  ["n", "notes", "Notes, newest"],
+  ["s", "sources", "Sources"],
+  ["k", "links", "Links to"],
+] as const;
+
+const cappedPage = <P extends PageLine>(page: P): P => ({
+  ...page,
+  title: clip(page.title, NODE_CHARS.title),
+  brief: clip(page.brief, NODE_CHARS.brief),
+  by: clip(page.by, NODE_CHARS.by),
 });
 
-/** `inherited`: with the user's texts for agents on the levels above it, which have room of their own. */
-function nodeRendered(result: NodeView, calls: Calls, inherited = true): Rendered {
-  const target = result.kind === "space" ? "space" : result.id;
+const cappedSource = (source: KnownSource): KnownSource => ({
+  ...source,
+  title: clip(source.title, NODE_CHARS.title),
+  ...(source.who === undefined ? {} : { who: clip(source.who, NODE_CHARS.who) }),
+  ...(source.url === undefined ? {} : { url: clip(source.url, NODE_CHARS.url) }),
+});
+
+const cappedLink = (link: NodeLink): NodeLink => ({
+  ...link,
+  title: clip(link.title, NODE_CHARS.title),
+  ...(link.brief === undefined ? {} : { brief: clip(link.brief, NODE_CHARS.brief) }),
+  ...(link.url === undefined ? {} : { url: clip(link.url, NODE_CHARS.url) }),
+  on: clip(link.on, NODE_CHARS.on),
+});
+
+/**
+ * A note as a row of a node's list: its first NODE_CHARS.note characters, with the call that reads
+ * the rest. The person's note to agents is given with the instructions on the first answer,
+ * whatever its age: its row only points there.
+ */
+function noteRow(note: NodeNote, target: string, calls: Calls): string[] {
+  const head = nodeNoteHead({ ...note, by: clip(note.by, NODE_CHARS.by) });
+  if (isNodeInstruction(note)) {
+    return [`${head}the user's note to agents, given with the instructions on the first answer`];
+  }
+  return entryLines(
+    head,
+    noteText(note, Array.from(note.text).slice(0, NODE_CHARS.note), target, calls),
+  );
+}
+
+/** A row of `list` as a node's read shows it. */
+function rowOf(
+  result: NodeView,
+  list: (typeof NODE_LIST_ORDER)[number][1],
+  k: number,
+  target: string,
+  calls: Calls,
+) {
+  switch (list) {
+    case "pages": {
+      const p = result.pages[k];
+      return p === undefined ? undefined : [pageLine(cappedPage(p))];
+    }
+    case "task_pages": {
+      const p = result.task_pages[k];
+      return p === undefined ? undefined : [`${pageLine(cappedPage(p))} · on ${p.task}`];
+    }
+    case "notes": {
+      const note = result.notes?.[k];
+      return note === undefined ? undefined : noteRow(note, target, calls);
+    }
+    case "sources": {
+      const source = result.sources?.[k];
+      return source === undefined ? undefined : [knownSourceLine(cappedSource(source))];
+    }
+    case "links": {
+      const link = result.links?.[k];
+      return link === undefined ? undefined : [linkLine(cappedLink(link))];
+    }
+  }
+}
+
+/** A level above a node, by its head line: its title, brief and pages, and the call that reads it. */
+function levelLine(level: Level, calls: Calls): string {
+  const brief = level.brief === "" ? "no brief" : clip(level.brief, NODE_CHARS.brief);
+  const described = level.has_description ? " · description: read it" : "";
+  const count = `${String(level.count)} page${level.count === 1 ? "" : "s"}`;
+  return `${LEVEL_WORD[level.kind]} ${clip(level.title, NODE_CHARS.title)}: ${brief}${described} · ${count}, ${calls.read(level.read)}`;
+}
+
+/**
+ * The person's texts for agents a node's first answer gives, whole, with room of their own: its
+ * own, then those of every level above.
+ */
+function nodeInstructionLines(result: NodeView, target: string, calls: Calls): string[] {
   const on = result.kind === "space" ? "the space" : result.id;
-  // Its own first, then those of every level above, as a task's read gives them: an agent that
-  // starts at a project works under the same instructions as one handed a task in it.
-  const forAgents = [
+  const older = result.instructions_more ?? 0;
+  return [
     ...forAgentsLines(result.for_agents, on),
-    ...nodeInstructions(result.notes ?? [], on, calls),
-    ...(inherited ? levelInstructions(result.above, calls) : []),
+    ...nodeInstructions(result.instructions ?? [], on, calls, 0, target),
+    ...(older === 0
+      ? []
+      : [`+${String(older)} older notes to agents on ${on}, not shown: the newest are above`]),
+    ...levelInstructions(result.above, calls),
   ];
+}
+
+/** The description's start on a node's first answer, with the call that reads its rest. */
+function descriptionPart(result: NodeView, target: string, calls: Calls): Part {
+  const all = Array.from(result.description);
+  const shown = all.slice(0, NODE_CHARS.description);
+  const of = result.slice?.of ?? all.length;
+  if (of === 0) return { units: [] };
   return {
-    parts: [
-      fixed(`${LEVEL_WORD[result.kind]} ${target} · as_of ${result.as_of}`),
-      ...(forAgents.length === 0 ? [] : [{ fixed: true, whole: true, units: [forAgents] }]),
-      {
-        data: true,
-        fixed: true,
-        units: [
-          [`Title: ${result.title}`],
-          [`Brief: ${result.brief === "" ? "none" : result.brief}`],
-        ],
-      },
-      {
-        data: true,
-        title: (_kept, total) =>
-          total === 0 ? undefined : `Description ${rangeOf(result.slice)}`.trimEnd(),
-        units: result.description === "" ? [] : [textLines(result.description, "  ")],
-      },
-      notesPart(result.notes ?? [], result.more.notes ?? 0),
-      {
-        data: true,
-        total: result.pages.length + result.more.pages,
-        title: (kept, all) =>
-          all === 0 ? "Pages: none" : `Pages (${String(kept)} of ${String(all)})`,
-        units: result.pages.map((page) => [pageLine(page)]),
-      },
-      {
-        data: true,
-        total: result.task_pages.length + result.more.task_pages,
-        title: (kept, all) =>
-          all === 0 ? undefined : `Pages of its tasks (${String(kept)} of ${String(all)})`,
-        units: result.task_pages.map((page) => [`${pageLine(page)} · on ${page.task}`]),
-      },
-      ...knownParts(
-        result.sources ?? [],
-        result.more.sources ?? 0,
-        result.links ?? [],
-        result.more.links ?? 0,
-        false,
-      ),
-      ...(result.above.length === 0
-        ? []
-        : [
-            {
-              data: true,
-              fixed: true,
-              units: [["Known above it, nearest first:"]],
-            } satisfies Part,
-          ]),
-      ...result.above.map((level) => levelHead(level, calls)),
-      ...readTail(result.cursor, target, false, calls),
+    data: true,
+    fixed: true,
+    units: [
+      [
+        shown.length >= of
+          ? "Description"
+          : `Description (chars 1-${String(shown.length)} of ${String(of)})`,
+        ...textLines(shown.join(""), "  "),
+        ...(shown.length >= of
+          ? []
+          : [
+              `  ... (+${String(of - shown.length)} chars: ${calls.read(target, `b${String(shown.length)}`)})`,
+            ]),
+      ],
     ],
-    more:
-      calls.surface.face === "mcp"
-        ? `Read the rest with ${readTool} target "${target}" and the cursor.`
-        : "Read the rest with the same command and the cursor.",
   };
 }
 
-/** A count of `more`, left out when there is none to tell. */
-const optionalCount = (key: string, n: number | undefined): Record<string, number> =>
-  n === undefined || n === 0 ? {} : { [key]: n };
+/** One answer of a node's read, by count (above). */
+function nodeRendered(result: NodeView, calls: Calls): Rendered {
+  const target = result.kind === "space" ? "space" : result.id;
+  const from = result.offset ?? 0;
+  const first = from === 0 && result.only === undefined;
+  const rows = first ? NODE_FIRST : NODE_PAGE;
+  const lists = NODE_LIST_ORDER.filter(
+    ([, list]) => result.only === undefined || result.only === list,
+  );
+  const listParts = lists.flatMap(([letter, list, name]): Part[] => {
+    const held = (result[list] ?? []).length;
+    const total = from + held + (result.more[list] ?? 0);
+    const shown = Array.from({ length: Math.min(rows, held) }, (_, k) =>
+      rowOf(result, list, k, target, calls),
+    ).filter((row): row is string[] => row !== undefined);
+    const next = from + shown.length;
+    return [
+      {
+        data: true,
+        fixed: true,
+        units:
+          shown.length === 0
+            ? first && list === "pages"
+              ? [["Pages: none"]]
+              : []
+            : [[`${name}, ${String(from + 1)}-${String(next)} of ${String(total)}`], ...shown],
+      },
+      ...(total > next
+        ? [
+            fixed(
+              `+${String(total - next)} more: ${calls.read(target, `l${letter}${String(next)}`)}`,
+            ),
+          ]
+        : []),
+    ];
+  });
+  const above = result.above.slice(0, NODE_LEVELS);
+  const beyond = result.above[NODE_LEVELS - 1];
+  const forAgents = first ? nodeInstructionLines(result, target, calls) : [];
+  const which = result.only === undefined ? "its lists" : `its ${result.only.replace("_", " ")}`;
+  return {
+    parts: [
+      fixed(
+        first
+          ? `${LEVEL_WORD[result.kind]} ${target} · as_of ${result.as_of}`
+          : `${LEVEL_WORD[result.kind]} ${target}: ${which} from row ${String(from + 1)} · as_of ${result.as_of}`,
+      ),
+      ...(forAgents.length === 0 ? [] : [{ fixed: true, whole: true, units: [forAgents] }]),
+      ...(first
+        ? [
+            {
+              data: true,
+              fixed: true,
+              units: [
+                [`Title: ${result.title}`],
+                [`Brief: ${result.brief === "" ? "none" : result.brief}`],
+              ],
+            } satisfies Part,
+            fixed(...placedLines(result, calls)),
+            descriptionPart(result, target, calls),
+          ]
+        : []),
+      ...listParts,
+      ...(first && above.length > 0
+        ? [
+            {
+              data: true,
+              fixed: true,
+              units: [
+                ["Known above it, nearest first:"],
+                ...above.map((level) => [levelLine(level, calls)]),
+                ...(result.above.length > NODE_LEVELS && beyond !== undefined
+                  ? [
+                      [
+                        `+${String(result.above.length - NODE_LEVELS)} more levels above: ${calls.read(beyond.read)}`,
+                      ],
+                    ]
+                  : []),
+              ],
+            } satisfies Part,
+          ]
+        : []),
+    ],
+    more: "",
+  };
+}
 
 /**
- * A node's answer within the tool's budget: as many rows of its lists as fit, the same number of
- * each, so one cursor reads them all on; when no row fits, the description is cut instead. The
- * user's texts for agents above it have room on top of the budget, so they never take the room of
- * the node's own notes, its own instructions among them.
+ * A node's answer as its counts make it: never cut, so its room is its whole size. Its counts and
+ * caps keep it within the budget for ordinary text; the person's instructions have room of their
+ * own, and a dense script may take more.
  */
 function nodeSized(result: NodeView, calls: Calls): Rendered & { extra: number } {
-  const extra =
-    wholeTokens(nodeRendered(result, calls)) - wholeTokens(nodeRendered(result, calls, false));
-  const sized = (rendered: Rendered) => ({ ...rendered, extra });
-  const max = budgetOf("page.read") + extra;
-  const whole = nodeRendered(result, calls);
-  if (fitsWhole(whole, max)) return sized(whole);
-  const offset = result.offset ?? 0;
-  const notes = result.notes ?? [];
-  const sources = result.sources ?? [];
-  const links = result.links ?? [];
-  const rows = Math.max(
-    result.pages.length,
-    result.task_pages.length,
-    notes.length,
-    sources.length,
-    links.length,
+  const rendered = nodeRendered(result, calls);
+  return { ...rendered, extra: Math.max(0, wholeTokens(rendered) - budgetOf("page.read")) };
+}
+
+const counted = (n: number, word: string): string | false =>
+  n > 0 && `${String(n)} ${word}${n === 1 ? "" : "s"}`;
+
+/** What went to the Trash with the tasks, or came back with them: ` with 1 step and 2 pages`. */
+function alongText(along: OutputOf<"task.delete">["along"]): string {
+  if (along === undefined) return "";
+  const said = [counted(along.steps, "step"), counted(along.pages, "page")].filter(
+    (part): part is string => part !== false,
   );
-  const left = (shown: readonly unknown[], before: number | undefined, k: number) =>
-    shown.length === 0 && before === undefined
-      ? undefined
-      : (before ?? 0) + Math.max(0, shown.length - k);
-  const described = result.cursor?.startsWith("b") === true;
-  const withRows = (k: number): NodeView => ({
+  return said.length === 0 ? "" : ` with ${said.join(" and ")}`;
+}
+
+type PartView = Extract<PageRead, { view: "part" }>;
+
+/**
+ * A part of one text of a node and the cursor for its next part: the user's note to agents outside
+ * the data block, as in the read of the node; the description and any other note inside it.
+ */
+function partRendered(result: PartView, calls: Calls): Rendered {
+  const target = result.kind === "space" ? "space" : result.id;
+  const on = result.kind === "space" ? "the space" : result.id;
+  const { note } = result;
+  const { from, to, of } = result.slice;
+  const range = `chars ${String(from + 1)}-${String(to)} of ${String(of)}`;
+  const what = note === undefined ? "the description" : `note ${note.ref}`;
+  const head = fixed(
+    `${note === undefined ? "Description" : `${note.ref} · note`} of ${result.kind} ${target} · as_of ${result.as_of}`,
+  );
+  if (result.changed === true) {
+    return {
+      parts: [
+        head,
+        fixed(
+          `${what} is shorter than that cursor: it changed since. Read it from its start: ${calls.read(target, note === undefined ? "b0" : `${note.ref}@0`)}`,
+        ),
+      ],
+      more: "",
+    };
+  }
+  const body: Part =
+    note === undefined
+      ? {
+          data: true,
+          fixed: true,
+          units: [[`Description, ${range}:`, ...textLines(result.text, "  ")]],
+        }
+      : isNodeInstruction({ ...note, text: result.text })
+        ? {
+            fixed: true,
+            whole: true,
+            units: [
+              [
+                `Notes to agents, from the user, on ${on}:`,
+                ...entryLines(`- ${note.ref} ${day(note.at)} (${range}): `, result.text),
+              ],
+            ],
+          }
+        : {
+            data: true,
+            fixed: true,
+            units: [entryLines(`${nodeNoteHead({ ...note, text: "" })}(${range}) `, result.text)],
+          };
+  return { parts: [head, body, ...readTail(result.cursor, target, false, calls)], more: "" };
+}
+
+/** A text's part within the tool's budget, cut where the answer ends. */
+function partSized(result: PartView, calls: Calls): Rendered {
+  const max = budgetOf("page.read");
+  if (fitsWhole(partRendered(result, calls), max)) return partRendered(result, calls);
+  const chars = Array.from(result.text);
+  const { from, of } = result.slice;
+  const shown = (n: number): PartView => ({
     ...result,
-    pages: result.pages.slice(0, k),
-    task_pages: result.task_pages.slice(0, k),
-    ...(notes.length === 0 ? {} : { notes: notes.slice(0, k) }),
-    ...(sources.length === 0 ? {} : { sources: sources.slice(0, k) }),
-    ...(links.length === 0 ? {} : { links: links.slice(0, k) }),
-    more: {
-      pages: result.more.pages + Math.max(0, result.pages.length - k),
-      task_pages: result.more.task_pages + Math.max(0, result.task_pages.length - k),
-      ...optionalCount("notes", left(notes, result.more.notes, k)),
-      ...optionalCount("sources", left(sources, result.more.sources, k)),
-      ...optionalCount("links", left(links, result.more.links, k)),
-    },
-    ...(described ? {} : { cursor: `l${String(offset + k)}` }),
+    text: chars.slice(0, n).join(""),
+    slice: { from, to: from + n, of },
+    cursor:
+      result.note === undefined ? `b${String(from + n)}` : `${result.note.ref}@${String(from + n)}`,
   });
-  const k = largest(0, rows - 1, (n) => fitsWhole(nodeRendered(withRows(n), calls), max));
-  if (k > 0 || fitsWhole(nodeRendered(withRows(0), calls), max))
-    return sized(nodeRendered(withRows(k), calls));
-  const chars = Array.from(result.description);
-  const bare = withRows(0);
-  const shown = (n: number) => nodeRendered(firstChars(bare, chars, n, "description"), calls);
-  return sized(
+  return partRendered(
     shown(
       Math.max(
         1,
-        largest(0, chars.length - 1, (n) => fitsWhole(shown(n), max)),
+        largest(0, chars.length - 1, (n) => fitsWhole(partRendered(shown(n), calls), max)),
       ),
     ),
+    calls,
   );
 }
 
@@ -1853,7 +2115,9 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
       ? pageSized(result, calls)
       : result.view === "source"
         ? sourceRendered(result, calls)
-        : nodeSized(result, calls);
+        : result.view === "part"
+          ? partSized(result, calls)
+          : nodeSized(result, calls);
   },
   // The acknowledgement stands outside the data markers: it names the page by its reference and
   // nothing an agent can write, such as the title of what holds it.
@@ -2018,9 +2282,9 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
     const refs = (list: readonly string[] | undefined) => (list ?? []).join(", ");
     const head =
       result.result === "moved"
-        ? `moved to the Trash ${refs(result.moved)}`
+        ? `moved to the Trash ${refs(result.moved)}${alongText(result.along)}`
         : result.result === "restored"
-          ? `restored ${refs(result.moved)}`
+          ? `restored ${refs(result.moved)}${alongText(result.along)}`
           : "no change";
     return {
       parts: [
@@ -2075,7 +2339,7 @@ export function renderResult(
   return after === "" ? answer : `${answer}\n${after}`;
 }
 
-/** Whether an entry's result shows whole in the surface's text: nothing of it is cut. */
+/** Whether an entry's result shows whole in its tool's text: nothing of it is cut. */
 export function showsWhole(
   entryName: string,
   result: unknown,

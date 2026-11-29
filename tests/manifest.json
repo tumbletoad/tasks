@@ -2210,6 +2210,20 @@
       "profiles": ["v1"]
     },
     {
+      "id": "S2.tree.reads-on.pages",
+      "title": "A node's read is paged by count, each list reading on by its own call: from its first read, every call any answer prints is followed once, no call is printed twice, every row the answer holds of its page is in its text, and every text and row is met exactly once: an ordinary project of 30 pages, 6 sources, 4 links and 12 notes reads in its first answer and one call each for its pages and its notes; a long text for agents on the space with a long description and two rows, on both storages; the longest row of every list in four-byte script; the person's oversized note to agents as the oldest of 32, given first; four levels down, the instructions from above once, on the first answer only, and later pages with rows only; a long description with a short and two long notes to agents on the space, a top project and four levels down; thirty short notes with a long one in the middle; the worst case the write limits allow in every list at once on the space, a top project and four levels down, on both storages; and the largest answers the counts give, four levels down with every level's name and brief at its longest, fit the read's budget in Latin text and stay within four times the Latin answer in four-byte script",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "S2.tree.reads-on.service",
+      "title": "What an agent's read of a tree space holds, followed as the text it reads: a part of a note asked past its end after the person shortened it says it changed and reads it from its start; a project's read counts its open tasks, steps included, with the search that lists them; a trashed task's and its step's reads give the one restore call with its base, which works, the Trash and the restore say how many steps and pages went along, and a restore by its change counts no step it names; an archived project says so on its read, a project below it says which level is archived, and a task filed in or below it, also in a project the filing makes there, is filed with a warning; a finished task shows no status, and reopening it says its status",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "S2.tree.reads.service",
       "title": "What an agent handed one reference reads on a tree space, as data and as text: get_task of a step, digest and sections, names the task it is a step of and the tasks above that, each with its pages and the call that reads it, and a task in a project names none; read of a source's reference gives its kind, title, key, address and what holds it; a Library search lists a source in a list of its own beside the pages, outside their rows and count, when its title holds every word or id: or source: (its key or kind) names it, and a word it lacks lists none; it counts every source that matches, says how to reach those it does not list, and names its first count as pages and lessons; write_page trash and restore of a source's reference are refused with what takes it off; a source on a task that became a routine is read as the task's, pointing to get_task; today's storage still refuses source: in the Library",
       "owner": "M3",

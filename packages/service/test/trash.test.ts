@@ -350,7 +350,7 @@ describe("[A3.trash] the Trash through real requests", () => {
     const text = renderResult("task.get", await call("task.get", { task: a }, AGENT));
     expect(text.split("\n")[0]).toMatch(
       new RegExp(
-        `^In the Trash: the user moved it there .*do not add it again\\. Restore it only when the user asks: delete_tasks with tasks \\["${a}"\\] and restore true\\.$`,
+        `^In the Trash: the user moved it there .*do not add it again\\. Restore it only when the user asks: delete_tasks with tasks \\["${a}"\\], restore true and base "[^"]+"\\.$`,
         "u",
       ),
     );

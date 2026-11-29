@@ -52,6 +52,7 @@ const SQL = {
     `${COLUMNS} ${WHERE(owner)} AND e.kind IN ('decision', 'note') ` +
     "ORDER BY e.kind = 'decision' DESC, e.ordinal DESC LIMIT $limit OFFSET $offset",
   count: (owner: string) => `SELECT count(*) AS n ${WHERE(owner)}`,
+  one: (owner: string) => `${COLUMNS} ${WHERE(owner)} AND e.ordinal = $ordinal`,
 } as const;
 
 /** The page a page read names, by its ID or its reference, as the holder of its comments. */
@@ -123,6 +124,17 @@ export function notesQueries(
     { sql: SQL.count(owner), mode: "get", params: { ...params, which } },
   ];
 }
+
+/** The query of one live note or log entry of the holder `owner` names, by its ordinal. */
+export const oneNoteQuery = (
+  owner: string,
+  params: Readonly<Record<string, SqlValue>>,
+  ordinal: number,
+): Query => ({ sql: SQL.one(owner), mode: "get", params: { ...params, which: null, ordinal } });
+
+/** The note `oneNoteQuery` answered, whole, or undefined when there is none. */
+export const oneNoteFrom = (row: unknown): Record<string, unknown> | undefined =>
+  row === null || row === undefined ? undefined : noteOf(row as Row, undefined, false);
 
 /** The notes the two queries of `notesQueries` answered. */
 export function notesFrom(rows: unknown, count: unknown, ask: NotesAsk): NodeNotesRead {
