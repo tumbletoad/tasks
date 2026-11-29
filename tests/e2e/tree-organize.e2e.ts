@@ -291,4 +291,64 @@ test.describe("[S2.tree.web.organize] a tree space organised from the page, with
       }
     });
   });
+
+  test("no word area anywhere a person looks on a tree space: the side menu, the lists, a project's screen and Library, a card, the capture and an archived project's line", async ({
+    page,
+    tree: world,
+  }) => {
+    const tree = treeOf(world);
+    // Every word on the page and in what a screen reader or a tip says.
+    const areaWords = () =>
+      page.evaluate(() => {
+        const said = [...document.querySelectorAll("[aria-label],[placeholder],[data-tip]")].map(
+          (e) =>
+            [
+              e.getAttribute("aria-label"),
+              e.getAttribute("placeholder"),
+              e.getAttribute("data-tip"),
+            ]
+              .filter((w) => w !== null)
+              .join(" "),
+        );
+        return [document.body.innerText, ...said]
+          .flatMap((text) => text.split("\n"))
+          .filter((line) => /\barea\b/iu.test(line));
+      });
+    const at = (path: string) => `${world.origin}/s/${tree.id}${path}`;
+    await open(page, world, "/today");
+    for (const path of [
+      "/today",
+      "/inbox",
+      "/open",
+      `/project/${tree.home.id}`,
+      `/project/${tree.home.id}/library`,
+      `/project/${tree.worktop.id}`,
+      `/task/${tree.measure.ref}`,
+    ]) {
+      await page.goto(at(path));
+      await expect(main(page)).not.toBeEmpty({ timeout: SLOW_MS });
+      await expect(menu(page).getByRole("link", { name: /^Home, / })).toBeVisible();
+      expect(await areaWords(), path).toEqual([]);
+    }
+    await expect(main(page).getByRole("button", { name: "Project, Home › Worktop" })).toBeVisible();
+    await page.goto(at(`/project/${tree.home.id}/library`));
+    await expect(main(page)).toContainText("Tidy this project's library", { timeout: SLOW_MS });
+
+    await adding(page).fill("Oil the hinges #ho");
+    await expect(page.getByRole("group", { name: "Projects" })).toBeVisible();
+    expect(await areaWords()).toEqual([]);
+    await adding(page).fill("");
+
+    // A project under an archived one: its line names the project it is in.
+    const { as_of: base } = (await world.op(tree.id, "group.manage", { action: "list" })) as {
+      as_of: string;
+    };
+    await world.op(tree.id, "group.manage", { action: "archive", path: tree.writing.id, base });
+    await page.goto(at(`/project/${tree.essays.id}`));
+    await expect(page.locator('[data-part="archived-line"]')).toContainText(
+      "Archived with the project it is in, Writing.",
+      { timeout: SLOW_MS },
+    );
+    expect(await areaWords()).toEqual([]);
+  });
 });
