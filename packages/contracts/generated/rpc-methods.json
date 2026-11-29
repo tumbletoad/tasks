@@ -758,7 +758,7 @@
             "properties": {
               "area": {
                 "additionalProperties": false,
-                "description": "A project's area; absent: it has none",
+                "description": "A project's area, on the new storage the project it sits in; absent: it has none",
                 "properties": {
                   "archived": {
                     "const": true,
@@ -1044,6 +1044,10 @@
                         "description": "Archived",
                         "type": "boolean"
                       },
+                      "archived_in": {
+                        "description": "On the new storage: the nearest level above it that is archived, by its path",
+                        "type": "string"
+                      },
                       "folder": {
                         "description": "Its folder on this machine, the home as ~",
                         "type": "string"
@@ -1161,7 +1165,7 @@
             "properties": {
               "area": {
                 "additionalProperties": false,
-                "description": "A project's area; absent: it has none",
+                "description": "A project's area, on the new storage the project it sits in; absent: it has none",
                 "properties": {
                   "archived": {
                     "const": true,
@@ -1270,6 +1274,10 @@
                   "const": true,
                   "description": "Archived",
                   "type": "boolean"
+                },
+                "archived_in": {
+                  "description": "On the new storage: the nearest level above it that is archived, by its path",
+                  "type": "string"
                 },
                 "folder": {
                   "description": "Its folder on this machine, the home as ~",

@@ -680,7 +680,7 @@ test.describe("[A7.3.12.m5-10.e2e.keyboard] Both modes by keyboard alone", () =>
 
     // The area type-ahead: Tab takes the first suggestion.
     await adding(page).fill(`Stack ${word} #ho`);
-    await expect(panel(page).getByRole("group", { name: "Areas and projects" })).toBeVisible();
+    await expect(panel(page).getByRole("group", { name: "Projects" })).toBeVisible();
     await page.keyboard.press("Tab");
     await expect(adding(page)).toHaveValue(`Stack ${word} #home `);
     await expect(panel(page).getByRole("listitem")).toHaveText(["Home"]);

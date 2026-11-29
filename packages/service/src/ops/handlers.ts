@@ -3029,7 +3029,7 @@ const updateAnswer: Answer = async (view, stored) => {
       ? { context: appended ? ("appended" as const) : ("replaced" as const) }
       : {}),
     as_of: result.as_of,
-    ...movedOf(result, names === undefined ? undefined : projectNames(names.projects)),
+    ...movedOf(result, names === undefined ? undefined : projectNames(names)),
     warnings: [...madeOf(stored, 0), ...sourceWarnings(result, sources), ...result.warnings],
     ...replayed(stored),
   };
@@ -3197,21 +3197,30 @@ const historyAnswer: Answer = async (view, stored) => {
 /** A record's text field, or empty. */
 const textOf = (value: unknown): string => (typeof value === "string" ? value : "");
 
-/** The projects' names by ID, from a read of the groups. */
-const projectNames = (projects: readonly Row[]): Names =>
-  new Map(projects.map((p) => [String(p["id"]), String(p["title"])]));
+/** What one read of the groups holds; a tree space lists its projects at the top as its areas. */
+type GroupRead = { readonly areas: readonly Row[]; readonly projects: readonly Row[] };
+
+/** The projects' names by ID, from a read of the groups, a tree's at the top included. */
+const projectNames = (read: GroupRead): Names =>
+  new Map([...read.projects, ...read.areas].map((p) => [String(p["id"]), String(p["title"])]));
 
 /** A group as an answer names it now: its name, and a project's area, from one read. */
 function groupNow(
-  read: { readonly areas: readonly Row[]; readonly projects: readonly Row[] } | undefined,
+  read: GroupRead | undefined,
   kind: "area" | "project",
   id: string,
 ): { name?: string; area?: Record<string, unknown> } {
   if (read === undefined) return {};
-  const row = (kind === "area" ? read.areas : read.projects).find((g) => g["id"] === id);
+  const find = (rows: readonly Row[], key: unknown) => rows.find((g) => g["id"] === key);
+  // A tree's project at the top is among the areas, and the project another sits in may be deeper.
+  const row =
+    kind === "area" ? find(read.areas, id) : (find(read.projects, id) ?? find(read.areas, id));
   if (row === undefined) return {};
   const areaId = kind === "project" ? row["area_id"] : undefined;
-  const area = typeof areaId === "string" ? read.areas.find((a) => a["id"] === areaId) : undefined;
+  const area =
+    typeof areaId === "string"
+      ? (find(read.areas, areaId) ?? find(read.projects, areaId))
+      : undefined;
   return {
     name: String(row["title"]),
     ...(area === undefined
@@ -3287,7 +3296,7 @@ const groupAnswer: Answer = async (view, stored) => {
     result: record["result"] ?? (changed ? (record["done"] ?? GROUP_DONE[action]) : "no_change"),
     group: { ...written, ...groupNow(read, written.kind, written.id) },
     ...alsoNow(record, read),
-    ...movedOf(stored, read === undefined ? undefined : projectNames(read.projects)),
+    ...movedOf(stored, read === undefined ? undefined : projectNames(read)),
     ...replayed(stored),
   };
   // A write whose list could not be read leaves it out: never part of it shown as whole.
@@ -3349,7 +3358,7 @@ const folderAnswer: Answer = async (view, stored) => {
     },
     ...(action === "set" && typeof folder === "string" ? { folder } : {}),
     ...alsoNow(record, read),
-    ...movedOf(stored, read === undefined ? undefined : projectNames(read.projects)),
+    ...movedOf(stored, read === undefined ? undefined : projectNames(read)),
     ...dated,
     ...replayed(stored),
   };
@@ -5260,13 +5269,17 @@ async function treeGroupWrite(call: Call, action: string): Promise<unknown> {
   if (action === "create") {
     const made = projectToCreate(projects, space, given, call.principal.origin);
     if ("exists" in made) {
-      return treeGroupAnswer(call, {
-        action,
-        as_of: read.space.asOf,
-        result: "no_change",
-        id: made.exists.id,
-        archived,
+      // Nothing is written, and the request keeps its receipt, so a retry after an Undo makes
+      // nothing again.
+      const found = await submit(call, [], {
+        answer: {
+          action,
+          done: "no_change",
+          group: { kind: "project", id: made.exists.id },
+          ...(archived ? { archived: true } : {}),
+        },
       });
+      return answerOf(call, found);
     }
     id = newId("p");
     sent = {
@@ -5499,7 +5512,12 @@ async function treeGroupAnswer(
   stored?: WriteResult,
 ): Promise<Record<string, unknown>> {
   const read = await now(view, (reader) => treeGroupsHere(view, reader));
-  const project = read?.projects.find((p) => p.id === said.id);
+  const byId = new Map(read?.projects.map((p) => [p.id, p]));
+  const project = byId.get(said.id);
+  // The project it sits in, as today's names a project's area: archived when any level above is.
+  const parent = project === undefined ? undefined : byId.get(project.parent);
+  let archivedAbove = false;
+  for (let p = parent; p !== undefined; p = byId.get(p.parent)) archivedAbove ||= p.archived;
   // A folder write says the folder it set or found, as it was decided; another write, the folder now.
   const recorded = (stored?.answer?.["group"] as { folder?: string } | undefined)?.folder;
   const folder =
@@ -5522,6 +5540,15 @@ async function treeGroupAnswer(
       id: said.id,
       ...(project === undefined ? {} : { name: project.title }),
       ...(folder === undefined ? {} : { folder }),
+      ...(parent === undefined
+        ? {}
+        : {
+            area: {
+              id: parent.id,
+              name: parent.title,
+              ...(archivedAbove ? { archived: true as const } : {}),
+            },
+          }),
     },
     ...(also.length === 0 ? {} : { also }),
     ...(stored === undefined ? {} : movedOf(stored, names)),
