@@ -1,6 +1,6 @@
 // A project's screen, for a project at any depth: where it sits (its breadcrumbs, each crumb to that
 // project), what it is (its brief, with the pen), how it stands (its status line, from its open
-// tasks and everything below it), and its tabs, Tasks and Library. Under Tasks its own tasks come first, then each project below it as a
+// tasks and everything below it), and its tabs, Tasks, Library and, on a tree space, Notes. Under Tasks its own tasks come first, then each project below it as a
 // headed group with its own short status line, which folds. An archived project's screen begins
 // with the way back. At a narrow width the breadcrumbs keep the last two levels. On a tree space the
 // project's name is renamed with its pen in the crumbs, and Move to… puts it anywhere else in the
@@ -25,6 +25,7 @@ import { NewProjectIn } from "../folder/NewProjectIn.tsx";
 import { ProjectFolder } from "../folder/ProjectFolder.tsx";
 import { useT, type Translate } from "../i18n/intl.tsx";
 import { LibraryLink, NodeLibrary } from "../library/Library.tsx";
+import { ProjectNotes } from "../library/Notes.tsx";
 import { BRIEF_MAX } from "../library/Library.tsx";
 import { listsOf } from "../library/lists.ts";
 import { Penned } from "../library/parts.tsx";
@@ -128,6 +129,14 @@ function Crumbs({
                 </>
               ) : tab === "library" ? (
                 <LibraryLink node={{ kind: "project", id: node.id }}>{node.title}</LibraryLink>
+              ) : tab === "notes" ? (
+                <Link
+                  to="/s/$space/project/$project/notes"
+                  params={{ space: space?.id ?? "", project: node.id }}
+                  dir="auto"
+                >
+                  {node.title}
+                </Link>
               ) : (
                 <Link
                   to="/s/$space/project/$project"
@@ -265,9 +274,9 @@ function MoveTo({ node }: { readonly node: NodeRow }) {
   );
 }
 
-type Tab = "tasks" | "library";
+type Tab = "tasks" | "library" | "notes";
 
-/** Tasks and Library, each with its count. */
+/** Tasks and Library, each with its count, and on a space on the new storage its Notes. */
 function Tabs({
   project,
   tasks,
@@ -304,6 +313,16 @@ function Tabs({
         {t("library.libraryTab")}
         {count(pages)}
       </LibraryLink>
+      {state.space?.tree === true ? (
+        <Link
+          to="/s/$space/project/$project/notes"
+          params={{ space: state.space.id, project }}
+          className={styles.tab}
+          data-part="notes-tab"
+        >
+          {t("library.notesTab")}
+        </Link>
+      ) : null}
     </nav>
   );
 }
@@ -441,6 +460,11 @@ export function ProjectScreen({
       ) : null}
       {tab === "library" ? (
         <NodeLibrary node={{ kind: "project", id: project }} />
+      ) : tab === "notes" ? (
+        // Only a space on the new storage keeps notes on a project.
+        state.space?.tree === true ? (
+          <ProjectNotes project={project} />
+        ) : null
       ) : (
         <>
           {folder ? <ProjectFolder project={project} /> : null}

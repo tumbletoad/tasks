@@ -4,7 +4,7 @@
 // comes from the levels above. The lists are the live store's, so an agent's page arrives without
 // a reload and one moved to the Trash leaves; the texts are read from the service, and read again
 // when the feed says they changed. A project's Library is a tab beside its tasks, the space's an
-// entry of the side menu.
+// entry of the side menu, with the space's notes on a space on the new storage (Notes.tsx).
 import { Link } from "@tanstack/react-router";
 import {
   useContext,
@@ -28,6 +28,7 @@ import type { NodeView } from "./calls.ts";
 import css from "./Library.module.css";
 import { listsOf, type Level, type LibraryNode } from "./lists.ts";
 import { BuildLibrary } from "./BuildLibrary.tsx";
+import { Notes } from "./Notes.tsx";
 import { NewPage } from "./NewPage.tsx";
 import { PageList, Penned, useChanged, useFocusReturn } from "./parts.tsx";
 import { useLibraryWrites } from "./writes.ts";
@@ -451,6 +452,9 @@ export function NodeLibrary({ node }: { readonly node: LibraryNode }) {
         <div>
           <BuildLibrary node={node} job="tidy" />
         </div>
+      ) : null}
+      {node.kind === "space" && state.space?.tree === true ? (
+        <Notes target="space" owner={spaceId} kind="notes" />
       ) : null}
       <Above levels={lists.above} from={from} />
     </div>

@@ -9,7 +9,7 @@
 //                                           completed, agents, activity, library (the space's),
 //                                           trash
 //   /s/:space/project/:project              a project at any depth; `/library` after it, its
-//                                           Library
+//                                           Library; `/notes`, its notes (a tree space)
 //   /s/:space/page/:ref                     a page of the library; where the person came from is
 //                                           in the history entry (`from`), never the address
 //   /s/:space/search                        search results of the top field (`?task=` too); the
@@ -122,6 +122,15 @@ const projectLibraryRoute = createRoute({
   },
 });
 
+const projectNotesRoute = createRoute({
+  getParentRoute: () => spaceRoute,
+  path: "project/$project/notes",
+  component: function ProjectNotesRoute() {
+    const { project } = projectNotesRoute.useParams();
+    return <ProjectScreen key={project} project={project} tab="notes" />;
+  },
+});
+
 const pageRoute = createRoute({
   getParentRoute: () => spaceRoute,
   path: "page/$ref",
@@ -194,6 +203,7 @@ const routeTree = rootRoute.addChildren([
     viewRoute,
     projectRoute,
     projectLibraryRoute,
+    projectNotesRoute,
     pageRoute,
     searchRoute,
     taskRoute,

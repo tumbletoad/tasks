@@ -240,7 +240,6 @@ import {
   readTreeTask,
   treeTrail,
 } from "./tree-read.ts";
-import { readNodeNotes } from "./node-notes.ts";
 import { lookupProject, projectToCreate, treeGroupList, type TreeGroups } from "./tree-groups.ts";
 import {
   holderName,
@@ -3637,21 +3636,23 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     );
     const cursor = typeof input["cursor"] === "string" ? input["cursor"] : undefined;
     if ("node" in target) return nodeView(reader, target.node, cursor);
-    const { space: read, row } = await readPageRow(reader, target.page);
+    const section = typeof input["section"] === "string" ? input["section"] : undefined;
+    // The comments come with the page's first part, and read on by a cursor of their own (`c`),
+    // in the same snapshot as the page and its as_of.
+    const from = cursor?.startsWith("c") === true ? Number(cursor.slice(1)) || 0 : undefined;
+    const alone = from === undefined && (cursor !== undefined || section !== undefined);
+    const ask = { which: "all", limit: LIST, offset: from ?? 0, data: true } as const;
+    const {
+      space: read,
+      row,
+      comments,
+    } = await readPageRow(reader, target.page, alone ? undefined : ask);
     // A page in the Trash is read only by its history and Restore.
     if (row?.["shown"] !== 1 || row["deleted_at"] !== null) throw noPage("target");
-    const section = typeof input["section"] === "string" ? input["section"] : undefined;
-    // The comments come with the page's first part, and read on by a cursor of their own (`c`).
-    const from = cursor?.startsWith("c") === true ? Number(cursor.slice(1)) || 0 : undefined;
     const owner = await ownerOf(reader, read, row);
     const view = pageView(read, row, owner, section, from === undefined ? cursor : undefined);
-    if (from === undefined && (cursor !== undefined || section !== undefined)) return view;
-    const said = await readNodeNotes(reader, String(row["id"]), {
-      which: "all",
-      limit: LIST,
-      offset: from ?? 0,
-      data: true,
-    });
+    if (alone) return view;
+    const said = comments ?? { notes: [], total: 0 };
     const older = said.total - (from ?? 0) - said.notes.length;
     // A read of the comments alone carries none of the body.
     const head = { ...view };
