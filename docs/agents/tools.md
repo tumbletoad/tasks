@@ -360,7 +360,7 @@ Give a project or a task its folder on this machine, or make a project for a fol
 | `owner.id` | string | yes | Its ID |
 | `owner.name` | string | no | A project's name |
 | `owner.ref` | string | no | Task reference |
-| `owner.area` | object | no | A project's area; absent: it has none |
+| `owner.area` | object | no | A project's area, on the new storage the project it sits in; absent: it has none |
 | `owner.area.id` | string | yes | Area ID |
 | `owner.area.name` | string | yes | Its name |
 | `owner.area.archived` | true | no | Archived, and the project with it |
@@ -491,7 +491,7 @@ MCP tool `organize`, "List or shape areas and projects": The user's areas and pr
 | `group.id` | string | yes | Its ID |
 | `group.name` | string | no | Its name now; absent when it is gone |
 | `group.folder` | string | no | Its folder on this machine, the home as ~ |
-| `group.area` | object | no | A project's area; absent: it has none |
+| `group.area` | object | no | A project's area, on the new storage the project it sits in; absent: it has none |
 | `group.area.id` | string | yes | Area ID |
 | `group.area.name` | string | yes | Its name |
 | `group.area.archived` | true | no | Archived, and the project with it |

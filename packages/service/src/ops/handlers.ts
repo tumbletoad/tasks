@@ -5508,7 +5508,12 @@ async function treeGroupAnswer(
   stored?: WriteResult,
 ): Promise<Record<string, unknown>> {
   const read = await now(view, (reader) => treeGroupsHere(view, reader));
-  const project = read?.projects.find((p) => p.id === said.id);
+  const byId = new Map(read?.projects.map((p) => [p.id, p]));
+  const project = byId.get(said.id);
+  // The project it sits in, as today's names a project's area: archived when any level above is.
+  const parent = project === undefined ? undefined : byId.get(project.parent);
+  let archivedAbove = false;
+  for (let p = parent; p !== undefined; p = byId.get(p.parent)) archivedAbove ||= p.archived;
   // A folder write says the folder it set or found, as it was decided; another write, the folder now.
   const recorded = (stored?.answer?.["group"] as { folder?: string } | undefined)?.folder;
   const folder =
@@ -5531,6 +5536,15 @@ async function treeGroupAnswer(
       id: said.id,
       ...(project === undefined ? {} : { name: project.title }),
       ...(folder === undefined ? {} : { folder }),
+      ...(parent === undefined
+        ? {}
+        : {
+            area: {
+              id: parent.id,
+              name: parent.title,
+              ...(archivedAbove ? { archived: true as const } : {}),
+            },
+          }),
     },
     ...(also.length === 0 ? {} : { also }),
     ...(stored === undefined ? {} : movedOf(stored, names)),

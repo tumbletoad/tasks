@@ -758,7 +758,7 @@
             "properties": {
               "area": {
                 "additionalProperties": false,
-                "description": "A project's area; absent: it has none",
+                "description": "A project's area, on the new storage the project it sits in; absent: it has none",
                 "properties": {
                   "archived": {
                     "const": true,
@@ -1161,7 +1161,7 @@
             "properties": {
               "area": {
                 "additionalProperties": false,
-                "description": "A project's area; absent: it has none",
+                "description": "A project's area, on the new storage the project it sits in; absent: it has none",
                 "properties": {
                   "archived": {
                     "const": true,
