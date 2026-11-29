@@ -164,9 +164,25 @@
   color: var(--k-muted);
 }
 
+/* The quiet way to what was completed in the project, under its tasks. */
+.done {
+  margin: 16px 0;
+  padding-inline-start: 40px;
+  font-size: 0.875rem;
+}
+
+.done a {
+  color: var(--k-muted);
+}
+
+.done a:hover {
+  color: var(--k-text);
+}
+
 @media (max-width: 599px) {
   .head,
-  .line {
+  .line,
+  .done {
     padding-inline-start: 16px;
   }
 

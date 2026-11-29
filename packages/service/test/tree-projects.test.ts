@@ -454,6 +454,22 @@ describe("[S2.tree.projects.service] projects at any depth through organize on a
     });
     expect(await w.problems()).toEqual([]);
   });
+
+  test("a project's completed search finds what was finished in it and in every project below", async () => {
+    const added = (await w.call("task.add", {
+      tasks: [
+        { title: "Fit the drawer", project: `${kitchen}/Sink` },
+        { title: "Sand the edge", project: kitchen },
+      ],
+    })) as { tasks: { ref: string }[] };
+    await w.call(
+      "task.finish",
+      { task: added.tasks[0]?.ref, outcome: "Fitted", library: "nothing reusable", base: w.seen() },
+      AGENT,
+    );
+    expect(await found(`in:${kitchen} is:completed`)).toEqual(["Fit the drawer"]);
+    expect(await w.problems()).toEqual([]);
+  });
 });
 
 describe("[S2.tree.projects.today] a space on today's storage keeps its two levels", () => {

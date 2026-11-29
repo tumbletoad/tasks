@@ -1,6 +1,6 @@
-// The line at the top of an archived project's screen: it says the project is archived and brings
-// it back. A project under an archived one is archived with it, so the line there brings back that
-// project, and says so.
+// Archive and Unarchive, and the line at the top of an archived project's screen: it says the
+// project is archived and brings it back. A project under an archived one is archived with it, so
+// the line there brings back that project, and says so.
 import { useContext } from "react";
 import { Button } from "react-aria-components";
 import { Session } from "../context.ts";
@@ -63,7 +63,6 @@ export function useUnarchive(): (
                 values: { name, area: stays },
               };
         },
-        // The page cannot archive: Undo is the one way back from here.
         { undo: true },
       )
       .then(
@@ -74,6 +73,39 @@ export function useUnarchive(): (
         },
       );
   };
+}
+
+/**
+ * Archive a project, with an Undo toast: it moves under Archived in the sidebar, and its screen
+ * then begins with the way back. Resolves true once the service has it archived; a refusal is said
+ * in a toast.
+ */
+export function useArchive(): (group: Pick<NodeRow, "id" | "title">) => Promise<boolean> {
+  const t = useT();
+  const say = useToast();
+  const { api, live } = useContext(Session);
+  const edits = useEdits();
+  return (group) =>
+    edits
+      .write(
+        (request, base) =>
+          api.client.group.manage({
+            action: "archive",
+            path: group.id,
+            mode: "apply",
+            request_id: request,
+            ...(base === undefined ? {} : { base }),
+          }),
+        (): Msg => ({ id: "archived.done", values: { name: group.title } }),
+        { undo: true },
+      )
+      .then(
+        () => true,
+        (failed: unknown) => {
+          if (!live.failed(failed)) say(refusalText(failed, t("archived.notDone")));
+          return false;
+        },
+      );
 }
 
 export function ArchivedLine({ project }: { readonly project: string }) {
