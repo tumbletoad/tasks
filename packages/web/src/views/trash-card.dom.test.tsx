@@ -74,6 +74,16 @@ const digest = {
       change: "op_0123456789abcdefghjkmnpqrs",
     },
   },
+  removed_notes: [
+    {
+      ref: "n2",
+      author: "agent:codex-work",
+      for_agents: false,
+      at: "2026-11-08T09:00:00Z",
+      text: "Wrong photo size.",
+      removed: { at: "2026-11-09T10:00:00Z", by: "agent:unknown" },
+    },
+  ],
 };
 
 /** Every section a live task's card has a control in. */
@@ -104,7 +114,8 @@ const sections = {
         id: "s_2",
         kind: "mail",
         title: "Old reminder",
-        removed: { at: "2026-11-09T09:00:00Z", by: "user" },
+        // As a session TTasks launched records it.
+        removed: { at: "2026-11-09T09:00:00Z", by: "agent:codex-work:se_0123456789abcdefghjkmnpq" },
       },
     ],
     outcome: { outcome: "Booked for Friday.", learnings: ["Book early."] },
@@ -270,6 +281,25 @@ describe("[A5.trash.web.card] the card of a task in the Trash is for reading", (
     for (const part of ["move-to-trash", "check", "strip", "tile"]) {
       expect(card()?.querySelector(`[data-part="${part}"]`), part).toBeNull();
     }
+  });
+});
+
+describe("[A5.web.actor-names] the card names who removed a source or a note as the person knows the agent", () => {
+  test("by its instance's label for a session and a tools connection, and as Agent for a shell", async () => {
+    await settle();
+    await settle();
+    const show = card()?.querySelector<HTMLElement>('[data-part="removed"] button');
+    act(() => {
+      show?.click();
+    });
+    const source = [...(card()?.querySelectorAll('[data-part="source"]') ?? [])].find((line) =>
+      line.textContent.includes("Old reminder"),
+    );
+    expect(source?.textContent).toContain("· removed by Codex ");
+    expect(card()?.querySelector('[data-part="removed-note"] div div')?.textContent).toMatch(
+      /^Codex · removed by Agent /u,
+    );
+    expect(card()?.textContent).not.toContain("agent:");
   });
 });
 

@@ -1,0 +1,111 @@
+// Who did or asked something, as the page names them, from the label the service recorded it
+// under: `user` for the person, `import`, or an agent. A connection records an agent as
+// `agent:<instance>`, a session TTasks started as `agent:<instance>:<session>`, and one that did not
+// say which agent it is as `agent:unknown` (a shell) or `agent:manual` (a hand-made tools entry).
+// It imports no code, so a test that runs without a page can read it.
+import type { Instance } from "@ttasks/contracts/runs";
+import type { MessageId, Translate } from "./i18n/intl.tsx";
+import type { Msg } from "./row/model.ts";
+
+/** The words for the person, an import, and an agent that did not say who it is. */
+export interface ActorWords {
+  readonly user: MessageId;
+  readonly import: MessageId;
+  readonly agent: MessageId;
+}
+
+/** As a name: "You", "Import", "Agent". */
+export const AS_NAME: ActorWords = {
+  user: "thread.you",
+  import: "thread.import",
+  agent: "thread.agent",
+};
+
+/** Inside a sentence that says less of an agent that did not say who it is: "you", "the import", "an agent". */
+export const IN_TEXT: ActorWords = {
+  user: "library.you",
+  import: "library.import",
+  agent: "library.agent",
+};
+
+export interface Actor {
+  /** What a message selects on: the person, an import, or `other`. */
+  readonly who: "user" | "import" | "other";
+  /** Its name: its instance's label, else its own name without the prefix, else `words`'. */
+  readonly name: string | Msg;
+  /** The instance the page knows it by. */
+  readonly instance?: Instance;
+}
+
+/** The instance's label, or its key when this machine does not have it. */
+export const instanceName = (key: string, instances: readonly Instance[]): string =>
+  instances.find((i) => i.key === key)?.label ?? key;
+
+export function actorOf(
+  by: string,
+  instances: readonly Instance[],
+  words: ActorWords = AS_NAME,
+): Actor {
+  if (by === "user") return { who: "user", name: { id: words.user } };
+  if (by === "import") return { who: "import", name: { id: words.import } };
+  // The session part is not a name: the instance before it is.
+  const key = by.replace(/^agent:/u, "").split(":")[0] ?? "";
+  if (key === "" || key === "unknown" || key === "manual") {
+    return { who: "other", name: { id: words.agent } };
+  }
+  const instance = instances.find((i) => i.key === key);
+  return instance === undefined
+    ? { who: "other", name: key }
+    : { who: "other", name: instance.label, instance };
+}
+
+/** The actor's name in words. */
+export function actorName(
+  by: string,
+  instances: readonly Instance[],
+  t: Translate,
+  words: ActorWords = AS_NAME,
+): string {
+  const { name } = actorOf(by, instances, words);
+  return typeof name === "string" ? name : t(name.id);
+}
+
+/** A message's values for who did it: `who` selects the person or an import, `by` names the rest. */
+export function whoValues(
+  by: string,
+  instances: readonly Instance[],
+): { readonly who: Actor["who"]; readonly by: string | Msg } {
+  const { who, name } = actorOf(by, instances);
+  return { who, by: name };
+}
+
+/** `whoValues` in words, for `t`. */
+export function whoWords(
+  by: string,
+  instances: readonly Instance[],
+  t: Translate,
+): { readonly who: Actor["who"]; readonly by: string } {
+  return { who: actorOf(by, instances).who, by: actorName(by, instances, t) };
+}
+
+/**
+ * The actor as a thread shows it: its name, and the mark beside it, which is its instance's
+ * monogram and ring as a run of that instance has them, else the first letters of the name's
+ * first two words.
+ */
+export function actorShown(
+  by: string,
+  instances: readonly Instance[],
+  t: Translate,
+): { readonly who: string; readonly mark: string; readonly ring?: number } {
+  const { name, instance } = actorOf(by, instances);
+  const who = typeof name === "string" ? name : t(name.id);
+  if (instance !== undefined) return { who, mark: instance.glyph, ring: instance.ring };
+  const mark = who
+    .split(/[-_ :·]+/u)
+    .filter((w) => w !== "")
+    .slice(0, 2)
+    .map((w) => w.slice(0, 1).toUpperCase())
+    .join("");
+  return { who, mark: mark === "" ? "?" : mark };
+}

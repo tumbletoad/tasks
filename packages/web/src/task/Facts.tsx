@@ -17,7 +17,7 @@ import {
   waitingChange,
   type Field,
 } from "../edit/change.ts";
-import { whoOf } from "../edit/edits.ts";
+import { whoWords } from "../actor.ts";
 import { Unsaved, useUnsaved } from "../edit/Unsaved.tsx";
 import { useEdits } from "../edit/useEdits.ts";
 import { Session } from "../context.ts";
@@ -402,7 +402,7 @@ function WaitingOn({
       </datalist>
       {changed === undefined ? null : (
         <span className={styles.plain} role="status" data-part="remote">
-          {t("edit.changedBy", whoOf(changed))}
+          {t("edit.changedBy", whoWords(changed, state.instances, t))}
         </span>
       )}
     </>

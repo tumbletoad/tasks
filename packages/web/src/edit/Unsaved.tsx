@@ -23,7 +23,8 @@ import { sayMsg } from "../row/say.ts";
 import { useLive } from "../store/hooks.ts";
 import { letGo, useKeptEdits } from "../unsent.ts";
 import type { Field } from "./change.ts";
-import { fieldWords, keyOf, whoOf, type Unsaved as Line } from "./edits.ts";
+import { whoWords } from "../actor.ts";
+import { fieldWords, keyOf, type Unsaved as Line } from "./edits.ts";
 import { readOnlyWhy } from "./read-only.ts";
 import css from "./Unsaved.module.css";
 import { useEditState, useEdits } from "./useEdits.ts";
@@ -141,7 +142,7 @@ function UnsavedLine({
           ? conflict
             ? t(
                 recent(unsaved.at) ? "edit.changedBy" : "edit.changedByEarlier",
-                whoOf(unsaved.by ?? ""),
+                whoWords(unsaved.by ?? "", state.instances, t),
               )
             : t("edit.notSaved")
           : why === "read_only"

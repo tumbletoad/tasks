@@ -23,7 +23,7 @@ import { useLive, usePagedQuery, useServes } from "../store/hooks.ts";
 import { affects } from "../store/queries.ts";
 import type { TaskRow } from "@ttasks/client/store";
 import { onKept } from "../kept.ts";
-import { agentName } from "./agent-name.ts";
+import { whoWords } from "../actor.ts";
 import { letGo, useUnsent } from "../unsent.ts";
 import { TaskList, type GroupsOf } from "./TaskList.tsx";
 import { TrashedPages } from "../library/TrashedPages.tsx";
@@ -117,11 +117,7 @@ function changeTitle(
   instances: readonly Instance[],
 ): string {
   const values = {
-    who: removal.by === "user" ? "user" : "other",
-    by:
-      removal.by === "user" || removal.by === "import"
-        ? removal.by
-        : (agentName(removal.by, instances) ?? t("thread.agent")),
+    ...whoWords(removal.by, instances, t),
     count: removal.count,
     when: formatWhen(Date.parse(removal.at), clock),
   };

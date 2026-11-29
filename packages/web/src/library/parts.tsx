@@ -3,26 +3,18 @@
 import { Link } from "@tanstack/react-router";
 import { useContext, useEffect, type ReactNode, type RefObject } from "react";
 import { useIntl, type IntlShape } from "react-intl";
-import type { Instance } from "@ttasks/contracts/runs";
 import { classes } from "../app/css.ts";
 import { Session } from "../context.ts";
-import { useT, type Translate } from "../i18n/intl.tsx";
+import { useT } from "../i18n/intl.tsx";
 import { useClock } from "../row/useClock.ts";
 import { useLive } from "../store/hooks.ts";
 import type { PageRow } from "@ttasks/client/store";
 import { NotSaved, Pen, TextEditor, useEditing, useSaved } from "../task/TextEditor.tsx";
 import type { TextPart } from "../unsent.ts";
-import { agentName } from "../views/agent-name.ts";
+import { actorName, IN_TEXT } from "../actor.ts";
 import css from "./Library.module.css";
 
 const styles = classes(css, ["rows", "row", "ref", "title", "brief", "meta"]);
-
-/** Who: "you", the import, or the agent's app by name. */
-export function whoOf(by: string, instances: readonly Instance[], t: Translate): string {
-  if (by === "user") return t("library.you");
-  if (by === "import") return t("library.import");
-  return agentName(by, instances) ?? t("library.agent");
-}
 
 const UNITS: readonly (readonly [Intl.RelativeTimeFormatUnit, number])[] = [
   ["year", 365 * 86_400_000],
@@ -50,7 +42,10 @@ export function useChanged(): (by: string, at: number) => string {
   const clock = useClock(true);
   const { instances } = useLive();
   return (by, at) =>
-    t("library.when", { who: whoOf(by, instances, t), when: ago(at, clock.now, intl) });
+    t("library.when", {
+      who: actorName(by, instances, t, IN_TEXT),
+      when: ago(at, clock.now, intl),
+    });
 }
 
 /**

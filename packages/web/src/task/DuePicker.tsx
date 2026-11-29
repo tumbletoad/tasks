@@ -12,8 +12,9 @@ import { Button, Dialog, DialogTrigger, Popover } from "react-aria-components";
 import { classes } from "../app/css.ts";
 import { dueChange } from "../edit/change.ts";
 import { addDays, addMonths, quickPicks, readDue, weekdayOf } from "@ttasks/client/capture";
-import { whoOf } from "../edit/edits.ts";
+import { whoWords } from "../actor.ts";
 import { useEdits } from "../edit/useEdits.ts";
+import { useLive } from "../store/hooks.ts";
 import { parseRepeat } from "@ttasks/contracts/repeat";
 import { formatRule } from "@ttasks/contracts/schedule";
 import { useList, useT, type Translate } from "../i18n/intl.tsx";
@@ -164,6 +165,7 @@ function DueBody({
 }) {
   const t = useT();
   const list = useList();
+  const { instances } = useLive();
   const field = useRef<HTMLInputElement>(null);
   const [text, setText] = useState("");
   // One save of a routine at a time: Enter again while it is on its way does nothing.
@@ -242,7 +244,7 @@ function DueBody({
       </p>
       {changed === undefined ? null : (
         <p className={styles.remote} role="status" data-part="remote">
-          {t("edit.changedBy", whoOf(changed))}
+          {t("edit.changedBy", whoWords(changed, instances, t))}
         </p>
       )}
       <div className={styles.picks} role="group" aria-label={t("due.picks")}>

@@ -22,7 +22,8 @@ import type { Instance, LastUsed } from "@ttasks/contracts/runs";
 import type { Receipt, Run } from "../api.ts";
 import { Session } from "../context.ts";
 import { titleChange } from "../edit/change.ts";
-import { whoOf, type Leaving } from "../edit/edits.ts";
+import { whoWords } from "../actor.ts";
+import type { Leaving } from "../edit/edits.ts";
 import { KeptActions } from "../edit/KeptActions.tsx";
 import { Unsaved } from "../edit/Unsaved.tsx";
 import { useEdits } from "../edit/useEdits.ts";
@@ -41,7 +42,7 @@ import { tileClick, type BusyOf, type Cannot, type FolderRefusal } from "./launc
 import { formatInstant } from "@ttasks/client/today";
 import { renderRow, type RowContext, type RowModel } from "./model.ts";
 import { sayMsg } from "./say.ts";
-import { useServes } from "../store/hooks.ts";
+import { useLive, useServes } from "../store/hooks.ts";
 import { KeptTitles } from "./KeptTitles.tsx";
 import {
   keepTitleDraft,
@@ -365,6 +366,7 @@ function TitleEditor({
   const t = useT();
   const edits = useEdits();
   const { live } = useContext(Session);
+  const { instances } = useLive();
   const space = live.spaceId ?? "";
   const field = useRef<HTMLInputElement>(null);
   const done = useRef(false);
@@ -515,7 +517,7 @@ function TitleEditor({
       />
       {task.title === before ? null : (
         <span className={styles.remote} data-part="remote" role="status">
-          {t("edit.changedBy", whoOf(remote?.by ?? ""))}
+          {t("edit.changedBy", whoWords(remote?.by ?? "", instances, t))}
         </span>
       )}
     </span>
@@ -643,7 +645,7 @@ function RowView({
     leaving?.by === undefined
       ? undefined
       : t("row.completedBy", {
-          ...whoOf(leaving.by),
+          ...whoWords(leaving.by, instances, t),
           time: formatInstant(leaving.at ?? 0, ctx.clock, { timeStyle: "short" }),
         });
   const body = `row-${task.id}-body`;

@@ -9,6 +9,7 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
+import type { Instance } from "@ttasks/contracts/runs";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -175,7 +176,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function mount(tasks: readonly TaskRow[] = [working]) {
+async function mount(tasks: readonly TaskRow[] = [working], instances: Instance[] = []) {
   const router = createRouter({
     routeTree: createRootRoute({
       component: () => (
@@ -193,7 +194,7 @@ async function mount(tasks: readonly TaskRow[] = [working]) {
     root.render(<RouterProvider router={router} />);
   });
   act(() => {
-    live.store.push(snapshot(tasks));
+    live.store.push({ ...snapshot(tasks), instances });
     live.store.flush();
   });
 }
@@ -630,6 +631,31 @@ describe("[A5.agents.web-merge] an agent working on a task of this space is show
     });
     expect(sessions().map(([title]) => title)).toEqual(["Agent 7"]);
     expect(text("session-task")).toBe("Task M-9");
+  });
+
+  test("Needs you names who asked as the person knows the agent, from the labels real connections record", async () => {
+    const asks: TaskRow = {
+      ...task(2),
+      questions: [
+        {
+          ref: "M-2.L2",
+          by: "agent:codex-work:se_0123456789abcdefghjkmnpq",
+          text: "Brass?",
+          at: 2,
+        },
+        { ref: "M-2.L1", by: "agent:unknown", text: "Wood?", at: 1 },
+      ],
+    };
+    await mount(
+      [asks],
+      [{ key: "codex-work", app: "Codex", label: "Codex · work", glyph: "Cx", ring: 2 }],
+    );
+    show({ picture: picture([]), trouble: null });
+    expect(
+      [...container.querySelectorAll('li[data-task="M-2"] [data-part="question"] li')].map(
+        (li) => li.querySelector("p")?.textContent,
+      ),
+    ).toEqual(["Codex · work asks", "Agent asks"]);
   });
 
   test("a task with one, two or three agents is one row, with each of its agents beneath it", async () => {

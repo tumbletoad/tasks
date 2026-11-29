@@ -1,14 +1,20 @@
-// Who the Trash's heading names for an agent's change, from the label the service writes the
-// change under: the app's name the page knows, also for an agent TTasks started, whose label holds
-// its session.
+// Who the page names for whoever did or asked something, from the labels the service records:
+// each label here is the one a real connection's principal carries.
 import { describe, expect, test } from "vitest";
-import { sessionPrincipal } from "../../service/src/ops/caller.ts";
-import { agentName } from "../src/views/agent-name.ts";
+import { bridgePrincipal } from "../../service/src/mcp/principal.ts";
+import { principalOf, sessionPrincipal } from "../../service/src/ops/caller.ts";
+import { actorName, actorShown, IN_TEXT } from "../src/actor.ts";
+import en from "../src/i18n/en.json" with { type: "json" };
 
-describe("[A5.trash.web.names] an agent's change in the Trash is headed by its app's name", () => {
-  test("an agent TTasks started, one that named its instance, an instance the page does not list, and one that said nothing", () => {
-    const instances = [{ key: "claude-code", label: "Claude Code", glyph: "C", ring: 0 }];
-    const bound = sessionPrincipal(
+const CATALOGUE: Readonly<Record<string, string>> = en;
+const t = (id: string): string => CATALOGUE[id] ?? id;
+const instances = [
+  { key: "codex-work", app: "Codex", label: "Codex · work", glyph: "Cx", ring: 3 },
+];
+
+describe("[A5.web.actor-names] the page names an agent by its instance's label, never by its stored label", () => {
+  test("a launched session, a tools connection, a shell, a hand-made entry, an instance the page does not list, the person and an import", () => {
+    const session = sessionPrincipal(
       {
         session: "se_fixture",
         space: "sp_fixture",
@@ -16,16 +22,34 @@ describe("[A5.trash.web.names] an agent's change in the Trash is headed by its a
         home: {
           of: "launch",
           launch: "la_00000000000000000000000001",
-          app: "claude-code",
+          app: "codex-work",
           home: undefined,
         },
       },
-      "claude-code",
+      "codex-work",
       "mcp",
-    );
-    expect(agentName(bound.label, instances)).toBe("Claude Code");
-    expect(agentName("agent:claude-code", instances)).toBe("Claude Code");
-    expect(agentName("agent:codex-work", instances)).toBe("codex-work");
-    expect(agentName("agent:unknown", instances)).toBeUndefined();
+    ).label;
+    const tools = bridgePrincipal({ instance: "codex-work" }, "m_fixture").label;
+    const manual = bridgePrincipal({}, "m_fixture").label;
+    const shell = principalOf("cli-agent", "m_fixture").label;
+    const person = principalOf("ui", "m_fixture").label;
+    const name = (by: string) => actorName(by, instances, t);
+
+    expect(
+      [session, tools, shell, manual, "agent:claude-home", person, "import"].map(name),
+    ).toEqual(["Codex · work", "Codex · work", "Agent", "Agent", "claude-home", "You", "Import"]);
+    // In a sentence that says less, as the Library's lines do.
+    expect([shell, person, "import"].map((by) => actorName(by, instances, t, IN_TEXT))).toEqual([
+      "an agent",
+      "you",
+      "the import",
+    ]);
+    // The mark beside the name follows it: the instance's monogram and ring, else its initials.
+    expect(actorShown(session, instances, t)).toEqual({ who: "Codex · work", mark: "Cx", ring: 3 });
+    expect(actorShown("agent:claude-home", instances, t)).toEqual({
+      who: "claude-home",
+      mark: "CH",
+    });
+    expect(actorShown(shell, instances, t)).toEqual({ who: "Agent", mark: "A" });
   });
 });
