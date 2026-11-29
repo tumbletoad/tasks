@@ -70,7 +70,10 @@ export function TodayPage({ task, onExpand }: TodayProps) {
     () => todayOf(state.tasks.values(), clock, { changes, routines: state.routines.values() }),
     [state.tasks, state.routines, clock, changes],
   );
-  const numbers = useMemo(() => dayNumbersOf(state.tasks.values(), clock), [state.tasks, clock]);
+  const numbers = useMemo(
+    () => dayNumbersOf(state.tasks.values(), clock, state.routines.values()),
+    [state.tasks, state.routines, clock],
+  );
   const finished = useFinished(clock);
 
   // The sections of the rows the list hands over: the live rows and the rows in their check-off
@@ -228,7 +231,7 @@ function Day({
     kind: string,
     label: MessageId,
     n: number | undefined,
-    to: { readonly q: string } | { readonly view: "waiting" | "completed" },
+    to: { readonly q: string } | { readonly view: "waiting" | "completed" | "routines" },
     more = false,
     sub?: string,
   ) => {
@@ -270,7 +273,13 @@ function Day({
         {date}
       </p>
       <ul className={styles.numbers} aria-label={t("today.numbers")}>
-        {item("late", "today.late", numbers.late, { q: "is:overdue" })}
+        {item(
+          "late",
+          "today.late",
+          numbers.late + numbers.lateRoutines,
+          // Search finds tasks only: with no late task, the routines that are late are the list.
+          numbers.late === 0 && numbers.lateRoutines > 0 ? { view: "routines" } : { q: "is:overdue" },
+        )}
         {item("due", "today.dueToday", numbers.dueToday, { q: DUE_TODAY })}
         {item("waiting", "today.waiting", numbers.waiting, { view: "waiting" })}
         {item(

@@ -156,7 +156,7 @@ describe("[A5.3.4.web.today] Today's sections and numbers", () => {
       changes: ["Agent finished the docs migration, check it"],
     });
     // Nothing is late or due today in the fixture; one task waits on someone.
-    expect(dayNumbersOf(tasks, CLOCK)).toEqual({ late: 0, dueToday: 0, waiting: 1 });
+    expect(dayNumbersOf(tasks, CLOCK)).toEqual({ late: 0, lateRoutines: 0, dueToday: 0, waiting: 1 });
   });
 
   test("Focus: late first by oldest due, then due today, then priority, due date and age", () => {
@@ -255,7 +255,7 @@ describe("[A5.3.4.web.today] Today's sections and numbers", () => {
       task({ title: "waiting in the Inbox", status: "waiting", inbox: true }),
       task({ title: "done late", due_date: "2026-11-01", lifecycle: "completed" }),
     ];
-    expect(dayNumbersOf(tasks, CLOCK)).toEqual({ late: 2, dueToday: 2, waiting: 1 });
+    expect(dayNumbersOf(tasks, CLOCK)).toEqual({ late: 2, lateRoutines: 0, dueToday: 2, waiting: 1 });
     // The week starts on Monday: Thursday 12 November's is the 9th, a Monday's is itself.
     expect(weekStartOf("2026-11-12")).toBe("2026-11-09");
     expect(weekStartOf("2026-11-09")).toBe("2026-11-09");
@@ -517,6 +517,7 @@ describe("[A5.3.4.web.today-disjoint] property: no task in two sections", () => 
             t.due_at !== undefined ? localDate(t.due_at, CLOCK.timeZone) : t.due_date;
           expect(dayNumbersOf(tasks, CLOCK)).toEqual({
             late: active.filter((t) => (dueOf(t) ?? CLOCK.today) < CLOCK.today).length,
+            lateRoutines: 0,
             dueToday: active.filter((t) => dueOf(t) === CLOCK.today).length,
             waiting: active.filter((t) => t.status === "waiting" && !t.inbox).length,
           });
@@ -589,6 +590,18 @@ describe("[A5.routines.today] a routine you do on Today, by its open time", () =
       focus: ["Call the plumber", "Stand-up", "Take out the bins"],
       week: ["Water the plants"],
     });
+  });
+
+  test("a routine Today shows as late counts in Late; one due today, paused or an agent's at work does not", () => {
+    const routines = [
+      routine({ due_date: "2026-11-07" }),
+      routine({ by: "codex-work", due_date: "2026-11-10", run_state: "succeeded" }),
+      routine({ due_date: "2026-11-12" }),
+      routine({ due_date: "2026-11-07", paused: true }),
+      routine({ by: "codex-work", due_date: "2026-11-10", run_state: "running" }),
+    ];
+    const late = task({ title: "late", due_date: "2026-11-10" });
+    expect(dayNumbersOf([late], CLOCK, routines)).toMatchObject({ late: 1, lateRoutines: 2 });
   });
 
   test("a paused, finished, trashed or agent's routine, or one due after this week, is on neither", () => {
