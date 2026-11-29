@@ -197,30 +197,31 @@ export const treeCursor = (space: string, project: string): string => `${space}.
 
 /**
  * Every project in tree order, each after the one it is in, with the names from the top down
- * (`path`). An archived project and what is under it are left out unless the caller asks for
- * archived ones or names it. A page goes on after the project the cursor names, wherever it is
- * now.
+ * (`path`). An archived project is left out unless the caller asks for archived ones, names it,
+ * or a project the list holds is under it, as today's lists an archived area with its live
+ * projects. A page goes on after the project the cursor names, wherever it is now.
  */
 export function treeGroupList(read: TreeGroups, scope: TreeListScope): Record<string, unknown> {
   const children = new Map<string, TreeProject[]>();
   for (const p of read.projects) children.set(p.parent, [...(children.get(p.parent) ?? []), p]);
   const order: { project: TreeProject; path: string; shown: boolean }[] = [];
-  const visit = (p: TreeProject, above: string, hidden: boolean) => {
+  const visit = (p: TreeProject, above: string): boolean => {
     const path = above === "" ? p.title : `${above}/${p.title}`;
-    const shown = !hidden && (scope.archived || !p.archived || p.id === scope.only);
-    order.push({ project: p, path, shown });
-    for (const child of children.get(p.id) ?? []) visit(child, path, !shown);
+    const entry = { project: p, path, shown: scope.archived || !p.archived || p.id === scope.only };
+    order.push(entry);
+    for (const child of children.get(p.id) ?? []) entry.shown = visit(child, path) || entry.shown;
+    return entry.shown;
   };
   const byId = new Map(read.projects.map((p) => [p.id, p]));
   const root = scope.only === undefined ? undefined : byId.get(scope.only);
   if (root === undefined) {
-    for (const top of children.get(read.space.id) ?? []) visit(top, "", false);
+    for (const top of children.get(read.space.id) ?? []) visit(top, "");
   } else {
     const above: string[] = [];
     for (let at = byId.get(root.parent); at !== undefined; at = byId.get(at.parent)) {
       above.unshift(at.title);
     }
-    visit(root, above.join("/"), false);
+    visit(root, above.join("/"));
   }
   const start =
     scope.after === undefined ? -1 : order.findIndex((o) => o.project.id === scope.after);
