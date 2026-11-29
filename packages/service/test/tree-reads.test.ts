@@ -167,17 +167,22 @@ describe("[S2.tree.reads.service] what an agent handed one reference reads on a 
     expect(one.text).not.toContain("more:");
   });
 
-  test("a source is not trashed or restored by its reference: the refusal names what takes it off", async () => {
+  test("a source is removed by its reference with trash, against a base, and restore puts it back", async () => {
     const ref = refs["manual"] ?? "";
-    for (const action of ["trash", "restore"]) {
-      const refused = await w.refused(
+    const trash = { action: "trash", target: ref, why: "Not needed." };
+    expect((await w.refused("page.write", trash, AGENT)).code).toBe("conflict");
+    expect(await w.call("page.write", { ...trash, base: w.seen() }, AGENT)).toMatchObject({
+      result: "trashed",
+      target: ref,
+    });
+    expect((await w.refused("page.read", { target: ref }, AGENT)).code).toBe("not_found");
+    expect(
+      await w.call(
         "page.write",
-        { action, target: ref, why: "Not needed.", base: w.seen() },
+        { action: "restore", target: ref, why: "Needed after all.", base: w.seen() },
         AGENT,
-      );
-      expect(refused, action).toMatchObject({ code: "invalid_input" });
-      expect(refused.hint, action).toContain("update_task remove_sources");
-    }
+      ),
+    ).toMatchObject({ result: "restored", target: ref });
     expect(PageReadResult.parse(await w.call("page.read", { target: ref }, AGENT))).toMatchObject({
       view: "source",
       title: "Press manual",
