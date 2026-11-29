@@ -431,12 +431,15 @@ export async function treeTrail(
   };
 }
 
-/** A level's notes as its trail shows them: the user's instructions whole, the newest others cut. */
+/**
+ * A level's notes as its trail shows them: the user's instructions whole, then one other, cut: the
+ * newest decision, else the newest note. Progress lines are left for an agent that reads the level.
+ */
 async function levelNotes(served: WorkerConnection, id: string): Promise<Record<string, unknown>> {
   const [instructions, notes] = await Promise.all([
     readNodeNotes(served, id, { which: "instructions", limit: TRAIL_NOTES.instructions }),
     readNodeNotes(served, id, {
-      which: "others",
+      which: "lead",
       limit: TRAIL_NOTES.notes,
       chars: TRAIL_NOTES.chars,
     }),

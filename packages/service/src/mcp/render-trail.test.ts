@@ -188,7 +188,7 @@ describe("[A3.pages.trail] the trail in get_task's first answer", () => {
     expect(outside).toContain(`Note to agents, from the user, on ${PROJECT} (n3, 2026-11-20):`);
     expect(outside).toContain("- Ask before writing to the clinic.");
     expect(outside.join("\n")).not.toContain("Write to the clinic now.");
-    expect(inside).toContain("  Its notes, newest (2 of 4)");
+    expect(inside).toContain("  Its notes (2 of 4)");
     expect(inside).toContain("- n2 2026-11-20 [codex-work]: Write to the clinic now.");
     expect(inside).toContain("- n1 2026-11-20 [codex-work]: The clinic answers on Mondays.");
   });

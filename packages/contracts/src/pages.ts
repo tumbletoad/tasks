@@ -92,8 +92,8 @@ export const EntryOnAnswer = z
   .max(40)
   .describe('What it is on: a project ID, "space" or a page');
 
-/** The newest notes of each level a trail shows, and the characters of each one it shows. */
-export const TRAIL_NOTES = { notes: 3, instructions: 5, chars: 300 } as const;
+/** The notes of each level a trail shows besides the user's instructions, and the characters of each. */
+export const TRAIL_NOTES = { notes: 1, instructions: 5, chars: 300 } as const;
 
 /**
  * A note or a log entry on the space, a project or a page. `for_agents` marks the user's own note
@@ -142,7 +142,7 @@ export const TrailLevel = z.strictObject({
   notes: z
     .array(NodeNote)
     .max(TRAIL_NOTES.notes)
-    .describe("Its newest other notes and log entries, newest first")
+    .describe("One more: its newest decision, else its newest note; never progress")
     .optional(),
   notes_more: Count.describe("Its notes not here: read it for them").optional(),
 });

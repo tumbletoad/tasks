@@ -1462,6 +1462,15 @@ async function holderOf(call: Call): Promise<{ owner: string; on: string } | und
   }
   if (whole.toLowerCase() === "space") return { owner: read.space.id, on: "space" };
   const ref = parseTaskRef(whole);
+  // Another space's reference never stands for this space's page or task of that number.
+  if (ref !== undefined && ref.prefix !== read.space.refPrefix) {
+    throw new AppError({
+      code: "not_found",
+      message: `${whole} is a reference of another space.`,
+      hint: `This space's references start with ${read.space.refPrefix}-.`,
+      data: { field: "on" },
+    });
+  }
   if (ref !== undefined || isId(whole, "pg") || isId(whole, "t")) {
     const { row } = await readPageRow(reader, whole);
     if (row !== undefined) {
@@ -3625,15 +3634,30 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     // A page in the Trash is read only by its history and Restore.
     if (row?.["shown"] !== 1 || row["deleted_at"] !== null) throw noPage("target");
     const section = typeof input["section"] === "string" ? input["section"] : undefined;
-    const view = pageView(read, row, await ownerOf(reader, read, row), section, cursor);
-    // The comments come with the page's first part, once.
-    if (cursor !== undefined || section !== undefined) return view;
-    const said = await readNodeNotes(reader, String(row["id"]), { which: "all", limit: LIST });
-    const older = said.total - said.notes.length;
+    // The comments come with the page's first part, and read on by a cursor of their own (`c`).
+    const from = cursor?.startsWith("c") === true ? Number(cursor.slice(1)) || 0 : undefined;
+    const owner = await ownerOf(reader, read, row);
+    const view = pageView(read, row, owner, section, from === undefined ? cursor : undefined);
+    if (from === undefined && (cursor !== undefined || section !== undefined)) return view;
+    const said = await readNodeNotes(reader, String(row["id"]), {
+      which: "all",
+      limit: LIST,
+      offset: from ?? 0,
+      data: true,
+    });
+    const older = said.total - (from ?? 0) - said.notes.length;
+    // A read of the comments alone carries none of the body.
+    const head = { ...view };
+    if (from !== undefined) {
+      delete head["body"];
+      delete head["slice"];
+      delete head["cursor"];
+    }
     return {
-      ...view,
+      ...head,
       ...(said.notes.length === 0 ? {} : { comments: said.notes }),
       ...(older > 0 ? { comments_more: older } : {}),
+      ...(from === undefined || from === 0 ? {} : { comments_from: from }),
     };
   },
 

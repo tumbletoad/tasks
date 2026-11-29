@@ -4,7 +4,7 @@
 // person's pen on any entry and the bin on any; an agent's pen, bin and note to agents refused. A
 // write is sometimes sent twice under one request ID, its second answer held to the first. After
 // every step each holder's read lists its live entries newest first, and the trail of a task under
-// the project gives each level's instructions and newest notes as the model says.
+// the project gives each level's instructions and the one entry it leads with as the model says.
 //
 // CI runs a fixed list of seeds (`SEEDS`). A failure prints its seed; FC_SEED runs one seed and
 // FC_RUNS sets how many sequences it runs. Fixture text only.
@@ -232,7 +232,10 @@ describe("[S2.tree.notes.generated] random sequences of notes on a tree space", 
                   expect(
                     got.map((e) => [e.ref, e.text, e.for_agents === true]),
                     `${HOLDERS[h] ?? ""} after ${at}`,
-                  ).toEqual(newest(model[h] ?? []).map((e) => [refOf(e), e.text, e.instruction]));
+                    // A comment on a page is data whatever its flag.
+                  ).toEqual(
+                    newest(model[h] ?? []).map((e) => [refOf(e), e.text, h !== 2 && e.instruction]),
+                  );
                 }
                 const read = TaskGetResult.parse(await s.call("task.get", { task }, AGENT));
                 if (read.view !== "digest") throw new Error("not a digest");
@@ -245,6 +248,10 @@ describe("[S2.tree.notes.generated] random sequences of notes on a tree space", 
                   );
                   const all = newest(model[h] ?? []);
                   const others = all.filter((e) => !e.instruction);
+                  // The one entry it leads with: the newest decision, else the newest note.
+                  const lead =
+                    others.find((e) => e.kind === "decision") ??
+                    others.find((e) => e.kind === "note");
                   const where = `${HOLDERS[h]}'s level after ${at}`;
                   expect(
                     (level?.instructions ?? []).map((e) => e.ref),
@@ -258,9 +265,9 @@ describe("[S2.tree.notes.generated] random sequences of notes on a tree space", 
                   expect(
                     (level?.notes ?? []).map((e) => e.ref),
                     where,
-                  ).toEqual(others.slice(0, TRAIL_NOTES.notes).map(refOf));
+                  ).toEqual(lead === undefined ? [] : [refOf(lead)]);
                   expect(level?.notes_more ?? 0, where).toBe(
-                    Math.max(0, others.length - TRAIL_NOTES.notes),
+                    others.length - (lead === undefined ? 0 : 1),
                   );
                 }
               }

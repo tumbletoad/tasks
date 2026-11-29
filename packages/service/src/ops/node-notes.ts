@@ -1,6 +1,7 @@
 // The notes on the space, a project or a page of a tree space, newest first: what a level of a
-// trail, a node's read and a page's read show of them. A note is the user's instruction only when
-// the person wrote it to agents themselves; every other one, whoever wrote it, is data.
+// trail, a node's read and a page's read show of them. A note on a node is the user's instruction
+// only when the person wrote it to agents themselves; every other one, whoever wrote it, is data,
+// and so is every comment on a page.
 import { formatEntryRef, type Row, type WorkerConnection } from "@ttasks/storage";
 import { treeTables } from "./tree.ts";
 
@@ -28,15 +29,24 @@ const WHERE =
   "FROM notes e JOIN actors x ON x.id = e.author_id WHERE e.owner_id = $owner " +
   `AND e.deleted_at IS NULL AND e.kind <> 'learning' AND ($which IS NULL OR ${INSTRUCTION} = $which)`;
 
+const COLUMNS =
+  `SELECT e.ordinal, e.kind, e.body, e.created_at, ${AUTHOR} AS author, ` +
+  `${INSTRUCTION} AS instruction, ${EDITED} AS edited`;
+
 const SQL = {
-  list:
-    `SELECT e.ordinal, e.kind, e.body, e.created_at, ${AUTHOR} AS author, ` +
-    `${INSTRUCTION} AS instruction, ${EDITED} AS edited ${WHERE} ` +
-    "ORDER BY e.ordinal DESC LIMIT $limit OFFSET $offset",
+  list: `${COLUMNS} ${WHERE} ORDER BY e.ordinal DESC LIMIT $limit OFFSET $offset`,
+  /** The one entry a trail shows of the others: the newest decision, else the newest note. */
+  lead:
+    `${COLUMNS} ${WHERE} AND e.kind IN ('decision', 'note') ` +
+    "ORDER BY e.kind = 'decision' DESC, e.ordinal DESC LIMIT $limit OFFSET $offset",
   count: `SELECT count(*) AS n ${WHERE}`,
 } as const;
 
-export type Which = "all" | "instructions" | "others";
+/**
+ * Which notes: all of them, the person's instructions, the others, or the one of the others a
+ * trail leads with (`lead`, never a progress line); its total counts all the others.
+ */
+export type Which = "all" | "instructions" | "others" | "lead";
 
 export interface NodeNotesRead {
   readonly notes: Record<string, unknown>[];
@@ -46,7 +56,7 @@ export interface NodeNotesRead {
 
 const iso = (at: unknown): string => new Date(Number(at)).toISOString();
 
-function noteOf(row: Row, chars: number | undefined): Record<string, unknown> {
+function noteOf(row: Row, chars: number | undefined, data: boolean): Record<string, unknown> {
   const kind = String(row["kind"]);
   const body = String(row["body"]);
   const all = Array.from(body);
@@ -58,7 +68,7 @@ function noteOf(row: Row, chars: number | undefined): Record<string, unknown> {
     by: String(row["author"]),
     at: iso(row["created_at"]),
     text: cut === 0 ? body : all.slice(0, chars).join(""),
-    ...(row["instruction"] === 1 ? { for_agents: true } : {}),
+    ...(row["instruction"] === 1 && !data ? { for_agents: true } : {}),
     ...(edited === undefined
       ? {}
       : { edited: { at: iso(edited["at"]), by: String(edited["by"]) } }),
@@ -68,26 +78,27 @@ function noteOf(row: Row, chars: number | undefined): Record<string, unknown> {
 
 /**
  * The newest live notes and log entries on `owner` (the space's, a project's or a page's ID) of a
- * tree space, `offset` of them skipped, each cut at `chars` when given. A space on today's storage
- * holds none.
+ * tree space, `offset` of them skipped, each cut at `chars` when given. `data`: none is an
+ * instruction, as on a page. A space on today's storage holds none.
  */
 export async function readNodeNotes(
   reader: WorkerConnection,
   owner: string,
-  options: { which: Which; limit: number; offset?: number; chars?: number },
+  options: { which: Which; limit: number; offset?: number; chars?: number; data?: boolean },
 ): Promise<NodeNotesRead> {
   if (reader.backend !== "tree") return { notes: [], total: 0 };
   const which = options.which === "all" ? null : options.which === "instructions" ? 1 : 0;
+  const list = options.which === "lead" ? SQL.lead : SQL.list;
   const [rows, count] = await treeTables(reader).transaction("deferred", [
     {
-      sql: SQL.list,
+      sql: list,
       mode: "all",
       params: { owner, which, limit: options.limit, offset: options.offset ?? 0 },
     },
     { sql: SQL.count, mode: "get", params: { owner, which } },
   ]);
   return {
-    notes: (rows as Row[]).map((row) => noteOf(row, options.chars)),
+    notes: (rows as Row[]).map((row) => noteOf(row, options.chars, options.data === true)),
     total: Number((count as Row | null)?.["n"] ?? 0),
   };
 }

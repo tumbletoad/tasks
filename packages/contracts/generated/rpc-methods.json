@@ -2410,7 +2410,7 @@
                 "type": "string"
               },
               "comments": {
-                "description": "Its newest comments, newest first, with the first part of it",
+                "description": "Its comments, newest first: with its first part, or on their own cursor",
                 "items": {
                   "additionalProperties": false,
                   "properties": {
@@ -2489,8 +2489,14 @@
                 "maxItems": 25,
                 "type": "array"
               },
+              "comments_from": {
+                "description": "Comments read before these",
+                "maximum": 1000000,
+                "minimum": 1,
+                "type": "integer"
+              },
               "comments_more": {
-                "description": "Older comments not here",
+                "description": "Older comments not here: read them with cursor c and the count before",
                 "maximum": 1000000,
                 "minimum": 1,
                 "type": "integer"
@@ -2780,7 +2786,7 @@
                       "type": "string"
                     },
                     "notes": {
-                      "description": "Its newest other notes and log entries, newest first",
+                      "description": "One more: its newest decision, else its newest note; never progress",
                       "items": {
                         "additionalProperties": false,
                         "properties": {
@@ -2856,7 +2862,7 @@
                         ],
                         "type": "object"
                       },
-                      "maxItems": 3,
+                      "maxItems": 1,
                       "type": "array"
                     },
                     "notes_more": {
@@ -8725,7 +8731,7 @@
                       "type": "string"
                     },
                     "notes": {
-                      "description": "Its newest other notes and log entries, newest first",
+                      "description": "One more: its newest decision, else its newest note; never progress",
                       "items": {
                         "additionalProperties": false,
                         "properties": {
@@ -8801,7 +8807,7 @@
                         ],
                         "type": "object"
                       },
-                      "maxItems": 3,
+                      "maxItems": 1,
                       "type": "array"
                     },
                     "notes_more": {
@@ -9974,7 +9980,7 @@
                       "type": "string"
                     },
                     "notes": {
-                      "description": "Its newest other notes and log entries, newest first",
+                      "description": "One more: its newest decision, else its newest note; never progress",
                       "items": {
                         "additionalProperties": false,
                         "properties": {
@@ -10050,7 +10056,7 @@
                         ],
                         "type": "object"
                       },
-                      "maxItems": 3,
+                      "maxItems": 1,
                       "type": "array"
                     },
                     "notes_more": {
