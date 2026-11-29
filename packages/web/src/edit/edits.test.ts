@@ -502,7 +502,7 @@ describe("[A5.3.11.web.edits] one path for a person's edit: base, overlay, refus
     ]);
   });
 
-  test("Move to Open right after choosing a status moves past the person's own status change, never over someone else's", async () => {
+  test("the Inbox's exit right after choosing a status moves past the person's own status change, never over someone else's, and keeps the status", async () => {
     const inbox = task(1, { inbox: true });
     const w = new World([inbox]);
     let answerFirst!: (value: unknown) => void;
@@ -514,9 +514,9 @@ describe("[A5.3.11.web.edits] one path for a person's edit: base, overlay, refus
       as_of: w.asOf(12),
       warnings: [],
     }));
-    // Waiting, then Move to Open at once, both seeing seq 10; the feed brings neither yet.
+    // Waiting, then out of the Inbox at once, both seeing seq 10; the feed brings neither yet.
     w.edits.edit(inbox, statusChange("waiting"));
-    w.edits.edit(inbox, triageChange());
+    w.edits.edit(inbox, triageChange("waiting"));
     await flush();
     // The Waiting commit is seq 11, the next after what the person saw: nobody else wrote between.
     answerFirst({
@@ -527,10 +527,8 @@ describe("[A5.3.11.web.edits] one path for a person's edit: base, overlay, refus
       warnings: [],
     });
     await flush();
-    expect(w.calls[1]?.input).toMatchObject({
-      set: { inbox: false, status: "open" },
-      base: w.asOf(11),
-    });
+    expect(w.calls[1]?.input).toMatchObject({ set: { inbox: false }, base: w.asOf(11) });
+    expect(w.calls[1]?.input["set"]).not.toHaveProperty("status");
 
     // The same, with another actor's commit (seq 13) before the person's own (seq 14): the
     // Inbox field keeps what the person saw, so a change by someone else is never overwritten.
@@ -545,7 +543,7 @@ describe("[A5.3.11.web.edits] one path for a person's edit: base, overlay, refus
       warnings: [],
     }));
     w2.edits.edit(inbox, statusChange("waiting"));
-    w2.edits.edit(inbox, triageChange());
+    w2.edits.edit(inbox, triageChange("waiting"));
     await flush();
     answerOwn({
       result: "updated",
@@ -1493,7 +1491,7 @@ describe("[A5.3.12.web.undo-steps] Undo for the steps worth it, and Redo beside 
       warnings: [],
     });
     w.answer("task.update", answered("M-1"));
-    w.edits.edit(task(1, { inbox: true }), triageChange());
+    w.edits.edit(task(1, { inbox: true }), triageChange("open"));
     expect(w.lastToast()).toMatchObject({ kind: "undo", action: { label: { id: "toast.undo" } } });
     w.answer("task.update", answered("M-2"));
     w.edits.edit(task(2), groupingChange({ id: "a_home", title: "Home" }, undefined));

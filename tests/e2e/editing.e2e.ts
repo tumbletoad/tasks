@@ -854,7 +854,7 @@ test.describe("[A7.3.12.m5-08.e2e.screens] Editing in both themes: screenshots a
 });
 
 test.describe("[A5.3.11.e2e.row-base] A row's button changes the task as its row shows it", () => {
-  test("an Inbox row held under focus after an agent moved the task to Waiting: Move to Open overwrites nothing and says who changed it", async ({
+  test("an Inbox row held under focus after an agent moved the task to Waiting: its Move to Open overwrites nothing and says who changed it", async ({
     page,
     world,
   }) => {

@@ -13,6 +13,7 @@ import {
   levelsKey,
   priorityChange,
   statusChange,
+  statusWords,
   triageChange,
   waitingChange,
   type Field,
@@ -592,10 +593,10 @@ export function Facts({ task, clock }: { readonly task: TaskRow; readonly clock:
             className={styles.move}
             data-part="triage"
             onClick={() => {
-              edits.edit(task, triageChange());
+              edits.edit(task, triageChange(task.status));
             }}
           >
-            {t("fact.moveToOpen")}
+            {sayMsg(t, { id: "fact.moveTo", values: { status: statusWords(task.status) } })}
           </button>
         ) : null}
         <Unsaved task={task.id} field="status" />

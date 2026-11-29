@@ -6155,8 +6155,16 @@
     },
     {
       "id": "A5.3.11.web.row-base",
-      "title": "A row's action goes with the base of the task as its row shows it: an Inbox row held under focus after an agent moved the task to Waiting sends Move to Open against the version it shows, so the service refuses it as a conflict instead of overwriting the agent's change",
+      "title": "A row's action goes with the base of the task as its row shows it: an Inbox row held under focus after an agent moved the task to Waiting sends the Inbox's exit against the version it shows, so the service refuses it as a conflict instead of overwriting the agent's change",
       "source": "A5 3.11, A5 3.15",
+      "owner": "M5",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "A5.3.11.web.inbox-exit",
+      "title": "The Inbox's exit files the task with the status the person chose: a task set to Waiting or Backlog in the Inbox offers Move to Waiting or Move to Backlog, and taking it clears only the Inbox flag",
+      "source": "A5 3.11",
       "owner": "M5",
       "kind": "ci",
       "profiles": ["v1"]
@@ -6243,7 +6251,7 @@
     },
     {
       "id": "A5.3.11.e2e.row-base",
-      "title": "In Chromium and Firefox against the real service: an Inbox row held under focus after an agent moved the task to Waiting and out of the Inbox; Move to Open overwrites nothing and the toast says who changed it",
+      "title": "In Chromium and Firefox against the real service: an Inbox row held under focus after an agent moved the task to Waiting and out of the Inbox; its Move to Open overwrites nothing and the toast says who changed it",
       "source": "A5 3.11, A5 3.15",
       "owner": "M5",
       "kind": "ci",

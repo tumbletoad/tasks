@@ -59,7 +59,7 @@ export interface RowActions {
   /** Stop a run of the task: it answers at once, and the thread follows the run's record. */
   readonly stop: (task: TaskRow, run: Run) => void;
   readonly star: (task: TaskRow, on: boolean) => void;
-  /** The view's visible move out of it: "Move to Open" or "Back to open". */
+  /** The view's visible move out of it: "Move to Waiting" (its status) or "Back to open". */
   readonly move: (task: TaskRow, kind: RowMove) => void;
   /** The checkbox: check-off, or, during its hold, its undo. */
   readonly check: (task: TaskRow) => void;

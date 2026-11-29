@@ -499,7 +499,7 @@ describe("[A5.3.22.web.list-keys] the list's keyboard and focus", () => {
 describe("[A5.3.11.web.row-base] a row's action goes with the base of the task as its row shows it", () => {
   const INBOX = (t: TaskRow) => t.inbox && t.lifecycle === "active";
 
-  test("an Inbox row held under focus after an agent moved it to Waiting sends Move to Open against what it shows, so the service sees the change", () => {
+  test("an Inbox row held under focus after an agent moved it to Waiting sends its exit against what it shows, so the service sees the change", () => {
     const tasks = [task(1, { inbox: true, version: 4 }), task(2, { inbox: true, version: 6 })];
     mount(<TaskList view="inbox" filter={INBOX} empty="" />);
     apply(snapshot(tasks));
@@ -519,6 +519,7 @@ describe("[A5.3.11.web.row-base] a row's action goes with the base of the task a
       `li[data-key="${id}"] [data-part="move"]`,
     );
     // Held under focus, the row still shows the Inbox task it was, with its Move to Open.
+    expect(move?.textContent).toBe("Move to Open");
     expect(move).not.toBeNull();
     act(() => {
       move?.click();
@@ -526,9 +527,32 @@ describe("[A5.3.11.web.row-base] a row's action goes with the base of the task a
     expect(updates).toEqual([
       expect.objectContaining({
         task: id,
-        set: { status: "open", inbox: false },
+        set: { inbox: false },
         base: "1.4.01234567",
       }),
     ]);
+  });
+});
+
+describe("[A5.3.11.web.inbox-exit] the Inbox's exit files the task with the status the person chose", () => {
+  const INBOX = (t: TaskRow) => t.inbox && t.lifecycle === "active";
+
+  test("a task set to Waiting in the Inbox offers Move to Waiting, and taking it leaves the status as it is", () => {
+    const waiting = task(1, { inbox: true, status: "waiting", waiting_on: "Timber yard" });
+    mount(<TaskList view="inbox" filter={INBOX} empty="" />);
+    apply(
+      snapshot([waiting, task(2, { inbox: true, status: "backlog" }), task(3, { inbox: true })]),
+    );
+    const exit = (n: number) =>
+      container.querySelector<HTMLButtonElement>(`li[data-key="${task(n).id}"] [data-part="move"]`);
+    expect([exit(1), exit(2), exit(3)].map((b) => b?.textContent)).toEqual([
+      "Move to Waiting",
+      "Move to Backlog",
+      "Move to Open",
+    ]);
+    act(() => {
+      exit(1)?.click();
+    });
+    expect(updates).toEqual([expect.objectContaining({ task: waiting.id, set: { inbox: false } })]);
   });
 });

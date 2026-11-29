@@ -1255,7 +1255,7 @@ export function TaskList({
       },
       // The view's move out of it: through the one edit path, with its toast and undo.
       move: (task, kind) => {
-        edits.edit(task, kind === "triage" ? triageChange() : statusChange("open"));
+        edits.edit(task, kind === "triage" ? triageChange(task.status) : statusChange("open"));
       },
       // Check-off, or during this tab's own hold, its undo.
       check: (task) => {

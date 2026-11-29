@@ -14,6 +14,7 @@ import type { TaskRow } from "@ttasks/client/store";
 import type { EffortLevel } from "@ttasks/contracts/preferences";
 import { dayNumber, isStarred, localDate } from "@ttasks/contracts/day";
 import { formatDay, formatInstant, type Clock, type Grouping } from "@ttasks/client/today";
+import { statusWords } from "../edit/change.ts";
 import { launchOf, type BusyOf, type LaunchBlock, type LaunchModel } from "./launch.ts";
 
 /** A message's values: plain values, or other messages that are formatted first. */
@@ -170,8 +171,8 @@ export interface RowInput {
 export type DueTone = "late" | "soon" | "later" | "done";
 
 /**
- * A visible button on the row that moves the task out of the view: "Move to Open" in the
- * Inbox clears the flag, "Back to open" in Review sets the status to open.
+ * A visible button on the row that moves the task out of the view: "Move to Waiting" in the
+ * Inbox clears the flag and keeps the status, "Back to open" in Review sets the status to open.
  */
 export type RowMove = "triage" | "reopen";
 
@@ -401,7 +402,9 @@ function completedOf(
 /** The view's visible move out of it: an active task in the Inbox, or one in Review. */
 function moveOf(task: TaskRow, ctx: RowContext): RowModel["move"] {
   if (task.lifecycle !== "active" || task.deleted_at !== undefined) return undefined;
-  if (ctx.view === "inbox" && task.inbox) return { kind: "triage", text: msg("fact.moveToOpen") };
+  if (ctx.view === "inbox" && task.inbox) {
+    return { kind: "triage", text: msg("fact.moveTo", { status: statusWords(task.status) }) };
+  }
   if (ctx.view === "review" && task.status === "review" && !task.inbox) {
     return { kind: "reopen", text: msg("row.backToOpen") };
   }

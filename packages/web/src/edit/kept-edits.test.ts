@@ -79,7 +79,6 @@ beforeEach(() => {
 
 describe("[A5.3.11.web.kept-edits] an edit the service did not take survives a reload, and only as a control made it", () => {
   test("every control's edit comes back from the browser's storage as it was made", () => {
-    const triage = triageChange().parts ?? [];
     const changes: Change[] = [
       titleChange("Book the van"),
       starChange(true, "2026-11-17"),
@@ -91,7 +90,7 @@ describe("[A5.3.11.web.kept-edits] an edit the service did not take survives a r
       dueChange("2026-11-20", "Fri 20 Nov"),
       dueChange(undefined, undefined),
       statusChange("waiting"),
-      ...triage,
+      triageChange("waiting"),
       waitingChange("Ana"),
       waitingChange(undefined),
       groupingChange(AREA, PROJECT),
