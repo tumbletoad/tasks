@@ -148,6 +148,51 @@ test.describe("[A5.pages.e2e.library] the library in the page", () => {
     await expect(page.locator('[data-part="page-newer"]')).toHaveCount(0);
   });
 
+  test("a body's save that gets no answer keeps the words in the box with Not saved and Try again, which saves them once the connection is back", async ({
+    page,
+    library: world,
+  }) => {
+    const { project } = await place(world);
+    const ref = await makePage(world, project.id, "Fixture margins", "Fixture old margins.");
+    // The page's own clock: the save goes without an answer as soon as the test moves it on.
+    await page.clock.install();
+    await open(page, world, `/s/${world.mira.id}/page/${ref}`);
+    await page.route("**/api/v1/op/page.write", (route) => route.abort());
+    await body(page).locator('[data-part="pen"]').click();
+    const box = page.locator('[data-part="text-edit"]');
+    await box.fill("Fixture wider margins.");
+    await box.press("Control+Enter");
+    const line = page.locator('[data-part="text-unanswered"]');
+    await expect
+      .poll(async () => {
+        await page.clock.runFor(1_000);
+        return line.count();
+      })
+      .toBe(1);
+    await expect(line).toHaveText(/^Not saved\s*Try again$/u);
+    // The words stay in the box, which takes typing again.
+    await expect(box).toHaveValue("Fixture wider margins.");
+    await expect(box).toBeEditable();
+    await expect(box).toBeFocused();
+    const wide = page.viewportSize();
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await line.scrollIntoViewIfNeeded();
+      await picture(page, `page-save-unanswered-${String(width)}.png`);
+    }
+    if (wide !== null) await page.setViewportSize(wide);
+
+    await page.unroute("**/api/v1/op/page.write");
+    await line.getByRole("button", { name: "Try again" }).click();
+    await expect(body(page)).toContainText("Fixture wider margins.", { timeout: SLOW_MS });
+    await expect(box).toHaveCount(0);
+    await expect(line).toHaveCount(0);
+    const read = (await world.op(world.mira.id, "page.read", { target: ref })) as {
+      body?: string;
+    };
+    expect(read.body).toContain("Fixture wider margins.");
+  });
+
   test("a Restore that meets an agent's newer words writes nothing and shows those words first", async ({
     page,
     library: world,

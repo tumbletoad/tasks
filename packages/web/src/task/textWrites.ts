@@ -27,7 +27,7 @@ export function textWrites(client: Client, edits: Pick<Edits, "write">): TextWri
     send: (request: string, base: string | undefined) => Promise<T>,
     msg: Msg,
     base: string | undefined,
-  ) => edits.write(send, () => msg, { base, undo: true });
+  ) => edits.write(send, () => msg, { base, undo: true, kept: true });
   return {
     summary: (task, words, base) =>
       write(
