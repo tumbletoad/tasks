@@ -35,4 +35,5 @@ export {
   type UnboundReason,
 } from "./binding.ts";
 export { readOnly } from "./errors.ts";
+export { spaceWord } from "./copies.ts";
 export { grantRefused, MANUAL_INSTANCE, type HomeGate } from "./grant.ts";

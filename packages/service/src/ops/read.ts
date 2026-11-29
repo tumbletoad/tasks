@@ -44,7 +44,7 @@ import {
   type PreferenceRead,
 } from "@ttasks/contracts";
 import { sessionRecord } from "@ttasks/launch";
-import { byOf } from "./errors.ts";
+import { byOf, FIND_TASK } from "./errors.ts";
 import type { FoldersHere } from "./here.ts";
 
 /** One statement of a read. Only the parameters the statement names are bound. */
@@ -511,7 +511,7 @@ export const notFound = (): AppError =>
   new AppError({
     code: "not_found",
     message: "No task has this reference in this space.",
-    hint: "Find the task with search (ttasks find).",
+    hint: FIND_TASK,
   });
 
 /** Which entries of a list a read takes: newest first, from ordinal `upto` down, at most `limit`. */

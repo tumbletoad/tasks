@@ -11,9 +11,10 @@ import { AppError } from "@ttasks/contracts";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import type { McpChannel } from "../local/index.ts";
 import type { Bridges } from "../binding/bridges.ts";
-import { invalid, type Surface } from "../ops/errors.ts";
+import { invalid, refusalFor, type CliSurface } from "../ops/errors.ts";
 import {
   opCall,
+  spaceWord,
   type Binding,
   type Caller,
   type OpCallParams,
@@ -162,10 +163,13 @@ export async function textCall(
   if (typeof asked?.platform !== "string" || typeof asked.result !== "boolean") {
     throw invalid("text", "Expected platform and result");
   }
-  const surface: Surface = {
+  const surface: CliSurface = {
     face: "cli",
     platform: asked.platform as NodeJS.Platform,
-    space: typeof params.space === "string" ? params.space : undefined,
+    // The commands it prints name the space as the command did, by its ID where a shell would
+    // need its name quoted.
+    space: typeof params.space === "string" ? spaceWord(ops.spaces(), params.space) : undefined,
+    named: typeof params.space === "string" ? params.space : undefined,
     person: caller.class === "cli-interactive",
     ...(typeof params.input === "object" && params.input !== null
       ? { input: params.input as Record<string, unknown> }
@@ -182,7 +186,7 @@ export async function textCall(
     return { text: renderResult(op, result, surface) };
   } catch (error) {
     if (!(error instanceof AppError)) throw error;
-    const body = error.toBody();
+    const body = refusalFor(error.toBody(), surface);
     throw new AppError({ ...body, data: { ...body.data, text: renderError(body) } });
   }
 }

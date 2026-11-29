@@ -1217,7 +1217,7 @@ function searchRendered(
   surface: Surface,
 ): Rendered {
   const each = (tool: string, verb: string) =>
-    surface.face === "mcp" ? `each read with ${tool}` : `each read with ${CLI_NAME} ${verb} <ref>`;
+    `each read with ${surface.face === "mcp" ? tool : act(surface, "", [verb, "<ref>"])}`;
   const { rows, first, total } = result;
   const span =
     rows.length <= 1
@@ -1554,7 +1554,7 @@ function groupsRendered(result: Groups, organize: string, surface: Surface): Ren
 
 /** The space a command named, which its answer names too: the caller's own word for it. */
 const inSpace = (surface: Surface): string =>
-  surface.face === "cli" && surface.space !== undefined ? ` in ${surface.space}` : "";
+  surface.face === "cli" && surface.named !== undefined ? ` in ${surface.named}` : "";
 
 /**
  * A finish's warning for its reader: a command line is also told the command that names the pages,

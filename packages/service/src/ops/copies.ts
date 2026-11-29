@@ -99,6 +99,18 @@ export function findSpace<S extends Copy>(spaces: readonly S[], wanted: string):
   return servingOf(groups[0] ?? []);
 }
 
+/**
+ * The word a printed command names the space `named` by: as given when no shell needs it quoted,
+ * else the ID of the space it names, which none does. A name that names no one space stays.
+ */
+export function spaceWord(spaces: readonly Copy[], named: string): string {
+  if (/^[A-Za-z0-9][A-Za-z0-9._-]*$/u.test(named)) return named;
+  const found = findSpace(spaces, named);
+  return found === undefined || isAmbiguity(found)
+    ? named
+    : (found.id ?? found.registered ?? named);
+}
+
 /** The entry of the space `id` among `spaces`: the one that serves it, else the first listed. */
 export function copyOf<S extends Copy>(spaces: readonly S[], id: string): S | undefined {
   return servingOf(entriesOf(spaces, id));

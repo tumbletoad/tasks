@@ -4177,7 +4177,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
         readEffortLevels(reader).then((sizes) => ({
           sizes,
           tree: isTree(call.space),
-          commandLine: typeof faceOf(call) === "object",
+          commandLine: call.caller.surface,
         })),
         readSkills(call.host.skillsFolder, asked),
       ]);
