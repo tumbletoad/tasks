@@ -232,7 +232,13 @@ import {
   routineView,
   trashedRoutines,
 } from "./routines.ts";
-import { readTreeProjectList, readTreeProjects, readTreeTask, treeTrail } from "./tree-read.ts";
+import {
+  readTreeProjectList,
+  readTreeProjects,
+  readTreeSiblings,
+  readTreeTask,
+  treeTrail,
+} from "./tree-read.ts";
 import { lookupProject, projectToCreate, treeGroupList, type TreeGroups } from "./tree-groups.ts";
 import {
   holderName,
@@ -2165,9 +2171,10 @@ async function duplicateWarnings(
 ): Promise<string[]> {
   if (list.length === 0) return [];
   const destinations = list.map((draft) => destinationOf(draft, agent));
+  const read = isTree(call.space) ? readTreeSiblings : readSiblings;
   let siblings;
   try {
-    siblings = await readSiblings(readerOf(call.space), destinations);
+    siblings = await read(readerOf(call.space), destinations);
   } catch (error) {
     throw storageFailure(error);
   }
