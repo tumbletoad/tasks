@@ -198,12 +198,25 @@ export class Tx {
     return newId(prefix, this.random);
   }
 
+  #depth = 0;
+
+  /** Whether a command runs inside another: only the request's own command names its rows. */
+  get nested(): boolean {
+    return this.#depth > 0;
+  }
+
   /** Runs another command in this request: its writes are this commit's. */
   call(command: string, input: Record<string, unknown>): unknown {
     const named = this.#commands[command];
     if (named === undefined) throw misuse("No command of that name");
     // Its input is checked as a request's is: an opposite or a follow-up is held to the same rules.
-    return named.run(this, named.check(new Fields(input, "")));
+    const checked = named.check(new Fields(input, ""));
+    this.#depth += 1;
+    try {
+      return named.run(this, checked);
+    } finally {
+      this.#depth -= 1;
+    }
   }
 
   /** Inserts a new row. `node` is the node it belongs to. */

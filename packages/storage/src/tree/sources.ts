@@ -8,6 +8,7 @@
 // (commands.ts, `tasks.add`); a link made by hand (`link.add`) is only a link and never matches.
 // Detached, a node's link is removed and captures stop finding it; put back, it holds again.
 import type { Row } from "../driver.ts";
+import { isId } from "../ids.ts";
 import { alreadyThere } from "../write/pages.ts";
 import { positionBetween } from "../write/positions.ts";
 import { sourceDiffers } from "../write/dedupe.ts";
@@ -91,6 +92,7 @@ const sourceAdd: Run = (tx, input) => {
     const version = input["version"];
     const based = typeof version === "number" ? { version } : true;
     const differs = sourceDiffers({ ...held, ref: held["outside_ref"] }, given);
+    name(tx, "source", String(held["id"]), "existing");
     return {
       ...sourceAnswer(tx, held, "exists"),
       ...linkTo(tx, owner, String(held["id"]), true, based),
@@ -120,6 +122,7 @@ const sourceAdd: Run = (tx, input) => {
     },
     owner,
   );
+  name(tx, "source", id, "created");
   return {
     status: "created",
     source: { id, ref: refText(tx, ref) },
@@ -184,14 +187,23 @@ function liveSource(tx: Tx, key: unknown, removed = false): Row {
 
 /**
  * A source moves to another node; its change rows belong to where it goes. Like a page's move, it
- * says where the source goes, whatever else changed: held to no base.
+ * says where the source goes, whatever else changed: held to no base. A project or the space it
+ * was filed on lets go of it; a task keeps holding it, so a capture of its key still finds the
+ * task.
  */
 const sourceMove: Run = (tx, input) => {
   const source = liveSource(tx, input["source"]);
+  const id = String(source["id"]);
+  const from = String(source["owner_id"]);
   const to = String(liveNode(tx, input["on"], "on")["id"]);
-  if (source["owner_id"] !== to) {
-    tx.set("sources", String(source["id"]), to, { owner: to }, false);
+  if (from !== to) {
+    tx.set("sources", id, to, { owner: to }, false);
+    const held = isId(from, "t") ? undefined : tx.get(SQL.link, { owner: from, target: id });
+    if (held !== undefined && held["removed_at"] === null) {
+      tx.set("links", String(held["id"]), from, { removed: tx.at }, false);
+    }
   }
+  name(tx, "source", String(source["id"]));
   return sourceAnswer(tx, source);
 };
 
@@ -213,23 +225,33 @@ const sourceGone =
     return sourceAnswer(tx, source);
   };
 
-/** A page or a source a link may point at. */
-function target(tx: Tx, key: unknown): Row {
-  return (
+/** A page or a source a link may point at; a new link, only at one that is shown. */
+function target(tx: Tx, key: unknown, adding: boolean): Row {
+  const found =
     findPage(tx, key) ??
     findSource(tx, key) ??
-    problem("NOT_FOUND", "A link points at a page or a source of the space", "target")
-  );
+    problem("NOT_FOUND", "A link points at a page or a source of the space", "target");
+  if (adding && found["deleted_at"] !== null) problem("DELETED", "It is in the Trash", "target");
+  return found;
 }
 
-/** A link from a node to a page or a source; one removed before comes back. */
-const linkAdd: Run = (tx, input) =>
-  linkTo(
+/** A link from a node to a page or a source; one removed before comes back, held to no base. */
+const linkAdd: Run = (tx, input) => {
+  const made = linkTo(
     tx,
     String(liveNode(tx, input["on"], "on")["id"]),
-    String(target(tx, input["target"])["id"]),
+    String(target(tx, input["target"], true)["id"]),
+    false,
     false,
   );
+  name(tx, "link", String(made.link.id));
+  return made;
+};
+
+/** Names a row in the result of the request's own command; a command another calls names none. */
+function name(tx: Tx, entity: "source" | "link", id: string, status?: "created" | "existing") {
+  if (!tx.nested) tx.named.push({ entity, id, ...(status === undefined ? {} : { status }) });
+}
 
 /**
  * The link from `owner` to `to`, made or brought back. `origin`: the node holds the source, as a
@@ -268,10 +290,13 @@ function linkTo(
 
 const linkRemove: Run = (tx, input) => {
   const owner = String(liveNode(tx, input["on"], "on")["id"]);
-  const to = String(target(tx, input["target"])["id"]);
+  const to = String(target(tx, input["target"], false)["id"]);
   const link = tx.get(SQL.link, { owner, target: to });
   if (link === undefined) return problem("NOT_FOUND", "No such link here", "target");
-  if (link["removed_at"] === null) tx.set("links", String(link["id"]), owner, { removed: tx.at });
+  if (link["removed_at"] === null) {
+    tx.set("links", String(link["id"]), owner, { removed: tx.at }, false);
+  }
+  name(tx, "link", String(link["id"]));
   return { link: { id: link["id"] } };
 };
 
