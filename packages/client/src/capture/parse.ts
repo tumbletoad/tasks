@@ -597,10 +597,11 @@ export function groupSuggestions(
     const above = parts.slice(0, -1);
     const start = parts.at(-1) ?? "";
     const live = treeGroups(areas, projects, NOTHING_ARCHIVED);
+    // The shortest words the parser reads as this project.
     const shortest = (g: TreeGroup): string | undefined => {
       for (let k = Math.max(1, parts.length); k <= g.slugs.length; k += 1) {
         const tail = g.slugs.slice(-k);
-        if (live.filter((o) => endsWith(o.slugs, tail)).length === 1) return `#${tail.join("/")}`;
+        if (nearest(live, tail) === g) return `#${tail.join("/")}`;
       }
       return undefined;
     };

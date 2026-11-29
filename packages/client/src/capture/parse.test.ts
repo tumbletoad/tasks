@@ -259,6 +259,18 @@ describe("[A5.3.13.web.capture] a quick capture reads its shortcuts and leaves t
     expect(suggested("#wo")).toEqual(["#worktop"]);
     expect(suggested("#no")).toEqual(["#home/notes", "#writing/notes"]);
     expect(suggested("#kitchen/")).toEqual(["#kitchen/worktop", "#kitchen/essays"]);
+    // Each suggestion is read back as the project it offers, a top one before one below.
+    const notes = [{ id: "p_notes", title: "Notes" }, ...tops];
+    const offered = groupSuggestions("#no", notes, below, 5, true);
+    expect(offered.map((o) => o.insert)).toEqual(["#notes", "#home/notes", "#writing/notes"]);
+    for (const one of offered) {
+      const chip = read(`Sort ${one.insert}`, { areas: notes, projects: below, tree: true })
+        .chips[0];
+      expect(chip).toMatchObject({
+        area: one.area,
+        ...(one.project ? { project: one.project } : {}),
+      });
+    }
     const chosen = groupSuggestions("#wor", tops, below, 5, true)[0];
     expect(chosen).toMatchObject({ area: { id: "p_home" }, project: { id: "p_worktop" } });
   });
