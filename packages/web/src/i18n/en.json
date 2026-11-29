@@ -120,7 +120,6 @@
   "search.addInstead": "Add “{text}” as a task",
   "search.count": "{open} to do, {done}{more, select, yes {+} other {}} completed",
 
-
   "today.focus": "Focus",
   "today.week": "This week",
   "today.next": "Next",

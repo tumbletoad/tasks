@@ -278,7 +278,9 @@ function Day({
           "today.late",
           numbers.late + numbers.lateRoutines,
           // Search finds tasks only: with no late task, the routines that are late are the list.
-          numbers.late === 0 && numbers.lateRoutines > 0 ? { view: "routines" } : { q: "is:overdue" },
+          numbers.late === 0 && numbers.lateRoutines > 0
+            ? { view: "routines" }
+            : { q: "is:overdue" },
         )}
         {item("due", "today.dueToday", numbers.dueToday, { q: DUE_TODAY })}
         {item("waiting", "today.waiting", numbers.waiting, { view: "waiting" })}

@@ -156,7 +156,12 @@ describe("[A5.3.4.web.today] Today's sections and numbers", () => {
       changes: ["Agent finished the docs migration, check it"],
     });
     // Nothing is late or due today in the fixture; one task waits on someone.
-    expect(dayNumbersOf(tasks, CLOCK)).toEqual({ late: 0, lateRoutines: 0, dueToday: 0, waiting: 1 });
+    expect(dayNumbersOf(tasks, CLOCK)).toEqual({
+      late: 0,
+      lateRoutines: 0,
+      dueToday: 0,
+      waiting: 1,
+    });
   });
 
   test("Focus: late first by oldest due, then due today, then priority, due date and age", () => {
@@ -255,7 +260,12 @@ describe("[A5.3.4.web.today] Today's sections and numbers", () => {
       task({ title: "waiting in the Inbox", status: "waiting", inbox: true }),
       task({ title: "done late", due_date: "2026-11-01", lifecycle: "completed" }),
     ];
-    expect(dayNumbersOf(tasks, CLOCK)).toEqual({ late: 2, lateRoutines: 0, dueToday: 2, waiting: 1 });
+    expect(dayNumbersOf(tasks, CLOCK)).toEqual({
+      late: 2,
+      lateRoutines: 0,
+      dueToday: 2,
+      waiting: 1,
+    });
     // The week starts on Monday: Thursday 12 November's is the 9th, a Monday's is itself.
     expect(weekStartOf("2026-11-12")).toBe("2026-11-09");
     expect(weekStartOf("2026-11-09")).toBe("2026-11-09");
