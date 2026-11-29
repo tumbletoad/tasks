@@ -95,6 +95,10 @@ jobs:
         run: umask 002 && pnpm ${{ matrix.run }}
       - if: runner.os != 'Linux' || !startsWith(matrix.run, 'verify')
         run: pnpm ${{ matrix.run }}
+      # The tree's writer, killed at its write points and sent each lost request again
+      # (tests/crash/tree-rounds.ts). In the crash job, so it takes no runner of its own.
+      - if: startsWith(matrix.run, 'crash')
+        run: pnpm crash --tree --minutes 2
 
   check:
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) }}

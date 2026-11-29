@@ -1101,7 +1101,78 @@ const FOLDERS: Sequence<Step> = [
   { op: "task.add", input: { tasks: [{ title: "Tried here", folder: "{dir:tried}" }] } },
 ];
 
+const organize = (input: Record<string, unknown>, more: Partial<Step> = {}): Step => ({
+  op: "group.manage",
+  input,
+  ...more,
+});
+
+/**
+ * A project's folder through organize, as an agent sets one: made with it, given to a project
+ * that exists, changed and cleared. Paths of two levels, which both storages have.
+ */
+const ORGANIZE_FOLDERS: Sequence<Step> = [
+  organize({ action: "create", path: "Home/Holder", folder: "{dir:o-held}" }),
+  // Asked again it changes nothing; with another folder it is refused.
+  organize({ action: "create", path: "Home/Holder", folder: "{dir:o-held}" }),
+  organize({ action: "create", path: "Home/Holder", folder: "{dir:o-other}" }),
+  // A project that exists takes its first folder, and is told who else has it.
+  organize({ action: "create", path: "Home/Second" }),
+  organize({ action: "create", path: "Home/Second", folder: "{dir:o-held}" }, { retry: true }),
+  // A project in a new area, from the agent's working folder.
+  organize({ action: "create", path: "Garden/Shed", folder: "cwd", cwd: "{dir:o-shed}" }),
+  {
+    op: "task.add",
+    input: {
+      tasks: [
+        { title: "On the bench", folder: "{dir:o-shed/bench}" },
+        { title: "In the shed", folder: "{dir:o-shed}" },
+        { title: "Inside the held folder", folder: "{dir:o-held/inner}" },
+      ],
+    },
+  },
+  // Set elsewhere: the folders inside the old one stay, and are named.
+  organize(
+    { action: "set_folder", path: "Home/Holder", folder: "{dir:o-elsewhere}" },
+    { base: true },
+  ),
+  // The person moved the folder on disk, then the agent says where it is: what is inside moves along.
+  organize(
+    { action: "set_folder", path: "Garden/Shed", folder: "{dir:o-barn}" },
+    { base: true, moved: ["o-shed", "o-barn"] },
+  ),
+  // From a read before its last change it is a conflict.
+  organize({ action: "set_folder", path: "Home/Second", folder: "{dir:o-second}" }, { base: true }),
+  organize({ action: "set_folder", path: "Home/Second", folder: "{dir:o-third}" }, { stale: true }),
+  // A folder that is not there, a folder on an action that takes none, and none where one is needed.
+  organize(
+    { action: "set_folder", path: "Home/Second", folder: "{dir:o-held}/missing" },
+    { base: true },
+  ),
+  organize({ action: "archive", path: "Home/Second", folder: "{dir:o-held}" }, { base: true }),
+  organize({ action: "set_folder", path: "Home/Second" }, { base: true }),
+  organize({ action: "clear_folder", path: "Home/Holder" }, { base: true }),
+  organize({ action: "clear_folder", path: "Home/Holder" }, { base: true }),
+  // The create that found the folder there, its reply lost, sent again after the clear: answered
+  // as it was, and nothing is set again.
+  organize({ action: "create", path: "Home/Holder", folder: "{dir:o-held}" }, { again: 2 }),
+  // A project made for a folder is one step: its Undo, and its Redo.
+  organize({ action: "create", path: "Home/Tried", folder: "{dir:o-tried}" }, { user: true }),
+  { op: "history.undo", input: {}, user: true },
+  { op: "history.redo", input: {}, user: true },
+  { op: "task.add", input: { tasks: [{ title: "Tried here", folder: "{dir:o-tried}" }] } },
+  { op: "task.search", input: { q: "has:folder" }, user: true },
+];
+
 describe("[S2.replay.folders] today's service requests through both backends: folders", () => {
+  test(
+    "organize makes a project with its folder, gives one that exists its first, changes one with what is inside it and clears one; refusals, a conflict, Undo and Redo",
+    async () => {
+      await replayIn("organize-folders", ORGANIZE_FOLDERS);
+    },
+    LONG,
+  );
+
   test(
     "a project made for a folder, another for the same folder, drafts filed by their folders, an agent's working folder, a project's folder set elsewhere and moved on disk, a task's set and cleared, a stale set, Undo and Redo",
     async () => {
@@ -1181,6 +1252,56 @@ const MANY: Sequence<Step> = [
     { base: true, retry: true },
   ),
 ];
+
+describe("[S2.replay.folders] a session's new task from a folder that two projects at the top of a tree share", () => {
+  test(
+    "it joins the project its own task is right under",
+    async () => {
+      const spaces = await newSpaces(w, "bound-shared");
+      try {
+        const side = backend(w.service.ops, () => spaces.tree, outside);
+        const s = await side.open();
+        try {
+          const ok = async (step: Step): Promise<Record<string, unknown>> => {
+            const got = await side.step(s, step);
+            expect(got.status, JSON.stringify(step.input)).toBe("ok");
+            return got.said as Record<string, unknown>;
+          };
+          await ok(organize({ action: "create", path: "Left", folder: "{dir:b-shared}" }));
+          await ok(organize({ action: "create", path: "Right", folder: "{dir:b-shared}" }));
+          await ok({
+            op: "task.add",
+            input: { tasks: [{ title: "Mend the left side", under: "Left" }] },
+            as: "t",
+            user: true,
+          });
+          await ok({ op: "world.launch", input: { task: "{t}" }, launch: "term" });
+          await ok({
+            op: "world.agent",
+            input: {
+              launch: "{term}",
+              calls: [
+                [
+                  "task.add",
+                  { tasks: [{ title: "Found on the way", folder: "cwd" }], cwd: "{dir:b-shared}" },
+                ],
+              ],
+            },
+          });
+          const left = await ok({ op: "task.search", input: { q: "in:Left" } });
+          expect(left["total"]).toBe(2);
+          const right = await ok({ op: "task.search", input: { q: "in:Right" } });
+          expect(right["total"]).toBe(0);
+        } finally {
+          side.close(s);
+        }
+      } finally {
+        await spaces.close();
+      }
+    },
+    LONG,
+  );
+});
 
 describe("[S2.replay.folders] today's service requests through both backends: many folders inside one", () => {
   test(
@@ -1993,16 +2114,16 @@ describe("[A3.3.6.mcp.skills] a skill's text in a space of each storage", () => 
         const [today, tree] = [await read(spaces.today), await read(spaces.tree)];
         const treeOnly = [
           'subtasks, "all" only when this work did them all',
-          "a draft with under, that task's reference",
+          "a task's reference makes it a step of that task",
           "in:<path> keeps a search to one project",
         ];
         for (const line of treeOnly) {
           expect(tree, line).toContain(line);
           expect(today, line).not.toContain(line);
         }
-        // organize takes a folder on today's storage, and none on a tree yet.
+        // organize gives a project its folder on both.
         expect(today).toContain("create or set_folder");
-        expect(tree).not.toContain("set_folder");
+        expect(tree).toContain("create or set_folder");
       } finally {
         await spaces.close();
       }
@@ -2013,7 +2134,7 @@ describe("[A3.3.6.mcp.skills] a skill's text in a space of each storage", () => 
 
 describe("[A3.3.6.mcp.skills] what a tree space's skills tell an agent is so", () => {
   test(
-    "a project made by its path with the levels above it, a task filed by under alone, found by in:, a step under a task, a finish that asks about its open step, and no folder through organize",
+    "a project made by its path with the levels above it, a task filed by under alone, found by in:, a step under a task, a finish that asks about its open step, and a project's folder through organize",
     async () => {
       const spaces = await newSpaces(w, "skills-true");
       try {
@@ -2050,6 +2171,13 @@ describe("[A3.3.6.mcp.skills] what a tree space's skills tell an agent is so", (
           });
           const found = await ok({ op: "task.search", input: { q: "in:Home/Papers" } });
           expect(found["total"]).toBe(1);
+          // A draft filed by under, three levels deep.
+          await ok({
+            op: "task.add",
+            input: { tasks: [{ title: "Keep the receipts", under: "Home/Papers/Tax" }] },
+          });
+          const filed = await ok({ op: "task.search", input: { q: "in:Home/Papers/Tax" } });
+          expect(filed["total"]).toBe(2);
           // A step, and the finish that asks what becomes of it.
           await ok({
             op: "task.add",
@@ -2068,12 +2196,10 @@ describe("[A3.3.6.mcp.skills] what a tree space's skills tell an agent is so", (
           });
           await ok(organize({ action: "move", path: "Home/Papers/Tax", to: "space" }));
           await ok(organize({ action: "rename", path: "Tax", to: "Taxes" }));
-          // A project's folder is the user's to set: organize takes none on a tree space.
-          const folder = await tree.step(
-            s,
+          const folder = await ok(
             organize({ action: "set_folder", path: "Taxes", folder: "{dir:a}" }),
           );
-          expect(folder.status).toBe("error");
+          expect(folder["result"]).toBe("folder_set");
         } finally {
           tree.close(s);
         }
