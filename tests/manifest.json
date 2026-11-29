@@ -5648,7 +5648,7 @@
     },
     {
       "id": "A7.3.12.m5-10.e2e.capture",
-      "title": "In Chromium and Firefox against the real service: a capture's date, priority, area/project and star show as chips before it is saved, a chip kept as text goes back into the title, Enter adds the task with what the chips said and never searches, text that only looks like a shortcut and markup stay text, @person waits on them, and an area's view puts the capture in its area unless the person turns that off",
+      "title": "In Chromium and Firefox against the real service: a capture's date, priority, effort, area/project and star show as chips before it is saved, a chip kept as text goes back into the title, Enter adds the task with what the chips said and never searches, text that only looks like a shortcut and markup stay text, @person waits on them, and an area's view puts the capture in its area unless the person turns that off",
       "source": "A5 3.13, A7 3.12 M5.10",
       "owner": "M5",
       "kind": "ci",
@@ -6298,7 +6298,7 @@
     },
     {
       "id": "A5.3.13.web.capture",
-      "title": "A quick capture reads dates (today, tomorrow, weekdays, next week, in N days, +3d, 20 nov, ISO, with a lead word), p1 to p4, #area and #area/project, @person and * as whole words only, the first of each kind; words that only look like a shortcut stay text, a shortcut the person kept stays text, the view's area applies unless named or turned off, and the area type-ahead finds what is typed",
+      "title": "A quick capture reads dates (today, tomorrow, weekdays, next week, in N days, +3d, 20 nov, ISO, with a lead word), p1 to p4, effort: with one of the space's levels in any case, #area and #area/project, @person and * as whole words only, the first of each kind; words that only look like a shortcut stay text, a shortcut the person kept stays text, the view's area applies unless named or turned off, and the area type-ahead finds what is typed",
       "source": "A5 3.13, A7 3.12 M5.10",
       "owner": "M5",
       "kind": "ci",
@@ -7652,7 +7652,7 @@
     },
     {
       "id": "A5.routines.capture",
-      "title": "On a space that keeps routines, a capture that says a schedule (water the plants every saturday, stand-up weekdays at 9) shows it as a chip and is a routine you do, its schedule taking the place of a date, a star and the Inbox; elsewhere, kept as text (the whole schedule, no date taken from it), or no schedule, the words stay the title",
+      "title": "On a space that keeps routines, a capture that says a schedule (water the plants every saturday, stand-up weekdays at 9) shows it as a chip and is a routine you do, its schedule taking the place of a date, a star and the Inbox, and an effort's words staying in the title; elsewhere, kept as text (the whole schedule, no date taken from it), or no schedule, the words stay the title",
       "source": "Routines design, pull request 235",
       "owner": "M6",
       "kind": "ci",
