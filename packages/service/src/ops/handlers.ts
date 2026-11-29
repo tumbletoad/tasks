@@ -3029,7 +3029,7 @@ const updateAnswer: Answer = async (view, stored) => {
       ? { context: appended ? ("appended" as const) : ("replaced" as const) }
       : {}),
     as_of: result.as_of,
-    ...movedOf(result, names === undefined ? undefined : projectNames(names.projects)),
+    ...movedOf(result, names === undefined ? undefined : projectNames(names)),
     warnings: [...madeOf(stored, 0), ...sourceWarnings(result, sources), ...result.warnings],
     ...replayed(stored),
   };
@@ -3197,21 +3197,30 @@ const historyAnswer: Answer = async (view, stored) => {
 /** A record's text field, or empty. */
 const textOf = (value: unknown): string => (typeof value === "string" ? value : "");
 
-/** The projects' names by ID, from a read of the groups. */
-const projectNames = (projects: readonly Row[]): Names =>
-  new Map(projects.map((p) => [String(p["id"]), String(p["title"])]));
+/** What one read of the groups holds; a tree space lists its projects at the top as its areas. */
+type GroupRead = { readonly areas: readonly Row[]; readonly projects: readonly Row[] };
+
+/** The projects' names by ID, from a read of the groups, a tree's at the top included. */
+const projectNames = (read: GroupRead): Names =>
+  new Map([...read.projects, ...read.areas].map((p) => [String(p["id"]), String(p["title"])]));
 
 /** A group as an answer names it now: its name, and a project's area, from one read. */
 function groupNow(
-  read: { readonly areas: readonly Row[]; readonly projects: readonly Row[] } | undefined,
+  read: GroupRead | undefined,
   kind: "area" | "project",
   id: string,
 ): { name?: string; area?: Record<string, unknown> } {
   if (read === undefined) return {};
-  const row = (kind === "area" ? read.areas : read.projects).find((g) => g["id"] === id);
+  const find = (rows: readonly Row[], key: unknown) => rows.find((g) => g["id"] === key);
+  // A tree's project at the top is among the areas, and the project another sits in may be deeper.
+  const row =
+    kind === "area" ? find(read.areas, id) : (find(read.projects, id) ?? find(read.areas, id));
   if (row === undefined) return {};
   const areaId = kind === "project" ? row["area_id"] : undefined;
-  const area = typeof areaId === "string" ? read.areas.find((a) => a["id"] === areaId) : undefined;
+  const area =
+    typeof areaId === "string"
+      ? (find(read.areas, areaId) ?? find(read.projects, areaId))
+      : undefined;
   return {
     name: String(row["title"]),
     ...(area === undefined
@@ -3287,7 +3296,7 @@ const groupAnswer: Answer = async (view, stored) => {
     result: record["result"] ?? (changed ? (record["done"] ?? GROUP_DONE[action]) : "no_change"),
     group: { ...written, ...groupNow(read, written.kind, written.id) },
     ...alsoNow(record, read),
-    ...movedOf(stored, read === undefined ? undefined : projectNames(read.projects)),
+    ...movedOf(stored, read === undefined ? undefined : projectNames(read)),
     ...replayed(stored),
   };
   // A write whose list could not be read leaves it out: never part of it shown as whole.
@@ -3349,7 +3358,7 @@ const folderAnswer: Answer = async (view, stored) => {
     },
     ...(action === "set" && typeof folder === "string" ? { folder } : {}),
     ...alsoNow(record, read),
-    ...movedOf(stored, read === undefined ? undefined : projectNames(read.projects)),
+    ...movedOf(stored, read === undefined ? undefined : projectNames(read)),
     ...dated,
     ...replayed(stored),
   };
