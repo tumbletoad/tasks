@@ -6,8 +6,8 @@
 // keeps the list's rules: nothing moves under focus, and the expanded task stays at its place in
 // its section until it is collapsed (`holdExpanded`), its reference in the URL's `?task=`.
 //
-// The numbers count what the page each links to lists: late and due today (Search, or Routines
-// when only routines are), waiting on others (Waiting), and done this week (Completed). Each keeps its place and width as it changes,
+// The numbers count what the page each links to lists: late and due today (Search, its tasks and
+// routines), waiting on others (Waiting), and done this week (Completed). Each keeps its place and width as it changes,
 // and none is guessed: done this week shows a dash until a read answers, and while the last one
 // failed.
 import { Link } from "@tanstack/react-router";
@@ -354,7 +354,7 @@ function Day({
     kind: string,
     label: MessageId,
     n: number | undefined,
-    to: { readonly q: string } | { readonly view: "waiting" | "completed" | "routines" },
+    to: { readonly q: string } | { readonly view: "waiting" | "completed" },
     more = false,
     sub?: string,
   ) => {
@@ -396,23 +396,8 @@ function Day({
         {date}
       </p>
       <ul className={styles.numbers} aria-label={t("today.numbers")}>
-        {item(
-          "late",
-          "today.late",
-          numbers.late + numbers.lateRoutines,
-          // Search finds tasks only: with no such task, the routines are the list (Due today too).
-          numbers.late === 0 && numbers.lateRoutines > 0
-            ? { view: "routines" }
-            : { q: "is:overdue" },
-        )}
-        {item(
-          "due",
-          "today.dueToday",
-          numbers.dueToday + numbers.dueRoutines,
-          numbers.dueToday === 0 && numbers.dueRoutines > 0
-            ? { view: "routines" }
-            : { q: DUE_TODAY },
-        )}
+        {item("late", "today.late", numbers.late + numbers.lateRoutines, { q: "is:overdue" })}
+        {item("due", "today.dueToday", numbers.dueToday + numbers.dueRoutines, { q: DUE_TODAY })}
         {item("waiting", "today.waiting", numbers.waiting, { view: "waiting" })}
         {item(
           "done",

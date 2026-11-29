@@ -1,9 +1,11 @@
 // The top field's search on a tree space finds each kind of thing by its title, against the real
 // service: a routine, opening its card on the Routines page; a page, alone beside pages that share
 // only "and" with it; a source with an address, opening it in a new tab, and one without, opening
-// the Library that holds it. Back focuses the row followed. Then the screen at 1,440 and 390 px in
-// both themes. Fixture text only.
+// the Library that holds it. Back focuses the row followed. Today's Due today lists every routine
+// and task it counts, and a word in a project's notes finds the project and opens its Notes. Then
+// the screen at 1,440 and 390 px in both themes. Fixture text only.
 import { expect, type Page } from "@playwright/test";
+import { onOneDay } from "./days.ts";
 import { test } from "./fixture.ts";
 import { axeFound, eachTheme, picture, showsSpace, signIn } from "./page.ts";
 import { SLOW_MS, topProjects, type World } from "./world.ts";
@@ -14,6 +16,7 @@ const routines = (page: Page) => main(page).locator('[data-part="found-routines"
 const pages = (page: Page) =>
   main(page).locator('[data-part="found-pages"] [data-part="page-row"]');
 const sources = (page: Page) => main(page).locator('[data-part="found-sources"] li');
+const projects = (page: Page) => main(page).locator('[data-part="found-projects"] a');
 
 const op = (world: World, name: string, input: Record<string, unknown>) =>
   world.op(world.mira.id, name, input, "agent") as Promise<Record<string, unknown>>;
@@ -132,6 +135,68 @@ test.describe("[A5.3.13.e2e.search-kinds] the search finds a routine, a page and
     await expect(pages(page)).toContainText("Fixture lantern wiring and fuses");
     await expect(status(page)).toHaveText("0 to do, 0 completed, 1 page");
     await expect(routines(page)).toHaveCount(0);
+  });
+
+  test("Due today opens a search that lists every routine and task it counts", async ({
+    page,
+    world,
+  }) => {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    await world.op(
+      world.mira.id,
+      "routine.manage",
+      { action: "make", title: "Fixture sweep the yard", rule: "FREQ=DAILY", tz },
+      "user",
+    );
+    await signIn(page, world, `/s/${world.mira.id}/today`);
+    await showsSpace(page, world.mira.name);
+    const due = main(page).getByRole("link", { name: /^Due today: / });
+    await onOneDay(async (today, attempt) => {
+      const title = `Fixture pay the yard fee ${String(attempt)}`;
+      await op(world, "task.add", { tasks: [{ title, due: today.iso, inbox: false }] });
+      if (attempt > 1) await page.goto(`${world.origin}/s/${world.mira.id}/today`);
+      // Today has both, so the number counts both.
+      await expect(main(page).locator("li[data-key]").filter({ hasText: title })).toBeVisible({
+        timeout: SLOW_MS,
+      });
+      await expect(main(page).locator('[data-part="today-routines"]')).toContainText(
+        "Fixture sweep the yard",
+      );
+      const counted = Number(/\d+/u.exec((await due.getAttribute("aria-label")) ?? "")?.[0]);
+      await due.click();
+      await expect(page).toHaveURL(/\/search\?q=due/u);
+      await expect(routines(page)).toContainText("Fixture sweep the yard", { timeout: SLOW_MS });
+      const listed = main(page).locator("li[data-key]");
+      await expect(listed.filter({ hasText: title })).toBeVisible();
+      const found = routines(page).locator('[data-part="routine"]');
+      expect((await listed.count()) + (await found.count())).toBe(counted);
+      await page.goBack();
+    });
+  });
+
+  test("a word in a project's notes finds the project once, which opens its Notes", async ({
+    page,
+    world,
+  }) => {
+    const project = await seeded(world);
+    for (const text of [
+      "Fixture use vermilion for the last impression",
+      "Fixture vermilion again",
+    ]) {
+      await world.op(world.mira.id, "entry.add", { on: project.id, kind: "note", text }, "user");
+    }
+    await openSearch(page, world, "vermilion");
+    await expect(projects(page)).toHaveCount(1, { timeout: SLOW_MS });
+    await expect(projects(page)).toContainText(project.name);
+    await expect(projects(page)).toContainText("In its notes");
+    await expect(main(page)).not.toContainText("Nothing matches.");
+    await projects(page).click();
+    await expect(page).toHaveURL(new RegExp(`/project/${project.id}/notes$`, "u"));
+    await expect(main(page)).toContainText("Fixture use vermilion for the last impression", {
+      timeout: SLOW_MS,
+    });
+    await page.goBack();
+    await expect(projects(page)).toBeFocused({ timeout: SLOW_MS });
   });
 
   test("the search with a routine, a task, a page and sources at 1,440 and 390 px, in both themes", async ({

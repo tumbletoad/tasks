@@ -1,10 +1,12 @@
 // The search results (search.ts has the pure parts): what the top field's search finds, in the one
-// list, so every row expands, edits and checks off as in any view. Above it the routines whose
-// title holds the words, each opening its card on the Routines page; after it the pages and the
-// sources the same words find, each with what holds it, to open. The results are frozen: a
+// list, so every row expands, edits and checks off as in any view. Above it the projects whose
+// name, brief or notes hold the words, each opening the project or its Notes, and the routines the
+// search matches, each opening its card on the Routines page; after it the pages and the sources
+// the same words find, each with what holds it, to open. The results are frozen: a
 // change that could alter what matches shows "Results changed" with Refresh instead of moving
 // rows, and an expired cursor starts the search again by itself. A space without the word index
 // (an older space this build could not update) says so and searches its filters alone.
+import { Link } from "@tanstack/react-router";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { OutputOf } from "@ttasks/contracts";
 import { askField, isWanted, onWantResults, wantResults } from "../app/field.ts";
@@ -15,7 +17,8 @@ import { useEditState } from "../edit/useEdits.ts";
 import { useT } from "../i18n/intl.tsx";
 import { pageDay, useClock } from "../row/useClock.ts";
 import { FoundSources } from "../library/Known.tsx";
-import { FoundPageList, useFocusReturn, type FoundPage } from "../library/parts.tsx";
+import { FoundPageList, noteFollowed, useFocusReturn, type FoundPage } from "../library/parts.tsx";
+import libraryCss from "../library/Library.module.css";
 import listCss from "../list/List.module.css";
 import { RoutineItem } from "../routine/Routine.tsx";
 import routineCss from "../routine/Routine.module.css";
@@ -43,12 +46,14 @@ import { TaskList, type GroupsOf } from "./TaskList.tsx";
 const styles = classes(css, ["line", "status", "action", "foot", "offer", "pages", "rest"]);
 const list = classes(listCss, ["label", "name"]);
 const routineStyles = classes(routineCss, ["aligned"]);
+const rowStyles = classes(libraryCss, ["rows", "row", "title", "brief", "meta"]);
 
 /** The most pages a search shows: the best of them, those that hold every word first. */
 const PAGES = 20;
 
 type FoundSource = NonNullable<OutputOf<"task.search">["sources"]>[number];
 type FoundRoutine = NonNullable<OutputOf<"task.search">["routines"]>[number];
+type FoundProject = NonNullable<OutputOf<"task.search">["projects"]>[number];
 
 interface FoundLibrary {
   /** Undefined until answered. */
@@ -183,7 +188,7 @@ interface ResultsProps extends SearchPageProps {
 }
 
 /**
- * The first result as drawn: a routine's title, a task's (the one in the list's tab order), a
+ * The first result as drawn: a project's, a routine's title, a task's (the one in the list's tab order), a
  * page's or a source's.
  */
 function firstResult(): HTMLElement | null {
@@ -191,7 +196,7 @@ function firstResult(): HTMLElement | null {
     document
       .getElementById("main")
       ?.querySelector<HTMLElement>(
-        '[data-part="found-routines"] [data-part="routine-open"], li[data-current="true"] [data-part="title"], [data-part="found-pages"] [data-part="page-row"], [data-part="found-sources"] a',
+        '[data-part="found-projects"] a, [data-part="found-routines"] [data-part="routine-open"], li[data-current="true"] [data-part="title"], [data-part="found-pages"] [data-part="page-row"], [data-part="found-sources"] a',
       ) ?? null
   );
 }
@@ -205,15 +210,19 @@ function Results({ q, typed, task, onExpand, onUnindexed }: ResultsProps) {
   const state = useLive();
   // Read once per mount: a new search is a new key.
   const [def] = useState(() => ({ kind: "search" as const, fields: searchFields(q) }));
-  // The routines come with the open tasks' first page, each time it is read.
+  // The projects and routines come with the open tasks' first page, each time it is read.
   const [foundRoutines, setFoundRoutines] = useState<readonly FoundRoutine[]>([]);
+  const [foundProjects, setFoundProjects] = useState<readonly FoundProject[]>([]);
   const [sources] = useState(() => {
     // A search counts `today` in the page's zone, as the views do; its next pages keep that zone.
     const search = async (input: Parameters<typeof api.client.task.search>[0]) => {
       const answer = await api.client.task.search(
         input.cursor === undefined ? { ...input, time_zone: pageDay().timeZone } : input,
       );
-      if (input.scope === "active") setFoundRoutines(answer.routines ?? []);
+      if (input.scope === "active") {
+        setFoundRoutines(answer.routines ?? []);
+        setFoundProjects(answer.projects ?? []);
+      }
       return answer;
     };
     const rowOf = (row: SearchRow, found: Found, read: number) => {
@@ -234,7 +243,17 @@ function Results({ q, typed, task, onExpand, onUnindexed }: ResultsProps) {
     const byRef = new Map([...state.routines.values()].map((r) => [r.ref, r]));
     return foundRoutines.flatMap((r) => byRef.get(r.ref) ?? []);
   }, [foundRoutines, state.routines]);
+  const projects = useMemo(
+    () =>
+      foundProjects.flatMap((p) => {
+        const node = state.nodes.get(p.id);
+        return node?.kind === "project" ? [{ node, notes: p.notes === true }] : [];
+      }),
+    [foundProjects, state.nodes],
+  );
   const clock = useClock(false);
+  const projectsRoot = useRef<HTMLElement>(null);
+  useFocusReturn(projectsRoot, projects.length > 0);
   // Back from a routine, a page or a Library opened here: focus goes to its row again.
   const routinesRoot = useRef<HTMLElement>(null);
   useFocusReturn(routinesRoot, routines.length > 0);
@@ -313,7 +332,8 @@ function Results({ q, typed, task, onExpand, onUnindexed }: ResultsProps) {
   const openIds = new Set(open.state.rows.map((row) => row.id));
   const doneCount = done.state.rows.filter((row) => !openIds.has(row.id)).length;
   const nothing =
-    routines.length +
+    projects.length +
+      routines.length +
       open.state.rows.length +
       doneCount +
       (pages?.length ?? 0) +
@@ -372,6 +392,7 @@ function Results({ q, typed, task, onExpand, onUnindexed }: ResultsProps) {
             pagesMore: found.pagesMore,
             pagesAll: pages.length + found.pagesMore,
             routines: routines.length,
+            projects: projects.length,
             sources: found.sources.length,
             sourcesMore: found.sourcesMore,
             sourcesAll: found.sources.length + found.sourcesMore,
@@ -396,6 +417,38 @@ function Results({ q, typed, task, onExpand, onUnindexed }: ResultsProps) {
           )}
         </p>
       ) : null}
+      {projects.length === 0 ? null : (
+        <section ref={projectsRoot} className={styles.pages} data-part="found-projects">
+          <h2 className={list.label}>
+            <span className={list.name}>{t("search.projects")}</span>
+          </h2>
+          <ul className={rowStyles.rows} aria-label={t("search.projects")}>
+            {projects.map(({ node, notes }) => (
+              <li key={node.id}>
+                <Link
+                  to={notes ? "/s/$space/project/$project/notes" : "/s/$space/project/$project"}
+                  params={{ space: state.space?.id ?? "", project: node.id }}
+                  className={rowStyles.row}
+                  data-ref={node.id}
+                  onClick={() => {
+                    noteFollowed(node.id);
+                  }}
+                >
+                  <span className={rowStyles.title} dir="auto">
+                    {node.title}
+                  </span>
+                  {node.brief === undefined || node.brief === "" ? null : (
+                    <span className={rowStyles.brief} dir="auto">
+                      {node.brief}
+                    </span>
+                  )}
+                  {notes ? <span className={rowStyles.meta}>{t("search.inNotes")}</span> : null}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {routines.length === 0 ? null : (
         <section ref={routinesRoot} data-part="found-routines">
           <h2 className={list.label}>

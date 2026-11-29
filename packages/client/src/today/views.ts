@@ -284,11 +284,11 @@ function first(list: readonly TaskRow[], n: number, order: Order): TaskRow[] {
 export interface DayNumbers {
   /** Due before today: what `is:overdue` finds. */
   readonly late: number;
-  /** The routines Today shows as late: their open time's day has passed. */
+  /** The routines you do that Today shows as late: their open time's day has passed. */
   readonly lateRoutines: number;
   /** Due today, at any time of it: what `due:today` finds open. */
   readonly dueToday: number;
-  /** The routines Today shows whose time is today. */
+  /** The routines you do that Today shows whose time is today. */
   readonly dueRoutines: number;
   /** What the Waiting view lists. */
   readonly waiting: number;
@@ -299,9 +299,9 @@ export function dayNumbersOf(
   clock: Clock,
   routines: Iterable<RoutineRow> = [],
 ): DayNumbers {
-  const shown = routinesOf(routines, clock).today;
+  // An agent's routine that needs the person stands on Today, but its time is the agent's to do.
+  const shown = routinesOf(routines, clock).today.filter((r) => r.by === "you");
   const lateRoutines = shown.filter((r) => r.due_date < clock.today).length;
-  // An agent's routine that asks before its day stands on Today but is not due.
   const dueRoutines = shown.filter((r) => r.due_date === clock.today).length;
   let late = 0;
   let dueToday = 0;
