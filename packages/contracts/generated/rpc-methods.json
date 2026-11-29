@@ -3422,6 +3422,17 @@
                 "minimum": 1,
                 "type": "integer"
               },
+              "only": {
+                "description": "This page holds the rows of this list alone",
+                "enum": [
+                  "pages",
+                  "task_pages",
+                  "notes",
+                  "sources",
+                  "links"
+                ],
+                "type": "string"
+              },
               "open_tasks": {
                 "description": "Open tasks in it at any depth: search with in: and its ID lists them",
                 "maximum": 1000000,

@@ -1866,8 +1866,8 @@ describe("[A3.5.registry.lint-rules] the registry check rejects each rule on a f
     test("an agent-allowed entry declares a result budget within the caps", () => {
       rejects(defineEntry({ ...base, budget: undefined as never }), /declares a budget/);
       rejects(
-        defineEntry({ ...base, budget: { typical: 500, max: 5000 } }),
-        /budget: typical 500 must not exceed max 5000, and max must not exceed 4000/,
+        defineEntry({ ...base, budget: { typical: 500, max: 13_000 } }),
+        /budget: typical 500 must not exceed max 13000, and max must not exceed 12000/,
       );
     });
 

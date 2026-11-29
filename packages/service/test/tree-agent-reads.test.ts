@@ -5,7 +5,7 @@
 // counts its open tasks with the search that lists them; a finished task shows no status. Each
 // answer is followed as the text the agent reads. Fixture text only.
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { PageReadResult, TaskSearchResult } from "@ttasks/contracts";
+import { findEntry, PageReadResult, TaskSearchResult } from "@ttasks/contracts";
 import { renderResult } from "../src/mcp/index.ts";
 import { showsWhole } from "../src/mcp/render.ts";
 import { AGENT, treeWorld, USER, type Json, type Space, type TreeWorld } from "./tree-world.ts";
@@ -206,7 +206,15 @@ interface Walked {
   readonly cursor: string | undefined;
   readonly text: string;
   readonly data: Json;
+  /** Its estimated tokens, the person's texts for agents left out: they have room of their own. */
+  readonly tokens: number;
 }
+
+/** The estimated tokens of an answer's text without its block of the person's texts for agents. */
+const tokensOf = (text: string): number =>
+  Math.ceil(
+    Buffer.byteLength(text.replace(/^(?:For agents|Notes to agents)[^]*?(?=^<<)/mu, "")) / 1.5,
+  );
 
 /** Every `read target "X" cursor "Y"` the answers print, followed once each, from `target` on. */
 async function walk(s: Space, target: string): Promise<Walked[]> {
@@ -234,14 +242,14 @@ async function walk(s: Space, target: string): Promise<Walked[]> {
     // Every row the answer holds of its page is in its text: none is counted and left out.
     if (got["view"] === "node") {
       for (const list of ["pages", "task_pages", "notes", "sources", "links"]) {
-        for (const row of ((got[list] ?? []) as Json[]).slice(0, 3)) {
+        for (const row of ((got[list] ?? []) as Json[]).slice(0, cursor === undefined ? 6 : 25)) {
           expect(text, `${list} ${String(row["ref"])}`).toMatch(
             new RegExp(`^- ${String(row["ref"])} `, "mu"),
           );
         }
       }
     }
-    answers.push({ target: on, cursor, text, data: got });
+    answers.push({ target: on, cursor, text, data: got, tokens: tokensOf(text) });
     take(text);
   };
   await ask(target);
@@ -314,6 +322,12 @@ const wide = (n: number, seed: number) =>
 
 const longText = (word: string, n: number) =>
   Array.from({ length: n }, (_, k) => `${word} ${String(k)}.`).join(" ");
+
+/**
+ * The most estimated tokens a node's answer takes in the densest script the write limits allow,
+ * the person's texts for agents aside: the stated limit of its budget.
+ */
+const DENSE_TOKENS = 33_000;
 
 let pw: TreeWorld;
 let tree: Space;
@@ -639,5 +653,112 @@ describe("[S2.tree.reads-on.pages] a node's read is paged by count, and every ca
         rowsOnce(await walk(s, target), rows);
       }
     }
+  }, 120_000);
+  test("an ordinary project, 30 pages, 6 sources, 4 links and 12 notes, reads in its first answer and one call each for its pages and its notes", async () => {
+    const office = await made(tree, "Office");
+    const rows: string[] = [];
+    for (let k = 0; k < 30; k += 1) {
+      rows.push(
+        await page(
+          tree,
+          office,
+          `Office page ${String(k)} on the quarterly report`,
+          "What the report holds and who signs it",
+        ),
+      );
+    }
+    for (let k = 0; k < 6; k += 1) {
+      const source = await tree.call(
+        "page.write",
+        {
+          action: "create",
+          on: office,
+          source: {
+            kind: "doc",
+            title: `Office source ${String(k)}`,
+            url: `https://example.org/office/${String(k)}`,
+          },
+          why: "Keep it.",
+        },
+        USER,
+      );
+      rows.push(String(source["target"]));
+    }
+    for (let k = 0; k < 4; k += 1) {
+      const linked = await page(tree, "space", `Shared guide ${String(k)}`, "How the team writes");
+      await tree.call(
+        "page.write",
+        { action: "link", on: office, target: linked, why: "Link it." },
+        USER,
+      );
+      rows.push(linked);
+    }
+    for (let k = 0; k < 12; k += 1)
+      await note(tree, office, `Office note ${String(k)}: the printer is fixed.`);
+    const answers = await walk(tree, office);
+    expect(answers.map((a) => a.cursor)).toEqual([undefined, "lp6", "ln6"]);
+    rowsOnce(answers, rows);
+    for (let k = 0; k < 12; k += 1)
+      lineOnce(answers, `Office note ${String(k)}: the printer is fixed.`);
   });
+
+  test("the largest answers the counts give fit the budget in Latin text, and stay under the stated figure in the densest script", async () => {
+    const budget = findEntry("page.read")?.budget?.max ?? 0;
+    const latin = (n: number, seed: number) => `${String(seed)} ${"word ".repeat(n)}`.slice(0, n);
+    // Each on a space of its own, so no other test's words are in it.
+    const largest = async (letters: (n: number, seed: number) => string, name: string) => {
+      const s = await pw.space(name.toLowerCase());
+      const target = await made(s, name);
+      await describeOn(s, target, letters(16_000, 1));
+      await s.call("page.read", { target }, USER);
+      await s.call(
+        "page.write",
+        { action: "set", target, brief: letters(400, 2), why: "Set it.", base: s.seen() },
+        USER,
+      );
+      const task = String(
+        ((
+          (await s.call("task.add", { tasks: [{ title: letters(300, 3), under: target }] }))[
+            "tasks"
+          ] as Json[]
+        )[0] ?? {})["ref"],
+      );
+      for (let k = 0; k < 26; k += 1) {
+        const at = 10 + k * 7;
+        await page(s, target, letters(300, at), letters(400, at + 1));
+        await page(s, task, letters(300, at + 2), letters(400, at + 3));
+        await s.call(
+          "page.write",
+          {
+            action: "create",
+            on: target,
+            source: {
+              kind: "doc",
+              title: letters(300, at + 4),
+              who: letters(120, at + 5),
+              url: `https://example.org/${"c".repeat(2_020)}${String(k)}`,
+              at: "2026-11-29T12:00:00+14:00",
+            },
+            why: "Keep it.",
+          },
+          USER,
+        );
+        const elsewhere = await page(s, "space", letters(300, at + 5), letters(400, at + 6));
+        await s.call(
+          "page.write",
+          { action: "link", on: target, target: elsewhere, why: "Link it." },
+          USER,
+        );
+        await note(s, target, letters(16_000, at + 6));
+      }
+      const answers = await walk(s, target);
+      return Math.max(...answers.filter((a) => a.data["view"] === "node").map((a) => a.tokens));
+    };
+    // Latin text at every field's limit: the budget holds it.
+    const inLatin = await largest(latin, "Latin");
+    expect(inLatin).toBeLessThanOrEqual(budget);
+    // Four bytes a character, every field at its limit: the stated limit holds it.
+    const dense = await largest(wide, "Dense");
+    expect(dense).toBeLessThanOrEqual(DENSE_TOKENS);
+  }, 120_000);
 });

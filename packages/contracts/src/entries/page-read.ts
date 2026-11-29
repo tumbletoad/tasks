@@ -149,6 +149,10 @@ export const PageReadResult = z.union([
       .max(1_000_000)
       .describe("Rows of each list read before these")
       .optional(),
+    only: z
+      .enum(["pages", "task_pages", "notes", "sources", "links"])
+      .describe("This page holds the rows of this list alone")
+      .optional(),
     cursor: ReadCursor.describe("Reads its lists on: their rows only").optional(),
   }),
   z.strictObject({
@@ -226,7 +230,9 @@ export const pageRead = defineEntry({
         "is the user's.",
     },
   },
-  budget: { typical: 1_500, max: 4_000 },
+  // A node's answer is sized by its counts, never cut: the largest in Latin text at every field's
+  // limit is about 10,500.
+  budget: { typical: 1_500, max: 12_000 },
   errors: ["invalid_input", "not_found", "ambiguous", "space_unavailable", "forbidden"],
   examples: [
     {

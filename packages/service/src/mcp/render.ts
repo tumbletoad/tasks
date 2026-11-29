@@ -6,6 +6,7 @@ import { CLI_NAME, PRODUCT_NAME } from "@ttasks/brand";
 import {
   LIBRARY_BUDGET,
   LIMITS,
+  TRAIL_NOTES,
   findEntry,
   messageWithHint,
   resultTokens,
@@ -1584,115 +1585,121 @@ function placedLines(result: NodeView): string[] {
   ];
 }
 
-// A node's read is paged by count: row i of each of its lists is on page i div NODE_ROWS, and each
-// field of a row has a size in bytes it is cut to, so a page always holds its rows and no line of
-// it is ever left out. The first page also gives the person's instructions (with room of their
-// own), the description's start and the levels above; a later page gives rows only. A text cut
-// here ends with the call that reads its rest, which gives that text alone.
+// A node's read is paged by count. Its first answer gives the first NODE_FIRST rows of each list,
+// with each list's total; past them, each list reads on by a call of its own (`lp6`: the pages
+// from their 7th row), which gives that list's next NODE_PAGE rows alone. Each field of a row is
+// cut to a number of characters, so an answer's size follows from its counts alone and nothing of
+// it is ever left out. The first answer also gives the person's instructions (whole, with room of
+// their own), the description's start and the levels above. A text cut here ends with the call
+// that reads its rest, which gives that text alone.
 
-/** Rows of each list on one page of a node's read. */
-const NODE_ROWS = 3;
+/** Rows of each list in a node's first answer. */
+const NODE_FIRST = 6;
 
-/** The most bytes of each field a node's read shows: the largest page still fits its answer. */
-const NODE_BYTES = {
-  title: 60,
-  brief: 60,
-  by: 24,
-  url: 80,
-  who: 30,
-  on: 40,
-  note: 160,
-  nodeTitle: 120,
-  nodeBrief: 160,
-  description: 400,
+/** Rows of one list on a page of its own: the operation's own page of a list. */
+const NODE_PAGE = 25;
+
+/** The characters of each field a node's read shows, whole in ordinary use; the rest is said. */
+const NODE_CHARS = {
+  title: 120,
+  brief: 200,
+  url: 200,
+  by: 40,
+  who: 120,
+  on: 120,
+  note: TRAIL_NOTES.chars,
+  description: 1_500,
 } as const;
 
-/** The levels above a node whose head lines its first page gives; the rest are counted. */
+/** The levels above a node whose head lines its first answer gives; the rest are counted. */
 const NODE_LEVELS = 3;
 
-const utf8 = new TextEncoder();
-
-/** The code points of `text` within `max` bytes; a line break costs `indent` more, its indent. */
-function within(text: string, max: number, indent = 0): string[] {
-  const out: string[] = [];
-  let used = 0;
-  for (const cp of text) {
-    used += utf8.encode(cp).length + (cp === "\n" ? indent : 0);
-    if (used > max) break;
-    out.push(cp);
-  }
-  return out;
-}
-
-/** One line of stored text within `max` bytes, a cut said by "...". */
-const capped = (text: string, max: number): string =>
-  utf8.encode(text).length <= max ? text : `${within(text, max - 3).join("")}...`;
+/** A node's lists, in the order an answer gives them, each with the letter of its own cursor. */
+const NODE_LIST_ORDER = [
+  ["p", "pages", "Pages"],
+  ["t", "task_pages", "Pages of its tasks"],
+  ["n", "notes", "Notes, newest"],
+  ["s", "sources", "Sources"],
+  ["k", "links", "Links to"],
+] as const;
 
 const cappedPage = <P extends PageLine>(page: P): P => ({
   ...page,
-  title: capped(page.title, NODE_BYTES.title),
-  brief: capped(page.brief, NODE_BYTES.brief),
-  by: capped(page.by, NODE_BYTES.by),
+  title: clip(page.title, NODE_CHARS.title),
+  brief: clip(page.brief, NODE_CHARS.brief),
+  by: clip(page.by, NODE_CHARS.by),
 });
 
 const cappedSource = (source: KnownSource): KnownSource => ({
   ...source,
-  title: capped(source.title, NODE_BYTES.title),
-  ...(source.who === undefined ? {} : { who: capped(source.who, NODE_BYTES.who) }),
-  ...(source.url === undefined ? {} : { url: capped(source.url, NODE_BYTES.url) }),
+  title: clip(source.title, NODE_CHARS.title),
+  ...(source.who === undefined ? {} : { who: clip(source.who, NODE_CHARS.who) }),
+  ...(source.url === undefined ? {} : { url: clip(source.url, NODE_CHARS.url) }),
 });
 
 const cappedLink = (link: NodeLink): NodeLink => ({
   ...link,
-  title: capped(link.title, NODE_BYTES.title),
-  ...(link.brief === undefined ? {} : { brief: capped(link.brief, NODE_BYTES.brief) }),
-  ...(link.url === undefined ? {} : { url: capped(link.url, NODE_BYTES.url) }),
-  on: capped(link.on, NODE_BYTES.on),
+  title: clip(link.title, NODE_CHARS.title),
+  ...(link.brief === undefined ? {} : { brief: clip(link.brief, NODE_CHARS.brief) }),
+  ...(link.url === undefined ? {} : { url: clip(link.url, NODE_CHARS.url) }),
+  on: clip(link.on, NODE_CHARS.on),
 });
 
 /**
- * A note as a row of a node's list: its words within NODE_BYTES.note, with the call that reads the
- * rest. The person's note to agents is given with the instructions on the first page, whatever its
- * age: its row only points there.
+ * A note as a row of a node's list: its first NODE_CHARS.note characters, with the call that reads
+ * the rest. The person's note to agents is given with the instructions on the first answer,
+ * whatever its age: its row only points there.
  */
 function noteRow(note: NodeNote, target: string): string[] {
-  const head = nodeNoteHead({ ...note, by: capped(note.by, NODE_BYTES.by) });
+  const head = nodeNoteHead({ ...note, by: clip(note.by, NODE_CHARS.by) });
   if (isNodeInstruction(note)) {
-    return [`${head}the user's note to agents, given with the instructions on the first page`];
+    return [`${head}the user's note to agents, given with the instructions on the first answer`];
   }
-  return entryLines(head, noteText(note, within(note.text, NODE_BYTES.note, 2), target));
+  return entryLines(head, noteText(note, Array.from(note.text).slice(0, NODE_CHARS.note), target));
 }
 
-/** One list of a node's page: its rows from `from` on, and where they stand in all of it. */
-function listPart(
-  name: string,
-  rows: readonly string[][],
-  from: number,
-  total: number,
-  none?: string,
-): Part {
-  const range = `${String(from + 1)}-${String(from + rows.length)} of ${String(total)}`;
-  return {
-    data: true,
-    fixed: true,
-    units: [
-      ...(rows.length === 0 ? (none === undefined ? [] : [[none]]) : [[`${name}, ${range}`]]),
-      ...rows,
-    ],
-  };
+/** A row of `list` as a node's read shows it. */
+function rowOf(
+  result: NodeView,
+  list: (typeof NODE_LIST_ORDER)[number][1],
+  k: number,
+  target: string,
+) {
+  switch (list) {
+    case "pages": {
+      const p = result.pages[k];
+      return p === undefined ? undefined : [pageLine(cappedPage(p))];
+    }
+    case "task_pages": {
+      const p = result.task_pages[k];
+      return p === undefined ? undefined : [`${pageLine(cappedPage(p))} · on ${p.task}`];
+    }
+    case "notes": {
+      const note = result.notes?.[k];
+      return note === undefined ? undefined : noteRow(note, target);
+    }
+    case "sources": {
+      const source = result.sources?.[k];
+      return source === undefined ? undefined : [knownSourceLine(cappedSource(source))];
+    }
+    case "links": {
+      const link = result.links?.[k];
+      return link === undefined ? undefined : [linkLine(cappedLink(link))];
+    }
+  }
 }
 
 /** A level above a node, by its head line: its title, brief and pages, and the call that reads it. */
 function levelLine(level: Level): string {
-  const brief = level.brief === "" ? "no brief" : capped(level.brief, NODE_BYTES.brief);
+  const brief = level.brief === "" ? "no brief" : clip(level.brief, NODE_CHARS.brief);
   const described = level.has_description ? " · description: read it" : "";
   const count = `${String(level.count)} page${level.count === 1 ? "" : "s"}`;
-  return `${LEVEL_WORD[level.kind]} ${capped(level.title, NODE_BYTES.title)}: ${brief}${described} · ${count}, ${readTool} target "${level.read}"`;
+  return `${LEVEL_WORD[level.kind]} ${clip(level.title, NODE_CHARS.title)}: ${brief}${described} · ${count}, ${readTool} target "${level.read}"`;
 }
 
 /**
- * The person's texts for agents a node's first page gives, whole, with room of their own: its own,
- * then those of every level above.
+ * The person's texts for agents a node's first answer gives, whole, with room of their own: its
+ * own, then those of every level above.
  */
 function nodeInstructionLines(result: NodeView, target: string): string[] {
   const on = result.kind === "space" ? "the space" : result.id;
@@ -1707,57 +1714,77 @@ function nodeInstructionLines(result: NodeView, target: string): string[] {
   ];
 }
 
-/** One page of a node's read, by count (above): `instructed`, with the person's texts for agents. */
-function nodeRendered(result: NodeView, instructed = true): Rendered {
+/** The description's start on a node's first answer, with the call that reads its rest. */
+function descriptionPart(result: NodeView, target: string): Part {
+  const all = Array.from(result.description);
+  const shown = all.slice(0, NODE_CHARS.description);
+  const of = result.slice?.of ?? all.length;
+  if (of === 0) return { units: [] };
+  return {
+    data: true,
+    fixed: true,
+    units: [
+      [
+        shown.length >= of
+          ? "Description"
+          : `Description (chars 1-${String(shown.length)} of ${String(of)})`,
+        ...textLines(shown.join(""), "  "),
+        ...(shown.length >= of
+          ? []
+          : [
+              `  ... (+${String(of - shown.length)} chars: ${readTool} target "${target}" cursor "b${String(shown.length)}")`,
+            ]),
+      ],
+    ],
+  };
+}
+
+/** One answer of a node's read, by count (above). */
+function nodeRendered(result: NodeView): Rendered {
   const target = result.kind === "space" ? "space" : result.id;
   const from = result.offset ?? 0;
-  const first = from === 0;
-  const page = <T>(rows: readonly T[] | undefined): readonly T[] =>
-    (rows ?? []).slice(0, NODE_ROWS);
-  const totalOf = (shown: readonly unknown[] | undefined, more: number | undefined) =>
-    from + (shown?.length ?? 0) + (more ?? 0);
-  const lists = [
-    {
-      name: "Pages",
-      total: totalOf(result.pages, result.more.pages),
-      rows: page(result.pages).map((p) => [pageLine(cappedPage(p))]),
-      none: first ? "Pages: none" : undefined,
-    },
-    {
-      name: "Pages of its tasks",
-      total: totalOf(result.task_pages, result.more.task_pages),
-      rows: page(result.task_pages).map((p) => [`${pageLine(cappedPage(p))} · on ${p.task}`]),
-    },
-    {
-      name: "Notes, newest",
-      total: totalOf(result.notes, result.more.notes),
-      rows: page(result.notes).map((note) => noteRow(note, target)),
-    },
-    {
-      name: "Sources",
-      total: totalOf(result.sources, result.more.sources),
-      rows: page(result.sources).map((source) => [knownSourceLine(cappedSource(source))]),
-    },
-    {
-      name: "Links to",
-      total: totalOf(result.links, result.more.links),
-      rows: page(result.links).map((link) => [linkLine(cappedLink(link))]),
-    },
-  ];
-  const next = from + NODE_ROWS;
-  const more = lists.some((list) => list.total > next);
-  const forAgents = first && instructed ? nodeInstructionLines(result, target) : [];
-  const description = Array.from(result.description);
-  const shown = within(result.description, NODE_BYTES.description, 2);
-  const of = result.slice?.of ?? description.length;
+  const first = from === 0 && result.only === undefined;
+  const rows = first ? NODE_FIRST : NODE_PAGE;
+  const lists = NODE_LIST_ORDER.filter(
+    ([, list]) => result.only === undefined || result.only === list,
+  );
+  const listParts = lists.flatMap(([letter, list, name]): Part[] => {
+    const held = (result[list] ?? []).length;
+    const total = from + held + (result.more[list] ?? 0);
+    const shown = Array.from({ length: Math.min(rows, held) }, (_, k) =>
+      rowOf(result, list, k, target),
+    ).filter((row): row is string[] => row !== undefined);
+    const next = from + shown.length;
+    return [
+      {
+        data: true,
+        fixed: true,
+        units:
+          shown.length === 0
+            ? first && list === "pages"
+              ? [["Pages: none"]]
+              : []
+            : [[`${name}, ${String(from + 1)}-${String(next)} of ${String(total)}`], ...shown],
+      },
+      ...(total > next
+        ? [
+            fixed(
+              `+${String(total - next)} more: ${readTool} target "${target}" cursor "l${letter}${String(next)}"`,
+            ),
+          ]
+        : []),
+    ];
+  });
   const above = result.above.slice(0, NODE_LEVELS);
   const beyond = result.above[NODE_LEVELS - 1];
+  const forAgents = first ? nodeInstructionLines(result, target) : [];
+  const which = result.only === undefined ? "its lists" : `its ${result.only.replace("_", " ")}`;
   return {
     parts: [
       fixed(
         first
           ? `${LEVEL_WORD[result.kind]} ${target} · as_of ${result.as_of}`
-          : `${LEVEL_WORD[result.kind]} ${target}: its lists from row ${String(from + 1)} · as_of ${result.as_of}`,
+          : `${LEVEL_WORD[result.kind]} ${target}: ${which} from row ${String(from + 1)} · as_of ${result.as_of}`,
       ),
       ...(forAgents.length === 0 ? [] : [{ fixed: true, whole: true, units: [forAgents] }]),
       ...(first
@@ -1766,36 +1793,15 @@ function nodeRendered(result: NodeView, instructed = true): Rendered {
               data: true,
               fixed: true,
               units: [
-                [`Title: ${capped(result.title, NODE_BYTES.nodeTitle)}`],
-                [
-                  `Brief: ${result.brief === "" ? "none" : capped(result.brief, NODE_BYTES.nodeBrief)}`,
-                ],
+                [`Title: ${result.title}`],
+                [`Brief: ${result.brief === "" ? "none" : result.brief}`],
               ],
             } satisfies Part,
             fixed(...placedLines(result)),
-            {
-              data: true,
-              fixed: true,
-              units:
-                of === 0
-                  ? []
-                  : [
-                      [
-                        shown.length === 0
-                          ? "Description"
-                          : `Description (chars 1-${String(shown.length)} of ${String(of)})`,
-                        ...(shown.length === 0 ? [] : textLines(shown.join(""), "  ")),
-                        ...(shown.length >= of
-                          ? []
-                          : [
-                              `  ${shown.length === 0 ? `(${String(of)} chars, not shown here` : `... (+${String(of - shown.length)} chars`}: ${readTool} target "${target}" cursor "b${String(shown.length)}")`,
-                            ]),
-                      ],
-                    ],
-            } satisfies Part,
+            descriptionPart(result, target),
           ]
         : []),
-      ...lists.map((list) => listPart(list.name, list.rows, from, list.total, list.none)),
+      ...listParts,
       ...(first && above.length > 0
         ? [
             {
@@ -1815,20 +1821,19 @@ function nodeRendered(result: NodeView, instructed = true): Rendered {
             } satisfies Part,
           ]
         : []),
-      ...(more ? [fixed(`More: ${readTool} target "${target}" cursor "l${String(next)}"`)] : []),
     ],
     more: "",
   };
 }
 
 /**
- * A node's page, with the room of the person's texts for agents on top of the budget: they are
- * never cut, and the rest of the page has a size of its own (NODE_BYTES).
+ * A node's answer as its counts make it: never cut, so its room is its whole size. Its counts and
+ * caps keep it within the budget for ordinary text; the person's instructions have room of their
+ * own, and a dense script may take more.
  */
 function nodeSized(result: NodeView): Rendered & { extra: number } {
   const rendered = nodeRendered(result);
-  const extra = wholeTokens(rendered) - wholeTokens(nodeRendered(result, false));
-  return { ...rendered, extra };
+  return { ...rendered, extra: Math.max(0, wholeTokens(rendered) - budgetOf("page.read")) };
 }
 
 const counted = (n: number, word: string): string | false =>

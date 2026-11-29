@@ -43,10 +43,11 @@ export const LIMITS = {
   toolTitle: 60,
   toolDescription: 280,
   /**
-   * Any result, in estimated tokens. A tool definition has no cap: its size is
-   * reported in `mcp-definitions.json`, so growth is a reviewed change.
+   * Any result, in estimated tokens: the largest budget, a node's read (page.read). A tool
+   * definition has no cap: its size is reported in `mcp-definitions.json`, so growth is a
+   * reviewed change.
    */
-  result: 4000,
+  result: 12_000,
 } as const;
 
 export interface CheckOptions {

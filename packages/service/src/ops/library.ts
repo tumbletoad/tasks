@@ -6,6 +6,8 @@ import {
   AppError,
   INSTRUCTIONS_SHOWN,
   NODE_INSTRUCTIONS,
+  NODE_LISTS,
+  type NodeList,
   SEARCH_IDS,
   SEARCH_SOURCES,
   TRAIL_KNOWN,
@@ -393,7 +395,10 @@ export async function nodeView(
   const [spaceRow] = await reader.transaction("deferred", [{ sql: SQL.space, mode: "get" }]);
   const space = spaceFacts(spaceRow);
   const id = node.kind === "space" ? space.id : node.id;
-  const offset = cursor?.startsWith("l") === true ? Number(cursor.slice(1)) || 0 : 0;
+  // `l25`: every list from its 25th row on; `lp25`: the pages alone (NODE_LISTS).
+  const named = /^l([a-z])?([0-9]{1,7})$/u.exec(cursor ?? "");
+  const only = named?.[1] === undefined ? undefined : NODE_LISTS[named[1]];
+  const offset = named === null ? 0 : Number(named[2]);
   const own =
     node.kind === "space"
       ? { sql: SQL.space, mode: "get" as const }
@@ -409,7 +414,7 @@ export async function nodeView(
   const known = reader.backend === "tree" ? knownQueries(id, knownAsk) : [];
   // The first answer gives the person's notes to agents on it apart, whatever their age; a later
   // page of the lists gives rows only.
-  const first = offset === 0;
+  const first = offset === 0 && only === undefined;
   const instructed = { which: "instructions", limit: NODE_INSTRUCTIONS } as const;
   const asked =
     reader.backend === "tree" && first ? notesQueries("$owner", { owner: id }, instructed) : [];
@@ -474,7 +479,7 @@ export async function nodeView(
   const notesLeft = notes.total - offset - notesListed;
   const sourcesLeft = held.sourceTotal - offset - held.sources.length;
   const linksLeft = held.linkTotal - offset - held.links.length;
-  return {
+  const view: Record<string, unknown> = {
     view: "node",
     as_of: spaceFacts(now).asOf,
     kind: node.kind,
@@ -516,6 +521,37 @@ export async function nodeView(
     },
     ...(offset === 0 ? {} : { offset }),
     ...(more ? { cursor: `l${String(further)}` } : {}),
+  };
+  return only === undefined ? view : onlyList(view, only, offset);
+}
+
+/** A page of one list of a node: its rows alone, and the cursor that reads that list on. */
+function onlyList(
+  view: Record<string, unknown>,
+  only: NodeList,
+  offset: number,
+): Record<string, unknown> {
+  const more = view["more"] as Record<string, number>;
+  const rows = (view[only] ?? []) as unknown[];
+  const left = more[only] ?? 0;
+  const letter = Object.entries(NODE_LISTS).find(([, list]) => list === only)?.[0] ?? "";
+  // The other lists, and the cursor of every list at once, leave the answer.
+  const rest = Object.fromEntries(
+    Object.entries(view).filter(([key]) => !["notes", "sources", "links", "cursor"].includes(key)),
+  );
+  const kept = { notes: true, sources: true, links: true };
+  return {
+    ...rest,
+    ...(only in kept && rows.length > 0 ? { [only]: rows } : {}),
+    pages: only === "pages" ? rows : [],
+    task_pages: only === "task_pages" ? rows : [],
+    more: {
+      pages: only === "pages" ? left : 0,
+      task_pages: only === "task_pages" ? left : 0,
+      ...(only in kept && left > 0 ? { [only]: left } : {}),
+    },
+    only,
+    ...(left > 0 ? { cursor: `l${letter}${String(offset + rows.length)}` } : {}),
   };
 }
 

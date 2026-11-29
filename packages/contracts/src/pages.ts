@@ -104,6 +104,17 @@ export const INSTRUCTIONS_SHOWN = 20;
  */
 export const NODE_INSTRUCTIONS = 100;
 
+/** A node's lists, each by the letter its own cursor names it with (`lp25`: pages from row 25). */
+export const NODE_LISTS: Readonly<Record<string, NodeList>> = {
+  p: "pages",
+  t: "task_pages",
+  n: "notes",
+  s: "sources",
+  k: "links",
+};
+
+export type NodeList = "pages" | "task_pages" | "notes" | "sources" | "links";
+
 /** The notes of each level a trail shows besides the user's instructions, and the characters of each. */
 export const TRAIL_NOTES = { notes: 1, chars: 300 } as const;
 

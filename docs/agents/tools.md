@@ -1170,7 +1170,7 @@ MCP tool `read`, "Read a page or a project's library": Use to read a page (M-180
 | Faces | MCP `read`, CLI `ttasks read`, UI |
 | Errors | `invalid_input`, `not_found`, `ambiguous`, `space_unavailable`, `forbidden` |
 | Definition, estimated tokens | 433, reported |
-| Result budget, estimated tokens | typical 1500, max 4000 |
+| Result budget, estimated tokens | typical 1500, max 12000 |
 
 ### Input
 
@@ -1364,6 +1364,7 @@ When `view` is `"node"`:
 | `more.sources` | integer, 1 to 1000000 | no | Older sources not here |
 | `more.links` | integer, 1 to 1000000 | no | Older links not here |
 | `offset` | integer, 1 to 1000000 | no | Rows of each list read before these |
+| `only` | "pages" \| "task_pages" \| "notes" \| "sources" \| "links" | no | This page holds the rows of this list alone |
 | `cursor` | string, max 80 | no | Reads its lists on: their rows only |
 
 When `view` is `"part"`:

@@ -288,9 +288,12 @@ the behaviour it describes, and keep each one to a sentence or two.
   notes too, yours and agents'. Only a note you wrote to agents is an instruction to them: no agent
   can write one. An agent that reads a task or a project is given every one of yours on each level
   above it, nearest first; past 20 on one level it is told how many more there are and the read
-  that has them. Of the other notes it reads the newest of each level above, and all of a
-  project's or a page's when it reads that. You correct one and take it back as on a task. A
-  question logged there does not wait under Needs you.
+  that has them. Reading the project itself, it is given all of yours on it first, up to 100, and
+  then every other note, list and description a part at a time, each part ending in the call for
+  the next. Of the other notes it reads the newest of each level above. You correct one and take it
+  back as on a task. A question logged there does not wait under Needs you. Limit: such a read of a
+  project whose every title, brief and note is at its longest in a dense script, such as Chinese,
+  is up to 33,000 estimated tokens, more than some agent apps take in at once.
 - You can write, correct or empty an open task's brief and description, and correct any note or log
   entry in its thread, whoever wrote them, behind the pen beside them. A finished task's brief and
   description are only read: reopen it to change them. The words before stay in the history and
