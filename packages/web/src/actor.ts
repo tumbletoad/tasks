@@ -4,8 +4,11 @@
 // say which agent it is as `agent:unknown` (a shell) or `agent:manual` (a hand-made tools entry).
 // It imports no code, so a test that runs without a page can read it.
 import type { Instance } from "@ttasks/contracts/runs";
-import type { MessageId, Translate } from "./i18n/intl.tsx";
-import type { Msg } from "./row/model.ts";
+
+type MessageId = keyof typeof import("./i18n/en.json");
+/** A message of the catalogue, as `Msg` (row/model.ts) holds one. */
+type Msg = { readonly id: MessageId };
+type Translate = (id: MessageId) => string;
 
 /** The words for the person, an import, and an agent that did not say who it is. */
 export interface ActorWords {
