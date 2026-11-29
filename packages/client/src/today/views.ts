@@ -288,7 +288,7 @@ export interface DayNumbers {
   readonly lateRoutines: number;
   /** Due today, at any time of it: what `due:today` finds open. */
   readonly dueToday: number;
-  /** The routines Today shows that are not late: due today, or an agent's that needs you. */
+  /** The routines Today shows whose time is today. */
   readonly dueRoutines: number;
   /** What the Waiting view lists. */
   readonly waiting: number;
@@ -301,7 +301,8 @@ export function dayNumbersOf(
 ): DayNumbers {
   const shown = routinesOf(routines, clock).today;
   const lateRoutines = shown.filter((r) => r.due_date < clock.today).length;
-  const dueRoutines = shown.length - lateRoutines;
+  // An agent's routine that asks before its day stands on Today but is not due.
+  const dueRoutines = shown.filter((r) => r.due_date === clock.today).length;
   let late = 0;
   let dueToday = 0;
   let waiting = 0;

@@ -605,7 +605,7 @@ describe("[A5.routines.today] a routine you do on Today, by its open time", () =
     });
   });
 
-  test("a routine Today shows counts in Late or Due today by its day; a paused one, one due later or an agent's at work does not", () => {
+  test("a routine Today shows counts in Late or Due today by its day; a paused one, one due later, an agent's at work or one asking before its day does not", () => {
     const routines = [
       routine({ due_date: "2026-11-07" }),
       routine({ by: "codex-work", due_date: "2026-11-10", run_state: "succeeded" }),
@@ -616,6 +616,8 @@ describe("[A5.routines.today] a routine you do on Today, by its open time", () =
       routine({ due_date: "2026-11-12", paused: true }),
       routine({ by: "codex-work", due_date: "2026-11-10", run_state: "running" }),
       routine({ by: "codex-work", due_date: "2026-11-12", run_state: "running" }),
+      // Run before its day, its agent asks: on Today, but not due.
+      routine({ by: "codex-work", due_date: "2026-11-13", asks: true, run_extra: true }),
     ];
     const late = task({ title: "late", due_date: "2026-11-10" });
     expect(dayNumbersOf([late], CLOCK, routines)).toMatchObject({
@@ -624,6 +626,7 @@ describe("[A5.routines.today] a routine you do on Today, by its open time", () =
       dueToday: 0,
       dueRoutines: 2,
     });
+    expect(placed(routines.slice(-1)).focus).toHaveLength(1);
   });
 
   test("a paused, finished, trashed or agent's routine, or one due after this week, is on neither", () => {
