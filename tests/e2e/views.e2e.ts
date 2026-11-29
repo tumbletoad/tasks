@@ -13,7 +13,6 @@ import {
   axeFound,
   eachTheme,
   picture,
-  pictures,
   showsSpace,
   signIn,
   violations,
@@ -21,7 +20,7 @@ import {
 } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
-/** The sidebar's views in their fixed order: Activity after Agents, and the Trash last. */
+/** A tree space's views in the side menu, in their fixed order: Routines after the statuses. */
 const VIEWS = [
   "Today",
   "Inbox",
@@ -29,6 +28,7 @@ const VIEWS = [
   "Waiting",
   "Review",
   "Backlog",
+  "Routines",
   "Completed",
   "Agents",
   "Activity",
@@ -380,8 +380,7 @@ test.describe("[A7.3.12.m5-05.e2e.screens] the views in both themes at 1,440 and
             await expect(row(page, ref)).toBeVisible({ timeout: SLOW_MS });
           }
           await picture(page, `views-${name}-${theme}-1440.png`, { fullPage: true });
-          if (pictures())
-            expect(await axeFound(page, ["body"]), `axe on ${name} in ${theme}`).toEqual([]);
+          expect(await axeFound(page, ["body"]), `axe on ${name} in ${theme}`).toEqual([]);
 
           await page.setViewportSize({ width: 390, height: 900 });
           await page.evaluate(() => {
@@ -403,8 +402,7 @@ test.describe("[A7.3.12.m5-05.e2e.screens] the views in both themes at 1,440 and
           "true",
         );
         await picture(page, `views-sidebar-empty-${theme}-1440.png`);
-        if (pictures())
-          expect(await axeFound(page, ["body"]), `axe on the empty views in ${theme}`).toEqual([]);
+        expect(await axeFound(page, ["body"]), `axe on the empty views in ${theme}`).toEqual([]);
         await page.setViewportSize({ width: 390, height: 900 });
         await page.getByRole("button", { name: "Menu" }).click();
         const drawer = page.getByRole("dialog", { name: "Views and projects" });

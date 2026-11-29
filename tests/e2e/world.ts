@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { RpcError, type RpcSession } from "../../packages/bridge/src/protocol/index.ts";
 import { findEntry, readsOnly, type ErrorBody } from "../../packages/contracts/src/index.ts";
 import { atomicWrite } from "../../packages/files/src/index.ts";
-import { openSpace, type Id } from "../../packages/storage/src/index.ts";
+import { createSpace, openSpace, type Id } from "../../packages/storage/src/index.ts";
 import {
   instanceToml,
   registerSpaces,
@@ -74,6 +74,8 @@ export interface World {
   readonly quiet: SpaceInfo;
   /** The four-level tree space (tree.ts), in a world asked for one (`WorldOptions.tree`). */
   readonly tree: (TreeSpace & SpaceInfo) | undefined;
+  /** A space on today's storage beside the trees, in a world asked for one (`WorldOptions.old`). */
+  readonly old: SpaceInfo | undefined;
   /**
    * In a world asked for one (`WorldOptions.clock`): moves the tree spaces' clock on to `ms` after
    * this machine's time. It only goes forward: the writer never goes back.
@@ -208,6 +210,11 @@ export interface WorldOptions {
    * more into Mira.
    */
   readonly today?: boolean;
+  /**
+   * One more space, on today's storage by name (`World.old`): the control of a test of what a
+   * tree space alone shows. It goes with today's storage.
+   */
+  readonly old?: boolean;
   /**
    * The service's tree spaces decide by a clock the test moves on (`World.clock`), with the page's
    * own clock moved alike.
@@ -436,11 +443,25 @@ export async function startWorld(ui: string, options: WorldOptions = {}): Promis
       await within(life.proc.exit, SLOW_MS, "the service did not stop");
     };
     const { user } = life;
-    const created = (await user.call(
-      "space/create",
-      { name: "Studio", path: join(spacesRoot, "studio"), ref_prefix: "S" },
-      { timeoutMs: SLOW_MS },
-    )) as { space: Described };
+    /** A second space of the world: a tree space as Mira is, or on today's storage with her. */
+    const second = async (name: string, prefix: string): Promise<{ space: Described }> => {
+      const path = join(spacesRoot, name.toLowerCase());
+      if (!today) {
+        createSpace(await checkedDriver(), path, {
+          name,
+          refPrefix: prefix,
+          ownerLabel: "user",
+          machineId: machine,
+          tree: true,
+        });
+      }
+      return (await user.call(
+        today ? "space/create" : "space/open",
+        today ? { name, path, ref_prefix: prefix } : { path },
+        { timeoutMs: SLOW_MS },
+      )) as { space: Described };
+    };
+    const created = await second("Studio", "S");
     await user.call(
       "op/call",
       {
@@ -453,11 +474,22 @@ export async function startWorld(ui: string, options: WorldOptions = {}): Promis
       },
       { timeoutMs: SLOW_MS },
     );
-    const quiet = (await user.call(
-      "space/create",
-      { name: "Quiet", path: join(spacesRoot, "quiet"), ref_prefix: "Q" },
-      { timeoutMs: SLOW_MS },
-    )) as { space: Described };
+    const quiet = await second("Quiet", "Q");
+    let old: SpaceInfo | undefined;
+    if (options.old === true) {
+      const path = join(spacesRoot, "old");
+      createSpace(await checkedDriver(), path, {
+        name: "Old",
+        refPrefix: "O",
+        ownerLabel: "user",
+        machineId: machine,
+        tree: false,
+      });
+      const { space } = (await user.call("space/open", { path }, { timeoutMs: SLOW_MS })) as {
+        space: Described;
+      };
+      old = { id: space.id, name: space.name };
+    }
     const openTree = async (made: { folder: string; name: string }) => {
       const id = (
         (await user.call("space/open", { path: made.folder }, { timeoutMs: SLOW_MS })) as {
@@ -510,6 +542,7 @@ export async function startWorld(ui: string, options: WorldOptions = {}): Promis
       mira: { id: opened.space.spaceId, name: opened.space.name },
       studio: { id: created.space.id, name: created.space.name },
       quiet: { id: quiet.space.id, name: quiet.space.name },
+      old,
       tree,
       clock: (ms) => {
         if (options.clock !== true) throw new Error("the world has no clock to move");
