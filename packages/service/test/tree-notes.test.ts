@@ -277,14 +277,15 @@ describe("[S2.tree.notes.service] notes on a project, the space and a page of a 
     const original = reader.transaction.bind(reader);
     let armed = true;
     // Right after the read takes the page's row, an agent comments on it.
-    reader.transaction = (async (mode, queries) => {
+    const held: typeof reader.transaction = async (mode, queries) => {
       const answer = await original(mode, queries);
       if (armed && queries.some((q) => q.sql.includes("p.ref = $ref"))) {
         armed = false;
         await w.call("entry.add", { on: mulch, kind: "note", text: "Too thin here." }, AGENT);
       }
       return answer;
-    }) as typeof reader.transaction;
+    };
+    reader.transaction = held;
     let view: Json;
     try {
       view = await w.call("page.read", { target: mulch }, USER);
