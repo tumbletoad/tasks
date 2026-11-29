@@ -308,4 +308,162 @@ describe("[A3.cli.service-text] a command prints the text the tools read, its ne
     },
     LONG,
   );
+
+  test(
+    "a project's read walked by every command it prints: each instruction, row, note and the whole description once",
+    async () => {
+      const made = (await person("group.manage", {
+        action: "create",
+        path: "Paper/Studio/Print/Hall",
+      })) as { group: { id: string } };
+      const hall = made.group.id;
+      const description = Array.from({ length: 200 }, (_, k) => `Hall line ${String(k)}.`).join(
+        "\n",
+      );
+      const { as_of: base } = await w.aside("page.read", { target: hall }, "person");
+      await person("page.write", {
+        action: "set",
+        target: hall,
+        description,
+        why: "Fixture describe it.",
+        base,
+      });
+      const note = async (text: string, forAgents = false) =>
+        String(
+          (
+            await person("entry.add", {
+              on: hall,
+              kind: "note",
+              text,
+              ...(forAgents ? { for_agents: true } : {}),
+            })
+          )["entry"],
+        );
+      const rule = longText("Fixture hall rule", 400);
+      const ruleRef = await note(rule, true);
+      const long = longText("Fixture hall long", 250);
+      const longRef = await note(long);
+      for (let k = 0; k < 31; k += 1) await note(`Fixture hall note ${String(k)}.`);
+      const rows: string[] = [];
+      for (let k = 0; k < 8; k += 1) {
+        const page = (await person("page.write", {
+          action: "create",
+          on: hall,
+          title: `Fixture hall page ${String(k)}`,
+          brief: "Fixture a page",
+          body: "Fixture body.",
+        })) as { target: string };
+        rows.push(page.target);
+      }
+
+      const answers = await readWalk(hall);
+      // The pages and the notes each read on by a command of their own, and the description too.
+      const cursors = answers.map((a) => a.args[3] ?? "");
+      for (const start of ["lp", "ln", "b"]) {
+        expect(
+          cursors.some((c) => c.startsWith(start)),
+          start,
+        ).toBe(true);
+      }
+      const first = answers[0];
+      if (first === undefined) throw new Error("no answer");
+      // The person's instructions from above, and their own oversized one, whole and once.
+      for (const words of [
+        "Fixture use the rack.",
+        "Fixture check the print margin.",
+        "Fixture save review copies.",
+      ]) {
+        expect(answers.filter((a) => a.text.includes(words))).toEqual([first]);
+      }
+      wholeOnce(answers, first, `${ruleRef}@`, rule);
+      wholeOnce(answers, first, "b", description);
+      const holder = answers.find((a) => a.text.includes(long.slice(0, 30)));
+      if (holder === undefined) throw new Error("the long note is not shown");
+      wholeOnce(answers, holder, `${longRef}@`, long);
+      for (const ref of rows) {
+        expect(answers.filter((a) => new RegExp(`^- ${ref} `, "mu").test(a.text))).toHaveLength(1);
+      }
+      for (let k = 0; k < 31; k += 1) {
+        const line = new RegExp(`Fixture hall note ${String(k)}\\.$`, "mu");
+        expect(answers.filter((a) => line.test(a.text))).toHaveLength(1);
+      }
+    },
+    LONG,
+  );
 });
+
+describe("[A3.cli.service-text] a project's open tasks", () => {
+  test(
+    "a project's read names the search for its open tasks as a command that lists them",
+    async () => {
+      const read = (await shell(["read", "Paper/Studio/Print"])).stdout;
+      const line = read.split("\n").find((l) => l.startsWith("Open tasks: "));
+      const command = /listed by (ttasks .+)$/u.exec(line ?? "")?.[1];
+      if (command === undefined) throw new Error(`no search in: ${line ?? read}`);
+      const found = await shell(commandArgs(command).slice(0, -2));
+      expect(found.code, found.stderr).toBe(0);
+      expect(unmarked(found.stdout)).toMatch(new RegExp(`^${task} · `, "mu"));
+    },
+    LONG,
+  );
+});
+
+const longText = (word: string, n: number) =>
+  Array.from({ length: n }, (_, k) => `${word} ${String(k)}.`).join(" ");
+
+/** One command's answer in a walk: its words after `ttasks`, and its text with marks fixed. */
+interface Answer {
+  readonly args: readonly string[];
+  readonly text: string;
+}
+
+/** A word of a printed command: as it is, or in single quotes. */
+const WORD = String.raw`(?:'[^']*(?:''[^']*)*'|[^\s')]+)`;
+const READ_ON = new RegExp(String.raw`ttasks read ${WORD} --cursor ${WORD} --space ${WORD}`, "gu");
+
+/**
+ * A node's read from its first command to its end, as an agent's shell follows it: every read-on
+ * command an answer prints is run once, through the CLI's real entry; none is printed twice.
+ */
+async function readWalk(target: string): Promise<Answer[]> {
+  const answers: Answer[] = [];
+  const printed = new Set<string>();
+  const queue: (readonly string[])[] = [["read", target, "--space", w.space]];
+  for (let args = queue.shift(); args !== undefined; args = queue.shift()) {
+    const ran = await shell(args.slice(0, -2));
+    expect(ran.code, `${args.join(" ")}: ${ran.stderr}`).toBe(0);
+    answers.push({ args, text: unmarked(ran.stdout) });
+    for (const match of ran.stdout.matchAll(READ_ON)) {
+      const words = commandArgs(match[0]);
+      const key = words.join(" ");
+      expect(printed.has(key), `printed twice: ${key}`).toBe(false);
+      printed.add(key);
+      queue.push(words);
+    }
+    expect(answers.length).toBeLessThan(100);
+  }
+  return answers;
+}
+
+/**
+ * A text read whole and once: its start where `holder` shows it, up to the cursor its command
+ * prints (`prefix` and a number), then each part from where the one before stopped.
+ */
+function wholeOnce(answers: readonly Answer[], holder: Answer, prefix: string, full: string) {
+  const chars = Array.from(full);
+  const cursor = new RegExp(String.raw`--cursor '?${prefix}(\d+)'?`, "u");
+  const segments = (from: number, to: number) => chars.slice(from, to).join("").split("\n");
+  let at = Number(cursor.exec(holder.text)?.[1] ?? chars.length);
+  for (const words of segments(0, at)) expect(holder.text).toContain(words);
+  const parts = answers
+    .map((a) => ({ a, n: /^(\d+)$/u.exec(a.args[3]?.slice(prefix.length) ?? "")?.[1] }))
+    .filter(({ a, n }) => a.args[3]?.startsWith(prefix) === true && n !== undefined)
+    .sort((x, y) => Number(x.n) - Number(y.n));
+  for (const { a, n } of parts) {
+    expect(Number(n), prefix).toBe(at);
+    const to = Number(cursor.exec(a.text)?.[1] ?? chars.length);
+    for (const words of segments(at, to)) expect(a.text).toContain(words);
+    at = to;
+  }
+  expect(at, prefix).toBe(chars.length);
+}
