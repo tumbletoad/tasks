@@ -1114,7 +1114,7 @@
   "library.import": "the import",
   "library.agent": "an agent",
   "known.sources": "Sources",
-  "known.links": "Linked from elsewhere",
+  "known.links": "Linked here",
   "known.page": "Page",
   "known.on": "on {where}",
   "known.move": "Move",
