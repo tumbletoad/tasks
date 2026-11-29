@@ -28,6 +28,11 @@
   overflow-wrap: anywhere;
 }
 
+/* A finished step: checked and quiet, under the open ones. */
+.done label {
+  color: var(--k-muted);
+}
+
 .box {
   flex: none;
   margin: 0;

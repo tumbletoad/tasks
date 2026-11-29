@@ -27,6 +27,7 @@ const styles = classes(css, [
   "column",
   "drawer",
   "drawerBody",
+  "drawerLinks",
   "frame",
   "line",
   "main",
@@ -119,7 +120,7 @@ export function Shell({ space }: { readonly space: string }) {
       window.removeEventListener("keydown", onKey);
     };
   }, [edits, singleKeys]);
-  // A link in the drawer navigates; the drawer closes behind it.
+  // A page that changes by other means (a key, a link in the page) closes the drawer too.
   useEffect(() => {
     setDrawer(false);
   }, [path]);
@@ -212,7 +213,15 @@ export function Shell({ space }: { readonly space: string }) {
           >
             <Modal className={styles.drawer}>
               <Dialog className={styles.drawerBody} aria-label={t("nav.label")}>
-                <Sidebar space={space} shelfOpen={shelf} onShelf={setShelf} />
+                {/* A link closes the drawer, also the one to the view already on screen. */}
+                <div
+                  className={styles.drawerLinks}
+                  onClick={(event) => {
+                    if ((event.target as Element).closest("a[href]") !== null) setDrawer(false);
+                  }}
+                >
+                  <Sidebar space={space} shelfOpen={shelf} onShelf={setShelf} />
+                </div>
               </Dialog>
             </Modal>
           </ModalOverlay>

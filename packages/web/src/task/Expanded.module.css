@@ -887,6 +887,14 @@ a + .muted,
   .strip > .split:has([data-part="run"]) {
     flex-shrink: 0;
   }
+
+  .strip .label > * {
+    display: none;
+  }
+
+  .strip .label > .short {
+    display: block;
+  }
 }
 
 .agent[data-ring="1"] {
@@ -933,6 +941,10 @@ a + .muted,
 
 .label > [data-off] {
   visibility: hidden;
+}
+
+.short {
+  display: none;
 }
 
 /* How much more fits, near the composer's limit: said before a click, never after. */

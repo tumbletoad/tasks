@@ -1,6 +1,7 @@
 // A task's subtasks on a tree space, in its card: each open one with its box, which checks it off as
-// its row's box does, and "+ Subtask", which adds one under the task. A task in the Trash or finished
-// takes no new one.
+// its row's box does, then the finished ones, checked and quiet, and "+ Subtask", which adds one
+// under the task. A task in the Trash or finished takes no new one. The live rows hold open tasks
+// and the ones just finished; the card's read of the task names the others.
 import { useContext, useId, useMemo, useState, type SyntheticEvent } from "react";
 import { stepsOf, type TaskRow } from "@ttasks/client/store";
 import { classes } from "../app/css.ts";
@@ -13,16 +14,19 @@ import type { RowActions } from "../row/actions.ts";
 import { useLive } from "../store/hooks.ts";
 import css from "./Steps.module.css";
 
-const styles = classes(css, ["steps", "label", "list", "step", "box", "add", "input"]);
+const styles = classes(css, ["steps", "label", "list", "step", "done", "box", "add", "input"]);
 
 export function Steps({
   task,
   actions,
   canAdd,
+  finished,
 }: {
   readonly task: TaskRow;
   readonly actions: Pick<RowActions, "check">;
   readonly canAdd: boolean;
+  /** Its finished subtasks as the card's read of it names them. */
+  readonly finished?: readonly { readonly ref: string; readonly title: string }[] | undefined;
 }) {
   const t = useT();
   const say = useToast();
@@ -32,11 +36,15 @@ export function Steps({
   const heading = useId();
   const [adding, setAdding] = useState(false);
   const [title, setTitle] = useState("");
-  const steps = useMemo(
-    () => stepsOf(state.tasks.values(), task.id).filter((s) => s.lifecycle === "active"),
-    [state.tasks, task.id],
-  );
-  if (steps.length === 0 && !canAdd) return null;
+  const all = useMemo(() => stepsOf(state.tasks.values(), task.id), [state.tasks, task.id]);
+  const steps = all.filter((s) => s.lifecycle === "active");
+  // A step open now is not done, whatever an older read said.
+  const open = new Set(steps.map((s) => s.ref));
+  const done = new Map<string, string>();
+  for (const s of [...(finished ?? []), ...all.filter((s) => s.lifecycle !== "active")]) {
+    if (!open.has(s.ref)) done.set(s.ref, s.title);
+  }
+  if (steps.length === 0 && done.size === 0 && !canAdd) return null;
 
   const submit = (event: SyntheticEvent) => {
     event.preventDefault();
@@ -59,7 +67,7 @@ export function Steps({
       <h3 id={heading} className={styles.label}>
         {t("steps.label")}
       </h3>
-      {steps.length === 0 ? null : (
+      {steps.length === 0 && done.size === 0 ? null : (
         <ul className={styles.list}>
           {steps.map((step) => (
             <li key={step.id} className={styles.step} data-step={step.ref}>
@@ -73,6 +81,14 @@ export function Steps({
                   }}
                 />
                 <span dir="auto">{step.title}</span>
+              </label>
+            </li>
+          ))}
+          {[...done].map(([ref, title]) => (
+            <li key={ref} className={`${styles.step} ${styles.done}`} data-step={ref}>
+              <label>
+                <input type="checkbox" className={styles.box} checked disabled />
+                <span dir="auto">{title}</span>
               </label>
             </li>
           ))}

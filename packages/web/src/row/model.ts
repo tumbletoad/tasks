@@ -148,6 +148,8 @@ export interface RowInput {
   /** The task's area: its title and colour slot. */
   readonly area?: { readonly title: string; readonly slot: number };
   readonly project?: { readonly title: string };
+  /** A subtask's task above it, when the page holds it. */
+  readonly above?: { readonly title: string };
   /** The instances for the space, in Settings' order. */
   readonly instances: readonly Instance[];
   /** The instances the space last opened a task in and ran one with here. */
@@ -525,6 +527,10 @@ export function renderRow(row: RowInput, ctx: RowContext): RowModel {
     prefix = { slot: row.area.slot, text };
   } else if (!ctx.implied.has("project") && row.project !== undefined) {
     prefix = { text: row.project.title };
+  }
+  // A subtask where its place is named: the task it belongs to, after the place.
+  if (prefix !== undefined && row.above !== undefined) {
+    prefix = { ...prefix, text: `${prefix.text} › ${row.above.title}` };
   }
   if (prefix !== undefined) description.push(msg("row.desc.project", { name: prefix.text }));
 
