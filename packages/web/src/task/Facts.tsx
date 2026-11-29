@@ -17,7 +17,7 @@ import {
   waitingChange,
   type Field,
 } from "../edit/change.ts";
-import { whoOf } from "../edit/edits.ts";
+import { whoWords } from "../actor.ts";
 import { Unsaved, useUnsaved } from "../edit/Unsaved.tsx";
 import { useEdits } from "../edit/useEdits.ts";
 import { Session } from "../context.ts";
@@ -334,7 +334,7 @@ function WaitingOn({
   // Someone else changed it while the person edits: the typed text stays.
   const changed =
     opened.current !== undefined && saved !== opened.current.value
-      ? (edits.changedSince(task.id, "waiting_on", opened.current.mark)?.by ?? "")
+      ? { by: edits.changedSince(task.id, "waiting_on", opened.current.mark)?.by }
       : undefined;
   return (
     <>
@@ -402,7 +402,7 @@ function WaitingOn({
       </datalist>
       {changed === undefined ? null : (
         <span className={styles.plain} role="status" data-part="remote">
-          {t("edit.changedBy", whoOf(changed))}
+          {t("edit.changedBy", whoWords(changed.by, state.instances, t))}
         </span>
       )}
     </>

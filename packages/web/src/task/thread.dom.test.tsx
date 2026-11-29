@@ -344,6 +344,55 @@ describe("[A5.while-away.web.thread-older] Earlier shows what the page holds, th
   });
 });
 
+describe("[A5.web.actor-names] the thread names an agent as the person knows it, from the labels real connections record", () => {
+  test("a note of a launched session and a log entry of the instance's tools by its label and monogram, a shell's as Agent, and who corrected one", () => {
+    const codex: Instance = {
+      key: "codex-work",
+      app: "Codex",
+      label: "Codex · work",
+      glyph: "Cx",
+      ring: 4,
+    };
+    const session = "agent:codex-work:se_0123456789abcdefghjkmnpq";
+    const notes: DetailNote[] = [
+      { ...note("n1", "Asked the clinic.", [], AT), author: session },
+      { ...note("n2", "Checked the export.", [], AT + 1_000), author: "agent:unknown" },
+    ];
+    const log: DetailLog[] = [
+      {
+        kind: "log",
+        ref: "l1",
+        author: "agent:codex-work",
+        at: new Date(AT + 2_000).toISOString(),
+        text: "Reproduced it.",
+        logKind: "evidence",
+        edited: { at: new Date(AT + 3_000).toISOString(), by: session },
+      },
+    ];
+    act(() => {
+      root ??= createRoot(host);
+      root.render(
+        <I18n>
+          <Thread notes={notes} log={log} receipts={[]} instances={[codex]} partial={false} />
+        </I18n>,
+      );
+    });
+    expect(
+      entries().map((e) => [
+        e.querySelector("[aria-hidden='true']")?.textContent,
+        e.dataset["ring"],
+        e.querySelector("[dir='auto']")?.textContent,
+        e.querySelector("[data-part='edited']")?.textContent,
+      ]),
+    ).toEqual([
+      ["Cx", "4", "Codex · work", undefined],
+      ["A", undefined, "Agent", undefined],
+      ["Cx", "4", "Codex · work", "edited by Codex · work"],
+    ]);
+    expect(host.textContent).not.toContain("agent:");
+  });
+});
+
 describe("[A5.note.retract.web.thread] a note is taken back from its line in the thread", () => {
   const removeButtons = () => [
     ...host.querySelectorAll<HTMLButtonElement>("[data-part='remove-note']"),

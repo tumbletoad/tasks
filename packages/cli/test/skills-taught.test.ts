@@ -101,6 +101,9 @@ beforeAll(async () => {
     body: "Fixture use two measures.",
   })) as { target: string };
   const status = (await person("space.status", {}, true)) as { efforts?: { key: string }[] };
+  const listed = (await person("group.manage", { action: "list" }, true)) as {
+    projects: { id: string; path?: string }[];
+  };
   fill = {
     "<task>": task,
     "<text>": "Fixture words",
@@ -113,6 +116,7 @@ beforeAll(async () => {
     "<path>": "Paper",
     "<area>": "Paper",
     "<project>": "Paper/Studio/Print",
+    "<project-id>": listed.projects.find((p) => p.path === "Paper")?.id ?? "",
     "<status>": "open",
     "<size>": status.efforts?.[0]?.key ?? "S",
     "<rule>": "every sunday",

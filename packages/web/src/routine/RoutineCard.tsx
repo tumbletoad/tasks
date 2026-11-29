@@ -108,6 +108,7 @@ export function RoutineCard({
   const t = useT();
   const { live } = useContext(Session);
   const say = useToast();
+  const { instances } = useLive();
   const notes = useNoteWrites();
   const texts = useTextWrites();
   const [finishing, setFinishing] = useState(false);
@@ -242,7 +243,7 @@ export function RoutineCard({
                   notes={read.notes}
                   log={[]}
                   receipts={[]}
-                  instances={[]}
+                  instances={instances}
                   partial={false}
                   onRemove={
                     !active || base === undefined

@@ -31,7 +31,8 @@ import type { PageView, TrashedPage, Version } from "./calls.ts";
 import { LibraryLink } from "./Library.tsx";
 import css from "./Library.module.css";
 import { Notes } from "./Notes.tsx";
-import { Penned, useChanged, whoOf } from "./parts.tsx";
+import { actorName, IN_TEXT } from "../actor.ts";
+import { Penned, useChanged } from "./parts.tsx";
 import { useLibraryWrites } from "./writes.ts";
 
 const styles = classes(css, [
@@ -267,7 +268,7 @@ function Versions({
             data-shown={shown === version.seq || undefined}
           >
             <span className={styles.when}>{whenOf(version)}</span>
-            <span className={styles.who}>{whoOf(version.by, instances, t)}</span>
+            <span className={styles.who}>{actorName(version.by, instances, t, IN_TEXT)}</span>
             <span className={styles.why} dir="auto">
               {whyOf(version)}
             </span>
@@ -679,7 +680,7 @@ export function PageScreen({ page: ref }: { readonly page: string }) {
             <p ref={banner} tabIndex={-1} className={styles.shown}>
               {t("page.versionOf", {
                 when: whenOf(shown.version),
-                who: whoOf(shown.version.by, state.instances, t),
+                who: actorName(shown.version.by, state.instances, t, IN_TEXT),
               })}
               {editable ? (
                 <button

@@ -28,7 +28,8 @@ import {
 } from "../schemas.ts";
 import { AS_OF, AS_OF_NEXT, requestId } from "./fixture.ts";
 
-const CLEARABLE = [
+/** The fields a task change can clear. */
+export const CLEARABLE = [
   "summary",
   "priority",
   "effort",

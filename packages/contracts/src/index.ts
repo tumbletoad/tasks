@@ -135,7 +135,7 @@ export {
   TaskSearchInput,
   TaskSearchResult,
 } from "./entries/task-search.ts";
-export { taskUpdate, TaskUpdateInput, TaskUpdateResult } from "./entries/task-update.ts";
+export { CLEARABLE, taskUpdate, TaskUpdateInput, TaskUpdateResult } from "./entries/task-update.ts";
 // Step 1's pages: shapes and examples first; each entry joins the registry with its handler.
 export * from "./pages.ts";
 export { NodeInstructInput, NodeInstructResult, nodeInstruct } from "./entries/node-instruct.ts";

@@ -102,6 +102,7 @@ export const PageReadResult = z.union([
       .optional(),
     archived_in: z
       .string()
+      .min(1)
       .max(40)
       .describe("The ID of the archived level above it: tasks in it stay open and found")
       .optional(),

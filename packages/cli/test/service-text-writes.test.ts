@@ -392,7 +392,7 @@ describe("[A3.cli.service-text] a write's answer is the tool's, its next steps a
         JSON.stringify({ task: "M-1", set: { title: "Fixture old title" }, base: shellBase }),
       );
       expect((JSON.parse(json.stdout) as { error: { hint: string } }).error.hint).toBe(
-        "Read the task again, then send the change with a new request ID.",
+        "Read the task again. If the newer value contradicts your change, keep it; else send the change with a new request ID.",
       );
       const shellLines = alike(ran.stderr).trimEnd().split("\n");
       const toolLines = alike(toolText).trimEnd().split("\n");
@@ -436,7 +436,7 @@ describe("[A3.cli.service-text] a write's answer is the tool's, its next steps a
         JSON.stringify({ task: "M-1", set: { summary: "Fixture old" }, base }),
       );
       expect(ran.code).toBe(4);
-      expect(ran.stderr).toContain("a --base it gives must be the as_of of that read");
+      expect(ran.stderr).toContain("run the command again with that read's as_of as its base");
       const read = /Read it again: (ttasks show \S+ --space \S+)\./u.exec(ran.stderr)?.[1];
       if (read === undefined) throw new Error(ran.stderr);
       const shown = await runMain(commandArgs(read), {
@@ -576,6 +576,9 @@ describe("[A3.cli.service-text] a write's answer is the tool's, its next steps a
       const stale = await shell(["set", ref, "summary=Fixture try the dry rack.", "--base", base]);
       expect(stale.code).toBe(4);
       expect(stale.stderr).toContain("Fixture person moved the swatches.");
+      expect(stale.stderr).toContain(
+        "If the newer value contradicts your change, keep it; else run the command again",
+      );
       // With the base of a fresh read: changed.
       const again = await shell(["show", ref]);
       const fresh = /· as_of (\S+)/u.exec(again.stdout)?.[1] ?? "";
@@ -603,7 +606,7 @@ describe("[A3.cli.service-text] a write's answer is the tool's, its next steps a
   );
 
   test(
-    "a skill's base is the read that showed the field, in the shell as in the tools, never another change's receipt",
+    "a skill's base is the read that showed the field, in the shell as in the tools, never another change's receipt, and after a conflict the newer value stands",
     async () => {
       const said = async (args: readonly string[]) => (await shell(args)).stdout;
       const toolSkill = await tool("status", { skills: ["working-a-task"] });
@@ -611,6 +614,10 @@ describe("[A3.cli.service-text] a write's answer is the tool's, its next steps a
       for (const text of [toolSkill, shellSkill]) {
         expect(text).toMatch(/that showed the (?:field|summary), of the .+ that created the task/u);
         expect(text).not.toContain("last change of it");
+        // After a conflict the person's newer value stands where it contradicts the change.
+        expect(text).toContain(
+          "On a conflict, read the task again. If the newer value contradicts your change, keep it; else",
+        );
       }
     },
     LONG,
@@ -626,6 +633,13 @@ describe("[A3.cli.service-text] a write's answer is the tool's, its next steps a
       const bench = made.group.id;
       const listed = await shell(["area", "list"]);
       const base = /as_of (\S+)/u.exec(listed.stdout)?.[1] ?? "";
+      // The list shows each project's ID beside its path, and the skill renames by it.
+      expect(listed.stdout).toContain(`Fixture bench (0, id ${bench})`);
+      const skill = (await shell(["status", "--skill", "organizing"])).stdout;
+      expect(skill).toContain("Across reads, give a project by its ID: a rename changes paths.");
+      expect(skill).toContain(
+        `ttasks area rename <project-id> <to> --base <as_of> --space ${shellWorld.space}`,
+      );
       const { as_of: now } = await shellWorld.aside("group.manage", { action: "list" }, "person");
       await person(shellWorld, "group.manage", {
         action: "rename",
@@ -643,6 +657,9 @@ describe("[A3.cli.service-text] a write's answer is the tool's, its next steps a
       const stale = await shell(["area", "rename", bench, "Fixture bench agent", "--base", base]);
       expect(stale.code, stale.stderr).toBe(4);
       expect(stale.stderr).toContain("Fixture bench person");
+      expect(stale.stderr).toContain(
+        "If the newer value contradicts your change, keep it; else run the command again",
+      );
       // A folder's replacement and its clearing take the base too.
       const folder = await shell(["area", "clear_folder", bench]);
       expect(folder.code).not.toBe(0);
@@ -661,6 +678,52 @@ describe("[A3.cli.service-text] a write's answer is the tool's, its next steps a
     },
     LONG,
   );
+
+  test("a page made in an unbound shell without --on is told both places, and one made says where it lies", async () => {
+    const page = [
+      "--title",
+      "Fixture drying",
+      "--brief",
+      "Fixture times",
+      "--body",
+      "Fixture an hour.",
+    ];
+    const why = ["--why", "Fixture for the next print."];
+    const unplaced = await shell(["page", "create", ...page, ...why]);
+    expect(unplaced.code, unplaced.stdout).not.toBe(0);
+    expect(unplaced.stderr).toContain(
+      "Run it again with --on <project> for what other tasks reuse, or --on <task> for that task's own page.",
+    );
+    const reused = await shell(["page", "create", "--on", "Paper/Studio/Print", ...page, ...why]);
+    expect(reused.code, reused.stderr).toBe(0);
+    expect(reused.stdout).toMatch(/^created M-\d+ on project p_[0-9a-z]{26} · as_of /u);
+    const own = await shell(["page", "create", "--on", "M-1", ...page, ...why]);
+    expect(own.stdout).toMatch(/^created M-\d+ on task M-1 · as_of /u);
+  });
+
+  test("a task's context is replaced, cleared and added to as the writing skill teaches", async () => {
+    const skill = (await shell(["status", "--skill", "writing-tasks"])).stdout;
+    expect(skill).toContain('{"context": {"mode": "replace", "text": "<text>"}}');
+    expect(skill).toContain("empties one of summary, priority, effort, due, waiting_on");
+    const context = async () => {
+      const read = await shell(["show", "M-1", "--section", "context", "--json"]);
+      const got = JSON.parse(read.stdout) as { as_of: string; sections: { context?: string } };
+      return { base: got.as_of, text: got.sections.context ?? "" };
+    };
+    const send = async (mode: string, text: string, base?: string) => {
+      const ran = await shell(
+        ["set", "M-1", "--input", "-", ...(base === undefined ? [] : ["--base", base])],
+        JSON.stringify({ context: { mode, text } }),
+      );
+      expect(ran.code, ran.stderr).toBe(0);
+    };
+    await send("replace", "Fixture use numbered labels.", (await context()).base);
+    expect((await context()).text).toBe("Fixture use numbered labels.");
+    await send("replace", "", (await context()).base);
+    expect((await context()).text).toBe("");
+    await send("append", "Fixture dry flat.");
+    expect((await context()).text).toContain("Fixture dry flat.");
+  });
 
   test("one task added says so first, in the space the command named", async () => {
     const ran = await shell(["add", "Fixture plain add"]);

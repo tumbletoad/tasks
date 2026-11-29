@@ -20,11 +20,11 @@ import {
 import type { Instance } from "@ttasks/contracts/runs";
 import { classes } from "../app/css.ts";
 import { Session } from "../context.ts";
-import { useT, type Translate } from "../i18n/intl.tsx";
+import { useT } from "../i18n/intl.tsx";
 import { formatWhen } from "@ttasks/client/today";
 import { useClock } from "../row/useClock.ts";
 import { useLive, useServes } from "../store/hooks.ts";
-import { agentName } from "./agent-name.ts";
+import { actorName } from "../actor.ts";
 import {
   ActivityLog,
   follow,
@@ -54,9 +54,6 @@ const list = classes(listCss, ["line", "more", "announce"]);
 
 /** How far below the screen the list's end starts the next read: one screen ahead. */
 const AHEAD = "0px 0px 100% 0px";
-
-const nameOf = (line: ActivityLine, instances: readonly Instance[], t: Translate): string =>
-  agentName(line.by, instances) ?? t("thread.agent");
 
 /** The separator between a line's parts: a dot to see (its style draws it), a pause to hear. */
 function Sep() {
@@ -153,7 +150,7 @@ function Line({
         {formatWhen(line.at, clock)}
       </time>
       <span className={styles.what}>
-        <span className={styles.by}>{nameOf(line, instances, t)}</span>
+        <span className={styles.by}>{actorName(line.by, instances, t)}</span>
         <Sep />
         {shape.kind === "none" ? shape.words : null}
         {shape.kind === "one" ? (
@@ -259,7 +256,7 @@ export function ActivityPage() {
     const newest = state.lines[0];
     if (state.phase !== "ready" || newest === undefined) return;
     if (announced.current !== undefined && newest.seq > announced.current) {
-      setAnnouncement(sentenceOf(newest, nameOf(newest, instances, say.t), say));
+      setAnnouncement(sentenceOf(newest, actorName(newest.by, instances, say.t), say));
     }
     announced.current = newest.seq;
   }, [state.lines, state.phase, say, instances]);

@@ -3075,6 +3075,7 @@
               "archived_in": {
                 "description": "The ID of the archived level above it: tasks in it stay open and found",
                 "maxLength": 40,
+                "minLength": 1,
                 "type": "string"
               },
               "as_of": {
@@ -4328,6 +4329,32 @@
             "maximum": 1000000,
             "minimum": 0,
             "type": "integer"
+          },
+          "holder": {
+            "additionalProperties": false,
+            "description": "What holds the page now, as a read names it",
+            "properties": {
+              "kind": {
+                "description": "What kind of level holds it",
+                "enum": [
+                  "space",
+                  "area",
+                  "project",
+                  "task"
+                ],
+                "type": "string"
+              },
+              "ref": {
+                "description": "A task's reference, a project's or an area's ID, or space",
+                "maxLength": 40,
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "ref"
+            ],
+            "type": "object"
           },
           "on": {
             "description": "What holds the page or the source now, by name",

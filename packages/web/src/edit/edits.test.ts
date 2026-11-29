@@ -19,6 +19,7 @@ import {
 import { createIntl } from "react-intl";
 import { newerText } from "@ttasks/contracts/newer-work";
 import { CATALOGUE, SOURCE_LOCALE } from "../i18n/intl.tsx";
+import type { Instance } from "@ttasks/contracts/runs";
 import type { Msg } from "../row/model.ts";
 import { sayMsg } from "../row/say.ts";
 import { AGAIN_MS, ASK_MS, Unanswered } from "./calls.ts";
@@ -75,6 +76,8 @@ class World {
   seq = 10;
   /** The effort levels the screen shows, as a kept size remembers them. */
   levels = "levels-a";
+  /** The instances this machine has. */
+  instances: readonly Instance[] = [];
   /** Hears the tab go offline. */
   readonly #gone = new Set<() => void>();
 
@@ -128,6 +131,7 @@ class World {
       onChanges: (listener) => this.store.onChanges(listener),
       rowOf: (ref) => [...this.store.getState().tasks.values()].find((t) => t.ref === ref),
       space: () => SPACE.id,
+      instances: () => this.instances,
       levels: () => this.levels,
       newRequest: () => `rq-${String((requests += 1))}`,
       gone: (then) => {
@@ -1359,6 +1363,51 @@ describe("[A5.3.12.web.undo] check-off with its hold, undo and redo, and their c
     await w.edits.undo(STEP);
     expect(said(w.lastToast()?.text)).toBe(
       "Not undone: the import changed it since, so it stays as it is",
+    );
+  });
+
+  test("a toast names an agent as the page does: its instance's label for each of its sessions, and Agent for one that did not say who it is", async () => {
+    const w = new World([task(1)]);
+    w.instances = [
+      { key: "codex-work", app: "Codex", label: "Codex · work", glyph: "Cx", ring: 2 },
+    ];
+    const kept = (n: number, newer_work: unknown[]) => () => ({
+      result: "kept",
+      commit: `op_${String(n).padStart(26, "0")}`,
+      tasks: [],
+      task_count: 0,
+      newer_work,
+      as_of: w.asOf(n),
+    });
+    w.answer(
+      "history.redo",
+      kept(11, [
+        work("M-1", "agent:codex-work:se_00000000000000000000000001"),
+        work("M-2", "agent:codex-work"),
+        work("M-3", "agent:unknown"),
+      ]),
+    );
+    await w.edits.redo(STEP);
+    expect(said(w.lastToast()?.text)).toBe(
+      "Not redone: Codex · work and Agent changed M-1, M-2 and M-3 since, so it stays as it is",
+    );
+    w.answer("task.finish", () => {
+      throw appError("conflict", {
+        conflicts: [
+          {
+            task: "M-1",
+            field: "lifecycle",
+            version: 3,
+            by: "agent:codex-work:se_00000000000000000000000001",
+            at: "2026-11-12T10:00:00.000Z",
+          },
+        ],
+      });
+    });
+    w.edits.checkOff(task(1));
+    await flush();
+    expect(said(w.lastToast()?.text)).toBe(
+      "Codex · work changed this task just now. It was not checked off.",
     );
   });
 

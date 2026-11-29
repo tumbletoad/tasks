@@ -11,7 +11,7 @@ import { Session } from "../context.ts";
 import { useEdits } from "../edit/useEdits.ts";
 import { refusalText } from "../folder/FolderDialog.tsx";
 import { useT } from "../i18n/intl.tsx";
-import { whoOf } from "../library/parts.tsx";
+import { actorName, IN_TEXT } from "../actor.ts";
 import { useClock } from "../row/useClock.ts";
 import { useLive } from "../store/hooks.ts";
 import { LoopIcon } from "./Routine.tsx";
@@ -100,7 +100,7 @@ export function TrashedRoutines({
           const values = {
             schedule: row.repeat,
             on: where === "" ? t("nav.routines") : where,
-            who: whoOf(row.removed.by, instances, t),
+            who: actorName(row.removed.by, instances, t, IN_TEXT),
             when: formatWhen(Date.parse(row.removed.at), clock),
           };
           return (

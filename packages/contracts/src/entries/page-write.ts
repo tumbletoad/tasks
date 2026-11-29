@@ -96,6 +96,13 @@ export const PageWriteResult = z.strictObject({
   result: z.enum(PAGE_RESULTS).describe("stale, ambiguous: nothing written"),
   target: z.string().max(40).describe("The page's or the source's reference, or the node's ID"),
   on: z.string().describe("What holds the page or the source now, by name").optional(),
+  holder: z
+    .strictObject({
+      kind: z.enum(["space", "area", "project", "task"]).describe("What kind of level holds it"),
+      ref: z.string().max(40).describe("A task's reference, a project's or an area's ID, or space"),
+    })
+    .describe("What holds the page now, as a read names it")
+    .optional(),
   found: z
     .int()
     .min(0)

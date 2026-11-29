@@ -15,6 +15,7 @@
 // also writes and corrects behind their pens (TextEditor.tsx). Everything a task holds is untrusted
 // text: it is rendered as text or as Markdown that is never HTML, and links open only through
 // allowed schemes.
+import { actorName, whoWords } from "../actor.ts";
 import {
   useContext,
   useLayoutEffect,
@@ -61,9 +62,9 @@ import { useNoteWrites, type NoteWrites } from "./noteWrites.ts";
 import { Add, NotSaved, Pen, TextEditor, useEditing, useSaved } from "./TextEditor.tsx";
 import { useTextWrites, type TextWrites } from "./textWrites.ts";
 import { TEXT_MAX } from "../unsent.ts";
-import { actorOf, Thread } from "./Thread.tsx";
+import { Thread } from "./Thread.tsx";
 import { useDetail } from "./useDetail.ts";
-import { useServes } from "../store/hooks.ts";
+import { useLive, useServes } from "../store/hooks.ts";
 import { Knowledge } from "../library/Knowledge.tsx";
 import { Steps } from "./Steps.tsx";
 
@@ -145,6 +146,7 @@ function SourceLine({
   readonly acts?: ReactNode;
 }) {
   const t = useT();
+  const { instances } = useLive();
   // A source linked as context keeps its key as its reference: the person still sees which item.
   const key = source.key ?? source.ref;
   const ref = key === undefined ? undefined : keyRef(source.kind, key);
@@ -203,7 +205,7 @@ function SourceLine({
         {source.removed === undefined ? null : (
           <span className={styles.muted}>
             {t("source.removedBy", {
-              who: source.removed.by,
+              ...whoWords(source.removed.by, instances, t),
               at: Date.parse(source.removed.at),
             })}
           </span>
@@ -263,6 +265,7 @@ function Sources({
 }) {
   const t = useT();
   const say = useToast();
+  const { instances } = useLive();
   const writes = card?.sources;
   const onAsk = card?.ask("sources");
   const [open, setOpen] = useState(false);
@@ -350,8 +353,8 @@ function Sources({
                 {/* Whose it was and who took it back, above its words, as the thread's lines read. */}
                 <div className={styles.muted}>
                   {t("note.removedBy", {
-                    who: actorOf(note.author, t).who,
-                    by: note.removed.by,
+                    author: actorName(note.author, instances, t),
+                    ...whoWords(note.removed.by, instances, t),
                     at: Date.parse(note.removed.at),
                   })}
                 </div>
