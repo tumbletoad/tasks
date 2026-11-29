@@ -335,6 +335,41 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
     expect(numbers()[0]).toEqual(["late", "Late: 2", `/s/${SPACE.id}/search?q=is%3Aoverdue`]);
   });
 
+  test("a routine due today counts in Due today, which opens Routines while no task is due today", async () => {
+    const due: RoutineRow = {
+      id: "t_r0002",
+      ref: "M-91",
+      kind: "routine",
+      title: "Inspect the stock",
+      parent: SPACE.id,
+      position: "r2",
+      priority: 4,
+      lifecycle: "active",
+      rule: "FREQ=WEEKLY;BYDAY=TH",
+      start: "2026-11-01",
+      tz: "UTC",
+      due_date: "2026-11-12",
+      paused: false,
+      by: "you",
+      entries: 0,
+      version: 1,
+    };
+    await mount(<TodayPage onExpand={() => undefined} />);
+    apply({ ...snapshot(TASKS), routines: [due] });
+    await settle();
+    expect(numbers()[0]).toEqual(["late", "Late: 0", `/s/${SPACE.id}/search?q=is%3Aoverdue`]);
+    expect(numbers()[1]).toEqual(["due", "Due today: 1", `/s/${SPACE.id}/routines`]);
+
+    // A task due today too: the number counts both, and opens the tasks Search finds.
+    apply({
+      ...snapshot([...TASKS, task(6, { title: "Pay the deposit", due_date: "2026-11-12" })]),
+      routines: [due],
+    });
+    await settle();
+    expect(numbers()[1]?.slice(0, 2)).toEqual(["due", "Due today: 2"]);
+    expect(numbers()[1]?.[2]).toContain(`/s/${SPACE.id}/search?q=`);
+  });
+
   test("done this week shows a dash until the service answers, and reads again when a task is finished", async () => {
     let release: () => void = () => undefined;
     finishedGate = new Promise((resolve) => {
