@@ -892,7 +892,11 @@ describe("[S2.tree.routines.agent-rights] an agent's routine: who marks its time
   test("a routine's last entry is the one written last, also when two share an instant", async () => {
     now[0] = Date.parse("2027-02-14T10:00:00+01:00");
     await feed.start();
-    const made = await said("make", { title: "Fixture water the plants", rule: "FREQ=DAILY", tz: ZONE });
+    const made = await said("make", {
+      title: "Fixture water the plants",
+      rule: "FREQ=DAILY",
+      tz: ZONE,
+    });
     const { id } = made as unknown as { id: string };
     for (let i = 1; i <= 6; i += 1) {
       now[0] = Date.parse("2027-02-14T10:00:00+01:00") + i * 86_400_000;
