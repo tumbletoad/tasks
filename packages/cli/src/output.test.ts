@@ -150,6 +150,21 @@ describe("[A2.3.10.cli.exit-codes] exit codes and output", () => {
     );
   });
 
+  test("the Trash names its routines after its tasks, and is not empty with a routine alone", () => {
+    const routine = {
+      id: "t_8c2e6g0j4m8p2s6v0x4z8b2d6f",
+      ref: "M-21",
+      title: "Water the plants",
+      repeat: "Every Saturday",
+      version: 9,
+      area: "Home",
+      removed: { id: "op_1", at: "2026-12-05T10:00:00.000Z", by: "user", count: 1 },
+    };
+    expect(render("task.trash", { rows: [], routines: [routine] }, "Mira")).toBe(
+      "Routines:\n  M-21  Water the plants · Every Saturday  (Home)\n",
+    );
+  });
+
   test("people's text names the space of every write", () => {
     expect(render("task.add", { tasks: [{ ref: "M-31" }] }, "Mira")).toBe("Added M-31 to Mira\n");
     // A draft found by its source key says so, never "Added".

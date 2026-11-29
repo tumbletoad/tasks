@@ -293,11 +293,13 @@ function deleteLines(result: Result, space: string, restore: boolean): string[] 
 
 /**
  * A page of the Trash: one heading per change, who made it and when, with how many of its tasks
- * are there and its ID for `ttasks restore --change`, then each task and where it was.
+ * are there and its ID for `ttasks restore --change`, then each task and where it was. The routines
+ * in the Trash follow, each with its schedule and where it was.
  */
 function trashLines(result: Result, space: string): string[] {
   const rows = (result["rows"] as Result[] | undefined) ?? [];
-  if (rows.length === 0) return [`Nothing in the Trash in ${space}`];
+  const routines = (result["routines"] as Result[] | undefined) ?? [];
+  if (rows.length === 0 && routines.length === 0) return [`Nothing in the Trash in ${space}`];
   const lines: string[] = [];
   let change: string | undefined;
   for (const row of rows) {
@@ -315,6 +317,13 @@ function trashLines(result: Result, space: string): string[] {
     const group = [row["area"], row["project"]].filter((name) => typeof name === "string");
     lines.push(
       `  ${str(row["ref"])}  ${str(row["title"])}${group.length === 0 ? "" : `  (${group.join(" / ")})`}`,
+    );
+  }
+  if (routines.length > 0) lines.push("Routines:");
+  for (const routine of routines) {
+    const group = [routine["area"], routine["project"]].filter((name) => typeof name === "string");
+    lines.push(
+      `  ${str(routine["ref"])}  ${str(routine["title"])} · ${str(routine["repeat"])}${group.length === 0 ? "" : `  (${group.join(" / ")})`}`,
     );
   }
   const cursor = result["cursor"];

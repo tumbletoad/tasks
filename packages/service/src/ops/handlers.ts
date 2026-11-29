@@ -223,7 +223,14 @@ import { readChangeTasks, readTrash } from "./trash.ts";
 import { readActivity } from "./activity.ts";
 import { digestFolderOf } from "./digest-folder.ts";
 import { checkOnToday, checkOnTree, checkPlan, isTree, treeTables } from "./tree.ts";
-import { noRoutine, readRoutine, readTaskId, routineGet, routineView } from "./routines.ts";
+import {
+  noRoutine,
+  readRoutine,
+  readTaskId,
+  routineGet,
+  routineView,
+  trashedRoutines,
+} from "./routines.ts";
 import { readTreeProjects, readTreeTask, treeTrail } from "./tree-read.ts";
 import { lookupProject, projectToCreate, treeGroupList, type TreeGroups } from "./tree-groups.ts";
 import {
@@ -2449,20 +2456,36 @@ async function addSubtasks(call: Call): Promise<Record<string, unknown>> {
   return answerOf(call, result);
 }
 
-/** update_task with `under`: the task moves under another task, or to a project, alone. */
-async function moveUnder(call: Call): Promise<Record<string, unknown>> {
+/**
+ * update_task with `under`: the task moves under another task, or to a project, alone. `field` is
+ * where the call names the place: `under`, or `set` for a routine filed as the page files a task.
+ */
+async function moveUnder(
+  call: Call,
+  place: unknown,
+  field: "under" | "set",
+): Promise<Record<string, unknown>> {
   const { input } = call;
-  const alone = ["task", "under", "base", "request_id", "reason", "mode", "cwd"];
+  const alone = ["task", field, "base", "request_id", "reason", "mode", "cwd"];
   const other = Object.keys(input).find((key) => !alone.includes(key));
   if (other !== undefined) {
-    throw invalid(other, "under goes in a call of its own", "Send the other changes apart.");
+    throw invalid(other, `${field} goes in a call of its own`, "Send the other changes apart.");
   }
   const key = await taskOf(call);
   const task = await readTaskId(readerOf(call.space), key);
   if (task === undefined) throw invalid("task", "The space has no such task");
-  const under = String(input["under"]);
+  const under = String(place);
   const sent = { command: "task.move", input: { task, under } };
   return answerOf(call, await submit(call, sent, { answer: { under, task } }));
+}
+
+/** The place a `set` names when it names nothing else: its project, else its area. */
+function filedOnly(set: unknown): string | undefined {
+  if (!isRecord(set) || Object.keys(set).some((k) => k !== "area" && k !== "project")) {
+    return undefined;
+  }
+  const place = set["project"] ?? set["area"];
+  return typeof place === "string" ? place : undefined;
 }
 
 /** The references and titles of tasks by ID, as they are now, in the order given. */
@@ -3907,8 +3930,13 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
   "task.update": async (call) => {
     const { input, today } = call;
     if (input["repeat"] !== undefined) return updateRepeat(call);
-    if (input["under"] !== undefined) return moveUnder(call);
+    if (input["under"] !== undefined) return moveUnder(call, input["under"], "under");
     const task = await taskOf(call);
+    // A routine is filed by the tree's own move, into the project the call names alone.
+    const filed = isTree(call.space) ? filedOnly(input["set"]) : undefined;
+    if (filed !== undefined && (await readRoutine(readerOf(call.space), task)) !== undefined) {
+      return moveUnder(call, filed, "set");
+    }
     const ops: Operation[] = [];
     /** The groups a new area or project name creates, before the task moves into them. */
     const groups: Operation[] = [];
@@ -4333,7 +4361,17 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       throw storageFailure(error);
     }
     const last = read.entries[read.entries.length - 1];
+    const first = after === undefined && input["working"] !== true && input["tasks"] === undefined;
+    const routines =
+      first && isTree(call.space)
+        ? await trashedRoutines(readerOf(call.space), {
+            words,
+            ref: ref === null ? undefined : Number(ref[2]),
+            prefix: ref?.[1]?.toUpperCase(),
+          })
+        : [];
     return {
+      ...(routines.length === 0 ? {} : { routines }),
       rows: read.entries.map((entry) => ({
         ...entry.row,
         ...(entry.area === undefined ? {} : { area: entry.area }),
