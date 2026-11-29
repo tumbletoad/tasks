@@ -65,6 +65,24 @@ test.describe("[S2.tree.web.walk] a tree space tells a person where each task is
     await expect(steps.getByRole("checkbox", { name: "Find three sources" })).toBeChecked({
       timeout: SLOW_MS,
     });
+    // An agent drops the other: it stays, named as Completed names it, its box empty.
+    const outline = await steps
+      .locator("li[data-step]")
+      .filter({ hasText: "Write the outline" })
+      .getAttribute("data-step");
+    const { as_of } = (await world.op(tree.id, "task.get", { task: outline })) as {
+      as_of: string;
+    };
+    await world.op(
+      tree.id,
+      "task.finish",
+      { task: outline, status: "dropped", outcome: "Not needed", base: as_of },
+      "agent",
+    );
+    const dropped = steps.getByRole("checkbox", { name: "Dropped: Write the outline" });
+    await expect(dropped).not.toBeChecked({ timeout: SLOW_MS });
+    await expect(dropped).toBeDisabled();
+    await expect(steps.getByRole("checkbox", { name: "Find three sources" })).toBeChecked();
     await picture(page, "walk-steps-1440.png");
 
     await page.goto(`${world.origin}/s/${tree.id}/completed`);

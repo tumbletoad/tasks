@@ -196,6 +196,7 @@ export function addNote(
   body: string,
   kind = "note",
   agents = false,
+  at = tx.at,
 ) {
   const last = tx.get(SQL.lastOrdinal, { owner })?.["o"];
   const ordinal = (typeof last === "number" ? last : 0) + 1;
@@ -212,7 +213,7 @@ export function addNote(
       session_id: tx.request.actor.session_id ?? null,
       run_id: tx.request.actor.run_id ?? null,
       body,
-      created_at: tx.at,
+      created_at: at,
     },
     node,
   );
@@ -348,7 +349,7 @@ const tasksAdd: Run = (tx, input) => {
           title: str(draft, "title") ?? "",
           brief: str(draft, "brief") ?? "",
           description: str(draft, "description") ?? "",
-          created_at: tx.at,
+          created_at: typeof draft["created_at"] === "number" ? draft["created_at"] : tx.at,
           created_by: tx.author,
         },
         id,
@@ -700,7 +701,15 @@ const noteAdd: Run = (tx, input) => {
   const kind = str(input, "kind") ?? "note";
   const body = String(input["body"]);
   return {
-    note: addNote(tx, owner, node, body, kind, input["for_agents"] === true),
+    note: addNote(
+      tx,
+      owner,
+      node,
+      body,
+      kind,
+      input["for_agents"] === true,
+      typeof input["at"] === "number" ? input["at"] : tx.at,
+    ),
     ...taskOfNote(tx, owner),
   };
 };
@@ -895,6 +904,7 @@ function draft(f: Fields): Input {
     log: (k) => f.text(k, { bytes: WRITE_LIMITS.log }),
     sources: (k) => f.each(k, 10).map((source) => ({ ...sourceFields(source) })),
     on_existing: (k) => f.oneOf(k, ON_EXISTING),
+    created_at: (k) => f.instant(k),
   });
 }
 
@@ -971,6 +981,7 @@ const checkNoteAdd: Check = (f) => {
     body: (k) => f.text(k, NOTE),
     kind: (k) => f.oneOf(k, NOTE_KINDS),
     for_agents: (k) => f.boolean(k),
+    at: (k) => f.instant(k),
   });
 };
 

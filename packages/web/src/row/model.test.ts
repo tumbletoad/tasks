@@ -149,6 +149,14 @@ describe("[A5.3.6.web.render-row] renderRow, one case per view", () => {
       ctx("completed", "flat"),
     );
     expect(step.prefix).toEqual({ slot: 1, text: "Lumen Health › Import the CSV" });
+    // Under a task in no project: the task alone.
+    const loose = renderRow(
+      row(task({ title: "Map the rows", lifecycle: "completed", above: "t_parent" }), {
+        above: { title: "Import the CSV" },
+      }),
+      ctx("completed", "flat"),
+    );
+    expect(loose.prefix).toEqual({ text: "Import the CSV" });
   });
 
   test("Today: a waiting task carries its person's chip", () => {

@@ -176,11 +176,18 @@ const keyed = fc.record({ key, renamed: fc.boolean() }).map((r) => ({
   title: r.renamed ? "Fixture ticket, renamed" : "Fixture ticket",
 }));
 
+/** When earlier work happened, as an agent that recreates it from another tool says it. */
+const earlier = fc.option(fc.constantFrom("2025-03-04", "2025-03-04T14:05:00+01:00"), {
+  nil: undefined,
+  freq: 4,
+});
+
 const add = fc
   .record({
     as: task,
     title,
     group,
+    created: earlier,
     due: fc.option(fc.constantFrom("2026-12-01", "tomorrow"), { nil: undefined }),
     focus: fc.boolean(),
     waiting: fc.option(fc.constantFrom("The bank", "A reply"), { nil: undefined }),
@@ -202,6 +209,7 @@ const add = fc
         {
           title: r.title,
           ...r.group,
+          ...(r.created === undefined ? {} : { created: r.created }),
           ...(r.due === undefined ? {} : { due: r.due }),
           ...(r.focus ? { focus: true } : {}),
           ...(r.waiting === undefined ? {} : { waiting_on: r.waiting }),
@@ -278,6 +286,7 @@ const finish = fc
     dropped: fc.boolean(),
     outcome: fc.option(words, { nil: undefined }),
     follow: fc.option(keyed, { nil: undefined, freq: 4 }),
+    finished: earlier,
     who,
     sent,
   })
@@ -286,6 +295,7 @@ const finish = fc
     input: {
       task: `{${r.task}}`,
       ...(r.dropped ? { status: "dropped" } : {}),
+      ...(r.finished === undefined || r.dropped ? {} : { finished: r.finished }),
       ...(r.outcome === undefined ? {} : { outcome: r.outcome }),
       ...(r.follow === undefined
         ? {}
@@ -346,6 +356,7 @@ const entryAdd = fc
     kind: fc.constantFrom("note", "progress", "question"),
     text: words,
     agents: fc.boolean(),
+    at: earlier,
     who,
   })
   .map((r): Step => ({
@@ -355,6 +366,7 @@ const entryAdd = fc
       kind: r.kind,
       text: r.text,
       ...(r.agents && r.kind === "note" ? { for_agents: true } : {}),
+      ...(r.at === undefined || r.kind !== "progress" ? {} : { at: r.at }),
     },
     entry: r.as,
     ...r.who,
@@ -414,9 +426,14 @@ const pageChange = fc
     input: { target: `{${r.page}}`, ...r.change, why: "a change" },
   }));
 
-const pageSet = fc.record({ page, title, sent }).map((r): Step => ({
+/** A title, or "Restore this version" of the oldest version a history listed. */
+const pageSet = fc.record({ page, title, restore: fc.boolean(), sent }).map((r): Step => ({
   op: "page.write",
-  input: { action: "set", target: `{${r.page}}`, title: r.title },
+  input: {
+    action: "set",
+    target: `{${r.page}}`,
+    ...(r.restore ? { from_seq: `{#${r.page}}` } : { title: r.title }),
+  },
   user: true,
   ...r.sent,
 }));
@@ -425,6 +442,7 @@ const pageRead = fc.record({ page, history: fc.boolean() }).map((r): Step => ({
   op: r.history ? "page.history" : "page.read",
   input: { target: `{${r.page}}` },
   user: true,
+  ...(r.history ? { version: r.page } : {}),
 }));
 
 const instruct = fc
