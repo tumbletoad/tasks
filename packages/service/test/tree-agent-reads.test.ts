@@ -124,11 +124,40 @@ describe("[S2.tree.reads-on.service] an agent's read says what it holds and its 
       expect(lists[0]?.text).toContain(text.slice(0, at));
       for (const part of of(`${ref}@`)) {
         expect((part.data["slice"] as Json)["from"]).toBe(at);
-        expect(part.text).toContain(`- ${String(part.data["text"])}`);
+        expect(part.text).toContain(`): ${String(part.data["text"])}`);
+        expect(part.text).not.toContain("<<");
         at += Array.from(String(part.data["text"])).length;
       }
       expect(at, ref).toBe(text.length);
     }
+  });
+
+  test("a project's read gives a long instruction from the level above whole and its own oversized note cut, with the read of the note's rest", async () => {
+    const above = Array.from({ length: 150 }, (_, k) => `Rule ${String(k)} holds.`).join(" ");
+    const own = Array.from({ length: 700 }, (_, k) => `Room step ${String(k)}.`).join(" ");
+    const made = await w.call("group.manage", { action: "create", path: "Press/Room" }, USER);
+    const room = String((made["group"] as Json)["id"]);
+    await w.call("entry.add", { on: ids["press"], kind: "note", text: above, for_agents: true });
+    await w.call("entry.add", { on: room, kind: "note", text: own, for_agents: true });
+
+    const first = await read("Press/Room");
+    const instructions = first.text.slice(0, first.text.indexOf("<<"));
+    expect(instructions).toContain(`Notes to agents, from the user, on ${ids["press"] ?? ""}:`);
+    expect(instructions).toContain(above);
+    const cursor = cursorsIn(first.text).find((c) => c.includes("@")) ?? "";
+    const at = Number(cursor.split("@")[1]);
+    expect(at).toBeGreaterThan(0);
+    expect(instructions).toContain(
+      `${own.slice(0, at)}... (+${String(own.length - at)} chars: read target "${room}" cursor "${cursor}")`,
+    );
+    let words = own.slice(0, at);
+    for (let next: string | undefined = cursor; next !== undefined;) {
+      const part = await read(room, next);
+      if (part.data.view !== "part") throw new Error("not a part");
+      words += part.data.text;
+      next = cursorsIn(part.text)[0];
+    }
+    expect(words).toBe(own);
   });
 
   test("a part of a note asked past its end, after the person shortened it, says it changed and reads it from its start", async () => {

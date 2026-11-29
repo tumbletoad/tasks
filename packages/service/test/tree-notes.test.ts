@@ -181,6 +181,74 @@ describe("[S2.tree.notes.service] notes on a project, the space and a page of a 
     await step();
   });
 
+  test("every note of the person's to agents above a task or a project reaches the agent, or the read says how many more and where", async () => {
+    const studio = String(
+      ((await w.call("group.manage", { action: "create", path: "Home/Studio" }))["group"] as Json)[
+        "id"
+      ],
+    );
+    await w.call("group.manage", { action: "create", path: "Home/Studio/Proofs" });
+    const added = await w.call("task.add", { tasks: [{ title: "Mix the paint", under: studio }] });
+    const ref = String((added["tasks"] as Json[])[0]?.["ref"]);
+    for (let i = 1; i <= 23; i += 1) {
+      await w.call("entry.add", {
+        on: studio,
+        kind: "note",
+        text: `Studio rule ${String(i)}.`,
+        for_agents: true,
+      });
+    }
+    const outside = (text: string) => text.slice(0, text.indexOf("<<"));
+    const got = TaskGetResult.parse(await w.call("task.get", { task: ref }, AGENT));
+    if (got.view !== "digest") throw new Error("not a digest");
+    const level = got.trail?.find((l) => l.id === studio);
+    expect(level?.instructions?.length).toBe(20);
+    expect(level?.instructions_more).toBe(3);
+    const digest = outside(renderResult("task.get", got));
+    expect(digest).toContain("Studio rule 23.");
+    expect(digest).toContain("Studio rule 4.");
+    expect(digest).not.toContain("Studio rule 3.");
+    expect(digest).toContain(`+3 more: read target "${studio}"`);
+    // The read the line names has every one of them, outside the data block.
+    const all = outside(renderResult("page.read", await read(studio)));
+    for (let i = 1; i <= 23; i += 1) expect(all).toContain(`Studio rule ${String(i)}.`);
+    // A project's read carries the instructions from above it as a task's does: here the
+    // studio's and its parent's.
+    const below = outside(renderResult("page.read", await read("Home/Studio/Proofs")));
+    expect(below).toContain(`Notes to agents, from the user, on ${studio}:`);
+    expect(below).toContain("Studio rule 23.");
+    expect(below).toContain(`+3 more: read target "${studio}"`);
+    expect(below).toContain("Ask before buying any plants.");
+    await step();
+  });
+
+  test("a long instruction from above never takes the room of a project's own: its read shows both whole", async () => {
+    const guide = String(
+      ((await w.call("group.manage", { action: "create", path: "Guide" }))["group"] as Json)["id"],
+    );
+    const print = String(
+      ((await w.call("group.manage", { action: "create", path: "Guide/Print" }))["group"] as Json)[
+        "id"
+      ],
+    );
+    const own = `Print rule: ${"keep the bleed at three millimetres. ".repeat(80)}`.slice(0, 3_000);
+    const above = `Guide rule: ${"send every proof to the client first. ".repeat(80)}`.slice(
+      0,
+      3_000,
+    );
+    await w.call("entry.add", { on: print, kind: "note", text: own, for_agents: true });
+    const before = renderResult("page.read", await read(print));
+    expect(before).toContain(own);
+    await w.call("entry.add", { on: guide, kind: "note", text: above, for_agents: true });
+    const after = renderResult("page.read", await read(print));
+    expect(after).toContain(own);
+    expect(after).toContain(above);
+    // Nothing of its own is left for a cursor: the read is whole.
+    expect(after).not.toMatch(/Notes, newest \(0 of/u);
+    expect(after).not.toMatch(/cursor "l\d+"/u);
+    await step();
+  });
+
   test("the person corrects a project's note with the pen, takes it back and puts it back; Undo takes back a removal", async () => {
     const garden = ids["garden"] ?? "";
     expect(

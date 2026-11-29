@@ -313,7 +313,7 @@ describe("[A3.3.2.5.mcp.result-budget] every tool's text fits its result budget"
     expect(one).toContain("From the user, for agents (1 of 1):");
   });
 
-  test("more than five notes the user addressed to agents: five shown, and the overflow line counts them all", () => {
+  test("notes the user addressed to agents that the digest left out are counted, and the overflow line names the read", () => {
     const digest = example("task.get", 0);
     const task = digest["task"] as Json;
     const notes = Array.from({ length: 7 }, (_, n) => ({
@@ -323,12 +323,12 @@ describe("[A3.3.2.5.mcp.result-budget] every tool's text fits its result budget"
       at,
       text: `Short rule number ${String(n + 1)}.`,
     }));
-    // The request path gives the five newest and counts the rest (task-view.ts).
+    // The request path gives the newest and counts the rest (task-view.ts).
     task["instructions"] = notes.slice(0, 5);
     task["more"] = { instructions: 2, notes: 0, log: 0, sources: 0, learnings: 0 };
     const text = renderResult("task.get", digest);
     const outside = split(text).outside;
-    // A3 3.9.6: newest first, at most 5, and the line says how many there are.
+    // Newest first, and the line says how many there are.
     expect(text).toContain("From the user, for agents (5 of 7 shown):");
     for (const note of notes.slice(0, 5)) {
       expect(outside).toContain(`- 2026-11-12 ${note.text}`);

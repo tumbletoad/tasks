@@ -539,21 +539,16 @@ const pageLine = (page: PageLine): string =>
   `- ${page.ref} ${page.title}${page.brief === "" ? "" : `: ${page.brief}`} · ${page.by} ${day(page.at)}`;
 
 /**
- * The user's texts for agents on the levels above the task, outside the data block: a fixed label
- * and the level's ID only, never its title, which an agent can edit, so no stored name reads as
- * the user's instruction.
+ * The user's texts for agents on the levels above a task or a project, nearest first, outside the
+ * data block: a fixed label and the level's ID only, never its title, which an agent can edit, so
+ * no stored name reads as the user's instruction.
  */
 function levelInstructions(trail: readonly Level[]): string[] {
   return trail.flatMap((level) => {
     const on = level.kind === "space" ? "the space" : level.id;
     return [
-      ...(level.for_agents === undefined
-        ? []
-        : [
-            `For agents, from the user, on ${on} (${day(level.for_agents.at)}):`,
-            ...entryLines("- ", level.for_agents.text),
-          ]),
-      ...nodeInstructions(level.instructions ?? [], on, level.read),
+      ...forAgentsLines(level.for_agents, on),
+      ...nodeInstructions(level.instructions ?? [], on, level.instructions_more ?? 0, level.read),
     ];
   });
 }
@@ -573,14 +568,33 @@ function noteText(note: NodeNote, shown: readonly string[], target: string | und
   return `${text}... (+${String(cut)} chars${way})`;
 }
 
-/** The user's own notes to agents on a node, outside the data block, as its text for agents is. */
-function nodeInstructions(notes: readonly NodeNote[], on: string, target: string): string[] {
-  return notes
-    .filter(isNodeInstruction)
-    .flatMap((note) => [
-      `Note to agents, from the user, on ${on} (${note.ref}, ${day(note.at)}):`,
-      ...entryLines("- ", noteText(note, Array.from(note.text), target)),
-    ]);
+/** A node's text for agents, outside the data block. */
+const forAgentsLines = (forAgents: Level["for_agents"], on: string): string[] =>
+  forAgents === undefined
+    ? []
+    : [
+        `For agents, from the user, on ${on} (${day(forAgents.at)}):`,
+        ...entryLines("- ", forAgents.text),
+      ];
+
+/**
+ * The user's own notes to agents on a node, outside the data block under one label, and how many
+ * more there are with the read that has them: a left-out instruction is never silent. One cut to
+ * fit a read ends with the read of its rest.
+ */
+function nodeInstructions(notes: readonly NodeNote[], on: string, more = 0, read = ""): string[] {
+  const mine = notes.filter(isNodeInstruction);
+  if (mine.length === 0 && more === 0) return [];
+  return [
+    `Notes to agents, from the user, on ${on}:`,
+    ...mine.flatMap((note) =>
+      entryLines(
+        `- ${note.ref} ${day(note.at)}: `,
+        noteText(note, Array.from(note.text), read === "" ? undefined : read),
+      ),
+    ),
+    ...(more === 0 ? [] : [`+${String(more)} more: ${readTool} target "${read}"`]),
+  ];
 }
 
 type NodeNote = NonNullable<Level["notes"]>[number];
@@ -603,12 +617,6 @@ function nodeNoteLines(note: NodeNote, target?: string): string[] {
     nodeNoteHead(note),
     noteText(note, Array.from(note.text).slice(0, NOTE_CHARS), target),
   );
-}
-
-/** The user's notes to agents among a node's notes, as fixed lines. */
-function instructionsOf(notes: readonly NodeNote[], on: string, target: string): Part[] {
-  const lines = nodeInstructions(notes, on, target);
-  return lines.length === 0 ? [] : [{ fixed: true, whole: true, units: [lines] }];
 }
 
 /** A node's notes, newest first, as data: every one but the user's to agents. */
@@ -915,13 +923,14 @@ function sectionsRendered(
   parts.push(fixed(sessionOfRead(result.bound, task.ref)));
   parts.push(...requestPart(result.request, getTask, task.ref));
   const forAgents = levelInstructions(result.trail ?? []);
-  if (forAgents.length > 0) parts.push({ fixed: true, whole: true, units: [forAgents] });
   let byOthers: Note[] = [];
   if (sections.instructions !== undefined) {
     // Only what the user wrote stands outside the data block as instructions (A3 3.10).
     const mine = sections.instructions.filter(isInstruction);
     byOthers = sections.instructions.filter((note) => !isInstruction(note));
-    if (mine.length > 0 || byOthers.length === 0) {
+    // "None" only when no instruction is on screen: under those from above it would read as
+    // taking them back.
+    if (mine.length > 0 || (byOthers.length === 0 && forAgents.length === 0)) {
       parts.push(
         section(
           "From the user, for agents:",
@@ -931,6 +940,8 @@ function sectionsRendered(
       );
     }
   }
+  // The task's own first, then the levels above it, nearest first, as the digest has them.
+  if (forAgents.length > 0) parts.push({ fixed: true, whole: true, units: [forAgents] });
   // The title only names the task: A3 3.9.6's 200 characters, the rest said.
   parts.push({ data: true, fixed: true, units: [[`Title: ${clip(task.title, 200)}`]] });
   parts.push(...stepOfPart(result.step_of, getTask));
@@ -1583,30 +1594,21 @@ function descriptionWay(result: NodeView, target: string): string[] {
   ];
 }
 
-function nodeRendered(result: NodeView): Rendered {
+/** `inherited`: with the user's texts for agents on the levels above it, which have room of their own. */
+function nodeRendered(result: NodeView, inherited = true): Rendered {
   const target = result.kind === "space" ? "space" : result.id;
+  const on = result.kind === "space" ? "the space" : result.id;
+  // Its own first, then those of every level above, as a task's read gives them: an agent that
+  // starts at a project works under the same instructions as one handed a task in it.
+  const forAgents = [
+    ...forAgentsLines(result.for_agents, on),
+    ...nodeInstructions(result.notes ?? [], on, 0, target),
+    ...(inherited ? levelInstructions(result.above) : []),
+  ];
   return {
     parts: [
       fixed(`${LEVEL_WORD[result.kind]} ${target} · as_of ${result.as_of}`),
-      ...(result.for_agents === undefined
-        ? []
-        : [
-            {
-              fixed: true,
-              whole: true,
-              units: [
-                [
-                  `For agents, from the user, on ${result.kind === "space" ? "the space" : result.id} (${day(result.for_agents.at)}):`,
-                  ...entryLines("- ", result.for_agents.text),
-                ],
-              ],
-            } satisfies Part,
-          ]),
-      ...instructionsOf(
-        result.notes ?? [],
-        result.kind === "space" ? "the space" : result.id,
-        target,
-      ),
+      ...(forAgents.length === 0 ? [] : [{ fixed: true, whole: true, units: [forAgents] }]),
       {
         data: true,
         fixed: true,
@@ -1691,12 +1693,16 @@ function describedTo(result: NodeView, n: number): NodeView {
  * A node's answer within the tool's budget: as many rows of its lists as fit, the same number of
  * each, so its one cursor reads them all on. When no row fits, the description and then the newest
  * note give way, each cut with the cursor that reads its own rest: an answer with rows always shows
- * one, so the lists' cursor always moves on, and a text's cursor never leads back to the lists.
+ * one, so the lists' cursor always moves on, and a text's cursor never leads back to the lists. The
+ * user's texts for agents above it have room on top of the budget, so they never take the room of
+ * the node's own notes, its own instructions among them.
  */
-function nodeSized(result: NodeView): Rendered {
-  const max = budgetOf("page.read");
+function nodeSized(result: NodeView): Rendered & { extra: number } {
+  const extra = wholeTokens(nodeRendered(result)) - wholeTokens(nodeRendered(result, false));
+  const sized = (view: NodeView) => ({ ...nodeRendered(view), extra });
+  const max = budgetOf("page.read") + extra;
   const fits = (view: NodeView) => fitsWhole(nodeRendered(view), max);
-  if (fits(result)) return nodeRendered(result);
+  if (fits(result)) return sized(result);
   const offset = result.offset ?? 0;
   const notes = result.notes ?? [];
   const sources = result.sources ?? [];
@@ -1714,7 +1720,7 @@ function nodeSized(result: NodeView): Rendered {
       view,
       largest(0, description, (n) => fits(describedTo(view, n))),
     );
-  if (rows === 0) return nodeRendered(describedFit(result));
+  if (rows === 0) return sized(describedFit(result));
   const left = (shown: readonly unknown[], before: number | undefined, k: number) =>
     shown.length === 0 && before === undefined
       ? undefined
@@ -1737,9 +1743,9 @@ function nodeSized(result: NodeView): Rendered {
     ...(k < rows ? { cursor: `l${String(offset + k)}` } : cursor === undefined ? {} : { cursor }),
   });
   const k = largest(0, rows - 1, (n) => fits(withRows(n)));
-  if (k > 0) return nodeRendered(withRows(k));
+  if (k > 0) return sized(withRows(k));
   const one = withRows(1);
-  if (fits(describedTo(one, 0))) return nodeRendered(describedFit(one));
+  if (fits(describedTo(one, 0))) return sized(describedFit(one));
   // Not even one row with no description: the newest note is the one row without a bound of its
   // own. It is shown cut, with the cursor that reads it on.
   const bare1 = describedTo(one, 0);
@@ -1752,7 +1758,7 @@ function nodeSized(result: NodeView): Rendered {
         { ...note, text: chars.slice(0, n).join(""), cut: (note.cut ?? 0) + chars.length - n },
       ],
     });
-    return nodeRendered(
+    return sized(
       cutTo(
         Math.max(
           1,
@@ -1761,7 +1767,7 @@ function nodeSized(result: NodeView): Rendered {
       ),
     );
   }
-  return nodeRendered(bare1);
+  return sized(bare1);
 }
 
 const counted = (n: number, word: string): string | false =>
@@ -1816,8 +1822,8 @@ function partRendered(result: PartView): Rendered {
             whole: true,
             units: [
               [
-                `Note to agents, from the user, on ${on} (${note.ref}, ${day(note.at)}), ${range}:`,
-                ...entryLines("- ", result.text),
+                `Notes to agents, from the user, on ${on}:`,
+                ...entryLines(`- ${note.ref} ${day(note.at)} (${range}): `, result.text),
               ],
             ],
           }

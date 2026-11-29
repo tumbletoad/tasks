@@ -1267,7 +1267,7 @@ When `view` is `"node"`:
 | `above[].pages[].by` | string | yes | Who changed it last |
 | `above[].pages[].at` | string | yes | When it was changed last |
 | `above[].count` | integer, 0 to 1000000 | yes | Its pages in all |
-| `above[].instructions` | object[], max 5 items | no | The user's newest notes to agents on it, newest first |
+| `above[].instructions` | object[], max 20 items | no | The user's notes to agents on it, newest first |
 | `above[].instructions[].ref` | string | yes | Its number: n3 for a note, l4 for a log entry |
 | `above[].instructions[].kind` | "progress" \| "evidence" \| "blocker" \| "decision" \| "question" \| "handoff" \| "note" | yes | What it is |
 | `above[].instructions[].by` | string | yes | Who wrote it |
@@ -1278,6 +1278,7 @@ When `view` is `"node"`:
 | `above[].instructions[].edited.at` | string | yes | When, ISO date and time |
 | `above[].instructions[].edited.by` | string | yes | Who corrected it |
 | `above[].instructions[].cut` | integer, 0 to 1000000 | no | Characters left out: read it for them |
+| `above[].instructions_more` | integer, 0 to 1000000 | no | The user's notes to agents not here: read it for them |
 | `above[].notes` | object[], max 1 items | no | One more: its newest decision, else its newest note; never progress |
 | `above[].notes[].ref` | string | yes | Its number: n3 for a note, l4 for a log entry |
 | `above[].notes[].kind` | "progress" \| "evidence" \| "blocker" \| "decision" \| "question" \| "handoff" \| "note" | yes | What it is |
@@ -3529,7 +3530,7 @@ When `view` is `"digest"`:
 | `task.wrap_state` | "pending" \| "wrapped" | no | Wrap-up state |
 | `task.outcome` | string | no | Outcome of the last completion |
 | `task.learnings` | string[], max 3 items | yes | Its first learnings: up to 3, each whole, up to 300 characters |
-| `task.instructions` | object[], max 5 items | yes | Notes from the user to agents, newest first: up to 5, each whole |
+| `task.instructions` | object[], max 20 items | yes | Notes from the user to agents, newest first: up to 20, each whole |
 | `task.instructions[].ref` | string | yes | Note ordinal, such as n2 |
 | `task.instructions[].author` | string | yes | Actor that wrote it, from history |
 | `task.instructions[].for_agents` | boolean | yes | A note from the user addressed to agents |
@@ -3632,7 +3633,7 @@ When `view` is `"digest"`:
 | `trail[].pages[].by` | string | yes | Who changed it last |
 | `trail[].pages[].at` | string | yes | When it was changed last |
 | `trail[].count` | integer, 0 to 1000000 | yes | Its pages in all |
-| `trail[].instructions` | object[], max 5 items | no | The user's newest notes to agents on it, newest first |
+| `trail[].instructions` | object[], max 20 items | no | The user's notes to agents on it, newest first |
 | `trail[].instructions[].ref` | string | yes | Its number: n3 for a note, l4 for a log entry |
 | `trail[].instructions[].kind` | "progress" \| "evidence" \| "blocker" \| "decision" \| "question" \| "handoff" \| "note" | yes | What it is |
 | `trail[].instructions[].by` | string | yes | Who wrote it |
@@ -3643,6 +3644,7 @@ When `view` is `"digest"`:
 | `trail[].instructions[].edited.at` | string | yes | When, ISO date and time |
 | `trail[].instructions[].edited.by` | string | yes | Who corrected it |
 | `trail[].instructions[].cut` | integer, 0 to 1000000 | no | Characters left out: read it for them |
+| `trail[].instructions_more` | integer, 0 to 1000000 | no | The user's notes to agents not here: read it for them |
 | `trail[].notes` | object[], max 1 items | no | One more: its newest decision, else its newest note; never progress |
 | `trail[].notes[].ref` | string | yes | Its number: n3 for a note, l4 for a log entry |
 | `trail[].notes[].kind` | "progress" \| "evidence" \| "blocker" \| "decision" \| "question" \| "handoff" \| "note" | yes | What it is |
@@ -3851,7 +3853,7 @@ When `view` is `"sections"`:
 | `trail[].pages[].by` | string | yes | Who changed it last |
 | `trail[].pages[].at` | string | yes | When it was changed last |
 | `trail[].count` | integer, 0 to 1000000 | yes | Its pages in all |
-| `trail[].instructions` | object[], max 5 items | no | The user's newest notes to agents on it, newest first |
+| `trail[].instructions` | object[], max 20 items | no | The user's notes to agents on it, newest first |
 | `trail[].instructions[].ref` | string | yes | Its number: n3 for a note, l4 for a log entry |
 | `trail[].instructions[].kind` | "progress" \| "evidence" \| "blocker" \| "decision" \| "question" \| "handoff" \| "note" | yes | What it is |
 | `trail[].instructions[].by` | string | yes | Who wrote it |
@@ -3862,6 +3864,7 @@ When `view` is `"sections"`:
 | `trail[].instructions[].edited.at` | string | yes | When, ISO date and time |
 | `trail[].instructions[].edited.by` | string | yes | Who corrected it |
 | `trail[].instructions[].cut` | integer, 0 to 1000000 | no | Characters left out: read it for them |
+| `trail[].instructions_more` | integer, 0 to 1000000 | no | The user's notes to agents not here: read it for them |
 | `trail[].notes` | object[], max 1 items | no | One more: its newest decision, else its newest note; never progress |
 | `trail[].notes[].ref` | string | yes | Its number: n3 for a note, l4 for a log entry |
 | `trail[].notes[].kind` | "progress" \| "evidence" \| "blocker" \| "decision" \| "question" \| "handoff" \| "note" | yes | What it is |

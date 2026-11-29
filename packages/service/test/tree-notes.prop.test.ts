@@ -10,7 +10,7 @@
 // FC_RUNS sets how many sequences it runs. Fixture text only.
 import fc from "fast-check";
 import { afterAll, beforeAll, describe, expect, onTestFailed, test } from "vitest";
-import { AppError, PageReadResult, TaskGetResult, TRAIL_NOTES } from "@ttasks/contracts";
+import { AppError, INSTRUCTIONS_SHOWN, PageReadResult, TaskGetResult } from "@ttasks/contracts";
 import { AGENT, treeWorld, USER, type Json, type TreeWorld } from "./tree-world.ts";
 
 const LONG = 3_600_000;
@@ -258,14 +258,13 @@ describe("[S2.tree.notes.generated] random sequences of notes on a tree space", 
                     others.find((e) => e.kind === "decision") ??
                     others.find((e) => e.kind === "note");
                   const where = `${HOLDERS[h]}'s level after ${at}`;
+                  const instructions = all.filter((e) => e.instruction);
                   expect(
                     (level?.instructions ?? []).map((e) => e.ref),
                     where,
-                  ).toEqual(
-                    all
-                      .filter((e) => e.instruction)
-                      .slice(0, TRAIL_NOTES.instructions)
-                      .map(refOf),
+                  ).toEqual(instructions.slice(0, INSTRUCTIONS_SHOWN).map(refOf));
+                  expect(level?.instructions_more ?? 0, where).toBe(
+                    Math.max(0, instructions.length - INSTRUCTIONS_SHOWN),
                   );
                   expect(
                     (level?.notes ?? []).map((e) => e.ref),

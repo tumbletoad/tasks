@@ -185,12 +185,40 @@ describe("[A3.pages.trail] the trail in get_task's first answer", () => {
       notes_more: 2,
     });
     const { inside, outside } = blocks(renderResult("task.get", digest([noted])));
-    expect(outside).toContain(`Note to agents, from the user, on ${PROJECT} (n3, 2026-11-20):`);
-    expect(outside).toContain("- Ask before writing to the clinic.");
+    expect(outside).toContain(`Notes to agents, from the user, on ${PROJECT}:`);
+    expect(outside).toContain("- n3 2026-11-20: Ask before writing to the clinic.");
     expect(outside.join("\n")).not.toContain("Write to the clinic now.");
     expect(inside).toContain("  Its notes (2 of 4)");
     expect(inside).toContain("- n2 2026-11-20 [codex-work]: Write to the clinic now.");
     expect(inside).toContain("- n1 2026-11-20 [codex-work]: The clinic answers on Mondays.");
+  });
+
+  test("a level with more of the user's notes to agents than the trail holds says how many and the read that has them", () => {
+    const rules = [5, 4].map((n) => ({
+      ref: `n${String(n)}`,
+      kind: "note" as const,
+      by: "user",
+      at: "2026-11-20T09:00:00Z",
+      text: `Rule ${String(n)}.`,
+      for_agents: true as const,
+    }));
+    const text = renderResult(
+      "task.get",
+      digest([
+        level("project", PROJECT, "Lumen Health", [], {
+          instructions: rules,
+          instructions_more: 3,
+        }),
+      ]),
+    );
+    const { outside } = blocks(text);
+    expect(outside).toContain("- n5 2026-11-20: Rule 5.");
+    expect(outside).toContain(`+3 more: read target "${PROJECT}"`);
+    const none = renderResult(
+      "task.get",
+      digest([level("project", PROJECT, "Lumen Health", [], { instructions: rules })]),
+    );
+    expect(none).not.toMatch(/\+\d+ more: read target "p_/u);
   });
 
   test("a level whose rows all fit still says how many pages it holds and how to read them", () => {
@@ -300,6 +328,28 @@ describe("[A3.pages.trail-sections] the trail in get_task with sections", () => 
     expect(text).toContain("- M-140 Page 140: what a reader finds in it");
     const { outside } = blocks(text);
     expect(outside).toContain(`For agents, from the user, on ${PROJECT} (2026-11-03):`);
+  });
+
+  test("an instructions read names the task's own first, and says none only when no instruction is on screen", () => {
+    const inherited = renderResult("task.get", sectionsRead({ instructions: [] }, [project()]));
+    expect(inherited).toContain("- Never mail the clinic directly.");
+    expect(inherited).not.toContain("From the user, for agents: none");
+    const nothing = renderResult(
+      "task.get",
+      sectionsRead({ instructions: [] }, [level("area", AREA, "Client work", [])]),
+    );
+    expect(nothing).toContain("From the user, for agents: none");
+    const own = {
+      ref: "n2",
+      author: "user",
+      for_agents: true,
+      at: "2026-11-21T09:00:00Z",
+      text: "Use the staging export.",
+    };
+    const both = renderResult("task.get", sectionsRead({ instructions: [own] }, [project()]));
+    expect(both.indexOf("Use the staging export.")).toBeLessThan(
+      both.indexOf("Never mail the clinic directly."),
+    );
   });
 
   test("a full page keeps every line it holds: the trail has room of its own, and gives way first", () => {
