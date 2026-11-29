@@ -60,6 +60,7 @@ const STATUS_LABEL: Readonly<Record<string, MessageId>> = {
 /** The facts whose unsaved value a finished task still shows, with their labels. */
 const UNSAVED_FACTS: readonly (readonly [Field, MessageId])[] = [
   ["status", "fact.status"],
+  ["inbox", "status.inbox"],
   ["waiting_on", "fact.waitingOn"],
   ["priority", "fact.priority"],
   ["effort", "fact.effort"],
@@ -599,6 +600,7 @@ export function Facts({ task, clock }: { readonly task: TaskRow; readonly clock:
           </button>
         ) : null}
         <Unsaved task={task.id} field="status" />
+        <Unsaved task={task.id} field="inbox" />
       </Fact>
       {task.status === "waiting" || waitingOpen || waitingKept ? (
         <Fact label={t("fact.waitingOn")}>

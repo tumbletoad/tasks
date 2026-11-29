@@ -16,7 +16,13 @@ import { Live } from "../live.ts";
 import type { BatchMessage, SnapshotMessage, TaskRow } from "@ttasks/client/store";
 import { Thread } from "../task/Thread.tsx";
 import { keepTitleDraft, readTitleDraft, unsavedKeeper } from "../unsent.ts";
-import { effortChange, levelsKey, priorityChange, waitingChange } from "../edit/change.ts";
+import {
+  effortChange,
+  levelsKey,
+  priorityChange,
+  triageChange,
+  waitingChange,
+} from "../edit/change.ts";
 import type { DetailLog } from "../task/detail.ts";
 import { TaskList } from "./TaskList.tsx";
 import { FakeFrames } from "../../test/fake-frames.ts";
@@ -810,6 +816,44 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
       });
       expect(Object.keys(localStorage).filter((key) => key.includes(".t_00001."))).toEqual([]);
       expect(updates).toEqual([]);
+    } finally {
+      localStorage.clear();
+    }
+  });
+
+  test("a filing out of the Inbox that failed keeps its Try again and Discard beside the Inbox's exit, after a reload", async () => {
+    // Kept by this tab before a reload: the filing got no answer.
+    localStorage.clear();
+    unsavedKeeper(SPACE.id).save(
+      new Map([
+        [
+          "t_00001 inbox",
+          {
+            id: crypto.randomUUID(),
+            task: "t_00001",
+            ref: "M-1",
+            field: "inbox",
+            change: triageChange("waiting"),
+            reason: "failed",
+            base: "1.10.01234567",
+          },
+        ],
+      ]),
+    );
+    try {
+      const INBOX = (t: TaskRow) => t.inbox && t.lifecycle === "active";
+      mount(<TaskList view="inbox" filter={INBOX} empty="" />);
+      apply(snapshot([task(1, { inbox: true, status: "waiting" })]));
+      expand("t_00001");
+      await settle();
+      const line = container.querySelector('li[data-key="t_00001"] [data-part="unsaved"]');
+      expect(line?.closest("dd, div")?.querySelector('[data-part="triage"]')).not.toBeNull();
+      expect(line?.querySelector('[data-part="keep-theirs"]')).not.toBeNull();
+      act(() => {
+        line?.querySelector<HTMLElement>('[data-part="apply-mine"]')?.click();
+      });
+      await settle();
+      expect(updates.at(-1)).toMatchObject({ set: { inbox: false }, base: "1.10.01234567" });
     } finally {
       localStorage.clear();
     }
