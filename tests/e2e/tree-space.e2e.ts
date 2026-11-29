@@ -249,6 +249,32 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
     await expect(page.locator('[data-part="levels-fixed"]')).toHaveCount(0);
   });
 
+  test("a page corrected with the pen, its earlier version shown and restored, and the words keep across a reload", async ({
+    page,
+    tree: world,
+  }) => {
+    const tree = treeOf(world);
+    await open(page, world, `/project/${tree.kitchen.id}/library`);
+    await page.getByRole("link", { name: new RegExp(tree.page) }).click();
+    const body = page.locator('[data-part="page-body"]');
+    await expect(body).toContainText("Oak wants oil twice a year.", { timeout: SLOW_MS });
+    await body.locator('[data-part="pen"]').click();
+    const box = page.locator('[data-part="text-edit"]');
+    await box.fill("Oak wants oil once a year.");
+    await box.press("Control+Enter");
+    await expect(body).toContainText("Oak wants oil once a year.", { timeout: SLOW_MS });
+
+    await page.locator('[data-part="versions-toggle"]').click();
+    await expect(page.locator('[data-part="version"]')).toHaveCount(2, { timeout: SLOW_MS });
+    await page.locator('[data-part="version-show"]').first().click();
+    await expect(page.locator('[data-part="page-version"]')).toContainText("twice a year");
+    await page.locator('[data-part="restore-shown"]').click();
+    await expect(body).toContainText("Oak wants oil twice a year.", { timeout: SLOW_MS });
+    await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
+    await page.reload();
+    await expect(body).toContainText("Oak wants oil twice a year.", { timeout: SLOW_MS });
+  });
+
   test("the side menu, the fourth level's screen and Today at 1,440 and 390 px: nothing sideways, no violation", async ({
     browser,
     tree: world,

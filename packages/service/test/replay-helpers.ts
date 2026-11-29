@@ -2,8 +2,9 @@
 // today's writer and a tree space, and what a reader then sees, compared by the strict helper
 // (storage's both-helpers.ts). Each space numbers its own IDs, references, as_of and versions, so
 // both are compared by their relations: each value becomes a token in order of first appearance,
-// and a value that comes back gets its token again. Times are left out of that, as two commits in
-// one millisecond are chance; a retry is held to the as_of its first answer gave, in each space.
+// and a value that comes back gets its token again. Times the clock gave are left out of that, as
+// two commits in one millisecond are chance; a retry is held to the as_of its first answer gave, in
+// each space.
 // Fixture text only.
 import { existsSync, mkdirSync, readFileSync, renameSync } from "node:fs";
 import { basename, join } from "node:path";
@@ -99,6 +100,8 @@ export interface Step {
   launch?: string;
   /** The change this call's answer names (its `commit`), by a name later steps use. */
   change?: string;
+  /** The oldest version this call's answer lists (its seq), by a name later steps use: `{#name}`. */
+  version?: string;
   user?: true;
   base?: true;
   /** A stale base: the as_of after that earlier step (1 is the first). */
@@ -121,6 +124,8 @@ export interface Session {
   names: Map<string, string>;
   /** The entries and pages steps named. */
   entries: Map<string, string>;
+  /** The versions steps named, by their seqs. */
+  versions: Map<string, number>;
   asOf: string | undefined;
   ids: Map<string, string>;
   sent: string[];
@@ -155,6 +160,13 @@ export function token(s: Session, kind: string, value: string): string {
   return found;
 }
 
+/**
+ * A time before this is one a step gave, of work done earlier, and compares as itself; a later one
+ * is the clock's, `<at>`.
+ */
+const GIVEN_BEFORE = Date.parse("2026-01-01T00:00:00Z");
+const atOf = (ms: number, as: string): string => (ms < GIVEN_BEFORE ? as : "<at>");
+
 /** An entry's reference is its task's own: `n2` of one task is not `n2` of another. */
 const ENTRY = /^[nl][1-9]\d{0,5}$/u;
 
@@ -186,7 +198,7 @@ export function normal(value: unknown, s: Session, task = ""): unknown {
     return (
       inDir(value, s)
         .replace(/\b\d+\.\d+\.[0-9a-z]{8,}\b/gu, (asOf) => token(s, "as_of", asOf))
-        .replace(/\b\d{4}-\d\d-\d\dT[\d:.]+Z\b/gu, "<at>")
+        .replace(/\b\d{4}-\d\d-\d\dT[\d:.]+Z\b/gu, (at) => atOf(Date.parse(at), at))
         .replace(/\b(?:[a-z]{1,3}_[0-9a-z]{26}|[A-Z]{1,6}-\d+)\b/gu, (id) => token(s, "", id))
         // A launch's reference is random: its check character tells it from a word.
         .replace(/\bL[0-9A-HJKMNP-TV-Z]{5}\b/gu, (ref) =>
@@ -218,12 +230,13 @@ export function normal(value: unknown, s: Session, task = ""): unknown {
         k,
         (k === "version" ||
           k === "seq" ||
+          k === "restored_from" ||
           k === "touched" ||
           (batch && (k === "from" || k === "through"))) &&
         typeof v === "number"
           ? token(s, "v", String(v))
           : /(?:^|_)(?:at|since)$/u.test(k) && typeof v === "number"
-            ? "<at>"
+            ? atOf(v, new Date(v).toISOString())
             : k === "at" && typeof v === "object" && v !== null
               ? // A launch's instants, by the state it entered at each.
                 Object.fromEntries(Object.keys(v as object).map((state) => [state, "<at>"]))
@@ -285,6 +298,8 @@ function inDir(value: string, s: Session): string {
 
 const filled = (value: unknown, s: Session): unknown => {
   if (typeof value === "string") {
+    const version = /^\{#(\w+)\}$/u.exec(value)?.[1];
+    if (version !== undefined) return s.versions.get(version) ?? value;
     return value
       .replace(/\{dir:([\w/-]+)\}/gu, (_, name: string) => {
         const path = join(dirOf(s), ...name.split("/"));
@@ -481,6 +496,7 @@ export const backend = (
       space: space(),
       names: new Map(),
       entries: new Map(),
+      versions: new Map(),
       asOf: undefined,
       ids: new Map(),
       counts: new Map(),
@@ -572,6 +588,11 @@ export const backend = (
       const commit = got.ok["commit"];
       if (step.change !== undefined && typeof commit === "string") {
         s.entries.set(step.change, commit);
+      }
+      const listed = got.ok["versions"];
+      const oldest = Array.isArray(listed) ? (listed.at(-1) as { seq?: unknown }) : undefined;
+      if (step.version !== undefined && typeof oldest?.seq === "number") {
+        s.versions.set(step.version, oldest.seq);
       }
       const launched = (got.ok["launch"] as { reference?: unknown } | undefined)?.reference;
       if (step.launch !== undefined && typeof launched === "string") {
