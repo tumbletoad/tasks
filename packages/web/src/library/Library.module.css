@@ -875,6 +875,7 @@
 /* The field that writes a note on a project or the space, or a comment under a page. */
 .noteField {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   gap: 8px;
   margin-bottom: 14px;
@@ -966,4 +967,25 @@
 /* The bin's column, there also on a log entry, so every pen stands in one line. */
 .noteActs {
   min-width: 28px;
+}
+
+.noteLeft {
+  flex-basis: 100%;
+  font-size: 0.75rem;
+  color: var(--k-muted);
+}
+
+.noteText [data-md] code {
+  font-family: var(--k-font-mono);
+  font-size: 0.78125rem;
+  font-variant-ligatures: none;
+}
+
+/* A long code line wraps, as in a page's and a task's text, so nothing scrolls sideways. */
+.noteText [data-md] pre {
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--k-sunken);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }

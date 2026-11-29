@@ -694,7 +694,12 @@ export function PageScreen({ page: ref }: { readonly page: string }) {
       </div>
       {state.space?.tree === true && trashed === undefined ? (
         <div className={styles.comments}>
-          <Notes target={view.ref} owner={view.id} kind="comments" />
+          <Notes
+            target={view.ref}
+            owner={view.id}
+            kind="comments"
+            task={view.owner.kind === "task" ? view.owner.id : undefined}
+          />
         </div>
       ) : null}
     </article>

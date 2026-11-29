@@ -1,8 +1,11 @@
 // The notes on a project or the space, and the comments under a page, of a space on the new
 // storage: one field that writes one, then the notes newest first, each with who wrote it and
 // when, its words as Markdown, the pen that corrects it and, on a note, the bin that takes it back;
-// the bin's toast offers Undo. The field keeps what was typed over a reload and a failed save. The
-// list is read from the service, and read again when the feed says a note changed.
+// the bin's toast offers Undo. The field keeps what was typed over a reload, and a note on its way
+// is kept with its request ID until its answer, as the task's composer keeps one: an answer that
+// comes after the person left clears the field's draft, and the same words sent again are the
+// same note. The list is read from the service, and read again when the feed says a note changed;
+// the older notes already shown stay, below the newest.
 import { useContext, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { requestId } from "../api.ts";
 import { ViewIcon } from "../app/Icons.tsx";
@@ -16,7 +19,16 @@ import { useLive } from "../store/hooks.ts";
 import { Markdown } from "../task/markdown.tsx";
 import { actorOf, when } from "../task/Thread.tsx";
 import thread from "../task/Expanded.module.css";
-import { keepDraft, readDraft, TEXT_MAX, wordsOf } from "../unsent.ts";
+import {
+  DRAFT_MAX,
+  keepDraft,
+  keepNote,
+  letGo,
+  readDraft,
+  readNotes,
+  TEXT_MAX,
+  wordsOf,
+} from "../unsent.ts";
 import type { NodeNote, NodeView } from "./calls.ts";
 import css from "./Library.module.css";
 import { Penned } from "./parts.tsx";
@@ -32,6 +44,7 @@ const styles = classes(css, [
   "noteField",
   "noteBox",
   "noteAdd",
+  "noteLeft",
 ]);
 const entry = classes(thread, [
   "thread",
@@ -65,11 +78,33 @@ const WORDS = {
   },
 } as const satisfies Record<string, Record<string, MessageId>>;
 
-/** The cursor that reads older notes on: a list's, not a long description's. */
-const listCursor = (answer: NodeView): { cursor?: string } =>
-  answer.more.notes !== undefined && answer.cursor?.startsWith("l") === true
-    ? { cursor: answer.cursor }
-    : {};
+/**
+ * The cursor that reads older notes on, from the notes shown: a node read's cursor goes on with a
+ * long description first.
+ */
+const older = (answer: NodeView, shown: number): { cursor?: string } =>
+  answer.more.notes === undefined ? {} : { cursor: `l${String(shown)}` };
+
+/**
+ * A new read of the newest notes, with the older ones the person had loaded kept below them, so a
+ * note being read or corrected there stays.
+ */
+function merged(was: NotesRead | "failed" | undefined, answer: NodeView): NotesRead {
+  const newest = answer.notes ?? [];
+  const last = newest.at(-1);
+  const ordinal = (note: NodeNote) => Number(note.ref.slice(1));
+  const kept =
+    typeof was !== "object" || last === undefined || answer.more.notes === undefined
+      ? []
+      : was.notes.filter((note) => ordinal(note) < ordinal(last));
+  const left = (answer.more.notes ?? 0) - kept.length;
+  const notes = [...newest, ...kept];
+  return {
+    notes,
+    base: answer.as_of,
+    ...(left > 0 ? { cursor: `l${String(notes.length)}` } : {}),
+  };
+}
 
 export interface NotesRead {
   readonly notes: readonly NodeNote[];
@@ -81,9 +116,13 @@ export interface NotesRead {
 
 /**
  * The notes of `target` (a project's ID, "space", or a page's reference), read once and again when
- * the feed says a note that is on no task changed, or after the person's own write.
+ * the feed says a note that is on no task changed, or one on `task` (a page's that a task holds),
+ * or after the person's own write.
  */
-export function useNotesRead(target: string): {
+export function useNotesRead(
+  target: string,
+  task?: string,
+): {
   readonly read: NotesRead | "failed" | undefined;
   readonly again: () => void;
   readonly older: (() => void) | undefined;
@@ -95,24 +134,21 @@ export function useNotesRead(target: string): {
     () =>
       live.onChanges(({ changes, reset }) => {
         const noted = changes.some(
-          (c) => (c.type === "note" || c.type === "log") && c.task === undefined,
+          (c) =>
+            (c.type === "note" || c.type === "log") && (c.task === undefined || c.task === task),
         );
         if (reset || noted) setRound((n) => n + 1);
       }),
-    [live],
+    [live, task],
   );
   useEffect(() => {
     let current = true;
     api.client.page.read({ target }).then(
       (answer) => {
         if (!current) return;
-        setRead(
+        setRead((was) =>
           answer.view === "node"
-            ? {
-                notes: answer.notes ?? [],
-                base: answer.as_of,
-                ...listCursor(answer),
-              }
+            ? merged(was, answer)
             : { notes: answer.comments ?? [], base: answer.as_of },
         );
       },
@@ -125,18 +161,15 @@ export function useNotesRead(target: string): {
     };
   }, [api, live, target, round]);
   const shown = typeof read === "object" ? read : undefined;
-  const older =
+  const readOlder =
     shown?.cursor === undefined
       ? undefined
       : () => {
           api.client.page.read({ target, cursor: shown.cursor }).then(
             (answer) => {
               if (answer.view !== "node") return;
-              setRead({
-                notes: [...shown.notes, ...(answer.notes ?? [])],
-                base: shown.base,
-                ...listCursor(answer),
-              });
+              const notes = [...shown.notes, ...(answer.notes ?? [])];
+              setRead({ notes, base: shown.base, ...older(answer, notes.length) });
             },
             (error: unknown) => {
               if (!live.failed(error)) setRead("failed");
@@ -148,7 +181,7 @@ export function useNotesRead(target: string): {
     again: () => {
       setRound((n) => n + 1);
     },
-    older,
+    older: readOlder,
   };
 }
 
@@ -158,6 +191,7 @@ export function Notes({
   owner,
   kind,
   tab = false,
+  task,
 }: {
   /** What `on` names: a project's ID, "space", or a page's reference. */
   readonly target: string;
@@ -166,10 +200,12 @@ export function Notes({
   readonly kind: keyof typeof WORDS;
   /** Under a tab of that name: no heading of its own. */
   readonly tab?: boolean;
+  /** The task that holds the page, whose changes its comments are. */
+  readonly task?: string | undefined;
 }) {
   const t = useT();
   const words = WORDS[kind];
-  const { read, again, older } = useNotesRead(target);
+  const { read, again, older } = useNotesRead(target, task);
   const { space } = useLive();
   const editable = space?.read_only === undefined;
   return (
@@ -229,26 +265,44 @@ function NoteField({
   const space = live.spaceId ?? "";
   const [text, setText] = useState(() => readDraft(space, owner));
   const [sending, setSending] = useState(false);
-  /** The words on their way and their request: the same words sent again are one note. */
-  const asked = useRef<{ readonly words: string; readonly id: string } | undefined>(undefined);
+  /** Whether the field is on screen: an answer after the person left changes only what is kept. */
+  const shown = useRef(true);
+  useEffect(() => {
+    shown.current = true;
+    return () => {
+      shown.current = false;
+    };
+  }, []);
   useEffect(() => {
     keepDraft(space, owner, text);
   }, [space, owner, text]);
   const add = () => {
     const words = wordsOf(text);
     if (words === "" || sending) return;
-    const id = asked.current?.words === words ? asked.current.id : requestId();
-    asked.current = { words, id };
+    // The same words again (after a failure, or an answer lost on the way) are the same request:
+    // the service saves them once.
+    const id = readNotes(space, owner).find((kept) => kept.words === words)?.id ?? requestId();
+    keepNote(space, owner, { words, id });
     setSending(true);
     api.client.entry.add({ on: target, kind: "note", text: words, request_id: id }).then(
       () => {
+        letGo(space, { kind: "note", task: owner, id });
+        if (wordsOf(readDraft(space, owner)) === words) keepDraft(space, owner, "");
+        if (!shown.current) return;
         setSending(false);
-        asked.current = undefined;
         setText((now) => (wordsOf(now) === words ? "" : now));
         onAdded();
       },
       (error: unknown) => {
-        setSending(false);
+        // The words sent stay in the field, above what was typed since.
+        const now = readDraft(space, owner);
+        if (!wordsOf(now).includes(words)) {
+          keepDraft(space, owner, wordsOf(now) === "" ? words : `${words}\n\n${now}`);
+        }
+        if (shown.current) {
+          setSending(false);
+          setText(readDraft(space, owner));
+        }
         if (!live.failed(error)) say(t("notes.failed"));
       },
     );
@@ -265,7 +319,7 @@ function NoteField({
         aria-label={t(WORDS[kind].field)}
         placeholder={t(WORDS[kind].field)}
         value={text}
-        maxLength={TEXT_MAX}
+        maxLength={DRAFT_MAX}
         rows={2}
         onChange={(event) => {
           setText(event.target.value);
@@ -282,6 +336,11 @@ function NoteField({
       >
         {t(WORDS[kind].add)}
       </button>
+      {text.length >= DRAFT_MAX - 2_000 ? (
+        <span className={styles.noteLeft} data-part="limit" aria-live="polite">
+          {t("composer.left", { left: Math.max(0, DRAFT_MAX - text.length), max: DRAFT_MAX })}
+        </span>
+      ) : null}
     </div>
   );
 }

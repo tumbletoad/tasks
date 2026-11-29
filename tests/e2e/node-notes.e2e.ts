@@ -1,7 +1,8 @@
 // Notes on a project and the space, and comments under a page, in the page against the real
 // service on a tree space: the person writes one in the field and reads it newest first, an
 // agent's arrives without a reload, the pen corrects one, the bin takes one back and its Undo puts
-// it back, what was typed keeps across a reload, a page takes a comment under its words, the
+// it back, a draft at the limit keeps across leaving and a reload, a note sent as the person
+// leaves is written once, a page takes a comment under its words (a task's page too), the
 // space's Library holds the space's notes, and the screens at 1,440 and 390 px in both themes.
 // Agents write through their own requests outside the page. Fixture text only.
 import { expect, type Page } from "@playwright/test";
@@ -78,13 +79,49 @@ test.describe("[A5.notes.e2e.nodes] notes on a project, the space and a page", (
     await expect(item(page, "Fixture delivery in week 4.")).toBeVisible({ timeout: SLOW_MS });
   });
 
-  test("what was typed in the field keeps across a reload", async ({ page, notes: world }) => {
+  test("a draft as long as a note gets says so, and keeps across leaving and a reload", async ({
+    page,
+    notes: world,
+  }) => {
     const project = await projectOf(world, 1);
     await open(page, world, notesOf(world, project.id));
-    await field(page).fill("Fixture half a thought");
+    const full = "Fixture a long thought. ".repeat(1_000).slice(0, 20_000);
+    await field(page).fill(full);
+    await expect(page.locator('[data-part="note-field"] [data-part="limit"]')).toContainText(
+      "Full",
+    );
+    await page.locator('[data-part="node-tabs"] a').first().click();
+    await page.locator('[data-part="notes-tab"]').click();
+    await expect(field(page)).toHaveValue(full);
     await page.reload();
-    await expect(field(page)).toHaveValue("Fixture half a thought");
+    await expect(field(page)).toHaveValue(full);
     await field(page).fill("");
+  });
+
+  test("a note sent as the person leaves is written once, and the field is empty on return", async ({
+    page,
+    notes: world,
+  }) => {
+    const project = await projectOf(world, 4);
+    await open(page, world, notesOf(world, project.id));
+    let release: () => void = () => undefined;
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/api/v1/op/entry.add", async (route) => {
+      await released;
+      await route.continue().catch(() => undefined);
+    });
+    await field(page).fill("Fixture sent while leaving.");
+    const answered = page.waitForResponse("**/api/v1/op/entry.add");
+    await field(page).press("Enter");
+    await page.locator('[data-part="node-tabs"] a').first().click();
+    release();
+    await answered;
+    await page.unroute("**/api/v1/op/entry.add");
+    await page.locator('[data-part="notes-tab"]').click();
+    await expect(item(page, "Fixture sent while leaving.")).toHaveCount(1, { timeout: SLOW_MS });
+    await expect(field(page)).toHaveValue("");
   });
 
   test("a page takes a comment under its words, and an agent's comes in", async ({
@@ -121,6 +158,96 @@ test.describe("[A5.notes.e2e.nodes] notes on a project, the space and a page", (
     await expect(comments).toContainText("Fixture checked against the bags.", { timeout: SLOW_MS });
   });
 
+  test("a page that a task holds: an agent's comment comes in, and the bin's Undo puts one back", async ({
+    page,
+    notes: world,
+  }) => {
+    const project = await projectOf(world, 2);
+    const added = (await world.op(
+      world.mira.id,
+      "task.add",
+      { tasks: [{ title: "Fixture sow the beds", under: project.id }] },
+      "agent",
+    )) as { tasks: { ref: string }[] };
+    const task = added.tasks[0]?.ref ?? "";
+    const made = (await world.op(
+      world.mira.id,
+      "page.write",
+      {
+        action: "create",
+        on: task,
+        title: "Fixture seeds",
+        brief: "Fixture brief of a page",
+        body: "Fixture sow in rows.",
+        why: "fixture page",
+      },
+      "agent",
+    )) as { target: string };
+    await open(page, world, `/s/${world.mira.id}/page/${made.target}`);
+    const comments = page.locator('[data-part="comments"]');
+    await expect(comments.locator('[data-part="note-field"]')).toBeVisible();
+    await world.op(
+      world.mira.id,
+      "entry.add",
+      { on: made.target, kind: "note", text: "Fixture the rows are too close." },
+      "agent",
+    );
+    const comment = comments.locator("li").filter({ hasText: "Fixture the rows are too close." });
+    await expect(comment).toBeVisible({ timeout: SLOW_MS });
+    await comment.locator('[data-part="remove-note"]').click();
+    await expect(comment).toHaveCount(0, { timeout: SLOW_MS });
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(comment).toBeVisible({ timeout: SLOW_MS });
+  });
+
+  test("Older notes reads on past a long description, and a new note keeps the older ones shown", async ({
+    page,
+    notes: world,
+  }) => {
+    test.setTimeout(180_000);
+    const made = (await world.op(
+      world.mira.id,
+      "group.manage",
+      { action: "create", path: "Fixture long notes" },
+      "user",
+    )) as { group: { id: string } };
+    const project = made.group;
+    const { as_of } = (await world.op(world.mira.id, "space.status", {})) as { as_of: string };
+    await world.op(
+      world.mira.id,
+      "page.write",
+      {
+        action: "set",
+        target: project.id,
+        description: "Fixture a rule of the project. ".repeat(200),
+        base: as_of,
+        why: "fixture description",
+      },
+      "user",
+    );
+    for (let i = 1; i <= 27; i += 1) {
+      await world.op(
+        world.mira.id,
+        "entry.add",
+        { on: project.id, kind: "note", text: `Fixture older note ${String(i)}.` },
+        "agent",
+      );
+    }
+    await open(page, world, notesOf(world, project.id));
+    await expect(page.locator('[data-part="note-list"] > li')).toHaveCount(25, {
+      timeout: SLOW_MS,
+    });
+    await page.locator('[data-part="notes-older"]').click();
+    await expect(item(page, "Fixture older note 1.")).toBeVisible({ timeout: SLOW_MS });
+    await agentNote(world, project.id, "Fixture the newest decision.");
+    await expect(page.locator('[data-part="note-list"] > li').first()).toContainText(
+      "Fixture the newest decision.",
+      { timeout: SLOW_MS },
+    );
+    await expect(item(page, "Fixture older note 1.")).toBeVisible();
+    await expect(page.locator('[data-part="note-list"] > li')).toHaveCount(28);
+  });
+
   test("the space's Library holds the space's notes", async ({ page, notes: world }) => {
     await open(page, world, `/s/${world.mira.id}/library`);
     const notes = page.locator('[data-part="notes"]');
@@ -136,6 +263,22 @@ test.describe("[A5.notes.e2e.nodes] notes on a project, the space and a page", (
     test.setTimeout(300_000);
     const project = await projectOf(world, 3);
     await agentNote(world, project.id, "Fixture every clinic's times stay in UTC with its zone.");
+    await world.op(
+      world.mira.id,
+      "entry.add",
+      {
+        on: project.id,
+        kind: "note",
+        text: [
+          "Fixture the export line:",
+          "",
+          "```",
+          "fixture-export --zone=UTC ".repeat(12),
+          "```",
+        ].join("\n"),
+      },
+      "user",
+    );
     await world.op(
       world.mira.id,
       "entry.add",

@@ -461,7 +461,10 @@ export function ProjectScreen({
       {tab === "library" ? (
         <NodeLibrary node={{ kind: "project", id: project }} />
       ) : tab === "notes" ? (
-        <ProjectNotes project={project} />
+        // Only a space on the new storage keeps notes on a project.
+        state.space?.tree === true ? (
+          <ProjectNotes project={project} />
+        ) : null
       ) : (
         <>
           {folder ? <ProjectFolder project={project} /> : null}
