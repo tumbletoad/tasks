@@ -46,6 +46,7 @@ import {
   readsOnly,
   receiptResult,
   registry,
+  SEARCH_IDS,
   shapeText,
   type AnyEntry,
   type PreferenceRead,
@@ -169,8 +170,9 @@ import {
 import type { FolderMarkers } from "./marker.ts";
 import { repoName } from "./repo.ts";
 import { SearchCursors } from "../search/cursors.ts";
+import type { SearchPlan } from "../search/plan.ts";
 import { runSearch, type SearchInput, type SearchResult } from "../search/search.ts";
-import { parseQuery, printQuery, termsOf } from "../search/query.ts";
+import { parseQuery, printQuery, termsOf, type Term } from "../search/query.ts";
 import { editDistance, fold, resolveGroup } from "./groups.ts";
 import {
   hasPageTable,
@@ -232,7 +234,15 @@ import { readFinished } from "./task-rows.ts";
 import { readChangeTasks, readTrash } from "./trash.ts";
 import { readActivity } from "./activity.ts";
 import { digestFolderOf } from "./digest-folder.ts";
-import { checkOnToday, checkOnTree, checkPlan, isTree, treeTables } from "./tree.ts";
+import {
+  checkOnToday,
+  checkOnTree,
+  checkPlan,
+  isTree,
+  presentedSql,
+  treeTables,
+  type Presented,
+} from "./tree.ts";
 import {
   noRoutine,
   readRoutine,
@@ -240,7 +250,7 @@ import {
   RESUMED_BY_PERSON,
   routineGet,
   routineView,
-  routinesTitled,
+  routinesListed,
   trashedRoutines,
 } from "./routines.ts";
 import {
@@ -3922,22 +3932,98 @@ function answerOf(view: View, stored: WriteResult): Promise<Record<string, unkno
 }
 
 /**
- * The routines a search of plain words and phrases names on a tree, on its first page, when a
- * routine's title holds every word and every phrase as it stands: a routine is no task row, so it
- * is listed beside them. A filter, OR or a word left out name none: only a task's row answers them.
+ * How a routine or a project has a query's term: words and phrases and `in:`, and for a routine its
+ * time and the two exclusions Today's links carry. A term only a task has gives none: the query is
+ * then a search for tasks alone. An exclusion only narrows what other terms find.
  */
-async function routinesFound(call: Call, input: SearchInput): Promise<Record<string, unknown>[]> {
-  if (!isTree(call.space) || input.cursor !== undefined) return [];
+function heldBy(kind: Presented, term: Term): "finds" | "narrows" | undefined {
+  const by = term.negated ? "narrows" : "finds";
+  if (term.type === "text" || term.key === "in") return by;
+  if (kind === "project") return undefined;
+  const value = term.value.toLowerCase();
+  if (term.key === "due" || (term.key === "is" && value === "overdue")) return by;
+  return term.key === "is" && term.negated && (value === "completed" || value === "archived")
+    ? "narrows"
+    : undefined;
+}
+
+/** Whether a query searches `kind` too: it has every term, and one of them finds. */
+const searches = (kind: Presented, terms: readonly Term[]): boolean => {
+  const held = terms.map((term) => heldBy(kind, term));
+  return held.includes("finds") && !held.includes(undefined);
+};
+
+/**
+ * What a first page names beside its tasks on a tree, found by the search's own plan: every routine
+ * and every project the query matches, a hit in a project's own thread naming its notes. Neither
+ * is a task row, so each is listed beside them.
+ */
+async function foundBeside(
+  call: Call,
+  input: SearchInput,
+  plan: SearchPlan,
+): Promise<Record<string, unknown>> {
+  if (!isTree(call.space) || plan.kind !== "tasks") return {};
   const scope = input.scope ?? "active";
-  if (scope !== "active" && scope !== "all") return [];
-  const words: string[] = [];
-  for (const group of parseQuery(input.q ?? "").groups) {
-    const term = group[0];
-    if (group.length !== 1 || term?.type !== "text" || term.negated) return [];
-    words.push(term.text.toLowerCase());
-  }
-  if (words.length === 0) return [];
-  return routinesTitled(readerOf(call.space), words, scope === "all");
+  if (scope !== "active" && scope !== "all") return {};
+  const terms = termsOf(parseQuery(input.q ?? ""));
+  const kinds = (["routine", "project"] as const).filter((kind) => searches(kind, terms));
+  if (kinds.length === 0) return {};
+  const reader = treeTables(readerOf(call.space));
+  const found = await reader.transaction(
+    "deferred",
+    kinds.map((kind) => ({ sql: presentedSql(plan.sql, kind), params: plan.params, mode: "all" })),
+  );
+  const rowsOf = (kind: Presented) =>
+    ((found[kinds.indexOf(kind)] as Row[] | undefined) ?? []).slice(0, SEARCH_IDS);
+  const routines = await routinesListed(
+    reader,
+    rowsOf("routine").map((row) => String(row["id"])),
+  );
+  const hits = rowsOf("project");
+  const projects = hits.length === 0 ? [] : await projectsListed(reader, hits);
+  return {
+    ...(routines.length === 0 ? {} : { routines }),
+    ...(projects.length === 0 ? {} : { projects }),
+  };
+}
+
+/** Each project's path from the top, by titles: the space's own title left out. */
+const PROJECT_PATHS =
+  "WITH RECURSIVE up(start, id, depth) AS (SELECT value, value, 0 FROM json_each($ids) " +
+  "UNION ALL SELECT up.start, n.parent_id, up.depth + 1 FROM up JOIN nodes n ON n.id = up.id " +
+  "WHERE n.parent_id IS NOT NULL) SELECT up.start AS id, " +
+  "(SELECT title FROM nodes WHERE id = up.start) AS title, " +
+  "group_concat(n.title, '/' ORDER BY up.depth DESC) AS path FROM up " +
+  "JOIN nodes n ON n.id = up.id AND n.kind = 'project' GROUP BY up.start";
+
+/** Projects a search hit, in its order: each with its name, path, and whether the hit is in its notes. */
+async function projectsListed(
+  reader: WorkerConnection,
+  hits: readonly Row[],
+): Promise<Record<string, unknown>[]> {
+  const [nodes, notes] = await reader.transaction("deferred", [
+    {
+      sql: PROJECT_PATHS,
+      params: { ids: JSON.stringify(hits.map((hit) => hit["id"])) },
+      mode: "all",
+    },
+    {
+      sql: "SELECT id, owner_id FROM notes WHERE id IN (SELECT value FROM json_each($ids))",
+      params: { ids: JSON.stringify(hits.map((hit) => hit["entity"])) },
+      mode: "all",
+    },
+  ]);
+  const named = new Map((nodes as Row[]).map((row) => [String(row["id"]), row]));
+  const owners = new Map((notes as Row[]).map((row) => [String(row["id"]), row["owner_id"]]));
+  return hits.flatMap((hit) => {
+    const id = String(hit["id"]);
+    const node = named.get(id);
+    if (node === undefined) return [];
+    const inNotes = owners.get(String(hit["entity"])) === id;
+    const title = String(node["title"]);
+    return [{ id, title, path: String(node["path"]), ...(inNotes ? { notes: true } : {}) }];
+  });
 }
 
 const HANDLERS: Readonly<Record<string, Handler>> = {
@@ -5176,11 +5262,10 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     try {
       // The input passed the entry's schema (TaskSearchInput) and its SafeText.
       const input: SearchInput = call.input;
-      // A first page's routines come with it, so its rows are sized with them before its cursor
-      // is issued: a row they leave no room for is the next page's first.
-      const routines = await routinesFound(call, input);
-      const withRoutines = (page: SearchResult) =>
-        routines.length === 0 ? page : { ...page, routines };
+      // What a first page names beside its rows comes with it, so its rows are sized with them
+      // before its cursor is issued: a row they leave no room for is the next page's first.
+      let beside: Record<string, unknown> = {};
+      const withBeside = (page: SearchResult) => ({ ...page, ...beside });
       const found = await runSearch(reader, input, {
         cursors: cursorsOf(host),
         // A cursor serves the binding it was issued to (A3 3.9.5): the scope the call acts in.
@@ -5193,11 +5278,14 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
         machine: host.machine.id,
         ...(boundTask === undefined ? {} : { boundTask }),
         updateFailed: call.space.state === "read_only" && call.space.reason === "migration_failed",
+        beside: async (plan) => {
+          beside = await foundBeside(call, input, plan);
+        },
         ...(call.caller.shows === undefined
           ? {}
           : {
               shows: (page: SearchResult) =>
-                call.caller.shows?.("task.search", withRoutines(page)) !== false,
+                call.caller.shows?.("task.search", withBeside(page)) !== false,
             }),
         live: () =>
           [...(host.sessions?.live(space, call.space.copy) ?? new Map<string, number>())]
@@ -5214,7 +5302,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
           return typeof form === "string" ? undefined : { stored: form.stored, os: osOf(platform) };
         },
       });
-      return withRoutines(found);
+      return withBeside(found);
     } catch (error) {
       throw storageFailure(error);
     }

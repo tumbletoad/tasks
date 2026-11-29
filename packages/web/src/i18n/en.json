@@ -119,7 +119,9 @@
   "search.noIndex": "This space has no word index yet, so words cannot be searched here. Filters such as status:open or p<=2 still work.",
   "search.noIndexFilters": "This space has no word index yet, so the words were left out: these are the tasks that match {filters}.",
   "search.addInstead": "Add “{text}” as a task",
-  "search.count": "{routines, plural, =0 {} one {# routine, } other {# routines, }}{open} to do, {done}{more, select, yes {+} other {}} completed{pagesMore, plural, =0 {{pages, plural, =0 {} one {, # page} other {, # pages}}} other {, {pages} of {pagesAll} pages}}{sourcesMore, plural, =0 {{sources, plural, =0 {} one {, # source} other {, # sources}}} other {, {sources} of {sourcesAll} sources}}",
+  "search.projects": "Projects",
+  "search.inNotes": "In its notes",
+  "search.count": "{projects, plural, =0 {} one {# project, } other {# projects, }}{routines, plural, =0 {} one {# routine, } other {# routines, }}{open} to do, {done}{more, select, yes {+} other {}} completed{pagesMore, plural, =0 {{pages, plural, =0 {} one {, # page} other {, # pages}}} other {, {pages} of {pagesAll} pages}}{sourcesMore, plural, =0 {{sources, plural, =0 {} one {, # source} other {, # sources}}} other {, {sources} of {sourcesAll} sources}}",
   "search.narrow": "{count} more: add a word to narrow the search.",
 
   "today.allQuestions": "All {count} questions, under Needs you in Agents",

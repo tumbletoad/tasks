@@ -306,7 +306,7 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
     expect(new Set(keys).size).toBe(keys.length);
   });
 
-  test("a routine that is late counts in Late, which opens Routines while no task is late", async () => {
+  test("a routine that is late counts in Late, which opens the search that lists it", async () => {
     const late: RoutineRow = {
       id: "t_r0001",
       ref: "M-90",
@@ -328,9 +328,9 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
     await mount(<TodayPage onExpand={() => undefined} />);
     apply({ ...snapshot(TASKS), routines: [late] });
     await settle();
-    expect(numbers()[0]).toEqual(["late", "Late: 1", `/s/${SPACE.id}/routines`]);
+    expect(numbers()[0]).toEqual(["late", "Late: 1", `/s/${SPACE.id}/search?q=is%3Aoverdue`]);
 
-    // A late task too: the number counts both, and opens the tasks Search finds.
+    // A late task too: the number counts both.
     apply({
       ...snapshot([...TASKS, task(6, { title: "Renew the domain", due_date: "2026-11-10" })]),
       routines: [late],
@@ -339,7 +339,7 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
     expect(numbers()[0]).toEqual(["late", "Late: 2", `/s/${SPACE.id}/search?q=is%3Aoverdue`]);
   });
 
-  test("a routine due today counts in Due today, which opens Routines while no task is due today", async () => {
+  test("a routine due today counts in Due today, which opens the search that lists it", async () => {
     const due: RoutineRow = {
       id: "t_r0002",
       ref: "M-91",
@@ -362,9 +362,13 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
     apply({ ...snapshot(TASKS), routines: [due] });
     await settle();
     expect(numbers()[0]).toEqual(["late", "Late: 0", `/s/${SPACE.id}/search?q=is%3Aoverdue`]);
-    expect(numbers()[1]).toEqual(["due", "Due today: 1", `/s/${SPACE.id}/routines`]);
+    expect(numbers()[1]).toEqual([
+      "due",
+      "Due today: 1",
+      `/s/${SPACE.id}/search?q=due%3Atoday+-is%3Acompleted+-is%3Aarchived`,
+    ]);
 
-    // A task due today too: the number counts both, and opens the tasks Search finds.
+    // A task due today too: the number counts both.
     apply({
       ...snapshot([...TASKS, task(6, { title: "Pay the deposit", due_date: "2026-11-12" })]),
       routines: [due],

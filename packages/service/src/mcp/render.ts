@@ -1187,6 +1187,9 @@ function routineRendered(result: Extract<TaskGet, { view: "routine" }>, calls: C
 // task.search (A3 3.4.3, 3.9.4)
 
 type Search = OutputOf<"task.search">;
+
+/** The routines and the projects a search's text lists: the first of them, and how many matched. */
+const BESIDE_SHOWN = 5;
 type SearchRow = Search["rows"][number];
 
 /** A3 3.9.4: a title is cut at 90 characters, a snippet at 100, a learning at 200. */
@@ -1258,12 +1261,9 @@ function searchRendered(
   const changed = rows.some((row) => "changed" in row && row.changed === true);
   // Beside a list of routines or sources, the count says which rows it counts: "0 of 0" alone
   // reads as nothing found.
-  const counted =
-    result.routines === undefined && result.sources === undefined
-      ? ""
-      : result.scope === "library"
-        ? " pages and lessons"
-        : " tasks";
+  const beside =
+    result.routines !== undefined || result.projects !== undefined || result.sources !== undefined;
+  const counted = !beside ? "" : result.scope === "library" ? " pages and lessons" : " tasks";
   const sources = result.sources ?? [];
   return {
     parts: [
@@ -1286,15 +1286,35 @@ function searchRendered(
         total: result.routines?.length ?? 0,
         title: (kept, all) =>
           all === 0 ? undefined : `Routines (${String(kept)} of ${String(all)}):`,
-        units: (result.routines ?? []).map((r) => [
-          join(
-            r.ref,
-            r.state === "active" ? "routine" : `routine, ${r.state}`,
-            r.repeat,
-            `next ${r.next}`,
-            clip(r.title, SEARCH_CUTS.title),
-          ),
-        ]),
+        units: (result.routines ?? [])
+          .slice(0, BESIDE_SHOWN)
+          .map((r) => [
+            join(
+              r.ref,
+              r.state === "active" ? "routine" : `routine, ${r.state}`,
+              r.repeat,
+              `next ${r.next}`,
+              clip(r.title, SEARCH_CUTS.title),
+            ),
+          ]),
+        overflow: (kept, all) => [`+${String(all - kept)} more: add words, or in: to narrow.`],
+      },
+      ...((result.projects?.length ?? 0) === 0
+        ? []
+        : [
+            fixed(
+              `Projects below: ${each(`${readTool} target`, "read")}${surface.face === "mcp" ? "." : ""}`,
+            ),
+          ]),
+      {
+        data: true,
+        total: result.projects?.length ?? 0,
+        title: (kept, all) =>
+          all === 0 ? undefined : `Projects (${String(kept)} of ${String(all)}):`,
+        units: (result.projects ?? [])
+          .slice(0, BESIDE_SHOWN)
+          .map((p) => [join(p.id, p.notes === true ? "in its notes" : "project", p.path)]),
+        overflow: (kept, all) => [`+${String(all - kept)} more: add words, or in: to narrow.`],
       },
       // Beside the pages, outside their count and cursor.
       ...(sources.length + (result.sources_more ?? 0) === 0
@@ -1334,8 +1354,8 @@ function searchRendered(
       ...(result.some_words === true
         ? [
             fixed(
-              // The routines and sources listed hold every word: the line speaks of the rows.
-              result.routines === undefined && result.sources === undefined
+              // The routines, projects and sources listed hold every word: the line speaks of the rows.
+              !beside
                 ? "Nothing holds every word; these hold some of them."
                 : `No ${result.scope === "library" ? "page or lesson" : "task"} holds every word; these rows hold some of them.`,
             ),

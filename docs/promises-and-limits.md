@@ -37,7 +37,8 @@ the behaviour it describes, and keep each one to a sentence or two.
   missed leave one time still to do, never a pile. Undo takes back your own check-off or skip until
   anything of the routine changed since. Finishing it for good is its own action, and the Trash and
   archiving its project pause it. In the Trash it is listed with its own Restore, which brings it
-  back still paused.
+  back still paused. Today's Late and Due today count the routines you do, and the search each
+  opens lists them beside the tasks; an agent's routine that needs you stands on Today in neither.
 - An agent's routine runs at its time with the agent and the words you chose, and that time is done
   only when the agent says it did the work. A time missed while the computer was off or asleep runs
   once when it is back, and a run that could not start is tried again every 15 minutes until the
