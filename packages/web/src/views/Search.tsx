@@ -388,18 +388,21 @@ function Results({ q, typed, task, onExpand, onUnindexed }: ResultsProps) {
         </p>
       ) : null}
       {routines.length === 0 ? null : (
-        <section ref={routinesRoot} className={routineStyles.aligned} data-part="found-routines">
+        <section ref={routinesRoot} data-part="found-routines">
           <h2 className={list.label}>
             <span className={list.name}>{t("today.routines")}</span>
           </h2>
-          {routines.map((routine: RoutineRow) => (
-            <RoutineItem
-              key={routine.id}
-              routine={routine}
-              clock={clock}
-              instances={state.instances}
-            />
-          ))}
+          {/* The round box where a task's check box is. */}
+          <div className={routineStyles.aligned}>
+            {routines.map((routine: RoutineRow) => (
+              <RoutineItem
+                key={routine.id}
+                routine={routine}
+                clock={clock}
+                instances={state.instances}
+              />
+            ))}
+          </div>
         </section>
       )}
       {failed !== undefined && nothing ? null : (

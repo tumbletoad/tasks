@@ -76,7 +76,7 @@ const SOURCES = [
     on: "Kitchen",
     owner_id: KITCHEN,
   },
-  { ref: "M-41", kind: "other", title: "Finish samples receipt", on: "Kitchen", owner_id: KITCHEN },
+  { ref: "M-41", kind: "web", title: "Finish samples receipt", on: "Kitchen", owner_id: KITCHEN },
 ];
 
 let live: Live;

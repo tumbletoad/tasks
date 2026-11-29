@@ -16,7 +16,7 @@ const pages = (page: Page) =>
 const sources = (page: Page) => main(page).locator('[data-part="found-sources"] li');
 
 const op = (world: World, name: string, input: Record<string, unknown>) =>
-  world.op(world.mira.id, name, input, "user") as Promise<Record<string, unknown>>;
+  world.op(world.mira.id, name, input, "agent") as Promise<Record<string, unknown>>;
 
 type Project = { readonly id: string; readonly name: string };
 
@@ -36,12 +36,13 @@ function seeded(world: World): Promise<Project> {
 async function seed(world: World): Promise<Project> {
   const project = (await topProjects(world))[0];
   if (project === undefined) throw new Error("the fixture has no project");
-  await op(world, "task.add", {
-    tasks: [
-      { title: "Fixture lantern check", repeat: "every friday", inbox: false },
-      { title: "Fixture buy lantern bulbs", inbox: false },
-    ],
-  });
+  // A draft that repeats is added alone.
+  for (const task of [
+    { title: "Fixture lantern check", repeat: "every friday", inbox: false },
+    { title: "Fixture buy lantern bulbs", inbox: false },
+  ]) {
+    await op(world, "task.add", { tasks: [task] });
+  }
   const why = "fixture";
   await op(world, "page.write", {
     action: "create",
@@ -61,16 +62,18 @@ async function seed(world: World): Promise<Project> {
   });
   for (const source of [
     { kind: "doc", title: "Fixture lantern manual", url: "https://example.com/lantern.pdf" },
-    { kind: "other", title: "Fixture lantern receipt" },
+    { kind: "doc", title: "Fixture lantern receipt" },
   ]) {
     await op(world, "page.write", { action: "create", on: project.id, source, why });
   }
   return { id: project.id, name: project.name };
 }
 
+/** A search's own address, as a link opens it: the sign-in's route holds no query. */
 async function openSearch(page: Page, world: World, q: string): Promise<void> {
-  await signIn(page, world, `/s/${world.mira.id}/search?q=${encodeURIComponent(q)}`);
-  if ((page.viewportSize()?.width ?? 1440) >= 1024) await showsSpace(page, world.mira.name);
+  await signIn(page, world, `/s/${world.mira.id}/today`);
+  await showsSpace(page, world.mira.name);
+  await page.goto(`${world.origin}/s/${world.mira.id}/search?q=${encodeURIComponent(q)}`);
 }
 
 test.describe("[A5.3.13.e2e.search-kinds] the search finds a routine, a page and a source by its title", () => {
