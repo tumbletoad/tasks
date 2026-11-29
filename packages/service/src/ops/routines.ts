@@ -27,23 +27,24 @@ const FROM =
   "FROM nodes n JOIN main.tasks t ON t.id = n.id JOIN routines r ON r.id = n.id " +
   "WHERE n.kind = 'routine'";
 
-/** The newest live entry of routine `n`, as JSON. */
+/** The newest live entry of routine `n`, as JSON: the one written last, as the history's first. */
 const LAST =
   "(SELECT json_object('state', o.state, 'due_date', o.due_date, 'due_at', o.due_at, 'at', o.at) " +
   "FROM occurrences o WHERE o.routine_id = n.id AND o.deleted_at IS NULL " +
-  "ORDER BY o.at DESC, o.id DESC LIMIT 1) AS last";
+  "ORDER BY o.created_seq DESC, o.id DESC LIMIT 1) AS last";
 
 /**
  * The latest run of routine `n`, for its open time or not (`own`), as JSON: one still working, or
  * one that ended and that no entry has settled since (a done, or the person's Skip or Done). And
  * whether a question waits for the person by the writer's rule: what its line says of it, Today
- * and Refresh.
+ * and Refresh. "Since" is by commit, not by clock: the service's claim skips the time before and
+ * queues the next time's run in one commit, and that skip settles only the runs before it.
  */
 const RUN =
   "(SELECT json_object('state', u.state, 'reason', u.reason, 'ended_at', u.ended_at, " +
   "'own', json_extract(u.spec, '$.due_at') IS r.due_at) FROM main.runs u WHERE u.task_id = n.id " +
-  `AND (u.state IN (${OPEN_RUN_STATES.map((s) => `'${s}'`).join(", ")}) OR u.queued_at > ` +
-  "coalesce((SELECT max(o.at) FROM occurrences o WHERE o.routine_id = n.id " +
+  `AND (u.state IN (${OPEN_RUN_STATES.map((s) => `'${s}'`).join(", ")}) OR u.created_seq >= ` +
+  "coalesce((SELECT max(o.created_seq) FROM occurrences o WHERE o.routine_id = n.id " +
   "AND o.deleted_at IS NULL), 0)) ORDER BY u.queued_at DESC, u.attempt DESC LIMIT 1) AS run, " +
   `CASE WHEN ${treeQuestionWaits("main.")} THEN 1 ELSE 0 END AS asks`;
 
@@ -59,7 +60,7 @@ const SQL = {
   entries:
     "SELECT o.due_date, o.due_at, o.state, o.at, o.why, o.note, a.kind AS by_kind, " +
     "a.label AS by_label FROM occurrences o JOIN actors a ON a.id = o.actor_id " +
-    "WHERE o.routine_id = $id AND o.deleted_at IS NULL ORDER BY o.at DESC, o.id DESC LIMIT $n",
+    "WHERE o.routine_id = $id AND o.deleted_at IS NULL ORDER BY o.created_seq DESC, o.id DESC LIMIT $n",
 } as const;
 
 /** Every routine out of the Trash, finished ones too (Completed lists them), as the snapshot sends it. */
