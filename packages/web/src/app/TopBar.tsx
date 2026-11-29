@@ -597,7 +597,11 @@ export function TopBar({
         {showPanel ? (
           <div className={styles.panel} id="top-capture">
             {suggestions.length === 0 ? null : (
-              <div className={styles.suggestions} role="group" aria-label={t("top.suggestions")}>
+              <div
+                className={styles.suggestions}
+                role="group"
+                aria-label={t(tree ? "place.suggestions" : "top.suggestions")}
+              >
                 {suggestions.map((s) => (
                   <button
                     key={s.insert}

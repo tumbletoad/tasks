@@ -179,6 +179,8 @@ export interface EditDeps {
   readonly rowOf: (ref: string) => TaskRow | undefined;
   /** The space's ID: the parent of a task in no area. */
   readonly space: () => string | undefined;
+  /** The space is a tree: its tasks are in projects only. */
+  readonly tree?: () => boolean;
   /** The effort levels the screen shows, keyed as a kept size remembers them (levelsKey). */
   readonly levels?: () => string;
   readonly newRequest: () => string;
@@ -518,7 +520,8 @@ const FIELD_WORDS: Readonly<Record<string, Msg["id"]>> = {
   wrap: "field.lifecycle",
 };
 
-export const fieldWords = (field: string): Msg["id"] => FIELD_WORDS[field] ?? "field.other";
+export const fieldWords = (field: string, tree = false): Msg["id"] =>
+  tree && field === "grouping" ? "field.project" : (FIELD_WORDS[field] ?? "field.other");
 
 /**
  * Who changed it, as a message's values: `who` selects the person elsewhere (`user`), an import,
@@ -1886,14 +1889,11 @@ export class Edits {
     if (first === undefined) return lines;
     const conflict = conflictOf(first);
     const field = first.fields[0] ?? "title";
-    const words = FIELD_WORDS[field];
+    const words = fieldWords(field, this.#deps.tree?.() === true);
     const text: Msg =
       conflict === undefined
-        ? { id: "toast.notSaved", values: { field: { id: words ?? "field.other" } } }
-        : {
-            id: "toast.changedBy",
-            values: { ...whoOf(conflict.by), field: { id: words ?? "field.other" } },
-          };
+        ? { id: "toast.notSaved", values: { field: { id: words } } }
+        : { id: "toast.changedBy", values: { ...whoOf(conflict.by), field: { id: words } } };
     // A finished task takes no edit until it is reopened, nor a deleted one until it is restored,
     // nor a space that takes no change at all: no action that would only fail again. The value
     // waits under its fact or the title, with Copy (Facts.tsx, Row.tsx, Unsaved.tsx).
