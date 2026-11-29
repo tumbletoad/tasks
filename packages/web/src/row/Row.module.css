@@ -441,10 +441,6 @@
   color: var(--k-due);
 }
 
-.due[data-tone="follow_up"] {
-  color: var(--k-waiting);
-}
-
 .prio {
   justify-self: start;
   font-size: 0.6875rem;

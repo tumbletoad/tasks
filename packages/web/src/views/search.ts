@@ -245,7 +245,6 @@ const EVERY_FIELD = [
   "inbox",
   "priority",
   "effort",
-  "planned_for",
   "focus",
   "owner",
   "waiting_on",
