@@ -12,6 +12,7 @@ import {
   type NodeNotesRead,
   type NotesAsk,
 } from "./node-notes.ts";
+import { knownFrom, knownQueries } from "./node-links.ts";
 import { PARENT_OF_TASK } from "./task-rows.ts";
 import { resolveGroup } from "./groups.ts";
 import { hasPageTable, spaceFacts, type GroupNames, type SpaceFacts } from "./read.ts";
@@ -355,7 +356,9 @@ export async function nodeView(
   // Its notes, on a tree space, in the same snapshot as the as_of the answer gives.
   const ask = { which: "all", limit: LIST, offset } as const;
   const noted = reader.backend === "tree" ? notesQueries("$owner", { owner: id }, ask) : [];
-  const [now, row, texts, who, pages, count, taskPages, taskCount, noteRows, noteCount] =
+  const knownAsk = { limit: LIST, offset, whole: true } as const;
+  const known = reader.backend === "tree" ? knownQueries(id, knownAsk) : [];
+  const [now, row, texts, who, pages, count, taskPages, taskCount, ...rest] =
     await reader.transaction("deferred", [
       { sql: SQL.space, mode: "get" },
       own,
@@ -366,13 +369,19 @@ export async function nodeView(
       { sql: SQL.taskPages, mode: "all", params: { id, limit: LIST, offset } },
       { sql: SQL.taskCount, mode: "get", params: { id } },
       ...noted,
+      ...known,
     ]);
+  const [noteRows, noteCount] = rest;
   const r = (row as Row | null) ?? undefined;
   if (r === undefined || (node.kind !== "space" && r["deleted_at"] !== null)) {
     throw notFound("target", "project or area");
   }
   const t = (texts as Row | null) ?? undefined;
   const notes = noted.length === 0 ? { notes: [], total: 0 } : notesFrom(noteRows, noteCount, ask);
+  const held =
+    known.length === 0
+      ? { sources: [], sourceTotal: 0, links: [], linkTotal: 0 }
+      : knownFrom(space.refPrefix, rest.slice(noted.length), knownAsk);
   const above =
     node.kind === "space"
       ? []
@@ -389,9 +398,13 @@ export async function nodeView(
   const listed = (pages as Row[]).length;
   const tasksListed = (taskPages as Row[]).length;
   const notesListed = notes.notes.length;
-  const further = offset + Math.max(listed, tasksListed, notesListed);
-  const more = further < Math.max(ownTotal, taskTotal, notes.total);
+  const further =
+    offset + Math.max(listed, tasksListed, notesListed, held.sources.length, held.links.length);
+  const more =
+    further < Math.max(ownTotal, taskTotal, notes.total, held.sourceTotal, held.linkTotal);
   const notesLeft = notes.total - offset - notesListed;
+  const sourcesLeft = held.sourceTotal - offset - held.sources.length;
+  const linksLeft = held.linkTotal - offset - held.links.length;
   return {
     view: "node",
     as_of: spaceFacts(now).asOf,
@@ -411,10 +424,14 @@ export async function nodeView(
       task: formatTaskRef(space.refPrefix, Number(p["task_ref"])),
     })),
     ...(notesListed === 0 ? {} : { notes: notes.notes }),
+    ...(held.sources.length === 0 ? {} : { sources: held.sources }),
+    ...(held.links.length === 0 ? {} : { links: held.links }),
     more: {
       pages: Math.max(0, ownTotal - offset - listed),
       task_pages: Math.max(0, taskTotal - offset - tasksListed),
       ...(notesLeft > 0 ? { notes: notesLeft } : {}),
+      ...(sourcesLeft > 0 ? { sources: sourcesLeft } : {}),
+      ...(linksLeft > 0 ? { links: linksLeft } : {}),
     },
     ...(offset === 0 ? {} : { offset }),
     ...(description.cursor

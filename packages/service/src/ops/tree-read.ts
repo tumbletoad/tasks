@@ -3,8 +3,9 @@
 // brief is the summary, its description the context. A task under a top-level project is in that
 // project as its area; under a project inside one, in both. Deeper levels show the nearest two.
 import { formatTaskRef, type Row, type WorkerConnection } from "@ttasks/storage";
-import { REMOVED_NOTES, SUBTASKS, TRAIL_NOTES } from "@ttasks/contracts";
+import { REMOVED_NOTES, SUBTASKS, TRAIL_KNOWN, TRAIL_NOTES } from "@ttasks/contracts";
 import { pageRow } from "./library.ts";
+import { knownFrom, knownQueries } from "./node-links.ts";
 import { readNodeNotes } from "./node-notes.ts";
 import type { ListedProject, TreeProject } from "./tree-groups.ts";
 import { treeTables } from "./tree.ts";
@@ -393,7 +394,8 @@ export async function treeTrail(
   const trail = await Promise.all(
     above.map(async (level) => {
       const levelId = text(level["id"]);
-      const [own, total, instructed] = await reader.transaction("deferred", [
+      const known = { limit: TRAIL_KNOWN, whole: false } as const;
+      const [own, total, instructed, ...knownRows] = await reader.transaction("deferred", [
         { sql: LEVELS.pages, mode: "all", params: { id: levelId, limit: LIST } },
         { sql: LEVELS.count, mode: "get", params: { id: levelId } },
         {
@@ -401,7 +403,9 @@ export async function treeTrail(
           mode: "get",
           params: { fp: text(level["fp"]), seq: Number(level["created_seq"]) },
         },
+        ...knownQueries(levelId, known),
       ]);
+      const held = knownFrom(space.refPrefix, knownRows, known);
       const forAgents = text(level["for_agents"]);
       const space_ = level["kind"] === "space";
       // The project nearest the space is today's area; one inside it, today's project.
@@ -423,6 +427,14 @@ export async function treeTrail(
             }),
         pages: (own as Row[]).map((p) => pageRow(space.refPrefix, p)),
         count: Number((total as Row | null)?.["n"] ?? 0),
+        ...(held.sources.length === 0 ? {} : { sources: held.sources }),
+        ...(held.sourceTotal > held.sources.length
+          ? { sources_more: held.sourceTotal - held.sources.length }
+          : {}),
+        ...(held.links.length === 0 ? {} : { links: held.links }),
+        ...(held.linkTotal > held.links.length
+          ? { links_more: held.linkTotal - held.links.length }
+          : {}),
         ...(await levelNotes(served, levelId)),
       };
     }),

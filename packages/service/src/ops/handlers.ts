@@ -259,6 +259,7 @@ import {
   trailOf,
   type Target,
 } from "./library.ts";
+import { knownTarget, sourceNamed } from "./node-links.ts";
 import { listSkills, readSkills, servedText, type Catalog, type Skill } from "../skills/index.ts";
 
 /** A space as the request path sees it. The hub's space manager provides them. */
@@ -3495,7 +3496,103 @@ const PAGE_DONE: Readonly<Record<string, string>> = {
   move: "moved",
   trash: "trashed",
   restore: "restored",
+  link: "linked",
+  unlink: "unlinked",
 };
+
+/** How the tree's commands name the node a page owner is. */
+function nodeKeyOf(owner: PageOwner): string {
+  switch (owner.kind) {
+    case "space":
+      return "space";
+    case "area":
+      return owner.area;
+    case "project":
+      return owner.project;
+    case "task":
+      return owner.task;
+  }
+}
+
+/**
+ * A `write_page` call that writes a source or a link, as the tree's own command: a link or an
+ * unlink, a create with `source`, a move of a source. Undefined for a page's write. On today's
+ * storage these never come here: its check refuses them by name.
+ */
+async function knownWrite(
+  call: Call,
+  reader: WorkerConnection,
+  space: SpaceFacts,
+  action: string,
+): Promise<TreeCommand | undefined> {
+  const { input } = call;
+  const given = (key: string): string | undefined =>
+    typeof input[key] === "string" ? input[key] : undefined;
+  if (action === "create" && isRecord(input["source"])) {
+    const page = ["title", "brief", "body"].find((key) => input[key] !== undefined);
+    if (page !== undefined) {
+      throw invalid(
+        page,
+        "A create with source makes a source, and a page's text does not go with it",
+        "Send the source alone, or leave source out to make a page.",
+      );
+    }
+    const on = await holderFor(call, reader, space, given("on"), "on");
+    return {
+      command: "source.add",
+      input: { on: nodeKeyOf(on), source: sourceFields(input["source"], "source") },
+    };
+  }
+  if (action === "link" || action === "unlink") {
+    const on = await holderFor(call, reader, space, given("on"), "on");
+    if (on.kind === "task") {
+      throw invalid(
+        "on",
+        "A link is on a project or the space",
+        'Name the project, or "space": a task reads the links of the levels above it.',
+      );
+    }
+    const target = given("target");
+    if (target === undefined) {
+      throw invalid("target", `${action} takes target: a page or a source, such as M-180.`);
+    }
+    const command = action === "link" ? "link.add" : "link.remove";
+    return { command, input: { on: nodeKeyOf(on), target } };
+  }
+  const target = given("target");
+  if (action !== "move" || target === undefined || !isTree(call.space)) return undefined;
+  const source = await sourceNamed(reader, space.refPrefix, target);
+  if (source === undefined) return undefined;
+  const to = given("to");
+  if (to === undefined) throw invalid("to", "move takes to.");
+  const on = nodeKeyOf(await holderFor(call, reader, space, to, "to"));
+  return { command: "source.move", input: { source, on } };
+}
+
+/** The answer of a source's or a link's write: what it names, and where that lives now. */
+async function knownAnswer(
+  view: View,
+  stored: WriteResult,
+  done: OpResult,
+  action: string,
+): Promise<Record<string, unknown>> {
+  const facts = await now(view, async (reader) =>
+    knownTarget(reader, (await readSpace(reader)).refPrefix, done.id),
+  );
+  const result =
+    stored.status === "unchanged"
+      ? "no_change"
+      : action === "create" && done.status === "existing"
+        ? "linked"
+        : (PAGE_DONE[action] ?? "set");
+  return {
+    result,
+    target: facts?.ref ?? done.id,
+    ...(facts === undefined ? {} : { on: facts.on }),
+    as_of: stored.as_of,
+    ...replayed(stored),
+  };
+}
 
 /** What a page and its holder now hold beyond the library's budget: none for a node's texts. */
 async function overBudget(reader: WorkerConnection, page: string): Promise<("page" | "holder")[]> {
@@ -3528,6 +3625,7 @@ const pageAnswer: Answer = async (view, stored) => {
   const done = opAt(stored, 0);
   const named = stored.answer?.["action"];
   const action = typeof named === "string" ? named : "";
+  if (isId(done.id, "s") || isId(done.id, "lk")) return knownAnswer(view, stored, done, action);
   const unapplied = done.found !== undefined;
   const result = unapplied
     ? done.found === 0
@@ -3689,6 +3787,12 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       if (!("page" in found)) throw invalid("target", `${action} takes a page, such as M-180.`);
       return found.page;
     };
+    const why = text("why");
+    const reason = why === undefined ? {} : { reason: why };
+    const known = await knownWrite(call, reader, space, action);
+    if (known !== undefined) {
+      return answerOf(call, await submit(call, known, { answer: { action }, ...reason }));
+    }
     let op: Operation;
     switch (action) {
       case "create": {
@@ -3762,14 +3866,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       default:
         throw invalid("action", "Not an action of write_page.");
     }
-    const why = text("why");
-    return answerOf(
-      call,
-      await submit(call, [op], {
-        answer: { action },
-        ...(why === undefined ? {} : { reason: why }),
-      }),
-    );
+    return answerOf(call, await submit(call, [op], { answer: { action }, ...reason }));
   },
 
   "page.history": async (call) => {
