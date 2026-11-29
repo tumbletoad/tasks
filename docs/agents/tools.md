@@ -2653,7 +2653,7 @@ MCP tool `add_tasks`, "Add tasks": Work left for later and items from email, cha
 | A1 operations | `task.create`, `log.add`, `source.add`, `task.folder_set`, `area.create`, `project.create`, `routine.set`, `tasks.add` |
 | Faces | MCP `add_tasks`, CLI `ttasks add`, UI |
 | Errors | `invalid_input`, `too_large`, `forbidden`, `request_id_conflict`, `applied_earlier` |
-| Definition, estimated tokens | 1764, reported |
+| Definition, estimated tokens | 1779, reported |
 | Result budget, estimated tokens | typical 80, max 2000 |
 
 ### Input
@@ -2665,7 +2665,7 @@ MCP tool `add_tasks`, "Add tasks": Work left for later and items from email, cha
 | `tasks[].summary` | string, max 400; agents: string, max 240 | no | One line: the next step |
 | `tasks[].area` | string, max 120 | no | Area name or slug |
 | `tasks[].project` | string, max 120 | no | Project name or slug |
-| `tasks[].under` | string, max 40 | no | New storage only: the task it is a step of (M-14) |
+| `tasks[].under` | string, max 250 | no | New storage only: the task it is a step of (M-14), or its project by path or ID |
 | `tasks[].status` | string, max 40 | no | A status of the space; default open |
 | `tasks[].inbox` | boolean | no | Put it in the Inbox for the user |
 | `tasks[].priority` | integer, 1 to 4 | no | 1 highest, 4 none: read skill setting-priority first |
@@ -2913,7 +2913,7 @@ MCP tool `complete_task`, "Complete a task": Use when a task is done or dropped:
 | A1 operations | `task.complete`, `task.archive`, `task.wrap_up`, `task.create`, `log.add`, `source.add`, `task.folder_set`, `area.create`, `project.create`, `routine.done` |
 | Faces | MCP `complete_task`, CLI `ttasks done`, UI |
 | Errors | `invalid_input`, `not_found`, `unbound`, `conflict`, `forbidden`, `request_id_conflict`, `applied_earlier` |
-| Definition, estimated tokens | 2316, reported |
+| Definition, estimated tokens | 2332, reported |
 | Result budget, estimated tokens | typical 100, max 1500 |
 
 ### Input
@@ -2930,7 +2930,7 @@ MCP tool `complete_task`, "Complete a task": Use when a task is done or dropped:
 | `follow_ups[].summary` | string, max 400; agents: string, max 240 | no | One line: the next step |
 | `follow_ups[].area` | string, max 120 | no | Area name or slug |
 | `follow_ups[].project` | string, max 120 | no | Project name or slug |
-| `follow_ups[].under` | string, max 40 | no | New storage only: the task it is a step of (M-14) |
+| `follow_ups[].under` | string, max 250 | no | New storage only: the task it is a step of (M-14), or its project by path or ID |
 | `follow_ups[].status` | string, max 40 | no | A status of the space; default open |
 | `follow_ups[].inbox` | boolean | no | Put it in the Inbox for the user |
 | `follow_ups[].priority` | integer, 1 to 4 | no | 1 highest, 4 none: read skill setting-priority first |
@@ -3282,9 +3282,13 @@ When `view` is `"digest"`:
 | `task.folder` | object \| object | no | Where it opens on this machine; none: in the space's work folder |
 | `task.folder.path` | string | yes | The folder, the home written as ~ |
 | `task.folder.of` | "task" \| "project" | yes | The task's own folder or its project's |
+| `task.folder.level` | string | no | On a tree, the project above whose folder it is |
 | `task.folder.missing` | true | no | Not found on this machine now |
 | `task.folder.repo` | string, max 255 | no | The Git repository it holds, by name |
 | `task.folder.machine` | string | yes | The machine its folder is on: it opens there |
+| `task.other_folders` | object[], max 3 items | no | On a tree, the nearest other folders on this machine above it: hints |
+| `task.other_folders[].path` | string | yes | The folder, the home written as ~ |
+| `task.other_folders[].level` | string | yes | The project above whose folder it is |
 | `task.subtasks` | object[], max 10 items | no | New storage: its subtasks, the open ones first, then the finished |
 | `task.subtasks[].ref` | string | yes | Task reference |
 | `task.subtasks[].title` | string | yes | Title |

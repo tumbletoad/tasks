@@ -538,6 +538,11 @@ export interface TaskRead {
   readonly removedNotes: Row[];
   /** Where the task opens on the read's machine. */
   readonly folder: TaskFolder;
+  /**
+   * On a tree, the other folders on the read's machine of the levels above the task, nearest
+   * first, at most FOLDER_HINTS: where else its work may lie.
+   */
+  readonly hints?: readonly FolderHint[];
   /** A tree task's subtasks, the open ones first: at most SUBTASKS, and how many in all. */
   readonly subtasks?: { readonly rows: readonly Row[]; readonly total: number };
   readonly history: Row[];
@@ -886,12 +891,16 @@ export async function readTaskRef(
   return typeof ref === "number" ? formatTaskRef(spaceFacts(space).refPrefix, ref) : undefined;
 }
 
+// A tree space's project at the top reads as an area: a task right under it is in that project.
 const TASK_PROJECT: Statement = {
-  sql: "SELECT project_id FROM tasks WHERE id = $id",
+  sql: "SELECT coalesce(project_id, area_id) AS project_id FROM tasks WHERE id = $id",
   mode: "get",
 };
 
-/** The project a task is in now, or undefined when it is in none or there is no such task. */
+/**
+ * The project a task is in now, or right under at the top of a tree, or undefined when it is in
+ * none or there is no such task.
+ */
 export async function readTaskProject(
   reader: WorkerConnection,
   id: string,
@@ -1680,9 +1689,17 @@ export type TaskFolder =
       readonly path: string;
       /** The task's or the project's ID: whose folder it is. */
       readonly owner: string;
+      /** On a tree, the title of the level above that it comes from. */
+      readonly level?: string;
     }
   | { readonly kind: "other_machine"; readonly machine: string }
   | { readonly kind: "none" };
+
+/** A folder of a level above a task, by the level's title. */
+export interface FolderHint {
+  readonly path: string;
+  readonly level: string;
+}
 
 /** A launch folder decided from the task's and its project's folder rows, read newest first. */
 export function taskFolderOf(
@@ -2043,11 +2060,13 @@ const FOLDER_HERE: Statement = {
     "AND machine_id = $machine AND deleted_at IS NULL",
   mode: "get",
 };
+// A tree space's project at the top reads as an area, and has a folder as any project has.
 const PROJECT_FOLDERS_HERE: Statement = {
   sql:
     "SELECT f.owner_id AS project, p.title AS name, f.path AS path, p.lifecycle AS lifecycle " +
-    "FROM folders f " +
-    "JOIN projects p ON p.id = f.owner_id WHERE f.machine_id = $machine " +
+    "FROM folders f JOIN (SELECT id, title, lifecycle, deleted_at FROM projects UNION ALL " +
+    "SELECT id, title, lifecycle, deleted_at FROM areas) p ON p.id = f.owner_id " +
+    "WHERE f.machine_id = $machine " +
     "AND f.owner_kind = 'project' AND f.deleted_at IS NULL AND p.deleted_at IS NULL " +
     "ORDER BY f.created_seq, f.id",
   mode: "all",

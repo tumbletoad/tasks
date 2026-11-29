@@ -216,7 +216,8 @@ the behaviour it describes, and keep each one to a sentence or two.
 - On a space on the new storage, a task without a folder of its own on this machine opens in the
   nearest folder on this machine of the levels above it, a project at the top included. When none
   has one here but one has a folder on another machine, the task names that machine, and Open says
-  its folder is there and opens nothing.
+  its folder is there and opens nothing. What an agent reads of the task names the level its folder
+  comes from, and the nearest three other folders here above it, as hints.
 - A new task that an agent files from its working folder, with no project named, joins the project
   whose folder holds that folder most closely. When several projects share that folder, it joins
   the project of the agent's own task, else it goes to the Inbox and the agent is told which

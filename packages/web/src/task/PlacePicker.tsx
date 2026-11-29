@@ -1,6 +1,6 @@
 // A place in the tree to choose: a pill that names it (or the caller's own button) and opens the
-// list of the live projects, the top level first. `exclude` leaves out a project and everything under it: nothing goes inside
-// itself. An archived project takes no new work and is not offered.
+// list of the live projects, the top level first. `exclude` leaves out a project and everything
+// under it: nothing goes inside itself. An archived project takes no new work and is not offered.
 import { useMemo, useState, type ReactNode } from "react";
 import { Button, DialogTrigger, Popover } from "react-aria-components";
 import { areaSlots } from "@ttasks/client/today";
