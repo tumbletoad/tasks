@@ -1057,11 +1057,20 @@ function searchRendered(result: Search, search: string, getTask: string): Render
       ? String(rows.length === 0 ? 0 : first)
       : `${String(first)}-${String(first + rows.length - 1)}`;
   const changed = rows.some((row) => "changed" in row && row.changed === true);
+  // Beside a list of routines or sources, the count says which rows it counts: "0 of 0" alone
+  // reads as nothing found.
+  const counted =
+    result.routines === undefined && result.sources === undefined
+      ? ""
+      : result.scope === "library"
+        ? " pages and lessons"
+        : " tasks";
+  const sources = result.sources ?? [];
   return {
     parts: [
       fixed(
         // No as_of: a row shows part of a task, so it is no base (instructions.ts).
-        `${span} of ${String(total)} · scope ${result.scope}${total === 0 && result.scope === "all" ? ", not the Trash" : ""}${changed ? " · * changed since the search ran" : ""}`,
+        `${span} of ${String(total)}${counted} · scope ${result.scope}${total === 0 && result.scope === "all" ? ", not the Trash" : ""}${changed ? " · * changed since the search ran" : ""}`,
       ),
       // The query as read: the caller's words, which may hold names copied from stored text.
       ...(result.parsed === ""
@@ -1089,18 +1098,29 @@ function searchRendered(result: Search, search: string, getTask: string): Render
       // Beside the pages, outside their count and cursor.
       {
         data: true,
-        total: result.sources?.length ?? 0,
+        total: sources.length + (result.sources_more ?? 0),
         title: (kept, all) =>
           all === 0
             ? undefined
             : `Sources (${String(kept)} of ${String(all)}), each read with ${readTool} target:`,
-        units: (result.sources ?? []).map((s) => [
+        units: sources.map((s) => [
           join(`${s.ref} [${s.kind}] ${s.title}`, s.key, s.url, `on ${s.on}`),
         ]),
+        overflow: (kept, all) => [
+          `+${String(all - kept)} more: add words, name one with id: or source:, or narrow with project:.`,
+        ],
       },
       ...(result.cursor === undefined
         ? []
         : [fixed(`Next page: ${search} with cursor "${result.cursor}" and nothing else.`)]),
+      // A Library search is one page: what it left out is reached by asking otherwise.
+      ...(result.scope === "library" && typeof total === "number" && total > rows.length
+        ? [
+            fixed(
+              `+${String(total - rows.length)} more: a larger limit (at most 50), another word, or project: to narrow.`,
+            ),
+          ]
+        : []),
       ...(result.some_words === true
         ? [
             fixed(

@@ -1,10 +1,12 @@
 // The search results (search.ts has the pure parts): what the top field's search finds, in the one
-// list, so every row expands, edits and checks off as in any view, and after them the pages the same
-// words find, each with what holds it, to open. The results are frozen: a
+// list, so every row expands, edits and checks off as in any view. Above it the routines whose
+// title holds the words, each opening its card on the Routines page; after it the pages and the
+// sources the same words find, each with what holds it, to open. The results are frozen: a
 // change that could alter what matches shows "Results changed" with Refresh instead of moving
 // rows, and an expired cursor starts the search again by itself. A space without the word index
 // (an older space this build could not update) says so and searches its filters alone.
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import type { OutputOf } from "@ttasks/contracts";
 import { askField, isWanted, onWantResults, wantResults } from "../app/field.ts";
 import { classes } from "../app/css.ts";
 import { useTitle } from "../app/frame.ts";
@@ -12,10 +14,13 @@ import { Session } from "../context.ts";
 import { useEditState } from "../edit/useEdits.ts";
 import { useT } from "../i18n/intl.tsx";
 import { pageDay, useClock } from "../row/useClock.ts";
+import { FoundSources } from "../library/Known.tsx";
 import { FoundPageList, useFocusReturn, type FoundPage } from "../library/parts.tsx";
 import listCss from "../list/List.module.css";
+import { RoutineItem } from "../routine/Routine.tsx";
+import routineCss from "../routine/Routine.module.css";
 import { useLive, usePagedQuery } from "../store/hooks.ts";
-import type { TaskRow } from "@ttasks/client/store";
+import type { RoutineRow, TaskRow } from "@ttasks/client/store";
 import {
   filtersOnly,
   findsNoPages,
@@ -35,30 +40,46 @@ import {
 import css from "./Search.module.css";
 import { TaskList, type GroupsOf } from "./TaskList.tsx";
 
-const styles = classes(css, ["line", "status", "action", "foot", "offer", "pages"]);
+const styles = classes(css, ["line", "status", "action", "foot", "offer", "pages", "rest"]);
 const list = classes(listCss, ["label", "name"]);
+const routineStyles = classes(routineCss, ["aligned"]);
 
 /** The most pages a search shows: the best of them, those that hold every word first. */
 const PAGES = 20;
 
-interface FoundPages {
+type FoundSource = NonNullable<OutputOf<"task.search">["sources"]>[number];
+type FoundRoutine = NonNullable<OutputOf<"task.search">["routines"]>[number];
+
+interface FoundLibrary {
   /** Undefined until answered. */
   readonly pages: readonly FoundPage[] | undefined;
+  /** The entries that hold the words beyond the limit, not listed. */
+  readonly pagesMore: number;
+  readonly sources: readonly FoundSource[];
+  /** The sources that match and are not listed. */
+  readonly sourcesMore: number;
   /** The request failed: its pages are not known, and `again` asks once more. */
   readonly failed: boolean;
   readonly again: () => void;
 }
 
+const NO_SOURCES = { rows: [], more: 0 } as const;
+
 /**
- * The pages that hold every word of `q`, as the library's search finds them, read once; none for a
- * query with filters, or a space without pages or the word index.
+ * The pages that hold every word of `q`, as the library's search finds them, and the sources whose
+ * title does, read once; none for a query with filters, or a space without pages or the word index.
  */
-function useFoundPages(q: string): FoundPages {
+function useFoundLibrary(q: string): FoundLibrary {
   const { api } = useContext(Session);
   const words = pageWords(q);
   const [pages, setPages] = useState<readonly FoundPage[] | undefined>(
     words === "" ? [] : undefined,
   );
+  const [pagesMore, setPagesMore] = useState(0);
+  const [sources, setSources] = useState<{
+    readonly rows: readonly FoundSource[];
+    readonly more: number;
+  }>(NO_SOURCES);
   const [failed, setFailed] = useState(false);
   const [round, setRound] = useState(0);
   const again = useCallback(() => {
@@ -76,18 +97,24 @@ function useFoundPages(q: string): FoundPages {
         setPages(
           rows.filter((row): row is Extract<SearchRow, { kind: "page" }> => row.kind === "page"),
         );
+        setPagesMore(
+          rows.length === 0 || typeof found.total !== "number" ? 0 : found.total - rows.length,
+        );
+        setSources({ rows: found.sources ?? [], more: found.sources_more ?? 0 });
       },
       (error: unknown) => {
         if (!current) return;
         setFailed(!findsNoPages(error));
         setPages([]);
+        setPagesMore(0);
+        setSources(NO_SOURCES);
       },
     );
     return () => {
       current = false;
     };
   }, [api, words, round]);
-  return { pages, failed, again };
+  return { pages, pagesMore, sources: sources.rows, sourcesMore: sources.more, failed, again };
 }
 
 /** Spaces this tab found without the word index: their searches leave the words out at once. */
@@ -155,13 +182,17 @@ interface ResultsProps extends SearchPageProps {
   readonly onUnindexed: () => void;
 }
 
-/** The first result: a task's title, the one in the list's tab order, else the first page. */
+/**
+ * The first result as drawn: a routine's title, a task's (the one in the list's tab order), a
+ * page's or a source's.
+ */
 function firstResult(): HTMLElement | null {
-  const main = document.getElementById("main");
   return (
-    main?.querySelector<HTMLElement>('li[data-current="true"] [data-part="title"]') ??
-    main?.querySelector<HTMLElement>('[data-part="found-pages"] [data-part="page-row"]') ??
-    null
+    document
+      .getElementById("main")
+      ?.querySelector<HTMLElement>(
+        '[data-part="found-routines"] [data-part="routine-open"], li[data-current="true"] [data-part="title"], [data-part="found-pages"] [data-part="page-row"], [data-part="found-sources"] a',
+      ) ?? null
   );
 }
 
@@ -174,12 +205,17 @@ function Results({ q, typed, task, onExpand, onUnindexed }: ResultsProps) {
   const state = useLive();
   // Read once per mount: a new search is a new key.
   const [def] = useState(() => ({ kind: "search" as const, fields: searchFields(q) }));
+  // The routines come with the open tasks' first page, each time it is read.
+  const [foundRoutines, setFoundRoutines] = useState<readonly FoundRoutine[]>([]);
   const [sources] = useState(() => {
     // A search counts `today` in the page's zone, as the views do; its next pages keep that zone.
-    const search = (input: Parameters<typeof api.client.task.search>[0]) =>
-      api.client.task.search(
+    const search = async (input: Parameters<typeof api.client.task.search>[0]) => {
+      const answer = await api.client.task.search(
         input.cursor === undefined ? { ...input, time_zone: pageDay().timeZone } : input,
       );
+      if (input.scope === "active") setFoundRoutines(answer.routines ?? []);
+      return answer;
+    };
     const rowOf = (row: SearchRow, found: Found, read: number) => {
       return rowOfFound(row, found, live.getState().nodes, read);
     };
@@ -191,11 +227,19 @@ function Results({ q, typed, task, onExpand, onUnindexed }: ResultsProps) {
   const options = useMemo(() => ({ expired: isExpired }), []);
   const open = usePagedQuery(def, sources.open, options);
   const done = usePagedQuery(def, sources.finished, options);
-  const found = useFoundPages(q);
+  const found = useFoundLibrary(q);
   const { pages } = found;
-  // Back from a page opened here: focus goes to its row again.
-  const pagesRoot = useRef<HTMLElement>(null);
-  useFocusReturn(pagesRoot, (pages?.length ?? 0) > 0);
+  // Drawn as the live store holds them, which keeps them current; one gone since is left out.
+  const routines = useMemo(() => {
+    const byRef = new Map([...state.routines.values()].map((r) => [r.ref, r]));
+    return foundRoutines.flatMap((r) => byRef.get(r.ref) ?? []);
+  }, [foundRoutines, state.routines]);
+  const clock = useClock(false);
+  // Back from a routine, a page or a Library opened here: focus goes to its row again.
+  const routinesRoot = useRef<HTMLElement>(null);
+  useFocusReturn(routinesRoot, routines.length > 0);
+  const libraryRoot = useRef<HTMLDivElement>(null);
+  useFocusReturn(libraryRoot, (pages?.length ?? 0) + found.sources.length > 0);
 
   const failed = [open.state, done.state].find((s) => s.phase === "failed");
   const noIndex = failed !== undefined && isUnindexed(failed.error);
@@ -233,7 +277,7 @@ function Results({ q, typed, task, onExpand, onUnindexed }: ResultsProps) {
   // stars): on the page's next day it is read again, where the reader is. The answer shown is the
   // new day's only once a read of it succeeded: one that failed is read again when the feed is
   // back, as the service answers again.
-  const { today, timeZone } = useClock(false);
+  const { today, timeZone } = clock;
   const day = `${today} ${timeZone}`;
   const answered = useRef(day);
   const asked = useRef(day);
@@ -268,7 +312,13 @@ function Results({ q, typed, task, onExpand, onUnindexed }: ResultsProps) {
 
   const openIds = new Set(open.state.rows.map((row) => row.id));
   const doneCount = done.state.rows.filter((row) => !openIds.has(row.id)).length;
-  const nothing = open.state.rows.length + doneCount + (pages?.length ?? 0) === 0;
+  const nothing =
+    routines.length +
+      open.state.rows.length +
+      doneCount +
+      (pages?.length ?? 0) +
+      found.sources.length ===
+    0;
 
   // Enter in the field asked for this search's first result: focus it once it is drawn.
   const [asks, setAsks] = useState(0);
@@ -319,6 +369,12 @@ function Results({ q, typed, task, onExpand, onUnindexed }: ResultsProps) {
             done: doneCount,
             more: done.state.more ? "yes" : "no",
             pages: pages.length,
+            pagesMore: found.pagesMore,
+            pagesAll: pages.length + found.pagesMore,
+            routines: routines.length,
+            sources: found.sources.length,
+            sourcesMore: found.sourcesMore,
+            sourcesAll: found.sources.length + found.sourcesMore,
           })
         ) : null}
       </p>
@@ -340,6 +396,24 @@ function Results({ q, typed, task, onExpand, onUnindexed }: ResultsProps) {
           )}
         </p>
       ) : null}
+      {routines.length === 0 ? null : (
+        <section ref={routinesRoot} data-part="found-routines">
+          <h2 className={list.label}>
+            <span className={list.name}>{t("today.routines")}</span>
+          </h2>
+          {/* The round box where a task's check box is. */}
+          <div className={routineStyles.aligned}>
+            {routines.map((routine: RoutineRow) => (
+              <RoutineItem
+                key={routine.id}
+                routine={routine}
+                clock={clock}
+                instances={state.instances}
+              />
+            ))}
+          </div>
+        </section>
+      )}
       {failed !== undefined && nothing ? null : (
         <TaskList
           key="search"
@@ -368,14 +442,30 @@ function Results({ q, typed, task, onExpand, onUnindexed }: ResultsProps) {
           </button>
         </p>
       ) : null}
-      {pages === undefined || pages.length === 0 ? null : (
-        <section ref={pagesRoot} className={styles.pages} data-part="found-pages">
-          <h2 className={list.label}>
-            <span className={list.name}>{t("library.pages")}</span>
-          </h2>
-          <FoundPageList pages={pages} from={t("nav.search")} label={t("library.pages")} />
-        </section>
-      )}
+      <div ref={libraryRoot}>
+        {pages === undefined || pages.length === 0 ? null : (
+          <section className={styles.pages} data-part="found-pages">
+            <h2 className={list.label}>
+              <span className={list.name}>{t("library.pages")}</span>
+            </h2>
+            <FoundPageList pages={pages} from={t("nav.search")} label={t("library.pages")} />
+            {found.pagesMore === 0 ? null : (
+              <p className={styles.rest}>{t("search.narrow", { count: found.pagesMore })}</p>
+            )}
+          </section>
+        )}
+        {found.sources.length === 0 ? null : (
+          <section className={styles.pages} data-part="found-sources">
+            <h2 className={list.label}>
+              <span className={list.name}>{t("known.sources")}</span>
+            </h2>
+            <FoundSources sources={found.sources} label={t("known.sources")} />
+            {found.sourcesMore === 0 ? null : (
+              <p className={styles.rest}>{t("search.narrow", { count: found.sourcesMore })}</p>
+            )}
+          </section>
+        )}
+      </div>
     </>
   );
 }

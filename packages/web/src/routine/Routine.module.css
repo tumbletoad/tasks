@@ -201,7 +201,12 @@
   color: inherit;
   font: inherit;
   text-align: start;
+  text-decoration: none;
   cursor: pointer;
+}
+
+.open:is(a):hover {
+  text-decoration: underline;
 }
 
 /* "+ New routine" and its form: a title, the schedule in words, and what the words read as. */

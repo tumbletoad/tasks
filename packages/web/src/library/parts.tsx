@@ -170,10 +170,13 @@ export function fromHere(label: string): { readonly path: string; readonly label
   return { path: `${location.pathname}${location.search}`, label };
 }
 
-/** The page link the person followed last, and the address it was on: Back focuses it again. */
+/**
+ * The link the person followed last (to a page, a routine or a Library), by the reference it
+ * carries, and the address it was on: Back focuses it again.
+ */
 let followed: { readonly path: string; readonly ref: string } | undefined;
 
-/** Notes the page link the person follows, for the way back. */
+/** Notes the link the person follows, for the way back. */
 export function noteFollowed(ref: string): void {
   followed = { path: `${location.pathname}${location.search}`, ref };
 }
@@ -189,7 +192,7 @@ export function useFocusReturn(root: RefObject<HTMLElement | null>, drawn = true
     if (last === undefined || last.path !== `${location.pathname}${location.search}`) return;
     const within = root.current;
     const target =
-      within?.querySelector<HTMLElement>(`[data-ref="${last.ref}"]`) ??
+      within?.querySelector<HTMLElement>(`a[data-ref="${last.ref}"]`) ??
       [...(within?.querySelectorAll<HTMLElement>("[data-holds]") ?? [])].find((fold) =>
         (fold.dataset["holds"] ?? "").split(" ").includes(last.ref),
       );

@@ -1,6 +1,8 @@
 // A routine's row and the Routines page's lists. The box is round with a small loop: checking it
 // off logs this time and shows the next, and never finishes the routine, which only "Finish
-// routine…" in its card does. Due routines offer Skip beside it.
+// routine…" in its card does. Due routines offer Skip beside it. A row without actions (the
+// search's) checks nothing off: its title opens the routine's card on the Routines page.
+import { Link } from "@tanstack/react-router";
 import { Fragment, type ReactNode } from "react";
 import { useIntl } from "react-intl";
 import { routineWait, type RoutineRow } from "@ttasks/client/store";
@@ -9,6 +11,8 @@ import type { Instance } from "@ttasks/contracts/runs";
 import { classes } from "../app/css.ts";
 import { Icon } from "../app/Icons.tsx";
 import { useList, useT } from "../i18n/intl.tsx";
+import { noteFollowed } from "../library/parts.tsx";
+import { useLive } from "../store/hooks.ts";
 import css from "./Routine.module.css";
 import { lastOf, lineOf, routineGroups, runOf, whenOf } from "./model.ts";
 
@@ -33,6 +37,26 @@ export const LoopIcon = () => (
   </Icon>
 );
 
+/** The routine's title, to its card on the Routines page. */
+function CardLink({ routine }: { readonly routine: RoutineRow }) {
+  const space = useLive().space?.id ?? "";
+  return (
+    <Link
+      to="/s/$space/$view"
+      params={{ space, view: "routines" }}
+      search={{ task: routine.ref }}
+      className={`${styles.title} ${styles.open}`}
+      data-part="routine-open"
+      data-ref={routine.ref}
+      onClick={() => {
+        noteFollowed(routine.ref);
+      }}
+    >
+      {routine.title}
+    </Link>
+  );
+}
+
 export interface RoutineActions {
   readonly done: (routine: RoutineRow) => void;
   readonly skip: (routine: RoutineRow) => void;
@@ -49,7 +73,8 @@ export function RoutineItem({
 }: {
   readonly routine: RoutineRow;
   readonly clock: Clock;
-  readonly actions: RoutineActions;
+  /** None: the row checks nothing off, and its title links to the routine's card. */
+  readonly actions?: RoutineActions | undefined;
   /** This computer's agents: who does an agent's routine, by its label. */
   readonly instances?: readonly Instance[];
   /** Its title opens the routine's card. */
@@ -64,13 +89,14 @@ export function RoutineItem({
   // A paused routine runs only when pressed: what its last run did shows as for any other.
   const run = runOf(routine, clock);
   const wait = routineWait(routine);
-  const again = actions.run !== undefined && (wait === "unfinished" || wait === "retry");
+  const again = actions?.run !== undefined && (wait === "unfinished" || wait === "retry");
   const finished = routine.lifecycle !== "active";
-  const due = !finished && !routine.paused && routine.due_date <= clock.today;
+  const due =
+    actions !== undefined && !finished && !routine.paused && routine.due_date <= clock.today;
   return (
     <div className={styles.item} data-part="routine" data-ref={routine.ref}>
       {/* A finished routine comes back no more: its box is its mark, and checks nothing off. */}
-      {finished ? (
+      {finished || actions === undefined ? (
         <span className={`${styles.box} ${styles.still}`} aria-hidden="true">
           <LoopIcon />
         </span>
@@ -88,7 +114,9 @@ export function RoutineItem({
         </button>
       )}
       <div className={styles.main}>
-        {onOpen === undefined ? (
+        {actions === undefined ? (
+          <CardLink routine={routine} />
+        ) : onOpen === undefined ? (
           <div className={styles.title}>{routine.title}</div>
         ) : (
           <button

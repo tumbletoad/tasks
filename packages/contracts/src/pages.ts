@@ -257,6 +257,7 @@ export const SearchSourceRow = z.strictObject({
   key: z.string().describe("Its key").optional(),
   url: z.string().describe("Where it is").optional(),
   on: z.string().describe("What holds it, by name"),
+  owner_id: z.string().max(40).describe("The space's, a project's or a task's ID"),
 });
 
 /** One earlier version of a page's body or a node's description: never its words in a list. */

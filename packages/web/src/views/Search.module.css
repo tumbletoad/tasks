@@ -53,12 +53,21 @@
   margin: 16px 0 24px;
 }
 
-.pages > ul {
+.pages > ul,
+.rest {
   padding: 0 24px 0 40px;
 }
 
+/* What a list leaves out, and how to reach it: quiet, under its rows. */
+.rest {
+  margin: 4px 0 0;
+  color: var(--k-muted);
+  font-size: 0.875rem;
+}
+
 @media (max-width: 599px) {
-  .pages > ul {
+  .pages > ul,
+  .rest {
     padding: 0 16px;
   }
 }

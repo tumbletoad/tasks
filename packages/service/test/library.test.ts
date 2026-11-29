@@ -9,6 +9,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { AppError, TaskGetResult } from "@ttasks/contracts";
 import { readSnapshot } from "../src/http/feed.ts";
+import { renderResult } from "../src/mcp/index.ts";
 import { searchLibrary } from "../src/ops/library.ts";
 import { parseQuery } from "../src/search/query.ts";
 import { opCall, type Caller } from "../src/ops/index.ts";
@@ -190,11 +191,30 @@ describe("[A3.pages.service] the library through the request path", () => {
     expect(await first(papers)).toBe(page);
   });
 
-  test("search in scope library finds a page by any of its words, the pages with every word first", async () => {
-    const refs = async (q: string) =>
-      ((await call("task.search", { q, scope: "library" }))["rows"] as Json[]).map((r) => r["ref"]);
-    expect(await refs("consulate deadline")).toEqual([visa]);
-    expect(await refs("photos consulate")).toEqual([visa, page]);
+  test("search in scope library lists the pages that hold every word, and by any of its words when none does", async () => {
+    const search = (q: string) => call("task.search", { q, scope: "library" });
+    const refs = async (q: string) => ((await search(q))["rows"] as Json[]).map((r) => r["ref"]);
+    // Both pages hold "photos"; only the visa's holds "consulate".
+    expect(await refs("photos")).toEqual(expect.arrayContaining([visa, page]));
+    expect(await refs("photos consulate")).toEqual([visa]);
+    const some = await search("consulate photos zeppelin");
+    expect((some["rows"] as Json[]).map((r) => r["ref"])).toEqual([visa, page]);
+    expect(some["some_words"]).toBe(true);
+  });
+
+  test("a library search counts every match beyond its limit, and says how to reach the rest", async () => {
+    const one = await call("task.search", { q: "photos", scope: "library", limit: 1 });
+    expect(one["rows"]).toHaveLength(1);
+    expect(one["total"]).toBe(2);
+    const text = renderResult("task.search", one);
+    expect(text.split("\n")[0]).toBe("1 of 2 · scope library");
+    expect(text).toContain(
+      "+1 more: a larger limit (at most 50), another word, or project: to narrow.",
+    );
+    // Beside a row that holds every word, the count is of those alone.
+    const every = await call("task.search", { q: "photos consulate", scope: "library", limit: 1 });
+    expect(every["total"]).toBe(1);
+    expect(renderResult("task.search", every)).not.toContain("more:");
   });
 
   test("complete_task takes the pages updated, refuses one the space does not show, and tells an agent that named none", async () => {
