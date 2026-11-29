@@ -395,7 +395,9 @@ describe("[S2.nav.screen] the side menu and a project's screen, four levels deep
   });
 
   test("on a tree, a project's screen offers Archive beside Move to…, and under its tasks the way to what was completed in it", async () => {
-    const manage = vi.fn((_input: Record<string, unknown>) => new Promise(() => undefined));
+    const manage = vi.fn<(input: Record<string, unknown>) => Promise<never>>(
+      () => new Promise(() => undefined),
+    );
     (api.client as unknown as { group: { manage: typeof manage } }).group = { manage };
     const tree = { ...SPACE, tree: true as const };
     act(() => {
