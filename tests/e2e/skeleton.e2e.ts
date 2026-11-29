@@ -6,7 +6,7 @@
 import { mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect } from "@playwright/test";
+import { expect, type Request } from "@playwright/test";
 import { CLI_NAME, PRODUCT_ID, PRODUCT_NAME } from "../../packages/brand/src/index.ts";
 import { FAKE_INSTANCE } from "./fake-terminal.ts";
 import { test } from "./fixture.ts";
@@ -296,14 +296,22 @@ test.describe("[A4.5.e2e.open-marker] Open asks before it opens a folder that ma
       await expect.poll(() => world.terminal().length, { timeout: SLOW_MS }).toBe(before + 1);
       await expect(composer).toHaveValue("", { timeout: SLOW_MS });
       // While that Open is on its way the button holds a click, which would return the same
-      // launch: the next Open is pressed once the button takes one again. It is answered without
-      // the question, whether it joins the session that still runs or starts another.
-      await expect(open).not.toHaveAttribute("aria-disabled", "true", { timeout: SLOW_MS });
-      const [again] = await Promise.all([
-        page.waitForResponse("**/api/v1/op/launch.open", { timeout: SLOW_MS }),
-        open.click(),
-      ]);
-      expect(again.status()).toBe(200);
+      // launch, and the page learns that it is on its way a moment after the answer: the next
+      // Open is pressed, as a person would, until the button takes it. It is answered without the
+      // question, whether it joins the session that still runs or starts another. The button is
+      // found by its part: its name says "Open another" while that session runs.
+      const next = row.locator('[data-part="strip"] [data-part="open"]');
+      let sent: Request | undefined;
+      page.on("request", (request) => {
+        if (request.url().endsWith("/api/v1/op/launch.open")) sent ??= request;
+      });
+      await expect(async () => {
+        await next.click();
+        // Longer than a double click, which the button takes as one press.
+        await expect.poll(() => sent, { timeout: 2_000 }).toBeDefined();
+      }).toPass({ timeout: SLOW_MS });
+      const again = await sent?.response();
+      expect(again?.status()).toBe(200);
       await expect(said).toBeHidden();
       expect(await violations(page)).toEqual([]);
     } finally {
