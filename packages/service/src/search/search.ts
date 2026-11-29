@@ -213,7 +213,6 @@ function vocabularyOf(results: readonly unknown[]): Known {
         title: str(r["title"]),
         position: str(r["position"]),
         archived: r["archived_at"] !== null,
-        active: 0,
       })),
       space: decoded.spaceId,
     },

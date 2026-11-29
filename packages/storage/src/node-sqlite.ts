@@ -210,7 +210,14 @@ class NodeStatement implements Statement {
     }
   }
   /* eslint-enable @typescript-eslint/no-unnecessary-type-parameters */
+
+  steps(): number {
+    return guard(() => Number((this.#stmt as Counted).stat("vmStep")));
+  }
 }
+
+/** Node 26 counts a statement's work; its types do not name the method yet. */
+type Counted = NativeStatement & { stat(counter: "vmStep"): number | bigint };
 
 /**
  * Confirms the scan of a statement's placeholders against SQLite (sql-text.ts). It binds a

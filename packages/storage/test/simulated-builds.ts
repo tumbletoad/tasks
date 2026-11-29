@@ -29,6 +29,7 @@ function fixed(rows: Record<string, unknown>[]): Statement {
     get: (() => rows[0]) as Statement["get"],
     all: (() => rows) as Statement["all"],
     iterate: (() => rows[Symbol.iterator]()) as Statement["iterate"],
+    steps: () => 0,
   };
 }
 
