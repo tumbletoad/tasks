@@ -528,49 +528,45 @@ async function projectsRead(served: WorkerConnection, machine: string, counted: 
 }
 
 /**
- * A tree's tasks directly in the places named. The places come first (CROSS JOIN keeps SQLite's
- * order): from the open tasks instead, the read would grow with the space.
+ * A tree's tasks directly in the places named, and in the space's top level when `$loose`. The
+ * places come first (CROSS JOIN keeps SQLite's order): from the open tasks instead, the read would
+ * grow with the space.
  */
 const SIBLINGS =
-  "SELECT t.ref, n.title, n.parent_id, t.inbox FROM (SELECT value AS id FROM json_each($places) " +
-  "UNION ALL SELECT id FROM nodes WHERE parent_id IS NULL AND $loose = 1) w " +
-  "CROSS JOIN nodes n ON n.parent_id = w.id AND n.kind = 'task' CROSS JOIN tasks t ON t.id = n.id " +
-  "WHERE n.deleted_at IS NULL AND t.lifecycle = 'active' " +
+  "SELECT t.ref, n.title, n.parent_id, w.top, t.inbox FROM (SELECT value AS id, 0 AS top " +
+  "FROM json_each($places) UNION ALL SELECT id, 1 FROM nodes WHERE parent_id IS NULL " +
+  "AND $loose = 1) w CROSS JOIN nodes n ON n.parent_id = w.id AND n.kind = 'task' " +
+  "CROSS JOIN tasks t ON t.id = n.id WHERE n.deleted_at IS NULL AND t.lifecycle = 'active' " +
   `ORDER BY n.touched DESC, n.id LIMIT ${String(SIBLING_LIMIT)}`;
 
 /**
  * The active tasks in the places of `destinations`, as `readSiblings` reads them, newest first. A
- * place is the node a task sits in directly: a subtask is not a sibling of the tasks around its
- * parent, and the read stays the size of the places, whatever the rest of the space holds.
+ * place is the node a task sits in directly, read once however the drafts named it: a subtask is
+ * not a sibling of the tasks around its parent, and the read stays the size of the places, whatever
+ * the rest of the space holds.
  */
 export async function readTreeSiblings(
   served: WorkerConnection,
   destinations: readonly Destination[],
 ): Promise<Sibling[]> {
-  const projects = new Set(destinations.flatMap((d) => (d.project === null ? [] : [d.project])));
-  const areas = new Set(
-    destinations.flatMap((d) => (d.project === null && d.area !== null ? [d.area] : [])),
-  );
+  const places = new Set(destinations.flatMap((d) => d.project ?? d.area ?? []));
   const loose = destinations.some((d) => d.project === null && d.area === null);
   const [space, rows] = await treeTables(served).transaction("deferred", [
     TREE["space"] as Statement,
     {
       sql: SIBLINGS,
       mode: "all",
-      params: { places: JSON.stringify([...projects, ...areas]), loose: loose ? 1 : 0 },
+      params: { places: JSON.stringify([...places]), loose: loose ? 1 : 0 },
     },
   ]);
   const prefix = spaceFacts(space).refPrefix;
-  return (rows as Row[]).map((row) => {
-    const at = text(row["parent_id"]);
-    return {
-      ref: formatTaskRef(prefix, Number(row["ref"])),
-      title: text(row["title"]),
-      destination: {
-        project: projects.has(at) ? at : null,
-        area: !projects.has(at) && areas.has(at) ? at : null,
-        inbox: row["inbox"] === 1,
-      },
-    };
-  });
+  return (rows as Row[]).map((row) => ({
+    ref: formatTaskRef(prefix, Number(row["ref"])),
+    title: text(row["title"]),
+    destination: {
+      project: row["top"] === 1 ? null : text(row["parent_id"]),
+      area: null,
+      inbox: row["inbox"] === 1,
+    },
+  }));
 }

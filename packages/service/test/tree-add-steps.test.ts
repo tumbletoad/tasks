@@ -125,3 +125,24 @@ describe("[S2.tree.add.steps] adding a task on a tree space costs the same in a 
     expect(large.steps).toBeLessThan(small.steps * 1.1);
   });
 });
+
+describe("[S2.tree.add.duplicates] a tree's duplicate check compares where the tasks land", () => {
+  test("two drafts of one call that name one project two ways each see its tasks once", async () => {
+    const space = spaces.small;
+    await call(space, "task.add", { tasks: [{ title: "Fixture renew passport", under: "Home" }] });
+    const added = await call(space, "task.add", {
+      tasks: [
+        { title: "Fixture renew passport", area: "Home" },
+        { title: "Fixture renew passport now", under: "Home" },
+      ],
+    });
+    expect(added["warnings"]).toEqual([
+      expect.stringMatching(
+        /^tasks\.0: possible duplicate of M-\d+ \(same area, similar title\)$/u,
+      ),
+      expect.stringMatching(
+        /^tasks\.1: possible duplicate of M-\d+, tasks\.0 \(same project, similar title\)$/u,
+      ),
+    ]);
+  });
+});

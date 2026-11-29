@@ -2259,6 +2259,13 @@
       "profiles": ["v1"]
     },
     {
+      "id": "S2.tree.add.duplicates",
+      "title": "On a tree space, two drafts of one call that name one top-level project by area and by under each see its close task once in their duplicate warning, and the second also the first",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "S2.tree.projects.today",
       "title": "A space on today's storage keeps its two levels: an area and its project are made as before, a third level is refused by today's rule, and a search in: a place is refused in one plain sentence",
       "owner": "M3",
