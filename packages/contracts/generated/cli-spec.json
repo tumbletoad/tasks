@@ -565,7 +565,7 @@
         {
           "field": "scope",
           "flag": "--scope",
-          "help": "active by default; finished: completed or archived; library: pages and lessons",
+          "help": "active by default; finished: completed or archived; all: both, not the Trash",
           "repeat": false,
           "required": false,
           "type": "string",
@@ -878,7 +878,7 @@
       "positionals": [
         {
           "field": "action",
-          "help": "restore: back from the Trash; set from_seq: a version",
+          "help": "restore: back from the Trash",
           "name": "action",
           "required": true,
           "type": "string",
