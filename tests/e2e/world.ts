@@ -68,6 +68,8 @@ export interface FixtureTask {
 
 export interface World {
   readonly origin: string;
+  /** The service's TTASKS_HOME: its log and crash reports are under its state folder. */
+  readonly home: string;
   readonly mira: SpaceInfo;
   readonly studio: SpaceInfo;
   /** A space with no open task, area or project. Tests leave its views empty. */
@@ -539,6 +541,7 @@ export async function startWorld(ui: string, options: WorldOptions = {}): Promis
       get origin() {
         return life.origin;
       },
+      home,
       mira: { id: opened.space.spaceId, name: opened.space.name },
       studio: { id: created.space.id, name: created.space.name },
       quiet: { id: quiet.space.id, name: quiet.space.name },
