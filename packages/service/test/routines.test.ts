@@ -456,13 +456,22 @@ describe("[S2.tree.routines.service] a routine a person does, through the reques
     ).toMatchObject({
       result: "updated",
     });
+    // Pausing is the agent's, resuming the person's: each answer while it is paused says so.
+    const paused = `${report} is paused. Only the person resumes it, with Resume in the app.`;
     expect(
       await call("task.update", { task: report, repeat: "", base: seen }, AGENT),
-    ).toMatchObject({
-      result: "updated",
-    });
+    ).toMatchObject({ result: "updated", warnings: [paused] });
     expect(await call("task.get", { task: report }, AGENT)).toMatchObject({
+      say: "A routine, paused: Every Thursday, by you. Only the person resumes it, with Resume in the app.",
       routine: { repeat: "Every Thursday", state: "paused" },
+    });
+    for (const repeat of ["every thursday", "every friday"]) {
+      expect(await call("task.update", { task: report, repeat, base: seen }, AGENT)).toMatchObject({
+        warnings: [paused],
+      });
+    }
+    expect(await call("task.get", { task: report }, AGENT)).toMatchObject({
+      routine: { repeat: "Every Friday", state: "paused" },
     });
     await feed.caughtUp();
 

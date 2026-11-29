@@ -511,7 +511,7 @@ export const notFound = (): AppError =>
   new AppError({
     code: "not_found",
     message: "No task has this reference in this space.",
-    hint: "Check the reference with ttasks status or ttasks find.",
+    hint: "Find the task with search (ttasks find).",
   });
 
 /** Which entries of a list a read takes: newest first, from ordinal `upto` down, at most `limit`. */

@@ -26,7 +26,7 @@ export const TaskSearchInput = z.strictObject({
     .optional(),
   scope: z
     .enum(SEARCH_SCOPES)
-    .describe("active by default; finished: completed or archived; library: pages and lessons")
+    .describe("active by default; finished: completed or archived; all: both, not the Trash")
     .optional(),
   limit: z.int().min(1).max(50).describe("Rows per page; default 15").optional(),
   cursor: z.string().max(40).describe("Next page: the last page's cursor, alone").optional(),

@@ -14,6 +14,7 @@ import {
 } from "@ttasks/contracts";
 import { listText, oneLine } from "../skills/index.ts";
 import { stayedWhy } from "../ops/folders.ts";
+import { FILTERS_ARE, parseQuery, termsOf } from "../search/query.ts";
 import { toolOf } from "./tools.ts";
 import {
   clip,
@@ -367,15 +368,16 @@ const sourceLine = (source: Source): string =>
   )}`;
 
 /**
- * A task in the Trash, before anything else of it: who moved it there, and that the agent tells
- * the person rather than adding it again or restoring it.
+ * A task in the Trash, before anything else of it: who moved it there, that the agent tells the
+ * person rather than adding it again, and the call that restores it when the person asks.
  */
 function trashLine(task: {
+  readonly ref: string;
   readonly deleted?: { readonly at: string; readonly by: string } | undefined;
 }): string | undefined {
   if (task.deleted === undefined) return undefined;
   const who = task.deleted.by === "user" ? "the user" : task.deleted.by;
-  return `In the Trash: ${who} moved it there ${task.deleted.at}. Tell the user; do not add it again or restore it.`;
+  return `In the Trash: ${who} moved it there ${task.deleted.at}. Tell the user; do not add it again. Restore it only when the user asks: ${toolOf("task.delete")} with tasks ["${task.ref}"] and restore true.`;
 }
 
 function headerLine(
@@ -955,7 +957,16 @@ function searchLine(row: SearchRow): string {
   }
 }
 
-function searchRendered(result: Search, search: string): Rendered {
+/**
+ * Whether a query that found nothing holds a word such as parent:M-37: no filter has that key, so
+ * it was searched as words. Never refused, since a title may hold a colon. `parsed` always parses.
+ */
+const holdsNoFilter = (parsed: string): boolean =>
+  termsOf(parseQuery(parsed)).some(
+    (t) => t.type === "text" && !t.phrase && /^[A-Za-z]+:[^\s/\\]/u.test(t.text),
+  );
+
+function searchRendered(result: Search, search: string, getTask: string): Rendered {
   const { rows, first, total } = result;
   const span =
     rows.length <= 1
@@ -966,7 +977,7 @@ function searchRendered(result: Search, search: string): Rendered {
     parts: [
       fixed(
         // No as_of: a row shows part of a task, so it is no base (instructions.ts).
-        `${span} of ${String(total)} · scope ${result.scope}${changed ? " · * changed since the search ran" : ""}`,
+        `${span} of ${String(total)} · scope ${result.scope}${total === 0 && result.scope === "all" ? ", not the Trash" : ""}${changed ? " · * changed since the search ran" : ""}`,
       ),
       // The query as read: the caller's words, which may hold names copied from stored text.
       ...(result.parsed === ""
@@ -978,6 +989,13 @@ function searchRendered(result: Search, search: string): Rendered {
         : [fixed(`Next page: ${search} with cursor "${result.cursor}" and nothing else.`)]),
       ...(result.some_words === true
         ? [fixed("Nothing holds every word; these hold some of them.")]
+        : []),
+      ...(total === 0 && holdsNoFilter(result.parsed)
+        ? [
+            fixed(
+              `A key:value word in the query is no filter, so it was searched as words. ${FILTERS_ARE} A task's steps: ${getTask} of that task.`,
+            ),
+          ]
         : []),
       ...(result.try_scope === undefined
         ? []
@@ -1639,7 +1657,7 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
       more: `Read them with ${getTask}.`,
     };
   },
-  "task.search": (result: Search, { tool }) => searchRendered(result, tool),
+  "task.search": (result: Search, { tool, getTask }) => searchRendered(result, tool, getTask),
   "task.add": (result: OutputOf<"task.add">, { getTask }) => addRendered(result, getTask),
   "task.reopen": (result: OutputOf<"task.reopen">) => {
     const head =

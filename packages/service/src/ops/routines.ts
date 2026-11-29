@@ -164,6 +164,9 @@ export async function entriesOf(
   }));
 }
 
+/** Resuming a routine is the person's alone: the operation refuses everyone else. */
+export const RESUMED_BY_PERSON = "Only the person resumes it, with Resume in the app.";
+
 /** What get_task says of a routine, and what an agent may do with it. */
 export async function routineGet(
   reader: WorkerConnection,
@@ -185,7 +188,7 @@ export async function routineGet(
     state === "finished"
       ? `A routine, finished for good: ${String(routine["repeat"])}, by ${by}.`
       : state === "paused"
-        ? `A routine, paused: ${String(routine["repeat"])}, by ${by}.`
+        ? `A routine, paused: ${String(routine["repeat"])}, by ${by}. ${RESUMED_BY_PERSON}`
         : agents
           ? `A routine: ${String(routine["repeat"])}, by ${by}. This time is due ${when}. ` +
             "Call complete_task when its work is done, also when there was nothing to do; it " +
