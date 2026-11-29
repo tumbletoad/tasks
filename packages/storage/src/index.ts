@@ -451,4 +451,5 @@ export { provenBackup } from "./backup/barrier.ts";
 export type { TreeConflict, TreeRequest } from "./tree/tx.ts";
 export type { TreeResult } from "./tree/core.ts";
 export { planGap } from "./tree/plan.ts";
+export { TreeSpaceWriter } from "./tree/space-writer.ts";
 export { claimRequestId } from "./tree/routines.ts";

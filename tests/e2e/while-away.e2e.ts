@@ -7,7 +7,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { onOneDay } from "./days.ts";
 import { test } from "./fixture.ts";
-import { axeFound, eachTheme, openTask, picture, pictures, showsSpace, signIn } from "./page.ts";
+import { axeFound, eachTheme, openTask, picture, showsSpace, signIn } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
 const group = (page: Page, name: string) =>
@@ -68,7 +68,7 @@ async function shots(
       await page.setViewportSize({ width, height });
       await show?.scrollIntoViewIfNeeded();
       await picture(page, `while-away-${name}-${theme}-${String(width)}.png`);
-      if (pictures()) expect(await axeFound(page, [part]), `axe in ${theme}`).toEqual([]);
+      expect(await axeFound(page, [part]), `axe in ${theme}`).toEqual([]);
       const scroll = await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
       );

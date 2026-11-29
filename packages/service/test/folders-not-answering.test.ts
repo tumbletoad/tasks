@@ -39,7 +39,7 @@ vi.mock("node:fs/promises", async (importOriginal) => {
 });
 
 const { startService } = await import("../src/hub/service.ts");
-const { classSession, errorOf } = await import("./ops-helpers.ts");
+const { classSession, errorOf, ownSpace } = await import("./ops-helpers.ts");
 const { removeRuntimeDir, serviceEnv, tempRoot } = await import("./harness.ts");
 
 let service: Awaited<ReturnType<typeof startService>>;
@@ -62,11 +62,7 @@ beforeAll(async () => {
   });
   const user = await classSession(home, service.endpoint.path, "cli-interactive");
   sessions.push(user);
-  await user.call(
-    "space/create",
-    { name: "Fixture", path: join(temp.root, "space"), ref_prefix: "F" },
-    { timeoutMs: 60_000 },
-  );
+  await ownSpace(user, home, { name: "Fixture", path: join(temp.root, "space"), ref_prefix: "F" });
 }, 120_000);
 
 afterAll(async () => {

@@ -10,6 +10,7 @@ import {
   ContractError,
   contractSuite,
   contractWorld,
+  exampleWorld,
   grantSuite,
   revokedSession,
   type ContractTransport,
@@ -39,7 +40,7 @@ const onCli = (entry: string): boolean =>
   entry === "entry.add" || CLI_SPEC.verbs.some((v) => v.entry === entry);
 
 contractSuite("[A3.3.2.ops.contract] the contract suite, through the CLI with --json", async () => {
-  const w = await contractWorld("cj");
+  const w = await exampleWorld("cj");
   const transport: ContractTransport = {
     portal: w.portal,
     folder: (task) => w.folder(task),

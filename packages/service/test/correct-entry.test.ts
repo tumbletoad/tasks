@@ -70,6 +70,7 @@ const sections = (task: string, who: Caller = PERSON) =>
 const entries = (read: Json, section: "notes" | "log"): Json[] =>
   ((read["sections"] as Json)[section] as Json[] | undefined) ?? [];
 
+// A task's entries are numbered in one thread: its note is n1 and the log entry after it l2.
 describe("[A3.entry.correct] the person corrects an agent's note and log entry through real requests", () => {
   test("the corrected words are what every read gives, marked as corrected by the person; Undo puts the words before back without the mark", async () => {
     const task = await written("a");
@@ -78,9 +79,9 @@ describe("[A3.entry.correct] the person corrects an agent's note and log entry t
       task,
       entry: "n1",
     });
-    expect(await edit(task, "l1", "Fixture checked the a")).toMatchObject({
+    expect(await edit(task, "l2", "Fixture checked the a")).toMatchObject({
       result: "edited",
-      entry: "l1",
+      entry: "l2",
     });
     for (const who of [PERSON, SHELL]) {
       const read = await sections(task, who);
@@ -88,7 +89,7 @@ describe("[A3.entry.correct] the person corrects an agent's note and log entry t
         { ref: "n1", text: "Fixture drafted the a", edited: { by: "user" } },
       ]);
       expect(entries(read, "log")).toMatchObject([
-        { ref: "l1", text: "Fixture checked the a", edited: { by: "user" } },
+        { ref: "l2", text: "Fixture checked the a", edited: { by: "user" } },
       ]);
       // The author stays the agent's.
       expect(entries(read, "log")[0]?.["author"]).not.toBe("user");
@@ -134,7 +135,7 @@ describe("[A3.entry.correct] the person corrects an agent's note and log entry t
     const task = await written("c");
     const refused = await refusal(
       "entry.edit",
-      { task, entry: "l1", text: "Fixture rewritten", base: await asOf(), request_id: rid() },
+      { task, entry: "l2", text: "Fixture rewritten", base: await asOf(), request_id: rid() },
       SHELL,
     );
     expect(refused).toMatchObject({ code: "forbidden", data: { rule: "user_only" } });

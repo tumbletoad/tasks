@@ -12,7 +12,6 @@ import {
   axeFound,
   eachTheme,
   picture,
-  pictures,
   showsSpace,
   signIn,
   spaceSwitcher,
@@ -396,7 +395,7 @@ test.describe("[A7.3.12.m5-12.e2e.screens] The first start and the agent apps in
       for (const width of [1440, 390]) {
         await page.setViewportSize({ width, height: 900 });
         expect(await sideScroll(page), `sideways scroll at ${String(width)} px`).toBe(0);
-        if (pictures()) expect(await axeFound(page, [where]), `axe on ${name}`).toEqual([]);
+        expect(await axeFound(page, [where]), `axe on ${name}`).toEqual([]);
         await picture(page, `${name}-${String(width)}.png`, { fullPage: true });
       }
       await page.setViewportSize({ width: 1440, height: 900 });

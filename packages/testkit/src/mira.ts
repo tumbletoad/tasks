@@ -116,7 +116,7 @@ export const TITLES = [
   "Sort the photo archive",
 ];
 
-const SUMMARIES = [
+export const SUMMARIES = [
   "",
   "",
   "Next: compare the two exports",
@@ -126,36 +126,36 @@ const SUMMARIES = [
   "Blocked on access to staging",
 ];
 
-const CONTEXTS = [
+export const CONTEXTS = [
   "",
   "## Context\n\nThe clinic stores local times without a zone.\n",
   "Steps:\n\n1. Export last month.\n2. Compare totals.\n",
   "See the portal ticket for the full thread.\n",
 ];
 
-const NOTES = [
+export const NOTES = [
   "Ask Tomas whether the old export can be retired.",
   "Remember the spare key is with the neighbours.",
   "Prefer UTC plus the clinic's zone ID, never local times.",
 ];
 
-const LOGS = [
+export const LOGS = [
   "Reproduced the issue with the fixture data.",
   "Compared both exports: totals match.",
   "Decided to keep the old endpoint until March.",
   "Asked the clinic for a sample file.",
 ];
 
-const OUTCOMES = [
+export const OUTCOMES = [
   "Shipped in 2.3.",
   "Done, nothing left to follow up.",
   "Dropped: no longer needed.",
 ];
 
-const STATUSES = ["open", "open", "waiting", "review", "backlog"];
+export const STATUSES = ["open", "open", "waiting", "review", "backlog"];
 // S, M and L: three of the levels a space starts with.
-const EFFORTS = [null, ...EFFORT_LEVELS.slice(1, 4).map((level) => level.key)];
-const LOG_KINDS = ["progress", "evidence", "decision", "question"] as const;
+export const EFFORTS = [null, ...EFFORT_LEVELS.slice(1, 4).map((level) => level.key)];
+export const LOG_KINDS = ["progress", "evidence", "decision", "question"] as const;
 
 // ---------------------------------------------------------------------------------------------
 
@@ -372,9 +372,9 @@ class StandIn {
 }
 
 /** The first number in a generated source key: `jira:LUM-1000` for the first task. */
-const SOURCE_NUMBER_BASE = 1000;
+export const SOURCE_NUMBER_BASE = 1000;
 
-const day = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
+export const day = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
 
 /** The first `n` positions of a group. */
 function positions(n: number): string[] {

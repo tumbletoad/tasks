@@ -108,7 +108,6 @@ describe("[A3.3.4.write.applied-answer] a write whose answer cannot be read afte
         call("task.finish", {
           task,
           outcome: "Fixture outcome",
-          learnings: ["Fixture learning"],
           base: await asOf(),
           request_id: rid(),
         }),
@@ -116,7 +115,6 @@ describe("[A3.3.4.write.applied-answer] a write whose answer cannot be read afte
       expect(TaskFinishResult.parse(finished)).toMatchObject({
         result: "completed",
         lifecycle: "completed",
-        learnings: 1,
       });
       expect((await show(task))["lifecycle"]).toBe("completed");
 

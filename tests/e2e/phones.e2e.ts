@@ -6,7 +6,7 @@
 import { expect, type Page } from "@playwright/test";
 import { openLink, phoneKey, readPairing } from "../../packages/service/test/phone-client.ts";
 import { test } from "./fixture.ts";
-import { axeFound, eachTheme, picture, pictures, showsSpace, signIn } from "./page.ts";
+import { axeFound, eachTheme, picture, showsSpace, signIn } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
 async function open(page: Page, world: World): Promise<void> {
@@ -135,14 +135,13 @@ test.describe("[S5.phones.e2e] Settings > Phones pairs a phone with its QR code,
           await phones(page).getByRole("button", { name: "Switch Run off again" }).click();
           await expect(phones(page)).not.toContainText("was not saved");
           await expect(run).not.toBeChecked();
-          if (pictures()) expect(await axeFound(page, ["main"]), "axe on Settings").toEqual([]);
+          expect(await axeFound(page, ["main"]), "axe on Settings").toEqual([]);
           const made = page.waitForResponse((r) => r.url().endsWith("/api/v1/machine/phone_pair"));
           await phones(page).getByRole("button", { name: "Pair a phone" }).click();
           await made;
           await expect(dialog(page).getByRole("img")).toBeVisible();
           await picture(page, `phones-pair-${name}-${String(width)}.png`);
-          if (pictures())
-            expect(await axeFound(page, ['[role="dialog"]']), "axe on the dialog").toEqual([]);
+          expect(await axeFound(page, ['[role="dialog"]']), "axe on the dialog").toEqual([]);
           await dialog(page).getByRole("button", { name: "Close" }).click();
           await expect(dialog(page)).toHaveCount(0);
           await phones(page)

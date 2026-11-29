@@ -6,7 +6,7 @@
 import { expect, type Page } from "@playwright/test";
 import { built, test as base } from "./fixture.ts";
 import { axeFound, eachTheme, picture, showsSpace, signIn } from "./page.ts";
-import { SLOW_MS, startWorld, type World } from "./world.ts";
+import { SLOW_MS, startWorld, topProjects, type World } from "./world.ts";
 
 /** A world of its own: its agents make, change and trash pages no other file may meet. */
 const test = base.extend<object, { library: World }>({
@@ -24,17 +24,9 @@ const test = base.extend<object, { library: World }>({
   ],
 });
 
-interface Groups {
-  readonly areas: readonly {
-    readonly id: string;
-    readonly name: string;
-    readonly projects: readonly { readonly id: string; readonly name: string }[];
-  }[];
-}
-
 /** The fixture's first area with a project, and that project. */
 async function place(world: World) {
-  const { areas } = (await world.op(world.mira.id, "group.manage", { action: "list" })) as Groups;
+  const areas = await topProjects(world);
   const area = areas.find((a) => a.projects.length > 0);
   const project = area?.projects[0];
   if (area === undefined || project === undefined) throw new Error("the fixture has no project");
@@ -197,7 +189,7 @@ test.describe("[A5.pages.e2e.library] the library in the page", () => {
     library: world,
   }) => {
     const { area, project } = await place(world);
-    const { areas } = (await world.op(world.mira.id, "group.manage", { action: "list" })) as Groups;
+    const areas = await topProjects(world);
     const elsewhere = areas
       .flatMap((a) => a.projects.map((p) => ({ area: a.name, project: p.name, id: p.id })))
       .find((p) => p.id !== project.id);

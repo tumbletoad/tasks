@@ -13,7 +13,6 @@ import {
   eachTheme,
   hold,
   picture,
-  pictures,
   showsSpace,
   signIn,
   threadDrawn,
@@ -205,7 +204,7 @@ test.describe("[A7.3.12.m5-06.e2e.expanded] The expanded task: each fact once, u
     await expect(chosen("Status")).toHaveText("Open");
     await expect(chosen("Priority")).toHaveText("P1");
     await expect(chosen("Effort")).toHaveText("M");
-    await expect(fact("Area")).toHaveText("Lumen › Lumen portal");
+    await expect(fact("Project")).toHaveText("Lumen › Lumen portal");
     // Created today: "today" alone, so today's date stays the strip's (A5 U1).
     await expect(fact("Created")).toHaveText("today");
     await expect(fact("Due")).not.toHaveText("");
@@ -449,8 +448,7 @@ test.describe("[A7.3.12.m5-06.e2e.screens] The expanded task in both themes: scr
         await picture(page, `expanded-${theme}-1440.png`);
         await picture(row, `expanded-${theme}-1440-card.png`);
 
-        if (pictures())
-          expect(await axeFound(page, [`li[data-task="${ref}"]`]), `axe in ${theme}`).toEqual([]);
+        expect(await axeFound(page, [`li[data-task="${ref}"]`]), `axe in ${theme}`).toEqual([]);
 
         await page.setViewportSize({ width: 390, height: 900 });
         await row.scrollIntoViewIfNeeded();

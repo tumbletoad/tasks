@@ -10,7 +10,6 @@ import {
   axeFound,
   eachTheme,
   picture,
-  pictures,
   showsSpace,
   signIn,
   violations,
@@ -232,10 +231,11 @@ test.describe("[A5.entry.correct.e2e.screens] The pens and the box, in both them
         tasks: [{ title: `Renew the library card (screens ${tag})`, area: "lumen" }],
       })) as Added
     ).tasks[0]?.ref;
-    // The agent's log entry and the person's own note, corrected.
+    // The agent's log entry and the person's own note, corrected: the second and the third entry
+    // of the task's one thread.
     for (const [entry, text] of [
-      ["l1", "Checked the site: it still lists the summer hours."],
-      ["n2", "Ask whether Saturdays and holidays change too."],
+      ["l2", "Checked the site: it still lists the summer hours."],
+      ["n3", "Ask whether Saturdays and holidays change too."],
     ]) {
       const status = (await world.op(space, "space.status", {})) as { as_of: string };
       await world.op(space, "entry.edit", { task: ref, entry, text, base: status.as_of });
@@ -257,14 +257,14 @@ test.describe("[A5.entry.correct.e2e.screens] The pens and the box, in both them
         });
         const shoot = async (name: string) => {
           await picture(shot, `${name}-${theme}-1440.png`);
-          if (pictures()) expect(await axeFound(shot, ["main"]), `axe in ${theme}`).toEqual([]);
+          expect(await axeFound(shot, ["main"]), `axe in ${theme}`).toEqual([]);
           await shot.setViewportSize({ width: 390, height: 900 });
           const scroll = await shot.evaluate(
             () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
           );
           expect(scroll, "horizontal scroll at 390 px").toBeLessThanOrEqual(0);
           await picture(shot, `${name}-${theme}-390.png`);
-          if (pictures()) expect(await axeFound(shot, ["main"]), `axe in ${theme}`).toEqual([]);
+          expect(await axeFound(shot, ["main"]), `axe in ${theme}`).toEqual([]);
           await shot.setViewportSize({ width: 1440, height: 1000 });
         };
         await shoot("pens");

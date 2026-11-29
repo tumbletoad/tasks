@@ -82,6 +82,7 @@ beforeAll(async () => {
   );
   mkdirSync(join(root, "spaces"));
   const os = windows ? "windows" : process.platform === "darwin" ? "macos" : "linux";
+  // Beside the tree space, one on today's storage by name: a round must change nothing in it.
   const seeded = await seedMira(join(root, "spaces"), { tasks: 1, machineId: machine, os });
   const folder = join(root, "spaces", "okafor");
   createSpace(await checkedDriver(), folder, {

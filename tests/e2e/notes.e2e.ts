@@ -9,7 +9,6 @@ import {
   axeFound,
   eachTheme,
   picture,
-  pictures,
   showsSpace,
   signIn,
   violations,
@@ -139,14 +138,14 @@ test.describe("[A5.note.retract.e2e.screens] A note taken back, in both themes",
         await expect(body.locator('[data-entry="session"]')).not.toContainText("Draft the reply");
         await body.locator('[data-entry="note"]').filter({ hasText: removing }).hover();
         await picture(shot, `notes-${theme}-1440.png`);
-        if (pictures()) expect(await axeFound(shot, ["main"]), `axe in ${theme}`).toEqual([]);
+        expect(await axeFound(shot, ["main"]), `axe in ${theme}`).toEqual([]);
         await shot.setViewportSize({ width: 390, height: 900 });
         const scroll = await shot.evaluate(
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
         );
         expect(scroll, "horizontal scroll at 390 px").toBeLessThanOrEqual(0);
         await picture(shot, `notes-${theme}-390.png`);
-        if (pictures()) expect(await axeFound(shot, ["main"]), `axe in ${theme}`).toEqual([]);
+        expect(await axeFound(shot, ["main"]), `axe in ${theme}`).toEqual([]);
       } finally {
         await context.close();
       }

@@ -16,7 +16,6 @@ import {
   axeFound,
   eachTheme,
   picture,
-  pictures,
   showsSpace,
   signIn,
   violations,
@@ -323,7 +322,7 @@ test.describe("[A7.3.12.m5-04.e2e.today] Today: its date, its numbers and its se
         await expect(row(page, tasks.star).locator("dl")).toBeVisible({ timeout: SLOW_MS });
         await picture(page, `today-${theme}-1440-expanded.png`, { fullPage: true });
 
-        if (pictures()) expect(await axeFound(page, ["main"]), `axe in ${theme}`).toEqual([]);
+        expect(await axeFound(page, ["main"]), `axe in ${theme}`).toEqual([]);
 
         await page.setViewportSize({ width: 390, height: 900 });
         await page.evaluate(() => {

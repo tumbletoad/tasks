@@ -24,8 +24,8 @@ export interface ContractBackend {
   machine: string;
   /** A task this backend accepts (a task of the space, for the space database). */
   task(): Promise<string>;
-  /** A place of `machine` this backend accepts. */
-  place(): Promise<string>;
+  /** A place of `machine` this backend accepts, or null on a tree space, which has no places. */
+  place: (() => Promise<string>) | null;
   /** Moves the backend's clock: forward, or back for a negative `ms`. */
   advance(ms: number): void;
   /** Drops the store as a crash would and returns a new one on the same durable state. */
@@ -113,7 +113,7 @@ export function executionStoreContract(
     };
 
     test("a click records one Prepared intent with the click's IDs and nothing else", async () => {
-      const place = await backend.place();
+      const place = backend.place === null ? null : await backend.place();
       const input = await intentInput({
         place,
         route: "t3-mcp",
@@ -127,7 +127,7 @@ export function executionStoreContract(
         instance: "codex-work",
         route: "t3-mcp",
         place,
-        folderKind: "place",
+        folderKind: place === null ? "work_folder" : "place",
         taskVersion: 3,
         briefHash: HASH,
         state: "prepared",
