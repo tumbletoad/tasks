@@ -55,7 +55,13 @@ export function useUnarchive(): (
                 : undefined;
           return stays === undefined
             ? { id: "archived.back", values: { name } }
-            : { id: "archived.backInArea", values: { name, area: stays } };
+            : {
+                id:
+                  live.getState().space?.tree === true
+                    ? "archived.backInProject"
+                    : "archived.backInArea",
+                values: { name, area: stays },
+              };
         },
         // The page cannot archive: Undo is the one way back from here.
         { undo: true },
@@ -74,6 +80,7 @@ export function ArchivedLine({ project }: { readonly project: string }) {
   const t = useT();
   const unarchive = useUnarchive();
   const state = useLive();
+  const tree = state.space?.tree === true;
   const path = trail(state.nodes, project);
   // The nearest archived one: unarchiving it is what brings this project back.
   const at = path.findLastIndex((node) => node.state === "archived");
@@ -86,7 +93,9 @@ export function ArchivedLine({ project }: { readonly project: string }) {
   return (
     <div className={styles.line} data-part="archived-line">
       <span className={styles.words} dir="auto">
-        {byArea ? t("archived.inArea", { area: name }) : t("archived.line")}
+        {byArea
+          ? t(tree ? "archived.inProject" : "archived.inArea", { area: name })
+          : t("archived.line")}
       </span>
       <Button
         className={styles.act}

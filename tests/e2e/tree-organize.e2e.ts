@@ -87,7 +87,7 @@ test.describe("[S2.tree.web.organize] a tree space organised from the page, with
     // A capture names the fourth level by its name alone, suggested as it is typed.
     await menu(page).getByRole("link", { name: "Today" }).click();
     await adding(page).fill("Label the jars #lar");
-    await expect(page.getByRole("group", { name: "Areas and projects" })).toHaveText("#larder");
+    await expect(page.getByRole("group", { name: "Projects" })).toHaveText("#larder");
     await page.keyboard.press("Tab");
     await expect(adding(page)).toHaveValue("Label the jars #larder ");
     await page.keyboard.press("Enter");
@@ -345,5 +345,79 @@ test.describe("[S2.tree.web.organize] a tree space organised from the page, with
     } finally {
       rmSync(root, { recursive: true, force: true, maxRetries: 60, retryDelay: 250 });
     }
+  });
+
+  test("no word area anywhere a person looks on a tree space: the side menu, the lists, a project's screen and Library, a card, the capture and an archived project's line", async ({
+    page,
+    tree: world,
+  }) => {
+    const tree = treeOf(world);
+    // Every word on the page and in what a screen reader or a tip says.
+    const areaWords = () =>
+      page.evaluate(() => {
+        const said = [...document.querySelectorAll("[aria-label],[placeholder],[data-tip]")].map(
+          (e) =>
+            [
+              e.getAttribute("aria-label"),
+              e.getAttribute("placeholder"),
+              e.getAttribute("data-tip"),
+            ]
+              .filter((w) => w !== null)
+              .join(" "),
+        );
+        return [document.body.innerText, ...said]
+          .flatMap((text) => text.split("\n"))
+          .filter((line) => /\barea\b/iu.test(line));
+      });
+    const at = (path: string) => `${world.origin}/s/${tree.id}${path}`;
+    const pictures = async (what: string) => {
+      for (const width of [1440, 390]) {
+        await page.setViewportSize({ width, height: width === 1440 ? 1000 : 844 });
+        await picture(page, `words-${what}-${String(width)}.png`);
+      }
+      await page.setViewportSize({ width: 1440, height: 900 });
+    };
+    await open(page, world, "/today");
+    for (const path of [
+      "/today",
+      "/inbox",
+      "/open",
+      `/project/${tree.home.id}`,
+      `/project/${tree.home.id}/library`,
+      `/project/${tree.worktop.id}`,
+      `/task/${tree.measure.ref}`,
+    ]) {
+      await page.goto(at(path));
+      await expect(main(page)).not.toBeEmpty({ timeout: SLOW_MS });
+      await expect(menu(page).getByRole("link", { name: /^Home, / })).toBeVisible();
+      expect(await areaWords(), path).toEqual([]);
+    }
+    await expect(
+      main(page).getByRole("button", { name: /^Project, .* › Worktop$/u }),
+    ).toBeVisible();
+    await page.goto(at(`/project/${tree.home.id}/library`));
+    // Build while it has no pages, Tidy once it has some.
+    await expect(main(page)).toContainText(/(?:Build|Tidy) this project's library/u, {
+      timeout: SLOW_MS,
+    });
+    await pictures("library");
+
+    await adding(page).fill("Oil the hinges #ho");
+    await expect(page.getByRole("group", { name: "Projects" })).toBeVisible();
+    expect(await areaWords()).toEqual([]);
+    await adding(page).fill("");
+
+    // A project under an archived one: its line names the project it is in.
+    const { as_of: base } = (await world.op(tree.id, "group.manage", { action: "list" })) as {
+      as_of: string;
+    };
+    await world.op(tree.id, "group.manage", { action: "archive", path: tree.writing.id, base });
+    await page.goto(at(`/project/${tree.essays.id}`));
+    await expect(page.locator('[data-part="archived-line"]')).toContainText(
+      "Archived with the project it is in, Writing.",
+      { timeout: SLOW_MS },
+    );
+    await pictures("archived");
+    expect(await areaWords()).toEqual([]);
   });
 });

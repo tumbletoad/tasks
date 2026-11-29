@@ -17,11 +17,13 @@
 import { defaultRangeExtractor, useWindowVirtualizer, type Range } from "@tanstack/react-virtual";
 import {
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
@@ -30,6 +32,7 @@ import { Link } from "@tanstack/react-router";
 import { classes } from "../app/css.ts";
 import { ChevronIcon } from "../app/Icons.tsx";
 import { useMachine } from "../app/machine.ts";
+import { Session } from "../context.ts";
 import { useT } from "../i18n/intl.tsx";
 import { actionOf, is, type ActionId } from "../keys/keymap.ts";
 import css from "./List.module.css";
@@ -198,6 +201,9 @@ export function List({
 }: ListProps) {
   const t = useT();
   const { singleKeys } = useMachine();
+  // A tree space has projects only: a task in none is in no project.
+  const { live } = useContext(Session);
+  const tree = useSyncExternalStore(live.subscribe, () => live.getState().space?.tree === true);
   const root = useRef<HTMLDivElement>(null);
   const [focused, setFocused] = useState<string | undefined>(undefined);
   const shownBefore = useRef<Items | undefined>(undefined);
@@ -378,7 +384,7 @@ export function List({
   const titleOf = (item: GroupItem | undefined): string => {
     if (item === undefined) return "";
     if (item.group.kind === "inbox") return t("group.inbox");
-    if (item.group.kind === "loose") return t("group.noArea");
+    if (item.group.kind === "loose") return t(tree ? "place.none" : "group.noArea");
     if (item.group.label !== undefined) return t(item.group.label, item.group.labelValues);
     return item.group.title ?? "";
   };
