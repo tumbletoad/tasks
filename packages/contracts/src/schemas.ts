@@ -514,7 +514,7 @@ export const CompactTaskRow = z.strictObject({
       reason: z.string().describe("Why it failed or timed out: the run's code").optional(),
       instance: z.string().describe("The run's agent instance"),
       at: Millis.describe("When it ended"),
-      error: z.string().max(300).describe("The first line of its agent's error").optional(),
+      error: z.string().max(300).describe("Its agent's error, its first 300 characters").optional(),
     })
     .describe("Its newest background run, once that ended")
     .optional(),

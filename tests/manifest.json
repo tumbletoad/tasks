@@ -2477,7 +2477,7 @@
     },
     {
       "id": "S2.tree.run-ends",
-      "title": "On the new storage: a task's row says how its newest background run ended and when, the first line of its agent's error included, also as the feed brings it; Activity has the run's agent's line for a run that answered, asked or failed, and none for its start or for a stop",
+      "title": "On the new storage: a task's row says how its newest background run ended and when, the start of its agent's error on one line included, also as the feed brings it; Activity has the run's agent's line for a run that answered, asked or failed, and none for its start or for a stop",
       "owner": "M6",
       "kind": "ci",
       "profiles": ["v1"]

@@ -438,8 +438,9 @@ test.describe("[M6.page.e2e.run-ends] What came of a background run, in Agents a
     await showsSpace(page, world.mira.name);
     const ranOf = (ref: string) => rowOf(page, ref).locator('[data-part="ran"]');
     await expect(ranOf(answered)).toHaveText(`${label} answered.`, { timeout: SLOW_MS });
-    await expect(ranOf(failed)).toHaveText(
-      `${label} ended with an error. ${FAKE_SIGNED_OUT} Sign in with: codex login`,
+    await expect(ranOf(failed)).toContainText(`${label} ended with an error.`);
+    await expect(ranOf(failed).locator('[data-part="ran-error"]')).toHaveText(
+      `${FAKE_SIGNED_OUT} Sign in with: codex login`,
     );
     await runPictures(page, "agents-run-ends", async () => {
       await rowOf(page, failed).scrollIntoViewIfNeeded();

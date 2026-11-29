@@ -139,7 +139,7 @@ const OPS: Readonly<Record<string, Words>> = {
     typeof act.to === "string" ? t("activity.moved", { to: act.to }) : t("activity.sourceMoved"),
   "node.set": said("activity.description"),
   // A background run's end: the service names how in `to`.
-  "run.transition": (act, { t }) => t("activity.run", { end: text(act.to) }),
+  "run.transition": (act, { t }) => t("activity.run", { how: text(act.to) }),
 };
 
 /** The operations whose acts are fields of their target, each in its own words. */

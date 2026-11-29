@@ -3,8 +3,8 @@
 // rows and one line of how each task ended. A column that is null in the space is left out. No
 // context, outcome or other long text is in it: only what a row shows of the task's children,
 // its first three sources, where it opens on the machine that serves it, whether a background run
-// works or waits for the person's answer, how its newest run ended once it did, with the first line
-// of its agent's error, and the start of each question agents asked that waits for the person,
+// works or waits for the person's answer, how its newest run ended once it did, with the start of
+// its agent's error, and the start of each question agents asked that waits for the person,
 // logged or a run's last words.
 import {
   ENDED_RUN_STATES,
@@ -91,7 +91,7 @@ export interface CompactRan {
   readonly instance: string;
   /** When it ended. */
   readonly at: number;
-  /** The first line of its agent's error, at most `QUESTION_CHARS` characters. Untrusted text. */
+  /** Its agent's error on one line, at most `QUESTION_CHARS` characters. Untrusted text. */
   readonly error?: string;
 }
 
@@ -385,14 +385,15 @@ export function ranOf(value: unknown): CompactRan | undefined {
   ) {
     return undefined;
   }
-  const line = typeof error === "string" ? error.split("\n").find((l) => l.trim() !== "") : "";
+  // On one line: a driver puts what to do (sign in) at the end of a short error.
+  const line = typeof error === "string" ? error.replace(/\s+/gu, " ").trim() : "";
   return {
     id,
     state: state as EndedRunState,
     ...(typeof reason === "string" ? { reason } : {}),
     instance,
     at,
-    ...(line === undefined || line.trim() === "" ? {} : { error: cutQuestion(line.trim()) }),
+    ...(line === "" ? {} : { error: cutQuestion(line) }),
   };
 }
 

@@ -5,9 +5,9 @@
 // at the end and a commit never changes, so a page is the commits before or after a number, read
 // by their key. Values travel only for fields that hold no free text, and a place by its name.
 //
-// On a tree, the commit that ended a background run with an answer, a question or a failure is a
-// line too, the run's agent's: a run is written by the person who started it and the service, so
-// what came of it would show nowhere else. A stopped run has none: the person stopped it.
+// The commit that ended a background run with an answer, a question or a failure is a line too,
+// the run's agent's: a run is written by the person who started it and the service, so what came
+// of it would show nowhere else. A stopped run has none: the person stopped it.
 import { runAsked, type Row, type WorkerConnection } from "@ttasks/storage";
 import { hasFolderTable, hasPageTable } from "./read.ts";
 
@@ -26,10 +26,10 @@ const TARGETS = 50;
 /** The acts a target holds at most. */
 const ACTS = 40;
 
-const page = (order: "before" | "after", tree: boolean) =>
+const page = (order: "before" | "after", runs: boolean) =>
   "SELECT c.seq, c.at, c.kind, c.actor_kind, a.label FROM commits c JOIN actors a ON a.id = " +
   `c.principal_id WHERE ${order === "before" ? "c.seq < $at" : "c.seq > $at"} AND ` +
-  (tree ? `(${ACTORS} OR c.seq IN (SELECT seq FROM (${RUN_ENDS}))) ` : `${ACTORS} `) +
+  (runs ? `(${ACTORS} OR c.seq IN (SELECT seq FROM (${RUN_ENDS}))) ` : `${ACTORS} `) +
   `ORDER BY c.seq ${order === "before" ? "DESC" : "ASC"} LIMIT $limit`;
 /** The ends of runs among the page's commits. */
 const RUN_ENDS_IN = `SELECT * FROM (${RUN_ENDS}) WHERE seq IN (SELECT value FROM json_each($seqs))`;
@@ -193,11 +193,13 @@ export async function readActivity(
 ): Promise<{ lines: ActivityLine[]; more: boolean }> {
   const newer = request.after !== undefined;
   const tree = reader.backend === "tree";
+  // A space before folders has no runs either.
+  const folders = await hasFolderTable(reader);
   const at = request.after ?? request.before ?? Number.MAX_SAFE_INTEGER;
   const [prefixRow, commitRows] = await reader.transaction("deferred", [
     { sql: "SELECT ref_prefix FROM space WHERE one = 1", mode: "get" },
     {
-      sql: page(newer ? "after" : "before", tree),
+      sql: page(newer ? "after" : "before", folders),
       mode: "all",
       params: { at, limit: request.limit + 1 },
     },
@@ -209,11 +211,14 @@ export async function readActivity(
   const prefixValue = (prefixRow as Row | null)?.["ref_prefix"];
   const prefix = typeof prefixValue === "string" ? prefixValue : "";
   const seqs = JSON.stringify(found.map((c) => Number(c["seq"])));
-  const folders = await hasFolderTable(reader);
   const [opRows, changeRows, endRows] = await reader.transaction("deferred", [
     { sql: OPS, mode: "all", params: { seqs } },
     { sql: changes(folders, tree), mode: "all", params: { seqs } },
-    { sql: tree ? RUN_ENDS_IN : "SELECT 1 WHERE 0", mode: "all", params: tree ? { seqs } : {} },
+    {
+      sql: folders ? RUN_ENDS_IN : "SELECT 1 WHERE 0",
+      mode: "all",
+      params: folders ? { seqs } : {},
+    },
   ]);
   const ends = new Map((endRows as Row[]).map((row) => [Number(row["seq"]), row]));
 

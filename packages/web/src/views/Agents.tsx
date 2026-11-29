@@ -50,7 +50,7 @@ const ranCss = classes(computerCss, ["ran", "ranError"]);
 /** How long a run's end stays beneath its task, as a change does in Recent. */
 const RAN_MS = CHANGES_DAYS * 86_400_000;
 
-/** How the task's newest run ended: who ran, how, and the first line of its agent's error. */
+/** How the task's newest run ended: who ran, how, and the start of its agent's error. */
 function Ran({
   ran,
   instances,
@@ -64,8 +64,8 @@ function Ran({
     <p className={ranCss.ran} data-part="ran" data-tone={view.tone}>
       {sayMsg(t, view.status)}
       {view.error === undefined ? null : (
-        <span className={ranCss.ranError} dir="auto">
-          {` ${view.error}`}
+        <span className={ranCss.ranError} data-part="ran-error" dir="auto">
+          {view.error}
         </span>
       )}
     </p>

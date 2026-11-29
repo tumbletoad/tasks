@@ -123,7 +123,7 @@ export interface RowRan {
   readonly reason?: string;
   readonly instance: string;
   readonly at: number;
-  /** The first line of its agent's error. Untrusted text. */
+  /** The start of its agent's error, on one line. Untrusted text. */
   readonly error?: string;
 }
 

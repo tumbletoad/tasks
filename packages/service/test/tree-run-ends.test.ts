@@ -94,7 +94,7 @@ async function run(task: string, steps: readonly [string, Json?][]): Promise<voi
 }
 
 const STARTED: [string, Json?][] = [["starting"], ["running"]];
-const SIGNED_OUT = "401 Unauthorized: fixture not signed in.\n    at fixture (agent.js:1)";
+const SIGNED_OUT = "401 Unauthorized:\n  fixture not signed in.\n\nSign in with: codex login";
 
 describe("[S2.tree.run-ends] what came of a background run, on its task's row and in Activity", () => {
   test("a run that answered, asked, failed or was stopped: the row says how and when; Activity has its agent's line for all but the stop", async () => {
@@ -121,11 +121,11 @@ describe("[S2.tree.run-ends] what came of a background run, on its task's row an
     expect(ran("answered")).toMatchObject({ state: "succeeded", instance: "codex-work" });
     expect(ran("answered")).not.toHaveProperty("error");
     expect(ran("asked")).toMatchObject({ state: "failed", reason: "needs_input" });
-    // Of the agent's error, its first line: what the person can act on.
+    // The agent's error on one line, its end too: a driver says there what to do.
     expect(ran("failed")).toMatchObject({
       state: "failed",
       reason: "agent_error",
-      error: "401 Unauthorized: fixture not signed in.",
+      error: "401 Unauthorized: fixture not signed in. Sign in with: codex login",
     });
     expect(ran("stopped")).toMatchObject({ state: "cancelled" });
     expect(typeof ran("stopped")?.["at"]).toBe("number");

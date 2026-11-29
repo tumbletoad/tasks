@@ -7988,7 +7988,7 @@
                       "type": "integer"
                     },
                     "error": {
-                      "description": "The first line of its agent's error",
+                      "description": "Its agent's error, its first 300 characters",
                       "maxLength": 300,
                       "type": "string"
                     },
@@ -13166,7 +13166,7 @@
                       "type": "integer"
                     },
                     "error": {
-                      "description": "The first line of its agent's error",
+                      "description": "Its agent's error, its first 300 characters",
                       "maxLength": 300,
                       "type": "string"
                     },

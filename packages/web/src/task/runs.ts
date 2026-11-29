@@ -208,8 +208,8 @@ function stateView(run: Run, label: string, now: number): RunView {
 
 /**
  * How a task's newest run ended, as Agents' Recent says it beneath the task: who ran and how, a
- * failure in the thread's own words, with the first line of its agent's error, which often says
- * what to do (sign in).
+ * failure in the thread's own words, with the start of its agent's error, which often says what to
+ * do (sign in).
  */
 export function ranView(
   ran: RowRan,

@@ -3379,7 +3379,7 @@ Finished tasks, newest first, a page at a time: the page's Completed view.
 | `rows[].ran.reason` | string | no | Why it failed or timed out: the run's code |
 | `rows[].ran.instance` | string | yes | The run's agent instance |
 | `rows[].ran.at` | integer, -8640000000000000 to 8640000000000000 | yes | When it ended |
-| `rows[].ran.error` | string, max 300 | no | The first line of its agent's error |
+| `rows[].ran.error` | string, max 300 | no | Its agent's error, its first 300 characters |
 | `rows[].last` | object | no | The agent instances it was last opened in and last ran with |
 | `rows[].last.open` | string | no | The instance of its newest Open that was not refused |
 | `rows[].last.run` | string | no | The instance of its newest run |
@@ -4643,7 +4643,7 @@ What is in the Trash, newest change first, a page at a time.
 | `rows[].ran.reason` | string | no | Why it failed or timed out: the run's code |
 | `rows[].ran.instance` | string | yes | The run's agent instance |
 | `rows[].ran.at` | integer, -8640000000000000 to 8640000000000000 | yes | When it ended |
-| `rows[].ran.error` | string, max 300 | no | The first line of its agent's error |
+| `rows[].ran.error` | string, max 300 | no | Its agent's error, its first 300 characters |
 | `rows[].last` | object | no | The agent instances it was last opened in and last ran with |
 | `rows[].last.open` | string | no | The instance of its newest Open that was not refused |
 | `rows[].last.run` | string | no | The instance of its newest run |

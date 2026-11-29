@@ -225,7 +225,7 @@
   "activity.unnamed": "something no longer there",
   "activity.reviewed": "reviewed",
   "activity.moved": "moved to {to}",
-  "activity.run": "{end, select, answered {ran in the background and answered} asked {ran in the background and asked you something} other {ran in the background and failed}}",
+  "activity.run": "{how, select, answered {ran in the background and answered} asked {ran in the background and asked you something} other {ran in the background and failed}}",
   "activity.ungrouped": "moved out of its project",
   "agents.inTrash": "In the Trash",
   "agents.inTrashTerminal": "In the Trash. Its agent in a terminal goes on until you stop it there",
