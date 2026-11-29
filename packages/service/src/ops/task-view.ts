@@ -1,7 +1,7 @@
 // `get_task`'s two views (A3 3.4.4, 3.9.6): the digest v0, bounded by A3's limits per part, and a
 // page of the sections asked for (pages.ts). Both are built by the request path from one snapshot,
 // so every face returns the same result; MCP's text is its rendering (mcp/render.ts).
-import { isStarred, REQUEST_CHARS } from "@ttasks/contracts";
+import { INSTRUCTIONS_SHOWN, isStarred, REQUEST_CHARS } from "@ttasks/contracts";
 import { formatTaskRef, type Row } from "@ttasks/storage";
 import { invalid } from "./errors.ts";
 import {
@@ -31,8 +31,8 @@ import {
 /** A3 3.9.6's limits of the digest, per part. The summary has none: it is one line, whole. */
 export const DIGEST_LIMITS = {
   title: 200,
-  /** Notes the user addressed to agents: at most 5, each whole up to 1,000 characters. */
-  instructions: 5,
+  /** Notes the user addressed to agents, each whole up to 1,000 characters. */
+  instructions: INSTRUCTIONS_SHOWN,
   instructionChars: 1_000,
   notes: 3,
   noteChars: 240,
@@ -134,7 +134,7 @@ export function digestOf(
     if (c.cut !== undefined) cut[name] = c.cut;
     return c.text;
   };
-  // Newest first, each whole, at most five: the digest stops at the first longer one (A3 3.9.6).
+  // Newest first, each whole: the digest stops at the first longer one (A3 3.9.6).
   const instructions = wholeUpTo(
     read.instructions,
     (note) => text(note["body"]),

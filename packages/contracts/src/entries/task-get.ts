@@ -3,7 +3,7 @@
 // space's overview.
 import { z } from "zod";
 import { defineEntry } from "../define.ts";
-import { PAGE_LIST, PageRow, TRAIL_LEVELS, TrailLevel } from "../pages.ts";
+import { INSTRUCTIONS_SHOWN, PAGE_LIST, PageRow, TRAIL_LEVELS, TrailLevel } from "../pages.ts";
 import {
   AsOf,
   Cwd,
@@ -214,8 +214,10 @@ export const TaskDetail = TaskRow.extend({
     .describe("Its first learnings: up to 3, each whole, up to 300 characters"),
   instructions: z
     .array(NoteOutput)
-    .max(5)
-    .describe("Notes from the user to agents, newest first: up to 5, each whole"),
+    .max(INSTRUCTIONS_SHOWN)
+    .describe(
+      `Notes from the user to agents, newest first: up to ${String(INSTRUCTIONS_SHOWN)}, each whole`,
+    ),
   notes: z.array(NoteOutput).max(3).describe("Other notes: the 3 newest"),
   log: z.array(LogOutput).max(3).describe("Log entries: the 3 newest"),
   sources: z.array(DigestSource).max(5).describe("Linked sources: the first 5"),

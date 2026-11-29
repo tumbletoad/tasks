@@ -510,33 +510,41 @@ const pageLine = (page: PageLine): string =>
   `- ${page.ref} ${page.title}${page.brief === "" ? "" : `: ${page.brief}`} · ${page.by} ${day(page.at)}`;
 
 /**
- * The user's texts for agents on the levels above the task, outside the data block: a fixed label
- * and the level's ID only, never its title, which an agent can edit, so no stored name reads as
- * the user's instruction.
+ * The user's texts for agents on the levels above a task or a project, nearest first, outside the
+ * data block: a fixed label and the level's ID only, never its title, which an agent can edit, so
+ * no stored name reads as the user's instruction.
  */
 function levelInstructions(trail: readonly Level[]): string[] {
   return trail.flatMap((level) => {
     const on = level.kind === "space" ? "the space" : level.id;
     return [
-      ...(level.for_agents === undefined
-        ? []
-        : [
-            `For agents, from the user, on ${on} (${day(level.for_agents.at)}):`,
-            ...entryLines("- ", level.for_agents.text),
-          ]),
-      ...nodeInstructions(level.instructions ?? [], on),
+      ...forAgentsLines(level.for_agents, on),
+      ...nodeInstructions(level.instructions ?? [], on, level.instructions_more ?? 0, level.read),
     ];
   });
 }
 
-/** The user's own notes to agents on a node, outside the data block, as its text for agents is. */
-function nodeInstructions(notes: readonly NodeNote[], on: string): string[] {
-  return notes
-    .filter(isNodeInstruction)
-    .flatMap((note) => [
-      `Note to agents, from the user, on ${on} (${note.ref}, ${day(note.at)}):`,
-      ...entryLines("- ", note.text),
-    ]);
+/** A node's text for agents, outside the data block. */
+const forAgentsLines = (forAgents: Level["for_agents"], on: string): string[] =>
+  forAgents === undefined
+    ? []
+    : [
+        `For agents, from the user, on ${on} (${day(forAgents.at)}):`,
+        ...entryLines("- ", forAgents.text),
+      ];
+
+/**
+ * The user's own notes to agents on a node, outside the data block under one label, and how many
+ * more there are with the read that has them: a left-out instruction is never silent.
+ */
+function nodeInstructions(notes: readonly NodeNote[], on: string, more = 0, read = ""): string[] {
+  const mine = notes.filter(isNodeInstruction);
+  if (mine.length === 0 && more === 0) return [];
+  return [
+    `Notes to agents, from the user, on ${on}:`,
+    ...mine.flatMap((note) => entryLines(`- ${note.ref} ${day(note.at)}: `, note.text)),
+    ...(more === 0 ? [] : [`+${String(more)} more: ${readTool} target "${read}"`]),
+  ];
 }
 
 type NodeNote = NonNullable<Level["notes"]>[number];
