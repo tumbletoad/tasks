@@ -153,6 +153,7 @@ const DigestFolder = z.union([
   z.strictObject({
     path: z.string().describe("The folder, the home written as ~"),
     of: z.enum(["task", "project"]).describe("The task's own folder or its project's"),
+    level: z.string().describe("On a tree, the project above whose folder it is").optional(),
     missing: z.literal(true).describe("Not found on this machine now").optional(),
     repo: z.string().max(255).describe("The Git repository it holds, by name").optional(),
   }),
@@ -183,6 +184,16 @@ export const TaskDetail = TaskRow.extend({
   folder: DigestFolder.describe(
     "Where it opens on this machine; none: in the space's work folder",
   ).optional(),
+  other_folders: z
+    .array(
+      z.strictObject({
+        path: z.string().describe("The folder, the home written as ~"),
+        level: z.string().describe("The project above whose folder it is"),
+      }),
+    )
+    .max(3)
+    .describe("On a tree, the nearest other folders on this machine above it: hints")
+    .optional(),
   subtasks: z
     .array(
       z.strictObject({

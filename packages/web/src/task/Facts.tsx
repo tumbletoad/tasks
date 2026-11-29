@@ -561,7 +561,7 @@ export function Facts({ task, clock }: { readonly task: TaskRow; readonly clock:
             key={field}
             task={task.id}
             field={field}
-            label={t(label)}
+            label={t(label === "fact.area" && state.space?.tree === true ? "fact.project" : label)}
             trashed={trashed}
           />
         ))}

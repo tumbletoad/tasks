@@ -521,7 +521,7 @@ test.describe("[A5.3.11.e2e.finished-title] A title typed while the task is fini
 test.describe("[A5.3.11.e2e.new-area] The area picker makes a new area for a task", () => {
   test("a project whose name holds a slash is found as written, and Enter files into it, making nothing", async ({
     page,
-    world,
+    today: world,
   }) => {
     const tag = test.info().project.name;
     const made = (await world.op(world.mira.id, "group.manage", {
@@ -555,7 +555,7 @@ test.describe("[A5.3.11.e2e.new-area] The area picker makes a new area for a tas
 
   test("a typo takes the live area it is close to, never an archived one; a new name close to an area is one Down away; Enter makes it and moves the task there, and Ctrl+Z takes back the move, then the area", async ({
     page,
-    world,
+    today: world,
   }) => {
     const tag = test.info().project.name;
     const seedlings = `Seedlings ${tag}`;
@@ -675,7 +675,7 @@ test.describe("[A5.3.11.e2e.new-area] The area picker makes a new area for a tas
 
   test("Enter takes the highlighted choice when Down follows the last letter at once", async ({
     page,
-    world,
+    today: world,
   }) => {
     const tag = test.info().project.name;
     // Names no other test uses: the space is shared, and the test above makes and archives areas
@@ -722,7 +722,7 @@ test.describe("[A5.3.11.e2e.new-area] The area picker makes a new area for a tas
 
   test("a filing made elsewhere while the area is being made stays: the area is added, the task is not moved, and the toast says both", async ({
     page,
-    world,
+    today: world,
   }) => {
     const tag = test.info().project.name;
     const orchard = `Orchard ${tag}`;

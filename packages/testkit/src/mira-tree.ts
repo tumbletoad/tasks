@@ -55,9 +55,9 @@ export async function seedTreeMira(
   if (!Number.isSafeInteger(taskCount) || taskCount < 1 || taskCount > MAX_TASKS) {
     throw new RangeError(`tasks is an integer from 1 to ${String(MAX_TASKS)}`);
   }
-  const rng = new Rng(`tasks-mira-tree:${seed}`);
+  const rng = new Rng(`mira-tree:${seed}`);
   // The clock draws from a seed of its own: how often the writer reads it changes no task.
-  const ticks = new Rng(`tasks-mira-tree-clock:${seed}`);
+  const ticks = new Rng(`mira-tree-clock:${seed}`);
   const random = (bytes: Uint8Array): void => {
     rng.fill(bytes);
   };

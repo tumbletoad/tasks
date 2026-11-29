@@ -568,7 +568,29 @@ const PAGES: Sequence<Step> = [
     base: true,
     user: true,
   },
+  { op: "page.history", input: { target: "{page}" }, user: true, version: "first" },
+  // "Restore this version": the first words back, as a change of their own, and again.
+  {
+    op: "page.write",
+    input: { action: "set", target: "{page}", from_seq: "{#first}" },
+    base: true,
+    user: true,
+  },
+  {
+    op: "page.write",
+    input: { action: "set", target: "{page}", from_seq: "{#first}" },
+    base: true,
+    user: true,
+  },
+  { op: "page.read", input: { target: "{page}" } },
   { op: "page.history", input: { target: "{page}" }, user: true },
+  { op: "page.history", input: { target: "{page}", seq: "{#first}" }, user: true },
+  {
+    op: "page.write",
+    input: { action: "set", target: "{page}", from_seq: 1 },
+    base: true,
+    user: true,
+  },
   {
     op: "task.finish",
     input: { task: "{t}", outcome: "Renewed.", library: ["X-999"] },
@@ -719,11 +741,60 @@ const DATES: Sequence<Step> = [
   { op: "task.update", input: { task: "{call}", set: { waiting_on: "A reply" } }, base: true },
 ];
 
+/**
+ * Work recreated from another tool keeps when it happened: when a task was created, by day and by
+ * instant, when it was done, when a log entry was made; a time in the future refused.
+ */
+const EARLIER: Sequence<Step> = [
+  {
+    op: "task.add",
+    input: { tasks: [{ title: "Dated by day", area: "History", created: "2025-03-04" }] },
+    as: "day",
+  },
+  {
+    op: "task.add",
+    input: {
+      tasks: [{ title: "Dated by instant", area: "History", created: "2025-03-04T14:05:00+01:00" }],
+    },
+    as: "instant",
+  },
+  {
+    op: "task.finish",
+    input: {
+      task: "{instant}",
+      outcome: "Shipped in the old tool.",
+      finished: "2025-04-01T10:00:00Z",
+    },
+    base: true,
+  },
+  { op: "task.finished", input: {}, user: true },
+  {
+    op: "entry.add",
+    input: { task: "{day}", kind: "evidence", text: "Measured in the old tool.", at: "2025-03-05" },
+  },
+  {
+    op: "task.add",
+    input: { tasks: [{ title: "Not yet", created: "2999-01-01" }] },
+  },
+  {
+    op: "entry.add",
+    input: { task: "{day}", kind: "evidence", text: "Later.", at: "2999-01-01" },
+  },
+];
+
 describe("[S2.replay.dates] today's service requests through both backends: dates", () => {
   test(
     "a due date, a phrase and one refused; a star and a wait; a finished status refused; cleared twice",
     async () => {
       await replay(DATES);
+    },
+    LONG,
+  );
+
+  test(
+    "when work recreated from another tool was created, done and logged, by day and by instant; a time in the future refused",
+    async () => {
+      await replayIn("earlier", EARLIER);
     },
     LONG,
   );
@@ -1196,6 +1267,32 @@ describe("[S2.replay.folders] today's service requests through both backends: fo
       });
       const set = manage({ action: "set", project: "Sole", folder: "{dir:sole}" }, { base: true });
       expect((await side.step(session, set)).status).not.toBe("error");
+    },
+    LONG,
+  );
+});
+
+/**
+ * A project renamed to the name of another in its area, in other letters too, of one archived
+ * there, and to its own name: each is renamed, as today's renames it.
+ */
+const RENAMED: Sequence<Step> = [
+  organize({ action: "create", path: "Home/Bath" }, { user: true }),
+  organize({ action: "create", path: "Home/Kitchen" }, { user: true }),
+  organize({ action: "create", path: "Home/Attic" }, { user: true }),
+  organize({ action: "create", path: "Garden/Bath" }, { user: true }),
+  organize({ action: "rename", path: "Home/Kitchen", to: "Bath" }, { base: true, user: true }),
+  organize({ action: "rename", path: "Home/Kitchen", to: "bath" }, { base: true, user: true }),
+  organize({ action: "archive", path: "Home/Attic" }, { base: true, user: true }),
+  organize({ action: "rename", path: "Home/Kitchen", to: "Attic" }, { base: true, user: true }),
+  organize({ action: "rename", path: "Home/Bath", to: "Bath" }, { base: true, user: true }),
+];
+
+describe("[S2.replay.projects] today's service requests through both backends: a rename to a name taken", () => {
+  test(
+    "a rename to another project's name in its area, in other letters, of an archived one, and to its own",
+    async () => {
+      await replayIn("renamed", RENAMED);
     },
     LONG,
   );

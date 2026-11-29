@@ -163,10 +163,11 @@ const DRAFT_FIELDS: ReadonlySet<string> = new Set([
   "waiting_on",
   "area",
   "project",
+  "created_at",
 ]);
 
 /**
- * What of `op` the tree does not take yet, named for a refusal (`created_at`, `place.set`), or
+ * What of `op` the tree does not take yet, named for a refusal (`outcome`, `place.set`), or
  * undefined when the tree takes all of it.
  */
 export function planGap(op: Operation): string | undefined {
@@ -191,8 +192,6 @@ export function planGap(op: Operation): string | undefined {
         : given(op, ["clear_planning"]);
     case "source.add":
       return op.role !== undefined && op.role !== "origin" ? "role" : undefined;
-    case "log.add":
-      return given(op, ["at"]);
     case "area.create":
     case "project.create":
       return given(op, ["slug", "brief", "color"]);
@@ -200,8 +199,6 @@ export function planGap(op: Operation): string | undefined {
     case "area.patch":
     case "project.patch":
       return Object.keys(op.set).find((key) => key !== "brief");
-    case "page.set":
-      return given(op, ["from_seq"]);
     // A launch or a run names a place only in a space with places; the tree has folders.
     case "launch.create":
     case "run.create":
@@ -304,6 +301,12 @@ class Plan {
 
 /** Runs today's `ops` on the tree, in order, and gives today's result of each. */
 export function runPlan(tx: Tx, ops: readonly Operation[]): OpResult[] {
+  ops.forEach((op, i) => {
+    const gap = planGap(op);
+    if (gap === undefined) return;
+    const refused = new TreeProblem("VALIDATION_FAILED", "The tree does not take this yet", gap);
+    throw Object.assign(refused, { op: i });
+  });
   const plan = new Plan(tx, ops);
   // As today's writer stages a request: every task it names is found before anything is written.
   const drafts = new Set(ops.flatMap((op) => (op.kind === "task.create" && op.id ? [op.id] : [])));
@@ -756,6 +759,7 @@ function runOne(plan: Plan, i: number): Done {
         body: op.body,
         kind: log ? (op.log_kind ?? "progress") : "note",
         ...(!log && op.addressee === "agents" ? { for_agents: true } : {}),
+        ...(log && op.at !== undefined ? { at: op.at } : {}),
       }) as { note: { id: string; ordinal: number } };
       return entryDone(tx, task, said.note.id, log ? "log" : "note", said.note.ordinal);
     }

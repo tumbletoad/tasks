@@ -45,7 +45,9 @@ export function BuildLibrary({
   const [made, setMade] = useState<string | undefined>(undefined);
   const [area, project] = placeOf(nodes, node.id);
   const filed = area === undefined ? {} : filedAs(area, project, tree);
-  const kind = filed.area !== undefined && filed.project === undefined ? "area" : "project";
+  // A tree has projects only.
+  const kind =
+    !tree && filed.area !== undefined && filed.project === undefined ? "area" : "project";
   const add = async (): Promise<string | undefined> => {
     const title = t(WORDS[job].title, { kind });
     const added = await edits.write(
@@ -77,7 +79,7 @@ export function BuildLibrary({
             task: ref,
             kind: "note",
             for_agents: true,
-            text: t(WORDS[job].brief, { kind }),
+            text: t(WORDS[job].brief, { kind, tree: String(tree) }),
             request_id,
           }),
         () => undefined,

@@ -136,7 +136,7 @@ describe("[A3.3.4.folders.agent] an agent's task in the folder it works in", () 
     const added = await addHere("Fixture portal task", folder("portal"));
     expect(await filed(added.tasks[0]?.ref ?? "")).toEqual({
       project: "Portal",
-      folder: { path: ends("portal"), of: "project" },
+      folder: { path: ends("portal"), of: "project", level: "Portal" },
     });
   });
 
@@ -213,7 +213,7 @@ describe("[A3.3.4.folders.agent] an agent's task in the folder it works in", () 
     })) as { follow_ups: { ref: string }[] };
     expect(await filed(done.follow_ups[0]?.ref ?? "")).toEqual({
       project: "Portal web",
-      folder: { path: ends("web"), of: "project" },
+      folder: { path: ends("web"), of: "project", level: "Portal web" },
     });
   });
 

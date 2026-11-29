@@ -1,6 +1,6 @@
 // The page's folder and project writes: a new project with its folder, and setting or clearing a
 // project's or a task's folder here. Each goes through folder.manage (or group.manage for a project
-// without a folder) as the person, in turn with the page's other edits. A new project is on Undo, as
+// without a folder, and for any new project on a tree space) as the person, in turn with the page's other edits. A new project is on Undo, as
 // the page cannot remove one; a folder is set or cleared again by hand.
 import { useContext, useMemo } from "react";
 import type { Client } from "@ttasks/contracts/generated/client.ts";
@@ -124,6 +124,8 @@ export interface FolderWrites {
     readonly name: string;
     readonly area?: string;
     readonly told?: boolean;
+    /** A tree space's: organize makes it with its folder in one write. */
+    readonly tree?: boolean;
   }): Promise<Written>;
 }
 
@@ -163,8 +165,8 @@ export function folderWrites(
     setProject: (project, folder, base, told) =>
       manage({ action: "set", project, folder }, base, told),
     clearProject: (project, base) => manage({ action: "clear", project }, base),
-    addProject: ({ folder, name, area, told }) => {
-      if (folder !== undefined) {
+    addProject: ({ folder, name, area, told, tree = false }) => {
+      if (folder !== undefined && !tree) {
         return manage(
           {
             action: "add_project",
@@ -182,7 +184,13 @@ export function folderWrites(
       return edits
         .write(
           (request) =>
-            client.group.manage({ action: "create", path, mode: "apply", request_id: request }),
+            client.group.manage({
+              action: "create",
+              path,
+              ...(folder === undefined ? {} : { folder }),
+              mode: "apply",
+              request_id: request,
+            }),
           (result: GroupResult | WriteReceipt) =>
             !hidden(result) && (result.result === "created" || result.result === "updated")
               ? {

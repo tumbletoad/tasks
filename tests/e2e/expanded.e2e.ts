@@ -205,7 +205,7 @@ test.describe("[A7.3.12.m5-06.e2e.expanded] The expanded task: each fact once, u
     await expect(chosen("Status")).toHaveText("Open");
     await expect(chosen("Priority")).toHaveText("P1");
     await expect(chosen("Effort")).toHaveText("M");
-    await expect(fact("Area")).toHaveText("Lumen › Lumen portal");
+    await expect(fact("Project")).toHaveText("Lumen › Lumen portal");
     // Created today: "today" alone, so today's date stays the strip's (A5 U1).
     await expect(fact("Created")).toHaveText("today");
     await expect(fact("Due")).not.toHaveText("");

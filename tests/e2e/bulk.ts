@@ -1,7 +1,7 @@
 // Fixture tasks in bulk for the list's end-to-end tests (the design scale is 5,000 open
 // tasks): written straight through the tree space's writer, before the service opens the space,
 // in requests of 50 creates. Deterministic: task n is the same on every run, and its dates are set
-// relative to the day the test runs, so the rows show late, soon and later dues, planned days,
+// relative to the day the test runs, so the rows show late, soon and later dues,
 // stars, every status chip, long titles and summaries. Fixture text only. Tests only.
 import {
   formatAsOf,
@@ -67,7 +67,6 @@ export function bulkTask(n: number): Operation {
     ...(project === undefined ? {} : { project }),
     ...(status === "waiting" && n % 5 !== 3 ? { waiting_on: person } : {}),
     ...(n % 5 === 0 ? { due: { date: day((n % 23) - 4).iso } } : {}),
-    ...(n % 9 === 0 ? { planned_for: day(n % 6).iso } : {}),
     ...(n % 17 === 0 ? { focus: day(0).iso } : {}),
   };
 }
