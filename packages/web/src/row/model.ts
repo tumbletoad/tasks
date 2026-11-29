@@ -528,9 +528,11 @@ export function renderRow(row: RowInput, ctx: RowContext): RowModel {
   } else if (!ctx.implied.has("project") && row.project !== undefined) {
     prefix = { text: row.project.title };
   }
-  // A subtask where its place is named: the task it belongs to, after the place.
-  if (prefix !== undefined && row.above !== undefined) {
-    prefix = { ...prefix, text: `${prefix.text} › ${row.above.title}` };
+  // A subtask where its place is named: the task it belongs to, after the place, or alone for a
+  // task in no project.
+  if (row.above !== undefined) {
+    if (prefix !== undefined) prefix = { ...prefix, text: `${prefix.text} › ${row.above.title}` };
+    else if (ctx.mixesAreas || !ctx.implied.has("project")) prefix = { text: row.above.title };
   }
   if (prefix !== undefined) description.push(msg("row.desc.project", { name: prefix.text }));
 
