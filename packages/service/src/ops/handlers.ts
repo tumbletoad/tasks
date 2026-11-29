@@ -229,6 +229,7 @@ import {
   noRoutine,
   readRoutine,
   readTaskId,
+  RESUMED_BY_PERSON,
   routineGet,
   routineView,
   trashedRoutines,
@@ -2900,7 +2901,9 @@ async function repeatUpdated(view: View, stored: WriteResult): Promise<Record<st
     task: said["ref"],
     fields: updated ? ["repeat"] : [],
     as_of: stored.as_of,
-    warnings: [],
+    // A new schedule leaves a paused routine paused: the answer says so, and who resumes it.
+    warnings:
+      said["state"] === "paused" ? [`${String(said["ref"])} is paused. ${RESUMED_BY_PERSON}`] : [],
     ...replayed(stored),
   };
 }
