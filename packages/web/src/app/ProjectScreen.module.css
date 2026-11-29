@@ -87,8 +87,16 @@
 /* The tabs, and Move to… and New project together at the far end of their line. */
 .bar {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.acts {
+  display: flex;
   align-items: center;
   gap: 8px;
+  margin-inline-start: auto;
 }
 
 .add {
@@ -164,9 +172,25 @@
   color: var(--k-muted);
 }
 
+/* The quiet way to what was completed in the project, under its tasks. */
+.done {
+  margin: 16px 0;
+  padding-inline-start: 40px;
+  font-size: 0.875rem;
+}
+
+.done a {
+  color: var(--k-muted);
+}
+
+.done a:hover {
+  color: var(--k-text);
+}
+
 @media (max-width: 599px) {
   .head,
-  .line {
+  .line,
+  .done {
     padding-inline-start: 16px;
   }
 

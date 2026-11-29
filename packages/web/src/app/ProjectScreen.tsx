@@ -3,8 +3,9 @@
 // tasks and everything below it), and its tabs, Tasks, Library and, on a tree space, Notes. Under Tasks its own tasks come first, then each project below it as a
 // headed group with its own short status line, which folds. An archived project's screen begins
 // with the way back. At a narrow width the breadcrumbs keep the last two levels. On a tree space the
-// project's name is renamed with its pen in the crumbs, and Move to… puts it anywhere else in the
-// tree, never inside itself.
+// project's name is renamed with its pen in the crumbs, Move to… puts it anywhere else in the
+// tree, never inside itself, Archive puts it away, and a quiet line under its tasks opens what was
+// completed in it and below it.
 import { Link } from "@tanstack/react-router";
 import { Fragment, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { Button } from "react-aria-components";
@@ -38,7 +39,7 @@ import { useRoutineActions } from "../routine/actions.ts";
 import { RoutineItem } from "../routine/Routine.tsx";
 import { refusalText } from "../folder/FolderDialog.tsx";
 import { PlacePicker } from "../task/PlacePicker.tsx";
-import { ArchivedLine } from "./Archived.tsx";
+import { ArchivedLine, useArchive } from "./Archived.tsx";
 import { useToast } from "./frame.ts";
 import { useProjectWrites } from "./projectWrites.ts";
 import { PlusIcon } from "./Icons.tsx";
@@ -63,6 +64,8 @@ const styles = classes(css, [
   "bar",
   "add",
   "words",
+  "done",
+  "acts",
 ]);
 
 /** A tab is current only on its own address: the task list's is not current under `/library`. */
@@ -274,6 +277,32 @@ function MoveTo({ node }: { readonly node: NodeRow }) {
   );
 }
 
+/**
+ * A project as a search names it: its path, which the person reads, or its ID when a name holds
+ * what a path cannot.
+ */
+const searchPath = (path: readonly NodeRow[]): string =>
+  path.some((node) => /["/]/u.test(node.title))
+    ? (path.at(-1)?.id ?? "")
+    : `"${path.map((node) => node.title).join("/")}"`;
+
+/** Archive: the project goes under Archived, and its screen then offers Unarchive. */
+function Archive({ node }: { readonly node: NodeRow }) {
+  const t = useT();
+  const archive = useArchive();
+  return (
+    <Button
+      className={styles.add}
+      data-part="archive-project"
+      onPress={() => {
+        void archive(node);
+      }}
+    >
+      {t("archived.archive")}
+    </Button>
+  );
+}
+
 type Tab = "tasks" | "library" | "notes";
 
 /** Tasks and Library, each with its count, and on a space on the new storage its Notes. */
@@ -417,7 +446,8 @@ export function ProjectScreen({
   const folder = state.space?.tree === true || path.length > 1 || projectWithoutArea(project);
   // A space on the new storage holds a project in any project. An archived one, or one inside an
   // archived one, takes no new work and is not reshaped until it is back.
-  const holds = path.every((node) => node.state !== "archived") && state.space?.tree === true;
+  const active = path.every((node) => node.state !== "archived");
+  const holds = active && state.space?.tree === true;
   return (
     <>
       <ArchivedLine project={project} />
@@ -436,20 +466,24 @@ export function ProjectScreen({
         )}
         <div className={styles.bar}>
           <Tabs project={project} tasks={count} />
-          {holds ? <MoveTo node={row} /> : null}
-          {holds ? (
-            <Button
-              className={styles.add}
-              data-part="new-project-in"
-              aria-label={t("project.newIn", { area: row.title })}
-              onPress={() => {
-                setAdding(true);
-              }}
-            >
-              <PlusIcon />
-              <span className={styles.words}>{t("project.new")}</span>
-            </Button>
-          ) : null}
+          {/* One group, so a narrow screen moves the actions under the tabs together. */}
+          <div className={styles.acts}>
+            {holds ? <MoveTo node={row} /> : null}
+            {active ? <Archive node={row} /> : null}
+            {holds ? (
+              <Button
+                className={styles.add}
+                data-part="new-project-in"
+                aria-label={t("project.newIn", { area: row.title })}
+                onPress={() => {
+                  setAdding(true);
+                }}
+              >
+                <PlusIcon />
+                <span className={styles.words}>{t("project.new")}</span>
+              </Button>
+            ) : null}
+          </div>
         </div>
       </div>
       {adding ? (
@@ -484,6 +518,18 @@ export function ProjectScreen({
           />
           {/* Under the empty line: a folder is not the next step of a project with no task. */}
           {folder && empty ? <ProjectFolder key="folder" project={project} /> : null}
+          {state.space?.tree === true ? (
+            <p className={styles.done}>
+              <Link
+                to="/s/$space/search"
+                params={{ space: state.space.id }}
+                search={{ q: `in:${searchPath(path)} is:completed` }}
+                data-part="project-completed"
+              >
+                {t("project.completed")}
+              </Link>
+            </p>
+          ) : null}
           <ProjectRoutines project={project} clock={clock} />
         </>
       )}

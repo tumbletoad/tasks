@@ -102,13 +102,13 @@ What agents and routines did in the space, one line per change, newest first.
 | `lines[].targets[].acts[].op` | string, max 60 | yes | The operation, such as task.patch or note.add |
 | `lines[].targets[].acts[].field` | string, max 60 | no | The field of the target it set |
 | `lines[].targets[].acts[].from` | string, max 300 \| number, -8640000000000000 to 8640000000000000 \| boolean \| null | no | The value before, when it is no free text |
-| `lines[].targets[].acts[].to` | string, max 300 \| number, -8640000000000000 to 8640000000000000 \| boolean \| null | no | The value after, when it is no free text; for a create, where it was made |
+| `lines[].targets[].acts[].to` | string, max 300 \| number, -8640000000000000 to 8640000000000000 \| boolean \| null | no | The value after if no free text; a create's place; a log entry's kind |
 | `lines[].count` | integer, 0 to 1000000 | yes | How many things it touched |
 | `lines[].acts` | object[], max 40 items | yes | What it did that touched no task, project or area, such as a setting |
 | `lines[].acts[].op` | string, max 60 | yes | The operation, such as task.patch or note.add |
 | `lines[].acts[].field` | string, max 60 | no | The field of the target it set |
 | `lines[].acts[].from` | string, max 300 \| number, -8640000000000000 to 8640000000000000 \| boolean \| null | no | The value before, when it is no free text |
-| `lines[].acts[].to` | string, max 300 \| number, -8640000000000000 to 8640000000000000 \| boolean \| null | no | The value after, when it is no free text; for a create, where it was made |
+| `lines[].acts[].to` | string, max 300 \| number, -8640000000000000 to 8640000000000000 \| boolean \| null | no | The value after if no free text; a create's place; a log entry's kind |
 | `more` | boolean | yes | More lines lie past this page: older ones, or with `after`, newer ones |
 
 ### Examples

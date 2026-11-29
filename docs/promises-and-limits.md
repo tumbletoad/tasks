@@ -241,7 +241,9 @@ the behaviour it describes, and keep each one to a sentence or two.
 - An archived project keeps its folder, and a deleted one leaves it to the others.
 - Archiving an area or a project keeps its tasks open and in your views. The page then lists it
   under Archived in the sidebar, with its open tasks counted, and offers it for no new work; its
-  own page brings it back with Unarchive. A new project whose area turns out to be archived is
+  own page puts it away with Archive and brings it back with Unarchive. Archiving pauses the
+  routines in it, and neither its Undo nor Unarchive resumes them, as resuming may start an agent's
+  run at once: the toast says so, and you resume them in Routines. A new project whose area turns out to be archived is
   added there, and the page says so and offers that area's Unarchive.
 - A project made for a folder is named after it unless you name it. The Git repository in a
   project's folder is shown by name only, never by its address.
@@ -307,7 +309,7 @@ the behaviour it describes, and keep each one to a sentence or two.
   always holds the whole text, and one refused because the words changed meanwhile is never sent
   again: your words wait under the text as not saved, to copy or discard.
 - A question an agent logs on a task, or a background run ends with, waits for you under Needs you
-  on the Agents page, also once the task is finished or dropped, until you write a note on the task
+  on the Agents page and on Today, also once the task is finished or dropped, until you write a note on the task
   after it or dismiss it. A run's question is also answered by a run you start after it that gets
   to work; a logged one is not. A note you take back answers nothing. Dismiss sets aside every
   question up to the newest one the row shows, also those past the ten it shows; one asked after

@@ -1603,6 +1603,37 @@ describe("[A5.3.12.web.undo-steps] Undo for the steps worth it, and Redo beside 
     expect(history(w)).toHaveLength(sent);
     expect(w.lastToast()?.text).toEqual({ id: "toast.nothingToRedo" });
   });
+
+  test("a step whose Undo leaves something out says so in its Undo's toast; another's says Undone", async () => {
+    const w = new World([task(1)]);
+    const undone = { id: "archived.undone", values: { name: "Essays", routines: 2 } } as const;
+    // A step, its answer at commit `seq` once the feed has it: then its Undo, answered.
+    const step = async (seq: number, words?: typeof undone) => {
+      let request = "";
+      const written = w.edits.write(
+        (sent) => {
+          request = sent;
+          return Promise.resolve({ result: "updated", as_of: w.asOf(seq) });
+        },
+        () => ({ id: "toast.noteRemoved", values: { ref: "M-1" } }),
+        { undo: true, ...(words === undefined ? {} : { undone: words }) },
+      );
+      await flush();
+      w.feed([task(1, { version: seq })], request, []);
+      await written;
+      w.answer("history.undo", () => ({
+        result: "undone",
+        commit: commitAt(seq),
+        tasks: [],
+        task_count: 0,
+        as_of: w.asOf(seq + 1),
+      }));
+      await w.edits.undo();
+      return w.lastToast()?.text;
+    };
+    expect(await step(11, undone)).toEqual(undone);
+    expect(await step(13)).toEqual({ id: "toast.undone" });
+  });
 });
 
 describe("[A5.3.12.web.undo-late] Undo and Redo when answers come late, or not at all", () => {
