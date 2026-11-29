@@ -124,7 +124,7 @@ export function phone(key: PhoneKey = phoneKey(), lose = 0): Phone {
 /**
  * Faults on the link's socket, for the next calls: an answer the computer sent that never reaches
  * the phone, with the link dropped or kept; the feed or the answers held back and let go later; an
- * answer of the test's own in place of the computer's; and the link dropped now.
+ * answer of the test's own to the next call; and the link dropped now.
  */
 export interface Faults {
   /** The next N answers are lost and the link drops: the computer acted, the phone never heard. */
@@ -135,7 +135,10 @@ export interface Faults {
   holdFeed: boolean;
   /** The answers wait until `release`. */
   holdAnswers: boolean;
-  /** The next answer is this one instead of the computer's. */
+  /**
+   * The next call is answered with this at once, and never reaches the computer: the answer goes
+   * to the call it is meant for, however slow the computer is.
+   */
   answer: { readonly status: number; readonly body: unknown } | undefined;
   /** Lets every held message go, in order. */
   release(): void;
@@ -169,6 +172,15 @@ export function faulty(connect: Connect): { connect: Connect; faults: Faults } {
     const outer: LinkSocket = {
       events,
       send: (text) => {
+        const call = JSON.parse(text) as { type?: string; id?: unknown };
+        if (call.type === "call" && faults.answer !== undefined) {
+          const { status, body } = faults.answer;
+          faults.answer = undefined;
+          queueMicrotask(() => {
+            deliver(JSON.stringify({ type: "reply", id: call.id, status, body }));
+          });
+          return;
+        }
         inner.send(text);
       },
       close: () => {
@@ -201,13 +213,6 @@ export function faulty(connect: Connect): { connect: Connect; faults: Faults } {
         if (ended) return;
         const kind = (JSON.parse(text) as { type?: string }).type;
         if (kind === "reply") {
-          if (faults.answer !== undefined) {
-            const { status, body } = faults.answer;
-            faults.answer = undefined;
-            const id = (JSON.parse(text) as { id?: unknown }).id;
-            deliver(JSON.stringify({ type: "reply", id, status, body }));
-            return;
-          }
           if (faults.dropAnswer > 0) {
             faults.dropAnswer -= 1;
             end();
