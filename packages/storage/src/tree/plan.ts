@@ -163,10 +163,11 @@ const DRAFT_FIELDS: ReadonlySet<string> = new Set([
   "waiting_on",
   "area",
   "project",
+  "created_at",
 ]);
 
 /**
- * What of `op` the tree does not take yet, named for a refusal (`created_at`, `place.set`), or
+ * What of `op` the tree does not take yet, named for a refusal (`outcome`, `place.set`), or
  * undefined when the tree takes all of it.
  */
 export function planGap(op: Operation): string | undefined {
@@ -191,8 +192,6 @@ export function planGap(op: Operation): string | undefined {
         : given(op, ["clear_planning"]);
     case "source.add":
       return op.role !== undefined && op.role !== "origin" ? "role" : undefined;
-    case "log.add":
-      return given(op, ["at"]);
     case "area.create":
     case "project.create":
       return given(op, ["slug", "brief", "color"]);
@@ -756,6 +755,7 @@ function runOne(plan: Plan, i: number): Done {
         body: op.body,
         kind: log ? (op.log_kind ?? "progress") : "note",
         ...(!log && op.addressee === "agents" ? { for_agents: true } : {}),
+        ...(log && op.at !== undefined ? { at: op.at } : {}),
       }) as { note: { id: string; ordinal: number } };
       return entryDone(tx, task, said.note.id, log ? "log" : "note", said.note.ordinal);
     }
