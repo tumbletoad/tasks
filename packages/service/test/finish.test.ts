@@ -77,7 +77,34 @@ const outcomeOf = async (task: string) => {
   return { task: read.task, outcome: read.sections.outcome };
 };
 
+/**
+ * reopen_task with a base from before another actor wrapped the task up: a change since the base, so
+ * read again, never "reopen it first". It uses no learning, so it runs on either storage.
+ */
+const STALE_REOPEN =
+  "a reopen from a base before another actor wrapped the task up is a conflict on the wrap-up, and says to read again";
+async function staleReopen(): Promise<void> {
+  const checked = await add("Fixture task reopened from a stale base");
+  await finish({ task: checked }, USER);
+  const stale = await asOf();
+  await finish({ task: checked, outcome: "Fixture outcome after the base." });
+  const reopen = await refusal("task.reopen", {
+    task: checked,
+    reason: "Fixture reason.",
+    base: stale,
+    request_id: rid(),
+  });
+  expect(reopen).toMatchObject({
+    code: "conflict",
+    data: { conflicts: [{ field: "wrap" }] },
+  });
+  expect(reopen.data?.["reason"]).toBeUndefined();
+  expect(reopen.message).not.toContain("already wrapped up");
+  expect(reopen.hint).not.toContain("reopen_task");
+}
+
 describe("[A3.3.4.finish.lifecycle] complete_task: done, dropped, learnings and the wrap-up", () => {
+  test(STALE_REOPEN, staleReopen, LONG);
   onTodaysStorage(() => {
     test(
       "done with learnings completes and wraps up in one commit, and get_task reads the learnings back",
@@ -194,7 +221,7 @@ describe("[A3.3.4.finish.lifecycle] complete_task: done, dropped, learnings and 
     );
 
     test(
-      "only complete_task's held wrap-up is called wrapped up already: a stale base that meets a change to wrap alone keeps its own message",
+      "complete_task's held wrap-up is called wrapped up already, in the words of the caller's face",
       async () => {
         const ALREADY = "already_wrapped";
         // complete_task: another outcome, or the same one with a new learning, is held whatever the
@@ -243,29 +270,10 @@ describe("[A3.3.4.finish.lifecycle] complete_task: done, dropped, learnings and 
         expect(resultFailure(writerHeld, {}, 1, "ui").hint).toBe(
           "To add to it, log an entry. To finish it again, reopen it first.",
         );
-
-        // reopen_task with a base from before the task's wrap-up: a change since the base, so read
-        // again, never "reopen it first".
-        const checked = await add("Fixture task reopened from a stale base");
-        await finish({ task: checked }, USER);
-        const stale = await asOf();
-        await finish({ task: checked, outcome: "Fixture outcome after the base." });
-        const reopen = await refusal("task.reopen", {
-          task: checked,
-          reason: "Fixture reason.",
-          base: stale,
-          request_id: rid(),
-        });
-        expect(reopen).toMatchObject({
-          code: "conflict",
-          data: { conflicts: [{ field: "wrap" }] },
-        });
-        expect(reopen.data?.["reason"]).toBeUndefined();
-        expect(reopen.message).not.toContain("already wrapped up");
-        expect(reopen.hint).not.toContain("reopen_task");
       },
       LONG,
     );
+    test(STALE_REOPEN, staleReopen, LONG);
 
     test(
       "the outcome section pages a long outcome with many learnings: every character and every learning once, and no MCP page is cut",

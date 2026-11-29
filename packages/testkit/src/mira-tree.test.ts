@@ -1,6 +1,6 @@
-// The Mira sample on a tree space is the sample on today's storage: the same tasks in the same
-// projects, with the same words, people, instants, sources, folders, launches and runs, compared
-// field by field. What only today's storage has is left out of both sides by name. Fixture text
+// The Mira sample on a tree space is the sample on today's storage: the same projects, the same
+// tasks in them under the same references, with the same words, people, instants, sources, folders,
+// launches and runs, compared field by field. What only today's storage has is left out of both sides by name. Fixture text
 // only.
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -24,6 +24,8 @@ type Row = Record<string, unknown>;
 
 /** What a sample holds, in words both storages have. */
 interface Held {
+  /** Every project by its path from the top, those without a task too. */
+  projects: Row[];
   tasks: Row[];
   entries: Row[];
   sources: Row[];
@@ -38,9 +40,15 @@ const all = (conn: Connection, sql: string): Row[] => conn.prepare(sql).all();
 /** The sample on today's storage: a task's place is its area and its project. */
 function heldToday(conn: Connection): Held {
   return {
+    projects: all(
+      conn,
+      "SELECT title AS path FROM areas UNION ALL " +
+        "SELECT trim(coalesce(a.title, '') || '/' || p.title, '/') FROM projects p " +
+        "LEFT JOIN areas a ON a.id = p.area_id ORDER BY 1",
+    ),
     tasks: all(
       conn,
-      "SELECT t.id, t.title, t.summary AS brief, t.context AS description, t.lifecycle, t.status, " +
+      "SELECT t.id, t.ref, t.title, t.summary AS brief, t.context AS description, t.lifecycle, t.status, " +
         "t.inbox, t.priority, t.effort, t.due_date, t.completed_at, t.outcome, t.wrap_state, " +
         "t.created_at, " +
         "trim(coalesce(a.title, '') || '/' || coalesce(p.title, ''), '/') AS place " +
@@ -81,12 +89,23 @@ function heldToday(conn: Connection): Held {
   };
 }
 
-/** The sample on a tree space: a task's place is the projects above it, from the top. */
+/**
+ * The sample on a tree space: a task's place is the projects above it, from the top. A source takes
+ * its reference from the space's one counter there, so a task's is today's moved up by the sources
+ * filed before it: counted back, it is the same number.
+ */
 function heldTree(conn: Connection): Held {
   return {
+    projects: all(
+      conn,
+      "SELECT trim(coalesce(g.title, '') || '/' || n.title, '/') AS path FROM nodes n " +
+        "LEFT JOIN nodes g ON g.id = n.parent_id AND g.kind = 'project' " +
+        "WHERE n.kind = 'project' ORDER BY 1",
+    ),
     tasks: all(
       conn,
-      "SELECT t.id, n.title, n.brief, n.description, t.lifecycle, t.status, t.inbox, t.priority, " +
+      "SELECT t.id, t.ref - (SELECT count(*) FROM sources s WHERE s.ref < t.ref) AS ref, " +
+        "n.title, n.brief, n.description, t.lifecycle, t.status, t.inbox, t.priority, " +
         "t.effort, t.due_date, t.completed_at, t.outcome, t.wrap_state, n.created_at, " +
         "trim(coalesce(g.title, '') || '/' || coalesce(p.title, ''), '/') AS place " +
         "FROM tasks t JOIN nodes n ON n.id = t.id " +
@@ -143,7 +162,7 @@ const seeded = async (
 
 describe("[A7.3.3.seed.deterministic] the Mira sample on a tree space is the sample on today's storage", () => {
   test.each([{ tasks: 12 }, { seed: "fixed", tasks: 30 }, { seed: "scaled-0", tasks: 1 }])(
-    "its tasks, their places, words and instants, entries, sources, folders, launches, runs and agents are the same, for $tasks tasks",
+    "its projects, its tasks with their references, places, words and instants, entries, sources, folders, launches, runs and agents are the same, for $tasks tasks",
     async (options) => {
       const today = await held((await seeded(seedMira, options)).folder, heldToday);
       const tree = await held((await seeded(seedTreeMira, options)).folder, heldTree);
