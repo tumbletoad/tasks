@@ -158,6 +158,26 @@ export function token(s: Session, kind: string, value: string): string {
 /** An entry's reference is its task's own: `n2` of one task is not `n2` of another. */
 const ENTRY = /^[nl][1-9]\d{0,5}$/u;
 
+/**
+ * A mark: a tree's get_task names the level its folder comes from and the folders above it as
+ * hints (`folder.level`, `other_folders`), and today's storage has no levels. Both are left out of
+ * both sides; S2.tree.folders holds the tree's.
+ */
+function withoutFolderLevels(value: object): object {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(value) as [string, unknown][]) {
+    if (k === "other_folders") continue;
+    if (k !== "folder" || typeof v !== "object" || v === null) {
+      out[k] = v;
+      continue;
+    }
+    const own: Record<string, unknown> = {};
+    for (const [f, x] of Object.entries(v) as [string, unknown][]) if (f !== "level") own[f] = x;
+    out[k] = own;
+  }
+  return out;
+}
+
 /** Each space's own IDs, references, as_of and versions as tokens; its times left out. */
 export function normal(value: unknown, s: Session, task = ""): unknown {
   if (typeof value === "string") {
@@ -194,7 +214,7 @@ export function normal(value: unknown, s: Session, task = ""): unknown {
     const batch = (value as Record<string, unknown>)["type"] === "batch";
     // A version and a seq count the space's own commits; a time in milliseconds is a time.
     return Object.fromEntries(
-      Object.entries(value).map(([k, v]) => [
+      Object.entries(withoutFolderLevels(value)).map(([k, v]) => [
         k,
         (k === "version" ||
           k === "seq" ||
