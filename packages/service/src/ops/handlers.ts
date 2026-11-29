@@ -5269,13 +5269,17 @@ async function treeGroupWrite(call: Call, action: string): Promise<unknown> {
   if (action === "create") {
     const made = projectToCreate(projects, space, given, call.principal.origin);
     if ("exists" in made) {
-      return treeGroupAnswer(call, {
-        action,
-        as_of: read.space.asOf,
-        result: "no_change",
-        id: made.exists.id,
-        archived,
+      // Nothing is written, and the request keeps its receipt, so a retry after an Undo makes
+      // nothing again.
+      const found = await submit(call, [], {
+        answer: {
+          action,
+          done: "no_change",
+          group: { kind: "project", id: made.exists.id },
+          ...(archived ? { archived: true } : {}),
+        },
       });
+      return answerOf(call, found);
     }
     id = newId("p");
     sent = {

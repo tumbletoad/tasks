@@ -1213,10 +1213,10 @@ const TOP: Sequence<Step> = [
   },
   organize({ action: "create", path: "Old/New" }),
   manage({ action: "add_project", project: "Newer", area: "Old", folder: "{dir:newer}" }),
-  organize({ action: "create", path: "Home/Shed" }),
-  organize({ action: "create", path: "Home/Shed" }),
+  organize({ action: "create", path: "Home/Shed" }, { user: true }),
+  organize({ action: "create", path: "Home/Shed" }, { user: true }),
   { op: "history.undo", input: {}, user: true },
-  organize({ action: "create", path: "Home/Shed" }, { again: 11 }),
+  organize({ action: "create", path: "Home/Shed" }, { again: 11, user: true }),
 ];
 
 /**
