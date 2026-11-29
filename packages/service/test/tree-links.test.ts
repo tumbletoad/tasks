@@ -66,6 +66,8 @@ const trail = async (of = task) => {
   if (got.view !== "digest") throw new Error("not a digest");
   return got;
 };
+/** The commit an as_of names. */
+const seqOf = (asOf: unknown): number => Number(String(asOf).split(".")[1]);
 const levelOf = async (id: string, of = task) =>
   (await trail(of)).trail?.find((level) => level.id === id);
 
@@ -286,8 +288,130 @@ describe("[S2.tree.links.service] sources on any node and links across the tree"
     expect(made?.["result"]).toBe("linked");
     const shown = ((view["links"] as Json[] | undefined) ?? []).length > 0;
     // Shown only with an as_of at or after the link's commit.
-    expect(!shown || String(view["as_of"]) >= String(made?.["as_of"])).toBe(true);
+    expect(!shown || seqOf(view["as_of"]) >= seqOf(made?.["as_of"])).toBe(true);
     expect(shown).toBe(false);
+    await step();
+  });
+
+  test("a trail read while a source lands is read again: the answer's as_of covers the source it shows", async () => {
+    const served = world.service.ops.spaces().find((s) => s.id === w.id)?.reader;
+    if (served === undefined) throw new Error("the space is not served");
+    const reader = treeTables(served);
+    const original = reader.transaction.bind(reader);
+    let made: Json | undefined;
+    const held: typeof reader.transaction = async (mode, queries) => {
+      const answer = await original(mode, queries);
+      // Right after the trail takes the levels above the task, an agent files a source above it.
+      if (made === undefined && queries.some((q) => q.sql.includes("up(id, depth)"))) {
+        made = await w.call(
+          "page.write",
+          {
+            action: "create",
+            on: ids["kitchen"],
+            source: { kind: "web", title: "Grout colours" },
+            why: "fixture",
+          },
+          AGENT,
+        );
+      }
+      return answer;
+    };
+    reader.transaction = held;
+    let got: Awaited<ReturnType<typeof trail>>;
+    try {
+      got = await trail();
+    } finally {
+      reader.transaction = original;
+    }
+    expect(made?.["result"]).toBe("created");
+    const level = got.trail?.find((l) => l.id === ids["kitchen"]);
+    expect(level?.sources?.map((s) => s.title)).toEqual(["Grout colours"]);
+    expect(seqOf(got.as_of)).toBeGreaterThanOrEqual(seqOf(made?.["as_of"]));
+    await step();
+  });
+
+  test("a keyed source filed on a project and moved onto a task is held there: a capture finds that task, with one source", async () => {
+    const key = "mail:tiler-1";
+    const filed = await write({
+      action: "create",
+      on: ids["kitchen"],
+      source: { key, kind: "email", title: "Tiler's offer" },
+    });
+    const made = await w.call(
+      "task.add",
+      { tasks: [{ title: "Accept the offer", under: ids["kitchen"] }] },
+      AGENT,
+    );
+    const accept = String(((made["tasks"] as Json[])[0] ?? {})["ref"]);
+    expect(await write({ action: "move", target: filed.target, to: accept })).toMatchObject({
+      result: "moved",
+      on: accept,
+    });
+    const held = TaskGetResult.parse(await w.call("task.get", { task: accept }, AGENT));
+    expect(held.view === "digest" && held.task.sources.map((s) => s.title)).toEqual([
+      "Tiler's offer",
+    ]);
+    const again = await w.call(
+      "task.add",
+      {
+        tasks: [
+          { title: "Tiler", under: ids["kitchen"], sources: [{ key, kind: "email", title: "x" }] },
+        ],
+      },
+      AGENT,
+    );
+    expect((again["tasks"] as Json[])[0]).toMatchObject({ result: "exists", ref: accept });
+    await step();
+  });
+
+  test("a key filed on a project again after its link there was removed comes back, with no base", async () => {
+    const key = "mail:painter-1";
+    const source = { key, kind: "email", title: "Paint quote" };
+    await write({ action: "create", on: ids["garden"], source });
+    const linked = await write({ action: "create", on: ids["kitchen"], source });
+    expect(linked).toMatchObject({ result: "linked", on: "Garden" });
+    await write({ action: "unlink", on: ids["kitchen"], target: linked.target }, USER);
+    expect((await node(ids["kitchen"] ?? "")).links?.map((l) => l.ref) ?? []).not.toContain(
+      linked.target,
+    );
+    expect(await write({ action: "create", on: ids["kitchen"], source }, USER)).toMatchObject({
+      result: "linked",
+      target: linked.target,
+    });
+    expect((await node(ids["kitchen"] ?? "")).links?.map((l) => l.ref)).toContain(linked.target);
+    await step();
+  });
+
+  test("a key whose home is a task in the Trash, filed on a project, lives there from then on; the task's Restore still finds it", async () => {
+    const key = "mail:roofer-1";
+    const made = await w.call(
+      "task.add",
+      {
+        tasks: [
+          {
+            title: "Call the roofer",
+            under: ids["garden"],
+            sources: [{ key, kind: "email", title: "Roof leak" }],
+          },
+        ],
+      },
+      AGENT,
+    );
+    const roofer = String(((made["tasks"] as Json[])[0] ?? {})["ref"]);
+    await w.call("task.delete", { tasks: [roofer], base: w.seen() }, USER);
+    const filed = await write({
+      action: "create",
+      on: ids["garden"],
+      source: { key, kind: "email", title: "Roof leak" },
+    });
+    expect(filed).toMatchObject({ result: "linked", on: "Garden" });
+    const here = await node(ids["garden"] ?? "");
+    expect(here.sources?.filter((s) => s.title === "Roof leak").map((s) => s.ref)).toEqual([
+      filed.target,
+    ]);
+    await w.call("task.delete", { tasks: [roofer], restore: true, base: w.seen() }, USER);
+    const back = TaskGetResult.parse(await w.call("task.get", { task: roofer }, AGENT));
+    expect(back.view === "digest" && back.task.sources.map((s) => s.title)).toEqual(["Roof leak"]);
     await step();
   });
 });
