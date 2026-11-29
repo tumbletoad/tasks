@@ -42,7 +42,7 @@ export function createClient(transport: ClientTransport) {
       instruct: (input: InputOf<"node.instruct">): Promise<OutputOf<"node.instruct">> => call("node.instruct", input),
     },
     note: {
-      /** Take back a note on a task, or put a removed one back. Nothing is deleted for good. */
+      /** Take back a note, or put a removed one back. Nothing is deleted for good. */
       remove: (input: InputOf<"note.remove">): Promise<OutputOf<"note.remove">> => call("note.remove", input),
     },
     page: {
