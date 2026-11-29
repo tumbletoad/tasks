@@ -208,15 +208,18 @@ describe("[S2.tree.projects.service] projects at any depth through organize on a
     expect(await w.problems()).toEqual([]);
   });
 
-  test("a folder through organize waits for the step that moves it, by name", async () => {
-    const refused = await w.refused("group.manage", {
-      action: "clear_folder",
-      path: "Home",
-      base: w.seen(),
-    });
-    expect(refused.message).toBe(
-      "group.manage with action clear_folder does not work on a tree space yet.",
-    );
+  test("organize takes no folder yet, and says who sets a project's and where a task's own goes", async () => {
+    for (const input of [
+      { action: "clear_folder", path: "Home", base: w.seen() },
+      { action: "set_folder", path: "Home", folder: "cwd", base: w.seen() },
+      { action: "create", path: "Home/New", folder: "cwd" },
+    ]) {
+      const refused = await w.refused("group.manage", input);
+      expect(refused.message).toBe("organize takes no folder on this space yet.");
+      expect(refused.hint).toBe(
+        "A project's folder is the user's to set. A task's own goes in add_tasks or update_task as folder.",
+      );
+    }
   });
 });
 

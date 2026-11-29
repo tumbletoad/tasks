@@ -91,6 +91,26 @@ describe("[A3.3.4.tools.eleven] the texts of search, add_tasks, reopen_task, org
       "  Brightside Bikes (3)",
       "Learning (1)",
     ]);
+    // A tree space's list: each project by its path, which is what a call names it by.
+    const row = (path: string, n: number) => ({
+      id: `p_${String(n)}m3q7w1y5c9g3k7p1t5x9b3f7k`,
+      slug: path.split("/").at(-1)?.toLowerCase() ?? "",
+      name: path.split("/").at(-1) ?? "",
+      active: n,
+      path,
+    });
+    const tree = {
+      action: "list",
+      as_of: AS_OF,
+      areas: [],
+      projects: [row("Home", 2), row("Home/Papers", 1), row("Home/Papers/Tax", 0)],
+      total_areas: 0,
+      total_projects: 3,
+    };
+    expect(entry("group.manage").output.safeParse(tree).error).toBeUndefined();
+    const paths = split(renderResult("group.manage", tree));
+    expect(paths.outside).toEqual([`3 projects · as_of ${AS_OF}`]);
+    expect(paths.inside).toEqual(["Home (2)", "Home/Papers (1)", "Home/Papers/Tax (0)"]);
     const created = split(renderResult("group.manage", example("group.manage", 1)));
     expect(created.outside).toEqual([
       "created · project p_9m3q7w1y5c9g3k7p1t5x9b3f7k",
