@@ -586,6 +586,31 @@ const folders = fc.oneof(
     ...r.sent,
   })),
   filed,
+  // organize, as an agent gives a project its folder: made with it, set, changed and cleared. By
+  // a path of two levels, which both storages have.
+  fc
+    .record({
+      path: fc.constantFrom("Home/Holder", "Garden/Second", "Home/Papers"),
+      action: fc.constantFrom("create", "set_folder", "clear_folder"),
+      folder: fc.option(where, { nil: undefined }),
+      moved: fc.option(fc.constantFrom(["a", "b"] as const, ["b", "c"] as const), {
+        nil: undefined,
+      }),
+      who,
+      sent,
+    })
+    .map((r): Step => {
+      const folder =
+        r.action === "clear_folder" || r.folder === undefined ? {} : { folder: r.folder };
+      return {
+        op: "group.manage",
+        input: { action: r.action, path: r.path, ...folder },
+        ...r.who,
+        ...(r.action === "set_folder" && r.moved !== undefined ? { moved: r.moved } : {}),
+        // A create takes no base.
+        ...(r.action === "create" ? (r.sent.retry === true ? { retry: true } : {}) : r.sent),
+      };
+    }),
   fc
     .record({
       q: fc.constantFrom("has:folder", "on:this-machine", "on:cwd", "folder:cwd", "folder:{dir:a}"),

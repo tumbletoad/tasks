@@ -173,7 +173,9 @@ export const TaskDraft = z.strictObject({
   summary: SummaryInput.describe("One line: the next step").optional(),
   area: safeLine(120).describe("Area name or slug").optional(),
   project: safeLine(120).describe("Project name or slug").optional(),
-  under: safeLine(40).describe("New storage only: the task it is a step of (M-14)").optional(),
+  under: safeLine(250)
+    .describe("New storage only: the task it is a step of (M-14), or its project by path or ID")
+    .optional(),
   status: safeLine(40).describe("A status of the space; default open").optional(),
   inbox: z.boolean().describe("Put it in the Inbox for the user").optional(),
   priority: Priority.describe("1 highest, 4 none: read skill setting-priority first").optional(),
