@@ -111,7 +111,7 @@ const OPS: Readonly<Record<string, Words>> = {
   "task.context_append": said("activity.contextAdded"),
   "task.label": said("activity.labelled"),
   "note.add": said("activity.note"),
-  "log.add": said("activity.logged"),
+  "log.add": (act, { t }) => t("activity.logged", { kind: text(act.to) }),
   "log.delete": said("activity.logRemoved"),
   "source.add": said("activity.source"),
   "source.relink": said("activity.source"),

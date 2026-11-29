@@ -105,6 +105,15 @@ describe("[A5.activity.web] the Activity screen's words and lines", () => {
     ).toBe("completed");
   });
 
+  test("a log entry says its kind: a question, progress, a decision", () => {
+    const logged = (to?: string) =>
+      wordsOf(task([{ op: "log.add", ...(to === undefined ? {} : { to }) }]), say);
+    expect(logged("question")).toBe("asked a question");
+    expect(logged("progress")).toBe("logged progress");
+    expect(logged("decision")).toBe("recorded a decision");
+    expect(logged()).toBe("a log entry added");
+  });
+
   test("the Inbox flag reads the right way, both ways", () => {
     const inbox = (to: boolean) =>
       wordsOf(task([{ op: "task.patch", field: "inbox", from: !to, to }]), say);

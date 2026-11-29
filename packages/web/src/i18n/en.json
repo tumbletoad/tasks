@@ -186,7 +186,7 @@
   "activity.contextAdded": "added to the description",
   "activity.labelled": "labelled",
   "activity.note": "a note added",
-  "activity.logged": "a log entry added",
+  "activity.logged": "{kind, select, question {asked a question} decision {recorded a decision} progress {logged progress} blocker {logged a blocker} evidence {logged evidence} handoff {handed off} other {a log entry added}}",
   "activity.logRemoved": "a log entry removed",
   "activity.source": "a source linked",
   "activity.sourceUnlinked": "a source unlinked",

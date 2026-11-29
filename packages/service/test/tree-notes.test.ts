@@ -464,6 +464,22 @@ describe("[S2.tree.notes.service] notes on a project, the space and a page of a 
     ]);
     await step();
   });
+
+  test("Activity says what kind of entry an agent logged on a task, never its words", async () => {
+    await w.call("entry.add", { on: task, kind: "question", text: "Brass or steel?" }, AGENT);
+    await w.call("entry.add", { on: task, kind: "progress", text: "Cut the base." }, AGENT);
+    const { lines } = (await w.call("activity.list", {}, USER)) as {
+      lines: { targets: { kind: string; acts: { op: string; to?: unknown }[] }[] }[];
+    };
+    expect(lines[1]?.targets).toEqual([
+      expect.objectContaining({ kind: "task", acts: [{ op: "log.add", to: "question" }] }),
+    ]);
+    expect(lines[0]?.targets).toEqual([
+      expect.objectContaining({ kind: "task", acts: [{ op: "log.add", to: "progress" }] }),
+    ]);
+    expect(JSON.stringify(lines)).not.toContain("Brass");
+    await step();
+  });
 });
 
 describe("[S2.tree.notes.today] a space on today's storage writes notes on tasks only", () => {
