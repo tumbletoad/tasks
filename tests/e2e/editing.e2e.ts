@@ -12,7 +12,6 @@ import {
   axeFound,
   eachTheme,
   picture,
-  pictures,
   showsSpace,
   signIn,
   stopClock,
@@ -826,10 +825,8 @@ test.describe("[A7.3.12.m5-08.e2e.screens] Editing in both themes: screenshots a
 
         // The popover is portalled to the body, outside the landmarks, as a dialog of its own:
         // axe's region rule (content inside landmarks) does not apply to it.
-        if (pictures()) {
-          const found = await axeFound(page, undefined, { region: { enabled: false } });
-          expect(found, `axe in ${theme}`).toEqual([]);
-        }
+        const found = await axeFound(page, undefined, { region: { enabled: false } });
+        expect(found, `axe in ${theme}`).toEqual([]);
         await page.keyboard.press("Escape");
         await expect(page.locator('[data-part="due-field"]')).toHaveCount(0);
 

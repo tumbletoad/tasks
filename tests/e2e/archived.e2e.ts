@@ -5,7 +5,7 @@
 // 390 px in both themes. The file's other tests share Mira, so the groups here are this test's.
 import { expect, type Locator, type Page, type Route } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { axeFound, eachTheme, picture, pictures, showsSpace, signIn } from "./page.ts";
+import { axeFound, eachTheme, picture, showsSpace, signIn } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
 const sidebar = (page: Page) => page.getByRole("navigation", { name: "Views and projects" });
@@ -45,7 +45,7 @@ async function shots(
     await page.setViewportSize({ width: 1440, height: 900 });
     await picture(page, `archived-${name}-${theme}-1440.png`);
     const part = menu === "page" ? "main" : "nav";
-    if (pictures()) expect(await axeFound(page, [part]), `axe in ${theme}`).toEqual([]);
+    expect(await axeFound(page, [part]), `axe in ${theme}`).toEqual([]);
     await page.setViewportSize({ width: 390, height: 900 });
     const scroll = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -54,7 +54,7 @@ async function shots(
     if (menu === "page") {
       await settled(page);
       await picture(page, `archived-${name}-${theme}-390.png`);
-      if (pictures()) expect(await axeFound(page, [part]), `axe in ${theme}`).toEqual([]);
+      expect(await axeFound(page, [part]), `axe in ${theme}`).toEqual([]);
       return;
     }
     await page.getByRole("button", { name: "Menu" }).click();
@@ -63,8 +63,7 @@ async function shots(
     if (menu === "shelf") await expect(shelf(drawer)).toHaveAttribute("aria-expanded", "true");
     await settled(page);
     await picture(page, `archived-${name}-${theme}-390.png`);
-    if (pictures())
-      expect(await axeFound(page, ['[role="dialog"]']), `axe in ${theme}`).toEqual([]);
+    expect(await axeFound(page, ['[role="dialog"]']), `axe in ${theme}`).toEqual([]);
     await page.keyboard.press("Escape");
     await expect(drawer).toHaveCount(0);
   });

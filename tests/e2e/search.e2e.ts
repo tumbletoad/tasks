@@ -7,7 +7,7 @@
 import { expect, type Page } from "@playwright/test";
 import { beforeMidnight, day, onOneDay } from "./days.ts";
 import { test } from "./fixture.ts";
-import { axeFound, eachTheme, picture, pictures, showsSpace, signIn, stopClock } from "./page.ts";
+import { axeFound, eachTheme, picture, showsSpace, signIn, stopClock } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
 const adding = (page: Page) => page.getByRole("textbox", { name: "New task" });
@@ -770,12 +770,9 @@ test.describe("[A7.3.12.m5-10.e2e.screens] The capture and the search in both th
         await expect(panel(page).getByRole("listitem")).toHaveCount(5);
         await picture(page, `capture-${theme}-1440.png`);
         // The bar with the capture's panel, and the results: the page has no heading by design.
-        if (pictures()) {
-          expect(
-            await axeFound(page, ["header", "main"]),
-            `axe on the capture in ${theme}`,
-          ).toEqual([]);
-        }
+        expect(await axeFound(page, ["header", "main"]), `axe on the capture in ${theme}`).toEqual(
+          [],
+        );
         await page.setViewportSize({ width: 390, height: 900 });
         await picture(page, `capture-${theme}-390.png`);
         await expectNoSideScroll(page);
@@ -797,12 +794,9 @@ test.describe("[A7.3.12.m5-10.e2e.screens] The capture and the search in both th
           page.getByRole("status").filter({ hasText: "Results changed." }),
         ).toBeVisible();
         await picture(page, `search-${theme}-1440.png`);
-        if (pictures()) {
-          expect(
-            await axeFound(page, ["header", "main"]),
-            `axe on the results in ${theme}`,
-          ).toEqual([]);
-        }
+        expect(await axeFound(page, ["header", "main"]), `axe on the results in ${theme}`).toEqual(
+          [],
+        );
         await page.setViewportSize({ width: 390, height: 900 });
         await picture(page, `search-${theme}-390.png`, { fullPage: true });
         await expectNoSideScroll(page);

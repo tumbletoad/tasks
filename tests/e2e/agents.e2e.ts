@@ -7,7 +7,7 @@
 // time. Fixture data only.
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { axeFound, eachTheme, picture, pictures, showsSpace, signIn } from "./page.ts";
+import { axeFound, eachTheme, picture, showsSpace, signIn } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
 /** Text of the recorded conversations that must stay on the page and in the service. */
@@ -46,7 +46,7 @@ async function parts(page: Page): Promise<string[]> {
 async function widths(page: Page, name: string, theme: string): Promise<void> {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await picture(page, `agents-${name}-${theme}-1440.png`, { fullPage: true });
-  if (pictures()) expect(await axeFound(page, await parts(page)), `axe in ${theme}`).toEqual([]);
+  expect(await axeFound(page, await parts(page)), `axe in ${theme}`).toEqual([]);
   await page.setViewportSize({ width: 390, height: 900 });
   const scroll = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

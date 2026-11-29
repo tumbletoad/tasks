@@ -11,7 +11,7 @@ import { expect, type Page } from "@playwright/test";
 import { ttamAgent, ttamHome } from "../../packages/testkit/src/index.ts";
 import { FAKE_INSTANCE } from "./fake-terminal.ts";
 import { test } from "./fixture.ts";
-import { axeFound, eachTheme, openTask, picture, pictures, showsSpace, signIn } from "./page.ts";
+import { axeFound, eachTheme, openTask, picture, showsSpace, signIn } from "./page.ts";
 import { CODEX_INSTANCE, SLOW_MS, type World } from "./world.ts";
 
 const HOME = "claude-e2e";
@@ -58,7 +58,7 @@ async function shots(page: Page, world: World, name: string): Promise<void> {
       window.scrollTo(0, 0);
     });
     await picture(page, `agents-${name}-${theme}-1440.png`, { fullPage: true });
-    if (pictures()) expect(await axeFound(page, ["main"]), `axe in ${theme}`).toEqual([]);
+    expect(await axeFound(page, ["main"]), `axe in ${theme}`).toEqual([]);
     await page.setViewportSize({ width: 390, height: 900 });
     const scroll = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

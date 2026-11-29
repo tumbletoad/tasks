@@ -446,7 +446,7 @@ test.describe("[A7.3.12.m5-14.e2e.screens] New project, the chooser and the fold
       for (const width of [1440, 390]) {
         await page.setViewportSize({ width, height: 900 });
         expect(await sideScroll(page), `sideways scroll at ${String(width)} px`).toBe(0);
-        if (pictures()) expect(await axeFound(page, [where]), `axe on ${name}`).toEqual([]);
+        expect(await axeFound(page, [where]), `axe on ${name}`).toEqual([]);
         await picture(page, `${name}-${String(width)}.png`, { fullPage: true });
       }
       await page.setViewportSize({ width: 1440, height: 900 });
@@ -588,7 +588,7 @@ test.describe("[A7.3.12.e2e.folder-shared] A folder that is another project's is
       for (const width of [1440, 390]) {
         await page.setViewportSize({ width, height: 900 });
         expect(await sideScroll(page), `sideways scroll at ${String(width)} px`).toBe(0);
-        if (pictures()) expect(await axeFound(page, ['[role="dialog"]'])).toEqual([]);
+        expect(await axeFound(page, ['[role="dialog"]'])).toEqual([]);
         await picture(page, `${name}-${String(width)}.png`, { fullPage: true });
       }
       await page.setViewportSize({ width: 1440, height: 900 });

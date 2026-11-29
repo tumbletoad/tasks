@@ -13,7 +13,6 @@ import {
   eachTheme,
   hold,
   picture,
-  pictures,
   showsSpace,
   signIn,
   threadDrawn,
@@ -449,8 +448,7 @@ test.describe("[A7.3.12.m5-06.e2e.screens] The expanded task in both themes: scr
         await picture(page, `expanded-${theme}-1440.png`);
         await picture(row, `expanded-${theme}-1440-card.png`);
 
-        if (pictures())
-          expect(await axeFound(page, [`li[data-task="${ref}"]`]), `axe in ${theme}`).toEqual([]);
+        expect(await axeFound(page, [`li[data-task="${ref}"]`]), `axe in ${theme}`).toEqual([]);
 
         await page.setViewportSize({ width: 390, height: 900 });
         await row.scrollIntoViewIfNeeded();
