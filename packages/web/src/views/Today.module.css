@@ -98,3 +98,43 @@
     outline: 1px solid Highlight;
   }
 }
+
+/* The questions that wait, each under its task's title, aligned with the task rows' titles. */
+.asking {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 0 0 0 20px;
+  list-style: none;
+}
+
+.askingTask {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  line-height: 1.375rem;
+  color: var(--k-text);
+  text-align: start;
+  cursor: pointer;
+}
+
+.askingTask:hover {
+  text-decoration: underline;
+}
+
+/* The way to every question, when Today shows only the first. */
+.askingAll {
+  margin: -4px 0 12px;
+  padding-inline-start: 20px;
+  font-size: 0.875rem;
+}
+
+.askingAll a {
+  color: var(--k-muted);
+}
+
+.askingAll a:hover {
+  color: var(--k-text);
+}

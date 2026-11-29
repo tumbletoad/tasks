@@ -352,6 +352,47 @@ test.describe("[A5.routines.e2e] a routine a person does, through three weeks on
     await expect(section(page, "paused")).toHaveCount(0, { timeout: SLOW_MS });
   });
 
+  test("archiving its project pauses it, the toast says so, and Undo says it stays paused until Resume", async ({
+    page,
+    routines: world,
+  }) => {
+    test.setTimeout(240_000);
+    const tree = treeOf(world);
+    world.clock(17 * DAY_MS);
+    await page.clock.install({ time: Date.now() + 17 * DAY_MS });
+    await signIn(page, world, `/s/${tree.id}/project/${tree.kitchen.id}`);
+    await main(page).locator('[data-part="archive-project"]').click();
+    await expect(toast(page)).toContainText(
+      `${tree.kitchen.title} is archived. Its open tasks stay in your views.`,
+      { timeout: SLOW_MS },
+    );
+    await expect(toast(page)).toContainText(
+      /routines? (is|are) paused: resume (it|them) in Routines[.]$/u,
+    );
+    await toastAction(page).click();
+    await expect(toast(page)).toContainText(`${tree.kitchen.title} is back.`, { timeout: SLOW_MS });
+    await expect(toast(page)).toContainText(/stays? paused: resume (it|them) in Routines[.]$/u);
+    await expect(main(page).locator('[data-part="archive-project"]')).toBeVisible({
+      timeout: SLOW_MS,
+    });
+
+    // Paused it stays: Resume is the person's, in Routines.
+    await page.goto(`${world.origin}/s/${tree.id}/routines`);
+    await expect(section(page, "paused")).toContainText(REVIEW, { timeout: SLOW_MS });
+    const paused = await section(page, "paused")
+      .locator('[data-part="routine-open"]')
+      .allTextContents();
+    expect(paused.length).toBeGreaterThan(0);
+    for (const title of paused) {
+      // From the list with no card open, so the card is this routine's.
+      await page.goto(`${world.origin}/s/${tree.id}/routines`);
+      const back = await card(page, title);
+      await back.locator('[data-part="routine-pause"]').click();
+      await expect(item(page, title).first()).toBeVisible({ timeout: SLOW_MS });
+    }
+    await expect(section(page, "paused")).toHaveCount(0, { timeout: SLOW_MS });
+  });
+
   test("the Routines page, its card, its dialog and Today at 1,440 and 390 px: nothing sideways, no violation", async ({
     browser,
     routines: world,

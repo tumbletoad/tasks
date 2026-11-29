@@ -1,12 +1,13 @@
-// Today: today's date and a few numbers about the day, then Focus, This week, Next and
-// Changes, with no heading above them, and after the tasks the pages agents changed (PageChanges).
+// Today: today's date and a few numbers about the day, the questions agents asked that wait for the
+// person, the routines, then Focus, This week, Next and Changes, with no heading above them, and
+// after the tasks the pages agents changed (PageChanges).
 // The sections and their membership are `todayOf` (@ttasks/client/today), a pure function of the
 // live rows; this component hands their rows to the one list (TaskList), which draws every row and
 // keeps the list's rules: nothing moves under focus, and the expanded task stays at its place in
 // its section until it is collapsed (`holdExpanded`), its reference in the URL's `?task=`.
 //
-// The numbers count what the page each links to lists: late and due today (Search), waiting on
-// others (Waiting), and done this week (Completed). Each keeps its place and width as it changes,
+// The numbers count what the page each links to lists: late and due today (Search, or Routines
+// when only routines are), waiting on others (Waiting), and done this week (Completed). Each keeps its place and width as it changes,
 // and none is guessed: done this week shows a dash until a read answers, and while the last one
 // failed.
 import { Link } from "@tanstack/react-router";
@@ -30,9 +31,11 @@ import { Session } from "../context.ts";
 import type { Group } from "../list/items.ts";
 import { useT, type MessageId } from "../i18n/intl.tsx";
 import { affects } from "../store/queries.ts";
-import type { TaskRow } from "@ttasks/client/store";
+import { questionsWaiting, type TaskRow } from "@ttasks/client/store";
 import { useClock } from "../row/useClock.ts";
 import { useLive } from "../store/hooks.ts";
+import { useEdits } from "../edit/useEdits.ts";
+import { Questions } from "./Questions.tsx";
 import { countFinished, type FinishedCounts } from "./finished.ts";
 import css from "./Today.module.css";
 import { TaskList, type GroupsOf } from "./TaskList.tsx";
@@ -41,7 +44,18 @@ import { useRoutineActions } from "../routine/actions.ts";
 import { RoutineItem } from "../routine/Routine.tsx";
 import routineCss from "../routine/Routine.module.css";
 
-const styles = classes(css, ["day", "date", "numbers", "number", "value", "label", "sub"]);
+const styles = classes(css, [
+  "day",
+  "date",
+  "numbers",
+  "number",
+  "value",
+  "label",
+  "sub",
+  "asking",
+  "askingTask",
+  "askingAll",
+]);
 const routineStyles = classes(routineCss, ["aligned", "alignedHead"]);
 
 /** Agents' changes may touch any task, so Today announces and fades in every agent's row. */
@@ -107,6 +121,7 @@ export function TodayPage({ task, onExpand }: TodayProps) {
   return (
     <div>
       <Day clock={clock} numbers={numbers} finished={finished} />
+      <TodayQuestions onExpand={onExpand} />
       <TodayRoutines today={today} clock={clock} />
       <TaskList
         key="today"
@@ -121,6 +136,114 @@ export function TodayPage({ task, onExpand }: TodayProps) {
       />
       <PageChanges />
     </div>
+  );
+}
+
+/** How many tasks' questions Today shows: the rest are a line away, under Agents' Needs you. */
+const QUESTIONS_SHOWN = 3;
+
+/**
+ * The questions agents asked that wait for the person, as Agents' Needs you lists them, under the
+ * title of their task, the task with the newest question first: three tasks' at most, then a line
+ * to all of them. The title expands the task here, where a note answers them, and brings its card
+ * into view with the focus in its field; the task keeps its place in the sections below.
+ */
+function TodayQuestions({
+  onExpand,
+}: {
+  readonly onExpand: (task: TaskRow | undefined, gone?: boolean) => void;
+}) {
+  const t = useT();
+  const { tasks, asking, instances, space } = useLive();
+  const edits = useEdits();
+  const rows = useMemo(
+    () =>
+      [...asking.values(), ...[...tasks.values()].filter((row) => questionsWaiting(row) > 0)].sort(
+        (a, b) => (b.questions?.[0]?.at ?? 0) - (a.questions?.[0]?.at ?? 0),
+      ),
+    [tasks, asking],
+  );
+  const [opening, setOpening] = useState<string | undefined>();
+  // The card opens once the list has the task (a finished one is read first): then its field.
+  useEffect(() => {
+    if (opening === undefined) return;
+    // Its field, where a note answers; a card without one (a finished task's) its first control.
+    const field = () => {
+      const card = document.querySelector<HTMLElement>(
+        `[data-key="${CSS.escape(opening)}"] [data-part="expanded"]`,
+      );
+      return (
+        card?.querySelector<HTMLElement>('[data-part="composer"]:not([readonly])') ??
+        card?.querySelector<HTMLElement>("textarea, input, button, a[href]") ??
+        null
+      );
+    };
+    const reach = (element: HTMLElement) => {
+      element.scrollIntoView({ block: "center" });
+      element.focus({ preventScroll: true });
+      setOpening(undefined);
+    };
+    const now = field();
+    if (now !== null) {
+      reach(now);
+      return;
+    }
+    const watch = new MutationObserver(() => {
+      const found = field();
+      if (found !== null) {
+        watch.disconnect();
+        reach(found);
+      }
+    });
+    watch.observe(document.body, { childList: true, subtree: true });
+    return () => {
+      watch.disconnect();
+    };
+  }, [opening]);
+  if (rows.length === 0) return null;
+  const count = rows.reduce((n, row) => n + questionsWaiting(row), 0);
+  return (
+    <section
+      data-part="today-questions"
+      className={routineStyles.aligned}
+      aria-label={t("agents.needsYou")}
+    >
+      <h2 className={routineStyles.alignedHead}>{t("agents.needsYou")}</h2>
+      <ul className={styles.asking}>
+        {rows.slice(0, QUESTIONS_SHOWN).map((row) => (
+          <li key={row.id}>
+            <button
+              type="button"
+              className={styles.askingTask}
+              onClick={() => {
+                onExpand(row);
+                setOpening(row.id);
+              }}
+            >
+              {row.title}
+            </button>
+            <Questions
+              row={row}
+              instances={instances}
+              onDismiss={(newest) => {
+                edits.dismissQuestions(row, newest);
+              }}
+            />
+          </li>
+        ))}
+      </ul>
+      {rows.length > QUESTIONS_SHOWN ? (
+        <p className={styles.askingAll}>
+          <Link
+            to="/s/$space/$view"
+            params={{ space: space?.id ?? "", view: "agents" }}
+            data-part="all-questions"
+          >
+            {t("today.allQuestions", { count })}
+          </Link>
+        </p>
+      ) : null}
+    </section>
   );
 }
 
@@ -277,12 +400,19 @@ function Day({
           "late",
           "today.late",
           numbers.late + numbers.lateRoutines,
-          // Search finds tasks only: with no late task, the routines that are late are the list.
+          // Search finds tasks only: with no such task, the routines are the list (Due today too).
           numbers.late === 0 && numbers.lateRoutines > 0
             ? { view: "routines" }
             : { q: "is:overdue" },
         )}
-        {item("due", "today.dueToday", numbers.dueToday, { q: DUE_TODAY })}
+        {item(
+          "due",
+          "today.dueToday",
+          numbers.dueToday + numbers.dueRoutines,
+          numbers.dueToday === 0 && numbers.dueRoutines > 0
+            ? { view: "routines" }
+            : { q: DUE_TODAY },
+        )}
         {item("waiting", "today.waiting", numbers.waiting, { view: "waiting" })}
         {item(
           "done",

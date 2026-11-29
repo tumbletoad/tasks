@@ -12,7 +12,7 @@ import {
   RouterProvider,
 } from "@tanstack/react-router";
 import { areaNode, nodesOf } from "@ttasks/client/test/nodes";
-import { act, type ReactNode } from "react";
+import { act, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { Unserved, type Api } from "../api.ts";
@@ -333,6 +333,144 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
     });
     await settle();
     expect(numbers()[0]).toEqual(["late", "Late: 2", `/s/${SPACE.id}/search?q=is%3Aoverdue`]);
+  });
+
+  test("a routine due today counts in Due today, which opens Routines while no task is due today", async () => {
+    const due: RoutineRow = {
+      id: "t_r0002",
+      ref: "M-91",
+      kind: "routine",
+      title: "Inspect the stock",
+      parent: SPACE.id,
+      position: "r2",
+      priority: 4,
+      lifecycle: "active",
+      rule: "FREQ=WEEKLY;BYDAY=TH",
+      start: "2026-11-01",
+      tz: "UTC",
+      due_date: "2026-11-12",
+      paused: false,
+      by: "you",
+      entries: 0,
+      version: 1,
+    };
+    await mount(<TodayPage onExpand={() => undefined} />);
+    apply({ ...snapshot(TASKS), routines: [due] });
+    await settle();
+    expect(numbers()[0]).toEqual(["late", "Late: 0", `/s/${SPACE.id}/search?q=is%3Aoverdue`]);
+    expect(numbers()[1]).toEqual(["due", "Due today: 1", `/s/${SPACE.id}/routines`]);
+
+    // A task due today too: the number counts both, and opens the tasks Search finds.
+    apply({
+      ...snapshot([...TASKS, task(6, { title: "Pay the deposit", due_date: "2026-11-12" })]),
+      routines: [due],
+    });
+    await settle();
+    expect(numbers()[1]?.slice(0, 2)).toEqual(["due", "Due today: 2"]);
+    expect(numbers()[1]?.[2]).toContain(`/s/${SPACE.id}/search?q=`);
+  });
+
+  test("the questions agents asked that wait sit near the top, each under its task, newest first", async () => {
+    const asked = (ref: string, text: string, at: number) => ({ ref, by: "agent:codex", text, at });
+    const open = task(6, {
+      title: "Choose the cupboard handles",
+      questions: [asked("M-6.L1", "Use brass or steel for the prototype?", NOW - 60_000)],
+    });
+    const finishedAsking = task(7, {
+      title: "Measure the corner",
+      lifecycle: "completed",
+      questions: [asked("M-7.L2", "Round up to the next centimetre?", NOW - 30_000)],
+    });
+    const update = vi.fn(() => new Promise(() => undefined));
+    (api.client.task as unknown as { update: typeof update }).update = update;
+    const onExpand = vi.fn();
+    await mount(<TodayPage onExpand={onExpand} />);
+    apply({ ...snapshot([...TASKS, open]), asking: [finishedAsking] });
+    await settle();
+
+    const needs = container.querySelector<HTMLElement>('[data-part="today-questions"]');
+    expect(needs?.querySelector("h2")?.textContent).toBe("Needs you");
+    expect(
+      [...(needs?.querySelectorAll("li") ?? [])]
+        .filter((li) => li.parentElement?.parentElement === needs)
+        .map((li) => [
+          li.querySelector("button")?.textContent,
+          li.querySelector("p:last-child")?.textContent,
+        ]),
+    ).toEqual([
+      ["Measure the corner", "Round up to the next centimetre?"],
+      ["Choose the cupboard handles", "Use brass or steel for the prototype?"],
+    ]);
+    // It comes before the routines and the tasks, and the task keeps its own place below.
+    expect(container.querySelector("section")).toBe(needs);
+    expect(titleOf("Choose the cupboard handles")).toBeDefined();
+
+    // The title opens the task, where a note answers; Dismiss sets the question aside.
+    act(() => {
+      needs?.querySelector("button")?.click();
+    });
+    expect(onExpand).toHaveBeenCalledWith(finishedAsking);
+    act(() => {
+      needs?.querySelector<HTMLButtonElement>('[data-part="dismiss-question"]')?.click();
+    });
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({ task: finishedAsking.id, set: { reviewed: "M-7.L2" } }),
+    );
+  });
+
+  test("Today shows three tasks' questions and a line to all of them; a title opens its card with the focus in its field", async () => {
+    const asking = Array.from({ length: 5 }, (_, i) =>
+      task(20 + i, {
+        title: `Asks ${String(i)}`,
+        questions: [
+          {
+            ref: `M-${String(20 + i)}.L1`,
+            by: "agent:codex",
+            text: `Q${String(i)}`,
+            at: NOW - i * 60_000,
+          },
+        ],
+      }),
+    );
+    function Host() {
+      const [open, setOpen] = useState<string | undefined>();
+      return (
+        <TodayPage
+          task={open}
+          onExpand={(row) => {
+            setOpen(row?.ref);
+          }}
+        />
+      );
+    }
+    await mount(<Host />);
+    apply(snapshot([...TASKS, ...asking]));
+    await settle();
+    const needs = container.querySelector<HTMLElement>('[data-part="today-questions"]');
+    const titles = [...(needs?.querySelectorAll<HTMLButtonElement>("li > button") ?? [])].map(
+      (b) => b.textContent,
+    );
+    expect(titles).toEqual(["Asks 0", "Asks 1", "Asks 2"]);
+    const all = needs?.querySelector<HTMLAnchorElement>('[data-part="all-questions"]');
+    expect(all?.textContent).toBe("All 5 questions, under Needs you in Agents");
+    expect(all?.getAttribute("href")).toBe(`/s/${SPACE.id}/agents`);
+
+    await act(async () => {
+      needs?.querySelector<HTMLButtonElement>("li > button")?.click();
+      for (let i = 0; i < 10; i += 1) await Promise.resolve();
+    });
+    const card = container.querySelector(
+      `[data-key="${asking[0]?.id ?? ""}"] [data-part="expanded"]`,
+    );
+    expect(card).not.toBeNull();
+    expect(card?.contains(document.activeElement)).toBe(true);
+  });
+
+  test("Today has no Needs you while no question waits", async () => {
+    await mount(<TodayPage onExpand={() => undefined} />);
+    apply(snapshot(TASKS));
+    await settle();
+    expect(container.querySelector('[data-part="today-questions"]')).toBeNull();
   });
 
   test("done this week shows a dash until the service answers, and reads again when a task is finished", async () => {

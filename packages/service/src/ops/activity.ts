@@ -67,12 +67,20 @@ const subject = (folders: boolean, tree: boolean) =>
       "WHEN entity = 'runs' THEN (SELECT task_id FROM runs r WHERE r.id = entity_id) "
     : "") +
   "END AS subject_id";
+/** A log entry's kind, such as question or progress, when the change made one. */
+const entryKind = (tree: boolean) =>
+  tree
+    ? `CASE WHEN action = 'create' AND ${NOTE} THEN (SELECT n.kind FROM main.notes n ` +
+      "WHERE n.id = entity_id AND n.kind <> 'note') END AS entry_kind"
+    : "CASE WHEN action = 'create' AND entity = 'log_entries' THEN (SELECT l.kind FROM " +
+      "log_entries l WHERE l.id = entity_id) END AS entry_kind";
 /**
  * The changes of the page's commits, without their values of free text: of a field that holds
- * none its value, of a created task or project its place.
+ * none its value, of a created task or project its place, of a log entry its kind.
  */
 const changes = (folders: boolean, tree: boolean) =>
   `SELECT seq, op, entity, entity_id, action, field, ${subject(folders, tree)}, ` +
+  `${entryKind(tree)}, ` +
   `CASE WHEN ${VALUED} THEN before END AS before, ` +
   `CASE WHEN ${VALUED} THEN after ` +
   "WHEN action = 'create' AND entity IN ('tasks', 'projects') THEN json_object('project_id', " +
@@ -224,7 +232,8 @@ export async function readActivity(
           ? change["field"]
           : undefined;
       const before = parse(change["before"]);
-      const after = parse(change["after"]);
+      const entry = change["entry_kind"];
+      const after = typeof entry === "string" ? entry : parse(change["after"]);
       for (const value of [before, after]) {
         for (const group of [record(value)["project_id"], record(value)["area_id"]]) {
           if (typeof group === "string") groupIds.add(group);
@@ -237,7 +246,8 @@ export async function readActivity(
         ...(after === undefined ? {} : { to: after }),
       };
       if (!own) {
-        if (!looseSeen.has(op)) loose.push({ op });
+        // The space's own entry keeps its kind, as one on a task does.
+        if (!looseSeen.has(op)) loose.push(typeof entry === "string" ? { op, to: entry } : { op });
         looseSeen.add(op);
         continue;
       }
@@ -288,6 +298,8 @@ export async function readActivity(
   /** A field's value as a line shows it: a scalar, or none for a value of several parts. */
   const shown = (field: string | undefined, value: unknown): ActivityValue | undefined => {
     if (value === undefined) return undefined;
+    // A log entry's kind is a word of its own; any other value without a field is a place.
+    if (field === undefined && typeof value === "string") return value;
     if (field === undefined || field === "grouping") return place(value);
     if (FLAGS.has(field)) return value === null ? null : value === 1 || value === true;
     if (field === "due") {
