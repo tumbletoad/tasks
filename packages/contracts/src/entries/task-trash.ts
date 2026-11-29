@@ -4,11 +4,12 @@
 // page groups them by change and "Restore these" takes back exactly that change's tasks still
 // there. The cursor is a key (the change's seq and the task's reference), so a task moved or restored
 // while the list is open neither repeats nor skips a row of the next page. Words or a reference
-// find an old one across every page.
+// find an old one across every page. A tree space's routines in the Trash come with the first page:
+// they are few, and the list shows them apart from the tasks.
 import { z } from "zod";
 import { defineEntry } from "../define.ts";
 import { safeLine } from "../safe-text.ts";
-import { CompactTaskRow, patterns, TaskId } from "../schemas.ts";
+import { CompactTaskRow, patterns, TaskId, TaskRef } from "../schemas.ts";
 import { CommitId } from "./history-undo.ts";
 import { SPACE_ID } from "./fixture.ts";
 
@@ -52,8 +53,24 @@ export const TrashRow = CompactTaskRow.extend({
   removed: TrashChange.describe("The change that moved it to the Trash"),
 });
 
+/** A routine in the Trash: what it is, where it was, and the change that moved it there. */
+export const TrashRoutine = z.strictObject({
+  id: TaskId,
+  ref: TaskRef,
+  title: z.string().describe("Title"),
+  repeat: z.string().describe('Its schedule in words: "Every Saturday"'),
+  version: z.int().min(0).max(Number.MAX_SAFE_INTEGER).describe("The seq of its last change"),
+  area: z.string().describe("Its area's name, a deleted one too").optional(),
+  project: z.string().describe("Its project's name, a deleted one too").optional(),
+  removed: TrashChange.describe("The change that moved it to the Trash"),
+});
+
 export const TaskTrashResult = z.strictObject({
   rows: z.array(TrashRow).describe("Newest change first, then by task"),
+  routines: z
+    .array(TrashRoutine)
+    .describe("On a tree space's first page: its routines in the Trash, newest change first")
+    .optional(),
   cursor: z.string().regex(TRASH_CURSOR).describe("Pass it for the next page").optional(),
 });
 

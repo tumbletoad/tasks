@@ -126,7 +126,7 @@ export function findNode(tx: Tx, key: unknown): Row | undefined {
 
 /**
  * A task by its key: live, in the Trash (`deleted` true), or either. `kinds` adds a routine, which
- * the Trash takes; every other task command refuses one.
+ * the Trash and a move take; every other task command refuses one.
  */
 function liveTask(
   tx: Tx,
@@ -442,15 +442,19 @@ const taskUpdate: Run = (tx, input) => {
 };
 
 const taskMove: Run = (tx, input) => {
-  const task = liveTask(tx, input["task"]);
+  const task = liveTask(tx, input["task"], "task", false, ["task", "routine"]);
   const id = String(task["id"]);
+  const kind = String(task["kind"]);
   const parent = parentFor(tx, input["under"], "under");
   const to = String(parent["id"]);
+  if (kind === "routine" && parent["kind"] === "task") {
+    problem("VALIDATION_FAILED", "A routine sits in the space or a project", "under");
+  }
   if (tx.get(SQL.below, { under: to, id }) !== undefined) {
     problem("INVALID_TRANSITION", "A task cannot go under itself or its subtasks", "under");
   }
   const moved = task["parent_id"] !== to;
-  if (moved) tx.set("nodes", id, id, { place: { parent_id: to, position: endOf(tx, to, "task") } });
+  if (moved) tx.set("nodes", id, id, { place: { parent_id: to, position: endOf(tx, to, kind) } });
   return { task: { id, ref: refText(tx, task["ref"]) }, moved };
 };
 
