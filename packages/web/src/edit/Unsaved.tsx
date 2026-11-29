@@ -14,6 +14,9 @@
 // Every edit of the field the browser keeps has its line. One this tab did not make (another tab's,
 // a closed tab's, an earlier build's) is never sent from here: "<value> Typed in another tab · Copy
 // · Discard", as a title typed in another tab (KeptTitles.tsx).
+//
+// A line sent again stays, with Copy alone, until its answer: the browser keeps the edit as long,
+// so a reload never brings back a line that had gone.
 import { useContext } from "react";
 import { classes } from "../app/css.ts";
 import { useToast } from "../app/frame.ts";
@@ -51,16 +54,21 @@ interface Shown {
   readonly line: Line;
   /** Not this tab's own: the value the browser keeps, which Discard lets go of. */
   readonly kept?: string;
+  /** Sent again from here and not answered yet: nothing to choose until it is. */
+  readonly sending?: boolean;
 }
 
 /** The kept edits of a task's field: this tab's own first, then the others not on their way. */
 export function useUnsaved(task: string, field: Field): readonly Shown[] {
   const edits = useEdits();
   const { live } = useContext(Session);
-  const own = useEditState().unsaved.get(keyOf(task, field));
+  const { unsaved, retrying } = useEditState();
+  const shown = unsaved.get(keyOf(task, field));
+  const sent = retrying.get(keyOf(task, field));
+  const own = shown ?? sent;
   const kept = useKeptEdits(live.spaceId ?? "", task, field);
   return [
-    ...(own === undefined ? [] : [{ line: own }]),
+    ...(own === undefined ? [] : [{ line: own, sending: own === sent }]),
     ...kept
       .filter(({ unsaved }) => unsaved.id !== own?.id && !edits.sendingKept(unsaved.id))
       .map(({ unsaved, value }) => ({ line: unsaved, kept: value })),
@@ -80,19 +88,28 @@ export function Unsaved({
   /** The task is in the Trash: the same, until it is restored. */
   readonly trashed?: boolean;
 }) {
-  return useUnsaved(task, field).map(({ line, kept }) => (
-    <UnsavedLine key={line.id} line={line} kept={kept} finished={finished} trashed={trashed} />
+  return useUnsaved(task, field).map(({ line, kept, sending = false }) => (
+    <UnsavedLine
+      key={line.id}
+      line={line}
+      kept={kept}
+      sending={sending}
+      finished={finished}
+      trashed={trashed}
+    />
   ));
 }
 
 function UnsavedLine({
   line: unsaved,
   kept,
+  sending,
   finished,
   trashed,
 }: {
   readonly line: Line;
   readonly kept: string | undefined;
+  readonly sending: boolean;
   readonly finished: boolean;
   readonly trashed: boolean;
 }) {
@@ -126,7 +143,7 @@ function UnsavedLine({
   const why =
     blocked ??
     (edits.restored(unsaved) ? "restored" : edits.relevelled(unsaved) ? "levels" : undefined);
-  const sendable = why === undefined;
+  const sendable = why === undefined && !sending;
   return (
     <span
       className={styles.line}
@@ -182,9 +199,11 @@ function UnsavedLine({
       >
         {t("row.copy")}
       </button>
-      <button type="button" className={styles.act} data-part="keep-theirs" onClick={discard}>
-        {sendable && conflict ? t("edit.keepTheirs") : t("edit.discard")}
-      </button>
+      {sending ? null : (
+        <button type="button" className={styles.act} data-part="keep-theirs" onClick={discard}>
+          {sendable && conflict ? t("edit.keepTheirs") : t("edit.discard")}
+        </button>
+      )}
     </span>
   );
 }

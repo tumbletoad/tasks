@@ -124,6 +124,42 @@ describe("[A5.3.13.web.capture] a quick capture reads its shortcuts and leaves t
     }
   });
 
+  test("effort:<level> sizes the task by one of the space's levels, in any case; anything else stays text", () => {
+    const efforts = ["XS", "S", "M", "Half day"];
+    const sized = read("Fold the poster effort:m tomorrow", { efforts });
+    expect(sized.title).toBe("Fold the poster");
+    expect(sized.chips).toMatchObject([
+      { kind: "effort", text: "effort:m", effort: "M" },
+      { kind: "due" },
+    ]);
+    expect(sized.draft).toMatchObject({ title: "Fold the poster", effort: "M" });
+    // A level's name with a space takes the words after it.
+    expect(read("Paint the shed effort:half DAY", { efforts }).draft).toMatchObject({
+      title: "Paint the shed",
+      effort: "Half day",
+    });
+    // A name the space lacks, a bare level, another spelling, a second effort: text.
+    for (const text of [
+      "Fix it effort:XL",
+      "Fix it M",
+      "Fix it size:M",
+      "Fix it ~M",
+      "Fix it effort:",
+    ]) {
+      expect(read(text, { efforts }).title).toBe(text);
+      expect(read(text, { efforts }).draft?.effort).toBeUndefined();
+    }
+    expect(read("Fix it effort:S effort:M", { efforts })).toMatchObject({
+      title: "Fix it effort:M",
+      draft: { effort: "S" },
+    });
+    // Kept as text, it goes back into the title.
+    const key = sized.chips[0]?.key ?? "";
+    expect(read("Fold the poster effort:m", { efforts, kept: new Set([key]) }).title).toBe(
+      "Fold the poster effort:m",
+    );
+  });
+
   test("* alone stars the task; a star inside a word stays text", () => {
     expect(read("Book flights *").draft).toMatchObject({ title: "Book flights", focus: true });
     expect(read("Rate it 5* or more").chips).toEqual([]);
@@ -344,6 +380,16 @@ describe("[A5.routines.capture] a capture that says a schedule is a routine you 
       title: "call mum",
       inbox: false,
       repeat: "every sunday",
+    });
+  });
+
+  test("a routine holds no effort: beside a schedule its words stay in the title", () => {
+    const said = routine("effort:S water the plants every saturday", { efforts: ["S"] });
+    expect(said.chips.map((c) => c.kind)).toEqual(["repeat"]);
+    expect(said.draft).toEqual({
+      title: "effort:S water the plants",
+      inbox: false,
+      repeat: "every saturday",
     });
   });
 

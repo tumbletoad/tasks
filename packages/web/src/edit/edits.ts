@@ -1304,6 +1304,8 @@ export class Edits {
    * commits since. When the answer was lost and its receipt decided it, the caller gets only the
    * receipt's word (`WriteReceipt`). An `overlay` shows its effect at once, until the feed does.
    * It rejects with `Unanswered` only once the tab is offline: until then it waits for a decision.
+   * With `kept`, the caller keeps what the person typed, so it rejects with `Unanswered` as soon as
+   * the outcome is unknown, or `NotSent` behind a request whose outcome is: the person is told.
    */
   write<T extends { as_of?: string; result?: unknown }>(
     send: (request: string, base: string | undefined) => Promise<T>,
@@ -1314,6 +1316,7 @@ export class Edits {
       readonly undo?: boolean;
       /** With `undo`: what its Undo says, when "Undone" alone would leave out something. */
       readonly undone?: Msg;
+      readonly kept?: boolean;
     } = {},
   ): Promise<T | WriteReceipt> {
     const seen = options.base ?? this.#deps.asOf();
@@ -1341,7 +1344,7 @@ export class Edits {
           },
         );
         made(one);
-        return await this.#awaited(one);
+        return await (options.kept === true ? one.answer : this.#awaited(one));
       } catch (error) {
         made(undefined);
         throw error;

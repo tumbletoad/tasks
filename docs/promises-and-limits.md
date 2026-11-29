@@ -37,7 +37,8 @@ the behaviour it describes, and keep each one to a sentence or two.
   missed leave one time still to do, never a pile. Undo takes back your own check-off or skip until
   anything of the routine changed since. Finishing it for good is its own action, and the Trash and
   archiving its project pause it. In the Trash it is listed with its own Restore, which brings it
-  back still paused.
+  back still paused. Today's Late and Due today count the routines you do, and the search each
+  opens lists them beside the tasks; an agent's routine that needs you stands on Today in neither.
 - An agent's routine runs at its time with the agent and the words you chose, and that time is done
   only when the agent says it did the work. A time missed while the computer was off or asleep runs
   once when it is back, and a run that could not start is tried again every 15 minutes until the
@@ -311,7 +312,9 @@ the behaviour it describes, and keep each one to a sentence or two.
   Undo puts them back; a corrected note or entry says that you corrected it. Agents read the
   corrected words from then on, and no agent tool rewrites what someone else wrote. A correction
   always holds the whole text, and one refused because the words changed meanwhile is never sent
-  again: your words wait under the text as not saved, to copy or discard.
+  again: your words wait under the text as not saved, to copy or discard. One that gets no answer
+  keeps your words in its box, as not saved, with Try again. The same holds for a Library page's
+  title, brief and body, and the texts of the space, an area or a project.
 - A question an agent logs on a task, or a background run ends with, waits for you under Needs you
   on the Agents page and on Today, also once the task is finished or dropped, until you write a note on the task
   after it or dismiss it. A run's question is also answered by a run you start after it that gets
@@ -495,6 +498,7 @@ the behaviour it describes, and keep each one to a sentence or two.
   5 s, so a tab back from sleep, or a service that restarts, saves it without you.
 - A field edit that failed or conflicted stays visible until you decide what to do with it, also
   after a reload, and so does one still waiting behind your previous edit when the page closed.
+  Sent again, it stays until the service answers, so a reload never brings back one that went.
   Each tab's is kept on its own: two tabs' edits of one field both show under it, with their words.
   Try again sends it against what you saw when you made it, so a change made since is shown to you
   first. Another tab's edit, or a closed tab's, shows with Copy and Discard: to send its words,

@@ -1036,6 +1036,78 @@ test.describe("[A7.3.12.m5-07.e2e.reload] Nothing typed is lost by a reload", ()
     expect(Object.keys(await kept(page))).toEqual([]);
   });
 
+  test("Try again keeps the not-saved line until its answer, so a reload once the line is gone never brings it back", async ({
+    page,
+    world,
+  }) => {
+    const tag = test.info().project.name;
+    const ref = await addTask(world, { title: `Oil the gate (${tag})`, area: "home" });
+    // The page's own clock: the edit goes without an answer as soon as the test moves it on.
+    await page.clock.install();
+    await openTask(page, world, ref);
+    const row = rowOf(page, ref);
+    await page.route("**/api/v1/op/task.update", (route) => route.abort());
+    await row
+      .getByRole("radiogroup", { name: "Priority" })
+      .getByRole("radio", { name: "P1" })
+      .click();
+    const unsaved = row.locator('[data-part="unsaved"]');
+    await expect
+      .poll(async () => {
+        await page.clock.runFor(1_000);
+        return unsaved.count();
+      })
+      .toBe(1);
+    await page.unroute("**/api/v1/op/task.update");
+    // Stopped, the page asks for no outcome by itself: the held answer is the only way it learns.
+    await stopClock(page);
+
+    // The service takes Try again at once; its answer to the page waits.
+    let answer!: () => void;
+    const answered = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    let reached!: () => void;
+    const there = new Promise<void>((resolve) => {
+      reached = resolve;
+    });
+    await page.route("**/api/v1/op/task.update", async (route) => {
+      const response = await route.fetch();
+      reached();
+      await answered;
+      await route.fulfill({ response });
+    });
+    await unsaved.locator('[data-part="apply-mine"]').click();
+    await there;
+    expect((await read(world, ref)).task.priority).toBe(1);
+    // On its way, the line stays with Copy alone, as long as the browser keeps the edit.
+    await expect(unsaved).toContainText("Not saved");
+    await expect(unsaved.locator('[data-part="apply-mine"]')).toHaveCount(0);
+    await expect(unsaved.locator('[data-part="keep-theirs"]')).toHaveCount(0);
+    expect(Object.keys(await kept(page))).toHaveLength(1);
+    const size = page.viewportSize();
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await unsaved.scrollIntoViewIfNeeded();
+      await picture(page, `retried-priority-${String(width)}.png`);
+    }
+    if (size !== null) await page.setViewportSize(size);
+
+    answer();
+    await expect(unsaved).toHaveCount(0);
+    expect(Object.keys(await kept(page))).toEqual([]);
+    await page.unroute("**/api/v1/op/task.update");
+    await page.clock.resume();
+    await page.reload();
+    await expect(row.locator('[data-part="title"]')).toHaveAttribute("aria-expanded", "true", {
+      timeout: SLOW_MS,
+    });
+    await expect(
+      row.getByRole("radiogroup", { name: "Priority" }).getByRole("radio", { name: "P1" }),
+    ).toBeChecked();
+    await expect(unsaved).toHaveCount(0);
+  });
+
   test("two tabs whose renames of one task are both refused keep both: a reload shows each tab's words, and each is saved or discarded on its own", async ({
     page,
     world,
