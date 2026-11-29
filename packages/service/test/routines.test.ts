@@ -323,6 +323,87 @@ describe("[S2.tree.routines.service] a routine a person does, through the reques
     expect(rows.find((r) => r.ref === made.ref)).toMatchObject({ parent: home });
   });
 
+  test("a routine moves to another project as the page and an agent move a task, and the Trash lists it with Restore", async () => {
+    on(43);
+    await feed.start();
+    await call("task.add", {
+      tasks: [
+        { title: "Fixture sweep the path", area: "Fixture yard" },
+        { title: "Fixture oil the hinges", area: "Fixture shed" },
+        // A project of the yard, and one of the same name at the top.
+        { title: "Fixture weed the beds", area: "Fixture yard", project: "Fixture beds" },
+        { title: "Fixture buy seed", area: "Fixture beds" },
+      ],
+    });
+    const nodes = (await readSnapshot(reader)).nodes;
+    const idOf = (title: string, parent?: string) =>
+      nodes.find((node) => node.title === title && (parent === undefined || node.parent === parent))
+        ?.id;
+    const yard = idOf("Fixture yard");
+    const shed = idOf("Fixture shed");
+    const yardBeds = idOf("Fixture beds", yard);
+    const made = await said("make", {
+      title: "Fixture rake the leaves",
+      rule: "FREQ=WEEKLY;BYDAY=SA",
+      tz: ZONE,
+      under: yard,
+    });
+    const row = async () => (await feed.caughtUp()).find((r) => r.ref === made.ref);
+    // The page's picker files it as a task, from what the person saw: an area at the top by its
+    // ID, and a project inside one by its own.
+    expect(
+      await call("task.update", { task: made.ref, set: { area: shed }, base: seen }),
+    ).toMatchObject({ result: "updated", task: made.ref });
+    expect(await row()).toMatchObject({ parent: shed, due_date: made.next.date });
+    await call("task.update", { task: made.ref, set: { project: yardBeds }, base: seen });
+    expect(await row()).toMatchObject({ parent: yardBeds });
+    await call("task.update", { task: made.ref, set: { area: shed }, base: seen });
+    expect(await row()).toMatchObject({ parent: shed });
+    // An agent names the project by its name, inside the area it names, as for a task.
+    const named = { area: "Fixture yard", project: "Fixture beds" };
+    await call("task.update", { task: made.ref, set: named, base: seen }, AGENT);
+    expect(await row()).toMatchObject({ parent: yardBeds });
+    await call("task.update", { task: made.ref, under: "Fixture yard", base: seen }, AGENT);
+    expect(await row()).toMatchObject({ parent: yard });
+    // A routine makes no project: one the space does not have is refused, and it stays.
+    const none = await refused("task.update", {
+      task: made.ref,
+      set: { area: "Fixture yard", project: "Fixture pond" },
+      base: seen,
+    });
+    expect(none).toMatchObject({
+      code: "invalid_input",
+      data: { issues: [{ path: "set.project" }] },
+    });
+    expect(await row()).toMatchObject({ parent: yard });
+    expect((await refused("task.update", { task: made.ref, set: { title: "x" } })).code).toBe(
+      "not_found",
+    );
+
+    const trash = async (q?: string) => {
+      const read = await call("task.trash", q === undefined ? {} : { q });
+      expect(findEntry("task.trash")?.output.safeParse(read).success).toBe(true);
+      return (read["routines"] ?? []) as Json[];
+    };
+    expect(await trash()).toEqual([]);
+    await call("task.delete", { tasks: [made.ref], base: seen });
+    expect(await row()).toBeUndefined();
+    const listed = {
+      ref: made.ref,
+      title: "Fixture rake the leaves",
+      repeat: "Every Saturday",
+      area: "Fixture yard",
+      removed: { by: "user", count: 1 },
+    };
+    expect(await trash()).toMatchObject([listed]);
+    expect(await trash("rake leaves")).toMatchObject([listed]);
+    expect(await trash(made.ref)).toMatchObject([listed]);
+    expect(await trash("sweep")).toEqual([]);
+    await call("task.delete", { tasks: [made.ref], restore: true, base: seen });
+    expect(await trash()).toEqual([]);
+    expect(await row()).toMatchObject({ parent: yard, paused: true });
+  });
+
   test("an agent makes a routine you do with repeat, turns a task into one, changes and pauses it", async () => {
     on(44);
     await feed.start();

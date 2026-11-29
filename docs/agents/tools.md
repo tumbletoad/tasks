@@ -4291,6 +4291,20 @@ What is in the Trash, newest change first, a page at a time.
 | `rows[].removed.by` | string | yes | Who: user, import or the actor's label |
 | `rows[].removed.reason` | string | no | Why, when it was given |
 | `rows[].removed.count` | integer, 1 to 1000000 | yes | How many of its tasks are in the Trash now |
+| `routines` | object[] | no | On a tree space's first page: its routines in the Trash, newest change first |
+| `routines[].id` | string | yes | Task ID |
+| `routines[].ref` | string | yes | Task reference |
+| `routines[].title` | string | yes | Title |
+| `routines[].repeat` | string | yes | Its schedule in words: "Every Saturday" |
+| `routines[].version` | integer, 0 to 9007199254740991 | yes | The seq of its last change |
+| `routines[].area` | string | no | Its area's name, a deleted one too |
+| `routines[].project` | string | no | Its project's name, a deleted one too |
+| `routines[].removed` | object | yes | The change that moved it to the Trash |
+| `routines[].removed.id` | string | yes | A change's commit ID |
+| `routines[].removed.at` | string | yes | When |
+| `routines[].removed.by` | string | yes | Who: user, import or the actor's label |
+| `routines[].removed.reason` | string | no | Why, when it was given |
+| `routines[].removed.count` | integer, 1 to 1000000 | yes | How many of its tasks are in the Trash now |
 | `cursor` | string | no | Pass it for the next page |
 
 ### Examples
