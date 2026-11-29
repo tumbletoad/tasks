@@ -4,25 +4,9 @@
 // the Library that holds it. Back focuses the row followed. Then the screen at 1,440 and 390 px in
 // both themes. Fixture text only.
 import { expect, type Page } from "@playwright/test";
-import { built, test as base } from "./fixture.ts";
+import { test } from "./fixture.ts";
 import { axeFound, eachTheme, picture, showsSpace, signIn } from "./page.ts";
-import { SLOW_MS, startWorld, topProjects, type World } from "./world.ts";
-
-/** A world of its own: its routine would show in other files' Today. */
-const test = base.extend<object, { kinds: World }>({
-  kinds: [
-    // eslint-disable-next-line no-empty-pattern
-    async ({}, use) => {
-      const world = await startWorld(built());
-      try {
-        await use(world);
-      } finally {
-        await world.close();
-      }
-    },
-    { scope: "worker", timeout: 240_000 },
-  ],
-});
+import { SLOW_MS, topProjects, type World } from "./world.ts";
 
 const main = (page: Page) => page.getByRole("main");
 const status = (page: Page) => main(page).locator('p[role="status"]').first();
@@ -34,8 +18,22 @@ const sources = (page: Page) => main(page).locator('[data-part="found-sources"] 
 const op = (world: World, name: string, input: Record<string, unknown>) =>
   world.op(world.mira.id, name, input, "user") as Promise<Record<string, unknown>>;
 
+type Project = { readonly id: string; readonly name: string };
+
+/** The tests of a file share its world: it is filled once. */
+const filled = new WeakMap<World, Promise<Project>>();
+
 /** A routine, a task, two pages and two sources, all but one page with the word "lantern". */
-async function seed(world: World): Promise<{ project: { id: string; name: string } }> {
+function seeded(world: World): Promise<Project> {
+  let made = filled.get(world);
+  if (made === undefined) {
+    made = seed(world);
+    filled.set(world, made);
+  }
+  return made;
+}
+
+async function seed(world: World): Promise<Project> {
   const project = (await topProjects(world))[0];
   if (project === undefined) throw new Error("the fixture has no project");
   await op(world, "task.add", {
@@ -67,7 +65,7 @@ async function seed(world: World): Promise<{ project: { id: string; name: string
   ]) {
     await op(world, "page.write", { action: "create", on: project.id, source, why });
   }
-  return { project: { id: project.id, name: project.name } };
+  return { id: project.id, name: project.name };
 }
 
 async function openSearch(page: Page, world: World, q: string): Promise<void> {
@@ -76,15 +74,11 @@ async function openSearch(page: Page, world: World, q: string): Promise<void> {
 }
 
 test.describe("[A5.3.13.e2e.search-kinds] the search finds a routine, a page and a source by its title", () => {
-  let project: { id: string; name: string };
-  test.beforeAll(async ({ kinds: world }) => {
-    ({ project } = await seed(world));
-  });
-
   test("each kind shows as what it is, counted, opens where it lives, and Back focuses its row", async ({
     page,
-    kinds: world,
+    world,
   }) => {
+    const project = await seeded(world);
     await openSearch(page, world, "lantern");
     await expect(status(page)).toHaveText("1 routine, 1 to do, 0 completed, 1 page, 2 sources", {
       timeout: SLOW_MS,
@@ -127,8 +121,9 @@ test.describe("[A5.3.13.e2e.search-kinds] the search finds a routine, a page and
 
   test("a page's exact title lists that page alone, not the pages that share only a word", async ({
     page,
-    kinds: world,
+    world,
   }) => {
+    await seeded(world);
     await openSearch(page, world, "lantern wiring and fuses");
     await expect(pages(page)).toHaveCount(1, { timeout: SLOW_MS });
     await expect(pages(page)).toContainText("Fixture lantern wiring and fuses");
@@ -138,12 +133,13 @@ test.describe("[A5.3.13.e2e.search-kinds] the search finds a routine, a page and
 
   test("the search with a routine, a task, a page and sources at 1,440 and 390 px, in both themes", async ({
     browser,
-    kinds: world,
+    world,
   }) => {
     const sideways = (page: Page) =>
       page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
       );
+    await seeded(world);
     await eachTheme(world, async (theme) => {
       for (const width of [1440, 390]) {
         const context = await browser.newContext({

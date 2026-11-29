@@ -40,7 +40,7 @@ import {
 import css from "./Search.module.css";
 import { TaskList, type GroupsOf } from "./TaskList.tsx";
 
-const styles = classes(css, ["line", "status", "action", "foot", "offer", "pages"]);
+const styles = classes(css, ["line", "status", "action", "foot", "offer", "pages", "rest"]);
 const list = classes(listCss, ["label", "name"]);
 const routineStyles = classes(routineCss, ["aligned"]);
 
@@ -54,6 +54,8 @@ interface FoundLibrary {
   /** Undefined until answered. */
   readonly pages: readonly FoundPage[] | undefined;
   readonly sources: readonly FoundSource[];
+  /** The sources that match and are not listed. */
+  readonly sourcesMore: number;
   /** The request failed: its pages are not known, and `again` asks once more. */
   readonly failed: boolean;
   readonly again: () => void;
@@ -63,13 +65,18 @@ interface FoundLibrary {
  * The pages that hold every word of `q`, as the library's search finds them, and the sources whose
  * title does, read once; none for a query with filters, or a space without pages or the word index.
  */
+const NO_SOURCES = { rows: [], more: 0 } as const;
+
 function useFoundLibrary(q: string): FoundLibrary {
   const { api } = useContext(Session);
   const words = pageWords(q);
   const [pages, setPages] = useState<readonly FoundPage[] | undefined>(
     words === "" ? [] : undefined,
   );
-  const [sources, setSources] = useState<readonly FoundSource[]>([]);
+  const [sources, setSources] = useState<{
+    readonly rows: readonly FoundSource[];
+    readonly more: number;
+  }>(NO_SOURCES);
   const [failed, setFailed] = useState(false);
   const [round, setRound] = useState(0);
   const again = useCallback(() => {
@@ -87,20 +94,20 @@ function useFoundLibrary(q: string): FoundLibrary {
         setPages(
           rows.filter((row): row is Extract<SearchRow, { kind: "page" }> => row.kind === "page"),
         );
-        setSources(found.sources ?? []);
+        setSources({ rows: found.sources ?? [], more: found.sources_more ?? 0 });
       },
       (error: unknown) => {
         if (!current) return;
         setFailed(!findsNoPages(error));
         setPages([]);
-        setSources([]);
+        setSources(NO_SOURCES);
       },
     );
     return () => {
       current = false;
     };
   }, [api, words, round]);
-  return { pages, sources, failed, again };
+  return { pages, sources: sources.rows, sourcesMore: sources.more, failed, again };
 }
 
 /** Spaces this tab found without the word index: their searches leave the words out at once. */
@@ -357,6 +364,8 @@ function Results({ q, typed, task, onExpand, onUnindexed }: ResultsProps) {
             pages: pages.length,
             routines: routines.length,
             sources: found.sources.length,
+            sourcesMore: found.sourcesMore,
+            sourcesAll: found.sources.length + found.sourcesMore,
           })
         ) : null}
       </p>
@@ -436,6 +445,9 @@ function Results({ q, typed, task, onExpand, onUnindexed }: ResultsProps) {
               <span className={list.name}>{t("known.sources")}</span>
             </h2>
             <FoundSources sources={found.sources} label={t("known.sources")} />
+            {found.sourcesMore === 0 ? null : (
+              <p className={styles.rest}>{t("search.sourcesMore", { count: found.sourcesMore })}</p>
+            )}
           </section>
         )}
       </div>

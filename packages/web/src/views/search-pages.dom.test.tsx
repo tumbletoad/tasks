@@ -108,7 +108,7 @@ beforeEach(() => {
             ...(tree && input.scope === "active"
               ? { routines: [found("M-30"), found("M-31")] }
               : {}),
-            ...(tree && input.scope === "library" ? { sources: SOURCES } : {}),
+            ...(tree && input.scope === "library" ? { sources: SOURCES, sources_more: 3 } : {}),
           });
         },
         get: () => new Promise(() => undefined),
@@ -200,13 +200,16 @@ describe("[A5.3.13.web.search] the pages a search of words finds", () => {
     expect(container.textContent).not.toContain("The search could not be read.");
   });
 
-  test("on a tree space, a routine shows above the tasks with no check-off and links to its card; sources follow the pages, each opening its address or its Library; the status line counts them", async () => {
+  test("on a tree space, a routine shows above the tasks with no check-off and links to its card; sources follow the pages, each opening its address or its Library, with how many more match; the status line counts them", async () => {
     pagesFail = false;
     tree = true;
     show();
     await settle();
     expect(container.querySelector('p[role="status"]')?.textContent).toBe(
-      "1 routine, 0 to do, 0 completed, 1 page, 2 sources",
+      "1 routine, 0 to do, 0 completed, 1 page, 2 of 5 sources",
+    );
+    expect(container.querySelector('[data-part="found-sources"]')?.textContent).toContain(
+      "3 more: add a word to narrow the search.",
     );
     const routines = container.querySelectorAll(
       '[data-part="found-routines"] [data-part="routine"]',
