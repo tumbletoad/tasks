@@ -1,7 +1,8 @@
 // Organising a tree space from the page, as a person does with mouse and keyboard: a project made
 // at the top and inside another one, a task captured into a project at any depth by its name, and a
-// task filed into a project the card's picker makes. Then the dialog and the pickers at 1,440 and
-// 390 px. Made-up text only.
+// task filed into a project the card's picker makes, a project renamed where its name stands and
+// moved with all it holds. Then the dialog, the pickers, the pen and Move to… at 1,440 and 390 px.
+// Made-up text only.
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
 import { axeFound, eachTheme, picture, signIn } from "./page.ts";
@@ -18,6 +19,9 @@ const main = (page: Page) => page.getByRole("main");
 const row = (page: Page, title: string) =>
   main(page).locator("li[data-task]").filter({ hasText: title });
 const toast = (page: Page) => page.locator('[data-part="toast-text"]');
+const toastAction = (page: Page) => page.locator('[data-part="toast-action"]');
+const moveTo = (page: Page) => main(page).getByRole("button", { name: "Move to…" });
+const pen = (page: Page) => crumbs(page).getByRole("button", { name: "Rename the project" });
 const adding = (page: Page) => page.getByRole("textbox", { name: "New task" });
 const dialog = (page: Page) => page.getByRole("dialog", { name: "New project" });
 const sideways = (page: Page) =>
@@ -183,6 +187,108 @@ test.describe("[S2.tree.web.organize] a tree space organised from the page, with
     await page.keyboard.press("Enter");
     await expect(card.getByRole("button", { name: "Project, Home › Pots/Pans" })).toBeVisible({
       timeout: SLOW_MS,
+    });
+  });
+
+  test("a project renamed where its name stands and back, and moved with everything under it to another project and to the top", async ({
+    page,
+    tree: world,
+  }) => {
+    const tree = treeOf(world);
+    const status = page.locator('[data-part="project-status"]');
+    await open(page, world, `/project/${tree.kitchen.id}`);
+    await expect(status).toContainText("open", { timeout: SLOW_MS });
+    const before = await status.innerText();
+
+    // Renamed in place, and back the same way: a rename is not a step Undo takes.
+    const box = page.getByRole("textbox", { name: "Name" });
+    for (const [was, now] of [
+      ["Kitchen", "Galley"],
+      ["Galley", "Kitchen"],
+    ] as const) {
+      await pen(page).click();
+      await expect(box).toHaveValue(was);
+      await box.fill(now);
+      await box.press("Enter");
+      await expect(toast(page)).toHaveText(`Renamed to ${now}`);
+      await expect(toastAction(page)).toHaveCount(0);
+      await expect(crumbs(page).getByRole("listitem").last()).toHaveText(now);
+      await expect(entry(page, now)).toBeVisible();
+    }
+
+    // Move to… offers the top and every other live project, never itself or what is under it.
+    await moveTo(page).click();
+    await expect(page.getByRole("searchbox", { name: "Find a project" })).toBeFocused();
+    await expect(page.getByRole("option")).toHaveText([
+      "Top level",
+      "Home",
+      "Home › Renovation",
+      "Writing",
+      "Writing › Essays",
+      ...(await page.getByRole("option").allInnerTexts()).slice(5),
+    ]);
+    await expect(page.getByRole("option", { name: /Kitchen/u })).toHaveCount(0);
+    await page.keyboard.type("writ");
+    await expect(page.getByRole("option").first()).toHaveText("Writing");
+    await page.keyboard.press("Enter");
+    await expect(toast(page)).toHaveText("Moved to Writing");
+    await expect(crumbs(page).getByRole("listitem")).toHaveText(["Writing", "Kitchen"]);
+    // Its tasks and the projects under it came along.
+    await expect(status).toHaveText(before);
+    await expect(
+      menu(page)
+        .locator(`li[data-node="${tree.writing.id}"]`)
+        .getByRole("link", { name: /^Kitchen, / }),
+    ).toBeVisible();
+
+    // To the top: the first choice.
+    await moveTo(page).click();
+    await page.getByRole("option", { name: "Top level" }).click();
+    await expect(toast(page)).toHaveText("Moved to Top level");
+    await expect(crumbs(page).getByRole("listitem")).toHaveText(["Kitchen"]);
+    await expect(
+      menu(page)
+        .locator('ul[data-group="projects"] > li')
+        .getByRole("link", { name: /^Kitchen, / }),
+    ).toBeVisible();
+  });
+
+  test("the pen in the crumbs and Move to… at 1,440 and 390 px: nothing sideways, no violation", async ({
+    browser,
+    tree: world,
+  }) => {
+    test.setTimeout(300_000);
+    const tree = treeOf(world);
+    await eachTheme(world, async (theme) => {
+      for (const width of [1440, 390]) {
+        const context = await browser.newContext({
+          bypassCSP: true,
+          viewport: { width, height: width === 1440 ? 1000 : 844 },
+          reducedMotion: "reduce",
+        });
+        try {
+          const page = await context.newPage();
+          const name = (what: string) => `organize-${what}-${theme}-${String(width)}.png`;
+          await signIn(page, world, `/s/${tree.id}/project/${tree.worktop.id}`);
+          await expect(pen(page)).toBeVisible({ timeout: SLOW_MS });
+          await expect(moveTo(page)).toBeVisible();
+          expect(await sideways(page)).toBe(0);
+          expect(await axeFound(page, ["main"])).toEqual([]);
+          await picture(page, name("head"));
+          await pen(page).click();
+          await expect(page.getByRole("textbox", { name: "Name" })).toBeFocused();
+          expect(await sideways(page)).toBe(0);
+          await picture(page, name("rename"));
+          await page.keyboard.press("Escape");
+          await expect(pen(page)).toBeVisible();
+          await moveTo(page).click();
+          await expect(page.getByRole("option").first()).toHaveText("Top level");
+          expect(await sideways(page)).toBe(0);
+          await picture(page, name("move-to"));
+        } finally {
+          await context.close();
+        }
+      }
     });
   });
 });

@@ -2,9 +2,11 @@
 // project), what it is (its brief, with the pen), how it stands (its status line, from its open
 // tasks and everything below it), and its tabs, Tasks and Library. Under Tasks its own tasks come first, then each project below it as a
 // headed group with its own short status line, which folds. An archived project's screen begins
-// with the way back. At a narrow width the breadcrumbs keep the last two levels.
+// with the way back. At a narrow width the breadcrumbs keep the last two levels. On a tree space the
+// project's name is renamed with its pen in the crumbs, and Move to… puts it anywhere else in the
+// tree, never inside itself.
 import { Link } from "@tanstack/react-router";
-import { Fragment, useCallback, useContext, useMemo, useState } from "react";
+import { Fragment, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { Button } from "react-aria-components";
 import { useIntl } from "react-intl";
 import {
@@ -33,7 +35,11 @@ import { shortDate } from "../task/Facts.tsx";
 import { TaskList } from "../views/TaskList.tsx";
 import { useRoutineActions } from "../routine/actions.ts";
 import { RoutineItem } from "../routine/Routine.tsx";
+import { refusalText } from "../folder/FolderDialog.tsx";
+import { PlacePicker } from "../task/PlacePicker.tsx";
 import { ArchivedLine } from "./Archived.tsx";
+import { useToast } from "./frame.ts";
+import { useProjectWrites } from "./projectWrites.ts";
 import { PlusIcon } from "./Icons.tsx";
 import { classes } from "./css.ts";
 import { useTitle } from "./frame.ts";
@@ -55,6 +61,7 @@ const styles = classes(css, [
   "routines",
   "bar",
   "add",
+  "words",
 ]);
 
 /** A tab is current only on its own address: the task list's is not current under `/library`. */
@@ -82,8 +89,21 @@ export function statusWords(parts: readonly StatusPart[], clock: Clock, t: Trans
   });
 }
 
-/** The trail from the top down to the project, each crumb to that project's same tab. */
-function Crumbs({ path, tab }: { readonly path: readonly NodeRow[]; readonly tab: Tab }) {
+/**
+ * The trail from the top down to the project, each crumb to that project's same tab; the last one
+ * reads `name` with its `pen`, when it has one.
+ */
+function Crumbs({
+  path,
+  tab,
+  name,
+  pen = null,
+}: {
+  readonly path: readonly NodeRow[];
+  readonly tab: Tab;
+  readonly name?: string;
+  readonly pen?: ReactNode;
+}) {
   const t = useT();
   const { space } = useLive();
   const last = path.length - 1;
@@ -100,9 +120,12 @@ function Crumbs({ path, tab }: { readonly path: readonly NodeRow[]; readonly tab
             ) : null}
             <li className={i < last - 1 ? styles.far : undefined}>
               {i === last ? (
-                <span aria-current="page" dir="auto">
-                  {node.title}
-                </span>
+                <>
+                  <span aria-current="page" dir="auto">
+                    {name ?? node.title}
+                  </span>
+                  {pen}
+                </>
               ) : tab === "library" ? (
                 <LibraryLink node={{ kind: "project", id: node.id }}>{node.title}</LibraryLink>
               ) : (
@@ -170,6 +193,75 @@ function Brief({ node }: { readonly node: NodeRow }) {
         )
       }
     />
+  );
+}
+
+/** A project's longest name. */
+const NAME_MAX = 120;
+
+/**
+ * The crumbs, with the pen that renames the project where its name stands, on a tree space. A
+ * change is based on the feed's state the crumbs show.
+ */
+function NamedCrumbs({
+  path,
+  tab,
+  renames,
+}: {
+  readonly path: readonly NodeRow[];
+  readonly tab: Tab;
+  readonly renames: boolean;
+}) {
+  const t = useT();
+  const { live } = useContext(Session);
+  const writes = useProjectWrites();
+  const node = path.at(-1);
+  if (node === undefined || !renames) return <Crumbs path={path} tab={tab} />;
+  return (
+    <Penned
+      owner={node.id}
+      part="title"
+      label={t("project.name")}
+      pen={t("project.rename")}
+      text={node.title}
+      base={live.store.asOf}
+      max={NAME_MAX}
+      line
+      save={(words, from) => writes.rename(node.id, words.trim(), from)}
+      view={(text, pen) => <Crumbs path={path} tab={tab} name={text} pen={pen} />}
+    />
+  );
+}
+
+/** Move to…: the tree's live projects and its top, never the project itself or what is under it. */
+function MoveTo({ node }: { readonly node: NodeRow }) {
+  const t = useT();
+  const say = useToast();
+  const { live } = useContext(Session);
+  const state = useLive();
+  const writes = useProjectWrites();
+  const top = node.parent === state.space?.id;
+  const nameOf = (place: string | undefined) =>
+    place === undefined
+      ? t("place.top")
+      : trail(state.nodes, place)
+          .map((n) => n.title)
+          .reduce((above, title) => t("fact.areaProject", { area: above, project: title }));
+  return (
+    <PlacePicker
+      label={t("project.moveTo")}
+      value={top ? undefined : node.parent}
+      exclude={node.id}
+      className={styles.add}
+      onChange={(under) => {
+        if (under === (top ? undefined : node.parent)) return;
+        writes.move(node.id, under, nameOf(under), live.store.asOf).catch((failed: unknown) => {
+          if (!live.failed(failed)) say(refusalText(failed, t("project.notMoved")));
+        });
+      }}
+    >
+      {t("project.moveTo")}
+    </PlacePicker>
   );
 }
 
@@ -307,7 +399,7 @@ export function ProjectScreen({
     <>
       <ArchivedLine project={project} />
       <div className={styles.head}>
-        <Crumbs path={path} tab={tab} />
+        <NamedCrumbs path={path} tab={tab} renames={holds && state.space.read_only === undefined} />
         <Brief node={row} />
         {status.length === 0 ? null : (
           <p className={styles.status} data-part="project-status">
@@ -321,6 +413,7 @@ export function ProjectScreen({
         )}
         <div className={styles.bar}>
           <Tabs project={project} tasks={count} />
+          {holds ? <MoveTo node={row} /> : null}
           {holds ? (
             <Button
               className={styles.add}
@@ -331,7 +424,7 @@ export function ProjectScreen({
               }}
             >
               <PlusIcon />
-              {t("project.new")}
+              <span className={styles.words}>{t("project.new")}</span>
             </Button>
           ) : null}
         </div>

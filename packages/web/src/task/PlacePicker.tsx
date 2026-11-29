@@ -1,7 +1,7 @@
-// A place in the tree to choose: a pill that names it and opens the list of the live projects, the
-// top level first. `exclude` leaves out a project and everything under it: nothing goes inside
+// A place in the tree to choose: a pill that names it (or the caller's own button) and opens the
+// list of the live projects, the top level first. `exclude` leaves out a project and everything under it: nothing goes inside
 // itself. An archived project takes no new work and is not offered.
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Button, DialogTrigger, Popover } from "react-aria-components";
 import { areaSlots } from "@ttasks/client/today";
 import { isUnder } from "@ttasks/client/store";
@@ -24,6 +24,8 @@ export function PlacePicker({
   onChange,
   exclude,
   isDisabled = false,
+  className,
+  children,
 }: {
   /** What the place is for, which the pill's name begins with ("In"). */
   readonly label: string;
@@ -32,6 +34,9 @@ export function PlacePicker({
   readonly onChange: (place: string | undefined) => void;
   readonly exclude?: string;
   readonly isDisabled?: boolean;
+  /** The caller's own button: its class and its words, which name it. */
+  readonly className?: string;
+  readonly children?: ReactNode;
 }) {
   const t = useT();
   const { nodes } = useLive();
@@ -60,17 +65,23 @@ export function PlacePicker({
         if (!isOpen) setTyped("");
       }}
     >
-      <Button
-        className={styles.pill}
-        data-part="in"
-        aria-label={t("fact.control", { label, value: shown?.text ?? t("place.top") })}
-        isDisabled={isDisabled}
-      >
-        {shown === undefined || shown.slot === 0 ? null : (
-          <span className={`${styles.dot} slot-${String(shown.slot)}`} aria-hidden="true" />
-        )}
-        <span dir="auto">{shown?.text ?? t("place.top")}</span>
-      </Button>
+      {children === undefined ? (
+        <Button
+          className={styles.pill}
+          data-part="in"
+          aria-label={t("fact.control", { label, value: shown?.text ?? t("place.top") })}
+          isDisabled={isDisabled}
+        >
+          {shown === undefined || shown.slot === 0 ? null : (
+            <span className={`${styles.dot} slot-${String(shown.slot)}`} aria-hidden="true" />
+          )}
+          <span dir="auto">{shown?.text ?? t("place.top")}</span>
+        </Button>
+      ) : (
+        <Button {...(className === undefined ? {} : { className })} isDisabled={isDisabled}>
+          {children}
+        </Button>
+      )}
       <Popover className={styles.popover} placement="bottom start">
         <PlaceList
           label={t("fact.project")}
