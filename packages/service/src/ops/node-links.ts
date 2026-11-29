@@ -84,7 +84,7 @@ export async function knownTarget(
     ? (await tables.get("SELECT target_id FROM main.links WHERE id = $id", { id }))?.["target_id"]
     : id;
   const row = await tables.get(TARGET, { target: String(target) });
-  if (row === undefined || row === null) return undefined;
+  if (row === undefined) return undefined;
   return { ref: formatTaskRef(prefix, Number(row["ref"])), on: String(row["home_name"]) };
 }
 

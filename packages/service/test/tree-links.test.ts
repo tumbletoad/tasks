@@ -224,8 +224,8 @@ describe("[S2.tree.links.service] sources on any node and links across the tree"
       under: ids["kitchen"],
       sources: [{ key, kind: "email", title: "Plumbing quote" }],
     };
-    const first = (((await w.call("task.add", { tasks: [draft] }, AGENT))["tasks"] as Json[])[0] ??
-      {}) as Json;
+    const first =
+      ((await w.call("task.add", { tasks: [draft] }, AGENT))["tasks"] as Json[])[0] ?? {};
     expect(first["result"]).toBe("created");
     const again = (await w.call("task.add", { tasks: [draft] }, AGENT))["tasks"] as Json[];
     expect(again[0]).toMatchObject({ result: "exists", ref: first["ref"] });
