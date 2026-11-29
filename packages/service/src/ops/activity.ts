@@ -246,7 +246,8 @@ export async function readActivity(
         ...(after === undefined ? {} : { to: after }),
       };
       if (!own) {
-        if (!looseSeen.has(op)) loose.push({ op });
+        // The space's own entry keeps its kind, as one on a task does.
+        if (!looseSeen.has(op)) loose.push(typeof entry === "string" ? { op, to: entry } : { op });
         looseSeen.add(op);
         continue;
       }

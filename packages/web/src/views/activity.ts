@@ -89,6 +89,8 @@ const FIELDS: Readonly<Record<string, Words>> = {
 const added: Words = (act, { t }) =>
   typeof act.to === "string" ? t("activity.addedTo", { to: act.to }) : t("activity.added");
 
+const logged: Words = (act, { t }) => t("activity.logged", { kind: text(act.to) });
+
 /** The operations that say what they did in their own words, whatever fields they set. */
 const OPS: Readonly<Record<string, Words>> = {
   "task.create": added,
@@ -110,8 +112,9 @@ const OPS: Readonly<Record<string, Words>> = {
   "area.restore": said("activity.restored"),
   "task.context_append": said("activity.contextAdded"),
   "task.label": said("activity.labelled"),
-  "note.add": said("activity.note"),
-  "log.add": (act, { t }) => t("activity.logged", { kind: text(act.to) }),
+  // An entry with a kind (a project's or a page's decision travels as a note) says its kind.
+  "note.add": (act, say) => (act.to === undefined ? say.t("activity.note") : logged(act, say)),
+  "log.add": (act, say) => logged(act, say),
   "log.delete": said("activity.logRemoved"),
   "source.add": said("activity.source"),
   "source.relink": said("activity.source"),

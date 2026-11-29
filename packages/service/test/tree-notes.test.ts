@@ -480,6 +480,24 @@ describe("[S2.tree.notes.service] notes on a project, the space and a page of a 
     expect(JSON.stringify(lines)).not.toContain("Brass");
     await step();
   });
+
+  test("Activity says the kind of an agent's entry on a project and on the space too", async () => {
+    await w.call("entry.add", { on: ids["garden"], kind: "decision", text: "Larch." }, AGENT);
+    await w.call("entry.add", { on: "space", kind: "decision", text: "Quiet." }, AGENT);
+    const { lines } = (await w.call("activity.list", {}, USER)) as {
+      lines: {
+        targets: { kind: string; acts: { op: string; to?: unknown }[] }[];
+        acts: { op: string; to?: unknown }[];
+      }[];
+    };
+    expect(lines[1]?.targets).toEqual([
+      expect.objectContaining({ kind: "project", acts: [{ op: "note.add", to: "decision" }] }),
+    ]);
+    expect(lines[0]?.targets).toEqual([]);
+    expect(lines[0]?.acts).toEqual([{ op: "note.add", to: "decision" }]);
+    expect(JSON.stringify(lines)).not.toContain("Larch");
+    await step();
+  });
 });
 
 describe("[S2.tree.notes.today] a space on today's storage writes notes on tasks only", () => {
