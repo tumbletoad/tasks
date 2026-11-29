@@ -242,9 +242,21 @@ const FIELD_SEQS = (map: "fp" | "fv") =>
 /** What a search presents as tasks besides the tasks: a tree's routines, or its projects. */
 export type Presented = "routine" | "project";
 
-/** A project's lifecycle as a task's: archived or active. */
-const PROJECT_LIFECYCLE = (n: string) =>
-  `CASE WHEN ${n}.archived_at IS NULL THEN 'active' ELSE 'archived' END`;
+/** Whether node `n` or a project above it is archived: an archive stamps only the project itself. */
+const ARCHIVED_HERE_OR_ABOVE = (n: string) =>
+  `EXISTS (WITH RECURSIVE above(id) AS (SELECT ${n}.id UNION ALL SELECT x.parent_id ` +
+  "FROM main.nodes x JOIN above ON x.id = above.id WHERE x.parent_id IS NOT NULL) " +
+  "SELECT 1 FROM above JOIN main.nodes a ON a.id = above.id WHERE a.archived_at IS NOT NULL)";
+
+/**
+ * A node's lifecycle as a task's, from node `n` and its task row `t`: a routine or a project under
+ * an archived project is archived with it, and an active search leaves it out.
+ */
+const lifecycleOf = (kind: "task" | Presented, n: string, t: string): string =>
+  kind === "task"
+    ? `${t}.lifecycle`
+    : `CASE WHEN ${ARCHIVED_HERE_OR_ABOVE(n)} THEN 'archived' ELSE ` +
+      `${kind === "project" ? "'active'" : `${t}.lifecycle`} END`;
 
 /**
  * A routine is due at its open time only while the person does it: an agent's routine and a paused
@@ -257,7 +269,7 @@ const ROUTINE_DUE =
 /** Today's `tasks` over the tree's nodes of `kind`, with what a task's row holds where it has one. */
 const tasksOf = (kind: "task" | Presented): string =>
   "tasks AS (SELECT n.id, t.ref, n.title, n.brief AS summary, n.description AS context, " +
-  `${kind === "project" ? PROJECT_LIFECYCLE("n") : "t.lifecycle"} AS lifecycle, ` +
+  `${lifecycleOf(kind, "n", "t")} AS lifecycle, ` +
   "t.status, t.inbox, t.priority, t.effort, " +
   `${kind === "routine" ? ROUTINE_DUE : "t.due_date, t.due_at, t.due_tz"}, ` +
   "t.planned_for, NULL AS owner, t.focus_on, t.waiting_on, t.source_at, t.completed_at, t.completed_by, t.outcome, t.archived_reason, " +
@@ -377,7 +389,7 @@ const docsOf = (kind: "task" | Presented): string =>
     : "d.kind") +
   ", d.entity_id, d.seq, " +
   `CASE WHEN h.kind = '${kind}' THEN d.node_id END AS task_id, ` +
-  `CASE WHEN h.kind = '${kind}' THEN ${kind === "project" ? PROJECT_LIFECYCLE("h") : "ht.lifecycle"} END AS lifecycle, ` +
+  `CASE WHEN h.kind = '${kind}' THEN ${lifecycleOf(kind, "h", "ht")} END AS lifecycle, ` +
   "'all' AS audience FROM main.search_docs d JOIN main.nodes h ON h.id = d.node_id " +
   "LEFT JOIN main.tasks ht ON ht.id = h.id)";
 
