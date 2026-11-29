@@ -316,6 +316,10 @@ const StepOf = z
       ref: TaskRef,
       title: z.string().describe("Title"),
       pages: z.int().min(0).max(1_000_000).describe("Pages on it: get_task it to read them"),
+      trash: z
+        .enum(["together", "apart"])
+        .describe("In the Trash: with the step, whose restore it brings back, or apart")
+        .optional(),
     }),
   )
   .min(1)

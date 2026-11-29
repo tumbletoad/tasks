@@ -6,6 +6,7 @@ import { z } from "zod";
 import { defineEntry } from "../define.ts";
 import {
   ForAgents,
+  NODE_INSTRUCTIONS,
   KnownSource,
   LastChange,
   NODE_KINDS,
@@ -84,7 +85,35 @@ export const PageReadResult = z.union([
     title: z.string().describe("Its name"),
     brief: z.string().describe("One line: what it is"),
     for_agents: ForAgents.describe("The user's instruction for every task below it").optional(),
-    description: z.string().describe("Markdown, or the part of it this answer holds"),
+    instructions: z
+      .array(NodeNote)
+      .max(NODE_INSTRUCTIONS)
+      .describe("The user's notes to agents on it, newest first, on the first page")
+      .optional(),
+    instructions_more: z
+      .int()
+      .min(1)
+      .max(1_000_000)
+      .describe("The user's older notes to agents on it, not here")
+      .optional(),
+    archived: z
+      .literal(true)
+      .describe("It is archived: tasks in it stay open, are found, and may be filed there")
+      .optional(),
+    archived_in: z
+      .string()
+      .max(40)
+      .describe("The ID of the archived level above it: tasks in it stay open and found")
+      .optional(),
+    open_tasks: z
+      .int()
+      .min(0)
+      .max(1_000_000)
+      .describe("Open tasks in it at any depth: search with in: and its ID lists them")
+      .optional(),
+    description: z
+      .string()
+      .describe("Markdown, or its first part: cursor b and slice.to read on; none on later pages"),
     slice: Slice.optional(),
     last: LastChange.describe("The last change of its description").optional(),
     version: Version.describe("Its texts' version: the base to set them").optional(),
@@ -120,7 +149,29 @@ export const PageReadResult = z.union([
       .max(1_000_000)
       .describe("Rows of each list read before these")
       .optional(),
-    cursor: ReadCursor.optional(),
+    only: z
+      .enum(["pages", "task_pages", "notes", "sources", "links"])
+      .describe("This page holds the rows of this list alone")
+      .optional(),
+    cursor: ReadCursor.describe("Reads its lists on: their rows only").optional(),
+  }),
+  z.strictObject({
+    view: z
+      .literal("part")
+      .describe("A part of one text of a node, its description or a note, from that text's cursor"),
+    as_of: AsOf,
+    kind: z.enum(NODE_KINDS).describe("What it is on"),
+    id: z.string().max(40).describe("The ID of what it is on"),
+    note: NodeNote.omit({ text: true })
+      .describe("The note or log entry the text is of; without it, the description")
+      .optional(),
+    text: z.string().describe("This answer's part of the text"),
+    slice: Slice,
+    changed: z
+      .literal(true)
+      .describe("The text is shorter than the cursor: it changed since; read it from its start")
+      .optional(),
+    cursor: ReadCursor.describe("Reads the text's next part").optional(),
   }),
   z.strictObject({
     view: z.literal("source").describe("A source: what it is, where it is, and what holds it"),
@@ -179,7 +230,9 @@ export const pageRead = defineEntry({
         "is the user's.",
     },
   },
-  budget: { typical: 1_500, max: 4_000 },
+  // A node's answer is sized by its counts, never cut: the largest in Latin text at every field's
+  // limit, four levels down, is about 12,100.
+  budget: { typical: 1_500, max: 14_000 },
   errors: ["invalid_input", "not_found", "ambiguous", "space_unavailable", "forbidden"],
   examples: [
     {

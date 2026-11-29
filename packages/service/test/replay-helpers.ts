@@ -172,15 +172,33 @@ const atOf = (ms: number, as: string): string => (ms < GIVEN_BEFORE ? as : "<at>
 /** An entry's reference is its task's own: `n2` of one task is not `n2` of another. */
 const ENTRY = /^[nl][1-9]\d{0,5}$/u;
 
+/** A node read's fields only a tree has: its open tasks and its archive. */
+const TREE_NODE_FIELDS = new Set(["open_tasks", "archived", "archived_in"]);
+
+/** The two forms of the warning a tree gives a task filed in or below an archived project. */
+const ARCHIVED_FILING =
+  /^tasks\.\d+: filed (?:in|below) archived project p_[0-9a-z]{26}; the task is open and found as any other$/u;
+
 /**
- * A mark: a tree's get_task names the level its folder comes from and the folders above it as
- * hints (`folder.level`, `other_folders`), and today's storage has no levels. Both are left out of
- * both sides; S2.tree.folders holds the tree's.
+ * A mark: what only a tree says is left out of both sides, by name. Its get_task names the level
+ * its folder comes from and the folders above it as hints (`folder.level`, `other_folders`); its
+ * read of a node counts the open tasks and says it is archived (TREE_NODE_FIELDS); its Trash and
+ * restore receipts count the steps and pages that went along (`along`); its filing in an archived
+ * project warns (ARCHIVED_FILING). S2.tree.folders and S2.tree.reads-on hold the tree's.
  */
-function withoutFolderLevels(value: object): object {
+function withoutTreeOnly(value: object): object {
+  const row = value as Record<string, unknown>;
+  const node = row["view"] === "node";
+  const receipt = Array.isArray(row["moved"]) && typeof row["result"] === "string";
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(value) as [string, unknown][]) {
-    if (k === "other_folders") continue;
+    if (k === "other_folders" || (node && TREE_NODE_FIELDS.has(k)) || (receipt && k === "along")) {
+      continue;
+    }
+    if (k === "warnings" && Array.isArray(v)) {
+      out[k] = v.filter((w) => typeof w !== "string" || !ARCHIVED_FILING.test(w));
+      continue;
+    }
     if (k !== "folder" || typeof v !== "object" || v === null) {
       out[k] = v;
       continue;
@@ -228,7 +246,7 @@ export function normal(value: unknown, s: Session, task = ""): unknown {
     const batch = (value as Record<string, unknown>)["type"] === "batch";
     // A version and a seq count the space's own commits; a time in milliseconds is a time.
     return Object.fromEntries(
-      Object.entries(withoutFolderLevels(value)).map(([k, v]) => [
+      Object.entries(withoutTreeOnly(value)).map(([k, v]) => [
         k,
         (k === "version" ||
           k === "seq" ||

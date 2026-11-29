@@ -98,6 +98,23 @@ export const EntryOnAnswer = z
  */
 export const INSTRUCTIONS_SHOWN = 20;
 
+/**
+ * The user's notes to agents a read of their own node gives, whole: where a task's trail sends an
+ * agent for the rest, so far past what a person keeps on one node that it is all of them.
+ */
+export const NODE_INSTRUCTIONS = 100;
+
+/** A node's lists, each by the letter its own cursor names it with (`lp25`: pages from row 25). */
+export const NODE_LISTS: Readonly<Record<string, NodeList>> = {
+  p: "pages",
+  t: "task_pages",
+  n: "notes",
+  s: "sources",
+  k: "links",
+};
+
+export type NodeList = "pages" | "task_pages" | "notes" | "sources" | "links";
+
 /** The notes of each level a trail shows besides the user's instructions, and the characters of each. */
 export const TRAIL_NOTES = { notes: 1, chars: 300 } as const;
 

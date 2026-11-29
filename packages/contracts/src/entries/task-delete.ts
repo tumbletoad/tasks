@@ -19,6 +19,8 @@ import {
 import { AS_OF, AS_OF_NEXT, requestId } from "./fixture.ts";
 import { CommitId, CommitInput } from "./history-undo.ts";
 
+const Count = z.int().min(0).max(1_000_000);
+
 /** The most tasks one request moves: one change, which one Restore takes back. */
 export const DELETE_MAX = 100;
 
@@ -82,6 +84,13 @@ export const TaskDeleteResult = z.strictObject({
     .describe("Tasks of the change in the Trash from a later change, which restores them")
     .optional(),
   restored: z.array(RestoredTask).max(DELETE_MAX).describe("Where each is back").optional(),
+  along: z
+    .strictObject({
+      steps: Count.describe("Steps below the tasks"),
+      pages: Count.describe("Pages on the tasks and their steps"),
+    })
+    .describe("What went to the Trash with the tasks, or came back with them")
+    .optional(),
   commit: CommitId.describe("The change, which Undo names").optional(),
   as_of: WriteAsOf,
   replayed: Replayed.optional(),

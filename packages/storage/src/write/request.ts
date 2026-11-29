@@ -302,6 +302,8 @@ export interface OpResult {
    * which the restore left removed, with that task's reference. Captures of the item stay there.
    */
   held_links?: { source: Id<"s">; by: string }[];
+  /** `task.delete` and `task.restore` on a tree: the steps and the pages that went along. */
+  along?: { steps: number; pages: number };
   /**
    * `task.restore` into a project or area that is gone: the task went to the project's area, or
    * with no live area left, to the Inbox.

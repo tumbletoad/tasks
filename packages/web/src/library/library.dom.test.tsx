@@ -284,23 +284,30 @@ describe("[A5.pages.web.library] a project's Library against the contract's exam
       "The portal of the clinic group: ",
       "booking, reminders and the weekly report.",
     ];
+    // The description reads on by its own cursor, where its first part stops; the lists' cursor
+    // reads their rows only.
     nodeRead = (input) =>
       input["cursor"] === undefined
         ? {
             ...nodeExample,
             description: first,
             slice: { from: 0, to: first.length, of: first.length + rest.length },
-            cursor: "c1",
+            cursor: "l1",
           }
-        : {
-            ...nodeExample,
-            description: rest,
-            slice: {
-              from: first.length,
-              to: first.length + rest.length,
-              of: first.length + rest.length,
-            },
-          };
+        : input["cursor"] === `b${String(first.length)}`
+          ? {
+              view: "part",
+              as_of: nodeExample.as_of,
+              kind: "project",
+              id: PROJECT,
+              text: rest,
+              slice: {
+                from: first.length,
+                to: first.length + rest.length,
+                of: first.length + rest.length,
+              },
+            }
+          : { ...nodeExample, description: "" };
     await mount(<NodeLibrary node={{ kind: "project", id: PROJECT }} />);
     expect(part("description")?.textContent).toContain(first + rest);
     // The whole description is read: its pen opens.
