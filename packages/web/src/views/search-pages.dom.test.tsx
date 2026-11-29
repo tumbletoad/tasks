@@ -1,15 +1,16 @@
 // @vitest-environment happy-dom
 //
 // A search of words finds pages too, after the tasks: a page request that fails is a failed search,
-// never "Nothing matches", and Try again asks for the pages again. Fixture data only.
+// never "Nothing matches", and Try again asks for the pages again. On a tree space it finds
+// routines, above the tasks, and sources, after the pages. Fixture data only.
 import {
   createMemoryHistory,
   createRootRoute,
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import { act } from "react";
-import { nodesOf } from "@ttasks/client/test/nodes";
+import { act, type ReactElement } from "react";
+import { areaNode, nodesOf } from "@ttasks/client/test/nodes";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { Unserved, type Api } from "../api.ts";
@@ -37,12 +38,58 @@ const PAGE = {
 
 let container: HTMLDivElement;
 let root: Root;
+const KITCHEN = "pj_0123456789abcdefghjkmnpqrs";
+
+const ROUTINE = {
+  id: "t_0123456789abcdefghjkmnpqrs",
+  ref: "M-30",
+  kind: "routine",
+  title: "Finish the samples rota",
+  parent: KITCHEN,
+  position: "a",
+  priority: 4,
+  lifecycle: "active",
+  rule: "FREQ=WEEKLY;BYDAY=FR",
+  start: "2026-11-01",
+  tz: "Europe/Amsterdam",
+  due_date: "2099-12-04",
+  paused: false,
+  by: "user",
+  entries: 0,
+  version: 1,
+};
+
+const found = (ref: string) => ({
+  ref,
+  title: "Finish the samples rota",
+  repeat: "Every Friday",
+  state: "active",
+  next: "2099-12-04",
+});
+
+const SOURCES = [
+  {
+    ref: "M-40",
+    kind: "doc",
+    title: "Finish samples sheet",
+    url: "https://example.com/finish.pdf",
+    on: "Kitchen",
+    owner_id: KITCHEN,
+  },
+  { ref: "M-41", kind: "other", title: "Finish samples receipt", on: "Kitchen", owner_id: KITCHEN },
+];
+
 let live: Live;
+/** The search in its router, drawn by `show`. */
+let app: ReactElement;
 /** The library's search fails while this holds. */
 let pagesFail: boolean;
+/** What a tree space adds to the answers: the routines and the sources a search names. */
+let tree: boolean;
 
 beforeEach(() => {
   pagesFail = true;
+  tree = false;
   const api = {
     client: {
       task: {
@@ -57,6 +104,11 @@ beforeEach(() => {
             total: 0,
             first: 0,
             rows: input.scope === "library" ? [PAGE] : [],
+            // A routine gone from the live store since is not drawn.
+            ...(tree && input.scope === "active"
+              ? { routines: [found("M-30"), found("M-31")] }
+              : {}),
+            ...(tree && input.scope === "library" ? { sources: SOURCES } : {}),
           });
         },
         get: () => new Promise(() => undefined),
@@ -90,19 +142,28 @@ beforeEach(() => {
     }),
     history: createMemoryHistory({ initialEntries: [`/s/${SPACE.id}/search`] }),
   });
+  app = <RouterProvider router={router} />;
+});
+
+/** Draws the search once the test has set what the service answers. */
+function show(): void {
   act(() => {
     live.store.push({
       type: "snapshot",
       space: SPACE,
       cursor: CURSOR,
       tasks: [],
-      nodes: nodesOf(SPACE.id),
+      nodes: nodesOf(
+        SPACE.id,
+        areaNode({ id: KITCHEN, title: "Kitchen", position: "a" }, SPACE.id),
+      ),
+      routines: [ROUTINE],
       instances: [],
     } as unknown as SnapshotMessage);
     live.store.flush();
-    root.render(<RouterProvider router={router} />);
+    root.render(app);
   });
-});
+}
 
 afterEach(() => {
   act(() => {
@@ -120,6 +181,7 @@ const settle = () =>
 
 describe("[A5.3.13.web.search] the pages a search of words finds", () => {
   test("a page request that fails says the search could not be read, and Try again finds the page", async () => {
+    show();
     await settle();
     expect(container.textContent).toContain("The search could not be read.");
     expect(container.textContent).not.toContain("Nothing matches.");
@@ -136,5 +198,39 @@ describe("[A5.3.13.web.search] the pages a search of words finds", () => {
     expect(row?.textContent).toContain("Finish samples");
     expect(row?.textContent).toContain("Kitchen");
     expect(container.textContent).not.toContain("The search could not be read.");
+  });
+
+  test("on a tree space, a routine shows above the tasks with no check-off and links to its card; sources follow the pages, each opening its address or its Library; the status line counts them", async () => {
+    pagesFail = false;
+    tree = true;
+    show();
+    await settle();
+    expect(container.querySelector('p[role="status"]')?.textContent).toBe(
+      "1 routine, 0 to do, 0 completed, 1 page, 2 sources",
+    );
+    const routines = container.querySelectorAll(
+      '[data-part="found-routines"] [data-part="routine"]',
+    );
+    expect(routines).toHaveLength(1);
+    const routine = routines[0];
+    expect(routine?.querySelector('[data-part="routine-check"]')).toBeNull();
+    expect(routine?.querySelector('[data-part="routine-skip"]')).toBeNull();
+    expect(routine?.querySelector('[data-part="routine-open"]')?.getAttribute("href")).toBe(
+      `/s/${SPACE.id}/routines?task=M-30`,
+    );
+    // Above the tasks' list and the pages, in the order a person reads them.
+    const parts = [...container.querySelectorAll("[data-part^='found-']")].map((el) =>
+      el.getAttribute("data-part"),
+    );
+    expect(parts).toEqual(["found-routines", "found-pages", "found-sources"]);
+
+    const [sheet, receipt] = container.querySelectorAll('[data-part="found-sources"] li');
+    expect(sheet?.textContent).toContain("on Kitchen");
+    const address = sheet?.querySelector("a");
+    expect(address?.getAttribute("href")).toBe("https://example.com/finish.pdf");
+    expect(address?.getAttribute("target")).toBe("_blank");
+    expect(receipt?.querySelector('[data-part="source-holder"]')?.getAttribute("href")).toBe(
+      `/s/${SPACE.id}/project/${KITCHEN}/library`,
+    );
   });
 });

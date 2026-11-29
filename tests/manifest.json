@@ -5691,6 +5691,13 @@
       "profiles": ["v1"]
     },
     {
+      "id": "A5.3.13.e2e.search-kinds",
+      "title": "In Chromium and Firefox against the real service on a tree space: a search lists a routine, a task, a page and two sources by their titles, each as what it is and counted on the status line; the routine has no check-off and opens its card on the Routines page; a source with an address opens it in a new tab, one without opens the Library that holds it; Back focuses the row followed; a page's exact title lists that page alone beside a page that shares only a word; the screen at 1,440 and 390 px in Sumi and Washi, axe finds nothing and nothing scrolls sideways",
+      "owner": "M5",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "A5.3.13.e2e.search-address",
       "title": "In Chromium and Firefox against the real service: a capture draft switched to search, the search typed on and its expanded result leave the address free of the words, typing adds no history entry per keystroke, and a reload, Back and Forward bring the search back",
       "source": "A5 3.3, A5 3.13",
@@ -6255,7 +6262,7 @@
     },
     {
       "id": "A5.3.13.web.search",
-      "title": "Search results: every open match read at once and finished ones a page at a time by the service's cursor, an expired cursor starting the search again with one page more, two groups that keep their rows (the live row when the store holds it), the expanded task kept at its place, the filters alone for a space without the word index, To do split into one group per effort for a search sorted by effort, and the fields that make a change offer a refresh, and a search of words alone looking for pages too, a failed request for pages saying the search could not be read with Try again asking again",
+      "title": "Search results: every open match read at once and finished ones a page at a time by the service's cursor, an expired cursor starting the search again with one page more, two groups that keep their rows (the live row when the store holds it), the expanded task kept at its place, the filters alone for a space without the word index, To do split into one group per effort for a search sorted by effort, and the fields that make a change offer a refresh, and a search of words alone looking for pages and sources too, a failed request for pages saying the search could not be read with Try again asking again, and the routines the open search names drawn from the live store without a check-off, each linking to its card, beside sources that open their address or the Library that holds them, all counted on the status line",
       "source": "A5 3.13, A3 3.9.5, A7 3.12 M5.10",
       "owner": "M5",
       "kind": "ci",
