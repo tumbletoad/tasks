@@ -1362,10 +1362,9 @@ function draftLine(row: Added, path: string): string {
  * The project each draft's task is in now, or the projects that share its folder when it joined
  * none of them, by the draft's path: stored names, so data.
  */
-function projectLines(rows: readonly Added[], path: string | undefined): string[][] {
+function projectLines(rows: readonly Added[], path: string): string[][] {
   return rows.flatMap((row, k) => {
-    // One task added alone is the answer's own: its line needs no path.
-    const at = path === undefined ? "It is" : `${path}.${String(k)}:`;
+    const at = `${path}.${String(k)}:`;
     const names = (row.folder_of ?? []).map((name) => clip(name, 120));
     return [
       ...(row.project === undefined ? [] : [[`${at} in ${clip(row.project, 120)}`]]),
@@ -1424,27 +1423,31 @@ function addRendered(result: OutputOf<"task.add">, getTask: string, surface: Sur
   const [only] = result.tasks;
   const one =
     result.tasks.length === 1 &&
-    only?.ref !== undefined &&
-    (only.result === "created" || only.result === "inbox") &&
-    result.proposal === undefined;
-  const head = one
-    ? join(
-        `added ${only.ref}${only.result === "inbox" ? " to the Inbox" : ""}${inSpace(surface)}`,
-        heldCount(only.held),
-      )
-    : join(
-        `${String(created)} created`,
-        `${String(result.tasks.length - created)} existing`,
-        result.proposal !== undefined && `proposal ${result.proposal}`,
-      );
+    (only?.result === "created" || only?.result === "inbox") &&
+    result.proposal === undefined
+      ? only
+      : undefined;
+  const head =
+    one?.ref !== undefined
+      ? join(
+          `added ${one.ref}${one.result === "inbox" ? " to the Inbox" : ""}${inSpace(surface)}`,
+          heldCount(one.held),
+        )
+      : join(
+          `${String(created)} created`,
+          `${String(result.tasks.length - created)} existing`,
+          result.proposal !== undefined && `proposal ${result.proposal}`,
+        );
   return {
     parts: [
       fixed(
         `${head}${asOf}${replayed(result)}`,
-        ...(one ? [] : result.tasks.map((row, k) => draftLine(row, `tasks.${String(k)}`))),
+        ...(one?.ref !== undefined
+          ? []
+          : result.tasks.map((row, k) => draftLine(row, `tasks.${String(k)}`))),
         ...leftOutLog(result.tasks, surface),
       ),
-      { data: true, units: projectLines(result.tasks, one ? undefined : "tasks") },
+      { data: true, units: projectLines(result.tasks, "tasks") },
       { units: result.warnings.map((w) => [`warning: ${w}`]) },
       { units: heldLines(result.tasks, "tasks") },
     ],

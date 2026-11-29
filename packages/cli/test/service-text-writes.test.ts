@@ -537,12 +537,12 @@ describe("[A3.cli.service-text] a write's answer is the tool's, its next steps a
       // Each is a command the command line reads whole, and none is a usage error.
       const codes: number[] = [];
       for (const line of ways) {
-        const ran = await runMain(commandArgs(fill(line ?? "")), {
+        const ran = await runMain(commandArgs(fill(line)), {
           home: shellWorld.home,
           tty: true,
           env: { CLAUDECODE: "1" },
         });
-        expect(ran.code, `${line ?? ""}\n${ran.stderr}`).not.toBe(2);
+        expect(ran.code, `${line}\n${ran.stderr}`).not.toBe(2);
         codes.push(ran.code ?? -1);
       }
       // Taking it off its task works as printed.

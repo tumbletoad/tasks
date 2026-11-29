@@ -108,7 +108,7 @@ describe("[A3.3.3.mcp.later] what a later step builds", () => {
       ],
       request_id: rid(),
     });
-    const ref = /created ([A-Z]+-[0-9]+)/u.exec(added)?.[1] ?? "";
+    const ref = /(?:created|added) ([A-Z]+-[0-9]+)/u.exec(added)?.[1] ?? "";
     const read = await tool("get_task", { task: ref });
     const base = AS_OF.exec(read)?.[1] ?? "";
     expect(base).not.toBe("");
@@ -158,7 +158,7 @@ describe("[A3.3.3.mcp.later] what a later step builds", () => {
         request_id: rid(),
       });
       return {
-        ref: /created ([A-Z]+-[0-9]+)/u.exec(text)?.[1] ?? "",
+        ref: /(?:created|added) ([A-Z]+-[0-9]+)/u.exec(text)?.[1] ?? "",
         base: AS_OF.exec(text)?.[1] ?? "",
       };
     };
