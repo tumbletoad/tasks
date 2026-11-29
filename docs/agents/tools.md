@@ -4295,7 +4295,7 @@ MCP tool `search`, "Search tasks and learnings": Use to find tasks before you ad
 | A1 operations | none |
 | Faces | MCP `search`, CLI `ttasks find`, UI |
 | Errors | `invalid_input`, `cursor_expired`, `space_unavailable`, `forbidden` |
-| Definition, estimated tokens | 560, reported |
+| Definition, estimated tokens | 559, reported |
 | Result budget, estimated tokens | typical 1000, max 3000 |
 
 ### Input
@@ -4303,7 +4303,7 @@ MCP tool `search`, "Search tasks and learnings": Use to find tasks before you ad
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `q` | string, max 500 | no | Words, "phrases", filters such as status:open p<=2, and sort:effort |
-| `scope` | "active" \| "finished" \| "all" \| "learnings" \| "library" | no | active by default; finished: completed or archived; library: pages and lessons |
+| `scope` | "active" \| "finished" \| "all" \| "learnings" \| "library" | no | active by default; finished: completed or archived; all: both, not the Trash |
 | `limit` | integer, 1 to 50 | no | Rows per page; default 15 |
 | `cursor` | string, max 40 | no | Next page: the last page's cursor, alone |
 | `cwd` | string, max 4096 | no | Your working folder, as an absolute path |

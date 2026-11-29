@@ -565,7 +565,7 @@
         {
           "field": "scope",
           "flag": "--scope",
-          "help": "active by default; finished: completed or archived; library: pages and lessons",
+          "help": "active by default; finished: completed or archived; all: both, not the Trash",
           "repeat": false,
           "required": false,
           "type": "string",

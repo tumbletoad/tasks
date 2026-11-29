@@ -11680,7 +11680,7 @@
             "type": "string"
           },
           "scope": {
-            "description": "active by default; finished: completed or archived; library: pages and lessons",
+            "description": "active by default; finished: completed or archived; all: both, not the Trash",
             "enum": [
               "active",
               "finished",

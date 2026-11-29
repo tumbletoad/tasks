@@ -1150,9 +1150,9 @@ function refusedTask(ops: readonly Operation[], result: WriteResult): string | u
 
 /**
  * A write refused because its task is in the Trash, or a restore because an earlier version undid
- * its creation: says who moved it there and when, or that it is not in the Trash, and what to do. An agent is told
- * to tell the person and never to add it again or restore it itself: a task recreated after the
- * person removed it is the mistake the Trash undoes.
+ * its creation: says who moved it there and when, or that it is not in the Trash, and what to do.
+ * An agent is told to tell the person, never to add it again, and to restore it only when the
+ * person asks: a task recreated after the person removed it is the mistake the Trash undoes.
  */
 async function inTrash(
   call: Call,
@@ -1181,7 +1181,7 @@ async function inTrash(
   const at = new Date(removal.at).toISOString();
   const hint =
     call.principal.actorKind !== "human"
-      ? "Tell the user. Do not add it again or restore it yourself."
+      ? `Tell the user. Do not add it again. Restore it only when the user asks: delete_tasks with restore true (${CLI_NAME} restore ${ref}).`
       : call.principal.origin === "cli"
         ? `Restore it first: ${CLI_NAME} restore ${ref}.`
         : "Restore it first.";

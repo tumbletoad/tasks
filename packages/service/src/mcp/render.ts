@@ -367,15 +367,16 @@ const sourceLine = (source: Source): string =>
   )}`;
 
 /**
- * A task in the Trash, before anything else of it: who moved it there, and that the agent tells
- * the person rather than adding it again or restoring it.
+ * A task in the Trash, before anything else of it: who moved it there, that the agent tells the
+ * person rather than adding it again, and the call that restores it when the person asks.
  */
 function trashLine(task: {
   readonly deleted?: { readonly at: string; readonly by: string } | undefined;
+  readonly ref: string;
 }): string | undefined {
   if (task.deleted === undefined) return undefined;
   const who = task.deleted.by === "user" ? "the user" : task.deleted.by;
-  return `In the Trash: ${who} moved it there ${task.deleted.at}. Tell the user; do not add it again or restore it.`;
+  return `In the Trash: ${who} moved it there ${task.deleted.at}. Tell the user; do not add it again. Restore it only when the user asks: ${toolOf("task.delete")} with tasks ["${task.ref}"] and restore true.`;
 }
 
 function headerLine(
@@ -966,7 +967,7 @@ function searchRendered(result: Search, search: string): Rendered {
     parts: [
       fixed(
         // No as_of: a row shows part of a task, so it is no base (instructions.ts).
-        `${span} of ${String(total)} · scope ${result.scope}${changed ? " · * changed since the search ran" : ""}`,
+        `${span} of ${String(total)} · scope ${result.scope}${total === 0 && result.scope === "all" ? ", not the Trash" : ""}${changed ? " · * changed since the search ran" : ""}`,
       ),
       // The query as read: the caller's words, which may hold names copied from stored text.
       ...(result.parsed === ""

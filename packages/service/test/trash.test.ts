@@ -340,14 +340,19 @@ describe("[A3.trash] the Trash through real requests", () => {
     expect(write.message).toMatch(
       new RegExp(`^${a} is in the Trash: the user moved it there at `, "u"),
     );
-    expect(write.hint).toBe("Tell the user. Do not add it again or restore it yourself.");
+    expect(write.hint).toBe(
+      `Tell the user. Do not add it again. Restore it only when the user asks: delete_tasks with restore true (ttasks restore ${a}).`,
+    );
     // A person is told how to bring it back.
     const person = await refusal("task.reopen", { task: a, base: await asOf(), request_id: rid() });
     expect(person.hint).toBe(`Restore it first: ttasks restore ${a}.`);
-    // An agent's read says it first.
+    // An agent's read says it first, and the call that restores it when the person asks.
     const text = renderResult("task.get", await call("task.get", { task: a }, AGENT));
     expect(text.split("\n")[0]).toMatch(
-      /^In the Trash: the user moved it there .*do not add it again/u,
+      new RegExp(
+        `^In the Trash: the user moved it there .*do not add it again\\. Restore it only when the user asks: delete_tasks with tasks \\["${a}"\\] and restore true\\.$`,
+        "u",
+      ),
     );
   });
 

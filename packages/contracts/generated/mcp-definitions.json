@@ -48,9 +48,9 @@
       "tokens": 521
     },
     {
-      "bytes": 1120,
+      "bytes": 1118,
       "name": "search",
-      "tokens": 560
+      "tokens": 559
     },
     {
       "bytes": 1238,
@@ -69,8 +69,8 @@
     }
   ],
   "total": {
-    "bytes": 26267,
-    "tokens": 13136,
+    "bytes": 26265,
+    "tokens": 13135,
     "tools": 13
   }
 }
