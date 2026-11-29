@@ -1287,6 +1287,22 @@ When `view` is `"node"`:
 | `above[].notes[].edited.by` | string | yes | Who corrected it |
 | `above[].notes[].cut` | integer, 0 to 1000000 | no | Characters left out: read it for them |
 | `above[].notes_more` | integer, 0 to 1000000 | no | Its notes not here: read it for them |
+| `above[].sources` | object[], max 1 items | no | Its newest source |
+| `above[].sources[].ref` | string, max 20 | yes | Its reference, such as M-232 |
+| `above[].sources[].kind` | "email" \| "chat" \| "ticket" \| "pr" \| "issue" \| "doc" \| "calendar" \| "crash" \| "session" \| "book" \| "web" \| "other" | yes | What it is |
+| `above[].sources[].title` | string | yes | Its title |
+| `above[].sources[].url` | string | no | Where it is |
+| `above[].sources[].who` | string | no | Its sender or counterpart |
+| `above[].sources[].at` | string | no | When it was sent |
+| `above[].sources_more` | integer, 0 to 1000000 | no | Its sources not here: read it for them |
+| `above[].links` | object[], max 1 items | no | Its newest link |
+| `above[].links[].ref` | string, max 20 | yes | The page's or the source's reference |
+| `above[].links[].title` | string | yes | Its title |
+| `above[].links[].on` | string | yes | Where it lives, by name |
+| `above[].links[].kind` | "email" \| "chat" \| "ticket" \| "pr" \| "issue" \| "doc" \| "calendar" \| "crash" \| "session" \| "book" \| "web" \| "other" | no | A source's kind; none: a page |
+| `above[].links[].brief` | string | no | A page's brief |
+| `above[].links[].url` | string | no | A source's address |
+| `above[].links_more` | integer, 0 to 1000000 | no | Its links not here: read it for them |
 | `pages` | object[], max 25 items | yes | Its own pages, by title |
 | `pages[].ref` | string, max 20 | yes | Page reference, such as M-180 |
 | `pages[].title` | string | yes | Title |
@@ -1311,10 +1327,26 @@ When `view` is `"node"`:
 | `notes[].edited.at` | string | yes | When, ISO date and time |
 | `notes[].edited.by` | string | yes | Who corrected it |
 | `notes[].cut` | integer, 0 to 1000000 | no | Characters left out: read it for them |
+| `sources` | object[], max 25 items | no | Sources on it, newest first |
+| `sources[].ref` | string, max 20 | yes | Its reference, such as M-232 |
+| `sources[].kind` | "email" \| "chat" \| "ticket" \| "pr" \| "issue" \| "doc" \| "calendar" \| "crash" \| "session" \| "book" \| "web" \| "other" | yes | What it is |
+| `sources[].title` | string | yes | Its title |
+| `sources[].url` | string | no | Where it is |
+| `sources[].who` | string | no | Its sender or counterpart |
+| `sources[].at` | string | no | When it was sent |
+| `links` | object[], max 25 items | no | Pages and sources elsewhere it links to, newest first |
+| `links[].ref` | string, max 20 | yes | The page's or the source's reference |
+| `links[].title` | string | yes | Its title |
+| `links[].on` | string | yes | Where it lives, by name |
+| `links[].kind` | "email" \| "chat" \| "ticket" \| "pr" \| "issue" \| "doc" \| "calendar" \| "crash" \| "session" \| "book" \| "web" \| "other" | no | A source's kind; none: a page |
+| `links[].brief` | string | no | A page's brief |
+| `links[].url` | string | no | A source's address |
 | `more` | object | yes | What this answer left out: the cursor reads on |
 | `more.pages` | integer, 0 to 1000000 | yes | Own pages not here |
 | `more.task_pages` | integer, 0 to 1000000 | yes | Task pages not here |
 | `more.notes` | integer, 1 to 1000000 | no | Older notes not here |
+| `more.sources` | integer, 1 to 1000000 | no | Older sources not here |
+| `more.links` | integer, 1 to 1000000 | no | Older links not here |
 | `offset` | integer, 1 to 1000000 | no | Rows of each list read before these |
 | `cursor` | string, max 80 | no | Pass it to read to read on |
 
@@ -1544,7 +1576,7 @@ Result:
 
 Create, edit, append to, set, move, trash or restore a page, or set a node's texts.
 
-MCP tool `write_page`, "Write a page": Keep the library: create a page (leave on empty for the task's project, then its area, then the task itself), edit it (old words become new), append, set title or brief, move, trash or restore it; or set a project's, an area's or the space's brief and description. why: one line.
+MCP tool `write_page`, "Write a page": Library: create a page (on empty: the task's project, area, then task), edit (old words become new), append, set, move, trash, restore; set a node's brief and description. New storage: create with source makes a source, not a page; link, unlink a page or source. why: one line.
 
 | Property | Value |
 |---|---|
@@ -1553,23 +1585,30 @@ MCP tool `write_page`, "Write a page": Keep the library: create a page (leave on
 | Scope | `space:write` |
 | Remote class | write |
 | Audience filter | caller |
-| A1 operations | `page.create`, `page.edit`, `page.append`, `page.set`, `page.move`, `page.trash`, `page.restore`, `node.set`, `area.patch`, `project.patch` |
+| A1 operations | `page.create`, `page.edit`, `page.append`, `page.set`, `page.move`, `page.trash`, `page.restore`, `source.add`, `source.move`, `link.add`, `link.remove`, `node.set`, `area.patch`, `project.patch` |
 | Faces | MCP `write_page`, CLI `ttasks page`, UI |
 | Errors | `invalid_input`, `not_found`, `ambiguous`, `unbound`, `conflict`, `forbidden`, `too_large`, `request_id_conflict`, `applied_earlier` |
-| Definition, estimated tokens | 1113, reported |
+| Definition, estimated tokens | 1496, reported |
 | Result budget, estimated tokens | typical 150, max 1500 |
 
 ### Input
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `action` | "create" \| "edit" \| "append" \| "set" \| "move" \| "trash" \| "restore" | yes | restore: back from the Trash; set from_seq: a version |
-| `target` | string, max 250 | no | The page (M-180); set: or a project, area or "space" for its texts |
-| `on` | string, max 250 | no | create: "task", a task, a project, an area or "space" |
+| `action` | "create" \| "edit" \| "append" \| "set" \| "move" \| "trash" \| "restore" \| "link" \| "unlink" | yes | restore: back from the Trash; set from_seq: a version |
+| `target` | string, max 250 | no | The page (M-180) or a source; set: or a project, area or "space" |
+| `on` | string, max 250 | no | create: "task", a task, project, area or "space"; link: a project or "space" |
 | `to` | string, max 250 | no | move: a task, a project, an area or "space" |
 | `title` | string, max 300; agents: string, max 200 | no | create, set: one line |
 | `brief` | string, max 400; agents: string, max 160 | no | create, set: what a reader finds in it; agents must give one on create |
 | `body` | string, max 65536; agents: string, max 8000 | no | create, set: Markdown |
+| `source` | object | no | create: a source on `on`, not a page; new storage |
+| `source.key` | string, max 512 | no | <namespace>:<id>, such as jira:LUM-212 |
+| `source.kind` | "email" \| "chat" \| "ticket" \| "pr" \| "issue" \| "doc" \| "calendar" \| "session" \| "web" | yes | Source kind |
+| `source.title` | string, max 300; agents: string, max 200 | yes | Subject, chat or ticket title |
+| `source.who` | string, max 120 | no | Sender or counterpart |
+| `source.url` | string, max 2048 | no | Link |
+| `source.at` | string, max 40 | no | When it was sent: ISO date, or instant with its offset |
 | `description` | string, max 65536; agents: string, max 8000 | no | set on a node: its description, whole |
 | `old` | string, max 4000 | no | edit: the exact words in the page now, standing once |
 | `new` | string, max 4000 | no | edit: what they become |
@@ -1584,9 +1623,9 @@ MCP tool `write_page`, "Write a page": Keep the library: create a page (leave on
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `result` | "created" \| "edited" \| "appended" \| "set" \| "moved" \| "trashed" \| "restored" \| "no_change" \| "stale" \| "ambiguous" | yes | stale, ambiguous: nothing written |
-| `target` | string, max 40 | yes | The page's reference, or the node's ID |
-| `on` | string | no | What holds the page now, by name |
+| `result` | "created" \| "edited" \| "appended" \| "set" \| "moved" \| "trashed" \| "restored" \| "linked" \| "unlinked" \| "no_change" \| "stale" \| "ambiguous" | yes | stale, ambiguous: nothing written |
+| `target` | string, max 40 | yes | The page's or the source's reference, or the node's ID |
+| `on` | string | no | What holds the page or the source now, by name |
 | `found` | integer, 0 to 1000000 | no | stale: 0, ambiguous: how often the old words stand |
 | `excerpt` | string, max 1240 | no | stale, ambiguous: the page's start as it is now |
 | `cursor` | string, max 80 | no | stale, ambiguous: pass it to read for the whole page |
@@ -1771,6 +1810,60 @@ Result:
   "result": "moved",
   "target": "M-180",
   "on": "Client work",
+  "as_of": "1.1047.5n0w8k3q"
+}
+```
+
+#### File the clinic's API specification on its project, not on the task that found it
+
+Called by the agent.
+
+```json
+{
+  "action": "create",
+  "on": "Client work/Lumen Health",
+  "source": {
+    "kind": "doc",
+    "title": "Booking API specification v3",
+    "url": "https://example.com/lumen/booking-api-v3.pdf"
+  },
+  "why": "every task of the portal books through it",
+  "request_id": "7f3c2a10-5d4e-4b8a-9c61-2e0f3a7b0099"
+}
+```
+
+Result:
+
+```json
+{
+  "result": "created",
+  "target": "M-232",
+  "on": "Lumen Health",
+  "as_of": "1.1047.5n0w8k3q"
+}
+```
+
+#### Link M-180 from the reports project, which converts times too
+
+Called by the agent.
+
+```json
+{
+  "action": "link",
+  "on": "Client work/Reports",
+  "target": "M-180",
+  "why": "the monthly report shows clinic times",
+  "request_id": "7f3c2a10-5d4e-4b8a-9c61-2e0f3a7b0100"
+}
+```
+
+Result:
+
+```json
+{
+  "result": "linked",
+  "target": "M-180",
+  "on": "Lumen Health",
   "as_of": "1.1047.5n0w8k3q"
 }
 ```
@@ -3499,6 +3592,22 @@ When `view` is `"digest"`:
 | `trail[].notes[].edited.by` | string | yes | Who corrected it |
 | `trail[].notes[].cut` | integer, 0 to 1000000 | no | Characters left out: read it for them |
 | `trail[].notes_more` | integer, 0 to 1000000 | no | Its notes not here: read it for them |
+| `trail[].sources` | object[], max 1 items | no | Its newest source |
+| `trail[].sources[].ref` | string, max 20 | yes | Its reference, such as M-232 |
+| `trail[].sources[].kind` | "email" \| "chat" \| "ticket" \| "pr" \| "issue" \| "doc" \| "calendar" \| "crash" \| "session" \| "book" \| "web" \| "other" | yes | What it is |
+| `trail[].sources[].title` | string | yes | Its title |
+| `trail[].sources[].url` | string | no | Where it is |
+| `trail[].sources[].who` | string | no | Its sender or counterpart |
+| `trail[].sources[].at` | string | no | When it was sent |
+| `trail[].sources_more` | integer, 0 to 1000000 | no | Its sources not here: read it for them |
+| `trail[].links` | object[], max 1 items | no | Its newest link |
+| `trail[].links[].ref` | string, max 20 | yes | The page's or the source's reference |
+| `trail[].links[].title` | string | yes | Its title |
+| `trail[].links[].on` | string | yes | Where it lives, by name |
+| `trail[].links[].kind` | "email" \| "chat" \| "ticket" \| "pr" \| "issue" \| "doc" \| "calendar" \| "crash" \| "session" \| "book" \| "web" \| "other" | no | A source's kind; none: a page |
+| `trail[].links[].brief` | string | no | A page's brief |
+| `trail[].links[].url` | string | no | A source's address |
+| `trail[].links_more` | integer, 0 to 1000000 | no | Its links not here: read it for them |
 | `notes` | object[], max 64 items | no | The notes asked for by reference that the task has, whole |
 | `notes[].ref` | string | yes | Note ordinal, such as n2 |
 | `notes[].author` | string | yes | Actor that wrote it, from history |
@@ -3697,6 +3806,22 @@ When `view` is `"sections"`:
 | `trail[].notes[].edited.by` | string | yes | Who corrected it |
 | `trail[].notes[].cut` | integer, 0 to 1000000 | no | Characters left out: read it for them |
 | `trail[].notes_more` | integer, 0 to 1000000 | no | Its notes not here: read it for them |
+| `trail[].sources` | object[], max 1 items | no | Its newest source |
+| `trail[].sources[].ref` | string, max 20 | yes | Its reference, such as M-232 |
+| `trail[].sources[].kind` | "email" \| "chat" \| "ticket" \| "pr" \| "issue" \| "doc" \| "calendar" \| "crash" \| "session" \| "book" \| "web" \| "other" | yes | What it is |
+| `trail[].sources[].title` | string | yes | Its title |
+| `trail[].sources[].url` | string | no | Where it is |
+| `trail[].sources[].who` | string | no | Its sender or counterpart |
+| `trail[].sources[].at` | string | no | When it was sent |
+| `trail[].sources_more` | integer, 0 to 1000000 | no | Its sources not here: read it for them |
+| `trail[].links` | object[], max 1 items | no | Its newest link |
+| `trail[].links[].ref` | string, max 20 | yes | The page's or the source's reference |
+| `trail[].links[].title` | string | yes | Its title |
+| `trail[].links[].on` | string | yes | Where it lives, by name |
+| `trail[].links[].kind` | "email" \| "chat" \| "ticket" \| "pr" \| "issue" \| "doc" \| "calendar" \| "crash" \| "session" \| "book" \| "web" \| "other" | no | A source's kind; none: a page |
+| `trail[].links[].brief` | string | no | A page's brief |
+| `trail[].links[].url` | string | no | A source's address |
+| `trail[].links_more` | integer, 0 to 1000000 | no | Its links not here: read it for them |
 | `notes` | object[], max 64 items | no | The notes asked for by reference that the task has, whole |
 | `notes[].ref` | string | yes | Note ordinal, such as n2 |
 | `notes[].author` | string | yes | Actor that wrote it, from history |

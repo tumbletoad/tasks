@@ -1,18 +1,28 @@
 // page.write: the library's one write, for agents and the person. A page is created, edited (these
 // old words become those new words), appended to, set whole (title, brief or body; Restore is a
 // set from an earlier version), moved, moved to the Trash and brought back. On the space, an area
-// or a project it sets the brief and the description whole. Every write carries one line of what
-// changed and why: agents must give it. A person may make a page with a title only; an agent
-// gives a brief on every page it makes.
+// or a project it sets the brief and the description whole. On a space on the new storage it also
+// makes a source (a mail, a ticket, a document) on a node, moves one, and links a project or the
+// space to a page or a source that lives elsewhere, so one page serves two projects without a
+// copy. Every write carries one line of what changed and why: agents must give it. A person may
+// make a page with a title only; an agent gives a brief on every page it makes.
 //
 // An edit applies while its old words stand in the body exactly once, whatever else changed, so two
 // agents editing different passages both succeed. Words that are gone or stand more than once
 // write nothing: the answer says which, with the start of the page and a cursor to read it all.
 import { z } from "zod";
-import { defineEntry } from "../define.ts";
+import { defineEntry, under } from "../define.ts";
 import { safeLine, safeText } from "../safe-text.ts";
 import { EXCERPT_CHARS, LIBRARY_BUDGET, PAGE_LIMITS, ReadCursor } from "../pages.ts";
-import { Base, Replayed, RequestId, SessionTask, WriteAsOf } from "../schemas.ts";
+import {
+  Base,
+  Replayed,
+  RequestId,
+  SessionTask,
+  SOURCE_AGENT_MAX,
+  SourceInput,
+  WriteAsOf,
+} from "../schemas.ts";
 import { AS_OF, AS_OF_NEXT, M14, requestId } from "./fixture.ts";
 import { LUMEN, M180, TIME_ZONES } from "./page-read.ts";
 
@@ -24,6 +34,8 @@ export const PAGE_ACTIONS = [
   "move",
   "trash",
   "restore",
+  "link",
+  "unlink",
 ] as const;
 
 const { user, agent } = PAGE_LIMITS;
@@ -33,12 +45,12 @@ export const PageWriteInput = z.strictObject({
   target: z
     .string()
     .max(250)
-    .describe('The page (M-180); set: or a project, area or "space" for its texts')
+    .describe('The page (M-180) or a source; set: or a project, area or "space"')
     .optional(),
   on: z
     .string()
     .max(250)
-    .describe('create: "task", a task, a project, an area or "space"')
+    .describe('create: "task", a task, project, area or "space"; link: a project or "space"')
     .optional(),
   to: z.string().max(250).describe('move: a task, a project, an area or "space"').optional(),
   title: safeLine(user.title).describe("create, set: one line").optional(),
@@ -46,6 +58,7 @@ export const PageWriteInput = z.strictObject({
     .describe("create, set: what a reader finds in it; agents must give one on create")
     .optional(),
   body: safeText(user.body).describe("create, set: Markdown").optional(),
+  source: SourceInput.describe("create: a source on `on`, not a page; new storage").optional(),
   description: safeText(user.body).describe("set on a node: its description, whole").optional(),
   old: safeText(agent.words)
     .describe("edit: the exact words in the page now, standing once")
@@ -72,6 +85,8 @@ export const PAGE_RESULTS = [
   "moved",
   "trashed",
   "restored",
+  "linked",
+  "unlinked",
   "no_change",
   "stale",
   "ambiguous",
@@ -79,8 +94,8 @@ export const PAGE_RESULTS = [
 
 export const PageWriteResult = z.strictObject({
   result: z.enum(PAGE_RESULTS).describe("stale, ambiguous: nothing written"),
-  target: z.string().max(40).describe("The page's reference, or the node's ID"),
-  on: z.string().describe("What holds the page now, by name").optional(),
+  target: z.string().max(40).describe("The page's or the source's reference, or the node's ID"),
+  on: z.string().describe("What holds the page or the source now, by name").optional(),
   found: z
     .int()
     .min(0)
@@ -124,6 +139,10 @@ export const pageWrite = defineEntry({
     "page.move",
     "page.trash",
     "page.restore",
+    "source.add",
+    "source.move",
+    "link.add",
+    "link.remove",
     "node.set",
     // An area's and a project's brief stay in their rows, with their own writes.
     "area.patch",
@@ -139,6 +158,7 @@ export const pageWrite = defineEntry({
       ["body", agent.body],
       ["description", agent.body],
       ["why", agent.why],
+      ...under("source", SOURCE_AGENT_MAX),
     ],
   },
   output: PageWriteResult,
@@ -149,10 +169,10 @@ export const pageWrite = defineEntry({
       tool: "write_page",
       title: "Write a page",
       description:
-        "Keep the library: create a page (leave on empty for the task's project, then its " +
-        "area, then the task itself), edit it (old words become new), append, set title or brief, move, trash or " +
-        "restore it; or set a project's, an area's or the space's brief and description. why: " +
-        "one line.",
+        "Library: create a page (on empty: the task's project, area, then task), edit (old " +
+        "words become new), append, set, move, trash, restore; set a node's brief and " +
+        "description. New storage: create with source makes a source, not a page; link, unlink " +
+        "a page or source. why: one line.",
     },
   },
   budget: { typical: 150, max: 1_500 },
@@ -250,6 +270,32 @@ export const pageWrite = defineEntry({
         request_id: requestId(95),
       },
       output: { result: "moved", target: ref, on: "Client work", as_of: AS_OF_NEXT },
+    },
+    {
+      title: "File the clinic's API specification on its project, not on the task that found it",
+      input: {
+        action: "create",
+        on: "Client work/Lumen Health",
+        source: {
+          kind: "doc",
+          title: "Booking API specification v3",
+          url: "https://example.com/lumen/booking-api-v3.pdf",
+        },
+        why: "every task of the portal books through it",
+        request_id: requestId(99),
+      },
+      output: { result: "created", target: "M-232", on: "Lumen Health", as_of: AS_OF_NEXT },
+    },
+    {
+      title: "Link M-180 from the reports project, which converts times too",
+      input: {
+        action: "link",
+        on: "Client work/Reports",
+        target: ref,
+        why: "the monthly report shows clinic times",
+        request_id: requestId(100),
+      },
+      output: { result: "linked", target: ref, on: "Lumen Health", as_of: AS_OF_NEXT },
     },
   ],
 });

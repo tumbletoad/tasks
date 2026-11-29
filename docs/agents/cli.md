@@ -193,8 +193,8 @@ Usage: `ttasks page <action> [<target>] [flags]`
 | Argument | Field | Type | Description |
 |---|---|---|---|
 | `<action>` | `action` | string | restore: back from the Trash; set from_seq: a version |
-| `<target>` | `target` | string | The page (M-180); set: or a project, area or "space" for its texts |
-| `--on` | `on` | string | create: "task", a task, a project, an area or "space" |
+| `<target>` | `target` | string | The page (M-180) or a source; set: or a project, area or "space" |
+| `--on` | `on` | string | create: "task", a task, project, area or "space"; link: a project or "space" |
 | `--to` | `to` | string | move: a task, a project, an area or "space" |
 | `--title` | `title` | string | create, set: one line |
 | `--brief` | `brief` | string | create, set: what a reader finds in it; agents must give one on create |
@@ -205,6 +205,8 @@ Usage: `ttasks page <action> [<target>] [flags]`
 | `--text` | `text` | string | append: Markdown added at the end |
 | `--from-seq` | `from_seq` | integer | set: write back the version this change made (user only) |
 | `--why` | `why` | string | One line: what changed and why |
+
+Only through `--input`: `source`.
 
 ## `ttasks prefs`
 

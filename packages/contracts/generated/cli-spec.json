@@ -784,7 +784,7 @@
         {
           "field": "on",
           "flag": "--on",
-          "help": "create: \"task\", a task, a project, an area or \"space\"",
+          "help": "create: \"task\", a task, project, area or \"space\"; link: a project or \"space\"",
           "repeat": false,
           "required": false,
           "type": "string"
@@ -871,7 +871,9 @@
           "type": "string"
         }
       ],
-      "inputOnly": [],
+      "inputOnly": [
+        "source"
+      ],
       "kind": "write",
       "positionals": [
         {
@@ -887,12 +889,14 @@
             "set",
             "move",
             "trash",
-            "restore"
+            "restore",
+            "link",
+            "unlink"
           ]
         },
         {
           "field": "target",
-          "help": "The page (M-180); set: or a project, area or \"space\" for its texts",
+          "help": "The page (M-180) or a source; set: or a project, area or \"space\"",
           "name": "target",
           "required": false,
           "type": "string"
