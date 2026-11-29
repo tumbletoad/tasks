@@ -123,3 +123,18 @@
 .askingTask:hover {
   text-decoration: underline;
 }
+
+/* The way to every question, when Today shows only the first. */
+.askingAll {
+  margin: -4px 0 12px;
+  padding-inline-start: 20px;
+  font-size: 0.875rem;
+}
+
+.askingAll a {
+  color: var(--k-muted);
+}
+
+.askingAll a:hover {
+  color: var(--k-text);
+}

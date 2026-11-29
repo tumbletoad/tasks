@@ -54,6 +54,7 @@ const styles = classes(css, [
   "sub",
   "asking",
   "askingTask",
+  "askingAll",
 ]);
 const routineStyles = classes(routineCss, ["aligned", "alignedHead"]);
 
@@ -138,10 +139,14 @@ export function TodayPage({ task, onExpand }: TodayProps) {
   );
 }
 
+/** How many tasks' questions Today shows: the rest are a line away, under Agents' Needs you. */
+const QUESTIONS_SHOWN = 3;
+
 /**
  * The questions agents asked that wait for the person, as Agents' Needs you lists them, under the
- * title of their task, the task with the newest question first. The title expands the task here,
- * where a note answers them; the task keeps its place in the sections below.
+ * title of their task, the task with the newest question first: three tasks' at most, then a line
+ * to all of them. The title expands the task here, where a note answers them, and brings its card
+ * into view with the focus in its field; the task keeps its place in the sections below.
  */
 function TodayQuestions({
   onExpand,
@@ -149,7 +154,7 @@ function TodayQuestions({
   readonly onExpand: (task: TaskRow | undefined, gone?: boolean) => void;
 }) {
   const t = useT();
-  const { tasks, asking, instances } = useLive();
+  const { tasks, asking, instances, space } = useLive();
   const edits = useEdits();
   const rows = useMemo(
     () =>
@@ -158,7 +163,45 @@ function TodayQuestions({
       ),
     [tasks, asking],
   );
+  const [opening, setOpening] = useState<string | undefined>();
+  // The card opens once the list has the task (a finished one is read first): then its field.
+  useEffect(() => {
+    if (opening === undefined) return;
+    // Its field, where a note answers; a card without one (a finished task's) its first control.
+    const field = () => {
+      const card = document.querySelector<HTMLElement>(
+        `[data-key="${CSS.escape(opening)}"] [data-part="expanded"]`,
+      );
+      return (
+        card?.querySelector<HTMLElement>('[data-part="composer"]:not([readonly])') ??
+        card?.querySelector<HTMLElement>("textarea, input, button, a[href]") ??
+        null
+      );
+    };
+    const reach = (element: HTMLElement) => {
+      element.scrollIntoView({ block: "center" });
+      element.focus({ preventScroll: true });
+      setOpening(undefined);
+    };
+    const now = field();
+    if (now !== null) {
+      reach(now);
+      return;
+    }
+    const watch = new MutationObserver(() => {
+      const found = field();
+      if (found !== null) {
+        watch.disconnect();
+        reach(found);
+      }
+    });
+    watch.observe(document.body, { childList: true, subtree: true });
+    return () => {
+      watch.disconnect();
+    };
+  }, [opening]);
   if (rows.length === 0) return null;
+  const count = rows.reduce((n, row) => n + questionsWaiting(row), 0);
   return (
     <section
       data-part="today-questions"
@@ -167,13 +210,14 @@ function TodayQuestions({
     >
       <h2 className={routineStyles.alignedHead}>{t("agents.needsYou")}</h2>
       <ul className={styles.asking}>
-        {rows.map((row) => (
+        {rows.slice(0, QUESTIONS_SHOWN).map((row) => (
           <li key={row.id}>
             <button
               type="button"
               className={styles.askingTask}
               onClick={() => {
                 onExpand(row);
+                setOpening(row.id);
               }}
             >
               {row.title}
@@ -188,6 +232,17 @@ function TodayQuestions({
           </li>
         ))}
       </ul>
+      {rows.length > QUESTIONS_SHOWN ? (
+        <p className={styles.askingAll}>
+          <Link
+            to="/s/$space/$view"
+            params={{ space: space?.id ?? "", view: "agents" }}
+            data-part="all-questions"
+          >
+            {t("today.allQuestions", { count })}
+          </Link>
+        </p>
+      ) : null}
     </section>
   );
 }

@@ -12,7 +12,7 @@ import {
   RouterProvider,
 } from "@tanstack/react-router";
 import { areaNode, nodesOf } from "@ttasks/client/test/nodes";
-import { act, type ReactNode } from "react";
+import { act, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { Unserved, type Api } from "../api.ts";
@@ -416,6 +416,54 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
     expect(update).toHaveBeenCalledWith(
       expect.objectContaining({ task: finishedAsking.id, set: { reviewed: "M-7.L2" } }),
     );
+  });
+
+  test("Today shows three tasks' questions and a line to all of them; a title opens its card with the focus in its field", async () => {
+    const asking = Array.from({ length: 5 }, (_, i) =>
+      task(20 + i, {
+        title: `Asks ${String(i)}`,
+        questions: [
+          {
+            ref: `M-${String(20 + i)}.L1`,
+            by: "agent:codex",
+            text: `Q${String(i)}`,
+            at: NOW - i * 60_000,
+          },
+        ],
+      }),
+    );
+    function Host() {
+      const [open, setOpen] = useState<string | undefined>();
+      return (
+        <TodayPage
+          task={open}
+          onExpand={(row) => {
+            setOpen(row?.ref);
+          }}
+        />
+      );
+    }
+    await mount(<Host />);
+    apply(snapshot([...TASKS, ...asking]));
+    await settle();
+    const needs = container.querySelector<HTMLElement>('[data-part="today-questions"]');
+    const titles = [...(needs?.querySelectorAll<HTMLButtonElement>("li > button") ?? [])].map(
+      (b) => b.textContent,
+    );
+    expect(titles).toEqual(["Asks 0", "Asks 1", "Asks 2"]);
+    const all = needs?.querySelector<HTMLAnchorElement>('[data-part="all-questions"]');
+    expect(all?.textContent).toBe("All 5 questions, under Needs you in Agents");
+    expect(all?.getAttribute("href")).toBe(`/s/${SPACE.id}/agents`);
+
+    await act(async () => {
+      needs?.querySelector<HTMLButtonElement>("li > button")?.click();
+      for (let i = 0; i < 10; i += 1) await Promise.resolve();
+    });
+    const card = container.querySelector(
+      `[data-key="${asking[0]?.id ?? ""}"] [data-part="expanded"]`,
+    );
+    expect(card).not.toBeNull();
+    expect(card?.contains(document.activeElement)).toBe(true);
   });
 
   test("Today has no Needs you while no question waits", async () => {
