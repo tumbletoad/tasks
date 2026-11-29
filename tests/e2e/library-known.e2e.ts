@@ -109,10 +109,7 @@ test.describe("[A5.library.e2e.known] a Library's sources and links on a tree sp
     await open(page, world, here.id);
     const row = sources(page).filter({ hasText: source });
     await row.getByRole("button", { name: /Move/u }).click();
-    await page
-      .getByRole("dialog")
-      .locator(`[role="option"][data-key="${home.id}"]`)
-      .click();
+    await page.getByRole("dialog").locator(`[role="option"][data-key="${home.id}"]`).click();
     await expect(sources(page).filter({ hasText: source })).toHaveCount(0, { timeout: SLOW_MS });
     await expect(
       page.getByText(`Moved Fixture adhesive data sheet 1 to ${home.name}`),
