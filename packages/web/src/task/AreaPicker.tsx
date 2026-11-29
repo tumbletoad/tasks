@@ -1,28 +1,14 @@
 // The area and project control: a pill button with the area's dot that opens a
-// type-ahead over the area tree. Typing filters the areas and their projects; the arrows move in
+// type-ahead over the tree (PlaceList). On a tree space it speaks of projects only. Typing filters the areas and their projects; the arrows move in
 // the list while focus stays in the field, Enter or a click moves the task. The first choice is
 // what Enter takes, so a live area whose name is close to what was typed comes first and a typo
 // lands in the area meant. A name no area has is offered as a new area below it, and archived areas
 // and projects come last, marked. Escape closes, and focus returns to the pill. A task leaves its
 // area only for another one: `task.update` moves a task into an area or project, never out of every
 // area.
-import { type KeyboardEvent, useContext, useMemo, useState } from "react";
-import {
-  Autocomplete,
-  Button,
-  Dialog,
-  DialogTrigger,
-  Input,
-  ListBox,
-  ListBoxItem,
-  Popover,
-  SearchField,
-  Text,
-  useFilter,
-} from "react-aria-components";
-import { classes } from "../app/css.ts";
+import { useContext, useMemo, useState } from "react";
+import { Button, DialogTrigger, Popover } from "react-aria-components";
 import { useToast } from "../app/frame.ts";
-import { PlusIcon } from "../app/Icons.tsx";
 import { Session } from "../context.ts";
 import { groupingChange } from "../edit/change.ts";
 import { useEdits } from "../edit/useEdits.ts";
@@ -30,31 +16,41 @@ import { refusalText } from "../folder/FolderDialog.tsx";
 import { archivedGroup, areaSlots } from "@ttasks/client/today";
 import { useT } from "../i18n/intl.tsx";
 import { useLive } from "../store/hooks.ts";
-import { childrenOf, placeOf, topLevel, type NodeRow, type TaskRow } from "@ttasks/client/store";
+import { placeOf, topLevel, type TaskRow } from "@ttasks/client/store";
 import { closeName, sameName } from "./areaNames.ts";
-import css from "./Picker.module.css";
+import {
+  PlaceList,
+  pickerStyles as styles,
+  treePlaces,
+  usePlaceFilter,
+  type TreePlace,
+} from "./PlaceList.tsx";
 
-const styles = classes(css, [
-  "pill",
-  "empty",
-  "popover",
-  "dialog",
-  "field",
-  "list",
-  "option",
-  "dot",
-  "mark",
-]);
-
-interface Choice {
-  readonly id: string;
-  readonly text: string;
-  readonly area: { readonly id: string; readonly title: string };
-  readonly project?: { readonly id: string; readonly title: string };
-  readonly slot: number;
-  /** An archived area, or a project archived or in an archived area. */
-  readonly archived?: boolean;
-}
+/** The words of the control: a tree space has projects only. */
+const WORDS = {
+  areas: {
+    label: "area.label",
+    search: "area.search",
+    empty: "area.empty",
+    new: "area.new",
+    none: "fact.noArea",
+    fact: "fact.area",
+    added: "area.added",
+    notAdded: "area.notAdded",
+    addedNotMoved: "area.addedNotMoved",
+  },
+  tree: {
+    label: "fact.project",
+    search: "place.search",
+    empty: "place.empty",
+    new: "place.new",
+    none: "place.none",
+    fact: "fact.project",
+    added: "place.added",
+    notAdded: "project.notAdded",
+    addedNotMoved: "place.addedNotMoved",
+  },
+} as const;
 
 /** The choice that makes a new area of what was typed. */
 const NEW_AREA = "new-area";
@@ -69,38 +65,13 @@ export function AreaPicker({ task }: { readonly task: TaskRow }) {
   const edits = useEdits();
   const state = useLive();
   const tree = state.space?.tree === true;
+  const w = WORDS[tree ? "tree" : "areas"];
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
-  const { contains } = useFilter({ sensitivity: "base" });
+  const contains = usePlaceFilter(t);
   const slots = useMemo(() => areaSlots(state.nodes), [state.nodes]);
   const areas = useMemo(() => topLevel(state.nodes), [state.nodes]);
-  const choices = useMemo(() => {
-    const out: Choice[] = [];
-    for (const area of areas) {
-      const slot = slots.get(area.id) ?? 1;
-      const a = { id: area.id, title: area.title };
-      const shelved = area.state === "archived";
-      out.push({ id: area.id, text: area.title, area: a, slot, archived: shelved });
-      // Every project below it, at any depth, named with the projects above it.
-      const below = (parent: NodeRow, above: string, off: boolean): void => {
-        for (const project of childrenOf(state.nodes, parent.id)) {
-          const text = t("fact.areaProject", { area: above, project: project.title });
-          const archived = off || project.state === "archived";
-          out.push({
-            id: project.id,
-            text,
-            area: a,
-            project: { id: project.id, title: project.title },
-            slot,
-            archived,
-          });
-          below(project, text, archived);
-        }
-      };
-      below(area, area.title, shelved);
-    }
-    return out;
-  }, [state.nodes, areas, slots, t]);
+  const choices = useMemo(() => treePlaces(state.nodes, slots, t), [state.nodes, slots, t]);
   // A slash would make the name an area and a project.
   const name = typed.replaceAll("/", " ").trim();
   // The areas the name likely means are shown whatever the filter's spelling: the same name, then a
@@ -117,17 +88,19 @@ export function AreaPicker({ task }: { readonly task: TaskRow }) {
   const first = new Set(meant.map((a) => a.id));
   const listed = new Set(near.map((a) => a.id));
   const named = name !== "" && areas.some((a) => sameName(a.title, name));
-  const items: readonly Choice[] = [
+  const items: readonly TreePlace[] = [
     ...meant.flatMap((a) => choices.find((c) => c.id === a.id) ?? []),
     ...choices.filter((c) => c.archived !== true && !first.has(c.id)),
-    ...(name === "" || named
+    // On a tree a slash names a path to find, not a new project's name.
+    ...(name === "" || named || (tree && typed.includes("/"))
       ? []
       : [
           {
             id: NEW_AREA,
-            text: t("area.new", { name }),
+            text: t(w.new, { name }),
             area: { id: NEW_AREA, title: name },
             slot: 0,
+            adds: true,
           },
         ]),
     ...choices.filter((c) => c.archived === true),
@@ -150,15 +123,15 @@ export function AreaPicker({ task }: { readonly task: TaskRow }) {
             request_id: request,
           }),
         // Known only from its receipt, the area is not named: the task stays, and the toast says so.
-        (result) =>
-          "receipt" in result ? { id: "area.added", values: { name: title } } : undefined,
+        (result) => ("receipt" in result ? { id: w.added, values: { name: title } } : undefined),
         // The page has no way to take an area away.
         { undo: true },
       )
       .then(
         (result) => {
           const made = "receipt" in result ? undefined : result.group;
-          if (made?.kind !== "area") return;
+          // A tree's project at the top is the area today's operations take.
+          if (made?.kind !== (tree ? "project" : "area")) return;
           // An answer that could not read the name back names none: the one typed.
           const name = made.name ?? title;
           // The new area is a step of its own, which the move must not end: Undo takes back the
@@ -166,11 +139,11 @@ export function AreaPicker({ task }: { readonly task: TaskRow }) {
           edits.edit(task, groupingChange({ id: made.id, title: name }, undefined, tree), {
             base: seen,
             undo: true,
-            refused: (why) => ({ id: "area.addedNotMoved", values: { name, why } }),
+            refused: (why) => ({ id: w.addedNotMoved, values: { name, why } }),
           });
         },
         (failed: unknown) => {
-          say(refusalText(failed, t("area.notAdded")));
+          say(refusalText(failed, t(w.notAdded)));
         },
       );
   };
@@ -195,16 +168,6 @@ export function AreaPicker({ task }: { readonly task: TaskRow }) {
     if (choice.id === NEW_AREA) addArea(choice.area.title, seen);
     else edits.edit(task, groupingChange(choice.area, choice.project, tree));
   };
-  // Enter takes the option drawn as highlighted. React Aria forwards it to an option it tracks
-  // apart from the highlight, which a quick Down after typing leaves behind.
-  const enter = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
-    e.preventDefault();
-    e.stopPropagation();
-    const dialog = e.currentTarget.closest('[role="dialog"]');
-    const option = dialog?.querySelector('[role="option"][data-focused="true"]');
-    if (option instanceof HTMLElement) take(option.dataset["key"]);
-  };
   return (
     <DialogTrigger
       isOpen={open}
@@ -217,10 +180,10 @@ export function AreaPicker({ task }: { readonly task: TaskRow }) {
         className={shown === undefined ? `${styles.pill} ${styles.empty}` : styles.pill}
         data-part="area"
         aria-label={t("fact.control", {
-          label: t("fact.area"),
+          label: t(w.fact),
           value:
             shown === undefined
-              ? t("fact.noArea")
+              ? t(w.none)
               : shelved
                 ? t("area.archivedName", { name: shown })
                 : shown,
@@ -229,7 +192,7 @@ export function AreaPicker({ task }: { readonly task: TaskRow }) {
         {area === undefined ? null : (
           <span className={`${styles.dot} slot-${String(slot ?? 1)}`} aria-hidden="true" />
         )}
-        <span dir="auto">{shown ?? t("fact.noArea")}</span>
+        <span dir="auto">{shown ?? t(w.none)}</span>
         {shelved ? (
           <span className={styles.mark} aria-hidden="true">
             {t("area.archived")}
@@ -237,51 +200,18 @@ export function AreaPicker({ task }: { readonly task: TaskRow }) {
         ) : null}
       </Button>
       <Popover className={styles.popover} placement="bottom start">
-        <Dialog className={styles.dialog} aria-label={t("area.label")}>
-          <Autocomplete filter={filter} inputValue={typed} onInputChange={setTyped}>
-            <SearchField aria-label={t("area.search")} autoFocus>
-              <Input
-                className={styles.field}
-                placeholder={t("area.search")}
-                maxLength={AREA_NAME}
-                onKeyDownCapture={enter}
-              />
-            </SearchField>
-            <ListBox
-              className={styles.list}
-              aria-label={t("area.label")}
-              items={items}
-              renderEmptyState={() => t("area.empty")}
-              onAction={take}
-            >
-              {(choice) => (
-                <ListBoxItem
-                  id={choice.id}
-                  textValue={choice.text}
-                  className={styles.option}
-                  data-current={choice.id === current || undefined}
-                  data-part={choice.id === NEW_AREA ? "new-area" : undefined}
-                >
-                  {choice.id === NEW_AREA ? (
-                    <PlusIcon />
-                  ) : (
-                    <span
-                      className={`${styles.dot} slot-${String(choice.slot)}`}
-                      aria-hidden="true"
-                    />
-                  )}
-                  <Text slot="label" dir="auto">
-                    {choice.text}
-                  </Text>
-                  {/* Always there, so an area archived while the list is open is described too. */}
-                  <Text slot="description" className={styles.mark}>
-                    {choice.archived === true ? t("area.archived") : ""}
-                  </Text>
-                </ListBoxItem>
-              )}
-            </ListBox>
-          </Autocomplete>
-        </Dialog>
+        <PlaceList
+          label={t(w.label)}
+          search={t(w.search)}
+          empty={t(w.empty)}
+          items={items}
+          current={current}
+          typed={typed}
+          onTyped={setTyped}
+          filter={filter}
+          maxLength={AREA_NAME}
+          onTake={take}
+        />
       </Popover>
     </DialogTrigger>
   );

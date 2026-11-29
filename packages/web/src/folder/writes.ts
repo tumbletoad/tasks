@@ -105,11 +105,14 @@ export interface FolderWrites {
   /** `told`: the dialog said which other projects have the folder, so the toast does not. */
   setProject(project: string, folder: string, base?: string, told?: boolean): Promise<Written>;
   clearProject(project: string, base?: string): Promise<Written>;
-  /** A project for `folder` (none: a project without a folder) in `area`: an area's ID, or a new area's name. */
+  /**
+   * A project for `folder` (none: a project without a folder) in `area`: an area's ID, or a new
+   * area's name; on a tree, the ID of the project it goes in, none for the top.
+   */
   addProject(input: {
     readonly folder?: string;
     readonly name: string;
-    readonly area: string;
+    readonly area?: string;
     readonly told?: boolean;
   }): Promise<Written>;
 }
@@ -152,7 +155,7 @@ export function folderWrites(
           {
             action: "add_project",
             folder,
-            area,
+            ...(area === undefined ? {} : { area }),
             ...(name.trim() === "" ? {} : { project: name.trim() }),
           },
           undefined,
@@ -160,7 +163,8 @@ export function folderWrites(
         );
       }
       // The area and the name together name the project; a slash would cut them apart.
-      const path = `${area.replaceAll("/", " ")}/${name.trim().replaceAll("/", " ")}`;
+      const own = name.trim().replaceAll("/", " ");
+      const path = area === undefined ? own : `${area.replaceAll("/", " ")}/${own}`;
       return edits
         .write(
           (request) =>
