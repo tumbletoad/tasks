@@ -1250,7 +1250,7 @@ When `view` is `"node"`:
 | `instructions[].cut` | integer, 0 to 1000000 | no | Characters left out: read it for them |
 | `instructions_more` | integer, 1 to 1000000 | no | The user's older notes to agents on it, not here |
 | `archived` | true | no | It is archived: tasks in it stay open, are found, and may be filed there |
-| `archived_in` | string, max 40 | no | The ID of the archived level above it: tasks in it stay open and found |
+| `archived_in` | string, 1 to 40 | no | The ID of the archived level above it: tasks in it stay open and found |
 | `open_tasks` | integer, 0 to 1000000 | no | Open tasks in it at any depth: search with in: and its ID lists them |
 | `description` | string | yes | Markdown, or its first part: cursor b and slice.to read on; none on later pages |
 | `slice` | object | no | Only this part of the text is on this page |

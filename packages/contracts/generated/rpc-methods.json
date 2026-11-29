@@ -3075,6 +3075,7 @@
               "archived_in": {
                 "description": "The ID of the archived level above it: tasks in it stay open and found",
                 "maxLength": 40,
+                "minLength": 1,
                 "type": "string"
               },
               "as_of": {

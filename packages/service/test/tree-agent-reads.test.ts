@@ -137,7 +137,7 @@ describe("[S2.tree.reads-on.service] an agent's read says what it holds and its 
     expect(await w.problems()).toEqual([]);
   });
 
-  test("an archived project says so on its read, a project below it too, and a filing there stands with a warning", async () => {
+  test("an archived project says so on its read, a project below it too and no other level, and a filing there stands with a warning", async () => {
     await w.call("group.manage", { action: "list" }, USER);
     await w.call("group.manage", { action: "archive", path: "Shelf", base: w.seen() }, USER);
     const shelf = ids["shelf"] ?? "";
@@ -146,6 +146,13 @@ describe("[S2.tree.reads-on.service] an agent's read says what it holds and its 
     const below = await read("Shelf/Finishing");
     expect(below.data).toMatchObject({ archived_in: shelf });
     expect(below.text).toContain(`\nArchived above: ${shelf} is archived.`);
+    // The space and a project at the top with nothing archived above them say neither.
+    for (const target of ["space", "Press"]) {
+      const level = await read(target);
+      expect(level.data).not.toHaveProperty("archived_in");
+      expect(level.data).not.toHaveProperty("archived");
+      expect(level.text).not.toContain("Archived");
+    }
 
     for (const [title, project, where] of [
       ["Put away the sheets", "Shelf/Finishing", "below"],

@@ -440,7 +440,13 @@ export async function nodeView(
       ...placed,
       ...asked,
     ]);
-  const [noteRows, noteCount] = rest;
+  // Each group of queries takes its own answers, in the order they were asked: a group that was not
+  // asked takes none.
+  const take = (group: readonly unknown[]) => rest.splice(0, group.length);
+  const [noteRows, noteCount] = take(noted);
+  const knownAnswers = take(known);
+  const [archivedAt, open] = take(placed) as (Row | null | undefined)[];
+  const [askedRows, askedCount] = take(asked);
   const r = (row as Row | null) ?? undefined;
   if (r === undefined || (node.kind !== "space" && r["deleted_at"] !== null)) {
     throw notFound("target", "project or area");
@@ -450,9 +456,7 @@ export async function nodeView(
   const held =
     known.length === 0
       ? { sources: [], sourceTotal: 0, links: [], linkTotal: 0 }
-      : knownFrom(space.refPrefix, rest.slice(noted.length), knownAsk);
-  const [archivedAt, open] = rest.slice(noted.length + known.length) as (Row | null)[];
-  const [askedRows, askedCount] = rest.slice(noted.length + known.length + placed.length);
+      : knownFrom(space.refPrefix, knownAnswers, knownAsk);
   const instructions =
     asked.length === 0 ? undefined : notesFrom(askedRows, askedCount, instructed);
   const unshown = (instructions?.total ?? 0) - (instructions?.notes.length ?? 0);
