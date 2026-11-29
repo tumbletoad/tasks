@@ -250,6 +250,7 @@ describe("[A3.answers.replay-meanwhile] a retry repeats what the write did, and 
   test("a project's creation, sent again after the project moved, says it was created and where it is now", async () => {
     const create = { action: "create", path: "Farm/Barn", request_id: rid() };
     const first = await call("group.manage", create, USER);
+    expect(first).toMatchObject({ result: "created", group: { area: { name: "Farm" } } });
     expect(pathOf(first)).toBe("Farm/Barn");
     await call("group.manage", { action: "create", path: "Coast", request_id: rid() }, USER);
     await call(
@@ -261,7 +262,7 @@ describe("[A3.answers.replay-meanwhile] a retry repeats what the write did, and 
     expect(retry).toMatchObject({
       result: "created",
       replayed: true,
-      group: { kind: "project", id: groupId(first), name: "Barn" },
+      group: { kind: "project", id: groupId(first), name: "Barn", area: { name: "Coast" } },
     });
     expect(pathOf(retry)).toBe("Coast/Barn");
     // Dated by the write, which a base taken from it covers, never by the move after it.

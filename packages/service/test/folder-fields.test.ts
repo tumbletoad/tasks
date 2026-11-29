@@ -255,7 +255,7 @@ describe("[A3.3.4.folders.agent] organize's folders and the refusals", () => {
       group: { kind: "project", name: "Billing", folder: ends("billing") },
     });
     const listed = GroupListResult.parse(await call(agent, "group.manage", { action: "list" }));
-    const billing = listed.projects.find((p) => p.name === "Billing");
+    const billing = listed.projects.find((p) => p.path === "Client work/Billing");
     expect(billing?.folder).toEqual(ends("billing"));
     const cleared = GroupListResult.parse(
       await call(agent, "group.manage", {
@@ -267,7 +267,7 @@ describe("[A3.3.4.folders.agent] organize's folders and the refusals", () => {
     );
     expect(cleared).toMatchObject({ result: "folder_cleared" });
     const after = GroupListResult.parse(await call(agent, "group.manage", { action: "list" }));
-    expect(after.projects.find((p) => p.name === "Billing")?.folder).toBeUndefined();
+    expect(after.projects.find((p) => p.path === "Client work/Billing")?.folder).toBeUndefined();
   });
 
   test("the person's set_folder is one undo step", async () => {
@@ -279,7 +279,7 @@ describe("[A3.3.4.folders.agent] organize's folders and the refusals", () => {
     });
     const projectFolder = async () =>
       GroupListResult.parse(await call(user, "group.manage", { action: "list" })).projects.find(
-        (p) => p.name === "Ledger",
+        (p) => p.path === "Client work/Ledger",
       )?.folder;
     await call(user, "group.manage", {
       action: "set_folder",
@@ -322,7 +322,7 @@ describe("[A3.3.4.folders.agent] organize's folders and the refusals", () => {
       result: "created",
       group: { kind: "project", name: "Allotment", folder: ends("garden-planner") },
     });
-    expect(made.projects.find((p) => p.name === "Allotment")?.folder).toEqual(
+    expect(made.projects.find((p) => p.path === "Allotment")?.folder).toEqual(
       ends("garden-planner"),
     );
   });
@@ -433,7 +433,7 @@ describe("[A3.3.4.folders.agent] names an earlier draft makes, and where a refus
     );
     expect(added.tasks.map((t) => t.result)).toEqual(["created", "created"]);
     const listed = GroupListResult.parse(await call(agent, "group.manage", { action: "list" }));
-    const garden = listed.projects.filter((p) => p.name === "Garden work");
+    const garden = listed.projects.filter((p) => p.path === "Garden work");
     expect(garden).toHaveLength(1);
     expect(garden[0]?.active).toBe(2);
   });

@@ -127,37 +127,45 @@ async function decidedOn(space: LaunchSpace | WorkerLaunchSpace): Promise<void> 
 }
 
 describe("[A4.5.execution-store.contract] the space database's store through a storage worker", () => {
-  test("a click, a compare-and-set, a refusal and openWork across a restart of the writer", async () => {
-    const { space, close } = await workerSpace();
-    try {
-      const store = spaceStore(space);
-      const input = {
-        task: await space.task(),
-        machine: space.machine,
-        instance: "codex-work",
-        route: "terminal" as const,
-        place: null,
-        taskVersion: 2,
-        briefHash: "0123456789abcdef".repeat(4),
-      };
-      const intent = await store.createIntent(input, "worker-request-0000001");
-      expect(intent.state).toBe("prepared");
-      expect(isLaunchRef(intent.reference)).toBe(true);
-      const dispatching = await store.transitionIntent(intent.id, "prepared", "dispatching");
-      const stale = await store.transitionIntent(intent.id, "prepared", "dispatching").then(
-        () => undefined,
-        (error: unknown) => error,
-      );
-      expect(stale).toBeInstanceOf(ExecutionRefused);
-      expect((stale as ExecutionRefused).current).toEqual(dispatching);
-      await space.restart();
-      const restarted = spaceStore(space);
-      expect((await restarted.openWork(space.machine)).intents).toEqual([dispatching]);
-      expect((await restarted.createIntent(input, "worker-request-0000001")).id).toBe(intent.id);
-    } finally {
-      await close();
-    }
-  });
+  // On a tree space, and on today's storage by name, where the click names a place.
+  test.each([
+    ["a tree space", false],
+    ["today's storage", true],
+  ] as const)(
+    "a click, a compare-and-set, a refusal and openWork across a restart of the writer, on %s",
+    async (_, today) => {
+      const { space, close } = await workerSpace({ today });
+      try {
+        const store = spaceStore(space);
+        if (today && space.place === undefined) throw new Error("today's storage gave no place");
+        const input = {
+          task: await space.task(),
+          machine: space.machine,
+          instance: "codex-work",
+          route: "terminal" as const,
+          place: space.place === undefined ? null : await space.place(),
+          taskVersion: 2,
+          briefHash: "0123456789abcdef".repeat(4),
+        };
+        const intent = await store.createIntent(input, "worker-request-0000001");
+        expect(intent.state).toBe("prepared");
+        expect(isLaunchRef(intent.reference)).toBe(true);
+        const dispatching = await store.transitionIntent(intent.id, "prepared", "dispatching");
+        const stale = await store.transitionIntent(intent.id, "prepared", "dispatching").then(
+          () => undefined,
+          (error: unknown) => error,
+        );
+        expect(stale).toBeInstanceOf(ExecutionRefused);
+        expect((stale as ExecutionRefused).current).toEqual(dispatching);
+        await space.restart();
+        const restarted = spaceStore(space);
+        expect((await restarted.openWork(space.machine)).intents).toEqual([dispatching]);
+        expect((await restarted.createIntent(input, "worker-request-0000001")).id).toBe(intent.id);
+      } finally {
+        await close();
+      }
+    },
+  );
 });
 
 describe("[A4.5.execution-store.contract] a launch row read back from the space", () => {

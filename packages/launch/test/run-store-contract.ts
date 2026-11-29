@@ -358,7 +358,9 @@ export function runStoreContract(
     };
 
     test("createRun records a queued run with what it was given, and a request ID replays", async () => {
-      const input = await runInput({ place: (await backend.place?.()) ?? null });
+      const input = await runInput({
+        place: backend.place === null ? null : await backend.place(),
+      });
       const id = requestId();
       const run = await store.createRun(input, id);
       expect(run).toMatchObject({

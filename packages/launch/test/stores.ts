@@ -55,6 +55,15 @@ export function spaceStore(space: LaunchSpace | WorkerLaunchSpace): ExecutionSto
   });
 }
 
+/** A space's places: today's storage has them, and a space asked for on it must give one. */
+function placeOf(space: LaunchSpace, today: boolean): (() => Promise<string>) | null {
+  if (space.place === undefined) {
+    if (today) throw new Error("a space on today's storage gave no place");
+    return null;
+  }
+  return space.place;
+}
+
 export async function spaceBackend(
   options: { now?: () => number } & LaunchStorage = {},
 ): Promise<ContractBackend & { space: LaunchSpace }> {
@@ -71,7 +80,7 @@ export async function spaceBackend(
     store: spaceStore(space),
     machine: space.machine,
     task: () => space.task(),
-    ...(space.place === undefined ? {} : { place: space.place }),
+    place: placeOf(space, options.today === true),
     advance: (ms) => {
       space.advance(ms);
     },
