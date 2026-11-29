@@ -408,6 +408,29 @@ describe("[A2.3.10.cli.exit-codes] exit codes and output", () => {
       "  folder: ~/work/portal (its project's, not found on this machine)",
     );
     expect(folderLine({ machine: "mira-laptop" })).toBe("  folder: on mira-laptop");
+    // On a tree: the project it comes from, and the other folders above it.
+    expect(folderLine({ path: "~/work/portal", of: "project", level: "Portal" })).toBe(
+      "  folder: ~/work/portal (from Portal)",
+    );
+    const shown = render(
+      "task.get",
+      {
+        as_of: "1.1046.5n0w8k3q",
+        task: {
+          ref: "M-25",
+          title: "Fixture task",
+          status: "open",
+          priority: 2,
+          folder: { path: "~/work/portal/web", of: "task" },
+          other_folders: [{ path: "~/work/portal", level: "Portal" }],
+        },
+      },
+      "Mira",
+    );
+    expect(shown.split("\n").slice(1, 3)).toEqual([
+      "  folder: ~/work/portal/web",
+      "  above: ~/work/portal (from Portal)",
+    ]);
   });
 
   test("a source's line says where captures of it go, and how many more tasks there are", () => {
