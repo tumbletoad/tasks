@@ -5,7 +5,13 @@
 import { AppError } from "@ttasks/contracts";
 import { formatTaskRef, PAGE_SHOWN, type Row, type WorkerConnection } from "@ttasks/storage";
 import { byOf } from "./errors.ts";
-import { readNodeNotes } from "./node-notes.ts";
+import {
+  notesFrom,
+  notesQueries,
+  PAGE_HOLDER,
+  type NodeNotesRead,
+  type NotesAsk,
+} from "./node-notes.ts";
 import { PARENT_OF_TASK } from "./task-rows.ts";
 import { resolveGroup } from "./groups.ts";
 import { hasPageTable, spaceFacts, type GroupNames, type SpaceFacts } from "./read.ts";
@@ -136,15 +142,32 @@ export function targetOf(
 export async function readPageRow(
   reader: WorkerConnection,
   given: string,
-): Promise<{ space: SpaceFacts; row: Row | undefined }> {
+  comments?: NotesAsk,
+): Promise<{ space: SpaceFacts; row: Row | undefined; comments?: NodeNotesRead }> {
   const ref = /-([1-9][0-9]{0,9})$/u.exec(given)?.[1];
-  const [spaceRow, row] = await reader.transaction("deferred", [
+  // Its comments, when asked on a tree space, in the same snapshot as the page and the as_of.
+  const noted =
+    comments === undefined || reader.backend !== "tree"
+      ? []
+      : notesQueries(
+          PAGE_HOLDER,
+          { pid: given, pref: ref === undefined ? -1 : Number(ref) },
+          comments,
+        );
+  const [spaceRow, row, noteRows, noteCount] = await reader.transaction("deferred", [
     { sql: SQL.space, mode: "get" },
     ref === undefined
       ? { sql: SQL.pageById, mode: "get", params: { id: given } }
       : { sql: SQL.pageByRef, mode: "get", params: { ref: Number(ref) } },
+    ...noted,
   ]);
-  return { space: spaceFacts(spaceRow), row: (row as Row | null) ?? undefined };
+  return {
+    space: spaceFacts(spaceRow),
+    row: (row as Row | null) ?? undefined,
+    ...(comments === undefined || noted.length === 0
+      ? {}
+      : { comments: notesFrom(noteRows, noteCount, comments) }),
+  };
 }
 
 /** The headings of a Markdown text, in order, with their levels and where they stand. */
@@ -329,9 +352,12 @@ export async function nodeView(
           mode: "get" as const,
           params: { id },
         };
-  const [row, texts, who, pages, count, taskPages, taskCount] = await reader.transaction(
-    "deferred",
-    [
+  // Its notes, on a tree space, in the same snapshot as the as_of the answer gives.
+  const ask = { which: "all", limit: LIST, offset } as const;
+  const noted = reader.backend === "tree" ? notesQueries("$owner", { owner: id }, ask) : [];
+  const [now, row, texts, who, pages, count, taskPages, taskCount, noteRows, noteCount] =
+    await reader.transaction("deferred", [
+      { sql: SQL.space, mode: "get" },
       own,
       { sql: SQL.texts, mode: "get", params: { id } },
       { sql: SQL.textsWho, mode: "get", params: { id } },
@@ -339,14 +365,14 @@ export async function nodeView(
       { sql: SQL.ownCount, mode: "get", params: { id } },
       { sql: SQL.taskPages, mode: "all", params: { id, limit: LIST, offset } },
       { sql: SQL.taskCount, mode: "get", params: { id } },
-    ],
-  );
+      ...noted,
+    ]);
   const r = (row as Row | null) ?? undefined;
   if (r === undefined || (node.kind !== "space" && r["deleted_at"] !== null)) {
     throw notFound("target", "project or area");
   }
   const t = (texts as Row | null) ?? undefined;
-  const notes = await readNodeNotes(reader, id, { which: "all", limit: LIST, offset });
+  const notes = noted.length === 0 ? { notes: [], total: 0 } : notesFrom(noteRows, noteCount, ask);
   const above =
     node.kind === "space"
       ? []
@@ -368,7 +394,7 @@ export async function nodeView(
   const notesLeft = notes.total - offset - notesListed;
   return {
     view: "node",
-    as_of: space.asOf,
+    as_of: spaceFacts(now).asOf,
     kind: node.kind,
     id,
     title: node.kind === "space" ? space.name : text(r["title"]),
