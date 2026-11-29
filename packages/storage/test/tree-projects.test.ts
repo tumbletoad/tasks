@@ -104,4 +104,20 @@ describe("[S2.tree.projects] projects at any depth on the tree's own commands", 
     });
     expect(parentOf(other)).toBe(fx.spaceId);
   });
+
+  test("a renamed project moves where only its former name's slug is taken, with a free slug there", () => {
+    const slugOf = (id: string) =>
+      fx.conn.prepare("SELECT slug FROM nodes WHERE id = $id").get({ id })?.["slug"];
+    const home = project("Home");
+    project("Kitchen", home);
+    const other = project("Kitchen");
+    fx.send("project.set", { project: other, title: "Old kitchen" });
+    const moved = fx.send("project.move", { project: other, under: home });
+    expect(moved.error).toBeUndefined();
+    expect(parentOf(other)).toBe(home);
+    expect(slugOf(other)).toBe("old-kitchen");
+    // A slug free where it goes stays.
+    expect(fx.send("project.move", { project: other }).status).toBe("applied");
+    expect(slugOf(other)).toBe("old-kitchen");
+  });
 });
