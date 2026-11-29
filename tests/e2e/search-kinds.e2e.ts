@@ -173,7 +173,8 @@ test.describe("[A5.3.13.e2e.search-kinds] the search finds a routine, a page and
       );
       const counted = Number(/\d+/u.exec((await due.getAttribute("aria-label")) ?? "")?.[0]);
       await due.click();
-      await expect(page).toHaveURL(/\/search\?q=due/u);
+      await expect(page).toHaveURL(/\/search$/u);
+      await expect(page.getByRole("textbox", { name: "Search" })).toHaveValue(/^due:today /u);
       await expect(routines(page)).toContainText("Fixture sweep the yard", { timeout: SLOW_MS });
       const listed = main(page).locator("li[data-key]");
       await expect(listed.filter({ hasText: title })).toBeVisible();
