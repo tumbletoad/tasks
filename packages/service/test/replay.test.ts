@@ -1181,25 +1181,43 @@ describe("[S2.replay.folders] today's service requests through both backends: fo
     LONG,
   );
 
-  // A project at the top of a tree space takes a folder as any project does: one made by
-  // add_project without an area, and one a draft made.
   test(
-    "a project at the top of a tree space takes a folder, made with it or set later",
+    "projects at the top, named in what a folder write did; a project made in an archived one says so; a plain create that found its project keeps its receipt",
     async () => {
-      const side = backend(w.service.ops, () => tree);
-      const session = await side.open();
-      const alone = { action: "add_project", project: "Alone", folder: "{dir:alone}" };
-      expect((await side.step(session, manage(alone))).status).not.toBe("error");
-      await side.step(session, {
-        op: "task.add",
-        input: { tasks: [{ title: "x", project: "Sole" }] },
-      });
-      const set = manage({ action: "set", project: "Sole", folder: "{dir:sole}" }, { base: true });
-      expect((await side.step(session, set)).status).not.toBe("error");
+      await replayIn("top-projects", TOP);
     },
     LONG,
   );
 });
+
+/**
+ * Projects at the top, as every project of a tree space's first level is: made for a folder,
+ * another for the same folder, one inside it, the first set elsewhere and the second moved on
+ * disk. A project made in an archived area by both writes. A plain create that found its project,
+ * its lost reply answered again after an Undo.
+ */
+const TOP: Sequence<Step> = [
+  manage({ action: "add_project", project: "Holder", folder: "{dir:held}" }),
+  manage({ action: "add_project", project: "Second", folder: "{dir:held}" }),
+  manage({ action: "add_project", project: "Inner", folder: "{dir:held/inner}" }),
+  manage({ action: "set", project: "Holder", folder: "{dir:elsewhere}" }, { base: true }),
+  manage(
+    { action: "set", project: "Second", folder: "{dir:barn}" },
+    { base: true, moved: ["held", "barn"] },
+  ),
+  { op: "task.add", input: { tasks: [{ title: "Old work", area: "Old" }] }, user: true },
+  {
+    step: organize({ action: "archive", path: "Old" }, { base: true }),
+    field: "answer.said.group.kind",
+    differs: "a group at the top: today's is an area, the tree's a project",
+  },
+  organize({ action: "create", path: "Old/New" }),
+  manage({ action: "add_project", project: "Newer", area: "Old", folder: "{dir:newer}" }),
+  organize({ action: "create", path: "Home/Shed" }),
+  organize({ action: "create", path: "Home/Shed" }),
+  { op: "history.undo", input: {}, user: true },
+  organize({ action: "create", path: "Home/Shed" }, { again: 11 }),
+];
 
 /** A sequence in a new space of each backend: what it sets is the space's, for every later read. */
 async function replayIn(name: string, steps: Sequence<Step>): Promise<void> {

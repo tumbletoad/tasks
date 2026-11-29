@@ -229,19 +229,13 @@ export function normal(value: unknown, s: Session, task = ""): unknown {
 
 /**
  * A write of organize's as both backends answer it. The list after it is each storage's own
- * (areas with their projects; a tree's projects, each with its path), and a project's area is
- * named only where there are areas: what the write did is compared, and those are not.
+ * (areas with their projects; a tree's projects, each with its path): what the write did is
+ * compared, and the list is not.
  */
 function organized(op: string, ok: Record<string, unknown>): Record<string, unknown> {
   if (op !== "group.manage" || ok["action"] === "list") return ok;
   const own = new Set(["areas", "projects", "total_areas", "total_projects", "cursor"]);
-  const said = Object.fromEntries(Object.entries(ok).filter(([key]) => !own.has(key)));
-  const group = said["group"] as Record<string, unknown> | undefined;
-  if (group === undefined) return said;
-  return {
-    ...said,
-    group: Object.fromEntries(Object.entries(group).filter(([key]) => key !== "area")),
-  };
+  return Object.fromEntries(Object.entries(ok).filter(([key]) => !own.has(key)));
 }
 
 /** Where each space's folders are made: steps name them `{dir:name}`. */
