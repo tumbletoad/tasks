@@ -73,6 +73,8 @@ export function TrashPage({ task, onExpand }: TrashProps) {
   const t = useT();
   const [typed, setTyped] = useState("");
   const [q, setQ] = useState("");
+  // Routines are a tree space's: on today's storage the Trash asks for none.
+  const tree = useLive().space?.tree === true;
   // Routines or pages in the Trash: it is not empty, whatever its tasks.
   const [routines, setRoutines] = useState(false);
   const [pages, setPages] = useState(false);
@@ -99,7 +101,7 @@ export function TrashPage({ task, onExpand }: TrashProps) {
       />
       {/* Another search is another query: it starts at its top. */}
       <TrashList key={q} q={q} task={task} onExpand={onExpand} others={routines || pages} />
-      <TrashedRoutines q={q} onRows={setRoutines} />
+      {tree ? <TrashedRoutines q={q} onRows={setRoutines} /> : null}
       <TrashedPages q={q} onRows={setPages} />
       <UnsentWords />
       <p className={styles.foot}>{t("trash.footer")}</p>
