@@ -69,20 +69,18 @@ describe("[A5.3.5.web.view-groups] each view's grouping", () => {
     expect(flatGroups([], NODES)).toEqual([]);
   });
 
-  test("Waiting: one group per person, by name, the follow-up day first; then no one named", () => {
+  test("Waiting: one group per person, by name, in the space's order; then no one named", () => {
     const tasks = [
       task({
         title: "Photos",
         status: "waiting",
         waiting_on: "Tom Haas",
-        planned_for: "2026-11-16",
       }),
       task({ title: "Contract", status: "waiting", waiting_on: "Ana Reyes" }),
       task({
         title: "Invoice",
         status: "waiting",
         waiting_on: "tom haas ",
-        planned_for: "2026-11-14",
       }),
       task({ title: "Keys", status: "waiting", waiting_on: "Tom Haas" }),
       task({ title: "Somebody", status: "waiting" }),
@@ -91,7 +89,7 @@ describe("[A5.3.5.web.view-groups] each view's grouping", () => {
     expect(shape(personGroups(tasks, NODES))).toEqual([
       ["label", "Ana Reyes", [[undefined, ["Contract"]]]],
       // One person whatever the case and spaces; their first spelling names the group.
-      ["label", "Tom Haas", [[undefined, ["Invoice", "Photos", "Keys"]]]],
+      ["label", "Tom Haas", [[undefined, ["Photos", "Invoice", "Keys"]]]],
       ["label", "group.nobody", [[undefined, ["Somebody", "Blank"]]]],
     ]);
     expect(VIEW_LIST.waiting.grouping).toBe("person");

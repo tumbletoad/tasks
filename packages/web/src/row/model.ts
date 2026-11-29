@@ -47,8 +47,6 @@ export interface RowContext {
   readonly implied: ReadonlySet<Fact>;
   /** The view mixes areas: the summary line starts with the area dot and the project. */
   readonly mixesAreas: boolean;
-  /** The due column shows the follow-up day, in indigo (Waiting). */
-  readonly followUp: boolean;
   readonly clock: Clock;
   /** The space's effort levels, whose time and line a task's effort tip says. */
   readonly efforts: readonly EffortLevel[];
@@ -111,7 +109,6 @@ export function contextFor(
     view,
     implied,
     mixesAreas: !implied.has("area"),
-    followUp: view === "waiting",
     clock,
     efforts,
   };
@@ -170,7 +167,7 @@ export interface RowInput {
   readonly waitingSince?: number;
 }
 
-export type DueTone = "late" | "soon" | "later" | "planned" | "follow_up" | "done";
+export type DueTone = "late" | "soon" | "later" | "done";
 
 /**
  * A visible button on the row that moves the task out of the view: "Move to Open" in the
@@ -287,23 +284,6 @@ type DueModel = NonNullable<RowModel["due"]>;
 /** The due column: never colour alone, the text says late or soon. */
 function dueOf(task: TaskRow, ctx: RowContext): { model: DueModel; describe: Msg } | undefined {
   const { clock } = ctx;
-  const waitingRow = task.status === "waiting";
-  // Waiting shows the follow-up day; elsewhere a due date wins over a planned day.
-  const planned = (tone: DueTone) => {
-    if (task.planned_for === undefined || dayNumber(task.planned_for) === undefined) {
-      return undefined;
-    }
-    const { text } = compactDay(task.planned_for, clock);
-    const full = fullDate(task.planned_for, clock);
-    return {
-      model: { text, tone, tip: msg("row.plannedTip", { date: full }) },
-      describe: msg("row.desc.planned", { date: full }),
-    };
-  };
-  if (ctx.followUp) {
-    const followUp = planned("follow_up");
-    if (followUp !== undefined) return followUp;
-  }
   if (task.due_at !== undefined) {
     const date = localDate(task.due_at, clock.timeZone);
     const full = fullDate(date, clock);
@@ -324,7 +304,7 @@ function dueOf(task: TaskRow, ctx: RowContext): { model: DueModel; describe: Msg
     const days = (dayNumber(task.due_date) ?? 0) - (dayNumber(clock.today) ?? 0);
     return dueDay(task.due_date, full, days, msg("row.dueTip", { date: full }), clock);
   }
-  return planned(waitingRow ? "follow_up" : "planned");
+  return undefined;
 }
 
 /**
