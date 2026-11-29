@@ -18,7 +18,7 @@ import {
 } from "@ttasks/contracts";
 import type { RpcSession } from "@ttasks/bridge/protocol";
 import { startService, type RunningService } from "../src/hub/service.ts";
-import { classSession, errorOf, type CliClass } from "./ops-helpers.ts";
+import { classSession, errorOf, ownSpace, type CliClass } from "./ops-helpers.ts";
 import { removeRuntimeDir, serviceEnv, tempRoot } from "./harness.ts";
 
 let service: RunningService;
@@ -96,11 +96,11 @@ beforeAll(async () => {
   });
   user = await session("cli-interactive");
   agent = await session("cli-script");
-  await user.call(
-    "space/create",
-    { name: "Mira", path: join(temp.root, "spaces", "mira"), ref_prefix: "M" },
-    { timeoutMs: 60_000 },
-  );
+  await ownSpace(user, home, {
+    name: "Mira",
+    path: join(temp.root, "spaces", "mira"),
+    ref_prefix: "M",
+  });
   // Two projects, one nested in the other's folder, made by the agent with their folders.
   for (const [path, at] of [
     ["Client work/Portal", folder("portal")],

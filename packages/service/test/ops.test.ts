@@ -24,7 +24,7 @@ import { startService, type RunningService } from "../src/hub/service.ts";
 import type { ConnectionClass } from "../src/local/index.ts";
 import { checkExposure } from "../src/ops/caller.ts";
 import { opCall, type OpsHost } from "../src/ops/index.ts";
-import { classSession, errorOf, type CliClass } from "./ops-helpers.ts";
+import { classSession, errorOf, ownSpace, type CliClass } from "./ops-helpers.ts";
 import { removeRuntimeDir, serviceEnv, tempRoot } from "./harness.ts";
 
 let service: RunningService;
@@ -61,11 +61,11 @@ beforeAll(async () => {
   });
   spaceFolder = join(temp.root, "spaces", "mira");
   const user = await session("cli-interactive");
-  const created = (await user.call(
-    "space/create",
-    { name: "Mira", path: spaceFolder, ref_prefix: "M" },
-    { timeoutMs: 60_000 },
-  )) as { space: { state: string; id: string } };
+  const created = (await ownSpace(user, home, {
+    name: "Mira",
+    path: spaceFolder,
+    ref_prefix: "M",
+  })) as { space: { state: string; id: string } };
   expect(created.space.state).toBe("open");
 }, 120_000);
 
@@ -176,7 +176,8 @@ describe("[A2.3.6.ops.request-path] op/call and op/list", () => {
         request_id: rid(),
       }),
     );
-    expect(note.entry).toBe("n1");
+    // A task's entries are numbered in one thread: this note follows its two log entries.
+    expect(note.entry).toBe("n3");
   });
 
   test("a draft with focus is starred for today, in the one create", async () => {

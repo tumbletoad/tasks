@@ -9,7 +9,7 @@ import type { RpcSession } from "@ttasks/bridge/protocol";
 import type { WorkerConnection } from "@ttasks/storage";
 import { startService, type RunningService } from "../src/hub/service.ts";
 import { readBatch, readHead, readSnapshot } from "../src/http/feed.ts";
-import { classSession } from "./ops-helpers.ts";
+import { classSession, ownSpace } from "./ops-helpers.ts";
 import { removeRuntimeDir, serviceEnv, tempRoot } from "./harness.ts";
 
 let service: RunningService;
@@ -35,11 +35,11 @@ beforeAll(async () => {
     say: () => undefined,
   });
   user = await classSession(home, service.endpoint.path, "cli-interactive");
-  await user.call(
-    "space/create",
-    { name: "Mira", path: join(temp.root, "spaces", "mira"), ref_prefix: "M" },
-    { timeoutMs: 60_000 },
-  );
+  await ownSpace(user, home, {
+    name: "Mira",
+    path: join(temp.root, "spaces", "mira"),
+    ref_prefix: "M",
+  });
   const served = service.ops.spaces().find((s) => s.reader !== undefined)?.reader;
   if (served === undefined) throw new Error("no space is served");
   reader = served;
@@ -113,7 +113,7 @@ describe("[A5.archived.service.feed] an archived group reaches the page, keeps i
       mode: "apply",
       request_id: rid(),
     });
-    expect(back).toMatchObject({ result: "unarchived", group: { kind: "area", id: attic } });
+    expect(back).toMatchObject({ result: "unarchived", group: { kind: "project", id: attic } });
     expect(titled((await readSnapshot(reader)).nodes, "Attic")).toMatchObject({
       state: "active",
     });
@@ -148,9 +148,9 @@ describe("[A5.archived.service.where] a new project's answer says where it is: i
       request_id: rid(),
     });
     const listed = (await call("group.manage", { action: "list", archived: true })) as {
-      areas: { id: string; name: string }[];
+      projects: { id: string; name: string }[];
     };
-    const idOf = (name: string) => listed.areas.find((a) => a.name === name)?.id ?? "";
+    const idOf = (name: string) => listed.projects.find((a) => a.name === name)?.id ?? "";
     await archive(idOf("Amber Deck"));
     await archive(idOf("Potting Shed"));
     await archive(idOf("Loft"));
