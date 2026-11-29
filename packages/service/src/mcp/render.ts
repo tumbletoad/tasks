@@ -162,29 +162,6 @@ function skillsAfter(entryName: string, result: unknown, surface: Surface): stri
   return listText(read.skills ?? [], status, read.skills_unread);
 }
 
-/** A routine as an agent reads it: what it is, its open time, and its newest entries. */
-function routineText(result: Extract<TaskGet, { view: "routine" }>): string {
-  const r = result.routine;
-  const s = result.sections;
-  const thread = [...(s?.instructions ?? []), ...(s?.notes ?? []), ...(s?.log ?? [])];
-  const next = r.next.at ?? r.next.date;
-  const lines = [
-    `${r.ref} ${r.title} · routine · ${r.repeat} · by ${r.by} · ${r.state} · next ${next} · as_of ${result.as_of}`,
-    result.say,
-    ...(r.summary === undefined ? [] : [r.summary]),
-    ...(r.context === undefined ? [] : ["", r.context]),
-    ...(result.history.length === 0 ? [] : ["", "Entries, newest first:"]),
-    ...result.history.map(
-      (e) =>
-        `- ${e.due === undefined ? "extra" : (e.due.at ?? e.due.date)} ${e.state} by ${e.by} at ${e.at}${e.note === undefined ? "" : `: ${e.note}`}`,
-    ),
-    ...(s?.context === undefined ? [] : ["", s.context]),
-    ...(thread.length === 0 ? [] : ["", "Notes and log, newest first:"]),
-    ...thread.map((e) => `- ${e.ref} ${e.author} at ${e.at}: ${e.text}`),
-  ];
-  return lines.join("\n");
-}
-
 function statusParts(result: Status, surface: Surface): Part[] {
   const counts = result.counts;
   // No as_of: a status row is no base (instructions.ts), so the text offers none.
@@ -497,6 +474,12 @@ const storedFolder = ({ folder, other_folders: above = [] }: DigestTask): string
 ];
 
 const SECTION_NAMES = ["context", "notes", "log", "sources", "outcome", "history"];
+
+/** A command's --log-limit as it was given, which its next page gives again. */
+const logLimit = (surface: Surface): string[] => {
+  const limit = surface.face === "cli" ? surface.input?.["log_limit"] : undefined;
+  return typeof limit === "number" ? ["--log-limit", String(limit)] : [];
+};
 
 /** The sections a sections read holds: what its next page asks for again. */
 const sectionsOf = (sections: Readonly<Record<string, unknown>>): string[] =>
@@ -1052,7 +1035,7 @@ function sectionsRendered(result: Extract<TaskGet, { view: "sections" }>, calls:
       fixed(
         calls.surface.face === "mcp"
           ? `More: call ${toolOf("task.get")} task "${task.ref}" again with the same sections and before "${result.before}".`
-          : `More: ${act(calls.surface, "", ["show", task.ref, ...sectionsOf(sections).flatMap((s) => ["--section", s]), "--before", result.before])}`,
+          : `More: ${act(calls.surface, "", ["show", task.ref, ...sectionsOf(sections).flatMap((s) => ["--section", s]), ...logLimit(calls.surface), "--before", result.before])}`,
       ),
     );
   }
@@ -1062,6 +1045,59 @@ function sectionsRendered(result: Extract<TaskGet, { view: "sections" }>, calls:
       calls.surface.face === "mcp"
         ? `Ask ${toolOf("task.get")} for fewer sections, or a smaller log_limit.`
         : "Run it with fewer --section, or a smaller --log-limit.",
+  };
+}
+
+/**
+ * A routine as an agent reads it: what it is and its open time, then the user's notes for agents
+ * as instructions, outside the data block; everything anyone can write on it inside, as a task's.
+ */
+function routineRendered(result: Extract<TaskGet, { view: "routine" }>, calls: Calls): Rendered {
+  const r = result.routine;
+  const s = result.sections ?? {};
+  const mine = (s.instructions ?? []).filter(isInstruction);
+  const byOthers = (s.instructions ?? []).filter((note) => !isInstruction(note));
+  const context = r.context ?? s.context;
+  const section = (title: string, units: string[][]): Part => ({
+    data: true,
+    clip: true,
+    title: () => (units.length === 0 ? undefined : title),
+    units,
+  });
+  return {
+    parts: [
+      fixed(
+        `${join(r.ref, "routine", r.state, `next ${r.next.at ?? r.next.date}`)} · as_of ${result.as_of}`,
+        result.say,
+      ),
+      {
+        fixed: true,
+        title: (kept) => (kept === 0 ? undefined : "From the user, for agents:"),
+        units: mine.map((note) => entryLines(`- ${day(note.at)} `, note.text)),
+      },
+      {
+        data: true,
+        fixed: true,
+        units: [
+          [`Title: ${clip(r.title, 200)}`],
+          ...(r.summary === undefined ? [] : [[`Summary: ${r.summary}`]]),
+        ],
+      },
+      section(
+        "Entries, newest first:",
+        result.history.map((e) => [
+          `- ${e.due === undefined ? "extra" : (e.due.at ?? e.due.date)} ${e.state} by ${e.by} at ${e.at}${e.note === undefined ? "" : `: ${e.note}`}`,
+        ]),
+      ),
+      section("Context:", context === undefined ? [] : [textLines(context, "  ")]),
+      section("Notes for agents:", byOthers.map(noteLines)),
+      section("Notes:", (s.notes ?? []).map(noteLines)),
+      section("Log, newest first:", (s.log ?? []).map(logLines)),
+    ],
+    more:
+      calls.surface.face === "mcp"
+        ? `Ask ${toolOf("task.get")} for fewer sections.`
+        : "Run it with fewer --section.",
   };
 }
 
@@ -1867,7 +1903,7 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
   }),
   "task.get": (result: TaskGet, { surface }) => {
     const calls = callsOf(surface);
-    if (result.view === "routine") return { parts: [fixed(routineText(result))], more: "" };
+    if (result.view === "routine") return routineRendered(result, calls);
     const request = requestTokens(result.request, calls, result.task.ref);
     if (result.view === "digest") {
       // The user's request has room of its own on top of the budget. Inside it, the user's texts
