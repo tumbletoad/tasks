@@ -238,7 +238,6 @@ import {
   readTreeProjects,
   readTreeSiblings,
   readTreeTask,
-  treeTrail,
 } from "./tree-read.ts";
 import { lookupProject, projectToCreate, treeGroupList, type TreeGroups } from "./tree-groups.ts";
 import {
@@ -257,6 +256,7 @@ import {
   taskGroups,
   textNode,
   trailOf,
+  treeTrail,
   type Target,
 } from "./library.ts";
 import { knownTarget, sourceNamed } from "./node-links.ts";
