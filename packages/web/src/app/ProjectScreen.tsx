@@ -393,8 +393,9 @@ export function ProjectScreen({
   const below = childrenOf(state.nodes, project).some((node) => node.state !== "archived");
   // Every project of a tree keeps a folder on this machine; on today's storage, not an area.
   const folder = state.space?.tree === true || path.length > 1 || projectWithoutArea(project);
-  // A space on the new storage holds a project in any project. An archived one takes no new work.
-  const holds = row.state !== "archived" && state.space?.tree === true;
+  // A space on the new storage holds a project in any project. An archived one, or one inside an
+  // archived one, takes no new work and is not reshaped until it is back.
+  const holds = path.every((node) => node.state !== "archived") && state.space?.tree === true;
   return (
     <>
       <ArchivedLine project={project} />
