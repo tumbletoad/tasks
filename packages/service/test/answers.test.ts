@@ -67,13 +67,9 @@ function folder(...parts: string[]): string {
 /** Every area's and project's name in the space. */
 async function groupNames(): Promise<string[]> {
   const listed = (await call("group.manage", { action: "list" })) as {
-    areas: { name: string; projects: { name: string }[] }[];
     projects: { name: string }[];
   };
-  return [
-    ...listed.areas.flatMap((a) => [a.name, ...a.projects.map((p) => p.name)]),
-    ...listed.projects.map((p) => p.name),
-  ];
+  return listed.projects.map((p) => p.name);
 }
 
 /** The writer, and `caller`'s actor as the writer knows it in its writer scope. */
@@ -122,7 +118,7 @@ describe("[A3.answers.replay] a retry gets what the write did", () => {
       { action: "create", path: "Shed", request_id: rid() },
       USER,
     );
-    expect(made).toMatchObject({ result: "created", group: { kind: "area", name: "Shed" } });
+    expect(made).toMatchObject({ result: "created", group: { kind: "project", name: "Shed" } });
     const again = { action: "create", path: "Shed", request_id: rid() };
     const first = await call("group.manage", again);
     expect(first).toMatchObject({ result: "no_change", group: { name: "Shed" } });
@@ -245,12 +241,17 @@ describe("[A3.answers.replay] a retry gets what the write did", () => {
 
 describe("[A3.answers.replay-meanwhile] a retry repeats what the write did, and names as of now", () => {
   const groupId = (answer: Json) => String((answer["group"] as Json)["id"]);
+  /** Where an answer's project is: its path in the list the answer carries. */
+  const pathOf = (answer: Json) =>
+    (answer["projects"] as { id: string; path: string }[]).find((p) => p.id === groupId(answer))
+      ?.path;
   const ticket = (key: string) => ({ key, kind: "ticket", title: "Fixture ticket" });
 
   test("a project's creation, sent again after the project moved, says it was created and where it is now", async () => {
     const create = { action: "create", path: "Farm/Barn", request_id: rid() };
     const first = await call("group.manage", create, USER);
-    expect(first).toMatchObject({ result: "created", group: { area: { name: "Farm" } } });
+    expect(pathOf(first)).toBe("Farm/Barn");
+    await call("group.manage", { action: "create", path: "Coast", request_id: rid() }, USER);
     await call(
       "group.manage",
       { action: "move", path: groupId(first), to: "Coast", base: await asOf(), request_id: rid() },
@@ -260,8 +261,9 @@ describe("[A3.answers.replay-meanwhile] a retry repeats what the write did, and 
     expect(retry).toMatchObject({
       result: "created",
       replayed: true,
-      group: { kind: "project", id: groupId(first), name: "Barn", area: { name: "Coast" } },
+      group: { kind: "project", id: groupId(first), name: "Barn" },
     });
+    expect(pathOf(retry)).toBe("Coast/Barn");
     // Dated by the write, which a base taken from it covers, never by the move after it.
     expect(retry["as_of"]).toBe(first["as_of"]);
     expect(retry["as_of"]).not.toBe(await asOf());
@@ -494,9 +496,14 @@ function held(
         return {
           ...space,
           writer: wrap(writer, (key) => (key === "submit" ? submit : undefined)),
-          reader: wrap(reader, (key) =>
-            options.failing?.() === true && typeof key === "string" ? broken : undefined,
-          ),
+          // Wrapped only where a test makes it fail: a tree's own reads find its tables by the
+          // served reader itself.
+          reader:
+            options.failing === undefined
+              ? reader
+              : wrap(reader, (key) =>
+                  options.failing?.() === true && typeof key === "string" ? broken : undefined,
+                ),
         };
       }),
   };
@@ -567,6 +574,7 @@ describe("[A3.answers.what-the-writer-did] an answer says what the writer did, n
       USER,
     );
     const project = String((made["group"] as Json)["id"]);
+    await call("group.manage", { action: "create", path: "Garden", request_id: rid() }, USER);
     const move = {
       action: "move",
       path: project,
@@ -586,9 +594,8 @@ describe("[A3.answers.what-the-writer-did] an answer says what the writer did, n
     });
     const moved = (await opCall(host, USER, { op: "group.manage", input: move })) as Json;
     expect(moved).toMatchObject({ result: "moved", group: { id: project, name: "Tower" } });
-    const listed = ((moved["areas"] as Json[]).find((a) => a["name"] === "Garden")?.["projects"] ??
-      []) as Json[];
-    expect(listed.map((p) => p["name"])).toEqual(["Tower"]);
+    const paths = (moved["projects"] as { path: string }[]).map((p) => p.path);
+    expect(paths.filter((path) => path.startsWith("Garden/"))).toEqual(["Garden/Tower"]);
   });
 });
 
@@ -663,7 +670,6 @@ describe("[A3.answers.read-fails] a read after the commit that fails leaves out 
     const [finished, finishedAgain] = await both("task.finish", {
       task: ref,
       outcome: "Fixture outcome.",
-      learnings: ["A fixture learning."],
       follow_ups: [{ title: "Read fails follow-up" }],
       base: await asOf(),
       request_id: rid(),
@@ -673,7 +679,6 @@ describe("[A3.answers.read-fails] a read after the commit that fails leaves out 
       task: ref,
       lifecycle: "completed",
       wrap_state: "wrapped",
-      learnings: 1,
     });
     const follow = (finished["follow_ups"] as Json[])[0];
     expect(follow).toMatchObject({ result: "created" });
@@ -1098,27 +1103,41 @@ describe("[A3.answers.earlier-version] a request another version applied is answ
     });
   });
 
-  test("an update an earlier version applied that cleared a retired field's value says which task it changed and nothing about fields", async () => {
-    const task = await added("Placed earlier");
-    await decidedBefore(AGENT, {
-      entry: "task.update",
-      input: { task: task.ref, place: "Fixture place" },
-      ops: [{ kind: "place.set", task: task.id, root: "work", path: "placed" }],
+  describe("on today's storage", () => {
+    // A place is today's storage's alone, and so is a request that set or cleared one: this goes
+    // with it. The file's world is swapped for one on today's storage while it runs.
+    let tree: typeof w;
+    beforeAll(async () => {
+      tree = w;
+      w = await contractWorld("answers-today", { tree: false });
+    }, LONG);
+    afterAll(async () => {
+      await w.close();
+      w = tree;
+    }, LONG);
+
+    test("an update an earlier version applied that cleared a retired field's value says which task it changed and nothing about fields", async () => {
+      const task = await added("Placed earlier");
+      await decidedBefore(AGENT, {
+        entry: "task.update",
+        input: { task: task.ref, place: "Fixture place" },
+        ops: [{ kind: "place.set", task: task.id, root: "work", path: "placed" }],
+      });
+      const input = { task: task.ref, set: { summary: "Set earlier" }, clear: ["place"] };
+      const id = await decidedBefore(AGENT, {
+        entry: "task.update",
+        input,
+        ops: [
+          { kind: "task.patch", task: task.id, set: { summary: "Set earlier" } },
+          { kind: "place.clear", task: task.id },
+        ],
+      });
+      const [answer] = await sentAgain(AGENT, id, [{ op: "task.update", input }]);
+      expect(answer?.code).toBe("applied_earlier");
+      expect(Object.keys(answer?.data ?? {}).sort()).toEqual(["receipt", "request"]);
+      expect(answer?.data?.["receipt"]).toEqual(await call("receipt.get", { request: id }));
+      expect(JSON.stringify(answer)).not.toMatch(/"fields"|summary|place/u);
     });
-    const input = { task: task.ref, set: { summary: "Set earlier" }, clear: ["place"] };
-    const id = await decidedBefore(AGENT, {
-      entry: "task.update",
-      input,
-      ops: [
-        { kind: "task.patch", task: task.id, set: { summary: "Set earlier" } },
-        { kind: "place.clear", task: task.id },
-      ],
-    });
-    const [answer] = await sentAgain(AGENT, id, [{ op: "task.update", input }]);
-    expect(answer?.code).toBe("applied_earlier");
-    expect(Object.keys(answer?.data ?? {}).sort()).toEqual(["receipt", "request"]);
-    expect(answer?.data?.["receipt"]).toEqual(await call("receipt.get", { request: id }));
-    expect(JSON.stringify(answer)).not.toMatch(/"fields"|summary|place/u);
   });
 
   test("an organize request an earlier version applied that only made an area, sent to folder.manage with a body that cannot be compared, names that area and clears nothing", async () => {
@@ -1306,9 +1325,9 @@ describe("[A3.answers.groups] an import makes groups only for the drafts it adds
     });
     expect((added["tasks"] as Json[]).map((t) => t["result"])).toEqual(["exists", "created"]);
     const listed = (await call("group.manage", { action: "list" })) as {
-      areas: { name: string; projects: { name: string; active: number }[] }[];
+      projects: { name: string; path: string; active: number }[];
     };
-    expect(listed.areas.find((a) => a.name === "Shared area")?.projects).toEqual([
+    expect(listed.projects.filter((p) => p.path.startsWith("Shared area/"))).toEqual([
       expect.objectContaining({ name: "Shared project", active: 1 }),
     ]);
   });
