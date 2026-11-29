@@ -240,15 +240,11 @@ export const flatGroups: GroupTasks = (tasks) => {
 /** A person's name as a group's key: the same person whatever the case or the spaces around it. */
 const personKey = (name: string): string => name.trim().toLocaleLowerCase();
 
-/** A follow-up day as a sortable value: undated last. */
-const followUp = (task: TaskRow): string => task.planned_for ?? "￿";
-
 const names = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
 
 /**
  * Waiting: one group per person waited on, the person as its heading, in the order of
- * their names; then the tasks that name no one. Inside a group: the follow-up day (`planned_for`),
- * undated last, then the space's order.
+ * their names; then the tasks that name no one. Inside a group: the space's order.
  */
 export const personGroups: GroupTasks = (tasks) => {
   const people = new Map<string, { title: string; tasks: TaskRow[] }>();
@@ -264,8 +260,7 @@ export const personGroups: GroupTasks = (tasks) => {
     if (known === undefined) people.set(key, { title: name, tasks: [task] });
     else known.tasks.push(task);
   }
-  const order = (a: TaskRow, b: TaskRow) =>
-    followUp(a) < followUp(b) ? -1 : followUp(a) > followUp(b) ? 1 : byPosition(a, b);
+  const order = byPosition;
   const groups: Group[] = [...people]
     .sort(([ka, a], [kb, b]) => names.compare(a.title, b.title) || (ka < kb ? -1 : 1))
     .map(([key, person]) => ({

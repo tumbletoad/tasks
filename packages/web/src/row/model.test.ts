@@ -159,23 +159,20 @@ describe("[A5.3.6.web.render-row] renderRow, one case per view", () => {
     expect(loose.prefix).toEqual({ text: "Import the CSV" });
   });
 
-  test("Today: a waiting task carries its person's chip and its follow-up day in indigo", () => {
+  test("Today: a waiting task carries its person's chip", () => {
     const photos = task({
       title: "New product photos",
       status: "waiting",
       waiting_on: "Tom Haas",
-      planned_for: "2026-11-16",
       priority: 4,
     });
     const r = read(renderRow(row(photos, BRIGHTSIDE), ctx("today", "flat")));
     expect(r.chip).toBe("Tom Haas");
-    expect(r.due).toBe("Mon 16");
-    expect(r.tone).toBe("follow_up");
+    expect(r.due).toBeUndefined();
     expect(r.priority).toBeUndefined();
     expect(r.description).toEqual([
       "Brightside Bikes",
       "waiting on Tom Haas",
-      "planned for Monday 16 November",
       "created Wednesday 11 November",
     ]);
   });
@@ -204,19 +201,17 @@ describe("[A5.3.6.web.render-row] renderRow, one case per view", () => {
     expect(later.starred).toBe(false);
   });
 
-  test("Waiting, under person labels: no chip, the due column shows the follow-up day", () => {
+  test("Waiting, under person labels: no chip, the due column shows the due date", () => {
     const photos = task({
       title: "New product photos",
       status: "waiting",
       waiting_on: "Tom Haas",
-      planned_for: "2026-11-16",
       due_date: "2026-11-20",
     });
     const r = read(renderRow(row(photos, BRIGHTSIDE), ctx("waiting", "person")));
     expect(r).toMatchObject({
       chip: undefined,
-      due: "Mon 16",
-      tone: "follow_up",
+      due: "20 Nov",
       prefix: "Brightside Bikes",
     });
   });
@@ -422,11 +417,9 @@ describe("[A5.3.6.web.row-columns] renderRow's columns", () => {
     expect(due({ due_at: Date.UTC(2026, 10, 12, 23, 30) }).text).toBe("Tomorrow");
   });
 
-  test("without a due date a planned day shows muted, or indigo on a waiting row", () => {
-    expect(due({ planned_for: "2026-11-16" })).toMatchObject({ text: "Mon 16", tone: "planned" });
-    expect(due({ planned_for: "2026-11-16", status: "waiting" }).tone).toBe("follow_up");
-    expect(due({ planned_for: "2026-11-16", due_date: "2026-11-13" }).text).toBe("Tomorrow");
+  test("without a due date the column is empty, on a waiting row too", () => {
     expect(due({}).text).toBeUndefined();
+    expect(due({ status: "waiting" }).text).toBeUndefined();
   });
 
   test("a day filter that implies the due date leaves the column empty", () => {
