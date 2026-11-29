@@ -250,6 +250,7 @@ const routineSet: Run = (tx, input) => {
   if (input["routine"] === undefined) return make(tx, input);
   const r = active(liveRoutine(tx, input["routine"]));
   const id = String(r["id"]);
+  tx.named.push({ entity: "node", id });
   if (r["instance"] !== null) persons(tx);
   const node: Record<string, SqlValue> = {};
   for (const k of ["title", "brief", "description"])
@@ -364,6 +365,7 @@ function make(tx: Tx, input: Input) {
     },
     id,
   );
+  tx.named.push({ entity: "node", id, status: "created" });
   return { routine: { id, ref: refText(tx, ref), due: open } };
 }
 
@@ -423,6 +425,7 @@ function fromTask(tx: Tx, input: Input) {
     },
     id,
   );
+  tx.named.push({ entity: "node", id, status: "created" });
   return { routine: { id, ref: refText(tx, task["ref"]), due: open } };
 }
 

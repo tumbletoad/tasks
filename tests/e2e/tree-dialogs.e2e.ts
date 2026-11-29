@@ -233,9 +233,7 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
     await expect(link(page, "Rain barrel")).toHaveCount(1);
   });
 
-  // The tree's create leaves a receipt that names no rows yet, so the page cannot tell which
-  // project it made: on for the day the service lists it.
-  test.fixme("when the receipt answers before the reply, the dialog opens the project the create made", async ({
+  test("when the receipt answers before the reply, the dialog opens the project the create made", async ({
     page,
     tree: world,
   }) => {
