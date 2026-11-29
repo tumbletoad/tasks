@@ -70,7 +70,11 @@ function snapshot(tasks: readonly TaskRow[]): SnapshotMessage {
 }
 
 let seq = CURSOR.seq;
-function agentUpdate(rows: readonly TaskRow[], changed: readonly string[]): BatchMessage {
+function agentUpdate(
+  rows: readonly TaskRow[],
+  changed: readonly string[],
+  label = "Codex",
+): BatchMessage {
   seq += 1;
   return {
     type: "batch",
@@ -83,7 +87,7 @@ function agentUpdate(rows: readonly TaskRow[], changed: readonly string[]): Batc
       {
         seq,
         request_id: `r${String(seq)}`,
-        actor: { kind: "agent", label: "Codex" },
+        actor: { kind: "agent", label },
         kind: "task.update",
         entities: rows.map((row) => ({
           type: "task",
@@ -418,6 +422,41 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
     );
   });
 
+  test("Needs you and the row's marker name an agent as the person knows it, from the labels real connections record", async () => {
+    const asking = task(6, {
+      title: "Choose the cupboard handles",
+      focus_on: "2026-11-12",
+      questions: [
+        // A session TTasks launched, the instance's tools connection, and an agent's shell.
+        {
+          ref: "M-6.L3",
+          by: "agent:codex-work:se_0123456789abcdefghjkmnpq",
+          text: "Brass?",
+          at: NOW - 10_000,
+        },
+        { ref: "M-6.L2", by: "agent:codex-work", text: "Steel?", at: NOW - 20_000 },
+        { ref: "M-6.L1", by: "agent:unknown", text: "Wood?", at: NOW - 30_000 },
+      ],
+    });
+    await mount(<TodayPage onExpand={() => undefined} />);
+    apply({
+      ...snapshot([...TASKS, asking]),
+      instances: [{ key: "codex-work", app: "Codex", label: "Codex · work", glyph: "Cx", ring: 2 }],
+    });
+    await settle();
+    const needs = container.querySelector<HTMLElement>('[data-part="today-questions"]');
+    expect(
+      [...(needs?.querySelectorAll('[data-part="question"] li') ?? [])].map(
+        (li) => li.querySelector("p")?.textContent,
+      ),
+    ).toEqual(["Codex · work asks", "Codex · work asks", "Agent asks"]);
+    const marker = container.querySelector(
+      `[data-key="${asking.id}"] [data-kind="needs_input"] [data-tip]`,
+    );
+    expect(marker?.getAttribute("data-tip")).toBe("Codex · work needs your input");
+    expect(container.textContent).not.toContain("agent:");
+  });
+
   test("Today shows three tasks' questions and a line to all of them; a title opens its card with the focus in its field", async () => {
     const asking = Array.from({ length: 5 }, (_, i) =>
       task(20 + i, {
@@ -589,14 +628,54 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
       timeZone: away,
     });
     await mount(<TodayPage onExpand={() => undefined} />);
-    apply(snapshot(TASKS));
+    apply({
+      ...snapshot(TASKS),
+      instances: [{ key: "codex-work", app: "Codex", label: "Codex · work", glyph: "Cx", ring: 2 }],
+    });
     const crash = TASKS[1] as TaskRow;
-    apply(agentUpdate([{ ...crash, lifecycle: "completed", version: 2 }], ["lifecycle"]));
+    apply(
+      agentUpdate(
+        [{ ...crash, lifecycle: "completed", version: 2 }],
+        ["lifecycle"],
+        "agent:codex-work:se_0123456789abcdefghjkmnpq",
+      ),
+    );
     await settle();
     const time = new Intl.DateTimeFormat("en", { timeStyle: "short", timeZone: away }).format(NOW);
+    // Named by its instance, as a real session records it.
     expect(
       container.querySelector(`li[data-task="${crash.ref}"] [data-tip]`)?.getAttribute("data-tip"),
-    ).toBe(`Completed by Codex · ${time}`);
+    ).toBe(`Completed by Codex · work · ${time}`);
+  });
+
+  test("a screen reader hears who updated tasks as the page names the agent", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"], now: NOW });
+    await mount(<TodayPage onExpand={() => undefined} />);
+    apply({
+      ...snapshot(TASKS),
+      instances: [{ key: "codex-work", app: "Codex", label: "Codex · work", glyph: "Cx", ring: 2 }],
+    });
+    // Two sessions of one instance, each changing a task: one name.
+    apply(
+      agentUpdate(
+        [{ ...(TASKS[0] as TaskRow), priority: 2, version: 2 }],
+        ["priority"],
+        "agent:codex-work:se_0123456789abcdefghjkmnpq",
+      ),
+    );
+    apply(
+      agentUpdate(
+        [{ ...(TASKS[1] as TaskRow), priority: 1, version: 2 }],
+        ["priority"],
+        "agent:codex-work:se_1123456789abcdefghjkmnpq",
+      ),
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2_000);
+    });
+    expect(container.querySelector('[role="status"][aria-live="polite"]')?.textContent).toBe(
+      "2 tasks updated by Codex · work",
+    );
   });
 
   test("a tab that wakes on a later day and was never hidden moves on to it at the next minute", async () => {

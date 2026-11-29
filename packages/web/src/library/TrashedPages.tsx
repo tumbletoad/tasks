@@ -12,7 +12,7 @@ import { useClock } from "../row/useClock.ts";
 import { useLive } from "../store/hooks.ts";
 import type { TrashedPage } from "./calls.ts";
 import css from "./Library.module.css";
-import { whoOf } from "./parts.tsx";
+import { actorName, IN_TEXT } from "../actor.ts";
 import { useLibraryWrites } from "./writes.ts";
 
 const styles = classes(css, [
@@ -90,7 +90,7 @@ export function TrashedPages({
         {rows.list.map((page) => {
           const values = {
             on: page.on,
-            who: whoOf(page.removed.by, instances, t),
+            who: actorName(page.removed.by, instances, t, IN_TEXT),
             when: formatWhen(Date.parse(page.removed.at), clock),
           };
           return (

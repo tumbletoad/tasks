@@ -17,12 +17,14 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { localDate } from "@ttasks/contracts/day";
 import type { Instance } from "@ttasks/contracts/runs";
+import { actorShown, instanceName, whoValues } from "../actor.ts";
 import type { Receipt, Run } from "../api.ts";
 import { classes } from "../app/css.ts";
 import { useToast } from "../app/frame.ts";
 import { ViewIcon } from "../app/Icons.tsx";
 import { useT, type MessageId, type Translate } from "../i18n/intl.tsx";
 import { formatInstant, type Clock } from "@ttasks/client/today";
+import { sayMsg } from "../row/say.ts";
 import { useClock } from "../row/useClock.ts";
 import { TEXT_MAX, type TextPart } from "../unsent.ts";
 import type { DetailLog, DetailNote, Edited } from "./detail.ts";
@@ -50,27 +52,6 @@ const styles = classes(css, [
 
 /** The entries shown before "Earlier". */
 export const SHOWN_ENTRIES = 6;
-
-/** An actor as the thread names it: "You" for the person, the agent's label otherwise. */
-export function actorOf(author: string, t: Translate): { who: string; mark: string } {
-  if (author === "user") {
-    const you = t("thread.you");
-    return { who: you, mark: you.slice(0, 1) };
-  }
-  if (author === "import") {
-    const imported = t("thread.import");
-    return { who: imported, mark: imported.slice(0, 1) };
-  }
-  // An agent that has not said who it is (an unbound CLI call) is just "Agent".
-  const named = author.replace(/^agent:/, "");
-  const who = named === "" || named === "unknown" ? t("thread.agent") : named;
-  const words = who.split(/[-_ :·]+/).filter((w) => w !== "");
-  const mark = words
-    .slice(0, 2)
-    .map((w) => w.slice(0, 1).toUpperCase())
-    .join("");
-  return { who, mark: mark === "" ? "?" : mark };
-}
 
 /**
  * How a launch's entry looks: the receipt's state, except that a session that opened is shown as
@@ -182,7 +163,8 @@ interface Item {
     readonly ref: TextPart;
     readonly pen: string;
     readonly box: string;
-    readonly edited?: Edited | undefined;
+    /** "edited by …", when its words were corrected. */
+    readonly edited?: string | undefined;
     /** The card holds only part of the words: they are not corrected from here. */
     readonly partial?: true | undefined;
   };
@@ -285,17 +267,22 @@ export function Thread({
     (receipt.request === undefined ? undefined : byRef.get(receipt.request)) ??
     byLaunch.get(receipt.reference);
   const inSessions = new Set(receipts.flatMap((receipt) => askedOf(receipt)?.ref ?? []));
-  const labelOf = (key: string) => instances.find((i) => i.key === key)?.label ?? key;
+  const labelOf = (key: string) => instanceName(key, instances);
+  const editedBy = (edited: Edited | undefined) =>
+    edited === undefined
+      ? undefined
+      : sayMsg(t, { id: "thread.edited", values: whoValues(edited.by, instances) });
   for (const note of notes) {
     const launches = note.requestFor ?? [];
     if (inSessions.has(note.ref)) continue;
-    const { who, mark } = actorOf(note.author, t);
+    const { who, mark, ring } = actorShown(note.author, instances, t);
     const last = launches.at(-1);
     items.push({
       key: `n:${note.ref}`,
       at: Date.parse(note.at),
       who,
       mark,
+      ...(ring === undefined ? {} : { ring }),
       ...(last !== undefined
         ? { mode: t("thread.askedTo", { label: labelOf(last.instance) }) }
         : note.forAgents
@@ -309,7 +296,7 @@ export function Thread({
         ref: note.ref as TextPart,
         pen: note.author === "user" ? t("thread.editMine") : t("thread.editNote", { who }),
         box: t("thread.entryWords", { who }),
-        edited: note.edited,
+        edited: editedBy(note.edited),
         partial: note.partial,
       },
     });
@@ -328,13 +315,14 @@ export function Thread({
     }
   }
   for (const entry of log) {
-    const { who, mark } = actorOf(entry.author, t);
+    const { who, mark, ring } = actorShown(entry.author, instances, t);
     const mode = LOG_MODE[entry.logKind];
     items.push({
       key: `l:${entry.ref}`,
       at: Date.parse(entry.at),
       who,
       mark,
+      ...(ring === undefined ? {} : { ring }),
       ...(mode === undefined ? {} : { mode: t(mode) }),
       text: entry.text,
       markdown: true,
@@ -343,7 +331,7 @@ export function Thread({
         ref: entry.ref as TextPart,
         pen: t("thread.editEntry", { who }),
         box: t("thread.entryWords", { who }),
-        edited: entry.edited,
+        edited: editedBy(entry.edited),
         partial: entry.partial,
       },
     });
@@ -621,7 +609,7 @@ function EntryLine({
             </time>
           )}
           {item.words?.edited === undefined ? null : (
-            <span data-part="edited">{t("thread.edited", { by: item.words.edited.by })}</span>
+            <span data-part="edited">{item.words.edited}</span>
           )}
         </div>
         {item.asked === undefined ? null : <Asked words={item.asked.text} part="asked" />}

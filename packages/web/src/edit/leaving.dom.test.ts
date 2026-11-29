@@ -69,6 +69,7 @@ describe("[A5.3.11.web.edit-queue] the page's own leaving ends a wait behind ano
       onChanges: (listener) => store.onChanges(listener),
       rowOf: () => TASK,
       space: () => SPACE.id,
+      instances: () => [],
       newRequest: () => `rq-${String((requests += 1))}`,
     });
     const answered = (seq: number) => ({

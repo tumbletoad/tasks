@@ -6,6 +6,7 @@
 // What it holds itself: which task is expanded (one at a time) and which row is current, the launch
 // receipts of the tasks this tab follows, the rows an agent has just added (they fade in), and the
 // screen reader's summary of agents' changes in the view.
+import { actorName } from "../actor.ts";
 import {
   useCallback,
   useContext,
@@ -678,13 +679,15 @@ export function TaskList({
       for (const change of changes) {
         const { kind, label } = change.actor;
         if (kind === "human" || kind === "system" || change.task === undefined) continue;
+        // Two sessions of one agent are one name: the announcement says it once.
+        const name = actorName(label, live.getState().instances, t);
         // The store has published this frame's rows before it tells its listeners.
         const task = live.getState().tasks.get(change.task);
         if (task === undefined || !inView.current(task)) continue;
         if (change.type === "task" && change.created) added.push(change.task);
-        const tasks = burst.get(label) ?? new Set<string>();
+        const tasks = burst.get(name) ?? new Set<string>();
         tasks.add(change.task);
-        burst.set(label, tasks);
+        burst.set(name, tasks);
       }
       if (added.length > 0) {
         setFresh((known) => new Set([...known, ...added]));

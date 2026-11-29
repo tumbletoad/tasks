@@ -482,6 +482,13 @@ export async function seedMira(
     };
     const { journal } = options;
     if (journal !== undefined) journal.human = created.actors.human;
+    // An agent is recorded under the label its instance's tools connection gives it
+    // (bridgePrincipal), which the page names by the instance. An older chain's sample is the one
+    // its builds made, whose agents carried a name of their own.
+    const agentLabel =
+      options.steps === undefined
+        ? (instance: string) => `agent:${instance}`
+        : (instance: string) => (instance === "codex-work" ? "Codex · work" : "Claude Code · work");
     generate(
       conn,
       writer,
@@ -492,6 +499,7 @@ export async function seedMira(
       start,
       taskCount,
       released,
+      agentLabel,
       journal,
     );
     // Schema 0.2's learnings: a 0.1 build had no wrap-up operation, so the sample at
@@ -652,6 +660,7 @@ function generate(
   start: number,
   taskCount: number,
   released: (result: WriteResult) => void,
+  agentLabel: (instance: string) => string,
   journal?: MiraJournal,
 ): void {
   const id = <P extends IdPrefix>(prefix: P): Id<P> =>
@@ -679,10 +688,8 @@ function generate(
   });
   const human = credential(actors.human, "human", "cli:mira");
   // Actors are bookkeeping rows without history, added as agents connect.
-  const agents = [
-    { label: "Codex · work", instance: "codex-work" },
-    { label: "Claude Code · work", instance: "claude-work" },
-  ].map(({ label, instance }) => {
+  const agents = ["codex-work", "claude-work"].map((instance) => {
+    const label = agentLabel(instance);
     const agent = id("ac");
     conn
       .prepare(

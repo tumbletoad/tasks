@@ -5,6 +5,7 @@ import type { TaskRow } from "@ttasks/client/store";
 import { classes } from "../app/css.ts";
 import { useT } from "../i18n/intl.tsx";
 import { focusAfter } from "../row/Row.tsx";
+import { sayMsg } from "../row/say.ts";
 import { questionBy } from "../task/runs.ts";
 import css from "./Computer.module.css";
 
@@ -39,7 +40,7 @@ export function Questions({
           {questions.map((question) => (
             <li key={question.ref}>
               <p className={styles.asks}>
-                {t("agents.asks", { by: questionBy(question, instances) })}
+                {sayMsg(t, { id: "agents.asks", values: { by: questionBy(question, instances) } })}
               </p>
               <p className={styles.words} dir="auto">
                 {question.text}

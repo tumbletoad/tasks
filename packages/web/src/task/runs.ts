@@ -2,6 +2,7 @@
 // of state in plain words, what the agent said (its answer, or the question it stopped on), how
 // its processes ended, and whether Stop is offered. Pure, so every state is a unit test; the
 // words are the catalogue's.
+import { actorOf, instanceName } from "../actor.ts";
 import { Refused, type Run } from "../api.ts";
 import type { Instance } from "@ttasks/contracts/runs";
 import type { MessageId } from "../i18n/intl.tsx";
@@ -54,7 +55,7 @@ const msg = (id: MessageId, values?: Msg["values"]): Msg =>
 
 /** The instance's label, or its key when this machine no longer has it. */
 export function runLabel(run: { readonly instance: string }, instances: readonly Instance[]) {
-  return instances.find((i) => i.key === run.instance)?.label ?? run.instance;
+  return instanceName(run.instance, instances);
 }
 
 const CLEANUP: Readonly<Record<string, MessageId>> = {
@@ -205,11 +206,11 @@ function stateView(run: Run, label: string, now: number): RunView {
   }
 }
 
-/** Who asked a waiting question: a run's agent by its instance's label, else the agent's own. */
-export const questionBy = (question: RowQuestion, instances: readonly Instance[]): string =>
+/** Who asked a waiting question: a run's agent by its instance, else as the page names its actor. */
+export const questionBy = (question: RowQuestion, instances: readonly Instance[]): string | Msg =>
   question.instance === undefined
-    ? question.by
-    : runLabel({ instance: question.instance }, instances);
+    ? actorOf(question.by, instances).name
+    : instanceName(question.instance, instances);
 
 /**
  * The row's marker for what agents ask of the person: the newest question that waits for them,

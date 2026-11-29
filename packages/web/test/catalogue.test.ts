@@ -47,6 +47,7 @@ const SAMPLE = {
   name: "Mira",
   count: 2,
   title: "Fix appointment time zones",
+  author: "Codex",
   label: "Claude Code",
   reason: "no terminal",
   words: "agent exited",

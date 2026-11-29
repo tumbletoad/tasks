@@ -2847,8 +2847,8 @@
       "profiles": ["v1"]
     },
     {
-      "id": "A5.trash.web.names",
-      "title": "An agent's change in the Trash is headed by its app's name: also for an agent TTasks started, whose label holds its session; by its instance when the page does not list it; and as an agent when it named none",
+      "id": "A5.web.actor-names",
+      "title": "The page names whoever did or asked something from the label a real connection records: an agent by its instance's label also when its label holds a session, by its instance's key when the page does not list it, as Agent when it named none; the person and an import by their words; the mark beside follows the name",
       "owner": "M5",
       "kind": "ci",
       "profiles": ["v1"]

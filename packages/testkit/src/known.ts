@@ -4,7 +4,7 @@
 export const FIXED_SAMPLE = {
   seed: "fixed",
   tasks: 3,
-  digest: "45013d086b6f2051f5acbb7bdbd8b33b925c4e303bc81f85478946ded6dc305c",
+  digest: "08a852f54175298487aaecc0181a30e9f81ae1963c90ce42aa9af93a22043f8f",
 } as const;
 
 /**

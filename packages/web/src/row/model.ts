@@ -148,9 +148,14 @@ export type PlaceFact =
  * works on it in the background.
  */
 export type MarkerFact =
-  | { readonly kind: "changed"; readonly by: string; readonly what?: string; readonly at: number }
-  | { readonly kind: "needs_input"; readonly by: string }
-  | { readonly kind: "working"; readonly by: string };
+  | {
+      readonly kind: "changed";
+      readonly by: string | Msg;
+      readonly what?: string;
+      readonly at: number;
+    }
+  | { readonly kind: "needs_input"; readonly by: string | Msg }
+  | { readonly kind: "working"; readonly by: string | Msg };
 
 /** Everything the row function reads about one task. */
 export interface RowInput {

@@ -423,6 +423,55 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule named 
     expect(changed).toEqual([JSON.stringify({ words: "Read the new mail and the calendar." })]);
   });
 
+  test("its notes name an agent as a task's thread does: by its instance's label and monogram", () => {
+    act(() => {
+      live.store.push({
+        type: "snapshot",
+        space: { id: "sp_0123456789abcdefghjkmnpqrs", name: "Mira", ref_prefix: "M" },
+        cursor: { epoch: 1, incarnation: "ai_0123456789abcdefghjkmnpq", seq: 10 },
+        tasks: [],
+        nodes: nodesOf("sp_0123456789abcdefghjkmnpqrs"),
+        instances: [
+          { key: "codex-work", app: "Codex", label: "Codex · work", glyph: "Cx", ring: 4 },
+        ],
+      });
+      live.store.flush();
+    });
+    act(() => {
+      root.render(
+        <I18n>
+          <Session.Provider value={{ api, live }}>
+            <RoutineCard
+              routine={routine({ title: "Read the mail" })}
+              read={{
+                entries: [],
+                context: "",
+                notes: [
+                  {
+                    kind: "note",
+                    ref: "n1",
+                    author: "agent:codex-work:se_0123456789abcdefghjkmnpq",
+                    at: "2026-11-10T09:00:00Z",
+                    text: "Kept the newsletters.",
+                    forAgents: false,
+                  },
+                ],
+                base: undefined,
+              }}
+              failed={false}
+              clock={CLOCK}
+              actions={cardActions}
+            />
+          </Session.Provider>
+        </I18n>,
+      );
+    });
+    const note = container.querySelector<HTMLElement>('[data-entry="note"]');
+    expect(note?.querySelector("[aria-hidden='true']")?.textContent).toBe("Cx");
+    expect(note?.dataset["ring"]).toBe("4");
+    expect(note?.querySelector("[dir='auto']")?.textContent).toBe("Codex · work");
+  });
+
   test("a routine you do has neither Run now nor an agent's words", () => {
     card(routine({ title: "Water the plants" }), []);
     expect(container.querySelector('[data-part="routine-run-now"]')).toBeNull();

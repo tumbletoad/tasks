@@ -12,8 +12,9 @@ import { Button, Dialog, DialogTrigger, Popover } from "react-aria-components";
 import { classes } from "../app/css.ts";
 import { dueChange } from "../edit/change.ts";
 import { addDays, addMonths, quickPicks, readDue, weekdayOf } from "@ttasks/client/capture";
-import { whoOf } from "../edit/edits.ts";
+import { whoWords } from "../actor.ts";
 import { useEdits } from "../edit/useEdits.ts";
+import { useLive } from "../store/hooks.ts";
 import { parseRepeat } from "@ttasks/contracts/repeat";
 import { formatRule } from "@ttasks/contracts/schedule";
 import { useList, useT, type Translate } from "../i18n/intl.tsx";
@@ -127,7 +128,7 @@ export function DuePicker({
             clock={clock}
             changed={
               opened.current !== undefined && dueKey(task) !== opened.current.due
-                ? (edits.changedSince(task.id, "due", opened.current.mark)?.by ?? "")
+                ? { by: edits.changedSince(task.id, "due", opened.current.mark)?.by }
                 : undefined
             }
             onPick={apply}
@@ -157,13 +158,14 @@ function DueBody({
 }: {
   readonly task: TaskRow;
   readonly clock: Clock;
-  /** Who changed the due date since the popover opened, if anyone did. */
-  readonly changed: string | undefined;
+  /** The due date changed since the popover opened: by whom, when the page knows. */
+  readonly changed: { readonly by: string | undefined } | undefined;
   readonly onPick: (date: string | undefined) => void;
   readonly onRepeat?: (rule: string) => Promise<boolean>;
 }) {
   const t = useT();
   const list = useList();
+  const { instances } = useLive();
   const field = useRef<HTMLInputElement>(null);
   const [text, setText] = useState("");
   // One save of a routine at a time: Enter again while it is on its way does nothing.
@@ -242,7 +244,7 @@ function DueBody({
       </p>
       {changed === undefined ? null : (
         <p className={styles.remote} role="status" data-part="remote">
-          {t("edit.changedBy", whoOf(changed))}
+          {t("edit.changedBy", whoWords(changed.by, instances, t))}
         </p>
       )}
       <div className={styles.picks} role="group" aria-label={t("due.picks")}>

@@ -41,6 +41,8 @@
 // without the person asking.
 import type { Client } from "@ttasks/contracts/generated/client.ts";
 import { newerSaid, type NewerWorkEntry, type ShortList } from "@ttasks/contracts/newer-work";
+import type { Instance } from "@ttasks/contracts/runs";
+import { actorOf, whoValues } from "../actor.ts";
 import type { Msg } from "../row/model.ts";
 import {
   type Change as FeedChange,
@@ -179,6 +181,8 @@ export interface EditDeps {
   readonly rowOf: (ref: string) => TaskRow | undefined;
   /** The space's ID: the parent of a task in no area. */
   readonly space: () => string | undefined;
+  /** The instances this machine has: a toast names an agent by its instance's label. */
+  readonly instances: () => readonly Instance[];
   /** The space is a tree: its tasks are in projects only. */
   readonly tree?: () => boolean;
   /** The effort levels the screen shows, keyed as a kept size remembers them (levelsKey). */
@@ -534,15 +538,6 @@ const FIELD_WORDS: Readonly<Record<string, Msg["id"]>> = {
 export const fieldWords = (field: string, tree = false): Msg["id"] =>
   tree && field === "grouping" ? "field.project" : (FIELD_WORDS[field] ?? "field.other");
 
-/**
- * Who changed it, as a message's values: `who` selects the person elsewhere (`user`), an import,
- * or an actor named by its label (`by`).
- */
-export const whoOf = (by: string): { who: string; by: string } => ({
-  who: by === "user" || by === "import" ? by : "other",
-  by,
-});
-
 /** A short list as a message: "A", "A and B", "A, B and C", "A, B and 4 more". */
 function listText({ shown, more }: ShortList, name: (item: string) => string | Msg): Msg {
   const [a = "", b = "", c = ""] = shown.map(name);
@@ -558,9 +553,11 @@ function keptToast(
   kind: "undo" | "redo",
   newer: readonly { by: string; at: string; task?: string | undefined }[] | undefined,
   why: string | undefined,
+  instances: readonly Instance[],
 ): Omit<Toast, "key"> {
+  // Two sessions of one agent are one author: the list names each once.
   const work = (newer ?? []).map(({ by, at, task }): NewerWorkEntry => ({
-    by,
+    by: by.replace(/^(agent:[^:]*):.*$/u, "$1"),
     at,
     ...(task === undefined ? {} : { task }),
   }));
@@ -572,7 +569,10 @@ function keptToast(
   const it: Msg = { id: "toast.it" };
   const values = {
     kind,
-    who: listText(who, (by) => ({ id: "toast.whoName", values: { by } })),
+    who: listText(who, (by) => ({
+      id: "toast.whoName",
+      values: { who: by, by: actorOf(by, instances).name },
+    })),
     tasks: tasks.shown.length === 0 ? it : listText(tasks, (ref) => ref),
   };
   return { kind: "error", text: { id: "toast.notDone", values } };
@@ -592,6 +592,7 @@ interface EditOptions {
 
 export class Edits {
   readonly #deps: EditDeps;
+  readonly #instances = (): readonly Instance[] => this.#deps.instances();
   readonly #listeners = new Set<() => void>();
   readonly #toastListeners = new Set<(toast: Toast | undefined) => void>();
   #state: EditState = {
@@ -951,7 +952,7 @@ export class Edits {
             readOnlyText(decision.error) ??
             (conflict === undefined
               ? { id: "toast.checkFailed" }
-              : { id: "toast.checkConflict", values: whoOf(conflict.by) }),
+              : { id: "toast.checkConflict", values: whoValues(conflict.by, this.#instances()) }),
         });
       },
       toast,
@@ -987,7 +988,7 @@ export class Edits {
             readOnlyText(decision.error) ??
             (conflict === undefined
               ? { id: "toast.reopenFailed" }
-              : { id: "toast.reopenConflict", values: whoOf(conflict.by) }),
+              : { id: "toast.reopenConflict", values: whoValues(conflict.by, this.#instances()) }),
         });
       },
       toast,
@@ -1030,7 +1031,10 @@ export class Edits {
             readOnlyText(decision.error) ??
             (conflict === undefined
               ? { id: "toast.trashFailed", values: { ref: task.ref } }
-              : { id: "toast.trashConflict", values: { ref: task.ref, ...whoOf(conflict.by) } }),
+              : {
+                  id: "toast.trashConflict",
+                  values: { ref: task.ref, ...whoValues(conflict.by, this.#instances()) },
+                }),
         });
       },
       toast,
@@ -1222,7 +1226,7 @@ export class Edits {
       // Done after all, when no answer had come at first.
       this.#undoable = this.#undoable.filter((step) => step !== named);
       if (result.result === "kept") {
-        say(keptToast("undo", result.newer_work, result.why));
+        say(keptToast("undo", result.newer_work, result.why, this.#instances()));
         return;
       }
       // Only a row whose check-off this undid comes back unchecked.
@@ -1275,7 +1279,7 @@ export class Edits {
       const result = decision.value;
       if (result.result === "kept") {
         this.#redoable = this.#redoable.filter((step) => step !== named);
-        say(keptToast("redo", result.newer_work, result.why));
+        say(keptToast("redo", result.newer_work, result.why, this.#instances()));
         return;
       }
       // A checked row's box undoes only the commit that checked that task off: a redo of anything
@@ -1931,7 +1935,10 @@ export class Edits {
     const text: Msg =
       conflict === undefined
         ? { id: "toast.notSaved", values: { field: { id: words } } }
-        : { id: "toast.changedBy", values: { ...whoOf(conflict.by), field: { id: words } } };
+        : {
+            id: "toast.changedBy",
+            values: { ...whoValues(conflict.by, this.#instances()), field: { id: words } },
+          };
     // A finished task takes no edit until it is reopened, nor a deleted one until it is restored,
     // nor a space that takes no change at all: no action that would only fail again. The value
     // waits under its fact or the title, with Copy (Facts.tsx, Row.tsx, Unsaved.tsx).
