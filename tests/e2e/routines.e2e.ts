@@ -8,7 +8,7 @@
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
 import { day } from "./days.ts";
-import { axeFound, eachTheme, picture, signIn } from "./page.ts";
+import { axeFound, eachTheme, picture, pictures, signIn } from "./page.ts";
 import { CODEX_INSTANCE, SLOW_MS, type World } from "./world.ts";
 
 const DAY_MS = 86_400_000;
@@ -313,7 +313,8 @@ test.describe("[A5.routines.e2e] a routine a person does, through three weeks on
         });
         await picture(other, `routines-in-trash-${String(width)}.png`, { fullPage: true });
         expect(await sideways(other)).toBe(0);
-        expect(await axeFound(other, ["main"])).toEqual([]);
+        // axe reads the same page in both engines: it scans in Chromium, as the Trash's own test.
+        if (pictures()) expect(await axeFound(other, ["main"])).toEqual([]);
       } finally {
         await context.close();
       }
