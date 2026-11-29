@@ -3,8 +3,10 @@
 // task, finished or not, on which agents asked questions that wait for them (shown beneath the
 // row, newest first, with one Dismiss), and
 // "Working", those whose run or agent works now; then "With an agent", the tasks whose agents are
-// in any other state; then "Recent", the tasks an agent or a routine changed in the last seven
-// days, the ones it finished included, newest first, one small heading per day. The
+// in any other state; then "Recent", the tasks an agent or a routine changed or whose newest
+// background run ended in the last seven days, the ones it finished included, newest first, one
+// small heading per day, with how that run ended beneath the row: a run that changed nothing still
+// shows what came of it, and a failure says why, in the thread's words. The
 // runs' states come from the live rows, the terminal agents' from the Agent Monitor
 // (agents-merge.ts). A task is in one group, by the agent that asks most of the person, and every
 // one of its agents is listed beneath its row in its own state: the lines say what is true now,
@@ -13,33 +15,62 @@
 // A task in the Trash is placed by the same rule, from its own row read from the Trash: the run it
 // shows, or the agents the monitor links to it. So a cold page shows it too, as long as a live task
 // would be shown, marked with Restore; a run's card holds its Stop, and a run that ends leaves as a
-// live task's does, its answer in the task's thread. An agent in a terminal that TTasks started for
+// live task's does, to Recent with its answer in the task's thread. An agent in a terminal that TTasks started for
 // it and holds open is listed with or without the monitor, since the task has no row anywhere else,
 // and said to go on until it is stopped there. A row the monitor put in its group is muted
 // while the monitor's picture is not current. Below them, every other agent on this computer and
 // the plan usage of each account (Computer.tsx).
-// "Routines" and the full history with Revert wait for the service's read of sessions and routines.
 import { useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { Client } from "@ttasks/contracts/generated/client.ts";
 import type { AgentsThread } from "@ttasks/contracts/monitor";
 import { changeLogOf } from "../app/changes.ts";
 import { classes } from "../app/css.ts";
-import { recentOf, formatDay, type Clock } from "@ttasks/client/today";
+import { CHANGES_DAYS, recentOf, formatDay, type Clock } from "@ttasks/client/today";
 import { Session } from "../context.ts";
 import { useEdits } from "../edit/useEdits.ts";
 import type { Group } from "../list/items.ts";
 import { useT, type Translate } from "../i18n/intl.tsx";
 import { useClock } from "../row/useClock.ts";
 import { useLive } from "../store/hooks.ts";
-import { questionsWaiting, taskRow, type TaskRow } from "@ttasks/client/store";
+import { questionsWaiting, taskRow, type RowRan, type TaskRow } from "@ttasks/client/store";
+import type { Instance } from "@ttasks/contracts/runs";
+import { sayMsg } from "../row/say.ts";
+import { ranView, runLabel } from "../task/runs.ts";
 import { Latest } from "../latest.ts";
 import { linkedOutside, mergeAgents, type AgentState } from "./agents-merge.ts";
+import computerCss from "./Computer.module.css";
 import trashCss from "./Trash.module.css";
 import { Computer, TaskAgents } from "./Computer.tsx";
 import { Questions } from "./Questions.tsx";
 import { TaskList, type GroupsOf, type HeldRow } from "./TaskList.tsx";
 
 const trash = classes(trashCss, ["where", "restore"]);
+const ranCss = classes(computerCss, ["ran", "ranError"]);
+
+/** How long a run's end stays beneath its task, as a change does in Recent. */
+const RAN_MS = CHANGES_DAYS * 86_400_000;
+
+/** How the task's newest run ended: who ran, how, and the first line of its agent's error. */
+function Ran({
+  ran,
+  instances,
+}: {
+  readonly ran: RowRan;
+  readonly instances: readonly Instance[];
+}) {
+  const t = useT();
+  const view = ranView(ran, runLabel(ran, instances));
+  return (
+    <p className={ranCss.ran} data-part="ran" data-tone={view.tone}>
+      {sayMsg(t, view.status)}
+      {view.error === undefined ? null : (
+        <span className={ranCss.ranError} dir="auto">
+          {` ${view.error}`}
+        </span>
+      )}
+    </p>
+  );
+}
 
 /** Agents' changes may touch any task: its rows fade in and are announced like Today's. */
 const ANY = (): boolean => true;
@@ -191,7 +222,10 @@ export function AgentsPage({ task, onExpand }: AgentsProps) {
       // A task in the Trash is here by its run, which asks: its question shows, and Restore, which
       // changes a task in the Trash, is its way on.
       const asked = removed ? (row.questions?.length ?? 0) > 0 : questionsWaiting(row) > 0;
-      if (listed.length === 0 && !asked && !removed) return undefined;
+      // A task no agent is on now says how its newest run ended, while that is recent.
+      const idle = listed.length === 0 && !asked && !removed;
+      const ran = idle && (row.ran?.at ?? -Infinity) >= clock.now - RAN_MS ? row.ran : undefined;
+      if (idle && ran === undefined) return undefined;
       // A run's card has its Stop; an agent in a terminal has none here, so the line says where.
       const terminal = listed.some((agent) => agent.started === "terminal");
       return (
@@ -226,15 +260,16 @@ export function AgentsPage({ task, onExpand }: AgentsProps) {
             />
           ) : null}
           {listed.length === 0 ? null : <TaskAgents agents={listed} current={agents.current} />}
+          {ran === undefined ? null : <Ran ran={ran} instances={instances} />}
         </>
       );
     },
-    [merged, agents.current, edits, t, instances],
+    [merged, agents.current, edits, t, instances, clock.now],
   );
   const groups = useCallback<GroupsOf>(
     (tasks, held) => {
       // Each task in one section: its agents' group first, else the day of Recent of its newest
-      // change.
+      // change or run's end.
       const sections = new Map<string, TaskRow[]>(AGENT_GROUPS.map((key) => [key, []]));
       const placed = new Set<string>();
       const put = (key: string, row: TaskRow): void => {
@@ -258,7 +293,7 @@ export function AgentsPage({ task, onExpand }: AgentsProps) {
         const state = merged.tasks.get(row.id)?.state;
         if (state !== undefined) put(groupOf(state), row);
       }
-      for (const day of recentOf(changes, tasks, clock.timeZone)) {
+      for (const day of recentOf(changes, tasks, clock)) {
         for (const row of day.tasks) put(`d:${day.date}`, row);
       }
       // The expanded task stays in the section it was shown in, at its place there, until it is

@@ -248,6 +248,15 @@ export const FINAL_RUN_STATES = [
   "unknown",
 ] as const satisfies readonly RunState[];
 
+/** The final states a task's row and the Activity screen tell a run's end by: it answered, failed or was stopped. */
+export const ENDED_RUN_STATES = [
+  "succeeded",
+  "failed",
+  "timed_out",
+  "cancelled",
+] as const satisfies readonly RunState[];
+export type EndedRunState = (typeof ENDED_RUN_STATES)[number];
+
 /**
  * An `unknown` run whose process group was not confirmed empty: processes of it may still live. End by
  * force or the next start confirms the process group and settles it, so `openWork` keeps listing it.

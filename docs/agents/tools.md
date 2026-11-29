@@ -102,13 +102,13 @@ What agents and routines did in the space, one line per change, newest first.
 | `lines[].targets[].acts[].op` | string, max 60 | yes | The operation, such as task.patch or note.add |
 | `lines[].targets[].acts[].field` | string, max 60 | no | The field of the target it set |
 | `lines[].targets[].acts[].from` | string, max 300 \| number, -8640000000000000 to 8640000000000000 \| boolean \| null | no | The value before, when it is no free text |
-| `lines[].targets[].acts[].to` | string, max 300 \| number, -8640000000000000 to 8640000000000000 \| boolean \| null | no | The value after if no free text; a create's place; a log entry's kind |
+| `lines[].targets[].acts[].to` | string, max 300 \| number, -8640000000000000 to 8640000000000000 \| boolean \| null | no | The value after if no free text; a create's place; a log entry's or run's end |
 | `lines[].count` | integer, 0 to 1000000 | yes | How many things it touched |
 | `lines[].acts` | object[], max 40 items | yes | What it did that touched no task, project or area, such as a setting |
 | `lines[].acts[].op` | string, max 60 | yes | The operation, such as task.patch or note.add |
 | `lines[].acts[].field` | string, max 60 | no | The field of the target it set |
 | `lines[].acts[].from` | string, max 300 \| number, -8640000000000000 to 8640000000000000 \| boolean \| null | no | The value before, when it is no free text |
-| `lines[].acts[].to` | string, max 300 \| number, -8640000000000000 to 8640000000000000 \| boolean \| null | no | The value after if no free text; a create's place; a log entry's kind |
+| `lines[].acts[].to` | string, max 300 \| number, -8640000000000000 to 8640000000000000 \| boolean \| null | no | The value after if no free text; a create's place; a log entry's or run's end |
 | `more` | boolean | yes | More lines lie past this page: older ones, or with `after`, newer ones |
 
 ### Examples
@@ -3373,6 +3373,13 @@ Finished tasks, newest first, a page at a time: the page's Completed view.
 | `rows[].run.id` | string | yes | The run's ID |
 | `rows[].run.state` | "working" \| "needs_you" \| "recorded" | yes | It works, ended asking the person, or was open when this copy's backup was made |
 | `rows[].run.instance` | string | yes | The run's agent instance |
+| `rows[].ran` | object | no | Its newest background run, once that ended |
+| `rows[].ran.id` | string | yes | The run's ID |
+| `rows[].ran.state` | "succeeded" \| "failed" \| "timed_out" \| "cancelled" | yes | How it ended |
+| `rows[].ran.reason` | string | no | Why it failed or timed out: the run's code |
+| `rows[].ran.instance` | string | yes | The run's agent instance |
+| `rows[].ran.at` | integer, -8640000000000000 to 8640000000000000 | yes | When it ended |
+| `rows[].ran.error` | string, max 300 | no | The first line of its agent's error |
 | `rows[].last` | object | no | The agent instances it was last opened in and last ran with |
 | `rows[].last.open` | string | no | The instance of its newest Open that was not refused |
 | `rows[].last.run` | string | no | The instance of its newest run |
@@ -4630,6 +4637,13 @@ What is in the Trash, newest change first, a page at a time.
 | `rows[].run.id` | string | yes | The run's ID |
 | `rows[].run.state` | "working" \| "needs_you" \| "recorded" | yes | It works, ended asking the person, or was open when this copy's backup was made |
 | `rows[].run.instance` | string | yes | The run's agent instance |
+| `rows[].ran` | object | no | Its newest background run, once that ended |
+| `rows[].ran.id` | string | yes | The run's ID |
+| `rows[].ran.state` | "succeeded" \| "failed" \| "timed_out" \| "cancelled" | yes | How it ended |
+| `rows[].ran.reason` | string | no | Why it failed or timed out: the run's code |
+| `rows[].ran.instance` | string | yes | The run's agent instance |
+| `rows[].ran.at` | integer, -8640000000000000 to 8640000000000000 | yes | When it ended |
+| `rows[].ran.error` | string, max 300 | no | The first line of its agent's error |
 | `rows[].last` | object | no | The agent instances it was last opened in and last ran with |
 | `rows[].last.open` | string | no | The instance of its newest Open that was not refused |
 | `rows[].last.run` | string | no | The instance of its newest run |

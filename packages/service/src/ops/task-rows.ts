@@ -3,11 +3,14 @@
 // rows and one line of how each task ended. A column that is null in the space is left out. No
 // context, outcome or other long text is in it: only what a row shows of the task's children,
 // its first three sources, where it opens on the machine that serves it, whether a background run
-// works or waits for the person's answer, and the start of each question agents asked that waits
-// for the person, logged or a run's last words.
+// works or waits for the person's answer, how its newest run ended once it did, with the first line
+// of its agent's error, and the start of each question agents asked that waits for the person,
+// logged or a run's last words.
 import {
+  ENDED_RUN_STATES,
   isOpenRun,
   RECORDED,
+  type EndedRunState,
   type LastUsed,
   type RowRunState,
   type RunState,
@@ -76,6 +79,22 @@ export interface CompactRun {
   readonly instance: string;
 }
 
+/**
+ * The task's newest background run, once it ended: the Agents page lists the task on that day and
+ * says how it ended, so a run that changed nothing still shows what came of it.
+ */
+export interface CompactRan {
+  readonly id: string;
+  readonly state: EndedRunState;
+  /** Why it failed or timed out: the run's code. */
+  readonly reason?: string;
+  readonly instance: string;
+  /** When it ended. */
+  readonly at: number;
+  /** The first line of its agent's error, at most `QUESTION_CHARS` characters. Untrusted text. */
+  readonly error?: string;
+}
+
 /** A question an agent asked on the task that waits for the person (`WAITS`, `RUN_WAITS`). */
 export interface CompactQuestion {
   /** The log entry, such as `l3`, or the run that ended with it. */
@@ -96,6 +115,7 @@ export type CompactValue =
   | readonly CompactSource[]
   | CompactPlace
   | CompactRun
+  | CompactRan
   | LastUsed
   | readonly CompactQuestion[];
 export type CompactRow = Readonly<Record<string, CompactValue>>;
@@ -169,6 +189,12 @@ const newestRun = (where: string, order = "r.queued_at DESC, r.id DESC") =>
   "'reason', r.reason, 'instance', r.instance_id) " +
   `FROM runs r WHERE r.task_id = t.id${where} ORDER BY ${order} LIMIT 1)`;
 
+/** The task's newest run as JSON, whatever its state, with the start of its agent's error. */
+const NEWEST_RUN =
+  "(SELECT json_object('id', r.id, 'state', r.state, 'reason', r.reason, 'instance', " +
+  `r.instance_id, 'at', r.ended_at, 'error', substr(json_extract(r.result, '$.error'), 1, ${CUT})) ` +
+  "FROM runs r WHERE r.task_id = t.id ORDER BY r.queued_at DESC, r.id DESC LIMIT 1)";
+
 /**
  * The instances the task was last opened in and last ran with: what its Open and Run use. A copy of
  * the brief opens no agent, and a refused Open is not the person's choice of agent.
@@ -239,6 +265,7 @@ export function taskColumns(folders: RowFolders): string {
         `${folders === "tree" ? treeFolders : foldersOf("project", "t.project_id")} AS x_folders_project, ` +
         `${newestRun(` AND ${OPEN_RUN}`)} AS x_run_open, ` +
         `${newestRun(` AND ${RUN_WAITS}`, `${runAsked("r")} DESC`)} AS x_run_asks, ` +
+        `${NEWEST_RUN} AS x_run_last, ` +
         LAST_USED
       : "")
   );
@@ -345,6 +372,30 @@ export function runOf(open: unknown, asks?: unknown): CompactRun | undefined {
   return rowRun(open) ?? rowRun(asks);
 }
 
+/** `x_run_last` as the row's `ran`: the newest run, once it ended; nothing while it is open. */
+export function ranOf(value: unknown): CompactRan | undefined {
+  const run = parsed(value);
+  if (!isPlain(run)) return undefined;
+  const { id, state, reason, instance, at, error } = run;
+  if (
+    typeof id !== "string" ||
+    typeof instance !== "string" ||
+    typeof at !== "number" ||
+    !(ENDED_RUN_STATES as readonly unknown[]).includes(state)
+  ) {
+    return undefined;
+  }
+  const line = typeof error === "string" ? error.split("\n").find((l) => l.trim() !== "") : "";
+  return {
+    id,
+    state: state as EndedRunState,
+    ...(typeof reason === "string" ? { reason } : {}),
+    instance,
+    at,
+    ...(line === undefined || line.trim() === "" ? {} : { error: cutQuestion(line.trim()) }),
+  };
+}
+
 /** `x_last` as the row's `last`, or nothing when the task was never opened in an agent or run. */
 function lastOf(value: unknown): LastUsed | undefined {
   const used = parsed(value);
@@ -443,6 +494,7 @@ export async function taskRows(
         x_folders_project: projectFolders,
         x_run_open: open,
         x_run_asks: asks,
+        x_run_last: newest,
         x_last: used,
         x_questions: asked,
         x_question_count: askedCount,
@@ -470,6 +522,8 @@ export async function taskRows(
       if (ended !== undefined) out["ending"] = ended;
       const run = runOf(open, asks);
       if (run !== undefined) out["run"] = run;
+      const ran = ranOf(newest);
+      if (ran !== undefined) out["ran"] = ran;
       const last = lastOf(used);
       if (last !== undefined) out["last"] = last;
       const questions = questionsOf(asked);

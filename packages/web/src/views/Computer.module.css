@@ -337,3 +337,21 @@
   background: var(--k-hover);
   color: var(--k-text);
 }
+
+/* How a task's newest background run ended, beneath it in Recent; a failure in the thread's colour. */
+.ran {
+  margin: 0;
+  padding: 2px 0 4px;
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+  color: var(--k-text-2);
+  overflow-wrap: anywhere;
+}
+
+.ran[data-tone="failed"] {
+  color: var(--k-late);
+}
+
+.ranError {
+  color: var(--k-text);
+}

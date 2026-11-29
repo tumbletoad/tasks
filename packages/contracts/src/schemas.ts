@@ -9,7 +9,7 @@
 import { z } from "zod";
 import { under, type Pairs } from "./define.ts";
 import { EFFORT_KEY_MAX } from "./preferences.ts";
-import { ROW_RUN_STATES } from "./runs.ts";
+import { ENDED_RUN_STATES, ROW_RUN_STATES } from "./runs.ts";
 import { safeLine, safeText } from "./safe-text.ts";
 
 /**
@@ -438,7 +438,8 @@ const Count = z.int().min(0).max(Number.MAX_SAFE_INTEGER);
  * A task's compact row: the change feed's form, which the page's lists draw. A column that is null
  * in the space is left out. It carries no long text (context, outcome, notes), only what a row
  * shows of its children: its first three sources, how many more, where it opens here, its
- * newest background run while it works or needs the person, and the questions that wait.
+ * newest background run while it works or needs the person, how that run ended once it did, and
+ * the questions that wait.
  */
 export const CompactTaskRow = z.strictObject({
   id: TaskId,
@@ -505,6 +506,17 @@ export const CompactTaskRow = z.strictObject({
       instance: z.string().describe("The run's agent instance"),
     })
     .describe("Its newest background run, while it works, needs the person, or is recorded")
+    .optional(),
+  ran: z
+    .strictObject({
+      id: z.string().describe("The run's ID"),
+      state: z.enum(ENDED_RUN_STATES).describe("How it ended"),
+      reason: z.string().describe("Why it failed or timed out: the run's code").optional(),
+      instance: z.string().describe("The run's agent instance"),
+      at: Millis.describe("When it ended"),
+      error: z.string().max(300).describe("The first line of its agent's error").optional(),
+    })
+    .describe("Its newest background run, once that ended")
     .optional(),
   last: z
     .strictObject({

@@ -4,11 +4,19 @@
 // task's folder or run belongs to its task, a project's folder to its project. Commits only grow
 // at the end and a commit never changes, so a page is the commits before or after a number, read
 // by their key. Values travel only for fields that hold no free text, and a place by its name.
-import type { Row, WorkerConnection } from "@ttasks/storage";
+//
+// On a tree, the commit that ended a background run with an answer, a question or a failure is a
+// line too, the run's agent's: a run is written by the person who started it and the service, so
+// what came of it would show nowhere else. A stopped run has none: the person stopped it.
+import { runAsked, type Row, type WorkerConnection } from "@ttasks/storage";
 import { hasFolderTable, hasPageTable } from "./read.ts";
 
 /** The actors whose changes the Activity screen lists: not the person, the system or an import. */
 const ACTORS = "c.actor_kind IN ('agent', 'routine')";
+/** The runs that ended with an answer, a question or a failure, by the commit that ended them. */
+const RUN_ENDS =
+  `SELECT ${runAsked("r")} AS seq, r.instance_id AS instance, r.state, r.reason FROM runs r ` +
+  "WHERE r.state IN ('succeeded', 'failed', 'timed_out')";
 /** A task's fields of free text: a line says that they changed, not what they say. */
 const TASK_TEXT = "('title', 'summary', 'context', 'wrap', 'owner', 'waiting_on')";
 /** Stored as 0 or 1, read as a flag. */
@@ -18,10 +26,17 @@ const TARGETS = 50;
 /** The acts a target holds at most. */
 const ACTS = 40;
 
-const page = (order: "before" | "after") =>
+const page = (order: "before" | "after", tree: boolean) =>
   "SELECT c.seq, c.at, c.kind, c.actor_kind, a.label FROM commits c JOIN actors a ON a.id = " +
-  `c.principal_id WHERE ${order === "before" ? "c.seq < $at" : "c.seq > $at"} AND ${ACTORS} ` +
+  `c.principal_id WHERE ${order === "before" ? "c.seq < $at" : "c.seq > $at"} AND ` +
+  (tree ? `(${ACTORS} OR c.seq IN (SELECT seq FROM (${RUN_ENDS}))) ` : `${ACTORS} `) +
   `ORDER BY c.seq ${order === "before" ? "DESC" : "ASC"} LIMIT $limit`;
+/** The ends of runs among the page's commits. */
+const RUN_ENDS_IN = `SELECT * FROM (${RUN_ENDS}) WHERE seq IN (SELECT value FROM json_each($seqs))`;
+
+/** How a run ended, as its line's act says it. */
+const runEnd = (state: unknown, reason: unknown): "answered" | "asked" | "failed" =>
+  state === "succeeded" ? "answered" : reason === "needs_input" ? "asked" : "failed";
 
 const SEQS = "SELECT value FROM json_each($seqs)";
 const OPS =
@@ -177,11 +192,12 @@ export async function readActivity(
   request: ActivityRequest,
 ): Promise<{ lines: ActivityLine[]; more: boolean }> {
   const newer = request.after !== undefined;
+  const tree = reader.backend === "tree";
   const at = request.after ?? request.before ?? Number.MAX_SAFE_INTEGER;
   const [prefixRow, commitRows] = await reader.transaction("deferred", [
     { sql: "SELECT ref_prefix FROM space WHERE one = 1", mode: "get" },
     {
-      sql: page(newer ? "after" : "before"),
+      sql: page(newer ? "after" : "before", tree),
       mode: "all",
       params: { at, limit: request.limit + 1 },
     },
@@ -194,10 +210,12 @@ export async function readActivity(
   const prefix = typeof prefixValue === "string" ? prefixValue : "";
   const seqs = JSON.stringify(found.map((c) => Number(c["seq"])));
   const folders = await hasFolderTable(reader);
-  const [opRows, changeRows] = await reader.transaction("deferred", [
+  const [opRows, changeRows, endRows] = await reader.transaction("deferred", [
     { sql: OPS, mode: "all", params: { seqs } },
-    { sql: changes(folders, reader.backend === "tree"), mode: "all", params: { seqs } },
+    { sql: changes(folders, tree), mode: "all", params: { seqs } },
+    { sql: tree ? RUN_ENDS_IN : "SELECT 1 WHERE 0", mode: "all", params: tree ? { seqs } : {} },
   ]);
+  const ends = new Map((endRows as Row[]).map((row) => [Number(row["seq"]), row]));
 
   const opOf = new Map<string, string>();
   for (const row of opRows as Row[]) {
@@ -239,6 +257,7 @@ export async function readActivity(
           if (typeof group === "string") groupIds.add(group);
         }
       }
+      const end = ends.get(seq);
       const act: RawAct = {
         op,
         ...(field === undefined ? {} : { field }),
@@ -265,7 +284,13 @@ export async function readActivity(
       const seen = `${op}:${ownField ?? ""}`;
       if (target.seen.has(seen)) continue;
       target.seen.add(seen);
-      target.acts.push(ownField === undefined ? { op, ...placeOf(act) } : act);
+      target.acts.push(
+        end !== undefined && change["entity"] === "runs"
+          ? { op, to: runEnd(end["state"], end["reason"]) }
+          : ownField === undefined
+            ? { op, ...placeOf(act) }
+            : act,
+      );
     }
     return { commit, targets: [...targets.values()], loose };
   });
@@ -329,11 +354,13 @@ export async function readActivity(
 
   const lines = drafts.map(({ commit, targets, loose }): ActivityLine => {
     const kind = String(commit["kind"]);
+    const end = ends.get(Number(commit["seq"]));
     return {
       seq: Number(commit["seq"]),
       at: Number(commit["at"]),
       actor: commit["actor_kind"] === "routine" ? "routine" : "agent",
-      by: String(commit["label"]),
+      // A run's end is its agent's, whoever wrote the record.
+      by: end === undefined ? String(commit["label"]) : `agent:${String(end["instance"])}`,
       ...(kind === "ops" ? {} : { kind }),
       targets: targets.slice(0, TARGETS).map((target): ActivityTarget => {
         const row = named.get(`${target.kind}:${target.id}`);
