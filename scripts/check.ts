@@ -34,7 +34,7 @@ import {
 } from "./check-plan.ts";
 import { changedSince } from "./verify-base.ts";
 import { checkIdsQuickly, E2E_CONFIG, type Change, type CollectedTest } from "./manifest.ts";
-import { binPath, repoRoot, runNodeCaptured, type Captured } from "./run.ts";
+import { binPath, LINT_NODE_FLAGS, repoRoot, runNodeCaptured, type Captured } from "./run.ts";
 import { CRUISE_ROOTS, generated, runtime, typecheck } from "./steps.ts";
 
 /** Above this estimate of the tests' wall time, the change is left to CI unless --slow is given. */
@@ -267,12 +267,11 @@ if (!options.list) {
   if (lintFiles.length > 0) {
     pending.push(
       timed(`lint (${plural(lintFiles.length, "file")})`, () =>
-        runNodeCaptured(binPath("eslint", "eslint"), [
-          "--max-warnings",
-          "0",
-          "--no-warn-ignored",
-          ...lintFiles,
-        ]),
+        runNodeCaptured(
+          binPath("eslint", "eslint"),
+          ["--max-warnings", "0", "--no-warn-ignored", ...lintFiles],
+          LINT_NODE_FLAGS,
+        ),
       ),
     );
   }

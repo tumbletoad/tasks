@@ -19,7 +19,14 @@ import {
   type VerifyOptions,
   type VerifyPart,
 } from "./verify-base.ts";
-import { binPath, repoRoot, runNode, runNodeCaptured, type Captured } from "./run.ts";
+import {
+  binPath,
+  LINT_NODE_FLAGS,
+  repoRoot,
+  runNode,
+  runNodeCaptured,
+  type Captured,
+} from "./run.ts";
 import { CRUISE_ROOTS, generated, runtime, typecheck } from "./steps.ts";
 
 /** Whether the step passed. A step that runs beside others returns its output, to print at its end. */
@@ -54,7 +61,11 @@ const allStages: Named[][] = [
   [["generated files", "checks", generated]],
   [
     ["typecheck", "checks", () => typecheck()],
-    ["lint", "checks", () => runNodeCaptured(join(repoRoot, "scripts", "lint.ts"), [])],
+    [
+      "lint",
+      "checks",
+      () => runNodeCaptured(join(repoRoot, "scripts", "lint.ts"), [], LINT_NODE_FLAGS),
+    ],
     ["format", "checks", quiet("prettier", "prettier", ["--check", "--log-level", "warn", "."])],
     [
       "dependency rules",
