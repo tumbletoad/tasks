@@ -3,14 +3,15 @@
 // the list while focus stays in the field, Enter or a click moves the task. The first choice is
 // what Enter takes, so a live area whose name is close to what was typed comes first and a typo
 // lands in the area meant. A name no area has is offered as a new area below it, and archived areas
-// and projects come last, marked. Escape closes, and focus returns to the pill. A task leaves its
-// area only for another one: `task.update` moves a task into an area or project, never out of every
+// and projects come last, marked. Escape closes, and focus returns to the pill. On a tree "No
+// project" takes the task out of every project; on today's storage a task leaves its area only for
+// another one, since `task.update` there moves a task into an area or project, never out of every
 // area.
 import { useContext, useMemo, useState } from "react";
 import { Button, DialogTrigger, Popover } from "react-aria-components";
 import { useToast } from "../app/frame.ts";
 import { Session } from "../context.ts";
-import { groupingChange } from "../edit/change.ts";
+import { groupingChange, unfiledChange } from "../edit/change.ts";
 import { useEdits } from "../edit/useEdits.ts";
 import { refusalText } from "../folder/FolderDialog.tsx";
 import { archivedGroup, areaSlots } from "@ttasks/client/today";
@@ -72,6 +73,13 @@ export function AreaPicker({ task }: { readonly task: TaskRow }) {
   const slots = useMemo(() => areaSlots(state.nodes), [state.nodes]);
   const areas = useMemo(() => topLevel(state.nodes), [state.nodes]);
   const choices = useMemo(() => treePlaces(state.nodes, slots, t), [state.nodes, slots, t]);
+  // On a tree the top is a place too, named as the pill names a task in no project.
+  const top = useMemo((): TreePlace | undefined => {
+    const space = tree ? [...state.nodes.values()].find((n) => n.kind === "space") : undefined;
+    if (space === undefined) return undefined;
+    const text = t("place.none");
+    return { id: space.id, text, area: { id: space.id, title: text }, slot: 0 };
+  }, [tree, state.nodes, t]);
   // A slash would make the name an area and a project.
   const name = typed.replaceAll("/", " ").trim();
   // The areas the name likely means are shown whatever the filter's spelling: the same name, then a
@@ -87,9 +95,12 @@ export function AreaPicker({ task }: { readonly task: TaskRow }) {
   const meant = near.filter((a) => a.state !== "archived");
   const first = new Set(meant.map((a) => a.id));
   const listed = new Set(near.map((a) => a.id));
-  const named = name !== "" && areas.some((a) => sameName(a.title, name));
+  const named =
+    name !== "" &&
+    (areas.some((a) => sameName(a.title, name)) || (top !== undefined && sameName(top.text, name)));
   const items: readonly TreePlace[] = [
     ...meant.flatMap((a) => choices.find((c) => c.id === a.id) ?? []),
+    ...(top === undefined ? [] : [top]),
     ...choices.filter((c) => c.archived !== true && !first.has(c.id)),
     // On a tree a slash names a path to find, not a new project's name.
     ...(name === "" || named || (tree && typed.includes("/"))
@@ -166,6 +177,7 @@ export function AreaPicker({ task }: { readonly task: TaskRow }) {
     setTyped("");
     if (choice === undefined || choice.id === current) return;
     if (choice.id === NEW_AREA) addArea(choice.area.title, seen);
+    else if (choice.id === top?.id) edits.edit(task, unfiledChange(choice.id));
     else edits.edit(task, groupingChange(choice.area, choice.project, tree));
   };
   return (
