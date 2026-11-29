@@ -41,7 +41,7 @@ describe("[A1.5.refs.across-restore] a restore over a space never gives a refere
     const checked = await checkedDriver();
     // fast-check names the seed only for a failure inside the property; one outside it (the time
     // limit, a hook, a crash) is replayed from the line printed here.
-    const seed = Number(process.env["FC_SEED"] ?? Math.floor(Math.random() * 2 ** 31));
+    const { seed } = fc.readConfigureGlobal();
     onTestFailed(() => {
       console.error(`Replay with FC_SEED=${String(seed)}`);
     });
@@ -88,7 +88,7 @@ describe("[A1.5.refs.across-restore] a restore over a space never gives a refere
         await writeCommits(folder, 2, "q");
         await record();
       }),
-      { numRuns: 12, seed },
+      { numRuns: 12 },
     );
   });
 
