@@ -4,6 +4,7 @@
 import { CLI_NAME, PRODUCT_NAME } from "@ttasks/brand";
 import {
   a1ErrorBody,
+  agentGivesBase,
   AppError,
   cliFaces,
   findEntry,
@@ -223,14 +224,22 @@ export const TOOL_SURFACE: Surface = { face: "mcp" };
 /**
  * A next call in the words of `surface`: `tool`, the tool call as an agent's tools take it, or
  * the command `argv` (the words after the command's name), quoted for the shell so it works as
- * printed. A word such as `<name>` is what the reader fills in, and stands as it is. A command
- * that cannot be quoted points to its verb's help.
+ * printed. A word such as `<name>` is what the reader fills in, and stands as it is. In an agent's
+ * shell a command that takes the base of the agent's read names `--base`. A command that cannot be
+ * quoted points to its verb's help.
  */
 export function act(surface: Surface, tool: string, argv: readonly string[]): string {
   if (surface.face === "mcp") return tool;
+  // `--input`'s JSON carries its own base.
+  const based =
+    !surface.person &&
+    agentGivesBase(argv[0] ?? "", argv[1]) &&
+    !argv.includes("--base") &&
+    !argv.includes("--input");
   const words = [
     CLI_NAME,
     ...argv,
+    ...(based ? ["--base", "<as_of>"] : []),
     ...(surface.space === undefined ? [] : ["--space", surface.space]),
   ];
   const quoted = words.map((word) =>
@@ -258,14 +267,16 @@ export const forFace = (
 export const NO_LIBRARY = 'Next time give library: the pages you updated, or "nothing reusable".';
 
 /**
- * After a conflict, a command line's way on: the command fills a new request ID and reads a fresh
- * base, but a base its input names is sent as it is.
+ * After a conflict, a command line's way on: the command fills a new request ID and, where none is
+ * given, reads a fresh base; a base it is given is sent as it is.
  */
-export const AGAIN =
-  "run the command again: a base your --input gives must be the as_of of that read.";
+export const AGAIN = "run the command again: a --base it gives must be the as_of of that read.";
+
+/** A word no shell needs quoted: a printed command names a space or a project so where it can. */
+export const PLAIN_WORD = /^[A-Za-z0-9][A-Za-z0-9._-]*$/u;
 
 /** What the reader fills in: `<name>`, a path of such, or a field's value such as `repeat=<rule>`. */
-const PLACEHOLDER = /^(?:[a-z_]+=|<[a-z]+>=)?<[a-z][a-z ]*>(?:\/<[a-z][a-z ]*>)*$/u;
+const PLACEHOLDER = /^(?:[a-z_]+=|<[a-z]+>=)?<[a-z][a-z_ -]*>(?:\/<[a-z][a-z_ -]*>)*$/u;
 
 /**
  * How the caller on `face` does `entry`: the command or the tool, or nothing in the UI. For a
@@ -303,9 +314,69 @@ function hintOf(code: string, face: Face): string | undefined {
       return "Changes from before the space's last format change stay as they are.";
     case "USER_ONLY":
       return "Only the person can do this: tell them what you would do.";
+    case "BASE_REQUIRED":
+      return baseHint(face);
     default:
       return undefined;
   }
+}
+
+/**
+ * A task's change sent without the base of the read it was decided on: read it, and send that
+ * read's `as_of`. A command line reads the task it named, or without one its session's task.
+ * Other entries say their own read (readAgainHints).
+ */
+function baseHint(face: Face): string {
+  if (typeof face !== "object") return "Read it, then send base: the as_of of that read.";
+  const task = face.input?.["task"];
+  const read = act(face, "", ["show", ...(typeof task === "string" ? [task] : [])]);
+  return `Read it: ${read}. If your change still holds, run the command again with --base and the as_of that read prints.`;
+}
+
+/**
+ * The refusals of a change whose read is not the task's, in the words of `face`: without a base,
+ * or with one older than a change since. `tool` is the tools' read, `argv` the command's.
+ */
+export function readAgainHints(
+  face: Face,
+  tool: string,
+  argv: readonly string[],
+): Record<"BASE_REQUIRED" | "conflict", string> {
+  if (typeof face !== "object") {
+    return {
+      BASE_REQUIRED: `Read it with ${tool}, then send base: the as_of of that read.`,
+      conflict: `Read it again with ${tool}, then send the change with a new request ID.`,
+    };
+  }
+  const read = act(face, "", argv);
+  return {
+    BASE_REQUIRED: `Read it: ${read}. If your change still holds, run the command again with --base and the as_of that read prints.`,
+    conflict: `Read it again: ${read}. If your change still holds, ${AGAIN}`,
+  };
+}
+
+/** The way on from a task no reference names in the space: find it by its words. */
+export const FIND_TASK = "Find the task with search (ttasks find).";
+
+/** The way on from a group's change sent without the base of a list that showed the group. */
+export const LISTED_BASE = "Pass base: the as_of of the answer that last listed the group.";
+
+/**
+ * A refusal as a command line's text call says it: a way on that is a fixed sentence for every
+ * reader becomes a command that runs in the space the command named.
+ */
+export function refusalFor(body: ErrorBody, surface: CliSurface): ErrorBody {
+  if (body.hint === FIND_TASK) {
+    return { ...body, hint: `Find the task with ${act(surface, "", ["find", "<text>"])}.` };
+  }
+  if (body.hint === LISTED_BASE) {
+    const list = act(surface, "", ["area", "list"]);
+    return {
+      ...body,
+      hint: `List the projects: ${list}. If your change still holds, run the command again with --base and the as_of that list prints.`,
+    };
+  }
+  return body;
 }
 
 /** A conflict's `reason` when complete_task's wrap-up was held (A3 3.4.8). */
@@ -377,7 +448,13 @@ export function resultFailure(
     : problem === undefined
       ? undefined
       : (hints[problem.code] ?? hintOf(problem.code, face));
-  const path = op === undefined ? undefined : pathOf?.(op, problem?.field);
+  // The base is the request's own, beside every operation.
+  const path =
+    problem?.field === "base"
+      ? "base"
+      : op === undefined
+        ? undefined
+        : pathOf?.(op, problem?.field);
   let base: ErrorBody =
     problem === undefined
       ? { code: "conflict", message: "A field changed after the base: read again." }

@@ -7,8 +7,11 @@ These verbs come from the operation registry. The CLI's own commands, such as
 
 Every verb takes `--json` (print the result or the error as one JSON document) and
 `--input <file or ->` (read the whole input as JSON from a file or stdin). The CLI fills
-`request_id` itself (pass `--request-id` to retry a call), `base` (it reads the task first)
-and `cwd`.
+`request_id` itself (pass `--request-id` to retry a call), `cwd`, and `base`: without
+`--base` it reads first, except in an agent's shell for a change that replaces what a person
+may have rewritten: `ttasks set`, `ttasks page set`, `ttasks area rename`, `ttasks area set_folder`, `ttasks area clear_folder`.
+There the agent gives `--base`, the as_of of its read that showed what it changes; a
+context append needs none.
 
 | Verb | Entry | Summary |
 |---|---|---|
@@ -78,6 +81,7 @@ Usage: `ttasks area <action> [<path>] [<to>] [flags]`
 | `--folder` | `folder` | string | create, set_folder: the project's folder here, "cwd" or an absolute path |
 | `--archived` | `archived` | boolean | list: true includes archived areas and projects |
 | `--cursor` | `cursor` | string | list: the last page's cursor, with the same path and archived |
+| `--base` | `base` | string | The as_of of the read that showed what this changes, or of your own write that set it. An agent's shell must give it for rename, set_folder, clear_folder; elsewhere the command reads one |
 | `--mode` | `mode` | "apply" | Always apply in this build |
 
 ## `ttasks brief`
@@ -107,6 +111,7 @@ Usage: `ttasks delete [<tasks>...] [flags]`
 |---|---|---|---|
 | `<tasks>` | `tasks` | string | The tasks |
 | `--reason` | `reason` | string | Why, for the history |
+| `--base` | `base` | string | The as_of of the read that showed what this changes, or of your own write that set it; else the command reads one |
 
 ## `ttasks done`
 
@@ -121,6 +126,7 @@ Usage: `ttasks done [<task>] [flags]`
 | `--outcome` | `outcome` | string | What changed and the evidence; agents must give it, in at most 600 characters |
 | `--subtasks` | `subtasks` | "only" \| "all" | A task with open subtasks: finish it alone, or its open subtasks too |
 | `--finished` | `finished` | string | When it was done, only for work done before it was recorded: ISO date or instant |
+| `--base` | `base` | string | The as_of of the read that showed what this changes, or of your own write that set it; else the command reads one |
 | `--mode` | `mode` | "apply" | Always apply in this build |
 
 Only through `--input`: `follow_ups`.
@@ -183,6 +189,7 @@ Usage: `ttasks note [<task>] [flags]`
 | `--on` | `on` | string | A project by path or ID, "space", or a page (M-180), in place of task |
 | `--remove` | `remove` | string | Take back this note: its number, such as 3 or n3 |
 | `--put-back` | `put_back` | string | Put back this removed note |
+| `--base` | `base` | string | The as_of of the read that showed what this changes, or of your own write that set it; else the command reads one |
 
 ## `ttasks page`
 
@@ -205,6 +212,7 @@ Usage: `ttasks page <action> [<target>] [flags]`
 | `--text` | `text` | string | append: Markdown added at the end |
 | `--from-seq` | `from_seq` | integer | set: write back the version this change made (user only) |
 | `--why` | `why` | string | One line: what changed and why |
+| `--base` | `base` | string | The as_of of the read that showed what this changes, or of your own write that set it. An agent's shell must give it for set; elsewhere the command reads one |
 
 Only through `--input`: `source`.
 
@@ -221,6 +229,7 @@ Usage: `ttasks prefs <action> [<key>] [<value>] [flags]`
 | `<value>` | `set[].value` | string | The new value, a list as keys separated by commas |
 | `--keys` | `keys` | string | Keys, or prefixes ending in ".*"; default every key (repeatable) |
 | `--dry-run` | `dry_run` | boolean | Decide a set as it would be written, and write nothing (user only) |
+| `--base` | `base` | string | The as_of of the read that showed what this changes, or of your own write that set it; else the command reads one |
 | `--mode` | `mode` | "apply" | Always apply in this build |
 | `--reset` | `set[].reset` | boolean | Put the key back to its default, instead of a value |
 
@@ -268,6 +277,7 @@ Usage: `ttasks reopen [<task>] [flags]`
 |---|---|---|---|
 | `<task>` | `task` | string | Task ref (M-14) or ID; default: this session's task |
 | `--reason` | `reason` | string | Why it is open again |
+| `--base` | `base` | string | The as_of of the read that showed what this changes, or of your own write that set it; else the command reads one |
 | `--mode` | `mode` | "apply" | Always apply in this build |
 
 ## `ttasks restore`
@@ -283,6 +293,7 @@ Sets `restore: true`.
 | `<tasks>` | `tasks` | string | The tasks |
 | `--change` | `change` | string | With restore: bring back what this change moved to the Trash and is still there |
 | `--reason` | `reason` | string | Why, for the history |
+| `--base` | `base` | string | The as_of of the read that showed what this changes, or of your own write that set it; else the command reads one |
 
 ## `ttasks set`
 
@@ -298,6 +309,7 @@ Usage: `ttasks set [<task>] <key>=<value>... [flags]`
 | `--put-back-source` | `put_back_sources` | string | Detached sources to link again; refused on an active task if another has the key (repeatable) |
 | `--under` | `under` | string | New storage only, alone: the task it becomes a step of, or a project |
 | `--repeat` | `repeat` | string | A routine you do: "every saturday" makes or changes one; "" pauses it |
+| `--base` | `base` | string | The as_of of the read that showed what this changes, or of your own write that set it. An agent's shell must give it (a context append needs none); elsewhere the command reads one |
 | `--reason` | `reason` | string | Why, shown in history |
 | `--mode` | `mode` | "apply" | Always apply in this build |
 | `title=` | `set.title` | string | Title: read skill writing-tasks first |

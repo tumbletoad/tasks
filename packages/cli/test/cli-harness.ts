@@ -389,3 +389,38 @@ export function fileTexts(dir: string): Map<string, string> {
     }
   }
 }
+
+/**
+ * The words of a printed line as a shell reads them: PowerShell, where a quoted single quote is
+ * doubled, or a POSIX shell (bash, Git Bash on Windows too), where a backslash escapes outside
+ * quotes. Enough for the lines TTasks prints: plain words and single-quoted ones.
+ */
+export function shellWords(line: string, shell: "powershell" | "posix"): string[] {
+  const words: string[] = [];
+  let word: string | undefined;
+  for (let i = 0; i < line.length; i += 1) {
+    const c = line[i] ?? "";
+    if (c === " ") {
+      if (word !== undefined) words.push(word);
+      word = undefined;
+    } else if (c === "'") {
+      let quoted = "";
+      for (i += 1; i < line.length; i += 1) {
+        if (line[i] !== "'") quoted += line[i] ?? "";
+        else if (shell === "powershell" && line[i + 1] === "'") {
+          quoted += "'";
+          i += 1;
+        } else break;
+      }
+      word = (word ?? "") + quoted;
+    } else if (c === "\\" && shell === "posix") {
+      i += 1;
+      word = (word ?? "") + (line[i] ?? "");
+    } else word = (word ?? "") + c;
+  }
+  if (word !== undefined) words.push(word);
+  return words;
+}
+
+/** The shell a line printed on this platform is for. */
+export const SHELL = process.platform === "win32" ? "powershell" : "posix";

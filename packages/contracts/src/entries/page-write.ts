@@ -166,7 +166,7 @@ export const pageWrite = defineEntry({
   output: PageWriteResult,
   faces: {
     ui: true,
-    cli: { verb: "page", positional: ["action", "target"], exclude: ["task", "base"] },
+    cli: { verb: "page", positional: ["action", "target"], exclude: ["task"] },
     mcp: {
       tool: "write_page",
       title: "Write a page",

@@ -1,6 +1,14 @@
 // The files in packages/contracts/generated/. Each is a pure function of the registry:
 // no clock, no paths, no environment, so the output is the same on every machine.
-import { AUTO_FIELDS, faceFields, kebab, keyValueFields, type FieldInfo } from "../cli.ts";
+import {
+  AGENT_BASE,
+  AGENT_BASE_WORDS,
+  AUTO_FIELDS,
+  faceFields,
+  kebab,
+  keyValueFields,
+  type FieldInfo,
+} from "../cli.ts";
 import { ACTOR_KINDS_BY_CLASS, cliFaces, type AnyEntry, type CliFace } from "../define.ts";
 import { ERROR_CODES, EXIT_CODES, VERSION_REASONS } from "../errors.ts";
 import { routePath } from "../http.ts";
@@ -111,6 +119,17 @@ export function offeredVerbs(entries: readonly AnyEntry[]) {
     );
 }
 
+/** `--base` in a verb's help: what it is, and where an agent's shell must give it. */
+function baseFlag(verb: string): string {
+  const rule = AGENT_BASE[verb];
+  const read =
+    "The as_of of the read that showed what this changes, or of your own write that set it";
+  if (rule === undefined) return `${read}; else the command reads one`;
+  const which = rule === true ? "" : ` for ${rule.join(", ")}`;
+  const append = verb === "set" ? " (a context append needs none)" : "";
+  return `${read}. An agent's shell must give it${which}${append}; elsewhere the command reads one`;
+}
+
 /** One verb of `cli-spec.json`. */
 export function verbSpec(entry: AnyEntry, face: CliFace) {
   const fields = faceFields(entry, face);
@@ -121,15 +140,21 @@ export function verbSpec(entry: AnyEntry, face: CliFace) {
     ...positional,
     ...Object.keys(fixed),
     ...(face.exclude ?? []),
-    ...auto,
+    // The base is also a flag: an agent's shell gives the as_of of the agent's own read.
+    ...auto.filter((name) => name !== "base"),
     ...(face.keyValue === undefined ? [] : [face.keyValue]),
     ...(face.item === undefined ? [] : [face.item]),
   ]);
   const flags: ReturnType<typeof flagSpec>[] = [];
   const inputOnly: string[] = [];
   for (const field of fields.values()) {
-    const info = offered(entry, field);
-    if (skip.has(field.name) || info === undefined) continue;
+    const offer = offered(entry, field);
+    if (skip.has(field.name) || offer === undefined) continue;
+    // A base the command reads itself is never required of the person.
+    const info =
+      field.name === "base"
+        ? { ...offer, description: baseFlag(face.verb), required: false }
+        : offer;
     if (info.scalar !== undefined || info.repeatable !== undefined)
       flags.push(flagSpec(info, face));
     else inputOnly.push(info.path);
@@ -200,7 +225,7 @@ export function cliSpec(entries: readonly AnyEntry[]) {
       { flag: "--input", value: "<file or ->", help: "Read the input JSON from a file or stdin" },
     ],
     auto: {
-      base: "The CLI reads the task first and sends that read's as_of",
+      base: `Without --base, the CLI reads first and sends that read's as_of, except in an agent's shell for ${AGENT_BASE_WORDS.join(", ")}`,
       cwd: "The CLI's working folder",
       request_id: "From --request-id, or generated and printed",
     },

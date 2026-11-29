@@ -9,7 +9,7 @@ import { contractWorld, type ContractWorld } from "@ttasks/service/test/contract
 import { bridgeContext, openMcp, RawMcp, textOf, unmarked } from "@ttasks/service/test/mcp-helpers";
 import { TOOLS } from "@ttasks/service/mcp";
 import { grantHome } from "@ttasks/service/test/ops-helpers";
-import { runMain, type Ran } from "./cli-harness.ts";
+import { runMain, shellWords, SHELL, type Ran } from "./cli-harness.ts";
 
 type Json = Record<string, unknown>;
 type World = ContractWorld & { root: string };
@@ -144,29 +144,7 @@ function same(shellText: string, toolText: string): void {
 
 /** The words of a printed command as this platform's shell reads them, after `ttasks`. */
 function commandArgs(line: string): string[] {
-  const words: string[] = [];
-  let word: string | undefined;
-  for (let i = 0; i < line.length; i += 1) {
-    const c = line[i] ?? "";
-    if (c === " ") {
-      if (word !== undefined) words.push(word);
-      word = undefined;
-    } else if (c === "'") {
-      let quoted = "";
-      for (i += 1; i < line.length; i += 1) {
-        if (line[i] !== "'") quoted += line[i] ?? "";
-        else if (process.platform === "win32" && line[i + 1] === "'") {
-          quoted += "'";
-          i += 1;
-        } else break;
-      }
-      word = (word ?? "") + quoted;
-    } else if (c === "\\" && process.platform !== "win32") {
-      i += 1;
-      word = (word ?? "") + (line[i] ?? "");
-    } else word = (word ?? "") + c;
-  }
-  if (word !== undefined) words.push(word);
+  const words = shellWords(line, SHELL);
   expect(words[0]).toBe("ttasks");
   return words.slice(1);
 }
@@ -191,7 +169,18 @@ describe("[A3.cli.service-text] a write's answer is the tool's, its next steps a
   test(
     "the tester's writes: add, set, log, note, done with its library, reopen, delete and restore, a page, a project",
     async () => {
-      const steps: [readonly string[], string | undefined, () => Promise<string>][] = [
+      // An agent's set names the base of its own read: the read just before it.
+      const based = async (ref: string, args: readonly string[]) => [
+        ...args,
+        "--base",
+        /· as_of (\S+)/u.exec((await shell(["show", ref])).stdout)?.[1] ?? "",
+      ];
+      type Step = [
+        readonly string[] | (() => Promise<readonly string[]>),
+        string | undefined,
+        () => Promise<string>,
+      ];
+      const steps: Step[] = [
         [
           ["add", "Fixture proof sheet", "--under", "Paper/Studio/Print"],
           undefined,
@@ -202,7 +191,7 @@ describe("[A3.cli.service-text] a write's answer is the tool's, its next steps a
             }),
         ],
         [
-          ["set", "M-1", "status=waiting", "waiting_on=Fixture paper stock"],
+          () => based("M-1", ["set", "M-1", "status=waiting", "waiting_on=Fixture paper stock"]),
           undefined,
           async () =>
             tool("update_task", {
@@ -212,19 +201,17 @@ describe("[A3.cli.service-text] a write's answer is the tool's, its next steps a
               request_id: id(),
             }),
         ],
-        ...(["progress", "decision", "question"] as const).map(
-          (kind): [readonly string[], string | undefined, () => Promise<string>] => [
-            ["log", "M-1", `Fixture ${kind} entry.`, "--kind", kind],
-            undefined,
-            () =>
-              tool("add_entry", {
-                task: "M-1",
-                kind,
-                text: `Fixture ${kind} entry.`,
-                request_id: id(),
-              }),
-          ],
-        ),
+        ...(["progress", "decision", "question"] as const).map((kind): Step => [
+          ["log", "M-1", `Fixture ${kind} entry.`, "--kind", kind],
+          undefined,
+          () =>
+            tool("add_entry", {
+              task: "M-1",
+              kind,
+              text: `Fixture ${kind} entry.`,
+              request_id: id(),
+            }),
+        ]),
         [
           ["note", "M-1", "Fixture a note for the user."],
           undefined,
@@ -321,7 +308,8 @@ describe("[A3.cli.service-text] a write's answer is the tool's, its next steps a
             tool("organize", { action: "create", path: "Shelf/Fixture drawer", request_id: id() }),
         ],
       ];
-      for (const [args, stdin, call] of steps) {
+      for (const [given, stdin, call] of steps) {
+        const args = typeof given === "function" ? await given() : given;
         const ran = await shell(args, stdin);
         expect(ran.code, `${args.join(" ")}\n${ran.stderr}`).toBe(0);
         same(ran.stdout, await call());
@@ -414,7 +402,7 @@ describe("[A3.cli.service-text] a write's answer is the tool's, its next steps a
   );
 
   test(
-    "a skill read in a shell names commands, never the tools, a base or a request ID",
+    "a skill read in a shell names commands, never the tools or a request ID",
     async () => {
       for (const skill of [
         "working-a-task",
@@ -427,7 +415,7 @@ describe("[A3.cli.service-text] a write's answer is the tool's, its next steps a
         const ttasksPart = ran.stdout.split("\n\n")[1] ?? "";
         expect(ttasksPart).toContain("ttasks ");
         expect(ttasksPart).not.toMatch(
-          /request_id|as_of|\b(?:get_task|update_task|add_tasks|add_entry|complete_task|write_page)\b|organize action/u,
+          /request_id|\b(?:get_task|update_task|add_tasks|add_entry|complete_task|write_page)\b|organize action/u,
         );
       }
     },
@@ -448,7 +436,7 @@ describe("[A3.cli.service-text] a write's answer is the tool's, its next steps a
         JSON.stringify({ task: "M-1", set: { summary: "Fixture old" }, base }),
       );
       expect(ran.code).toBe(4);
-      expect(ran.stderr).toContain("a base your --input gives must be the as_of of that read");
+      expect(ran.stderr).toContain("a --base it gives must be the as_of of that read");
       const read = /Read it again: (ttasks show \S+ --space \S+)\./u.exec(ran.stderr)?.[1];
       if (read === undefined) throw new Error(ran.stderr);
       const shown = await runMain(commandArgs(read), {
@@ -529,8 +517,10 @@ describe("[A3.cli.service-text] a write's answer is the tool's, its next steps a
         (m) => m[0],
       );
       expect(ways).toHaveLength(3);
+      const base = /· as_of (\S+)/u.exec((await shell(["show", holder])).stdout)?.[1] ?? "";
       const fill = (line: string) =>
         line
+          .replace("<as_of>", base)
           .replace("<task>", holder)
           .replace("<project>", "Paper/Studio/Print")
           .replace("<why>", "Fixture-tidy");
@@ -547,6 +537,127 @@ describe("[A3.cli.service-text] a write's answer is the tool's, its next steps a
       }
       // Taking it off its task works as printed.
       expect(codes[0]).toBe(0);
+    },
+    LONG,
+  );
+
+  test(
+    "an agent's set in a shell takes the base of its read: a person's edit since is never replaced unseen",
+    async () => {
+      const added = await shell([
+        "add",
+        "Fixture empty rack",
+        "--summary",
+        "Fixture rack is empty.",
+      ]);
+      const ref = /^added (M-\d+)/u.exec(added.stdout)?.[1] ?? "";
+      const read = await shell(["show", ref]);
+      const base = /· as_of (\S+)/u.exec(read.stdout)?.[1] ?? "";
+      expect(read.stdout).toContain("Fixture rack is empty.");
+      // The person rewrites the summary after the agent's read.
+      const { as_of: now } = await shellWorld.aside("task.get", { task: ref }, "person");
+      await person(shellWorld, "task.update", {
+        task: ref,
+        set: { summary: "Fixture person moved the swatches." },
+        base: now,
+      });
+      // Without a base the shell is refused in the tools' words, and told the read that gives one.
+      const plain = await shell(["set", ref, "summary=Fixture try the dry rack."]);
+      expect(plain.code, plain.stdout).toBe(4);
+      const toolText = await tool("update_task", {
+        task: "M-1",
+        set: { summary: "Fixture try the dry rack." },
+        request_id: id(),
+      });
+      const said = (text: string) => /^error conflict: [^.]*\./u.exec(text)?.[0];
+      expect(said(plain.stderr)).toBe(said(toolText));
+      expect(plain.stderr).toContain(`Read it: ttasks show ${ref} --space ${shellWorld.space}.`);
+      // With the base of the earlier read: refused, the person's words shown.
+      const stale = await shell(["set", ref, "summary=Fixture try the dry rack.", "--base", base]);
+      expect(stale.code).toBe(4);
+      expect(stale.stderr).toContain("Fixture person moved the swatches.");
+      // With the base of a fresh read: changed.
+      const again = await shell(["show", ref]);
+      const fresh = /· as_of (\S+)/u.exec(again.stdout)?.[1] ?? "";
+      const changed = await shell([
+        "set",
+        ref,
+        "summary=Fixture try the dry rack.",
+        "--base",
+        fresh,
+      ]);
+      expect(changed.code, changed.stderr).toBe(0);
+      // A person's terminal reads the base itself: there the person decides.
+      const own = await runMain(
+        ["set", ref, "summary=Fixture the person's own.", "--space", shellWorld.space],
+        {
+          home: shellWorld.home,
+          tty: true,
+        },
+      );
+      expect(own.code, own.stderr).toBe(0);
+      const after = await shellWorld.aside("task.get", { task: ref }, "person");
+      expect(JSON.stringify(after)).toContain("Fixture the person's own.");
+    },
+    LONG,
+  );
+
+  test(
+    "a skill's base is the read that showed the field, in the shell as in the tools, never another change's receipt",
+    async () => {
+      const said = async (args: readonly string[]) => (await shell(args)).stdout;
+      const toolSkill = await tool("status", { skills: ["working-a-task"] });
+      const shellSkill = await said(["status", "--skill", "working-a-task"]);
+      for (const text of [toolSkill, shellSkill]) {
+        expect(text).toMatch(/that showed the (?:field|summary), of the .+ that created the task/u);
+        expect(text).not.toContain("last change of it");
+      }
+    },
+    LONG,
+  );
+
+  test(
+    "an agent's rename of a project in a shell takes the base of its list: a person's new name is never replaced unseen",
+    async () => {
+      const made = (await person(shellWorld, "group.manage", {
+        action: "create",
+        path: "Fixture bench",
+      })) as { group: { id: string } };
+      const bench = made.group.id;
+      const listed = await shell(["area", "list"]);
+      const base = /as_of (\S+)/u.exec(listed.stdout)?.[1] ?? "";
+      const { as_of: now } = await shellWorld.aside("group.manage", { action: "list" }, "person");
+      await person(shellWorld, "group.manage", {
+        action: "rename",
+        path: bench,
+        to: "Fixture bench person",
+        base: now,
+      });
+      // Without a base: refused, with the list that gives one.
+      const plain = await shell(["area", "rename", bench, "Fixture bench agent"]);
+      expect(plain.code, plain.stdout).not.toBe(0);
+      expect(plain.stderr).toContain(
+        `List the projects: ttasks area list --space ${shellWorld.space}`,
+      );
+      // With the earlier list's base: refused, the person's name shown.
+      const stale = await shell(["area", "rename", bench, "Fixture bench agent", "--base", base]);
+      expect(stale.code, stale.stderr).toBe(4);
+      expect(stale.stderr).toContain("Fixture bench person");
+      // A folder's replacement and its clearing take the base too.
+      const folder = await shell(["area", "clear_folder", bench]);
+      expect(folder.code).not.toBe(0);
+      expect(folder.stderr).toContain("--base");
+      // With a fresh list's base: renamed.
+      const fresh = /as_of (\S+)/u.exec((await shell(["area", "list"])).stdout)?.[1] ?? "";
+      const renamed = await shell([
+        "area",
+        "rename",
+        bench,
+        "Fixture bench agent",
+        "--base",
+        fresh,
+      ]);
+      expect(renamed.code, renamed.stderr).toBe(0);
     },
     LONG,
   );

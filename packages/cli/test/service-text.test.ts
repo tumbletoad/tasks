@@ -9,7 +9,7 @@ import { contractWorld, type ContractWorld } from "@ttasks/service/test/contract
 import { bridgeContext, openMcp, RawMcp, textOf, unmarked } from "@ttasks/service/test/mcp-helpers";
 import { TOOLS } from "@ttasks/service/mcp";
 import { grantHome } from "@ttasks/service/test/ops-helpers";
-import { runMain, type Ran } from "./cli-harness.ts";
+import { runMain, shellWords, SHELL, type Ran } from "./cli-harness.ts";
 
 type Json = Record<string, unknown>;
 
@@ -103,35 +103,9 @@ afterAll(async () => {
   await w.close();
 }, LONG);
 
-/**
- * The words of a printed command as this platform's shell reads them, without the command's name:
- * a word as it is, or in single quotes, where PowerShell doubles a quote and a POSIX shell closes,
- * escapes and reopens it.
- */
+/** The words of a printed command as this platform's shell reads them, without the command's name. */
 function commandArgs(line: string): string[] {
-  const words: string[] = [];
-  let word: string | undefined;
-  for (let i = 0; i < line.length; i += 1) {
-    const c = line[i] ?? "";
-    if (c === " ") {
-      if (word !== undefined) words.push(word);
-      word = undefined;
-    } else if (c === "'") {
-      let quoted = "";
-      for (i += 1; i < line.length; i += 1) {
-        if (line[i] !== "'") quoted += line[i] ?? "";
-        else if (process.platform === "win32" && line[i + 1] === "'") {
-          quoted += "'";
-          i += 1;
-        } else break;
-      }
-      word = (word ?? "") + quoted;
-    } else if (c === "\\" && process.platform !== "win32") {
-      i += 1;
-      word = (word ?? "") + (line[i] ?? "");
-    } else word = (word ?? "") + c;
-  }
-  if (word !== undefined) words.push(word);
+  const words = shellWords(line, SHELL);
   expect(words[0]).toBe("ttasks");
   return words.slice(1);
 }
@@ -429,6 +403,72 @@ describe("[A3.cli.service-text] a command prints the text the tools read, its ne
   );
 
   test(
+    "what TTasks says to do next stands outside the data mark: a step's parent and the levels above",
+    async () => {
+      const shown = unmarked((await shell(["show", step])).stdout);
+      const said = outside(shown);
+      expect(said).toContain(`Read it: ttasks show ${task} --space ${w.space}`);
+      expect(said.some((line) => line.startsWith("Read a level whole, nearest first: "))).toBe(
+        true,
+      );
+      // Inside the mark stand the titles and briefs, and no command.
+      const inside = shown
+        .split("\n")
+        .filter((line) => !said.includes(line))
+        .join("\n");
+      expect(inside).toContain("Step of");
+      expect(inside).not.toContain("ttasks ");
+      // A search's sources and a long description's rest: their reads stand outside too.
+      const found = unmarked(
+        (await shell(["find", "source:press:card", "--scope", "library"])).stdout,
+      );
+      expect(outside(found)).toContain(
+        `Sources below: read each with ttasks read <ref> --space ${w.space}`,
+      );
+      const { as_of: base } = await w.aside("page.read", { target: "Paper/Studio" }, "person");
+      await person("page.write", {
+        action: "set",
+        target: "Paper/Studio",
+        description: "Fixture a long description. ".repeat(70),
+        base,
+      });
+      const read = unmarked((await shell(["read", "Paper/Studio"])).stdout);
+      expect(
+        outside(read).some((line) => /^ {2}\.\.\. \(\+\d+ chars: ttasks read /u.test(line)),
+      ).toBe(true);
+    },
+    LONG,
+  );
+
+  test(
+    "a person's done says what is pending, and a finished task shows no blocker until it is reopened",
+    async () => {
+      const added = (await person("task.add", {
+        tasks: [{ title: "Fixture wipe rollers", under: "Paper/Studio/Print" }],
+      })) as { tasks: { ref: string }[] };
+      const ref = added.tasks[0]?.ref ?? "";
+      const { as_of: base } = await w.aside("task.get", { task: ref }, "person");
+      await person("task.update", {
+        task: ref,
+        set: { status: "waiting", waiting_on: "Fixture paper stock" },
+        base,
+      });
+      const own = (args: readonly string[]) =>
+        runMain([...args, "--space", w.space], { home: w.home, tty: true });
+      const done = await own(["done", ref]);
+      expect(done.code, done.stderr).toBe(0);
+      expect(done.stdout).toMatch(new RegExp(`^completed ${ref} in \\S+ · wrap-up pending`, "u"));
+      const finished = await own(["show", ref]);
+      expect(finished.stdout).toContain("completed · wrap-up pending");
+      expect(finished.stdout).not.toContain("Waiting on");
+      expect(finished.stdout).not.toContain("not its session");
+      expect((await own(["reopen", ref, "--reason", "Fixture again."])).code).toBe(0);
+      expect((await own(["show", ref])).stdout).toContain("Waiting on: Fixture paper stock");
+    },
+    LONG,
+  );
+
+  test(
     "--json holds the data as for the tools: a routine's words and a refusal's hint are not the shell's",
     async () => {
       const shown = await shell(["show", routine, "--json"]);
@@ -441,7 +481,9 @@ describe("[A3.cli.service-text] a command prints the text the tools read, its ne
       expect(body.data["text"]).toBeUndefined();
       // As text, the same routine names its next steps as commands in the space it was read in.
       const text = (await shell(["show", routine])).stdout;
-      expect(text).toContain(`ttasks set ${routine} repeat=<rule> --space ${w.space}`);
+      expect(text).toContain(
+        `ttasks set ${routine} --repeat <rule> --base <as_of> --space ${w.space}`,
+      );
     },
     LONG,
   );

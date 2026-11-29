@@ -10,6 +10,7 @@
 import { isAbsolute, resolve } from "node:path";
 import { PRODUCT_NAME } from "@ttasks/brand";
 import { AppError } from "@ttasks/contracts";
+import { PLAIN_WORD } from "./errors.ts";
 
 /** What a lookup reads of a space. */
 export interface Copy {
@@ -97,6 +98,18 @@ export function findSpace<S extends Copy>(spaces: readonly S[], wanted: string):
   const groups = bySpace(spaces.filter((space) => space.name?.toLowerCase() === folded));
   if (groups.length > 1) return { ambiguous: "name", candidates: groups.flat() };
   return servingOf(groups[0] ?? []);
+}
+
+/**
+ * The word a printed command names the space `named` by: as given when no shell needs it quoted,
+ * else the ID of the space it names, which none does. A name that names no one space stays.
+ */
+export function spaceWord(spaces: readonly Copy[], named: string): string {
+  if (PLAIN_WORD.test(named)) return named;
+  const found = findSpace(spaces, named);
+  return found === undefined || isAmbiguity(found)
+    ? named
+    : (found.id ?? found.registered ?? named);
 }
 
 /** The entry of the space `id` among `spaces`: the one that serves it, else the first listed. */

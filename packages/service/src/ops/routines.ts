@@ -199,7 +199,7 @@ export async function routineGet(
           : `A routine: ${String(routine["repeat"])}, by you. This time is due ${when}. ` +
             "Checking it off is the person's, in the app; it never finishes the routine. " +
             (typeof face === "object"
-              ? `${String(way(face, "task.update", `${ref} repeat=<rule>`))} changes its schedule, and ${String(way(face, "task.update", `${ref} repeat=`))} pauses it.`
+              ? `${String(way(face, "task.update", `${ref} --repeat <rule>`))} changes its schedule, and ${String(way(face, "task.update", `${ref} --repeat=`))} pauses it.`
               : 'update_task with repeat changes its schedule, and repeat "" pauses it.');
   const brief = String(row["brief"]);
   const description = String(row["description"]);
