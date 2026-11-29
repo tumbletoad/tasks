@@ -134,7 +134,7 @@ Usage: `ttasks find [<q>] [flags]`
 | Argument | Field | Type | Description |
 |---|---|---|---|
 | `<q>` | `q` | string | Words, "phrases", filters such as status:open p<=2, and sort:effort |
-| `--scope` | `scope` | "active" \| "finished" \| "all" \| "learnings" \| "library" | active by default; finished: completed or archived; library: pages and lessons |
+| `--scope` | `scope` | "active" \| "finished" \| "all" \| "learnings" \| "library" | active by default; finished: done or dropped; library: pages, sources, lessons |
 | `--limit` | `limit` | integer | Rows per page; default 15 |
 | `--cursor` | `cursor` | string | Next page: the last page's cursor, alone |
 
@@ -234,7 +234,7 @@ Usage: `ttasks read <target> [flags]`
 
 | Argument | Field | Type | Description |
 |---|---|---|---|
-| `<target>` | `target` | string | A page (M-180), a project or area by path or ID, or "space" |
+| `<target>` | `target` | string | A page or a source (M-180), a project or area by path or ID, or "space" |
 | `--section` | `section` | string | Only the part under this heading |
 | `--cursor` | `cursor` | string | Pass it to read to read on |
 

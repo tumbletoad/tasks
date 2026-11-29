@@ -5,7 +5,7 @@ import { TIME_ZONE } from "../day.ts";
 import { defineEntry } from "../define.ts";
 import { safeLine } from "../safe-text.ts";
 import { AsOf, Cwd, idPattern, patterns, TaskRef, TaskRow } from "../schemas.ts";
-import { SearchPageRow } from "../pages.ts";
+import { SearchPageRow, SearchSourceRow } from "../pages.ts";
 import { AS_OF, M14, M3 } from "./fixture.ts";
 
 /** What a search looks in: `finished` is completed or archived. */
@@ -17,6 +17,9 @@ export const SEARCH_SCOPES = ["active", "finished", "all", "learnings", "library
  */
 export const SEARCH_IDS = 10_000;
 
+/** At most this many routines a search of words names beside its tasks. */
+export const SEARCH_ROUTINES = 5;
+
 /** A search cursor: `c_` and 16 base32 characters. */
 export const CURSOR_PATTERN = /^c_[0-9a-hjkmnp-tv-z]{16}$/u;
 
@@ -26,7 +29,7 @@ export const TaskSearchInput = z.strictObject({
     .optional(),
   scope: z
     .enum(SEARCH_SCOPES)
-    .describe("active by default; finished: completed or archived; library: pages and lessons")
+    .describe("active by default; finished: done or dropped; library: pages, sources, lessons")
     .optional(),
   limit: z.int().min(1).max(50).describe("Rows per page; default 15").optional(),
   cursor: z.string().max(40).describe("Next page: the last page's cursor, alone").optional(),
@@ -82,7 +85,13 @@ export const SearchGoneRow = z.strictObject({
   ref: TaskRef,
 });
 
-export const SearchRow = z.union([SearchTaskRow, SearchLearningRow, SearchPageRow, SearchGoneRow]);
+export const SearchRow = z.union([
+  SearchTaskRow,
+  SearchLearningRow,
+  SearchPageRow,
+  SearchSourceRow,
+  SearchGoneRow,
+]);
 
 export const TaskSearchResult = z.strictObject({
   as_of: AsOf,
@@ -97,6 +106,19 @@ export const TaskSearchResult = z.strictObject({
   some_words: z
     .literal(true)
     .describe("No row holds every word: these hold some of them, more of them first")
+    .optional(),
+  routines: z
+    .array(
+      z.strictObject({
+        ref: TaskRef,
+        title: z.string().describe("Title"),
+        repeat: z.string().describe("Its schedule in words"),
+        state: z.enum(["active", "paused", "finished"]).describe("Whether it comes back"),
+        next: IsoDate.describe("The day of its open time"),
+      }),
+    )
+    .max(SEARCH_ROUTINES)
+    .describe("A search of words: routines whose title holds them; get_task one to act on it")
     .optional(),
   try_scope: z
     .literal("all")

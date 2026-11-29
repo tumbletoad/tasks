@@ -565,7 +565,7 @@
         {
           "field": "scope",
           "flag": "--scope",
-          "help": "active by default; finished: completed or archived; library: pages and lessons",
+          "help": "active by default; finished: done or dropped; library: pages, sources, lessons",
           "repeat": false,
           "required": false,
           "type": "string",
@@ -1021,7 +1021,7 @@
       "positionals": [
         {
           "field": "target",
-          "help": "A page (M-180), a project or area by path or ID, or \"space\"",
+          "help": "A page or a source (M-180), a project or area by path or ID, or \"space\"",
           "name": "target",
           "required": true,
           "type": "string"

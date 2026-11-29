@@ -2,8 +2,15 @@
 // above a task, the versions of a page or a description, the page Trash, and the pages the feed
 // carries. Every read is one snapshot of the reader. Who changed a page last is the commit at its
 // row version, never its provenance, which an Undo can move back to an earlier author.
-import { AppError, TRAIL_KNOWN, TRAIL_NOTES } from "@ttasks/contracts";
-import { formatTaskRef, PAGE_SHOWN, type Row, type WorkerConnection } from "@ttasks/storage";
+import { AppError, TRAIL_KNOWN, TRAIL_LEVELS, TRAIL_NOTES } from "@ttasks/contracts";
+import {
+  formatTaskRef,
+  normaliseSourceKey,
+  PAGE_SHOWN,
+  SOURCE_KINDS,
+  type Row,
+  type WorkerConnection,
+} from "@ttasks/storage";
 import { byOf } from "./errors.ts";
 import {
   notesFrom,
@@ -13,13 +20,13 @@ import {
   type NodeNotesRead,
   type NotesAsk,
 } from "./node-notes.ts";
-import { knownFrom, knownQueries } from "./node-links.ts";
+import { knownFrom, knownQueries, sourceFacts } from "./node-links.ts";
 import { PARENT_OF_TASK } from "./task-rows.ts";
 import { resolveGroup } from "./groups.ts";
 import { treeTables } from "./tree.ts";
 import { hasPageTable, spaceFacts, type GroupNames, type SpaceFacts } from "./read.ts";
 import { anyWordsMatch, negativeMatch, wordsMatch } from "../search/plan.ts";
-import { queryProblem, type FilterTerm, type Query } from "../search/query.ts";
+import { queryProblem, type FilterTerm, type Query, type TextTerm } from "../search/query.ts";
 
 /** The rows of one list in one answer; a longer one goes on with the cursor. */
 export const LIST = 25;
@@ -666,17 +673,35 @@ const LIBRARY_ROWS =
   "CASE p.owner_kind WHEN 'project' THEN p.owner_id WHEN 'task' THEN tk.project_id END " +
   "AS project_id, CASE p.owner_kind WHEN 'area' THEN p.owner_id WHEN 'project' THEN pr.area_id " +
   "WHEN 'task' THEN coalesce(tk.area_id, tp.area_id) END AS area_id, " +
-  "p.version AS seq, 'all' AS audience FROM pages p " +
+  "p.version AS seq, 'all' AS audience, NULL AS source_kind, NULL AS source_key FROM pages p " +
   "LEFT JOIN tasks tk ON p.owner_kind = 'task' AND tk.id = p.owner_id " +
   "LEFT JOIN projects tp ON tp.id = tk.project_id " +
   "LEFT JOIN projects pr ON p.owner_kind = 'project' AND pr.id = p.owner_id " +
   `WHERE p.deleted_at IS NULL AND ${PAGE_SHOWN} ` +
   "UNION ALL SELECT 'learning', l.id, t.id, t.ref, 'task', t.id, t.project_id, " +
-  "coalesce(t.area_id, lp.area_id), l.created_seq, coalesce(ld.audience, 'all') " +
+  "coalesce(t.area_id, lp.area_id), l.created_seq, coalesce(ld.audience, 'all'), NULL, NULL " +
   "FROM learnings l JOIN tasks t ON t.id = l.task_id " +
   "LEFT JOIN projects lp ON lp.id = t.project_id " +
   "LEFT JOIN search_docs ld ON ld.entity_id = l.id " +
   "WHERE l.deleted_at IS NULL AND t.deleted_at IS NULL";
+/**
+ * A tree space's sources as the library's rows, with what holds each as a page's holder stands:
+ * shown only while that holder is out of the Trash. The index holds no source, so a source is found
+ * by its title, its reference or its key.
+ */
+const SOURCE_ROWS =
+  "SELECT 'source' AS kind, s.id AS entity_id, s.id AS id, s.ref AS ref, s.title AS title, " +
+  "s.url AS url, CASE h.kind WHEN 'project' THEN CASE a.kind WHEN 'space' THEN 'area' " +
+  "ELSE 'project' END ELSE h.kind END AS owner_kind, s.owner_id AS owner_id, " +
+  "CASE WHEN h.kind = 'project' AND a.kind <> 'space' THEN h.id WHEN h.kind = 'task' " +
+  "THEN tk.project_id END AS project_id, CASE WHEN h.kind = 'project' AND a.kind = 'space' " +
+  "THEN h.id WHEN h.kind = 'project' THEN pr.area_id WHEN h.kind = 'task' " +
+  "THEN coalesce(tk.area_id, tp.area_id) END AS area_id, s.created_seq AS seq, " +
+  "'all' AS audience, s.kind AS source_kind, s.source_key AS source_key " +
+  "FROM main.sources s JOIN main.nodes h ON h.id = s.owner_id " +
+  "LEFT JOIN main.nodes a ON a.id = h.parent_id LEFT JOIN tasks tk ON tk.id = h.id " +
+  "LEFT JOIN projects tp ON tp.id = tk.project_id LEFT JOIN projects pr ON pr.id = h.id " +
+  "WHERE s.deleted_at IS NULL AND h.deleted_at IS NULL";
 /** A document on the bound task's trail: its own, its project's, its area's or the space's. */
 const ON_TRAIL =
   "($task IS NOT NULL AND ((lib.kind = 'page' AND (lib.owner_kind = 'space' " +
@@ -707,6 +732,8 @@ function libraryFilters(
   refPrefix: string,
   groups: { readonly areas: readonly GroupRow[]; readonly projects: readonly GroupRow[] },
   params: Record<string, string | number | null>,
+  /** A tree space keeps sources in its library: `source:` names them. */
+  tree: boolean,
 ): string[] {
   let n = 0;
   const bind = (value: string | number): string => {
@@ -735,12 +762,26 @@ function libraryFilters(
         return `lib.project_id IN ${named(term, groups.projects, "project")}`;
       case "area":
         return `lib.area_id IN ${named(term, groups.areas, "area")}`;
-      default:
-        throw queryProblem(
-          "A search in scope library takes words, id:, project: and area:",
-          "Leave the other filters out, or search another scope.",
-        );
+      // As tasks' source: takes it, a kind or a whole key; here it names the sources themselves.
+      case "source": {
+        if (!tree) break;
+        const value = term.value.toLowerCase();
+        if ((SOURCE_KINDS as readonly string[]).includes(value)) {
+          return `lib.source_kind = ${bind(value)}`;
+        }
+        const key = term.value.includes(":") ? normaliseSourceKey(term.value) : undefined;
+        if (key === undefined) {
+          throw queryProblem(
+            "A source: value is a kind such as ticket, or a full key such as jira:LUM-212",
+          );
+        }
+        return `lib.source_key = ${bind(key)}`;
+      }
     }
+    throw queryProblem(
+      `A search in scope library takes words, id:, ${tree ? "source:, " : ""}project: and area:`,
+      "Leave the other filters out, or search another scope.",
+    );
   };
   return query.groups
     .filter((group) => group[0]?.type === "filter")
@@ -753,8 +794,55 @@ function libraryFilters(
     });
 }
 
+/** The most sources one library search lists, before its pages. */
+const SOURCES_LISTED = 5;
+
 /**
- * `search` in scope `library`: pages and lessons together, those on the bound task's trail first,
+ * The sources a library search on a tree finds, by the same filters as its pages: each word in the
+ * title (an agent's, any word, those with every word first), or named by id: or source:. A search
+ * with neither lists no source, and one lists at most SOURCES_LISTED, so the pages keep their room.
+ */
+function sourceSearch(
+  query: Query,
+  filters: readonly string[],
+  named: Readonly<Record<string, string | number>>,
+  input: { readonly agent: boolean; readonly limit: number },
+): { sql: string; params: Record<string, string | number> } | undefined {
+  const params: Record<string, string | number> = {
+    ...named,
+    limit: Math.min(input.limit, SOURCES_LISTED),
+  };
+  let n = 0;
+  const holds = (term: TextTerm): string => {
+    const name = `w${String(n)}`;
+    n += 1;
+    params[name] = term.text.toLowerCase();
+    return `instr(lower(lib.title), $${name}) > 0`;
+  };
+  const words = query.groups.filter((group) => group[0]?.type === "text");
+  const wanted = words.filter((group) => group.every((t) => t.type === "text" && !t.negated));
+  const left = words
+    .flat()
+    .filter((t): t is TextTerm => t.type === "text" && t.negated)
+    .map((t) => `NOT ${holds(t)}`);
+  const each = wanted.map((group) => `(${(group as TextTerm[]).map(holds).join(" OR ")})`);
+  const naming = query.groups.some((group) =>
+    group.some((t) => t.type === "filter" && (t.key === "id" || t.key === "source")),
+  );
+  if (each.length === 0 && !naming) return undefined;
+  const every = each.length === 0 ? "1" : each.join(" AND ");
+  const found = each.length === 0 ? [] : [input.agent ? `(${each.join(" OR ")})` : every];
+  const where = [...found, ...left, ...filters].join(" AND ") || "1";
+  return {
+    sql:
+      `SELECT lib.*, ${every} AS every FROM (${SOURCE_ROWS}) lib WHERE ${where} ` +
+      "ORDER BY every DESC, lib.seq DESC LIMIT $limit",
+    params,
+  };
+}
+
+/**
+ * `search` in scope `library`: pages, sources and lessons, those on the bound task's trail first,
  * then the best match, or with no words the changed last; one page of rows. Every filter applies
  * before the limit. A page shows what holds it by name; a lesson its task.
  */
@@ -787,7 +875,11 @@ export async function searchLibrary(
     areas: areas as unknown as GroupRow[],
     projects: projects as unknown as GroupRow[],
   };
-  const filters = libraryFilters(input.query, space.refPrefix, groups, params);
+  const tree = reader.backend === "tree";
+  const named: Record<string, string | number> = {};
+  const filters = libraryFilters(input.query, space.refPrefix, groups, named, tree);
+  Object.assign(params, named);
+  const sources = tree ? sourceSearch(input.query, filters, named, input) : undefined;
   // An agent names what it looks for in many words, some of them new: any word finds a page, and
   // pages that hold every word come first.
   const match = anyWordsMatch(input.query);
@@ -820,8 +912,12 @@ export async function searchLibrary(
         "JOIN search_docs d ON d.entity_id = lib.entity_id " +
         `JOIN search_fts ON search_fts.rowid = d.doc WHERE ${where} ` +
         `ORDER BY every DESC, ${ON_TRAIL} DESC, bm25(search_fts, 10.0, 3.0, 2.0) LIMIT $limit`;
-  const [found] = await reader.transaction("deferred", [{ sql, mode: "all", params }]);
+  const [found, sourcesFound] = await reader.transaction("deferred", [
+    { sql, mode: "all", params },
+    ...(sources === undefined ? [] : [{ ...sources, mode: "all" as const }]),
+  ]);
   const hits = found as Row[];
+  const sourceHits = (sourcesFound ?? []) as Row[];
   const reads = await reader.transaction(
     "deferred",
     hits.map((hit) => ({
@@ -830,8 +926,20 @@ export async function searchLibrary(
       params: { id: text(hit["entity_id"]) },
     })),
   );
+  // A source is found by its title, its reference or its key: it comes before the pages.
   const rows: Record<string, unknown>[] = [];
+  for (const hit of sourceHits) {
+    rows.push({
+      kind: "source",
+      ref: formatTaskRef(space.refPrefix, Number(hit["ref"])),
+      source: text(hit["source_kind"]),
+      title: text(hit["title"]),
+      ...sourceFacts(hit),
+      on: (await ownerOf(reader, space, hit)).title,
+    });
+  }
   for (const [i, hit] of hits.entries()) {
+    if (rows.length >= input.limit) break;
     const row = (reads[i] as Row | null) ?? undefined;
     if (row === undefined) continue;
     const snippet = text(hit["snippet"]);
@@ -864,7 +972,7 @@ export async function searchLibrary(
     first: rows.length === 0 ? 0 : 1,
     rows,
     // A decision may stand only in a finished task's log or outcome, which scope all searches.
-    ...(hits.some((hit) => hit["every"] === 1)
+    ...([...hits, ...sourceHits].some((hit) => hit["every"] === 1)
       ? {}
       : { ...(rows.length === 0 ? {} : { some_words: true }), try_scope: "all" }),
   };
@@ -878,7 +986,7 @@ export async function trailOf(
   reader: WorkerConnection,
   space: SpaceFacts,
   task: Row,
-): Promise<{ trail: Record<string, unknown>[]; pages: unknown[]; count: number } | undefined> {
+): Promise<Trail | undefined> {
   if (!(await hasPageTable(reader))) return undefined;
   const id = text(task["id"]);
   const [pages, count] = await reader.transaction("deferred", [
@@ -910,6 +1018,14 @@ const TREE_LEVELS = {
     "JOIN actors a ON a.id = k.author_id WHERE p.owner_id = $id AND p.deleted_at IS NULL " +
     "ORDER BY p.title, p.ref LIMIT $limit",
   count: "SELECT count(*) AS n FROM pages WHERE owner_id = $id AND deleted_at IS NULL",
+  /** The tasks `$id` is a step of, nearest first, each with how many pages it holds. */
+  stepOf:
+    "WITH RECURSIVE up(id, depth) AS (SELECT parent_id, 1 FROM nodes WHERE id = $id " +
+    "UNION ALL SELECT n.parent_id, depth + 1 FROM nodes n JOIN up ON n.id = up.id " +
+    "WHERE n.kind = 'task' AND n.parent_id IS NOT NULL) SELECT t.ref, n.title, " +
+    "(SELECT count(*) FROM pages p WHERE p.owner_id = n.id AND p.deleted_at IS NULL) AS pages " +
+    "FROM up JOIN nodes n ON n.id = up.id JOIN tasks t ON t.id = n.id ORDER BY up.depth " +
+    "LIMIT $limit",
   instructedAt:
     "SELECT at FROM commits WHERE seq = coalesce(json_extract($fp, '$.for_agents'), $seq)",
 } as const;
@@ -996,20 +1112,38 @@ async function levelNotes(served: WorkerConnection, id: string): Promise<Record<
   };
 }
 
-/** The trail above a tree task, for get_task's digest: every level above it, and its own pages. */
+/**
+ * The trail above a tree task, for get_task: every level above it, its own pages, and for a step
+ * the tasks it is a step of.
+ */
 export async function treeTrail(
   served: WorkerConnection,
   space: SpaceFacts,
   task: Row,
-): Promise<{ trail: Record<string, unknown>[]; pages: unknown[]; count: number }> {
+): Promise<Trail> {
   const id = text(task["id"]);
-  const [pages, count] = await treeTables(served).transaction("deferred", [
+  const [pages, count, above] = await treeTables(served).transaction("deferred", [
     { sql: TREE_LEVELS.pages, mode: "all", params: { id, limit: LIST } },
     { sql: TREE_LEVELS.count, mode: "get", params: { id } },
+    { sql: TREE_LEVELS.stepOf, mode: "all", params: { id, limit: TRAIL_LEVELS } },
   ]);
+  const stepOf = (above as Row[]).map((t) => ({
+    ref: formatTaskRef(space.refPrefix, Number(t["ref"])),
+    title: text(t["title"]),
+    pages: Number(t["pages"]),
+  }));
   return {
     trail: await treeLevelsAbove(served, space, id),
     pages: (pages as Row[]).map((p) => pageRow(space.refPrefix, p)),
     count: Number((count as Row | null)?.["n"] ?? 0),
+    ...(stepOf.length === 0 ? {} : { stepOf }),
   };
+}
+
+/** What get_task reads above a task: the levels, its own pages and, for a step, its tasks. */
+export interface Trail {
+  readonly trail: Record<string, unknown>[];
+  readonly pages: unknown[];
+  readonly count: number;
+  readonly stepOf?: { ref: string; title: string; pages: number }[];
 }

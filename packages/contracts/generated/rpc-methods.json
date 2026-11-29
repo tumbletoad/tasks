@@ -2378,7 +2378,7 @@
             "type": "string"
           },
           "target": {
-            "description": "A page (M-180), a project or area by path or ID, or \"space\"",
+            "description": "A page or a source (M-180), a project or area by path or ID, or \"space\"",
             "maxLength": 250,
             "type": "string"
           }
@@ -3524,6 +3524,117 @@
               "more"
             ],
             "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "as_of": {
+                "description": "The space's position when this answer was made",
+                "pattern": "^[0-9]{1,10}\\.[0-9]{1,15}\\.[0-9a-hjkmnp-tv-z]{8}$",
+                "type": "string"
+              },
+              "at": {
+                "description": "When it was sent",
+                "type": "string"
+              },
+              "id": {
+                "description": "Its ID",
+                "maxLength": 40,
+                "type": "string"
+              },
+              "key": {
+                "description": "Its key, as a capture or source: names it",
+                "type": "string"
+              },
+              "kind": {
+                "description": "What it is",
+                "enum": [
+                  "email",
+                  "chat",
+                  "ticket",
+                  "pr",
+                  "issue",
+                  "doc",
+                  "calendar",
+                  "crash",
+                  "session",
+                  "book",
+                  "web",
+                  "other"
+                ],
+                "type": "string"
+              },
+              "owner": {
+                "additionalProperties": false,
+                "description": "What holds it",
+                "properties": {
+                  "id": {
+                    "description": "Its ID",
+                    "maxLength": 40,
+                    "type": "string"
+                  },
+                  "kind": {
+                    "description": "What holds it",
+                    "enum": [
+                      "space",
+                      "area",
+                      "project",
+                      "task"
+                    ],
+                    "type": "string"
+                  },
+                  "read": {
+                    "description": "Pass it to read for it; a task: get_task",
+                    "maxLength": 40,
+                    "type": "string"
+                  },
+                  "title": {
+                    "description": "Its name, or the task's title",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id",
+                  "title",
+                  "read"
+                ],
+                "type": "object"
+              },
+              "ref": {
+                "description": "Page reference, such as M-180",
+                "maxLength": 20,
+                "pattern": "^[A-Z]{1,6}-[1-9][0-9]{0,9}$",
+                "type": "string"
+              },
+              "title": {
+                "description": "Its title",
+                "type": "string"
+              },
+              "url": {
+                "description": "Where it is",
+                "type": "string"
+              },
+              "view": {
+                "const": "source",
+                "description": "A source: what it is, where it is, and what holds it",
+                "type": "string"
+              },
+              "who": {
+                "description": "Its sender or counterpart",
+                "type": "string"
+              }
+            },
+            "required": [
+              "view",
+              "as_of",
+              "id",
+              "ref",
+              "kind",
+              "title",
+              "owner"
+            ],
+            "type": "object"
           }
         ]
       },
@@ -3914,6 +4025,8 @@
         "page.restore",
         "source.add",
         "source.move",
+        "source.remove",
+        "source.put_back",
         "link.add",
         "link.remove",
         "node.set",
@@ -5925,6 +6038,47 @@
                     "changes"
                   ],
                   "type": "string"
+                },
+                "routines": {
+                  "description": "Routines you do due here, late ones in today; the person checks them off",
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "at": {
+                        "description": "Its open time's hour",
+                        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{3})?Z$",
+                        "type": "string"
+                      },
+                      "due": {
+                        "description": "The day of its open time",
+                        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                        "type": "string"
+                      },
+                      "ref": {
+                        "description": "Task reference",
+                        "pattern": "^[A-Z]{1,6}-[1-9][0-9]{0,9}$",
+                        "type": "string"
+                      },
+                      "title": {
+                        "description": "Title",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "ref",
+                      "title",
+                      "due"
+                    ],
+                    "type": "object"
+                  },
+                  "maxItems": 8,
+                  "type": "array"
+                },
+                "routines_more": {
+                  "description": "Its routines not listed",
+                  "maximum": 1000000,
+                  "minimum": 1,
+                  "type": "integer"
                 },
                 "tasks": {
                   "description": "Up to 8 tasks",
@@ -8052,6 +8206,38 @@
                 "minimum": 1,
                 "type": "integer"
               },
+              "step_of": {
+                "description": "A step: the task it is a step of, then the tasks above that, nearest first",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "pages": {
+                      "description": "Pages on it: get_task it to read them",
+                      "maximum": 1000000,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "ref": {
+                      "description": "Task reference",
+                      "pattern": "^[A-Z]{1,6}-[1-9][0-9]{0,9}$",
+                      "type": "string"
+                    },
+                    "title": {
+                      "description": "Title",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ref",
+                    "title",
+                    "pages"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 32,
+                "minItems": 1,
+                "type": "array"
+              },
               "task": {
                 "additionalProperties": false,
                 "description": "The task",
@@ -10159,6 +10345,38 @@
                 "minimum": 1,
                 "type": "integer"
               },
+              "step_of": {
+                "description": "A step: the task it is a step of, then the tasks above that, nearest first",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "pages": {
+                      "description": "Pages on it: get_task it to read them",
+                      "maximum": 1000000,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "ref": {
+                      "description": "Task reference",
+                      "pattern": "^[A-Z]{1,6}-[1-9][0-9]{0,9}$",
+                      "type": "string"
+                    },
+                    "title": {
+                      "description": "Title",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ref",
+                    "title",
+                    "pages"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 32,
+                "minItems": 1,
+                "type": "array"
+              },
               "task": {
                 "additionalProperties": false,
                 "description": "The task",
@@ -11680,7 +11898,7 @@
             "type": "string"
           },
           "scope": {
-            "description": "active by default; finished: completed or archived; library: pages and lessons",
+            "description": "active by default; finished: done or dropped; library: pages, sources, lessons",
             "enum": [
               "active",
               "finished",
@@ -11724,6 +11942,51 @@
           "parsed": {
             "description": "How the query was read",
             "type": "string"
+          },
+          "routines": {
+            "description": "A search of words: routines whose title holds them; get_task one to act on it",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "next": {
+                  "description": "The day of its open time",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                  "type": "string"
+                },
+                "ref": {
+                  "description": "Task reference",
+                  "pattern": "^[A-Z]{1,6}-[1-9][0-9]{0,9}$",
+                  "type": "string"
+                },
+                "repeat": {
+                  "description": "Its schedule in words",
+                  "type": "string"
+                },
+                "state": {
+                  "description": "Whether it comes back",
+                  "enum": [
+                    "active",
+                    "paused",
+                    "finished"
+                  ],
+                  "type": "string"
+                },
+                "title": {
+                  "description": "Title",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "ref",
+                "title",
+                "repeat",
+                "state",
+                "next"
+              ],
+              "type": "object"
+            },
+            "maxItems": 5,
+            "type": "array"
           },
           "rows": {
             "description": "This page's rows, in the search's order",
@@ -11988,6 +12251,64 @@
                     "on",
                     "by",
                     "at"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "key": {
+                      "description": "Its key",
+                      "type": "string"
+                    },
+                    "kind": {
+                      "const": "source",
+                      "description": "A source",
+                      "type": "string"
+                    },
+                    "on": {
+                      "description": "What holds it, by name",
+                      "type": "string"
+                    },
+                    "ref": {
+                      "description": "Page reference, such as M-180",
+                      "maxLength": 20,
+                      "pattern": "^[A-Z]{1,6}-[1-9][0-9]{0,9}$",
+                      "type": "string"
+                    },
+                    "source": {
+                      "description": "What it is",
+                      "enum": [
+                        "email",
+                        "chat",
+                        "ticket",
+                        "pr",
+                        "issue",
+                        "doc",
+                        "calendar",
+                        "crash",
+                        "session",
+                        "book",
+                        "web",
+                        "other"
+                      ],
+                      "type": "string"
+                    },
+                    "title": {
+                      "description": "Title",
+                      "type": "string"
+                    },
+                    "url": {
+                      "description": "Where it is",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "ref",
+                    "source",
+                    "title",
+                    "on"
                   ],
                   "type": "object"
                 },

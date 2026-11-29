@@ -110,6 +110,19 @@ export const SpaceStatusResult = z.strictObject({
           .enum(INCLUDE)
           .describe("Section; today and week as Today's Focus and This week on the page"),
         tasks: z.array(TaskRow).describe("Up to 8 tasks"),
+        routines: z
+          .array(
+            z.strictObject({
+              ref: TaskRef,
+              title: z.string().describe("Title"),
+              due: z.string().regex(patterns.isoDate).describe("The day of its open time"),
+              at: z.string().regex(patterns.instant).describe("Its open time's hour").optional(),
+            }),
+          )
+          .max(8)
+          .describe("Routines you do due here, late ones in today; the person checks them off")
+          .optional(),
+        routines_more: z.int().min(1).max(1_000_000).describe("Its routines not listed").optional(),
         total: Count.describe("Its tasks not listed in an earlier section"),
         more: z.literal(true).describe("It has more tasks than total says").optional(),
         above: z

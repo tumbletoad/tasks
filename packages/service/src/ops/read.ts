@@ -1264,6 +1264,57 @@ const DAY_CANDIDATES: Statement = {
 };
 const DAY_SECTIONS = new Set(["today", "week"]);
 
+/**
+ * On a tree, the routines you do that Today or the week may hold, as the page's Today places them:
+ * active and not paused, by their open time as a task's due counts. An agent's routine is its own.
+ */
+const DAY_ROUTINES: Statement = {
+  sql:
+    "SELECT n.id, t.ref, n.title, t.priority, r.due_date, r.due_at FROM main.nodes n " +
+    "JOIN main.tasks t ON t.id = n.id JOIN routines r ON r.id = n.id WHERE n.kind = 'routine' " +
+    "AND n.deleted_at IS NULL AND t.lifecycle = 'active' AND r.paused = 0 " +
+    "AND r.instance IS NULL AND ((r.due_at IS NULL AND r.due_date <= $last) OR r.due_at < $until) " +
+    "ORDER BY n.position, n.id",
+  mode: "all",
+};
+
+/** Today's and the week's routines, each in the day's order: a status section's fields of them. */
+function dayRoutines(
+  rows: readonly Row[],
+  clock: DayClock,
+  prefix: string,
+): Record<"today" | "week", Record<string, unknown>> {
+  const day = dayOf(
+    rows.map((row) => ({
+      row,
+      id: String(row["id"]),
+      lifecycle: "active",
+      status: "open",
+      inbox: false,
+      priority: numberOrNull(row["priority"]),
+      ...(typeof row["due_at"] === "number"
+        ? { due_at: row["due_at"] }
+        : { due_date: textOrNull(row["due_date"]) }),
+      created_at: 0,
+    })),
+    clock,
+  );
+  const listed = (list: readonly { row: Row }[]) => {
+    if (list.length === 0) return {};
+    const more = list.length - SECTION_ROWS;
+    return {
+      routines: list.slice(0, SECTION_ROWS).map(({ row }) => ({
+        ref: formatTaskRef(prefix, Number(row["ref"])),
+        title: String(row["title"]),
+        due: String(row["due_date"]),
+        ...(typeof row["due_at"] === "number" ? { at: new Date(row["due_at"]).toISOString() } : {}),
+      })),
+      ...(more > 0 ? { routines_more: more } : {}),
+    };
+  };
+  return { today: listed(day.today), week: listed(day.week) };
+}
+
 const textOrNull = (value: unknown): string | null => (typeof value === "string" ? value : null);
 const numberOrNull = (value: unknown): number | null => (typeof value === "number" ? value : null);
 
@@ -1441,6 +1492,8 @@ export async function readStatus(
   sections: {
     name: string;
     tasks: Record<string, unknown>[];
+    routines?: Record<string, unknown>[];
+    routines_more?: number;
     total: number;
     more?: true;
     above?: number;
@@ -1455,6 +1508,7 @@ export async function readStatus(
   );
   const queried = include.filter((name) => !DAY_SECTIONS.has(name));
   const day = include.some((name) => DAY_SECTIONS.has(name));
+  const routines = day && reader.backend === "tree";
   const { clock } = options;
   const results = await snapshot(
     reader,
@@ -1466,6 +1520,7 @@ export async function readStatus(
       ...(options.bound === undefined ? [] : [BOUND]),
       ...(options.here === undefined ? [] : [HERE_TASKS]),
       ...(day ? [DAY_CANDIDATES] : []),
+      ...(routines ? [DAY_ROUTINES] : []),
       ...queried.map((name) => SECTION_SQL[name] as Statement),
     ],
     {
@@ -1481,9 +1536,12 @@ export async function readStatus(
   const boundRow = options.bound === undefined ? undefined : rest.shift();
   const here = options.here === undefined ? [] : ((rest.shift() ?? []) as Row[]);
   const days = day ? daySections((rest.shift() ?? []) as Row[], clock) : undefined;
+  const dayRoutineRows = routines ? ((rest.shift() ?? []) as Row[]) : undefined;
   const found = new Map(queried.map((name, i) => [name, (rest[i] ?? []) as Row[]]));
   if (days !== undefined) found.set("today", days.today).set("week", days.week);
   const facts = spaceFacts(space);
+  const dated =
+    dayRoutineRows === undefined ? undefined : dayRoutines(dayRoutineRows, clock, facts.refPrefix);
   const byStatus = new Map(
     (counts as Row[]).map((row) => [String(row["status"]), Number(row["n"])] as const),
   );
@@ -1503,6 +1561,7 @@ export async function readStatus(
     return {
       name,
       tasks: kept.map((row) => taskRow(row, facts.refPrefix)),
+      ...(name === "today" || name === "week" ? dated?.[name] : {}),
       total: rows.length,
       // The statement's own limit cut the section: its count is a lower bound.
       ...(more ? { more: true as const } : {}),

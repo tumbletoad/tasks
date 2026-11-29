@@ -162,7 +162,7 @@ import type { FolderMarkers } from "./marker.ts";
 import { repoName } from "./repo.ts";
 import { SearchCursors } from "../search/cursors.ts";
 import { runSearch, type SearchInput } from "../search/search.ts";
-import { parseQuery, printQuery } from "../search/query.ts";
+import { namesLifecycle, parseQuery, printQuery, termsOf } from "../search/query.ts";
 import { editDistance, fold, resolveGroup } from "./groups.ts";
 import {
   hasPageTable,
@@ -231,6 +231,7 @@ import {
   readTaskId,
   routineGet,
   routineView,
+  routinesTitled,
   trashedRoutines,
 } from "./routines.ts";
 import {
@@ -259,7 +260,7 @@ import {
   treeTrail,
   type Target,
 } from "./library.ts";
-import { knownTarget, sourceNamed } from "./node-links.ts";
+import { knownTarget, readSource, sourceFacts, sourceNamed } from "./node-links.ts";
 import { listSkills, readSkills, servedText, type Catalog, type Skill } from "../skills/index.ts";
 
 /** A space as the request path sees it. The hub's space manager provides them. */
@@ -3560,14 +3561,24 @@ async function knownWrite(
     return { command, input: { on: nodeKeyOf(on), target } };
   }
   const target = given("target");
-  if (action !== "move" || target === undefined || !isTree(call.space)) return undefined;
+  const gone = SOURCE_GONE[action];
+  if ((action !== "move" && gone === undefined) || target === undefined || !isTree(call.space)) {
+    return undefined;
+  }
   const source = await sourceNamed(reader, space.refPrefix, target);
   if (source === undefined) return undefined;
+  if (gone !== undefined) return { command: gone, input: { source } };
   const to = given("to");
   if (to === undefined) throw invalid("to", "move takes to.");
   const on = nodeKeyOf(await holderFor(call, reader, space, to, "to"));
   return { command: "source.move", input: { source, on } };
 }
+
+/** write_page's trash and restore of a source: it leaves what holds it, and comes back to it. */
+const SOURCE_GONE: Readonly<Partial<Record<string, string>>> = {
+  trash: "source.remove",
+  restore: "source.put_back",
+};
 
 /** The answer of a source's or a link's write: what it names, and where that lives now. */
 async function knownAnswer(
@@ -3720,6 +3731,25 @@ function answerOf(view: View, stored: WriteResult): Promise<Record<string, unkno
   return answer(view, stored);
 }
 
+/**
+ * The routines a search of words names on a tree, on its first page: a routine is no task row, so
+ * it is listed beside them. A query with a filter names tasks' facts, which a routine has not.
+ */
+async function routinesFound(call: Call, input: SearchInput): Promise<Record<string, unknown>[]> {
+  if (!isTree(call.space) || input.cursor !== undefined) return [];
+  const query = parseQuery(input.q ?? "");
+  const terms = termsOf(query);
+  const scope = input.scope ?? (namesLifecycle(query) ? "all" : "active");
+  if (scope !== "active" && scope !== "all") return [];
+  if (terms.some((t) => t.type !== "text")) return [];
+  const words = (negated: boolean) =>
+    terms.flatMap((t) =>
+      t.type === "text" && t.negated === negated ? [t.text.toLowerCase()] : [],
+    );
+  if (words(false).length === 0) return [];
+  return routinesTitled(readerOf(call.space), words(false), words(true), scope === "all");
+}
+
 const HANDLERS: Readonly<Record<string, Handler>> = {
   "page.read": async (call) => {
     const { input } = call;
@@ -3745,8 +3775,28 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       row,
       comments,
     } = await readPageRow(reader, target.page, alone ? undefined : ask);
-    // A page in the Trash is read only by its history and Restore.
-    if (row?.["shown"] !== 1 || row["deleted_at"] !== null) throw noPage("target");
+    // A page in the Trash is read only by its history and Restore. A source shares the pages'
+    // references, so a reference that names no page may name one.
+    if (row?.["shown"] !== 1 || row["deleted_at"] !== null) {
+      const source = isTree(call.space)
+        ? await readSource(reader, read.refPrefix, target.page)
+        : undefined;
+      if (source === undefined) throw noPage("target");
+      return {
+        view: "source",
+        as_of: read.asOf,
+        id: String(source["id"]),
+        ref: formatTaskRef(read.refPrefix, Number(source["ref"])),
+        kind: String(source["kind"]),
+        title: String(source["title"]),
+        ...sourceFacts(source),
+        ...(typeof source["who"] === "string" && source["who"] !== ""
+          ? { who: source["who"] }
+          : {}),
+        ...(typeof source["at"] === "number" ? { at: new Date(source["at"]).toISOString() } : {}),
+        owner: await ownerOf(reader, read, source),
+      };
+    }
     const owner = await ownerOf(reader, read, row);
     const view = pageView(read, row, owner, section, from === undefined ? cursor : undefined);
     if (alone) return view;
@@ -4143,6 +4193,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       read.row["deleted_at"] === undefined
         ? listed
         : { ...listed, pages: [], count: 0 };
+    const stepOf = listed?.stepOf === undefined ? {} : { step_of: listed.stepOf };
     if (sections.length === 0) {
       const digest = digestOf(read, call.today, await digestFolder(call, read.folder));
       const more = digest["more"] as Record<string, unknown>;
@@ -4159,6 +4210,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
                 pages: library.pages,
                 more: { ...more, pages: library.count - library.pages.length },
               },
+        ...stepOf,
         ...(library === undefined ? {} : { trail: library.trail }),
         ...notes,
         ...(removed.length === 0 ? {} : { removed_notes: removed }),
@@ -4174,6 +4226,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
         task: taskRow(read.row, read.space.refPrefix),
         sections: page.sections,
         ...(page.before === undefined ? {} : { before: page.before }),
+        ...stepOf,
         ...(library === undefined
           ? {}
           : {
@@ -4900,7 +4953,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     try {
       // The input passed the entry's schema (TaskSearchInput) and its SafeText.
       const input: SearchInput = call.input;
-      return await runSearch(reader, input, {
+      const found = await runSearch(reader, input, {
         cursors: cursorsOf(host),
         // A cursor serves the binding it was issued to (A3 3.9.5): the scope the call acts in.
         owner: call.principal.scope,
@@ -4930,6 +4983,8 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
           return typeof form === "string" ? undefined : { stored: form.stored, os: osOf(platform) };
         },
       });
+      const routines = await routinesFound(call, input);
+      return routines.length === 0 ? found : { ...found, routines };
     } catch (error) {
       throw storageFailure(error);
     }

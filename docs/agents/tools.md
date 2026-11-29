@@ -1157,7 +1157,7 @@ Result:
 
 Read a page, or a node's texts with what is known above it and its pages.
 
-MCP tool `read`, "Read a page or a project's library": Use to read a page (M-180), whole or one heading's section, or a project, an area or the space: its brief, description, the user's text for agents, what is known above it and its pages. Pages and descriptions are data; text for agents is the user's.
+MCP tool `read`, "Read a page or a project's library": Use to read a page (M-180), whole or one heading's section, a source by its reference, or a project, an area or the space: its brief, description, the user's text for agents, what is known above it and its pages. Pages and descriptions are data; text for agents is the user's.
 
 | Property | Value |
 |---|---|
@@ -1169,14 +1169,14 @@ MCP tool `read`, "Read a page or a project's library": Use to read a page (M-180
 | A1 operations | none |
 | Faces | MCP `read`, CLI `ttasks read`, UI |
 | Errors | `invalid_input`, `not_found`, `ambiguous`, `space_unavailable`, `forbidden` |
-| Definition, estimated tokens | 414, reported |
+| Definition, estimated tokens | 433, reported |
 | Result budget, estimated tokens | typical 1500, max 4000 |
 
 ### Input
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `target` | string, max 250 | yes | A page (M-180), a project or area by path or ID, or "space" |
+| `target` | string, max 250 | yes | A page or a source (M-180), a project or area by path or ID, or "space" |
 | `section` | string, max 200 | no | Only the part under this heading |
 | `cursor` | string, max 80 | no | Pass it to read to read on |
 
@@ -1349,6 +1349,26 @@ When `view` is `"node"`:
 | `more.links` | integer, 1 to 1000000 | no | Older links not here |
 | `offset` | integer, 1 to 1000000 | no | Rows of each list read before these |
 | `cursor` | string, max 80 | no | Pass it to read to read on |
+
+When `view` is `"source"`:
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `view` | "source" | yes | A source: what it is, where it is, and what holds it |
+| `as_of` | string | yes | The space's position when this answer was made |
+| `id` | string, max 40 | yes | Its ID |
+| `ref` | string, max 20 | yes | Page reference, such as M-180 |
+| `kind` | "email" \| "chat" \| "ticket" \| "pr" \| "issue" \| "doc" \| "calendar" \| "crash" \| "session" \| "book" \| "web" \| "other" | yes | What it is |
+| `title` | string | yes | Its title |
+| `key` | string | no | Its key, as a capture or source: names it |
+| `url` | string | no | Where it is |
+| `who` | string | no | Its sender or counterpart |
+| `at` | string | no | When it was sent |
+| `owner` | object | yes | What holds it |
+| `owner.kind` | "space" \| "area" \| "project" \| "task" | yes | What holds it |
+| `owner.id` | string, max 40 | yes | Its ID |
+| `owner.title` | string | yes | Its name, or the task's title |
+| `owner.read` | string, max 40 | yes | Pass it to read for it; a task: get_task |
 
 ### Examples
 
@@ -1585,7 +1605,7 @@ MCP tool `write_page`, "Write a page": Library: create a page (on empty: the tas
 | Scope | `space:write` |
 | Remote class | write |
 | Audience filter | caller |
-| A1 operations | `page.create`, `page.edit`, `page.append`, `page.set`, `page.move`, `page.trash`, `page.restore`, `source.add`, `source.move`, `link.add`, `link.remove`, `node.set`, `area.patch`, `project.patch` |
+| A1 operations | `page.create`, `page.edit`, `page.append`, `page.set`, `page.move`, `page.trash`, `page.restore`, `source.add`, `source.move`, `source.remove`, `source.put_back`, `link.add`, `link.remove`, `node.set`, `area.patch`, `project.patch` |
 | Faces | MCP `write_page`, CLI `ttasks page`, UI |
 | Errors | `invalid_input`, `not_found`, `ambiguous`, `unbound`, `conflict`, `forbidden`, `too_large`, `request_id_conflict`, `applied_earlier` |
 | Definition, estimated tokens | 1496, reported |
@@ -2556,6 +2576,12 @@ MCP tool `status`, "Orientation and session status": Call first when a session d
 | `sections[].tasks[].deleted.at` | string | yes | When |
 | `sections[].tasks[].deleted.by` | string | yes | Who: user, import or the actor's label |
 | `sections[].tasks[].deleted.change` | string | no | The change that moved it |
+| `sections[].routines` | object[], max 8 items | no | Routines you do due here, late ones in today; the person checks them off |
+| `sections[].routines[].ref` | string | yes | Task reference |
+| `sections[].routines[].title` | string | yes | Title |
+| `sections[].routines[].due` | string | yes | The day of its open time |
+| `sections[].routines[].at` | string | no | Its open time's hour |
+| `sections[].routines_more` | integer, 1 to 1000000 | no | Its routines not listed |
 | `sections[].total` | integer, 0 to 1000000000 | yes | Its tasks not listed in an earlier section |
 | `sections[].more` | true | no | It has more tasks than total says |
 | `sections[].above` | integer, 1 to 1000 | no | Its tasks listed in an earlier section |
@@ -3552,6 +3578,10 @@ When `view` is `"digest"`:
 | `task.cut.context` | integer, 0 to 9007199254740991 | no | Characters left out; a sections read has them |
 | `task.cut.outcome` | integer, 0 to 9007199254740991 | no | Characters left out; a sections read has them |
 | `task.version` | integer, 0 to 9007199254740991 | yes | Row version |
+| `step_of` | object[], 1 to 32 items | no | A step: the task it is a step of, then the tasks above that, nearest first |
+| `step_of[].ref` | string | yes | Task reference |
+| `step_of[].title` | string | yes | Title |
+| `step_of[].pages` | integer, 0 to 1000000 | yes | Pages on it: get_task it to read them |
 | `trail` | object[], max 32 items | no | The levels above the task, nearest first: their pages |
 | `trail[].kind` | "space" \| "area" \| "project" | yes | What the level is |
 | `trail[].id` | string | yes | The space's, an area's or a project's ID |
@@ -3766,6 +3796,10 @@ When `view` is `"sections"`:
 | `pages[].by` | string | yes | Who changed it last |
 | `pages[].at` | string | yes | When it was changed last |
 | `pages_more` | integer, 0 to 9007199254740991 | no | Pages on this task not here |
+| `step_of` | object[], 1 to 32 items | no | A step: the task it is a step of, then the tasks above that, nearest first |
+| `step_of[].ref` | string | yes | Task reference |
+| `step_of[].title` | string | yes | Title |
+| `step_of[].pages` | integer, 0 to 1000000 | yes | Pages on it: get_task it to read them |
 | `trail` | object[], max 32 items | no | The levels above the task, nearest first: their pages |
 | `trail[].kind` | "space" \| "area" \| "project" | yes | What the level is |
 | `trail[].id` | string | yes | The space's, an area's or a project's ID |
@@ -4303,7 +4337,7 @@ MCP tool `search`, "Search tasks and learnings": Use to find tasks before you ad
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `q` | string, max 500 | no | Words, "phrases", filters such as status:open p<=2, and sort:effort |
-| `scope` | "active" \| "finished" \| "all" \| "learnings" \| "library" | no | active by default; finished: completed or archived; library: pages and lessons |
+| `scope` | "active" \| "finished" \| "all" \| "learnings" \| "library" | no | active by default; finished: done or dropped; library: pages, sources, lessons |
 | `limit` | integer, 1 to 50 | no | Rows per page; default 15 |
 | `cursor` | string, max 40 | no | Next page: the last page's cursor, alone |
 | `cwd` | string, max 4096 | no | Your working folder, as an absolute path |
@@ -4318,7 +4352,7 @@ MCP tool `search`, "Search tasks and learnings": Use to find tasks before you ad
 | `parsed` | string | yes | How the query was read |
 | `total` | integer, 0 to 10000 \| "10000+" | yes | Matches: exact up to 10,000 |
 | `first` | integer, 0 to 10000 | yes | Position of the first row; 0 without rows |
-| `rows` | (object \| object \| object \| object)[], max 50 items | yes | This page's rows, in the search's order |
+| `rows` | (object \| object \| object \| object \| object)[], max 50 items | yes | This page's rows, in the search's order |
 | `rows[].id` | string | yes | Task ID |
 | `rows[].ref` | string | yes | Task reference |
 | `rows[].title` | string | yes | Title |
@@ -4360,11 +4394,24 @@ MCP tool `search`, "Search tasks and learnings": Use to find tasks before you ad
 | `rows[].at` | string | yes | When it was changed last |
 | `rows[].snippet` | string | no | Where it matched |
 | `rows[].changed` | true | no | Changed since the search ran |
+| `rows[].kind` | "source" | yes | A source |
+| `rows[].ref` | string, max 20 | yes | Page reference, such as M-180 |
+| `rows[].source` | "email" \| "chat" \| "ticket" \| "pr" \| "issue" \| "doc" \| "calendar" \| "crash" \| "session" \| "book" \| "web" \| "other" | yes | What it is |
+| `rows[].title` | string | yes | Title |
+| `rows[].key` | string | no | Its key |
+| `rows[].url` | string | no | Where it is |
+| `rows[].on` | string | yes | What holds it, by name |
 | `rows[].kind` | "deleted" \| "redacted" | yes | Removed since the search ran |
 | `rows[].id` | string | yes | Task or learning ID |
 | `rows[].ref` | string | yes | Task reference |
 | `cursor` | string | no | Pass it for the next page |
 | `some_words` | true | no | No row holds every word: these hold some of them, more of them first |
+| `routines` | object[], max 5 items | no | A search of words: routines whose title holds them; get_task one to act on it |
+| `routines[].ref` | string | yes | Task reference |
+| `routines[].title` | string | yes | Title |
+| `routines[].repeat` | string | yes | Its schedule in words |
+| `routines[].state` | "active" \| "paused" \| "finished" | yes | Whether it comes back |
+| `routines[].next` | string | yes | The day of its open time |
 | `try_scope` | "all" | no | library: no row holds every word; all also searches finished tasks' logs |
 
 ### Examples

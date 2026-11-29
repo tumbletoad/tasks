@@ -109,6 +109,9 @@ export const OPERATIONS: Readonly<Record<string, OpSpec>> = {
   "link.add": agent(false),
   "link.remove": agent(false),
   "source.move": agent(false),
+  // A source taken off what holds it, and put back, against a base as a link of a task is.
+  "source.remove": agent(true),
+  "source.put_back": agent(true),
   "node.set": agent(true),
   // The person's standing instruction for every task below: the writer refuses it from others too.
   "node.instruct": { class: "user", scopes: WRITE, base: true },

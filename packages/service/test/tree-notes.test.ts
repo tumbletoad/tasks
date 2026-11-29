@@ -53,7 +53,9 @@ const read = async (target: string) =>
   PageReadResult.parse(await w.call("page.read", { target }, AGENT));
 const notesOf = async (target: string) => {
   const view = await read(target);
-  return (view.view === "node" ? view.notes : view.comments) ?? [];
+  return (
+    (view.view === "node" ? view.notes : view.view === "page" ? view.comments : undefined) ?? []
+  );
 };
 const trail = async () => {
   const got = TaskGetResult.parse(await w.call("task.get", { task }, AGENT));

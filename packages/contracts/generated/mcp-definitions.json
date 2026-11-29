@@ -38,9 +38,9 @@
       "tokens": 371
     },
     {
-      "bytes": 827,
+      "bytes": 866,
       "name": "read",
-      "tokens": 414
+      "tokens": 433
     },
     {
       "bytes": 1042,
@@ -69,8 +69,8 @@
     }
   ],
   "total": {
-    "bytes": 26267,
-    "tokens": 13136,
+    "bytes": 26306,
+    "tokens": 13155,
     "tools": 13
   }
 }
