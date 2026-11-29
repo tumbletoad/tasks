@@ -73,6 +73,30 @@ export interface MiraOptions {
    * machine on another OS cannot give anything a folder. Default: Linux.
    */
   os?: "linux" | "macos" | "windows";
+  /** Takes the sample's requests as they are sent. */
+  journal?: MiraJournal;
+}
+
+/**
+ * One request of the sample as its generator sent it. The sample on a tree space is these
+ * requests, sent again through the tree's writer (mira-tree.ts): one set of data for both.
+ */
+export interface MiraStep {
+  readonly actor: Credential;
+  readonly ops: readonly Operation[];
+  /** Sent with the space as it stood as its base. */
+  readonly base: boolean;
+  /** The instant of its commit; undefined when it changed nothing. */
+  readonly at: number | undefined;
+  /** The ID its first operation made: a launch's or a run's, which later steps name. */
+  readonly made?: string;
+}
+
+/** The sample's requests in order, with the actors that sent them. */
+export interface MiraJournal {
+  human: Id<"ac"> | undefined;
+  readonly agents: { id: Id<"ac">; label: string; instance: string }[];
+  readonly steps: MiraStep[];
 }
 
 export interface SeededSpace {
@@ -456,16 +480,37 @@ export async function seedMira(
       if (result.status !== "applied") return;
       conn.prepare(RELEASED_STEP).run({ seq: result.seq });
     };
-    generate(conn, writer, rng, clock, created.space, created.actors, start, taskCount, released);
+    const { journal } = options;
+    if (journal !== undefined) journal.human = created.actors.human;
+    generate(
+      conn,
+      writer,
+      rng,
+      clock,
+      created.space,
+      created.actors,
+      start,
+      taskCount,
+      released,
+      journal,
+    );
     // Schema 0.2's learnings: a 0.1 build had no wrap-up operation, so the sample at
     // that revision has none, and every row before them is the one the 0.1 builds made.
     if (opened.revision.major > 0 || opened.revision.minor >= 2) {
-      released(wrapUp(conn, writer, rng, created.space, created.actors.human));
+      released(wrapUp(conn, writer, rng, created.space, created.actors.human, journal));
     }
     // Schema 0.5's folders: an older chain's sample has none, and every row before them is the one
     // that chain made.
     if (opened.revision.major > 0 || opened.revision.minor >= 5) {
-      bindFolders(conn, writer, rng, created.space, created.actors.human, os === "windows");
+      bindFolders(
+        conn,
+        writer,
+        rng,
+        created.space,
+        created.actors.human,
+        os === "windows",
+        journal,
+      );
     }
     conn.pragma("synchronous", "FULL");
     const counts: Record<string, number> = {};
@@ -483,6 +528,15 @@ export async function seedMira(
   }
 }
 
+/** The instant of the commit a result names; undefined when the request changed nothing. */
+function committedAt(conn: Connection, result: WriteResult): number | undefined {
+  if (result.status !== "applied") return undefined;
+  const at = conn.prepare("SELECT at FROM commits WHERE seq = $seq").get({ seq: result.seq })?.[
+    "at"
+  ];
+  return typeof at === "number" ? at : undefined;
+}
+
 const LEARNINGS = [
   "Store UTC plus the clinic's zone ID, and convert once.",
   "Ask the clinic for a sample file before changing an export.",
@@ -498,32 +552,36 @@ function wrapUp(
   rng: Rng,
   space: { spaceId: Id<"sp">; authority: { machineId: Id<"m"> } },
   human: Id<"ac">,
+  journal?: MiraJournal,
 ): WriteResult {
   const first = conn.prepare("SELECT id, wrap_state FROM tasks ORDER BY ref LIMIT 1").get();
   const task = first?.["id"];
   if (typeof task !== "string") throw new Error("no task");
+  const actor: Credential = {
+    scope_id: "cli:mira",
+    principal_id: human,
+    actor_kind: "human",
+    machine_id: space.authority.machineId,
+    origin: "cli",
+  };
+  const ops: Operation[] = [
+    {
+      kind: "task.wrap_up",
+      task,
+      ...(first?.["wrap_state"] === "pending" ? { outcome: OUTCOMES[0] } : {}),
+      learnings: { add: LEARNINGS },
+    },
+  ];
   const result = writer.submit({
     space_id: space.spaceId,
     request_id: newId("op", (bytes) => {
       rng.fill(bytes);
     }).slice(3),
-    actor: {
-      scope_id: "cli:mira",
-      principal_id: human,
-      actor_kind: "human",
-      machine_id: space.authority.machineId,
-      origin: "cli",
-    },
+    actor,
     base: formatAsOf(writer.asOf()),
-    ops: [
-      {
-        kind: "task.wrap_up",
-        task,
-        ...(first?.["wrap_state"] === "pending" ? { outcome: OUTCOMES[0] } : {}),
-        learnings: { add: LEARNINGS },
-      },
-    ],
+    ops,
   });
+  journal?.steps.push({ actor, ops, base: true, at: committedAt(conn, result) });
   if (result.status !== "applied") {
     throw new Error(`the sample's wrap-up was ${result.status}: ${result.error?.code ?? ""}`);
   }
@@ -541,37 +599,41 @@ function bindFolders(
   space: { spaceId: Id<"sp">; authority: { machineId: Id<"m"> } },
   human: Id<"ac">,
   windows: boolean,
+  journal?: MiraJournal,
 ): void {
   const sep = windows ? "\\" : "/";
   const portal = conn.prepare("SELECT id FROM projects WHERE slug = 'lumen-portal'").get()?.["id"];
   const first = conn.prepare("SELECT id FROM tasks ORDER BY ref LIMIT 1").get()?.["id"];
   if (typeof portal !== "string" || typeof first !== "string") throw new Error("no portal");
+  const actor: Credential = {
+    scope_id: "cli:mira",
+    principal_id: human,
+    actor_kind: "human",
+    machine_id: space.authority.machineId,
+    origin: "cli",
+  };
+  const ops: Operation[] = [
+    {
+      kind: "project.folder_set",
+      project: portal,
+      path: ["~", "work", "lumen", "portal"].join(sep),
+    },
+    {
+      kind: "task.folder_set",
+      task: first,
+      path: ["~", "work", "lumen", "portal", "appointments"].join(sep),
+    },
+  ];
   const result = writer.submit({
     space_id: space.spaceId,
     request_id: newId("op", (bytes) => {
       rng.fill(bytes);
     }).slice(3),
-    actor: {
-      scope_id: "cli:mira",
-      principal_id: human,
-      actor_kind: "human",
-      machine_id: space.authority.machineId,
-      origin: "cli",
-    },
+    actor,
     base: formatAsOf(writer.asOf()),
-    ops: [
-      {
-        kind: "project.folder_set",
-        project: portal,
-        path: ["~", "work", "lumen", "portal"].join(sep),
-      },
-      {
-        kind: "task.folder_set",
-        task: first,
-        path: ["~", "work", "lumen", "portal", "appointments"].join(sep),
-      },
-    ],
+    ops,
   });
+  journal?.steps.push({ actor, ops, base: true, at: committedAt(conn, result) });
   if (result.status !== "applied") {
     throw new Error(`the sample's folders were ${result.status}: ${result.error?.code ?? ""}`);
   }
@@ -590,6 +652,7 @@ function generate(
   start: number,
   taskCount: number,
   released: (result: WriteResult) => void,
+  journal?: MiraJournal,
 ): void {
   const id = <P extends IdPrefix>(prefix: P): Id<P> =>
     newId(prefix, (bytes) => {
@@ -627,6 +690,7 @@ function generate(
           "VALUES ($id, 'agent', $label, $instance, NULL, $at)",
       )
       .run({ id: agent, label, instance, at: start });
+    journal?.agents.push({ id: agent, label, instance });
     return credential(agent, "agent", `grant:${instance}`);
   });
   const submit = (actor: Credential, ops: Operation[], base?: boolean): WriteResult => {
@@ -642,6 +706,7 @@ function generate(
     if (result.status !== "applied" && result.status !== "unchanged") {
       throw new Error(`a sample request was ${result.status}: ${result.error?.code ?? ""}`);
     }
+    journal?.steps.push({ actor, ops, base: base === true, at: committedAt(conn, result) });
     return result;
   };
 
@@ -702,6 +767,21 @@ function generate(
       });
     },
   );
+
+  journal?.steps.push({
+    actor: human,
+    ops: [
+      ...areas.map((a): Operation => ({ kind: "area.create", id: a.id, title: a.title })),
+      ...projects.map((p): Operation => ({
+        kind: "project.create",
+        id: p.id,
+        title: p.title,
+        area: areas[p.area]?.id ?? null,
+      })),
+    ],
+    base: false,
+    at: h.at,
+  });
 
   h.commit(
     human,
@@ -845,6 +925,13 @@ function generate(
     if (result.status !== "applied") {
       throw new Error(`a sample launch was ${result.status}: ${result.error?.code ?? ""}`);
     }
+    journal?.steps.push({
+      actor: ui,
+      ops: [op],
+      base: false,
+      at: committedAt(conn, result),
+      made: String(result.results[0]?.id),
+    });
     return result.results[0]?.id as Id<"la">;
   };
   const opened = tasks.find((t) => !completed.has(t)) ?? tasks[0];
