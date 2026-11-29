@@ -31,6 +31,7 @@ import { PageScreen } from "./PageScreen.tsx";
 import { Knowledge } from "./Knowledge.tsx";
 import { FakeFrames } from "../../test/fake-frames.ts";
 import { keepRefusedText, keepTextDraft } from "../unsent.ts";
+import { editsOf } from "../edit/useEdits.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -168,7 +169,12 @@ afterEach(() => {
 });
 
 /** Renders `node` with its messages, its session and a router, at `at` with `state` in its entry. */
-async function mount(node: ReactNode, at = "/", state?: Record<string, unknown>) {
+async function mount(
+  node: ReactNode,
+  at = "/",
+  state?: Record<string, unknown>,
+  first: SnapshotMessage = snapshot,
+) {
   const history = createMemoryHistory({ initialEntries: [at] });
   if (state !== undefined) history.replace(at, state);
   const router = createRouter({
@@ -185,7 +191,7 @@ async function mount(node: ReactNode, at = "/", state?: Record<string, unknown>)
     await router.load();
     root.render(<RouterProvider router={router} />);
   });
-  feed(snapshot);
+  feed(first);
   await settle();
   return router;
 }
@@ -307,6 +313,40 @@ describe("[A5.pages.web.library] a project's Library against the contract's exam
     await click(part("texts-newer")?.querySelector("button"));
     expect(part("description")?.textContent).toContain("Rewritten by an agent.");
     expect(part("texts-newer")).toBeNull();
+  });
+
+  test("the person's own change of something else, a link on a tree space, leaves newer texts waiting behind their notice", async () => {
+    const tree = { ...snapshot, space: { ...snapshot.space, tree: true } } as SnapshotMessage;
+    await mount(<NodeLibrary node={{ kind: "project", id: PROJECT }} />, "/", undefined, tree);
+    nodeRead = () => ({ ...nodeExample, description: "Rewritten by an agent." });
+    feed(batchOf(CURSOR.seq, [{ ...PAGE_FEED_EXAMPLES.textChanged, seq: CURSOR.seq + 1 }]));
+    await settle();
+    expect(part("texts-newer")).not.toBeNull();
+
+    let request = "";
+    await act(async () => {
+      await editsOf(live, api).write(
+        (id) => {
+          request = id;
+          return Promise.resolve({ result: "unlinked", as_of: "1.1047.5n0w8k3q" });
+        },
+        () => undefined,
+      );
+    });
+    feed(
+      batchOf(CURSOR.seq + 1, [
+        {
+          seq: CURSOR.seq + 2,
+          request_id: request,
+          actor: { kind: "human", label: "user" },
+          kind: "ops",
+          entities: [{ type: "link", id: "lk_1", row: null, changed: ["removed"], created: false }],
+        },
+      ]),
+    );
+    await settle();
+    expect(part("texts-newer")).not.toBeNull();
+    expect(part("description")?.textContent).not.toContain("Rewritten by an agent.");
   });
 
   test("the person writes the text for agents with the pen, from the base the Library read", async () => {

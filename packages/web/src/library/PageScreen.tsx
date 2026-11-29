@@ -68,6 +68,8 @@ const styles = classes(css, [
 ]);
 
 const TITLE_MAX = 300;
+/** The page's own words: the person's change of one shows at once. */
+const WORDS: ReadonlySet<string> = new Set(["title", "brief", "body"]);
 const BRIEF_MAX = 400;
 /** Parts of a long body read on with its cursor before the rest is left for another time. */
 const MAX_PARTS = 20;
@@ -377,7 +379,8 @@ export function PageScreen({ page: ref }: { readonly page: string }) {
           const after = change.after as PageRow;
           const before = change.before as PageRow | undefined;
           const kept = after.deleted_at === undefined;
-          if (kept && edits.isMine(change.request_id) && after.version > (before?.version ?? 0)) {
+          const words = change.changed.some((field) => WORDS.has(field));
+          if (kept && words && edits.isMine(change.request_id)) {
             setMine((now) => Math.max(now, after.version));
             again();
           }

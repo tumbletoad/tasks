@@ -436,8 +436,9 @@ export function NodeLibrary({ node }: { readonly node: LibraryNode }) {
   useEffect(
     () =>
       live.onChanges(({ changes, reset }) => {
+        const ofTexts = (change: Change) => change.id === key && change.type !== "task";
         const touches = (change: Change) =>
-          (change.id === key && change.type !== "task") ||
+          ofTexts(change) ||
           (tree &&
             (change.type === "source" ||
               change.type === "link" ||
@@ -445,8 +446,9 @@ export function NodeLibrary({ node }: { readonly node: LibraryNode }) {
                 (change.changed.includes("deleted") ||
                   linked.current.has(refOf(change.after) ?? refOf(change.before) ?? "")))));
         if (!reset && !changes.some(touches)) return;
-        // The person's own change, an Undo of one included, shows at once: no offer to show it.
-        if (changes.some((change) => touches(change) && edits.isMine(change.request_id))) {
+        // The person's own change of these texts, an Undo of one included, shows at once. Their own
+        // change of anything else (a link, a source) leaves newer texts waiting behind their notice.
+        if (changes.some((change) => ofTexts(change) && edits.isMine(change.request_id))) {
           own.current = true;
         }
         setRound((n) => n + 1);
