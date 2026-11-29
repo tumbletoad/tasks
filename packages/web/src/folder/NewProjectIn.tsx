@@ -7,6 +7,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useContext, useId, useState, type SyntheticEvent } from "react";
 import { Button, Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
 import { classes } from "../app/css.ts";
+import { useFocusOnOpen } from "../app/focus.ts";
 import setup from "../app/Setup.module.css";
 import { Session } from "../context.ts";
 import { useT } from "../i18n/intl.tsx";
@@ -52,6 +53,7 @@ export function NewProjectIn({
   const say = useToast();
   const unarchive = useUnarchive();
   const nameId = useId();
+  const nameField = useFocusOnOpen<HTMLInputElement>();
   const [name, setName] = useState<string>();
   const [place, setPlace] = useState(parent);
   const [text, setText] = useState("");
@@ -134,7 +136,7 @@ export function NewProjectIn({
                 value={named}
                 maxLength={120}
                 dir="auto"
-                autoFocus
+                ref={nameField}
                 onChange={(event) => {
                   setName(event.target.value);
                   setError(undefined);

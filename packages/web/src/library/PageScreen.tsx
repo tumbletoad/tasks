@@ -236,7 +236,14 @@ function Versions({
     );
   }
   if (list === undefined) return null;
-  const whenOf = (version: Version) => formatWhen(Date.parse(version.at), clock);
+  // Versions saved in the same minute are told apart by their seconds.
+  const minutes = list.versions.map((v) => formatWhen(Date.parse(v.at), clock));
+  const shared = new Set(minutes.filter((when, i) => minutes.indexOf(when) !== i));
+  const whenOf = (version: Version) => {
+    const at = Date.parse(version.at);
+    const when = formatWhen(at, clock);
+    return shared.has(when) ? formatWhen(at, clock, true) : when;
+  };
   const whyOf = (version: Version): string => {
     if (version.why !== undefined) return version.why;
     if (version.restored_from === undefined) return "";

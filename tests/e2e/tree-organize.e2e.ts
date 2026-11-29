@@ -147,7 +147,7 @@ test.describe("[S2.tree.web.organize] a tree space organised from the page, with
 
           await page.goto(`${world.origin}/s/${tree.id}/task/${tree.handles.ref}`);
           const card = row(page, tree.handles.title);
-          await card.getByRole("button", { name: "Project, Home › Kitchen" }).click();
+          await card.getByRole("button", { name: "Project, Home › Renovation › Kitchen" }).click();
           await page.keyboard.type("Pan");
           await expect(page.getByRole("option")).toHaveText(["New project “Pan”"]);
           await picture(page, name("card-picker"));
@@ -190,7 +190,9 @@ test.describe("[S2.tree.web.organize] a tree space organised from the page, with
     await pill.click();
     await page.keyboard.type("Pots/Pans");
     await page.keyboard.press("Enter");
-    await expect(card.getByRole("button", { name: "Project, Home › Pots/Pans" })).toBeVisible({
+    await expect(
+      card.getByRole("button", { name: "Project, Home › Renovation › Kitchen › Pots/Pans" }),
+    ).toBeVisible({
       timeout: SLOW_MS,
     });
   });

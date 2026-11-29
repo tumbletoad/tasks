@@ -296,10 +296,15 @@ test.describe("[A4.5.e2e.open-marker] Open asks before it opens a folder that ma
       await expect.poll(() => world.terminal().length, { timeout: SLOW_MS }).toBe(before + 1);
       await expect(composer).toHaveValue("", { timeout: SLOW_MS });
       // While that Open is on its way the button holds a click, which would return the same
-      // launch: the next Open is pressed once the button takes one again.
+      // launch: the next Open is pressed once the button takes one again. It is answered without
+      // the question, whether it joins the session that still runs or starts another.
       await expect(open).not.toHaveAttribute("aria-disabled", "true", { timeout: SLOW_MS });
-      await open.click();
-      await expect.poll(() => world.terminal().length, { timeout: SLOW_MS }).toBe(before + 2);
+      const [again] = await Promise.all([
+        page.waitForResponse("**/api/v1/op/launch.open", { timeout: SLOW_MS }),
+        open.click(),
+      ]);
+      expect(again.status()).toBe(200);
+      await expect(said).toBeHidden();
       expect(await violations(page)).toEqual([]);
     } finally {
       // The fake agent works in the folder for a few seconds, and Windows keeps a folder in use.

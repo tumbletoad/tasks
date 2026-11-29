@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { buildRunHelper } from "@ttasks/launcher-win/build";
 import type { NewRun, RunRecord } from "@ttasks/contracts/runs";
-import { createSpace, newId, type Id } from "@ttasks/storage";
+import { newId, type Id } from "@ttasks/storage";
 import {
   RunFiles,
   RUNS_FOLDER,
@@ -16,7 +16,7 @@ import {
   type ProcessGroups,
   type ProbeResult,
 } from "@ttasks/runs";
-import { checkedDriver, seedMira } from "@ttasks/testkit";
+import { seedMira, seedTreeMira } from "@ttasks/testkit";
 import { afterEach, describe, expect, test } from "vitest";
 import type { Logger } from "../src/hub/log.ts";
 import { startService, type RunningService, type StartOptions } from "../src/hub/service.ts";
@@ -48,10 +48,10 @@ afterEach(async () => {
 });
 
 /**
- * A home whose machine.json names `machine`, and the Mira sample in `<root>/spaces/mira`; with
- * `tree`, an empty tree space there instead.
+ * A home whose machine.json names `machine`, and the Mira sample in `<root>/spaces/mira`: on a
+ * tree space, or with `tree` false on today's storage, for the test that runs on both.
  */
-async function setUp(label: string, machineToml = "", tree = false) {
+async function setUp(label: string, machineToml = "", tree = true) {
   const { root, cleanup } = tempRoot(label);
   cleanups.push(cleanup);
   const machine = newId("m");
@@ -69,18 +69,11 @@ async function setUp(label: string, machineToml = "", tree = false) {
   mkdirSync(join(root, "spaces"));
   // The space's machine is this one, with this OS: its folders take this OS's form.
   const os = windows ? "windows" : process.platform === "darwin" ? "macos" : "linux";
-  const seeded = tree
-    ? { folder: join(root, "spaces", "mira") }
-    : await seedMira(join(root, "spaces"), { tasks: 1, machineId: machine, os });
-  if (tree) {
-    createSpace(await checkedDriver(), seeded.folder, {
-      name: "Mira",
-      refPrefix: "M",
-      machineId: machine,
-      ownerLabel: "user",
-      tree: true,
-    });
-  }
+  const seeded = await (tree ? seedTreeMira : seedMira)(join(root, "spaces"), {
+    tasks: 1,
+    machineId: machine,
+    os,
+  });
   const manifest = JSON.parse(readFileSync(join(seeded.folder, "space.json"), "utf8")) as {
     space_id: Id<"sp">;
   };

@@ -1671,6 +1671,7 @@ export class Edits {
           task,
           ...(change.set === undefined ? {} : { set: change.set }),
           ...(change.clear === undefined ? {} : { clear: [...change.clear] }),
+          ...(change.under === undefined ? {} : { under: change.under }),
           ...(base === undefined ? {} : { base }),
           request_id: request,
         }),
