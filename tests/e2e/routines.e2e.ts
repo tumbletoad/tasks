@@ -421,6 +421,48 @@ test.describe("[A5.routines.e2e] a routine a person does, through three weeks on
 
 test.describe("[A5.routines.e2e.agent] a routine an agent does, made on the page and run from its card", () => {
   const MAIL = "Read the mail";
+  test("what is typed in + New routine stays over a visit to the Library and a reload, and Cancel lets it go", async ({
+    page,
+    agentRoutines: world,
+  }) => {
+    test.setTimeout(180_000);
+    await openRoutines(page, world, 0);
+    const field = (part: string) => main(page).locator(`[data-part="routine-new-${part}"]`);
+    const typed = {
+      title: "Sort the receipts",
+      schedule: "every friday",
+      words: "Sort the week's receipts into the tax folder.",
+    };
+    await main(page).locator('[data-part="routine-new"]').click();
+    await field("title").fill(typed.title);
+    await field("schedule").fill(typed.schedule);
+    await field("who").selectOption({ label: CODEX_INSTANCE.label });
+    await field("words").fill(typed.words);
+    const holds = async () => {
+      await expect(field("title")).toHaveValue(typed.title, { timeout: SLOW_MS });
+      await expect(field("schedule")).toHaveValue(typed.schedule);
+      await expect(field("preview")).toHaveText("Every Friday");
+      await expect(field("who")).toHaveValue(CODEX_INSTANCE.key);
+      await expect(field("words")).toHaveValue(typed.words);
+    };
+    // To the Library to check a detail, and back by the side menu: the form is as it was left.
+    await page.getByRole("link", { name: "Library", exact: true }).click();
+    await expect(field("title")).toHaveCount(0);
+    await page.getByRole("link", { name: "Routines", exact: true }).click();
+    await holds();
+    await page.reload();
+    await holds();
+    // Cancel lets it go: the next visit starts from an empty form.
+    await main(page).getByRole("button", { name: "Cancel" }).click();
+    await page.reload();
+    await expect(main(page).locator('[data-part="routine-new"]')).toBeVisible({
+      timeout: SLOW_MS,
+    });
+    await main(page).locator('[data-part="routine-new"]').click();
+    await expect(field("title")).toHaveValue("");
+    await expect(item(page, typed.title)).toHaveCount(0);
+  });
+
   test("made with its agent and words, Run now, a run that ended without its done on its line with Run again and on Today, and the screens", async ({
     page,
     browser,
