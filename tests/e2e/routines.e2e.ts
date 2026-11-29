@@ -39,6 +39,24 @@ async function moveTo(page: Page, world: World, days: number): Promise<void> {
   await page.reload();
 }
 
+/**
+ * Waits until the next run of the routine `ref`, which `start` starts or brings the service to
+ * start, has begun, and reads the page again, so the page shows that run and not one that ended
+ * before it. The run's fake agent answers without its done.
+ */
+async function nextRun(
+  page: Page,
+  world: World,
+  ref: string,
+  start: () => Promise<void>,
+): Promise<void> {
+  world.codex(ref, ["answer"]);
+  await start();
+  // A run's fake agent takes its case once the run has begun.
+  await expect.poll(() => world.codexLeft(ref), { timeout: SLOW_MS }).toEqual([]);
+  await page.reload();
+}
+
 /** The Routines page, with the page's clock `days` on, signed in as the person. */
 async function openRoutines(page: Page, world: World, days: number): Promise<void> {
   await page.clock.install({ time: Date.now() + days * DAY_MS });
@@ -490,25 +508,29 @@ test.describe("[A5.routines.e2e.agent] a routine an agent does, made on the page
     await expect(line).toContainText(`Every day at 07:00 · ${CODEX_INSTANCE.label}`, {
       timeout: SLOW_MS,
     });
-    // A day on, its time has come: a run is for that time, the service's own or the person's.
-    await moveTo(page, world, 1);
+    const ref = (await line.getAttribute("data-ref")) ?? "";
+    const ended = () =>
+      expect(line.locator('[data-part="routine-run"]')).toHaveText("ended without finishing", {
+        timeout: SLOW_MS,
+      });
+    // A day on, its time has come and the service runs it: the fake agent answers without its
+    // complete_task, so the time still waits for the person, on its line and on Today.
+    await nextRun(page, world, ref, () => moveTo(page, world, 1));
+    await ended();
     const opened = await card(page, MAIL);
     await expect(opened.locator('[data-part="routine-who"]')).toHaveValue(CODEX_INSTANCE.key);
     await expect(opened.locator('[data-part="routine-words"]')).toContainText(
       "Read the new mail and add a task for what needs me.",
     );
-    // Run now: the fake agent answers without its complete_task, so the time still waits for the
-    // person, on its line and on Today.
-    await opened.locator('[data-part="routine-run-now"]').click();
-    await expect(line.locator('[data-part="routine-run"]')).toHaveText("ended without finishing", {
-      timeout: SLOW_MS,
-    });
+    // Run now runs it again for that time, and it ends the same way.
+    await nextRun(page, world, ref, () => opened.locator('[data-part="routine-run-now"]').click());
+    await ended();
     // The line offers Run again beside Skip: the next run ends the same way here.
-    await line.locator('[data-part="routine-run-again"]').click();
-    await expect(toast(page)).toContainText(`${MAIL} runs now`);
-    await expect(line.locator('[data-part="routine-run"]')).toHaveText("ended without finishing", {
-      timeout: SLOW_MS,
+    await nextRun(page, world, ref, async () => {
+      await line.locator('[data-part="routine-run-again"]').click();
+      await expect(toast(page)).toContainText(`${MAIL} runs now`);
     });
+    await ended();
     await page.goto(`${world.origin}/s/${tree.id}/today`);
     await expect(main(page).locator('[data-part="today-routines"]')).toContainText(MAIL, {
       timeout: SLOW_MS,
@@ -645,7 +667,7 @@ test.describe("[A5.routines.e2e.refresh] Refresh in the top bar: made by its fir
     await expect(main(page).locator('[data-part="routines-paused"]')).toHaveCount(0, {
       timeout: SLOW_MS,
     });
-    await moveTo(page, world, 4);
+    await nextRun(page, world, ref, () => moveTo(page, world, 4));
     await expect(refresh(page)).toHaveAttribute("data-state", "unfinished", { timeout: SLOW_MS });
     await refresh(page).click();
     await expect(toast(page)).toContainText("Refresh runs now");
