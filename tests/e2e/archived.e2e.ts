@@ -78,10 +78,11 @@ async function archive(world: World, path: string): Promise<void> {
 }
 
 test.describe("[A5.archived.e2e.sidebar] an archived area or project is out of the way on the page, findable, and comes back", () => {
-  test("archived while the page is open and after a reload: Archived holds it with its count, its page says so and takes no new work, Unarchive brings it back and Undo puts it away again", async ({
-    page,
-    today: world,
-  }) => {
+  /**
+   * The flow on a space of either storage. `old`: on today's storage, where the task's card says
+   * Area and today's New project dialog is asked too.
+   */
+  const flow = async (page: Page, world: World, old: boolean): Promise<void> => {
     const tag = test.info().project.name;
     const attic = `Attic ${tag}`;
     const garage = `Garage ${tag}`;
@@ -145,17 +146,20 @@ test.describe("[A5.archived.e2e.sidebar] an archived area or project is out of t
     await adding(page).fill(`Fold the blankets #attic-${tag}`);
     await expect(capture(page).getByRole("listitem")).toHaveText([`${attic} is archived`]);
     await adding(page).fill("");
-    await sidebar(page).getByRole("button", { name: "New project", exact: true }).click();
-    const areaChoice = page.getByRole("dialog").getByLabel("Area", { exact: true });
-    expect(await areaChoice.inputValue()).not.toBe(await areaIdOf(world, attic));
-    expect(await areaChoice.locator("option").allTextContents()).not.toContain(attic);
-    await page.keyboard.press("Escape");
+    if (old) {
+      // Today's New project dialog does not offer it.
+      await sidebar(page).getByRole("button", { name: "New project", exact: true }).click();
+      const areaChoice = page.getByRole("dialog").getByLabel("Area", { exact: true });
+      expect(await areaChoice.inputValue()).not.toBe(await areaIdOf(world, attic));
+      expect(await areaChoice.locator("option").allTextContents()).not.toContain(attic);
+      await page.keyboard.press("Escape");
+    }
 
     // The task's card says its area is archived.
     const row = page.locator("main li[data-task]").filter({ hasText: sort });
     await row.locator('[data-part="title"]').click();
     await expect(row.locator('[data-part="area"]')).toHaveAccessibleName(
-      `Area, ${attic}, archived`,
+      `${old ? "Area" : "Project"}, ${attic}, archived`,
     );
     await shots(page, world, "page", "page");
 
@@ -170,22 +174,42 @@ test.describe("[A5.archived.e2e.sidebar] an archived area or project is out of t
 
     // An old link to the archived project's page shows it, archived, and Archived folded shows the
     // way to it.
-    const bikes = await projectIdOf(world, garage, "Bikes");
+    const bikes = old
+      ? await projectIdOf(world, garage, "Bikes")
+      : await projectAt(world, `${garage}/Bikes`);
     await signIn(page, world, `/s/${world.mira.id}/project/${bikes}`);
     await showsSpace(page, world.mira.name);
     await expect(line).toContainText("Archived.");
     await expect(shelf(sidebar(page))).toHaveAttribute("data-within", "true");
+  };
+
+  test("archived while the page is open and after a reload: Archived holds it with its count, its page says so and takes no new work, Unarchive brings it back and Undo puts it away again", async ({
+    page,
+    world,
+  }) => {
+    await flow(page, world, false);
   });
 
-  test("a project without an area is listed, archived and brought back like any other; a project brought back inside an archived area says it stays there and offers the area's Unarchive; at 390 px the drawer keeps Archived open or folded", async ({
+  // Today's storage by name, with today's New project dialog: it goes with it.
+  test("the same on today's storage, where New project does not offer the archived area", async ({
     page,
-    today: world,
+    today,
   }) => {
+    await flow(page, today, true);
+  });
+
+  /**
+   * A project at the top, and one brought back inside an archived one, on a space of either
+   * storage. `old`: on today's storage, where the one above is an area and the words say so.
+   */
+  const inside = async (page: Page, world: World, old: boolean): Promise<void> => {
     const tag = test.info().project.name;
     const kiln = `Kiln ${tag}`;
     const fire = `Fire the pots (${tag})`;
     await world.op(world.mira.id, "task.add", { tasks: [{ title: fire, project: kiln }] });
-    const kilnId = (await listed(world)).projects.find((p) => p.name === kiln)?.id ?? "";
+    const kilnId = old
+      ? ((await listed(world)).projects.find((p) => p.name === kiln)?.id ?? "")
+      : await projectAt(world, kiln);
     expect(kilnId).not.toBe("");
     const loft = `Loft ${tag}`;
     const trays = `Trays ${tag}`;
@@ -211,25 +235,38 @@ test.describe("[A5.archived.e2e.sidebar] an archived area or project is out of t
     await expect(line).toContainText("Archived. Its open tasks stay in your views.");
     const row = page.locator("main li[data-task]").filter({ hasText: fire });
     await row.locator('[data-part="title"]').click();
-    await expect(row.locator('[data-part="area"]')).toHaveAccessibleName(`Area, ${kiln}, archived`);
+    await expect(row.locator('[data-part="area"]')).toHaveAccessibleName(
+      `${old ? "Area" : "Project"}, ${kiln}, archived`,
+    );
     await line.getByRole("button", { name: "Unarchive" }).click();
     await expect(toast(page)).toHaveText(`${kiln} is back in the sidebar`);
     await expect(linkTo(areas, kiln)).toBeVisible();
     await expect(line).toHaveCount(0);
 
-    // A project brought back while its area stays archived stays under Archived, and says so.
+    // A project brought back while the one above it stays archived stays under Archived, and says
+    // so.
+    const above = old ? "its area" : "the project it is in";
     await archive(world, `${loft}/${trays}`);
     await archive(world, loft);
     await archived.getByRole("link", { name: `${trays}, 1 task` }).click();
     await expect(line).toContainText("Archived. Its open tasks stay in your views.");
     await line.getByRole("button", { name: "Unarchive", exact: true }).click();
     await expect(toast(page)).toHaveText(
-      `${trays} is unarchived. It stays under Archived with its area, ${loft}.`,
+      `${trays} is unarchived. It stays under Archived with ${above}, ${loft}.`,
     );
     await expect(toastAction(page)).toHaveText("Undo");
-    await expect(line).toContainText(`Archived with its area, ${loft}.`);
+    await expect(line).toContainText(`Archived with ${above}, ${loft}.`);
     await expect(linkTo(areas, trays)).toHaveCount(0);
     await shots(page, world, "in-area", "page");
+    // It is still to be found under Archived, in the narrow drawer too.
+    await expect(archived.getByRole("link", { name: `${trays}, 1 task` })).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 900 });
+    await page.getByRole("button", { name: "Menu" }).click();
+    const narrow = page.getByRole("dialog", { name: "Views and projects" });
+    await expect(narrow.getByRole("link", { name: `${trays}, 1 task` })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(narrow).toHaveCount(0);
+    await page.setViewportSize({ width: 1440, height: 900 });
     await line.getByRole("button", { name: `Unarchive ${loft}` }).click();
     await expect(toast(page)).toHaveText(`${loft} is back in the sidebar`);
     await expect(linkTo(areas, trays)).toBeVisible();
@@ -250,6 +287,21 @@ test.describe("[A5.archived.e2e.sidebar] an archived area or project is out of t
       await expect(shelf(drawer)).toHaveAttribute("aria-expanded", open);
       await page.keyboard.press("Escape");
     }
+  };
+
+  test("a project at the top is listed, archived and brought back like any other; a project brought back inside an archived one says it stays there, is found under Archived in the narrow drawer and offers that one's Unarchive; at 390 px the drawer keeps Archived open or folded", async ({
+    page,
+    world,
+  }) => {
+    await inside(page, world, false);
+  });
+
+  // Today's storage by name, where the one above is an area: it goes with it.
+  test("the same on today's storage, for a project without an area and one inside an archived area", async ({
+    page,
+    today,
+  }) => {
+    await inside(page, today, true);
   });
 });
 
@@ -489,6 +541,17 @@ async function listed(world: World): Promise<Listed> {
     action: "list",
     archived: true,
   })) as Listed;
+}
+
+/** A tree space's project by its path, with archived ones. */
+async function projectAt(world: World, path: string): Promise<string> {
+  const { projects } = (await world.op(world.mira.id, "group.manage", {
+    action: "list",
+    archived: true,
+  })) as { projects: { id: string; path: string }[] };
+  const found = projects.find((p) => p.path === path);
+  if (found === undefined) throw new Error(`no project ${path}`);
+  return found.id;
 }
 
 async function areaIdOf(world: World, name: string): Promise<string> {
