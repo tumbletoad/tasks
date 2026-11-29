@@ -47,7 +47,7 @@ Usage: `ttasks add <title> [flags]`
 | `--summary` | `tasks[].summary` | string | One line: the next step |
 | `--area` | `tasks[].area` | string | Area name or slug |
 | `--project` | `tasks[].project` | string | Project name or slug |
-| `--under` | `tasks[].under` | string | New storage only: the task it is a step of (M-14) |
+| `--under` | `tasks[].under` | string | New storage only: the task it is a step of (M-14), or its project by path or ID |
 | `--status` | `tasks[].status` | string | A status of the space; default open |
 | `--inbox` | `tasks[].inbox` | boolean | Put it in the Inbox for the user |
 | `-p`, `--priority` | `tasks[].priority` | integer | 1 highest, 4 none: read skill setting-priority first |

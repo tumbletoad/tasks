@@ -483,8 +483,9 @@ const pickedAs = (routine: RoutineRow): TaskRow => ({
 });
 
 /**
- * Where the routine is. One that comes back is moved by the task's picker; a finished one names
- * the area and project it is in, as a task's card does, and none in the space itself.
+ * Where the routine is: a routine is a tree's, so its place is a project. One that comes back is
+ * moved by the task's picker; a finished one names the projects it is in, as a task's card does,
+ * and none in the space itself.
  */
 function Where({ routine }: { readonly routine: RoutineRow }) {
   const t = useT();
@@ -492,7 +493,7 @@ function Where({ routine }: { readonly routine: RoutineRow }) {
   if (routine.lifecycle === "active") {
     return (
       <div className={styles.where} data-part="routine-where">
-        <span className={styles.label}>{t("fact.area")}</span>
+        <span className={styles.label}>{t("fact.project")}</span>
         <AreaPicker task={pickedAs(routine)} />
         <Unsaved task={routine.id} field="grouping" />
       </div>
@@ -503,7 +504,7 @@ function Where({ routine }: { readonly routine: RoutineRow }) {
   const slot = areaSlots(state.nodes).get(area.id) ?? 1;
   return (
     <p className={styles.where} data-part="routine-where">
-      <span className={styles.label}>{t("fact.area")}</span>
+      <span className={styles.label}>{t("fact.project")}</span>
       <span className={`${card.dot} slot-${String(slot)}`} aria-hidden="true" data-slot={slot} />
       <span dir="auto">
         {project === undefined

@@ -297,6 +297,84 @@ function groupOf(
   return area === undefined ? undefined : { area, project };
 }
 
+/** A tree's `#words`: the names of one or more levels, the last one's own name last. */
+const TREE_GROUP = /^#([^#\s]+)$/u;
+
+/** A tree's live and archived projects by their trail of slugs, from the top down. */
+interface TreeGroup {
+  readonly area: CaptureArea;
+  readonly project?: CaptureProject;
+  readonly slugs: readonly string[];
+  readonly archived: boolean;
+}
+
+function treeGroups(
+  areas: readonly CaptureArea[],
+  projects: readonly CaptureProject[],
+  shelved: NonNullable<CaptureContext["archived"]>,
+): TreeGroup[] {
+  const tops = new Map([...areas, ...shelved.areas].map((a) => [a.id, a]));
+  const below = new Map([...projects, ...shelved.projects].map((p) => [p.id, p]));
+  const live = new Set([...areas, ...projects].map((g) => g.id));
+  const out: TreeGroup[] = [];
+  for (const group of [...tops.values(), ...below.values()]) {
+    const slugs: string[] = [];
+    let at: CaptureProject | undefined = group;
+    while (at !== undefined && !tops.has(at.id)) {
+      slugs.unshift(slugOf(at.title));
+      at = at.parent === undefined ? undefined : (below.get(at.parent) ?? tops.get(at.parent));
+    }
+    const area = at === undefined ? undefined : tops.get(at.id);
+    if (area === undefined) continue;
+    slugs.unshift(slugOf(area.title));
+    out.push({
+      area,
+      ...(group.id === area.id ? {} : { project: group }),
+      slugs,
+      archived: !live.has(group.id),
+    });
+  }
+  return out;
+}
+
+const endsWith = (slugs: readonly string[], parts: readonly string[]): boolean =>
+  parts.length <= slugs.length &&
+  parts.every((p, i) => slugs[slugs.length - parts.length + i] === p);
+
+/** Of the groups `parts` names, the one it means: the only one, or the only one nearest the top. */
+function nearest(groups: readonly TreeGroup[], parts: readonly string[]): TreeGroup | undefined {
+  const named = groups.filter((g) => endsWith(g.slugs, parts));
+  const depth = Math.min(...named.map((g) => g.slugs.length));
+  const top = named.filter((g) => g.slugs.length === depth);
+  return top.length === 1 ? top[0] : undefined;
+}
+
+/**
+ * On a tree, the project `#words` names at any depth: by its name alone, or with the names of the
+ * levels above it (`#renovation/kitchen`). Of several, the one nearest the top, when only one is;
+ * an archived one when no live one has the name.
+ */
+function treeGroupOf(
+  word: string,
+  areas: readonly CaptureArea[],
+  projects: readonly CaptureProject[],
+  shelved: NonNullable<CaptureContext["archived"]>,
+): { area: CaptureArea; project?: CaptureProject } | { archived: string } | undefined {
+  const match = TREE_GROUP.exec(word);
+  if (match === null) return undefined;
+  const parts = (match[1] ?? "").split("/").map(slugOf);
+  if (parts.some((p) => p === "")) return undefined;
+  const groups = treeGroups(areas, projects, shelved);
+  const live = groups.filter((g) => !g.archived);
+  if (live.some((g) => endsWith(g.slugs, parts))) {
+    const found = nearest(live, parts);
+    if (found === undefined) return undefined;
+    return { area: found.area, ...(found.project === undefined ? {} : { project: found.project }) };
+  }
+  const gone = nearest(groups, parts);
+  return gone === undefined ? undefined : { archived: (gone.project ?? gone.area).title };
+}
+
 const NOTHING_ARCHIVED = { areas: [], projects: [] } as const;
 
 /** The key a chip is kept by: its kind and its words, in lower case. */
@@ -388,7 +466,12 @@ export function parseCapture(text: string, ctx: CaptureContext): Capture {
       const who = person[1] ?? "";
       if (one({ kind: "waiting", key: keyOf("waiting", s.text), ...s, who })) continue;
     }
-    const group = groupOf(word.text, ctx.areas, ctx.projects, ctx.archived ?? NOTHING_ARCHIVED);
+    const group = (ctx.tree === true ? treeGroupOf : groupOf)(
+      word.text,
+      ctx.areas,
+      ctx.projects,
+      ctx.archived ?? NOTHING_ARCHIVED,
+    );
     if (group !== undefined && "archived" in group) archived ??= group.archived;
     else if (group !== undefined) one({ kind: "area", key: keyOf("area", s.text), ...s, ...group });
   }
@@ -489,14 +572,54 @@ export function groupTyped(
   return { start: caret - typed.length, typed };
 }
 
-/** Areas and projects whose `#name` starts with what is typed, areas first, at most `max`. */
+/** A suggestion: the words it puts in place of what is typed, and the group they name. */
+export interface GroupSuggestion {
+  readonly insert: string;
+  readonly area: CaptureArea;
+  readonly project?: CaptureProject;
+}
+
+/**
+ * Areas and projects whose `#name` starts with what is typed, areas first, at most `max`. On a tree
+ * (`tree`), a project at any depth, nearest the top first, each with as few of the levels above it
+ * as name it alone.
+ */
 export function groupSuggestions(
   typed: string,
   areas: readonly CaptureArea[],
   projects: readonly CaptureProject[],
   max = 5,
-): { readonly insert: string; readonly area: CaptureArea; readonly project?: CaptureProject }[] {
+  tree = false,
+): GroupSuggestion[] {
   const body = typed.replace(/^#/u, "");
+  if (tree) {
+    const parts = body.split("/").map(slugOf);
+    const above = parts.slice(0, -1);
+    const start = parts.at(-1) ?? "";
+    const live = treeGroups(areas, projects, NOTHING_ARCHIVED);
+    // The shortest words the parser reads as this project.
+    const shortest = (g: TreeGroup): string | undefined => {
+      for (let k = Math.max(1, parts.length); k <= g.slugs.length; k += 1) {
+        const tail = g.slugs.slice(-k);
+        if (nearest(live, tail) === g) return `#${tail.join("/")}`;
+      }
+      return undefined;
+    };
+    return live
+      .filter(
+        (g) => (g.slugs.at(-1) ?? "").startsWith(start) && endsWith(g.slugs.slice(0, -1), above),
+      )
+      .sort((a, b) => a.slugs.length - b.slugs.length)
+      .flatMap((g): GroupSuggestion[] => {
+        const insert = shortest(g);
+        if (insert === undefined) return [];
+        return [
+          { insert, area: g.area, ...(g.project === undefined ? {} : { project: g.project }) },
+        ];
+      })
+      .filter((s) => s.insert !== typed.toLowerCase())
+      .slice(0, max);
+  }
   const [first = "", second] = body.split("/");
   const out: { insert: string; area: CaptureArea; project?: CaptureProject }[] = [];
   const a = slugOf(first);

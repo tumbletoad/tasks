@@ -482,6 +482,7 @@ describe("[A5.routines.web.new] + New routine reads its schedule as the person t
       root.render(
         <I18n>
           <NewRoutine
+            space="sp_0123456789abcdefghjkmnpqrs"
             clock={CLOCK}
             onMake={(title, rule) => {
               made.push(`${title} ${rule}`);
@@ -519,6 +520,7 @@ describe("[A5.routines.web.new] + New routine reads its schedule as the person t
       root.render(
         <I18n>
           <NewRoutine
+            space="sp_0123456789abcdefghjkmnpqrs"
             clock={CLOCK}
             onMake={(title) => {
               made.push(title);

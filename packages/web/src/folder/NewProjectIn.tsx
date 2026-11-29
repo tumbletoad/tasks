@@ -1,4 +1,5 @@
-// New project inside the project on screen: its name, done. The page then opens the new project.
+// New project on a tree space: its name and where it goes, at the top or inside any live project,
+// done. The page then opens the new project, where its folder can be chosen.
 import { useNavigate } from "@tanstack/react-router";
 import { useContext, useId, useState, type SyntheticEvent } from "react";
 import { Button, Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
@@ -8,6 +9,7 @@ import { Session } from "../context.ts";
 import { useT } from "../i18n/intl.tsx";
 import { arrival } from "./AddProject.tsx";
 import { refusalText } from "./FolderDialog.tsx";
+import { PlacePicker } from "../task/PlacePicker.tsx";
 import { useFolderWrites } from "./writes.ts";
 
 const sheet = classes(setup, [
@@ -31,7 +33,8 @@ export function NewProjectIn({
   onClose,
 }: {
   readonly space: string;
-  readonly parent: { readonly id: string; readonly title: string };
+  /** The project it goes in unless the person chooses another; none: the top level. */
+  readonly parent: string | undefined;
   readonly onClose: () => void;
 }) {
   const t = useT();
@@ -40,9 +43,10 @@ export function NewProjectIn({
   const writes = useFolderWrites();
   const nameId = useId();
   const [name, setName] = useState("");
+  const [place, setPlace] = useState(parent);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const heading = t("project.newIn", { area: parent.title });
+  const heading = t("project.new");
 
   const submit = (event: SyntheticEvent) => {
     event.preventDefault();
@@ -53,7 +57,7 @@ export function NewProjectIn({
     }
     setBusy(true);
     setError(undefined);
-    writes.addProject({ name, area: parent.id }).then(
+    writes.addProject({ name, ...(place === undefined ? {} : { area: place }) }).then(
       async (written) => {
         onClose();
         const made = written.project;
@@ -98,6 +102,17 @@ export function NewProjectIn({
                   setName(event.target.value);
                   setError(undefined);
                 }}
+              />
+            </div>
+            <div className={sheet.field}>
+              <span className={sheet.label} aria-hidden="true">
+                {t("place.in")}
+              </span>
+              <PlacePicker
+                label={t("place.in")}
+                value={place}
+                onChange={setPlace}
+                isDisabled={busy}
               />
             </div>
             {error === undefined ? null : (
