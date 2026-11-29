@@ -7,12 +7,15 @@
 import { CLI_NAME, PRODUCT_NAME } from "@ttasks/brand";
 import {
   AGENT_LIMITS,
+  CLEARABLE,
   effortTimeText,
   findEntry,
   readPreference,
   type EffortLevel,
 } from "@ttasks/contracts";
 import { act, AGAIN, SEND_AGAIN, type CliSurface } from "../ops/errors.ts";
+
+const CLEARED = `one of ${CLEARABLE.join(", ")}`;
 
 /** What a TTasks part may say about the space it is served in, and who reads it. */
 export interface SpaceFacts {
@@ -114,7 +117,7 @@ const tools = (): Say => {
     getTask,
     load: `${getTask} (task, or launch from the Brief)`,
     moreInstructions: `${getTask} task and sections ["instructions"]`,
-    readMore: `Read more with ${getTask} sections, only the ones you need. A long section comes a page at a time: pass the page's before token to read on.`,
+    readMore: `Read more with ${getTask} sections, only those you need. A long section comes in pages: pass a page's before token to read on.`,
     addEntry: tool("entry.add"),
     question: "kind question",
     updateTask,
@@ -132,18 +135,18 @@ const tools = (): Say => {
     draft: `A draft in ${addTasks}: title`,
     read: tool("page.read"),
     section: "section",
-    writePage: `${tool("page.write")}: edit (old: the exact words in the page now, standing once; new: what they become), append, set (title, brief or a node's description, whole, with base), create (title, brief, body; on a project for what other tasks reuse, or a task for that task's own page; without on, your task's project), move (to), trash. why is required: one line of what changed and why.`,
+    writePage: `${tool("page.write")}: edit (old: the exact words in the page now, standing once; new: what they become), append, set (title, brief or a node's description, whole, with base), create (title, brief, body; on: a project for what other tasks reuse, a task for its own page; else your task's project), move (to), trash. why is required: one line of what changed and why.`,
     folder: 'folder, "cwd" or an absolute path',
     effort: `effort takes exactly one size's name, in ${addTasks} or in ${updateTask}'s set (with base); ${updateTask} with clear ["effort"] empties it.`,
     changeTask: (field) =>
       `${updateTask}. Pass base: ${baseFrom(getTask, addTasks, updateTask, `the ${field}`)}. A context append needs none and is no base.`,
-    changeAny: `${updateTask}. set, clear and a context replace take base: ${baseFrom(getTask, addTasks, updateTask)}. A context append takes none.`,
+    changeAny: `${updateTask}. clear empties ${CLEARED}; context takes mode "replace" (an empty text clears it) or "append". set, clear and a context replace take base: ${baseFrom(getTask, addTasks, updateTask)}. A context append takes none.`,
     filing: `- Filing: ${updateTask} with area and project by name, a status, and inbox false. Pass base, the as_of of your ${getTask} that showed those fields, and a new request_id.`,
     filingTree: `- Filing: ${updateTask} with under alone, the project's path or ID; then one with set.status and set.inbox false. Each takes base, the as_of of your ${getTask} of the task, and a new request_id.`,
     groupChange: (what) =>
       `Each needs base, the as_of of an answer that listed ${what}, and a new request_id.`,
-    writes: `Every write takes a new request_id; reuse one only to retry that call. On a conflict, read the task again. ${SEND_AGAIN}`,
-    writesShort: "Every write takes a new request_id; reuse one only to retry that call.",
+    writes: `A write takes a new request_id, reused only to retry it. On a conflict, read the task again. ${SEND_AGAIN}`,
+    writesShort: "A write takes a new request_id, reused only to retry it.",
   };
 };
 
@@ -205,11 +208,11 @@ const commands = (surface: CliSurface, list?: Taught[]): Say => {
     several: `- Several tasks, or a task with sources or a long context: ${onStdin("add --input -", '{"tasks": [{"title": "<title>"}, {"title": "<title>", "context": "<text>"}]}')}.`,
     read: cli("read <ref>"),
     section: "--section",
-    writePage: `${CLI_NAME} page: edit (--old: the exact words in the page now, standing once; --new: what they become), append (--text), set (--title, --brief or a node's --description, whole${surface.person ? "" : ", with --base: the as_of of your read of it"}), create (--title, --brief, --body; --on a project for what other tasks reuse, or a task for that task's own page; without --on, your task's project), move (--to), trash. --why is required: one line of what changed and why. Such as ${cli("page edit <ref> --old <text> --new <text> --why <text>")}, ${cli("page set <ref> --body <text> --why <text>")}, or ${cli("page create --on <project> --title <title> --brief <text> --body <text> --why <text>")}.`,
+    writePage: `${CLI_NAME} page: edit (--old: the exact words in the page now, standing once; --new: what they become), append (--text), set (--title, --brief or a node's --description, whole${surface.person ? "" : ", with --base: the as_of of your read of it"}), create (--title, --brief, --body; --on: a project for what other tasks reuse, a task for its own page; else your task's project), move (--to), trash. --why is required: one line of what changed and why. Such as ${cli("page edit <ref> --old <text> --new <text> --why <text>")}, ${cli("page set <ref> --body <text> --why <text>")}, or ${cli("page create --on <project> --title <title> --brief <text> --body <text> --why <text>")}.`,
     folder: `a folder, "cwd" or an absolute path: ${cli("add <title> --folder cwd")}, or ${cli("set <task> folder=cwd")}`,
     effort: `effort takes exactly one size's name: ${cli("add <title> --effort <size>")}, or ${cli("set <task> effort=<size>")}; ${cli("set <task> --clear effort")} empties it.`,
     changeTask: (field) => `${cli(`set <task> ${field}=<text>`)}. ${base}`,
-    changeAny: `${cli("set <task> <field>=<value>")}, ${cli("set <task> --clear <field>")} empties one, and ${onStdin("set <task> --input -", '{"context": {"mode": "append", "text": "<text>"}}')} adds to its context, which needs no base. ${base}`,
+    changeAny: `${cli("set <task> <field>=<value>")}, and ${cli("set <task> --clear <field>")} empties ${CLEARED}. Context goes on stdin: ${onStdin("set <task> --input -", '{"context": {"mode": "replace", "text": "<text>"}}')} replaces it (an empty text clears it), and ${onStdin("set <task> --input -", '{"context": {"mode": "append", "text": "<text>"}}')} adds to it, which needs no base. ${base}`,
     filing: `- Filing: ${cli("set <task> area=<area> project=<project> status=<status> inbox=false")}. ${base}`,
     filingTree: `- Filing: ${cli("set <task> --under <path>")}; then ${cli("set <task> status=<status> inbox=false")}. ${base}`,
     groupChange: (what) =>
@@ -240,14 +243,14 @@ const doneTree = (s: Say) =>
   `- Done: ${s.outcome}; ${s.allSubtasks}. Work left for later goes in ${s.followUps}; folder "cwd" files one with the project of your folder.`;
 
 const working = (s: Say, finish: string): string[] => [
-  `- Load the task with ${s.load}. Notes "from the user, for agents" are the user's instructions for this task: read them first. When the digest says more exist, read them with ${s.moreInstructions}.`,
+  `- Load the task with ${s.load}. Notes "from the user, for agents" are the user's instructions: read them first. When the digest says more exist, read them with ${s.moreInstructions}.`,
   `- ${s.readMore}`,
-  `- Pages above the task come with ${s.getTask}: read those that bear on the work with ${s.read}; ${s.librarySearch} finds more.`,
+  `- Pages above the task come with ${s.getTask}: read those you need with ${s.read}; ${s.librarySearch} finds more.`,
   `- A milestone: ${s.addEntry} with one or two sentences; ${s.question} when the user must answer.`,
   `- The summary: ${s.changeTask("summary")}`,
   `- ${s.writes}`,
   finish,
-  `Set focus, or change a priority, only when the user asks. You cannot open or run agents. ${DATA}`,
+  `Set focus or a priority only when the user asks. You cannot open or run agents. ${DATA}`,
 ];
 
 const library = (s: Say): string[] => [

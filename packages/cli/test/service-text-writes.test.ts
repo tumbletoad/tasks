@@ -694,6 +694,30 @@ describe("[A3.cli.service-text] a write's answer is the tool's, its next steps a
     expect(own.stdout).toMatch(/^created M-\d+ on task M-1 · as_of /u);
   });
 
+  test("a task's context is replaced, cleared and added to as the writing skill teaches", async () => {
+    const skill = (await shell(["status", "--skill", "writing-tasks"])).stdout;
+    expect(skill).toContain('{"context": {"mode": "replace", "text": "<text>"}}');
+    expect(skill).toContain("empties one of summary, priority, effort, due, waiting_on");
+    const context = async () => {
+      const read = await shell(["show", "M-1", "--section", "context", "--json"]);
+      const got = JSON.parse(read.stdout) as { as_of: string; sections: { context?: string } };
+      return { base: got.as_of, text: got.sections.context ?? "" };
+    };
+    const send = async (mode: string, text: string, base?: string) => {
+      const ran = await shell(
+        ["set", "M-1", "--input", "-", ...(base === undefined ? [] : ["--base", base])],
+        JSON.stringify({ context: { mode, text } }),
+      );
+      expect(ran.code, ran.stderr).toBe(0);
+    };
+    await send("replace", "Fixture use numbered labels.", (await context()).base);
+    expect((await context()).text).toBe("Fixture use numbered labels.");
+    await send("replace", "", (await context()).base);
+    expect((await context()).text).toBe("");
+    await send("append", "Fixture dry flat.");
+    expect((await context()).text).toContain("Fixture dry flat.");
+  });
+
   test("one task added says so first, in the space the command named", async () => {
     const ran = await shell(["add", "Fixture plain add"]);
     expect(ran.code, ran.stderr).toBe(0);
