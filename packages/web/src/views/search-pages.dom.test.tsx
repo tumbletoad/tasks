@@ -2,7 +2,7 @@
 //
 // A search of words finds pages too, after the tasks: a page request that fails is a failed search,
 // never "Nothing matches", and Try again asks for the pages again. On a tree space it finds
-// routines, above the tasks, and sources, after the pages. Fixture data only.
+// projects and routines, above the tasks, and sources, after the pages. Fixture data only.
 import {
   createMemoryHistory,
   createRootRoute,
@@ -115,7 +115,10 @@ beforeEach(() => {
             rows: input.scope === "library" ? [PAGE] : [],
             // A routine gone from the live store since is not drawn.
             ...(tree && input.scope === "active"
-              ? { routines: [found("M-30"), found("M-31")] }
+              ? {
+                  routines: [found("M-30"), found("M-31")],
+                  projects: [{ id: KITCHEN, title: "Kitchen", path: "Kitchen", notes: true }],
+                }
               : {}),
             ...(tree && input.scope === "library" ? { sources: SOURCES, sources_more: 3 } : {}),
           });
@@ -209,13 +212,13 @@ describe("[A5.3.13.web.search] the pages a search of words finds", () => {
     expect(container.textContent).not.toContain("The search could not be read.");
   });
 
-  test("on a tree space, a routine shows above the tasks with no check-off and links to its card; sources follow the pages, each opening its address or its Library, with how many more match; the status line counts them", async () => {
+  test("on a tree space, a project whose notes hold the words opens its Notes; a routine shows above the tasks with no check-off and links to its card; sources follow the pages, each opening its address or its Library, with how many more match; the status line counts them", async () => {
     pagesFail = false;
     tree = true;
     show();
     await settle();
     expect(container.querySelector('p[role="status"]')?.textContent).toBe(
-      "1 routine, 0 to do, 0 completed, 1 of 4 pages, 3 of 6 sources",
+      "1 project, 1 routine, 0 to do, 0 completed, 1 of 4 pages, 3 of 6 sources",
     );
     expect(container.querySelector('[data-part="found-sources"]')?.textContent).toContain(
       "3 more: add a word to narrow the search.",
@@ -234,7 +237,11 @@ describe("[A5.3.13.web.search] the pages a search of words finds", () => {
     const parts = [...container.querySelectorAll("[data-part^='found-']")].map((el) =>
       el.getAttribute("data-part"),
     );
-    expect(parts).toEqual(["found-routines", "found-pages", "found-sources"]);
+    expect(parts).toEqual(["found-projects", "found-routines", "found-pages", "found-sources"]);
+    const project = container.querySelector('[data-part="found-projects"] a');
+    expect(project?.textContent).toContain("Kitchen");
+    expect(project?.textContent).toContain("In its notes");
+    expect(project?.getAttribute("href")).toBe(`/s/${SPACE.id}/project/${KITCHEN}/notes`);
 
     expect(container.querySelector('[data-part="found-pages"]')?.textContent).toContain(
       "3 more: add a word to narrow the search.",

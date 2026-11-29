@@ -27,6 +27,7 @@ interface Digest {
   readonly task: {
     readonly title: string;
     readonly priority: number;
+    readonly effort?: string;
     readonly due?: string;
     readonly area?: string;
     readonly project?: string;
@@ -72,7 +73,7 @@ async function openSearch(page: Page, world: World, q: string): Promise<void> {
 }
 
 test.describe("[A7.3.12.m5-10.e2e.capture] A capture shows its shortcuts before it is saved, and lands where they say", () => {
-  test("date, priority, area/project and star show as chips; a kept one stays text; Enter adds and never searches", async ({
+  test("date, priority, effort, area/project and star show as chips; a kept one stays text; Enter adds and never searches", async ({
     page,
     world,
   }) => {
@@ -83,14 +84,14 @@ test.describe("[A7.3.12.m5-10.e2e.capture] A capture shows its shortcuts before 
       await open(page, world, "/inbox");
       const field = adding(page);
       await expect(field).toBeEnabled();
-      await field.fill(`Order the ${word} paint tomorrow p2 #home/garden *`);
+      await field.fill(`Order the ${word} paint tomorrow p2 effort:m #home/garden *`);
       const chips = panel(page).getByRole("listitem");
-      await expect(chips).toHaveText([/^Due /, "P2", "Home › Garden", "Starred"]);
+      await expect(chips).toHaveText([/^Due /, "P2", "Effort M", "Home › Garden", "Starred"]);
       await expect(panel(page)).toContainText(`Title: Order the ${word} paint`);
 
       // The person keeps "p2" as text: it goes back into the title, and the field keeps focus.
       await panel(page).getByRole("button", { name: "Keep p2 as text" }).click();
-      await expect(chips).toHaveText([/^Due /, "Home › Garden", "Starred"]);
+      await expect(chips).toHaveText([/^Due /, "Effort M", "Home › Garden", "Starred"]);
       await expect(panel(page)).toContainText(`Title: Order the ${word} paint p2`);
       await expect(field).toBeFocused();
 
@@ -102,6 +103,7 @@ test.describe("[A7.3.12.m5-10.e2e.capture] A capture shows its shortcuts before 
       const task = await taskTitled(world, word, `Order the ${word} paint p2`);
       expect(task).toMatchObject({
         priority: 4,
+        effort: "M",
         due: day(1, today.start).iso,
         area: "Home",
         project: "Garden",

@@ -17,9 +17,6 @@ export const SEARCH_SCOPES = ["active", "finished", "all", "learnings", "library
  */
 export const SEARCH_IDS = 10_000;
 
-/** At most this many routines a search of words names beside its tasks. */
-export const SEARCH_ROUTINES = 5;
-
 /** At most this many sources a library search lists beside its pages. */
 export const SEARCH_SOURCES = 5;
 
@@ -114,8 +111,20 @@ export const TaskSearchResult = z.strictObject({
         next: IsoDate.describe("The day of its open time"),
       }),
     )
-    .max(SEARCH_ROUTINES)
-    .describe("A search of words: routines whose title holds them; get_task one to act on it")
+    .max(SEARCH_IDS)
+    .describe("First page, new storage: every routine matched (text: first 5); get_task one")
+    .optional(),
+  projects: z
+    .array(
+      z.strictObject({
+        id: z.string().regex(idPattern("p")).describe("Project ID"),
+        title: z.string().describe("Its name"),
+        path: z.string().describe("Its path from the top, such as Home/Garden"),
+        notes: z.literal(true).describe("The words are in its notes").optional(),
+      }),
+    )
+    .max(SEARCH_IDS)
+    .describe("First page, new storage: every project words and in: match (text: first 5)")
     .optional(),
   sources: z
     .array(SearchSourceRow)
