@@ -255,7 +255,7 @@ describe("[A3.3.4.folders.agent] organize's folders and the refusals", () => {
       group: { kind: "project", name: "Billing", folder: ends("billing") },
     });
     const listed = GroupListResult.parse(await call(agent, "group.manage", { action: "list" }));
-    const billing = listed.areas.flatMap((a) => a.projects).find((p) => p.name === "Billing");
+    const billing = listed.projects.find((p) => p.name === "Billing");
     expect(billing?.folder).toEqual(ends("billing"));
     const cleared = GroupListResult.parse(
       await call(agent, "group.manage", {
@@ -267,9 +267,7 @@ describe("[A3.3.4.folders.agent] organize's folders and the refusals", () => {
     );
     expect(cleared).toMatchObject({ result: "folder_cleared" });
     const after = GroupListResult.parse(await call(agent, "group.manage", { action: "list" }));
-    expect(
-      after.areas.flatMap((a) => a.projects).find((p) => p.name === "Billing")?.folder,
-    ).toBeUndefined();
+    expect(after.projects.find((p) => p.name === "Billing")?.folder).toBeUndefined();
   });
 
   test("the person's set_folder is one undo step", async () => {
@@ -280,9 +278,9 @@ describe("[A3.3.4.folders.agent] organize's folders and the refusals", () => {
       request_id: rid(),
     });
     const projectFolder = async () =>
-      GroupListResult.parse(await call(user, "group.manage", { action: "list" }))
-        .areas.flatMap((a) => a.projects)
-        .find((p) => p.name === "Ledger")?.folder;
+      GroupListResult.parse(await call(user, "group.manage", { action: "list" })).projects.find(
+        (p) => p.name === "Ledger",
+      )?.folder;
     await call(user, "group.manage", {
       action: "set_folder",
       path: "Client work/Ledger",
@@ -311,21 +309,22 @@ describe("[A3.3.4.folders.agent] organize's folders and the refusals", () => {
     });
   });
 
-  test("creating with an area and a folder makes a project in the area named after the folder", async () => {
+  test("creating a project at the top with a folder gives that project the folder", async () => {
     const made = GroupListResult.parse(
       await call(agent, "group.manage", {
         action: "create",
-        path: "Errands",
+        path: "Allotment",
         folder: folder("garden-planner"),
         request_id: rid(),
       }),
     );
     expect(made).toMatchObject({
       result: "created",
-      group: { kind: "project", name: "garden-planner", folder: ends("garden-planner") },
+      group: { kind: "project", name: "Allotment", folder: ends("garden-planner") },
     });
-    const errands = made.areas.find((a) => a.name === "Errands");
-    expect(errands?.projects.map((p) => p.name)).toContain("garden-planner");
+    expect(made.projects.find((p) => p.name === "Allotment")?.folder).toEqual(
+      ends("garden-planner"),
+    );
   });
 
   test("cwd without a working folder, a folder that is not there and a file are refused with their reason", async () => {
@@ -434,7 +433,7 @@ describe("[A3.3.4.folders.agent] names an earlier draft makes, and where a refus
     );
     expect(added.tasks.map((t) => t.result)).toEqual(["created", "created"]);
     const listed = GroupListResult.parse(await call(agent, "group.manage", { action: "list" }));
-    const garden = listed.areas.filter((a) => a.name === "Garden work");
+    const garden = listed.projects.filter((p) => p.name === "Garden work");
     expect(garden).toHaveLength(1);
     expect(garden[0]?.active).toBe(2);
   });
