@@ -85,7 +85,7 @@ describe("[A3.3.4.folders.cli] folders at the command line", () => {
     mkdirSync(plain);
     expect(statSync(made).mode & 0o777).toBe(statSync(plain).mode & 0o777);
     const listed = await tasks(["area", "list"], w.root);
-    expect(listed.stdout).toMatch(/\nFixture area\/Fixture fresh \(0\) {2}.*fresh\n/u);
+    expect(listed.stdout).toMatch(/\nFixture area\/Fixture fresh \(0, .*fresh\)\n/u);
 
     // One undo takes back the project, its new area and its folder together.
     const undone = await tasks(["undo", "--yes"], w.root);
@@ -139,7 +139,7 @@ describe("[A3.3.4.folders.cli] folders at the command line", () => {
     expect(lost.code).toBe(6);
     expect(existsSync(made)).toBe(true);
     const listed = await tasks(["area", "list"], w.root);
-    expect(listed.stdout).toMatch(/\nFixture area\/Fixture lost \(0\) {2}.*fresh\n/u);
+    expect(listed.stdout).toMatch(/\nFixture area\/Fixture lost \(0, .*fresh\)\n/u);
   });
 
   test("ttasks area set_folder --here and clear_folder change a project's folder", async () => {

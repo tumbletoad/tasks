@@ -17,7 +17,7 @@ import {
 import { RpcError, LocalError } from "@ttasks/bridge/protocol";
 import { SLOTS, main, type Io } from "./main.ts";
 import { bodyOf, exitCodeOf, printError, render } from "./output.ts";
-import { asAppError } from "./verbs.ts";
+import { asAppError, printsServiceText } from "./verbs.ts";
 
 function recorder(
   argv: readonly string[] = [],
@@ -165,92 +165,6 @@ describe("[A2.3.10.cli.exit-codes] exit codes and output", () => {
     );
   });
 
-  test("people's text names the space of every write", () => {
-    expect(render("task.add", { tasks: [{ ref: "M-31" }] }, "Mira")).toBe("Added M-31 to Mira\n");
-    // A draft found by its source key says so, never "Added".
-    const found = { result: "exists", ref: "M-14", lifecycle: "active", log_added: true };
-    expect(
-      render(
-        "task.add",
-        {
-          tasks: [
-            found,
-            { ...found, lifecycle: "completed", log_added: false, log_left_out: true },
-            {
-              result: "exists",
-              ambiguous: ["M-14", "M-15"],
-              log_added: false,
-              log_left_out: true,
-            },
-            { ...found, log_added: false },
-          ],
-        },
-        "Mira",
-      ),
-    ).toBe(
-      "Found M-14 in Mira by its source key, log entry added\n" +
-        "Found M-14 (completed) in Mira by its source key; this command added its log entry to no task: look at it first, as it may have it already, then add it with ttasks log\n" +
-        "Several tasks in Mira have its source key: M-14, M-15; this command added its log entry to no task: look at them first, as one may have it already, then add it with ttasks log\n" +
-        "Found M-14 in Mira by its source key\n",
-    );
-    // A follow-up found by its source key says the same of the follow-up.
-    expect(
-      render(
-        "task.finish",
-        {
-          result: "completed",
-          task: "M-9",
-          lifecycle: "completed",
-          follow_ups: [
-            { result: "created", ref: "M-31" },
-            {
-              result: "exists",
-              ambiguous: ["M-14", "M-15"],
-              log_added: false,
-              log_left_out: true,
-            },
-          ],
-        },
-        "Mira",
-      ),
-    ).toBe(
-      "Completed M-9 in Mira\n" +
-        "Added M-31 to Mira\n" +
-        "Several tasks in Mira have a follow-up's source key: M-14, M-15; this command added a follow-up's log entry to no task: look at them first, as one may have it already, then add it with ttasks log\n",
-    );
-    expect(
-      render("task.update", { result: "updated", task: "M-14", fields: ["summary"] }, "Mira"),
-    ).toBe("Updated M-14 in Mira: summary\n");
-    expect(
-      render("entry.add", { kind: "evidence", entry: "l3", task: "M-14", replayed: true }, "Mira"),
-    ).toBe("Logged l3 on M-14 in Mira (replayed)\n");
-    // A warning is part of what happened, so a person reads it too.
-    expect(
-      render("task.add", { tasks: [{ ref: "M-31" }], warnings: ["Made 1 new area."] }, "Mira"),
-    ).toBe("Added M-31 to Mira\nWarning: Made 1 new area.\n");
-  });
-
-  test("a new task's source whose key another task holds says which task holds it", () => {
-    const added = render(
-      "task.add",
-      { tasks: [{ result: "created", ref: "M-32", held: [{ source: 1, held_by: "M-14" }] }] },
-      "Mira",
-    );
-    expect(added).toContain("Added M-32 to Mira");
-    expect(added).toContain("M-14");
-    const finished = render(
-      "task.finish",
-      {
-        result: "completed",
-        task: "M-9",
-        lifecycle: "completed",
-        follow_ups: [{ result: "created", ref: "M-33", held: [{ source: 0, held_by: "M-15" }] }],
-      },
-      "Mira",
-    );
-    expect(finished).toContain("M-15");
-  });
-
   test("no service: exit 6 with the no-service message, and tasks alone still answers", async () => {
     const home = mkdtempSync(join(tmpdir(), "kc-"));
     try {
@@ -334,148 +248,8 @@ describe("[A2.3.10.cli.exit-codes] exit codes and output", () => {
   });
 });
 
-describe("[A3.3.4.organize.list] [A3.3.4.prefs.tool] ttasks area and ttasks prefs print for a person", () => {
-  test("areas with their projects and counts, and keys with their values or shapes", () => {
-    const groups = render(
-      "group.manage",
-      {
-        action: "list",
-        as_of: "1.1046.5n0w8k3q",
-        areas: [
-          {
-            name: "Client work",
-            active: 7,
-            projects: [
-              { name: "Lumen Health", active: 4, folder: "~/work/lumen", repo: "lumen-web" },
-            ],
-          },
-          { name: "Learning", active: 1, archived: true, projects: [] },
-        ],
-        projects: [
-          { name: "Loose", active: 0, archived: true, ref: "p_6j0n4r8v2z6c0f4j8n2r6v0z4c" },
-        ],
-        cursor:
-          "sp_7c0hq2m4w9d8k1r6t3v5x0b2nf.a0.a_8n2r6v0z4c8f2j6n0r4v8z2c6f.a1.p_4g8k2m6q0s4w8y2b6d0f4h8k2m",
-      },
-      "Mira",
-    );
-    expect(groups).toBe(
-      [
-        "Client work (7)",
-        "  Lumen Health [lumen-web] (4)  ~/work/lumen",
-        "Learning (1, archived)",
-        "No area",
-        "  Loose (0, archived, id p_6j0n4r8v2z6c0f4j8n2r6v0z4c)",
-        "More: the same command with --cursor sp_7c0hq2m4w9d8k1r6t3v5x0b2nf.a0.a_8n2r6v0z4c8f2j6n0r4v8z2c6f.a1.p_4g8k2m6q0s4w8y2b6d0f4h8k2m",
-        "",
-      ].join("\n"),
-    );
-    // A write says what it did first.
-    const created = render(
-      "group.manage",
-      {
-        action: "create",
-        as_of: "1.1047.5n0w8k3q",
-        areas: [{ name: "Client work", active: 0, projects: [{ name: "Northwind", active: 0 }] }],
-        projects: [],
-        result: "created",
-        group: { kind: "project", id: "p_9m3q7w1y5c9g3k7p1t5x9b3f7k", name: "Northwind" },
-        cursor:
-          "sp_7c0hq2m4w9d8k1r6t3v5x0b2nf.a0.a_8n2r6v0z4c8f2j6n0r4v8z2c6f.a1.p_4g8k2m6q0s4w8y2b6d0f4h8k2m",
-      },
-      "Mira",
-    );
-    expect(created.split("\n")[0]).toBe("Created project Northwind");
-    // A write takes no cursor: the rest is read with list, in the space and with the archived
-    // groups the write asked for.
-    expect(created).toContain(
-      `More: ${CLI_NAME} area list --cursor sp_7c0hq2m4w9d8k1r6t3v5x0b2nf.a0.a_8n2r6v0z4c8f2j6n0r4v8z2c6f.a1.p_4g8k2m6q0s4w8y2b6d0f4h8k2m\n`,
-    );
-    const elsewhere = (platform: NodeJS.Platform) =>
-      render(
-        "group.manage",
-        {
-          action: "archive",
-          as_of: "1.1047.5n0w8k3q",
-          areas: [],
-          projects: [],
-          result: "archived",
-          group: { kind: "area", id: "a_8n2r6v0z4c8f2j6n0r4v8z2c6f", name: "Home" },
-          cursor: "sp_7c0hq2m4w9d8k1r6t3v5x0b2nf.a0.a_8n2r6v0z4c8f2j6n0r4v8z2c6f",
-        },
-        "Side work",
-        { space: "Side work", archived: true, platform },
-      );
-    expect(elsewhere("linux")).toContain(
-      `More: ${CLI_NAME} area list --space 'Side work' --archived --cursor sp_7c0hq2m4w9d8k1r6t3v5x0b2nf.a0.a_8n2r6v0z4c8f2j6n0r4v8z2c6f\n`,
-    );
-    expect(elsewhere("win32")).toContain(
-      `More: ${CLI_NAME} area list --space 'Side work' --archived --cursor sp_7c0hq2m4w9d8k1r6t3v5x0b2nf.a0.a_8n2r6v0z4c8f2j6n0r4v8z2c6f\n`,
-    );
-    const same = render(
-      "group.manage",
-      {
-        action: "create",
-        as_of: "1.1047.5n0w8k3q",
-        areas: [],
-        projects: [],
-        result: "no_change",
-        group: { kind: "area", id: "a_8n2r6v0z4c8f2j6n0r4v8z2c6f", name: "Home" },
-      },
-      "Mira",
-    );
-    expect(same).toBe("No change to area Home\n");
-    // A moved folder names what moved along with it, and what stayed and why.
-    const write = (extra: Record<string, unknown>) =>
-      render(
-        "group.manage",
-        {
-          action: "set_folder",
-          as_of: "1.1048.5n0w8k3q",
-          areas: [],
-          projects: [],
-          result: "folder_set",
-          group: { kind: "project", id: "p_9m3q7w1y5c9g3k7p1t5x9b3f7k", name: "Portal" },
-          ...extra,
-        },
-        "Mira",
-      )
-        .split("\n")
-        .slice(1, -1);
-    expect(
-      write({
-        moved: 2,
-        followed: [
-          { kind: "task", ref: "M-14", folder: "~/code/portal/web" },
-          { kind: "project", name: "Portal api", folder: "~/code/portal/api" },
-        ],
-        stayed: 30,
-        stayed_because: "not_in_new_folder",
-        kept: [{ kind: "task", ref: "M-17", folder: "~/work/portal/old" }],
-      }),
-    ).toEqual([
-      "The old folder was moved: 2 folders inside it moved along.",
-      "  M-14  ~/code/portal/web",
-      "  project Portal api  ~/code/portal/api",
-      "30 folders inside the old one stay where they are: they are not in the new folder.",
-      "  M-17  ~/work/portal/old",
-      "  and 29 more",
-    ]);
-    const kept = [{ kind: "task", ref: "M-15", folder: "~/work/portal/docs" }];
-    const why = (because: string) =>
-      write({ stayed: 1, stayed_because: because, kept }).filter((line) => !line.startsWith(" "));
-    expect(why("old_folder_there")).toEqual([
-      "1 folder inside the old one stays where it is: the old folder is still there.",
-    ]);
-    expect(why("old_folder_unseen")).toEqual([
-      "1 folder inside the old one stays where it is: the old folder cannot be seen and nothing shows that the new one is it.",
-    ]);
-    expect(why("unchecked")).toEqual([
-      "1 folder inside the old one stays where it is: a folder could not be checked.",
-    ]);
-    expect(why("not_in_new_folder")).toEqual([
-      "1 folder inside the old one stays where it is: it is not in the new folder.",
-    ]);
+describe("[A3.3.4.prefs.tool] ttasks prefs prints for a person", () => {
+  test("keys with their values or shapes", () => {
     const got = render(
       "prefs.manage",
       {
@@ -611,7 +385,12 @@ describe("[A3.answers.absent] a write's answer prints without any field it may l
   }
 
   test("every write's example answer, with every field it may leave out left out, prints", () => {
-    for (const entry of registry.filter((e) => e.kind === "write" && e.faces.cli !== undefined)) {
+    // The writes the command line prints itself; the others print the service's text.
+    const own = registry.filter(
+      (e) =>
+        e.kind === "write" && e.faces.cli !== undefined && !printsServiceText(e.name, {}, true),
+    );
+    for (const entry of own) {
       entry.examples.forEach((ex, i) => {
         const key = `${entry.name} ${String(i)}`;
         const answer = bare(outputJsonSchema(entry), ex.output) as Record<string, unknown>;

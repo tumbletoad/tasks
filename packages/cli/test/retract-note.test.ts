@@ -57,7 +57,7 @@ describe("[A3.note.retract.cli] ttasks note --remove and --put-back", () => {
       expect(back.stdout).toBe(`Put back note n2 on ${task} in Mira\n`);
       expect((await person(["show", task])).stdout).not.toContain("removed");
       // The note verb still writes a note.
-      expect((await person(["note", task, "Fixture third note"])).stdout).toContain("Noted n3");
+      expect((await person(["note", task, "Fixture third note"])).stdout).toContain("noted n3");
     },
     LONG,
   );

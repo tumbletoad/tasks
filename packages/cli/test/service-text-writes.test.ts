@@ -1,0 +1,425 @@
+// A write's answer in an agent's shell is the tool's answer for the same write: the tester's writes
+// run through `ttasks` in one space and through the tools in a second space seeded the same way,
+// so each answer is compared with the other's line by line, IDs and positions aside, its next
+// steps as commands that work as printed. The CLI in this process and the tools over an mcp mode
+// connection, against one service each; fixture text and temporary folders only.
+import { randomBytes } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { contractWorld, type ContractWorld } from "@ttasks/service/test/contract";
+import { bridgeContext, openMcp, RawMcp, textOf, unmarked } from "@ttasks/service/test/mcp-helpers";
+import { TOOLS } from "@ttasks/service/mcp";
+import { grantHome } from "@ttasks/service/test/ops-helpers";
+import { runMain, type Ran } from "./cli-harness.ts";
+
+type Json = Record<string, unknown>;
+type World = ContractWorld & { root: string };
+
+const LONG = 240_000;
+const id = (): string => randomBytes(16).toString("base64url");
+
+let shellWorld: World;
+let toolWorld: World;
+let tools: RawMcp;
+
+const person = (w: World, entry: string, input: Json) =>
+  w.aside(entry, { ...input, request_id: id() }, "person");
+
+/** The same space in both worlds: projects, a person's instruction, a task with a step, a page. */
+async function seed(w: World): Promise<void> {
+  for (const path of ["Paper", "Paper/Studio", "Paper/Studio/Print", "Shelf"]) {
+    await person(w, "group.manage", { action: "create", path });
+  }
+  const { as_of: base } = await w.aside("page.read", { target: "Paper" }, "person");
+  await person(w, "node.instruct", { target: "Paper", text: "Fixture check the margin.", base });
+  await person(w, "task.add", {
+    tasks: [{ title: "Fixture check pigments", under: "Paper/Studio/Print" }],
+  });
+  await person(w, "task.add", { tasks: [{ title: "Fixture sample pigments", under: "M-1" }] });
+  await person(w, "page.write", {
+    action: "create",
+    on: "Paper/Studio/Print",
+    title: "Fixture ink chart",
+    brief: "Fixture inks by paper",
+    body: "Fixture use two measures.",
+  });
+}
+
+beforeAll(async () => {
+  [shellWorld, toolWorld] = await Promise.all([
+    contractWorld("svcwrite-shell"),
+    contractWorld("svcwrite-tool"),
+  ]);
+  await seed(shellWorld);
+  await seed(toolWorld);
+  await grantHome(toolWorld.home, toolWorld.path, {
+    instance: "test-agent",
+    space: toolWorld.space,
+  });
+  tools = new RawMcp(
+    await openMcp(toolWorld.home, toolWorld.path, bridgeContext({ space: toolWorld.space })),
+  );
+  await tools.initialize();
+}, LONG);
+
+afterAll(async () => {
+  tools.close();
+  await Promise.all([shellWorld.close(), toolWorld.close()]);
+}, LONG);
+
+/** An agent's shell in the shell world's space. */
+const shell = (args: readonly string[], stdin?: string): Promise<Ran> =>
+  runMain([...args, "--space", shellWorld.space], {
+    home: shellWorld.home,
+    tty: true,
+    env: { CLAUDECODE: "1" },
+    ...(stdin === undefined ? {} : { stdin }),
+  });
+
+async function tool(name: string, args: Json): Promise<string> {
+  const reply = await tools.request("tools/call", { name, arguments: args });
+  return textOf(JSON.parse(reply.result ?? "{}"));
+}
+
+/** The tool world's position now: the base an agent with the tools sends. */
+const baseOf = async (task: string): Promise<string> =>
+  String((await toolWorld.aside("task.get", { task }, "agent"))["as_of"]);
+
+/** What differs between two spaces seeded alike: their IDs, positions and version numbers. */
+const alike = (text: string): string =>
+  unmarked(text)
+    .replace(/\b(?:sp|p|s|t|op|ac|se|la)_[0-9a-z]{26}\b/gu, "ID")
+    .replace(/\b\d+\.\d+\.[0-9a-z]{8}\b/gu, "AS_OF")
+    .replace(/\(v\d+\)/gu, "(vN)");
+
+/** The one sentence a shell says in its own words: a command sends a change again itself. */
+const RETRY = ["run the command again", "send the change with a new request ID"] as const;
+
+const SHELL_ACTION = /^(?:[:,] |[A-Z][^:]{0,80}: )?ttasks [a-z]/u;
+/** Where the tool's line leaves the call to its fields, the shell's may add the command. */
+const TOOL_LEFT = /^\.?$/u;
+const TOOL_ACTION = new RegExp(
+  `^(?:[A-Z][^:]{0,80}: |Call )?(?:${TOOLS.map((t) => t.name).join("|")})\\b`,
+  "u",
+);
+
+/**
+ * One line of each: equal, or with the same words before and after a next step that the shell
+ * says as a command and the tool as a tool call.
+ */
+function sameLine(shellLine: string, toolLine: string): void {
+  if (shellLine === toolLine) return;
+  let before = 0;
+  while (shellLine[before] === toolLine[before]) before += 1;
+  let after = 0;
+  while (
+    after < Math.min(shellLine.length, toolLine.length) - before &&
+    shellLine.at(-1 - after) === toolLine.at(-1 - after)
+  ) {
+    after += 1;
+  }
+  const said = `shell: ${shellLine}\ntool:  ${toolLine}`;
+  const shellPart = shellLine.slice(before, shellLine.length - after);
+  const toolPart = toolLine.slice(before, toolLine.length - after);
+  if (shellPart === RETRY[0] && toolPart === RETRY[1]) return;
+  expect(shellPart, said).toMatch(SHELL_ACTION);
+  if (!TOOL_LEFT.test(toolPart)) expect(toolPart, said).toMatch(TOOL_ACTION);
+}
+
+function same(shellText: string, toolText: string): void {
+  const a = alike(shellText).trimEnd().split("\n");
+  const b = alike(toolText).trimEnd().split("\n");
+  expect(a.length, `${a.join("\n")}\n----\n${b.join("\n")}`).toBe(b.length);
+  a.forEach((line, i) => {
+    sameLine(line, b[i] ?? "");
+  });
+}
+
+/** The words of a printed command as this platform's shell reads them, after `ttasks`. */
+function commandArgs(line: string): string[] {
+  const words: string[] = [];
+  let word: string | undefined;
+  for (let i = 0; i < line.length; i += 1) {
+    const c = line[i] ?? "";
+    if (c === " ") {
+      if (word !== undefined) words.push(word);
+      word = undefined;
+    } else if (c === "'") {
+      let quoted = "";
+      for (i += 1; i < line.length; i += 1) {
+        if (line[i] !== "'") quoted += line[i] ?? "";
+        else if (process.platform === "win32" && line[i + 1] === "'") {
+          quoted += "'";
+          i += 1;
+        } else break;
+      }
+      word = (word ?? "") + quoted;
+    } else if (c === "\\" && process.platform !== "win32") {
+      i += 1;
+      word = (word ?? "") + (line[i] ?? "");
+    } else word = (word ?? "") + c;
+  }
+  if (word !== undefined) words.push(word);
+  expect(words[0]).toBe("ttasks");
+  return words.slice(1);
+}
+
+/** Every command a text prints that names no placeholder, as it is printed: each one answers. */
+async function runPrinted(text: string): Promise<void> {
+  const found = [...unmarked(text).matchAll(/ttasks [a-z][^\n]*?--space \S+/gu)]
+    .map((m) => m[0])
+    .filter((line) => !/<[a-z]/u.test(line));
+  for (const line of found) {
+    const ran = await runMain(commandArgs(line), {
+      home: shellWorld.home,
+      tty: true,
+      env: { CLAUDECODE: "1" },
+    });
+    expect(ran.code, `${line}\n${ran.stderr}`).toBe(0);
+  }
+}
+
+describe("[A3.cli.service-text] a write's answer is the tool's, its next steps as commands", () => {
+  test(
+    "the tester's writes: add, set, log, note, done with its library, reopen, delete and restore, a page, a project",
+    async () => {
+      const steps: [readonly string[], string | undefined, () => Promise<string>][] = [
+        [
+          ["add", "Fixture proof sheet", "--under", "Paper/Studio/Print"],
+          undefined,
+          () =>
+            tool("add_tasks", {
+              tasks: [{ title: "Fixture proof sheet", under: "Paper/Studio/Print" }],
+              request_id: id(),
+            }),
+        ],
+        [
+          ["set", "M-1", "status=waiting", "waiting_on=Fixture paper stock"],
+          undefined,
+          async () =>
+            tool("update_task", {
+              task: "M-1",
+              set: { status: "waiting", waiting_on: "Fixture paper stock" },
+              base: await baseOf("M-1"),
+              request_id: id(),
+            }),
+        ],
+        ...(["progress", "decision", "question"] as const).map(
+          (kind): [readonly string[], string | undefined, () => Promise<string>] => [
+            ["log", "M-1", `Fixture ${kind} entry.`, "--kind", kind],
+            undefined,
+            () =>
+              tool("add_entry", {
+                task: "M-1",
+                kind,
+                text: `Fixture ${kind} entry.`,
+                request_id: id(),
+              }),
+          ],
+        ),
+        [
+          ["note", "M-1", "Fixture a note for the user."],
+          undefined,
+          () =>
+            tool("add_entry", {
+              task: "M-1",
+              kind: "note",
+              text: "Fixture a note for the user.",
+              request_id: id(),
+            }),
+        ],
+        [
+          ["done", "M-2", "--outcome", "Fixture sampled."],
+          undefined,
+          async () =>
+            tool("complete_task", {
+              task: "M-2",
+              outcome: "Fixture sampled.",
+              base: await baseOf("M-2"),
+              request_id: id(),
+            }),
+        ],
+        [
+          ["done", "M-1", "--input", "-"],
+          JSON.stringify({ outcome: "Fixture checked.", library: ["M-3"] }),
+          async () =>
+            tool("complete_task", {
+              task: "M-1",
+              outcome: "Fixture checked.",
+              library: ["M-3"],
+              base: await baseOf("M-1"),
+              request_id: id(),
+            }),
+        ],
+        [
+          ["reopen", "M-1", "--reason", "Fixture one more pass."],
+          undefined,
+          async () =>
+            tool("reopen_task", {
+              task: "M-1",
+              reason: "Fixture one more pass.",
+              base: await baseOf("M-1"),
+              request_id: id(),
+            }),
+        ],
+        [
+          ["delete", "M-4"],
+          undefined,
+          async () =>
+            tool("delete_tasks", { tasks: ["M-4"], base: await baseOf("M-4"), request_id: id() }),
+        ],
+        [
+          ["restore", "M-4"],
+          undefined,
+          async () =>
+            tool("delete_tasks", {
+              tasks: ["M-4"],
+              restore: true,
+              base: String((await toolWorld.aside("task.get", { task: "M-4" }, "person"))["as_of"]),
+              request_id: id(),
+            }),
+        ],
+        [
+          [
+            "page",
+            "create",
+            "--on",
+            "Paper/Studio/Print",
+            "--title",
+            "Fixture swatches",
+            "--brief",
+            "Fixture what each swatch is",
+            "--body",
+            "Fixture two swatches.",
+            "--why",
+            "Fixture keep it.",
+          ],
+          undefined,
+          () =>
+            tool("write_page", {
+              action: "create",
+              on: "Paper/Studio/Print",
+              title: "Fixture swatches",
+              brief: "Fixture what each swatch is",
+              body: "Fixture two swatches.",
+              why: "Fixture keep it.",
+              request_id: id(),
+            }),
+        ],
+        [
+          ["area", "create", "Shelf/Fixture drawer"],
+          undefined,
+          () =>
+            tool("organize", { action: "create", path: "Shelf/Fixture drawer", request_id: id() }),
+        ],
+      ];
+      for (const [args, stdin, call] of steps) {
+        const ran = await shell(args, stdin);
+        expect(ran.code, `${args.join(" ")}\n${ran.stderr}`).toBe(0);
+        same(ran.stdout, await call());
+        await runPrinted(ran.stdout);
+      }
+    },
+    LONG,
+  );
+
+  test(
+    "a finish without a library tells a shell how to give one, and the command's help shows it",
+    async () => {
+      const added = await shell(["add", "Fixture quick check", "--json"]);
+      const ref = (JSON.parse(added.stdout) as { tasks: { ref: string }[] }).tasks[0]?.ref ?? "";
+      const done = await shell(["done", ref, "--outcome", "Fixture checked."]);
+      expect(done.code, done.stderr).toBe(0);
+      expect(done.stdout).toMatch(/Next time give library: .*ttasks done <task> --input '?-'?/u);
+      // --json holds the data as the tools have it: the warning in the tools' words.
+      const again = await shell(["add", "Fixture second check", "--json"]);
+      const other = (JSON.parse(again.stdout) as { tasks: { ref: string }[] }).tasks[0]?.ref ?? "";
+      const json = await shell(["done", other, "--outcome", "Fixture checked.", "--json"]);
+      expect((JSON.parse(json.stdout) as { warnings: string[] }).warnings).toEqual([
+        'Next time give library: the pages you updated, or "nothing reusable".',
+      ]);
+      const skill = await shell(["status", "--skill", "working-a-task", "--json"]);
+      const asked = (JSON.parse(skill.stdout) as { asked: { text: string }[] }).asked;
+      expect(asked[0]?.text).toContain("request_id");
+      const help = await runMain(["help", "done"], { home: shellWorld.home });
+      expect(help.stdout).toContain('"library": "nothing reusable"');
+      expect(help.stdout).toContain("ttasks done <task> --input -");
+    },
+    LONG,
+  );
+
+  test(
+    "a refused write and a stale one: the tool's refusal, its way out a command, and no request ID to send again",
+    async () => {
+      const refused = await shell(["set", "M-1", "--under", "Paper/Studio/Printx"]);
+      expect(refused.code).not.toBe(0);
+      same(
+        refused.stderr,
+        await tool("update_task", {
+          task: "M-1",
+          under: "Paper/Studio/Printx",
+          base: await baseOf("M-1"),
+          request_id: id(),
+        }),
+      );
+      // A stale base in each world: the person changed the title since.
+      const stale = async (w: World) => {
+        const { as_of: base } = await w.aside("task.get", { task: "M-1" }, "person");
+        await person(w, "task.update", {
+          task: "M-1",
+          set: { title: "Fixture fresh title" },
+          base,
+        });
+        return String(base);
+      };
+      const shellBase = await stale(shellWorld);
+      const toolBase = await stale(toolWorld);
+      const ran = await shell(
+        ["set", "--input", "-"],
+        JSON.stringify({ task: "M-1", set: { title: "Fixture old title" }, base: shellBase }),
+      );
+      expect(ran.code).not.toBe(0);
+      const toolText = await tool("update_task", {
+        task: "M-1",
+        set: { title: "Fixture old title" },
+        base: toolBase,
+        request_id: id(),
+      });
+      expect(ran.stderr).toContain("run the command again");
+      expect(ran.stderr).not.toContain("request ID");
+      expect(toolText).toContain("send the change with a new request ID");
+      // In --json the hint is the tools' words, as on main.
+      const json = await shell(
+        ["set", "--input", "-", "--json"],
+        JSON.stringify({ task: "M-1", set: { title: "Fixture old title" }, base: shellBase }),
+      );
+      expect((JSON.parse(json.stdout) as { error: { hint: string } }).error.hint).toBe(
+        "Read the task again, then send the change with a new request ID.",
+      );
+      const shellLines = alike(ran.stderr).trimEnd().split("\n");
+      const toolLines = alike(toolText).trimEnd().split("\n");
+      expect(shellLines.slice(1)).toEqual(toolLines.slice(1));
+    },
+    LONG,
+  );
+
+  test(
+    "a skill read in a shell names commands, never the tools, a base or a request ID",
+    async () => {
+      for (const skill of [
+        "working-a-task",
+        "organizing",
+        "writing-tasks",
+        "keeping-the-library",
+      ]) {
+        const ran = await shell(["status", "--skill", skill]);
+        expect(ran.code, ran.stderr).toBe(0);
+        const ttasksPart = ran.stdout.split("\n\n")[1] ?? "";
+        expect(ttasksPart).toContain("ttasks ");
+        expect(ttasksPart).not.toMatch(
+          /request_id|as_of|\b(?:get_task|update_task|add_tasks|add_entry|complete_task|write_page)\b|organize action/u,
+        );
+      }
+    },
+    LONG,
+  );
+});
