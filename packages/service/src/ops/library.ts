@@ -5,6 +5,7 @@
 import {
   AppError,
   INSTRUCTIONS_SHOWN,
+  SEARCH_IDS,
   SEARCH_SOURCES,
   TRAIL_KNOWN,
   TRAIL_LEVELS,
@@ -15,6 +16,7 @@ import {
   normaliseSourceKey,
   PAGE_SHOWN,
   SOURCE_KINDS,
+  type Query as Sql,
   type Row,
   type WorkerConnection,
 } from "@ttasks/storage";
@@ -831,14 +833,15 @@ function libraryFilters(
 /**
  * The sources a library search on a tree lists, by the same filters as its pages, when its title
  * holds every word, or id: or source: names it; a search with neither lists none. They are a list
- * of their own beside the pages, so the pages' limit, order, total and cursor stay theirs.
+ * of their own beside the pages, so the pages' limit, order, total and cursor stay theirs: the
+ * newest few, and how many match.
  */
 function sourceSearch(
   query: Query,
   filters: readonly string[],
   named: Readonly<Record<string, string | number>>,
-): { sql: string; params: Record<string, string | number> } | undefined {
-  const params: Record<string, string | number> = { ...named, limit: SEARCH_SOURCES };
+): { rows: Sql; count: Sql } | undefined {
+  const params: Record<string, string | number> = { ...named };
   let n = 0;
   const holds = (term: TextTerm): string => {
     const name = `w${String(n)}`;
@@ -859,14 +862,23 @@ function sourceSearch(
   if (each.length === 0 && !naming) return undefined;
   const where = [...each, ...left, ...filters].join(" AND ") || "1";
   return {
-    sql: `SELECT lib.* FROM (${SOURCE_ROWS}) lib WHERE ${where} ORDER BY lib.seq DESC LIMIT $limit`,
-    params,
+    rows: {
+      sql: `SELECT lib.* FROM (${SOURCE_ROWS}) lib WHERE ${where} ORDER BY lib.seq DESC LIMIT $limit`,
+      mode: "all",
+      params: { ...params, limit: SEARCH_SOURCES },
+    },
+    count: {
+      sql: `SELECT count(*) AS n FROM (${SOURCE_ROWS}) lib WHERE ${where}`,
+      mode: "get",
+      params,
+    },
   };
 }
 
 /**
  * `search` in scope `library`: pages and lessons together, those on the bound task's trail first,
- * then the best match, or with no words the changed last; one page of rows. Every filter applies
+ * then the best match, or with no words the changed last; one page of rows. Those that hold every
+ * word, when any does; else those that hold some, more of them first. Every filter applies
  * before the limit. A page shows what holds it by name; a lesson its task.
  */
 export async function searchLibrary(
@@ -904,8 +916,8 @@ export async function searchLibrary(
   const filters = libraryFilters(input.query, space.refPrefix, groups, named, input.tree, tree);
   Object.assign(params, named);
   const sources = tree ? sourceSearch(input.query, filters, named) : undefined;
-  // An agent names what it looks for in many words, some of them new: any word finds a page, and
-  // pages that hold every word come first.
+  // An agent names what it looks for in many words, some of them new: when no page holds every
+  // word, any word finds one.
   const match = anyWordsMatch(input.query);
   const every = wordsMatch(input.query);
   const without = negativeMatch(input.query);
@@ -936,12 +948,31 @@ export async function searchLibrary(
         "JOIN search_docs d ON d.entity_id = lib.entity_id " +
         `JOIN search_fts ON search_fts.rowid = d.doc WHERE ${where} ` +
         `ORDER BY every DESC, ${ON_TRAIL} DESC, bm25(search_fts, 10.0, 3.0, 2.0) LIMIT $limit`;
-  const [found, sourcesFound] = await reader.transaction("deferred", [
+  // How many match beyond the limit: those that hold every word, and those that hold any.
+  const count =
+    match === null
+      ? `SELECT count(*) AS n, count(*) AS every FROM (${LIBRARY_ROWS}) lib WHERE ${where}`
+      : "SELECT count(DISTINCT lib.entity_id) AS n, " +
+        `count(DISTINCT CASE WHEN ${holdsEvery} THEN lib.entity_id END) AS every ` +
+        `FROM (${LIBRARY_ROWS}) lib JOIN search_docs d ON d.entity_id = lib.entity_id ` +
+        `JOIN search_fts ON search_fts.rowid = d.doc WHERE ${where}`;
+  const counted = Object.fromEntries(
+    Object.entries(params).filter(([key]) => !["limit", "task", "project", "area"].includes(key)),
+  );
+  const [found, matched, sourcesFound, sourcesCounted] = await reader.transaction("deferred", [
     { sql, mode: "all", params },
-    ...(sources === undefined ? [] : [{ ...sources, mode: "all" as const }]),
+    { sql: count, mode: "get", params: counted },
+    ...(sources === undefined ? [] : [sources.rows, sources.count]),
   ]);
-  const hits = found as Row[];
+  const matches = (matched ?? {}) as Row;
+  const holding = Number(matches["every"] ?? 0);
+  const total = holding > 0 ? holding : Number(matches["n"] ?? 0);
+  // Beside a row that holds every word, one that holds only some is noise: it may share no more
+  // than "and".
+  const whole = (found as Row[]).some((hit) => hit["every"] === 1);
+  const hits = whole ? (found as Row[]).filter((hit) => hit["every"] === 1) : (found as Row[]);
   const sourceHits = (sourcesFound ?? []) as Row[];
+  const sourcesMore = Number((sourcesCounted as Row | undefined)?.["n"] ?? 0) - sourceHits.length;
   const reads = await reader.transaction(
     "deferred",
     hits.map((hit) => ({
@@ -956,6 +987,7 @@ export async function searchLibrary(
     title: text(hit["title"]),
     ...sourceFacts(hit),
     on: sourceOwner(space, hit).title,
+    owner_id: text(hit["owner_id"]),
   }));
   const rows: Record<string, unknown>[] = [];
   for (const [i, hit] of hits.entries()) {
@@ -987,14 +1019,13 @@ export async function searchLibrary(
     as_of: space.asOf,
     scope: "library",
     parsed: input.parsed,
-    total: rows.length,
+    total: total > SEARCH_IDS ? "10000+" : total,
     first: rows.length === 0 ? 0 : 1,
     rows,
     ...(sourceRows.length === 0 ? {} : { sources: sourceRows }),
+    ...(sourcesMore > 0 ? { sources_more: sourcesMore } : {}),
     // A decision may stand only in a finished task's log or outcome, which scope all searches.
-    ...(hits.some((hit) => hit["every"] === 1)
-      ? {}
-      : { ...(rows.length === 0 ? {} : { some_words: true }), try_scope: "all" }),
+    ...(whole ? {} : { ...(rows.length === 0 ? {} : { some_words: true }), try_scope: "all" }),
   };
 }
 
