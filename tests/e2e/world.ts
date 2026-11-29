@@ -28,7 +28,7 @@ import { homeFolder, hostFacts } from "../../packages/service/src/hub/paths.ts";
 import { agentHomeOf } from "../../packages/service/src/setup/agents.ts";
 import { post } from "../../packages/service/test/http-client.ts";
 import { classSession } from "../../packages/service/test/ops-helpers.ts";
-import { checkedDriver, seedMira } from "../../packages/testkit/src/index.ts";
+import { checkedDriver, seedTreeMira } from "../../packages/testkit/src/index.ts";
 import {
   addBulkTasks,
   addFinishedTasks,
@@ -229,7 +229,7 @@ export async function startWorld(ui: string, options: WorldOptions = {}): Promis
     const home = join(temp.root, "h");
     const spacesRoot = join(temp.root, "spaces");
     mkdirSync(spacesRoot, { recursive: true });
-    const seeded = await seedMira(spacesRoot, { tasks: 12, os: OS });
+    const seeded = await seedTreeMira(spacesRoot, { tasks: 12, os: OS });
 
     // The service's machine is the seeded space's authority, so the space opens for writing.
     const opened = openSpace(await checkedDriver(), seeded.folder, { role: "reader" });
@@ -241,9 +241,13 @@ export async function startWorld(ui: string, options: WorldOptions = {}): Promis
       machine = opened.space.authority.machineId;
       const rows = opened.conn
         .prepare(
-          "SELECT t.id AS id, t.ref AS ref, t.title AS title, t.area_id AS area FROM tasks t " +
-            "JOIN areas a ON a.id = t.area_id " +
-            "WHERE t.lifecycle = 'active' AND t.deleted_at IS NULL ORDER BY a.position, t.position LIMIT 2",
+          // The project at the top above each task: its own, or the one its project is in.
+          "SELECT t.id AS id, t.ref AS ref, n.title AS title, coalesce(g.id, p.id) AS area " +
+            "FROM tasks t JOIN nodes n ON n.id = t.id " +
+            "JOIN nodes p ON p.id = n.parent_id AND p.kind = 'project' " +
+            "LEFT JOIN nodes g ON g.id = p.parent_id AND g.kind = 'project' " +
+            "WHERE t.lifecycle = 'active' AND n.deleted_at IS NULL " +
+            "ORDER BY coalesce(g.position, p.position), n.position LIMIT 2",
         )
         .all<{ id: string; ref: number; title: string; area: string }>();
       const [first, second] = rows.map((row) => ({
@@ -282,7 +286,7 @@ export async function startWorld(ui: string, options: WorldOptions = {}): Promis
     for (const [i, scales] of (options.scales ?? []).entries()) {
       const root = join(spacesRoot, `scaled-${String(i)}`);
       mkdirSync(root);
-      const copy = await seedMira(root, {
+      const copy = await seedTreeMira(root, {
         seed: `scaled-${String(i)}`,
         tasks: 1,
         os: OS,
