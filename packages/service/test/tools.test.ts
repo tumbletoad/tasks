@@ -555,7 +555,8 @@ describe("[A3.3.4.tools.five] get_task: digest v0, its folder, unbound candidate
         ["n11", 240, 60],
         ["n10", 240, 60],
       ]);
-      expect((digest["log"] as Json[]).map((x) => x["ref"])).toEqual(["l10", "l9", "l8"]);
+      // A task's entries are numbered in one thread: the ten log entries follow its twelve notes.
+      expect((digest["log"] as Json[]).map((x) => x["ref"])).toEqual(["l22", "l21", "l20"]);
       expect((digest["sources"] as Json[]).map((x) => x["cut"])).toEqual([51, 51, 51, 51, 51]);
       expect(digest["more"]).toEqual({
         instructions: 2,
@@ -578,79 +579,6 @@ describe("[A3.3.4.tools.five] get_task: digest v0, its folder, unbound candidate
     },
     LONG,
   );
-
-  test("the digest shows a task's first learnings, each whole, and counts the rest", async () => {
-    const finished = async (title: string, learnings: string[]) => {
-      const [task] = await add(title);
-      const ref = task ?? "";
-      await call(
-        "task.finish",
-        {
-          task: ref,
-          outcome: "Fixture outcome.",
-          learnings,
-          base: await asOf(),
-          request_id: rid(),
-        },
-        USER,
-      );
-      return (await call("task.get", { task: ref }))["task"] as Json;
-    };
-    const five = await finished("Fixture task with five lessons", ["A.", "B.", "C.", "D.", "E."]);
-    expect(five["learnings"]).toEqual(["A.", "B.", "C."]);
-    expect((five["more"] as Json)["learnings"]).toBe(2);
-    // A lesson longer than the digest holds stops the preview there: none is shown cut.
-    const long = await finished("Fixture task with a long lesson", ["A.", "L".repeat(301), "C."]);
-    expect(long["learnings"]).toEqual(["A."]);
-    expect((long["more"] as Json)["learnings"]).toBe(2);
-  });
-
-  test("a crowded digest still shows the whole summary and says the task has learnings", async () => {
-    const [task] = await add("Fixture crowded task");
-    const ref = task ?? "";
-    const summary = "s".repeat(400);
-    await call(
-      "task.update",
-      { task: ref, set: { summary }, base: await asOf(), request_id: rid() },
-      USER,
-    );
-    // Four notes for agents of 1,000 characters pass the digest's budget on their own.
-    for (const letter of ["a", "b", "c", "d"]) {
-      await call(
-        "entry.add",
-        {
-          task: ref,
-          kind: "note",
-          text: letter.repeat(1_000),
-          for_agents: true,
-          request_id: rid(),
-        },
-        USER,
-      );
-    }
-    await call(
-      "task.finish",
-      {
-        task: ref,
-        outcome: "Fixture outcome.",
-        learnings: ["L".repeat(300), "M".repeat(300), "N".repeat(300)],
-        base: await asOf(),
-        request_id: rid(),
-      },
-      USER,
-    );
-    const mcp = toolCaller({
-      ops: w.service.ops,
-      context: { space: null },
-      conn: 1,
-      binding: inSpace(),
-    });
-    const text = (await mcp("get_task", { task: ref })).content[0].text;
-    expect(text).toContain(`Summary: ${summary}\n`);
-    expect(text).toContain(
-      `Learnings: 3, read them with get_task task "${ref}" sections ["outcome"].`,
-    );
-  });
 
   test("[A3.3.4.here.folders] the digest says where the task opens here: its own folder, its project's, missing, or the work folder", async () => {
     const shop = folder("work", "shop");
@@ -906,6 +834,98 @@ describe("[A3.3.4.tools.five] get_task: digest v0, its folder, unbound candidate
         data: { issues: [{ path: "before" }] },
       });
     }
+  });
+});
+
+describe("[A3.3.4.tools.five] get_task: the digest of a task with learnings, on today's storage", () => {
+  // A finish writes learnings on today's storage alone: a tree space keeps its lessons in pages.
+  // These go with it.
+  let old: ContractWorld & { root: string };
+  beforeAll(async () => {
+    old = await contractWorld("tools-learnings", { tree: false });
+  }, LONG);
+  afterAll(async () => {
+    await old.close();
+  }, LONG);
+  const call = async (op: string, input: Json, caller: Caller = SCRIPT): Promise<Json> =>
+    (await opCall(old.service.ops, caller, { op, input })) as Json;
+  const asOf = async () => (await call("space.status", {}))["as_of"] as string;
+  const add = async (title: string): Promise<string[]> => {
+    const added = await call("task.add", { tasks: [{ title }], request_id: rid() }, USER);
+    return (added["tasks"] as Json[]).map((t) => String(t["ref"]));
+  };
+
+  test("the digest shows a task's first learnings, each whole, and counts the rest", async () => {
+    const finished = async (title: string, learnings: string[]) => {
+      const [task] = await add(title);
+      const ref = task ?? "";
+      await call(
+        "task.finish",
+        {
+          task: ref,
+          outcome: "Fixture outcome.",
+          learnings,
+          base: await asOf(),
+          request_id: rid(),
+        },
+        USER,
+      );
+      return (await call("task.get", { task: ref }))["task"] as Json;
+    };
+    const five = await finished("Fixture task with five lessons", ["A.", "B.", "C.", "D.", "E."]);
+    expect(five["learnings"]).toEqual(["A.", "B.", "C."]);
+    expect((five["more"] as Json)["learnings"]).toBe(2);
+    // A lesson longer than the digest holds stops the preview there: none is shown cut.
+    const long = await finished("Fixture task with a long lesson", ["A.", "L".repeat(301), "C."]);
+    expect(long["learnings"]).toEqual(["A."]);
+    expect((long["more"] as Json)["learnings"]).toBe(2);
+  });
+
+  test("a crowded digest still shows the whole summary and says the task has learnings", async () => {
+    const [task] = await add("Fixture crowded task");
+    const ref = task ?? "";
+    const summary = "s".repeat(400);
+    await call(
+      "task.update",
+      { task: ref, set: { summary }, base: await asOf(), request_id: rid() },
+      USER,
+    );
+    // Four notes for agents of 1,000 characters pass the digest's budget on their own.
+    for (const letter of ["a", "b", "c", "d"]) {
+      await call(
+        "entry.add",
+        {
+          task: ref,
+          kind: "note",
+          text: letter.repeat(1_000),
+          for_agents: true,
+          request_id: rid(),
+        },
+        USER,
+      );
+    }
+    await call(
+      "task.finish",
+      {
+        task: ref,
+        outcome: "Fixture outcome.",
+        learnings: ["L".repeat(300), "M".repeat(300), "N".repeat(300)],
+        base: await asOf(),
+        request_id: rid(),
+      },
+      USER,
+    );
+    const mcp = toolCaller({
+      ops: old.service.ops,
+      context: { space: null },
+      conn: 1,
+      binding: { kind: "none", space: old.space, named: false },
+    });
+    const text = (await mcp("get_task", { task: ref })).content[0].text;
+    expect(text).toContain(`Summary: ${summary}\n`);
+    expect(text).toContain(
+      `Learnings: 3, read them with get_task task "${ref}" sections ["outcome"].`,
+    );
   });
 });
 
