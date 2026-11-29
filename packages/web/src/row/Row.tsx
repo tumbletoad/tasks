@@ -29,7 +29,7 @@ import { useEdits } from "../edit/useEdits.ts";
 import { useT, type Translate } from "../i18n/intl.tsx";
 import { is } from "../keys/keymap.ts";
 import { useIntl } from "react-intl";
-import type { NodeRow, TaskRow } from "@ttasks/client/store";
+import { openBelow, type NodeRow, type TaskRow } from "@ttasks/client/store";
 import { Expanded } from "../task/Expanded.tsx";
 import { Add, NotSaved, Pen, TextEditor, useEditing, useSaved } from "../task/TextEditor.tsx";
 import { useTextWrites } from "../task/textWrites.ts";
@@ -523,15 +523,19 @@ function TitleEditor({
 }
 /**
  * After a check-off or a dismissed question, focus moves to the next row, or else the previous
- * one, or else the view: never to a row that is itself leaving. A row that holds focus
- * stays where it is, so the row the person acted on is free to move.
+ * one, or else the view: never to a row that is itself leaving, nor to one of `leaving`, the
+ * tasks the same action may take along (a task's open subtasks). A row that holds focus stays
+ * where it is, so the row the person acted on is free to move.
  */
-export function focusAfter(from: HTMLElement): void {
+export function focusAfter(from: HTMLElement, leaving: ReadonlySet<string> = new Set()): void {
   const list = from.closest("[data-list]");
   const own = from.closest("li")?.querySelector<HTMLElement>('[data-part="title"]');
   const titles = [...(list?.querySelectorAll<HTMLElement>('[data-part="title"]') ?? [])];
   const at = own === null || own === undefined ? -1 : titles.indexOf(own);
-  const open = (e: HTMLElement) => e.closest('li[data-done="true"]') === null;
+  const open = (e: HTMLElement) => {
+    const row = e.closest<HTMLElement>("li[data-key]");
+    return row?.dataset["done"] !== "true" && !leaving.has(row?.dataset["key"] ?? "");
+  };
   const next =
     titles.slice(at + 1).find(open) ?? titles.slice(0, Math.max(at, 0)).reverse().find(open);
   (next ?? document.getElementById("main"))?.focus({ preventScroll: true });
@@ -721,9 +725,7 @@ function RowView({
               disabled={!checkable}
               tabIndex={tab}
               onChange={(event) => {
-                // Focus moves on at once, so the row that stays for its hold is not in the way.
-                if (!checked) focusAfter(event.currentTarget);
-                actions.check(task);
+                actions.check(task, event.currentTarget);
               }}
             />
           )}
@@ -774,7 +776,9 @@ function RowView({
                     event.preventDefault();
                     // A held key moves one task: its repeats reach the next row's title.
                     if (event.repeat || still) return;
-                    focusAfter(event.currentTarget);
+                    // The Trash takes the task's subtasks along: focus goes past them too.
+                    const below = openBelow(live.getState().tasks.values(), task.id);
+                    focusAfter(event.currentTarget, new Set(below.map((step) => step.id)));
                     edits.trash(task);
                   }
                 }}

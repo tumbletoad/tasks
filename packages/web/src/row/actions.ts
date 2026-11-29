@@ -61,8 +61,11 @@ export interface RowActions {
   readonly star: (task: TaskRow, on: boolean) => void;
   /** The view's visible move out of it: "Move to Waiting" (its status) or "Back to open". */
   readonly move: (task: TaskRow, kind: RowMove) => void;
-  /** The checkbox: check-off, or, during its hold, its undo. */
-  readonly check: (task: TaskRow) => void;
+  /**
+   * The checkbox: check-off, or, during its hold, its undo. Focus moves on from the row's box
+   * `from`, past every row the check-off may take with it.
+   */
+  readonly check: (task: TaskRow, from?: HTMLElement) => void;
   /** An agent-only field was clicked: a request for an agent starts in the composer. */
   readonly ask: (task: TaskRow, field: AskField) => void;
   /** Focus moved into the row: it becomes the list's current row. */

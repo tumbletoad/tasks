@@ -556,3 +556,23 @@ describe("[A5.3.11.web.inbox-exit] the Inbox's exit files the task with the stat
     expect(updates).toEqual([expect.objectContaining({ task: waiting.id, set: { inbox: false } })]);
   });
 });
+
+describe("[P1.web.finish-focus] a check-off moves focus past the steps it may take along", () => {
+  test("checking off a task with open steps moves focus to the next task, not to one of its steps, so a step finished with it does not stay on the list under focus", () => {
+    const parent = task(1, { title: "Fit the prototype" });
+    const steps = [task(2, { above: parent.id }), task(3, { above: parent.id })];
+    const next = task(4, { title: "Order the hinges" });
+    mount(<TaskList view="open" filter={OPEN} empty="" />);
+    apply(snapshot([parent, ...steps, next]));
+    const box = container.querySelector<HTMLInputElement>(
+      `li[data-key="${parent.id}"] [data-part="check"]`,
+    );
+    act(() => {
+      box?.click();
+    });
+    // The dialog asks; focus already waits past the steps, on the next task.
+    expect(document.querySelector('[data-part="finish-dialog"]')).not.toBeNull();
+    expect(titleOf(next.id)).not.toBeNull();
+    expect(document.activeElement).toBe(titleOf(next.id));
+  });
+});

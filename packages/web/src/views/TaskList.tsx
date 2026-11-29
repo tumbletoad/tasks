@@ -52,7 +52,7 @@ import { readOnlyReason, readOnlyWhy } from "../edit/read-only.ts";
 import { contextFor, type RowView } from "../row/model.ts";
 import { sayMsg } from "../row/say.ts";
 import type { OpenWith, RowActions } from "../row/actions.ts";
-import { Row } from "../row/Row.tsx";
+import { focusAfter, Row } from "../row/Row.tsx";
 import { useClock } from "../row/useClock.ts";
 import { useLive, useServes } from "../store/hooks.ts";
 import { openBelow, type TaskRow } from "@ttasks/client/store";
@@ -1258,7 +1258,7 @@ export function TaskList({
         edits.edit(task, kind === "triage" ? triageChange(task.status) : statusChange("open"));
       },
       // Check-off, or during this tab's own hold, its undo.
-      check: (task) => {
+      check: (task, from) => {
         const entry = edits.getState().leaving.get(task.id);
         if (entry?.done === true) {
           edits.uncheck(task.id);
@@ -1266,6 +1266,9 @@ export function TaskList({
         }
         // Steps the page holds ask at once; the service names any it does not hold.
         const open = openBelow(live.getState().tasks.values(), task.id);
+        // Focus moves on at once, past the steps "all" takes along: the list keeps a row that
+        // holds focus, so a step focused here would stay on the list after it was finished.
+        if (from !== undefined) focusAfter(from, new Set(open.map((step) => step.id)));
         if (open.length > 0) {
           setToConfirm({ task, open });
           return;

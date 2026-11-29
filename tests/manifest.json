@@ -6170,6 +6170,14 @@
       "profiles": ["v1"]
     },
     {
+      "id": "P1.web.finish-focus",
+      "title": "A check-off moves focus past the steps it may take along: checking off a task with open steps moves focus to the next task, never to one of its steps, so a step finished with the task does not stay on the list held under focus",
+      "source": "A5 3.15",
+      "owner": "M5",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "A5.3.15.web.overlay-clear",
       "title": "An own write's overlay can clear a task's fields (unstarring clears focus_on) and the confirmed row comes back when the write settles",
       "source": "A5 3.15, A7 3.12 M5.03",
