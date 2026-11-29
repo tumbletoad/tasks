@@ -4,8 +4,7 @@
 // agent's own call of TTasks's tools is recorded as the run's, a retry starts nothing twice, a
 // queued run starts after a restart, only the person starts one, and a folder that is not here
 // refuses it. Fixture spaces only.
-import { spawnSync } from "node:child_process";
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { startService, type RunningService } from "@ttasks/service/hub";
@@ -26,7 +25,7 @@ import { seedMira } from "@ttasks/testkit";
 import { afterAll, beforeAll, describe, expect, onTestFinished, test, vi } from "vitest";
 import { callTools, type ToolCall } from "../../runs/test/codex-server.ts";
 import { runLine } from "../src/runs.ts";
-import { BIN, fileTexts, runMain } from "./cli-harness.ts";
+import { BIN, commandLines, fileTexts, runMain } from "./cli-harness.ts";
 
 const windows = process.platform === "win32";
 const SERVER = fileURLToPath(new URL("../../runs/test/codex-server.ts", import.meta.url));
@@ -165,32 +164,6 @@ afterAll(async () => {
 const user = (argv: string[], stdin?: string) =>
   runMain(argv, { home, tty: true, ...(stdin === undefined ? {} : { stdin }) });
 
-/** The command lines of every process this account runs now, as the system lists them. */
-function commandLines(): string {
-  if (windows) {
-    const listed = spawnSync(
-      "powershell.exe",
-      [
-        "-NoProfile",
-        "-Command",
-        "Get-CimInstance Win32_Process | ForEach-Object { $_.CommandLine }",
-      ],
-      { encoding: "utf8", windowsHide: true, timeout: 60_000 },
-    );
-    return listed.stdout;
-  }
-  return readdirSync("/proc")
-    .filter((entry) => /^\d+$/.test(entry))
-    .map((entry) => {
-      try {
-        return readFileSync(join("/proc", entry, "cmdline"), "utf8");
-      } catch {
-        return "";
-      }
-    })
-    .join("\n");
-}
-
 describe("[A4.3.11.run.door] ttasks run: a person starts a background run of a task, and reads its answer", () => {
   test("a run's line says how many of its agent's requests were refused, in the list as in show", () => {
     const run = {
@@ -222,7 +195,7 @@ describe("[A4.3.11.run.door] ttasks run: a person starts a background run of a t
       60_000,
       "the request at the agent",
     );
-    expect(commandLines()).not.toContain("MARKREQ7Q2");
+    expect(await commandLines()).not.toContain("MARKREQ7Q2");
     // The run's own calls may use its space, though the instance's home was never set up for it;
     // no other connection of that home may.
     const live = (await service?.runs.list(spaceId, task))?.[0]?.run.id ?? "";
