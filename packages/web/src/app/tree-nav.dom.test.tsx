@@ -346,7 +346,7 @@ describe("[S2.nav.screen] the side menu and a project's screen, four levels deep
     root = createRoot(container);
     await mount(at(IDEAS));
     expect(headings().map((h) => h.querySelector("a")?.textContent)).toEqual(["Garden plan"]);
-    expect(main()?.textContent).not.toContain("Nothing here.");
+    expect(main()?.textContent).not.toContain("No open tasks");
   });
 
   test("a heading counts the live open tasks: a task finished while its card is open leaves the count, and the card stays", async () => {

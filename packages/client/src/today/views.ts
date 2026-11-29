@@ -284,13 +284,22 @@ function first(list: readonly TaskRow[], n: number, order: Order): TaskRow[] {
 export interface DayNumbers {
   /** Due before today: what `is:overdue` finds. */
   readonly late: number;
+  /** The routines Today shows as late: their open time's day has passed. */
+  readonly lateRoutines: number;
   /** Due today, at any time of it: what `due:today` finds open. */
   readonly dueToday: number;
   /** What the Waiting view lists. */
   readonly waiting: number;
 }
 
-export function dayNumbersOf(tasks: Iterable<TaskRow>, clock: Clock): DayNumbers {
+export function dayNumbersOf(
+  tasks: Iterable<TaskRow>,
+  clock: Clock,
+  routines: Iterable<RoutineRow> = [],
+): DayNumbers {
+  const lateRoutines = routinesOf(routines, clock).today.filter(
+    (r) => r.due_date < clock.today,
+  ).length;
   let late = 0;
   let dueToday = 0;
   let waiting = 0;
@@ -301,7 +310,7 @@ export function dayNumbersOf(tasks: Iterable<TaskRow>, clock: Clock): DayNumbers
     else if (due === clock.today) dueToday += 1;
     if (countedViewOf(task) === "waiting") waiting += 1;
   }
-  return { late, dueToday, waiting };
+  return { late, lateRoutines, dueToday, waiting };
 }
 
 /** The first day of the week `today` is in: Monday. */

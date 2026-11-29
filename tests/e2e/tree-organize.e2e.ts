@@ -91,7 +91,7 @@ test.describe("[S2.tree.web.organize] a tree space organised from the page, with
     await page.keyboard.press("Tab");
     await expect(adding(page)).toHaveValue("Label the jars #larder ");
     await page.keyboard.press("Enter");
-    await expect(toast(page)).toHaveText("Added to Home › Larder");
+    await expect(toast(page)).toHaveText("Added to Home › Renovation › Kitchen › Larder");
     await page.goto(`${world.origin}/s/${tree.id}/project/${tree.kitchen.id}`);
     await menu(page).getByRole("button", { name: "Unfold Kitchen" }).click();
     await expect(entry(page, "Larder")).toHaveAccessibleName("Larder, 1 task");
@@ -328,6 +328,7 @@ test.describe("[S2.tree.web.organize] a tree space organised from the page, with
     try {
       await open(page, world, "/today");
       await menu(page).getByRole("button", { name: "New project", exact: true }).click();
+      await dialog(page).getByRole("button", { name: "Choose folder (optional)" }).click();
       await dialog(page).getByRole("combobox", { name: "Folder" }).fill(folder);
       // The folder names it when no name is typed.
       await expect(dialog(page).getByRole("textbox", { name: "Name" })).toHaveValue(

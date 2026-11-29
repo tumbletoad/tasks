@@ -19,7 +19,7 @@ import { Unserved, type Api } from "../api.ts";
 import { Session } from "../context.ts";
 import { I18n } from "../i18n/intl.tsx";
 import { Live } from "../live.ts";
-import type { BatchMessage, SnapshotMessage, TaskRow } from "@ttasks/client/store";
+import type { BatchMessage, RoutineRow, SnapshotMessage, TaskRow } from "@ttasks/client/store";
 import { TodayPage } from "./Today.tsx";
 import { FakeFrames } from "../../test/fake-frames.ts";
 
@@ -300,6 +300,39 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
       (li) => li.dataset["key"],
     );
     expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  test("a routine that is late counts in Late, which opens Routines while no task is late", async () => {
+    const late: RoutineRow = {
+      id: "t_r0001",
+      ref: "M-90",
+      kind: "routine",
+      title: "Check the delivery board",
+      parent: SPACE.id,
+      position: "r1",
+      priority: 4,
+      lifecycle: "active",
+      rule: "FREQ=DAILY",
+      start: "2026-11-01",
+      tz: "UTC",
+      due_date: "2026-11-11",
+      paused: false,
+      by: "you",
+      entries: 0,
+      version: 1,
+    };
+    await mount(<TodayPage onExpand={() => undefined} />);
+    apply({ ...snapshot(TASKS), routines: [late] });
+    await settle();
+    expect(numbers()[0]).toEqual(["late", "Late: 1", `/s/${SPACE.id}/routines`]);
+
+    // A late task too: the number counts both, and opens the tasks Search finds.
+    apply({
+      ...snapshot([...TASKS, task(6, { title: "Renew the domain", due_date: "2026-11-10" })]),
+      routines: [late],
+    });
+    await settle();
+    expect(numbers()[0]).toEqual(["late", "Late: 2", `/s/${SPACE.id}/search?q=is%3Aoverdue`]);
   });
 
   test("done this week shows a dash until the service answers, and reads again when a task is finished", async () => {

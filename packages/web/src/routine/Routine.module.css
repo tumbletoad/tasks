@@ -139,6 +139,13 @@
   font-size: 0.8125rem;
 }
 
+/* A paused Refresh: how it runs, first under its title. */
+.onRequest {
+  margin: 0;
+  color: var(--k-text);
+  font-size: 0.875em;
+}
+
 .entries {
   margin: 0;
   padding: 0;

@@ -1,7 +1,7 @@
-// New project: choose its folder, see the name it gets (the folder's, changeable), the repository
-// a checkout holds and the projects that have the folder too, choose or name its area, done. A
-// project of that name in that area that has the folder already opens instead. A project without a
-// folder is one click away. Where the project went is what the service's answer says: a name can
+// New project: its name, its area chosen or named, and if the person asks for it its folder, with
+// the name it gives (the folder's, changeable), the repository a checkout holds and the projects
+// that have the folder too. A project of that name in that area that has the folder already opens
+// instead. Where the project went is what the service's answer says: a name can
 // resolve to an archived area in ways the dialog does not foresee, and an area can be archived
 // before the write lands.
 import { useNavigate } from "@tanstack/react-router";
@@ -19,8 +19,10 @@ import { useLive } from "../store/hooks.ts";
 import { sameName } from "../task/areaNames.ts";
 import type { Live } from "../live.ts";
 import { chosenFolder } from "./chooser.ts";
-import { FolderFacts, refusalText } from "./FolderDialog.tsx";
-import { FolderField, type FolderLook } from "./FolderField.tsx";
+import { useFocusOnOpen } from "../app/focus.ts";
+import { refusalText } from "./FolderDialog.tsx";
+import type { FolderLook } from "./FolderField.tsx";
+import { OptionalFolder } from "./OptionalFolder.tsx";
 import { useFolderWrites } from "./writes.ts";
 
 const sheet = classes(setup, [
@@ -31,7 +33,6 @@ const sheet = classes(setup, [
   "form",
   "input",
   "label",
-  "lead",
   "modal",
   "note",
   "overlay",
@@ -81,6 +82,7 @@ export function AddProject({
   const writes = useFolderWrites();
   const state = useLive();
   const nameId = useId();
+  const nameField = useFocusOnOpen<HTMLInputElement>();
   const areaId = useId();
   // An archived area takes no new project: it is not offered, also when the page on screen is its.
   // Nor is a project made without an area, which holds none.
@@ -121,14 +123,14 @@ export function AddProject({
     void navigate({ to: "/s/$space/project/$project", params: { space, project } });
   };
 
-  const add = (withFolder: boolean) => {
+  const submit = (event: SyntheticEvent) => {
+    event.preventDefault();
     if (busy || shelved !== undefined) return;
-    if (withFolder && folder === undefined) return;
     if (sent === "") {
       setError(t("project.needsArea"));
       return;
     }
-    if (!withFolder && named.trim() === "") {
+    if (folder === undefined && named.trim() === "") {
       setError(t("project.needsName"));
       return;
     }
@@ -136,7 +138,7 @@ export function AddProject({
     setError(undefined);
     writes
       .addProject({
-        ...(withFolder && folder !== undefined ? { folder } : {}),
+        ...(folder === undefined ? {} : { folder }),
         name: named,
         area: sent,
         told: (exact?.projects?.length ?? 0) > 0,
@@ -168,11 +170,6 @@ export function AddProject({
       );
   };
 
-  const submit = (event: SyntheticEvent) => {
-    event.preventDefault();
-    add(true);
-  };
-
   return (
     <ModalOverlay
       className={sheet.overlay}
@@ -188,19 +185,6 @@ export function AddProject({
             <Heading slot="title" level={2} className={sheet.title}>
               {t("project.new")}
             </Heading>
-            <p className={sheet.lead}>{t("project.lead")}</p>
-            <FolderField
-              api={api}
-              label={t("folder.label")}
-              value={text}
-              onChange={(value) => {
-                setText(value);
-                setError(undefined);
-              }}
-              onLook={setLook}
-              autoFocus
-            />
-            <FolderFacts look={look} text={text} />
             <div className={sheet.field}>
               <label className={sheet.label} htmlFor={nameId}>
                 {t("project.name")}
@@ -211,10 +195,11 @@ export function AddProject({
                 className={sheet.input}
                 value={named}
                 maxLength={120}
-                placeholder={t("project.namePlaceholder")}
                 dir="auto"
+                ref={nameField}
                 onChange={(event) => {
                   setName(event.target.value);
+                  setError(undefined);
                 }}
               />
             </div>
@@ -278,6 +263,17 @@ export function AddProject({
                 </p>
               )}
             </div>
+            <OptionalFolder
+              api={api}
+              value={text}
+              look={look}
+              onChange={(value) => {
+                setText(value);
+                setError(undefined);
+              }}
+              onLook={setLook}
+              isDisabled={busy}
+            />
             {error === undefined ? null : (
               <p className={sheet.error} role="alert" data-machine="">
                 {error}
@@ -287,18 +283,9 @@ export function AddProject({
               <Button
                 type="submit"
                 className={sheet.primary}
-                isDisabled={busy || shelved !== undefined || folder === undefined}
+                isDisabled={busy || shelved !== undefined}
               >
                 {t("project.add")}
-              </Button>
-              <Button
-                className={sheet.quiet}
-                isDisabled={busy || shelved !== undefined}
-                onPress={() => {
-                  add(false);
-                }}
-              >
-                {t("project.noFolder")}
               </Button>
               <Button className={sheet.quiet} onPress={onClose}>
                 {t("folder.cancel")}

@@ -14,7 +14,7 @@ import { I18n } from "../i18n/intl.tsx";
 import { Live } from "../live.ts";
 import { FakeFrames } from "../../test/fake-frames.ts";
 import { NewRoutine } from "./NewRoutine.tsx";
-import { RoutineLists, type RoutineActions } from "./Routine.tsx";
+import { RoutineItem, RoutineLists, type RoutineActions } from "./Routine.tsx";
 import type { RoutineCardActions } from "./actions.ts";
 import { RoutineCard, type RoutineEntryView } from "./RoutineCard.tsx";
 import { OpenCard } from "./RoutinesPage.tsx";
@@ -122,6 +122,27 @@ describe("[A5.routines.web.lists] a routine's row and the Routines page's lists"
     expect(container.querySelector('[data-part="routines-paused"] h2')?.textContent).toBe(
       "Paused (1)",
     );
+  });
+
+  test("a paused Refresh runs when it is pressed; a finished one says when it was finished", () => {
+    const refresh = (patch: Partial<RoutineRow>) =>
+      routine({ title: "Refresh", role: "refresh", paused: true, ...patch });
+    const line = (row: RoutineRow) => {
+      act(() => {
+        root.render(
+          <I18n>
+            <RoutineItem routine={row} clock={CLOCK} actions={actions} />
+          </I18n>,
+        );
+      });
+      return [...container.querySelectorAll('[data-part="routine-part"]')].map(
+        (p) => p.textContent,
+      );
+    };
+    expect(line(refresh({}))).toEqual(["Runs when you press Refresh · you"]);
+    expect(
+      line(refresh({ lifecycle: "completed", completed_at: Date.UTC(2026, 11, 7, 9) })),
+    ).toEqual(["Every Saturday · you", "finished Mon 7 Dec"]);
   });
 
   test("the round box checks off this time and Skip skips it; neither is offered as a finish", () => {

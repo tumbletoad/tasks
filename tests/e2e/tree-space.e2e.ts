@@ -149,10 +149,10 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
     await open(page, world, at(tree, tree.kitchen).slice(`/s/${tree.id}`.length));
     await menu(page).getByRole("button", { name: "Unfold Kitchen" }).click();
 
-    // At the third level: the task lands in Kitchen itself.
+    // At the third level: the task lands in Kitchen itself, named as the screen names it.
     await adding(page).fill("Order oak samples");
     await adding(page).press("Enter");
-    await expect(toast(page)).toHaveText("Added to Home › Kitchen");
+    await expect(toast(page)).toHaveText("Added to Kitchen");
     await expect(row(page, "Order oak samples")).toBeVisible();
     await expect(entry(page, "Kitchen")).toHaveAccessibleName("Kitchen, 4 tasks");
 
@@ -371,6 +371,24 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
       { timeout: SLOW_MS },
     );
     await expect(toast(page)).toContainText("Project Pantry added");
+    // Empty, it says so first; its folder line is not offered as the next step above that.
+    const none = main(page).getByText("No open tasks", { exact: true });
+    await expect(none).toBeVisible();
+    const folderLine = main(page).locator('[data-part="project-folder"]');
+    const top = async (part: typeof none) => (await part.boundingBox())?.y ?? Number.NaN;
+    expect(await top(folderLine)).toBeGreaterThan(await top(none));
+    // An agent adds the first task while the folder chooser is open: it stays, with what was typed.
+    await folderLine.getByRole("button", { name: "Choose folder" }).click();
+    const chooser = page.getByRole("dialog", { name: "Folder for Pantry" });
+    const typed = chooser.getByRole("combobox", { name: "Folder" });
+    await typed.fill("~/pantry-notes");
+    const pantry = new URL(page.url()).pathname.split("/").at(-1) ?? "";
+    await world.op(tree.id, "task.add", { tasks: [{ title: "Label the jars", project: pantry }] });
+    await expect(row(page, "Label the jars")).toBeVisible({ timeout: SLOW_MS });
+    await expect(none).toHaveCount(0);
+    await expect(chooser).toBeVisible();
+    await expect(typed).toHaveValue("~/pantry-notes");
+    await chooser.getByRole("button", { name: "Cancel" }).click();
     await menu(page).getByRole("button", { name: "Unfold Kitchen" }).click();
     await expect(
       menu(page)

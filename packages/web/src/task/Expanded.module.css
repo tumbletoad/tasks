@@ -1,14 +1,17 @@
 /*
- * The expanded task's body: content 1fr, the composer first in it, and facts
- * 304 px with a 36 px gap. The facts come first in the document, so below 1,024 px the one column
- * reads header, facts, content in document order; at full width the grid places them, and
- * `order` is never used. Tokens only.
+ * The expanded task's body: the composer, then the content under it in a 1fr column, and the
+ * facts 304 px beside both with a 36 px gap. In the document the composer comes first and the
+ * facts second, so below 1,024 px the one column reads composer, facts, content in document
+ * order; at full width the grid places them, and `order` is never used. Tokens only.
  */
 
 .body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 304px;
-  grid-template-areas: "content facts";
+  grid-template-rows: auto 1fr;
+  grid-template-areas:
+    "composer facts"
+    "content facts";
   column-gap: 36px;
   padding-top: 6px;
 }
@@ -713,6 +716,8 @@ a + .muted,
 
 /* The composer, at the top of the content: its field, then the strip of where its text goes. */
 .composer {
+  grid-area: composer;
+  min-width: 0;
   margin-bottom: 18px;
 }
 
@@ -1070,9 +1075,15 @@ a + .muted,
 @media (max-width: 1023px) {
   .body {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
     grid-template-areas:
+      "composer"
       "facts"
       "content";
+  }
+
+  .side {
+    margin-bottom: 18px;
   }
 
   .facts {

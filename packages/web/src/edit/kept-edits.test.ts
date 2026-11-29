@@ -96,6 +96,7 @@ describe("[A5.3.11.web.kept-edits] an edit the service did not take survives a r
       waitingChange(undefined),
       groupingChange(AREA, PROJECT),
       groupingChange(AREA, undefined),
+      groupingChange(AREA, PROJECT, true, "Home › Renovation › Kitchen"),
       unfiledChange("sp_0123456789abcdefghjkmnpqrs"),
     ];
     const list = changes.map((change, i) =>
@@ -124,6 +125,15 @@ describe("[A5.3.11.web.kept-edits] an edit the service did not take survives a r
     // Kept per space: another space's page reads none of them.
     expect(unsavedKeeper(OTHER).load()).toEqual([]);
     expect(unsentTasks(SPACE)).toHaveLength(list.length);
+  });
+
+  test("a move on a tree names its place by every level, as the picker showed it", () => {
+    const moved = groupingChange(AREA, PROJECT, true, "Home › Renovation › Kitchen");
+    expect(moved.said).toEqual({
+      id: "toast.moved",
+      values: { value: "Home › Renovation › Kitchen" },
+    });
+    expect(changeOf(moved.source)?.said).toEqual(moved.said);
   });
 
   test("a value no control could make, or not of the edit's shape, never comes back and is removed", () => {

@@ -177,7 +177,7 @@ export function AreaPicker({ task }: { readonly task: TaskRow }) {
     if (choice === undefined || choice.id === current) return;
     if (choice.id === NEW_AREA) addArea(choice.area.title, seen);
     else if (choice.id === top?.id) edits.edit(task, unfiledChange(choice.id));
-    else edits.edit(task, groupingChange(choice.area, choice.project, tree));
+    else edits.edit(task, groupingChange(choice.area, choice.project, tree, choice.text));
   };
   return (
     <DialogTrigger
