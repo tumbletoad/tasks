@@ -4,7 +4,8 @@
 // - Inbox first: quick captures and tasks without an area that wait for triage, newest first.
 // - Then each area with open tasks, in the space's order, with its colour slot (a stored
 //   slot when the area has one, else its place in the order, so a theme switch keeps the mapping).
-//   Inside an area, the tasks without a project, then each project in order.
+//   Inside an area, the tasks without a project, then each project that holds tasks, at any
+//   depth, in the tree's order, named by its path from below the area.
 // - Then tasks with no area that are not in the Inbox.
 // - Inside a group: open first, then the other statuses, backlog last, then position.
 // Each task appears exactly once.
@@ -198,15 +199,15 @@ export function groupTasks(tasks: Iterable<TaskRow>, nodes: Nodes): Group[] {
     if (own.length > 0) {
       sections.push({ key: `${area.id}:none`, tasks: own.sort(byStatusThenPosition) });
     }
-    for (const project of childrenOf(nodes, area.id)) {
-      const inProject = list.filter((t) => trail(nodes, t.parent)[1]?.id === project.id);
-      if (inProject.length === 0) continue;
-      sections.push({
-        key: project.id,
-        title: project.title,
-        tasks: inProject.sort(byStatusThenPosition),
-      });
-    }
+    // Each project that holds tasks, at any depth, under its path from below the area.
+    const add = (node: NodeRow, title: string) => {
+      const inProject = list.filter((t) => t.parent === node.id);
+      if (inProject.length > 0) {
+        sections.push({ key: node.id, title, tasks: inProject.sort(byStatusThenPosition) });
+      }
+      for (const below of childrenOf(nodes, node.id)) add(below, `${title} › ${below.title}`);
+    };
+    for (const project of childrenOf(nodes, area.id)) add(project, project.title);
     groups.push({
       key: area.id,
       kind: "area",

@@ -13,6 +13,7 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
   type ReactNode,
 } from "react";
@@ -579,12 +580,17 @@ function RowView({
   const draft = useHasDraft(live.spaceId ?? "", task.id);
   const edits = useEdits();
   const kept = useKeptActions(live.spaceId ?? "", task, edits.sending(task.id));
+  // A subtask's task above it, by its title, while the page holds it.
+  const above = useSyncExternalStore(live.subscribe, () =>
+    task.above === undefined ? undefined : live.getState().tasks.get(task.above)?.title,
+  );
   const model = renderRow(
     {
       task,
       ...(marker === undefined ? {} : { marker }),
       ...(area === undefined ? {} : { area: { title: area.title, slot: slot ?? 1 } }),
       ...(project === undefined ? {} : { project: { title: project.title } }),
+      ...(above === undefined ? {} : { above: { title: above } }),
       instances,
       last,
       ...(busy === undefined ? {} : { busy }),

@@ -201,6 +201,27 @@ describe("[S2.nav.tree] the side menu's tree and a project's groups, at any dept
     ).toEqual([4, 4, 2, 1, 1, undefined]);
   });
 
+  test("a list groups each project that holds tasks at any depth under its path from below the top, in the tree's order", () => {
+    const tasks = [
+      task({ title: "Fix the login", parent: "n_login" }),
+      task({ title: "Plan the portal", parent: "n_portal" }),
+      task({ title: "Call Lumen", parent: "n_lumen" }),
+      task({ title: "Send the invoice", parent: "a_work" }),
+    ];
+    expect(titles(groupTasks(tasks, nodes))).toEqual([
+      [
+        "area",
+        "Client work",
+        [
+          [undefined, ["Send the invoice"]],
+          ["Lumen", ["Call Lumen"]],
+          ["Lumen › Portal", ["Plan the portal"]],
+          ["Lumen › Portal › Login", ["Fix the login"]],
+        ],
+      ],
+    ]);
+  });
+
   test("a project's own tasks first under no heading, then each project below it as a group of all it holds", () => {
     const tasks = [
       task({ title: "Store the zone", parent: "n_lumen", status: "waiting" }),
