@@ -8,6 +8,7 @@
 .crumbs ol {
   display: flex;
   flex-wrap: wrap;
+  align-items: baseline;
   gap: 6px;
   margin: 0 0 4px;
   padding: 0;
@@ -35,7 +36,11 @@
   color: var(--k-text);
 }
 
+/* The project's own name heads its screen: it outweighs the trail above it and its brief. */
 .crumbs [aria-current="page"] {
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.75rem;
   color: var(--k-text);
 }
 
@@ -44,15 +49,15 @@
   display: none;
 }
 
-/* The project's one line, as the Library's brief reads. */
+/* The project's one line, under its name. */
 .brief {
   display: flex;
   align-items: baseline;
   gap: 6px;
   margin: 0 0 4px;
-  font-size: 0.9375rem;
-  line-height: 1.375rem;
-  color: var(--k-text);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: var(--k-text-2);
   overflow-wrap: anywhere;
 }
 

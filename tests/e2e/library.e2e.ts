@@ -121,7 +121,7 @@ test.describe("[A5.pages.e2e.library] the library in the page", () => {
     await expect(body(page)).toContainText("Fixture convert at noon.");
   });
 
-  test("the pen corrects the body, a version is shown and restored with an Undo, and the words keep across a reload", async ({
+  test("the pen corrects the body, a version is shown and restored, its Undo shows the words it brought back at once, and the words keep across a reload", async ({
     page,
     library: world,
   }) => {
@@ -143,7 +143,9 @@ test.describe("[A5.pages.e2e.library] the library in the page", () => {
     await page.locator('[data-part="restore-shown"]').click();
     await expect(body(page)).toContainText("Fixture first words.", { timeout: SLOW_MS });
     await expect(page.locator('[data-part="page-words"]')).toBeFocused();
-    await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(body(page)).toContainText("A second paragraph.", { timeout: SLOW_MS });
+    await expect(page.locator('[data-part="page-newer"]')).toHaveCount(0);
   });
 
   test("a Restore that meets an agent's newer words writes nothing and shows those words first", async ({
@@ -241,11 +243,16 @@ test.describe("[A5.pages.e2e.library] the library in the page", () => {
     await expect(row(page, ref)).toBeVisible();
   });
 
-  test("the space's Library: the person's text for agents written with the pen keeps across a reload", async ({
+  test("the space's Library says whose it is; the person's text for agents, written from Details with the pen, stays in its place and keeps across a reload", async ({
     page,
     library: world,
   }) => {
     await open(page, world, `/s/${world.mira.id}/library`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      `${world.mira.name} · Library`,
+    );
+    await expect(page.locator('[data-part="for-agents"]')).toHaveCount(0);
+    await page.locator('[data-part="details"]').click();
     await page.getByRole("button", { name: "Edit the text for agents" }).click();
     const box = page.locator('[data-part="text-edit"]');
     await box.fill("Fixture: cite the task for every fact.");
