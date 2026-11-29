@@ -93,6 +93,12 @@ test.describe("[S2.tree.web.walk] a tree space tells a person where each task is
       await drawer.getByRole("link", { name: "Today" }).click();
       await expect(drawer).toHaveCount(0);
 
+      await page.goto(`${world.origin}/s/${tree.id}/open`);
+      await expect(
+        main(page).getByText("Renovation › Kitchen › Worktop", { exact: true }),
+      ).toBeVisible({ timeout: SLOW_MS });
+      await picture(page, "walk-open-390.png");
+
       await page.goto(`${world.origin}/s/${tree.id}/task/${tree.handles.ref}`);
       const openButton = row(page, tree.handles.title).locator('[data-part="open"]');
       await expect(openButton).toHaveAccessibleName(/^Open in /u, { timeout: SLOW_MS });
