@@ -12364,6 +12364,12 @@
             "maxItems": 5,
             "type": "array"
           },
+          "sources_more": {
+            "description": "Sources that match and are not listed: narrow the words, or read what holds them",
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          },
           "total": {
             "anyOf": [
               {

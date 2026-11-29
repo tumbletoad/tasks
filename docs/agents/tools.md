@@ -4413,6 +4413,7 @@ MCP tool `search`, "Search tasks and learnings": Use to find tasks before you ad
 | `sources[].url` | string | no | Where it is |
 | `sources[].on` | string | yes | What holds it, by name |
 | `sources[].owner_id` | string, max 40 | yes | The space's, a project's or a task's ID |
+| `sources_more` | integer, 1 to 9007199254740991 | no | Sources that match and are not listed: narrow the words, or read what holds them |
 | `try_scope` | "all" | no | library: no row holds every word; all also searches finished tasks' logs |
 
 ### Examples

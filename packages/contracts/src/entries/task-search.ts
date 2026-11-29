@@ -122,6 +122,12 @@ export const TaskSearchResult = z.strictObject({
     .max(SEARCH_SOURCES)
     .describe("library on new storage: sources whose title holds every word, or id: or source:")
     .optional(),
+  sources_more: z
+    .int()
+    .min(1)
+    .max(Number.MAX_SAFE_INTEGER)
+    .describe("Sources that match and are not listed: narrow the words, or read what holds them")
+    .optional(),
   try_scope: z
     .literal("all")
     .describe("library: no row holds every word; all also searches finished tasks' logs")

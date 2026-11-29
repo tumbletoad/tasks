@@ -145,6 +145,28 @@ describe("[S2.tree.reads.service] what an agent handed one reference reads on a 
     expect(page.data).not.toHaveProperty("sources");
   });
 
+  test("a Library search counts every source that matches, says how to reach those not listed, and names what its first count counts", async () => {
+    for (let n = 1; n <= 7; n += 1) {
+      await write({
+        action: "create",
+        on: ids["print"],
+        source: { kind: "web", title: `Ink chart ${String(n)}` },
+      });
+    }
+    const found = await search("ink chart");
+    expect(found.data.sources).toHaveLength(5);
+    expect(found.data.sources_more).toBe(2);
+    expect(found.text.split("\n")[0]).toBe("0 of 0 pages and lessons · scope library");
+    expect(found.text).toContain("Sources (5 of 7), each read with read target:");
+    expect(found.text).toContain(
+      "+2 more: add words, name one with id: or source:, or narrow with project:.",
+    );
+    const one = await search("ink chart 7");
+    expect(one.data.sources?.map((s) => s.title)).toEqual(["Ink chart 7"]);
+    expect(one.data).not.toHaveProperty("sources_more");
+    expect(one.text).not.toContain("more:");
+  });
+
   test("a source is not trashed or restored by its reference: the refusal names what takes it off", async () => {
     const ref = refs["manual"] ?? "";
     for (const action of ["trash", "restore"]) {
