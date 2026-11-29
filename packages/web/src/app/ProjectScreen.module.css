@@ -79,7 +79,7 @@
   margin-inline-start: -8px;
 }
 
-/* The tabs, and New project at the far end of their line. */
+/* The tabs, and Move to… and New project together at the far end of their line. */
 .bar {
   display: flex;
   align-items: center;
@@ -99,7 +99,12 @@
   font-size: 0.875rem;
   line-height: 1.25rem;
   color: var(--k-muted);
+  white-space: nowrap;
   cursor: pointer;
+}
+
+.add + .add {
+  margin-inline-start: 0;
 }
 
 .add:hover {
@@ -166,6 +171,11 @@
 
   .gap {
     display: block;
+  }
+
+  /* New project keeps its plus, and its name for a screen reader. */
+  .words {
+    display: none;
   }
 }
 
