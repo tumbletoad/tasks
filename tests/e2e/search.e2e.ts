@@ -27,6 +27,7 @@ interface Digest {
   readonly task: {
     readonly title: string;
     readonly priority: number;
+    readonly effort?: string;
     readonly due?: string;
     readonly area?: string;
     readonly project?: string;

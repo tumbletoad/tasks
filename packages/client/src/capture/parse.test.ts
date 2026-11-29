@@ -139,7 +139,13 @@ describe("[A5.3.13.web.capture] a quick capture reads its shortcuts and leaves t
       effort: "Half day",
     });
     // A name the space lacks, a bare level, another spelling, a second effort: text.
-    for (const text of ["Fix it effort:XL", "Fix it M", "Fix it size:M", "Fix it ~M", "Fix it effort:"]) {
+    for (const text of [
+      "Fix it effort:XL",
+      "Fix it M",
+      "Fix it size:M",
+      "Fix it ~M",
+      "Fix it effort:",
+    ]) {
       expect(read(text, { efforts }).title).toBe(text);
       expect(read(text, { efforts }).draft?.effort).toBeUndefined();
     }
