@@ -445,10 +445,8 @@ export async function nodeView(
             area: node.kind === "project" ? (r["area_id"] as string | null) : null,
           });
   const forAgents = text(t?.["for_agents"]);
-  const description = paged(
-    text(t?.["description"]),
-    cursor?.startsWith("b") === true ? cursor : undefined,
-  );
+  // A later page of the lists holds their rows only: the description has a cursor of its own.
+  const description = offset === 0 ? paged(text(t?.["description"]), undefined) : { text: "" };
   const ownTotal = Number((count as Row | null)?.["n"] ?? 0);
   const taskTotal = Number((taskCount as Row | null)?.["n"] ?? 0);
   const listed = (pages as Row[]).length;
@@ -496,52 +494,79 @@ export async function nodeView(
       ...(linksLeft > 0 ? { links: linksLeft } : {}),
     },
     ...(offset === 0 ? {} : { offset }),
-    ...(description.cursor
-      ? { cursor: description.cursor }
-      : more
-        ? { cursor: `l${String(further)}` }
-        : {}),
+    ...(more ? { cursor: `l${String(further)}` } : {}),
   };
 }
 
-/** A cursor that reads one note or log entry of a node on from a character: `n2@1500`. */
-export const NOTE_CURSOR = /^([nl])([1-9][0-9]{0,5})@([0-9]{1,6})$/u;
+/**
+ * A cursor that reads one text of a node on from a character: its description (`b4000`), or one
+ * of its notes or log entries (`n2@1500`).
+ */
+export const PART_CURSOR = /^(?:b([0-9]{1,6})|([nl])([1-9][0-9]{0,5})@([0-9]{1,6}))$/u;
 
 /**
- * `read` of a node with a note's cursor: that note or log entry from the cursor's character on, a
- * part at a time, so a note longer than one answer is read whole.
+ * `read` of a node with a text's cursor: that text from the cursor's character on, a part at a
+ * time, and the cursor for its next part only, so a text longer than one answer is read whole and
+ * never leads back to the node's lists. A text shorter than the cursor changed since: the answer
+ * says so, and its start reads it again.
  */
-export async function nodeNoteView(
+export async function nodePartView(
   reader: WorkerConnection,
   node: Node,
   cursor: string,
 ): Promise<Record<string, unknown>> {
-  const [, letter = "", ordinal = "0", at = "0"] = NOTE_CURSOR.exec(cursor) ?? [];
+  const [, inDescription, letter = "", ordinal = "0", inNote = "0"] =
+    PART_CURSOR.exec(cursor) ?? [];
   const [spaceRow] = await reader.transaction("deferred", [{ sql: SQL.space, mode: "get" }]);
   const space = spaceFacts(spaceRow);
   const id = node.kind === "space" ? space.id : node.id;
-  const [now, found] =
-    reader.backend === "tree"
-      ? await reader.transaction("deferred", [
-          { sql: SQL.space, mode: "get" },
-          oneNoteQuery("$owner", { owner: id }, Number(ordinal)),
-        ])
-      : [spaceRow, undefined];
-  const note = oneNoteFrom(found);
-  if (note === undefined || !String(note["ref"]).startsWith(letter)) {
+  const own =
+    node.kind === "space"
+      ? { sql: SQL.space, mode: "get" as const }
+      : {
+          sql: node.kind === "area" ? SQL.area : SQL.project,
+          mode: "get" as const,
+          params: { id },
+        };
+  const [now, row, found] = await reader.transaction("deferred", [
+    { sql: SQL.space, mode: "get" },
+    own,
+    inDescription === undefined
+      ? reader.backend === "tree"
+        ? oneNoteQuery("$owner", { owner: id }, Number(ordinal))
+        : { sql: SQL.space, mode: "get" }
+      : { sql: SQL.texts, mode: "get", params: { id } },
+  ]);
+  const r = (row as Row | null) ?? undefined;
+  if (r === undefined || (node.kind !== "space" && r["deleted_at"] !== null)) {
+    throw notFound("target", "project or area");
+  }
+  const note = inDescription === undefined ? oneNoteFrom(found) : undefined;
+  if (
+    inDescription === undefined &&
+    (note === undefined || !String(note["ref"]).startsWith(letter))
+  ) {
     throw notFound("cursor", "note there");
   }
-  const chars = Array.from(String(note["text"]));
-  const from = Math.min(Number(at), chars.length);
+  const whole =
+    note === undefined ? text((found as Row | null)?.["description"]) : String(note["text"]);
+  const chars = Array.from(whole);
+  const at = Number(inDescription ?? inNote);
+  const from = Math.min(at, chars.length);
   const to = Math.min(chars.length, from + TEXT_CHARS);
+  const next = note === undefined ? `b${String(to)}` : `${String(note["ref"])}@${String(to)}`;
   return {
-    view: "note",
+    view: "part",
     as_of: spaceFacts(now).asOf,
     kind: node.kind,
     id,
-    note: { ...note, text: chars.slice(from, to).join("") },
+    ...(note === undefined
+      ? {}
+      : { note: Object.fromEntries(Object.entries(note).filter(([k]) => k !== "text")) }),
+    text: chars.slice(from, to).join(""),
     slice: { from, to, of: chars.length },
-    ...(to < chars.length ? { cursor: `${String(note["ref"])}@${String(to)}` } : {}),
+    ...(at > 0 && at >= chars.length ? { changed: true } : {}),
+    ...(to < chars.length ? { cursor: next } : {}),
   };
 }
 
@@ -1098,6 +1123,9 @@ export async function trailOf(
 }
 
 /** A tree space's own tables, as `treeTables` reads them. */
+/** The commit that moved node `n` to the Trash, as the writer's restore reads it. */
+const TRASHED_BY = (n: string) => `coalesce(json_extract(${n}.fp, '$.deleted'), ${n}.created_seq)`;
+
 const TREE_LEVELS = {
   /** Every node above `$id`, nearest first, up to the space. */
   above:
@@ -1116,7 +1144,9 @@ const TREE_LEVELS = {
     "WITH RECURSIVE up(id, depth) AS (SELECT parent_id, 1 FROM nodes WHERE id = $id " +
     "UNION ALL SELECT n.parent_id, depth + 1 FROM nodes n JOIN up ON n.id = up.id " +
     "WHERE n.kind = 'task' AND n.parent_id IS NOT NULL) SELECT t.ref, n.title, " +
-    "(SELECT count(*) FROM pages p WHERE p.owner_id = n.id AND p.deleted_at IS NULL) AS pages " +
+    "(SELECT count(*) FROM pages p WHERE p.owner_id = n.id AND p.deleted_at IS NULL) AS pages, " +
+    `CASE WHEN n.deleted_at IS NULL THEN NULL WHEN ${TRASHED_BY("n")} = (SELECT ` +
+    `${TRASHED_BY("s")} FROM nodes s WHERE s.id = $id) THEN 'together' ELSE 'apart' END AS trash ` +
     "FROM up JOIN nodes n ON n.id = up.id JOIN tasks t ON t.id = n.id ORDER BY up.depth " +
     "LIMIT $limit",
   instructedAt:
@@ -1224,6 +1254,7 @@ export async function treeTrail(
     ref: formatTaskRef(space.refPrefix, Number(t["ref"])),
     title: text(t["title"]),
     pages: Number(t["pages"]),
+    ...(typeof t["trash"] === "string" ? { trash: t["trash"] as "together" | "apart" } : {}),
   }));
   return {
     trail: await treeLevelsAbove(served, space, id),
@@ -1238,5 +1269,10 @@ export interface Trail {
   readonly trail: Record<string, unknown>[];
   readonly pages: unknown[];
   readonly count: number;
-  readonly stepOf?: { ref: string; title: string; pages: number }[];
+  readonly stepOf?: {
+    ref: string;
+    title: string;
+    pages: number;
+    trash?: "together" | "apart";
+  }[];
 }

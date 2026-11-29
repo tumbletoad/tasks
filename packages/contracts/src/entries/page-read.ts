@@ -99,7 +99,9 @@ export const PageReadResult = z.union([
       .max(1_000_000)
       .describe("Open tasks in it at any depth: search with in: and its ID lists them")
       .optional(),
-    description: z.string().describe("Markdown, or the part of it this answer holds"),
+    description: z
+      .string()
+      .describe("Markdown, or its first part: cursor b and slice.to read on; none on later pages"),
     slice: Slice.optional(),
     last: LastChange.describe("The last change of its description").optional(),
     version: Version.describe("Its texts' version: the base to set them").optional(),
@@ -135,18 +137,25 @@ export const PageReadResult = z.union([
       .max(1_000_000)
       .describe("Rows of each list read before these")
       .optional(),
-    cursor: ReadCursor.optional(),
+    cursor: ReadCursor.describe("Reads its lists on: their rows only").optional(),
   }),
   z.strictObject({
     view: z
-      .literal("note")
-      .describe("One note or log entry of a node, from a note's cursor: a part at a time"),
+      .literal("part")
+      .describe("A part of one text of a node, its description or a note, from that text's cursor"),
     as_of: AsOf,
     kind: z.enum(NODE_KINDS).describe("What it is on"),
     id: z.string().max(40).describe("The ID of what it is on"),
-    note: NodeNote.describe("The note, its text this answer's part of it"),
+    note: NodeNote.omit({ text: true })
+      .describe("The note or log entry the text is of; without it, the description")
+      .optional(),
+    text: z.string().describe("This answer's part of the text"),
     slice: Slice,
-    cursor: ReadCursor.optional(),
+    changed: z
+      .literal(true)
+      .describe("The text is shorter than the cursor: it changed since; read it from its start")
+      .optional(),
+    cursor: ReadCursor.describe("Reads the text's next part").optional(),
   }),
   z.strictObject({
     view: z.literal("source").describe("A source: what it is, where it is, and what holds it"),

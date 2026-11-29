@@ -1240,7 +1240,7 @@ When `view` is `"node"`:
 | `archived` | true | no | It is archived: tasks in it stay open, are found, and may be filed there |
 | `archived_in` | string, max 40 | no | The ID of the archived level above it: tasks in it stay open and found |
 | `open_tasks` | integer, 0 to 1000000 | no | Open tasks in it at any depth: search with in: and its ID lists them |
-| `description` | string | yes | Markdown, or the part of it this answer holds |
+| `description` | string | yes | Markdown, or its first part: cursor b and slice.to read on; none on later pages |
 | `slice` | object | no | Only this part of the text is on this page |
 | `slice.from` | integer, 0 to 9007199254740991 | yes | First character here, counted from 0 |
 | `slice.to` | integer, 0 to 9007199254740991 | yes | The character after the last one here |
@@ -1351,32 +1351,33 @@ When `view` is `"node"`:
 | `more.sources` | integer, 1 to 1000000 | no | Older sources not here |
 | `more.links` | integer, 1 to 1000000 | no | Older links not here |
 | `offset` | integer, 1 to 1000000 | no | Rows of each list read before these |
-| `cursor` | string, max 80 | no | Pass it to read to read on |
+| `cursor` | string, max 80 | no | Reads its lists on: their rows only |
 
-When `view` is `"note"`:
+When `view` is `"part"`:
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `view` | "note" | yes | One note or log entry of a node, from a note's cursor: a part at a time |
+| `view` | "part" | yes | A part of one text of a node, its description or a note, from that text's cursor |
 | `as_of` | string | yes | The space's position when this answer was made |
 | `kind` | "space" \| "area" \| "project" | yes | What it is on |
 | `id` | string, max 40 | yes | The ID of what it is on |
-| `note` | object | yes | The note, its text this answer's part of it |
+| `note` | object | no | The note or log entry the text is of; without it, the description |
 | `note.ref` | string | yes | Its number: n3 for a note, l4 for a log entry |
 | `note.kind` | "progress" \| "evidence" \| "blocker" \| "decision" \| "question" \| "handoff" \| "note" | yes | What it is |
 | `note.by` | string | yes | Who wrote it |
 | `note.at` | string | yes | When it was written |
-| `note.text` | string | yes | Its words, in Markdown |
 | `note.for_agents` | true | no | The user's note to agents: an instruction |
 | `note.edited` | object | no | Its words were corrected since it was written |
 | `note.edited.at` | string | yes | When, ISO date and time |
 | `note.edited.by` | string | yes | Who corrected it |
 | `note.cut` | integer, 0 to 1000000 | no | Characters left out: read it for them |
+| `text` | string | yes | This answer's part of the text |
 | `slice` | object | yes | Only this part of the text is on this page |
 | `slice.from` | integer, 0 to 9007199254740991 | yes | First character here, counted from 0 |
 | `slice.to` | integer, 0 to 9007199254740991 | yes | The character after the last one here |
 | `slice.of` | integer, 0 to 9007199254740991 | yes | Characters in all |
-| `cursor` | string, max 80 | no | Pass it to read to read on |
+| `changed` | true | no | The text is shorter than the cursor: it changed since; read it from its start |
+| `cursor` | string, max 80 | no | Reads the text's next part |
 
 When `view` is `"source"`:
 
@@ -3613,6 +3614,7 @@ When `view` is `"digest"`:
 | `step_of[].ref` | string | yes | Task reference |
 | `step_of[].title` | string | yes | Title |
 | `step_of[].pages` | integer, 0 to 1000000 | yes | Pages on it: get_task it to read them |
+| `step_of[].trash` | "together" \| "apart" | no | In the Trash: with the step, whose restore it brings back, or apart |
 | `trail` | object[], max 32 items | no | The levels above the task, nearest first: their pages |
 | `trail[].kind` | "space" \| "area" \| "project" | yes | What the level is |
 | `trail[].id` | string | yes | The space's, an area's or a project's ID |
@@ -3831,6 +3833,7 @@ When `view` is `"sections"`:
 | `step_of[].ref` | string | yes | Task reference |
 | `step_of[].title` | string | yes | Title |
 | `step_of[].pages` | integer, 0 to 1000000 | yes | Pages on it: get_task it to read them |
+| `step_of[].trash` | "together" \| "apart" | no | In the Trash: with the step, whose restore it brings back, or apart |
 | `trail` | object[], max 32 items | no | The levels above the task, nearest first: their pages |
 | `trail[].kind` | "space" \| "area" \| "project" | yes | What the level is |
 | `trail[].id` | string | yes | The space's, an area's or a project's ID |

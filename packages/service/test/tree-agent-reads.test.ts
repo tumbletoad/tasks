@@ -53,46 +53,99 @@ const read = async (target: string, cursor?: string) => {
 };
 
 describe("[S2.tree.reads-on.service] an agent's read says what it holds and its next call works", () => {
-  test("a note to agents longer than a read is shown cut with the read that goes on in it, and the project's read goes on to the older note", async () => {
-    const handover = Array.from({ length: 700 }, (_, k) => `Step ${String(k)} done.`).join(" ");
-    await w.call("entry.add", {
-      on: ids["press"],
-      kind: "note",
-      text: "Use coated stock.",
-      for_agents: true,
-    });
-    await w.call("entry.add", { on: ids["press"], kind: "note", text: handover, for_agents: true });
-    const press = ids["press"] ?? "";
-
-    const first = await read("Press");
-    const [inNote, onList, ...rest] = cursorsIn(first.text);
-    expect(rest).toEqual([]);
-    expect(inNote).toMatch(/^n2@[1-9][0-9]*$/u);
-    const shown = Number(inNote?.split("@")[1]);
-    expect(first.text).toContain(
-      `- ${handover.slice(0, shown)}... (+${String(handover.length - shown)} chars: read target "${press}" cursor "${inNote ?? ""}")`,
+  test("a read of a project with a long description and long notes to agents leads, by every call it prints, through each text exactly once and to the end", async () => {
+    const made = await w.call("group.manage", { action: "create", path: "Shelf/Desk" }, USER);
+    const desk = String((made["group"] as Json)["id"]);
+    const description = Array.from(
+      { length: 100 },
+      (_, k) => `Line ${String(k)} of the desk's description, kept.`,
+    ).join("\n");
+    await w.call("page.read", { target: desk }, USER);
+    await w.call(
+      "page.write",
+      { action: "set", target: desk, description, why: "Describe it.", base: w.seen() },
+      USER,
     );
-
-    // The note's own cursor reads the rest of it, a part at a time, outside the data block.
-    let words = "";
-    for (let cursor: string | undefined = inNote; cursor !== undefined;) {
-      const part = await read(press, cursor);
-      if (part.data.view !== "note") throw new Error("not a note");
-      expect(part.data.slice.from).toBe(shown + words.length);
-      words += part.data.note.text;
-      expect(part.text).toContain(`
-- ${part.data.note.text}`);
-      expect(part.text).not.toContain("<<");
-      cursor = cursorsIn(part.text)[0];
-      expect(cursor).toBe(part.data.cursor);
+    const long = (word: string) =>
+      Array.from({ length: 600 }, (_, k) => `${word} ${String(k)}.`).join(" ");
+    const notes = { n1: "Keep one proof.", n2: long("Handover"), n3: long("Checklist") };
+    for (const text of Object.values(notes)) {
+      await w.call("entry.add", { on: desk, kind: "note", text, for_agents: true });
     }
-    expect(handover.slice(0, shown) + words).toBe(handover);
 
-    // The project's own cursor goes on past the long note, to the older one.
-    expect(onList).toBe("l1");
-    const next = await read(press, onList);
-    expect(next.text).toContain("- Use coated stock.");
-    expect(next.text).not.toContain("Step 0 done.");
+    // Every call any answer prints is followed once; a call printed twice would be a loop.
+    const followed = new Set<string>();
+    const pending: string[] = [];
+    const answers: { cursor: string | undefined; text: string; data: Json }[] = [];
+    const take = (text: string) => {
+      for (const cursor of cursorsIn(text)) {
+        expect(followed.has(cursor) || pending.includes(cursor), cursor).toBe(false);
+        pending.push(cursor);
+      }
+    };
+    const first = await read("Shelf/Desk");
+    answers.push({ cursor: undefined, text: first.text, data: first.data });
+    take(first.text);
+    while (pending.length > 0 && followed.size < 50) {
+      const cursor = pending.shift() ?? "";
+      followed.add(cursor);
+      const next = await read(desk, cursor);
+      answers.push({ cursor, text: next.text, data: next.data });
+      take(next.text);
+    }
+    expect(pending).toEqual([]);
+
+    // The description: its first part on the first read, then its own parts, in order, once.
+    const parts = answers.filter((a) => a.data["view"] === "part");
+    const of = (key: string) => parts.filter((a) => a.cursor?.startsWith(key) === true);
+    const [firstDescribed] = first.text.match(/cursor "b(\d+)"/u)?.slice(1) ?? [];
+    let shown = Number(firstDescribed);
+    for (const line of description.slice(0, shown).split("\n").slice(0, -1)) {
+      expect(first.text).toContain(`  ${line}`);
+    }
+    for (const part of of("b")) {
+      expect((part.data["slice"] as Json)["from"]).toBe(shown);
+      shown += Array.from(String(part.data["text"])).length;
+    }
+    expect(shown).toBe(description.length);
+    // The lists' pages never show the description again.
+    for (const a of answers.filter((x) => x.cursor?.startsWith("l") === true)) {
+      expect(a.text).not.toContain("Line 0 of");
+    }
+
+    // Each note: its first part where the lists show it, then its own parts, in order, once.
+    for (const [ref, text] of Object.entries(notes)) {
+      const lists = answers.filter(
+        (a) => a.data["view"] === "node" && a.text.includes(text.slice(0, 15)),
+      );
+      expect(lists, ref).toHaveLength(1);
+      const cut = lists[0]?.text.match(new RegExp(`cursor "${ref}@(\\d+)"`, "u"))?.[1];
+      let at = cut === undefined ? text.length : Number(cut);
+      expect(lists[0]?.text).toContain(text.slice(0, at));
+      for (const part of of(`${ref}@`)) {
+        expect((part.data["slice"] as Json)["from"]).toBe(at);
+        expect(part.text).toContain(`- ${String(part.data["text"])}`);
+        at += Array.from(String(part.data["text"])).length;
+      }
+      expect(at, ref).toBe(text.length);
+    }
+  });
+
+  test("a part of a note asked past its end, after the person shortened it, says it changed and reads it from its start", async () => {
+    const shelf = ids["shelf"] ?? "";
+    const long = Array.from({ length: 300 }, (_, k) => `Word ${String(k)}.`).join(" ");
+    const said = await w.call("entry.add", { on: shelf, kind: "note", text: long });
+    const ref = String(said["entry"]);
+    const cursor = `${ref}@1500`;
+    expect((await read(shelf)).text).toContain(`cursor "${cursor}"`);
+    await w.call("page.read", { target: shelf }, USER);
+    await w.call("entry.edit", { on: shelf, entry: ref, text: "Only this now.", base: w.seen() });
+    const changed = await read(shelf, cursor);
+    expect(changed.data).toMatchObject({ view: "part", changed: true, text: "" });
+    expect(changed.text).toContain(
+      `note ${ref} is shorter than that cursor: it changed since. Read it from its start: read target "${shelf}" cursor "${ref}@0"`,
+    );
+    expect((await read(shelf, `${ref}@0`)).text).toContain("Only this now.");
   });
 
   test("a project's read counts its open tasks, steps included, with the search that lists them", async () => {
@@ -125,14 +178,22 @@ describe("[S2.tree.reads-on.service] an agent's read says what it holds and its 
       new RegExp(`^moved to the Trash ${refs["plates"] ?? ""} with 1 step and 1 page · `, "u"),
     );
 
-    const digest = renderResult(
-      "task.get",
-      await w.call("task.get", { task: refs["plates"] }, AGENT),
-    );
-    const hint = /delete_tasks with tasks \["([^"]+)"\], restore true and base "([^"]+)"\./u.exec(
-      digest,
-    );
-    expect(hint?.[1]).toBe(refs["plates"]);
+    // The task's read and its step's: each prints the one call that brings them back.
+    const plates = refs["plates"] ?? "";
+    const call = (task: string) =>
+      /delete_tasks with tasks \["([^"]+)"\], restore true and base "([^"]+)"\./u.exec(
+        renderResult("task.get", digestOf(task)),
+      );
+    const digestOf = (task: string) => reads.get(task);
+    const reads = new Map<string, unknown>();
+    for (const task of [plates, refs["edge"] ?? ""]) {
+      reads.set(task, await w.call("task.get", { task }, AGENT));
+    }
+    expect(call(plates)?.[1]).toBe(plates);
+    const step = renderResult("task.get", digestOf(refs["edge"] ?? ""));
+    expect(step).toContain(`it went there with ${plates}, and comes back with it: delete_tasks`);
+    const hint = call(refs["edge"] ?? "");
+    expect(hint?.[1]).toBe(plates);
     const restored = await w.call(
       "task.delete",
       { tasks: [hint?.[1]], restore: true, base: hint?.[2] },
@@ -141,6 +202,14 @@ describe("[S2.tree.reads-on.service] an agent's read says what it holds and its 
     expect(restored).toMatchObject({ result: "restored", along: { steps: 1, pages: 1 } });
     expect(renderResult("task.delete", restored)).toMatch(
       /^restored \S+ with 1 step and 1 page · /u,
+    );
+
+    // A restore by its change names every task it brings back, so it counts no step again.
+    const again = await w.call("task.delete", { tasks: [plates], base: w.seen() }, USER);
+    const byChange = await w.call("task.delete", { restore: true, change: again["commit"] }, USER);
+    expect(byChange["moved"]).toHaveLength(2);
+    expect(renderResult("task.delete", byChange)).toMatch(
+      new RegExp(`^restored ${plates}, ${refs["edge"] ?? ""} with 1 page · `, "u"),
     );
     expect(await w.problems()).toEqual([]);
   });
@@ -165,6 +234,15 @@ describe("[S2.tree.reads-on.service] an agent's read says what it holds and its 
         `warning: tasks.0: filed ${where} archived project ${shelf}; the task is open and found as any other`,
       );
     }
+    // A filing that makes its project under the archived one says so too.
+    const made = await w.call(
+      "task.add",
+      { tasks: [{ title: "Sort the proofs", project: "Shelf/Reference" }] },
+      AGENT,
+    );
+    expect(renderResult("task.add", made)).toContain(
+      `warning: tasks.0: filed below archived project ${shelf};`,
+    );
     const live = await w.call(
       "task.add",
       { tasks: [{ title: "Clean the press", project: "Press" }] },

@@ -3081,12 +3081,12 @@
                 "type": "string"
               },
               "cursor": {
-                "description": "Pass it to read to read on",
+                "description": "Reads its lists on: their rows only",
                 "maxLength": 80,
                 "type": "string"
               },
               "description": {
-                "description": "Markdown, or the part of it this answer holds",
+                "description": "Markdown, or its first part: cursor b and slice.to read on; none on later pages",
                 "type": "string"
               },
               "for_agents": {
@@ -3549,8 +3549,13 @@
                 "pattern": "^[0-9]{1,10}\\.[0-9]{1,15}\\.[0-9a-hjkmnp-tv-z]{8}$",
                 "type": "string"
               },
+              "changed": {
+                "const": true,
+                "description": "The text is shorter than the cursor: it changed since; read it from its start",
+                "type": "boolean"
+              },
               "cursor": {
-                "description": "Pass it to read to read on",
+                "description": "Reads the text's next part",
                 "maxLength": 80,
                 "type": "string"
               },
@@ -3570,7 +3575,7 @@
               },
               "note": {
                 "additionalProperties": false,
-                "description": "The note, its text this answer's part of it",
+                "description": "The note or log entry the text is of; without it, the description",
                 "properties": {
                   "at": {
                     "description": "When it was written",
@@ -3629,18 +3634,13 @@
                     "description": "Its number: n3 for a note, l4 for a log entry",
                     "pattern": "^[nl][1-9][0-9]{0,5}$",
                     "type": "string"
-                  },
-                  "text": {
-                    "description": "Its words, in Markdown",
-                    "type": "string"
                   }
                 },
                 "required": [
                   "ref",
                   "kind",
                   "by",
-                  "at",
-                  "text"
+                  "at"
                 ],
                 "type": "object"
               },
@@ -3674,9 +3674,13 @@
                 ],
                 "type": "object"
               },
+              "text": {
+                "description": "This answer's part of the text",
+                "type": "string"
+              },
               "view": {
-                "const": "note",
-                "description": "One note or log entry of a node, from a note's cursor: a part at a time",
+                "const": "part",
+                "description": "A part of one text of a node, its description or a note, from that text's cursor",
                 "type": "string"
               }
             },
@@ -3685,7 +3689,7 @@
               "as_of",
               "kind",
               "id",
-              "note",
+              "text",
               "slice"
             ],
             "type": "object"
@@ -8411,6 +8415,14 @@
                     "title": {
                       "description": "Title",
                       "type": "string"
+                    },
+                    "trash": {
+                      "description": "In the Trash: with the step, whose restore it brings back, or apart",
+                      "enum": [
+                        "together",
+                        "apart"
+                      ],
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -10549,6 +10561,14 @@
                     },
                     "title": {
                       "description": "Title",
+                      "type": "string"
+                    },
+                    "trash": {
+                      "description": "In the Trash: with the step, whose restore it brings back, or apart",
+                      "enum": [
+                        "together",
+                        "apart"
+                      ],
                       "type": "string"
                     }
                   },

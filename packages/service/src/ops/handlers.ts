@@ -241,13 +241,19 @@ import {
   readTreeSiblings,
   readTreeTask,
 } from "./tree-read.ts";
-import { lookupProject, projectToCreate, treeGroupList, type TreeGroups } from "./tree-groups.ts";
+import {
+  lookupProject,
+  projectToCreate,
+  treeGroupList,
+  type TreeGroups,
+  type TreeProject,
+} from "./tree-groups.ts";
 import {
   holderName,
   LIST,
-  nodeNoteView,
+  nodePartView,
   nodeView,
-  NOTE_CURSOR,
+  PART_CURSOR,
   noLibrary,
   noPage,
   ownerOf,
@@ -2086,6 +2092,8 @@ interface ResolvedDrafts {
   readonly groups: Operation[];
   /** Each group's kind and the input path of the name that made it, in the order of `groups`. */
   readonly made: Made[];
+  /** On a tree: its projects with those the names make, where the drafts' places are found. */
+  readonly projects?: readonly TreeProject[];
 }
 
 /** A group a call's name makes: its kind, and the input path of that name. */
@@ -2247,7 +2255,7 @@ async function treeDrafts(
     }
     return placed(under, above);
   });
-  return { list: resolved, groups, made };
+  return { list: resolved, groups, made, projects };
 }
 
 /** At most this many paths of the names that made a group, then how many more. */
@@ -2457,17 +2465,20 @@ async function underProjects(
 
 /**
  * On a tree, a warning for each draft filed in an archived project or below one, by its ID: the
- * filing stands, and the task is open and found as any other.
+ * filing stands, and the task is open and found as any other. `projects`: the tree with those the
+ * call's names make, which may be made under an archived one.
  */
 async function archivedWarnings(
   call: Call,
   list: readonly Record<string, unknown>[],
   path: (k: number) => string,
+  projects?: readonly TreeProject[],
 ): Promise<string[]> {
   if (!isTree(call.space)) return [];
   const places = list.map((draft) => draft["project"] ?? draft["area"]);
   if (!places.some((place) => typeof place === "string")) return [];
-  const byId = new Map((await treeProjectsOf(call)).projects.map((p) => [p.id, p]));
+  const tree = projects ?? (await treeProjectsOf(call)).projects;
+  const byId = new Map(tree.map((p) => [p.id, p]));
   return places.flatMap((place, k) => {
     for (
       let p = typeof place === "string" ? byId.get(place) : undefined;
@@ -3340,11 +3351,15 @@ const deleteAnswer: Answer = (_view, stored) => {
           },
         ],
   );
+  // The steps the answer does not name already: a restore by its change names each task it
+  // brought back, its steps among them.
+  let tasks = 0;
   const along = { steps: 0, pages: 0 };
   for (const op of moved) {
-    along.steps += op.along?.steps ?? 0;
+    tasks += op.along === undefined ? 0 : op.along.steps + 1;
     along.pages += op.along?.pages ?? 0;
   }
+  along.steps = Math.max(0, tasks - refs(moved).length);
   return Promise.resolve({
     // Only a restore that brought a task back says where it is back.
     result: moved.length === 0 ? "no_change" : restored.length > 0 ? "restored" : "moved",
@@ -3870,8 +3885,8 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const target = await targetIn(call, reader, String(input["target"]), space.refPrefix, "target");
     const cursor = typeof input["cursor"] === "string" ? input["cursor"] : undefined;
     if ("node" in target) {
-      return cursor !== undefined && NOTE_CURSOR.test(cursor)
-        ? nodeNoteView(reader, target.node, cursor)
+      return cursor !== undefined && PART_CURSOR.test(cursor)
+        ? nodePartView(reader, target.node, cursor)
         : nodeView(reader, target.node, cursor);
     }
     const section = typeof input["section"] === "string" ? input["section"] : undefined;
@@ -4366,7 +4381,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       ops.push(...draftOps(call, draft, ids[k] as Id<"t">, at(k), ops.length, sourcePaths, agent));
     });
     const duplicates = await duplicateWarnings(call, list, agent);
-    const archived = await archivedWarnings(call, list, at);
+    const archived = await archivedWarnings(call, list, at, named.projects);
     ops.push(...folders.ops);
     // The folders' and the possible duplicates' warnings go with the request: the writer keeps
     // them with the result. New groups first, so the drafts can name them; the drafts' results
