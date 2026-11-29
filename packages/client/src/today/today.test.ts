@@ -623,6 +623,8 @@ describe("[A5.routines.today] a routine you do on Today, by its open time", () =
         agents("Tried again", { run_state: "failed", run_reason: "unreachable" }),
         agents("No run yet", {}),
         agents("Paused", { run_state: "succeeded", paused: true }),
+        // An extra run's end leaves it where its time puts it, and nothing tries it again.
+        agents("Extra", { run_state: "succeeded", run_extra: true }),
       ]),
     ).toEqual({ focus: ["Asks", "Answered", "Unfinished"] });
   });

@@ -46,9 +46,13 @@ async function openRoutines(page: Page, world: World, days: number): Promise<voi
   await expect(main(page).locator('[data-part="routine-new"]')).toBeVisible({ timeout: SLOW_MS });
 }
 
-/** The routine's card, opened from its title unless it is open. */
+/**
+ * The routine's card, opened from its title unless it is open: the address keeps it open over a
+ * reload, and it draws with its row.
+ */
 async function card(page: Page, title = TITLE) {
   const opened = main(page).locator('[data-part="routine-card"]');
+  await expect(item(page, title)).toBeVisible({ timeout: SLOW_MS });
   if (!(await opened.isVisible())) {
     await item(page, title).locator('[data-part="routine-open"]').click();
   }
@@ -443,5 +447,104 @@ test.describe("[A5.routines.e2e.agent] a routine an agent does, made on the page
     await expect(item(page, MAIL).locator('[data-part="routine-run"]')).toHaveCount(0, {
       timeout: SLOW_MS,
     });
+  });
+});
+
+test.describe("[A5.routines.e2e.refresh] Refresh in the top bar: made by its first press, run by the next", () => {
+  test("made paused with the app's words and this computer's agent, its card opened and saying so; a press runs it, one that works opens its card, one that ended without its done is marked; resumed, its time that ended so marked; none on today's storage; the screens", async ({
+    page,
+    browser,
+    agentRoutines: world,
+  }) => {
+    test.setTimeout(240_000);
+    const tree = treeOf(world);
+    const refresh = (on: Page) => on.locator('[data-part="top-refresh"]');
+    /** Its card on Routines, `days` on, at 1,440 and 390 px in both themes. */
+    const screens = (what: string, days: number) =>
+      eachTheme(world, async (theme) => {
+        for (const width of [1440, 390]) {
+          const context = await browser.newContext({
+            bypassCSP: true,
+            viewport: { width, height: width === 1440 ? 1000 : 844 },
+            reducedMotion: "reduce",
+          });
+          try {
+            const shot = await context.newPage();
+            await openRoutines(shot, world, days);
+            await expect(refresh(shot)).toBeVisible();
+            await card(shot, "Refresh");
+            await picture(shot, `refresh-${what}-${theme}-${String(width)}.png`, {
+              fullPage: true,
+            });
+            expect(await sideways(shot)).toBe(0);
+            expect(await axeFound(shot, ["main", "header"])).toEqual([]);
+          } finally {
+            await context.close();
+          }
+        }
+      });
+    // A day on, where the file's other agent test leaves the writer's clock, which only goes on.
+    world.clock(DAY_MS);
+    // A space on today's storage has no Refresh.
+    await page.clock.install({ time: Date.now() + DAY_MS });
+    await signIn(page, world, `/s/${world.mira.id}/today`);
+    await expect(page.getByRole("textbox", { name: "New task" })).toBeVisible({ timeout: SLOW_MS });
+    await expect(refresh(page)).toHaveCount(0);
+
+    await page.goto(`${world.origin}/s/${tree.id}/today`);
+    await expect(refresh(page)).toHaveAttribute("data-state", "make", { timeout: SLOW_MS });
+    await refresh(page).click();
+    await expect(page).toHaveURL(new RegExp(`/s/${tree.id}/routines`));
+    const opened = main(page).locator('[data-part="routine-card"]');
+    await expect(opened).toBeVisible({ timeout: SLOW_MS });
+    await expect(opened.locator('[data-part="routine-who"]')).toHaveValue(CODEX_INSTANCE.key);
+    await expect(opened.locator('[data-part="routine-words"]')).toContainText(
+      "Bring my tasks up to date",
+    );
+    await expect(item(page, "Refresh")).toContainText(
+      `Every weekday at 07:00 · ${CODEX_INSTANCE.label}`,
+    );
+    // Made paused: it runs when the person presses it, and its card says how to put it on.
+    await expect(main(page).locator('[data-part="routines-paused"]')).toContainText("Refresh");
+    await expect(opened.locator('[data-part="routine-on-request"]')).toHaveText(
+      "Runs when you press Refresh. Resume to run it every weekday at 07:00.",
+    );
+    await expect(refresh(page)).toHaveAttribute("data-state", "ready");
+    // A press runs it now, and the agent holds its turn: Refresh works.
+    const ref = (await item(page, "Refresh").getAttribute("data-ref")) ?? "";
+    world.codex(ref, ["gate"]);
+    await refresh(page).click();
+    await expect(toast(page)).toContainText("Refresh runs now");
+    await expect(refresh(page)).toHaveAttribute("data-state", "working", { timeout: SLOW_MS });
+    // Its card closed, a press while it works opens it again, and starts no second run.
+    await item(page, "Refresh").locator('[data-part="routine-open"]').click();
+    await expect(opened).toHaveCount(0);
+    await refresh(page).click();
+    await expect(opened).toBeVisible();
+    // The agent asks something and ends: the button says so, after a reload too.
+    world.openGate(ref);
+    await expect(refresh(page)).toHaveAttribute("data-state", "asks", { timeout: SLOW_MS });
+    await page.reload();
+    await expect(refresh(page)).toHaveAttribute("data-state", "asks", { timeout: SLOW_MS });
+    // The person's note answers it: the run still ended without its done, and the button keeps
+    // saying so until a later run or a Skip or Done.
+    await opened.locator('[data-part="composer"]').fill("Fixture: October");
+    await opened.locator('[data-part="composer"]').press("Enter");
+    await expect(refresh(page)).toHaveAttribute("data-state", "unfinished", { timeout: SLOW_MS });
+    await screens("on-request", 1);
+
+    // Resumed, it runs at its time. Three days on, a weekday's 07:00 has passed: the service ran
+    // it, and the fake agent ended without its done, so the button marks that it waits for the
+    // person. A press runs it again.
+    await opened.locator('[data-part="routine-pause"]').click();
+    await expect(main(page).locator('[data-part="routines-paused"]')).toHaveCount(0, {
+      timeout: SLOW_MS,
+    });
+    await moveTo(page, world, 4);
+    await expect(refresh(page)).toHaveAttribute("data-state", "unfinished", { timeout: SLOW_MS });
+    await refresh(page).click();
+    await expect(toast(page)).toContainText("Refresh runs now");
+
+    await screens("card", 4);
   });
 });

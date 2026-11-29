@@ -531,6 +531,79 @@ describe("[S2.tree.routines] routines on the tree writer, by a person and by the
     ok(send("routine.set", { routine: own, rule: "FREQ=WEEKLY;BYDAY=SU" }, { who: fx.agent }));
   });
 
+  test("the space's Refresh: the person's, an agent's routine, and at most one that is live", () => {
+    const refresh = {
+      title: "Refresh",
+      rule: "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYHOUR=7;BYMINUTE=0",
+      tz: ZONE,
+      instance: "codex-work",
+      instruction: "Bring my tasks up to date.",
+      role: "refresh",
+    };
+    expect(send("routine.set", refresh, { who: fx.agent }).error?.code).toBe("USER_ONLY");
+    const yours = { title: "Refresh", rule: "FREQ=DAILY", tz: ZONE, role: "refresh" };
+    expect(send("routine.set", yours).error?.field).toBe("role");
+    const first = (ok(send("routine.set", refresh)) as { routine: { id: string } }).routine.id;
+    expect(routine(first)).toMatchObject({ role: "refresh", paused: 1 });
+    // Paused, it runs when the person presses it: a run of their own is an extra one, also once
+    // its open time has passed, and nothing claims that time.
+    now = t(9, "08:00");
+    const pressed = ok(
+      send(
+        "run.create",
+        { ...RUN, task: first, instance: "codex-work", request: "Bring my tasks up to date." },
+        { base: null },
+      ),
+    ) as { run: { id: string } };
+    expect(JSON.parse(String(runs(first)[0]?.["spec"]))).not.toHaveProperty("due_at");
+    // A second press, or another tab's, while it is queued gets that run.
+    const again = send(
+      "run.create",
+      { ...RUN, task: first, instance: "codex-work", request: "Bring my tasks up to date." },
+      { base: null },
+    );
+    expect(again.error).toBeUndefined();
+    expect(again.result).toMatchObject({ run: { id: pressed.run.id } });
+    // As the run service sends it, an operation of a plan: the answer names that run too.
+    const planned = writer.submitPlan({
+      space_id: fx.spaceId,
+      request_id: newId("op").slice(3),
+      actor: fx.human,
+      ops: [
+        {
+          kind: "run.create",
+          task: first,
+          instance: "codex-work",
+          place: null,
+          request: "Bring my tasks up to date.",
+          adapter: RUN.adapter,
+          brief_hash: RUN.brief_hash,
+          permission: RUN.permission,
+          limits: RUN.limits,
+        },
+      ],
+    });
+    expect(planned.error).toBeUndefined();
+    expect(planned.results[0]?.id).toBe(pressed.run.id);
+    expect(runs(first)).toHaveLength(1);
+    move(pressed.run.id, "queued", "cancelled");
+    expect(claimNow(first).result).toMatchObject({ claimed: false, why: "paused" });
+    expect(send("routine.set", refresh).error).toMatchObject({
+      code: "INVALID_TRANSITION",
+      field: "role",
+    });
+    expect(send("routine.set", { routine: first, role: "refresh" }).error?.field).toBe("role");
+    expect(
+      send("routine.set", { routine: first, instance: null, instruction: null }).error?.field,
+    ).toBe("instance");
+    ok(send("routine.set", { routine: first, instance: "claude-home" }));
+    // Finished for good or in the Trash, it is the space's no more: the next press makes another.
+    ok(send("routine.finish", { routine: first }));
+    const second = (ok(send("routine.set", refresh)) as { routine: { id: string } }).routine.id;
+    ok(send("nodes.trash", { task: second }));
+    ok(send("routine.set", refresh));
+  });
+
   test("the claim: once its time has passed, never while its run is queued or working or a question waits", () => {
     const id = daily();
     now = t(7, "06:30");
@@ -602,6 +675,7 @@ describe("[S2.tree.routines] routines on the tree writer, by a person and by the
     const early = start();
     running(early);
     ok(agentDone(id, early));
+    move(early, "running", "succeeded");
     expect(entries(id)).toEqual([expect.objectContaining({ due_at: null, state: "done" })]);
     expect(open(id)).toEqual({ due_date: "2026-12-07", due_at: t(7, "07:00") });
     now = t(7, "07:30");

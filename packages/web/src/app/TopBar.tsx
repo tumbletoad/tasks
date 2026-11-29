@@ -1,5 +1,5 @@
-// The top bar: one field that adds a task or searches, and a New task button. Refresh joins the
-// bar with the refresh routine: a button that cannot start anything yet would only be noise.
+// The top bar: one field that adds a task or searches, a New task button, and on a tree space
+// Refresh (routine/Refresh.tsx).
 //
 // Adding is the field's own mode and the fast path: click it, type, Enter. The text's shortcuts
 // (a date, p1 to p3, #area/project, @person, *) show under the field as what they became, each
@@ -43,6 +43,7 @@ import { useT, type Translate } from "../i18n/intl.tsx";
 import { tabKept } from "../kept.ts";
 import { readOnlyReason, readOnlyWhy } from "../edit/read-only.ts";
 import { searchQueryOf } from "../route.ts";
+import { Refresh } from "../routine/Refresh.tsx";
 import { CopyIcon } from "../row/icons.tsx";
 import { sayMsg } from "../row/say.ts";
 import { scheduleWords } from "../row/schedule.ts";
@@ -725,6 +726,7 @@ export function TopBar({
           <PlusIcon />
         </Button>
       )}
+      {ended ? null : <Refresh space={space} live={live} />}
     </div>
   );
 }

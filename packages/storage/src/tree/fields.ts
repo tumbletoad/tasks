@@ -127,7 +127,7 @@ export const KEYS: Record<Entity, readonly string[]> = {
     "attempt",
     "queued_at",
   ],
-  routines: ["id"],
+  routines: ["id", "role"],
   occurrences: [
     "id",
     "routine_id",

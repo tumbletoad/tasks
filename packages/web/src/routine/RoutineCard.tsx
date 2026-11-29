@@ -120,6 +120,9 @@ export function RoutineCard({
           <Brief routine={routine} actions={actions} />
         )}
         <Where routine={routine} />
+        {routine.role === "refresh" && routine.paused && active ? (
+          <OnRequest routine={routine} clock={clock} />
+        ) : null}
         {/* Its actions come before its times done: those arrive with the read, and nothing they bring
             moves what is drawn under a click. */}
         <div className={styles.menu}>
@@ -504,6 +507,23 @@ export function notesOf(sections: {
 type NoteView = NonNullable<
   NonNullable<Extract<OutputOf<"task.get">, { view: "routine" }>["sections"]>["notes"]
 >[number];
+
+/** A paused Refresh runs when the person presses it: its schedule waits for Resume. */
+function OnRequest({ routine, clock }: { readonly routine: RoutineRow; readonly clock: Clock }) {
+  const t = useT();
+  const list = useList();
+  const rule = parseRule(routine.rule);
+  const words =
+    rule === undefined ? routine.rule : scheduleWords(rule, { t, list, locale: clock.locale });
+  return (
+    <p className={styles.where} data-part="routine-on-request">
+      {t("refresh.onRequest", {
+        // The schedule's words begin a sentence of their own; here they go on one.
+        schedule: words.charAt(0).toLocaleLowerCase(clock.locale) + words.slice(1),
+      })}
+    </p>
+  );
+}
 
 /**
  * An agent's routine's agent and its words. The agent is picked among this computer's that run in

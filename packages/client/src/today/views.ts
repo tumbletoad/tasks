@@ -374,7 +374,8 @@ function routinesOf(
     if (r.lifecycle !== "active" || r.paused || r.deleted_at !== undefined) continue;
     if (r.by !== "you") {
       const wait = routineWait(r);
-      if (wait === "asks" || wait === "unfinished") needed.push(r);
+      // An extra run's end leaves its place by its time: only its own time's run puts it here.
+      if (wait === "asks" || (wait === "unfinished" && r.run_extra !== true)) needed.push(r);
       continue;
     }
     days.set(r.id, r);

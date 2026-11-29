@@ -48,18 +48,22 @@ interface Page {
   code(): Promise<{ pairing: Pairing; ticket: string }>;
 }
 
-async function page(label: string): Promise<Page> {
+async function page(label: string, tree = false): Promise<Page> {
   let offset = 0;
-  const world = await httpWorld(label, {
-    now: () => Date.now() + offset,
-    link: {
-      host: "127.0.0.1",
-      ports: [0],
-      addresses: () => ["127.0.0.1"],
-      peerAllowed: () => true,
-      refuseMs: 10,
+  const world = await httpWorld(
+    label,
+    {
+      now: () => Date.now() + offset,
+      link: {
+        host: "127.0.0.1",
+        ports: [0],
+        addresses: () => ["127.0.0.1"],
+        peerAllowed: () => true,
+        refuseMs: 10,
+      },
     },
-  });
+    { tree },
+  );
   worlds.push(world);
   const { token } = await signIn(world);
   const machine = async (action: string, body: unknown) => {
@@ -330,6 +334,70 @@ describe("[S5.link.rights] a paired phone calls only what its screens use, in it
     link.send({ type: "subscribe", space: "Other" });
     expect(await link.next((m) => m["type"] === "error")).toMatchObject({ code: "forbidden" });
   });
+});
+
+describe("[S5.link.routines] a phone does not run, check off or change a routine", () => {
+  test(
+    "Run, check off and reopen of a routine are refused by name, whatever the phone's rights",
+    SLOW,
+    async () => {
+      const p = await page("link-routines", true);
+      const { link, hello, pairing } = await paired(p);
+      const phone = (hello["link"] as { phone: string }).phone;
+      expect((await p.machine("phone_rights", { phone, run: true })).result).toEqual({ run: true });
+      const made = (await opCall(
+        p.world.service.ops,
+        {
+          class: "ui",
+          env: {},
+          principal: {
+            audience: "user",
+            actorKind: "human",
+            label: "user",
+            scope: "user",
+            origin: "ui",
+          },
+        },
+        {
+          op: "routine.manage",
+          space: pairing.space.id,
+          input: {
+            action: "make",
+            title: "Fixture refresh",
+            rule: "FREQ=DAILY;BYHOUR=7;BYMINUTE=0",
+            tz: "Europe/Amsterdam",
+            agent: "codex",
+            words: "Fixture bring the tasks up to date.",
+            request_id: "fixture-request-routine-01",
+          },
+        },
+      )) as { routine: { ref: string } };
+      const ref = made.routine.ref;
+      for (const [path, body] of [
+        [
+          "/api/v1/launch/run",
+          { task: ref, text: "Fixture other words.", request_id: "fixture-run-01" },
+        ],
+        ["/api/v1/op/task.finish", { task: ref, request_id: "fixture-finish-01" }],
+        ["/api/v1/op/task.reopen", { task: ref, request_id: "fixture-reopen-01" }],
+      ] as const) {
+        const refused = await link.call(path, body);
+        expect(refused.status).toBe(403);
+        expect(ruleOf(refused.body)?.rule).toBe("phone_routine");
+      }
+      // A task is the phone's as before.
+      const added = await link.call("/api/v1/op/task.add", {
+        tasks: [{ title: "Fixture task" }],
+        request_id: "fixture-request-routine-02",
+      });
+      const task = (added.body["result"] as { tasks: { ref: string }[] }).tasks[0]?.ref ?? "";
+      const finished = await link.call("/api/v1/op/task.finish", {
+        task,
+        request_id: "fixture-finish-02",
+      });
+      expect(ruleOf(finished.body)?.rule).toBeUndefined();
+    },
+  );
 });
 
 describe("[S5.link.fields] a phone's calls send and show only a task's own fields", () => {

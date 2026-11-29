@@ -16,11 +16,21 @@ import { notesOf, RoutineCard, type RoutineRead } from "./RoutineCard.tsx";
 
 const styles = classes(css, ["aligned", "alignedHead"]);
 
-export function RoutinesPage() {
+/**
+ * `open`: the reference of the routine whose card is open, from the address, as a task's in a view,
+ * so a link or Refresh opens it whatever was open before.
+ */
+export function RoutinesPage({
+  open,
+  onOpen,
+}: {
+  readonly open?: string | undefined;
+  readonly onOpen: (routine: RoutineRow | undefined) => void;
+}) {
   const state = useLive();
   const clock = useClock(false);
   const actions = useRoutineActions();
-  const [open, setOpen] = useState<string | undefined>(undefined);
+  const opened = [...state.routines.values()].find((r) => r.ref === open)?.id;
   const make = useMakeRoutine();
   return (
     <>
@@ -29,9 +39,9 @@ export function RoutinesPage() {
         clock={clock}
         actions={actions}
         instances={state.instances}
-        open={open}
+        open={opened}
         onOpen={(routine) => {
-          setOpen((now) => (now === routine.id ? undefined : routine.id));
+          onOpen(opened === routine.id ? undefined : routine);
         }}
         below={(routine) => <OpenCard routine={routine} />}
       />
@@ -40,7 +50,9 @@ export function RoutinesPage() {
         <NewRoutine
           clock={clock}
           instances={state.instances}
-          onMake={(title, rule, agent) => make({ title }, rule, clock.timeZone, undefined, agent)}
+          onMake={(title, rule, agent) =>
+            make({ title }, rule, clock.timeZone, undefined, agent).then((m) => m !== undefined)
+          }
         />
       ) : null}
     </>

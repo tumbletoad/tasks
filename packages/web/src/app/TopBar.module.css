@@ -233,3 +233,31 @@
 .button[data-disabled] {
   cursor: default;
 }
+
+.refresh {
+  position: relative;
+}
+
+/* Refresh waits for the person: it asks something, could not start, or ended without finishing. */
+.refresh:is([data-state="asks"], [data-state="retry"], [data-state="unfinished"])::after {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--k-late);
+  content: "";
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .refresh[data-state="working"] svg {
+    animation: refresh-turn 1.6s linear infinite;
+  }
+}
+
+@keyframes refresh-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}

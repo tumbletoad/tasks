@@ -15,8 +15,8 @@
 //   calls: `{type: "call", id, path, body, copy?}`, answered `{type: "reply", id, status, body}`.
 //   A call reaches only what the app's screens use (allowed.ts), with the fields a phone may
 //   send and may see, always in the grant's space found by its ID, and Run and Stop only with
-//   the Run right. The grant is read again for every call, so a change of rights or a removal
-//   applies to the next one. Remove and the Run switch answer once they are saved.
+//   the Run right. A phone does not run, check off or change a routine. The grant is read again
+//   for every call, so a change of rights or a removal applies to the next one. Remove and the Run switch answer once they are saved.
 //
 // The listener runs only while a phone is paired or a pairing code waits: it closes with the
 // last phone removed. A removed phone is told so when it reaches the listener while it is open.
@@ -38,6 +38,8 @@ import type { UiLaunches } from "../http/launches.ts";
 import { isLive, type Grant, type GrantStore } from "../local/index.ts";
 import { copyOf, findSpace, isAmbiguity } from "../ops/copies.ts";
 import { opCall, type OpsHost } from "../ops/index.ts";
+import { readRoutine } from "../ops/routines.ts";
+import type { WorkerConnection } from "@ttasks/storage";
 import { authorsFrom, PHONE_CALLS, phoneError, phoneRefusal, project } from "./allowed.ts";
 import { phoneBatch, phoneSnapshot } from "./rows.ts";
 import { certPin } from "./cert.ts";
@@ -144,6 +146,29 @@ const shortText = (v: unknown, max: number): string | undefined =>
     : undefined;
 
 const forbidden = (message: string, rule: string) => phoneRefusal("forbidden", message, { rule });
+
+/** The calls that act on the task or run they name. */
+const ACTS_ON: ReadonlySet<string> = new Set([
+  "/api/v1/op/task.finish",
+  "/api/v1/op/task.reopen",
+  "/api/v1/launch/run",
+  "/api/v1/launch/stop",
+]);
+
+/** Whether a call's task, or its run's task, is a routine: only a tree space has one. */
+async function namesRoutine(
+  reader: WorkerConnection,
+  body: Record<string, unknown>,
+): Promise<boolean> {
+  if (reader.backend !== "tree") return false;
+  let task = body["task"];
+  if (typeof body["run"] === "string") {
+    task = (
+      await reader.get("SELECT task_id FROM main.runs WHERE id = $id", { id: body["run"] })
+    )?.["task_id"];
+  }
+  return typeof task === "string" && (await readRoutine(reader, task)) !== undefined;
+}
 
 /** A change that holds in this process but did not reach the disk: the person tries again. */
 const notSaved = (holds: string) =>
@@ -732,10 +757,17 @@ export class LinkService {
       );
     }
     // The granted space by its ID alone: a space of another ID is never found by its name.
-    if (copyOf(this.#options.ops.spaces(), space)?.reader === undefined) {
+    const reader = copyOf(this.#options.ops.spaces(), space)?.reader;
+    if (reader === undefined) {
       throw phoneRefusal(
         "space_unavailable",
         "The space this phone was paired for is not open on the computer now.",
+      );
+    }
+    if (ACTS_ON.has(path) && (await namesRoutine(reader, body))) {
+      throw forbidden(
+        `A phone does not run, check off or change a routine. Use ${PRODUCT_NAME} on the computer.`,
+        "phone_routine",
       );
     }
     const { launches } = this.#options;
