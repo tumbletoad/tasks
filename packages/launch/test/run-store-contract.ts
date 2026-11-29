@@ -358,7 +358,7 @@ export function runStoreContract(
     };
 
     test("createRun records a queued run with what it was given, and a request ID replays", async () => {
-      const input = await runInput({ place: await backend.place() });
+      const input = await runInput({ place: (await backend.place?.()) ?? null });
       const id = requestId();
       const run = await store.createRun(input, id);
       expect(run).toMatchObject({
@@ -368,7 +368,7 @@ export function runStoreContract(
         instance: "codex-work",
         adapter: "codex",
         place: input.place,
-        folderKind: "place",
+        folderKind: input.place === null ? "work_folder" : "place",
         request: input.request,
         briefHash: HASH,
         permission: "full-access",

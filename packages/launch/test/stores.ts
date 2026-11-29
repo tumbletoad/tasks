@@ -1,6 +1,6 @@
 // The backends the launch tests run against: in memory, and the space database through the testkit
-// fixture (in this thread, or through a storage worker). Every space lives in a temporary folder of
-// its own, removed by its full name.
+// fixture (in this thread, or through a storage worker), a tree unless a test asks for today's
+// storage. Every space lives in a temporary folder of its own, removed by its full name.
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,6 +8,7 @@ import {
   openLaunchSpace,
   openLaunchSpaceInWorker,
   type LaunchSpace,
+  type LaunchStorage,
   type WorkerLaunchSpace,
 } from "@ttasks/testkit";
 import { SpaceExecutionStore } from "../src/space-store.ts";
@@ -55,7 +56,7 @@ export function spaceStore(space: LaunchSpace | WorkerLaunchSpace): ExecutionSto
 }
 
 export async function spaceBackend(
-  options: { now?: () => number } = {},
+  options: { now?: () => number } & LaunchStorage = {},
 ): Promise<ContractBackend & { space: LaunchSpace }> {
   const folder = tempFolder();
   let space: LaunchSpace;
@@ -70,7 +71,7 @@ export async function spaceBackend(
     store: spaceStore(space),
     machine: space.machine,
     task: () => space.task(),
-    place: () => space.place(),
+    ...(space.place === undefined ? {} : { place: space.place }),
     advance: (ms) => {
       space.advance(ms);
     },
@@ -89,14 +90,14 @@ export async function spaceBackend(
   };
 }
 
-export async function workerSpace(): Promise<{
+export async function workerSpace(storage: LaunchStorage = {}): Promise<{
   space: WorkerLaunchSpace;
   close: () => Promise<void>;
 }> {
   const folder = tempFolder();
   let space: WorkerLaunchSpace;
   try {
-    space = await openLaunchSpaceInWorker(folder.path);
+    space = await openLaunchSpaceInWorker(folder.path, storage);
   } catch (error) {
     folder.remove();
     throw error;

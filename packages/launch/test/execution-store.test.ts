@@ -73,9 +73,16 @@ executionStoreContract("in memory", () => Promise.resolve(memoryBackend()));
 
 executionStoreContract("the space database, through the writer", () => spaceBackend());
 
+// Today's storage by name, with its places: it goes with today's writer.
+executionStoreContract("today's space database, through the writer", () =>
+  spaceBackend({ today: true }),
+);
+
 runStoreContract("in memory", () => Promise.resolve(memoryBackend()));
 
 runStoreContract("the space database, through the writer", () => spaceBackend());
+
+runStoreContract("today's space database, through the writer", () => spaceBackend({ today: true }));
 
 describe("[A4.5.launch.open-replay] the space store says, read only, whether a request ID was decided", () => {
   test("false before a click and for another ID, true after it, through the worker and in this thread, and the lookup writes nothing", async () => {
@@ -129,7 +136,7 @@ describe("[A4.5.execution-store.contract] the space database's store through a s
         machine: space.machine,
         instance: "codex-work",
         route: "terminal" as const,
-        place: await space.place(),
+        place: null,
         taskVersion: 2,
         briefHash: "0123456789abcdef".repeat(4),
       };

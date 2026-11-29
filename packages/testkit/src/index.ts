@@ -47,6 +47,7 @@ export {
   openLaunchSpaceInWorker,
   type LaunchSpace,
   type LaunchSpaceFolder,
+  type LaunchStorage,
   type WorkerLaunchSpace,
 } from "./launch-space.ts";
 /**
