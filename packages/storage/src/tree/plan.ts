@@ -303,6 +303,12 @@ class Plan {
 
 /** Runs today's `ops` on the tree, in order, and gives today's result of each. */
 export function runPlan(tx: Tx, ops: readonly Operation[]): OpResult[] {
+  ops.forEach((op, i) => {
+    const gap = planGap(op);
+    if (gap === undefined) return;
+    const refused = new TreeProblem("VALIDATION_FAILED", "The tree does not take this yet", gap);
+    throw Object.assign(refused, { op: i });
+  });
   const plan = new Plan(tx, ops);
   // As today's writer stages a request: every task it names is found before anything is written.
   const drafts = new Set(ops.flatMap((op) => (op.kind === "task.create" && op.id ? [op.id] : [])));
