@@ -315,6 +315,13 @@ test.describe("[S2.tree.web.organize] a tree space organised from the page, with
           .filter((line) => /\barea\b/iu.test(line));
       });
     const at = (path: string) => `${world.origin}/s/${tree.id}${path}`;
+    const pictures = async (what: string) => {
+      for (const width of [1440, 390]) {
+        await page.setViewportSize({ width, height: width === 1440 ? 1000 : 844 });
+        await picture(page, `words-${what}-${String(width)}.png`);
+      }
+      await page.setViewportSize({ width: 1440, height: 900 });
+    };
     await open(page, world, "/today");
     for (const path of [
       "/today",
@@ -338,6 +345,7 @@ test.describe("[S2.tree.web.organize] a tree space organised from the page, with
     await expect(main(page)).toContainText(/(?:Build|Tidy) this project's library/u, {
       timeout: SLOW_MS,
     });
+    await pictures("library");
 
     await adding(page).fill("Oil the hinges #ho");
     await expect(page.getByRole("group", { name: "Projects" })).toBeVisible();
@@ -354,6 +362,7 @@ test.describe("[S2.tree.web.organize] a tree space organised from the page, with
       "Archived with the project it is in, Writing.",
       { timeout: SLOW_MS },
     );
+    await pictures("archived");
     expect(await areaWords()).toEqual([]);
   });
 });
