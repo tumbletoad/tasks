@@ -7,7 +7,7 @@
 export const UNDO_KINDS = [
   /** A check-off, a drop or a reopen, with the wrap-up that comes with it. */
   "finish",
-  /** A move to the Trash or out of it, with what comes along with the task. */
+  /** A move to the Trash or out of it, with what comes along with the task; a source removed or put back. */
   "trash",
   /** A note removed or put back. */
   "note",

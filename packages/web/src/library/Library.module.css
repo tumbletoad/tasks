@@ -198,6 +198,44 @@
   color: var(--k-text);
 }
 
+.kIcon {
+  display: inline-grid;
+  flex: none;
+  align-self: center;
+  color: var(--k-muted);
+}
+
+.kIcon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.kTitle,
+.kOn {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Where a linked page lives gives way before its title does. */
+.kOn {
+  flex: 0 1000 auto;
+  min-width: 3em;
+  color: var(--k-muted);
+}
+
+.kMore {
+  display: inline-block;
+  padding: 2px 0;
+  color: var(--k-muted);
+  text-decoration: none;
+}
+
+.kMore:hover {
+  color: var(--k-text);
+}
+
 .kValue .newPage {
   margin-inline-start: -6px;
 }
@@ -323,6 +361,65 @@
 }
 
 .newTitle::placeholder {
+  color: var(--k-muted);
+}
+
+/* Add source: its label and fields on a line of their own, one under another when narrow. */
+.sourceForm {
+  display: flex;
+  flex: 0 0 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.sourceLabel {
+  flex: none;
+  margin-inline-end: 4px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--k-text-2);
+}
+
+.sourceField {
+  box-sizing: border-box;
+  flex: 1 1 160px;
+  min-width: 0;
+  max-width: 240px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px var(--k-control);
+  background: var(--k-sunken);
+  font: inherit;
+  font-size: 0.875rem;
+  color: var(--k-text);
+}
+
+.sourceField::placeholder {
+  color: var(--k-muted);
+}
+
+.sourceAdd {
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px var(--k-control);
+  background: none;
+  font: inherit;
+  font-size: 0.8125rem;
+  color: var(--k-text);
+  cursor: pointer;
+}
+
+.sourceAdd:hover {
+  background: var(--k-hover);
+}
+
+.pickRef {
+  flex: none;
+  font-family: var(--k-font-mono);
+  font-size: 0.75rem;
   color: var(--k-muted);
 }
 
@@ -1102,6 +1199,16 @@
   font-size: 0.8125rem;
   color: var(--k-muted);
   cursor: pointer;
+}
+
+.knownActs {
+  display: inline-flex;
+  gap: 2px;
+  margin-inline-start: auto;
+}
+
+.knownActs > .knownAct {
+  margin-inline-start: 0;
 }
 
 .knownAct:hover {

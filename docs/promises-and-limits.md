@@ -118,7 +118,11 @@ the behaviour it describes, and keep each one to a sentence or two.
   and moving a captured task's source there leaves the capture finding that task: the same mail
   never makes a second task, and the source is never made twice. A project or the space can link a
   page or a source that lives elsewhere; the link follows it when it moves, is not shown while it
-  is in the Trash, and shows again when it comes back. Removing a link deletes nothing.
+  is in the Trash, and shows again when it comes back. Removing a link deletes nothing. You remove a
+  source from a project or the space only while it still lies where you saw it and nothing else
+  holds it, and Undo brings it back; a source on a task is taken off on its card. A removed source
+  is not kept in the Trash, and Activity does not list its removal or its putting back. Agents take
+  a source off where it is held, never remove it.
 
 ## Backups, restore and export
 

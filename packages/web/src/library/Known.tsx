@@ -1,8 +1,9 @@
 // A Library's sources and links, on a space on the new storage: the sources that live on the node,
 // each opening where it is, and the pages and sources elsewhere that it links to, each opening the
 // thing itself. A source moves to where it belongs with the project picker. The bin removes a
-// link, and the toast's Undo links it again: a link has no step in the history. A list longer
-// than one read says how many more it holds, and reads on. A search's sources are drawn as these.
+// source or a link, and the toast's Undo brings it back: neither has a step in the history. A list
+// longer than one read says how many more it holds, and reads on. A search's sources are drawn as
+// these.
 import { Link } from "@tanstack/react-router";
 import { useContext, useState } from "react";
 import type { OutputOf } from "@ttasks/contracts";
@@ -12,12 +13,13 @@ import { useToast } from "../app/frame.ts";
 import { Session } from "../context.ts";
 import { useEdits } from "../edit/useEdits.ts";
 import { refusalText } from "../folder/FolderDialog.tsx";
-import { useT, type MessageId } from "../i18n/intl.tsx";
+import { useT } from "../i18n/intl.tsx";
 import { SourceIcon } from "../row/icons.tsx";
 import { safeHref } from "../row/model.ts";
 import { useLive } from "../store/hooks.ts";
 import { LINK_REL } from "../task/markdown.tsx";
 import { PlacePicker } from "../task/PlacePicker.tsx";
+import { useKnownWrites } from "./AddKnown.tsx";
 import type { NodeView } from "./calls.ts";
 import css from "./Library.module.css";
 import { fromHere, noteFollowed } from "./parts.tsx";
@@ -33,6 +35,7 @@ const styles = classes(css, [
   "knownTitle",
   "meta",
   "knownAct",
+  "knownActs",
   "more",
 ]);
 
@@ -91,6 +94,7 @@ export function Known({
   const say = useToast();
   const editable = space?.read_only === undefined;
   const on = node.kind === "space" ? "space" : node.id;
+  const writes = useKnownWrites(on, onDone);
   // The older rows the person read on to, with what is left after them: for this read only.
   const [older, setOlder] = useState<Older | undefined>(undefined);
   const more = older?.base === read ? older : undefined;
@@ -98,37 +102,6 @@ export function Known({
   const links = [...(read.links ?? []), ...(more?.links ?? [])];
   const left = more?.left ?? read.more;
   const rest = (left.sources ?? 0) + (left.links ?? 0);
-  /** A refused write, by what it was: the list stays as read. */
-  const failed = (id: MessageId, title: string) => (error: unknown) => {
-    if (live.failed(error)) return;
-    say(t(id, { title, why: refusalText(error, "") }).trim());
-  };
-  const link = (target: string, remove: boolean) =>
-    edits.write(
-      (request) =>
-        api.client.page.write({
-          action: remove ? "unlink" : "link",
-          on,
-          target,
-          request_id: request,
-        }),
-      () => undefined,
-    );
-  const unlink = (row: Linked) => {
-    link(row.ref, true).then(
-      (said) => {
-        onDone();
-        if ("result" in said && said.result === "no_change") return;
-        say(t("known.unlinked", { title: row.title }), {
-          label: { id: "toast.undo" },
-          run: () => {
-            link(row.ref, false).then(onDone, failed("known.relinkFailed", row.title));
-          },
-        });
-      },
-      failed("known.unlinkFailed", row.title),
-    );
-  };
   const move = (source: Source, to: string | undefined) => {
     edits
       .write(
@@ -144,7 +117,11 @@ export function Known({
             ? { id: "known.moved", values: { title: source.title, to: said.on } }
             : undefined,
       )
-      .then(onDone, failed("known.moveFailed", source.title));
+      .then(onDone, (error: unknown) => {
+        if (!live.failed(error)) {
+          say(t("known.moveFailed", { title: source.title, why: refusalText(error, "") }).trim());
+        }
+      });
   };
   // The node's read gives every list from one offset on: past the rows shown of the longer one.
   const readOn = () => {
@@ -187,17 +164,31 @@ export function Known({
                   </span>
                 )}
                 {editable ? (
-                  <PlacePicker
-                    label={t("known.moveTo", { title: source.title })}
-                    name={t("known.moveTo", { title: source.title })}
-                    value={node.kind === "space" ? undefined : node.id}
-                    onChange={(to) => {
-                      move(source, to);
-                    }}
-                    className={styles.knownAct}
-                  >
-                    {t("known.move")}
-                  </PlacePicker>
+                  <span className={styles.knownActs}>
+                    <PlacePicker
+                      label={t("known.moveTo", { title: source.title })}
+                      name={t("known.moveTo", { title: source.title })}
+                      value={node.kind === "space" ? undefined : node.id}
+                      onChange={(to) => {
+                        move(source, to);
+                      }}
+                      className={styles.knownAct}
+                    >
+                      {t("known.move")}
+                    </PlacePicker>
+                    <button
+                      type="button"
+                      className={styles.knownAct}
+                      data-part="remove-source"
+                      aria-label={t("known.remove", { title: source.title })}
+                      data-tip={t("known.removeTip")}
+                      onClick={() => {
+                        void writes.remove(source.ref, source.title);
+                      }}
+                    >
+                      <ViewIcon view="trash" />
+                    </button>
+                  </span>
                 ) : null}
               </li>
             ))}
@@ -249,7 +240,7 @@ export function Known({
                     aria-label={t("known.unlink", { title: row.title })}
                     data-tip={t("known.unlinkTip")}
                     onClick={() => {
-                      unlink(row);
+                      void writes.unlink(row.ref, row.title);
                     }}
                   >
                     <ViewIcon view="trash" />

@@ -1,6 +1,6 @@
 // Undo and Redo on the tree, by the one rule of undo-rule.ts: a person's commit is a step when every
 // row it changed is of the few kinds Undo is for (a check-off or a reopen, the Trash and out of it,
-// a removed note, words, out of the Inbox, a first filing or one into a project just made, a
+// a removed note or source, words, out of the Inbox, a first filing or one into a project just made, a
 // dismissal, a new project, an archive or unarchive, a routine's time done or skipped). Undo takes a step back with the ordinary
 // commands that write what its change rows held before, and Redo does the same to the undo's own
 // commit. Neither writes over a change made since, by anyone: only where every field it writes
@@ -56,6 +56,8 @@ const KINDS: KindRows = {
   trash:
     `(c.entity = 'nodes' AND c.field = 'deleted' AND ${IS_TASK}) ` +
     "OR (c.entity = 'pages' AND c.field = 'deleted') " +
+    // A source the person removed from a project or the space, and put back.
+    "OR (c.entity = 'sources' AND c.field = 'deleted') " +
     `OR (c.entity = 'routines' AND c.field = 'paused' AND ${sameNode("deleted")}) ` +
     `OR (c.entity = 'links' AND c.field = 'removed' AND ${sameNode("deleted")})`,
   note: "c.entity = 'notes' AND c.field = 'deleted'",
@@ -102,6 +104,7 @@ const SQL = {
   ref: "SELECT ref FROM tasks WHERE id = $id",
   /** Who changed, after `$since`, field `$field` of row `$entity` `$id` (every field when null), or anything of node `$task`. */
   comments: "SELECT id FROM notes WHERE owner_id = $id",
+  sourceHome: "SELECT owner_id FROM sources WHERE id = $id",
   // Today's rule (undo-rule.ts): a background run on the task is work on it.
   newer: newerSql("c.node_id", RUNS_OF_TASK),
 } as const;
@@ -160,6 +163,8 @@ const OPPOSITES: Readonly<Record<string, string>> = {
   "page.trash": "page.trash",
   "page.restore": "page.restore",
   "page.set": "page.set",
+  "source.remove": "source.remove",
+  "source.put_back": "source.put_back",
 };
 
 /**
@@ -343,6 +348,19 @@ function oppositeOf(conn: Connection, changes: readonly Stored[]): Call[] {
       }
       if (Object.keys(set).length > 0)
         calls.push({ command: "page.set", input: { page: id, ...set } });
+      continue;
+    }
+    if (first.entity === "sources") {
+      const deleted = of("deleted");
+      if (deleted !== undefined) {
+        // A removal again takes it from where it lies now, and only from there.
+        const on = conn.prepare(SQL.sourceHome).get({ id })?.["owner_id"];
+        calls.push(
+          tombstoned(deleted.before)
+            ? { command: "source.remove", input: { source: id, on } }
+            : { command: "source.put_back", input: { source: id } },
+        );
+      }
       continue;
     }
     if (first.entity === "notes") {

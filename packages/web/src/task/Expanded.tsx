@@ -870,8 +870,8 @@ export function Expanded({
       </div>
       <div className={styles.side}>
         <Facts task={facts} clock={clock} />
-        {/* Under the facts, from the card's first frame: it never moves what is drawn. */}
-        <Knowledge task={task} />
+        {/* Under the facts, from the card's first frame; the trail the card reads adds to its fold. */}
+        <Knowledge task={task} above={detail?.above} />
         {live.getState().space?.tree === true ? (
           <Steps
             task={task}

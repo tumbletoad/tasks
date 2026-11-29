@@ -5,7 +5,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { PageReadResult, TaskGetResult, TaskSearchResult } from "@ttasks/contracts";
 import { renderResult } from "../src/mcp/index.ts";
-import { AGENT, treeWorld, type Json, type Space, type TreeWorld } from "./tree-world.ts";
+import { AGENT, treeWorld, USER, type Json, type Space, type TreeWorld } from "./tree-world.ts";
 
 let world: TreeWorld;
 let w: Space;
@@ -178,6 +178,32 @@ describe("[S2.tree.reads.service] what an agent handed one reference reads on a 
       expect(refused, action).toMatchObject({ code: "invalid_input" });
       expect(refused.hint, action).toContain("update_task remove_sources");
     }
+    expect(PageReadResult.parse(await w.call("page.read", { target: ref }, AGENT))).toMatchObject({
+      view: "source",
+      title: "Press manual",
+    });
+    expect(await w.problems()).toEqual([]);
+  });
+
+  test("the person removes a source nothing else holds with trash, against a base, and restore puts it back", async () => {
+    const ref = refs["manual"] ?? "";
+    const trash = { action: "trash", target: ref, on: ids["print"], why: "Not needed." };
+    expect((await w.refused("page.write", trash, USER)).code).toBe("conflict");
+    // Removed from where the person saw it: a removal that names no place is refused.
+    const nowhere = { action: "trash", target: ref, why: "Not needed.", base: w.seen() };
+    expect((await w.refused("page.write", nowhere, USER)).code).toBe("invalid_input");
+    expect(await w.call("page.write", { ...trash, base: w.seen() }, USER)).toMatchObject({
+      result: "trashed",
+      target: ref,
+    });
+    expect((await w.refused("page.read", { target: ref }, AGENT)).code).toBe("not_found");
+    expect(
+      await w.call(
+        "page.write",
+        { action: "restore", target: ref, why: "Needed after all.", base: w.seen() },
+        USER,
+      ),
+    ).toMatchObject({ result: "restored", target: ref });
     expect(PageReadResult.parse(await w.call("page.read", { target: ref }, AGENT))).toMatchObject({
       view: "source",
       title: "Press manual",

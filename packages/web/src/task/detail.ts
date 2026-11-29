@@ -5,8 +5,9 @@
 // learnings. A sections read comes in pages sized for an agent's budget, so this reads
 // page after page, `PAGES` at first, and joins a text a page boundary split; "Older entries" reads
 // `PAGES` more from where the last read ended (`readOlder`). The notes the thread's sessions name
-// as their requests come whole with the digest, by reference, whatever their age or length. Plain
-// code: the hook (useDetail.ts) refetches it when the feed touches the task.
+// as their requests come whole with the digest, by reference, whatever their age or length, and
+// with them what the levels above the task know (its trail). Plain code: the hook (useDetail.ts)
+// refetches it when the feed touches the task.
 import type { Client } from "@ttasks/contracts/generated/client.ts";
 import { nodeNamed, type Nodes, type TaskRow } from "@ttasks/client/store";
 
@@ -21,6 +22,8 @@ export type SourceOutput = NonNullable<Sections["sources"]>[number];
 type NoteOutput = NonNullable<Sections["notes"]>[number];
 type RemovedOutput = NonNullable<DigestView["removed_notes"]>[number];
 type LogOutput = NonNullable<Sections["log"]>[number];
+/** A level above the task as its trail gives it: its newest source and link, and how many more. */
+export type TrailLevel = NonNullable<DigestView["trail"]>[number];
 
 /** The person corrected an entry's words: when, and who (`user`). */
 export interface Edited {
@@ -75,12 +78,15 @@ export interface Detail {
   readonly learnings: readonly string[];
   /** The pages ran out before the end: older notes and log entries are not here. */
   readonly partial: boolean;
+  /** The levels above the task, nearest first: none on a space without a library. */
+  readonly above: readonly TrailLevel[];
 }
 
 /** A read of a thread: its detail, and what a read of the entries before it goes on from. */
 export interface ThreadRead {
   readonly detail: Detail;
   readonly facts: TaskFacts;
+  readonly above: readonly TrailLevel[];
   readonly named: readonly NoteOutput[];
   readonly removed: readonly RemovedOutput[];
   readonly pages: readonly Sections[];
@@ -143,6 +149,7 @@ export function mergePages(
   partial: boolean,
   named: readonly NoteOutput[] = [],
   removed: readonly RemovedOutput[] = [],
+  above: readonly TrailLevel[] = [],
 ): Detail {
   const whole = new Map(named.map((note) => [note.ref, note]));
   const paged = [
@@ -195,6 +202,7 @@ export function mergePages(
     ...(outcome === "" ? {} : { outcome }),
     learnings: [...new Set(learnings)],
     partial,
+    above,
   };
 }
 
@@ -260,13 +268,15 @@ async function readPages(
 
 const threadRead = (
   facts: TaskFacts,
+  above: readonly TrailLevel[],
   named: readonly NoteOutput[],
   removed: readonly RemovedOutput[],
   pages: readonly Sections[],
   before: string | undefined,
 ): ThreadRead => ({
-  detail: mergePages(facts, pages, before !== undefined, named, removed),
+  detail: mergePages(facts, pages, before !== undefined, named, removed, above),
   facts,
+  above,
   named,
   removed,
   pages,
@@ -294,6 +304,7 @@ export async function readDetail(
   if (facts.view !== "digest") throw new Error("task.get answered without a digest");
   return threadRead(
     facts.task,
+    facts.trail ?? [],
     facts.notes ?? [],
     facts.removed_notes ?? [],
     read.pages,
@@ -311,6 +322,7 @@ export async function readOlder(
   const read = await readPages(client, task, from.before, PAGES, stale);
   return threadRead(
     from.facts,
+    from.above,
     from.named,
     from.removed,
     [...from.pages, ...read.pages],

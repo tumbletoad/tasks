@@ -2,8 +2,8 @@
 // every agent working below it. Whose Library it is first (a project's name heads its screen), then
 // its own brief (a project's stands in its screen's head), the person's text for agents and its
 // description, each with its pen, those not written yet folded behind Details; then its pages by
-// title, New page first where there are none, the pages of its tasks, and, folded, what comes from
-// the levels above. The lists are the live store's, so an agent's page arrives without a reload and
+// title, New page first where there are none, and on a space on the new storage Add source and
+// Link a page beside it, the pages of its tasks, and, folded, what comes from the levels above. The lists are the live store's, so an agent's page arrives without a reload and
 // one moved to the Trash leaves; the texts are read from the service, and read again when the feed
 // says they changed. A project's Library is a tab beside its tasks, the space's an entry of the side
 // menu, with the space's notes on a space on the new storage (Notes.tsx).
@@ -31,6 +31,7 @@ import type { Change } from "@ttasks/client/store";
 import type { NodeView } from "./calls.ts";
 import css from "./Library.module.css";
 import { listsOf, type Level, type LibraryNode } from "./lists.ts";
+import { AddSource, LinkPage } from "./AddKnown.tsx";
 import { BuildLibrary } from "./BuildLibrary.tsx";
 import { Known } from "./Known.tsx";
 import { Notes } from "./Notes.tsx";
@@ -483,6 +484,9 @@ export function NodeLibrary({ node }: { readonly node: LibraryNode }) {
   if (read === undefined) return <div ref={root} className={styles.library} data-part="library" />;
   const writable = state.space?.read_only === undefined;
   const pages = lists.own.length + lists.tasks.length;
+  const reread = () => {
+    setRound((n) => n + 1);
+  };
   return (
     <div ref={root} className={styles.library} data-part="library">
       {/* A project's name heads its screen, above the tabs; the space's Library says whose it is. */}
@@ -543,6 +547,17 @@ export function NodeLibrary({ node }: { readonly node: LibraryNode }) {
         {writable ? (
           <div className={styles.starts}>
             <NewPage on={target} from={from} first={lists.own.length === 0} />
+            {tree ? (
+              <>
+                <AddSource on={target} onDone={reread} />
+                <LinkPage
+                  on={target}
+                  owner={node.kind === "space" ? spaceId : node.id}
+                  linked={linked.current}
+                  onDone={reread}
+                />
+              </>
+            ) : null}
             {node.kind === "space" ? null : (
               // Nothing here yet, its tasks' pages included: an agent can build it from them.
               <BuildLibrary
@@ -561,14 +576,7 @@ export function NodeLibrary({ node }: { readonly node: LibraryNode }) {
         </section>
       )}
       {read === "failed" ? null : (
-        <Known
-          node={node}
-          read={known ?? read}
-          from={from}
-          onDone={() => {
-            setRound((n) => n + 1);
-          }}
-        />
+        <Known node={node} read={known ?? read} from={from} onDone={reread} />
       )}
       {node.kind === "space" && state.space?.tree === true ? (
         <Notes target="space" owner={spaceId} kind="notes" />
