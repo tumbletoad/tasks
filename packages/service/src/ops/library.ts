@@ -4,6 +4,7 @@
 // row version, never its provenance, which an Undo can move back to an earlier author.
 import {
   AppError,
+  SEARCH_IDS,
   SEARCH_SOURCES,
   TRAIL_KNOWN,
   TRAIL_LEVELS,
@@ -946,10 +947,25 @@ export async function searchLibrary(
         "JOIN search_docs d ON d.entity_id = lib.entity_id " +
         `JOIN search_fts ON search_fts.rowid = d.doc WHERE ${where} ` +
         `ORDER BY every DESC, ${ON_TRAIL} DESC, bm25(search_fts, 10.0, 3.0, 2.0) LIMIT $limit`;
-  const [found, sourcesFound, sourcesCounted] = await reader.transaction("deferred", [
+  // How many match beyond the limit: those that hold every word, and those that hold any.
+  const count =
+    match === null
+      ? `SELECT count(*) AS n, count(*) AS every FROM (${LIBRARY_ROWS}) lib WHERE ${where}`
+      : "SELECT count(DISTINCT lib.entity_id) AS n, " +
+        `count(DISTINCT CASE WHEN ${holdsEvery} THEN lib.entity_id END) AS every ` +
+        `FROM (${LIBRARY_ROWS}) lib JOIN search_docs d ON d.entity_id = lib.entity_id ` +
+        `JOIN search_fts ON search_fts.rowid = d.doc WHERE ${where}`;
+  const counted = Object.fromEntries(
+    Object.entries(params).filter(([key]) => !["limit", "task", "project", "area"].includes(key)),
+  );
+  const [found, matched, sourcesFound, sourcesCounted] = await reader.transaction("deferred", [
     { sql, mode: "all", params },
+    { sql: count, mode: "get", params: counted },
     ...(sources === undefined ? [] : [sources.rows, sources.count]),
   ]);
+  const matches = (matched ?? {}) as Row;
+  const holding = Number(matches["every"] ?? 0);
+  const total = holding > 0 ? holding : Number(matches["n"] ?? 0);
   // Beside a row that holds every word, one that holds only some is noise: it may share no more
   // than "and".
   const whole = (found as Row[]).some((hit) => hit["every"] === 1);
@@ -1002,7 +1018,7 @@ export async function searchLibrary(
     as_of: space.asOf,
     scope: "library",
     parsed: input.parsed,
-    total: rows.length,
+    total: total > SEARCH_IDS ? "10000+" : total,
     first: rows.length === 0 ? 0 : 1,
     rows,
     ...(sourceRows.length === 0 ? {} : { sources: sourceRows }),

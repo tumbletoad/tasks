@@ -1064,6 +1064,14 @@ function searchRendered(result: Search, search: string, getTask: string): Render
       ...(result.cursor === undefined
         ? []
         : [fixed(`Next page: ${search} with cursor "${result.cursor}" and nothing else.`)]),
+      // A Library search is one page: what it left out is reached by asking otherwise.
+      ...(result.scope === "library" && typeof total === "number" && total > rows.length
+        ? [
+            fixed(
+              `+${String(total - rows.length)} more: a larger limit (at most 50), another word, or project: to narrow.`,
+            ),
+          ]
+        : []),
       ...(result.some_words === true
         ? [
             fixed(

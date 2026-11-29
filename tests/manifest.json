@@ -168,7 +168,7 @@
     },
     {
       "id": "A3.pages.service",
-      "title": "write_page puts an agent's page on its task's project and asks for a brief; read gives a page by heading and a node with what is above it; the digest lists the pages above; search scope library finds pages, applies its filters before the limit and puts the bound task's trail first; complete_task keeps the pages it names with the outcome; a page in the Trash is not read as live; the feed carries the pages",
+      "title": "write_page puts an agent's page on its task's project and asks for a brief; read gives a page by heading and a node with what is above it; the digest lists the pages above; search scope library finds pages, lists only those that hold every word when any does, counts every match beyond its limit and says how to reach the rest, applies its filters before the limit and puts the bound task's trail first; complete_task keeps the pages it names with the outcome; a page in the Trash is not read as live; the feed carries the pages",
       "source": "Step 1 design, pull request 228",
       "owner": "M4",
       "kind": "ci",
@@ -6262,7 +6262,7 @@
     },
     {
       "id": "A5.3.13.web.search",
-      "title": "Search results: every open match read at once and finished ones a page at a time by the service's cursor, an expired cursor starting the search again with one page more, two groups that keep their rows (the live row when the store holds it), the expanded task kept at its place, the filters alone for a space without the word index, To do split into one group per effort for a search sorted by effort, and the fields that make a change offer a refresh, and a search of words alone looking for pages and sources too, a failed request for pages saying the search could not be read with Try again asking again, and the routines the open search names drawn from the live store without a check-off, each linking to its card, beside sources that open their address or the Library that holds them, all counted on the status line",
+      "title": "Search results: every open match read at once and finished ones a page at a time by the service's cursor, an expired cursor starting the search again with one page more, two groups that keep their rows (the live row when the store holds it), the expanded task kept at its place, the filters alone for a space without the word index, To do split into one group per effort for a search sorted by effort, and the fields that make a change offer a refresh, and a search of words alone looking for pages and sources too, a failed request for pages saying the search could not be read with Try again asking again, and the routines the open search names drawn from the live store without a check-off, each linking to its card, beside sources that open their address, the Library that holds them or a routine's card, all counted on the status line with the pages and sources beyond the limit",
       "source": "A5 3.13, A3 3.9.5, A7 3.12 M5.10",
       "owner": "M5",
       "kind": "ci",
