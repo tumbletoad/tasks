@@ -291,4 +291,23 @@ test.describe("[S2.tree.web.organize] a tree space organised from the page, with
       }
     });
   });
+
+  test("a project inside an archived one offers no new project, no rename and no move until it is back", async ({
+    page,
+    tree: world,
+  }) => {
+    const tree = treeOf(world);
+    const { as_of: base } = (await world.op(tree.id, "group.manage", { action: "list" })) as {
+      as_of: string;
+    };
+    await world.op(tree.id, "group.manage", { action: "archive", path: tree.writing.id, base });
+    await open(page, world, `/project/${tree.essays.id}`);
+    await expect(page.locator('[data-part="archived-line"]')).toBeVisible({ timeout: SLOW_MS });
+    await expect(pen(page)).toHaveCount(0);
+    await expect(moveTo(page)).toHaveCount(0);
+    await expect(main(page).getByRole("button", { name: /^New project in / })).toHaveCount(0);
+    await page.locator('[data-part="archived-line"]').getByRole("button").click();
+    await expect(pen(page)).toBeVisible({ timeout: SLOW_MS });
+    await expect(moveTo(page)).toBeVisible();
+  });
 });
