@@ -219,10 +219,10 @@ describe("[M6.page.run-words] how a task's newest run ended, beneath it in Agent
       "Codex said nothing for too long and was stopped.",
       undefined,
     ]);
-    expect(ended("failed", "service_ended")?.[1]).toBe(
+    expect(ended("failed", "service_ended")[1]).toBe(
       "Codex was interrupted. Run it again to go on.",
     );
-    expect(ended("failed", "folder_gone")?.[1]).toBe(
+    expect(ended("failed", "folder_gone")[1]).toBe(
       "Did not start: the task's folder was not found, or its marker changed.",
     );
     expect(ended("failed", "agent_error", "401 Unauthorized. Sign in with: codex login")).toEqual([
