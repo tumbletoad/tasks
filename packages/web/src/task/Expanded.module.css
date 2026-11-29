@@ -873,13 +873,9 @@ a + .muted,
   color: var(--k-muted);
 }
 
-/*
- * Narrow, Run and Copy are their icons, and the strip wraps rather than cut Open's words: Open
- * keeps its verb, on a line of its own when it needs the width.
- */
+/* Narrow, Run and Copy are their icons, so Open keeps the name of its agent. */
 @media (max-width: 599px) {
   .strip {
-    flex-wrap: wrap;
     gap: 4px;
   }
 
@@ -895,6 +891,14 @@ a + .muted,
 
   .strip > .split:has([data-part="run"]) {
     flex-shrink: 0;
+  }
+
+  .strip .label > * {
+    display: none;
+  }
+
+  .strip .label > .short {
+    display: block;
   }
 }
 
@@ -942,6 +946,10 @@ a + .muted,
 
 .label > [data-off] {
   visibility: hidden;
+}
+
+.short {
+  display: none;
 }
 
 /* How much more fits, near the composer's limit: said before a click, never after. */

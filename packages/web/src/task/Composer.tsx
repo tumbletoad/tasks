@@ -87,6 +87,7 @@ const styles = classes(css, [
   "glyph",
   "hint",
   "label",
+  "short",
   "gap",
   "split",
   "others",
@@ -788,6 +789,8 @@ export function Composer({ task, busy, instances, last, cannot, actions }: Compo
                 <span data-off={!another(first) || undefined}>
                   {t("composer.openAnother", { label: first.label })}
                 </span>
+                {/* Narrow, the agent's name alone: which one gets the request. */}
+                <span className={styles.short}>{first.label}</span>
               </span>
               {openKeys[0] === undefined ? null : (
                 <kbd className={styles.hint} aria-hidden="true">
