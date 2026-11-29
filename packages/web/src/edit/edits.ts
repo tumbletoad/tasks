@@ -627,6 +627,8 @@ export class Edits {
   readonly #letGo = new Set<Unsaved>();
   /** The task of each step that has one: a kept undo or redo of it is shown there. */
   readonly #stepTask = new Map<Named, { readonly task: string; readonly ref: string }>();
+  /** What the Undo of a step says in place of "Undone", when its write gave words for it. */
+  readonly #undoneWords = new Map<Named, Msg>();
   /** This tab's undoable steps since the person's last other change, oldest first. */
   #undoable: Named[] = [];
   /** The steps undone from here since then, oldest first: Redo brings back the last. */
@@ -1216,7 +1218,10 @@ export class Edits {
       this.#sameTask(named, result.commit);
       if (fresh) this.#redoable.push(result.commit);
       const offer = fresh ? this.#pair() : {};
-      say({ kind: fresh ? "undo" : "info", text: { id: "toast.undone" }, ...offer });
+      const words = named === undefined ? undefined : this.#undoneWords.get(named);
+      if (named !== undefined) this.#undoneWords.delete(named);
+      const text = words ?? { id: "toast.undone" };
+      say({ kind: fresh ? "undo" : "info", text, ...offer });
     });
   }
 
@@ -1288,6 +1293,8 @@ export class Edits {
       readonly base?: string | undefined;
       readonly overlay?: Overlay;
       readonly undo?: boolean;
+      /** With `undo`: what its Undo says, when "Undone" alone would leave out something. */
+      readonly undone?: Msg;
     } = {},
   ): Promise<T | WriteReceipt> {
     const seen = options.base ?? this.#deps.asOf();
@@ -1328,6 +1335,7 @@ export class Edits {
     });
     const action = options.undo === true ? this.#stepped(sent) : undefined;
     if (action === undefined) this.#moved();
+    else if (options.undone !== undefined) this.#undoneWords.set(sent, options.undone);
     const era = this.#era;
     return sent.answer.then((value) => {
       // A write that changed nothing has nothing to undo.
@@ -2086,6 +2094,7 @@ export class Edits {
   #moved(): void {
     this.#era += 1;
     this.#undoable = [];
+    this.#undoneWords.clear();
     this.#redoable = [];
     if (this.#offer !== undefined) this.#untoast(this.#offer);
     this.#offer = undefined;
