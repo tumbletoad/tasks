@@ -2211,7 +2211,7 @@
     },
     {
       "id": "S2.tree.reads.service",
-      "title": "What an agent handed one reference reads on a tree space, as data and as text: get_task of a step, digest and sections, names the task it is a step of and the tasks above that, each with its pages and the call that reads it, and a task in a project names none; read of a source's reference gives its kind, title, key, address and what holds it; a Library search finds a source by its title, its reference, its key and its kind, before the pages, and a word it lacks leaves it out; write_page trash and restore take a source out and put it back by its reference against a base; today's storage still refuses source: in the Library",
+      "title": "What an agent handed one reference reads on a tree space, as data and as text: get_task of a step, digest and sections, names the task it is a step of and the tasks above that, each with its pages and the call that reads it, and a task in a project names none; read of a source's reference gives its kind, title, key, address and what holds it; a Library search lists a source in a list of its own beside the pages, outside their rows and count, when its title holds every word or id: or source: (its key or kind) names it, and a word it lacks lists none; write_page trash and restore of a source's reference are refused with what takes it off; a source on a task that became a routine is read as the task's, pointing to get_task; today's storage still refuses source: in the Library",
       "owner": "M3",
       "kind": "ci",
       "profiles": ["v1"]
@@ -7604,7 +7604,7 @@
     },
     {
       "id": "S2.tree.routines.agent-reads",
-      "title": "The routines you do as an agent reads them on a tree space with a clock the test moves, as data and as text: status with today and week names a routine due today and, days on, the same one late on today, one due later in the week on week, never a paused one, each marked as a routine the person checks off; a search of words names a routine whose title holds them, paused ones too, beside the tasks, and a query with a filter or a word its title lacks names none",
+      "title": "The routines you do as an agent reads them on a tree space with a clock the test moves, as data and as text: status with today and week names a routine due today and, days on, the same one late on today, one due later in the week on week, never a paused one, each marked as a routine the person checks off; a search of plain words names a routine whose title holds every word, paused ones too, beside the tasks, and a query with a filter, OR, a phrase, a word left out or a word its title lacks names none; beside such a routine, the line for task rows that hold only some words speaks of the tasks",
       "owner": "M6",
       "kind": "ci",
       "profiles": ["v1"]

@@ -116,8 +116,6 @@ const OPS: Readonly<Record<string, Words>> = {
   "source.add": said("activity.source"),
   "source.relink": said("activity.source"),
   "source.unlink": said("activity.sourceUnlinked"),
-  "source.remove": said("activity.sourceUnlinked"),
-  "source.put_back": said("activity.source"),
   "place.set": said("activity.folder"),
   "task.folder_set": said("activity.folder"),
   "project.folder_set": said("activity.folder"),

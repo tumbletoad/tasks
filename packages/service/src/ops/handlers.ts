@@ -162,7 +162,7 @@ import type { FolderMarkers } from "./marker.ts";
 import { repoName } from "./repo.ts";
 import { SearchCursors } from "../search/cursors.ts";
 import { runSearch, type SearchInput } from "../search/search.ts";
-import { namesLifecycle, parseQuery, printQuery, termsOf } from "../search/query.ts";
+import { parseQuery, printQuery } from "../search/query.ts";
 import { editDistance, fold, resolveGroup } from "./groups.ts";
 import {
   hasPageTable,
@@ -261,7 +261,7 @@ import {
   treeTrail,
   type Target,
 } from "./library.ts";
-import { knownTarget, readSource, sourceFacts, sourceNamed } from "./node-links.ts";
+import { knownTarget, readSource, sourceFacts, sourceNamed, sourceOwner } from "./node-links.ts";
 import { listSkills, readSkills, servedText, type Catalog, type Skill } from "../skills/index.ts";
 
 /** A space as the request path sees it. The hub's space manager provides them. */
@@ -3564,24 +3564,24 @@ async function knownWrite(
     return { command, input: { on: nodeKeyOf(on), target } };
   }
   const target = given("target");
-  const gone = SOURCE_GONE[action];
-  if ((action !== "move" && gone === undefined) || target === undefined || !isTree(call.space)) {
+  const trash = action === "trash" || action === "restore";
+  if ((action !== "move" && !trash) || target === undefined || !isTree(call.space)) {
     return undefined;
   }
   const source = await sourceNamed(reader, space.refPrefix, target);
   if (source === undefined) return undefined;
-  if (gone !== undefined) return { command: gone, input: { source } };
+  if (trash) {
+    throw invalid(
+      "target",
+      "A source does not go to the Trash",
+      "Take it off a task with update_task remove_sources, a link with write_page unlink, or move it with write_page move.",
+    );
+  }
   const to = given("to");
   if (to === undefined) throw invalid("to", "move takes to.");
   const on = nodeKeyOf(await holderFor(call, reader, space, to, "to"));
   return { command: "source.move", input: { source, on } };
 }
-
-/** write_page's trash and restore of a source: it leaves what holds it, and comes back to it. */
-const SOURCE_GONE: Readonly<Partial<Record<string, string>>> = {
-  trash: "source.remove",
-  restore: "source.put_back",
-};
 
 /** The answer of a source's or a link's write: what it names, and where that lives now. */
 async function knownAnswer(
@@ -3735,22 +3735,22 @@ function answerOf(view: View, stored: WriteResult): Promise<Record<string, unkno
 }
 
 /**
- * The routines a search of words names on a tree, on its first page: a routine is no task row, so
- * it is listed beside them. A query with a filter names tasks' facts, which a routine has not.
+ * The routines a search of plain words names on a tree, on its first page, when a routine's title
+ * holds every word: a routine is no task row, so it is listed beside them. A filter, OR, a phrase
+ * or a word left out ask what only a task's row answers, so they name none.
  */
 async function routinesFound(call: Call, input: SearchInput): Promise<Record<string, unknown>[]> {
   if (!isTree(call.space) || input.cursor !== undefined) return [];
-  const query = parseQuery(input.q ?? "");
-  const terms = termsOf(query);
-  const scope = input.scope ?? (namesLifecycle(query) ? "all" : "active");
+  const scope = input.scope ?? "active";
   if (scope !== "active" && scope !== "all") return [];
-  if (terms.some((t) => t.type !== "text")) return [];
-  const words = (negated: boolean) =>
-    terms.flatMap((t) =>
-      t.type === "text" && t.negated === negated ? [t.text.toLowerCase()] : [],
-    );
-  if (words(false).length === 0) return [];
-  return routinesTitled(readerOf(call.space), words(false), words(true), scope === "all");
+  const words: string[] = [];
+  for (const group of parseQuery(input.q ?? "").groups) {
+    const term = group[0];
+    if (group.length !== 1 || term?.type !== "text" || term.phrase || term.negated) return [];
+    words.push(term.text.toLowerCase());
+  }
+  if (words.length === 0) return [];
+  return routinesTitled(readerOf(call.space), words, scope === "all");
 }
 
 const HANDLERS: Readonly<Record<string, Handler>> = {
@@ -3797,7 +3797,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
           ? { who: source["who"] }
           : {}),
         ...(typeof source["at"] === "number" ? { at: new Date(source["at"]).toISOString() } : {}),
-        owner: await ownerOf(reader, read, source),
+        owner: sourceOwner(read, source),
       };
     }
     const owner = await ownerOf(reader, read, row);

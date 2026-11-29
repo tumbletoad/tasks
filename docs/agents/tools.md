@@ -1605,7 +1605,7 @@ MCP tool `write_page`, "Write a page": Library: create a page (on empty: the tas
 | Scope | `space:write` |
 | Remote class | write |
 | Audience filter | caller |
-| A1 operations | `page.create`, `page.edit`, `page.append`, `page.set`, `page.move`, `page.trash`, `page.restore`, `source.add`, `source.move`, `source.remove`, `source.put_back`, `link.add`, `link.remove`, `node.set`, `area.patch`, `project.patch` |
+| A1 operations | `page.create`, `page.edit`, `page.append`, `page.set`, `page.move`, `page.trash`, `page.restore`, `source.add`, `source.move`, `link.add`, `link.remove`, `node.set`, `area.patch`, `project.patch` |
 | Faces | MCP `write_page`, CLI `ttasks page`, UI |
 | Errors | `invalid_input`, `not_found`, `ambiguous`, `unbound`, `conflict`, `forbidden`, `too_large`, `request_id_conflict`, `applied_earlier` |
 | Definition, estimated tokens | 1484, reported |
@@ -4352,7 +4352,7 @@ MCP tool `search`, "Search tasks and learnings": Use to find tasks before you ad
 | `parsed` | string | yes | How the query was read |
 | `total` | integer, 0 to 10000 \| "10000+" | yes | Matches: exact up to 10,000 |
 | `first` | integer, 0 to 10000 | yes | Position of the first row; 0 without rows |
-| `rows` | (object \| object \| object \| object \| object)[], max 50 items | yes | This page's rows, in the search's order |
+| `rows` | (object \| object \| object \| object)[], max 50 items | yes | This page's rows, in the search's order |
 | `rows[].id` | string | yes | Task ID |
 | `rows[].ref` | string | yes | Task reference |
 | `rows[].title` | string | yes | Title |
@@ -4394,13 +4394,6 @@ MCP tool `search`, "Search tasks and learnings": Use to find tasks before you ad
 | `rows[].at` | string | yes | When it was changed last |
 | `rows[].snippet` | string | no | Where it matched |
 | `rows[].changed` | true | no | Changed since the search ran |
-| `rows[].kind` | "source" | yes | A source |
-| `rows[].ref` | string, max 20 | yes | Page reference, such as M-180 |
-| `rows[].source` | "email" \| "chat" \| "ticket" \| "pr" \| "issue" \| "doc" \| "calendar" \| "crash" \| "session" \| "book" \| "web" \| "other" | yes | What it is |
-| `rows[].title` | string | yes | Title |
-| `rows[].key` | string | no | Its key |
-| `rows[].url` | string | no | Where it is |
-| `rows[].on` | string | yes | What holds it, by name |
 | `rows[].kind` | "deleted" \| "redacted" | yes | Removed since the search ran |
 | `rows[].id` | string | yes | Task or learning ID |
 | `rows[].ref` | string | yes | Task reference |
@@ -4412,6 +4405,13 @@ MCP tool `search`, "Search tasks and learnings": Use to find tasks before you ad
 | `routines[].repeat` | string | yes | Its schedule in words |
 | `routines[].state` | "active" \| "paused" \| "finished" | yes | Whether it comes back |
 | `routines[].next` | string | yes | The day of its open time |
+| `sources` | object[], max 5 items | no | library on new storage: sources whose title holds every word, or id: or source: |
+| `sources[].ref` | string, max 20 | yes | Page reference, such as M-180 |
+| `sources[].kind` | "email" \| "chat" \| "ticket" \| "pr" \| "issue" \| "doc" \| "calendar" \| "crash" \| "session" \| "book" \| "web" \| "other" | yes | What it is |
+| `sources[].title` | string | yes | Title |
+| `sources[].key` | string | no | Its key |
+| `sources[].url` | string | no | Where it is |
+| `sources[].on` | string | yes | What holds it, by name |
 | `try_scope` | "all" | no | library: no row holds every word; all also searches finished tasks' logs |
 
 ### Examples

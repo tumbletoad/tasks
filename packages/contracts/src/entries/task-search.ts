@@ -20,6 +20,9 @@ export const SEARCH_IDS = 10_000;
 /** At most this many routines a search of words names beside its tasks. */
 export const SEARCH_ROUTINES = 5;
 
+/** At most this many sources a library search lists beside its pages. */
+export const SEARCH_SOURCES = 5;
+
 /** A search cursor: `c_` and 16 base32 characters. */
 export const CURSOR_PATTERN = /^c_[0-9a-hjkmnp-tv-z]{16}$/u;
 
@@ -85,13 +88,7 @@ export const SearchGoneRow = z.strictObject({
   ref: TaskRef,
 });
 
-export const SearchRow = z.union([
-  SearchTaskRow,
-  SearchLearningRow,
-  SearchPageRow,
-  SearchSourceRow,
-  SearchGoneRow,
-]);
+export const SearchRow = z.union([SearchTaskRow, SearchLearningRow, SearchPageRow, SearchGoneRow]);
 
 export const TaskSearchResult = z.strictObject({
   as_of: AsOf,
@@ -119,6 +116,11 @@ export const TaskSearchResult = z.strictObject({
     )
     .max(SEARCH_ROUTINES)
     .describe("A search of words: routines whose title holds them; get_task one to act on it")
+    .optional(),
+  sources: z
+    .array(SearchSourceRow)
+    .max(SEARCH_SOURCES)
+    .describe("library on new storage: sources whose title holds every word, or id: or source:")
     .optional(),
   try_scope: z
     .literal("all")

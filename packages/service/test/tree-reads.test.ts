@@ -1,6 +1,6 @@
 // What an agent handed one reference on a space on the new storage reads through the tools: a step
-// names the tasks it is a step of, with their pages; a source is read by its reference, found in
-// the Library by its title, reference and key, and taken out and put back by its reference. Each
+// names the tasks it is a step of, with their pages; a source is read by its reference and listed
+// beside the Library's pages by its title, reference and key, and is not trashed by it. Each
 // answer is checked as data and as the text the agent reads. Fixture text only.
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { PageReadResult, TaskGetResult, TaskSearchResult } from "@ttasks/contracts";
@@ -100,11 +100,10 @@ describe("[S2.tree.reads.service] what an agent handed one reference reads on a 
     expect(await w.problems()).toEqual([]);
   });
 
-  test("a Library search finds a source by its title, its reference, its key and its kind, and a word it lacks leaves it out", async () => {
-    const row = {
-      kind: "source",
+  test("a Library search lists a source beside the pages when its title holds every word, or id: or source: names it", async () => {
+    const listed = {
       ref: refs["manual"],
-      source: "doc",
+      kind: "doc",
       title: "Press manual",
       key: "doc:press-manual",
       on: "Print",
@@ -117,12 +116,17 @@ describe("[S2.tree.reads.service] what an agent handed one reference reads on a 
       "source:doc",
     ]) {
       const found = await search(q);
-      expect(found.data.rows, q).toEqual([expect.objectContaining(row)]);
-      expect(found.text, q).toContain(`${refs["manual"] ?? ""} [doc] Press manual`);
+      expect(found.data.sources, q).toEqual([expect.objectContaining(listed)]);
+      expect(found.data.rows, q).toEqual([]);
+      expect(found.text, q).toContain("Sources (1 of 1), each read with read target:");
+      expect(found.text, q).toContain(
+        `${refs["manual"] ?? ""} [doc] Press manual · doc:press-manual`,
+      );
     }
-    expect((await search("press -manual")).data.rows).toEqual([]);
-    expect((await search("source:ticket")).data.rows).toEqual([]);
-    // A page and a source both match: the source by its title, the page by its words.
+    for (const q of ["press -manual", "press settings", "source:ticket"]) {
+      expect((await search(q)).data, q).not.toHaveProperty("sources");
+    }
+    // A page that matches is a row, as it was: the source stays out of its rows and its count.
     await write({
       action: "create",
       on: ids["print"],
@@ -130,24 +134,58 @@ describe("[S2.tree.reads.service] what an agent handed one reference reads on a 
       brief: "What the press is set to",
       body: "The press runs at speed 3.",
     });
-    expect((await search("press")).data.rows.map((r) => r.kind)).toEqual(["source", "page"]);
+    const both = await search("press");
+    expect(both.data.rows.map((r) => r.kind)).toEqual(["page"]);
+    expect(both.data.total).toBe(1);
+    expect(both.data.sources).toEqual([expect.objectContaining(listed)]);
+    const page = await search("press settings");
+    expect(page.data.rows.map((r) => r.kind)).toEqual(["page"]);
+    expect(page.data).not.toHaveProperty("sources");
   });
 
-  test("an agent takes a source out by its reference and puts it back, each against the base it read", async () => {
+  test("a source is not trashed or restored by its reference: the refusal names what takes it off", async () => {
     const ref = refs["manual"] ?? "";
-    const seen = String((await w.call("page.read", { target: ref }, AGENT))["as_of"]);
-    const out = await write({ action: "trash", target: ref, base: seen });
-    expect(out).toMatchObject({ result: "trashed", target: ref, on: "Print" });
-    expect((await search("source:doc:press-manual")).data.rows).toEqual([]);
-    expect(await w.refused("page.read", { target: ref }, AGENT)).toMatchObject({
-      code: "not_found",
-    });
-    const back = await write({ action: "restore", target: ref, base: String(out["as_of"]) });
-    expect(back).toMatchObject({ result: "restored", target: ref, on: "Print" });
+    for (const action of ["trash", "restore"]) {
+      const refused = await w.refused(
+        "page.write",
+        { action, target: ref, why: "Not needed.", base: w.seen() },
+        AGENT,
+      );
+      expect(refused, action).toMatchObject({ code: "invalid_input" });
+      expect(refused.hint, action).toContain("update_task remove_sources");
+    }
     expect(PageReadResult.parse(await w.call("page.read", { target: ref }, AGENT))).toMatchObject({
       view: "source",
       title: "Press manual",
     });
+    expect(await w.problems()).toEqual([]);
+  });
+
+  test("a source on a task that became a routine is read as a task's, pointing to get_task", async () => {
+    const added = await w.call(
+      "task.add",
+      { tasks: [{ title: "Wipe the rollers", under: ids["print"] }] },
+      AGENT,
+    );
+    const task = String(((added["tasks"] as Json[])[0] ?? {})["ref"]);
+    const made = await write({
+      action: "create",
+      on: task,
+      source: { kind: "web", title: "Roller guide" },
+    });
+    const ref = String(made["target"]);
+    await w.call("task.get", { task }, AGENT);
+    await w.call("task.update", { task, repeat: "every day", base: w.seen() }, AGENT);
+    const read = await w.call("page.read", { target: ref }, AGENT);
+    expect(PageReadResult.parse(read)).toMatchObject({
+      view: "source",
+      title: "Roller guide",
+      owner: { kind: "task", title: "Wipe the rollers", read: task },
+    });
+    expect(renderResult("page.read", read)).toContain(`What holds it: get_task task "${task}"`);
+    expect((await search("roller guide")).data.sources).toEqual([
+      expect.objectContaining({ ref, on: "Wipe the rollers" }),
+    ]);
     expect(await w.problems()).toEqual([]);
   });
 

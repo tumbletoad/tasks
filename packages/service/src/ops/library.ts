@@ -2,7 +2,13 @@
 // above a task, the versions of a page or a description, the page Trash, and the pages the feed
 // carries. Every read is one snapshot of the reader. Who changed a page last is the commit at its
 // row version, never its provenance, which an Undo can move back to an earlier author.
-import { AppError, TRAIL_KNOWN, TRAIL_LEVELS, TRAIL_NOTES } from "@ttasks/contracts";
+import {
+  AppError,
+  SEARCH_SOURCES,
+  TRAIL_KNOWN,
+  TRAIL_LEVELS,
+  TRAIL_NOTES,
+} from "@ttasks/contracts";
 import {
   formatTaskRef,
   normaliseSourceKey,
@@ -20,7 +26,7 @@ import {
   type NodeNotesRead,
   type NotesAsk,
 } from "./node-notes.ts";
-import { knownFrom, knownQueries, sourceFacts } from "./node-links.ts";
+import { knownFrom, knownQueries, SOURCE_HOLDER, sourceFacts, sourceOwner } from "./node-links.ts";
 import { PARENT_OF_TASK } from "./task-rows.ts";
 import { resolveGroup } from "./groups.ts";
 import { treeTables } from "./tree.ts";
@@ -691,8 +697,7 @@ const LIBRARY_ROWS =
  */
 const SOURCE_ROWS =
   "SELECT 'source' AS kind, s.id AS entity_id, s.id AS id, s.ref AS ref, s.title AS title, " +
-  "s.url AS url, CASE h.kind WHEN 'project' THEN CASE a.kind WHEN 'space' THEN 'area' " +
-  "ELSE 'project' END ELSE h.kind END AS owner_kind, s.owner_id AS owner_id, " +
+  `s.url AS url, s.owner_id AS owner_id, ${SOURCE_HOLDER}, ` +
   "CASE WHEN h.kind = 'project' AND a.kind <> 'space' THEN h.id WHEN h.kind = 'task' " +
   "THEN tk.project_id END AS project_id, CASE WHEN h.kind = 'project' AND a.kind = 'space' " +
   "THEN h.id WHEN h.kind = 'project' THEN pr.area_id WHEN h.kind = 'task' " +
@@ -794,24 +799,17 @@ function libraryFilters(
     });
 }
 
-/** The most sources one library search lists, before its pages. */
-const SOURCES_LISTED = 5;
-
 /**
- * The sources a library search on a tree finds, by the same filters as its pages: each word in the
- * title (an agent's, any word, those with every word first), or named by id: or source:. A search
- * with neither lists no source, and one lists at most SOURCES_LISTED, so the pages keep their room.
+ * The sources a library search on a tree lists, by the same filters as its pages, when its title
+ * holds every word, or id: or source: names it; a search with neither lists none. They are a list
+ * of their own beside the pages, so the pages' limit, order, total and cursor stay theirs.
  */
 function sourceSearch(
   query: Query,
   filters: readonly string[],
   named: Readonly<Record<string, string | number>>,
-  input: { readonly agent: boolean; readonly limit: number },
 ): { sql: string; params: Record<string, string | number> } | undefined {
-  const params: Record<string, string | number> = {
-    ...named,
-    limit: Math.min(input.limit, SOURCES_LISTED),
-  };
+  const params: Record<string, string | number> = { ...named, limit: SEARCH_SOURCES };
   let n = 0;
   const holds = (term: TextTerm): string => {
     const name = `w${String(n)}`;
@@ -830,19 +828,15 @@ function sourceSearch(
     group.some((t) => t.type === "filter" && (t.key === "id" || t.key === "source")),
   );
   if (each.length === 0 && !naming) return undefined;
-  const every = each.length === 0 ? "1" : each.join(" AND ");
-  const found = each.length === 0 ? [] : [input.agent ? `(${each.join(" OR ")})` : every];
-  const where = [...found, ...left, ...filters].join(" AND ") || "1";
+  const where = [...each, ...left, ...filters].join(" AND ") || "1";
   return {
-    sql:
-      `SELECT lib.*, ${every} AS every FROM (${SOURCE_ROWS}) lib WHERE ${where} ` +
-      "ORDER BY every DESC, lib.seq DESC LIMIT $limit",
+    sql: `SELECT lib.* FROM (${SOURCE_ROWS}) lib WHERE ${where} ORDER BY lib.seq DESC LIMIT $limit`,
     params,
   };
 }
 
 /**
- * `search` in scope `library`: pages, sources and lessons, those on the bound task's trail first,
+ * `search` in scope `library`: pages and lessons together, those on the bound task's trail first,
  * then the best match, or with no words the changed last; one page of rows. Every filter applies
  * before the limit. A page shows what holds it by name; a lesson its task.
  */
@@ -879,7 +873,7 @@ export async function searchLibrary(
   const named: Record<string, string | number> = {};
   const filters = libraryFilters(input.query, space.refPrefix, groups, named, tree);
   Object.assign(params, named);
-  const sources = tree ? sourceSearch(input.query, filters, named, input) : undefined;
+  const sources = tree ? sourceSearch(input.query, filters, named) : undefined;
   // An agent names what it looks for in many words, some of them new: any word finds a page, and
   // pages that hold every word come first.
   const match = anyWordsMatch(input.query);
@@ -926,20 +920,15 @@ export async function searchLibrary(
       params: { id: text(hit["entity_id"]) },
     })),
   );
-  // A source is found by its title, its reference or its key: it comes before the pages.
+  const sourceRows = sourceHits.map((hit) => ({
+    ref: formatTaskRef(space.refPrefix, Number(hit["ref"])),
+    kind: text(hit["source_kind"]),
+    title: text(hit["title"]),
+    ...sourceFacts(hit),
+    on: sourceOwner(space, hit).title,
+  }));
   const rows: Record<string, unknown>[] = [];
-  for (const hit of sourceHits) {
-    rows.push({
-      kind: "source",
-      ref: formatTaskRef(space.refPrefix, Number(hit["ref"])),
-      source: text(hit["source_kind"]),
-      title: text(hit["title"]),
-      ...sourceFacts(hit),
-      on: (await ownerOf(reader, space, hit)).title,
-    });
-  }
   for (const [i, hit] of hits.entries()) {
-    if (rows.length >= input.limit) break;
     const row = (reads[i] as Row | null) ?? undefined;
     if (row === undefined) continue;
     const snippet = text(hit["snippet"]);
@@ -971,8 +960,9 @@ export async function searchLibrary(
     total: rows.length,
     first: rows.length === 0 ? 0 : 1,
     rows,
+    ...(sourceRows.length === 0 ? {} : { sources: sourceRows }),
     // A decision may stand only in a finished task's log or outcome, which scope all searches.
-    ...([...hits, ...sourceHits].some((hit) => hit["every"] === 1)
+    ...(hits.some((hit) => hit["every"] === 1)
       ? {}
       : { ...(rows.length === 0 ? {} : { some_words: true }), try_scope: "all" }),
   };

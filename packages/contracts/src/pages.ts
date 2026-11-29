@@ -234,11 +234,10 @@ export const SearchPageRow = z.strictObject({
   changed: z.literal(true).describe("Changed since the search ran").optional(),
 });
 
-/** A source that matched a search in scope `library`: by its title, its reference or its key. */
+/** A source that a search in scope `library` lists: by its title, its reference or its key. */
 export const SearchSourceRow = z.strictObject({
-  kind: z.literal("source").describe("A source"),
   ref: PageRef,
-  source: z.enum(SOURCE_KINDS).describe("What it is"),
+  kind: z.enum(SOURCE_KINDS).describe("What it is"),
   title: z.string().describe("Title"),
   key: z.string().describe("Its key").optional(),
   url: z.string().describe("Where it is").optional(),

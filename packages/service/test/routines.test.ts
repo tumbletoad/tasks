@@ -981,8 +981,8 @@ describe("[S2.tree.routines.agent-reads] an agent finds the routines you do in t
     expect(read.text).toContain(`${daily} · late, due 2027-02-15`);
   });
 
-  test("a search of a routine's title names it as a routine, paused ones too; a filter names tasks only", async () => {
-    const found = await search('"Fixture count the proofs"');
+  test("a search of plain words names a routine whose title holds every word, paused ones too; a filter, OR, a phrase or a word left out names none", async () => {
+    const found = await search("fixture count the proofs");
     expect(findEntry("task.search")?.output.parse(found)).toMatchObject({
       routines: [{ title: "Fixture count the proofs", repeat: "Every day", state: "active" }],
     });
@@ -992,7 +992,26 @@ describe("[S2.tree.routines.agent-reads] an agent finds the routines you do in t
     expect((await search("fixture sweep"))["routines"]).toEqual([
       expect.objectContaining({ title: "Fixture sweep the floor", state: "paused" }),
     ]);
-    expect(await search("fixture count status:open")).not.toHaveProperty("routines");
-    expect(await search("fixture count -proofs")).not.toHaveProperty("routines");
+    for (const q of [
+      "fixture count status:open",
+      "fixture count -proofs",
+      "oil OR sweep",
+      '"Fixture count the proofs"',
+      "fixture count stocktake",
+    ]) {
+      expect(await search(q), q).not.toHaveProperty("routines");
+    }
+  });
+
+  test("beside a routine that holds every word, the line for tasks that hold some speaks of the tasks", async () => {
+    await call("task.add", { tasks: [{ title: "Fixture oil stocktake" }] }, USER, quiet);
+    const found = await search("fixture oil press");
+    expect(found).toMatchObject({
+      some_words: true,
+      routines: [expect.objectContaining({ title: "Fixture oil the press" })],
+    });
+    const text = renderResult("task.search", found);
+    expect(text).toContain("No task holds every word; these rows hold some of them.");
+    expect(text).not.toContain("Nothing holds every word");
   });
 });

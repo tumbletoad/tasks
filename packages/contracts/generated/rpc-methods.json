@@ -4025,8 +4025,6 @@
         "page.restore",
         "source.add",
         "source.move",
-        "source.remove",
-        "source.put_back",
         "link.add",
         "link.remove",
         "node.set",
@@ -12257,64 +12255,6 @@
                 {
                   "additionalProperties": false,
                   "properties": {
-                    "key": {
-                      "description": "Its key",
-                      "type": "string"
-                    },
-                    "kind": {
-                      "const": "source",
-                      "description": "A source",
-                      "type": "string"
-                    },
-                    "on": {
-                      "description": "What holds it, by name",
-                      "type": "string"
-                    },
-                    "ref": {
-                      "description": "Page reference, such as M-180",
-                      "maxLength": 20,
-                      "pattern": "^[A-Z]{1,6}-[1-9][0-9]{0,9}$",
-                      "type": "string"
-                    },
-                    "source": {
-                      "description": "What it is",
-                      "enum": [
-                        "email",
-                        "chat",
-                        "ticket",
-                        "pr",
-                        "issue",
-                        "doc",
-                        "calendar",
-                        "crash",
-                        "session",
-                        "book",
-                        "web",
-                        "other"
-                      ],
-                      "type": "string"
-                    },
-                    "title": {
-                      "description": "Title",
-                      "type": "string"
-                    },
-                    "url": {
-                      "description": "Where it is",
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "kind",
-                    "ref",
-                    "source",
-                    "title",
-                    "on"
-                  ],
-                  "type": "object"
-                },
-                {
-                  "additionalProperties": false,
-                  "properties": {
                     "id": {
                       "description": "Task or learning ID",
                       "type": "string"
@@ -12360,6 +12300,63 @@
             "const": true,
             "description": "No row holds every word: these hold some of them, more of them first",
             "type": "boolean"
+          },
+          "sources": {
+            "description": "library on new storage: sources whose title holds every word, or id: or source:",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "key": {
+                  "description": "Its key",
+                  "type": "string"
+                },
+                "kind": {
+                  "description": "What it is",
+                  "enum": [
+                    "email",
+                    "chat",
+                    "ticket",
+                    "pr",
+                    "issue",
+                    "doc",
+                    "calendar",
+                    "crash",
+                    "session",
+                    "book",
+                    "web",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                "on": {
+                  "description": "What holds it, by name",
+                  "type": "string"
+                },
+                "ref": {
+                  "description": "Page reference, such as M-180",
+                  "maxLength": 20,
+                  "pattern": "^[A-Z]{1,6}-[1-9][0-9]{0,9}$",
+                  "type": "string"
+                },
+                "title": {
+                  "description": "Title",
+                  "type": "string"
+                },
+                "url": {
+                  "description": "Where it is",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "ref",
+                "kind",
+                "title",
+                "on"
+              ],
+              "type": "object"
+            },
+            "maxItems": 5,
+            "type": "array"
           },
           "total": {
             "anyOf": [

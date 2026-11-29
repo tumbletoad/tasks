@@ -962,8 +962,6 @@ function searchLine(row: SearchRow): string {
       return `${join(row.task, row.date, group(row), `"${clip(row.text, SEARCH_CUTS.learning)}"`)}${changed}`;
     case "page":
       return `${join(`${row.ref} ${row.title}`, row.brief === "" ? undefined : row.brief, `on ${row.on}`, `${row.by} ${day(row.at)}`, row.snippet === undefined ? undefined : `"${row.snippet}"`)}${changed}`;
-    case "source":
-      return join(`${row.ref} [${row.source}] ${row.title}`, row.key, row.url, `on ${row.on}`);
     default: {
       const state =
         row.lifecycle === "active"
@@ -1039,11 +1037,30 @@ function searchRendered(result: Search, search: string, getTask: string): Render
           ),
         ]),
       },
+      // Beside the pages, outside their count and cursor.
+      {
+        data: true,
+        total: result.sources?.length ?? 0,
+        title: (kept, all) =>
+          all === 0
+            ? undefined
+            : `Sources (${String(kept)} of ${String(all)}), each read with ${readTool} target:`,
+        units: (result.sources ?? []).map((s) => [
+          join(`${s.ref} [${s.kind}] ${s.title}`, s.key, s.url, `on ${s.on}`),
+        ]),
+      },
       ...(result.cursor === undefined
         ? []
         : [fixed(`Next page: ${search} with cursor "${result.cursor}" and nothing else.`)]),
       ...(result.some_words === true
-        ? [fixed("Nothing holds every word; these hold some of them.")]
+        ? [
+            fixed(
+              // The routines and sources listed hold every word: the line speaks of the rows.
+              result.routines === undefined && result.sources === undefined
+                ? "Nothing holds every word; these hold some of them."
+                : `No ${result.scope === "library" ? "page or lesson" : "task"} holds every word; these rows hold some of them.`,
+            ),
+          ]
         : []),
       ...(total === 0 && holdsNoFilter(result.parsed)
         ? [

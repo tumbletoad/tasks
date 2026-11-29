@@ -373,13 +373,12 @@ export async function trashedRoutines(
 }
 
 /**
- * The routines out of the Trash whose title holds every word of `words` and none of `without`,
- * finished ones only when `finished`: what a search of words names beside its tasks.
+ * The routines out of the Trash whose title holds every word of `words`, finished ones only when
+ * `finished`: what a search of plain words names beside its tasks.
  */
 export async function routinesTitled(
   reader: WorkerConnection,
   words: readonly string[],
-  without: readonly string[],
   finished: boolean,
 ): Promise<Record<string, unknown>[]> {
   const [prefixRow, rows] = await reader.transaction("deferred", [
@@ -393,11 +392,7 @@ export async function routinesTitled(
   return (rows as Row[])
     .filter((row) => {
       const title = String(row["title"]).toLowerCase();
-      return (
-        (finished || row["lifecycle"] === "active") &&
-        words.every((w) => title.includes(w)) &&
-        !without.some((w) => title.includes(w))
-      );
+      return (finished || row["lifecycle"] === "active") && words.every((w) => title.includes(w));
     })
     .slice(0, SEARCH_ROUTINES)
     .map((row) => ({
