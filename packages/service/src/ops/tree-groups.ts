@@ -1,4 +1,5 @@
-// organize on a tree space: a project named by its path of any depth, and the list as the tree.
+// A project of a tree space named by its path of any depth, as every tool names one, and organize's
+// list as the tree.
 // Each part of a path is a project's ID, or the name or slug of a project in the level before it,
 // ignoring case; the first part may name a project at any depth when none at the top has its name.
 // Of several, the one named exactly wins, then a live one; still several is ambiguous, with their
