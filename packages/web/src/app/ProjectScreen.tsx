@@ -65,6 +65,7 @@ const styles = classes(css, [
   "add",
   "words",
   "done",
+  "acts",
 ]);
 
 /** A tab is current only on its own address: the task list's is not current under `/library`. */
@@ -465,21 +466,24 @@ export function ProjectScreen({
         )}
         <div className={styles.bar}>
           <Tabs project={project} tasks={count} />
-          {holds ? <MoveTo node={row} /> : null}
-          {active ? <Archive node={row} /> : null}
-          {holds ? (
-            <Button
-              className={styles.add}
-              data-part="new-project-in"
-              aria-label={t("project.newIn", { area: row.title })}
-              onPress={() => {
-                setAdding(true);
-              }}
-            >
-              <PlusIcon />
-              <span className={styles.words}>{t("project.new")}</span>
-            </Button>
-          ) : null}
+          {/* One group, so a narrow screen moves the actions under the tabs together. */}
+          <div className={styles.acts}>
+            {holds ? <MoveTo node={row} /> : null}
+            {active ? <Archive node={row} /> : null}
+            {holds ? (
+              <Button
+                className={styles.add}
+                data-part="new-project-in"
+                aria-label={t("project.newIn", { area: row.title })}
+                onPress={() => {
+                  setAdding(true);
+                }}
+              >
+                <PlusIcon />
+                <span className={styles.words}>{t("project.new")}</span>
+              </Button>
+            ) : null}
+          </div>
         </div>
       </div>
       {adding ? (

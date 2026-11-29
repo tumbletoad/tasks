@@ -87,8 +87,16 @@
 /* The tabs, and Move to… and New project together at the far end of their line. */
 .bar {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.acts {
+  display: flex;
   align-items: center;
   gap: 8px;
+  margin-inline-start: auto;
 }
 
 .add {
