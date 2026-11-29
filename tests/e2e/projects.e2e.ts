@@ -26,6 +26,10 @@ const toastAction = (page: Page) => page.locator('[data-part="toast-action"]');
 const toastButton = (page: Page, name: string) => toastAction(page).filter({ hasText: name });
 const newProject = (page: Page) => page.getByRole("button", { name: "New project", exact: true });
 const folderField = (scope: Page | Locator) => scope.getByRole("combobox", { name: "Folder" });
+const chooseFolder = (scope: Page | Locator) =>
+  scope.getByRole("button", { name: "Choose folder (optional)" });
+const nameField = (scope: Page | Locator) =>
+  scope.getByRole("textbox", { name: "Name", exact: true });
 
 /** A scratch folder of this test, removed by its full name at the end. */
 function scratch(): { root: string; done: () => void } {
@@ -67,6 +71,10 @@ test.describe("[A7.3.12.m5-14.e2e.add-project] New project from a folder, and it
       await signedIn(page, world, `/s/${world.mira.id}/today`);
       await newProject(page).click();
       const dialog = page.getByRole("dialog", { name: "New project" });
+      // The name first; the folder when it is asked for.
+      await expect(nameField(dialog)).toBeFocused();
+      await expect(folderField(dialog)).toHaveCount(0);
+      await chooseFolder(dialog).click();
       await expect(folderField(dialog)).toBeFocused();
       // Before anything is typed: the home and where the space's projects are.
       await expect(dialog.getByRole("option", { name: "Home (~)" })).toBeVisible();
@@ -112,6 +120,11 @@ test.describe("[A7.3.12.m5-14.e2e.add-project] New project from a folder, and it
       await newProject(page).focus();
       await page.keyboard.press("Enter");
       const dialog = page.getByRole("dialog", { name: "New project" });
+      await expect(nameField(dialog)).toBeFocused();
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Tab");
+      await expect(chooseFolder(dialog)).toBeFocused();
+      await page.keyboard.press("Enter");
       const field = folderField(dialog);
       await expect(field).toBeFocused();
       const sep = process.platform === "win32" ? "\\" : "/";
@@ -139,7 +152,7 @@ test.describe("[A7.3.12.m5-14.e2e.add-project] New project from a folder, and it
     }
   });
 
-  test("opened with Enter from the narrow drawer, the dialog takes the first letters typed in its folder field", async ({
+  test("opened with Enter from the narrow drawer, the dialog takes the first letters typed in its Name field", async ({
     page,
     today: world,
   }) => {
@@ -151,9 +164,9 @@ test.describe("[A7.3.12.m5-14.e2e.add-project] New project from a folder, and it
       .getByRole("button", { name: "New project", exact: true })
       .focus();
     await page.keyboard.press("Enter");
-    await page.keyboard.type("~/");
+    await page.keyboard.type("Bi");
     const dialog = page.getByRole("dialog", { name: "New project" });
-    await expect(folderField(dialog)).toHaveValue("~/");
+    await expect(nameField(dialog)).toHaveValue("Bi");
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -167,6 +180,7 @@ test.describe("[A7.3.12.m5-14.e2e.add-project] New project from a folder, and it
     await signedIn(page, world, `/s/${world.mira.id}/today`);
     await newProject(page).click();
     const dialog = page.getByRole("dialog", { name: "New project" });
+    await chooseFolder(dialog).click();
     await folderField(dialog).fill(world.portal);
     await expect(dialog.locator('[data-part="folder-also"]')).toHaveText(
       "Also the folder of Lumen portal.",
@@ -184,9 +198,9 @@ test.describe("[A7.3.12.m5-14.e2e.add-project] New project from a folder, and it
 
     // No folder: a name and an area, one click.
     await page.getByRole("button", { name: "New project in Home" }).click();
-    await dialog.getByRole("textbox", { name: "Name", exact: true }).fill(`Bird box ${browser}`);
+    await nameField(dialog).fill(`Bird box ${browser}`);
     await expect(dialog.getByLabel("Area").locator("option:checked")).toHaveText("Home");
-    await dialog.getByRole("button", { name: "Without a folder" }).click();
+    await dialog.getByRole("button", { name: "Add project" }).click();
     await expect(page).toHaveURL(/\/project\/p_/u, { timeout: SLOW_MS });
     const line = page.locator('[data-part="project-folder"]');
     await expect(line).toHaveAttribute("data-state", "none");
@@ -208,7 +222,7 @@ test.describe("[A7.3.12.e2e.add-project-slow] New project on a slow connection",
     const field = dialog.getByRole("textbox", { name: "Name", exact: true });
     await field.fill(name);
     const release = await hold(page, "group.manage");
-    await dialog.getByRole("button", { name: "Without a folder" }).click();
+    await dialog.getByRole("button", { name: "Add project" }).click();
     await expect(dialog.locator("form")).toHaveAttribute("aria-busy", "true");
     // Well past the page's wait for an answer and then for the request's outcome by its ID.
     await page.clock.runFor(30_000);
@@ -254,7 +268,7 @@ test.describe("[A7.3.12.e2e.add-project-slow] New project on a slow connection",
         }),
       );
     });
-    await dialog.getByRole("button", { name: "Without a folder" }).click();
+    await dialog.getByRole("button", { name: "Add project" }).click();
     await expect.poll(() => held.length).toBeGreaterThan(0);
     await page.clock.runFor(30_000);
     await page.clock.resume();
@@ -501,9 +515,12 @@ test.describe("[A7.3.12.m5-14.e2e.screens] New project, the chooser and the fold
       {
         await newProject(page).click();
         const dialog = page.getByRole("dialog", { name: "New project" });
+        await expect(nameField(dialog)).toBeFocused();
+        await shoot(page, `project-new-${theme}`, '[role="dialog"]');
+        await chooseFolder(dialog).click();
         await expect(folderField(dialog)).toBeFocused();
         await expect(dialog.getByRole("option", { name: "Home (~)" })).toBeVisible();
-        await shoot(page, `project-new-${theme}`, '[role="dialog"]');
+        await shoot(page, `project-chooser-${theme}`, '[role="dialog"]');
         const sep = process.platform === "win32" ? "\\" : "/";
         await folderField(dialog).fill(`${temp.root}${sep}`);
         await expect(dialog.getByRole("option", { name: "cedar" })).toBeVisible();
@@ -546,6 +563,7 @@ test.describe("[A7.3.12.e2e.pictures-hide-machine] Pictures for review hide this
     await signedIn(page, world, `/s/${world.mira.id}/today`);
     await newProject(page).click();
     const dialog = page.getByRole("dialog", { name: "New project" });
+    await chooseFolder(dialog).click();
     await expect(dialog.getByRole("option", { name: "Home (~)" })).toBeVisible();
     const centre = async (part: Locator) => {
       const box = await part.boundingBox();
@@ -616,6 +634,7 @@ test.describe("[A7.3.12.e2e.folder-shared] A folder that is another project's is
     await signedIn(page, world, `/s/${world.mira.id}/today`);
     await newProject(page).click();
     const dialog = page.getByRole("dialog", { name: "New project" });
+    await chooseFolder(dialog).click();
     await folderField(dialog).fill(world.portal);
     await expect(dialog.locator('[data-part="folder-also"]')).toHaveText(also);
     await dialog.getByRole("textbox", { name: "Name", exact: true }).fill(project);
@@ -645,6 +664,7 @@ test.describe("[A7.3.12.e2e.folder-shared] A folder that is another project's is
     const second = `${project} again`;
     await page.route("**/api/v1/machine/folders**", () => undefined);
     await newProject(page).click();
+    await chooseFolder(dialog).click();
     await folderField(dialog).fill(world.portal);
     await dialog.getByRole("textbox", { name: "Name", exact: true }).fill(second);
     await dialog.getByRole("button", { name: "Add project" }).click();

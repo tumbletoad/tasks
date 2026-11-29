@@ -106,7 +106,7 @@ export function RoutineItem({
           <span className={styles.part} data-part="routine-part">
             {line}
           </span>
-          {routine.paused ? null : (
+          {routine.paused && !finished ? null : (
             <span
               data-part="routine-part"
               className={when.id === "routine.late" ? `${styles.part} ${styles.late}` : styles.part}

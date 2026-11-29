@@ -852,7 +852,22 @@ export function Expanded({
     task.created_at <= 0 && Number.isFinite(created) ? { ...task, created_at: created } : task;
   return (
     <div className={styles.body} data-part="expanded" hidden={hidden}>
-      {/* First in the document: below 1,024 px the facts come before the content. */}
+      {/* First, under the title at every width, above all that the card's reads bring in: the
+          composer and its strip keep their place from the card's first frame. */}
+      <div className={styles.composer}>
+        {writes === undefined ? (
+          <KeptDraft task={task} />
+        ) : (
+          <Composer
+            task={task}
+            busy={busy}
+            instances={instances}
+            last={last}
+            cannot={cannot}
+            actions={actions}
+          />
+        )}
+      </div>
       <div className={styles.side}>
         <Facts task={facts} clock={clock} />
         {/* Under the facts, from the card's first frame: it never moves what is drawn. */}
@@ -867,22 +882,6 @@ export function Expanded({
         ) : null}
       </div>
       <div className={styles.content}>
-        {/* First in the content, above all that its reads bring in: the composer and its strip
-            keep their place from the card's first frame, whatever the thread holds. */}
-        <div className={styles.composer}>
-          {writes === undefined ? (
-            <KeptDraft task={task} />
-          ) : (
-            <Composer
-              task={task}
-              busy={busy}
-              instances={instances}
-              last={last}
-              cannot={cannot}
-              actions={actions}
-            />
-          )}
-        </div>
         {/* All that the card's reads bring, drawn once with them: nothing drawn moves when they
             arrive. */}
         {detail === undefined || !read ? (

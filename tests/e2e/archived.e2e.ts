@@ -329,7 +329,7 @@ test.describe("[A5.archived.e2e.new-work] new work never lands in an archived gr
     const shown = (await areaChoice.locator("option:checked").textContent()) ?? "";
     const racks = `Racks ${tag}`;
     await dialog.getByLabel("Name", { exact: true }).fill(racks);
-    await dialog.getByRole("button", { name: "Without a folder" }).click();
+    await dialog.getByRole("button", { name: "Add project" }).click();
     await expect(dialog).toHaveCount(0);
     expect(await areaOfProject(world, racks)).toBe(shown);
 
@@ -339,8 +339,8 @@ test.describe("[A5.archived.e2e.new-work] new work never lands in an archived gr
     await dialog.getByLabel("New area's name").fill(loft.toUpperCase());
     const note = dialog.locator('[data-part="area-archived"]');
     await expect(note).toContainText(`An archived area is named ${loft}.`);
-    await expect(dialog.getByRole("button", { name: "Without a folder" })).toBeDisabled();
-    // The area field and its note only: the dialog's folder list names this machine's folders.
+    await expect(dialog.getByRole("button", { name: "Add project" })).toBeDisabled();
+    // The area field and its note only.
     await eachTheme(world, async (theme) => {
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme, { timeout: SLOW_MS });
       for (const width of [1440, 390]) {
@@ -356,7 +356,7 @@ test.describe("[A5.archived.e2e.new-work] new work never lands in an archived gr
     await expect(areaChoice).toHaveValue(loftId);
     await expect(note).toHaveCount(0);
     await expect(linkTo(areasList(page), loft)).toBeVisible();
-    await dialog.getByRole("button", { name: "Without a folder" }).click();
+    await dialog.getByRole("button", { name: "Add project" }).click();
     await expect(dialog).toHaveCount(0);
     expect(await areaOfProject(world, crates)).toBe(loft);
     expect((await listed(world)).areas.filter((a) => a.name === loft)).toHaveLength(1);
@@ -417,7 +417,7 @@ test.describe("[A5.archived.e2e.added-where] New project says where the project 
     await dialog.getByLabel("New area's name").fill(`amber-deck-${tag}`);
     const planks = `Planks ${tag}`;
     await dialog.getByLabel("Name", { exact: true }).fill(planks);
-    await dialog.getByRole("button", { name: "Without a folder" }).click();
+    await dialog.getByRole("button", { name: "Add project" }).click();
     await expect(dialog).toHaveCount(0);
     await expect(toast(page)).toHaveText(`Project ${planks} added in ${amber}, which is archived`);
     await expect(toastAction(page)).toHaveText(`Unarchive ${amber}`);
@@ -439,7 +439,7 @@ test.describe("[A5.archived.e2e.added-where] New project says where the project 
         else await route.continue();
       });
     });
-    await dialog.getByRole("button", { name: "Without a folder" }).click();
+    await dialog.getByRole("button", { name: "Add project" }).click();
     const create = await held;
     await archive(world, bay);
     await create.continue();
@@ -506,9 +506,9 @@ test.describe("[A5.archived.e2e.address] a project's screen keeps its one addres
     await expect(listedTask).toBeVisible({ timeout: SLOW_MS });
     const door = `Fix the door (${tag})`;
     await adding(page).fill(door);
-    await expect(chips).toHaveText([`${yard} › ${hut}`]);
+    await expect(chips).toHaveText([hut]);
     await adding(page).press("Enter");
-    await expect(toast(page)).toHaveText(`Added to ${yard} › ${hut}`);
+    await expect(toast(page)).toHaveText(`Added to ${hut}`);
     expect(await taskOf(world, door)).toMatchObject({ area: yard, project: hut });
     await expect(page.locator("main li[data-task]").filter({ hasText: door })).toBeVisible();
   });

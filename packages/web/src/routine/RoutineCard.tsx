@@ -59,6 +59,7 @@ const styles = classes(css, [
   "head",
   "menu",
   "where",
+  "onRequest",
   "finishActions",
 ]);
 const card = classes(cardCss, ["body", "side", "content", "composer", "hairline", "dot", "line"]);
@@ -124,9 +125,6 @@ export function RoutineCard({
           <Brief routine={routine} actions={actions} />
         )}
         <Where routine={routine} />
-        {routine.role === "refresh" && routine.paused && active ? (
-          <OnRequest routine={routine} clock={clock} />
-        ) : null}
         {/* Its actions come before its times done: those arrive with the read, and nothing they bring
             moves what is drawn under a click. */}
         <div className={styles.menu}>
@@ -381,6 +379,8 @@ function Fields({
     const next = formatRule(read);
     if (next !== routine.rule) save({ rule: next });
   };
+  // A paused Refresh runs when it is pressed: its schedule is what Resume would put on.
+  const onRequest = routine.role === "refresh" && routine.paused;
   return (
     <div className={styles.fields}>
       <label className={styles.label} htmlFor={`${id}-title`}>
@@ -399,9 +399,10 @@ function Fields({
           if (event.key === "Enter" && !event.nativeEvent.isComposing) saveTitle();
         }}
       />
+      {onRequest ? <OnRequest routine={routine} clock={clock} /> : null}
       <Brief routine={routine} actions={actions} />
       <label className={styles.label} htmlFor={`${id}-schedule`}>
-        {t("routine.schedule")}
+        {t(onRequest ? "refresh.scheduleOnResume" : "routine.schedule")}
       </label>
       <input
         id={`${id}-schedule`}
@@ -541,7 +542,7 @@ function OnRequest({ routine, clock }: { readonly routine: RoutineRow; readonly 
   const words =
     rule === undefined ? routine.rule : scheduleWords(rule, { t, list, locale: clock.locale });
   return (
-    <p className={styles.where} data-part="routine-on-request">
+    <p className={styles.onRequest} data-part="routine-on-request">
       {t("refresh.onRequest", {
         // The schedule's words begin a sentence of their own; here they go on one.
         schedule: words.charAt(0).toLocaleLowerCase(clock.locale) + words.slice(1),

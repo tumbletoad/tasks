@@ -72,6 +72,8 @@ export type Source =
       readonly project?: Named;
       /** Filed as a tree space takes it (filedAs). */
       readonly tree?: true;
+      /** The place as the picker named it, every level from the top. */
+      readonly path?: string;
     }
   | { readonly kind: "unfiled"; readonly space: string };
 
@@ -248,17 +250,21 @@ function filedSet(
 
 /**
  * Into an area, or a project of it (the service moves the task with `task.move`). A project made
- * without an area takes the task as its project; on a tree space, a project at any depth.
+ * without an area takes the task as its project; on a tree space, a project at any depth, named by
+ * `path` so the levels between show too.
  */
 export function groupingChange(
   area: { id: string; title: string },
   project: { id: string; title: string } | undefined,
   tree = false,
+  path?: string,
 ): Change {
   const shown: Words =
-    project === undefined
-      ? plain(area.title)
-      : { id: "fact.areaProject", values: { area: area.title, project: project.title } };
+    path !== undefined
+      ? plain(path)
+      : project === undefined
+        ? plain(area.title)
+        : { id: "fact.areaProject", values: { area: area.title, project: project.title } };
   return {
     fields: ["grouping"],
     set: filedSet(area, project, tree),
@@ -270,6 +276,7 @@ export function groupingChange(
       area: { id: area.id, title: area.title },
       ...(project === undefined ? {} : { project: { id: project.id, title: project.title } }),
       ...(tree ? { tree: true } : {}),
+      ...(path === undefined ? {} : { path }),
     },
   };
 }
@@ -432,10 +439,15 @@ export function changeOf(source: unknown): Change | undefined {
     case "grouping": {
       const area = namedOf(s["area"]);
       const project = s["project"] === undefined ? undefined : namedOf(s["project"]);
-      if (area === undefined || (s["project"] !== undefined && project === undefined)) {
+      const path = s["path"];
+      if (
+        area === undefined ||
+        (s["project"] !== undefined && project === undefined) ||
+        (path !== undefined && !text(path, 4_000))
+      ) {
         return undefined;
       }
-      return groupingChange(area, project, s["tree"] === true);
+      return groupingChange(area, project, s["tree"] === true, path);
     }
     case "unfiled":
       return typeof s["space"] === "string" && ID.test(s["space"])

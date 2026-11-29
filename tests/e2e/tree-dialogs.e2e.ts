@@ -21,6 +21,8 @@ const toast = (page: Page) => page.locator('[data-part="toast-text"]');
 const toastAction = (page: Page) => page.locator('[data-part="toast-action"]');
 const dialog = (page: Page) => page.getByRole("dialog", { name: "New project" });
 const folderField = (scope: Page | Locator) => scope.getByRole("combobox", { name: "Folder" });
+const chooseFolder = (page: Page) =>
+  dialog(page).getByRole("button", { name: "Choose folder (optional)" });
 const nameField = (page: Page) => dialog(page).getByRole("textbox", { name: "Name" });
 const newProject = (page: Page) =>
   menu(page).getByRole("button", { name: "New project", exact: true });
@@ -88,6 +90,7 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
       mkdirSync(folder);
       await open(page, world, "/today");
       await newProject(page).click();
+      await chooseFolder(page).click();
       await folderField(dialog(page)).fill(folder);
       await expect(dialog(page).locator('[data-part="folder-facts"]')).toHaveText(
         "The folder Herb bed.",
@@ -135,6 +138,7 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
             .getByRole("button", { name: `New project in ${place.title}` })
             .click();
         }
+        await chooseFolder(page).click();
         await folderField(dialog(page)).fill(folder);
         await expect(nameField(page)).toHaveValue(name);
         await dialog(page).getByRole("button", { name: "Add project" }).click();
@@ -161,10 +165,12 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
       await newProject(page).focus();
       await page.keyboard.press("Enter");
       await expect(nameField(page)).toBeFocused();
-      const field = folderField(dialog(page));
-      for (let i = 0; i < 6 && !(await field.evaluate((e) => e === document.activeElement)); i++) {
+      const choose = chooseFolder(page);
+      for (let i = 0; i < 6 && !(await choose.evaluate((e) => e === document.activeElement)); i++) {
         await page.keyboard.press("Tab");
       }
+      await page.keyboard.press("Enter");
+      const field = folderField(dialog(page));
       await expect(field).toBeFocused();
       const sep = process.platform === "win32" ? "\\" : "/";
       await page.keyboard.type(`${temp.root}${sep}`);
@@ -299,6 +305,7 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
     test.skip(!pictures(), "this browser takes no pictures");
     await open(page, world, "/today");
     await newProject(page).click();
+    await chooseFolder(page).click();
     await expect(dialog(page).getByRole("option", { name: "Home (~)" })).toBeVisible({
       timeout: SLOW_MS,
     });
@@ -361,6 +368,7 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
       });
       await open(page, world, "/today");
       await newProject(page).click();
+      await chooseFolder(page).click();
       await folderField(dialog(page)).fill(folder);
       await expect(dialog(page).locator('[data-part="folder-also"]')).toHaveText(
         "Also the folder of Writing.",

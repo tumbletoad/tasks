@@ -628,13 +628,22 @@ test.describe("[A5.routines.e2e.refresh] Refresh in the top bar: made by its fir
     await expect(opened.locator('[data-part="routine-words"]')).toContainText(
       "Bring my tasks up to date",
     );
+    // Made paused: it runs when the person presses it, its row and its card say so first, and
+    // the card says how to put its schedule on.
     await expect(item(page, "Refresh")).toContainText(
-      `Every weekday at 07:00 · ${CODEX_INSTANCE.label}`,
+      `Runs when you press Refresh · ${CODEX_INSTANCE.label}`,
     );
-    // Made paused: it runs when the person presses it, and its card says how to put it on.
     await expect(main(page).locator('[data-part="routines-paused"]')).toContainText("Refresh");
-    await expect(opened.locator('[data-part="routine-on-request"]')).toHaveText(
+    const onRequest = opened.locator('[data-part="routine-on-request"]');
+    await expect(onRequest).toHaveText(
       "Runs when you press Refresh. Resume to run it every weekday at 07:00.",
+    );
+    await expect(opened.getByLabel("Schedule after Resume", { exact: true })).toHaveValue(
+      "Every weekday at 07:00",
+    );
+    const below = async (part: typeof onRequest) => (await part.boundingBox())?.y ?? Number.NaN;
+    expect(await below(onRequest)).toBeLessThan(
+      await below(opened.locator('[data-part="routine-schedule"]')),
     );
     await expect(refresh(page)).toHaveAttribute("data-state", "ready");
     // A press runs it now, and the agent holds its turn: Refresh works.
