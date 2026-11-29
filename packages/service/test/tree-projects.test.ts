@@ -45,6 +45,7 @@ interface Row {
   path: string;
   active: number;
   archived?: true;
+  archived_in?: string;
 }
 
 /** organize, its answer held to the contract, and the tree's invariants after a write. */
@@ -188,14 +189,30 @@ describe("[S2.tree.projects.service] projects at any depth through organize on a
     expect(await w.problems()).toEqual([]);
   });
 
-  test("an archive leaves the project and what is under it out of the list until asked", async () => {
+  test("an archived project is out of the list until asked, but for one that holds a live project, as today's lists an archived area", async () => {
+    await organize("archive", { path: "Renovation/Galley/Worktop" });
+    expect(paths(await organize("list"))).not.toContain("Renovation/Galley/Worktop");
     await organize("archive", { path: "Renovation" });
-    expect(paths(await organize("list")).some((p) => p.startsWith("Renovation"))).toBe(false);
-    const all = await organize("list", { archived: true });
-    expect(all.projects.find((p) => p.path === "Renovation")?.archived).toBe(true);
-    expect(paths(all)).toContain("Renovation/Galley/Worktop");
+    const listed = await organize("list");
+    expect(listed.projects.find((p) => p.path === "Renovation")?.archived).toBe(true);
+    expect(paths(listed).filter((p) => p.startsWith("Renovation"))).toEqual([
+      "Renovation",
+      "Renovation/Galley",
+      "Renovation/Galley/Sink",
+    ]);
+    // Each says the archived level it is in, also in a list of one project.
+    const galley = listed.projects.find((p) => p.path === "Renovation/Galley");
+    expect(galley?.archived_in).toBe("Renovation");
+    const one = await organize("list", { path: "Renovation/Galley/Sink" });
+    expect(one.projects.map((p) => [p.path, p.archived_in])).toEqual([
+      ["Renovation/Galley/Sink", "Renovation"],
+    ]);
+    expect(paths(await organize("list", { archived: true }))).toContain(
+      "Renovation/Galley/Worktop",
+    );
     await organize("unarchive", { path: "Renovation" });
-    expect(paths(await organize("list"))).toContain("Renovation/Galley");
+    await organize("unarchive", { path: "Renovation/Galley/Worktop" });
+    expect(paths(await organize("list"))).toContain("Renovation/Galley/Worktop");
   });
 
   test("a typo of a level above, a name nothing has, and a page that goes on where it ended", async () => {

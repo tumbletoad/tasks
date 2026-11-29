@@ -1288,10 +1288,15 @@ function daySections(rows: readonly Row[], clock: DayClock): Record<"today" | "w
   return { today: day.today.map((t) => t.row), week: day.week.map((t) => t.row) };
 }
 
+/** Every project, a tree space's at the top too, which it lists among the areas. */
+const ALL_PROJECTS =
+  "(SELECT id, title, lifecycle, deleted_at FROM projects UNION ALL " +
+  "SELECT id, title, lifecycle, deleted_at FROM areas)";
+
 /** The live folders on `$machine` of live projects: `here`'s project folders. */
 const PROJECT_FOLDERS_ON: Statement = {
   sql:
-    "SELECT f.owner_id AS project, f.path AS path FROM folders f JOIN projects p " +
+    `SELECT f.owner_id AS project, f.path AS path FROM folders f JOIN ${ALL_PROJECTS} p ` +
     "ON p.id = f.owner_id WHERE f.machine_id = $machine AND f.owner_kind = 'project' " +
     "AND f.deleted_at IS NULL AND p.deleted_at IS NULL",
   mode: "all",
@@ -2060,12 +2065,10 @@ const FOLDER_HERE: Statement = {
     "AND machine_id = $machine AND deleted_at IS NULL",
   mode: "get",
 };
-// A tree space's project at the top reads as an area, and has a folder as any project has.
 const PROJECT_FOLDERS_HERE: Statement = {
   sql:
     "SELECT f.owner_id AS project, p.title AS name, f.path AS path, p.lifecycle AS lifecycle " +
-    "FROM folders f JOIN (SELECT id, title, lifecycle, deleted_at FROM projects UNION ALL " +
-    "SELECT id, title, lifecycle, deleted_at FROM areas) p ON p.id = f.owner_id " +
+    `FROM folders f JOIN ${ALL_PROJECTS} p ON p.id = f.owner_id ` +
     "WHERE f.machine_id = $machine " +
     "AND f.owner_kind = 'project' AND f.deleted_at IS NULL AND p.deleted_at IS NULL " +
     "ORDER BY f.created_seq, f.id",
@@ -2098,7 +2101,7 @@ export async function readProjectFolders(
 const PROJECT_FOLDERS_ALL: Statement = {
   sql:
     "SELECT f.machine_id AS machine, m.name AS machine_name, f.path AS path FROM folders f " +
-    "JOIN machines m ON m.id = f.machine_id JOIN projects p ON p.id = f.owner_id " +
+    `JOIN machines m ON m.id = f.machine_id JOIN ${ALL_PROJECTS} p ON p.id = f.owner_id ` +
     "WHERE f.owner_kind = 'project' AND f.owner_id = $project AND f.deleted_at IS NULL " +
     "AND p.deleted_at IS NULL ORDER BY m.name, f.id",
   mode: "all",
@@ -2166,7 +2169,7 @@ const FOLDERS_ON: Statement = {
   sql:
     "SELECT f.owner_kind AS kind, f.owner_id AS owner, f.path AS path, p.title AS name, " +
     "t.ref AS ref FROM folders f " +
-    "LEFT JOIN projects p ON f.owner_kind = 'project' AND p.id = f.owner_id " +
+    `LEFT JOIN ${ALL_PROJECTS} p ON f.owner_kind = 'project' AND p.id = f.owner_id ` +
     "LEFT JOIN tasks t ON f.owner_kind = 'task' AND t.id = f.owner_id " +
     "WHERE f.machine_id = $machine AND f.deleted_at IS NULL ORDER BY f.id",
   mode: "all",
