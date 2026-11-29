@@ -1209,7 +1209,7 @@ When `view` is `"page"`:
 | `slice.of` | integer, 0 to 9007199254740991 | yes | Characters in all |
 | `section` | string | no | The heading whose part body holds |
 | `headings` | string[], max 200 items | no | No heading matched: the page's headings |
-| `comments` | object[], max 25 items | no | Its newest comments, newest first, with the first part of it |
+| `comments` | object[], max 25 items | no | Its comments, newest first: with its first part, or on their own cursor |
 | `comments[].ref` | string | yes | Its number: n3 for a note, l4 for a log entry |
 | `comments[].kind` | "progress" \| "evidence" \| "blocker" \| "decision" \| "question" \| "handoff" \| "note" | yes | What it is |
 | `comments[].by` | string | yes | Who wrote it |
@@ -1220,7 +1220,8 @@ When `view` is `"page"`:
 | `comments[].edited.at` | string | yes | When, ISO date and time |
 | `comments[].edited.by` | string | yes | Who corrected it |
 | `comments[].cut` | integer, 0 to 1000000 | no | Characters left out: read it for them |
-| `comments_more` | integer, 1 to 1000000 | no | Older comments not here |
+| `comments_more` | integer, 1 to 1000000 | no | Older comments not here: read them with cursor c and the count before |
+| `comments_from` | integer, 1 to 1000000 | no | Comments read before these |
 | `cursor` | string, max 80 | no | Pass it to read to read on |
 
 When `view` is `"node"`:
@@ -1274,7 +1275,7 @@ When `view` is `"node"`:
 | `above[].instructions[].edited.at` | string | yes | When, ISO date and time |
 | `above[].instructions[].edited.by` | string | yes | Who corrected it |
 | `above[].instructions[].cut` | integer, 0 to 1000000 | no | Characters left out: read it for them |
-| `above[].notes` | object[], max 3 items | no | Its newest other notes and log entries, newest first |
+| `above[].notes` | object[], max 1 items | no | One more: its newest decision, else its newest note; never progress |
 | `above[].notes[].ref` | string | yes | Its number: n3 for a note, l4 for a log entry |
 | `above[].notes[].kind` | "progress" \| "evidence" \| "blocker" \| "decision" \| "question" \| "handoff" \| "note" | yes | What it is |
 | `above[].notes[].by` | string | yes | Who wrote it |
@@ -3486,7 +3487,7 @@ When `view` is `"digest"`:
 | `trail[].instructions[].edited.at` | string | yes | When, ISO date and time |
 | `trail[].instructions[].edited.by` | string | yes | Who corrected it |
 | `trail[].instructions[].cut` | integer, 0 to 1000000 | no | Characters left out: read it for them |
-| `trail[].notes` | object[], max 3 items | no | Its newest other notes and log entries, newest first |
+| `trail[].notes` | object[], max 1 items | no | One more: its newest decision, else its newest note; never progress |
 | `trail[].notes[].ref` | string | yes | Its number: n3 for a note, l4 for a log entry |
 | `trail[].notes[].kind` | "progress" \| "evidence" \| "blocker" \| "decision" \| "question" \| "handoff" \| "note" | yes | What it is |
 | `trail[].notes[].by` | string | yes | Who wrote it |
@@ -3684,7 +3685,7 @@ When `view` is `"sections"`:
 | `trail[].instructions[].edited.at` | string | yes | When, ISO date and time |
 | `trail[].instructions[].edited.by` | string | yes | Who corrected it |
 | `trail[].instructions[].cut` | integer, 0 to 1000000 | no | Characters left out: read it for them |
-| `trail[].notes` | object[], max 3 items | no | Its newest other notes and log entries, newest first |
+| `trail[].notes` | object[], max 1 items | no | One more: its newest decision, else its newest note; never progress |
 | `trail[].notes[].ref` | string | yes | Its number: n3 for a note, l4 for a log entry |
 | `trail[].notes[].kind` | "progress" \| "evidence" \| "blocker" \| "decision" \| "question" \| "handoff" \| "note" | yes | What it is |
 | `trail[].notes[].by` | string | yes | Who wrote it |

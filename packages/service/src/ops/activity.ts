@@ -33,17 +33,23 @@ const OPS =
 const VALUED =
   `action = 'set' AND ((entity = 'tasks' AND field NOT IN ${TASK_TEXT}) OR ` +
   "(entity = 'projects' AND field = 'grouping'))";
-/** On a tree space, what holds a note that is on no task: a page, or a project at either level. */
+/**
+ * On a tree space, what holds a note: a page (also one a task holds, whose change belongs to the
+ * task), else a project at either level, else the task it is on.
+ */
 const NOTE_HOLDER = "(SELECT o.owner_id FROM main.notes o WHERE o.id = entity_id)";
+const NOTE = "entity IN ('notes', 'log_entries')";
+const ON_PAGE = `${NOTE} AND EXISTS (SELECT 1 FROM pages p WHERE p.id = ${NOTE_HOLDER})`;
 const NOTE_ON =
-  "WHEN entity IN ('notes', 'log_entries') THEN CASE " +
-  `WHEN EXISTS (SELECT 1 FROM pages p WHERE p.id = ${NOTE_HOLDER}) THEN 'page' ` +
+  `WHEN ${NOTE} AND task_id IS NULL THEN CASE ` +
   `WHEN EXISTS (SELECT 1 FROM areas g WHERE g.id = ${NOTE_HOLDER}) THEN 'area' ` +
   `WHEN EXISTS (SELECT 1 FROM projects g WHERE g.id = ${NOTE_HOLDER}) THEN 'project' END `;
 
 /** The thing a change belongs to: its kind and ID. */
 const subject = (folders: boolean, tree: boolean) =>
-  "CASE WHEN task_id IS NOT NULL THEN 'task' WHEN entity = 'areas' THEN 'area' " +
+  "CASE " +
+  (tree ? `WHEN ${ON_PAGE} THEN 'page' ` : "") +
+  "WHEN task_id IS NOT NULL THEN 'task' WHEN entity = 'areas' THEN 'area' " +
   "WHEN entity = 'projects' THEN 'project' WHEN entity = 'pages' THEN 'page' " +
   (tree ? NOTE_ON : "") +
   (folders
@@ -51,9 +57,11 @@ const subject = (folders: boolean, tree: boolean) =>
       "WHEN entity = 'runs' AND (SELECT task_id FROM runs r WHERE r.id = entity_id) IS NOT NULL " +
       "THEN 'task' "
     : "") +
-  "END AS subject, CASE WHEN task_id IS NOT NULL THEN task_id " +
+  "END AS subject, CASE " +
+  (tree ? `WHEN ${ON_PAGE} THEN ${NOTE_HOLDER} ` : "") +
+  "WHEN task_id IS NOT NULL THEN task_id " +
   "WHEN entity IN ('areas', 'projects', 'pages') THEN entity_id " +
-  (tree ? `WHEN entity IN ('notes', 'log_entries') THEN ${NOTE_HOLDER} ` : "") +
+  (tree ? `WHEN ${NOTE} AND task_id IS NULL THEN ${NOTE_HOLDER} ` : "") +
   (folders
     ? "WHEN entity = 'folders' THEN (SELECT owner_id FROM folders f WHERE f.id = entity_id) " +
       "WHEN entity = 'runs' THEN (SELECT task_id FROM runs r WHERE r.id = entity_id) "

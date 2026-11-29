@@ -63,9 +63,15 @@ export const PageReadResult = z.union([
     comments: z
       .array(NodeNote)
       .max(PAGE_LIST)
-      .describe("Its newest comments, newest first, with the first part of it")
+      .describe("Its comments, newest first: with its first part, or on their own cursor")
       .optional(),
-    comments_more: z.int().min(1).max(1_000_000).describe("Older comments not here").optional(),
+    comments_more: z
+      .int()
+      .min(1)
+      .max(1_000_000)
+      .describe("Older comments not here: read them with cursor c and the count before")
+      .optional(),
+    comments_from: z.int().min(1).max(1_000_000).describe("Comments read before these").optional(),
     cursor: ReadCursor.optional(),
   }),
   z.strictObject({
