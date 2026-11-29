@@ -21,7 +21,7 @@ import { classSession } from "@ttasks/service/test/ops-helpers";
 import { FINAL_RUN_STATES, type RunRecord } from "@ttasks/contracts/runs";
 import { RunMachine, type RunEnd } from "@ttasks/runs";
 import { newId, type Id } from "@ttasks/storage";
-import { seedMira } from "@ttasks/testkit";
+import { seedTreeMira } from "@ttasks/testkit";
 import { afterAll, beforeAll, describe, expect, onTestFinished, test, vi } from "vitest";
 import { callTools, type ToolCall } from "../../runs/test/codex-server.ts";
 import { runLine } from "../src/runs.ts";
@@ -102,7 +102,7 @@ beforeAll(async () => {
   );
   mkdirSync(join(root, "spaces"));
   const os = windows ? "windows" : process.platform === "darwin" ? "macos" : "linux";
-  const seeded = await seedMira(join(root, "spaces"), { tasks: 1, machineId: machine, os });
+  const seeded = await seedTreeMira(join(root, "spaces"), { tasks: 1, machineId: machine, os });
   spaceId = (
     JSON.parse(readFileSync(join(seeded.folder, "space.json"), "utf8")) as { space_id: Id<"sp"> }
   ).space_id;
