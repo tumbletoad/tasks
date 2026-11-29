@@ -719,11 +719,60 @@ const DATES: Sequence<Step> = [
   { op: "task.update", input: { task: "{call}", set: { waiting_on: "A reply" } }, base: true },
 ];
 
+/**
+ * Work recreated from another tool keeps when it happened: when a task was created, by day and by
+ * instant, when it was done, when a log entry was made; a time in the future refused.
+ */
+const EARLIER: Sequence<Step> = [
+  {
+    op: "task.add",
+    input: { tasks: [{ title: "Dated by day", area: "History", created: "2025-03-04" }] },
+    as: "day",
+  },
+  {
+    op: "task.add",
+    input: {
+      tasks: [{ title: "Dated by instant", area: "History", created: "2025-03-04T14:05:00+01:00" }],
+    },
+    as: "instant",
+  },
+  {
+    op: "task.finish",
+    input: {
+      task: "{instant}",
+      outcome: "Shipped in the old tool.",
+      finished: "2025-04-01T10:00:00Z",
+    },
+    base: true,
+  },
+  { op: "task.finished", input: {}, user: true },
+  {
+    op: "entry.add",
+    input: { task: "{day}", kind: "evidence", text: "Measured in the old tool.", at: "2025-03-05" },
+  },
+  {
+    op: "task.add",
+    input: { tasks: [{ title: "Not yet", created: "2999-01-01" }] },
+  },
+  {
+    op: "entry.add",
+    input: { task: "{day}", kind: "evidence", text: "Later.", at: "2999-01-01" },
+  },
+];
+
 describe("[S2.replay.dates] today's service requests through both backends: dates", () => {
   test(
     "a due date, a phrase and one refused; a star and a wait; a finished status refused; cleared twice",
     async () => {
       await replay(DATES);
+    },
+    LONG,
+  );
+
+  test(
+    "when work recreated from another tool was created, done and logged, by day and by instant; a time in the future refused",
+    async () => {
+      await replayIn("earlier", EARLIER);
     },
     LONG,
   );
