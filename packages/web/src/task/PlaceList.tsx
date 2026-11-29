@@ -1,7 +1,7 @@
 // The list a place picker opens: a field that filters as you type and the places below it, each
 // named with the projects above it, so a name at two depths reads as two places. The arrows move in
-// the list while focus stays in the field; Enter or a click takes one. A path typed with slashes
-// ("renovation/kitchen") finds the place it names.
+// the list while focus stays in the field; Enter or a click takes one. On a tree a path typed with
+// slashes ("renovation/kitchen") finds the place it names too.
 import { type KeyboardEvent } from "react";
 import {
   Autocomplete,
@@ -85,10 +85,16 @@ export function asPath(input: string, t: Translate): string {
     : parts.reduce((above, part) => t("fact.areaProject", { area: above, project: part }));
 }
 
-/** A filter that finds a place by part of its name or of its path. */
-export function usePlaceFilter(t: Translate): (text: string, input: string) => boolean {
+/**
+ * A filter that finds a place by part of its name as written, and on a tree (`tree`) also by a path
+ * typed with slashes: a name may hold a slash itself ("CI/CD").
+ */
+export function usePlaceFilter(
+  t: Translate,
+  tree: boolean,
+): (text: string, input: string) => boolean {
   const { contains } = useFilter({ sensitivity: "base" });
-  return (text, input) => contains(text, asPath(input, t));
+  return (text, input) => contains(text, input) || (tree && contains(text, asPath(input, t)));
 }
 
 export function PlaceList({

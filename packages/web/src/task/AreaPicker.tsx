@@ -68,7 +68,7 @@ export function AreaPicker({ task }: { readonly task: TaskRow }) {
   const w = WORDS[tree ? "tree" : "areas"];
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
-  const contains = usePlaceFilter(t);
+  const contains = usePlaceFilter(t, tree);
   const slots = useMemo(() => areaSlots(state.nodes), [state.nodes]);
   const areas = useMemo(() => topLevel(state.nodes), [state.nodes]);
   const choices = useMemo(() => treePlaces(state.nodes, slots, t), [state.nodes, slots, t]);

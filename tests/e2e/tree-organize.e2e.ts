@@ -149,4 +149,40 @@ test.describe("[S2.tree.web.organize] a tree space organised from the page, with
       }
     });
   });
+
+  test("a project whose name holds a slash is found as written, and by its path", async ({
+    page,
+    tree: world,
+  }) => {
+    const tree = treeOf(world);
+    const made = (await world.op(tree.id, "group.manage", {
+      action: "create",
+      path: `${tree.kitchen.id}/Pots`,
+    })) as { as_of: string; group: { id: string } };
+    await world.op(tree.id, "group.manage", {
+      action: "rename",
+      path: made.group.id,
+      to: "Pots/Pans",
+      base: made.as_of,
+    });
+    await open(page, world, `/task/${tree.electrician.ref}`);
+    const card = row(page, tree.electrician.title);
+    const pill = card.getByRole("button", { name: "Project, Home › Renovation" });
+    for (const typed of ["Pots/Pans", "kitchen/pots"]) {
+      await pill.click();
+      await page.keyboard.type(typed);
+      await expect(page.getByRole("option")).toHaveText([
+        "Home › Renovation › Kitchen › Pots/Pans",
+      ]);
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Escape");
+      await expect(pill).toBeFocused();
+    }
+    await pill.click();
+    await page.keyboard.type("Pots/Pans");
+    await page.keyboard.press("Enter");
+    await expect(card.getByRole("button", { name: "Project, Home › Pots/Pans" })).toBeVisible({
+      timeout: SLOW_MS,
+    });
+  });
 });
