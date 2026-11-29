@@ -17,7 +17,7 @@ import { Markdown } from "../task/markdown.tsx";
 import { actorOf, when } from "../task/Thread.tsx";
 import thread from "../task/Expanded.module.css";
 import { keepDraft, readDraft, TEXT_MAX, wordsOf } from "../unsent.ts";
-import type { NodeNote } from "./calls.ts";
+import type { NodeNote, NodeView } from "./calls.ts";
 import css from "./Library.module.css";
 import { Penned } from "./parts.tsx";
 
@@ -65,6 +65,12 @@ const WORDS = {
   },
 } as const satisfies Record<string, Record<string, MessageId>>;
 
+/** The cursor that reads older notes on: a list's, not a long description's. */
+const listCursor = (answer: NodeView): { cursor?: string } =>
+  answer.more.notes !== undefined && answer.cursor?.startsWith("l") === true
+    ? { cursor: answer.cursor }
+    : {};
+
 export interface NotesRead {
   readonly notes: readonly NodeNote[];
   /** The as_of of the read: the base of a correction. */
@@ -105,7 +111,7 @@ export function useNotesRead(target: string): {
             ? {
                 notes: answer.notes ?? [],
                 base: answer.as_of,
-                ...(answer.more.notes === undefined ? {} : { cursor: answer.cursor }),
+                ...listCursor(answer),
               }
             : { notes: answer.comments ?? [], base: answer.as_of },
         );
@@ -129,7 +135,7 @@ export function useNotesRead(target: string): {
               setRead({
                 notes: [...shown.notes, ...(answer.notes ?? [])],
                 base: shown.base,
-                ...(answer.more.notes === undefined ? {} : { cursor: answer.cursor }),
+                ...listCursor(answer),
               });
             },
             (error: unknown) => {
