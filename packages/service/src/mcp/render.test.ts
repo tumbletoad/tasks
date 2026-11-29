@@ -508,8 +508,8 @@ describe("[A3.3.2.5.mcp.result-budget] every tool's text fits its result budget"
     ] as const) {
       const listed = { ...result, skills: many };
       expect(entry(name).output.safeParse(listed).success, name).toBe(true);
-      const alone = renderResult(name, { ...result, skills: [] }, draws());
-      const text = renderResult(name, listed, draws());
+      const alone = renderResult(name, { ...result, skills: [] }, undefined, draws());
+      const text = renderResult(name, listed, undefined, draws());
       expect(text.startsWith(`${alone}\n`), name).toBe(true);
       const list = text.slice(alone.length + 1);
       expect(Buffer.byteLength(list), name).toBeLessThanOrEqual(SKILL_LIST_BYTES);

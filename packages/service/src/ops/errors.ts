@@ -12,6 +12,7 @@ import {
   receiptResult,
   type ErrorBody,
 } from "@ttasks/contracts";
+import { shellWord } from "@ttasks/launch/shell-line";
 import { StorageError, type Receipt, type WriteResult } from "@ttasks/storage";
 import { USER_ONLY } from "./caller.ts";
 
@@ -210,6 +211,45 @@ export type PathOf = (op: number, field: string | undefined) => string | undefin
 
 /** Where the caller reads a hint: the commands a person types, an agent's tools, or the UI. */
 export type Face = "cli" | "mcp" | "ui";
+
+/**
+ * Who reads an answer's text: an agent's tools, or a command line, whose next calls are commands
+ * pasted into its shell. `space` is the `--space` the command was given, which every command it
+ * is told to run next carries too. `person`: a person at a terminal, not an agent's shell.
+ */
+export type Surface =
+  | { readonly face: "mcp" }
+  | {
+      readonly face: "cli";
+      readonly platform: NodeJS.Platform;
+      readonly space?: string | undefined;
+      readonly person: boolean;
+    };
+
+export const TOOL_SURFACE: Surface = { face: "mcp" };
+
+/**
+ * A next call in the words of `surface`: `tool`, the tool call as an agent's tools take it, or
+ * the command `argv` (the words after the command's name), quoted for the shell so it works as
+ * printed. A word such as `<name>` is what the reader fills in, and stands as it is. A command
+ * that cannot be quoted points to its verb's help.
+ */
+export function act(surface: Surface, tool: string, argv: readonly string[]): string {
+  if (surface.face === "mcp") return tool;
+  const words = [
+    CLI_NAME,
+    ...argv,
+    ...(surface.space === undefined ? [] : ["--space", surface.space]),
+  ];
+  const quoted = words.map((word) =>
+    PLACEHOLDER.test(word) ? word : shellWord(surface.platform, word),
+  );
+  return quoted.every((word) => word !== undefined)
+    ? quoted.join(" ")
+    : `${CLI_NAME} help ${argv[0] ?? ""}`.trimEnd();
+}
+
+const PLACEHOLDER = /^<[a-z][a-z ]*>$/u;
 
 /** How the caller on `face` does `entry`: the command or the tool, or nothing in the UI. */
 export function way(face: Face, entry: string, args: string): string | undefined {

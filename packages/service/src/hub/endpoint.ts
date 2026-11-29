@@ -28,7 +28,7 @@ import {
   type RpcHandler,
   type RpcHandlers,
 } from "../local/index.ts";
-import { mcpEndpoint } from "../mcp/index.ts";
+import { mcpEndpoint, textCall } from "../mcp/index.ts";
 import { opCall, opList, type OpsHost } from "../ops/index.ts";
 import type { Logger } from "./log.ts";
 import { defaultSpaceVerbs, type DefaultSpace } from "./default-space.ts";
@@ -203,12 +203,16 @@ export function handlerTable(hub: EndpointHub): RpcHandlers {
       : {
           // One registry operation, for the connection's class and environment. An agent's
           // shell is decided by its environment as the call starts (ops/handlers.ts).
-          "op/call": (params, context) =>
-            opCall(
-              ops,
-              { class: context.connection.class, env: envOf(context.connection.context) },
-              params,
-            ),
+          // With `text`, a command line's answer as the text it prints (mcp/endpoint.ts).
+          "op/call": (params, context) => {
+            const caller = {
+              class: context.connection.class,
+              env: envOf(context.connection.context),
+            };
+            return params["text"] === undefined
+              ? opCall(ops, caller, params)
+              : textCall(ops, caller, { ...params, text: params["text"] });
+          },
           "op/list": () => opList(),
         }),
     ...Object.fromEntries(

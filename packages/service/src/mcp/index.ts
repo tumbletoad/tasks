@@ -13,6 +13,7 @@ export {
 export {
   bridgeCaller,
   mcpEndpoint,
+  textCall,
   toolCaller,
   TOOL_NAMES,
   type McpEndpointOptions,

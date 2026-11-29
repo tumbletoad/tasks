@@ -11,7 +11,14 @@ import { AppError } from "@ttasks/contracts";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import type { McpChannel } from "../local/index.ts";
 import type { Bridges } from "../binding/bridges.ts";
-import { opCall, type Binding, type Caller, type OpsHost } from "../ops/index.ts";
+import { invalid, type Surface } from "../ops/errors.ts";
+import {
+  opCall,
+  type Binding,
+  type Caller,
+  type OpCallParams,
+  type OpsHost,
+} from "../ops/index.ts";
 import { bridgePrincipal, clientOf, instanceOf, spaceOf } from "./principal.ts";
 import { renderError, renderResult, showsWhole } from "./render.ts";
 import { createServer, type ToolCall, type ToolResult } from "./server.ts";
@@ -137,6 +144,44 @@ export function toolCaller(options: {
       return text(renderError(INTERNAL.toBody()), true);
     }
   };
+}
+
+/**
+ * `op/call` with `text` (a command line without --json): the answer as the text its command
+ * prints, made by the tools' renderer for the command line, and every refusal with its text in
+ * `data.text`. `result: false` asks for the refusals' text only, for a command that prints its
+ * result itself. A page is sized against the text shown, so its cursor reads on after the last
+ * row the command printed.
+ */
+export async function textCall(
+  ops: OpsHost,
+  caller: Caller,
+  params: OpCallParams & { readonly text: unknown },
+): Promise<unknown> {
+  const asked = params.text as { platform?: unknown; result?: unknown } | null;
+  if (typeof asked?.platform !== "string" || typeof asked.result !== "boolean") {
+    throw invalid("text", "Expected platform and result");
+  }
+  const surface: Surface = {
+    face: "cli",
+    platform: asked.platform as NodeJS.Platform,
+    space: typeof params.space === "string" ? params.space : undefined,
+    person: caller.class === "cli-interactive",
+  };
+  const op = String(params.op);
+  try {
+    if (!asked.result) return await opCall(ops, caller, params);
+    const result = await opCall(
+      ops,
+      { ...caller, shows: (entry, shown) => showsWhole(entry, shown, surface) },
+      params,
+    );
+    return { text: renderResult(op, result, surface) };
+  } catch (error) {
+    if (!(error instanceof AppError)) throw error;
+    const body = error.toBody();
+    throw new AppError({ ...body, data: { ...body.data, text: renderError(body) } });
+  }
 }
 
 /** The local endpoint's `mcp` hook: serves each mcp mode connection it is given. */

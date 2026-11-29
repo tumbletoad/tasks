@@ -8,6 +8,7 @@
 // found, with the paths of close names in `data.suggestions` (stored names never reach a message).
 // Where a call makes a project, the parts after the last one found are new: a new one close to an
 // existing name is taken for a typo, except the last when the call asks for a project by that name.
+import { CLI_NAME } from "@ttasks/brand";
 import { AppError, GROUP_PAGE } from "@ttasks/contracts";
 import { isId } from "@ttasks/storage";
 import { way, type Face } from "./errors.ts";
@@ -79,7 +80,7 @@ function notFound(field: string, suggestions: readonly string[]): AppError {
   return new AppError({
     code: "not_found",
     message: "No project has this name.",
-    hint: "Call organize with action list for the names.",
+    hint: `List the names with organize action list (${CLI_NAME} area list).`,
     data: {
       issues: [{ path: field, message: "No such project" }],
       ...(suggestions.length === 0 ? {} : { suggestions }),

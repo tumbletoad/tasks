@@ -44,7 +44,7 @@ describe("[A3.3.4.finish.already-wrapped] ttasks done on a finished task", () =>
       // The way out in the commands a person types, never an agent's tools, and no request ID:
       // a retry would not help.
       expect(other.stderr).toMatch(
-        /^error conflict: The task is already wrapped up with another outcome or other learnings, so nothing was changed\. To add to it, log an entry: ttasks log M-1 <text>\. To finish it again, reopen it first: ttasks reopen M-1 --reason <why>\.\n {2}M-1 wrap: user at \S+\n$/,
+        /^error conflict \(already_wrapped\): The task is already wrapped up with another outcome or other learnings, so nothing was changed\. To add to it, log an entry: ttasks log M-1 <text>\. To finish it again, reopen it first: ttasks reopen M-1 --reason <why>\.\nWrapped up already: M-1 wrap \(v\d+\)\n/,
       );
       expect(other.stderr).not.toContain("base");
     },
@@ -93,7 +93,7 @@ describe("[A3.3.7.actors.script-undo-note] ttasks undo after a script's change",
       const refused = await tasks(["undo"]);
       expect(refused.code).toBe(EXIT_CODES.conflict);
       expect(refused.stderr).toBe(
-        "error conflict: A script changed M-3 after your newest change, so nothing was undone: an undo now would take back your older change to M-2. Undo it anyway with --yes, or leave it.\n",
+        "error conflict (script_change_after): A script changed M-3 after your newest change, so nothing was undone: an undo now would take back your older change to M-2. Undo it anyway with --yes, or leave it.\n",
       );
       const json = await tasks(["undo", "--json"]);
       expect(JSON.parse(json.stdout)).toMatchObject({

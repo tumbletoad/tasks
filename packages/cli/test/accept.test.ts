@@ -181,10 +181,11 @@ describe("[A2.3.10.cli.accept] the M1 acceptance of the CLI", () => {
     expect(shown.code, shown.stderr).toBe(0);
     const result = TaskGetResult.parse(json(shown.stdout));
     expect(result).toMatchObject({ view: "digest", task: { ref: "M-1" } });
-    // Without --json: text for a person on stdout.
+    // Without --json: the text the service renders, on stdout.
     const text = await world.tasks(["show", "M-1"]);
     expect(text.code).toBe(0);
-    expect(text.stdout).toMatch(/^M-1 {2}Fixture task/);
+    expect(text.stdout).toMatch(/^M-1 · active · /u);
+    expect(text.stdout).toContain("\nTitle: Fixture task");
   }, 180_000);
 
   test("a stale base exits 4", async () => {

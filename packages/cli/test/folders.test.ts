@@ -57,7 +57,7 @@ describe("[A3.3.4.folders.cli] folders at the command line", () => {
     expect(await folderOf(ref)).toEqual({ path: ends("portal"), of: "task" });
 
     const shown = await tasks(["show", ref], w.root);
-    expect(shown.stdout).toMatch(/\n {2}folder: .*portal\n/u);
+    expect(shown.stdout).toMatch(/\nFolder: .*portal\n/u);
 
     expect((await tasks(["set", ref, "--clear", "folder"], portal)).code).toBe(0);
     expect(await folderOf(ref)).toBeUndefined();

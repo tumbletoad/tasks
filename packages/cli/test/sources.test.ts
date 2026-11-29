@@ -44,13 +44,13 @@ describe("[A3.source.detach] ttasks set --remove-source and --put-back-source", 
       expect(shown.code).toBe(0);
       const ids = [...shown.stdout.matchAll(/s_[0-9a-z]{26}/gu)].map((m) => m[0]);
       expect(ids).toHaveLength(3);
-      expect(shown.stdout).toContain("source: Fixture printer ticket [fix:CLI-1 · ");
+      expect(shown.stdout).toContain('- [ticket] "Fixture printer ticket" · key fix:CLI-1 · ');
 
       const detached = await tasks(["set", ref, "--remove-source", "fix:CLI-1"]);
       expect(detached.code, detached.stderr).toBe(0);
       const after = await tasks(["show", ref, "--section", "sources"]);
       expect(after.stdout).toMatch(
-        /^ {2}detached \d{4}-\d{2}-\d{2} by user: Fixture printer ticket \[fix:CLI-1 · s_/mu,
+        /^- detached \d{4}-\d{2}-\d{2} by user: · \[ticket\] "Fixture printer ticket" · key fix:CLI-1 · s_/mu,
       );
 
       const both = await tasks(["set", ref, "--remove-source", url]);

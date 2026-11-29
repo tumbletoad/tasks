@@ -13,8 +13,10 @@ import {
   type OutputOf,
 } from "@ttasks/contracts";
 import { listText, oneLine } from "../skills/index.ts";
+import { act, TOOL_SURFACE, type Surface } from "../ops/errors.ts";
 import { stayedWhy } from "../ops/folders.ts";
 import { FILTERS_ARE, parseQuery, termsOf } from "../search/query.ts";
+import { DATA_RULE, INSTRUCTIONS_RULE } from "./instructions.ts";
 import { toolOf } from "./tools.ts";
 import {
   clip,
@@ -125,7 +127,7 @@ const LINE_BREAK = /\r\n|[\n\r\u2028\u2029]/u;
 // answer, which is fitted to its own budget as if there were none, outside every data block.
 
 /** The skills asked for, each whole, and the names that are no skill. */
-function skillTexts(result: Status): string[] {
+function skillTexts(result: Status, surface: Surface): string[] {
   const blocks = (result.asked ?? []).map((skill) =>
     [
       `Skill ${skill.name}${skill.when === undefined ? "" : `: ${oneLine(skill.when)}`}`,
@@ -135,19 +137,23 @@ function skillTexts(result: Status): string[] {
   );
   if (result.missing !== undefined) {
     blocks.push(
-      `No skill is named ${result.missing.map(oneLine).join(", ")}. ${toolOf("space.status")} without skills lists them.`,
+      `No skill is named ${result.missing.map(oneLine).join(", ")}. ${act(surface, `${toolOf("space.status")} without skills`, ["status"])} lists them.`,
     );
   }
   return blocks;
 }
 
 /** What follows an answer: the skills a status asked for, or the list a first call gives. */
-function skillsAfter(entryName: string, result: unknown): string {
-  const status = toolOf("space.status");
+function skillsAfter(entryName: string, result: unknown, surface: Surface): string {
+  const status = act(surface, `${toolOf("space.status")} skills [names]`, [
+    "status",
+    "--skill",
+    "<name>",
+  ]);
   if (entryName === "space.status") {
     const read = result as Status;
     return read.asked !== undefined || read.missing !== undefined
-      ? skillTexts(read).join("\n\n")
+      ? skillTexts(read, surface).join("\n\n")
       : listText(read.skills ?? [], status, read.skills_unread);
   }
   if (entryName !== "task.get") return "";
@@ -179,12 +185,14 @@ function routineText(result: Extract<TaskGet, { view: "routine" }>): string {
   return lines.join("\n");
 }
 
-function statusParts(result: Status): Part[] {
+function statusParts(result: Status, surface: Surface): Part[] {
   const counts = result.counts;
   // No as_of: a status row is no base (instructions.ts), so the text offers none.
   const header = fixed(
     join(PRODUCT_NAME, withWeekday(result.date), result.time_zone, `autonomy ${result.autonomy}`),
     sessionLine(result.session),
+    // An agent's tools are told this as they start; an agent's shell, where it arrives.
+    ...(surface.face === "cli" && !surface.person ? [INSTRUCTIONS_RULE, DATA_RULE] : []),
   );
   // Skills asked for come instead of the overview, after the header.
   if (result.asked !== undefined || result.missing !== undefined) return [header];
@@ -256,7 +264,10 @@ function statusParts(result: Status): Part[] {
 }
 
 /** How to see what a status left out: its rows are cut last-first. */
-const STATUS_MORE = "Pass a deeper cwd, or ask for fewer include sections.";
+const statusMore = (surface: Surface): string =>
+  surface.face === "mcp"
+    ? "Pass a deeper cwd, or ask for fewer include sections."
+    : `Run ${CLI_NAME} status from a deeper folder, or with fewer --include sections.`;
 
 // ---------------------------------------------------------------------------------------------
 // task.get (A3 3.4.4, 3.9.6)
@@ -1006,8 +1017,15 @@ const holdsNoFilter = (parsed: string): boolean =>
     (t) => t.type === "text" && !t.phrase && /^[A-Za-z]+:[^\s/\\]/u.test(t.text),
   );
 
-function searchRendered(result: Search, search: string, getTask: string): Rendered {
+function searchRendered(
+  result: Search,
+  search: string,
+  getTask: string,
+  surface: Surface,
+): Rendered {
   const { rows, first, total } = result;
+  const each = (tool: string, verb: string) =>
+    surface.face === "mcp" ? `each read with ${tool}` : `each read with ${CLI_NAME} ${verb} <ref>`;
   const span =
     rows.length <= 1
       ? String(rows.length === 0 ? 0 : first)
@@ -1031,7 +1049,7 @@ function searchRendered(result: Search, search: string, getTask: string): Render
         title: (kept, all) =>
           all === 0
             ? undefined
-            : `Routines (${String(kept)} of ${String(all)}), each read with ${getTask}:`,
+            : `Routines (${String(kept)} of ${String(all)}), ${each(getTask, "show")}:`,
         units: (result.routines ?? []).map((r) => [
           join(
             r.ref,
@@ -1049,14 +1067,18 @@ function searchRendered(result: Search, search: string, getTask: string): Render
         title: (kept, all) =>
           all === 0
             ? undefined
-            : `Sources (${String(kept)} of ${String(all)}), each read with ${readTool} target:`,
+            : `Sources (${String(kept)} of ${String(all)}), ${each(`${readTool} target`, "read")}:`,
         units: (result.sources ?? []).map((s) => [
           join(`${s.ref} [${s.kind}] ${s.title}`, s.key, s.url, `on ${s.on}`),
         ]),
       },
       ...(result.cursor === undefined
         ? []
-        : [fixed(`Next page: ${search} with cursor "${result.cursor}" and nothing else.`)]),
+        : [
+            fixed(
+              `Next page: ${act(surface, `${search} with cursor "${result.cursor}" and nothing else.`, ["find", "--cursor", result.cursor])}`,
+            ),
+          ]),
       ...(result.some_words === true
         ? [
             fixed(
@@ -1070,7 +1092,7 @@ function searchRendered(result: Search, search: string, getTask: string): Render
       ...(total === 0 && holdsNoFilter(result.parsed)
         ? [
             fixed(
-              `A key:value word in the query is no filter, so it was searched as words. ${FILTERS_ARE} A task's steps: ${getTask} of that task.`,
+              `A key:value word in the query is no filter, so it was searched as words. ${FILTERS_ARE} A task's steps: ${act(surface, `${getTask} of that task.`, ["show", "<task>"])}`,
             ),
           ]
         : []),
@@ -1082,7 +1104,10 @@ function searchRendered(result: Search, search: string, getTask: string): Render
             ),
           ]),
     ],
-    more: `Call ${search} again with a smaller limit.`,
+    more:
+      surface.face === "mcp"
+        ? `Call ${search} again with a smaller limit.`
+        : "Run the same command with a smaller --limit.",
   };
 }
 
@@ -1347,7 +1372,7 @@ function prefsRendered(result: Prefs): Rendered {
 
 type Renderer = (
   result: never,
-  tools: { readonly getTask: string; readonly tool: string },
+  tools: { readonly getTask: string; readonly tool: string; readonly surface: Surface },
 ) => Rendered & {
   max?: number;
   /** Tokens on top of every budget: the user's request, which is never cut. */
@@ -1681,7 +1706,10 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
     ],
     more: "",
   }),
-  "space.status": (result: Status) => ({ parts: statusParts(result), more: STATUS_MORE }),
+  "space.status": (result: Status, { surface }) => ({
+    parts: statusParts(result, surface),
+    more: statusMore(surface),
+  }),
   "task.get": (result: TaskGet, { getTask }) => {
     if (result.view === "routine") return { parts: [fixed(routineText(result))], more: "" };
     const request = requestTokens(result.request, getTask, result.task.ref);
@@ -1770,7 +1798,8 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
       more: `Read them with ${getTask}.`,
     };
   },
-  "task.search": (result: Search, { tool, getTask }) => searchRendered(result, tool, getTask),
+  "task.search": (result: Search, { tool, getTask, surface }) =>
+    searchRendered(result, tool, getTask, surface),
   "task.add": (result: OutputOf<"task.add">, { getTask }) => addRendered(result, getTask),
   "task.reopen": (result: OutputOf<"task.reopen">) => {
     const head =
@@ -1831,8 +1860,13 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
 export const hasRenderer = (entryName: string): boolean => Object.hasOwn(RENDERERS, entryName);
 
 /** An entry's result as its compact text, within the entry's result budget (A3 3.2.5). */
-export function renderResult(entryName: string, result: unknown, random?: Random): string {
-  const shaped = rendered(entryName, result);
+export function renderResult(
+  entryName: string,
+  result: unknown,
+  surface: Surface = TOOL_SURFACE,
+  random?: Random,
+): string {
+  const shaped = rendered(entryName, result, surface);
   if (shaped === undefined) {
     // No tool without a renderer is listed; a later entry gets one with its tool.
     return fit(
@@ -1845,20 +1879,28 @@ export function renderResult(entryName: string, result: unknown, random?: Random
     );
   }
   const answer = fit(shaped.text, shaped.max, random);
-  const after = skillsAfter(entryName, result);
+  const after = skillsAfter(entryName, result, surface);
   return after === "" ? answer : `${answer}\n${after}`;
 }
 
-/** Whether an entry's result shows whole in its tool's text: nothing of it is cut. */
-export function showsWhole(entryName: string, result: unknown): boolean {
-  const shaped = rendered(entryName, result);
+/** Whether an entry's result shows whole in the surface's text: nothing of it is cut. */
+export function showsWhole(
+  entryName: string,
+  result: unknown,
+  surface: Surface = TOOL_SURFACE,
+): boolean {
+  const shaped = rendered(entryName, result, surface);
   return shaped === undefined || fitsWhole(shaped.text, shaped.max);
 }
 
 const budgetOf = (entryName: string): number => findEntry(entryName)?.budget?.max ?? LIMITS.result;
 
 /** An entry's result as its renderer lays it out, with the budget it fits. */
-function rendered(entryName: string, result: unknown): { text: Rendered; max: number } | undefined {
+function rendered(
+  entryName: string,
+  result: unknown,
+  surface: Surface,
+): { text: Rendered; max: number } | undefined {
   const renderer = RENDERERS[entryName];
   if (renderer === undefined) return undefined;
   const entry = findEntry(entryName);
@@ -1866,9 +1908,13 @@ function rendered(entryName: string, result: unknown): { text: Rendered; max: nu
   const text = (
     renderer as (
       r: unknown,
-      t: { getTask: string; tool: string },
+      t: { getTask: string; tool: string; surface: Surface },
     ) => Rendered & { max?: number; extra?: number }
-  )(result, { getTask: toolOf("task.get"), tool: entry?.faces.mcp?.tool ?? entryName });
+  )(result, {
+    getTask: toolOf("task.get"),
+    tool: entry?.faces.mcp?.tool ?? entryName,
+    surface,
+  });
   return { text, max: Math.min(max, text.max ?? max, LIMITS.result) + (text.extra ?? 0) };
 }
 

@@ -437,7 +437,8 @@ export function listText(
     readonly when?: string | undefined;
     readonly problem?: string | undefined;
   }[],
-  status: string,
+  /** How the reader reads a skill: the call, with its names. */
+  read: string,
   unread = 0,
 ): string {
   if (skills.length === 0) return "";
@@ -450,7 +451,7 @@ export function listText(
         ]
       : [];
   const lines = [
-    `Skills, the user's ways of working: before you act, read the ones that apply with ${status} skills [names].`,
+    `Skills, the user's ways of working: before you act, read the ones that apply with ${read}.`,
   ];
   // Room for the closing lines, whatever the count.
   const room =
