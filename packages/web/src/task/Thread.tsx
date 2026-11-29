@@ -189,7 +189,7 @@ interface Item {
 }
 
 /** "14:02" today, "12 Nov" another day. */
-function when(ms: number, clock: Clock): string {
+export function when(ms: number, clock: Clock): string {
   return localDate(ms, clock.timeZone) === clock.today
     ? formatInstant(ms, clock, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
     : formatInstant(ms, clock, { day: "numeric", month: "short" });

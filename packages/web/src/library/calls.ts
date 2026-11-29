@@ -10,3 +10,4 @@ export type PageHistory = Answer<Client["page"]["history"]>;
 export type Version = Extract<PageHistory, { view: "versions" }>["versions"][number];
 export type TrashedPages = Answer<Client["page"]["trashed"]>;
 export type TrashedPage = TrashedPages["rows"][number];
+export type NodeNote = NonNullable<NodeView["notes"]>[number];

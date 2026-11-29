@@ -1,13 +1,21 @@
 // The notes on the space, a project or a page of a tree space, newest first: what a level of a
 // trail, a node's read and a page's read show of them. A note on a node is the user's instruction
 // only when the person wrote it to agents themselves; every other one, whoever wrote it, is data,
-// and so is every comment on a page.
-import { formatEntryRef, type Row, type WorkerConnection } from "@ttasks/storage";
+// and so is every comment on a page. The queries name the tree's own tables (`main.`), so they run
+// in the same transaction as the read they belong to, also on a reader that names today's tables:
+// an answer's as_of then covers every note it shows.
+import {
+  formatEntryRef,
+  type Query,
+  type Row,
+  type SqlValue,
+  type WorkerConnection,
+} from "@ttasks/storage";
 import { treeTables } from "./tree.ts";
 
 /** Who wrote entry `e`, from history: `import`, `user` for the space's human, else the actor. */
 const AUTHOR =
-  "CASE WHEN EXISTS (SELECT 1 FROM commits k WHERE k.seq = e.created_seq AND k.origin = 'import') " +
+  "CASE WHEN EXISTS (SELECT 1 FROM main.commits k WHERE k.seq = e.created_seq AND k.origin = 'import') " +
   "THEN 'import' WHEN x.kind = 'human' THEN 'user' ELSE x.label END";
 
 /** A note the person addressed to agents, written by them directly: an instruction. */
@@ -18,15 +26,18 @@ const INSTRUCTION =
 /** Who corrected entry `e`'s words and when, while they differ from those it was written with. */
 const EDITED =
   "(SELECT json_object('at', c.at, 'by', CASE WHEN c.origin = 'import' THEN 'import' " +
-  "WHEN a.kind = 'human' THEN 'user' ELSE a.label END) FROM commits c " +
-  "JOIN actors a ON a.id = c.author_id WHERE c.seq = json_extract(e.fp, '$.body') " +
+  "WHEN a.kind = 'human' THEN 'user' ELSE a.label END) FROM main.commits c " +
+  "JOIN main.actors a ON a.id = c.author_id WHERE c.seq = json_extract(e.fp, '$.body') " +
   "AND c.seq <> e.created_seq AND e.body IS NOT (SELECT json_extract(w.after, '$.body') " +
-  "FROM changes w WHERE w.seq = e.created_seq AND w.entity = 'notes' " +
+  "FROM main.changes w WHERE w.seq = e.created_seq AND w.entity = 'notes' " +
   "AND w.entity_id = e.id AND w.action = 'create'))";
 
-/** The live notes of `$owner`: all, the instructions ($which 1) or the others ($which 0). */
-const WHERE =
-  "FROM notes e JOIN actors x ON x.id = e.author_id WHERE e.owner_id = $owner " +
+/**
+ * The live notes of the holder `owner` names (an SQL expression): all, the instructions ($which 1)
+ * or the others ($which 0).
+ */
+const WHERE = (owner: string) =>
+  `FROM main.notes e JOIN main.actors x ON x.id = e.author_id WHERE e.owner_id = ${owner} ` +
   `AND e.deleted_at IS NULL AND e.kind <> 'learning' AND ($which IS NULL OR ${INSTRUCTION} = $which)`;
 
 const COLUMNS =
@@ -34,13 +45,17 @@ const COLUMNS =
   `${INSTRUCTION} AS instruction, ${EDITED} AS edited`;
 
 const SQL = {
-  list: `${COLUMNS} ${WHERE} ORDER BY e.ordinal DESC LIMIT $limit OFFSET $offset`,
+  list: (owner: string) =>
+    `${COLUMNS} ${WHERE(owner)} ORDER BY e.ordinal DESC LIMIT $limit OFFSET $offset`,
   /** The one entry a trail shows of the others: the newest decision, else the newest note. */
-  lead:
-    `${COLUMNS} ${WHERE} AND e.kind IN ('decision', 'note') ` +
+  lead: (owner: string) =>
+    `${COLUMNS} ${WHERE(owner)} AND e.kind IN ('decision', 'note') ` +
     "ORDER BY e.kind = 'decision' DESC, e.ordinal DESC LIMIT $limit OFFSET $offset",
-  count: `SELECT count(*) AS n ${WHERE}`,
+  count: (owner: string) => `SELECT count(*) AS n ${WHERE(owner)}`,
 } as const;
+
+/** The page a page read names, by its ID or its reference, as the holder of its comments. */
+export const PAGE_HOLDER = "(SELECT p.id FROM main.pages p WHERE p.id = $pid OR p.ref = $pref)";
 
 /**
  * Which notes: all of them, the person's instructions, the others, or the one of the others a
@@ -77,28 +92,59 @@ function noteOf(row: Row, chars: number | undefined, data: boolean): Record<stri
 }
 
 /**
+ * What to read: which notes, `limit` of them after `offset`, each cut at `chars` when given.
+ * `data`: none is an instruction, as on a page.
+ */
+export interface NotesAsk {
+  readonly which: Which;
+  readonly limit: number;
+  readonly offset?: number;
+  readonly chars?: number;
+  readonly data?: boolean;
+}
+
+/**
+ * The two queries of a read of notes (the newest ones, and how many there are), on the holder
+ * `owner` names with its `params`: run them in the transaction of the read they belong to.
+ */
+export function notesQueries(
+  owner: string,
+  params: Readonly<Record<string, SqlValue>>,
+  ask: NotesAsk,
+): Query[] {
+  const which = ask.which === "all" ? null : ask.which === "instructions" ? 1 : 0;
+  const list = ask.which === "lead" ? SQL.lead : SQL.list;
+  return [
+    {
+      sql: list(owner),
+      mode: "all",
+      params: { ...params, which, limit: ask.limit, offset: ask.offset ?? 0 },
+    },
+    { sql: SQL.count(owner), mode: "get", params: { ...params, which } },
+  ];
+}
+
+/** The notes the two queries of `notesQueries` answered. */
+export function notesFrom(rows: unknown, count: unknown, ask: NotesAsk): NodeNotesRead {
+  return {
+    notes: (rows as Row[]).map((row) => noteOf(row, ask.chars, ask.data === true)),
+    total: Number((count as Row | null)?.["n"] ?? 0),
+  };
+}
+
+/**
  * The newest live notes and log entries on `owner` (the space's, a project's or a page's ID) of a
- * tree space, `offset` of them skipped, each cut at `chars` when given. `data`: none is an
- * instruction, as on a page. A space on today's storage holds none.
+ * tree space, in a transaction of their own. A space on today's storage holds none.
  */
 export async function readNodeNotes(
   reader: WorkerConnection,
   owner: string,
-  options: { which: Which; limit: number; offset?: number; chars?: number; data?: boolean },
+  ask: NotesAsk,
 ): Promise<NodeNotesRead> {
   if (reader.backend !== "tree") return { notes: [], total: 0 };
-  const which = options.which === "all" ? null : options.which === "instructions" ? 1 : 0;
-  const list = options.which === "lead" ? SQL.lead : SQL.list;
-  const [rows, count] = await treeTables(reader).transaction("deferred", [
-    {
-      sql: list,
-      mode: "all",
-      params: { owner, which, limit: options.limit, offset: options.offset ?? 0 },
-    },
-    { sql: SQL.count, mode: "get", params: { owner, which } },
-  ]);
-  return {
-    notes: (rows as Row[]).map((row) => noteOf(row, options.chars, options.data === true)),
-    total: Number((count as Row | null)?.["n"] ?? 0),
-  };
+  const [rows, count] = await treeTables(reader).transaction(
+    "deferred",
+    notesQueries("$owner", { owner }, ask),
+  );
+  return notesFrom(rows, count, ask);
 }
