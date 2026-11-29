@@ -871,3 +871,99 @@
     margin: 0 0 14px;
   }
 }
+
+/* The field that writes a note on a project or the space, or a comment under a page. */
+.noteField {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.noteBox {
+  flex: 1;
+  min-width: 0;
+  min-height: calc(2 * 1.25rem + 12px);
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px var(--k-control);
+  background: var(--k-sunken);
+  font: inherit;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: var(--k-text);
+  resize: vertical;
+}
+
+.noteBox::placeholder {
+  color: var(--k-muted);
+}
+
+.noteAdd {
+  flex: none;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px var(--k-control);
+  background: none;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  color: var(--k-text-2);
+  cursor: pointer;
+}
+
+.noteAdd:hover:not(:disabled) {
+  background: var(--k-hover);
+  color: var(--k-text);
+}
+
+.noteAdd:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+/* A page's comments, under its words. */
+.comments {
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid var(--k-line);
+}
+
+/* A note's words with its pen beside them. */
+.noteText {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.noteText > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.noteText [data-md] > :first-child {
+  margin-top: 0;
+}
+
+.noteText [data-md] > :last-child {
+  margin-bottom: 0;
+}
+
+.noteText [data-md] p,
+.noteText [data-md] ul,
+.noteText [data-md] ol,
+.noteText [data-md] blockquote,
+.noteText [data-md] pre {
+  margin: 0 0 8px;
+}
+
+.noteText [data-md] ul,
+.noteText [data-md] ol {
+  padding-inline-start: 20px;
+}
+
+/* The bin's column, there also on a log entry, so every pen stands in one line. */
+.noteActs {
+  min-width: 28px;
+}

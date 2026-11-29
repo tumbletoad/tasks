@@ -7330,6 +7330,13 @@
       "profiles": ["v1"]
     },
     {
+      "id": "A5.notes.e2e.nodes",
+      "title": "Against the real service in Chromium and Firefox, on a tree space: a project's Notes tab takes the person's note from its field and lists it, an agent's decision arrives newest first without a reload, the pen corrects a note and says it was edited by you, the bin takes one back and the toast's Undo puts it back; what was typed in the field keeps across a reload; a page takes a comment under its words and an agent's comes in; the space's Library holds the space's notes; the Notes tab at 1,440 and 390 px in Sumi and Washi, axe finds nothing and nothing scrolls sideways",
+      "owner": "M5",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "A5.pages.e2e.library",
       "title": "Against the real service in Chromium and Firefox: a project's Library lists an agent's page as it comes and Back returns focus to its row; an agent's edit while the page is read is offered, never put in place; the pen corrects the body across a reload, a version is shown and restored with an Undo and focus on the words; a Restore that meets newer words writes nothing and shows them; New page opens with its pen and its row has no brief line; Move to Trash, the page's address saying it is in the Trash with its Restore, the page in the Trash and Restore; the space's text for agents keeps across a reload; screenshots at 1,440 and 390 px in Sumi and Washi, axe finds nothing and nothing scrolls sideways",
       "source": "Step 1 design, pull request 228",

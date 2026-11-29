@@ -9,7 +9,8 @@
 // the newest words.
 //
 // The feed never moves the reader's words: a newer change shows a line with the way to the newest
-// words, and an open pen keeps what the person typed.
+// words, and an open pen keeps what the person typed. On a space on the new storage the page's
+// comments follow its words (Notes.tsx).
 import { Link, useRouter, useRouterState } from "@tanstack/react-router";
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { classes } from "../app/css.ts";
@@ -27,12 +28,14 @@ import type { Client } from "@ttasks/contracts/generated/client.ts";
 import type { PageView, TrashedPage, Version } from "./calls.ts";
 import { LibraryLink } from "./Library.tsx";
 import css from "./Library.module.css";
+import { Notes } from "./Notes.tsx";
 import { Penned, useChanged, whoOf } from "./parts.tsx";
 import { useLibraryWrites } from "./writes.ts";
 
 const styles = classes(css, [
   "screen",
   "top",
+  "comments",
   "back",
   "crumb",
   "head",
@@ -682,6 +685,11 @@ export function PageScreen({ page: ref }: { readonly page: string }) {
           </div>
         )}
       </div>
+      {state.space?.tree === true && trashed === undefined ? (
+        <div className={styles.comments}>
+          <Notes target={view.ref} owner={view.id} kind="comments" />
+        </div>
+      ) : null}
     </article>
   );
 }
