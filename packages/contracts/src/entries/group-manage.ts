@@ -99,6 +99,10 @@ const ProjectRow = z.strictObject({
     .string()
     .describe("On the new storage: its names from the top, as path takes them")
     .optional(),
+  archived_in: z
+    .string()
+    .describe("On the new storage: the nearest level above it that is archived, by its path")
+    .optional(),
 });
 
 const AreaRow = z.strictObject({

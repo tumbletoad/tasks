@@ -1,7 +1,7 @@
 // A tree space in a folder, opened as every space is: made with its manifest and the tree's step,
 // recognised on open, its writer in the storage worker taking today's requests and keeping today's
 // receipts, and its reader reading what they wrote. What only today's writer does is refused on
-// it. Fixture text only.
+// it, as is what the tree does not take yet. Fixture text only.
 import { afterAll, afterEach, describe, expect, test } from "vitest";
 import { newId } from "../src/ids.ts";
 import { StorageWorker } from "../src/worker/client.ts";
@@ -51,6 +51,19 @@ describe("[S2.tree.space] a tree space in a folder, served by the storage worker
     // Another intent under the same ID is refused, as today's writer refuses it.
     const other = { ...request, intent: { entry: "task.add", input: { tasks: [{ title: "x" }] } } };
     expect((await writer.submit(other)).error?.code).toBe("REQUEST_ID_REUSED");
+    // What the tree does not take yet is refused by name, never left out without a word.
+    const finish = {
+      ...request,
+      request_id: newId("op").slice(3),
+      intent: { entry: "task.finish", input: { task: "M-1", outcome: "Sent" } },
+      ops: [{ kind: "task.complete", task: "M-1", outcome: "Sent" }],
+      base: result.as_of,
+    };
+    expect((await writer.submit(finish)).error).toMatchObject({
+      code: "VALIDATION_FAILED",
+      op: 0,
+      field: "outcome",
+    });
     // A request of the tree's own command names the rows it made or acted on, in its receipt too,
     // each with what it did and its own version.
     const own = async (command: string, input: Record<string, unknown>, base?: string) => {

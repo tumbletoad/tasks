@@ -2,8 +2,9 @@
 // today's writer and a tree space, and what a reader then sees, compared by the strict helper
 // (storage's both-helpers.ts). Each space numbers its own IDs, references, as_of and versions, so
 // both are compared by their relations: each value becomes a token in order of first appearance,
-// and a value that comes back gets its token again. Times are left out of that, as two commits in
-// one millisecond are chance; a retry is held to the as_of its first answer gave, in each space.
+// and a value that comes back gets its token again. Times the clock gave are left out of that, as
+// two commits in one millisecond are chance; a retry is held to the as_of its first answer gave, in
+// each space.
 // Fixture text only.
 import { existsSync, mkdirSync, readFileSync, renameSync } from "node:fs";
 import { basename, join } from "node:path";
@@ -99,6 +100,8 @@ export interface Step {
   launch?: string;
   /** The change this call's answer names (its `commit`), by a name later steps use. */
   change?: string;
+  /** The oldest version this call's answer lists (its seq), by a name later steps use: `{#name}`. */
+  version?: string;
   user?: true;
   base?: true;
   /** A stale base: the as_of after that earlier step (1 is the first). */
@@ -121,6 +124,8 @@ export interface Session {
   names: Map<string, string>;
   /** The entries and pages steps named. */
   entries: Map<string, string>;
+  /** The versions steps named, by their seqs. */
+  versions: Map<string, number>;
   asOf: string | undefined;
   ids: Map<string, string>;
   sent: string[];
@@ -155,6 +160,13 @@ export function token(s: Session, kind: string, value: string): string {
   return found;
 }
 
+/**
+ * A time before this is one a step gave, of work done earlier, and compares as itself; a later one
+ * is the clock's, `<at>`.
+ */
+const GIVEN_BEFORE = Date.parse("2026-01-01T00:00:00Z");
+const atOf = (ms: number, as: string): string => (ms < GIVEN_BEFORE ? as : "<at>");
+
 /** An entry's reference is its task's own: `n2` of one task is not `n2` of another. */
 const ENTRY = /^[nl][1-9]\d{0,5}$/u;
 
@@ -186,7 +198,7 @@ export function normal(value: unknown, s: Session, task = ""): unknown {
     return (
       inDir(value, s)
         .replace(/\b\d+\.\d+\.[0-9a-z]{8,}\b/gu, (asOf) => token(s, "as_of", asOf))
-        .replace(/\b\d{4}-\d\d-\d\dT[\d:.]+Z\b/gu, "<at>")
+        .replace(/\b\d{4}-\d\d-\d\dT[\d:.]+Z\b/gu, (at) => atOf(Date.parse(at), at))
         .replace(/\b(?:[a-z]{1,3}_[0-9a-z]{26}|[A-Z]{1,6}-\d+)\b/gu, (id) => token(s, "", id))
         // A launch's reference is random: its check character tells it from a word.
         .replace(/\bL[0-9A-HJKMNP-TV-Z]{5}\b/gu, (ref) =>
@@ -218,12 +230,13 @@ export function normal(value: unknown, s: Session, task = ""): unknown {
         k,
         (k === "version" ||
           k === "seq" ||
+          k === "restored_from" ||
           k === "touched" ||
           (batch && (k === "from" || k === "through"))) &&
         typeof v === "number"
           ? token(s, "v", String(v))
           : /(?:^|_)(?:at|since)$/u.test(k) && typeof v === "number"
-            ? "<at>"
+            ? atOf(v, new Date(v).toISOString())
             : k === "at" && typeof v === "object" && v !== null
               ? // A launch's instants, by the state it entered at each.
                 Object.fromEntries(Object.keys(v as object).map((state) => [state, "<at>"]))
@@ -247,21 +260,45 @@ export function normal(value: unknown, s: Session, task = ""): unknown {
   return value;
 }
 
+type Listed = {
+  name: string;
+  path?: string;
+  archived?: true;
+  archived_in?: string;
+  projects?: Listed[];
+};
+
 /**
- * A write of organize's as both backends answer it. The list after it is each storage's own
- * (areas with their projects; a tree's projects, each with its path), and a project's area is
- * named only where there are areas: what the write did is compared, and those are not.
+ * organize as both backends answer it. Its list is each storage's own (areas with their projects;
+ * a tree's projects, each with its path): a list is compared by the paths it holds, each with
+ * whether it is archived and the archived level it is in, and a write by what it did, without the
+ * list after it. A list of one project (`path` with a slash) holds today's area only around it.
  */
-function organized(op: string, ok: Record<string, unknown>): Record<string, unknown> {
-  if (op !== "group.manage" || ok["action"] === "list") return ok;
+function organized(
+  op: string,
+  ok: Record<string, unknown>,
+  input: Record<string, unknown>,
+): Record<string, unknown> {
+  if (op !== "group.manage") return ok;
   const own = new Set(["areas", "projects", "total_areas", "total_projects", "cursor"]);
   const said = Object.fromEntries(Object.entries(ok).filter(([key]) => !own.has(key)));
-  const group = said["group"] as Record<string, unknown> | undefined;
-  if (group === undefined) return said;
-  return {
-    ...said,
-    group: Object.fromEntries(Object.entries(group).filter(([key]) => key !== "area")),
-  };
+  if (ok["action"] !== "list") return said;
+  const marked = (path: string, row: Listed, archivedIn: string | undefined) =>
+    `${path}${row.archived === true ? " (archived)" : ""}` +
+    (archivedIn === undefined ? "" : ` (in archived ${archivedIn})`);
+  const one = typeof input["path"] === "string" && input["path"].includes("/");
+  const areas = (ok["areas"] ?? []) as Listed[];
+  const projects = (ok["projects"] ?? []) as Listed[];
+  const paths = [
+    ...areas.flatMap((a) => [
+      ...(one ? [] : [marked(a.name, a, undefined)]),
+      ...(a.projects ?? []).map((p) =>
+        marked(`${a.name}/${p.name}`, p, a.archived === true ? a.name : undefined),
+      ),
+    ]),
+    ...projects.map((p) => marked(p.path ?? p.name, p, p.archived_in)),
+  ];
+  return { ...said, paths };
 }
 
 /** Where each space's folders are made: steps name them `{dir:name}`. */
@@ -285,6 +322,8 @@ function inDir(value: string, s: Session): string {
 
 const filled = (value: unknown, s: Session): unknown => {
   if (typeof value === "string") {
+    const version = /^\{#(\w+)\}$/u.exec(value)?.[1];
+    if (version !== undefined) return s.versions.get(version) ?? value;
     return value
       .replace(/\{dir:([\w/-]+)\}/gu, (_, name: string) => {
         const path = join(dirOf(s), ...name.split("/"));
@@ -481,6 +520,7 @@ export const backend = (
       space: space(),
       names: new Map(),
       entries: new Map(),
+      versions: new Map(),
       asOf: undefined,
       ids: new Map(),
       counts: new Map(),
@@ -573,11 +613,16 @@ export const backend = (
       if (step.change !== undefined && typeof commit === "string") {
         s.entries.set(step.change, commit);
       }
+      const listed = got.ok["versions"];
+      const oldest = Array.isArray(listed) ? (listed.at(-1) as { seq?: unknown }) : undefined;
+      if (step.version !== undefined && typeof oldest?.seq === "number") {
+        s.versions.set(step.version, oldest.seq);
+      }
       const launched = (got.ok["launch"] as { reference?: unknown } | undefined)?.reference;
       if (step.launch !== undefined && typeof launched === "string") {
         s.entries.set(step.launch, launched);
       }
-      return { status: "ok", said: normal(organized(step.op, got.ok), s) };
+      return { status: "ok", said: normal(organized(step.op, got.ok, input), s) };
     }
     return { status: "error", code: got.error.code, said: normal(got.error, s) };
   },

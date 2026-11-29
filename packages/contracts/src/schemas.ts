@@ -302,7 +302,7 @@ export const ProjectArea = z
     name: z.string().describe("Its name"),
     archived: z.literal(true).describe("Archived, and the project with it").optional(),
   })
-  .describe("A project's area; absent: it has none");
+  .describe("A project's area, on the new storage the project it sits in; absent: it has none");
 export const Warnings = z.array(z.string()).describe("Warnings, one sentence each");
 
 /** A folder inside one whose change a write made: one that moved along with it, or stayed. */

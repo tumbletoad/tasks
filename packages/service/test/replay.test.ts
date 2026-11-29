@@ -568,7 +568,29 @@ const PAGES: Sequence<Step> = [
     base: true,
     user: true,
   },
+  { op: "page.history", input: { target: "{page}" }, user: true, version: "first" },
+  // "Restore this version": the first words back, as a change of their own, and again.
+  {
+    op: "page.write",
+    input: { action: "set", target: "{page}", from_seq: "{#first}" },
+    base: true,
+    user: true,
+  },
+  {
+    op: "page.write",
+    input: { action: "set", target: "{page}", from_seq: "{#first}" },
+    base: true,
+    user: true,
+  },
+  { op: "page.read", input: { target: "{page}" } },
   { op: "page.history", input: { target: "{page}" }, user: true },
+  { op: "page.history", input: { target: "{page}", seq: "{#first}" }, user: true },
+  {
+    op: "page.write",
+    input: { action: "set", target: "{page}", from_seq: 1 },
+    base: true,
+    user: true,
+  },
   {
     op: "task.finish",
     input: { task: "{t}", outcome: "Renewed.", library: ["X-999"] },
@@ -719,11 +741,60 @@ const DATES: Sequence<Step> = [
   { op: "task.update", input: { task: "{call}", set: { waiting_on: "A reply" } }, base: true },
 ];
 
+/**
+ * Work recreated from another tool keeps when it happened: when a task was created, by day and by
+ * instant, when it was done, when a log entry was made; a time in the future refused.
+ */
+const EARLIER: Sequence<Step> = [
+  {
+    op: "task.add",
+    input: { tasks: [{ title: "Dated by day", area: "History", created: "2025-03-04" }] },
+    as: "day",
+  },
+  {
+    op: "task.add",
+    input: {
+      tasks: [{ title: "Dated by instant", area: "History", created: "2025-03-04T14:05:00+01:00" }],
+    },
+    as: "instant",
+  },
+  {
+    op: "task.finish",
+    input: {
+      task: "{instant}",
+      outcome: "Shipped in the old tool.",
+      finished: "2025-04-01T10:00:00Z",
+    },
+    base: true,
+  },
+  { op: "task.finished", input: {}, user: true },
+  {
+    op: "entry.add",
+    input: { task: "{day}", kind: "evidence", text: "Measured in the old tool.", at: "2025-03-05" },
+  },
+  {
+    op: "task.add",
+    input: { tasks: [{ title: "Not yet", created: "2999-01-01" }] },
+  },
+  {
+    op: "entry.add",
+    input: { task: "{day}", kind: "evidence", text: "Later.", at: "2999-01-01" },
+  },
+];
+
 describe("[S2.replay.dates] today's service requests through both backends: dates", () => {
   test(
     "a due date, a phrase and one refused; a star and a wait; a finished status refused; cleared twice",
     async () => {
       await replay(DATES);
+    },
+    LONG,
+  );
+
+  test(
+    "when work recreated from another tool was created, done and logged, by day and by instant; a time in the future refused",
+    async () => {
+      await replayIn("earlier", EARLIER);
     },
     LONG,
   );
@@ -1181,21 +1252,136 @@ describe("[S2.replay.folders] today's service requests through both backends: fo
     LONG,
   );
 
-  // A project at the top of a tree space takes a folder as any project does: one made by
-  // add_project without an area, and one a draft made.
   test(
-    "a project at the top of a tree space takes a folder, made with it or set later",
+    "projects at the top, named in what a folder write did; a project made in an archived one says so; a plain create that found its project keeps its receipt",
     async () => {
-      const side = backend(w.service.ops, () => tree);
-      const session = await side.open();
-      const alone = { action: "add_project", project: "Alone", folder: "{dir:alone}" };
-      expect((await side.step(session, manage(alone))).status).not.toBe("error");
-      await side.step(session, {
-        op: "task.add",
-        input: { tasks: [{ title: "x", project: "Sole" }] },
-      });
-      const set = manage({ action: "set", project: "Sole", folder: "{dir:sole}" }, { base: true });
-      expect((await side.step(session, set)).status).not.toBe("error");
+      await replayIn("top-projects", TOP);
+    },
+    LONG,
+  );
+});
+
+/**
+ * Projects at the top, as every project of a tree space's first level is: made for a folder,
+ * another for the same folder, one inside it, the first set elsewhere and the second moved on
+ * disk. A project made in an archived area by both writes. A plain create that found its project,
+ * its lost reply answered again after an Undo.
+ */
+const TOP: Sequence<Step> = [
+  manage({ action: "add_project", project: "Holder", folder: "{dir:held}" }),
+  manage({ action: "add_project", project: "Second", folder: "{dir:held}" }),
+  manage({ action: "add_project", project: "Inner", folder: "{dir:held/inner}" }),
+  manage({ action: "set", project: "Holder", folder: "{dir:elsewhere}" }, { base: true }),
+  manage(
+    { action: "set", project: "Second", folder: "{dir:barn}" },
+    { base: true, moved: ["held", "barn"] },
+  ),
+  { op: "task.add", input: { tasks: [{ title: "Old work", area: "Old" }] }, user: true },
+  {
+    step: organize({ action: "archive", path: "Old" }, { base: true }),
+    field: "answer.said.group.kind",
+    differs: "a group at the top: today's is an area, the tree's a project",
+  },
+  organize({ action: "create", path: "Old/New" }),
+  manage({ action: "add_project", project: "Newer", area: "Old", folder: "{dir:newer}" }),
+  organize({ action: "create", path: "Home/Shed" }, { user: true }),
+  organize({ action: "create", path: "Home/Shed" }, { user: true }),
+  { op: "history.undo", input: {}, user: true },
+  organize({ action: "create", path: "Home/Shed" }, { again: 11, user: true }),
+  // An agent's draft from inside a top project's folder joins it.
+  {
+    step: {
+      op: "task.add",
+      input: { tasks: [{ title: "From inside", folder: "cwd" }], cwd: "{dir:held/inner/deep}" },
+      as: "inside",
+    },
+    field: [
+      "answer.said.tasks.0.project",
+      "seen.inside.task.area",
+      "seen.inside.task.project",
+      "seen.inside.trail.0.kind",
+      "seen.read Inner.kind",
+    ],
+    differs:
+      "a project without an area: today's is a project, the tree's a top-level project, read as an area",
+  },
+];
+
+/**
+ * The person's new project taken back by Undo is archived, with the new area or project above it.
+ * What is made in it again, by organize, a draft's group or add_project, is listed with it, as in
+ * that archived level, also in a list of it alone.
+ */
+const REMADE: Sequence<Step> = [
+  organize({ action: "create", path: "Top/One" }, { user: true }),
+  { op: "history.undo", input: {}, user: true },
+  organize({ action: "list" }),
+  organize({ action: "create", path: "Top/Two" }, { user: true }),
+  {
+    step: organize({ action: "create", path: "Top" }, { user: true }),
+    field: "answer.said.group.kind",
+    differs: "a group at the top: today's is an area, the tree's a project",
+  },
+  organize({ action: "list" }),
+  organize({ action: "list", path: "Top/Two" }),
+  {
+    op: "task.add",
+    input: { tasks: [{ title: "Filed in the archived level", area: "Top", project: "Two" }] },
+    user: true,
+  },
+  organize({ action: "create", path: "Side/Three" }, { user: true }),
+  { op: "history.undo", input: {}, user: true },
+  {
+    op: "task.add",
+    input: { tasks: [{ title: "Filed again", area: "Side", project: "Three" }] },
+    as: "filed",
+    user: true,
+  },
+  organize({ action: "create", path: "Far/Four" }, { user: true }),
+  { op: "history.undo", input: {}, user: true },
+  {
+    op: "task.update",
+    input: { task: "{filed}", set: { area: "Far", project: "Four" } },
+    base: true,
+    user: true,
+  },
+  manage({ action: "add_project", project: "Five", area: "Near", folder: "{dir:five}" }),
+  { op: "history.undo", input: {}, user: true },
+  manage({ action: "add_project", project: "Five", area: "Near", folder: "{dir:five}" }),
+  organize({ action: "list" }),
+];
+
+describe("[S2.replay.projects] today's service requests through both backends: a project an Undo took back", () => {
+  test(
+    "a new project an Undo took back is archived; what is made in it again by organize, a draft or add_project is listed with it",
+    async () => {
+      await replayIn("remade", REMADE);
+    },
+    LONG,
+  );
+});
+
+/**
+ * A project renamed to the name of another in its area, in other letters too, of one archived
+ * there, and to its own name: each is renamed, as today's renames it.
+ */
+const RENAMED: Sequence<Step> = [
+  organize({ action: "create", path: "Home/Bath" }, { user: true }),
+  organize({ action: "create", path: "Home/Kitchen" }, { user: true }),
+  organize({ action: "create", path: "Home/Attic" }, { user: true }),
+  organize({ action: "create", path: "Garden/Bath" }, { user: true }),
+  organize({ action: "rename", path: "Home/Kitchen", to: "Bath" }, { base: true, user: true }),
+  organize({ action: "rename", path: "Home/Kitchen", to: "bath" }, { base: true, user: true }),
+  organize({ action: "archive", path: "Home/Attic" }, { base: true, user: true }),
+  organize({ action: "rename", path: "Home/Kitchen", to: "Attic" }, { base: true, user: true }),
+  organize({ action: "rename", path: "Home/Bath", to: "Bath" }, { base: true, user: true }),
+];
+
+describe("[S2.replay.projects] today's service requests through both backends: a rename to a name taken", () => {
+  test(
+    "a rename to another project's name in its area, in other letters, of an archived one, and to its own",
+    async () => {
+      await replayIn("renamed", RENAMED);
     },
     LONG,
   );
@@ -2177,11 +2363,7 @@ describe("[A3.3.6.mcp.skills] what a tree space's skills tell an agent is so", (
           });
           await ok(organize({ action: "create", path: "Home/Papers/Tax" }, false));
           const listed = await ok(organize({ action: "list", path: "Home" }, false));
-          expect((listed["projects"] as { path: string }[]).map((p) => p.path)).toEqual([
-            "Home",
-            "Home/Papers",
-            "Home/Papers/Tax",
-          ]);
+          expect(listed["paths"]).toEqual(["Home", "Home/Papers", "Home/Papers/Tax"]);
           await ok({ op: "task.add", input: { tasks: [{ title: "File the return" }] }, as: "t" });
           await ok({
             op: "task.update",
