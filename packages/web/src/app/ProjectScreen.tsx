@@ -339,7 +339,7 @@ export function ProjectScreen({
       {adding ? (
         <NewProjectIn
           space={state.space?.id ?? ""}
-          parent={row}
+          parent={row.id}
           onClose={() => {
             setAdding(false);
           }}

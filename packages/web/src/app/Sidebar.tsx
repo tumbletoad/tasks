@@ -21,6 +21,7 @@ import { useId, useMemo, useState, type FocusEvent, type PointerEvent } from "re
 import { Button } from "react-aria-components";
 import { useIntl } from "react-intl";
 import { AddProject } from "../folder/AddProject.tsx";
+import { NewProjectIn } from "../folder/NewProjectIn.tsx";
 import {
   groupCounts,
   sidebarEntries,
@@ -400,7 +401,16 @@ export function Sidebar({
           <PlusIcon />
         </Button>
       </div>
-      {adding === undefined ? null : (
+      {adding === undefined ? null : state.space?.tree === true ? (
+        // On a tree, the foot's project goes at the top unless the person chooses a place.
+        <NewProjectIn
+          space={space}
+          parent={undefined}
+          onClose={() => {
+            setAdding(undefined);
+          }}
+        />
+      ) : (
         <AddProject
           space={space}
           area={adding.area}

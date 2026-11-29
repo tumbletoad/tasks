@@ -519,6 +519,40 @@ test.describe("[A5.3.11.e2e.finished-title] A title typed while the task is fini
 });
 
 test.describe("[A5.3.11.e2e.new-area] The area picker makes a new area for a task", () => {
+  test("a project whose name holds a slash is found as written, and Enter files into it, making nothing", async ({
+    page,
+    world,
+  }) => {
+    const tag = test.info().project.name;
+    const made = (await world.op(world.mira.id, "group.manage", {
+      action: "create",
+      path: `Home/Pipeline ${tag}`,
+    })) as { as_of: string; group: { id: string } };
+    const name = `CI/CD ${tag}`;
+    await world.op(world.mira.id, "group.manage", {
+      action: "rename",
+      path: made.group.id,
+      to: name,
+      base: made.as_of,
+    });
+    const [ref] = await addTasks(world, [{ title: `Pin the runner (${tag})`, area: "home" }]);
+    if (ref === undefined) throw new Error("the task was not added");
+    await openArea(page, world, "Home");
+    const title = rowOf(page, ref).locator('[data-part="title"]');
+    await title.click();
+    await expect(title).toHaveAttribute("aria-expanded", "true");
+    const pill = rowOf(page, ref).locator('[data-part="area"]');
+    await pill.click();
+    await page.keyboard.type(name);
+    await expect(page.getByRole("option").first()).toHaveText(`Home › ${name}`);
+    await page.keyboard.press("Enter");
+    await expect(pill).toHaveAccessibleName(`Area, Home › ${name}`);
+    const areas = (await world.op(world.mira.id, "group.manage", { action: "list" })) as {
+      areas: { name: string }[];
+    };
+    expect(areas.areas.map((a) => a.name)).not.toContain(name.replace("/", " "));
+  });
+
   test("a typo takes the live area it is close to, never an archived one; a new name close to an area is one Down away; Enter makes it and moves the task there, and Ctrl+Z takes back the move, then the area", async ({
     page,
     world,

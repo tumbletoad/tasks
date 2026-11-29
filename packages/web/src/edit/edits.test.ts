@@ -2514,7 +2514,7 @@ describe("[A7.3.12.m5-14.web-write] a write that is no field of a task: in turn,
     expect(bases.at(-1)).toBe(w.asOf(12));
   });
 
-  test("an answer that was lost and found by its receipt reaches the caller as the receipt's word", async () => {
+  test("an answer that was lost and found by its receipt reaches the caller as the receipt's word, with the rows it acted on", async () => {
     const w = new World([task(1)]);
     let request = "";
     w.answer("receipt.get", () => ({
@@ -2537,7 +2537,12 @@ describe("[A7.3.12.m5-14.web-write] a write that is no field of a task: in turn,
     );
     await vi.advanceTimersByTimeAsync(ASK_MS);
     await flush();
-    expect(await written).toEqual({ result: "updated", as_of: w.asOf(11), receipt: true });
+    expect(await written).toEqual({
+      result: "updated",
+      as_of: w.asOf(11),
+      ids: ["p_1"],
+      receipt: true,
+    });
     expect(w.lastToast()).toMatchObject({ text: { id: "toast.folderCleared" } });
   });
 });

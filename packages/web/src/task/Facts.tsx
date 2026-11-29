@@ -542,7 +542,7 @@ export function Facts({ task, clock }: { readonly task: TaskRow; readonly clock:
           </Fact>
         )}
         {area === undefined ? null : (
-          <Fact label={t("fact.area")}>
+          <Fact label={t(state.space?.tree === true ? "fact.project" : "fact.area")}>
             <span
               className={`${styles.dot} slot-${String(slot ?? 1)}`}
               aria-hidden="true"
@@ -660,7 +660,7 @@ export function Facts({ task, clock }: { readonly task: TaskRow; readonly clock:
         />
         <Unsaved task={task.id} field="due" />
       </Fact>
-      <Fact label={t("fact.area")}>
+      <Fact label={t(state.space?.tree === true ? "fact.project" : "fact.area")}>
         <AreaPicker task={task} />
         <Unsaved task={task.id} field="grouping" />
       </Fact>

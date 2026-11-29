@@ -282,6 +282,8 @@ test.describe("[A5.routines.e2e] a routine a person does, through three weeks on
     world.clock(17 * DAY_MS);
     await openRoutines(page, world, 17);
     const opened = await card(page, REVIEW);
+    // A routine is a tree's: its place is a project.
+    await expect(opened.locator('[data-part="area"]')).toHaveAccessibleName(/^Project, /u);
     await opened.locator('[data-part="area"]').click();
     await page.keyboard.type(tree.kitchen.title);
     await page.getByRole("option", { name: new RegExp(`${tree.kitchen.title}$`, "u") }).click();
