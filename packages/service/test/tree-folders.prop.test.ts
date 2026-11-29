@@ -1,8 +1,9 @@
 // Generated sequences of folders set and cleared on a tree space's projects at every depth and on
 // its tasks, with tasks moved between projects, checked after every step against a model of where
 // each task opens (its own folder on this machine, else the nearest level's above it here, else
-// the machine of the nearest folder anywhere) and the tree's invariants (tree-world.ts). Some
-// levels have a folder on another machine only, set before the space reaches this one.
+// the machine of the nearest folder anywhere), with the level it comes from and the other levels'
+// folders here above it as hints, and the tree's invariants (tree-world.ts). Some levels have a
+// folder on another machine only, set before the space reaches this one.
 //
 // CI runs a fixed list of seeds (`SEEDS`). A failure prints its seed; FC_SEED runs one seed and
 // FC_RUNS sets how many sequences it runs. Fixture text only.
@@ -159,25 +160,36 @@ describe("[S2.tree.folders.generated] random sequences of folders on a tree spac
                   }
                   expect(await s.problems()).toEqual([]);
                   for (const [t] of TASKS) {
-                    const got = (
+                    const read = (
                       (await s.call("task.get", { task: refs.get(t) })) as {
-                        task: { folder?: Json };
+                        task: { folder?: Json; other_folders?: Json[] };
                       }
-                    ).task.folder;
+                    ).task;
                     const chain = [t, ...levels(t)];
                     const nearest = chain.find((node) => here.has(node));
+                    const stored = (node: string): unknown =>
+                      expect.stringMatching(
+                        new RegExp(String.raw`[\\/]${String(here.get(node))}$`, "u"),
+                      );
+                    const title = (node: string) => node.split("/").at(-1) ?? node;
                     const want =
                       nearest !== undefined
                         ? {
-                            path: expect.stringMatching(
-                              new RegExp(String.raw`[\\/]${String(here.get(nearest))}$`, "u"),
-                            ) as unknown,
+                            path: stored(nearest),
                             of: nearest === t ? "task" : "project",
+                            ...(nearest === t ? {} : { level: title(nearest) }),
                           }
                         : chain.some((node) => (elsewhere as readonly string[]).includes(node))
                           ? { machine: "laptop" }
                           : undefined;
-                    expect(got, `${t} after ${JSON.stringify(one)}`).toEqual(want);
+                    const at = `${t} after ${JSON.stringify(one)}`;
+                    expect(read.folder, at).toEqual(want);
+                    // The other levels here above it are hints, nearest first, at most three.
+                    const hints = levels(t)
+                      .filter((node) => here.has(node) && node !== nearest)
+                      .slice(0, 3)
+                      .map((node) => ({ path: stored(node), level: title(node) }));
+                    expect(read.other_folders, at).toEqual(hints.length === 0 ? undefined : hints);
                   }
                 }
               } finally {

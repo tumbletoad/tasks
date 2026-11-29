@@ -146,7 +146,7 @@
         {
           "field": "tasks[].under",
           "flag": "--under",
-          "help": "New storage only: the task it is a step of (M-14)",
+          "help": "New storage only: the task it is a step of (M-14), or its project by path or ID",
           "repeat": false,
           "required": false,
           "type": "string"

@@ -158,6 +158,26 @@ export function token(s: Session, kind: string, value: string): string {
 /** An entry's reference is its task's own: `n2` of one task is not `n2` of another. */
 const ENTRY = /^[nl][1-9]\d{0,5}$/u;
 
+/**
+ * A mark: a tree's get_task names the level its folder comes from and the folders above it as
+ * hints (`folder.level`, `other_folders`), and today's storage has no levels. Both are left out of
+ * both sides; S2.tree.folders holds the tree's.
+ */
+function withoutFolderLevels(value: object): object {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(value) as [string, unknown][]) {
+    if (k === "other_folders") continue;
+    if (k !== "folder" || typeof v !== "object" || v === null) {
+      out[k] = v;
+      continue;
+    }
+    const own: Record<string, unknown> = {};
+    for (const [f, x] of Object.entries(v) as [string, unknown][]) if (f !== "level") own[f] = x;
+    out[k] = own;
+  }
+  return out;
+}
+
 /** Each space's own IDs, references, as_of and versions as tokens; its times left out. */
 export function normal(value: unknown, s: Session, task = ""): unknown {
   if (typeof value === "string") {
@@ -194,7 +214,7 @@ export function normal(value: unknown, s: Session, task = ""): unknown {
     const batch = (value as Record<string, unknown>)["type"] === "batch";
     // A version and a seq count the space's own commits; a time in milliseconds is a time.
     return Object.fromEntries(
-      Object.entries(value).map(([k, v]) => [
+      Object.entries(withoutFolderLevels(value)).map(([k, v]) => [
         k,
         (k === "version" ||
           k === "seq" ||
@@ -225,6 +245,23 @@ export function normal(value: unknown, s: Session, task = ""): unknown {
     );
   }
   return value;
+}
+
+/**
+ * A write of organize's as both backends answer it. The list after it is each storage's own
+ * (areas with their projects; a tree's projects, each with its path), and a project's area is
+ * named only where there are areas: what the write did is compared, and those are not.
+ */
+function organized(op: string, ok: Record<string, unknown>): Record<string, unknown> {
+  if (op !== "group.manage" || ok["action"] === "list") return ok;
+  const own = new Set(["areas", "projects", "total_areas", "total_projects", "cursor"]);
+  const said = Object.fromEntries(Object.entries(ok).filter(([key]) => !own.has(key)));
+  const group = said["group"] as Record<string, unknown> | undefined;
+  if (group === undefined) return said;
+  return {
+    ...said,
+    group: Object.fromEntries(Object.entries(group).filter(([key]) => key !== "area")),
+  };
 }
 
 /** Where each space's folders are made: steps name them `{dir:name}`. */
@@ -499,6 +536,9 @@ export const backend = (
       const parsed = findEntry(step.op)?.output.safeParse(got.ok);
       expect(parsed?.error?.issues, `${step.op} answers by its contract`).toBeUndefined();
     }
+    // A first send whose writer answered after its deadline is answered from its receipt, marked
+    // replayed: that says how busy the machine was, and nothing of either storage.
+    if (step.again === undefined && got.ok !== undefined) delete got.ok["replayed"];
     if (step.retry === true) {
       // A lost reply: the same request again is answered as it was decided, at that commit.
       const again = await send(ops, s, step.op, input, caller);
@@ -537,7 +577,7 @@ export const backend = (
       if (step.launch !== undefined && typeof launched === "string") {
         s.entries.set(step.launch, launched);
       }
-      return { status: "ok", said: normal(got.ok, s) };
+      return { status: "ok", said: normal(organized(step.op, got.ok), s) };
     }
     return { status: "error", code: got.error.code, said: normal(got.error, s) };
   },

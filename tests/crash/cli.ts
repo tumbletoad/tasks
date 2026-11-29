@@ -2,6 +2,7 @@
 //
 //   pnpm crash --minutes N [--seed HEX]   run rounds for N minutes (5 per PR, 30 nightly)
 //   pnpm crash --rounds N --seed HEX      replay the first N rounds of a seed
+//   pnpm crash --tree ...                 the same, on the tree's writer (tree-rounds.ts)
 //
 // It exits with 0 when every round was clean, 1 on a violation (with the seed, the round, the kill
 // and the invariant, and the command that replays it), and 2 when it could not run.
@@ -10,16 +11,27 @@ import "../../packages/bridge/src/safe-exit.ts";
 import { randomBytes } from "node:crypto";
 import { parseArgs } from "node:util";
 import { runCrash, type CrashReport } from "./harness.ts";
+import { runTreeCrash, type TreeCrashReport } from "./tree-rounds.ts";
 
-const USAGE = "usage: pnpm crash --minutes N [--seed HEX] | --rounds N --seed HEX [--verbose]";
+const USAGE =
+  "usage: pnpm crash [--tree] --minutes N [--seed HEX] | [--tree] --rounds N --seed HEX [--verbose]";
 
-function parse(): { minutes?: number; rounds?: number; seed: string; verbose: boolean } {
+interface Args {
+  minutes?: number;
+  rounds?: number;
+  seed: string;
+  verbose: boolean;
+  tree: boolean;
+}
+
+function parse(): Args {
   const { values } = parseArgs({
     options: {
       minutes: { type: "string" },
       rounds: { type: "string" },
       seed: { type: "string" },
       verbose: { type: "boolean", default: false },
+      tree: { type: "boolean", default: false },
     },
     strict: true,
   });
@@ -39,6 +51,7 @@ function parse(): { minutes?: number; rounds?: number; seed: string; verbose: bo
     ...(rounds === undefined ? {} : { rounds: Math.floor(rounds) }),
     seed: seed.toLowerCase(),
     verbose: values.verbose,
+    tree: values.tree,
   };
 }
 
@@ -60,6 +73,52 @@ export function summary(report: CrashReport): string[] {
   ];
 }
 
+export function treeSummary(report: TreeCrashReport): string[] {
+  const ended = (how: string): string => count(report.ended[how] ?? 0);
+  return [
+    `crash: the tree's writer: ${count(report.rounds)} rounds in ${report.seconds.toFixed(1)} s on ${report.spaces === 1 ? "1 space" : `${count(report.spaces)} spaces`} (${process.platform} ${process.arch}, Node ${process.version}), seed ${report.seed}`,
+    `crash: kills before a COMMIT ${ended("before-commit")}, after one ${ended("after-commit")}, by timer ${ended("timer")}; rounds that ran to the end ${ended("none")}`,
+    `crash: sent again after a kill: ${count(report.resent.fresh)} decided again, ${count(report.resent.stored)} answered as stored`,
+  ];
+}
+
+/** The tree's writer: its rounds, its summary, and what a round broke. */
+async function tree(args: Args, stop: { requested: boolean }): Promise<number> {
+  let report: TreeCrashReport;
+  try {
+    report = await runTreeCrash({
+      seed: args.seed,
+      ...(args.minutes === undefined ? {} : { minutes: args.minutes }),
+      ...(args.rounds === undefined ? {} : { rounds: args.rounds }),
+      log: (line) => {
+        console.log(line);
+      },
+      stop,
+    });
+  } catch (error) {
+    const name = error instanceof Error ? error.name : "unknown";
+    console.error(`crash: the tree's rounds failed (${name}), seed ${args.seed}`);
+    return 2;
+  }
+  for (const line of treeSummary(report)) console.log(line);
+  const failure = report.failure;
+  if (failure === undefined) {
+    console.log("crash: clean");
+    return 0;
+  }
+  console.error(
+    `crash: VIOLATION in round ${String(failure.round)} (kill ${failure.kill}), seed ${report.seed}`,
+  );
+  for (const problem of failure.problems.slice(0, 5)) console.error(`crash:   ${problem}`);
+  if (failure.problems.length > 5) {
+    console.error(`crash:   and ${String(failure.problems.length - 5)} more`);
+  }
+  console.error(
+    `crash: replay with: pnpm crash --tree --seed ${report.seed} --rounds ${String(failure.round)}`,
+  );
+  return 1;
+}
+
 async function main(): Promise<number> {
   let args;
   try {
@@ -79,6 +138,7 @@ async function main(): Promise<number> {
   console.log(
     `crash: seed ${args.seed}, ${args.minutes === undefined ? `${String(args.rounds)} rounds` : `${String(args.minutes)} minutes`}`,
   );
+  if (args.tree) return tree(args, stop);
   let report: CrashReport;
   try {
     report = await runCrash({
