@@ -216,6 +216,53 @@ describe("[A5.3.13.web.capture] a quick capture reads its shortcuts and leaves t
     });
   });
 
+  test("on a tree space #name names a project at any depth, alone or with the levels above it, and is suggested so", () => {
+    const tops = [
+      { id: "p_home", title: "Home" },
+      { id: "p_writing", title: "Writing" },
+    ];
+    const below = [
+      { id: "p_reno", title: "Renovation", parent: "p_home" },
+      { id: "p_kitchen", title: "Kitchen", parent: "p_reno" },
+      { id: "p_worktop", title: "Worktop", parent: "p_kitchen" },
+      { id: "p_notes1", title: "Notes", parent: "p_home" },
+      { id: "p_essays", title: "Essays", parent: "p_kitchen" },
+      { id: "p_essays2", title: "Essays", parent: "p_writing" },
+      { id: "p_notes2", title: "Notes", parent: "p_writing" },
+    ];
+    const tree = (text: string, archived?: Parameters<typeof parseCapture>[1]["archived"]) =>
+      read(text, { areas: tops, projects: below, tree: true, ...(archived ? { archived } : {}) });
+    const filed = (text: string) => tree(text).draft;
+
+    expect(filed("Fit hinges #worktop")).toEqual({
+      title: "Fit hinges",
+      inbox: false,
+      project: "p_worktop",
+    });
+    expect(filed("Fit hinges #renovation/kitchen")?.project).toBe("p_kitchen");
+    expect(filed("Fit hinges #home/renovation/kitchen")?.project).toBe("p_kitchen");
+    expect(filed("Fit hinges #home")).toEqual({ title: "Fit hinges", inbox: false, area: "Home" });
+    // Two projects of one name at one depth: the levels above say which.
+    expect(tree("Sort #notes").chips).toEqual([]);
+    expect(filed("Sort #home/notes")?.project).toBe("p_notes1");
+    // At two depths, the one nearest the top.
+    expect(filed("Read #essays")?.project).toBe("p_essays2");
+    // A path that is not the tree's names nothing.
+    expect(tree("Fit #home/kitchen").chips).toEqual([]);
+    // An archived project's name means it, and files nothing.
+    const shelf = { areas: [], projects: [{ id: "p_attic", title: "Attic", parent: "p_reno" }] };
+    expect(tree("Clear #attic", shelf)).toMatchObject({ chips: [], archived: "Attic" });
+
+    const suggested = (typed: string) =>
+      groupSuggestions(typed, tops, below, 5, true).map((s) => s.insert);
+    expect(suggested("#k")).toEqual(["#kitchen"]);
+    expect(suggested("#wo")).toEqual(["#worktop"]);
+    expect(suggested("#no")).toEqual(["#home/notes", "#writing/notes"]);
+    expect(suggested("#kitchen/")).toEqual(["#kitchen/worktop", "#kitchen/essays"]);
+    const chosen = groupSuggestions("#wor", tops, below, 5, true)[0];
+    expect(chosen).toMatchObject({ area: { id: "p_home" }, project: { id: "p_worktop" } });
+  });
+
   test("an archived group's name means it and files nothing there: never a live project of the same name; #area/project still picks the live one", () => {
     const garden = { id: "a_garden", title: "Garden" };
     const shed = { id: "p_shed", title: "Shed", parent: "a_home" };
