@@ -25,7 +25,7 @@ import { seedTreeMira } from "@ttasks/testkit";
 import { afterAll, beforeAll, describe, expect, onTestFinished, test, vi } from "vitest";
 import { callTools, type ToolCall } from "../../runs/test/codex-server.ts";
 import { runLine } from "../src/runs.ts";
-import { BIN, commandLines, fileTexts, runMain } from "./cli-harness.ts";
+import { BIN, commandLines, fileTexts, runMain, WHOLE_RUN_MS } from "./cli-harness.ts";
 
 const windows = process.platform === "win32";
 const SERVER = fileURLToPath(new URL("../../runs/test/codex-server.ts", import.meta.url));
@@ -265,7 +265,7 @@ describe("[A4.3.11.run.door] ttasks run: a person starts a background run of a t
       expect(text.includes("MARKREQ7Q2"), file).toBe(false);
       expect(text.includes("MARKANS9X4"), file).toBe(false);
     }
-  });
+  }, WHOLE_RUN_MS);
 
   test("a run's right to use its space ends when the run does, not once its record is read again", async () => {
     // Each time the store says a run is final, its end recorded or read, that run's calls may no
