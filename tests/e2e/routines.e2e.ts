@@ -46,9 +46,13 @@ async function openRoutines(page: Page, world: World, days: number): Promise<voi
   await expect(main(page).locator('[data-part="routine-new"]')).toBeVisible({ timeout: SLOW_MS });
 }
 
-/** The routine's card, opened from its title unless it is open. */
+/**
+ * The routine's card, opened from its title unless it is open: the address keeps it open over a
+ * reload, and it draws with its row.
+ */
 async function card(page: Page, title = TITLE) {
   const opened = main(page).locator('[data-part="routine-card"]');
+  await expect(item(page, title)).toBeVisible({ timeout: SLOW_MS });
   if (!(await opened.isVisible())) {
     await item(page, title).locator('[data-part="routine-open"]').click();
   }
