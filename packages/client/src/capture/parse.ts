@@ -1,5 +1,5 @@
-// What a quick capture's text says besides its title: a due date, a priority, an area or project,
-// a person it waits on, and a star. Pure, so every reading is a unit test, and run on every
+// What a quick capture's text says besides its title: a due date, a priority, an effort, an area or
+// project, a person it waits on, and a star. Pure, so every reading is a unit test, and run on every
 // keystroke: the field shows each shortcut as what it became before the task is saved, and a
 // shortcut the person turns back into text (`kept`) stays text.
 //
@@ -45,6 +45,8 @@ export interface CaptureContext {
   readonly tree?: boolean;
   /** The area (and project) of the view the person is in: a capture lands there by default. */
   readonly here?: { readonly area: string; readonly project?: string } | undefined;
+  /** The space's effort levels: `effort:<name>` names one of them, in any case. */
+  readonly efforts?: readonly string[];
   /** The keys of shortcuts the person turned back into text. */
   readonly kept?: ReadonlySet<string>;
 }
@@ -62,6 +64,8 @@ interface Span {
 export type Chip =
   | (Span & { readonly kind: "due"; readonly date: string })
   | (Span & { readonly kind: "priority"; readonly level: 1 | 2 | 3 | 4 })
+  /** `effort` is the level's own spelling. */
+  | (Span & { readonly kind: "effort"; readonly effort: string })
   | (Span & {
       readonly kind: "area";
       readonly area: CaptureArea;
@@ -83,6 +87,7 @@ export interface CaptureDraft {
   readonly area?: string;
   readonly project?: string;
   readonly priority?: number;
+  readonly effort?: string;
   readonly due?: string;
   readonly status?: string;
   readonly waiting_on?: string;
@@ -249,6 +254,27 @@ export function slugOf(title: string): string {
 }
 
 const PRIORITY = /^p([1-4])$/u;
+const EFFORT = /^effort:(\S+)$/iu;
+
+/**
+ * The effort level `effort:<name>` at `words[i]` names, in any case, with how many words it takes:
+ * a level's name may hold a space ("Half day").
+ */
+function effortAt(
+  words: readonly Word[],
+  i: number,
+  efforts: readonly string[],
+): { effort: string; count: number } | undefined {
+  const first = EFFORT.exec(words[i]?.text ?? "")?.[1];
+  if (first === undefined) return undefined;
+  const longest = Math.max(0, ...efforts.map((e) => e.split(" ").length));
+  for (let n = Math.min(longest, words.length - i); n >= 1; n -= 1) {
+    const said = [first, ...words.slice(i + 1, i + n).map((w) => w.text)].join(" ").toLowerCase();
+    const effort = efforts.find((e) => e.toLowerCase() === said);
+    if (effort !== undefined) return { effort, count: n };
+  }
+  return undefined;
+}
 const PERSON = /^@([\p{L}\p{N}][\p{L}\p{N}._'-]*)$/u;
 const GROUP = /^#([^#/\s]+)(?:\/([^#/\s]+))?$/u;
 
@@ -388,6 +414,8 @@ export function parseCapture(text: string, ctx: CaptureContext): Capture {
   let archived: string | undefined;
   const words = wordsOf(text);
   const found: Chip[] = [];
+  /** The words the effort took: its first and how many. */
+  let sizedAt: [number, number] | undefined;
   const seen = new Set<ChipKind>();
   /** The words a chip took, by index. */
   const taken = new Set<number>();
@@ -454,6 +482,18 @@ export function parseCapture(text: string, ctx: CaptureContext): Capture {
       take(i, 1);
       return true;
     };
+    if (!seen.has("effort")) {
+      const sized = effortAt(words, i, ctx.efforts ?? []);
+      const s = sized === undefined ? undefined : span(i, sized.count);
+      if (sized !== undefined && s !== undefined && !kept.has(keyOf("effort", s.text))) {
+        found.push({ kind: "effort", key: keyOf("effort", s.text), ...s, effort: sized.effort });
+        seen.add("effort");
+        take(i, sized.count);
+        sizedAt = [i, sized.count];
+        i += sized.count - 1;
+        continue;
+      }
+    }
     const s = span(i, 1);
     const priority = PRIORITY.exec(word.lower);
     if (priority !== null) {
@@ -474,6 +514,15 @@ export function parseCapture(text: string, ctx: CaptureContext): Capture {
     );
     if (group !== undefined && "archived" in group) archived ??= group.archived;
     else if (group !== undefined) one({ kind: "area", key: keyOf("area", s.text), ...s, ...group });
+  }
+
+  // A routine holds no effort: beside a schedule, the effort's words stay in the title.
+  if (seen.has("repeat") && sizedAt !== undefined) {
+    found.splice(
+      found.findIndex((chip) => chip.kind === "effort"),
+      1,
+    );
+    for (let k = sizedAt[0]; k < sizedAt[0] + sizedAt[1]; k += 1) taken.delete(k);
   }
 
   // The view's area, unless the text names one or the person turned it off.
@@ -518,6 +567,9 @@ function draftOf(title: string, chips: readonly Chip[], tree: boolean): CaptureD
         break;
       case "priority":
         draft.priority = chip.level;
+        break;
+      case "effort":
+        draft.effort = chip.effort;
         break;
       case "star":
         draft.focus = true;

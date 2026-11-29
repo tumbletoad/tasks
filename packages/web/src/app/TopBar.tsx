@@ -2,7 +2,7 @@
 // Refresh (routine/Refresh.tsx).
 //
 // Adding is the field's own mode and the fast path: click it, type, Enter. The text's shortcuts
-// (a date, p1 to p3, #area/project, @person, *) show under the field as what they became, each
+// (a date, p1 to p4, effort:<level>, #area/project, @person, *) show under the field as what they became, each
 // with a cross that keeps its words as text, and the title they leave. In an area's view the task
 // lands in that area unless the person turns that off. An archived area or project takes no new
 // task here: `#` does not offer it, a `#name` of one says it is archived and leaves its words in
@@ -192,6 +192,8 @@ function chipLabel(
       });
     case "priority":
       return t("capture.priority", { level: chip.level });
+    case "effort":
+      return t("capture.effort", { effort: chip.effort });
     case "area":
       return place(chip.project?.id ?? chip.area.id);
     case "waiting":
@@ -388,6 +390,7 @@ export function TopBar({
   const tree = state.space?.tree === true;
   const hereArea = hereTop?.id;
   const hereProject = hereBelow?.id;
+  const efforts = useMemo(() => state.scales.efforts.map((level) => level.key), [state.scales]);
   const capture = useMemo(() => {
     const here =
       hereArea === undefined
@@ -399,10 +402,11 @@ export function TopBar({
       projects,
       archived,
       here,
+      efforts,
       kept,
       tree,
     });
-  }, [text, clock.today, areas, projects, archived, hereArea, hereProject, kept, tree]);
+  }, [text, clock.today, areas, projects, archived, hereArea, hereProject, efforts, kept, tree]);
   // On a group's page a capture usually lands in that group: one that goes to the Inbox instead (an
   // archived group, the page's chip taken off) says so.
   const toInbox =

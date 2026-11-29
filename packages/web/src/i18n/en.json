@@ -98,6 +98,7 @@
 
   "capture.due": "Due {date}",
   "capture.priority": "{level, select, 4 {No priority} other {P{level}}}",
+  "capture.effort": "Effort {effort}",
   "capture.waiting": "Waiting on {who}",
   "capture.star": "Starred",
   "capture.repeat": "Repeats {schedule}",
