@@ -1085,6 +1085,13 @@ test.describe("[A7.3.12.m5-07.e2e.reload] Nothing typed is lost by a reload", ()
     await expect(unsaved.locator('[data-part="apply-mine"]')).toHaveCount(0);
     await expect(unsaved.locator('[data-part="keep-theirs"]')).toHaveCount(0);
     expect(Object.keys(await kept(page))).toHaveLength(1);
+    const size = page.viewportSize();
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await unsaved.scrollIntoViewIfNeeded();
+      await picture(page, `retried-priority-${String(width)}.png`);
+    }
+    if (size !== null) await page.setViewportSize(size);
 
     answer();
     await expect(unsaved).toHaveCount(0);
