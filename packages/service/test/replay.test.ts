@@ -568,7 +568,29 @@ const PAGES: Sequence<Step> = [
     base: true,
     user: true,
   },
+  { op: "page.history", input: { target: "{page}" }, user: true, version: "first" },
+  // "Restore this version": the first words back, as a change of their own, and again.
+  {
+    op: "page.write",
+    input: { action: "set", target: "{page}", from_seq: "{#first}" },
+    base: true,
+    user: true,
+  },
+  {
+    op: "page.write",
+    input: { action: "set", target: "{page}", from_seq: "{#first}" },
+    base: true,
+    user: true,
+  },
+  { op: "page.read", input: { target: "{page}" } },
   { op: "page.history", input: { target: "{page}" }, user: true },
+  { op: "page.history", input: { target: "{page}", seq: "{#first}" }, user: true },
+  {
+    op: "page.write",
+    input: { action: "set", target: "{page}", from_seq: 1 },
+    base: true,
+    user: true,
+  },
   {
     op: "task.finish",
     input: { task: "{t}", outcome: "Renewed.", library: ["X-999"] },
