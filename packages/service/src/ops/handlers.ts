@@ -3648,7 +3648,11 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const older = said.total - (from ?? 0) - said.notes.length;
     // A read of the comments alone carries none of the body.
     const head = { ...view };
-    if (from !== undefined) for (const key of ["body", "slice", "cursor"]) delete head[key];
+    if (from !== undefined) {
+      delete head["body"];
+      delete head["slice"];
+      delete head["cursor"];
+    }
     return {
       ...head,
       ...(said.notes.length === 0 ? {} : { comments: said.notes }),

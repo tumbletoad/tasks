@@ -266,7 +266,7 @@ describe("[S2.tree.notes.service] notes on a project, the space and a page of a 
 
   test("read goes on through every note: a long one is cut and the cursor passes it, comments read on by their own cursor", async () => {
     const made0 = await w.call("group.manage", { action: "create", path: "Home/Shed" });
-    const id = String((made0["group"] as { id: string }).id);
+    const id = (made0["group"] as { id: string }).id;
     await w.call("entry.add", { on: id, kind: "note", text: "Long. ".repeat(1_100) });
     await w.call("entry.add", { on: id, kind: "note", text: "Short and last." });
     const node = renderResult("page.read", await read(id));
