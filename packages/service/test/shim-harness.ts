@@ -8,7 +8,7 @@
 // Tests only.
 import { spawn, type ChildProcess } from "node:child_process";
 import { mkdirSync, realpathSync, rmSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { openRpc, type RpcSession } from "@ttasks/bridge/protocol";
 import {
@@ -19,8 +19,7 @@ import {
   type SpawnPlan,
 } from "@ttasks/launch";
 import { fakeAgentCommand } from "@ttasks/runs/fake-agents";
-import { createSpace } from "@ttasks/storage";
-import { checkedDriver, layoutTestInstall, testEnv, type TestInstall } from "@ttasks/testkit";
+import { layoutTestInstall, testEnv, type TestInstall } from "@ttasks/testkit";
 import { startService, type RunningService, type StartOptions } from "../src/hub/service.ts";
 import type { LaunchOptions, TerminalSeams } from "../src/launch/index.ts";
 import {
@@ -34,7 +33,7 @@ import {
   within,
   type Exit,
 } from "./harness.ts";
-import { agentHomeOf, classSession } from "./ops-helpers.ts";
+import { agentHomeOf, classSession, ownSpace } from "./ops-helpers.ts";
 
 /** The CLI's entry: `ttasks shim <ticket>` from the source tree, as `pnpm ttasks` runs it. */
 export const CLI_BIN = fileURLToPath(new URL("../../cli/src/bin.ts", import.meta.url));
@@ -223,24 +222,12 @@ export class ShimLab {
       const service = await lab.start();
       const user = await classSession(lab.home, service.endpoint.path, "cli-interactive");
       try {
-        const tree = options.tree !== false;
-        if (tree) {
-          mkdirSync(dirname(lab.spaceFolder), { recursive: true, mode: 0o700 });
-          createSpace(await checkedDriver(), lab.spaceFolder, {
-            name: "Mira",
-            refPrefix: "M",
-            machineId: service.ops.machine.id as `m_${string}`,
-            ownerLabel: "user",
-            tree: true,
-          });
-        }
-        const created = (await user.call(
-          tree ? "space/open" : "space/create",
-          tree
-            ? { path: lab.spaceFolder }
-            : { name: "Mira", path: lab.spaceFolder, ref_prefix: "M" },
-          { timeoutMs: 60_000 },
-        )) as { space: { id: string } };
+        const created = await ownSpace(
+          user,
+          lab.home,
+          { name: "Mira", path: lab.spaceFolder, ref_prefix: "M" },
+          { today: options.tree === false },
+        );
         lab.spaceId = created.space.id;
         const added = (await user.call(
           "op/call",

@@ -2,18 +2,16 @@
 // signs in the way a browser does, and a feed client that sends what a browser's WebSocket sends.
 // Ports are the OS's choice or ports the test holds; machine.toml is written only when a test
 // persists a port itself. Tests only.
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { WebSocket } from "ws";
 import type { RpcSession } from "@ttasks/bridge/protocol";
-import { createSpace } from "@ttasks/storage";
-import { checkedDriver } from "@ttasks/testkit";
 import type { HttpStart } from "../src/http/index.ts";
 import { startService, type RunningService, type StartOptions } from "../src/hub/service.ts";
 import type { LaunchOptions } from "../src/launch/index.ts";
 import { post } from "./http-client.ts";
-import { configOf, removeRuntimeDir, serviceEnv, stateOf, tempRoot } from "./harness.ts";
-import { classSession } from "./ops-helpers.ts";
+import { configOf, removeRuntimeDir, serviceEnv, tempRoot } from "./harness.ts";
+import { classSession, ownSpace } from "./ops-helpers.ts";
 
 export interface HttpWorld {
   /** The running service (a new one after `restart`). */
@@ -124,26 +122,12 @@ export async function httpWorld(
   if (options.space !== false) {
     const user = await world.user();
     const folder = join(temp.root, "s", "mira");
-    if (options.tree !== false) {
-      const { machine_id: machineId } = JSON.parse(
-        readFileSync(join(stateOf(home), "machine.json"), "utf8"),
-      ) as { machine_id: `m_${string}` };
-      mkdirSync(join(temp.root, "s"), { recursive: true });
-      createSpace(await checkedDriver(), folder, {
-        name: "Mira",
-        refPrefix: "M",
-        ownerLabel: "user",
-        machineId,
-        tree: true,
-      });
-      await user.call("space/open", { path: folder }, { timeoutMs: 120_000 });
-    } else {
-      await user.call(
-        "space/create",
-        { name: "Mira", path: folder, ref_prefix: "M" },
-        { timeoutMs: 120_000 },
-      );
-    }
+    await ownSpace(
+      user,
+      home,
+      { name: "Mira", path: folder, ref_prefix: "M" },
+      { today: options.tree === false },
+    );
   }
   return world;
 }
