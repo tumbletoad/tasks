@@ -7,9 +7,10 @@
 // Ctrl+Enter saves. A box of Markdown has a Preview beside it, where the pen stood, that shows the
 // words as they will read. A box whose words the person did not change writes nothing. What is
 // typed is kept in this browser (unsent.ts) until the service holds it: after a reload the box
-// opens again with it. The save is made from where the page was when the box opened, so a change
-// someone made meanwhile is a refusal, never overwritten: the box closes on the text as it is now, and the
-// person's words wait under it as not saved, with Copy and Discard.
+// opens again with it. A save that gets no answer leaves the box open on the words, kept, with "Not
+// saved · Try again" under it. The save is made from where the page was when the box opened, so a
+// change someone made meanwhile is a refusal, never overwritten: the box closes on the text as it is
+// now, and the person's words wait under it as not saved, with Copy and Discard.
 import {
   useEffect,
   useLayoutEffect,
@@ -21,6 +22,7 @@ import {
 } from "react";
 import { classes } from "../app/css.ts";
 import { useToast } from "../app/frame.ts";
+import { NotSent, Unanswered } from "../edit/calls.ts";
 import unsaved from "../edit/Unsaved.module.css";
 import { refusalText } from "../folder/FolderDialog.tsx";
 import { useT } from "../i18n/intl.tsx";
@@ -265,6 +267,8 @@ export function TextEditor({
   /** A save on its way: the box takes no other. */
   const sending = useRef(false);
   const [saving, setSaving] = useState(false);
+  /** The last save got no answer: the words wait in the box for Try again. */
+  const [unanswered, setUnanswered] = useState(false);
   const fit = () => {
     const area = field.current;
     if (single || area === null || shown !== undefined) return;
@@ -313,12 +317,19 @@ export function TextEditor({
     }
     sending.current = true;
     setSaving(true);
+    setUnanswered(false);
     save(words, opened.base).then(
       () => {
         letGo(space, { kind: "text", task: owner, part, text: typed });
         onDone(words);
       },
       (error: unknown) => {
+        if (error instanceof Unanswered || error instanceof NotSent) {
+          sending.current = false;
+          setSaving(false);
+          setUnanswered(true);
+          return;
+        }
         // Refused: never sent again from here. The words wait under the text as not saved.
         keepRefusedText(space, owner, part, draft(typed));
         release();
@@ -418,6 +429,22 @@ export function TextEditor({
           </button>
         </div>
       )}
+      {unanswered ? (
+        <span className={line.line} data-part="text-unanswered" role="status">
+          <span className={line.why}>{t("edit.notSaved")}</span>
+          <button
+            type="button"
+            className={line.act}
+            onClick={() => {
+              // The line goes while the save is on its way: the focus waits in the box.
+              field.current?.focus({ preventScroll: true });
+              finish(true);
+            }}
+          >
+            {t("edit.tryAgain")}
+          </button>
+        </span>
+      ) : null}
     </div>
   );
 }
