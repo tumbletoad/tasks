@@ -3,7 +3,7 @@
 // handler per entry decides, plans and answers for both backends. Only test and trial spaces are
 // trees until the switch; an entry, a field or an operation whose family has not moved yet is
 // refused on them by name.
-import { AppError, findEntry, type AnyEntry } from "@ttasks/contracts";
+import { AppError, type AnyEntry } from "@ttasks/contracts";
 import type { Operation, Query, SpaceWriterHandle, WorkerConnection } from "@ttasks/storage";
 import { planGap } from "@ttasks/storage";
 import { parseQuery, termsOf } from "../search/query.ts";
@@ -123,19 +123,6 @@ export function checkOnTree(entry: AnyEntry, input: Record<string, unknown>): vo
       "This space keeps its lessons in pages, and a finish takes no learnings",
       'Write each lesson into a page with write_page, then finish with library: the pages you updated, such as library: ["M-12"], or library: "nothing reusable".',
     );
-  }
-  // organize takes no folder on a tree space yet. Its caller is told who sets a project's, and
-  // where a task's own goes.
-  const folder =
-    entry.name === "group.manage" &&
-    (input["folder"] !== undefined || /_folder$/u.test(String(input["action"])));
-  if (folder) {
-    const tool = (name: string): string => findEntry(name)?.faces.mcp?.tool ?? name;
-    throw new AppError({
-      code: "op_unknown",
-      message: `${tool("group.manage")} takes no folder on this space yet.`,
-      hint: `A project's folder is the user's to set. A task's own goes in ${tool("task.add")} or ${tool("task.update")} as folder.`,
-    });
   }
   const field =
     later.find((key) => input[key] !== undefined) ??

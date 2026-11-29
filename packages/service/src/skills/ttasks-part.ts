@@ -91,7 +91,7 @@ const DONE_TREE = `- Done: ${completeTask} with the outcome; with open subtasks 
 
 /**
  * Organizing a tree: one kind of project at any depth, named by its path, where today's storage
- * has areas with projects in them. organize takes no folder there yet.
+ * has areas with projects in them.
  */
 const ORGANIZING_TREE = [
   `- The Inbox: ${status} with include ["inbox"]. Projects at any depth, each with its path and open tasks: ${organize} action list, in pages (next: cursor, same path and archived); path lists one project and all under it; archived true adds archived ones. Use the paths as written.`,
@@ -100,12 +100,12 @@ const ORGANIZING_TREE = [
   `- Filing: ${updateTask} with under alone, the project's path or ID; then one with set.status and set.inbox false. Each takes base, the as_of of your ${getTask} of the task, and a new request_id.`,
   `- A project: ${organize} action create with its path makes it as written, and the missing levels above it. A missing level above it named close to one that exists is refused as a typo; its own name is not checked.`,
   `- rename takes path and to, the new name; move takes path and to, a project's path or ID, or "space"; archive and unarchive. Each needs base, the as_of of an answer that listed the project, and a new request_id.`,
-  `- Folders: a task works in the nearest folder above it on this machine. ${addTasks} and ${updateTask} take folder for a task's own, "cwd" or an absolute path; a new task with folder "cwd" and no project joins the project whose folder holds yours. A project's folder is the user's to set.`,
+  `- Folders: a task works in the nearest folder above it on this machine. ${organize} create or set_folder gives a project one, ${addTasks} and ${updateTask} a task its own: folder, "cwd" or an absolute path. A new task with folder "cwd" and no project joins the project whose folder holds yours.`,
   DATA,
 ];
 
-/** A step in place of a task. Only a tree has steps. */
-const STEP_DRAFT = `- A step of a task: a draft with under, that task's reference. A step only matters for finishing its task; work that stands on its own is a task.`;
+/** Where a draft goes by `under`: a project at any depth, or a task as its step. Only a tree has either. */
+const STEP_DRAFT = `- under in a draft: a project's path or ID files it there; a task's reference makes it a step of that task. A step only matters for finishing its task; work that stands on its own is a task.`;
 
 /** Days a finished task still matches a draft by source key, unless the space changed it. */
 const DEDUPE_DAYS = readPreference("tasks.dedupe_window_days", undefined).value as number;
