@@ -108,7 +108,7 @@ test.describe("[A5.library.e2e.known] a Library's sources and links on a tree sp
     const { source } = await filed(world, here.id, home.id, 1);
     await open(page, world, here.id);
     const row = sources(page).filter({ hasText: source });
-    await row.getByRole("button", { name: /Move/u }).click();
+    await row.getByRole("button", { name: "Move Fixture adhesive data sheet 1 to" }).click();
     await page.getByRole("dialog").locator(`[role="option"][data-key="${home.id}"]`).click();
     await expect(sources(page).filter({ hasText: source })).toHaveCount(0, { timeout: SLOW_MS });
     await expect(
@@ -149,4 +149,92 @@ test.describe("[A5.library.e2e.known] a Library's sources and links on a tree sp
       }
     });
   });
+
+  test("a linked page restored while the Library is open comes back without a reload", async ({
+    page,
+    known: world,
+  }) => {
+    const [here, home] = await Promise.all([fresh(world, "A"), fresh(world, "B")]);
+    const { page: ref } = await filed(world, here, home, 3);
+    await open(page, world, here);
+    await expect(links(page).filter({ hasText: ref })).toBeVisible({ timeout: SLOW_MS });
+    await agent(world, { action: "trash", target: ref });
+    await expect(links(page).filter({ hasText: ref })).toHaveCount(0, { timeout: SLOW_MS });
+    await agent(world, { action: "restore", target: ref });
+    await expect(links(page).filter({ hasText: ref })).toBeVisible({ timeout: SLOW_MS });
+  });
+
+  test("while a newer description waits behind its notice, a new link shows and a removed one leaves", async ({
+    page,
+    known: world,
+  }) => {
+    const [here, home] = await Promise.all([fresh(world, "C"), fresh(world, "D")]);
+    await open(page, world, here);
+    const read = (await world.op(world.mira.id, "page.read", { target: here }, "agent")) as {
+      as_of: string;
+    };
+    await agent(world, {
+      action: "set",
+      target: here,
+      description: "Fixture a newer description.",
+      base: read.as_of,
+    });
+    await expect(page.locator('[data-part="texts-newer"]')).toBeVisible({ timeout: SLOW_MS });
+    const { page: ref } = await filed(world, here, home, 4);
+    const linked = links(page).filter({ hasText: ref });
+    await expect(linked).toBeVisible({ timeout: SLOW_MS });
+    await linked.locator('[data-part="unlink"]').click();
+    await expect(linked).toHaveCount(0, { timeout: SLOW_MS });
+    await expect(page.locator('[data-part="texts-newer"]')).toBeVisible();
+  });
+
+  test("Undo of a removed link whose page went to the Trash says the link was not made again", async ({
+    page,
+    known: world,
+  }) => {
+    const [here, home] = await Promise.all([fresh(world, "E"), fresh(world, "F")]);
+    const { page: ref } = await filed(world, here, home, 5);
+    await open(page, world, here);
+    await links(page).filter({ hasText: ref }).locator('[data-part="unlink"]').click();
+    await expect(links(page)).toHaveCount(0, { timeout: SLOW_MS });
+    await agent(world, { action: "trash", target: ref });
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(
+      page.getByText("The link to Fixture tile rules 5 was not made again."),
+    ).toBeVisible({ timeout: SLOW_MS });
+    await expect(links(page)).toHaveCount(0);
+  });
+
+  test("a list longer than one read says how many more it holds, and reads on", async ({
+    page,
+    known: world,
+  }) => {
+    const here = await fresh(world, "G");
+    for (let n = 0; n < 26; n += 1) {
+      await agent(world, {
+        action: "create",
+        on: here,
+        source: { kind: "web", title: `Fixture note source ${String(n)}` },
+      });
+    }
+    await open(page, world, here);
+    await expect(sources(page)).toHaveCount(25, { timeout: SLOW_MS });
+    const older = page.locator('[data-part="known-older"]');
+    await expect(older).toHaveText("1 more");
+    await older.click();
+    await expect(sources(page)).toHaveCount(26, { timeout: SLOW_MS });
+    await expect(sources(page).last()).toContainText("Fixture note source 0");
+    await expect(older).toHaveCount(0);
+  });
 });
+
+/** A project of its own at the top, for a test whose lists no other test may meet. */
+async function fresh(world: World, name: string): Promise<string> {
+  const made = (await world.op(
+    world.mira.id,
+    "group.manage",
+    { action: "create", path: `Fixture known ${name}` },
+    "user",
+  )) as { group: { id: string } };
+  return made.group.id;
+}
