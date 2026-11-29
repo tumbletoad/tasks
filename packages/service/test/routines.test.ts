@@ -1015,6 +1015,33 @@ describe("[S2.tree.routines.agent-reads] an agent finds the routines you do in t
     expect(await titles("due:today -is:completed -is:archived")).toEqual(["Fixture oil the press"]);
   });
 
+  test("a filter only a task has makes the search one for tasks, an exclusion alone finds no routine, and a word left out keeps a routine without it", async () => {
+    for (const q of [
+      "status:open",
+      "p<=4",
+      "is:completed",
+      "-is:archived",
+      "fixture proofs status:open",
+      "fixture proofs sort:effort",
+    ]) {
+      expect(await titles(q), q).toBeUndefined();
+    }
+    await call("task.add", { tasks: [{ title: "Fixture pear crate" }] }, USER, quiet);
+    expect(await titles("proofs -pear")).toEqual(["Fixture count the proofs"]);
+    expect(await titles("proofs -count")).toBeUndefined();
+  });
+
+  test("every routine due is in the answer, and the tools' text lists five of how many", async () => {
+    for (const n of ["one", "two", "three", "four", "five"]) {
+      await make(`Fixture tally ${n}`, "FREQ=DAILY");
+    }
+    const found = await search("due:today -is:completed -is:archived");
+    expect(found["routines"]).toHaveLength(6);
+    const text = renderResult("task.search", found);
+    expect(text).toContain("Routines (5 of 6):");
+    expect(text).toContain("+1 more: add words, or in: to narrow.");
+  });
+
   test("beside a routine that holds every word, the line for tasks that hold some speaks of the tasks", async () => {
     await call("task.add", { tasks: [{ title: "Fixture oil stocktake" }] }, USER, quiet);
     const found = await search("fixture oil press");

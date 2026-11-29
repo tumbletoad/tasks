@@ -12294,7 +12294,7 @@
             "type": "string"
           },
           "projects": {
-            "description": "First page of words, new storage: projects whose name, brief or notes hold them",
+            "description": "First page, new storage: every project words and in: match (text: first 5)",
             "items": {
               "additionalProperties": false,
               "properties": {
@@ -12308,6 +12308,10 @@
                   "description": "The words are in its notes",
                   "type": "boolean"
                 },
+                "path": {
+                  "description": "Its path from the top, such as Home/Garden",
+                  "type": "string"
+                },
                 "title": {
                   "description": "Its name",
                   "type": "string"
@@ -12315,15 +12319,16 @@
               },
               "required": [
                 "id",
-                "title"
+                "title",
+                "path"
               ],
               "type": "object"
             },
-            "maxItems": 5,
+            "maxItems": 10000,
             "type": "array"
           },
           "routines": {
-            "description": "First page, new storage: routines the query matches; get_task one to act on it",
+            "description": "First page, new storage: every routine matched (text: first 5); get_task one",
             "items": {
               "additionalProperties": false,
               "properties": {
@@ -12364,7 +12369,7 @@
               ],
               "type": "object"
             },
-            "maxItems": 5,
+            "maxItems": 10000,
             "type": "array"
           },
           "rows": {

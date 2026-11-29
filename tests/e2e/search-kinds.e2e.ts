@@ -146,17 +146,20 @@ test.describe("[A5.3.13.e2e.search-kinds] the search finds a routine, a page and
     await expect(routines(page)).toHaveCount(0);
   });
 
-  test("Due today opens a search that lists every routine and task it counts", async ({
+  test("Due today opens a search that lists every routine and task it counts, six routines too", async ({
     page,
     world,
   }) => {
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    await world.op(
-      world.mira.id,
-      "routine.manage",
-      { action: "make", title: "Fixture sweep the yard", rule: "FREQ=DAILY", tz },
-      "user",
-    );
+    // One more than the tools' text lists: the page lists them all.
+    for (const what of ["yard", "porch", "path", "shed", "steps", "gate"]) {
+      await world.op(
+        world.mira.id,
+        "routine.manage",
+        { action: "make", title: `Fixture sweep the ${what}`, rule: "FREQ=DAILY", tz },
+        "user",
+      );
+    }
     await signIn(page, world, `/s/${world.mira.id}/today`);
     await showsSpace(page, world.mira.name);
     const due = main(page).getByRole("link", { name: /^Due today: / });
@@ -169,16 +172,17 @@ test.describe("[A5.3.13.e2e.search-kinds] the search finds a routine, a page and
         timeout: SLOW_MS,
       });
       await expect(main(page).locator('[data-part="today-routines"]')).toContainText(
-        "Fixture sweep the yard",
+        "Fixture sweep the gate",
       );
       const counted = Number(/\d+/u.exec((await due.getAttribute("aria-label")) ?? "")?.[0]);
       await due.click();
       await expect(page).toHaveURL(/\/search$/u);
       await expect(page.getByRole("textbox", { name: "Search" })).toHaveValue(/^due:today /u);
-      await expect(routines(page)).toContainText("Fixture sweep the yard", { timeout: SLOW_MS });
+      await expect(routines(page)).toContainText("Fixture sweep the gate", { timeout: SLOW_MS });
       const listed = main(page).locator("li[data-key]");
       await expect(listed.filter({ hasText: title })).toBeVisible();
       const found = routines(page).locator('[data-part="routine"]');
+      expect(await found.count()).toBeGreaterThanOrEqual(6);
       expect((await listed.count()) + (await found.count())).toBe(counted);
       await widths(page, "search-due-today");
       await page.goBack();

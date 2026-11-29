@@ -46,8 +46,7 @@ import {
   readsOnly,
   receiptResult,
   registry,
-  SEARCH_PROJECTS,
-  SEARCH_ROUTINES,
+  SEARCH_IDS,
   shapeText,
   type AnyEntry,
   type PreferenceRead,
@@ -173,7 +172,7 @@ import { repoName } from "./repo.ts";
 import { SearchCursors } from "../search/cursors.ts";
 import type { SearchPlan } from "../search/plan.ts";
 import { runSearch, type SearchInput, type SearchResult } from "../search/search.ts";
-import { parseQuery, printQuery, termsOf } from "../search/query.ts";
+import { parseQuery, printQuery, termsOf, type Term } from "../search/query.ts";
 import { editDistance, fold, resolveGroup } from "./groups.ts";
 import {
   hasPageTable,
@@ -3933,9 +3932,31 @@ function answerOf(view: View, stored: WriteResult): Promise<Record<string, unkno
 }
 
 /**
- * What a first page names beside its tasks on a tree, found by the search's own plan: the routines
- * the query matches, and for words the projects whose name, brief or notes hold them, a hit in a
- * project's own thread naming its notes. Neither is a task row, so each is listed beside them.
+ * How a routine or a project has a query's term: words and phrases and `in:`, and for a routine its
+ * time and the two exclusions Today's links carry. A term only a task has gives none: the query is
+ * then a search for tasks alone. An exclusion only narrows what other terms find.
+ */
+function heldBy(kind: Presented, term: Term): "finds" | "narrows" | undefined {
+  const by = term.negated ? "narrows" : "finds";
+  if (term.type === "text" || term.key === "in") return by;
+  if (kind === "project") return undefined;
+  const value = term.value.toLowerCase();
+  if (term.key === "due" || (term.key === "is" && value === "overdue")) return by;
+  return term.key === "is" && term.negated && (value === "completed" || value === "archived")
+    ? "narrows"
+    : undefined;
+}
+
+/** Whether a query searches `kind` too: it has every term, and one of them finds. */
+const searches = (kind: Presented, terms: readonly Term[]): boolean => {
+  const held = terms.map((term) => heldBy(kind, term));
+  return held.includes("finds") && !held.includes(undefined);
+};
+
+/**
+ * What a first page names beside its tasks on a tree, found by the search's own plan: every routine
+ * and every project the query matches, a hit in a project's own thread naming its notes. Neither
+ * is a task row, so each is listed beside them.
  */
 async function foundBeside(
   call: Call,
@@ -3945,24 +3966,21 @@ async function foundBeside(
   if (!isTree(call.space) || plan.kind !== "tasks") return {};
   const scope = input.scope ?? "active";
   if (scope !== "active" && scope !== "all") return {};
-  if (termsOf(parseQuery(input.q ?? "")).length === 0) return {};
+  const terms = termsOf(parseQuery(input.q ?? ""));
+  const kinds = (["routine", "project"] as const).filter((kind) => searches(kind, terms));
+  if (kinds.length === 0) return {};
   const reader = treeTables(readerOf(call.space));
-  const as = (kind: Presented) => ({
-    sql: presentedSql(plan.sql, kind),
-    params: plan.params,
-    mode: "all" as const,
-  });
-  const words = plan.match !== null;
-  const [routineRows, projectRows] = await reader.transaction("deferred", [
-    as("routine"),
-    ...(words ? [as("project")] : []),
-  ]);
-  const ids = (rows: unknown, n: number) => ((rows as Row[] | undefined) ?? []).slice(0, n);
+  const found = await reader.transaction(
+    "deferred",
+    kinds.map((kind) => ({ sql: presentedSql(plan.sql, kind), params: plan.params, mode: "all" })),
+  );
+  const rowsOf = (kind: Presented) =>
+    ((found[kinds.indexOf(kind)] as Row[] | undefined) ?? []).slice(0, SEARCH_IDS);
   const routines = await routinesListed(
     reader,
-    ids(routineRows, SEARCH_ROUTINES).map((row) => String(row["id"])),
+    rowsOf("routine").map((row) => String(row["id"])),
   );
-  const hits = ids(projectRows, SEARCH_PROJECTS);
+  const hits = rowsOf("project");
   const projects = hits.length === 0 ? [] : await projectsListed(reader, hits);
   return {
     ...(routines.length === 0 ? {} : { routines }),
@@ -3970,14 +3988,23 @@ async function foundBeside(
   };
 }
 
-/** Projects a search hit, in its order: each with its name, and whether the hit is in its notes. */
+/** Each project's path from the top, by titles: the space's own title left out. */
+const PROJECT_PATHS =
+  "WITH RECURSIVE up(start, id, depth) AS (SELECT value, value, 0 FROM json_each($ids) " +
+  "UNION ALL SELECT up.start, n.parent_id, up.depth + 1 FROM up JOIN nodes n ON n.id = up.id " +
+  "WHERE n.parent_id IS NOT NULL) SELECT up.start AS id, " +
+  "(SELECT title FROM nodes WHERE id = up.start) AS title, " +
+  "group_concat(n.title, '/' ORDER BY up.depth DESC) AS path FROM up " +
+  "JOIN nodes n ON n.id = up.id AND n.kind = 'project' GROUP BY up.start";
+
+/** Projects a search hit, in its order: each with its name, path, and whether the hit is in its notes. */
 async function projectsListed(
   reader: WorkerConnection,
   hits: readonly Row[],
 ): Promise<Record<string, unknown>[]> {
   const [nodes, notes] = await reader.transaction("deferred", [
     {
-      sql: "SELECT id, title FROM nodes WHERE id IN (SELECT value FROM json_each($ids))",
+      sql: PROJECT_PATHS,
       params: { ids: JSON.stringify(hits.map((hit) => hit["id"])) },
       mode: "all",
     },
@@ -3987,14 +4014,15 @@ async function projectsListed(
       mode: "all",
     },
   ]);
-  const titles = new Map((nodes as Row[]).map((row) => [String(row["id"]), String(row["title"])]));
+  const named = new Map((nodes as Row[]).map((row) => [String(row["id"]), row]));
   const owners = new Map((notes as Row[]).map((row) => [String(row["id"]), row["owner_id"]]));
   return hits.flatMap((hit) => {
     const id = String(hit["id"]);
-    const title = titles.get(id);
-    if (title === undefined) return [];
+    const node = named.get(id);
+    if (node === undefined) return [];
     const inNotes = owners.get(String(hit["entity"])) === id;
-    return [{ id, title, ...(inNotes ? { notes: true } : {}) }];
+    const title = String(node["title"]);
+    return [{ id, title, path: String(node["path"]), ...(inNotes ? { notes: true } : {}) }];
   });
 }
 

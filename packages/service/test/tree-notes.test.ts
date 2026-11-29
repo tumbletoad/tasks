@@ -99,15 +99,30 @@ describe("[S2.tree.notes.service] notes on a project, the space and a page of a 
 
   test("a search names a project by its name and by the words in its notes, once each, beside its tasks", async () => {
     const projects = async (q: string) => (await w.call("task.search", { q }))["projects"];
-    expect(await projects("fitter")).toEqual([{ id: ids["garden"], title: "Garden", notes: true }]);
+    const garden = { id: ids["garden"], title: "Garden", path: "Home/Garden" };
+    expect(await projects("fitter")).toEqual([{ ...garden, notes: true }]);
     // Each word in a note of its own, the project still holds both.
-    expect(await projects("fence fitter")).toEqual([
-      { id: ids["garden"], title: "Garden", notes: true },
-    ]);
-    expect(await projects("garden")).toEqual([{ id: ids["garden"], title: "Garden" }]);
-    // A filter alone names none, and nor does a word no project holds.
-    expect(await projects("due:today")).toBeUndefined();
-    expect(await projects("fitter stocktake")).toBeUndefined();
+    expect(await projects("fence fitter")).toEqual([{ ...garden, notes: true }]);
+    expect(await projects("garden")).toEqual([garden]);
+    // A filter only a task has names none, and nor does a word no project holds.
+    for (const q of ["due:today", "garden due:none", "garden status:open", "fitter stocktake"]) {
+      expect(await projects(q), q).toBeUndefined();
+    }
+  });
+
+  test("the tools' text lists the projects found, and speaks of the tasks when a project holds every word", async () => {
+    const found = await w.call("task.search", { q: "fitter" }, AGENT);
+    const text = renderResult("task.search", found);
+    expect(text).toContain("0 of 0 tasks");
+    expect(text).toContain("Projects (1 of 1):");
+    expect(text).toContain(`${ids["garden"] ?? ""} · in its notes · Home/Garden`);
+    await w.call("task.add", { tasks: [{ title: "Fixture fence posts" }] });
+    const some = renderResult(
+      "task.search",
+      await w.call("task.search", { q: "fitter fence" }, AGENT),
+    );
+    expect(some).toContain("No task holds every word; these rows hold some of them.");
+    await step();
   });
 
   test("the space and a page take a note; a page's read brings its comments, an agent's too", async () => {
@@ -509,6 +524,30 @@ describe("[S2.tree.notes.service] notes on a project, the space and a page of a 
     expect(lines[0]?.targets).toEqual([]);
     expect(lines[0]?.acts).toEqual([{ op: "note.add", to: "decision" }]);
     expect(JSON.stringify(lines)).not.toContain("Larch");
+    await step();
+  });
+
+  test("nothing under an archived project is found by an active search, and all finds it", async () => {
+    await w.call("routine.manage", {
+      action: "make",
+      title: "Fixture hoe the beds",
+      rule: "FREQ=DAILY",
+      tz: "Europe/Amsterdam",
+      under: ids["garden"],
+    });
+    const found = async (q: string, scope?: string) => {
+      const answer = await w.call("task.search", { q, ...(scope === undefined ? {} : { scope }) });
+      return [answer["routines"], answer["projects"]].map((list) =>
+        (list as { title: string }[] | undefined)?.map((x) => x.title),
+      );
+    };
+    expect(await found("hoe")).toEqual([["Fixture hoe the beds"], undefined]);
+    expect(await found("garden")).toEqual([["Fixture hoe the beds"], ["Garden"]]);
+    await w.call("group.manage", { action: "archive", path: "Home", base: w.seen() });
+    expect(await found("hoe")).toEqual([undefined, undefined]);
+    expect(await found("garden")).toEqual([undefined, undefined]);
+    expect(await found("garden", "all")).toEqual([["Fixture hoe the beds"], ["Garden"]]);
+    await w.call("group.manage", { action: "unarchive", path: "Home", base: w.seen() });
     await step();
   });
 });

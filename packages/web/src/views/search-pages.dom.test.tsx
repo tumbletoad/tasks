@@ -117,7 +117,7 @@ beforeEach(() => {
             ...(tree && input.scope === "active"
               ? {
                   routines: [found("M-30"), found("M-31")],
-                  projects: [{ id: KITCHEN, title: "Kitchen", notes: true }],
+                  projects: [{ id: KITCHEN, title: "Kitchen", path: "Kitchen", notes: true }],
                 }
               : {}),
             ...(tree && input.scope === "library" ? { sources: SOURCES, sources_more: 3 } : {}),

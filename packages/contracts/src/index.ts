@@ -124,8 +124,6 @@ export { taskReopen, TaskReopenInput, TaskReopenResult } from "./entries/task-re
 export {
   CURSOR_PATTERN,
   SEARCH_IDS,
-  SEARCH_PROJECTS,
-  SEARCH_ROUTINES,
   SEARCH_SOURCES,
   SEARCH_SCOPES,
   SearchGoneRow,
