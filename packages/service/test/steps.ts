@@ -25,7 +25,7 @@ export function stepsSoFar(name: string): Promise<number> {
   const channel = new BroadcastChannel(STEPS);
   return new Promise<number>((resolve) => {
     channel.onmessage = (event) => {
-      const answer = (event as MessageEvent<Counted>).data;
+      const answer = (event as { readonly data: Counted }).data;
       if (!answer.files.some((file) => file !== undefined && basename(dirname(file)) === name)) {
         return;
       }
