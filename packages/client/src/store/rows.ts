@@ -27,6 +27,7 @@ export interface TaskRow {
   /** A due time, in milliseconds since the epoch (with `due_tz`). */
   readonly due_at?: number;
   readonly due_tz?: string;
+  readonly planned_for?: string;
   readonly focus_on?: string;
   readonly owner?: string;
   readonly waiting_on?: string;
