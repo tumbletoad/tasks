@@ -14,8 +14,10 @@ type Json = Record<string, unknown>;
 let w: ContractWorld & { root: string };
 const LONG = 120_000;
 
+// Learnings on a finish and the wrap-up they make are today's storage's: a tree space keeps its
+// lessons in pages and refuses them by name (the replay holds its finish). They go with it.
 beforeAll(async () => {
-  w = await contractWorld("finish");
+  w = await contractWorld("finish", { tree: false });
 }, LONG);
 afterAll(async () => {
   await w.close();

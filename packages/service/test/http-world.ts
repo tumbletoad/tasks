@@ -61,7 +61,10 @@ export async function httpWorld(
   http: HttpStart = {},
   options: {
     space?: boolean;
-    /** The space Mira is a tree space of this machine's, opened, instead of one space/create made. */
+    /**
+     * Mira is a tree space of this machine's, opened. With false it is on today's storage, made
+     * by space/create: for a test of what only today's storage does, which goes with it.
+     */
     tree?: boolean;
     toml?: string;
     launch?: LaunchOptions;
@@ -121,7 +124,7 @@ export async function httpWorld(
   if (options.space !== false) {
     const user = await world.user();
     const folder = join(temp.root, "s", "mira");
-    if (options.tree === true) {
+    if (options.tree !== false) {
       const { machine_id: machineId } = JSON.parse(
         readFileSync(join(stateOf(home), "machine.json"), "utf8"),
       ) as { machine_id: `m_${string}` };

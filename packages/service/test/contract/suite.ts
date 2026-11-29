@@ -189,6 +189,16 @@ const WORLD_PLAN: SpawnPlan = {
  * `work/lumen/portal`, and one space, Mira (prefix M), created by the user. Every folder and file
  * is created with its mode, so the umask does not matter.
  */
+/**
+ * The world of the contract suite, on today's storage: the contract's examples say what the
+ * product answers, a task's entry numbers and its learnings among them, and the product's own
+ * spaces are on today's storage until the switch. The examples change with it.
+ */
+export const exampleWorld = (
+  label: string,
+  options: Parameters<typeof contractWorld>[1] = {},
+): ReturnType<typeof contractWorld> => contractWorld(label, { ...options, tree: false });
+
 export async function contractWorld(
   label: string,
   options: {
@@ -198,7 +208,10 @@ export async function contractWorld(
     readonly launch?: StartOptions["launch"];
     /** The machine's instances, as machine.toml's `[[instance]]` tables (instanceToml). */
     readonly instances?: string;
-    /** Mira is a tree space of this machine's, opened, instead of one space/create made. */
+    /**
+     * Mira is a tree space of this machine's, opened. With false it is on today's storage, made
+     * by space/create: for a test of what only today's storage does, which goes with it.
+     */
     readonly tree?: boolean;
   } = {},
 ): Promise<ContractWorld & { readonly root: string }> {
@@ -234,7 +247,8 @@ export async function contractWorld(
   let created: { space?: { id?: string }; id?: string };
   try {
     const mira = join(temp.root, "s", "mira");
-    if (options.tree === true) {
+    const tree = options.tree !== false;
+    if (tree) {
       const { machine_id: machineId } = JSON.parse(
         readFileSync(join(stateOf(home), "machine.json"), "utf8"),
       ) as { machine_id: `m_${string}` };
@@ -248,8 +262,8 @@ export async function contractWorld(
       });
     }
     created = (await user.call(
-      options.tree === true ? "space/open" : "space/create",
-      options.tree === true ? { path: mira } : { name: "Mira", path: mira, ref_prefix: "M" },
+      tree ? "space/open" : "space/create",
+      tree ? { path: mira } : { name: "Mira", path: mira, ref_prefix: "M" },
       { timeoutMs: 120_000 },
     )) as typeof created;
   } finally {
