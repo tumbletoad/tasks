@@ -28,6 +28,7 @@ import type { NodeView } from "./calls.ts";
 import css from "./Library.module.css";
 import { listsOf, type Level, type LibraryNode } from "./lists.ts";
 import { BuildLibrary } from "./BuildLibrary.tsx";
+import { Known } from "./Known.tsx";
 import { Notes } from "./Notes.tsx";
 import { NewPage } from "./NewPage.tsx";
 import { PageList, Penned, useChanged, useFocusReturn } from "./parts.tsx";
@@ -341,14 +342,25 @@ export function NodeLibrary({ node }: { readonly node: LibraryNode }) {
   /** The next read follows the person's own pen: it takes the texts' place. */
   const own = useRef(false);
   const [round, setRound] = useState(0);
-  // The texts change with no row in the feed: a change to them, or to the area's or project's own
-  // row (its brief), reads them again.
+  // The texts, the sources and the links change with no row in the feed: a change to the texts,
+  // to the area's or project's own row (its brief), to any source or link, or to a page it links
+  // to reads them again.
+  const linked = useRef(new Set<string>());
+  const livePages = useRef(state.pages);
+  livePages.current = state.pages;
+  linked.current = new Set(
+    typeof read === "object" ? (read.links ?? []).map((link) => link.ref) : [],
+  );
   useEffect(
     () =>
       live.onChanges(({ changes, reset }) => {
-        if (reset || changes.some((change) => change.id === key && change.type !== "task")) {
-          setRound((n) => n + 1);
-        }
+        const pages = livePages.current;
+        const touches = (change: { readonly id: string; readonly type: string }) =>
+          (change.id === key && change.type !== "task") ||
+          change.type === "source" ||
+          change.type === "link" ||
+          (change.type === "page" && linked.current.has(pages.get(change.id)?.ref ?? ""));
+        if (reset || changes.some(touches)) setRound((n) => n + 1);
       }),
     [live, key],
   );
@@ -445,6 +457,16 @@ export function NodeLibrary({ node }: { readonly node: LibraryNode }) {
           <h2 className={styles.heading}>{t("library.taskPages")}</h2>
           <PageList pages={lists.tasks} from={from} label={t("library.taskPages")} />
         </section>
+      )}
+      {read === "failed" ? null : (
+        <Known
+          node={node}
+          read={read}
+          from={from}
+          onDone={() => {
+            setRound((n) => n + 1);
+          }}
+        />
       )}
       {node.kind !== "space" &&
       lists.own.length + lists.tasks.length > 0 &&

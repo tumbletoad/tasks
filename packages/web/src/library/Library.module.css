@@ -989,3 +989,77 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* A Library's sources and links: one line each that wraps on a narrow screen, its act at the end. */
+.known {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.knownRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 10px;
+  row-gap: 2px;
+  min-width: 0;
+  margin-inline-start: -8px;
+  padding: 4px 8px;
+  border-radius: 8px;
+}
+
+.knownRow:hover {
+  background: var(--k-hover);
+}
+
+.knownIcon {
+  display: inline-grid;
+  align-self: center;
+  color: var(--k-muted);
+}
+
+.knownIcon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.knownTitle {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 500;
+  color: inherit;
+}
+
+a.knownTitle:hover {
+  text-decoration: underline;
+}
+
+.knownAct {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  margin-inline-start: auto;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font: inherit;
+  font-size: 0.8125rem;
+  color: var(--k-muted);
+  cursor: pointer;
+}
+
+.knownAct:hover {
+  background: var(--k-hover);
+  color: var(--k-text);
+}
+
+.knownAct svg {
+  width: 16px;
+  height: 16px;
+}
