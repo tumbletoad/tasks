@@ -209,8 +209,14 @@ function shownOf(receipt: Receipt) {
 /** The input path of the caller's own operation `op`, with the field a refusal names there. */
 export type PathOf = (op: number, field: string | undefined) => string | undefined;
 
-/** Where the caller reads a hint: the commands a person types, an agent's tools, or the UI. */
-export type Face = "cli" | "mcp" | "ui";
+/**
+ * Where the caller reads a hint: the commands a person types, an agent's tools, or the UI; or a
+ * command line's text call (Caller.surface), whose commands carry its platform's quoting and
+ * the space it named. A structured answer (`--json`) never gets the last.
+ */
+export type Face = "cli" | "mcp" | "ui" | CliSurface;
+
+export type CliSurface = Extract<Surface, { face: "cli" }>;
 
 /**
  * Who reads an answer's text: an agent's tools, or a command line, whose next calls are commands
@@ -251,14 +257,23 @@ export function act(surface: Surface, tool: string, argv: readonly string[]): st
     : `${CLI_NAME} help ${argv[0] ?? ""}`.trimEnd();
 }
 
-const PLACEHOLDER = /^<[a-z][a-z ]*>$/u;
+/** What the reader fills in: `<name>`, a path of such, or a field's value such as `repeat=<rule>`. */
+const PLACEHOLDER = /^(?:[a-z_]+=)?<[a-z][a-z ]*>(?:\/<[a-z][a-z ]*>)*$/u;
 
-/** How the caller on `face` does `entry`: the command or the tool, or nothing in the UI. */
+/**
+ * How the caller on `face` does `entry`: the command or the tool, or nothing in the UI. For a
+ * command line's text call the face is its surface, and the command works as printed, in the
+ * space the command named. `args` are the words after the verb, a quoted one as one word.
+ */
 export function way(face: Face, entry: string, args: string): string | undefined {
   const found = findEntry(entry);
   if (face === "mcp") return found?.faces.mcp?.tool ?? entry;
   if (face === "ui") return undefined;
   const verb = (found === undefined ? undefined : cliFaces(found)[0])?.verb ?? entry;
+  if (typeof face === "object") {
+    const words = [...args.matchAll(/"([^"]*)"|(\S+)/gu)].map((m) => m[1] ?? m[2] ?? "");
+    return act(face, "", [verb, ...words]);
+  }
   return `${CLI_NAME} ${verb}${args === "" ? "" : ` ${args}`}`;
 }
 

@@ -310,7 +310,7 @@ describe("[A3.3.2.5.mcp.result-budget] every tool's text fits its result budget"
     // A note that fits is shown whole, outside the data block.
     task["instructions"] = [{ ...notes[0], text: "Keep the old export format." }];
     const one = renderResult("task.get", digest);
-    expect(split(one).outside).toContain("- 2026-11-12 Keep the old export format.");
+    expect(split(one).outside).toContain("- n1 2026-11-12 Keep the old export format.");
     expect(one).toContain("From the user, for agents (1 of 1):");
   });
 
@@ -332,7 +332,7 @@ describe("[A3.3.2.5.mcp.result-budget] every tool's text fits its result budget"
     // Newest first, and the line says how many there are.
     expect(text).toContain("From the user, for agents (5 of 7 shown):");
     for (const note of notes.slice(0, 5)) {
-      expect(outside).toContain(`- 2026-11-12 ${note.text}`);
+      expect(outside).toContain(`- ${note.ref} 2026-11-12 ${note.text}`);
     }
     for (const note of notes.slice(5)) expect(text).not.toContain(note.text);
     expect(outside).toContain(
@@ -369,8 +369,8 @@ describe("[A3.3.2.5.mcp.result-budget] every tool's text fits its result budget"
     sections["sections"] = { instructions: [lengthy, short] };
     delete sections["before"];
     const full = renderResult("task.get", sections);
-    expect(split(full).outside).toContain(`- 2026-11-12 ${lengthy.text}`);
-    expect(split(full).outside).toContain("- 2026-11-12 Keep the export.");
+    expect(split(full).outside).toContain(`- ${lengthy.ref} 2026-11-12 ${lengthy.text}`);
+    expect(split(full).outside).toContain(`- ${short.ref} 2026-11-12 Keep the export.`);
     expect(split(full).outside).toContain("From the user, for agents:");
     // A note for agents someone else wrote is never presented as the user's: it is data.
     sections["sections"] = {

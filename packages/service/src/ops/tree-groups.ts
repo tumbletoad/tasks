@@ -8,7 +8,6 @@
 // found, with the paths of close names in `data.suggestions` (stored names never reach a message).
 // Where a call makes a project, the parts after the last one found are new: a new one close to an
 // existing name is taken for a typo, except the last when the call asks for a project by that name.
-import { CLI_NAME } from "@ttasks/brand";
 import { AppError, GROUP_PAGE } from "@ttasks/contracts";
 import { isId } from "@ttasks/storage";
 import { way, type Face } from "./errors.ts";
@@ -76,11 +75,14 @@ const closeTo = (
     level.filter((p) => typoOf(fold(p.title), fold(wanted)) || typoOf(p.slug, fold(wanted))),
   );
 
-function notFound(field: string, suggestions: readonly string[]): AppError {
+function notFound(field: string, suggestions: readonly string[], face: Face): AppError {
   return new AppError({
     code: "not_found",
     message: "No project has this name.",
-    hint: `List the names with organize action list (${CLI_NAME} area list).`,
+    hint:
+      typeof face === "object"
+        ? `List the names: ${String(way(face, "group.manage", "list"))}`
+        : "Call organize with action list for the names.",
     data: {
       issues: [{ path: field, message: "No such project" }],
       ...(suggestions.length === 0 ? {} : { suggestions }),
@@ -179,11 +181,12 @@ export function lookupProject(
   space: string,
   given: string,
   field: string,
+  face: Face = "mcp",
 ): TreeProject {
   const { found, rest, level } = walk(projects, space, given, field, true);
   const missing = rest[0];
   if (missing === undefined && found !== undefined) return found;
-  throw notFound(field, missing === undefined ? [] : closeTo(projects, level, missing));
+  throw notFound(field, missing === undefined ? [] : closeTo(projects, level, missing), face);
 }
 
 /**

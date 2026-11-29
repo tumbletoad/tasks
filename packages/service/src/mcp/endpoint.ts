@@ -173,10 +173,10 @@ export async function textCall(
   };
   const op = String(params.op);
   try {
-    if (!asked.result) return await opCall(ops, caller, params);
+    if (!asked.result) return await opCall(ops, { ...caller, surface }, params);
     const result = await opCall(
       ops,
-      { ...caller, shows: (entry, shown) => showsWhole(entry, shown, surface) },
+      { ...caller, surface, shows: (entry, shown) => showsWhole(entry, shown, surface) },
       params,
     );
     return { text: renderResult(op, result, surface) };

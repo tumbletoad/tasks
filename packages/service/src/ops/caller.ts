@@ -6,6 +6,7 @@ import type { AnyEntry } from "@ttasks/contracts";
 import { AppError } from "@ttasks/contracts";
 import type { ConnectionClass } from "../local/index.ts";
 import type { Binding, Session } from "./binding.ts";
+import type { CliSurface } from "./errors.ts";
 
 export interface Caller {
   readonly class: ConnectionClass;
@@ -54,6 +55,8 @@ export interface Caller {
    * left out. Absent: every row a page holds is shown.
    */
   readonly shows?: (entry: string, result: unknown) => boolean;
+  /** A command line's text call: the surface its hints are said for (errors.ts Face). */
+  readonly surface?: CliSurface;
 }
 
 export interface Principal {

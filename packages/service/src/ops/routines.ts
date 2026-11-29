@@ -1,9 +1,8 @@
 // A routine as the service reads and answers it, on a tree space: one task that comes back on a
 // schedule, its open time and its entries. Each is read from the tree's own tables (`treeTables`).
 // An agent reads its schedule in English words (contracts' repeat.ts); the page says it in its own.
-import { CLI_NAME } from "@ttasks/brand";
 import { AppError, SEARCH_ROUTINES } from "@ttasks/contracts";
-import { byOf as changedBy, type Face } from "./errors.ts";
+import { byOf as changedBy, way, type Face } from "./errors.ts";
 import { repeatWords } from "@ttasks/contracts/repeat";
 import { OPEN_RUN_STATES } from "@ttasks/contracts/runs";
 import { parseRule } from "@ttasks/contracts/schedule";
@@ -177,7 +176,7 @@ export async function routineGet(
   sections: readonly string[] = [],
   /** An agent instance's label by its key, as machine.toml names it. */
   labelOf: (key: string) => string | undefined = () => undefined,
-  /** Where the reader reads the next call: a command, or a tool. */
+  /** A command line's text call reads the next calls as commands; every other reader as tools. */
   face: Face = "mcp",
 ): Promise<Record<string, unknown>> {
   const routine = await routineView(reader, row, prefix);
@@ -195,12 +194,12 @@ export async function routineGet(
         ? `A routine, paused: ${String(routine["repeat"])}, by ${by}. ${RESUMED_BY_PERSON}`
         : agents
           ? `A routine: ${String(routine["repeat"])}, by ${by}. This time is due ${when}. ` +
-            `${face === "cli" ? `Run ${CLI_NAME} done ${ref}` : "Call complete_task"} when its work is done, also when there was nothing to do; it ` +
+            `${typeof face === "object" ? `Run ${String(way(face, "task.finish", ref))}` : "Call complete_task"} when its work is done, also when there was nothing to do; it ` +
             "marks this time, never the routine. Only the person changes, pauses or finishes it."
           : `A routine: ${String(routine["repeat"])}, by you. This time is due ${when}. ` +
             "Checking it off is the person's, in the app; it never finishes the routine. " +
-            (face === "cli"
-              ? `${CLI_NAME} set ${ref} repeat=<rule> changes its schedule, and repeat= pauses it.`
+            (typeof face === "object"
+              ? `${String(way(face, "task.update", `${ref} repeat=<rule>`))} changes its schedule, and ${String(way(face, "task.update", `${ref} repeat=`))} pauses it.`
               : 'update_task with repeat changes its schedule, and repeat "" pauses it.');
   const brief = String(row["brief"]);
   const description = String(row["description"]);

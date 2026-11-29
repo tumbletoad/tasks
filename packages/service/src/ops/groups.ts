@@ -9,7 +9,6 @@
 // creates (`area.create`, `project.create`) in the same request. Where a name only looks a group
 // up (organize's list), an unknown one is `not_found`. Where the caller asks to create the group by
 // that name, a close one is new too: "Release 2" beside "Release 1" is meant.
-import { CLI_NAME } from "@ttasks/brand";
 import { AppError } from "@ttasks/contracts";
 import { way, type Face } from "./errors.ts";
 import type { GroupName, GroupNames } from "./read.ts";
@@ -157,7 +156,10 @@ export function resolveGroup(
     throw new AppError({
       code: "not_found",
       message: `No ${kind} has this name.`,
-      hint: `List the names with organize action list (${CLI_NAME} area list).`,
+      hint:
+        typeof options.face === "object"
+          ? `List the names: ${String(way(options.face, "group.manage", "list"))}`
+          : "Call organize with action list for the names.",
       data: {
         issues: [{ path, message: "No such group" }],
         ...(suggestions.length === 0 ? {} : { suggestions }),

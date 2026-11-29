@@ -154,6 +154,7 @@ import {
   spaceUnavailable,
   refuseLater,
   storageFailure,
+  act,
   way,
   type Face,
   type PathOf,
@@ -161,7 +162,7 @@ import {
 import type { FolderMarkers } from "./marker.ts";
 import { repoName } from "./repo.ts";
 import { SearchCursors } from "../search/cursors.ts";
-import { runSearch, type SearchInput } from "../search/search.ts";
+import { runSearch, type SearchInput, type SearchResult } from "../search/search.ts";
 import { parseQuery, printQuery, termsOf } from "../search/query.ts";
 import { editDistance, fold, resolveGroup } from "./groups.ts";
 import {
@@ -374,6 +375,13 @@ export interface OpCallParams {
   readonly input?: unknown;
   readonly request_id?: unknown;
 }
+
+/**
+ * Where the caller reads a hint: its surface for a command line's text call, else its origin, so a
+ * structured answer holds the same hint whatever asked for it as text.
+ */
+const faceOf = (call: Pick<Call, "caller" | "principal">): Face =>
+  call.caller.surface ?? call.principal.origin;
 
 interface Call {
   readonly host: OpsHost;
@@ -1136,14 +1144,7 @@ async function submit(
         hints = { ...hints, VALIDATION_FAILED: allowedHint(keyed, keys[keyed]) };
       }
     }
-    const failure = resultFailure(
-      result,
-      hints,
-      options.wrapUp,
-      principal.origin,
-      own,
-      options.pathOf,
-    );
+    const failure = resultFailure(result, hints, options.wrapUp, faceOf(call), own, options.pathOf);
     throw (await inTrash(call, ops, result, failure)) ?? failure;
   }
   committed.set(call, result);
@@ -1189,12 +1190,18 @@ async function inTrash(
   if (removal.undone) return undefined;
   const who = removal.by === "user" ? "the user" : removal.by;
   const at = new Date(removal.at).toISOString();
+  const face = faceOf(call);
+  const restore = typeof face === "object" ? act(face, "", ["restore", ref]) : undefined;
   const hint =
     call.principal.actorKind !== "human"
-      ? `Tell the user. Do not add it again. Restore it only when the user asks: delete_tasks with restore true (${CLI_NAME} restore ${ref}).`
-      : call.principal.origin === "cli"
-        ? `Restore it first: ${CLI_NAME} restore ${ref}.`
-        : "Restore it first.";
+      ? restore === undefined
+        ? `Tell the user. Do not add it again. Restore it only when the user asks: delete_tasks with restore true (${CLI_NAME} restore ${ref}).`
+        : `Tell the user. Do not add it again. Restore it only when the user asks: ${restore}`
+      : restore !== undefined
+        ? `Restore it first: ${restore}`
+        : call.principal.origin === "cli"
+          ? `Restore it first: ${CLI_NAME} restore ${ref}.`
+          : "Restore it first.";
   return new AppError({
     ...failure.toBody(),
     message: `${ref} is in the Trash: ${who} moved it there at ${at}.`,
@@ -1491,7 +1498,7 @@ async function holderOf(call: Call): Promise<{ owner: string; on: string } | und
     delete call.input["on"];
     return undefined;
   }
-  const project = lookupProject(read.projects, read.space.id, whole, "on");
+  const project = lookupProject(read.projects, read.space.id, whole, "on", faceOf(call));
   return { owner: project.id, on: project.id };
 }
 
@@ -1519,7 +1526,10 @@ async function taskOf(call: Call): Promise<string> {
   throw new AppError({
     code: "unbound",
     message: "Name the task: this call is not bound to one.",
-    hint: "Pass task, such as M-14. status with your cwd lists the tasks for your folder.",
+    hint:
+      typeof faceOf(call) === "object"
+        ? `Name the task, such as M-14. ${String(way(faceOf(call), "space.status", ""))} lists the tasks for your folder.`
+        : "Pass task, such as M-14. status with your cwd lists the tasks for your folder.",
     ...(candidates.length === 0 ? {} : { data: { candidates } }),
   });
 }
@@ -1566,7 +1576,7 @@ async function targetIn(
   const head = pageOrSpace(given, refPrefix);
   if (head !== undefined) return head;
   const read = await treeProjectsOf(call);
-  const project = lookupProject(read.projects, read.space.id, given, field);
+  const project = lookupProject(read.projects, read.space.id, given, field, faceOf(call));
   return { node: { kind: project.parent === read.space.id ? "area" : "project", id: project.id } };
 }
 
@@ -2125,7 +2135,7 @@ async function resolvedDrafts(
   }
   const groups: Operation[] = [];
   const made: Made[] = [];
-  const face = call.principal.origin;
+  const face = faceOf(call);
   // The groups an earlier draft makes join the names, with the slugs the writer will give them, so
   // a later draft resolves them by the same rules as the space's own: one call answers as its
   // drafts sent one by one would.
@@ -2220,7 +2230,7 @@ async function treeDrafts(
     if (named.length === 0) return draft;
     const at = path(k);
     const field = `${at}.${typeof project === "string" ? "project" : "area"}`;
-    const to = projectToCreate(projects, space, named.join("/"), call.principal.origin, {
+    const to = projectToCreate(projects, space, named.join("/"), faceOf(call), {
       field,
       create: false,
     });
@@ -2459,7 +2469,10 @@ async function underProjects(
     if (typeof under !== "string") return draft;
     if (under.trim().toLowerCase() === "space") return rest;
     const at = `${path(k)}.under`;
-    return { ...rest, project: lookupProject(read.projects, read.space.id, under, at).id };
+    return {
+      ...rest,
+      project: lookupProject(read.projects, read.space.id, under, at, faceOf(call)).id,
+    };
   });
 }
 
@@ -2717,7 +2730,9 @@ async function moveUnder(
     parseTaskRef(given) !== undefined || isId(given, "t") || given.toLowerCase() === "space";
   const read = named ? undefined : await treeProjectsOf(call);
   const under =
-    read === undefined ? given : lookupProject(read.projects, read.space.id, given, field).id;
+    read === undefined
+      ? given
+      : lookupProject(read.projects, read.space.id, given, field, faceOf(call)).id;
   const sent = { command: "task.move", input: { task, under } };
   return answerOf(call, await submit(call, sent, { answer: { under, task } }));
 }
@@ -2749,7 +2764,7 @@ async function routinePlace(
   if (parts.length === 0) return undefined;
   const field = `${at}.${typeof named["project"] === "string" ? "project" : "area"}`;
   const read = await treeProjectsOf(call);
-  return lookupProject(read.projects, read.space.id, parts.join("/"), field).id;
+  return lookupProject(read.projects, read.space.id, parts.join("/"), field, faceOf(call)).id;
 }
 
 /** The references and titles of tasks by ID, as they are now, in the order given. */
@@ -4243,7 +4258,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
           asOf,
           sections,
           call.host.agentLabel,
-          call.principal.origin,
+          faceOf(call),
         );
       }
     }
@@ -5075,6 +5090,11 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     try {
       // The input passed the entry's schema (TaskSearchInput) and its SafeText.
       const input: SearchInput = call.input;
+      // A first page's routines come with it, so its rows are sized with them before its cursor
+      // is issued: a row they leave no room for is the next page's first.
+      const routines = await routinesFound(call, input);
+      const withRoutines = (page: SearchResult) =>
+        routines.length === 0 ? page : { ...page, routines };
       const found = await runSearch(reader, input, {
         cursors: cursorsOf(host),
         // A cursor serves the binding it was issued to (A3 3.9.5): the scope the call acts in.
@@ -5089,7 +5109,10 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
         updateFailed: call.space.state === "read_only" && call.space.reason === "migration_failed",
         ...(call.caller.shows === undefined
           ? {}
-          : { shows: (page: unknown) => call.caller.shows?.("task.search", page) !== false }),
+          : {
+              shows: (page: SearchResult) =>
+                call.caller.shows?.("task.search", withRoutines(page)) !== false,
+            }),
         live: () =>
           [...(host.sessions?.live(space, call.space.copy) ?? new Map<string, number>())]
             .filter(([, count]) => count > 0)
@@ -5105,8 +5128,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
           return typeof form === "string" ? undefined : { stored: form.stored, os: osOf(platform) };
         },
       });
-      const routines = await routinesFound(call, input);
-      return routines.length === 0 ? found : { ...found, routines };
+      return withRoutines(found);
     } catch (error) {
       throw storageFailure(error);
     }
@@ -5320,7 +5342,7 @@ async function folderWrite(
     const ops: Operation[] = [];
     let area: string | undefined;
     if (typeof input["area"] === "string") {
-      area = resolveGroup(names, "area", input["area"], "area", { face: call.principal.origin });
+      area = resolveGroup(names, "area", input["area"], "area", { face: faceOf(call) });
       if (area === undefined) {
         area = newId("a");
         ops.push({ kind: "area.create", id: area as Id<"a">, title: input["area"].trim() });
@@ -5534,7 +5556,7 @@ async function groupWrite(call: Call, action: string): Promise<unknown> {
     // The group created is created as named; an area named only to hold it keeps the typo check.
     let area = resolveGroup(names, "area", path.area, "path", {
       create: path.project === undefined,
-      face: call.principal.origin,
+      face: faceOf(call),
     });
     if (area === undefined) {
       area = newId("a");
@@ -5591,7 +5613,7 @@ async function groupWrite(call: Call, action: string): Promise<unknown> {
       if (kind !== "project") {
         throw invalid("path", "Only a project moves to another area", "Name it as Area/Project.");
       }
-      let target = resolveGroup(names, "area", to ?? "", "to", { face: call.principal.origin });
+      let target = resolveGroup(names, "area", to ?? "", "to", { face: faceOf(call) });
       if (target === undefined) {
         target = newId("a");
         ops.push({ kind: "area.create", id: target as Id<"a">, title: to ?? "" });
@@ -5623,7 +5645,7 @@ async function groupWrite(call: Call, action: string): Promise<unknown> {
   // after an undo removed the group says so again, and brings nothing back.
   const result = await submit(call, ops, {
     answer: record({ done, group, ...stayedOf(move), ...alsoOf(also, move, folder?.stored) }),
-    hints: { conflict: groupConflict(call.principal.origin) },
+    hints: { conflict: groupConflict(faceOf(call)) },
   });
   await markersAfter(call, ops, result, { cleared });
   return answerOf(call, result);
@@ -5690,7 +5712,7 @@ async function treeGroupWrite(call: Call, action: string): Promise<unknown> {
   let id: string;
   let sent: TreeCommand;
   if (action === "create") {
-    const made = projectToCreate(projects, space, given, call.principal.origin);
+    const made = projectToCreate(projects, space, given, faceOf(call));
     if ("exists" in made) {
       // Nothing is written, and the request keeps its receipt, so a retry after an Undo makes
       // nothing again.
@@ -5715,14 +5737,14 @@ async function treeGroupWrite(call: Call, action: string): Promise<unknown> {
       },
     };
   } else {
-    id = lookupProject(projects, space, given, "path").id;
+    id = lookupProject(projects, space, given, "path", faceOf(call)).id;
     if (action === "rename") {
       sent = { command: "project.set", input: { project: id, title: to } };
     } else if (action === "move") {
       const under =
         to?.toLowerCase() === "space"
           ? undefined
-          : lookupProject(projects, space, to ?? "", "to").id;
+          : lookupProject(projects, space, to ?? "", "to", faceOf(call)).id;
       sent = {
         command: "project.move",
         input: { project: id, ...(under === undefined ? {} : { under }) },
@@ -5739,7 +5761,7 @@ async function treeGroupWrite(call: Call, action: string): Promise<unknown> {
         group: { kind: "project", id },
         ...(archived ? { archived: true } : {}),
       },
-      hints: { conflict: groupConflict(call.principal.origin) },
+      hints: { conflict: groupConflict(faceOf(call)) },
     });
     return await answerOf(call, result);
   } catch (error) {
@@ -5798,7 +5820,7 @@ async function treeFolderWrite(
   /** The folder the write sets, or found there: what its answer says, on a retry too. */
   let folder = bound?.folder.stored;
   if (action === "create" && bound !== undefined) {
-    const made = projectToCreate(projects, space, given, call.principal.origin);
+    const made = projectToCreate(projects, space, given, faceOf(call));
     if ("exists" in made) {
       id = made.exists.id;
       const here = read.folders.get(id);
@@ -5834,7 +5856,7 @@ async function treeFolderWrite(
       ops.push({ kind: "project.folder_set", project: id, path: bound.folder.stored });
     }
   } else {
-    id = lookupProject(projects, space, given, "path").id;
+    id = lookupProject(projects, space, given, "path", faceOf(call)).id;
     if (bound === undefined) {
       cleared = await clearedOf(call, { kind: "project", id });
       ops.push({ kind: "project.folder_clear", project: id });
@@ -5858,7 +5880,7 @@ async function treeFolderWrite(
       ...stayedOf(move),
       ...alsoOf(also, move, bound?.folder.stored),
     },
-    hints: { conflict: groupConflict(call.principal.origin) },
+    hints: { conflict: groupConflict(faceOf(call)) },
   });
   await markersAfter(call, ops, result, { cleared });
   return answerOf(call, result);
@@ -5875,7 +5897,7 @@ async function treeGroupListed(call: Call): Promise<unknown> {
   }
   const only =
     typeof input["path"] === "string"
-      ? lookupProject(read.projects, read.space.id, input["path"], "path").id
+      ? lookupProject(read.projects, read.space.id, input["path"], "path", faceOf(call)).id
       : undefined;
   const cursor = input["cursor"];
   return treeGroupList(read, {

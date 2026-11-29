@@ -308,7 +308,7 @@ const rangeOf = (slice: Slice | undefined): string =>
  */
 function instructionsPart(notes: readonly Note[], total: number, calls: Calls, ref: string): Part {
   return {
-    units: notes.map((note) => entryLines(`- ${day(note.at)} `, note.text)),
+    units: notes.map((note) => entryLines(`- ${note.ref} ${day(note.at)} `, note.text)),
     total,
     title: (kept, all) =>
       all === 0
@@ -508,9 +508,16 @@ const logLimit = (surface: Surface): string[] => {
   return typeof limit === "number" ? ["--log-limit", String(limit)] : [];
 };
 
-/** The sections a sections read holds: what its next page asks for again. */
-const sectionsOf = (sections: Readonly<Record<string, unknown>>): string[] =>
-  ["instructions", ...SECTION_NAMES].filter((name) => sections[name] !== undefined);
+/**
+ * The sections a command asked for, which its next page asks for again: a page holds only those
+ * it reached, so the request is read, not the page.
+ */
+function sectionsAsked(surface: Surface, sections: Readonly<Record<string, unknown>>): string[] {
+  const asked = surface.face === "cli" ? surface.input?.["sections"] : undefined;
+  return Array.isArray(asked)
+    ? asked.map(String)
+    : ["instructions", ...SECTION_NAMES].filter((name) => sections[name] !== undefined);
+}
 
 type Request = NonNullable<TaskGetRequest>;
 type TaskGetRequest = Extract<TaskGet, { view: "digest" }>["request"];
@@ -1012,7 +1019,9 @@ function sectionsRendered(result: Extract<TaskGet, { view: "sections" }>, calls:
       parts.push(
         section(
           "From the user, for agents:",
-          mine.map((note) => entryLines(`- ${day(note.at)} ${rangeOf(note.slice)}`, note.text)),
+          mine.map((note) =>
+            entryLines(`- ${note.ref} ${day(note.at)} ${rangeOf(note.slice)}`, note.text),
+          ),
           false,
         ),
       );
@@ -1076,7 +1085,7 @@ function sectionsRendered(result: Extract<TaskGet, { view: "sections" }>, calls:
       fixed(
         calls.surface.face === "mcp"
           ? `More: call ${toolOf("task.get")} task "${task.ref}" again with the same sections and before "${result.before}".`
-          : `More: ${act(calls.surface, "", ["show", task.ref, ...sectionsOf(sections).flatMap((s) => ["--section", s]), ...logLimit(calls.surface), "--before", result.before])}`,
+          : `More: ${act(calls.surface, "", ["show", task.ref, ...sectionsAsked(calls.surface, sections).flatMap((s) => ["--section", s]), ...logLimit(calls.surface), "--before", result.before])}`,
       ),
     );
   }
@@ -1114,7 +1123,7 @@ function routineRendered(result: Extract<TaskGet, { view: "routine" }>, calls: C
       {
         fixed: true,
         title: (kept) => (kept === 0 ? undefined : "From the user, for agents:"),
-        units: mine.map((note) => entryLines(`- ${day(note.at)} `, note.text)),
+        units: mine.map((note) => entryLines(`- ${note.ref} ${day(note.at)} `, note.text)),
       },
       {
         data: true,
