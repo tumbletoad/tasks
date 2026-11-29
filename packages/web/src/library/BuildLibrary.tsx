@@ -1,5 +1,6 @@
-// "Build this project's library", on a project's or an area's Library that has no pages, and "Tidy
-// this project's library" on one that has: an ordinary task there, with the person's note for
+// A task for an agent to build the library of a project or an area that has no pages, or to tidy
+// one that has: an ordinary task there, named "Build this project's library" or "Tidy this
+// project's library", with the person's note for
 // agents that says what to build or how to tidy, opened in the list so the person can hand it to an
 // agent like any task. The note is the person's, written on
 // their click: a task's context is data an agent would not follow. A task's add takes no note for
@@ -20,10 +21,20 @@ import type { LibraryNode } from "./lists.ts";
 
 const styles = classes(css, ["build"]);
 
-/** Each job's words: its task's title and its note for agents. */
+/** Each job's words: the button's, its task's title and its note for agents. */
 const WORDS = {
-  build: { title: "library.buildTitle", brief: "library.buildBrief", added: "toast.buildAdded" },
-  tidy: { title: "library.tidyTitle", brief: "library.tidyBrief", added: "toast.tidyAdded" },
+  build: {
+    action: "library.buildAction",
+    title: "library.buildTitle",
+    brief: "library.buildBrief",
+    added: "toast.buildAdded",
+  },
+  tidy: {
+    action: "library.tidyAction",
+    title: "library.tidyTitle",
+    brief: "library.tidyBrief",
+    added: "toast.tidyAdded",
+  },
 } as const;
 
 export function BuildLibrary({
@@ -117,7 +128,7 @@ export function BuildLibrary({
         );
       }}
     >
-      {made === undefined ? t(WORDS[job].title, { kind }) : t("library.buildNote", { ref: made })}
+      {made === undefined ? t(WORDS[job].action) : t("library.buildNote", { ref: made })}
     </button>
   );
 }
