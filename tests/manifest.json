@@ -2203,6 +2203,13 @@
       "profiles": ["v1"]
     },
     {
+      "id": "S2.tree.levels",
+      "title": "A read of a project four levels deep on a tree space, and get_task of a task in it, list every level above up to the space, nearest first, each by its own title with the person's instructions to agents there",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "S2.tree.links.service",
       "title": "Sources on a project and the space, and links across a tree space, the tree's invariants after every step: write_page create with source files a source that the project's read lists whole and the trail below names by reference, kind and title; a create with source and a page's text is refused by name; a page linked from a sibling project is listed with where it lives, once, and follows its target when it moves, leaves with it to the Trash and comes back with Restore; unlink and link again; a source moved to another project and linked from its first; a link on a task refused by name; a capture finds its task again after its source moved to the project, with one source; a keyed source on a project is held by the task a capture makes, and filed again is not made twice; the trail names each level's newest source and link inside the data block and counts the rest; a read's as_of covers the links it shows, and a trail read while a source lands is read again; a keyed source moved onto a task is held there, and a capture finds that task; a key filed again on a project after its link was removed comes back with no base; a key whose home is a task in the Trash, filed on a project, lives there and the task's Restore still finds it",
       "owner": "M3",
