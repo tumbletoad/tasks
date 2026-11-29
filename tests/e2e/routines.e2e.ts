@@ -272,6 +272,65 @@ test.describe("[A5.routines.e2e] a routine a person does, through three weeks on
     expect(await sideways(page)).toBe(0);
   });
 
+  test("moved to a project by its card's picker, then to the Trash: listed there with its round box, and Restore brings it back paused", async ({
+    browser,
+    page,
+    routines: world,
+  }) => {
+    test.setTimeout(240_000);
+    const tree = treeOf(world);
+    world.clock(17 * DAY_MS);
+    await openRoutines(page, world, 17);
+    const opened = await card(page, REVIEW);
+    await opened.locator('[data-part="area"]').click();
+    await page.keyboard.type(tree.kitchen.title);
+    await page.getByRole("option", { name: new RegExp(`${tree.kitchen.title}$`, "u") }).click();
+    await expect(opened.locator('[data-part="routine-where"]')).toContainText(tree.kitchen.title, {
+      timeout: SLOW_MS,
+    });
+    await opened.locator('[data-part="move-to-trash"]').click();
+    await expect(item(page, REVIEW)).toHaveCount(0, { timeout: SLOW_MS });
+
+    // It is in the Trash: its round box, its schedule and where it was.
+    await page.goto(`${world.origin}/s/${tree.id}/trash`);
+    const trashed = main(page).locator('[data-part="trashed-routine"]');
+    await expect(trashed).toHaveCount(1, { timeout: SLOW_MS });
+    await expect(trashed).toContainText(REVIEW);
+    await expect(trashed).toContainText(`Every day · Renovation / ${tree.kitchen.title}`);
+    await expect(trashed.locator("svg")).toHaveCount(1);
+    for (const width of [1440, 390]) {
+      const context = await browser.newContext({
+        bypassCSP: true,
+        viewport: { width, height: width === 1440 ? 1000 : 844 },
+        reducedMotion: "reduce",
+      });
+      try {
+        const other = await context.newPage();
+        await other.clock.install({ time: Date.now() + 17 * DAY_MS });
+        await signIn(other, world, `/s/${tree.id}/trash`);
+        await expect(main(other).locator('[data-part="trashed-routine"]')).toBeVisible({
+          timeout: SLOW_MS,
+        });
+        await picture(other, `routines-in-trash-${String(width)}.png`, { fullPage: true });
+        expect(await sideways(other)).toBe(0);
+        expect(await axeFound(other, ["main"])).toEqual([]);
+      } finally {
+        await context.close();
+      }
+    }
+    await trashed.locator('[data-part="restore-routine"]').click();
+    await expect(toast(page)).toHaveText(`${REVIEW} is back, paused`);
+    await expect(trashed).toHaveCount(0, { timeout: SLOW_MS });
+
+    // Back, paused, where it was; Resume is the person's.
+    await page.goto(`${world.origin}/s/${tree.id}/routines`);
+    await expect(section(page, "paused")).toContainText(REVIEW, { timeout: SLOW_MS });
+    const back = await card(page, REVIEW);
+    await expect(back.locator('[data-part="routine-where"]')).toContainText(tree.kitchen.title);
+    await back.locator('[data-part="routine-pause"]').click();
+    await expect(section(page, "paused")).toHaveCount(0, { timeout: SLOW_MS });
+  });
+
   test("the Routines page, its card, its dialog and Today at 1,440 and 390 px: nothing sideways, no violation", async ({
     browser,
     routines: world,

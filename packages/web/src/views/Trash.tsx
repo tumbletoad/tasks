@@ -2,8 +2,9 @@
 // (trash.ts) because the live store never holds removed tasks. A change of several tasks is headed
 // by who moved them and when, with "Restore these"; every row says where its task was and has its
 // own Restore. One field finds an old one by reference or title words across every page. The page
-// reads again whenever the feed restores or removes a task (queries.ts). The library's pages in the
-// Trash follow the tasks (library/TrashedPages.tsx), found by the same field. At its foot: the unsent
+// reads again whenever the feed restores or removes a task (queries.ts). A tree space's routines in
+// the Trash follow the tasks (routine/TrashedRoutines.tsx), then the library's pages
+// (library/TrashedPages.tsx), found by the same field. At its foot: the unsent
 // words of tasks in the Trash or that this space does not have now, with Copy and Discard, and
 // what the Trash promises.
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -26,6 +27,7 @@ import { agentName } from "./agent-name.ts";
 import { letGo, useUnsent } from "../unsent.ts";
 import { TaskList, type GroupsOf } from "./TaskList.tsx";
 import { TrashedPages } from "../library/TrashedPages.tsx";
+import { TrashedRoutines } from "../routine/TrashedRoutines.tsx";
 import {
   keepTrashSeen,
   movedByOthers,
@@ -71,7 +73,8 @@ export function TrashPage({ task, onExpand }: TrashProps) {
   const t = useT();
   const [typed, setTyped] = useState("");
   const [q, setQ] = useState("");
-  // Pages in the Trash: it is not empty, whatever its tasks.
+  // Routines or pages in the Trash: it is not empty, whatever its tasks.
+  const [routines, setRoutines] = useState(false);
   const [pages, setPages] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -95,7 +98,8 @@ export function TrashPage({ task, onExpand }: TrashProps) {
         }}
       />
       {/* Another search is another query: it starts at its top. */}
-      <TrashList key={q} q={q} task={task} onExpand={onExpand} pages={pages} />
+      <TrashList key={q} q={q} task={task} onExpand={onExpand} others={routines || pages} />
+      <TrashedRoutines q={q} onRows={setRoutines} />
       <TrashedPages q={q} onRows={setPages} />
       <UnsentWords />
       <p className={styles.foot}>{t("trash.footer")}</p>
@@ -136,8 +140,8 @@ function TrashList({
   q,
   task,
   onExpand,
-  pages,
-}: TrashProps & { readonly q: string; readonly pages: boolean }) {
+  others,
+}: TrashProps & { readonly q: string; readonly others: boolean }) {
   const t = useT();
   const say = useToast();
   const { api, live } = useContext(Session);
@@ -251,7 +255,7 @@ function TrashList({
         groups={groups}
         clock={clock}
         empty={
-          state.phase !== "ready" || pages
+          state.phase !== "ready" || others
             ? undefined
             : t(q === "" ? "view.empty.trash" : "trash.noMatch")
         }
