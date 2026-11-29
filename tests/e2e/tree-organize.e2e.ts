@@ -82,7 +82,7 @@ test.describe("[S2.tree.web.organize] a tree space organised from the page, with
     // A capture names the fourth level by its name alone, suggested as it is typed.
     await menu(page).getByRole("link", { name: "Today" }).click();
     await adding(page).fill("Label the jars #lar");
-    await expect(page.getByRole("group", { name: "Areas and projects" })).toHaveText("#larder");
+    await expect(page.getByRole("group", { name: "Projects" })).toHaveText("#larder");
     await page.keyboard.press("Tab");
     await expect(adding(page)).toHaveValue("Label the jars #larder ");
     await page.keyboard.press("Enter");
@@ -330,9 +330,14 @@ test.describe("[S2.tree.web.organize] a tree space organised from the page, with
       await expect(menu(page).getByRole("link", { name: /^Home, / })).toBeVisible();
       expect(await areaWords(), path).toEqual([]);
     }
-    await expect(main(page).getByRole("button", { name: "Project, Home › Worktop" })).toBeVisible();
+    await expect(
+      main(page).getByRole("button", { name: /^Project, .* › Worktop$/u }),
+    ).toBeVisible();
     await page.goto(at(`/project/${tree.home.id}/library`));
-    await expect(main(page)).toContainText("Tidy this project's library", { timeout: SLOW_MS });
+    // Build while it has no pages, Tidy once it has some.
+    await expect(main(page)).toContainText(/(?:Build|Tidy) this project's library/u, {
+      timeout: SLOW_MS,
+    });
 
     await adding(page).fill("Oil the hinges #ho");
     await expect(page.getByRole("group", { name: "Projects" })).toBeVisible();

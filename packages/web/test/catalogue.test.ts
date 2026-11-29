@@ -38,6 +38,7 @@ function sources(dir: string): string[] {
 const SAMPLE = {
   ...BRAND_VALUES,
   view: "Today",
+  tree: "true",
   interval: 2,
   ordinal: "first",
   position: "first",
