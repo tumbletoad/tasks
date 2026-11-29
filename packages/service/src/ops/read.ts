@@ -2043,11 +2043,13 @@ const FOLDER_HERE: Statement = {
     "AND machine_id = $machine AND deleted_at IS NULL",
   mode: "get",
 };
+// A tree space's project at the top reads as an area, and has a folder as any project has.
 const PROJECT_FOLDERS_HERE: Statement = {
   sql:
     "SELECT f.owner_id AS project, p.title AS name, f.path AS path, p.lifecycle AS lifecycle " +
-    "FROM folders f " +
-    "JOIN projects p ON p.id = f.owner_id WHERE f.machine_id = $machine " +
+    "FROM folders f JOIN (SELECT id, title, lifecycle, deleted_at FROM projects UNION ALL " +
+    "SELECT id, title, lifecycle, deleted_at FROM areas) p ON p.id = f.owner_id " +
+    "WHERE f.machine_id = $machine " +
     "AND f.owner_kind = 'project' AND f.deleted_at IS NULL AND p.deleted_at IS NULL " +
     "ORDER BY f.created_seq, f.id",
   mode: "all",

@@ -1,14 +1,19 @@
 // Projects at any depth on a space on the new storage, through organize (group.manage), as a person
 // and an agent keep them: made inside a project at any depth, renamed, moved with what is under
-// them, archived and back; the list as the tree; a search in: a project; get_task's trail. The
+// them, archived and back; the list as the tree; a search in: a project; get_task's trail; a
+// project's folder here, made with it, set and cleared; a new task filed under a project. The
 // tree's invariants hold after every step (tree-world.ts). A space on today's storage changes
 // nothing and refuses what only the tree has by name. Fixture text only.
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { findEntry } from "@ttasks/contracts";
 import type { Caller } from "../src/ops/index.ts";
 import { AGENT, treeWorld, type Json, type Space, type TreeWorld } from "./tree-world.ts";
 
 let world: TreeWorld;
+const work = mkdtempSync(join(tmpdir(), "tree-projects-"));
 let w: Space;
 let today: Space;
 beforeAll(async () => {
@@ -18,7 +23,21 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => {
   await world.close();
+  rmSync(work, { recursive: true, force: true });
 });
+
+/** A folder of this test, made on disk. */
+const folder = (name: string): string => {
+  const path = join(work, name);
+  mkdirSync(path, { recursive: true });
+  return path;
+};
+/** A folder as an answer names it: its stored form ends with its name. */
+const stored = (name: string): unknown =>
+  expect.stringMatching(new RegExp(String.raw`[\\/]${name}$`, "u")) as unknown;
+/** The titles a search finds. */
+const found = async (q: string) =>
+  ((await w.call("task.search", { q })) as { rows: { title: string }[] }).rows.map((r) => r.title);
 
 interface Row {
   id: string;
@@ -110,10 +129,6 @@ describe("[S2.tree.projects.service] projects at any depth through organize on a
       "Home",
       "Grove",
     ]);
-    const found = async (q: string) =>
-      ((await w.call("task.search", { q })) as { rows: { title: string }[] }).rows.map(
-        (r) => r.title,
-      );
     expect(await found("in:Home/Renovation")).toEqual([
       "Book the electrician",
       "Measure the corner",
@@ -208,15 +223,176 @@ describe("[S2.tree.projects.service] projects at any depth through organize on a
     expect(await w.problems()).toEqual([]);
   });
 
-  test("a folder through organize waits for the step that moves it, by name", async () => {
-    const refused = await w.refused("group.manage", {
-      action: "clear_folder",
-      path: "Home",
+  test("a project made with its folder at any depth, and one that exists given its first folder", async () => {
+    const made = await organize("create", {
+      path: "Studio/Sites/Portal",
+      folder: folder("portal"),
+    });
+    expect(made).toMatchObject({
+      result: "created",
+      group: { kind: "project", name: "Portal", folder: stored("portal") },
+    });
+    const listed = await organize("list", { path: "Studio" });
+    expect(paths(listed)).toEqual(["Studio", "Studio/Sites", "Studio/Sites/Portal"]);
+    expect(listed.projects[2]).toMatchObject({ folder: stored("portal") });
+
+    // Asked again with the same folder nothing changes; with another one it is refused.
+    const before = w.seen();
+    const again = await organize("create", {
+      path: "Studio/Sites/Portal",
+      folder: folder("portal"),
+    });
+    expect(again).toMatchObject({ result: "no_change", group: { id: idOf(made) } });
+    expect(again["as_of"]).toBe(before);
+    const other = await w.refused("group.manage", {
+      action: "create",
+      path: "Studio/Sites/Portal",
+      folder: folder("elsewhere"),
+    });
+    expect(other.message).toContain("The project has another folder here");
+
+    // A level that exists without a folder takes its first one; a second project with the same
+    // folder is told who else has it.
+    const first = await organize("create", { path: "Studio/Sites", folder: folder("sites") });
+    expect(first).toMatchObject({ result: "folder_set", group: { folder: stored("sites") } });
+    const shared = await organize("create", { path: "Studio/Mirror", folder: folder("portal") });
+    expect(shared).toMatchObject({ result: "created", also: [{ name: "Portal" }] });
+  });
+
+  test("a new task with a folder joins the project whose folder holds it, at the top or deep", async () => {
+    await organize("create", { path: "Api", folder: folder("api") });
+    await w.call(
+      "task.add",
+      {
+        tasks: [
+          { title: "Version the routes", folder: folder("api") },
+          { title: "Fix the footer", folder: folder("sites/blog") },
+        ],
+      },
+      AGENT,
+    );
+    expect(await found("in:Api")).toEqual(["Version the routes"]);
+    expect(await found('in:"Studio/Sites"')).toEqual(["Fix the footer"]);
+    expect(await w.problems()).toEqual([]);
+  });
+
+  test("a folder set, changed, and cleared, each from the latest read", async () => {
+    const set = await organize("set_folder", { path: "Studio/Mirror", folder: folder("mirror") });
+    expect(set).toMatchObject({ result: "folder_set", group: { folder: stored("mirror") } });
+    // The task's own folder inside the old one stays where it is, and the answer says so.
+    const changed = await organize("set_folder", {
+      path: "Studio/Sites",
+      folder: folder("sites-2"),
+    });
+    expect(changed).toMatchObject({
+      result: "folder_set",
+      group: { folder: stored("sites-2") },
+      stayed: 1,
+    });
+
+    // From a read before its last change it is a conflict, and nothing is written.
+    await organize("set_folder", { path: "Studio/Mirror", folder: folder("mirror-2") });
+    const stale = await w.refused("group.manage", {
+      action: "set_folder",
+      path: "Studio/Mirror",
+      folder: folder("mirror-3"),
+      base: set["as_of"],
+    });
+    expect(stale.code).toBe("conflict");
+    const missing = await w.refused("group.manage", {
+      action: "set_folder",
+      path: "Studio/Mirror",
+      folder: join(work, "not-made"),
       base: w.seen(),
     });
-    expect(refused.message).toBe(
-      "group.manage with action clear_folder does not work on a tree space yet.",
+    expect(missing.code).toBe("invalid_input");
+    const none = await w.refused("group.manage", {
+      action: "set_folder",
+      path: "Studio/Mirror",
+      base: w.seen(),
+    });
+    expect(none.data["issues"]).toEqual([{ path: "folder", message: "Required to set_folder" }]);
+    const renamed = await w.refused("group.manage", {
+      action: "rename",
+      path: "Studio/Mirror",
+      to: "Copy",
+      folder: folder("mirror"),
+      base: w.seen(),
+    });
+    expect(renamed.data["issues"]).toEqual([
+      { path: "folder", message: "Action rename takes no folder" },
+    ]);
+
+    const cleared = await organize("clear_folder", { path: "Studio/Mirror" });
+    expect(cleared).toMatchObject({ result: "folder_cleared" });
+    expect(cleared.group).not.toHaveProperty("folder");
+    const nothing = await organize("clear_folder", { path: "Studio/Mirror" });
+    expect(nothing["result"]).toBe("no_change");
+  });
+
+  test("a draft under a project is a task filed there, by path or ID, with every field a draft takes", async () => {
+    const herbs = idOf(await organize("create", { path: "Garden/Beds/Herbs" }));
+    const added = (await w.call(
+      "task.add",
+      {
+        tasks: [
+          {
+            title: "Order the seeds",
+            under: "Garden/Beds/Herbs",
+            due: "2027-03-01",
+            sources: [{ kind: "web", title: "Quote", url: "https://example.test/quote" }],
+          },
+          { title: "Pick the pots", under: herbs },
+          { title: "Loose end", under: "space" },
+        ],
+      },
+      AGENT,
+    )) as { tasks: { result: string; ref: string }[] };
+    expect(added.tasks.map((t) => t.result)).toEqual(["created", "created", "created"]);
+    expect(await found(`in:${herbs}`)).toEqual(["Order the seeds", "Pick the pots"]);
+    expect(await found("in:Garden")).not.toContain("Loose end");
+    const seeds = (await w.call("task.get", { task: added.tasks[0]?.ref })) as {
+      task: { due?: string; sources: unknown[] };
+      trail: { title: string }[];
+    };
+    expect(seeds.task).toMatchObject({ due: "2027-03-01" });
+    expect(seeds.task.sources).toHaveLength(1);
+    expect(seeds.trail.map((l) => l.title).slice(0, 3)).toEqual(["Herbs", "Beds", "Garden"]);
+    expect(await w.problems()).toEqual([]);
+
+    // A finish's follow-up goes under a project the same way.
+    const done = (await w.call(
+      "task.finish",
+      {
+        task: added.tasks[1]?.ref,
+        outcome: "Picked",
+        library: "nothing reusable",
+        follow_ups: [{ title: "Water them", under: "Garden/Beds" }],
+        base: w.seen(),
+      },
+      AGENT,
+    )) as { follow_ups: { result: string }[] };
+    expect(done.follow_ups.map((f) => f.result)).toEqual(["created"]);
+    expect(await found('in:"Garden/Beds"')).toContain("Water them");
+
+    // A path that names no project makes none, and says which names are close.
+    const typo = await w.refused(
+      "task.add",
+      { tasks: [{ title: "Lost", under: "Garden/Beds/Hrbs" }] },
+      AGENT,
     );
+    expect(typo.code).toBe("not_found");
+    expect(typo.data["issues"]).toEqual([expect.objectContaining({ path: "tasks.0.under" })]);
+    expect(typo.data["suggestions"]).toEqual(["Herbs"]);
+    // Where it goes is said once.
+    const twice = await w.refused(
+      "task.add",
+      { tasks: [{ title: "Twice", under: "Garden", project: "Beds" }] },
+      AGENT,
+    );
+    expect(twice.data["issues"]).toEqual([
+      { path: "tasks.0.project", message: "A draft with under takes no project" },
+    ]);
   });
 });
 

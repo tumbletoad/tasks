@@ -2653,7 +2653,7 @@ MCP tool `add_tasks`, "Add tasks": Work left for later and items from email, cha
 | A1 operations | `task.create`, `log.add`, `source.add`, `task.folder_set`, `area.create`, `project.create`, `routine.set`, `tasks.add` |
 | Faces | MCP `add_tasks`, CLI `ttasks add`, UI |
 | Errors | `invalid_input`, `too_large`, `forbidden`, `request_id_conflict`, `applied_earlier` |
-| Definition, estimated tokens | 1764, reported |
+| Definition, estimated tokens | 1779, reported |
 | Result budget, estimated tokens | typical 80, max 2000 |
 
 ### Input
@@ -2665,7 +2665,7 @@ MCP tool `add_tasks`, "Add tasks": Work left for later and items from email, cha
 | `tasks[].summary` | string, max 400; agents: string, max 240 | no | One line: the next step |
 | `tasks[].area` | string, max 120 | no | Area name or slug |
 | `tasks[].project` | string, max 120 | no | Project name or slug |
-| `tasks[].under` | string, max 40 | no | New storage only: the task it is a step of (M-14) |
+| `tasks[].under` | string, max 250 | no | New storage only: the task it is a step of (M-14), or its project by path or ID |
 | `tasks[].status` | string, max 40 | no | A status of the space; default open |
 | `tasks[].inbox` | boolean | no | Put it in the Inbox for the user |
 | `tasks[].priority` | integer, 1 to 4 | no | 1 highest, 4 none: read skill setting-priority first |
@@ -2913,7 +2913,7 @@ MCP tool `complete_task`, "Complete a task": Use when a task is done or dropped:
 | A1 operations | `task.complete`, `task.archive`, `task.wrap_up`, `task.create`, `log.add`, `source.add`, `task.folder_set`, `area.create`, `project.create`, `routine.done` |
 | Faces | MCP `complete_task`, CLI `ttasks done`, UI |
 | Errors | `invalid_input`, `not_found`, `unbound`, `conflict`, `forbidden`, `request_id_conflict`, `applied_earlier` |
-| Definition, estimated tokens | 2316, reported |
+| Definition, estimated tokens | 2332, reported |
 | Result budget, estimated tokens | typical 100, max 1500 |
 
 ### Input
@@ -2930,7 +2930,7 @@ MCP tool `complete_task`, "Complete a task": Use when a task is done or dropped:
 | `follow_ups[].summary` | string, max 400; agents: string, max 240 | no | One line: the next step |
 | `follow_ups[].area` | string, max 120 | no | Area name or slug |
 | `follow_ups[].project` | string, max 120 | no | Project name or slug |
-| `follow_ups[].under` | string, max 40 | no | New storage only: the task it is a step of (M-14) |
+| `follow_ups[].under` | string, max 250 | no | New storage only: the task it is a step of (M-14), or its project by path or ID |
 | `follow_ups[].status` | string, max 40 | no | A status of the space; default open |
 | `follow_ups[].inbox` | boolean | no | Put it in the Inbox for the user |
 | `follow_ups[].priority` | integer, 1 to 4 | no | 1 highest, 4 none: read skill setting-priority first |
@@ -4347,7 +4347,7 @@ MCP tool `update_task`, "Update a task": Use to change a task's fields, summary,
 | A1 operations | `task.patch`, `task.context_append`, `task.move`, `source.add`, `source.unlink`, `source.relink`, `task.folder_set`, `task.folder_clear`, `area.create`, `project.create`, `routine.set`, `routine.pause` |
 | Faces | MCP `update_task`, CLI `ttasks set`, UI |
 | Errors | `invalid_input`, `not_found`, `unbound`, `conflict`, `forbidden`, `wrong_tool`, `request_id_conflict`, `applied_earlier`, `ambiguous` |
-| Definition, estimated tokens | 2055, reported |
+| Definition, estimated tokens | 2056, reported |
 | Result budget, estimated tokens | typical 80, max 400 |
 
 ### Input
@@ -4382,7 +4382,7 @@ MCP tool `update_task`, "Update a task": Use to change a task's fields, summary,
 | `add_sources[].at` | string, max 40 | no | When it was sent: ISO date, or instant with its offset |
 | `remove_sources` | (string, max 2048)[], max 10 items | no | Sources to detach (ID, key or URL): captures stop finding this task |
 | `put_back_sources` | (string, max 2048)[], max 10 items | no | Detached sources to link again; refused on an active task if another has the key |
-| `under` | string, max 40 | no | New storage only, alone: the task it becomes a step of, or a project |
+| `under` | string, max 250 | no | New storage only, alone: the task it becomes a step of, or a project |
 | `repeat` | string, max 120 | no | A routine you do: "every saturday" makes or changes one; "" pauses it |
 | `base` | string, max 40 | no | as_of: the get_task that showed the field, the add that made it, your set of it |
 | `reason` | string, max 200 | no | Why, shown in history |

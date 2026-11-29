@@ -1100,7 +1100,75 @@ const FOLDERS: Sequence<Step> = [
   { op: "task.add", input: { tasks: [{ title: "Tried here", folder: "{dir:tried}" }] } },
 ];
 
+const organize = (input: Record<string, unknown>, more: Partial<Step> = {}): Step => ({
+  op: "group.manage",
+  input,
+  ...more,
+});
+
+/**
+ * A project's folder through organize, as an agent sets one: made with it, given to a project
+ * that exists, changed and cleared. Paths of two levels, which both storages have.
+ */
+const ORGANIZE_FOLDERS: Sequence<Step> = [
+  organize({ action: "create", path: "Home/Holder", folder: "{dir:o-held}" }),
+  // Asked again it changes nothing; with another folder it is refused.
+  organize({ action: "create", path: "Home/Holder", folder: "{dir:o-held}" }),
+  organize({ action: "create", path: "Home/Holder", folder: "{dir:o-other}" }),
+  // A project that exists takes its first folder, and is told who else has it.
+  organize({ action: "create", path: "Home/Second" }),
+  organize({ action: "create", path: "Home/Second", folder: "{dir:o-held}" }, { retry: true }),
+  // A project in a new area, from the agent's working folder.
+  organize({ action: "create", path: "Garden/Shed", folder: "cwd", cwd: "{dir:o-shed}" }),
+  {
+    op: "task.add",
+    input: {
+      tasks: [
+        { title: "On the bench", folder: "{dir:o-shed/bench}" },
+        { title: "In the shed", folder: "{dir:o-shed}" },
+        { title: "Inside the held folder", folder: "{dir:o-held/inner}" },
+      ],
+    },
+  },
+  // Set elsewhere: the folders inside the old one stay, and are named.
+  organize(
+    { action: "set_folder", path: "Home/Holder", folder: "{dir:o-elsewhere}" },
+    { base: true },
+  ),
+  // The person moved the folder on disk, then the agent says where it is: what is inside moves along.
+  organize(
+    { action: "set_folder", path: "Garden/Shed", folder: "{dir:o-barn}" },
+    { base: true, moved: ["o-shed", "o-barn"] },
+  ),
+  // From a read before its last change it is a conflict.
+  organize({ action: "set_folder", path: "Home/Second", folder: "{dir:o-second}" }, { base: true }),
+  organize({ action: "set_folder", path: "Home/Second", folder: "{dir:o-third}" }, { stale: true }),
+  // A folder that is not there, a folder on an action that takes none, and none where one is needed.
+  organize(
+    { action: "set_folder", path: "Home/Second", folder: "{dir:o-held}/missing" },
+    { base: true },
+  ),
+  organize({ action: "archive", path: "Home/Second", folder: "{dir:o-held}" }, { base: true }),
+  organize({ action: "set_folder", path: "Home/Second" }, { base: true }),
+  organize({ action: "clear_folder", path: "Home/Holder" }, { base: true }),
+  organize({ action: "clear_folder", path: "Home/Holder" }, { base: true }),
+  // A project made for a folder is one step: its Undo, and its Redo.
+  organize({ action: "create", path: "Home/Tried", folder: "{dir:o-tried}" }, { user: true }),
+  { op: "history.undo", input: {}, user: true },
+  { op: "history.redo", input: {}, user: true },
+  { op: "task.add", input: { tasks: [{ title: "Tried here", folder: "{dir:o-tried}" }] } },
+  { op: "task.search", input: { q: "has:folder" }, user: true },
+];
+
 describe("[S2.replay.folders] today's service requests through both backends: folders", () => {
+  test(
+    "organize makes a project with its folder, gives one that exists its first, changes one with what is inside it and clears one; refusals, a conflict, Undo and Redo",
+    async () => {
+      await replayIn("organize-folders", ORGANIZE_FOLDERS);
+    },
+    LONG,
+  );
+
   test(
     "a project made for a folder, another for the same folder, drafts filed by their folders, an agent's working folder, a project's folder set elsewhere and moved on disk, a task's set and cleared, a stale set, Undo and Redo",
     async () => {

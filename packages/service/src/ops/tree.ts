@@ -51,7 +51,7 @@ const ON_TREE: Readonly<Record<string, readonly string[]>> = {
   "space.status": [],
   "task.finished": [],
   "routine.manage": [],
-  "group.manage": ["folder"],
+  "group.manage": [],
 };
 
 /**
@@ -126,10 +126,7 @@ export function checkOnTree(entry: AnyEntry, input: Record<string, unknown>): vo
   }
   const field =
     later.find((key) => input[key] !== undefined) ??
-    (entry.name === "task.search" ? searchGap(input) : undefined) ??
-    (entry.name === "group.manage" && /_folder$/u.test(String(input["action"]))
-      ? `action ${String(input["action"])}`
-      : undefined);
+    (entry.name === "task.search" ? searchGap(input) : undefined);
   if (field !== undefined) throw notOnTreeYet(`${entry.name} with ${field}`);
 }
 

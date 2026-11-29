@@ -247,8 +247,8 @@
                   "type": "string"
                 },
                 "under": {
-                  "description": "New storage only: the task it is a step of (M-14)",
-                  "maxLength": 40,
+                  "description": "New storage only: the task it is a step of (M-14), or its project by path or ID",
+                  "maxLength": 250,
                   "type": "string"
                 },
                 "waiting_on": {
@@ -442,8 +442,8 @@
                   "type": "string"
                 },
                 "under": {
-                  "description": "New storage only: the task it is a step of (M-14)",
-                  "maxLength": 40,
+                  "description": "New storage only: the task it is a step of (M-14), or its project by path or ID",
+                  "maxLength": 250,
                   "type": "string"
                 },
                 "waiting_on": {
@@ -1174,7 +1174,7 @@
           },
           "under": {
             "description": "New storage only, alone: the task it becomes a step of, or a project",
-            "maxLength": 40,
+            "maxLength": 250,
             "type": "string"
           }
         },
