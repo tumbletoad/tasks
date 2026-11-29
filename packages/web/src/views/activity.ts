@@ -75,10 +75,6 @@ const FIELDS: Readonly<Record<string, Words>> = {
       : t("activity.priority", { to: text(act.to) }),
   due: (act, say) =>
     cleared(act) ? say.t("activity.dueCleared") : say.t("activity.due", { day: day(act.to, say) }),
-  planned_for: (act, say) =>
-    cleared(act)
-      ? say.t("activity.planCleared")
-      : say.t("activity.planned", { day: day(act.to, say) }),
   focus: (act, { t }) => t(cleared(act) ? "activity.unstarred" : "activity.starred"),
   status: (act, { t }) => t("activity.status", { to: statusOf(act.to, t) }),
   inbox: (act, { t }) => t(act.to === true ? "activity.toInbox" : "activity.fromInbox"),
