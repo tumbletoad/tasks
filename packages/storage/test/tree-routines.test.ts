@@ -369,6 +369,27 @@ describe("[S2.tree.routines] routines on the tree writer, by a person and by the
     holds(id, "2026-12-08 07:00", []);
   });
 
+  test("a routine moves to a project as a task does, Undo moves it back, and it never goes under a task", () => {
+    const id = chore();
+    const garden = (ok(send("project.create", { title: "Garden" })) as { project: { id: string } })
+      .project.id;
+    const parent = () =>
+      fx.conn.prepare("SELECT parent_id FROM nodes WHERE id = $id").get({ id })?.["parent_id"];
+    const before = parent();
+    expect(ok(send("task.move", { task: id, under: garden }))).toMatchObject({ moved: true });
+    expect(parent()).toBe(garden);
+    expect(open(id)).toEqual({ due_date: "2026-12-05", due_at: null });
+    ok(send("undo", {}));
+    expect(parent()).toBe(before);
+    const task = (
+      ok(send("tasks.add", { tasks: [{ title: "Fix the gate" }] })) as {
+        tasks: { id: string }[];
+      }
+    ).tasks[0]?.id;
+    expect(send("task.move", { task: id, under: task }).error?.code).toBe("VALIDATION_FAILED");
+    expect(parent()).toBe(before);
+  });
+
   test("a pause over two weeks, and a resume at the next time after now", () => {
     const id = chore();
     now = t(3);

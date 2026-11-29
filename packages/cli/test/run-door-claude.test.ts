@@ -4,8 +4,7 @@
 // tools are a private file in the run's folder whose ticket no command line carries, the agent's
 // calls through them are recorded as the run's, list, show and stop work as for a Codex run, and
 // a signed-out Claude Code ends the run with the command to sign in. Fixture spaces only.
-import { spawnSync } from "node:child_process";
-import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { instanceReadiness } from "@ttasks/launch";
@@ -25,7 +24,7 @@ import { newId, type Id } from "@ttasks/storage";
 import { seedMira } from "@ttasks/testkit";
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from "vitest";
 import { callTools, type ToolCall } from "../../runs/test/codex-server.ts";
-import { BIN, fileTexts, runMain } from "./cli-harness.ts";
+import { BIN, commandLines, fileTexts, runMain } from "./cli-harness.ts";
 
 const windows = process.platform === "win32";
 const FAKE = fileURLToPath(new URL("../../runs/test/claude-fake.ts", import.meta.url));
@@ -145,32 +144,6 @@ afterAll(async () => {
 const user = (argv: string[], stdin?: string) =>
   runMain(argv, { home, tty: true, ...(stdin === undefined ? {} : { stdin }) });
 
-/** The command lines of every process this account runs now, as the system lists them. */
-function commandLines(): string {
-  if (windows) {
-    const listed = spawnSync(
-      "powershell.exe",
-      [
-        "-NoProfile",
-        "-Command",
-        "Get-CimInstance Win32_Process | ForEach-Object { $_.CommandLine }",
-      ],
-      { encoding: "utf8", windowsHide: true, timeout: 60_000 },
-    );
-    return listed.stdout;
-  }
-  return readdirSync("/proc")
-    .filter((entry) => /^\d+$/.test(entry))
-    .map((entry) => {
-      try {
-        return readFileSync(join("/proc", entry, "cmdline"), "utf8");
-      } catch {
-        return "";
-      }
-    })
-    .join("\n");
-}
-
 const runsOf = async (): Promise<{ id: string; instance: string; state: string }[]> =>
   (
     JSON.parse((await user(["run", "list", task, "--json"])).stdout) as {
@@ -212,7 +185,7 @@ describe("[A4.3.11.run.door-claude] ttasks run with a Claude Code instance: the 
       argv: string[];
     };
     expect(started.argv).toEqual(expect.arrayContaining(["--mcp-config", toolsPath]));
-    const lines = commandLines();
+    const lines = await commandLines();
     expect(lines).not.toContain("MARKREQ8C3");
     expect(lines).not.toContain(ticket);
     expect(service?.runs.allows("claude", spaceId, live)).toBe(true);
