@@ -16,6 +16,7 @@ export {
   type MiraOptions,
   type SeededSpace,
 } from "./mira.ts";
+export { seedTreeMira } from "./mira-tree.ts";
 export { Rng } from "./rng.ts";
 export {
   FAKE_AGENT,
