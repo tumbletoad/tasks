@@ -1201,6 +1201,32 @@ describe("[S2.replay.folders] today's service requests through both backends: fo
   );
 });
 
+/**
+ * A project renamed to the name of another in its area, in other letters too, of one archived
+ * there, and to its own name: each is renamed, as today's renames it.
+ */
+const RENAMED: Sequence<Step> = [
+  organize({ action: "create", path: "Home/Bath" }, { user: true }),
+  organize({ action: "create", path: "Home/Kitchen" }, { user: true }),
+  organize({ action: "create", path: "Home/Attic" }, { user: true }),
+  organize({ action: "create", path: "Garden/Bath" }, { user: true }),
+  organize({ action: "rename", path: "Home/Kitchen", to: "Bath" }, { base: true, user: true }),
+  organize({ action: "rename", path: "Home/Kitchen", to: "bath" }, { base: true, user: true }),
+  organize({ action: "archive", path: "Home/Attic" }, { base: true, user: true }),
+  organize({ action: "rename", path: "Home/Kitchen", to: "Attic" }, { base: true, user: true }),
+  organize({ action: "rename", path: "Home/Bath", to: "Bath" }, { base: true, user: true }),
+];
+
+describe("[S2.replay.projects] today's service requests through both backends: a rename to a name taken", () => {
+  test(
+    "a rename to another project's name in its area, in other letters, of an archived one, and to its own",
+    async () => {
+      await replayIn("renamed", RENAMED);
+    },
+    LONG,
+  );
+});
+
 /** A sequence in a new space of each backend: what it sets is the space's, for every later read. */
 async function replayIn(name: string, steps: Sequence<Step>): Promise<void> {
   const spaces = await newSpaces(w, name);
