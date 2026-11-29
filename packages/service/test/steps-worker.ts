@@ -7,7 +7,7 @@ import type { Connection, SqliteDriver, Statement } from "../../storage/src/driv
 import { loadDriver } from "../../storage/src/drivers.ts";
 import { serve } from "../../storage/src/worker/host.ts";
 import type { WorkerConfig } from "../../storage/src/worker/protocol.ts";
-import { STEPS, type Counted } from "./steps.ts";
+import { STEPS, STEPS_QUESTION, type Counted } from "./steps.ts";
 
 if (parentPort === null) throw new Error("This module runs only as a worker thread");
 const config = workerData as WorkerConfig;
@@ -17,7 +17,9 @@ const open = new Set<Connection>();
 const paths = new WeakMap<Connection, string>();
 const channel = new BroadcastChannel(STEPS);
 channel.unref();
-channel.onmessage = () => {
+// Every worker hears the others' answers too: it answers only the question, or they would loop.
+channel.onmessage = (event) => {
+  if ((event as { readonly data: unknown }).data !== STEPS_QUESTION) return;
   const files = [...open].map((conn) => paths.get(conn));
   channel.postMessage({ total, files } satisfies Counted);
 };

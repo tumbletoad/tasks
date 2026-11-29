@@ -6,6 +6,8 @@ import { BroadcastChannel } from "node:worker_threads";
 import { DEFAULT_DRIVER, StorageWorker } from "@ttasks/storage";
 
 export const STEPS = "ttasks-test-steps";
+/** What the test asks on the channel. */
+export const STEPS_QUESTION = "steps";
 
 /** A storage worker that counts its steps, for `spaceOptions.startWorker`. */
 export const countingWorker = (): Promise<StorageWorker> =>
@@ -32,6 +34,6 @@ export function stepsSoFar(name: string): Promise<number> {
       channel.close();
       resolve(answer.total);
     };
-    channel.postMessage("steps");
+    channel.postMessage(STEPS_QUESTION);
   });
 }
