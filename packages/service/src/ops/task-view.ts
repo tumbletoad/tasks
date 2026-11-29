@@ -94,11 +94,16 @@ export const DIGEST_RANGES: {
 
 /**
  * Where the task opens on this machine, as the digest says it: its own folder or its project's,
- * in stored form, and whether it is missing now; or the machine its folder is on. None: the
- * space's work folder.
+ * in stored form, on a tree the level it comes from, and whether it is missing now; or the machine
+ * its folder is on. None: the space's work folder.
  */
 export type DigestFolder =
-  | { readonly path: string; readonly of: "task" | "project"; readonly missing?: true }
+  | {
+      readonly path: string;
+      readonly of: "task" | "project";
+      readonly level?: string;
+      readonly missing?: true;
+    }
   | { readonly machine: string };
 
 /** A tree task's subtasks as the digest lists them, with how many more it has. */
@@ -163,6 +168,7 @@ export function digestOf(
       ? { created: new Date(row["created_at"]).toISOString() }
       : {}),
     ...(folder === undefined ? {} : { folder }),
+    ...(read.hints === undefined || read.hints.length === 0 ? {} : { other_folders: read.hints }),
     ...subtasksOf(read),
     ...present("wrap_state", row["wrap_state"]),
     ...(outcome === "" ? {} : { outcome: field("outcome", outcome, DIGEST_LIMITS.outcome) }),

@@ -3282,9 +3282,13 @@ When `view` is `"digest"`:
 | `task.folder` | object \| object | no | Where it opens on this machine; none: in the space's work folder |
 | `task.folder.path` | string | yes | The folder, the home written as ~ |
 | `task.folder.of` | "task" \| "project" | yes | The task's own folder or its project's |
+| `task.folder.level` | string | no | On a tree, the project above whose folder it is |
 | `task.folder.missing` | true | no | Not found on this machine now |
 | `task.folder.repo` | string, max 255 | no | The Git repository it holds, by name |
 | `task.folder.machine` | string | yes | The machine its folder is on: it opens there |
+| `task.other_folders` | object[], max 3 items | no | On a tree, the nearest other folders on this machine above it: hints |
+| `task.other_folders[].path` | string | yes | The folder, the home written as ~ |
+| `task.other_folders[].level` | string | yes | The project above whose folder it is |
 | `task.subtasks` | object[], max 10 items | no | New storage: its subtasks, the open ones first, then the finished |
 | `task.subtasks[].ref` | string | yes | Task reference |
 | `task.subtasks[].title` | string | yes | Title |

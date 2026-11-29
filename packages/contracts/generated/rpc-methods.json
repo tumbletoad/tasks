@@ -7471,6 +7471,10 @@
                       {
                         "additionalProperties": false,
                         "properties": {
+                          "level": {
+                            "description": "On a tree, the project above whose folder it is",
+                            "type": "string"
+                          },
                           "missing": {
                             "const": true,
                             "description": "Not found on this machine now",
@@ -7926,6 +7930,29 @@
                         "for_agents",
                         "at",
                         "text"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 3,
+                    "type": "array"
+                  },
+                  "other_folders": {
+                    "description": "On a tree, the nearest other folders on this machine above it: hints",
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "level": {
+                          "description": "The project above whose folder it is",
+                          "type": "string"
+                        },
+                        "path": {
+                          "description": "The folder, the home written as ~",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "path",
+                        "level"
                       ],
                       "type": "object"
                     },

@@ -538,6 +538,11 @@ export interface TaskRead {
   readonly removedNotes: Row[];
   /** Where the task opens on the read's machine. */
   readonly folder: TaskFolder;
+  /**
+   * On a tree, the other folders on the read's machine of the levels above the task, nearest
+   * first, at most FOLDER_HINTS: where else its work may lie.
+   */
+  readonly hints?: readonly FolderHint[];
   /** A tree task's subtasks, the open ones first: at most SUBTASKS, and how many in all. */
   readonly subtasks?: { readonly rows: readonly Row[]; readonly total: number };
   readonly history: Row[];
@@ -1680,9 +1685,17 @@ export type TaskFolder =
       readonly path: string;
       /** The task's or the project's ID: whose folder it is. */
       readonly owner: string;
+      /** On a tree, the title of the level above that it comes from. */
+      readonly level?: string;
     }
   | { readonly kind: "other_machine"; readonly machine: string }
   | { readonly kind: "none" };
+
+/** A folder of a level above a task, by the level's title. */
+export interface FolderHint {
+  readonly path: string;
+  readonly level: string;
+}
 
 /** A launch folder decided from the task's and its project's folder rows, read newest first. */
 export function taskFolderOf(
