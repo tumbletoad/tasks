@@ -436,7 +436,8 @@ export function ProjectScreen({
   const folder = state.space?.tree === true || path.length > 1 || projectWithoutArea(project);
   // A space on the new storage holds a project in any project. An archived one, or one inside an
   // archived one, takes no new work and is not reshaped until it is back.
-  const holds = path.every((node) => node.state !== "archived") && state.space?.tree === true;
+  const active = path.every((node) => node.state !== "archived");
+  const holds = active && state.space?.tree === true;
   return (
     <>
       <ArchivedLine project={project} />
@@ -456,7 +457,7 @@ export function ProjectScreen({
         <div className={styles.bar}>
           <Tabs project={project} tasks={count} />
           {holds ? <MoveTo node={row} /> : null}
-          {holds ? <Archive node={row} /> : null}
+          {active ? <Archive node={row} /> : null}
           {holds ? (
             <Button
               className={styles.add}

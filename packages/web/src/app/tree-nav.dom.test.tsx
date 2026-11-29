@@ -397,7 +397,7 @@ describe("[S2.nav.screen] the side menu and a project's screen, four levels deep
   test("on a tree, a project's screen offers Archive beside Move to…, and under its tasks the way to what was completed in it", async () => {
     const manage = vi.fn((_input: Record<string, unknown>) => new Promise(() => undefined));
     (api.client as unknown as { group: { manage: typeof manage } }).group = { manage };
-    const tree = { ...SPACE, tree: true };
+    const tree = { ...SPACE, tree: true as const };
     act(() => {
       live.store.push({ ...snapshot, space: tree });
       live.store.flush();
@@ -435,9 +435,9 @@ describe("[S2.nav.screen] the side menu and a project's screen, four levels deep
     expect(main()?.querySelector('[data-part="project-completed"]')).not.toBeNull();
   });
 
-  test("on today's storage, a project's screen keeps its controls: no Archive, no completed line", async () => {
+  test("on today's storage, a project's screen offers Archive but no completed line, which needs the tree's search", async () => {
     await mount(at(PORTAL));
-    expect(main()?.querySelector('[data-part="archive-project"]')).toBeNull();
+    expect(main()?.querySelector('[data-part="archive-project"]')).not.toBeNull();
     expect(main()?.querySelector('[data-part="project-completed"]')).toBeNull();
   });
 });
