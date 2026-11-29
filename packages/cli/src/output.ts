@@ -123,6 +123,9 @@ export function printError(io: Io, json: boolean, body: ErrorBody): number {
     io.stdout(
       `${JSON.stringify({ error: { code: body.code, class: cls, message: body.message, ...(body.hint === undefined ? {} : { hint: body.hint }), ...(body.data === undefined ? {} : { data: body.data }) } })}\n`,
     );
+  } else if (typeof body.data?.["text"] === "string" && newerOf(body.data) === undefined) {
+    // The service's refusal as an agent's tools read it. An undo's explanation is the command's.
+    io.stderr(`${body.data["text"]}\n`);
   } else {
     // The text form: error <code>: <one sentence>. <hint>
     io.stderr(`error ${body.code}: ${messageWithHint(body.message, body.hint, CLI_NAME)}\n`);
@@ -194,31 +197,6 @@ const heldOn = (r: Result, word: string): string => {
   return on === "" ? "" : `${word} ${on}`;
 };
 
-/**
- * A finished task's state as a person says it: completed, or dropped for an archived one.
- * Undefined while the task is active, whose state is its status.
- */
-function finished(lifecycle: unknown): string | undefined {
-  if (lifecycle === "completed") return "completed";
-  if (lifecycle === "archived") return "dropped";
-  return undefined;
-}
-
-/** A line break as the tools' text answers split a request on (mcp/render.ts). */
-const LINE_BREAK = /\r\n|[\n\r\p{Zl}\p{Zp}]/u;
-
-/** An entry's text: a line after its first stays indented under the entry, never at the margin. */
-const entryText = (text: unknown): string => String(text).split(LINE_BREAK).join("\n    ");
-
-/** One task: its one state (the status while it is active), its priority, due date and inbox. */
-function taskLine(task: Result): string {
-  const parts = [finished(task["lifecycle"]) ?? str(task["status"]), `p${str(task["priority"])}`];
-  const due = task["due"];
-  if (typeof due === "string") parts.push(`due ${due}`);
-  if (task["inbox"] === true) parts.push("inbox");
-  return `${String(task["ref"])}  ${String(task["title"])}  (${parts.join(", ")})`;
-}
-
 /** An Open's `left_out` in words; a permission is said by its name ("your read-only setting"). */
 const LEFT_OUT_WORDS: Readonly<Record<string, string>> = {
   arguments: "your extra arguments",
@@ -237,9 +215,6 @@ export function leftOutLine(launch: unknown): string | undefined {
 /** `refs` as a sentence lists them: "M-20", "M-20 and M-21", "M-20, M-21 and M-22". */
 const listed = (refs: readonly string[]): string =>
   refs.length < 2 ? refs.join("") : `${refs.slice(0, -1).join(", ")} and ${refs.at(-1) ?? ""}`;
-
-/** Who moved a task to the Trash, as a sentence's subject. */
-const mover = (by: unknown): string => (by === "user" ? "You" : str(by));
 
 /** The list a restored task is back in, and its area and project. */
 function backIn(task: Result): string {
@@ -334,77 +309,6 @@ function trashLines(result: Result, space: string): string[] {
   }
   const cursor = result["cursor"];
   if (typeof cursor === "string") lines.push(`More: ttasks trash --cursor ${cursor}`);
-  return lines;
-}
-
-/** A row's due commitment: a date, or a time with its zone; empty without one. */
-function dueText(due: unknown): string {
-  if (typeof due === "string") return `due ${due}`;
-  if (typeof due === "object" && due !== null) {
-    const { at, tz } = due as Result;
-    if (typeof at === "string") return `due ${at}${typeof tz === "string" ? ` (${tz})` : ""}`;
-  }
-  return "";
-}
-
-/**
- * A search page: a header with the positions, the scope and how the query was read, then one line
- * per row. A row changed since the search ran ends with `*`; one deleted or redacted since keeps its
- * place without its content. The page's `as_of` is for a script, in --json.
- */
-function searchLines(result: Result): string[] {
-  const rows = (result["rows"] as Result[] | undefined) ?? [];
-  const first = Number(result["first"]);
-  const span = rows.length === 0 ? "0" : `${String(first)}–${String(first + rows.length - 1)}`;
-  const parsed = str(result["parsed"]);
-  const lines = [
-    `${span} of ${str(result["total"])} · scope ${str(result["scope"])}${parsed === "" ? "" : ` · parsed: ${parsed}`}`,
-  ];
-  for (const row of rows) {
-    const mark = row["changed"] === true ? " *" : "";
-    const group = str(row["project"]) || str(row["area"]);
-    switch (row["kind"]) {
-      case "deleted":
-      case "redacted":
-        lines.push(`${str(row["ref"])} · ${str(row["kind"])} since this search`);
-        break;
-      case "learning":
-        lines.push(
-          [str(row["task"]), str(row["date"]), group, `"${str(row["text"])}"`]
-            .filter((part) => part !== "")
-            .join(" · ") + mark,
-        );
-        break;
-      default: {
-        const ended = finished(row["lifecycle"]);
-        const state =
-          ended === undefined
-            ? str(row["status"])
-            : `${ended}${typeof row["completed"] === "string" ? ` ${row["completed"]}` : ""}`;
-        const parts = [
-          str(row["ref"]),
-          state,
-          row["priority"] === 4 ? "" : `P${str(row["priority"])}`,
-          str(row["effort"]),
-          dueText(row["due"]),
-          group,
-          str(row["title"]),
-        ].filter((part) => part !== "");
-        const from = str(row["snippet_from"]);
-        // A finished task without a match in its text says how it ended in the summary's place.
-        const line = row["snippet"] ?? row["ending"];
-        // A line that only says the title again (a summary that is the title) adds nothing.
-        const snippet =
-          typeof line === "string" && line !== row["title"]
-            ? ` — ${from === "" || from === "task" ? "" : `${from}: `}${line}`
-            : "";
-        lines.push(`${parts.join(" · ")}${snippet}${mark}`);
-      }
-    }
-  }
-  if (typeof result["cursor"] === "string") {
-    lines.push(`More: ${CLI_NAME} find --cursor ${result["cursor"]}`);
-  }
   return lines;
 }
 
@@ -512,16 +416,6 @@ function insideLines(result: Result): string[] {
     lines.push(...listed("kept", stayed));
   }
   return lines;
-}
-
-/** Where captures of a source's item go: one task, or several a capture asks between. */
-function capturesTo(source: Result): string | undefined {
-  const value = source["captures_to"];
-  if (!Array.isArray(value) || value.length === 0) return undefined;
-  const refs = value.map(String);
-  const more = typeof source["captures_more"] === "number" ? source["captures_more"] : 0;
-  if (refs.length === 1 && more === 0) return `captures go to ${refs.join("")}`;
-  return `captures ask which of ${refs.join(", ")}${more > 0 ? ` and ${String(more)} more` : ""}`;
 }
 
 /** What the command asked that a command it prints must ask again. */
@@ -638,199 +532,12 @@ export function render(entry: string, result: Result, space: string, asked: Aske
       }
       break;
     }
-    case "task.get": {
-      const task = (result["task"] ?? {}) as Result;
-      lines.push(taskLine(task));
-      const trashed = task["deleted"] as Result | undefined;
-      if (trashed !== undefined) {
-        const at = str(trashed["at"]);
-        // A person is told how to bring it back; an agent's shell or a script, to tell the person and
-        // restore it only when asked.
-        lines.push(
-          asked.person === true
-            ? `In the Trash: ${mover(trashed["by"])} moved it there at ${at}. Restore it with ${next(asked, ["restore", str(task["ref"])])}`
-            : `In the Trash: ${trashed["by"] === "user" ? "the user" : str(trashed["by"])} moved it there at ${at}. Tell the user; do not add it again. Restore it only when the user asks: ${next(asked, ["restore", str(task["ref"])])}`,
-        );
-      }
-      // The user's request for the launch named: each line as typed after an indent.
-      const request = result["request"] as Result | undefined;
-      if (request?.["removed"] === true) {
-        lines.push(
-          `The user took back their request for this launch (note ${str(request["note"])}): do not act on it.`,
-        );
-      }
-      if (typeof request?.["text"] === "string") {
-        lines.push("Request from the user for this launch:");
-        for (const line of request["text"].split(LINE_BREAK)) lines.push(`  ${line}`);
-        if (typeof request["cut"] === "number") {
-          lines.push(
-            `  ... (+${String(request["cut"])} chars) The rest is note ${String(request["note"])}: --section notes.`,
-          );
-        }
-      }
-      if (typeof task["summary"] === "string" && task["summary"] !== "")
-        lines.push(`  ${task["summary"]}`);
-      const folder = task["folder"] as Result | undefined;
-      if (typeof folder?.["path"] === "string") {
-        const notes = [
-          folder["of"] !== "project"
-            ? undefined
-            : typeof folder["level"] === "string"
-              ? `from ${folder["level"]}`
-              : "its project's",
-          folder["missing"] === true ? "not found on this machine" : undefined,
-        ].filter((note) => note !== undefined);
-        lines.push(
-          `  folder: ${folder["path"]}${notes.length === 0 ? "" : ` (${notes.join(", ")})`}`,
-        );
-      } else if (typeof folder?.["machine"] === "string") {
-        lines.push(`  folder: on ${folder["machine"]}`);
-      }
-      for (const hint of (task["other_folders"] as Result[] | undefined) ?? []) {
-        lines.push(`  above: ${str(hint["path"])} (from ${str(hint["level"])})`);
-      }
-      // Its steps, with which are open: what `done --subtasks all` would finish too.
-      const steps = (task["subtasks"] as Result[] | undefined) ?? [];
-      const allSteps = steps.length + Number(task["subtasks_more"] ?? 0);
-      if (allSteps > steps.length) {
-        lines.push(`  subtasks: ${String(steps.length)} of ${String(allSteps)}`);
-      }
-      for (const step of steps) {
-        const state = finished(step["lifecycle"]) ?? "open";
-        lines.push(`  subtask: ${str(step["ref"])} ${state}: ${str(step["title"])}`);
-      }
-      const sections = (result["sections"] ?? task) as Result;
-      for (const note of (sections["instructions"] as Result[] | undefined) ?? []) {
-        lines.push(`  ${String(note["ref"])} user → agents: ${entryText(note["text"])}`);
-      }
-      if (typeof sections["context"] === "string" && sections["context"] !== "") {
-        lines.push("", sections["context"]);
-      }
-      for (const source of (sections["sources"] as Result[] | undefined) ?? []) {
-        const removed = source["removed"] as Result | undefined;
-        const key = source["key"] ?? source["ref"];
-        const facts = [
-          typeof key === "string" ? key : undefined,
-          typeof source["url"] === "string" ? source["url"] : undefined,
-          capturesTo(source),
-          String(source["id"]),
-        ].filter((fact) => fact !== undefined);
-        const label =
-          removed === undefined
-            ? "source"
-            : `detached ${String(removed["at"]).slice(0, 10)} by ${String(removed["by"])}`;
-        lines.push(`  ${label}: ${String(source["title"])} [${facts.join(" · ")}]`);
-      }
-      // A digest holds the first lessons and counts them all; the outcome section holds them all.
-      const outcome = result["sections"] === undefined ? undefined : sections["outcome"];
-      if (outcome === undefined) {
-        const shown = (task["learnings"] as unknown[] | undefined) ?? [];
-        const all = shown.length + Number((task["more"] as Result | undefined)?.["learnings"] ?? 0);
-        if (all > 0) {
-          const rest = shown.length < all ? ", all with --section outcome" : "";
-          lines.push(`  learnings: ${String(shown.length)} of ${String(all)}${rest}`);
-        }
-        for (const learning of shown) lines.push(`  learning: ${entryText(learning)}`);
-      } else {
-        const section = outcome as Result;
-        if (typeof section["outcome"] === "string") {
-          const wrap =
-            typeof section["wrap_state"] === "string" ? ` (${section["wrap_state"]})` : "";
-          lines.push(`  outcome${wrap}: ${entryText(section["outcome"])}`);
-        }
-        for (const learning of (section["learnings"] as unknown[] | undefined) ?? []) {
-          lines.push(`  learning: ${entryText(learning)}`);
-        }
-      }
-      for (const note of (sections["notes"] as Result[] | undefined) ?? []) {
-        const launches = (note["request_for"] as Result[] | undefined) ?? [];
-        const asked =
-          launches.length === 0
-            ? ""
-            : ` (request for ${launches.map((l) => `launch ${String(l["launch"])} [${String(l["instance"])}]`).join(", ")})`;
-        lines.push(
-          `  ${String(note["ref"])} ${String(note["author"])}${note["for_agents"] === true ? " → agents" : ""}${asked}: ${entryText(note["text"])}`,
-        );
-      }
-      for (const entry of (sections["log"] as Result[] | undefined) ?? []) {
-        lines.push(
-          `  ${String(entry["ref"])} ${String(entry["kind"])} ${String(entry["author"])}: ${entryText(entry["text"])}`,
-        );
-      }
-      for (const row of (sections["history"] as Result[] | undefined) ?? []) {
-        lines.push(`  #${String(row["seq"])} ${String(row["actor"])}: ${String(row["what"])}`);
-      }
-      // Only the person's read lists the notes they took back, with the way to put one back.
-      const removedNotes = (result["removed_notes"] as Result[] | undefined) ?? [];
-      for (const note of removedNotes) {
-        const removed = (note["removed"] ?? {}) as Result;
-        lines.push(
-          `  ${str(note["ref"])} removed ${str(removed["at"]).slice(0, 10)} by ${str(removed["by"])}: ${entryText(note["text"])}`,
-        );
-      }
-      if (removedNotes.length > 0) {
-        lines.push(
-          `Put a note back with ${next(asked, ["note", str(task["ref"])])} --put-back <number>`,
-        );
-      }
-      if (typeof result["before"] === "string") {
-        lines.push(`More: the same command with --before ${result["before"]}`);
-      }
-      break;
-    }
-    case "space.status": {
-      const sp = (result["space"] ?? {}) as Result;
-      const counts = (result["counts"] ?? {}) as Result;
-      const statuses = ((counts["statuses"] as Result[] | undefined) ?? [])
-        .map((s) => `${String(s["status"])} ${String(s["count"])}`)
-        .join(", ");
-      lines.push(
-        `${String(sp["name"])} (${String(sp["ref_prefix"])}) · ${String(result["date"])} · ${statuses} · inbox ${String(counts["inbox"])}`,
-      );
-      // Skills asked for: each as an agent gets it. Otherwise their names.
-      for (const skill of (result["asked"] as Result[] | undefined) ?? []) {
-        const when = typeof skill["when"] === "string" ? `: ${skill["when"]}` : "";
-        lines.push("", `Skill ${String(skill["name"])}${when}`);
-        if (typeof skill["problem"] === "string") lines.push(skill["problem"]);
-        if (typeof skill["text"] === "string") lines.push("", skill["text"], "");
-      }
-      const missing = (result["missing"] as string[] | undefined) ?? [];
-      if (missing.length > 0) lines.push(`no skill named ${missing.join(", ")}`);
-      const listed = (result["skills"] as Result[] | undefined) ?? [];
-      if (listed.length > 0) {
-        lines.push(`skills: ${listed.map((s) => String(s["name"])).join(", ")}`);
-      }
-      // A skill that cannot be used says why.
-      for (const skill of listed) {
-        if (typeof skill["problem"] === "string") {
-          lines.push(`  ${String(skill["name"])}: ${skill["problem"]}`);
-        }
-      }
-      const here = result["here"] as Result[] | undefined;
-      if (here !== undefined) {
-        const total = result["here_total"];
-        lines.push(`here: ${String(typeof total === "number" ? total : here.length)}`);
-        for (const task of here) {
-          const project = typeof task["project"] === "string" ? ` · ${task["project"]}` : "";
-          lines.push(`  ${taskLine(task)} · ${String(task["match"])}${project}`);
-        }
-      }
-      for (const section of (result["sections"] as Result[] | undefined) ?? []) {
-        lines.push(`${String(section["name"])}:`);
-        for (const task of (section["tasks"] as Result[] | undefined) ?? [])
-          lines.push(`  ${taskLine(task)}`);
-      }
-      break;
-    }
     case "receipt.get":
       lines.push(
         result["found"] === true
           ? `${String(result["status"])} at ${String(result["decided_at"])}, as of ${String(result["as_of"])}`
           : "No receipt for that request ID in this writer scope: nothing was written under it, and the request can be sent again.",
       );
-      break;
-    case "task.search":
-      lines.push(...searchLines(result));
       break;
     case "group.manage": {
       // `ttasks area list`: each area with its active tasks, its projects below it. A

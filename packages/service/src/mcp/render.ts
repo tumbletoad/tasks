@@ -14,8 +14,10 @@ import {
   type OutputOf,
 } from "@ttasks/contracts";
 import { listText, oneLine } from "../skills/index.ts";
+import { act, TOOL_SURFACE, type Surface } from "../ops/errors.ts";
 import { stayedWhy } from "../ops/folders.ts";
 import { FILTERS_ARE, parseQuery, termsOf } from "../search/query.ts";
+import { DATA_RULE, INSTRUCTIONS_RULE } from "./instructions.ts";
 import { toolOf } from "./tools.ts";
 import {
   clip,
@@ -126,7 +128,7 @@ const LINE_BREAK = /\r\n|[\n\r\u2028\u2029]/u;
 // answer, which is fitted to its own budget as if there were none, outside every data block.
 
 /** The skills asked for, each whole, and the names that are no skill. */
-function skillTexts(result: Status): string[] {
+function skillTexts(result: Status, surface: Surface): string[] {
   const blocks = (result.asked ?? []).map((skill) =>
     [
       `Skill ${skill.name}${skill.when === undefined ? "" : `: ${oneLine(skill.when)}`}`,
@@ -136,19 +138,23 @@ function skillTexts(result: Status): string[] {
   );
   if (result.missing !== undefined) {
     blocks.push(
-      `No skill is named ${result.missing.map(oneLine).join(", ")}. ${toolOf("space.status")} without skills lists them.`,
+      `No skill is named ${result.missing.map(oneLine).join(", ")}. ${act(surface, `${toolOf("space.status")} without skills`, ["status"])} lists them.`,
     );
   }
   return blocks;
 }
 
 /** What follows an answer: the skills a status asked for, or the list a first call gives. */
-function skillsAfter(entryName: string, result: unknown): string {
-  const status = toolOf("space.status");
+function skillsAfter(entryName: string, result: unknown, surface: Surface): string {
+  const status = act(surface, `${toolOf("space.status")} skills [names]`, [
+    "status",
+    "--skill",
+    "<name>",
+  ]);
   if (entryName === "space.status") {
     const read = result as Status;
     return read.asked !== undefined || read.missing !== undefined
-      ? skillTexts(read).join("\n\n")
+      ? skillTexts(read, surface).join("\n\n")
       : listText(read.skills ?? [], status, read.skills_unread);
   }
   if (entryName !== "task.get") return "";
@@ -157,12 +163,14 @@ function skillsAfter(entryName: string, result: unknown): string {
   return listText(read.skills ?? [], status, read.skills_unread);
 }
 
-function statusParts(result: Status): Part[] {
+function statusParts(result: Status, surface: Surface): Part[] {
   const counts = result.counts;
   // No as_of: a status row is no base (instructions.ts), so the text offers none.
   const header = fixed(
     join(PRODUCT_NAME, withWeekday(result.date), result.time_zone, `autonomy ${result.autonomy}`),
     sessionLine(result.session),
+    // An agent's tools are told this as they start; an agent's shell, where it arrives.
+    ...(surface.face === "cli" && !surface.person ? [INSTRUCTIONS_RULE, DATA_RULE] : []),
   );
   // Skills asked for come instead of the overview, after the header.
   if (result.asked !== undefined || result.missing !== undefined) return [header];
@@ -234,7 +242,10 @@ function statusParts(result: Status): Part[] {
 }
 
 /** How to see what a status left out: its rows are cut last-first. */
-const STATUS_MORE = "Pass a deeper cwd, or ask for fewer include sections.";
+const statusMore = (surface: Surface): string =>
+  surface.face === "mcp"
+    ? "Pass a deeper cwd, or ask for fewer include sections."
+    : `Run ${CLI_NAME} status from a deeper folder, or with fewer --include sections.`;
 
 // ---------------------------------------------------------------------------------------------
 // task.get (A3 3.4.4, 3.9.6)
@@ -295,14 +306,9 @@ const rangeOf = (slice: Slice | undefined): string =>
  * path took them whole or not at all (A3 3.9.6), and the budget leaves out whole notes only, behind
  * the overflow line, which counts every note the digest does not show.
  */
-function instructionsPart(
-  notes: readonly Note[],
-  total: number,
-  getTask: string,
-  ref: string,
-): Part {
+function instructionsPart(notes: readonly Note[], total: number, calls: Calls, ref: string): Part {
   return {
-    units: notes.map((note) => entryLines(`- ${day(note.at)} `, note.text)),
+    units: notes.map((note) => entryLines(`- ${note.ref} ${day(note.at)} `, note.text)),
     total,
     title: (kept, all) =>
       all === 0
@@ -310,16 +316,45 @@ function instructionsPart(
         : `From the user, for agents (${kept < all ? `${String(kept)} of ${String(all)} shown` : `${String(all)} of ${String(all)}`}):`,
     // The task by its reference: a session that is not bound to it can follow the line as it is.
     overflow: () => [
-      `Load the rest with ${getTask} task "${ref}" sections ["instructions"] before you start.`,
+      `Load the rest with ${calls.task(ref, ["instructions"])} before you start${calls.end}`,
     ],
   };
 }
 
+/**
+ * The notes the person took back, which only the person's read holds: each with when and by whom,
+ * as data, and the command that puts one back.
+ */
+function removedPart(removed: readonly RemovedNote[], ref: string, calls: Calls): Part[] {
+  if (removed.length === 0) return [];
+  return [
+    {
+      data: true,
+      title: () => "Taken back:",
+      units: removed.map((note) =>
+        entryLines(
+          `- ${note.ref} removed ${day(note.removed.at)} by ${note.removed.by}: `,
+          note.text,
+        ),
+      ),
+    },
+    fixed(
+      `Put a note back with ${act(calls.surface, "", ["note", ref, "--put-back", "<number>"])}`,
+    ),
+  ];
+}
+
+type RemovedNote = NonNullable<Extract<TaskGet, { view: "digest" }>["removed_notes"]>[number];
+
 /** Whether the reader is the task's session, or names the task on the calls that act on it. */
-const sessionOfRead = (bound: boolean, ref: string): string =>
-  bound
-    ? "Session: this task's, so calls without task act on it"
-    : `Pass task ${ref} on the calls that act on it: this connection is not its session`;
+const sessionOfRead = (bound: boolean, ref: string, surface: Surface): string =>
+  surface.face === "mcp"
+    ? bound
+      ? "Session: this task's, so calls without task act on it"
+      : `Pass task ${ref} on the calls that act on it: this connection is not its session`
+    : bound
+      ? "Session: this task's, so commands without a task act on it"
+      : `Name ${ref} in the commands that act on it: this shell is not its session`;
 
 /** Whose request a note was: launches of other sessions, which the reader only learns from. */
 const requestFor = (note: Note): string =>
@@ -371,18 +406,29 @@ function trashLine(
   },
   asOf: string,
   stepOf: StepOf | undefined,
+  calls: Calls,
 ): string | undefined {
   if (task.deleted === undefined) return undefined;
-  const who = task.deleted.by === "user" ? "the user" : task.deleted.by;
+  const { surface, end } = calls;
   const above = stepOf?.findLast((t) => t.trash !== undefined);
+  // A command reads its base itself.
   const call = (ref: string) =>
-    `${toolOf("task.delete")} with tasks ["${ref}"], restore true and base "${asOf}"`;
+    act(
+      surface,
+      `${toolOf("task.delete")} with tasks ["${ref}"], restore true and base "${asOf}"`,
+      ["restore", ref],
+    );
   const restore =
     above === undefined
-      ? `${call(task.ref)}.`
+      ? `${call(task.ref)}${end}`
       : above.trash === "together"
-        ? `it went there with ${above.ref}, and comes back with it: ${call(above.ref)}.`
+        ? `it went there with ${above.ref}, and comes back with it: ${call(above.ref)}${end}`
         : `${above.ref} above it is in the Trash and comes back first: ${call(above.ref)}, then this one.`;
+  if (surface.face === "cli" && surface.person) {
+    const who = task.deleted.by === "user" ? "you" : task.deleted.by;
+    return `In the Trash: ${who} moved it there ${task.deleted.at}. Restore it with ${restore}`;
+  }
+  const who = task.deleted.by === "user" ? "the user" : task.deleted.by;
   return `In the Trash: ${who} moved it there ${task.deleted.at}. Tell the user; do not add it again. Restore it only when the user asks: ${restore}`;
 }
 
@@ -392,9 +438,10 @@ function headerLine(
     readonly deleted?: { readonly at: string; readonly by: string } | undefined;
   },
   asOf: string,
+  calls: Calls,
   stepOf?: StepOf,
 ): string {
-  const trash = trashLine(task, asOf, stepOf);
+  const trash = trashLine(task, asOf, stepOf, calls);
   return `${trash === undefined ? "" : `${trash}\n`}${join(
     task.ref,
     task.lifecycle,
@@ -455,6 +502,23 @@ const storedFolder = ({ folder, other_folders: above = [] }: DigestTask): string
 
 const SECTION_NAMES = ["context", "notes", "log", "sources", "outcome", "history"];
 
+/** A command's --log-limit as it was given, which its next page gives again. */
+const logLimit = (surface: Surface): string[] => {
+  const limit = surface.face === "cli" ? surface.input?.["log_limit"] : undefined;
+  return typeof limit === "number" ? ["--log-limit", String(limit)] : [];
+};
+
+/**
+ * The sections a command asked for, which its next page asks for again: a page holds only those
+ * it reached, so the request is read, not the page.
+ */
+function sectionsAsked(surface: Surface, sections: Readonly<Record<string, unknown>>): string[] {
+  const asked = surface.face === "cli" ? surface.input?.["sections"] : undefined;
+  return Array.isArray(asked)
+    ? asked.map(String)
+    : ["instructions", ...SECTION_NAMES].filter((name) => sections[name] !== undefined);
+}
+
 type Request = NonNullable<TaskGetRequest>;
 type TaskGetRequest = Extract<TaskGet, { view: "digest" }>["request"];
 
@@ -463,7 +527,7 @@ type TaskGetRequest = Extract<TaskGet, { view: "digest" }>["request"];
  * so they stand outside the data block, each line as typed after a two-space indent. A request
  * longer than a result holds says where the rest is.
  */
-function requestPart(request: Request | undefined, getTask: string, ref: string): Part[] {
+function requestPart(request: Request | undefined, calls: Calls, ref: string): Part[] {
   if (request === undefined) return [];
   if ("removed" in request) {
     return [
@@ -483,7 +547,7 @@ function requestPart(request: Request | undefined, getTask: string, ref: string)
           ? []
           : [
               [
-                `  ... (+${String(request.cut)} chars) The rest is note ${request.note}: ${getTask} task "${ref}" sections ["notes"].`,
+                `  ... (+${String(request.cut)} chars) The rest is note ${request.note}: ${calls.task(ref, ["notes"])}${calls.end}`,
               ],
             ]),
       ],
@@ -492,11 +556,11 @@ function requestPart(request: Request | undefined, getTask: string, ref: string)
 }
 
 /** The tokens the request's lines take: its room on top of the result's budget. */
-const requestTokens = (request: Request | undefined, getTask: string, ref: string): number =>
+const requestTokens = (request: Request | undefined, calls: Calls, ref: string): number =>
   request === undefined
     ? 0
     : resultTokens(
-        requestPart(request, getTask, ref)
+        requestPart(request, calls, ref)
           .flatMap((part) => part.units.flat())
           .join("\n"),
       ) + 1;
@@ -506,6 +570,38 @@ type Level = NonNullable<Digest["trail"]>[number];
 type PageLine = Level["pages"][number];
 
 const readTool = toolOf("page.read");
+
+/**
+ * The reads a read's text tells the reader to make next, in the words of the surface that asked:
+ * a tool call for the tools, a command that works as printed for a command line. `end` closes a
+ * sentence that ends in one: a command stands without a full stop.
+ */
+interface Calls {
+  readonly surface: Surface;
+  readonly end: string;
+  task(ref: string, sections?: readonly string[]): string;
+  read(target: string, cursor?: string): string;
+}
+
+function callsOf(surface: Surface): Calls {
+  const getTask = toolOf("task.get");
+  return {
+    surface,
+    end: surface.face === "mcp" ? "." : "",
+    task: (ref, sections) =>
+      act(
+        surface,
+        `${getTask} task "${ref}"${sections === undefined ? "" : ` sections ${JSON.stringify(sections)}`}`,
+        ["show", ref, ...(sections ?? []).flatMap((section) => ["--section", section])],
+      ),
+    read: (target, cursor) =>
+      act(
+        surface,
+        `${readTool} target "${target}"${cursor === undefined ? "" : ` cursor "${cursor}"`}`,
+        ["read", target, ...(cursor === undefined ? [] : ["--cursor", cursor])],
+      ),
+  };
+}
 
 const LEVEL_WORD: Readonly<Record<Level["kind"], string>> = {
   project: "Project",
@@ -521,12 +617,18 @@ const pageLine = (page: PageLine): string =>
  * data block: a fixed label and the level's ID only, never its title, which an agent can edit, so
  * no stored name reads as the user's instruction.
  */
-function levelInstructions(trail: readonly Level[]): string[] {
+function levelInstructions(trail: readonly Level[], calls: Calls): string[] {
   return trail.flatMap((level) => {
     const on = level.kind === "space" ? "the space" : level.id;
     return [
       ...forAgentsLines(level.for_agents, on),
-      ...nodeInstructions(level.instructions ?? [], on, level.instructions_more ?? 0, level.read),
+      ...nodeInstructions(
+        level.instructions ?? [],
+        on,
+        calls,
+        level.instructions_more ?? 0,
+        level.read,
+      ),
     ];
   });
 }
@@ -535,14 +637,17 @@ function levelInstructions(trail: readonly Level[]): string[] {
  * A node's note as far as it is shown, and when it is cut, how many characters are left and the
  * read of `target` that goes on from there.
  */
-function noteText(note: NodeNote, shown: readonly string[], target: string | undefined): string {
+function noteText(
+  note: NodeNote,
+  shown: readonly string[],
+  target: string | undefined,
+  calls: Calls,
+): string {
   const cut = (note.cut ?? 0) + Array.from(note.text).length - shown.length;
   const text = shown.join("");
   if (cut === 0) return text;
   const way =
-    target === undefined
-      ? ""
-      : `: ${readTool} target "${target}" cursor "${note.ref}@${String(shown.length)}"`;
+    target === undefined ? "" : `: ${calls.read(target, `${note.ref}@${String(shown.length)}`)}`;
   return `${text}... (+${String(cut)} chars${way})`;
 }
 
@@ -560,7 +665,13 @@ const forAgentsLines = (forAgents: Level["for_agents"], on: string): string[] =>
  * more there are with the read that has them: a left-out instruction is never silent. One cut to
  * fit a read ends with the read of its rest.
  */
-function nodeInstructions(notes: readonly NodeNote[], on: string, more = 0, read = ""): string[] {
+function nodeInstructions(
+  notes: readonly NodeNote[],
+  on: string,
+  calls: Calls,
+  more = 0,
+  read = "",
+): string[] {
   const mine = notes.filter(isNodeInstruction);
   if (mine.length === 0 && more === 0) return [];
   return [
@@ -568,10 +679,10 @@ function nodeInstructions(notes: readonly NodeNote[], on: string, more = 0, read
     ...mine.flatMap((note) =>
       entryLines(
         `- ${note.ref} ${day(note.at)}: `,
-        noteText(note, Array.from(note.text), read === "" ? undefined : read),
+        noteText(note, Array.from(note.text), read === "" ? undefined : read, calls),
       ),
     ),
-    ...(more === 0 ? [] : [`+${String(more)} more: ${readTool} target "${read}"`]),
+    ...(more === 0 ? [] : [`+${String(more)} more: ${calls.read(read)}`]),
   ];
 }
 
@@ -590,10 +701,10 @@ const NOTE_CHARS = 1_500;
 const nodeNoteHead = (note: NodeNote): string =>
   `- ${note.ref} ${day(note.at)} [${note.by}]${note.kind === "note" ? "" : ` ${note.kind}`}: `;
 
-function nodeNoteLines(note: NodeNote, target?: string): string[] {
+function nodeNoteLines(note: NodeNote, calls: Calls, target?: string): string[] {
   return entryLines(
     nodeNoteHead(note),
-    noteText(note, Array.from(note.text).slice(0, NOTE_CHARS), target),
+    noteText(note, Array.from(note.text).slice(0, NOTE_CHARS), target, calls),
   );
 }
 
@@ -601,7 +712,7 @@ function nodeNoteLines(note: NodeNote, target?: string): string[] {
  * A page's comments, newest first: data, whoever wrote them and whatever their flag. Those cut, and
  * the older ones, are read on by the comments' own cursor.
  */
-function commentsPart(result: PageView): Part {
+function commentsPart(result: PageView, calls: Calls): Part {
   const comments = result.comments ?? [];
   const from = result.comments_from ?? 0;
   return {
@@ -609,9 +720,9 @@ function commentsPart(result: PageView): Part {
     total: comments.length + (result.comments_more ?? 0),
     title: (kept, total) =>
       total === 0 ? undefined : `Comments, newest (${String(kept)} of ${String(total)})`,
-    units: comments.map((comment) => nodeNoteLines(comment)),
+    units: comments.map((comment) => nodeNoteLines(comment, calls)),
     overflow: (kept, total) => [
-      `+${String(total - kept)} more: ${readTool} target "${result.ref}" cursor "c${String(from + kept)}"`,
+      `+${String(total - kept)} more: ${calls.read(result.ref, `c${String(from + kept)}`)}`,
     ],
   };
 }
@@ -681,7 +792,7 @@ const levelKnown = (level: Level): Part[] =>
   );
 
 /** A level's newest notes, below its pages: data, whoever wrote them, and cut before the pages. */
-function levelNotes(level: Level): Part[] {
+function levelNotes(level: Level, calls: Calls): Part[] {
   const notes = [...(level.instructions ?? []), ...(level.notes ?? [])].filter(
     (note) => !isNodeInstruction(note),
   );
@@ -691,8 +802,8 @@ function levelNotes(level: Level): Part[] {
       data: true,
       total: notes.length + (level.notes_more ?? 0),
       title: (kept, all) => `  Its notes (${String(kept)} of ${String(all)})`,
-      units: notes.map((note) => nodeNoteLines(note, level.read)),
-      overflow: (kept, all) => [`+${String(all - kept)} more: ${readTool} target "${level.read}"`],
+      units: notes.map((note) => nodeNoteLines(note, calls, level.read)),
+      overflow: (kept, all) => [`+${String(all - kept)} more: ${calls.read(level.read)}`],
     },
   ];
 }
@@ -701,7 +812,7 @@ function levelNotes(level: Level): Part[] {
  * One level of the trail: its head line with how many pages it holds and how to read them all,
  * whatever is cut, so the level is never lost from sight; then its pages.
  */
-function levelPart(level: Level): Part {
+function levelPart(level: Level, calls: Calls): Part {
   const brief = level.brief === "" ? "no brief" : level.brief;
   const described = level.has_description ? " · description: read it" : "";
   const count = `${String(level.count)} page${level.count === 1 ? "" : "s"}`;
@@ -709,11 +820,9 @@ function levelPart(level: Level): Part {
     data: true,
     total: level.count,
     title: () =>
-      `${LEVEL_WORD[level.kind]} ${level.title}: ${brief}${described} · ${count}, ${readTool} target "${level.read}"`,
+      `${LEVEL_WORD[level.kind]} ${level.title}: ${brief}${described} · ${count}, ${calls.read(level.read)}`,
     units: level.pages.map((page) => [pageLine(page)]),
-    overflow: (kept, total) => [
-      `+${String(total - kept)} more: ${readTool} target "${level.read}"`,
-    ],
+    overflow: (kept, total) => [`+${String(total - kept)} more: ${calls.read(level.read)}`],
   };
 }
 
@@ -722,7 +831,12 @@ function levelPart(level: Level): Part {
  * far level's pages go before the near ones, and the task's log, sources and learnings, which come
  * below, go before any of them.
  */
-function trailParts(pages: readonly PageLine[], more: number, trail: readonly Level[]): Part[] {
+function trailParts(
+  pages: readonly PageLine[],
+  more: number,
+  trail: readonly Level[],
+  calls: Calls,
+): Part[] {
   const total = pages.length + more;
   return [
     {
@@ -735,7 +849,11 @@ function trailParts(pages: readonly PageLine[], more: number, trail: readonly Le
     ...(trail.length === 0
       ? []
       : [{ data: true, fixed: true, units: [["Known above this task, nearest first:"]] }]),
-    ...trail.flatMap((level) => [levelPart(level), ...levelKnown(level), ...levelNotes(level)]),
+    ...trail.flatMap((level) => [
+      levelPart(level, calls),
+      ...levelKnown(level),
+      ...levelNotes(level, calls),
+    ]),
   ];
 }
 
@@ -745,7 +863,7 @@ type StepOf = NonNullable<Digest["step_of"]>;
  * The tasks a step is a step of, nearest first, each with its pages and the call that reads them:
  * never cut, so an agent handed a step always sees what commissioned it.
  */
-function stepOfPart(above: StepOf | undefined, getTask: string): Part[] {
+function stepOfPart(above: StepOf | undefined, calls: Calls): Part[] {
   if (above === undefined) return [];
   const pages = (n: number) => `${String(n)} page${n === 1 ? "" : "s"}`;
   return [
@@ -753,41 +871,41 @@ function stepOfPart(above: StepOf | undefined, getTask: string): Part[] {
       data: true,
       fixed: true,
       units: above.map((task, k) => [
-        `${k === 0 ? "Step of" : "  which is a step of"} ${task.ref} ${clip(task.title, SEARCH_CUTS.title)} · ${pages(task.pages)} · ${getTask} task "${task.ref}"`,
+        `${k === 0 ? "Step of" : "  which is a step of"} ${task.ref} ${clip(task.title, SEARCH_CUTS.title)} · ${pages(task.pages)} · ${calls.task(task.ref)}`,
       ]),
     },
   ];
 }
 
-function trailRoom(result: Extract<TaskGet, { view: "sections" }>): number {
+function trailRoom(result: Extract<TaskGet, { view: "sections" }>, calls: Calls): number {
   const trail = result.trail ?? [];
-  const forAgents = levelInstructions(trail);
+  const forAgents = levelInstructions(trail, calls);
   const rendered: Rendered = {
     parts: [
       ...(forAgents.length === 0 ? [] : [{ fixed: true, whole: true, units: [forAgents] }]),
-      ...trailParts(result.pages ?? [], result.pages_more ?? 0, trail),
+      ...trailParts(result.pages ?? [], result.pages_more ?? 0, trail, calls),
     ],
     more: "",
   };
   return Math.min(wholeTokens(rendered), Math.max(TRAIL_TOKENS, floorTokens(rendered)));
 }
 
-function digestRendered(result: Digest, getTask: string): Rendered {
+function digestRendered(result: Digest, calls: Calls): Rendered {
   const task = result.task;
   const { more } = task;
   const cut = task.cut ?? {};
-  const forAgents = levelInstructions(result.trail ?? []);
+  const forAgents = levelInstructions(result.trail ?? [], calls);
   const parts: Part[] = [
     fixed(
-      headerLine(task, result.as_of, result.step_of),
+      headerLine(task, result.as_of, calls, result.step_of),
       folderLine(task),
-      sessionOfRead(result.bound, task.ref),
+      sessionOfRead(result.bound, task.ref, calls.surface),
     ),
-    ...requestPart(result.request, getTask, task.ref),
+    ...requestPart(result.request, calls, task.ref),
     instructionsPart(
       task.instructions,
       task.instructions.length + more.instructions,
-      getTask,
+      calls,
       task.ref,
     ),
     ...(forAgents.length === 0 ? [] : [{ fixed: true, whole: true, units: [forAgents] }]),
@@ -802,7 +920,7 @@ function digestRendered(result: Digest, getTask: string): Rendered {
         ...(task.summary === "" ? [] : [[`Summary: ${task.summary}`]]),
       ],
     },
-    ...stepOfPart(result.step_of, getTask),
+    ...stepOfPart(result.step_of, calls),
     {
       data: true,
       units: [
@@ -827,12 +945,13 @@ function digestRendered(result: Digest, getTask: string): Rendered {
         total === 0 ? undefined : `Notes (${String(kept)} of ${String(total)})`,
       units: task.notes.map(noteLines),
     },
+    ...removedPart(result.removed_notes ?? [], task.ref, calls),
     {
       data: true,
       title: (_kept, total) => (total === 0 ? undefined : "Context"),
       units: task.context === "" ? [] : [textLines(withCut(task.context, cut.context), "  ")],
     },
-    ...trailParts(task.pages ?? [], task.more.pages ?? 0, result.trail ?? []),
+    ...trailParts(task.pages ?? [], task.more.pages ?? 0, result.trail ?? [], calls),
     {
       data: true,
       total: task.log.length + more.log,
@@ -857,16 +976,19 @@ function digestRendered(result: Digest, getTask: string): Rendered {
       overflow: (kept, total) =>
         kept === 0
           ? [
-              `Learnings: ${String(total)}, read them with ${getTask} task "${task.ref}" sections ["outcome"].`,
+              `Learnings: ${String(total)}, read them with ${calls.task(task.ref, ["outcome"])}${calls.end}`,
             ]
           : [],
     },
     ...(task.outcome === undefined
       ? []
       : [{ data: true, units: [[`Outcome: ${withCut(task.outcome, cut.outcome)}`]] }]),
-    fixed(`More: ${getTask} task "${task.ref}" sections ${JSON.stringify(SECTION_NAMES)}`),
+    fixed(`More: ${calls.task(task.ref, SECTION_NAMES)}`),
   ];
-  return { parts, more: `Load them with ${getTask} sections.` };
+  return {
+    parts,
+    more: `Load them with ${act(calls.surface, `${toolOf("task.get")} sections`, ["show", task.ref, "--section", "<name>"])}${calls.end}`,
+  };
 }
 
 /**
@@ -874,10 +996,7 @@ function digestRendered(result: Digest, getTask: string): Rendered {
  * so nothing here is cut: each text is shown in full, or the part of it the page holds with its
  * range, and the way on is the page's before token.
  */
-function sectionsRendered(
-  result: Extract<TaskGet, { view: "sections" }>,
-  getTask: string,
-): Rendered {
+function sectionsRendered(result: Extract<TaskGet, { view: "sections" }>, calls: Calls): Rendered {
   const { task, sections } = result;
   // A page never needs cutting; `clip` is the fit's last resort for a result built otherwise.
   const section = (title: string, units: string[][], data = true): Part => ({
@@ -885,10 +1004,10 @@ function sectionsRendered(
     title: () => (units.length === 0 ? `${title} none` : title),
     units,
   });
-  const parts: Part[] = [fixed(headerLine(task, result.as_of, result.step_of))];
-  parts.push(fixed(sessionOfRead(result.bound, task.ref)));
-  parts.push(...requestPart(result.request, getTask, task.ref));
-  const forAgents = levelInstructions(result.trail ?? []);
+  const parts: Part[] = [fixed(headerLine(task, result.as_of, calls, result.step_of))];
+  parts.push(fixed(sessionOfRead(result.bound, task.ref, calls.surface)));
+  parts.push(...requestPart(result.request, calls, task.ref));
+  const forAgents = levelInstructions(result.trail ?? [], calls);
   let byOthers: Note[] = [];
   if (sections.instructions !== undefined) {
     // Only what the user wrote stands outside the data block as instructions (A3 3.10).
@@ -900,7 +1019,9 @@ function sectionsRendered(
       parts.push(
         section(
           "From the user, for agents:",
-          mine.map((note) => entryLines(`- ${day(note.at)} ${rangeOf(note.slice)}`, note.text)),
+          mine.map((note) =>
+            entryLines(`- ${note.ref} ${day(note.at)} ${rangeOf(note.slice)}`, note.text),
+          ),
           false,
         ),
       );
@@ -910,7 +1031,7 @@ function sectionsRendered(
   if (forAgents.length > 0) parts.push({ fixed: true, whole: true, units: [forAgents] });
   // The title only names the task: A3 3.9.6's 200 characters, the rest said.
   parts.push({ data: true, fixed: true, units: [[`Title: ${clip(task.title, 200)}`]] });
-  parts.push(...stepOfPart(result.step_of, getTask));
+  parts.push(...stepOfPart(result.step_of, calls));
   if (byOthers.length > 0) parts.push(section("Notes for agents:", byOthers.map(noteLines)));
   if (sections.context !== undefined) {
     parts.push({
@@ -958,22 +1079,30 @@ function sectionsRendered(
     );
   }
   // Last, so a page that fills its budget loses the trail's pages before any section's line.
-  parts.push(...trailParts(result.pages ?? [], result.pages_more ?? 0, result.trail ?? []));
+  parts.push(...trailParts(result.pages ?? [], result.pages_more ?? 0, result.trail ?? [], calls));
   if (result.before !== undefined) {
     parts.push(
       fixed(
-        `More: call ${getTask} task "${task.ref}" again with the same sections and before "${result.before}".`,
+        calls.surface.face === "mcp"
+          ? `More: call ${toolOf("task.get")} task "${task.ref}" again with the same sections and before "${result.before}".`
+          : `More: ${act(calls.surface, "", ["show", task.ref, ...sectionsAsked(calls.surface, sections).flatMap((s) => ["--section", s]), ...logLimit(calls.surface), "--before", result.before])}`,
       ),
     );
   }
-  return { parts, more: `Ask ${getTask} for fewer sections, or a smaller log_limit.` };
+  return {
+    parts,
+    more:
+      calls.surface.face === "mcp"
+        ? `Ask ${toolOf("task.get")} for fewer sections, or a smaller log_limit.`
+        : "Run it with fewer --section, or a smaller --log-limit.",
+  };
 }
 
 /**
  * A routine as an agent reads it: what it is and its open time, then the user's notes for agents
  * as instructions, outside the data block; everything anyone can write on it inside, as a task's.
  */
-function routineRendered(result: Extract<TaskGet, { view: "routine" }>, getTask: string): Rendered {
+function routineRendered(result: Extract<TaskGet, { view: "routine" }>, calls: Calls): Rendered {
   const r = result.routine;
   const s = result.sections ?? {};
   const mine = (s.instructions ?? []).filter(isInstruction);
@@ -994,7 +1123,7 @@ function routineRendered(result: Extract<TaskGet, { view: "routine" }>, getTask:
       {
         fixed: true,
         title: (kept) => (kept === 0 ? undefined : "From the user, for agents:"),
-        units: mine.map((note) => entryLines(`- ${day(note.at)} `, note.text)),
+        units: mine.map((note) => entryLines(`- ${note.ref} ${day(note.at)} `, note.text)),
       },
       {
         data: true,
@@ -1015,7 +1144,10 @@ function routineRendered(result: Extract<TaskGet, { view: "routine" }>, getTask:
       section("Notes:", (s.notes ?? []).map(noteLines)),
       section("Log, newest first:", (s.log ?? []).map(logLines)),
     ],
-    more: `Ask ${getTask} for fewer sections.`,
+    more:
+      calls.surface.face === "mcp"
+        ? `Ask ${toolOf("task.get")} for fewer sections.`
+        : "Run it with fewer --section.",
   };
 }
 
@@ -1078,7 +1210,14 @@ const holdsNoFilter = (parsed: string): boolean =>
     (t) => t.type === "text" && !t.phrase && /^[A-Za-z]+:[^\s/\\]/u.test(t.text),
   );
 
-function searchRendered(result: Search, search: string, getTask: string): Rendered {
+function searchRendered(
+  result: Search,
+  search: string,
+  getTask: string,
+  surface: Surface,
+): Rendered {
+  const each = (tool: string, verb: string) =>
+    surface.face === "mcp" ? `each read with ${tool}` : `each read with ${CLI_NAME} ${verb} <ref>`;
   const { rows, first, total } = result;
   const span =
     rows.length <= 1
@@ -1112,7 +1251,7 @@ function searchRendered(result: Search, search: string, getTask: string): Render
         title: (kept, all) =>
           all === 0
             ? undefined
-            : `Routines (${String(kept)} of ${String(all)}), each read with ${getTask}:`,
+            : `Routines (${String(kept)} of ${String(all)}), ${each(getTask, "show")}:`,
         units: (result.routines ?? []).map((r) => [
           join(
             r.ref,
@@ -1130,7 +1269,7 @@ function searchRendered(result: Search, search: string, getTask: string): Render
         title: (kept, all) =>
           all === 0
             ? undefined
-            : `Sources (${String(kept)} of ${String(all)}), each read with ${readTool} target:`,
+            : `Sources (${String(kept)} of ${String(all)}), ${each(`${readTool} target`, "read")}:`,
         units: sources.map((s) => [
           join(`${s.ref} [${s.kind}] ${s.title}`, s.key, s.url, `on ${s.on}`),
         ]),
@@ -1140,7 +1279,11 @@ function searchRendered(result: Search, search: string, getTask: string): Render
       },
       ...(result.cursor === undefined
         ? []
-        : [fixed(`Next page: ${search} with cursor "${result.cursor}" and nothing else.`)]),
+        : [
+            fixed(
+              `Next page: ${act(surface, `${search} with cursor "${result.cursor}" and nothing else.`, ["find", "--cursor", result.cursor])}`,
+            ),
+          ]),
       // A Library search is one page: what it left out is reached by asking otherwise.
       ...(result.scope === "library" && typeof total === "number" && total > rows.length
         ? [
@@ -1162,7 +1305,7 @@ function searchRendered(result: Search, search: string, getTask: string): Render
       ...(total === 0 && holdsNoFilter(result.parsed)
         ? [
             fixed(
-              `A key:value word in the query is no filter, so it was searched as words. ${FILTERS_ARE} A task's steps: ${getTask} of that task.`,
+              `A key:value word in the query is no filter, so it was searched as words. ${FILTERS_ARE} A task's steps: ${act(surface, `${getTask} of that task.`, ["show", "<task>"])}`,
             ),
           ]
         : []),
@@ -1174,7 +1317,10 @@ function searchRendered(result: Search, search: string, getTask: string): Render
             ),
           ]),
     ],
-    more: `Call ${search} again with a smaller limit.`,
+    more:
+      surface.face === "mcp"
+        ? `Call ${search} again with a smaller limit.`
+        : "Run the same command with a smaller --limit.",
   };
 }
 
@@ -1439,7 +1585,7 @@ function prefsRendered(result: Prefs): Rendered {
 
 type Renderer = (
   result: never,
-  tools: { readonly getTask: string; readonly tool: string },
+  tools: { readonly getTask: string; readonly tool: string; readonly surface: Surface },
 ) => Rendered & {
   max?: number;
   /** Tokens on top of every budget: the user's request, which is never cut. */
@@ -1467,17 +1613,26 @@ function largest(low: number, high: number, fits: (n: number) => boolean): numbe
   return lo;
 }
 
-const readTail = (cursor: string | undefined, target: string, section: boolean): Part[] =>
+const readTail = (
+  cursor: string | undefined,
+  target: string,
+  section: boolean,
+  calls: Calls,
+): Part[] =>
   cursor === undefined
     ? []
     : [
         // The heading's words are stored text: the way on names the section only as the same one.
         fixed(
-          `More: ${readTool} target "${target}"${section ? " with the same section" : ""} cursor "${cursor}"`,
+          calls.surface.face === "mcp"
+            ? `More: ${readTool} target "${target}"${section ? " with the same section" : ""} cursor "${cursor}"`
+            : section
+              ? `More: the same command with --cursor ${cursor}`
+              : `More: ${calls.read(target, cursor)}`,
         ),
       ];
 
-function pageRendered(result: PageView): Rendered {
+function pageRendered(result: PageView, calls: Calls): Rendered {
   const changed = `Changed by ${result.last.by} ${day(result.last.at)}`;
   return {
     parts: [
@@ -1510,15 +1665,18 @@ function pageRendered(result: PageView): Rendered {
               units: [textLines(result.body, "  ")],
             },
           ]),
-      commentsPart(result),
-      ...readTail(result.cursor, result.ref, result.section !== undefined),
+      commentsPart(result, calls),
+      ...readTail(result.cursor, result.ref, result.section !== undefined, calls),
     ],
-    more: `Read it in parts with ${readTool} section or cursor.`,
+    more:
+      calls.surface.face === "mcp"
+        ? `Read it in parts with ${readTool} section or cursor.`
+        : "Read it in parts with --section or --cursor.",
   };
 }
 
 /** A source: its own fields as data, and the call that reads what holds it. */
-function sourceRendered(result: SourceView, getTask: string): Rendered {
+function sourceRendered(result: SourceView, calls: Calls): Rendered {
   const { owner } = result;
   return {
     parts: [
@@ -1539,8 +1697,8 @@ function sourceRendered(result: SourceView, getTask: string): Rendered {
       },
       fixed(
         owner.kind === "task"
-          ? `What holds it: ${getTask} task "${owner.read}"`
-          : `What holds it: ${readTool} target "${owner.read}"`,
+          ? `What holds it: ${calls.task(owner.read)}`
+          : `What holds it: ${calls.read(owner.read)}`,
       ),
     ],
     more: "",
@@ -1565,37 +1723,40 @@ function firstChars<T extends { slice?: Slice | undefined; cursor?: string | und
 }
 
 /** A page's answer within the tool's budget, its body cut where the answer ends. */
-function pageSized(result: PageView): Rendered {
+function pageSized(result: PageView, calls: Calls): Rendered {
   const max = budgetOf("page.read");
   // The body is sized without the comments: they come after it, and give way first.
   const { comments, comments_more, ...bare } = result;
   const withComments = (page: PageView): Rendered =>
-    pageRendered({
-      ...page,
-      ...(comments === undefined ? {} : { comments }),
-      ...(comments_more === undefined ? {} : { comments_more }),
-    });
-  if (bare.body === undefined || fitsWhole(pageRendered(bare), max)) return withComments(bare);
+    pageRendered(
+      {
+        ...page,
+        ...(comments === undefined ? {} : { comments }),
+        ...(comments_more === undefined ? {} : { comments_more }),
+      },
+      calls,
+    );
+  if (bare.body === undefined || fitsWhole(pageRendered(bare, calls), max)) {
+    return withComments(bare);
+  }
   const chars = Array.from(bare.body);
   const shown = (n: number) => firstChars(bare, chars, n, "body");
   return withComments(
     shown(
       Math.max(
         1,
-        largest(0, chars.length - 1, (n) => fitsWhole(pageRendered(shown(n)), max)),
+        largest(0, chars.length - 1, (n) => fitsWhole(pageRendered(shown(n), calls), max)),
       ),
     ),
   );
 }
-
-const searchTool = toolOf("task.search");
 
 /**
  * Where a project stands, in the product's words and by IDs only: archived, itself or by a level
  * above, which leaves its tasks open and filing there possible; and how many open tasks are in it,
  * with the search that lists them.
  */
-function placedLines(result: NodeView): string[] {
+function placedLines(result: NodeView, calls: Calls): string[] {
   const kept = "Its tasks stay open and found, and tasks can still be filed in it.";
   return [
     ...(result.archived === true ? [`Archived. ${kept}`] : []),
@@ -1607,7 +1768,7 @@ function placedLines(result: NodeView): string[] {
       : [
           result.open_tasks === 0
             ? "Open tasks: none"
-            : `Open tasks: ${String(result.open_tasks)}, listed by ${searchTool} q "in:${result.id}"`,
+            : `Open tasks: ${String(result.open_tasks)}, listed by ${act(calls.surface, `${toolOf("task.search")} q "in:${result.id}"`, ["find", `in:${result.id}`])}`,
         ]),
   ];
 }
@@ -1677,12 +1838,15 @@ const cappedLink = (link: NodeLink): NodeLink => ({
  * the rest. The person's note to agents is given with the instructions on the first answer,
  * whatever its age: its row only points there.
  */
-function noteRow(note: NodeNote, target: string): string[] {
+function noteRow(note: NodeNote, target: string, calls: Calls): string[] {
   const head = nodeNoteHead({ ...note, by: clip(note.by, NODE_CHARS.by) });
   if (isNodeInstruction(note)) {
     return [`${head}the user's note to agents, given with the instructions on the first answer`];
   }
-  return entryLines(head, noteText(note, Array.from(note.text).slice(0, NODE_CHARS.note), target));
+  return entryLines(
+    head,
+    noteText(note, Array.from(note.text).slice(0, NODE_CHARS.note), target, calls),
+  );
 }
 
 /** A row of `list` as a node's read shows it. */
@@ -1691,6 +1855,7 @@ function rowOf(
   list: (typeof NODE_LIST_ORDER)[number][1],
   k: number,
   target: string,
+  calls: Calls,
 ) {
   switch (list) {
     case "pages": {
@@ -1703,7 +1868,7 @@ function rowOf(
     }
     case "notes": {
       const note = result.notes?.[k];
-      return note === undefined ? undefined : noteRow(note, target);
+      return note === undefined ? undefined : noteRow(note, target, calls);
     }
     case "sources": {
       const source = result.sources?.[k];
@@ -1717,32 +1882,32 @@ function rowOf(
 }
 
 /** A level above a node, by its head line: its title, brief and pages, and the call that reads it. */
-function levelLine(level: Level): string {
+function levelLine(level: Level, calls: Calls): string {
   const brief = level.brief === "" ? "no brief" : clip(level.brief, NODE_CHARS.brief);
   const described = level.has_description ? " · description: read it" : "";
   const count = `${String(level.count)} page${level.count === 1 ? "" : "s"}`;
-  return `${LEVEL_WORD[level.kind]} ${clip(level.title, NODE_CHARS.title)}: ${brief}${described} · ${count}, ${readTool} target "${level.read}"`;
+  return `${LEVEL_WORD[level.kind]} ${clip(level.title, NODE_CHARS.title)}: ${brief}${described} · ${count}, ${calls.read(level.read)}`;
 }
 
 /**
  * The person's texts for agents a node's first answer gives, whole, with room of their own: its
  * own, then those of every level above.
  */
-function nodeInstructionLines(result: NodeView, target: string): string[] {
+function nodeInstructionLines(result: NodeView, target: string, calls: Calls): string[] {
   const on = result.kind === "space" ? "the space" : result.id;
   const older = result.instructions_more ?? 0;
   return [
     ...forAgentsLines(result.for_agents, on),
-    ...nodeInstructions(result.instructions ?? [], on, 0, target),
+    ...nodeInstructions(result.instructions ?? [], on, calls, 0, target),
     ...(older === 0
       ? []
       : [`+${String(older)} older notes to agents on ${on}, not shown: the newest are above`]),
-    ...levelInstructions(result.above),
+    ...levelInstructions(result.above, calls),
   ];
 }
 
 /** The description's start on a node's first answer, with the call that reads its rest. */
-function descriptionPart(result: NodeView, target: string): Part {
+function descriptionPart(result: NodeView, target: string, calls: Calls): Part {
   const all = Array.from(result.description);
   const shown = all.slice(0, NODE_CHARS.description);
   const of = result.slice?.of ?? all.length;
@@ -1759,7 +1924,7 @@ function descriptionPart(result: NodeView, target: string): Part {
         ...(shown.length >= of
           ? []
           : [
-              `  ... (+${String(of - shown.length)} chars: ${readTool} target "${target}" cursor "b${String(shown.length)}")`,
+              `  ... (+${String(of - shown.length)} chars: ${calls.read(target, `b${String(shown.length)}`)})`,
             ]),
       ],
     ],
@@ -1767,7 +1932,7 @@ function descriptionPart(result: NodeView, target: string): Part {
 }
 
 /** One answer of a node's read, by count (above). */
-function nodeRendered(result: NodeView): Rendered {
+function nodeRendered(result: NodeView, calls: Calls): Rendered {
   const target = result.kind === "space" ? "space" : result.id;
   const from = result.offset ?? 0;
   const first = from === 0 && result.only === undefined;
@@ -1779,7 +1944,7 @@ function nodeRendered(result: NodeView): Rendered {
     const held = (result[list] ?? []).length;
     const total = from + held + (result.more[list] ?? 0);
     const shown = Array.from({ length: Math.min(rows, held) }, (_, k) =>
-      rowOf(result, list, k, target),
+      rowOf(result, list, k, target, calls),
     ).filter((row): row is string[] => row !== undefined);
     const next = from + shown.length;
     return [
@@ -1796,7 +1961,7 @@ function nodeRendered(result: NodeView): Rendered {
       ...(total > next
         ? [
             fixed(
-              `+${String(total - next)} more: ${readTool} target "${target}" cursor "l${letter}${String(next)}"`,
+              `+${String(total - next)} more: ${calls.read(target, `l${letter}${String(next)}`)}`,
             ),
           ]
         : []),
@@ -1804,7 +1969,7 @@ function nodeRendered(result: NodeView): Rendered {
   });
   const above = result.above.slice(0, NODE_LEVELS);
   const beyond = result.above[NODE_LEVELS - 1];
-  const forAgents = first ? nodeInstructionLines(result, target) : [];
+  const forAgents = first ? nodeInstructionLines(result, target, calls) : [];
   const which = result.only === undefined ? "its lists" : `its ${result.only.replace("_", " ")}`;
   return {
     parts: [
@@ -1824,8 +1989,8 @@ function nodeRendered(result: NodeView): Rendered {
                 [`Brief: ${result.brief === "" ? "none" : result.brief}`],
               ],
             } satisfies Part,
-            fixed(...placedLines(result)),
-            descriptionPart(result, target),
+            fixed(...placedLines(result, calls)),
+            descriptionPart(result, target, calls),
           ]
         : []),
       ...listParts,
@@ -1836,11 +2001,11 @@ function nodeRendered(result: NodeView): Rendered {
               fixed: true,
               units: [
                 ["Known above it, nearest first:"],
-                ...above.map((level) => [levelLine(level)]),
+                ...above.map((level) => [levelLine(level, calls)]),
                 ...(result.above.length > NODE_LEVELS && beyond !== undefined
                   ? [
                       [
-                        `+${String(result.above.length - NODE_LEVELS)} more levels above: ${readTool} target "${beyond.read}"`,
+                        `+${String(result.above.length - NODE_LEVELS)} more levels above: ${calls.read(beyond.read)}`,
                       ],
                     ]
                   : []),
@@ -1858,8 +2023,8 @@ function nodeRendered(result: NodeView): Rendered {
  * caps keep it within the budget for ordinary text; the person's instructions have room of their
  * own, and a dense script may take more.
  */
-function nodeSized(result: NodeView): Rendered & { extra: number } {
-  const rendered = nodeRendered(result);
+function nodeSized(result: NodeView, calls: Calls): Rendered & { extra: number } {
+  const rendered = nodeRendered(result, calls);
   return { ...rendered, extra: Math.max(0, wholeTokens(rendered) - budgetOf("page.read")) };
 }
 
@@ -1881,7 +2046,7 @@ type PartView = Extract<PageRead, { view: "part" }>;
  * A part of one text of a node and the cursor for its next part: the user's note to agents outside
  * the data block, as in the read of the node; the description and any other note inside it.
  */
-function partRendered(result: PartView): Rendered {
+function partRendered(result: PartView, calls: Calls): Rendered {
   const target = result.kind === "space" ? "space" : result.id;
   const on = result.kind === "space" ? "the space" : result.id;
   const { note } = result;
@@ -1896,7 +2061,7 @@ function partRendered(result: PartView): Rendered {
       parts: [
         head,
         fixed(
-          `${what} is shorter than that cursor: it changed since. Read it from its start: ${readTool} target "${target}" cursor "${note === undefined ? "b0" : `${note.ref}@0`}"`,
+          `${what} is shorter than that cursor: it changed since. Read it from its start: ${calls.read(target, note === undefined ? "b0" : `${note.ref}@0`)}`,
         ),
       ],
       more: "",
@@ -1925,13 +2090,13 @@ function partRendered(result: PartView): Rendered {
             fixed: true,
             units: [entryLines(`${nodeNoteHead({ ...note, text: "" })}(${range}) `, result.text)],
           };
-  return { parts: [head, body, ...readTail(result.cursor, target, false)], more: "" };
+  return { parts: [head, body, ...readTail(result.cursor, target, false, calls)], more: "" };
 }
 
 /** A text's part within the tool's budget, cut where the answer ends. */
-function partSized(result: PartView): Rendered {
+function partSized(result: PartView, calls: Calls): Rendered {
   const max = budgetOf("page.read");
-  if (fitsWhole(partRendered(result), max)) return partRendered(result);
+  if (fitsWhole(partRendered(result, calls), max)) return partRendered(result, calls);
   const chars = Array.from(result.text);
   const { from, of } = result.slice;
   const shown = (n: number): PartView => ({
@@ -1945,21 +2110,24 @@ function partSized(result: PartView): Rendered {
     shown(
       Math.max(
         1,
-        largest(0, chars.length - 1, (n) => fitsWhole(partRendered(shown(n)), max)),
+        largest(0, chars.length - 1, (n) => fitsWhole(partRendered(shown(n), calls), max)),
       ),
     ),
+    calls,
   );
 }
 
 const RENDERERS: Readonly<Record<string, Renderer>> = {
-  "page.read": (result: PageRead, { getTask }) =>
-    result.view === "page"
-      ? pageSized(result)
+  "page.read": (result: PageRead, { surface }) => {
+    const calls = callsOf(surface);
+    return result.view === "page"
+      ? pageSized(result, calls)
       : result.view === "source"
-        ? sourceRendered(result, getTask)
+        ? sourceRendered(result, calls)
         : result.view === "part"
-          ? partSized(result)
-          : nodeSized(result),
+          ? partSized(result, calls)
+          : nodeSized(result, calls);
+  },
   // The acknowledgement stands outside the data markers: it names the page by its reference and
   // nothing an agent can write, such as the title of what holds it.
   "page.write": (result: OutputOf<"page.write">) => {
@@ -2002,22 +2170,26 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
     ],
     more: "",
   }),
-  "space.status": (result: Status) => ({ parts: statusParts(result), more: STATUS_MORE }),
-  "task.get": (result: TaskGet, { getTask }) => {
-    if (result.view === "routine") return routineRendered(result, getTask);
-    const request = requestTokens(result.request, getTask, result.task.ref);
+  "space.status": (result: Status, { surface }) => ({
+    parts: statusParts(result, surface),
+    more: statusMore(surface),
+  }),
+  "task.get": (result: TaskGet, { surface }) => {
+    const calls = callsOf(surface);
+    if (result.view === "routine") return routineRendered(result, calls);
+    const request = requestTokens(result.request, calls, result.task.ref);
     if (result.view === "digest") {
       // The user's request has room of its own on top of the budget. Inside it, the user's texts
       // for agents and the other lines never cut count first: only they take it past its target.
-      const shaped = digestRendered(result, getTask);
+      const shaped = digestRendered(result, calls);
       return {
         ...shaped,
         max: DIGEST_TOKENS,
         extra: Math.max(request, floorTokens(shaped) - DIGEST_TOKENS),
       };
     }
-    const shaped = sectionsRendered(result, getTask);
-    return { ...shaped, extra: request + trailRoom(result) };
+    const shaped = sectionsRendered(result, calls);
+    return { ...shaped, extra: request + trailRoom(result, calls) };
   },
   "task.update": (result: OutputOf<"task.update">) => {
     const fields = result.fields.length === 0 ? "" : `: ${result.fields.join(", ")}`;
@@ -2091,7 +2263,8 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
       more: `Read them with ${getTask}.`,
     };
   },
-  "task.search": (result: Search, { tool, getTask }) => searchRendered(result, tool, getTask),
+  "task.search": (result: Search, { tool, getTask, surface }) =>
+    searchRendered(result, tool, getTask, surface),
   "task.add": (result: OutputOf<"task.add">, { getTask }) => addRendered(result, getTask),
   "task.reopen": (result: OutputOf<"task.reopen">) => {
     const head =
@@ -2152,8 +2325,13 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
 export const hasRenderer = (entryName: string): boolean => Object.hasOwn(RENDERERS, entryName);
 
 /** An entry's result as its compact text, within the entry's result budget (A3 3.2.5). */
-export function renderResult(entryName: string, result: unknown, random?: Random): string {
-  const shaped = rendered(entryName, result);
+export function renderResult(
+  entryName: string,
+  result: unknown,
+  surface: Surface = TOOL_SURFACE,
+  random?: Random,
+): string {
+  const shaped = rendered(entryName, result, surface);
   if (shaped === undefined) {
     // No tool without a renderer is listed; a later entry gets one with its tool.
     return fit(
@@ -2166,20 +2344,28 @@ export function renderResult(entryName: string, result: unknown, random?: Random
     );
   }
   const answer = fit(shaped.text, shaped.max, random);
-  const after = skillsAfter(entryName, result);
+  const after = skillsAfter(entryName, result, surface);
   return after === "" ? answer : `${answer}\n${after}`;
 }
 
 /** Whether an entry's result shows whole in its tool's text: nothing of it is cut. */
-export function showsWhole(entryName: string, result: unknown): boolean {
-  const shaped = rendered(entryName, result);
+export function showsWhole(
+  entryName: string,
+  result: unknown,
+  surface: Surface = TOOL_SURFACE,
+): boolean {
+  const shaped = rendered(entryName, result, surface);
   return shaped === undefined || fitsWhole(shaped.text, shaped.max);
 }
 
 const budgetOf = (entryName: string): number => findEntry(entryName)?.budget?.max ?? LIMITS.result;
 
 /** An entry's result as its renderer lays it out, with the budget it fits. */
-function rendered(entryName: string, result: unknown): { text: Rendered; max: number } | undefined {
+function rendered(
+  entryName: string,
+  result: unknown,
+  surface: Surface,
+): { text: Rendered; max: number } | undefined {
   const renderer = RENDERERS[entryName];
   if (renderer === undefined) return undefined;
   const entry = findEntry(entryName);
@@ -2187,9 +2373,13 @@ function rendered(entryName: string, result: unknown): { text: Rendered; max: nu
   const text = (
     renderer as (
       r: unknown,
-      t: { getTask: string; tool: string },
+      t: { getTask: string; tool: string; surface: Surface },
     ) => Rendered & { max?: number; extra?: number }
-  )(result, { getTask: toolOf("task.get"), tool: entry?.faces.mcp?.tool ?? entryName });
+  )(result, {
+    getTask: toolOf("task.get"),
+    tool: entry?.faces.mcp?.tool ?? entryName,
+    surface,
+  });
   return { text, max: Math.min(max, text.max ?? max, LIMITS.result) + (text.extra ?? 0) };
 }
 

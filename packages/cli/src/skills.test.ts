@@ -13,7 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { main, type Io } from "./main.ts";
-import { render } from "./output.ts";
+import { renderResult } from "@ttasks/service/mcp";
 
 function recorder(argv: readonly string[], home: string) {
   const io = {
@@ -229,16 +229,18 @@ describe("[A3.3.6.mcp.skills] ttasks skills", () => {
   });
 
   test("show prints why a skill of the user's own cannot be used", () => {
-    const text = render(
+    // `ttasks skills show` is `ttasks status --skill`, printed as the service renders it.
+    const text = renderResult(
       "space.status",
       {
-        space: { name: "Check", ref_prefix: "C" },
         date: "2026-11-23",
-        counts: { statuses: [], inbox: 0 },
-        skills: [{ name: "huge", problem: "The user's file cannot be used: it is 17 KB." }],
+        time_zone: "UTC",
+        autonomy: "ask",
+        session: { state: "unbound" },
+        asked: [{ name: "huge", problem: "The user's file cannot be used: it is 17 KB." }],
       },
-      "Check",
+      { face: "cli", platform: "linux", person: true },
     );
-    expect(text).toContain("huge: The user's file cannot be used: it is 17 KB.");
+    expect(text).toContain("Skill huge\nThe user's file cannot be used: it is 17 KB.");
   });
 });

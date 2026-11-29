@@ -75,11 +75,14 @@ const closeTo = (
     level.filter((p) => typoOf(fold(p.title), fold(wanted)) || typoOf(p.slug, fold(wanted))),
   );
 
-function notFound(field: string, suggestions: readonly string[]): AppError {
+function notFound(field: string, suggestions: readonly string[], face: Face): AppError {
   return new AppError({
     code: "not_found",
     message: "No project has this name.",
-    hint: "Call organize with action list for the names.",
+    hint:
+      typeof face === "object"
+        ? `List the names: ${String(way(face, "group.manage", "list"))}`
+        : "Call organize with action list for the names.",
     data: {
       issues: [{ path: field, message: "No such project" }],
       ...(suggestions.length === 0 ? {} : { suggestions }),
@@ -178,11 +181,12 @@ export function lookupProject(
   space: string,
   given: string,
   field: string,
+  face: Face = "mcp",
 ): TreeProject {
   const { found, rest, level } = walk(projects, space, given, field, true);
   const missing = rest[0];
   if (missing === undefined && found !== undefined) return found;
-  throw notFound(field, missing === undefined ? [] : closeTo(projects, level, missing));
+  throw notFound(field, missing === undefined ? [] : closeTo(projects, level, missing), face);
 }
 
 /**

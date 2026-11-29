@@ -11,6 +11,7 @@ import {
 } from "@ttasks/contracts";
 import { describe, expect, test } from "vitest";
 import { SKILL_LINE_BYTES, SKILL_LIST_BYTES, SKILL_LIST_ROWS } from "../skills/index.ts";
+import { act, TOOL_SURFACE, type Surface } from "../ops/errors.ts";
 import { DIGEST_TOKENS, ERROR_TOKENS, hasRenderer, renderError, renderResult } from "./render.ts";
 import { DATA_WORD, closeMarker, openMarker } from "./text.ts";
 import { TOOLS } from "./tools.ts";
@@ -309,7 +310,7 @@ describe("[A3.3.2.5.mcp.result-budget] every tool's text fits its result budget"
     // A note that fits is shown whole, outside the data block.
     task["instructions"] = [{ ...notes[0], text: "Keep the old export format." }];
     const one = renderResult("task.get", digest);
-    expect(split(one).outside).toContain("- 2026-11-12 Keep the old export format.");
+    expect(split(one).outside).toContain("- n1 2026-11-12 Keep the old export format.");
     expect(one).toContain("From the user, for agents (1 of 1):");
   });
 
@@ -331,7 +332,7 @@ describe("[A3.3.2.5.mcp.result-budget] every tool's text fits its result budget"
     // Newest first, and the line says how many there are.
     expect(text).toContain("From the user, for agents (5 of 7 shown):");
     for (const note of notes.slice(0, 5)) {
-      expect(outside).toContain(`- 2026-11-12 ${note.text}`);
+      expect(outside).toContain(`- ${note.ref} 2026-11-12 ${note.text}`);
     }
     for (const note of notes.slice(5)) expect(text).not.toContain(note.text);
     expect(outside).toContain(
@@ -368,8 +369,8 @@ describe("[A3.3.2.5.mcp.result-budget] every tool's text fits its result budget"
     sections["sections"] = { instructions: [lengthy, short] };
     delete sections["before"];
     const full = renderResult("task.get", sections);
-    expect(split(full).outside).toContain(`- 2026-11-12 ${lengthy.text}`);
-    expect(split(full).outside).toContain("- 2026-11-12 Keep the export.");
+    expect(split(full).outside).toContain(`- ${lengthy.ref} 2026-11-12 ${lengthy.text}`);
+    expect(split(full).outside).toContain(`- ${short.ref} 2026-11-12 Keep the export.`);
     expect(split(full).outside).toContain("From the user, for agents:");
     // A note for agents someone else wrote is never presented as the user's: it is data.
     sections["sections"] = {
@@ -508,8 +509,8 @@ describe("[A3.3.2.5.mcp.result-budget] every tool's text fits its result budget"
     ] as const) {
       const listed = { ...result, skills: many };
       expect(entry(name).output.safeParse(listed).success, name).toBe(true);
-      const alone = renderResult(name, { ...result, skills: [] }, draws());
-      const text = renderResult(name, listed, draws());
+      const alone = renderResult(name, { ...result, skills: [] }, undefined, draws());
+      const text = renderResult(name, listed, undefined, draws());
       expect(text.startsWith(`${alone}\n`), name).toBe(true);
       const list = text.slice(alone.length + 1);
       expect(Buffer.byteLength(list), name).toBeLessThanOrEqual(SKILL_LIST_BYTES);
@@ -821,5 +822,56 @@ describe("[A3.answers.absent] a write's answer renders without any field it may 
         expect(() => renderResult(tool.name, answer), key).not.toThrow();
       });
     }
+  });
+});
+
+describe("[A3.cli.service-text] a next call in the words of the surface that asked", () => {
+  const cli = (platform: NodeJS.Platform, space?: string): Surface => ({
+    face: "cli",
+    platform,
+    space,
+    person: false,
+  });
+
+  test("a command quoted for its shell, in the space it was run for; a tool call for the tools", () => {
+    expect(act(TOOL_SURFACE, 'read target "M-36"', ["read", "M-36"])).toBe('read target "M-36"');
+    expect(act(cli("linux", "My space"), "", ["read", "Print proofs"])).toBe(
+      "ttasks read 'Print proofs' --space 'My space'",
+    );
+    expect(act(cli("win32"), "", ["find", "it's"])).toBe("ttasks find 'it''s'");
+    expect(act(cli("linux"), "", ["find", "it's"])).toBe(String.raw`ttasks find 'it'\''s'`);
+    // What the reader fills in stands as it is.
+    expect(act(cli("win32"), "", ["status", "--skill", "<name>"])).toBe(
+      "ttasks status --skill <name>",
+    );
+  });
+
+  test("a task's read names its next reads as commands for a command line", () => {
+    const digest = example("task.get", 0);
+    const text = renderResult("task.get", digest, cli("linux", "Second space"));
+    const ref = String((digest["task"] as Json)["ref"]);
+    expect(text).toContain(`More: ttasks show ${ref} --section context`);
+    expect(text).toContain("--space 'Second space'");
+    expect(text).not.toContain("get_task");
+  });
+
+  test("a sections read's next page asks for the same sections and the same --log-limit", () => {
+    const page: Json = { ...example("task.get", 1), before: "t3" };
+    const ref = String((page["task"] as Json)["ref"]);
+    const asked = (input: Json): Surface => ({
+      face: "cli",
+      platform: "linux",
+      person: false,
+      input,
+    });
+    const sections = Object.keys(page["sections"] as Json)
+      .filter((key) => !key.endsWith("_slice"))
+      .flatMap((section) => ["--section", section]);
+    expect(renderResult("task.get", page, asked({ task: ref, log_limit: 5 }))).toContain(
+      `More: ttasks show ${ref} ${sections.join(" ")} --log-limit 5 --before t3`,
+    );
+    expect(renderResult("task.get", page, asked({ task: ref }))).toContain(
+      `More: ttasks show ${ref} ${sections.join(" ")} --before t3`,
+    );
   });
 });

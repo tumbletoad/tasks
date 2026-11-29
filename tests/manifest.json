@@ -2805,6 +2805,13 @@
       "profiles": ["v1"]
     },
     {
+      "id": "A3.cli.service-text",
+      "title": "ttasks show, find, status and read print the text the service renders for the command line: equal to the tool's text for the same call but for the next calls, which are commands that work as printed; the person's instructions from every level above; a routine; a source; status's rule on the data marks for an agent's shell; a refusal as the tool's; a search walked by its printed cursor command reaches every row once",
+      "owner": "M5",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "A5.trash.web",
       "title": "The Trash's groups and pages in the page: one group per change in the order read, Restore these only for several tasks, the expanded task kept where it was shown also once restored and a linked one on top, and the source reading on from the cursor with the search's words",
       "owner": "M5",

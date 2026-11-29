@@ -156,7 +156,10 @@ export function resolveGroup(
     throw new AppError({
       code: "not_found",
       message: `No ${kind} has this name.`,
-      hint: "Call organize with action list for the names.",
+      hint:
+        typeof options.face === "object"
+          ? `List the names: ${String(way(options.face, "group.manage", "list"))}`
+          : "Call organize with action list for the names.",
       data: {
         issues: [{ path, message: "No such group" }],
         ...(suggestions.length === 0 ? {} : { suggestions }),

@@ -91,16 +91,37 @@ function absoluteFolders(input: Record<string, unknown>, cwd: string): void {
   }
 }
 
-/** One `op/call` with the call's time limit. */
+/**
+ * The entries whose result a command prints as the service's text: the text an agent's tools
+ * read, with its next calls as commands. The others print their result here (output.ts).
+ */
+export const SERVICE_TEXT: ReadonlySet<string> = new Set([
+  "task.get",
+  "task.search",
+  "space.status",
+  "page.read",
+]);
+
+/**
+ * One `op/call` with the call's time limit. Without --json the service sends every refusal with
+ * its text, and with `text` the answer itself as the text to print.
+ */
 export function opCall(
   session: Session,
   globals: Globals,
   op: string,
   input: Record<string, unknown>,
+  platform?: NodeJS.Platform,
+  text = false,
 ): Promise<unknown> {
   return session.call(
     "op/call",
-    { op, input, ...(globals.space === undefined ? {} : { space: globals.space }) },
+    {
+      op,
+      input,
+      ...(globals.space === undefined ? {} : { space: globals.space }),
+      ...(globals.json || platform === undefined ? {} : { text: { platform, result: text } }),
+    },
     { timeoutMs: globals.timeoutS * 1000 },
   );
 }
@@ -249,9 +270,13 @@ export async function runVerb(
       // A retry finds its receipt first and reads no fresh base: any request ID the
       // caller gave, through --request-id or --input, may be a retry.
       if (!generated && requestId !== undefined) {
-        const receipt = (await opCall(session, globals, "receipt.get", {
-          request: requestId,
-        })) as {
+        const receipt = (await opCall(
+          session,
+          globals,
+          "receipt.get",
+          { request: requestId },
+          io.platform,
+        )) as {
           found: boolean;
           as_of?: string;
         };
@@ -259,7 +284,7 @@ export async function runVerb(
       }
       const source = input["base"] === undefined ? baseRead(verb, input) : undefined;
       if (source !== undefined) {
-        const read = (await opCall(session, globals, source.op, source.input).catch(
+        const read = (await opCall(session, globals, source.op, source.input, io.platform).catch(
           (error: unknown) => {
             // A verb about several tasks reads one only for a base: one it cannot read (its
             // creation undone, or none) is the write's to name, with what to do. Without a base
@@ -274,19 +299,26 @@ export async function runVerb(
       }
     }
     const open = session;
+    const text = !globals.json && SERVICE_TEXT.has(verb.entry);
     const send = async (sent: Record<string, unknown>): Promise<number> => {
-      const result = (await opCall(open, globals, verb.entry, sent)) as Record<string, unknown>;
-      const printed = globals.json
-        ? `${JSON.stringify(result)}\n`
-        : !globals.quiet || !write
-          ? render(verb.entry, result, spaceName(open, globals, result), {
-              space: globals.space,
-              archived: sent["archived"] === true,
-              restore: sent["restore"] === true,
-              person: personAtTerminal(io),
-              platform: io.platform,
-            })
-          : "";
+      const result = (await opCall(open, globals, verb.entry, sent, io.platform, text)) as Record<
+        string,
+        unknown
+      >;
+      // A paired entry's only way out is the service's text: no formatter here can print it.
+      const printed = text
+        ? `${String(result["text"])}\n`
+        : globals.json
+          ? `${JSON.stringify(result)}\n`
+          : !globals.quiet || !write
+            ? render(verb.entry, result, spaceName(open, globals, result), {
+                space: globals.space,
+                archived: sent["archived"] === true,
+                restore: sent["restore"] === true,
+                person: personAtTerminal(io),
+                platform: io.platform,
+              })
+            : "";
       // A verb with its own output (`ttasks brief --copy`) is given the result and what it would
       // print.
       if (present !== undefined) await present(result, printed);

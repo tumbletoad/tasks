@@ -12,8 +12,11 @@ import {
   receiptResult,
   type ErrorBody,
 } from "@ttasks/contracts";
+import { shellWord } from "@ttasks/launch/shell-line";
 import { StorageError, type Receipt, type WriteResult } from "@ttasks/storage";
-import { USER_ONLY } from "./caller.ts";
+import { USER_ONLY, type CliSurface, type Surface } from "./caller.ts";
+
+export type { CliSurface, Surface } from "./caller.ts";
 
 /**
  * Refuses a call that uses what a later step builds (contracts' later.ts), naming the step, on
@@ -208,15 +211,53 @@ function shownOf(receipt: Receipt) {
 /** The input path of the caller's own operation `op`, with the field a refusal names there. */
 export type PathOf = (op: number, field: string | undefined) => string | undefined;
 
-/** Where the caller reads a hint: the commands a person types, an agent's tools, or the UI. */
-export type Face = "cli" | "mcp" | "ui";
+/**
+ * Where the caller reads a hint: the commands a person types, an agent's tools, or the UI; or a
+ * command line's text call (Caller.surface), whose commands carry its platform's quoting and
+ * the space it named. A structured answer (`--json`) never gets the last.
+ */
+export type Face = "cli" | "mcp" | "ui" | CliSurface;
 
-/** How the caller on `face` does `entry`: the command or the tool, or nothing in the UI. */
+export const TOOL_SURFACE: Surface = { face: "mcp" };
+
+/**
+ * A next call in the words of `surface`: `tool`, the tool call as an agent's tools take it, or
+ * the command `argv` (the words after the command's name), quoted for the shell so it works as
+ * printed. A word such as `<name>` is what the reader fills in, and stands as it is. A command
+ * that cannot be quoted points to its verb's help.
+ */
+export function act(surface: Surface, tool: string, argv: readonly string[]): string {
+  if (surface.face === "mcp") return tool;
+  const words = [
+    CLI_NAME,
+    ...argv,
+    ...(surface.space === undefined ? [] : ["--space", surface.space]),
+  ];
+  const quoted = words.map((word) =>
+    PLACEHOLDER.test(word) ? word : shellWord(surface.platform, word),
+  );
+  return quoted.every((word) => word !== undefined)
+    ? quoted.join(" ")
+    : `${CLI_NAME} help ${argv[0] ?? ""}`.trimEnd();
+}
+
+/** What the reader fills in: `<name>`, a path of such, or a field's value such as `repeat=<rule>`. */
+const PLACEHOLDER = /^(?:[a-z_]+=)?<[a-z][a-z ]*>(?:\/<[a-z][a-z ]*>)*$/u;
+
+/**
+ * How the caller on `face` does `entry`: the command or the tool, or nothing in the UI. For a
+ * command line's text call the face is its surface, and the command works as printed, in the
+ * space the command named. `args` are the words after the verb, a quoted one as one word.
+ */
 export function way(face: Face, entry: string, args: string): string | undefined {
   const found = findEntry(entry);
   if (face === "mcp") return found?.faces.mcp?.tool ?? entry;
   if (face === "ui") return undefined;
   const verb = (found === undefined ? undefined : cliFaces(found)[0])?.verb ?? entry;
+  if (typeof face === "object") {
+    const words = [...args.matchAll(/"([^"]*)"|(\S+)/gu)].map((m) => m[1] ?? m[2] ?? "");
+    return act(face, "", [verb, ...words]);
+  }
   return `${CLI_NAME} ${verb}${args === "" ? "" : ` ${args}`}`;
 }
 

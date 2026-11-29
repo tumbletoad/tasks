@@ -224,7 +224,9 @@ describe("[A3.3.4.prefs.set] ttasks prefs set", () => {
       expect(added.code).toBe(0);
       const ref = (JSON.parse(added.stdout) as { tasks: { ref: string }[] }).tasks[0]?.ref ?? "";
       const found = await tasks(["find", `effort:"${longest}"`]);
-      expect(found.stdout).toContain(`${ref} · open · ${longest} · Fixture longest size`);
+      const row = found.stdout.split("\n").find((line) => line.startsWith(`${ref} · `)) ?? "";
+      expect(row).toContain(` · ${longest} · `);
+      expect(row).toContain("Fixture longest size");
     }
   });
 });
