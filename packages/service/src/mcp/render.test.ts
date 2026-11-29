@@ -732,6 +732,53 @@ describe("[A3.3.10.mcp.framing] stored text and editable names appear only insid
     expect(outside).toContain("Stayed where they are, because they are not in the new folder: 2");
   });
 
+  test("a routine's read holds everything anyone can write on it inside the block, and only the user's notes for agents outside", () => {
+    const asOf = String(example("task.get", 0)["as_of"]);
+    const routine = {
+      view: "routine",
+      as_of: asOf,
+      say: "A routine: Every Sunday, by you. This time is due 2026-11-29.",
+      routine: {
+        id: `t_${"0".repeat(25)}9`,
+        ref: "M-40",
+        title: INJECTION,
+        repeat: "Every Sunday",
+        rule: "FREQ=WEEKLY;BYDAY=SU",
+        tz: "Europe/Amsterdam",
+        by: "you",
+        state: "active",
+        next: { date: "2026-11-29" },
+        entries: 1,
+        summary: INJECTION,
+        context: INJECTION,
+      },
+      history: [
+        {
+          due: { date: "2026-11-22" },
+          state: "done",
+          at,
+          by: "agent:codex-work",
+          note: INJECTION,
+        },
+      ],
+      sections: {
+        instructions: [
+          { ref: "n1", author: "user", for_agents: true, at, text: "From the user." },
+          { ref: "n2", author: "agent:codex-work", for_agents: true, at, text: INJECTION },
+        ],
+        notes: [{ ref: "n3", author: "agent:codex-work", for_agents: false, at, text: INJECTION }],
+        log: [{ ref: "l4", kind: "progress", author: "agent:codex-work", at, text: INJECTION }],
+      },
+    };
+    expect(entry("task.get").output.safeParse(routine).success).toBe(true);
+    const { inside, outside } = split(renderResult("task.get", routine));
+    for (const line of outside) expect(line).not.toContain(INJECTION);
+    expect(outside.join("\n")).toContain("From the user.");
+    expect(outside[0]).toBe(`M-40 · routine · active · next 2026-11-29 · as_of ${asOf}`);
+    // The title, the summary, the context, an entry's note, an agent's notes and the log.
+    expect(inside.filter((line) => line.includes(INJECTION)).length).toBeGreaterThanOrEqual(7);
+  });
+
   test("only a note the user wrote for agents stands outside the block, as an instruction", () => {
     const digest = example("task.get", 0);
     const task = digest["task"] as Json;
