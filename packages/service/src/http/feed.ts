@@ -29,6 +29,14 @@
 import type { CompactNode, PreferenceRead } from "@ttasks/contracts";
 import { RUN_WAITS, WAITS, type Row, type WorkerConnection } from "@ttasks/storage";
 import { levelsAbove } from "../ops/read.ts";
+import {
+  CHANGE_JOINS,
+  COUNTED,
+  OF_PROJECT,
+  OF_TASK,
+  OF_TEXTS,
+  TASK_OF,
+} from "../ops/tree-changes.ts";
 import { COMPACT_PAGE, compactPage, LIVE_PAGES } from "../ops/library.ts";
 import { taskColumns, taskRows, type CompactRow, type FeedHere } from "../ops/task-rows.ts";
 import { PREFERENCE_ROWS, spacePreferencesOf } from "../ops/preferences.ts";
@@ -176,9 +184,9 @@ const AGENT_CHANGED =
   "WITH RECURSIVE week(seq) AS (SELECT seq FROM commits WHERE seq = (SELECT max(seq) FROM " +
   "commits) AND at >= $since UNION ALL SELECT c.seq FROM week w JOIN commits c ON c.seq = " +
   "(SELECT max(seq) FROM commits WHERE seq < w.seq) WHERE c.at >= $since), recent AS (SELECT " +
-  "c.task_id AS task, max(w.seq) AS seq FROM week w JOIN commits k ON k.seq = w.seq JOIN changes " +
-  "c ON c.seq = w.seq JOIN tasks t ON t.id = c.task_id WHERE k.actor_kind IN ('agent', " +
-  "'routine') AND t.deleted_at IS NULL GROUP BY c.task_id ORDER BY seq DESC LIMIT " +
+  "c.node_id AS task, max(w.seq) AS seq FROM week w JOIN commits k ON k.seq = w.seq JOIN " +
+  "main.changes c ON c.seq = w.seq JOIN tasks t ON t.id = c.node_id WHERE k.actor_kind IN " +
+  "('agent', 'routine') AND t.deleted_at IS NULL GROUP BY c.node_id ORDER BY seq DESC LIMIT " +
   `${String(AGENT_CHANGE_TASKS)}) `;
 const AGENT_CHANGES =
   AGENT_CHANGED +
@@ -197,22 +205,56 @@ const ASKING_ROWS =
   `AND EXISTS (SELECT 1 FROM runs r WHERE ${RUN_WAITS})))`;
 
 const IN_BATCH = "seq > $after AND seq <= $upto";
+const C_IN_BATCH = "c.seq > $after AND c.seq <= $upto";
+/**
+ * What the feed calls the entity a change is of: a task's node and row are its task, a project's
+ * node at either level a node, a node's texts its node_text, a note by its kind, a link a task's
+ * source's. Another table is `other`.
+ */
+const TYPE =
+  "CASE WHEN c.entity = 'nodes' THEN CASE " +
+  `WHEN ${OF_TEXTS} THEN 'node_text' WHEN nk.kind = 'task' THEN 'task' ` +
+  "WHEN nk.kind = 'project' THEN 'node' ELSE 'other' END " +
+  "WHEN c.entity = 'notes' THEN CASE nt.kind WHEN 'note' THEN 'note' " +
+  "WHEN 'learning' THEN 'learning' ELSE 'log' END " +
+  "ELSE CASE c.entity WHEN 'tasks' THEN 'task' WHEN 'links' THEN 'link' " +
+  "WHEN 'sources' THEN 'source' WHEN 'folders' THEN 'folder' WHEN 'launches' THEN 'launch' " +
+  "WHEN 'runs' THEN 'run' WHEN 'machines' THEN 'machine' WHEN 'preferences' THEN 'preference' " +
+  "WHEN 'pages' THEN 'page' ELSE 'other' END END";
+/**
+ * The field a change delivers: of a task, its brief as its summary, its description as its
+ * context, its place as its grouping and an archive as its lifecycle; of a project, its title,
+ * brief, color, state, place and removal only.
+ */
+const FIELD =
+  `CASE WHEN ${OF_PROJECT()} THEN CASE c.field WHEN 'archived' THEN 'state' ` +
+  "WHEN 'title' THEN 'title' WHEN 'brief' THEN 'brief' WHEN 'color' THEN 'color' " +
+  "WHEN 'place' THEN 'place' WHEN 'deleted' THEN 'deleted' END " +
+  "WHEN c.entity = 'nodes' AND nk.kind = 'task' THEN CASE c.field WHEN 'brief' THEN 'summary' " +
+  "WHEN 'description' THEN 'context' WHEN 'place' THEN 'grouping' " +
+  "WHEN 'archived' THEN 'lifecycle' ELSE c.field END ELSE c.field END";
+/** The changes as the feed names them, of `where`. */
+const named = (where: string) =>
+  `SELECT c.seq, c.n, ${TYPE} AS type, c.entity_id, ${TASK_OF} AS task_id, c.action, ` +
+  `${FIELD} AS field FROM main.changes c ${CHANGE_JOINS} WHERE ${COUNTED} AND ${where}`;
+/** The changes of `where` of what `of` says: their rows' IDs. */
+const changedOf = (of: string, where = C_IN_BATCH) =>
+  `SELECT c.entity_id FROM main.changes c ${CHANGE_JOINS} WHERE ${where} AND ${of}`;
+/** A move of a task: where its steps sit moves with it. */
+const TASK_MOVED = `${OF_TASK} AND c.field = 'place'`;
 const COMMITS =
   "SELECT seq, id, at, request_id, kind, actor_kind, origin, principal_id FROM commits " +
   `WHERE ${IN_BATCH} ORDER BY seq`;
-const CHANGES =
-  "SELECT seq, n, entity, entity_id, task_id, action, field FROM changes " +
-  `WHERE ${IN_BATCH} ORDER BY seq, n`;
+const CHANGES = `${named(C_IN_BATCH)} ORDER BY c.seq, c.n`;
 const ACTORS = `SELECT id, kind, label FROM actors WHERE id IN (SELECT principal_id FROM commits WHERE ${IN_BATCH})`;
 /** The entities a commit after the batch's reach touched: their rows are past its `through`. */
-const LATER = "SELECT DISTINCT entity, entity_id, task_id FROM changes WHERE seq > $upto";
-const touched = (entity: string) =>
-  `SELECT entity_id FROM changes WHERE ${IN_BATCH} AND entity = '${entity}'`;
+const LATER = `SELECT DISTINCT type, entity_id, task_id FROM (${named("c.seq > $upto")})`;
+const touched = (table: string) => changedOf(`c.entity = '${table}'`);
 /**
- * The tables whose rows a task's compact row shows (A5 3.6), its waiting question among them: a
+ * The entities whose rows a task's compact row shows (A5 3.6), its waiting question among them: a
  * change to one carries the row.
  */
-const ROW_CHILDREN = ["sources", "task_sources", "folders", "notes", "log_entries"] as const;
+const ROW_CHILDREN = ["source", "link", "folder", "note", "log"] as const;
 /**
  * The tasks below each node whose folder a commit after `$after` changed: their rows show the
  * nearest folder above them.
@@ -220,26 +262,27 @@ const ROW_CHILDREN = ["sources", "task_sources", "folders", "notes", "log_entrie
 const FOLDER_TASKS =
   "SELECT f.id, n.id AS task_id FROM main.folders f JOIN main.nodes n ON n.kind = 'task' " +
   `AND f.owner_id IN (SELECT id FROM ${levelsAbove("n.id")}) WHERE f.id IN ` +
-  "(SELECT entity_id FROM changes WHERE seq > $after AND entity = 'folders')";
+  `(${changedOf("c.entity = 'folders'", "c.seq > $after")})`;
 /** The tasks below each task a commit after `$after` moved: where they sit moved with it. */
 const MOVED_BELOW =
-  "SELECT c.entity_id AS id, n.id AS task_id FROM changes c JOIN main.nodes n ON n.kind = 'task' " +
-  `AND c.entity_id IN (SELECT id FROM ${levelsAbove("n.id")}) WHERE c.seq > $after ` +
-  "AND c.seq <= $upto AND c.entity = 'tasks' AND c.field = 'grouping'";
+  `SELECT c.entity_id AS id, n.id AS task_id FROM main.changes c ${CHANGE_JOINS} ` +
+  "JOIN main.nodes n ON n.kind = 'task' " +
+  `AND c.entity_id IN (SELECT id FROM ${levelsAbove("n.id")}) WHERE ${C_IN_BATCH} ` +
+  `AND ${TASK_MOVED}`;
 /**
  * The tasks of the runs a commit after `$after` changed. A run's changes name no task (it is no
  * child of its task, as a launch is not), but its task's row shows its newest run.
  */
 const RUN_TASKS =
   "SELECT id, task_id FROM runs WHERE task_id IS NOT NULL AND id IN " +
-  "(SELECT entity_id FROM changes WHERE seq > $after AND entity = 'runs')";
+  `(${changedOf("c.entity = 'runs'", "c.seq > $after")})`;
 const TASK_ROWS =
-  `SELECT ${taskColumns()} FROM tasks t WHERE t.id IN (${touched("tasks")}) OR t.id IN ` +
-  `(SELECT task_id FROM changes WHERE ${IN_BATCH} AND task_id IS NOT NULL AND entity IN ` +
+  `SELECT ${taskColumns()} FROM tasks t WHERE t.id IN (${changedOf(OF_TASK)}) OR t.id IN ` +
+  `(SELECT task_id FROM (${named(C_IN_BATCH)}) WHERE task_id IS NOT NULL AND type IN ` +
   `(${ROW_CHILDREN.map((c) => `'${c}'`).join(", ")}))` +
   // A level above the task moved, or its folder changed: where it sits and opens may too.
-  " OR EXISTS (SELECT 1 FROM changes c WHERE c.seq > $after AND c.seq <= $upto " +
-  "AND c.entity = 'tasks' AND c.field = 'grouping' AND c.entity_id IN " +
+  ` OR EXISTS (SELECT 1 FROM main.changes c ${CHANGE_JOINS} WHERE ${C_IN_BATCH} ` +
+  `AND ${TASK_MOVED} AND c.entity_id IN ` +
   `(SELECT id FROM ${levelsAbove("t.id")}))` +
   " OR EXISTS (SELECT 1 FROM main.folders f WHERE f.id IN " +
   `(${touched("folders")}) AND f.owner_id IN (SELECT id FROM ${levelsAbove("t.id")}))` +
@@ -253,7 +296,7 @@ const TASK_ROWS =
  */
 const LAUNCH_TASKS =
   "SELECT id, task_id FROM launches WHERE task_id IS NOT NULL AND id IN " +
-  "(SELECT entity_id FROM changes WHERE seq > $after AND entity = 'launches')";
+  `(${changedOf("c.entity = 'launches'", "c.seq > $after")})`;
 /** The space's projects, read from its tree at any depth: the feed sends them as they are. */
 const NODE_COLUMNS =
   "n.id, n.parent_id, n.title, n.brief, n.position, n.color, n.archived_at, n.deleted_at";
@@ -261,9 +304,8 @@ const LIVE_NODES =
   `SELECT ${NODE_COLUMNS} FROM nodes n JOIN nodes p ON p.id = n.parent_id ` +
   "WHERE n.kind = 'project' AND n.deleted_at IS NULL ORDER BY p.kind <> 'space', n.position, n.id";
 const NODE_ROWS =
-  `SELECT ${NODE_COLUMNS}, CASE p.kind WHEN 'space' THEN 'areas' ELSE 'projects' END ` +
-  "AS entity FROM nodes n JOIN nodes p ON p.id = n.parent_id WHERE n.kind = 'project' AND n.id IN " +
-  `(${touched("areas")} UNION ${touched("projects")})`;
+  `SELECT ${NODE_COLUMNS} FROM nodes n JOIN nodes p ON p.id = n.parent_id ` +
+  `WHERE n.kind = 'project' AND n.id IN (${changedOf(OF_PROJECT())})`;
 
 /** A project's brief as a node row carries it: none when it has none. */
 const briefOf = (row: Row): { brief?: string } => {
@@ -292,39 +334,8 @@ function nodeOf(row: Row): CompactNode & CompactRow {
  * Trash, brought back or filed elsewhere: their rows say whether they are shown, and where.
  */
 const PAGE_ROWS =
-  `${COMPACT_PAGE} WHERE p.id IN (SELECT entity_id FROM changes WHERE seq > $after AND seq <= $upto ` +
-  "AND entity = 'pages') OR p.owner_id IN (SELECT entity_id FROM changes WHERE seq > $after " +
-  "AND seq <= $upto AND entity IN ('tasks', 'projects', 'areas') AND field IN ('deleted', 'grouping'))";
-
-/** The node's field each of an area's or a project's changed fields is. */
-const NODE_FIELDS: Readonly<Record<string, string>> = {
-  title: "title",
-  brief: "brief",
-  color: "color",
-  lifecycle: "state",
-  grouping: "place",
-  deleted: "deleted",
-};
-
-/** The words entities are named by in the feed. Another table is `other`. */
-export const ENTITY_TYPES: Readonly<Record<string, string>> = {
-  tasks: "task",
-  areas: "node",
-  projects: "node",
-  notes: "note",
-  log_entries: "log",
-  sources: "source",
-  task_sources: "link",
-  places: "place",
-  folders: "folder",
-  launches: "launch",
-  runs: "run",
-  machines: "machine",
-  learnings: "learning",
-  preferences: "preference",
-  pages: "page",
-  node_texts: "node_text",
-};
+  `${COMPACT_PAGE} WHERE p.id IN (${touched("pages")}) OR p.owner_id IN ` +
+  `(${changedOf(`(${OF_TASK} OR ${OF_PROJECT()}) AND c.field IN ('deleted', 'place')`)})`;
 
 function headOf(row: unknown): SpaceHead {
   const r = (row ?? {}) as Row;
@@ -459,22 +470,20 @@ export async function readBatch(
   const rows = new Map<string, CompactRow>();
   for (const row of await taskRows(tasks as Row[], head.ref_prefix, options.here)) {
     const id = row["id"];
-    if (typeof id === "string") rows.set(`tasks:${id}`, row);
+    if (typeof id === "string") rows.set(`task:${id}`, row);
   }
-  for (const row of nodes as Row[]) {
-    rows.set(`${String(row["entity"])}:${String(row["id"])}`, nodeOf(row));
-  }
+  for (const row of nodes as Row[]) rows.set(`node:${String(row["id"])}`, nodeOf(row));
   // A routine's changes, of any of its rows, carry its one row: the page draws it from that alone.
   const routineIds = new Set<string>();
   for (const row of routineRows as Row[]) {
     const id = String(row["id"]);
     routineIds.add(id);
-    rows.set(`routines:${id}`, compactRoutine(row, head.ref_prefix));
+    rows.set(`routine:${id}`, compactRoutine(row, head.ref_prefix));
   }
   /** The pages of each task, project or area a batch moved to the Trash, back or elsewhere. */
   const pagesOn = new Map<string, string[]>();
   for (const row of pageRows as Row[]) {
-    const key = `pages:${String(row["id"])}`;
+    const key = `page:${String(row["id"])}`;
     rows.set(key, compactPage(head.ref_prefix, row) as CompactRow);
     const owner = String(row["owner_id"]);
     pagesOn.set(owner, [...(pagesOn.get(owner) ?? []), key]);
@@ -501,11 +510,11 @@ export async function readBatch(
   const folderTasks = new Map<string, string[]>();
   for (const r of folderRows as Row[]) {
     const id = String(r["id"]);
-    folderTasks.set(id, [...(folderTasks.get(id) ?? []), `tasks:${String(r["task_id"])}`]);
+    folderTasks.set(id, [...(folderTasks.get(id) ?? []), `task:${String(r["task_id"])}`]);
   }
   const below = new Map<string, string[]>();
   for (const r of movedBelow as Row[]) {
-    const key = `tasks:${String(r["task_id"])}`;
+    const key = `task:${String(r["task_id"])}`;
     if (rows.has(key)) below.set(String(r["id"]), [...(below.get(String(r["id"])) ?? []), key]);
   }
   const tasksOf = (folder: string): string[] =>
@@ -517,18 +526,18 @@ export async function readBatch(
     const task = change["task_id"];
     if (typeof task === "string") return task;
     const id = String(change["entity_id"]);
-    if (change["entity"] === "runs") return runTask.get(id);
-    return change["entity"] === "launches" ? launchTask.get(id) : undefined;
+    if (change["type"] === "run") return runTask.get(id);
+    return change["type"] === "launch" ? launchTask.get(id) : undefined;
   };
   const withheld = new Set<string>();
   const withhold = (change: Row) => {
-    withheld.add(`${String(change["entity"])}:${String(change["entity_id"])}`);
+    withheld.add(`${String(change["type"])}:${String(change["entity_id"])}`);
     const task = taskOf(change);
     if (task !== undefined) {
-      withheld.add(`tasks:${task}`);
-      withheld.add(`routines:${task}`);
+      withheld.add(`task:${task}`);
+      withheld.add(`routine:${task}`);
     }
-    if (change["entity"] === "folders") {
+    if (change["type"] === "folder") {
       for (const key of tasksOf(String(change["entity_id"]))) withheld.add(key);
     }
   };
@@ -538,14 +547,14 @@ export async function readBatch(
     if (seq <= through && !shown.has(seq)) withhold(change);
   }
 
-  // Entities per shown commit, in change order: one per (table, row), with the fields it set.
+  // Entities per shown commit, in change order: one per (type, row), with the fields it set.
   const bySeq = new Map<number, Map<string, { entity: FeedEntity; changed: string[] }>>();
   for (const change of changes as Row[]) {
     const seq = Number(change["seq"]);
     if (!shown.has(seq)) continue;
-    const table = String(change["entity"]);
+    const type = String(change["type"]);
     const id = String(change["entity_id"]);
-    const key = `${table}:${id}`;
+    const key = `${type}:${id}`;
     let entities = bySeq.get(seq);
     if (entities === undefined) {
       entities = new Map();
@@ -553,7 +562,7 @@ export async function readBatch(
     }
     const task = taskOf(change);
     if (task !== undefined && routineIds.has(task)) {
-      const own = `routines:${task}`;
+      const own = `routine:${task}`;
       let routine = entities.get(own);
       if (routine === undefined) {
         const changed: string[] = [];
@@ -580,7 +589,7 @@ export async function readBatch(
       found = {
         changed,
         entity: {
-          type: ENTITY_TYPES[table] ?? "other",
+          type,
           id,
           ...(task === undefined ? {} : { task }),
           row: withheld.has(key) ? null : (rows.get(key) ?? null),
@@ -590,30 +599,24 @@ export async function readBatch(
       };
       entities.set(key, found);
     }
-    const given = change["field"];
-    const field =
-      typeof given === "string" && (table === "areas" || table === "projects")
-        ? NODE_FIELDS[given]
-        : given;
+    const field = change["field"];
     if (typeof field === "string" && !found.changed.includes(field)) found.changed.push(field);
     // A source, link, folder, run or launch of a task, and a folder of a level above it, change what
     // the task's row shows: the event carries the task's row too, after the child, as a change
     // that names no field of the task.
     const owners =
       task !== undefined
-        ? (ROW_CHILDREN as readonly string[]).includes(table) ||
-          table === "runs" ||
-          table === "launches"
-          ? [`tasks:${task}`]
+        ? (ROW_CHILDREN as readonly string[]).includes(type) || type === "run" || type === "launch"
+          ? [`task:${task}`]
           : []
-        : table === "folders"
+        : type === "folder"
           ? tasksOf(id)
           : [];
     // A task moved takes its steps along: their rows say where they sit now.
-    if (table === "tasks" && given === "grouping") owners.push(...(below.get(id) ?? []));
+    if (type === "task" && field === "grouping") owners.push(...(below.get(id) ?? []));
     for (const owner of owners) {
       if (entities.has(owner)) continue;
-      const of = owner.slice("tasks:".length);
+      const of = owner.slice("task:".length);
       // One array, as above: a later change of the task's own fields in the commit adds to it.
       const fields: string[] = [];
       entities.set(owner, {
@@ -630,8 +633,8 @@ export async function readBatch(
     // A task, project or area moved to the Trash, back or elsewhere takes its pages with it: their
     // rows say whether they are shown and what they lie under.
     if (
-      (given === "deleted" || given === "grouping") &&
-      (table === "tasks" || table === "projects" || table === "areas")
+      (type === "task" && (field === "deleted" || field === "grouping")) ||
+      (type === "node" && (field === "deleted" || field === "place"))
     ) {
       for (const key of pagesOn.get(id) ?? []) {
         if (entities.has(key)) continue;
@@ -639,7 +642,7 @@ export async function readBatch(
           changed: [],
           entity: {
             type: "page",
-            id: key.slice("pages:".length),
+            id: key.slice("page:".length),
             row: withheld.has(key) ? null : (rows.get(key) ?? null),
             changed: [],
           },

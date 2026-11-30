@@ -89,16 +89,16 @@ const SQL = {
   versions:
     `SELECT c.seq, ${WHO}, json_extract(k.ops, '$[0].input.from_seq') AS restored_from, ` +
     "length(CASE c.action WHEN 'create' THEN json_extract(c.after, $path) " +
-    "ELSE json_extract(c.after, '$') END) AS chars FROM changes c " +
+    "ELSE json_extract(c.after, '$') END) AS chars FROM main.changes c " +
     `${BY_SEQ("c.seq")} WHERE c.entity = $entity AND c.entity_id = $id ` +
-    "AND (c.action = 'create' OR c.field = $field) AND c.seq < $before " +
+    "AND ((c.action = 'create' AND $created) OR c.field = $field) AND c.seq < $before " +
     "ORDER BY c.seq DESC LIMIT $limit",
   version:
     `SELECT c.seq, ${WHO}, json_extract(k.ops, '$[0].input.from_seq') AS restored_from, ` +
     "CASE c.action WHEN 'create' THEN json_extract(c.after, $path) " +
-    "ELSE json_extract(c.after, '$') END AS text FROM changes c " +
+    "ELSE json_extract(c.after, '$') END AS text FROM main.changes c " +
     `${BY_SEQ("c.seq")} WHERE c.entity = $entity AND c.entity_id = $id AND c.seq = $seq ` +
-    "AND (c.action = 'create' OR c.field = $field)",
+    "AND ((c.action = 'create' AND $created) OR c.field = $field)",
 } as const;
 
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
@@ -574,7 +574,15 @@ export async function readHistory(
   input: { seq?: number | undefined; cursor?: string | undefined; limit: number },
 ): Promise<Record<string, unknown>> {
   const field = target.entity === "pages" ? "body" : "description";
-  const params = { entity: target.entity, id: target.id, field, path: `$.${field}` };
+  // A page's first version is its creation; a node's texts are fields of its node, set later.
+  const page = target.entity === "pages";
+  const params = {
+    entity: page ? "pages" : "nodes",
+    created: page ? 1 : 0,
+    id: target.id,
+    field,
+    path: `$.${field}`,
+  };
   const [spaceRow, rows] = await reader.transaction("deferred", [
     { sql: SQL.space, mode: "get" },
     input.seq !== undefined
