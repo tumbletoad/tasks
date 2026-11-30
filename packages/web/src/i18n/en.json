@@ -184,6 +184,7 @@
   "activity.completed": "completed",
   "activity.wrapped": "wrapped up",
   "activity.reopened": "reopened",
+  "activity.routineDone": "done for this time",
   "activity.dropped": "dropped",
   "activity.trashed": "moved to the Trash",
   "activity.restored": "restored from the Trash",

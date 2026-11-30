@@ -1192,6 +1192,11 @@ describe("[S2.tree.routines.run-start] an agent's routine: its run starts knowin
     });
     const after = (await call("task.get", { task: made.ref })) as { history: Json[] };
     expect(after.history[0]).toMatchObject({ state: "done", note: report });
+    // Activity says what the run did, on the routine's own line.
+    const activity = (await call("activity.list", { limit: 1 })) as {
+      lines: { targets: { id: string; acts: { op: string }[] }[] }[];
+    };
+    expect(activity.lines[0]?.targets).toMatchObject([{ id, acts: [{ op: "routine.done" }] }]);
 
     // The next run takes up where that run began, not where it reported: what came in while it
     // read is in the next period. Its report stands as data.

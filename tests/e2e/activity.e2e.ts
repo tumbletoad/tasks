@@ -136,6 +136,36 @@ test.describe("[A5.activity.e2e] the Activity screen", () => {
     expect(await violations(page)).toEqual([]);
   });
 
+  test("an agent's rename of a project and a step it adds under a task read in words", async ({
+    page,
+    world,
+  }) => {
+    await open(page, world);
+    const project = test.info().project.name;
+    const shed = `Fixture shed ${project}`;
+    await world.op(world.mira.id, "group.manage", { action: "create", path: shed }, "user");
+    const seen = ((await world.op(world.mira.id, "space.status", {})) as { as_of: string }).as_of;
+    await world.op(
+      world.mira.id,
+      "group.manage",
+      { action: "rename", path: shed, to: `${shed} renamed`, base: seen },
+      "agent",
+    );
+    const first = lines(page).first();
+    await expect(first).toContainText(`${shed} renamed`, { timeout: SLOW_MS });
+    await expect(first).not.toContainText("changed");
+
+    const parent = `Fixture task with a step (${project})`;
+    const ref = (
+      (await world.op(world.mira.id, "task.add", { tasks: [{ title: parent }] }, "user")) as Added
+    ).tasks[0]?.ref;
+    const step = `Fixture step (${project})`;
+    await world.op(world.mira.id, "task.add", { tasks: [{ title: step, under: ref }] }, "agent");
+    await expect(first).toContainText(step, { timeout: SLOW_MS });
+    await expect(first).toContainText("added");
+    await picture(page.getByRole("list", { name: "What agents did" }), "activity-tree-words.png");
+  });
+
   test("lines that come keep a reader's place, come into sight at the top, and older ones load on", async ({
     page,
     world,
