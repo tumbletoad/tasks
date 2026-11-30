@@ -1411,14 +1411,18 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
     },
     {
       op: "page.write",
-      input: { action: "set", target: "Home", brief: "The house" },
-      user: true,
+      // An agent's, so the activity list names it: a project at the top is an area.
+      input: { action: "set", target: "Home", brief: "The house", why: "what it is" },
       base: true,
     },
     {
       op: "page.write",
-      input: { action: "set", target: "Home/Papers", brief: "Forms and letters" },
-      user: true,
+      input: {
+        action: "set",
+        target: "Home/Papers",
+        brief: "Forms and letters",
+        why: "what it is",
+      },
       base: true,
     },
     {
