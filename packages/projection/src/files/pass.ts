@@ -205,7 +205,7 @@ export class FilesProjector {
       if (node.kind === "project" && place !== undefined) wanted.set(id, place.folder);
     }
     const order = [...wanted].sort(([, a], [, b]) => depth(a) - depth(b) || (a < b ? -1 : 1));
-    for (let progress = true; progress; ) {
+    for (let progress = true; progress;) {
       progress = false;
       for (const [id, to] of order) {
         const from = this.#record.folders.get(id);

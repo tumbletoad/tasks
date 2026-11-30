@@ -36,12 +36,18 @@ export interface RefreshBy {
 }
 
 /**
- * Each project's stored folder name made its title's, in one commit of the person's: how many got
- * a new one. Undo does not offer it, since what it changes is no kind Undo is for.
+ * Each project's stored folder name made its title's, in one commit of the person's, against the
+ * space as `base` read it: how many got a new one. Undo does not offer it, since what it changes
+ * is no kind Undo is for.
  */
-export async function refreshNames(writer: SpaceWriterHandle, by: RefreshBy): Promise<number> {
+export async function refreshNames(
+  writer: SpaceWriterHandle,
+  base: string,
+  by: RefreshBy,
+): Promise<number> {
   const result = await writer.submit({
     space_id: writer.spaceId,
+    base,
     request_id: `refresh-names-${randomBytes(12).toString("hex")}`,
     actor: {
       scope_id: by.scope,

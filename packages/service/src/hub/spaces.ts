@@ -150,6 +150,7 @@ import { OtherCopyOpen, restoredOf, type Restored } from "./restored.ts";
 import { wayOutOf } from "./space-ways.ts";
 import { realSyncHost } from "./sync-host.ts";
 import { readOnly, type ServedSpace } from "../ops/index.ts";
+import { readSpace } from "../ops/read.ts";
 import { isTree, servedReader } from "../ops/tree.ts";
 import { bounded, Timeout, within } from "./wait.ts";
 
@@ -1088,12 +1089,13 @@ export class SpaceManager {
    * machine's).
    */
   rebuildView(entry: number, by: RefreshBy): Promise<Reconciled | FilesRefreshed> | undefined {
-    const { projection, writer } = this.#space(entry);
+    const { projection, writer, reader } = this.#space(entry);
     if (projection === undefined) return undefined;
     if (!(projection instanceof FilesRunner)) return projection.rebuild();
-    if (writer === undefined) return undefined;
+    if (writer === undefined || reader === undefined) return undefined;
     return (async () => {
-      const renamed = await refreshNames(writer, by);
+      const { asOf } = await readSpace(servedReader(reader));
+      const renamed = await refreshNames(writer, asOf, by);
       const { written } = await projection.rebuild();
       return { renamed, written };
     })();

@@ -168,7 +168,7 @@ describe("[S3.files.refresh] a refresh through the service gives a renamed proje
         String((await call("op/call", { op: "space.status", input: {} }))["as_of"]).split(".")[1],
       );
     try {
-      await call("op/call", {
+      const made = await call("op/call", {
         op: "group.manage",
         input: { action: "create", path: "Paper", request_id: "view-refresh-000001" },
       });
@@ -181,7 +181,13 @@ describe("[S3.files.refresh] a refresh through the service gives a renamed proje
       writeFileSync(join(view, "paper", "notes.txt"), "mine");
       await call("op/call", {
         op: "group.manage",
-        input: { action: "rename", path: "Paper", to: "Print", request_id: "view-refresh-000002" },
+        input: {
+          action: "rename",
+          path: "Paper",
+          to: "Print",
+          base: made["as_of"],
+          request_id: "view-refresh-000002",
+        },
       });
       await waitFor(
         () =>

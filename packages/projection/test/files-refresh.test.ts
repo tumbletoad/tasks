@@ -15,7 +15,8 @@ const own = (w: FilesWorld, path: string, text: string): void => {
 };
 const read = (w: FilesWorld, path: string): string =>
   readFileSync(join(w.view, ...path.split("/")), "utf8");
-const there = (w: FilesWorld, path: string): boolean => existsSync(join(w.view, ...path.split("/")));
+const there = (w: FilesWorld, path: string): boolean =>
+  existsSync(join(w.view, ...path.split("/")));
 const refresh = (w: FilesWorld) => w.fx.send("projects.refresh_names", {});
 
 describe("[S3.files.refresh] a refresh gives every project's folder its name now, and keeps a person's files", () => {
