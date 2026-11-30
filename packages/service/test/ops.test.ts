@@ -682,13 +682,28 @@ describe("[A3.3.4.add.upsert] task.add upserts by source key (A3 3.4.5, A1 3.6)"
 });
 
 /** The requests the spaces' writers receive through the request path, recorded as sent. */
-/** The operations a request sends: its own, or those the tree's command it is stands for. */
+/**
+ * The operations a request sends: its own, or those each of the tree's commands it sends stands
+ * for, else that command's name.
+ */
 const sentKinds = (
-  request: WriteRequest & { command?: string; input?: Record<string, unknown> },
-): readonly string[] =>
-  request.command === undefined
-    ? request.ops.map((o) => o.kind)
-    : (commandStands(request.command, request.input ?? {}) ?? [request.command]);
+  request: WriteRequest & {
+    command?: string;
+    input?: Record<string, unknown>;
+    commands?: { command: string; input?: Record<string, unknown> }[];
+  },
+): readonly string[] => {
+  const listed =
+    request.commands ??
+    (request.command === undefined
+      ? undefined
+      : [{ command: request.command, input: request.input }]);
+  if (listed === undefined) return request.ops.map((o) => o.kind);
+  return listed.flatMap(({ command, input }) => {
+    const stood = commandStands(command, input ?? {}) ?? [];
+    return stood.length > 0 ? stood : [command];
+  });
+};
 
 function recordingHost(sent: WriteRequest[]): OpsHost {
   const wrapped = new WeakMap<SpaceWriterHandle, SpaceWriterHandle>();
