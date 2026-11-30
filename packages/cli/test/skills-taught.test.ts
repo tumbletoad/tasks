@@ -357,15 +357,13 @@ describe("[A3.3.6.skills.shell-commands] every command a shell is taught or told
         space: "sp_x",
         person,
       } as const;
-      for (const tree of [true, false]) {
-        for (const [name, part] of Object.entries(TTASKS_PARTS)) {
-          const text = part({ sizes, tree, commandLine }, "", false).ttasks.join("\n");
-          for (const [flag] of text.matchAll(/--[a-z][a-z-]*/gu)) {
-            expect(flags.has(flag), `${name}: ${flag}`).toBe(true);
-          }
-          for (const [, verb] of text.matchAll(/\bttasks ([a-z-]+)/gu)) {
-            expect(verbs.has(verb ?? ""), `${name}: ttasks ${verb ?? ""}`).toBe(true);
-          }
+      for (const [name, part] of Object.entries(TTASKS_PARTS)) {
+        const text = part({ sizes, commandLine }, "", false).ttasks.join("\n");
+        for (const [flag] of text.matchAll(/--[a-z][a-z-]*/gu)) {
+          expect(flags.has(flag), `${name}: ${flag}`).toBe(true);
+        }
+        for (const [, verb] of text.matchAll(/\bttasks ([a-z-]+)/gu)) {
+          expect(verbs.has(verb ?? ""), `${name}: ttasks ${verb ?? ""}`).toBe(true);
         }
       }
     }

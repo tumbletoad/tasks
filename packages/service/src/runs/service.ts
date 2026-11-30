@@ -77,7 +77,6 @@ import {
 } from "./agent.ts";
 import { runAdapter, runsWith } from "./drivers.ts";
 import { claimRoutines } from "./routines.ts";
-import { isTree } from "../ops/tree.ts";
 import { readRoutine } from "../ops/routines.ts";
 
 /** How long Continue waits for a run it stopped to end before it gives up and opens nothing. */
@@ -158,7 +157,7 @@ async function routineAgent(
   reader: WorkerConnection,
   task: string | null,
 ): Promise<{ instance: string; words: string } | undefined> {
-  if (reader.backend !== "tree" || task === null) return undefined;
+  if (task === null) return undefined;
   const row = (await readRoutine(reader, task))?.row;
   return typeof row?.["instance"] === "string"
     ? { instance: row["instance"], words: String(row["instruction"]) }
@@ -405,14 +404,14 @@ export class RunService {
   #claim(): void {
     const agents = this.#options.agents;
     if (agents === undefined) return;
-    const trees = this.#options.spaces().filter((s) => isOpen(s) && isTree(s));
-    if (trees.length === 0) return;
+    const open = this.#options.spaces().filter(isOpen);
+    if (open.length === 0) return;
     const look = {
       agents,
       machine: this.#options.machine,
       times: () => timeLimits(this.#settings()),
     };
-    for (const space of trees) {
+    for (const space of open) {
       void claimRoutines(space, look).then(
         (queued) => {
           if (queued && !this.#stopped) void this.#supervisor.round();

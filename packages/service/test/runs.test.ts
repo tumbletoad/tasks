@@ -809,7 +809,7 @@ describe("[A4.3.11.9.run.restored] the runs a backup held open never start or go
 });
 
 describe("[A4.3.11.9.run.routine-look] a round reads machine.toml's run settings only for an agent routine it can claim", () => {
-  test("a space on today's storage and a tree with no routine read none; a tree whose routine's agent is here reads them once and asks for its claim", async () => {
+  test("a space with no routine reads none; one whose routine's agent is here reads them once and asks for its claim", async () => {
     const groups: ProcessGroups = {
       kind: () => Promise.resolve("job" as const),
       probe: () => Promise.resolve({ available: true, kind: "job" }),
@@ -823,8 +823,7 @@ describe("[A4.3.11.9.run.routine-look] a round reads machine.toml's run settings
     const claims: unknown[] = [];
     const routines: Record<string, unknown>[] = [];
     // The host's making starts with the writer's actor: refused, so no space is hosted.
-    const writer = (backend: string) => ({
-      backend,
+    const writer = () => ({
       actor: () => Promise.reject(new Error("closed")),
       submit: (request: unknown) => {
         claims.push(request);
@@ -832,12 +831,11 @@ describe("[A4.3.11.9.run.routine-look] a round reads machine.toml's run settings
       },
     });
     const reader = {
-      backend: "tree",
       transaction: () => Promise.resolve([{ ref_prefix: "M" }, routines]),
     };
     const space = (w: unknown, r?: unknown) =>
       ({ id: newId("sp"), state: "open", writer: w, reader: r }) as unknown as ServedSpace;
-    let spaces: ServedSpace[] = [space(writer("today"))];
+    let spaces: ServedSpace[] = [];
     const instance = {
       id: "claude-work",
       target: "claude-cli",
@@ -866,7 +864,7 @@ describe("[A4.3.11.9.run.routine-look] a round reads machine.toml's run settings
       // The supervisor's own round reads its limits: what the routines' look adds is measured.
       await settledRound();
       const round = reads;
-      spaces = [space(writer("today")), space(writer("tree"), reader)];
+      spaces = [space(writer(), reader)];
       await settledRound();
       expect({ added: reads - 2 * round, claims: claims.length }).toEqual({ added: 0, claims: 0 });
       routines.push({

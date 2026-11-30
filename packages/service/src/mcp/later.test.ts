@@ -88,11 +88,10 @@ describe("[A3.3.3.mcp.later] what a later step builds is never offered", () => {
   });
 
   test("a name no tool offers appears nowhere an agent reads", async () => {
-    // On either kind of space: a tree space's agent reads other lines.
     const sizes = [{ key: "S" }, { key: "M" }, { key: "L" }];
-    const skills = (await listSkills(undefined)).skills.flatMap((skill): [string, string][] => [
-      [`skill ${skill.name}`, servedText(skill, { sizes, tree: false }) ?? ""],
-      [`skill ${skill.name} on a tree`, servedText(skill, { sizes, tree: true }) ?? ""],
+    const skills = (await listSkills(undefined)).skills.map((skill): [string, string] => [
+      `skill ${skill.name}`,
+      servedText(skill, { sizes }) ?? "",
     ]);
     const offered = new Set(TOOLS.map((t) => t.name));
     for (const tool of TOOLS) names(tool.inputSchema, offered);

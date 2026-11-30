@@ -453,7 +453,6 @@ describe("[A3.5.search.ranking] ranking, grouping, filters and rows", () => {
     const inner = fx.reader;
     let calls = 0;
     const racing: SearchReader = {
-      backend: "tree",
       transaction: async (mode, queries) => {
         calls += 1;
         if (calls === 2) {
@@ -480,12 +479,11 @@ describe("[A3.5.search.ranking] ranking, grouping, filters and rows", () => {
     // Values that change at every read never settle: a retryable refusal, never a mixed answer.
     let reads = 0;
     const restless: SearchReader = {
-      backend: "tree",
       transaction: async (mode, queries) => {
         const results = await inner.transaction(mode, queries);
         reads += 1;
-        const areas = results[3];
-        if (Array.isArray(areas)) areas.push({ id: `a_${String(reads)}`, slug: "x", title: "X" });
+        const machines = results[3];
+        if (Array.isArray(machines)) machines.push({ id: `m_${String(reads)}`, name: "X" });
         return results;
       },
     };

@@ -50,14 +50,8 @@ export interface Vocabulary {
   readonly efforts: readonly string[];
   /** The sizes tasks hold, read for an `effort:` filter: one the list lacks is found too. */
   readonly heldEfforts: readonly string[];
-  readonly areas: readonly { readonly id: string; readonly slug: string; readonly title: string }[];
-  readonly projects: readonly {
-    readonly id: string;
-    readonly slug: string;
-    readonly title: string;
-  }[];
   readonly machines: readonly { readonly id: string; readonly name: string }[];
-  /** A tree space's projects, read for an `in:` filter. */
+  /** The space's projects, read for an `in:`, `area:` or `project:` filter. */
   readonly tree: readonly TreeProject[];
   /** The space's ID: a tree's root. */
   readonly space: string;
@@ -86,8 +80,6 @@ export interface PlanContext {
   readonly here?: HereSets;
   /** The space has its folders (schema 0.5 on): without them no task opens on any machine. */
   readonly folders: boolean;
-  /** The space is a tree: a task opens in its own folder, else the nearest level's above it. */
-  readonly tree?: boolean;
   /** How many IDs the search keeps (SearchEnv.keep): the plan reads one more, to tell there are more. */
   readonly keep: number;
   /** Tasks with a live session: `is:bound`. */
@@ -231,7 +223,7 @@ export interface HereSets {
 function hereWhere(here: HereSets, ctx: PlanContext, b: Binder): string {
   if (!ctx.folders) return "0";
   const machine = b.bind(ctx.machine);
-  const opensIn = ctx.tree === true ? nearestHere("owner_id", machine) : "t.project_id";
+  const opensIn = nearestHere("owner_id", machine);
   return (
     `(t.id IN ${b.list(here.tasks)} OR (${opensIn} IN ${b.list(here.projects)} ` +
     `AND NOT ${ownHere(machine)}))`
@@ -244,18 +236,15 @@ const ownHere = (machine: string): string =>
   `AND g.machine_id = ${machine} AND g.deleted_at IS NULL)`;
 
 /**
- * On a tree, `column` of the nearest folder on machine `machine` (a bound parameter) of the
+ * `column` of the nearest folder on machine `machine` (a bound parameter) of the
  * levels above the task: the one it opens in there when it has none of its own.
  */
 const nearestHere = (column: "id" | "owner_id", machine: string): string =>
   `(SELECT a.${column} FROM ${foldersAbove("t.id")} a WHERE a.machine_id = ${machine} ` +
   "ORDER BY a.depth, a.created_seq DESC, a.id LIMIT 1)";
 
-/** Folder `f` is one a level above the task holds: its project's, or on a tree any level's. */
-const aboveTask = (ctx: PlanContext): string =>
-  ctx.tree === true
-    ? `f.id IN (SELECT a.id FROM ${foldersAbove("t.id")} a)`
-    : "(f.owner_kind = 'project' AND f.owner_id = t.project_id)";
+/** Folder `f` is one a level above the task holds. */
+const ABOVE_TASK = `f.id IN (SELECT a.id FROM ${foldersAbove("t.id")} a)`;
 
 /** A task's due day for sorting and `due:none`: its date, or the UTC day of a timed due. */
 const DUE = "coalesce(t.due_date, date(t.due_at / 1000, 'unixepoch'))";
@@ -327,29 +316,6 @@ function namedValues(term: FilterTerm, known: readonly string[], what: string): 
   }
   if (found.length === 0) throw queryProblem("A filter needs a value", "Use key:value.");
   return found;
-}
-
-/** The IDs of the areas or projects a name or slug names. */
-function groupIds(
-  term: FilterTerm,
-  rows: readonly { readonly id: string; readonly slug: string; readonly title: string }[],
-  what: string,
-): string[] {
-  const want = lowerOf(term.value.trim());
-  const ids = rows
-    .filter((row) => lowerOf(row.slug) === want || lowerOf(row.title) === want)
-    .map((row) => row.id);
-  if (ids.length === 0) {
-    throw queryProblem(
-      `Unknown ${what}`,
-      undefined,
-      suggest(
-        want,
-        rows.map((row) => row.slug),
-      ),
-    );
-  }
-  return ids;
 }
 
 /** An instant comparison for `created`, `updated` and `completed`. */
@@ -446,11 +412,8 @@ function folderCondition(term: FilterTerm, ctx: PlanContext, b: Binder): string 
   const sep = separatorOf(found.os);
   const prefix = path.endsWith(sep) ? path : `${path}${sep}`;
   const machine = b.bind(ctx.machine);
-  // Its own folder here, else the one it opens in: its project's, or on a tree the nearest above.
-  const opensIn =
-    ctx.tree === true
-      ? `f.id = ${nearestHere("id", machine)}`
-      : "(f.owner_kind = 'project' AND f.owner_id = t.project_id)";
+  // Its own folder here, else the one it opens in: the nearest above.
+  const opensIn = `f.id = ${nearestHere("id", machine)}`;
   return (
     `EXISTS (SELECT 1 FROM folders f WHERE f.machine_id = ${machine} AND f.deleted_at IS NULL ` +
     `AND ((f.owner_kind = 'task' AND f.owner_id = t.id) OR (${opensIn} AND NOT ${ownHere(machine)})) ` +
@@ -459,7 +422,7 @@ function folderCondition(term: FilterTerm, ctx: PlanContext, b: Binder): string 
   );
 }
 
-/** Every task below the tree's project `term` names. */
+/** Every task below the project `term` names. */
 function below(term: FilterTerm, ctx: PlanContext, b: Binder): string {
   const v = ctx.vocabulary;
   const id = lookupProject(v.tree, v.space, term.value, "q").id;
@@ -467,19 +430,6 @@ function below(term: FilterTerm, ctx: PlanContext, b: Binder): string {
     "t.id IN (WITH RECURSIVE down(id) AS (SELECT id FROM main.nodes WHERE parent_id = " +
     `${b.bind(id)} UNION ALL SELECT n.id FROM main.nodes n JOIN down ON n.parent_id = down.id) ` +
     "SELECT id FROM down)"
-  );
-}
-
-/** Today's area or project by its name or slug. */
-function groupCondition(term: FilterTerm, v: PlanContext["vocabulary"], b: Binder): string {
-  if (term.key === "project") {
-    return `t.project_id IN ${b.list(groupIds(term, v.projects, "project"))}`;
-  }
-  // An area includes its projects (A3 3.9.2).
-  const ids = b.list(groupIds(term, v.areas, "area"));
-  return (
-    `(t.area_id IN ${ids} OR t.project_id IN ` +
-    `(SELECT p.id FROM projects p WHERE p.area_id IN ${ids}))`
   );
 }
 
@@ -494,9 +444,8 @@ function filterCondition(term: FilterTerm, ctx: PlanContext, b: Binder): string 
     case "area":
     case "project":
     case "in":
-      // On a tree, a project at any depth by its path or ID: every task below it, subtasks too.
-      if (ctx.tree === true || term.key === "in") return below(term, ctx, b);
-      return groupCondition(term, v, b);
+      // A project at any depth by its path or ID: every task below it, subtasks too.
+      return below(term, ctx, b);
     case "p":
       return `t.priority ${term.op === ":" ? "=" : (SQL_OP[term.op] ?? "=")} ${b.bind(Number(value))}`;
     case "due":
@@ -538,7 +487,7 @@ function filterCondition(term: FilterTerm, ctx: PlanContext, b: Binder): string 
           return ctx.folders
             ? "(EXISTS (SELECT 1 FROM folders f WHERE f.owner_kind = 'task' AND f.owner_id = t.id " +
                 "AND f.deleted_at IS NULL) OR EXISTS (SELECT 1 FROM folders f WHERE " +
-                `${aboveTask(ctx)} AND f.deleted_at IS NULL))`
+                `${ABOVE_TASK} AND f.deleted_at IS NULL))`
             : "0";
         case "place":
           return (
@@ -604,7 +553,7 @@ function filterCondition(term: FilterTerm, ctx: PlanContext, b: Binder): string 
       const placed = (machines: string): string =>
         ctx.folders
           ? `EXISTS (SELECT 1 FROM folders f WHERE f.deleted_at IS NULL AND f.machine_id IN ${machines} ` +
-            `AND ((f.owner_kind = 'task' AND f.owner_id = t.id) OR ${aboveTask(ctx)}))`
+            `AND ((f.owner_kind = 'task' AND f.owner_id = t.id) OR ${ABOVE_TASK}))`
           : "0";
       if (value === "this-machine") return placed(b.list([ctx.machine]));
       const machines = v.machines.filter((m) => lowerOf(m.name) === value).map((m) => m.id);

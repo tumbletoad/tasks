@@ -57,7 +57,7 @@ const VALUED =
   `action = 'set' AND ((entity = 'tasks' AND field NOT IN ${TASK_TEXT}) OR ` +
   "(entity = 'projects' AND field = 'grouping'))";
 /**
- * On a tree space, what holds a note: a page (also one a task holds, whose change belongs to the
+ * What holds a note: a page (also one a task holds, whose change belongs to the
  * task), else a project at either level, else the task it is on.
  */
 const NOTE_HOLDER = "(SELECT o.owner_id FROM main.notes o WHERE o.id = entity_id)";
@@ -69,41 +69,38 @@ const NOTE_ON =
   `WHEN EXISTS (SELECT 1 FROM projects g WHERE g.id = ${NOTE_HOLDER}) THEN 'project' END `;
 
 /** The thing a change belongs to: its kind and ID. */
-const subject = (folders: boolean, tree: boolean) =>
+const subject = (folders: boolean) =>
   "CASE " +
-  (tree ? `WHEN ${ON_PAGE} THEN 'page' ` : "") +
+  `WHEN ${ON_PAGE} THEN 'page' ` +
   "WHEN task_id IS NOT NULL THEN 'task' WHEN entity = 'areas' THEN 'area' " +
   "WHEN entity = 'projects' THEN 'project' WHEN entity = 'pages' THEN 'page' " +
-  (tree ? NOTE_ON : "") +
+  NOTE_ON +
   (folders
     ? "WHEN entity = 'folders' THEN (SELECT owner_kind FROM folders f WHERE f.id = entity_id) " +
       "WHEN entity = 'runs' AND (SELECT task_id FROM runs r WHERE r.id = entity_id) IS NOT NULL " +
       "THEN 'task' "
     : "") +
   "END AS subject, CASE " +
-  (tree ? `WHEN ${ON_PAGE} THEN ${NOTE_HOLDER} ` : "") +
+  `WHEN ${ON_PAGE} THEN ${NOTE_HOLDER} ` +
   "WHEN task_id IS NOT NULL THEN task_id " +
   "WHEN entity IN ('areas', 'projects', 'pages') THEN entity_id " +
-  (tree ? `WHEN ${NOTE} AND task_id IS NULL THEN ${NOTE_HOLDER} ` : "") +
+  `WHEN ${NOTE} AND task_id IS NULL THEN ${NOTE_HOLDER} ` +
   (folders
     ? "WHEN entity = 'folders' THEN (SELECT owner_id FROM folders f WHERE f.id = entity_id) " +
       "WHEN entity = 'runs' THEN (SELECT task_id FROM runs r WHERE r.id = entity_id) "
     : "") +
   "END AS subject_id";
 /** A log entry's kind, such as question or progress, when the change made one. */
-const entryKind = (tree: boolean) =>
-  tree
-    ? `CASE WHEN action = 'create' AND ${NOTE} THEN (SELECT n.kind FROM main.notes n ` +
-      "WHERE n.id = entity_id AND n.kind <> 'note') END AS entry_kind"
-    : "CASE WHEN action = 'create' AND entity = 'log_entries' THEN (SELECT l.kind FROM " +
-      "log_entries l WHERE l.id = entity_id) END AS entry_kind";
+const ENTRY_KIND =
+  `CASE WHEN action = 'create' AND ${NOTE} THEN (SELECT n.kind FROM main.notes n ` +
+  "WHERE n.id = entity_id AND n.kind <> 'note') END AS entry_kind";
 /**
  * The changes of the page's commits, without their values of free text: of a field that holds
  * none its value, of a created task or project its place, of a log entry its kind.
  */
-const changes = (folders: boolean, tree: boolean) =>
-  `SELECT seq, op, entity, entity_id, action, field, ${subject(folders, tree)}, ` +
-  `${entryKind(tree)}, ` +
+const changes = (folders: boolean) =>
+  `SELECT seq, op, entity, entity_id, action, field, ${subject(folders)}, ` +
+  `${ENTRY_KIND}, ` +
   `CASE WHEN ${VALUED} THEN before END AS before, ` +
   `CASE WHEN ${VALUED} THEN after ` +
   "WHEN action = 'create' AND entity IN ('tasks', 'projects') THEN json_object('project_id', " +
@@ -121,7 +118,7 @@ const PAGE_NAMES =
   " UNION ALL SELECT 'page', id, title, ref, deleted_at FROM pages WHERE id IN " +
   "(SELECT value FROM json_each($pages))";
 
-/** On a tree, the routines a page of lines touched: a routine's run names it. */
+/** The routines a page of lines touched: a routine's run names it. */
 const ROUTINE_NAMES =
   " UNION ALL SELECT 'routine', n.id, n.title, t.ref, n.deleted_at FROM main.nodes n JOIN " +
   "main.tasks t ON t.id = n.id WHERE n.kind = 'routine' AND n.id IN " +
@@ -207,7 +204,6 @@ export async function readActivity(
   request: ActivityRequest,
 ): Promise<{ lines: ActivityLine[]; more: boolean }> {
   const newer = request.after !== undefined;
-  const tree = reader.backend === "tree";
   // A space before folders has no runs either.
   const folders = await hasFolderTable(reader);
   const at = request.after ?? request.before ?? Number.MAX_SAFE_INTEGER;
@@ -228,7 +224,7 @@ export async function readActivity(
   const seqs = JSON.stringify(found.map((c) => Number(c["seq"])));
   const [opRows, changeRows, endRows] = await reader.transaction("deferred", [
     { sql: OPS, mode: "all", params: { seqs } },
-    { sql: changes(folders, tree), mode: "all", params: { seqs } },
+    { sql: changes(folders), mode: "all", params: { seqs } },
     {
       sql: folders ? RUN_ENDS_IN : "SELECT 1 WHERE 0",
       mode: "all",
@@ -318,7 +314,7 @@ export async function readActivity(
   const pages = pageIds.size > 0 && (await hasPageTable(reader));
   const [nameRows] = await reader.transaction("deferred", [
     {
-      sql: NAMES + (pages ? PAGE_NAMES : "") + (tree ? ROUTINE_NAMES : ""),
+      sql: NAMES + (pages ? PAGE_NAMES : "") + ROUTINE_NAMES,
       mode: "all",
       params: {
         tasks: JSON.stringify([...taskIds]),

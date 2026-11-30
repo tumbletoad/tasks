@@ -41,8 +41,6 @@ import { namesLifecycle, parseQuery, printQuery, termsOf, type Query } from "./q
 /** What a search reads through: a space's reader connection (`WorkerConnection`). */
 export interface SearchReader {
   transaction(mode: TransactionMode, queries: SqlQuery[]): Promise<QueryResult[]>;
-  /** `tree` for a space on the new storage. */
-  readonly backend?: string;
 }
 
 /** A3 3.9.4's cuts. */
@@ -122,14 +120,6 @@ const vocabulary = (folders: boolean, held: boolean, inside: boolean): SqlQuery[
     sql: "SELECT value, schema_ver FROM preferences WHERE key = 'tasks.effort_scale'",
     mode: "get",
   },
-  {
-    sql: "SELECT id, slug, title FROM areas WHERE deleted_at IS NULL ORDER BY position, id",
-    mode: "all",
-  },
-  {
-    sql: "SELECT id, slug, title FROM projects WHERE deleted_at IS NULL ORDER BY position, id",
-    mode: "all",
-  },
   { sql: "SELECT id, name FROM machines ORDER BY name, id", mode: "all" },
   { sql: HAS_SEARCH_TABLES_SQL, mode: "get" },
   // A stamp of every folder: a folder write makes its row the newest (its version is the commit's
@@ -146,7 +136,7 @@ const vocabulary = (folders: boolean, held: boolean, inside: boolean): SqlQuery[
       : "SELECT NULL AS effort WHERE 0",
     mode: "all",
   },
-  // A tree space's projects, for an `in:` filter, and on a tree an area or a project.
+  // The space's projects, for an `in:`, `area:` or `project:` filter.
   {
     sql: inside
       ? "SELECT id, parent_id, slug, title, position, archived_at FROM main.nodes " +
@@ -194,11 +184,8 @@ interface Known {
 }
 
 function vocabularyOf(results: readonly unknown[]): Known {
-  const [space, statuses, efforts, areas, projects, machines, indexed, folders, held, nodes] =
-    results;
+  const [space, statuses, efforts, machines, indexed, folders, held, nodes] = results;
   const decoded = decodeSpaceRow(space as Row);
-  const groups = (value: unknown) =>
-    rows(value).map((r) => ({ id: str(r["id"]), slug: str(r["slug"]), title: str(r["title"]) }));
   return {
     space: decoded,
     indexed: (indexed as Row | null)?.["n"] === 2,
@@ -208,8 +195,6 @@ function vocabularyOf(results: readonly unknown[]): Known {
       statuses: keysOf("tasks.statuses", statuses),
       efforts: keysOf("tasks.effort_scale", efforts),
       heldEfforts: rows(held).map((r) => str(r["effort"])),
-      areas: groups(areas),
-      projects: groups(projects),
       machines: rows(machines).map((r) => ({ id: str(r["id"]), name: str(r["name"]) })),
       tree: rows(nodes).map((r) => ({
         id: str(r["id"]),
@@ -288,10 +273,7 @@ export async function runSearch(
     folders,
     termsOf(query).some((t) => t.type === "filter" && t.key === "effort"),
     termsOf(query).some(
-      (t) =>
-        t.type === "filter" &&
-        (t.key === "in" ||
-          (reader.backend === "tree" && (t.key === "area" || t.key === "project"))),
+      (t) => t.type === "filter" && (t.key === "in" || t.key === "area" || t.key === "project"),
     ),
   );
   let known = vocabularyOf(await reader.transaction("deferred", [...VOCABULARY]));
@@ -312,7 +294,6 @@ export async function runSearch(
         timeZone: env.timeZone,
         machine: env.machine,
         folders,
-        tree: reader.backend === "tree",
         keep,
         ...(env.boundTask === undefined ? {} : { boundTask: env.boundTask }),
         ...(here === undefined ? {} : { here }),

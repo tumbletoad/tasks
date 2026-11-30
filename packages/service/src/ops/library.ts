@@ -36,10 +36,9 @@ import {
 } from "./node-notes.ts";
 import { knownFrom, knownQueries, SOURCE_HOLDER, sourceFacts, sourceOwner } from "./node-links.ts";
 import { PARENT_OF_TASK } from "./task-rows.ts";
-import { resolveGroup } from "./groups.ts";
 import { treeTables } from "./tree.ts";
 import { lookupProject, type TreeProject } from "./tree-groups.ts";
-import { hasPageTable, spaceFacts, type GroupNames, type SpaceFacts } from "./read.ts";
+import { spaceFacts, type SpaceFacts } from "./read.ts";
 import { anyWordsMatch, negativeMatch, wordsMatch } from "../search/plan.ts";
 import { queryProblem, type FilterTerm, type Query, type TextTerm } from "../search/query.ts";
 
@@ -138,39 +137,6 @@ export function pageOrSpace(given: string, refPrefix: string): Target | undefine
   return undefined;
 }
 
-/**
- * The node `given` names: "space", an area's or a project's ID, "Area", or "Area/Project". A page
- * reference is a page; undefined for one, so the caller reads it as a page.
- */
-export function targetOf(
-  given: string,
-  names: GroupNames,
-  refPrefix: string,
-  field: string,
-): Target {
-  const whole = given.trim();
-  const head = pageOrSpace(whole, refPrefix);
-  if (head !== undefined) return head;
-  // A group by its ID is what the space holds under it: a tree space's area has a project's ID.
-  if (/^[ap]_/u.test(whole)) {
-    const kind = names.areas.some((a) => a.id === whole)
-      ? "area"
-      : names.projects.some((p) => p.id === whole)
-        ? "project"
-        : whole.startsWith("a_")
-          ? "area"
-          : "project";
-    return { node: { kind, id: whole } };
-  }
-  const [areaName = "", projectName, ...more] = whole.split("/").map((part) => part.trim());
-  if (areaName === "" || more.length > 0 || projectName === "")
-    throw notFound(field, "page or node");
-  const area = resolveGroup(names, "area", areaName, field, { lookup: true }) ?? "";
-  if (projectName === undefined) return { node: { kind: "area", id: area } };
-  const project = resolveGroup(names, "project", projectName, field, { lookup: true, area }) ?? "";
-  return { node: { kind: "project", id: project } };
-}
-
 /** A page row by its reference or ID, shown or not, with its last change; undefined for none. */
 export async function readPageRow(
   reader: WorkerConnection,
@@ -178,9 +144,9 @@ export async function readPageRow(
   comments?: NotesAsk,
 ): Promise<{ space: SpaceFacts; row: Row | undefined; comments?: NodeNotesRead }> {
   const ref = /-([1-9][0-9]{0,9})$/u.exec(given)?.[1];
-  // Its comments, when asked on a tree space, in the same snapshot as the page and the as_of.
+  // Its comments, when asked, in the same snapshot as the page and the as_of.
   const noted =
-    comments === undefined || reader.backend !== "tree"
+    comments === undefined
       ? []
       : notesQueries(
           PAGE_HOLDER,
@@ -354,22 +320,6 @@ export async function levelOf(
   };
 }
 
-/**
- * On today's storage, the levels above a node or a task, nearest first: its project, its area,
- * the space.
- */
-export async function levelsAbove(
-  reader: WorkerConnection,
-  space: SpaceFacts,
-  groups: { readonly project?: string | null; readonly area?: string | null },
-): Promise<Record<string, unknown>[]> {
-  const nodes: Node[] = [];
-  if (typeof groups.project === "string") nodes.push({ kind: "project", id: groups.project });
-  if (typeof groups.area === "string") nodes.push({ kind: "area", id: groups.area });
-  nodes.push({ kind: "space", id: space.id });
-  return Promise.all(nodes.map((node) => levelOf(reader, space, node)));
-}
-
 /** What a read of a project on a tree says of where it stands, in the read's own snapshot. */
 const PLACED = {
   /** The nearest archived level at or above `$id`: depth 0 is `$id` itself. */
@@ -407,19 +357,18 @@ export async function nodeView(
           mode: "get" as const,
           params: { id },
         };
-  // Its notes, on a tree space, in the same snapshot as the as_of the answer gives.
+  // Its notes, in the same snapshot as the as_of the answer gives.
   const ask = { which: "all", limit: LIST, offset } as const;
-  const noted = reader.backend === "tree" ? notesQueries("$owner", { owner: id }, ask) : [];
+  const noted = notesQueries("$owner", { owner: id }, ask);
   const knownAsk = { limit: LIST, offset, whole: true } as const;
-  const known = reader.backend === "tree" ? knownQueries(id, knownAsk) : [];
+  const known = knownQueries(id, knownAsk);
   // The first answer gives the person's notes to agents on it apart, whatever their age; a later
   // page of the lists gives rows only.
   const first = offset === 0 && only === undefined;
   const instructed = { which: "instructions", limit: NODE_INSTRUCTIONS } as const;
-  const asked =
-    reader.backend === "tree" && first ? notesQueries("$owner", { owner: id }, instructed) : [];
+  const asked = first ? notesQueries("$owner", { owner: id }, instructed) : [];
   const placed =
-    reader.backend === "tree" && node.kind !== "space"
+    node.kind !== "space"
       ? [
           { sql: PLACED.archived, mode: "get" as const, params: { id } },
           { sql: PLACED.open, mode: "get" as const, params: { id } },
@@ -452,22 +401,12 @@ export async function nodeView(
     throw notFound("target", "project or area");
   }
   const t = (texts as Row | null) ?? undefined;
-  const notes = noted.length === 0 ? { notes: [], total: 0 } : notesFrom(noteRows, noteCount, ask);
-  const held =
-    known.length === 0
-      ? { sources: [], sourceTotal: 0, links: [], linkTotal: 0 }
-      : knownFrom(space.refPrefix, knownAnswers, knownAsk);
+  const notes = notesFrom(noteRows, noteCount, ask);
+  const held = knownFrom(space.refPrefix, knownAnswers, knownAsk);
   const instructions =
     asked.length === 0 ? undefined : notesFrom(askedRows, askedCount, instructed);
   const unshown = (instructions?.total ?? 0) - (instructions?.notes.length ?? 0);
-  const above =
-    node.kind === "space" || !first
-      ? []
-      : reader.backend === "tree"
-        ? await treeLevelsAbove(reader, space, id)
-        : await levelsAbove(reader, space, {
-            area: node.kind === "project" ? (r["area_id"] as string | null) : null,
-          });
+  const above = node.kind === "space" || !first ? [] : await treeLevelsAbove(reader, space, id);
   const forAgents = text(t?.["for_agents"]);
   // A later page of the lists holds their rows only: the description has a cursor of its own.
   const description = offset === 0 ? paged(text(t?.["description"]), undefined) : { text: "" };
@@ -593,9 +532,7 @@ export async function nodePartView(
     { sql: SQL.space, mode: "get" },
     own,
     inDescription === undefined
-      ? reader.backend === "tree"
-        ? oneNoteQuery("$owner", { owner: id }, Number(ordinal))
-        : { sql: SQL.space, mode: "get" }
+      ? oneNoteQuery("$owner", { owner: id }, Number(ordinal))
       : { sql: SQL.texts, mode: "get", params: { id } },
   ]);
   const r = (row as Row | null) ?? undefined;
@@ -884,21 +821,11 @@ const ON_TRAIL =
 const BOUND =
   "SELECT t.project_id AS project, coalesce(t.area_id, p.area_id) AS area FROM tasks t " +
   "LEFT JOIN projects p ON p.id = t.project_id WHERE t.id = $task";
-const GROUP_ROWS = {
-  areas: "SELECT id, slug, title FROM areas WHERE deleted_at IS NULL",
-  projects: "SELECT id, slug, title FROM projects WHERE deleted_at IS NULL",
-} as const;
 const LIBRARY_PAGE = `SELECT p.*, ${WHO} FROM pages p ${BY_SEQ("p.version")} WHERE p.id = $id`;
 const LIBRARY_LEARNING =
   "SELECT l.id, l.body, l.created_at, t.ref, t.title, a.title AS area_title, r.title AS project_title " +
   "FROM learnings l JOIN tasks t ON t.id = l.task_id LEFT JOIN areas a ON a.id = t.area_id " +
   "LEFT JOIN projects r ON r.id = t.project_id WHERE l.id = $id";
-
-interface GroupRow {
-  readonly id: string;
-  readonly slug: string;
-  readonly title: string;
-}
 
 /** A tree space's projects, which its `project:` and `area:` name as every tool does. */
 interface LibraryTree {
@@ -907,17 +834,15 @@ interface LibraryTree {
 }
 
 /**
- * A query's filters as conditions on the library's rows (`lib`), each applied before the limit. On
- * a tree, `project:` and `area:` take the documents on the project named and on everything under it.
+ * A query's filters as conditions on the library's rows (`lib`), each applied before the limit.
+ * `project:` and `area:` take the documents on the project named and on everything under it, found
+ * in `tree`, which a query that names one comes with.
  */
 function libraryFilters(
   query: Query,
   refPrefix: string,
-  groups: { readonly areas: readonly GroupRow[]; readonly projects: readonly GroupRow[] },
   params: Record<string, string | number | null>,
   tree: LibraryTree | undefined,
-  /** A tree space keeps sources in its library: `source:` names them. */
-  sources: boolean,
 ): string[] {
   let n = 0;
   const bind = (value: string | number): string => {
@@ -925,14 +850,6 @@ function libraryFilters(
     n += 1;
     params[name] = value;
     return `$${name}`;
-  };
-  const named = (term: FilterTerm, rows: readonly GroupRow[], what: string): string => {
-    const want = term.value.trim().toLowerCase();
-    const ids = rows
-      .filter((r) => r.slug.toLowerCase() === want || r.title.toLowerCase() === want)
-      .map((r) => bind(r.id));
-    if (ids.length === 0) throw queryProblem(`Unknown ${what}`);
-    return `(${ids.join(", ")})`;
   };
   const condition = (term: FilterTerm): string => {
     switch (term.key) {
@@ -943,21 +860,18 @@ function libraryFilters(
         return ref[1]?.toUpperCase() === refPrefix ? `lib.ref = ${bind(Number(ref[2]))}` : "0";
       }
       case "project":
-      case "area":
-        if (tree !== undefined) {
-          const id = lookupProject(tree.projects, tree.space, term.value, "q").id;
-          return (
-            "lib.owner_id IN (WITH RECURSIVE down(id) AS (SELECT " +
-            `${bind(id)} UNION ALL SELECT n.id FROM main.nodes n JOIN down ON n.parent_id = down.id) ` +
-            "SELECT id FROM down)"
-          );
-        }
-        return term.key === "project"
-          ? `lib.project_id IN ${named(term, groups.projects, "project")}`
-          : `lib.area_id IN ${named(term, groups.areas, "area")}`;
+      case "area": {
+        if (tree === undefined)
+          throw new Error("A library search names a project without the projects");
+        const id = lookupProject(tree.projects, tree.space, term.value, "q").id;
+        return (
+          "lib.owner_id IN (WITH RECURSIVE down(id) AS (SELECT " +
+          `${bind(id)} UNION ALL SELECT n.id FROM main.nodes n JOIN down ON n.parent_id = down.id) ` +
+          "SELECT id FROM down)"
+        );
+      }
       // As tasks' source: takes it, a kind or a whole key; here it names the sources themselves.
       case "source": {
-        if (!sources) break;
         const value = term.value.toLowerCase();
         if ((SOURCE_KINDS as readonly string[]).includes(value)) {
           return `lib.source_kind = ${bind(value)}`;
@@ -972,7 +886,7 @@ function libraryFilters(
       }
     }
     throw queryProblem(
-      `A search in scope library takes words, id:, ${sources ? "source:, " : ""}project: and area:`,
+      "A search in scope library takes words, id:, source:, project: and area:",
       "Leave the other filters out, or search another scope.",
     );
   };
@@ -1049,10 +963,8 @@ export async function searchLibrary(
     tree?: LibraryTree | undefined;
   },
 ): Promise<Record<string, unknown>> {
-  const [spaceRow, areas, projects, bound] = await reader.transaction("deferred", [
+  const [spaceRow, bound] = await reader.transaction("deferred", [
     { sql: SQL.space, mode: "get" },
-    { sql: GROUP_ROWS.areas, mode: "all" },
-    { sql: GROUP_ROWS.projects, mode: "all" },
     { sql: BOUND, mode: "get", params: { task: input.task ?? null } },
   ]);
   const space = spaceFacts(spaceRow);
@@ -1064,15 +976,10 @@ export async function searchLibrary(
     project: typeof near?.["project"] === "string" ? near["project"] : null,
     area: typeof near?.["area"] === "string" ? near["area"] : null,
   };
-  const groups = {
-    areas: areas as unknown as GroupRow[],
-    projects: projects as unknown as GroupRow[],
-  };
-  const tree = reader.backend === "tree";
   const named: Record<string, string | number> = {};
-  const filters = libraryFilters(input.query, space.refPrefix, groups, named, input.tree, tree);
+  const filters = libraryFilters(input.query, space.refPrefix, named, input.tree);
   Object.assign(params, named);
-  const sources = tree ? sourceSearch(input.query, filters, named) : undefined;
+  const sources = sourceSearch(input.query, filters, named);
   // An agent names what it looks for in many words, some of them new: when no page holds every
   // word, any word finds one.
   const match = anyWordsMatch(input.query);
@@ -1183,32 +1090,6 @@ export async function searchLibrary(
     ...(sourcesMore > 0 ? { sources_more: sourcesMore } : {}),
     // A decision may stand only in a finished task's log or outcome, which scope all searches.
     ...(whole ? {} : { ...(rows.length === 0 ? {} : { some_words: true }), try_scope: "all" }),
-  };
-}
-
-/**
- * The trail above a task, for get_task's digest: its project, its area and the space, nearest
- * first, each with its first pages, and the task's own pages. Undefined on a space before pages.
- */
-export async function trailOf(
-  reader: WorkerConnection,
-  space: SpaceFacts,
-  task: Row,
-): Promise<Trail | undefined> {
-  if (!(await hasPageTable(reader))) return undefined;
-  const id = text(task["id"]);
-  const [pages, count] = await reader.transaction("deferred", [
-    { sql: SQL.ownPages, mode: "all", params: { id, limit: LIST, offset: 0 } },
-    { sql: SQL.ownCount, mode: "get", params: { id } },
-  ]);
-  const trail = await levelsAbove(reader, space, {
-    project: typeof task["project_id"] === "string" ? task["project_id"] : null,
-    area: typeof task["area_id"] === "string" ? task["area_id"] : null,
-  });
-  return {
-    trail,
-    pages: (pages as Row[]).map((p) => pageRow(space.refPrefix, p)),
-    count: Number((count as Row | null)?.["n"] ?? 0),
   };
 }
 

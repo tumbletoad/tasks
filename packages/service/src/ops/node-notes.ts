@@ -145,15 +145,14 @@ export function notesFrom(rows: unknown, count: unknown, ask: NotesAsk): NodeNot
 }
 
 /**
- * The newest live notes and log entries on `owner` (the space's, a project's or a page's ID) of a
- * tree space, in a transaction of their own. A space on today's storage holds none.
+ * The newest live notes and log entries on `owner` (the space's, a project's or a page's ID), in a
+ * transaction of their own.
  */
 export async function readNodeNotes(
   reader: WorkerConnection,
   owner: string,
   ask: NotesAsk,
 ): Promise<NodeNotesRead> {
-  if (reader.backend !== "tree") return { notes: [], total: 0 };
   const [rows, count] = await treeTables(reader).transaction(
     "deferred",
     notesQueries("$owner", { owner }, ask),
