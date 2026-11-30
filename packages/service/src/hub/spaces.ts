@@ -648,7 +648,14 @@ export class SpaceManager {
   constructor(options: SpaceManagerOptions) {
     this.#options = options;
     this.#startWorker =
-      options.startWorker ?? (() => StorageWorker.start({ driver: DEFAULT_DRIVER }));
+      options.startWorker ??
+      (() =>
+        StorageWorker.start({
+          driver: DEFAULT_DRIVER,
+          onSlow: ({ kind, waitedMs, ranMs }) => {
+            options.log.log("space.slow_call", { kind, waited_ms: waitedMs, ran_ms: ranMs });
+          },
+        }));
     this.#syncHost = options.syncHost ?? realSyncHost();
   }
 

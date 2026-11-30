@@ -1,9 +1,11 @@
-// Shared helpers for the storage worker tests: a rejection's StorageError, a worker held still,
-// and a hook on the client's next request of a kind.
+// Shared helpers for the storage worker tests: a rejection's StorageError, a worker held still, a
+// worker that holds one write's reply, and a hook on the client's next request of a kind.
+import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect } from "vitest";
+import { expect, vi } from "vitest";
 import { StorageError } from "../src/errors.ts";
-import { StorageWorker } from "../src/worker/client.ts";
+import { StorageWorker, type SlowCall } from "../src/worker/client.ts";
+import { HELD_REPLY, type HeldReply } from "./held-reply-worker.ts";
 import type { Kind } from "../src/worker/protocol.ts";
 import { checkedDriver } from "./space-helpers.ts";
 import { STEP_SET_VARIABLE, type StepSet } from "./stand-in-steps.ts";
@@ -23,6 +25,41 @@ export async function workerWithSteps(set: StepSet): Promise<StorageWorker> {
   } finally {
     Reflect.deleteProperty(process.env, STEP_SET_VARIABLE);
   }
+}
+
+/**
+ * Starts a storage worker that holds the reply to the first write naming operation `kind` after its
+ * COMMIT, until `release()`. `held()` resolves once that write has committed and its reply waits.
+ */
+export async function heldReplyWorker(
+  setting: HeldReply,
+  onSlow?: (call: SlowCall) => void,
+): Promise<{ worker: StorageWorker; held: () => Promise<void>; release: () => void }> {
+  process.env[HELD_REPLY] = JSON.stringify(setting);
+  let worker: StorageWorker;
+  try {
+    // The worker thread copies the environment when it is created, inside start().
+    worker = await StorageWorker.start({
+      driver: "node:sqlite",
+      entry: new URL("./held-reply-worker.ts", import.meta.url),
+      ...(onSlow === undefined ? {} : { onSlow }),
+    });
+  } finally {
+    Reflect.deleteProperty(process.env, HELD_REPLY);
+  }
+  return {
+    worker,
+    held: () =>
+      vi.waitFor(
+        () => {
+          if (!existsSync(join(setting.dir, "held"))) throw new Error("not held yet");
+        },
+        { timeout: 60_000, interval: 10 },
+      ),
+    release: () => {
+      writeFileSync(join(setting.dir, "release"), "");
+    },
+  };
 }
 
 /** The StorageError a promise rejects with. Fails when it resolves or rejects with anything else. */

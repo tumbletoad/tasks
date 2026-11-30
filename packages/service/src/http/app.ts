@@ -45,6 +45,7 @@ import {
 import { hasControl } from "@ttasks/launch";
 import { WebSocketServer } from "ws";
 import { shownPath } from "../hub/agent-apps.ts";
+import { errorCode, errorType } from "../hub/crash.ts";
 import { copyOf } from "../ops/copies.ts";
 import { opCall, type OpsHost } from "../ops/index.ts";
 import { isLive, type Grant, type GrantStore } from "../local/index.ts";
@@ -508,6 +509,29 @@ export class HttpApp {
     this.#json(res, port, status, { error: body }, close);
   }
 
+  /**
+   * The answer to a request that ended with `error`. A 500 also says why in the log, by the error's
+   * class and code only: its message could quote a value.
+   */
+  #failed(res: ServerResponse, port: number, route: Route, error: unknown): void {
+    const body: ErrorBody =
+      error instanceof AppError
+        ? error.toBody()
+        : { code: "internal", message: "The service failed. The details are in its log." };
+    const status = ERROR_CODES[body.code].http;
+    if (status === 500) {
+      // An AppError carries the storage code it was made from as its cause.
+      const code = errorCode(error instanceof AppError ? { code: error.data["cause"] } : error);
+      this.options.log({
+        ev: "http.failed",
+        route,
+        type: errorType(error),
+        ...(code === undefined ? {} : { code }),
+      });
+    }
+    this.#error(res, port, status, body);
+  }
+
   #refuse(res: ServerResponse, port: number, route: Route, status: number, reason: Refusal): void {
     const text = REFUSAL_BODY[reason];
     this.options.log({ ev: "http.refused", route, status, reason });
@@ -794,10 +818,7 @@ export class HttpApp {
         this.#refuse(res, port, route, error.reason === "too_large" ? 413 : 400, error.reason);
         return;
       }
-      this.#error(res, port, 500, {
-        code: "internal",
-        message: "The service failed. The details are in its log.",
-      });
+      this.#failed(res, port, route, error);
     }
   }
 
@@ -823,11 +844,7 @@ export class HttpApp {
       );
       this.#json(res, port, 200, { result });
     } catch (error) {
-      const body: ErrorBody =
-        error instanceof AppError
-          ? error.toBody()
-          : { code: "internal", message: "The service failed. The details are in its log." };
-      this.#error(res, port, ERROR_CODES[body.code].http, body);
+      this.#failed(res, port, "op", error);
     } finally {
       this.feed.poke();
     }
@@ -872,11 +889,7 @@ export class HttpApp {
                   : { receipts: await this.launches.list(space, input, copy) };
       this.#json(res, port, 200, { result });
     } catch (error) {
-      const body: ErrorBody =
-        error instanceof AppError
-          ? error.toBody()
-          : { code: "internal", message: "The service failed. The details are in its log." };
-      this.#error(res, port, ERROR_CODES[body.code].http, body);
+      this.#failed(res, port, "launch", error);
     }
   }
 
@@ -961,11 +974,7 @@ export class HttpApp {
       }
       this.#json(res, port, 200, { result: await defaults.make(input["space"], "ui") });
     } catch (error) {
-      const body: ErrorBody =
-        error instanceof AppError
-          ? error.toBody()
-          : { code: "internal", message: "The service failed. The details are in its log." };
-      this.#error(res, port, ERROR_CODES[body.code].http, body);
+      this.#failed(res, port, "space", error);
     }
   }
 
@@ -1052,11 +1061,7 @@ export class HttpApp {
           : await machine.setTerminal(input["app"]);
       this.#json(res, port, 200, { result: { terminal } });
     } catch (error) {
-      const body: ErrorBody =
-        error instanceof AppError
-          ? error.toBody()
-          : { code: "internal", message: "The service failed. The details are in its log." };
-      this.#error(res, port, ERROR_CODES[body.code].http, body);
+      this.#failed(res, port, "machine", error);
     }
   }
 

@@ -1,6 +1,6 @@
 // The writer worker (A1 3.9; A7 3.8 M1.04): openSpace runs inside the
 // storage worker, one writer per space in the process, a space's writer takes operations only,
-// and each request has a time limit and the queue a size limit.
+// each request is answered however long the worker takes, and the queue has a size limit.
 import { createHash } from "node:crypto";
 import {
   cpSync,
@@ -16,16 +16,16 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join, relative } from "node:path";
-import { afterAll, afterEach, describe, expect, test } from "vitest";
+import { afterAll, afterEach, describe, expect, test, vi } from "vitest";
 import { UnexpectedSpace } from "../src/errors.ts";
 import { newId } from "../src/ids.ts";
 import { MANIFEST_FILE } from "../src/manifest.ts";
 import { openSpace } from "../src/space.ts";
-import { StorageWorker } from "../src/worker/client.ts";
+import { StorageWorker, type SlowCall } from "../src/worker/client.ts";
 import type { Credential, WriteRequest } from "../src/write/request.ts";
 import { WRITER_LOCK_FILE } from "../src/writer-lock.ts";
 import { checkedDriver, createFixtureSpace, tempFolders, TEST_MACHINE } from "./space-helpers.ts";
-import { blocked, rejection, sent, workerWithSteps } from "./worker-helpers.ts";
+import { blocked, heldReplyWorker, rejection, sent, workerWithSteps } from "./worker-helpers.ts";
 import { FIXTURE_MACHINE as MACHINE } from "./fixture-requests.ts";
 
 const temp = tempFolders("writer-worker");
@@ -332,36 +332,37 @@ describe("[A1.5.writer.worker] the writer worker", () => {
     );
   });
 
-  // The worker is held still on purpose in these tests (blocked): an answer cannot come before the
-  // time limit, however fast or loaded the machine, and every request after the hold waits for
-  // its release. No step races a short timer against the worker.
-
-  test("a request that gets no answer in time is STORAGE_TIMEOUT, and its late answer is dropped", async () => {
+  test("a reply held long after its commit is still the applied answer, and is reported slow once", async () => {
     const created = await createFixtureSpace(temp.make());
-    const worker = await startWorker();
-    const writer = await worker.openSpaceWriter(created.folder, {
-      machine: MACHINE,
-      timeoutMs: 50,
+    const slow: SlowCall[] = [];
+    const held = await heldReplyWorker({ dir: temp.make(), kind: "task.create" }, (call) => {
+      slow.push(call);
     });
-    const hold = await blocked(worker, temp.make());
-    const request = createRequest(created.space.spaceId, created.actors.human);
-    const error = await rejection(writer.submit(request));
-    expect(error.code).toBe("STORAGE_TIMEOUT");
-    expect(error.retryable).toBe(true);
-    // Released, the worker still decides the request, and its answer, late, is dropped: the
-    // caller's promise stays rejected. The release's COMMIT is answered after it, in order.
-    await hold.release();
-    // Closing the writer waits behind the request in the worker, so it was decided by then.
-    await writer.close();
-    expect(await lastSeq(created.folder)).toBe(3);
-    // A retry with the same request ID never applies twice: it replays the receipt the worker
-    // stored (A1 3.8), here through a new writer with the default time limit, as a retry from
-    // another process would.
-    const again = await worker.openSpaceWriter(created.folder, { machine: MACHINE });
-    const retry = await again.submit(request);
-    expect(retry).toMatchObject({ status: "applied", seq: 3, replayed: true });
-    await again.close();
-    expect(await lastSeq(created.folder)).toBe(3);
+    workers.push(held.worker);
+    const writer = await held.worker.openSpaceWriter(created.folder, { machine: MACHINE });
+    // The client's clock is moved instead of waited for: ten minutes pass while the reply waits.
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    try {
+      const answer = writer.submit(createRequest(created.space.spaceId, created.actors.human));
+      await held.held();
+      expect(await lastSeq(created.folder)).toBe(3);
+      vi.advanceTimersByTime(600_000);
+      const now = await Promise.race([
+        answer.then(
+          () => "answered",
+          () => "failed",
+        ),
+        Promise.resolve("waiting"),
+      ]);
+      expect(now).toBe("waiting");
+      held.release();
+      expect(await answer).toMatchObject({ status: "applied", seq: 3 });
+    } finally {
+      vi.useRealTimers();
+    }
+    const submits = slow.filter((call) => call.kind === "submit");
+    expect(submits).toHaveLength(1);
+    expect((submits[0]?.waitedMs ?? 0) + (submits[0]?.ranMs ?? 0)).toBeGreaterThanOrEqual(600_000);
   });
 
   test("a full queue is STORAGE_OVERLOADED at once, and the waiting requests still apply", async () => {
@@ -382,41 +383,10 @@ describe("[A1.5.writer.worker] the writer worker", () => {
     await hold.release();
     expect((await first).status).toBe("applied");
     expect((await second).status).toBe("applied");
-    expect(await lastSeq(created.folder)).toBe(4);
-  });
-
-  test("a request that timed out keeps its place in the queue until the worker answers it", async () => {
-    const created = await createFixtureSpace(temp.make());
-    const worker = await startWorker();
-    const writer = await worker.openSpaceWriter(created.folder, {
-      machine: MACHINE,
-      timeoutMs: 50,
-      queueLimit: 1,
-    });
-    const hold = await blocked(worker, temp.make());
-    const late = await rejection(
-      writer.submit(createRequest(created.space.spaceId, created.actors.human)),
-    );
-    expect(late.code).toBe("STORAGE_TIMEOUT");
-    // The request still waits in the worker, so the queue is still full.
-    for (let i = 0; i < 3; i += 1) {
-      const error = await rejection(
-        writer.submit(createRequest(created.space.spaceId, created.actors.human)),
-      );
-      expect(error.code).toBe("STORAGE_OVERLOADED");
-    }
-    // Released, the worker answers the late request before the release's COMMIT: its place is
-    // free again. Held once more, the next request is taken into the queue and waits there until
-    // its own time limit, which shows the place was free: a full queue refuses at once.
-    await hold.release();
-    const again = await blocked(worker, temp.make());
-    const next = await rejection(
-      writer.submit(createRequest(created.space.spaceId, created.actors.human)),
-    );
-    expect(next.code).toBe("STORAGE_TIMEOUT");
-    await again.release();
-    await writer.close();
-    expect(await lastSeq(created.folder)).toBe(4);
+    // Answered, the two leave the queue, and the next request is taken again.
+    const third = await writer.submit(createRequest(created.space.spaceId, created.actors.human));
+    expect(third.status).toBe("applied");
+    expect(await lastSeq(created.folder)).toBe(5);
   });
 
   test("a writer on another machine than the authority writes nothing", async () => {

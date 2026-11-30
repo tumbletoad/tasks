@@ -32,7 +32,7 @@ import {
 } from "@ttasks/launch";
 import { MONITOR_FAILURES } from "@ttasks/contracts/monitor";
 import { RUN_ADAPTERS, RUN_REASONS, RUN_STATES } from "@ttasks/contracts/runs";
-import { ID_ALPHABET, STORAGE_ERROR_CODES } from "@ttasks/storage";
+import { CALL_KINDS, ID_ALPHABET, STORAGE_ERROR_CODES } from "@ttasks/storage";
 import { SECTIONS } from "../config/section-names.ts";
 import { UNAVAILABLE_REASONS } from "../launch/open.ts";
 import {
@@ -373,6 +373,13 @@ export const EVENTS = {
       ms: "int",
     },
   },
+  // A call to a space's storage worker that took SLOW_CALL_MS or longer: what it was, how long it
+  // waited behind other calls or for its thread, and how long it ran (a slow disk runs long).
+  "space.slow_call": {
+    lvl: "warn",
+    c: "space",
+    fields: { kind: CALL_KINDS, waited_ms: "int", ran_ms: "int" },
+  },
   // The search index failed its check (at a writer's open, or in a backup's copy): made again
   // from the tasks, or still damaged.
   "space.search_index": {
@@ -523,6 +530,11 @@ export const EVENTS = {
     lvl: "error",
     c: "http",
     fields: { stage: ["sighting", "persist"] },
+  },
+  "http.failed": {
+    lvl: "error",
+    c: "http",
+    fields: { route: ROUTES, type: "error_type", code: "error_code" },
   },
   "http.launch_failed": { lvl: "error", c: "http", fields: { stage: ["dispatch"] } },
   // The phone's link (link/service.ts): whether it listens, why a connection was closed, a pairing.

@@ -4,7 +4,7 @@
 // page reads the receipts of a task and sees launch events on the feed, and Copy gives the
 // pointer brief. A test's terminal stands where the terminal adapters do: it records each start
 // and starts nothing. Fixture data only.
-import { mkdirSync, realpathSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
 import { PRODUCT_NAME } from "@ttasks/brand";
@@ -19,7 +19,8 @@ import { ANSWER_MS } from "@ttasks/testkit/fake-agents";
 import type { TerminalStart } from "../src/launch/index.ts";
 import { post } from "./http-client.ts";
 import { httpWorld, openFeed, signIn, type HttpWorld } from "./http-world.ts";
-import { instanceToml } from "./harness.ts";
+import { heldReplyWorker } from "../../storage/test/worker-helpers.ts";
+import { instanceToml, tempRoot } from "./harness.ts";
 
 const SLOW = { timeout: 180_000 };
 const worlds: HttpWorld[] = [];
@@ -202,6 +203,63 @@ describe("[A4.3.9.http.launch-tile] the page's launch tile on the hub's launch m
           ),
       );
       feed.ws.close();
+    },
+  );
+
+  test(
+    "an Open whose write is answered long after its commit is answered as opened, and its terminal starts once",
+    SLOW,
+    async () => {
+      const terminal = recordingTerminal();
+      // The space's storage worker holds the reply to the launch's first write after its COMMIT,
+      // as a slow disk or a busy machine does, until the test lets it go.
+      const signals = tempRoot("held");
+      try {
+        const w = await httpWorld(
+          "launch",
+          {},
+          {
+            toml: TOML,
+            launch: { terminal: terminal.start },
+            spaceOptions: {
+              startWorker: async () =>
+                (await heldReplyWorker({ dir: signals.root, kind: "launch.create" })).worker,
+            },
+          },
+        );
+        worlds.push(w);
+        const task = await addTask(w, "Fix appointment time zones");
+        const { token } = await signIn(w);
+        const port = w.port();
+        const headers = { "ttasks-space": "Mira", "ttasks-build": "source" };
+        const click = {
+          task: task.id,
+          instance: "fake-agent",
+          request_id: "click-0000000000000031",
+        };
+        const opening = post(port, OPEN, click, { token, headers });
+        await until(
+          () => Promise.resolve(existsSync(join(signals.root, "held"))),
+          "the launch's write committed and its reply held",
+        );
+        expect(terminal.started).toHaveLength(0);
+        writeFileSync(join(signals.root, "release"), "");
+
+        const opened = await opening;
+        expect(opened.status).toBe(200);
+        const { launch } = (
+          JSON.parse(opened.body) as { result: { launch: Record<string, unknown> } }
+        ).result;
+        await until(() => Promise.resolve(terminal.started.length === 1), "the terminal");
+        expect(terminal.started[0]).toMatchObject({ id: launch["id"], state: "dispatching" });
+        const again = await post(port, OPEN, click, { token, headers });
+        expect(
+          (JSON.parse(again.body) as { result: { launch: { id: string } } }).result.launch.id,
+        ).toBe(launch["id"]);
+        expect(terminal.started).toHaveLength(1);
+      } finally {
+        signals.cleanup();
+      }
     },
   );
 
