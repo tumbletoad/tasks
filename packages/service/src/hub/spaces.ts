@@ -56,9 +56,9 @@
 //    per state of the database, and per retry the person asks for.
 // 3. Once open as this machine's: one maintenance run (maintenance.ts): leftovers in the space's
 //    backups folder, the daily backup when due, retention. Then a check every hour whether the
-//    next daily backup is due. And the projection (projection.ts, A1 3.13) in a worker of its own,
-//    into the space's `view/`, until the space closes: a close stops it first, before the writer
-//    it asks for its bookkeeping. `ttasks view rebuild` reaches it through rebuildView.
+//    next daily backup is due. And the readable files (view-files.ts) in a worker of their own, into
+//    the space's `view/`, until the space closes: a close stops them first. `ttasks view rebuild`
+//    reaches them through rebuildView.
 // The highest epoch this machine has seen for a space is recorded when its writer opens as the
 // authority (space-settings.ts), and a claim or a restore in place goes above it.
 //
@@ -111,19 +111,16 @@ import {
   type OwnershipLoss,
   type OwnershipWatch,
 } from "./lock.ts";
-import type { Reconciled } from "@ttasks/projection";
 import type { Logger, SpaceReason } from "./log.ts";
 import { BackupWatch, type BackupTroubleView } from "./backup-health.ts";
 import { MaintenanceFailed, type Maintenance, type MaintenanceReport } from "./maintenance.ts";
 import { BUILD } from "./build.ts";
-import { ProjectionRunner } from "./projection.ts";
 import { FilesRunner, refreshNames, type FilesRefreshed, type RefreshBy } from "./view-files.ts";
 import {
   clearFailedMigrations,
   failedOn,
   knownEpochs,
   filesRecordOf,
-  projectionStateOf,
   readSpaceSettings,
   recordFailedMigration,
   recordMigration,
@@ -151,7 +148,7 @@ import { wayOutOf } from "./space-ways.ts";
 import { realSyncHost } from "./sync-host.ts";
 import { readOnly, type ServedSpace } from "../ops/index.ts";
 import { readSpace } from "../ops/read.ts";
-import { isTree, servedReader } from "../ops/tree.ts";
+import { servedReader } from "../ops/tree.ts";
 import { bounded, Timeout, within } from "./wait.ts";
 
 export {
@@ -166,7 +163,7 @@ export const SPACE_OPEN_TIMEOUT_MS = 30_000;
 export const SPACE_CLOSE_TIMEOUT_MS = 10_000;
 /** How often an open space checks whether its next daily backup is due (A1 3.18: after 03:00). */
 export const DAILY_CHECK_MS = 3_600_000;
-/** A space's projection gets this long to end its batch when the space closes, then it is stopped. */
+/** A space's readable files get this long to end their pass when it closes, then they are stopped. */
 export const PROJECTION_STOP_MS = 5_000;
 
 /** One registered space (A2 3.2.4 `[[spaces]]`): its folder opens only as the space `id` names. */
@@ -278,8 +275,8 @@ export interface SpaceManagerOptions {
   /** The backup upkeep (maintenance.ts). Without it, no space is maintained. */
   readonly maintenance?: Maintenance;
   /**
-   * Whether each space open as this machine's keeps its projection (A1 3.13) in a worker of its
-   * own. Default false: tests that look at a space's folder.
+   * Whether each space open as this machine's keeps its readable files in a worker of their own.
+   * Default false: tests that look at a space's folder.
    */
   readonly projection?: boolean;
   readonly now?: () => Date;
@@ -458,9 +455,9 @@ class Hosted {
   incarnation: Id<"ai"> | undefined;
   /** Where the space's backups are written (space-settings.ts backupsFolderOf), once it opens. */
   backupFolder: { readonly dir: string; readonly set: boolean } | undefined;
-  /** The projection's worker while the space is open as this machine's. */
-  projection: ProjectionRunner | FilesRunner | undefined;
-  /** When a pass last found a tree space's readable files all in place. */
+  /** The readable files' worker while the space is open as this machine's. */
+  projection: FilesRunner | undefined;
+  /** When a pass last found the space's readable files all in place. */
   filesAt: number | undefined;
   /** The hourly check whether the next daily backup is due. */
   daily: NodeJS.Timeout | undefined;
@@ -1073,28 +1070,25 @@ export class SpaceManager {
   }
 
   /**
-   * A tree space's readable files while it is open as this machine's: their folder, and when a
-   * pass last found them all in place, since the service started.
+   * The space's readable files while it is open as this machine's: their folder, and when a pass
+   * last found them all in place, since the service started.
    */
   viewFiles(entry: number): { folder: string; renderedAt?: number } | undefined {
     const space = this.#space(entry);
-    if (!(space.projection instanceof FilesRunner)) return undefined;
+    if (space.projection === undefined) return undefined;
     const folder = join(space.folder, "view");
     return space.filesAt === undefined ? { folder } : { folder, renderedAt: space.filesAt };
   }
 
   /**
-   * `ttasks view rebuild` and Settings' refresh. On a tree space each project's folder gets the
-   * name of its title as it is now, and every file is read and rendered again; today's projection
-   * looks at every file it placed and queues every task again. Neither removes anything it cannot
-   * prove it wrote. Undefined while the space has no projection running (not open as this
+   * `ttasks view rebuild` and Settings' refresh: each project's folder gets the name of its title as
+   * it is now, and every file is read and rendered again. Nothing is removed that the files cannot
+   * prove they wrote. Undefined while the space has no readable files running (not open as this
    * machine's).
    */
-  rebuildView(entry: number, by: RefreshBy): Promise<Reconciled | FilesRefreshed> | undefined {
+  rebuildView(entry: number, by: RefreshBy): Promise<FilesRefreshed> | undefined {
     const { projection, writer, reader } = this.#space(entry);
-    if (projection === undefined) return undefined;
-    if (!(projection instanceof FilesRunner)) return projection.rebuild();
-    if (writer === undefined || reader === undefined) return undefined;
+    if (projection === undefined || writer === undefined || reader === undefined) return undefined;
     return (async () => {
       const { asOf } = await readSpace(servedReader(reader));
       const renamed = await refreshNames(writer, asOf, by);
@@ -1509,97 +1503,16 @@ export class SpaceManager {
   }
 
   /**
-   * The space's projection (A1 3.13), into its `view/`, in a worker of its own while the space is
-   * open as this machine's. Its trusted state is beside the space's machine-local settings. Its
-   * outcome is logged, counts and codes only; it never fails the space.
+   * The space's readable files, into its `view/`, in a worker of its own while the space is open as
+   * this machine's: started only where this service holds the space's writer. They write nothing to
+   * the space. Logged as counts and codes; never fails the space.
    */
   #project(space: Hosted): void {
     const { log } = this.#options;
     const spaceId = space.id;
-    const writer = space.writer;
-    if (this.#options.projection !== true || spaceId === undefined || writer === undefined) return;
-    const entry = space.index;
-    if (isTree(space)) {
-      this.#projectFiles(space, spaceId);
+    if (this.#options.projection !== true || spaceId === undefined || space.writer === undefined) {
       return;
     }
-    // The record is per folder: two folders that hold one space never share one (space-settings.ts).
-    const state = projectionStateOf(this.#options.settingsDir, spaceId, space.folder);
-    space.projection = new ProjectionRunner({ folder: space.folder, ...state }, writer, {
-      // Each batch that moved entries aside, at least once, also one that failed or was killed
-      // (A1 3.13 rule 3). Saved before it returns: a failure throws, so the worker keeps the stem
-      // untold and tells it again. One small file read and written on this thread, only at a start
-      // and after a batch that rescued.
-      rescued: ({ stem, files }) => {
-        log.log("space.projection_rescued", { entry, space: spaceId, files });
-        try {
-          recordProjectionRescue(this.#options.settingsDir, spaceId, { stem, files });
-        } catch (error) {
-          const code = (error as { code?: unknown } | null)?.code;
-          log.log("space.projection_failed", {
-            entry,
-            space: spaceId,
-            ...(typeof code === "string" ? { code } : {}),
-          });
-          throw error;
-        }
-      },
-      // A folder or a link a person left at the record's or the journal's path, moved aside
-      // beside it under `<name>.moved-aside-<time>` (A1 3.13 rule 1): theirs to look at.
-      aside: (file) => {
-        log.log("space.projection_state_moved_aside", { entry, space: spaceId, file });
-      },
-      reconciled: (r: Reconciled) => {
-        log.log("space.projection_reconciled", {
-          entry,
-          space: spaceId,
-          full: r.full,
-          checked: r.checked,
-          queued: r.queued,
-          forgotten: r.forgotten,
-        });
-      },
-      started: (report) => {
-        log.log("space.projection_started", {
-          entry,
-          space: spaceId,
-          rebuild: report.rebuild,
-          recovered: report.recovered,
-          temps: report.temps,
-        });
-      },
-      step: (report, ms) => {
-        log.log("space.projected", {
-          entry,
-          space: spaceId,
-          written: report.written,
-          removed: report.removed,
-          failed: report.failed,
-          watermark: report.watermark,
-          backlog: report.backlog,
-          ms,
-        });
-        if (report.code !== undefined) {
-          log.log("space.projection_failed", { entry, space: spaceId, code: report.code });
-        }
-      },
-      failed: (code) => {
-        log.log("space.projection_failed", {
-          entry,
-          space: spaceId,
-          ...(code === undefined ? {} : { code }),
-        });
-      },
-    });
-  }
-
-  /**
-   * A tree space's readable files, into its `view/`, in a worker of its own while the space is open
-   * as this machine's: started only where this service holds the space's writer, as today's
-   * projection. They write nothing to the space. Logged as counts and codes; never fails the space.
-   */
-  #projectFiles(space: Hosted, spaceId: Id<"sp">): void {
-    const { log } = this.#options;
     const entry = space.index;
     const record = filesRecordOf(this.#options.settingsDir, spaceId, space.folder);
     space.projection = new FilesRunner(
@@ -2189,9 +2102,8 @@ export class SpaceManager {
     clearTimeout(space.recheck);
     space.recheck = undefined;
     const work = (async () => {
-      // The projection first: its batch in progress asks the writer for its bookkeeping, and its
-      // reader holds the database open (a restore in place swaps the folder after this).
-      // A projection that fails to stop must not keep the worker below from closing.
+      // The readable files first: their reader holds the database open (a restore in place swaps
+      // the folder after this). Files that fail to stop must not keep the worker below from closing.
       await projection?.stop(Math.min(PROJECTION_STOP_MS, ms)).catch(() => undefined);
       for (const connection of [writer, reader]) {
         if (connection === undefined) continue;

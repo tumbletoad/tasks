@@ -31,11 +31,10 @@
 //   barrier backup's name and folder. The space list and doctor show it, so a person who misses
 //   something after an update knows what changed and which backup is from just before.
 //
-// Beside this file, in the same folder, the projection keeps its trusted state for each folder
-// that holds the space (`<space_id>.<folder key>.projection.json` and
-// `….projection-journal.json`, A1 3.13 rule 1; projectionStateOf): the projection's worker of
-// that folder writes them, nothing else. Per folder, because the record says what was placed in
-// one folder's `view/`: two folders that hold one space (a restored copy, claimed) never share one.
+// Beside this file, in the same folder, the readable files keep their record for each folder that
+// holds the space (`<space_id>.<folder key>.files.json`, filesRecordOf): the files' worker of that
+// folder writes it, nothing else. Per folder, because the record says what was placed in one
+// folder's `view/`: two folders that hold one space (a restored copy, claimed) never share one.
 //
 // Fields this module does not know are kept when it writes the file.
 import { createHash } from "node:crypto";
@@ -158,7 +157,7 @@ const fileOf = (state: string, spaceId: Id<"sp">): string =>
   join(state, SPACES_FOLDER, `${spaceId}.json`);
 
 /**
- * The key of a space's folder for its projection's state: the start of the SHA-256 of its full
+ * The key of a space's folder for its readable files' record: the start of the SHA-256 of its full
  * path, compared as the service compares folders (without case on Windows and macOS). No path is
  * stored, so the state folder never holds one.
  */
@@ -168,23 +167,7 @@ export function folderKey(folder: string, platform: NodeJS.Platform = process.pl
   return createHash("sha256").update(text, "utf8").digest("hex").slice(0, 16);
 }
 
-/**
- * The projection's trusted state for the space in `folder` (A1 3.13 rule 1): its record and its
- * journal, one pair per folder that holds the space.
- */
-export const projectionStateOf = (
-  state: string,
-  spaceId: Id<"sp">,
-  folder: string,
-): { readonly record: string; readonly journal: string } => {
-  const stem = `${spaceId}.${folderKey(folder)}`;
-  return {
-    record: join(state, SPACES_FOLDER, `${stem}.projection.json`),
-    journal: join(state, SPACES_FOLDER, `${stem}.projection-journal.json`),
-  };
-};
-
-/** A tree space's readable files' record (@ttasks/projection), per folder as the projection's. */
+/** The space's readable files' record (@ttasks/projection), one per folder that holds the space. */
 export const filesRecordOf = (state: string, spaceId: Id<"sp">, folder: string): string =>
   join(state, SPACES_FOLDER, `${spaceId}.${folderKey(folder)}.files.json`);
 

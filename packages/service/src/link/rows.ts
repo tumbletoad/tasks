@@ -40,9 +40,7 @@ export function phoneSnapshot(
     })),
     asking: snapshot.asking.map((t) => rowOf("task", t, authors)),
     nodes: snapshot.nodes.map((n) => rowOf("node", n, authors)),
-    ...(snapshot.pages === undefined
-      ? {}
-      : { pages: snapshot.pages.map((p) => rowOf("page", p, authors)) }),
+    pages: snapshot.pages.map((p) => rowOf("page", p, authors)),
     preferences: snapshot.preferences,
     ...(reason === undefined ? {} : { reason }),
   };

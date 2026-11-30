@@ -10,14 +10,7 @@ import {
   type WorkerConnection,
 } from "@ttasks/storage";
 import { byOf } from "./errors.ts";
-import {
-  rowFolders,
-  taskColumns,
-  taskRows,
-  type CompactRow,
-  type FeedHere,
-  type RowFolders,
-} from "./task-rows.ts";
+import { taskColumns, taskRows, type CompactRow, type FeedHere } from "./task-rows.ts";
 
 /** What a page of the Trash asks for. */
 export interface TrashRequest {
@@ -67,7 +60,7 @@ const HELD_TERMINALS = (t: string): string =>
   `SELECT 1 FROM launches l WHERE l.task_id = ${t}.id AND l.route = 'terminal' AND ` +
   `l.machine_id = $machine AND ${heldAgentSql("l")}`;
 
-function trashSql(request: TrashRequest, folders: RowFolders): string {
+function trashSql(request: TrashRequest): string {
   const find: string[] = [];
   if (request.ref !== undefined) {
     find.push(
@@ -85,9 +78,8 @@ function trashSql(request: TrashRequest, folders: RowFolders): string {
   }
   const where = find.length === 0 ? [] : [`(${find.join(" OR ")})`];
   const agents: string[] = [];
-  // The rule of a row's `run` (task-rows.ts runOf). Without the runs table (a space served at an
-  // older revision) no run works on any of them.
-  if (request.working === true && folders) {
+  // The rule of a row's `run` (task-rows.ts runOf).
+  if (request.working === true) {
     agents.push(
       `EXISTS (SELECT 1 FROM runs r WHERE r.task_id = t.id AND ${OPEN_RUN})`,
       `EXISTS (SELECT 1 FROM runs r WHERE ${RUN_WAITS})`,
@@ -108,7 +100,7 @@ function trashSql(request: TrashRequest, folders: RowFolders): string {
     "page AS (SELECT k.id, k.seq, t.ref FROM k JOIN tasks t ON t.id = k.id " +
     `${where.length === 0 ? "" : `WHERE ${where.join(" AND ")}`} ` +
     "ORDER BY k.seq DESC, t.ref LIMIT $limit) " +
-    `SELECT ${taskColumns(folders)}, page.seq AS x_seq, n.n AS x_count, a.title AS x_area, ` +
+    `SELECT ${taskColumns()}, page.seq AS x_seq, n.n AS x_count, a.title AS x_area, ` +
     "p.title AS x_project, c.id AS x_change, c.at AS x_at, c.reason AS x_why, " +
     `(SELECT count(*) FROM (${HELD_TERMINALS("t")})) AS x_terminals, ` +
     "c.origin AS x_origin, x.kind AS x_kind, x.label AS x_label FROM page " +
@@ -142,11 +134,10 @@ export async function readTrash(
   request: TrashRequest,
   here?: FeedHere,
 ): Promise<{ entries: TrashEntry[]; more: boolean }> {
-  const folders = await rowFolders(reader);
   const [space, rows] = await reader.transaction("deferred", [
     { sql: "SELECT ref_prefix FROM space WHERE one = 1", mode: "get" },
     {
-      sql: trashSql(request, folders),
+      sql: trashSql(request),
       mode: "all",
       params: {
         limit: request.limit + 1,

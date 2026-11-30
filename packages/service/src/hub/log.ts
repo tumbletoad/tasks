@@ -395,40 +395,8 @@ export const EVENTS = {
     c: "space",
     fields: { entry: "int", space: "space", code: "error_code" },
   },
-  // The projection (A1 3.13): counts, the watermark and codes, never a path (a file's name holds a
-  // task's title).
-  "space.projection_started": {
-    lvl: "info",
-    c: "space",
-    fields: { entry: "int", space: "space", rebuild: "bool", recovered: "bool", temps: "int" },
-  },
-  "space.projected": {
-    lvl: "debug",
-    c: "space",
-    fields: {
-      entry: "int",
-      space: "space",
-      written: "int",
-      removed: "int",
-      failed: "int",
-      watermark: "int",
-      backlog: "bool",
-      ms: "int",
-    },
-  },
-  "space.projection_reconciled": {
-    lvl: "info",
-    c: "space",
-    fields: {
-      entry: "int",
-      space: "space",
-      full: "bool",
-      checked: "int",
-      queued: "int",
-      forgotten: "int",
-    },
-  },
-  // A tree space's readable files (@ttasks/projection's pass): counts and codes, never a path.
+  // The space's readable files (@ttasks/projection's pass): counts and codes, never a path (a
+  // file's name holds a task's title).
   "space.files_started": {
     lvl: "info",
     c: "space",
@@ -453,12 +421,6 @@ export const EVENTS = {
     lvl: "warn",
     c: "space",
     fields: { entry: "int", space: "space", files: "int" },
-  },
-  // Not a file at the projection's record or journal path: moved aside beside it, never removed.
-  "space.projection_state_moved_aside": {
-    lvl: "warn",
-    c: "space",
-    fields: { entry: "int", space: "space", file: ["record", "journal"] },
   },
   "space.projection_failed": {
     lvl: "warn",

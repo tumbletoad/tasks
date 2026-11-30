@@ -1,6 +1,6 @@
-// A tree space's readable files, in a worker thread of their own while the space is open as this
-// machine's (view-files-entry.ts): the main thread holds no SQLite connection. Unlike today's
-// projection the worker writes nothing to the space, so nothing crosses but counts and codes.
+// A space's readable files, in a worker thread of their own while the space is open as this
+// machine's (view-files-entry.ts): the main thread holds no SQLite connection. The worker writes
+// nothing to the space, so nothing crosses but counts and codes.
 //
 // A refresh (`ttasks view rebuild`, Settings) first gives every project its folder name now, then
 // asks the worker's loop to read every file and run its next pass at once; its answer counts the
@@ -12,10 +12,14 @@ import { Worker } from "node:worker_threads";
 import { AppError } from "@ttasks/contracts";
 import type { FilesStartReport, PassReport } from "@ttasks/projection";
 import type { Origin, SpaceWriterHandle } from "@ttasks/storage";
-import { ProjectionGone } from "./projection.ts";
 import { within } from "./wait.ts";
 
-/** What a refresh of a tree space's files did. */
+/** A refresh that could not be answered: the worker ended first. */
+class FilesGone extends Error {
+  override readonly name = "FilesGone";
+}
+
+/** What a refresh of a space's files did. */
 export interface FilesRebuilt {
   /** Files the refresh's pass wrote: new, changed, missing, or changed by a person. */
   readonly written: number;
@@ -134,7 +138,7 @@ export class FilesRunner {
       this.#worker.once("exit", () => {
         this.#ended = true;
         for (const waiting of this.#rebuilds.splice(0)) {
-          waiting.reject(new ProjectionGone("The readable files ended before their rebuild ran"));
+          waiting.reject(new FilesGone("The readable files ended before their rebuild ran"));
         }
         resolve();
       });
@@ -168,7 +172,7 @@ export class FilesRunner {
   /** A refresh: every file read and a pass run. Resolves with what the pass wrote. */
   rebuild(): Promise<FilesRebuilt> {
     if (this.#ended || this.#stopping !== undefined) {
-      return Promise.reject(new ProjectionGone("The readable files are not running"));
+      return Promise.reject(new FilesGone("The readable files are not running"));
     }
     return new Promise((resolve, reject) => {
       this.#rebuilds.push({ resolve, reject });

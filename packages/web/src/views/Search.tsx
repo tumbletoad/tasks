@@ -4,8 +4,7 @@
 // search matches, each opening its card on the Routines page; after it the pages and the sources
 // the same words find, each with what holds it, to open. The results are frozen: a
 // change that could alter what matches shows "Results changed" with Refresh instead of moving
-// rows, and an expired cursor starts the search again by itself. A space without the word index
-// (an older space this build could not update) says so and searches its filters alone.
+// rows, and an expired cursor starts the search again by itself.
 import { Link } from "@tanstack/react-router";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { OutputOf } from "@ttasks/contracts";
@@ -25,11 +24,7 @@ import routineCss from "../routine/Routine.module.css";
 import { useLive, usePagedQuery } from "../store/hooks.ts";
 import type { RoutineRow, TaskRow } from "@ttasks/client/store";
 import {
-  filtersOnly,
-  findsNoPages,
-  hasWords,
   isExpired,
-  isUnindexed,
   pageWords,
   rowOfFound,
   searchFields,
@@ -72,7 +67,7 @@ const NO_SOURCES = { rows: [], more: 0 } as const;
 
 /**
  * The pages that hold every word of `q`, as the library's search finds them, and the sources whose
- * title does, read once; none for a query with filters, or a space without pages or the word index.
+ * title does, read once; none for a query with filters.
  */
 function useFoundLibrary(q: string): FoundLibrary {
   const { api } = useContext(Session);
@@ -107,9 +102,9 @@ function useFoundLibrary(q: string): FoundLibrary {
         );
         setSources({ rows: found.sources ?? [], more: found.sources_more ?? 0 });
       },
-      (error: unknown) => {
+      () => {
         if (!current) return;
-        setFailed(!findsNoPages(error));
+        setFailed(true);
         setPages([]);
         setPagesMore(0);
         setSources(NO_SOURCES);
@@ -122,9 +117,6 @@ function useFoundLibrary(q: string): FoundLibrary {
   return { pages, pagesMore, sources: sources.rows, sourcesMore: sources.more, failed, again };
 }
 
-/** Spaces this tab found without the word index: their searches leave the words out at once. */
-const unindexedSpaces = new Set<string>();
-
 export interface SearchPageProps {
   /** The search as the URL holds it. */
   readonly q: string;
@@ -134,18 +126,10 @@ export interface SearchPageProps {
 
 export function SearchPage({ q, task, onExpand }: SearchPageProps) {
   const t = useT();
-  const space = useLive().space?.id ?? "";
   useTitle(t("nav.search"));
-  const [unindexed, setUnindexed] = useState(() => unindexedSpaces.has(space));
   const query = q.trim();
-  const words = hasWords(query);
   const title = wordsOf(query);
-  const onUnindexed = useCallback(() => {
-    unindexedSpaces.add(space);
-    setUnindexed(true);
-  }, [space]);
   if (query === "") return <p className={styles.line}>{t("search.hint")}</p>;
-  const asked = unindexed ? filtersOnly(query) : query;
   return (
     <>
       {/* First, so that nothing the search answers later moves it from under the pointer. */}
@@ -162,30 +146,13 @@ export function SearchPage({ q, task, onExpand }: SearchPageProps) {
           </button>
         </p>
       )}
-      {unindexed && words ? (
-        <p className={styles.line} role="status">
-          {asked === "" ? t("search.noIndex") : t("search.noIndexFilters", { filters: asked })}
-        </p>
-      ) : null}
-      {asked === "" ? null : (
-        <Results
-          key={asked}
-          q={asked}
-          typed={query}
-          task={task}
-          onExpand={onExpand}
-          onUnindexed={onUnindexed}
-        />
-      )}
+      <Results key={query} q={query} task={task} onExpand={onExpand} />
     </>
   );
 }
 
-interface ResultsProps extends SearchPageProps {
-  /** The search as the person typed it, trimmed: what Enter in the field asks focus for. */
-  readonly typed: string;
-  readonly onUnindexed: () => void;
-}
+/** `q`: the search trimmed, also what Enter in the field asks focus for. */
+type ResultsProps = SearchPageProps;
 
 /**
  * The first result as drawn: a project's, a routine's title, a task's (the one in the list's tab order), a
@@ -204,7 +171,7 @@ function firstResult(): HTMLElement | null {
 /** How many frames the results wait for their first row to be drawn before giving up focus. */
 const FOCUS_FRAMES = 10;
 
-function Results({ q, typed, task, onExpand, onUnindexed }: ResultsProps) {
+function Results({ q, task, onExpand }: ResultsProps) {
   const t = useT();
   const { api, live } = useContext(Session);
   const state = useLive();
@@ -261,10 +228,6 @@ function Results({ q, typed, task, onExpand, onUnindexed }: ResultsProps) {
   useFocusReturn(libraryRoot, (pages?.length ?? 0) + found.sources.length > 0);
 
   const failed = [open.state, done.state].find((s) => s.phase === "failed");
-  const noIndex = failed !== undefined && isUnindexed(failed.error);
-  useEffect(() => {
-    if (noIndex) onUnindexed();
-  }, [noIndex, onUnindexed]);
 
   // The rows the list may hold: agents' changes to them are announced, a check-off by someone
   // else holds, and nothing else of the space's joins.
@@ -354,7 +317,7 @@ function Results({ q, typed, task, onExpand, onUnindexed }: ResultsProps) {
     let frame = 0;
     let frames = 0;
     const attempt = () => {
-      if (!isWanted(typed)) return;
+      if (!isWanted(q)) return;
       const title = firstResult();
       if (title !== null) {
         wantResults(undefined);
@@ -370,7 +333,7 @@ function Results({ q, typed, task, onExpand, onUnindexed }: ResultsProps) {
     return () => {
       cancelAnimationFrame(frame);
     };
-  }, [ready, nothing, typed, asks]);
+  }, [ready, nothing, q, asks]);
 
   return (
     <>
@@ -399,7 +362,7 @@ function Results({ q, typed, task, onExpand, onUnindexed }: ResultsProps) {
           })
         ) : null}
       </p>
-      {(failed !== undefined && !noIndex) || found.failed ? (
+      {failed !== undefined || found.failed ? (
         <p className={styles.line} role="status">
           {invalid === undefined ? (
             <>

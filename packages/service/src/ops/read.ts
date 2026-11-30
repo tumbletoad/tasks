@@ -463,16 +463,14 @@ export async function readTaskLinks(reader: WorkerConnection, ref: string): Prom
 /**
  * The question `$question` of the task (a log entry `l3`, or a run that ended asking), if it is
  * one: when it arrived, whether a later question arrived in the same millisecond, and the task's
- * `reviewed_at`. Without the runs table (an older space served read-only) only logged ones.
+ * `reviewed_at`.
  */
-const questionArrival = (runs: boolean): Statement => {
+const QUESTION_ARRIVAL: Statement = (() => {
   const asked =
     "SELECT l.task_id AS task, 'l' || l.ordinal AS ref, l.created_seq AS seq FROM log_entries l " +
     "WHERE l.kind = 'question' AND l.deleted_at IS NULL" +
-    (runs
-      ? ` UNION ALL SELECT r.task_id, r.id, ${runAsked("r")} FROM runs r WHERE r.state = 'failed' ` +
-        "AND r.reason = 'needs_input' AND r.task_id IS NOT NULL"
-      : "");
+    ` UNION ALL SELECT r.task_id, r.id, ${runAsked("r")} FROM runs r WHERE r.state = 'failed' ` +
+    "AND r.reason = 'needs_input' AND r.task_id IS NOT NULL";
   return {
     sql:
       `WITH asked AS (${asked}) SELECT k.at AS at, t.reviewed_at AS reviewed, EXISTS (SELECT 1 ` +
@@ -481,7 +479,7 @@ const questionArrival = (runs: boolean): Statement => {
       `q.task WHERE q.task = ${MATCH} AND q.ref = $question`,
     mode: "get",
   };
-};
+})();
 
 /**
  * The task's `reviewed_at` once the person dismissed its question `question` and those before it:
@@ -496,8 +494,7 @@ export async function readReviewedMark(
   question: string,
 ): Promise<{ readonly mark: number | undefined; readonly asOf: string }> {
   const { id, ref: number, alias } = taskKey(ref);
-  const runs = await hasFolderTable(reader);
-  const [space, found] = await snapshot(reader, [SPACE, questionArrival(runs)], {
+  const [space, found] = await snapshot(reader, [SPACE, QUESTION_ARRIVAL], {
     id,
     ref: number,
     alias,
@@ -1116,7 +1113,6 @@ export async function readFoldersHere(
   reader: WorkerConnection,
   machine: string,
 ): Promise<FoldersHere> {
-  if (!(await hasFolderTable(reader))) return { projects: [], tasks: [] };
   const [projects, tasks] = await snapshot(reader, [PROJECT_FOLDERS_ON, TASK_FOLDERS_ON], {
     machine,
   });
@@ -1531,43 +1527,6 @@ export function taskFolderOf(
   }
 }
 
-const HAS_FOLDERS: Statement = {
-  sql: "SELECT count(*) AS n FROM sqlite_schema WHERE type = 'table' AND name = 'folders'",
-  mode: "get",
-};
-/** The readers whose space has the folders table: a table, once there, stays. */
-const folderReaders = new WeakSet<WorkerConnection>();
-
-/**
- * Whether the reader's space has folders to read: schema 0.5 on. A space served read-only at an
- * older revision until its migration runs has none, and its tasks open in the work folder.
- */
-export async function hasFolderTable(reader: WorkerConnection): Promise<boolean> {
-  if (folderReaders.has(reader)) return true;
-  const [found] = await snapshot(reader, [HAS_FOLDERS]);
-  if (Number((found as Row | null)?.["n"] ?? 0) === 0) return false;
-  folderReaders.add(reader);
-  return true;
-}
-
-const HAS_PAGES: Statement = {
-  sql: "SELECT count(*) AS n FROM sqlite_schema WHERE type = 'table' AND name = 'pages'",
-  mode: "get",
-};
-const pageReaders = new WeakSet<WorkerConnection>();
-
-/**
- * Whether the reader's space has pages and a node's texts: schema 0.6 on. A space served read-only
- * at an older revision until its migration runs has none, and lists none.
- */
-export async function hasPageTable(reader: WorkerConnection): Promise<boolean> {
-  if (pageReaders.has(reader)) return true;
-  const [found] = await snapshot(reader, [HAS_PAGES]);
-  if (Number((found as Row | null)?.["n"] ?? 0) === 0) return false;
-  pageReaders.add(reader);
-  return true;
-}
-
 /**
  * The questions the run `run` replies to, in the order it was queued with them, each as the agent
  * asked it: those that waited when it was queued (storage's `REPLIED_SQL`), also once answered.
@@ -1602,10 +1561,9 @@ export async function readLaunchTask(
 ): Promise<LaunchTaskRead> {
   const key = taskKey(ref);
   const params = { id: key.id, ref: key.ref, alias: key.alias, prefix: key.prefix, machine };
-  const folders = await hasFolderTable(reader);
   const [space, alias, row, own, project] = await snapshot(
     reader,
-    [SPACE, PREFIX_ALIAS, TASK, ...(folders ? [OWN_FOLDERS_OF_MATCH, FOLDERS_ABOVE_MATCH] : [])],
+    [SPACE, PREFIX_ALIAS, TASK, OWN_FOLDERS_OF_MATCH, FOLDERS_ABOVE_MATCH],
     params,
   );
   const facts = spaceFacts(space);
@@ -1627,7 +1585,7 @@ export async function readLaunchTask(
     title: String(task["title"]),
     version: Number(task["version"]),
     active: task["lifecycle"] === "active",
-    folder: taskFolderOf((own ?? []) as Row[], (project ?? []) as Row[], machine),
+    folder: taskFolderOf(own as Row[], project as Row[], machine),
   };
 }
 
@@ -1869,7 +1827,6 @@ export async function readProjectFolderAll(
   reader: WorkerConnection,
   project: string,
 ): Promise<{ machine: string; machineName: string; stored: string }[]> {
-  if (!(await hasFolderTable(reader))) return [];
   const [rows] = await snapshot(reader, [PROJECT_FOLDERS_ALL], { project });
   return (rows as Row[]).map((r) => ({
     machine: text(r["machine"]),

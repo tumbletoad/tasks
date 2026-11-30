@@ -6,10 +6,8 @@ import { areaNode, projectNode, treeOf } from "@ttasks/client/test/nodes";
 import { PagedQuery } from "../store/queries.ts";
 import { withTaskRow, type TaskRow } from "@ttasks/client/store";
 import {
-  filtersOnly,
   hasWords,
   isExpired,
-  isUnindexed,
   rowOfFound,
   searchFields,
   searchGroups,
@@ -238,24 +236,10 @@ describe("[A5.3.13.web.search] search results read in pages, frozen, in two grou
     expect(groups[0]?.sections[0]?.tasks.map((t) => t.ref)).toEqual(["M-1", "M-2", "M-3"]);
   });
 
-  test("an older space without the word index still filters: the words come out, the filters stay", () => {
+  test("a query has words besides its filters, a phrase among them", () => {
     expect(hasWords("fence status:open")).toBe(true);
     expect(hasWords('"time zone"')).toBe(true);
     expect(hasWords("status:open OR status:waiting p<=2")).toBe(false);
-    expect(filtersOnly('fence "time zone" status:open p<=2 -is:inbox area:"Client work"')).toBe(
-      'status:open p<=2 -is:inbox area:"Client work"',
-    );
-    expect(filtersOnly("status:open OR status:waiting")).toBe("status:open OR status:waiting");
-    expect(filtersOnly("fence OR gate")).toBe("");
-    expect(filtersOnly("10:30 standup")).toBe("");
-    const unindexed = Object.assign(new Error("no index"), {
-      code: "space_unavailable",
-      data: { reason: "not_indexed", retryable: false },
-    });
-    expect(isUnindexed(unindexed)).toBe(true);
-    expect(isUnindexed(Object.assign(new Error("busy"), { code: "space_unavailable" }))).toBe(
-      false,
-    );
   });
 
   test("a search sorted by effort shows To do as one group per effort, in the search's order", () => {
@@ -325,11 +309,9 @@ describe("[A5.3.13.web.search] search results read in pages, frozen, in two grou
   test("a filter written with = is a filter where the service reads one, and a word elsewhere", () => {
     expect(hasWords("p=3")).toBe(false);
     expect(hasWords("sort=effort fence")).toBe(true);
-    expect(filtersOnly("fence p=3 sort=effort")).toBe("p=3 sort=effort");
     expect(searchFields("fence p=3")).toEqual(["priority"]);
     // Behind a word that is no key, = is text, as the service reads it.
     expect(hasWords("x=1")).toBe(true);
-    expect(filtersOnly("x=1 p:2")).toBe("p:2");
   });
 
   test("Add as a task takes the query's words only", () => {

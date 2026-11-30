@@ -115,8 +115,6 @@
   "search.more": "Show more completed",
   "search.failed": "The search could not be read.",
   "search.invalid": "This search could not be read: {message}",
-  "search.noIndex": "This space has no word index yet, so words cannot be searched here. Filters such as status:open or p<=2 still work.",
-  "search.noIndexFilters": "This space has no word index yet, so the words were left out: these are the tasks that match {filters}.",
   "search.addInstead": "Add “{text}” as a task",
   "search.projects": "Projects",
   "search.inNotes": "In its notes",

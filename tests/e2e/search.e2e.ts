@@ -724,44 +724,6 @@ test.describe("[A7.3.12.m5-10.e2e.keyboard] Both modes by keyboard alone", () =>
   });
 });
 
-test.describe("[A7.3.12.m5-10.e2e.unindexed] A space without the word index says so and still filters", () => {
-  test("words are left out with a plain line, and the filters' matches show", async ({
-    page,
-    world,
-  }) => {
-    const word = "rowan";
-    await addTasks(world, [{ title: `Mulch the ${word} bed`, area: "home", priority: 1 }]);
-    // The service answers as it does for a space at a schema before the word index.
-    await page.route("**/api/v1/op/task.search", async (route) => {
-      const body = route.request().postDataJSON() as { q?: string };
-      if (body.q !== undefined && body.q.includes(word)) {
-        await route.fulfill({
-          status: 503,
-          json: {
-            error: {
-              code: "space_unavailable",
-              message: "This space has no word index.",
-              data: { reason: "not_indexed", retryable: false },
-            },
-          },
-        });
-        return;
-      }
-      await route.continue();
-    });
-    await openSearch(page, world, `${word} p<=1 area:home`);
-    await expect(page.getByRole("status").filter({ hasText: "no word index yet" })).toHaveText(
-      "This space has no word index yet, so the words were left out: these are the tasks that match p<=1 area:home.",
-    );
-    await expect(titles(page, "To do").filter({ hasText: `Mulch the ${word} bed` })).toHaveCount(1);
-
-    await searching(page).fill(word);
-    await expect(page.getByRole("status").filter({ hasText: "no word index yet" })).toHaveText(
-      "This space has no word index yet, so words cannot be searched here. Filters such as status:open or p<=2 still work.",
-    );
-  });
-});
-
 test.describe("[A7.3.12.m5-10.e2e.screens] The capture and the search in both themes: screenshots and axe", () => {
   test("Sumi and Washi at 1,440 px and 390 px, the capture's chips and the results with a refresh, axe clean", async ({
     browser,

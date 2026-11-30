@@ -13,10 +13,10 @@ import {
   decodeRowsByIds,
   decodeSpaceRow,
   formatAsOf,
-  formatRevision,
   formatTaskRef,
   HAS_SEARCH_TABLES_SQL,
   ROWS_BY_IDS_SQL,
+  StorageError,
   type FolderOs,
   type FrozenEntry,
   type Query as SqlQuery,
@@ -77,8 +77,6 @@ export interface SearchEnv {
   readonly folderOf?: (
     given: string,
   ) => { readonly stored: string; readonly os: FolderOs } | undefined;
-  /** Whether this machine's update of the space failed: a refusal of words says so. */
-  readonly updateFailed?: boolean;
   /** Whether the caller's face shows this page whole (Caller.shows). Absent: it shows every row. */
   readonly shows?: (page: SearchResult) => boolean;
   /** How many IDs a search keeps: SEARCH_IDS. A test of the cap passes fewer. */
@@ -104,16 +102,29 @@ export interface SearchResult {
 
 const SPACE: SqlQuery = { sql: "SELECT * FROM space WHERE one = 1", mode: "get" };
 
-const HAS_FOLDERS: SqlQuery = {
-  sql: "SELECT count(*) AS n FROM sqlite_schema WHERE type = 'table' AND name = 'folders'",
-  mode: "get",
-};
+/**
+ * A search that failed on a space whose search tables are not both there: its index is damaged,
+ * answered as a damaged index is, and a search with filters alone, which reads no search table,
+ * still works. Any other failure is the search's own.
+ */
+export async function damagedIndex(reader: SearchReader, error: unknown): Promise<unknown> {
+  if (!(error instanceof StorageError) || error.code !== "STORAGE_SQL") return error;
+  const found = await reader
+    .transaction("deferred", [{ sql: HAS_SEARCH_TABLES_SQL, mode: "get" }])
+    .catch(() => undefined);
+  if (Number((found?.[0] as Row | null | undefined)?.["n"] ?? 2) === 2) return error;
+  return new StorageError(
+    "STORAGE_CORRUPT",
+    "The space's search index is damaged, so words cannot be searched. Filters such as " +
+      "status:open still work.",
+  );
+}
 
 /**
- * The vocabulary's reads, with the folders' stamp when the space has its folders, and for an
- * `effort:` filter the sizes tasks hold, which the list may lack.
+ * The vocabulary's reads, with the folders' stamp, and for an `effort:` filter the sizes tasks
+ * hold, which the list may lack.
  */
-const vocabulary = (folders: boolean, held: boolean, inside: boolean): SqlQuery[] => [
+const vocabulary = (held: boolean, inside: boolean): SqlQuery[] => [
   SPACE,
   { sql: "SELECT value, schema_ver FROM preferences WHERE key = 'tasks.statuses'", mode: "get" },
   {
@@ -121,13 +132,10 @@ const vocabulary = (folders: boolean, held: boolean, inside: boolean): SqlQuery[
     mode: "get",
   },
   { sql: "SELECT id, name FROM machines ORDER BY name, id", mode: "all" },
-  { sql: HAS_SEARCH_TABLES_SQL, mode: "get" },
   // A stamp of every folder: a folder write makes its row the newest (its version is the commit's
   // seq), so any change to the folders, and with them to what `here` matches, changes the stamp.
   {
-    sql: folders
-      ? "SELECT count(*) AS n, coalesce(max(version), 0) AS v FROM folders"
-      : "SELECT 0 AS n, 0 AS v",
+    sql: "SELECT count(*) AS n, coalesce(max(version), 0) AS v FROM folders",
     mode: "get",
   },
   {
@@ -179,16 +187,14 @@ export function cut(text: string, max: number): string {
 interface Known {
   space: SpaceRow;
   vocabulary: Vocabulary;
-  indexed: boolean;
   folders: string;
 }
 
 function vocabularyOf(results: readonly unknown[]): Known {
-  const [space, statuses, efforts, machines, indexed, folders, held, nodes] = results;
+  const [space, statuses, efforts, machines, folders, held, nodes] = results;
   const decoded = decodeSpaceRow(space as Row);
   return {
     space: decoded,
-    indexed: (indexed as Row | null)?.["n"] === 2,
     folders: `${String((folders as Row | null)?.["n"])}:${String((folders as Row | null)?.["v"])}`,
     vocabulary: {
       refPrefix: decoded.refPrefix,
@@ -218,7 +224,6 @@ const PLAN_ROUNDS = 3;
  */
 function samePlan(a: Known, b: Known, here: boolean): boolean {
   return (
-    a.indexed === b.indexed &&
     (!here || a.folders === b.folders) &&
     JSON.stringify(a.vocabulary) === JSON.stringify(b.vocabulary)
   );
@@ -267,10 +272,7 @@ export async function runSearch(
   // the same reads in the query's own read transaction at S: a change between them plans again, so
   // S never mixes with an earlier state. The folders are read after the stamp they are checked by,
   // and every change to them changes the stamp. Which tasks a project holds is read at S.
-  const [hasFolders] = await reader.transaction("deferred", [HAS_FOLDERS]);
-  const folders = Number((hasFolders as Row | null)?.["n"] ?? 0) > 0;
   const VOCABULARY = vocabulary(
-    folders,
     termsOf(query).some((t) => t.type === "filter" && t.key === "effort"),
     termsOf(query).some(
       (t) => t.type === "filter" && (t.key === "in" || t.key === "area" || t.key === "project"),
@@ -282,18 +284,12 @@ export async function runSearch(
     for (let round = 0; round < PLAN_ROUNDS; round += 1) {
       const plan = planSearch(query, {
         vocabulary: known.vocabulary,
-        indexed: known.indexed,
-        unindexed: {
-          revision: formatRevision(known.space.format),
-          updateFailed: env.updateFailed === true,
-        },
         scope,
         audience: env.audience,
         today: env.today,
         now: env.now,
         timeZone: env.timeZone,
         machine: env.machine,
-        folders,
         keep,
         ...(env.boundTask === undefined ? {} : { boundTask: env.boundTask }),
         ...(here === undefined ? {} : { here }),

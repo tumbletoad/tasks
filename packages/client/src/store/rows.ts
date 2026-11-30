@@ -365,7 +365,7 @@ export interface SnapshotMessage {
   readonly asking?: readonly TaskRow[];
   /** The space and its projects, each under its parent. */
   readonly nodes: readonly NodeRow[];
-  /** Every page of the space that is shown; none from a service before pages. */
+  /** Every page of the space that is shown. */
   readonly pages?: readonly PageRow[];
   /** The space's routines that are not finished. */
   readonly routines?: readonly RoutineRow[];

@@ -106,7 +106,7 @@ describe("[A5.tree.http.feed] the feed of a tree space: a project's brief, and a
     const start = (await readHead(tree)).cursor.seq;
     const before = await readSnapshot(tree);
     const ref = titled(before.tasks, "Fixture fix the login")?.["ref"] as string;
-    expect(titled(before.pages ?? [], "Fixture login notes")).toMatchObject({
+    expect(titled(before.pages, "Fixture login notes")).toMatchObject({
       under: idOf(before.nodes, "Portal"),
     });
     await on("task.update", { task: ref, under: "Garden", base: await seen(), request_id: rid() });
@@ -117,8 +117,8 @@ describe("[A5.tree.http.feed] the feed of a tree space: a project's brief, and a
     expect(titled(snapshot.tasks, "Fixture fix the login")).toMatchObject({ parent: garden });
     const page = batch.events
       .flatMap((e) => e.entities)
-      .find((x) => x.type === "page" && x.id === idOf(snapshot.pages ?? [], "Fixture login notes"));
+      .find((x) => x.type === "page" && x.id === idOf(snapshot.pages, "Fixture login notes"));
     expect(page?.row).toMatchObject({ under: garden });
-    expect(page?.row).toEqual(titled(snapshot.pages ?? [], "Fixture login notes"));
+    expect(page?.row).toEqual(titled(snapshot.pages, "Fixture login notes"));
   });
 });

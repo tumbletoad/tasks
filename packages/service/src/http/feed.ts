@@ -18,26 +18,19 @@
 // - Each event carries its commit's time (`at`), which only moves forward.
 // - A task's compact row (ops/task-rows.ts) also carries what its row shows of its children
 //   (A5 3.6): its first three sources with their own text and URL (`sources`), how many more it
-//   has (`sources_more`), where it opens on this machine (`place`), from its own folder or its
-//   project's, whether its newest background run works or needs the person (`run`), the agents
-//   it was last opened in and ran with (`last`), and the questions agents asked that wait for the
-//   person (`questions`). A commit that changes a source, a link, a folder, a note, a log entry, a
-//   run or a launch of a task therefore carries the task's row too, as an entity of its own, and
-//   one that changes a project's folder carries the rows of the project's tasks the batch holds,
-//   so the row the client holds never shows a source, a folder, a run state or a question the
-//   space no longer has.
+//   has (`sources_more`), where it opens on this machine (`place`), from its own folder or the
+//   nearest one above it, whether its newest background run works or needs the person (`run`),
+//   the agents it was last opened in and ran with (`last`), and the questions agents asked that
+//   wait for the person (`questions`). A commit that changes a source, a link, a folder, a note, a
+//   log entry, a run or a launch of a task therefore carries the task's row too, as an entity of
+//   its own, and one that changes a project's folder carries the rows of the tasks below it the
+//   batch holds, so the row the client holds never shows a source, a folder, a run state or a
+//   question the space no longer has.
 import type { CompactNode, PreferenceRead } from "@ttasks/contracts";
 import { RUN_WAITS, WAITS, type Row, type WorkerConnection } from "@ttasks/storage";
-import { hasPageTable, levelsAbove } from "../ops/read.ts";
+import { levelsAbove } from "../ops/read.ts";
 import { COMPACT_PAGE, compactPage, LIVE_PAGES } from "../ops/library.ts";
-import {
-  rowFolders,
-  taskColumns,
-  taskRows,
-  type CompactRow,
-  type FeedHere,
-  type RowFolders,
-} from "../ops/task-rows.ts";
+import { taskColumns, taskRows, type CompactRow, type FeedHere } from "../ops/task-rows.ts";
 import { PREFERENCE_ROWS, spacePreferencesOf } from "../ops/preferences.ts";
 import { compactRoutine, LIVE_ROUTINES, ROUTINE_ROWS } from "../ops/routines.ts";
 
@@ -114,20 +107,19 @@ export interface SnapshotMessage {
    * Every page the space shows, without its body (contracts' CompactPage). A batch carries a
    * page's row as an entity of type `page`; one whose row has `deleted_at` leaves the lists, also
    * when its task or project went to the Trash, and its `under` follows a task filed elsewhere. A
-   * change to a node's texts is an entity of type `node_text` without a row. Absent on a space
-   * before pages.
+   * change to a node's texts is an entity of type `node_text` without a row.
    */
-  readonly pages?: readonly Record<string, unknown>[];
+  readonly pages: readonly Record<string, unknown>[];
   /**
    * Every space preference and flag the registry declares, with its value as readers take it and
    * its state (A1 3.16, A5 3.15 step 1). A batch names a changed preference as an entity of type
    * `preference` without a row: the page takes a snapshot for its new value.
    */
   /**
-   * A tree space's routines out of the Trash, finished ones too, each with its schedule, its open
+   * The space's routines out of the Trash, finished ones too, each with its schedule, its open
    * time and its newest entry (ops/routines.ts compactRoutine). A batch carries a changed routine's
    * row as an entity of type `routine`, also when it went to the Trash. Absent when the space
-   * has none, as on today's storage.
+   * has none.
    */
   readonly routines?: readonly CompactRow[];
   readonly preferences: readonly PreferenceRead[];
@@ -169,16 +161,7 @@ const SPACE_SQL =
   "SELECT space_id, name, ref_prefix, authority_epoch, authority_incarnation, last_seq " +
   "FROM space WHERE one = 1";
 
-const AREA_COLUMNS =
-  "a.id, a.slug, a.title, a.brief, a.position, a.color, a.lifecycle, a.deleted_at, a.version";
-const PROJECT_COLUMNS =
-  "p.id, p.area_id, p.slug, p.title, p.brief, p.position, p.color, p.lifecycle, p.deleted_at, " +
-  "p.version";
-
-const openTasks = (folders: RowFolders) =>
-  `SELECT ${taskColumns(folders)} FROM tasks t WHERE t.lifecycle = 'active' AND t.deleted_at IS NULL ORDER BY t.position, t.id`;
-const LIVE_AREAS = `SELECT ${AREA_COLUMNS} FROM areas a WHERE a.deleted_at IS NULL ORDER BY a.position, a.id`;
-const LIVE_PROJECTS = `SELECT ${PROJECT_COLUMNS} FROM projects p WHERE p.deleted_at IS NULL ORDER BY p.position, p.id`;
+const OPEN_TASKS = `SELECT ${taskColumns()} FROM tasks t WHERE t.lifecycle = 'active' AND t.deleted_at IS NULL ORDER BY t.position, t.id`;
 
 /** How far back the agents' changes in a snapshot reach, in days. */
 export const AGENT_CHANGE_DAYS = 7;
@@ -202,19 +185,16 @@ const AGENT_CHANGES =
   "SELECT r.task AS task, k.at AS at, a.label AS actor FROM recent r JOIN commits k ON " +
   "k.seq = r.seq JOIN actors a ON a.id = k.principal_id ORDER BY r.seq DESC";
 /** The rows of the tasks agents changed that the open tasks do not hold. */
-const agentChangedRows = (folders: RowFolders) =>
-  `${AGENT_CHANGED}SELECT ${taskColumns(folders)} FROM tasks t WHERE t.id IN ` +
+const AGENT_CHANGED_ROWS =
+  `${AGENT_CHANGED}SELECT ${taskColumns()} FROM tasks t WHERE t.id IN ` +
   "(SELECT task FROM recent) AND t.lifecycle <> 'active'";
 /** The rows of the finished and dropped tasks a question waits on (task-rows.ts's `WAITS`). */
-const askingRows = (folders: RowFolders) =>
-  `SELECT ${taskColumns(folders)} FROM tasks t WHERE t.lifecycle <> 'active' AND ` +
+const ASKING_ROWS =
+  `SELECT ${taskColumns()} FROM tasks t WHERE t.lifecycle <> 'active' AND ` +
   "t.deleted_at IS NULL AND ((t.id IN (SELECT task_id FROM log_entries WHERE kind = 'question' " +
   `AND deleted_at IS NULL) AND EXISTS (SELECT 1 FROM log_entries q WHERE ${WAITS}))` +
-  (folders
-    ? " OR (t.id IN (SELECT task_id FROM runs WHERE state = 'failed' AND reason = 'needs_input') " +
-      `AND EXISTS (SELECT 1 FROM runs r WHERE ${RUN_WAITS}))`
-    : "") +
-  ")";
+  " OR (t.id IN (SELECT task_id FROM runs WHERE state = 'failed' AND reason = 'needs_input') " +
+  `AND EXISTS (SELECT 1 FROM runs r WHERE ${RUN_WAITS})))`;
 
 const IN_BATCH = "seq > $after AND seq <= $upto";
 const COMMITS =
@@ -233,22 +213,16 @@ const touched = (entity: string) =>
  * change to one carries the row.
  */
 const ROW_CHILDREN = ["sources", "task_sources", "folders", "notes", "log_entries"] as const;
-/** The projects whose folders a commit after `$after` changed: their tasks' rows show them. */
-const PROJECT_FOLDERS_CHANGED =
-  "SELECT id, owner_id FROM folders WHERE owner_kind = 'project' AND id IN " +
-  "(SELECT entity_id FROM changes WHERE seq > $after AND entity = 'folders')";
 /**
- * On a tree, the tasks below each node whose folder a commit after `$after` changed: their rows
- * show the nearest folder above them.
+ * The tasks below each node whose folder a commit after `$after` changed: their rows show the
+ * nearest folder above them.
  */
-const TREE_FOLDER_TASKS =
+const FOLDER_TASKS =
   "SELECT f.id, n.id AS task_id FROM main.folders f JOIN main.nodes n ON n.kind = 'task' " +
   `AND f.owner_id IN (SELECT id FROM ${levelsAbove("n.id")}) WHERE f.id IN ` +
   "(SELECT entity_id FROM changes WHERE seq > $after AND entity = 'folders')";
-/**
- * On a tree, the tasks below each task a commit after `$after` moved: where they sit moved with it.
- */
-const TREE_MOVED_BELOW =
+/** The tasks below each task a commit after `$after` moved: where they sit moved with it. */
+const MOVED_BELOW =
   "SELECT c.entity_id AS id, n.id AS task_id FROM changes c JOIN main.nodes n ON n.kind = 'task' " +
   `AND c.entity_id IN (SELECT id FROM ${levelsAbove("n.id")}) WHERE c.seq > $after ` +
   "AND c.seq <= $upto AND c.entity = 'tasks' AND c.field = 'grouping'";
@@ -259,24 +233,19 @@ const TREE_MOVED_BELOW =
 const RUN_TASKS =
   "SELECT id, task_id FROM runs WHERE task_id IS NOT NULL AND id IN " +
   "(SELECT entity_id FROM changes WHERE seq > $after AND entity = 'runs')";
-const taskRowsSql = (folders: RowFolders) =>
-  `SELECT ${taskColumns(folders)} FROM tasks t WHERE t.id IN (${touched("tasks")}) OR t.id IN ` +
+const TASK_ROWS =
+  `SELECT ${taskColumns()} FROM tasks t WHERE t.id IN (${touched("tasks")}) OR t.id IN ` +
   `(SELECT task_id FROM changes WHERE ${IN_BATCH} AND task_id IS NOT NULL AND entity IN ` +
   `(${ROW_CHILDREN.map((c) => `'${c}'`).join(", ")}))` +
-  (folders
-    ? (folders === "tree"
-        ? // A level above the task moved, or its folder changed: where it sits and opens may too.
-          " OR EXISTS (SELECT 1 FROM changes c WHERE c.seq > $after AND c.seq <= $upto " +
-          "AND c.entity = 'tasks' AND c.field = 'grouping' AND c.entity_id IN " +
-          `(SELECT id FROM ${levelsAbove("t.id")}))` +
-          " OR EXISTS (SELECT 1 FROM main.folders f WHERE f.id IN " +
-          `(${touched("folders")}) AND f.owner_id IN (SELECT id FROM ${levelsAbove("t.id")}))`
-        : " OR t.project_id IN (SELECT owner_id FROM folders WHERE owner_kind = 'project' AND id IN " +
-          `(${touched("folders")}))`) +
-      ` OR t.id IN (SELECT task_id FROM runs WHERE id IN ` +
-      `(${touched("runs")})) OR t.id IN (SELECT task_id FROM launches WHERE id IN ` +
-      `(${touched("launches")}))`
-    : "");
+  // A level above the task moved, or its folder changed: where it sits and opens may too.
+  " OR EXISTS (SELECT 1 FROM changes c WHERE c.seq > $after AND c.seq <= $upto " +
+  "AND c.entity = 'tasks' AND c.field = 'grouping' AND c.entity_id IN " +
+  `(SELECT id FROM ${levelsAbove("t.id")}))` +
+  " OR EXISTS (SELECT 1 FROM main.folders f WHERE f.id IN " +
+  `(${touched("folders")}) AND f.owner_id IN (SELECT id FROM ${levelsAbove("t.id")}))` +
+  ` OR t.id IN (SELECT task_id FROM runs WHERE id IN ` +
+  `(${touched("runs")})) OR t.id IN (SELECT task_id FROM launches WHERE id IN ` +
+  `(${touched("launches")}))`;
 /**
  * The tasks of the launches a commit after `$after` changed. A launch's changes name no task (it is
  * no child of its task), but its task's row shows the agent it was last opened in, and a tab that
@@ -285,22 +254,16 @@ const taskRowsSql = (folders: RowFolders) =>
 const LAUNCH_TASKS =
   "SELECT id, task_id FROM launches WHERE task_id IS NOT NULL AND id IN " +
   "(SELECT entity_id FROM changes WHERE seq > $after AND entity = 'launches')";
-const AREA_ROWS = `SELECT ${AREA_COLUMNS} FROM areas a WHERE a.id IN (${touched("areas")})`;
-const PROJECT_ROWS = `SELECT ${PROJECT_COLUMNS} FROM projects p WHERE p.id IN (${touched("projects")})`;
-
-/** A tree space's projects, read from its tree at any depth: the feed sends them as they are. */
-const TREE_NODE_COLUMNS =
+/** The space's projects, read from its tree at any depth: the feed sends them as they are. */
+const NODE_COLUMNS =
   "n.id, n.parent_id, n.title, n.brief, n.position, n.color, n.archived_at, n.deleted_at";
-const LIVE_TREE_NODES =
-  `SELECT ${TREE_NODE_COLUMNS} FROM nodes n JOIN nodes p ON p.id = n.parent_id ` +
+const LIVE_NODES =
+  `SELECT ${NODE_COLUMNS} FROM nodes n JOIN nodes p ON p.id = n.parent_id ` +
   "WHERE n.kind = 'project' AND n.deleted_at IS NULL ORDER BY p.kind <> 'space', n.position, n.id";
-const TREE_NODE_ROWS =
-  `SELECT ${TREE_NODE_COLUMNS}, CASE p.kind WHEN 'space' THEN 'areas' ELSE 'projects' END ` +
+const NODE_ROWS =
+  `SELECT ${NODE_COLUMNS}, CASE p.kind WHEN 'space' THEN 'areas' ELSE 'projects' END ` +
   "AS entity FROM nodes n JOIN nodes p ON p.id = n.parent_id WHERE n.kind = 'project' AND n.id IN " +
   `(${touched("areas")} UNION ${touched("projects")})`;
-
-/** No rows, for a batch's parameters. */
-const NO_ROWS = "SELECT 1 WHERE $after < 0 AND $upto < 0";
 
 /** A project's brief as a node row carries it: none when it has none. */
 const briefOf = (row: Row): { brief?: string } => {
@@ -308,8 +271,8 @@ const briefOf = (row: Row): { brief?: string } => {
   return typeof brief === "string" && brief !== "" ? { brief } : {};
 };
 
-/** A project of a tree space as the feed sends a node, under the node it sits in. */
-function treeNodeOf(row: Row): CompactNode & CompactRow {
+/** A project as the feed sends a node, under the node it sits in. */
+function nodeOf(row: Row): CompactNode & CompactRow {
   const color = row["color"];
   const deleted = row["deleted_at"];
   return {
@@ -332,30 +295,6 @@ const PAGE_ROWS =
   `${COMPACT_PAGE} WHERE p.id IN (SELECT entity_id FROM changes WHERE seq > $after AND seq <= $upto ` +
   "AND entity = 'pages') OR p.owner_id IN (SELECT entity_id FROM changes WHERE seq > $after " +
   "AND seq <= $upto AND entity IN ('tasks', 'projects', 'areas') AND field IN ('deleted', 'grouping'))";
-
-/**
- * The feed's adapter from today's areas and projects to the tree, which lives until the tree is
- * the space's own: an area is a top-level project, and a project sits under its area, or under
- * the space when it has none. A project without an area sorts after every area, as the side menu
- * lists it: `~` sorts after every position.
- */
-function nodeOf(table: "areas" | "projects", row: Row, space: string): CompactNode & CompactRow {
-  const area = table === "projects" ? row["area_id"] : undefined;
-  const position = String(row["position"]);
-  const color = row["color"];
-  const deleted = row["deleted_at"];
-  return {
-    id: String(row["id"]),
-    kind: "project",
-    parent: typeof area === "string" ? area : space,
-    title: String(row["title"]),
-    ...briefOf(row),
-    position: table === "projects" && typeof area !== "string" ? `~${position}` : position,
-    ...(typeof color === "string" ? { color } : {}),
-    state: row["lifecycle"] === "archived" ? "archived" : "active",
-    ...(typeof deleted === "number" ? { deleted_at: deleted } : {}),
-  };
-}
 
 /** The node's field each of an area's or a project's changed fields is. */
 const NODE_FIELDS: Readonly<Record<string, string>> = {
@@ -415,34 +354,24 @@ export async function readSnapshot(
   here?: FeedHere,
   now: number = Date.now(),
 ): Promise<SnapshotMessage> {
-  const folders = await rowFolders(reader);
   const since = { since: now - AGENT_CHANGE_DAYS * 86_400_000 };
-  const withPages = await hasPageTable(reader);
-  const tree = reader.backend === "tree";
-  const [space, tasks, areas, projects, preferences, changed, finished, asking, ...rest] =
+  const [space, tasks, nodes, preferences, changed, finished, asking, livePages, liveRoutines] =
     await reader.transaction("deferred", [
       { sql: SPACE_SQL, mode: "get" },
-      { sql: openTasks(folders), mode: "all" },
-      { sql: tree ? LIVE_TREE_NODES : LIVE_AREAS, mode: "all" },
-      { sql: tree ? "SELECT 1 WHERE 0" : LIVE_PROJECTS, mode: "all" },
+      { sql: OPEN_TASKS, mode: "all" },
+      { sql: LIVE_NODES, mode: "all" },
       { sql: PREFERENCE_ROWS, mode: "all" },
       { sql: AGENT_CHANGES, mode: "all", params: since },
-      { sql: agentChangedRows(folders), mode: "all", params: since },
-      { sql: askingRows(folders), mode: "all" },
-      ...(withPages ? [{ sql: LIVE_PAGES, mode: "all" as const }] : []),
-      ...(tree ? [{ sql: LIVE_ROUTINES, mode: "all" as const }] : []),
+      { sql: AGENT_CHANGED_ROWS, mode: "all", params: since },
+      { sql: ASKING_ROWS, mode: "all" },
+      { sql: LIVE_PAGES, mode: "all" },
+      { sql: LIVE_ROUTINES, mode: "all" },
     ]);
   const head = headOf(space);
   const rows = new Map(
     (await taskRows(finished as Row[], head.ref_prefix, here)).map((row) => [row["id"], row]),
   );
-  const [livePages, liveRoutines] = withPages ? rest : [undefined, ...rest];
-  const routines = ((liveRoutines ?? []) as Row[]).map((row) =>
-    compactRoutine(row, head.ref_prefix),
-  );
-  const pages = withPages
-    ? ((livePages ?? []) as Row[]).map((row) => compactPage(head.ref_prefix, row))
-    : undefined;
+  const routines = (liveRoutines as Row[]).map((row) => compactRoutine(row, head.ref_prefix));
   return {
     type: "snapshot",
     space: { id: head.id, name: head.name, ref_prefix: head.ref_prefix },
@@ -461,14 +390,9 @@ export async function readSnapshot(
     asking: await taskRows(asking as Row[], head.ref_prefix, here),
     nodes: [
       { id: head.id, kind: "space", title: head.name, state: "active" },
-      ...(tree
-        ? (areas as Row[]).map(treeNodeOf)
-        : [
-            ...(areas as Row[]).map((row) => nodeOf("areas", row, head.id)),
-            ...(projects as Row[]).map((row) => nodeOf("projects", row, head.id)),
-          ]),
+      ...(nodes as Row[]).map(nodeOf),
     ],
-    ...(pages === undefined ? {} : { pages }),
+    pages: (livePages as Row[]).map((row) => compactPage(head.ref_prefix, row)),
     ...(routines.length === 0 ? {} : { routines }),
     preferences: spacePreferencesOf(preferences as Row[]),
   };
@@ -494,22 +418,18 @@ export async function readBatch(
   const limit = options.limit ?? BATCH_COMMITS;
   const visible = options.visible ?? ALL_VISIBLE;
   const params = { after, upto: after + limit };
-  const withPages = await hasPageTable(reader);
-  const folders = await rowFolders(reader);
-  const tree = reader.backend === "tree";
   const [
     space,
     commits,
     changes,
     actors,
     tasks,
-    areas,
-    projects,
+    nodes,
     launches,
     later,
     routineRows,
     movedBelow,
-    projectFolders,
+    folderRows,
     runs,
     pageRows,
   ] = await reader.transaction("deferred", [
@@ -517,25 +437,15 @@ export async function readBatch(
     { sql: COMMITS, mode: "all", params },
     { sql: CHANGES, mode: "all", params },
     { sql: ACTORS, mode: "all", params },
-    { sql: taskRowsSql(folders), mode: "all", params },
-    { sql: tree ? TREE_NODE_ROWS : AREA_ROWS, mode: "all", params },
-    // A tree space's projects are all in the one read above.
-    { sql: tree ? NO_ROWS : PROJECT_ROWS, mode: "all", params },
+    { sql: TASK_ROWS, mode: "all", params },
+    { sql: NODE_ROWS, mode: "all", params },
     { sql: LAUNCH_TASKS, mode: "all", params: { after } },
     { sql: LATER, mode: "all", params: { upto: params.upto } },
-    { sql: tree ? ROUTINE_ROWS : NO_ROWS, mode: "all", params },
-    { sql: tree ? TREE_MOVED_BELOW : NO_ROWS, mode: "all", params },
-    ...(folders
-      ? [
-          {
-            sql: tree ? TREE_FOLDER_TASKS : PROJECT_FOLDERS_CHANGED,
-            mode: "all" as const,
-            params: { after },
-          },
-          { sql: RUN_TASKS, mode: "all" as const, params: { after } },
-        ]
-      : []),
-    ...(withPages ? [{ sql: PAGE_ROWS, mode: "all" as const, params }] : []),
+    { sql: ROUTINE_ROWS, mode: "all", params },
+    { sql: MOVED_BELOW, mode: "all", params },
+    { sql: FOLDER_TASKS, mode: "all", params: { after } },
+    { sql: RUN_TASKS, mode: "all", params: { after } },
+    { sql: PAGE_ROWS, mode: "all", params },
   ]);
   const head = headOf(space);
   const through = Math.max(after, Math.min(head.cursor.seq, after + limit));
@@ -551,19 +461,8 @@ export async function readBatch(
     const id = row["id"];
     if (typeof id === "string") rows.set(`tasks:${id}`, row);
   }
-  if (tree) {
-    for (const row of areas as Row[]) {
-      rows.set(`${String(row["entity"])}:${String(row["id"])}`, treeNodeOf(row));
-    }
-  } else {
-    for (const [table, list] of [
-      ["areas", areas],
-      ["projects", projects],
-    ] as const) {
-      for (const row of list as Row[]) {
-        rows.set(`${table}:${String(row["id"])}`, nodeOf(table, row, head.id));
-      }
-    }
+  for (const row of nodes as Row[]) {
+    rows.set(`${String(row["entity"])}:${String(row["id"])}`, nodeOf(row));
   }
   // A routine's changes, of any of its rows, carry its one row: the page draws it from that alone.
   const routineIds = new Set<string>();
@@ -574,7 +473,7 @@ export async function readBatch(
   }
   /** The pages of each task, project or area a batch moved to the Trash, back or elsewhere. */
   const pagesOn = new Map<string, string[]>();
-  for (const row of (pageRows ?? []) as Row[]) {
+  for (const row of pageRows as Row[]) {
     const key = `pages:${String(row["id"])}`;
     rows.set(key, compactPage(head.ref_prefix, row) as CompactRow);
     const owner = String(row["owner_id"]);
@@ -598,28 +497,21 @@ export async function readBatch(
   // Rows that are not the state as of `through` for this subscriber: withheld. A change to a
   // task's note, log entry or other child also changes the task's own row (its `touched`), so
   // the change's task is withheld with it.
-  // A project's folder is part of what the rows of its tasks show; on a tree, of every task below.
+  // A node's folder is part of what the rows of every task below it show.
   const folderTasks = new Map<string, string[]>();
-  for (const r of (projectFolders ?? []) as Row[]) {
+  for (const r of folderRows as Row[]) {
     const id = String(r["id"]);
-    const reached = tree
-      ? [`tasks:${String(r["task_id"])}`]
-      : [...rows]
-          .filter(([k, row]) => k.startsWith("tasks:") && row["parent"] === r["owner_id"])
-          .map(([k]) => k);
-    folderTasks.set(id, [...(folderTasks.get(id) ?? []), ...reached]);
+    folderTasks.set(id, [...(folderTasks.get(id) ?? []), `tasks:${String(r["task_id"])}`]);
   }
   const below = new Map<string, string[]>();
-  for (const r of (movedBelow ?? []) as Row[]) {
+  for (const r of movedBelow as Row[]) {
     const key = `tasks:${String(r["task_id"])}`;
     if (rows.has(key)) below.set(String(r["id"]), [...(below.get(String(r["id"])) ?? []), key]);
   }
   const tasksOf = (folder: string): string[] =>
     (folderTasks.get(folder) ?? []).filter((key) => rows.has(key));
   // A run's task: its row shows the task's newest run.
-  const runTask = new Map(
-    ((runs ?? []) as Row[]).map((r) => [String(r["id"]), String(r["task_id"])]),
-  );
+  const runTask = new Map((runs as Row[]).map((r) => [String(r["id"]), String(r["task_id"])]));
   /** The task whose row a change shows on: its own, or a run's or a launch's. */
   const taskOf = (change: Row): string | undefined => {
     const task = change["task_id"];
@@ -704,19 +596,20 @@ export async function readBatch(
         ? NODE_FIELDS[given]
         : given;
     if (typeof field === "string" && !found.changed.includes(field)) found.changed.push(field);
-    // A source, link, folder, run or launch of a task, and a folder of its project, change what
+    // A source, link, folder, run or launch of a task, and a folder of a level above it, change what
     // the task's row shows: the event carries the task's row too, after the child, as a change
     // that names no field of the task.
     const owners =
       task !== undefined
         ? (ROW_CHILDREN as readonly string[]).includes(table) ||
-          ((table === "runs" || table === "launches") && folders)
+          table === "runs" ||
+          table === "launches"
           ? [`tasks:${task}`]
           : []
         : table === "folders"
           ? tasksOf(id)
           : [];
-    // A task moved on a tree takes its steps along: their rows say where they sit now.
+    // A task moved takes its steps along: their rows say where they sit now.
     if (table === "tasks" && given === "grouping") owners.push(...(below.get(id) ?? []));
     for (const owner of owners) {
       if (entities.has(owner)) continue;
