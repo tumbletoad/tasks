@@ -1375,6 +1375,11 @@ export class Fields {
     return this.#path === "" ? key : key === "" ? this.#path : `${this.#path}.${key}`;
   }
 
+  /** The operation, or the slot, whose input these are. */
+  get op(): number | undefined {
+    return this.#op;
+  }
+
   fail(code: WriteErrorCode, message: string, key: string): never {
     return fail(code, message, this.#at(key), this.#op);
   }

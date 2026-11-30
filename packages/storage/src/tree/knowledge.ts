@@ -93,7 +93,7 @@ function holderOf(tx: Tx, id: string): { kind: "space" | "task" | "area" | "proj
  */
 function pageSlot(tx: Tx, page: Row, owner: string, found?: number, excerpt?: string): void {
   const id = String(page["id"]);
-  tx.slots.push({
+  tx.say({
     id,
     ref: refText(tx, page["ref"]),
     ...(found === undefined ? { owner: holderOf(tx, owner) } : { found }),
@@ -236,7 +236,7 @@ const nodeSet: Run = (tx, input) => {
 /** A node's slot: the node whose texts it wrote, and the operation, where its input did not say. */
 function nodeSlot(tx: Tx, node: Row, op?: string): void {
   const id = String(node["id"]);
-  tx.slots.push({ id, row: { entity: "node", id }, ...(op === undefined ? {} : { op }) });
+  tx.say({ id, row: { entity: "node", id }, ...(op === undefined ? {} : { op }) });
 }
 
 /** The text for agents on the space or a project: instructions, so only a person writes it. */

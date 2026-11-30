@@ -87,7 +87,10 @@ export class TreeSpaceWriter {
    * one of the tree's own commands, for what has no form in today's operations (routines).
    */
   submit(request: unknown): WriteResult {
-    const own = typeof request === "object" && request !== null && "command" in request;
+    const own =
+      typeof request === "object" &&
+      request !== null &&
+      ("command" in request || "commands" in request);
     return own ? this.#writer.submitCommand(request) : this.#writer.submitPlan(request);
   }
 
