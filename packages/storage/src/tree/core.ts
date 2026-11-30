@@ -237,8 +237,15 @@ export interface TreeWriterOptions {
   machineId: string;
   random?: RandomSource;
   clock?: () => number;
-  /** Called before COMMIT and after it: the crash harness stops the process there. */
-  at?: (point: "before-commit" | "after-commit", result: TreeResult) => void;
+  /**
+   * Called before COMMIT and after it, with the result as the request path returns it and the
+   * request: the crash harness stops there.
+   */
+  at?: (
+    point: "before-commit" | "after-commit",
+    result: WriteResult,
+    request: CheckedTreeRequest,
+  ) => void;
 }
 
 /** The writer of one tree space, on its writer connection. Synchronous. */
@@ -484,14 +491,11 @@ export class TreeWriter {
       );
       return { ...said, results: said.results.map((r) => ({ ...r, version: versions[r.i] ?? 0 })) };
     }
-    const result = this.#submitted(request);
-    if (result.replayed === true && "results" in result) return result as unknown as WriteResult;
     // An Undo's or a Redo's refusal is of its one operation, as today's writer says it.
-    if (history !== undefined && result.error !== undefined) result.error.op ??= 0;
-    return written(
-      result,
-      this.#conn.transaction("deferred", () => this.#space()),
-    );
+    const result = this.#submitted(request, (decided) => {
+      if (history !== undefined && decided.error !== undefined) decided.error.op ??= 0;
+    });
+    return this.#conn.transaction("deferred", () => this.#answer(result));
   }
 
   /**
@@ -507,11 +511,16 @@ export class TreeWriter {
       return this.#refused(error);
     }
     const result = this.#submitted({ ...request, plan: true });
+    return this.#conn.transaction("deferred", () => this.#answer(result));
+  }
+
+  /**
+   * The answer of `result` the caller gets: a replay as its receipt kept it, else in today's shape
+   * with the space as it is now. The crash harness's seam reads the same.
+   */
+  #answer(result: TreeResult): WriteResult {
     if (result.replayed === true && "results" in result) return result as unknown as WriteResult;
-    return written(
-      result,
-      this.#conn.transaction("deferred", () => this.#space()),
-    );
+    return written(result, this.#space());
   }
 
   /** A request whose shape is refused, in today's shape: decided by nothing, stored nowhere. */
@@ -529,13 +538,15 @@ export class TreeWriter {
     return { as_of: formatAsOf(asOf), seq: space.lastSeq };
   }
 
-  #submitted(request: CheckedTreeRequest): TreeResult {
+  /** `shape`: what the caller's path makes of a decision before it answers, applied before the seam. */
+  #submitted(request: CheckedTreeRequest, shape?: (decided: TreeResult) => void): TreeResult {
     const result = this.#conn.transaction("immediate", () => {
       const decided = this.#decide(request);
-      this.#at?.("before-commit", decided);
+      shape?.(decided);
+      this.#at?.("before-commit", this.#answer(decided), request);
       return decided;
     });
-    this.#at?.("after-commit", result);
+    this.#at?.("after-commit", this.#answer(result), request);
     return result;
   }
 

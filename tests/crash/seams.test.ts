@@ -7,10 +7,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
 import type { Connection } from "../../packages/storage/src/driver.ts";
-import { newId } from "../../packages/storage/src/ids.ts";
-import { createSpaceAt, openSpaceAt, STEPS_0_6 } from "../../packages/storage/test/revisions.ts";
+import { newId, osRandom } from "../../packages/storage/src/ids.ts";
+import { claimSpace } from "../../packages/storage/src/restore/claim.ts";
+import { createSpace, openSpace } from "../../packages/storage/src/space.ts";
+import { TreeSpaceWriter } from "../../packages/storage/src/tree/space-writer.ts";
 import type { WriteRequest, WriteResult } from "../../packages/storage/src/write/request.ts";
-import { SpaceWriter, type WritePoint } from "../../packages/storage/src/write/writer.ts";
+import type { WritePoint } from "../../packages/storage/src/write/writer.ts";
 import { FIXTURE_MACHINE } from "../../packages/storage/test/fixture-requests.ts";
 import { checkedDriver } from "../../packages/storage/test/space-helpers.ts";
 
@@ -32,32 +34,28 @@ describe(
       const dir = mkdtempSync(join(tmpdir(), "ttasks-crash-seams-"));
       made.push(dir);
       const checked = await checkedDriver();
-      // Today's writer's seams, on today's chain.
-      const created = createSpaceAt(
-        checked,
-        join(dir, "space"),
-        { name: "Crash", ownerLabel: "Crash owner", machineId: FIXTURE_MACHINE.id },
-        STEPS_0_6,
-      );
-      const reader = openSpaceAt(checked, created.folder, { role: "reader" }, STEPS_0_6).conn;
+      // A tree space's writer, with the seams the storage worker hands it in the crash harness.
+      const created = createSpace(checked, join(dir, "space"), {
+        name: "Crash",
+        ownerLabel: "Crash owner",
+        machineId: FIXTURE_MACHINE.id,
+      });
+      const reader = openSpace(checked, created.folder, { role: "reader" }).conn;
       const seen: { point: WritePoint; seq: unknown; receipts: unknown }[] = [];
       const decisions: { point: WritePoint; request: string; result: WriteResult }[] = [];
       let fail: WritePoint | undefined;
-      const writer = SpaceWriter.open(
-        openSpaceAt(checked, created.folder, { role: "writer" }, STEPS_0_6),
-        { machine: FIXTURE_MACHINE },
-        {
-          at: (point, decision) => {
-            seen.push({ point, seq: lastSeq(reader), receipts: receipts(reader) });
-            decisions.push({
-              point,
-              request: decision.request.request_id,
-              result: decision.result,
-            });
-            if (point === fail) throw new Error("planted failure at the seam");
-          },
+      const { conn } = openSpace(checked, created.folder, { role: "writer" });
+      const writer = new TreeSpaceWriter(conn, FIXTURE_MACHINE, undefined, {
+        at: (point, decision) => {
+          seen.push({ point, seq: lastSeq(reader), receipts: receipts(reader) });
+          decisions.push({
+            point,
+            request: decision.request.request_id,
+            result: decision.result,
+          });
+          if (point === fail) throw new Error("planted failure at the seam");
         },
-      );
+      });
       try {
         const start = lastSeq(reader);
         const request = (n: number): WriteRequest => ({
@@ -103,8 +101,34 @@ describe(
         expect(() => writer.submit(request(3))).toThrow("planted failure at the seam");
         expect(lastSeq(reader)).toBe(result.seq + 1);
         expect(receipts(reader)).toBe(2);
+
+        // After a claim, as a restore in place makes one, a resend is answered from its receipt:
+        // the seam sees what the caller gets, and both are the first answer, authority and all.
+        fail = undefined;
+        const refused = {
+          ...request(4),
+          ops: [{ kind: "task.complete" as const, task: newId("t") }],
+        };
+        const no = writer.submit(refused);
+        expect(no.status).toBe("rejected");
+        claimSpace(conn, {
+          kind: "restore_claim",
+          machineId: FIXTURE_MACHINE.id,
+          now: Date.now(),
+          random: osRandom,
+        });
+        for (const [sent, answered] of [
+          [first, result],
+          [refused, no],
+        ] as const) {
+          decisions.length = 0;
+          const again = writer.submit(sent);
+          expect(again.replayed).toBe(true);
+          expect({ ...again, replayed: undefined }).toEqual({ ...answered, replayed: undefined });
+          expect(decisions.map((d) => d.result)).toEqual([again, again]);
+        }
       } finally {
-        writer.close();
+        conn.close();
         reader.close();
       }
     });

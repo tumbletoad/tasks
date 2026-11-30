@@ -69,6 +69,11 @@ export class Ledger {
   /** The operations of recent single patches and source links, which the plan sends again. */
   readonly recent: Operation[][] = [];
   readonly backups = new Map<string, BackupEntry>();
+  /**
+   * The migrations that reached `backed-up`: each published its verified pre-migration backup,
+   * which must then outlast any kill.
+   */
+  barriers = 0;
   readonly replaced: ReplacedSpace[] = [];
   pending: PendingRestore | undefined;
   /**
@@ -121,6 +126,7 @@ export class Ledger {
       case "ready":
         if (message.migrated !== null) {
           this.stats.migrations += 1;
+          this.barriers += 1;
           this.#backupDone(message.migrated, new Map(this.expected));
         }
         return [];
@@ -157,6 +163,8 @@ export class Ledger {
         this.swapsSinceCheck += 1;
         return this.applyRestore(message.incarnation, message.epoch);
       case "at":
+        // Every point of the migration comes after its pre-migration backup was published.
+        if (message.where === "migrate") this.barriers += 1;
         return message.decided === undefined ? [] : this.#atPoint(message.point, message.decided);
       case "error":
       case "done":

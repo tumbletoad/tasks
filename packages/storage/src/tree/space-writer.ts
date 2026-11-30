@@ -8,7 +8,7 @@ import { decodeLaunch, LAUNCH_SQL, type LaunchRecord } from "../write/launches.t
 import { readReceipt, type Receipt, type ReceiptLookup } from "../write/receipts.ts";
 import type { WriteResult } from "../write/request.ts";
 import { decodeRun, RUN_SQL, type RunRow } from "../write/runs.ts";
-import type { MachineInfo } from "../write/writer.ts";
+import type { MachineInfo, WriteDecision, WriteSeams } from "../write/writer.ts";
 import { TreeWriter } from "./core.ts";
 import { asToday } from "./runs.ts";
 
@@ -18,12 +18,27 @@ export class TreeSpaceWriter {
   readonly #writer: TreeWriter;
   readonly #machine: MachineInfo;
 
-  constructor(conn: Connection, machine: MachineInfo, clock?: () => number) {
+  /** `seams`: the crash harness's write points (the worker's faults); none in the product. */
+  constructor(
+    conn: Connection,
+    machine: MachineInfo,
+    clock?: () => number,
+    seams: WriteSeams = {},
+  ) {
     this.#conn = conn;
     this.#machine = machine;
+    const { at } = seams;
     this.#writer = new TreeWriter(conn, {
       machineId: machine.id,
       ...(clock === undefined ? {} : { clock }),
+      // The harness reads a decision's key and its result as a receipt holds it.
+      ...(at === undefined
+        ? {}
+        : {
+            at: (point, result, request) => {
+              at(point, { request, result } as unknown as WriteDecision);
+            },
+          }),
     });
   }
 

@@ -8,6 +8,8 @@ import { nodeSqliteDriver } from "../../packages/storage/src/node-sqlite.ts";
 import { CheckedDriver } from "../../packages/storage/src/startup-check.ts";
 import type { TreeResult } from "../../packages/storage/src/tree/core.ts";
 import type { Operation, WriteResult } from "../../packages/storage/src/write/request.ts";
+import { FilesProjector } from "../../packages/projection/src/index.ts";
+import { TEST_MACHINE } from "../../packages/storage/test/space-helpers.ts";
 import { openTree } from "../../packages/storage/test/tree-helpers.ts";
 import { writeSync } from "node:fs";
 import { KILL_WAIT_MS } from "./protocol.ts";
@@ -28,6 +30,11 @@ export interface TreePlan {
   folder: string;
   arm: { point: "before-commit" | "after-commit"; nth: number } | null;
   requests: TreePlanned[];
+  /**
+   * After the requests, a pass of the readable files into `dir` with its record, as the service
+   * runs one; `stop` stops it once the record is written after the rename of the folder at `stop`.
+   */
+  files?: { dir: string; record: string; stop?: string };
 }
 
 export type TreeMessage =
@@ -70,7 +77,7 @@ async function main(): Promise<void> {
   const plan = JSON.parse(Buffer.concat(chunks).toString("utf8")) as TreePlan;
   let current = "";
   const counts = new Map<string, number>();
-  const at = (point: "before-commit" | "after-commit", result: TreeResult): void => {
+  const at = (point: "before-commit" | "after-commit", result: WriteResult): void => {
     const nth = (counts.get(point) ?? 0) + 1;
     counts.set(point, nth);
     if (plan.arm?.point !== point || plan.arm.nth !== nth) return;
@@ -109,6 +116,28 @@ async function main(): Promise<void> {
           });
     seen.push(result.as_of);
     emit(reduce(planned.request_id, result));
+  }
+  if (plan.files !== undefined) {
+    const { dir, record, stop } = plan.files;
+    let renamed = false;
+    const files = new FilesProjector({
+      conn: fx.conn,
+      machine: TEST_MACHINE,
+      dir,
+      spaceFolder: plan.folder,
+      record,
+      timeZone: "UTC",
+      at: (act, path) => {
+        if (act === "rename" && path === stop) renamed = true;
+        else if (renamed && act === "record") {
+          emit({ t: "at", point: "files-renamed", request_id: "", status: "applied" });
+          Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, KILL_WAIT_MS);
+          throw new Error("The crash test did not kill the child at its point");
+        }
+      },
+    });
+    files.start();
+    files.pass();
   }
   fx.close();
   emit({ t: "done" });

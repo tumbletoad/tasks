@@ -38,7 +38,7 @@ export type TreeKill = { point: Point; request: number } | { afterMs: number } |
  * round that begins with a resend arms its timer only once the resend is answered (`resend`), so
  * the answer to a lost reply is checked in every run, however slow the machine.
  */
-async function run(
+export async function run(
   plan: TreePlan,
   afterMs?: number,
   resend?: string,

@@ -36,14 +36,14 @@ const at = (
 });
 
 /**
- * The slice, in order. The space starts at 0.1, so the first rounds kill inside the migration
- * that the writer's open runs (between its two steps, inside the barrier backup, and after its
- * COMMIT); then the write path before and after COMMIT, the backup before and after its data takes
+ * The slice, in order. The space starts at 1.0, so the first rounds kill inside the migration
+ * to the stand-in 1.1 that the writer's open runs (after its step, inside the barrier backup, and
+ * after its COMMIT); then the write path before and after COMMIT, the backup before and after its data takes
  * its name, and a restore in place before its swap, between its renames and before its backups
  * moved. Then a kill by timer and a round that runs to the end.
  */
 const SLICE: readonly Kill[] = [
-  at("migrate", "step-applied", 2),
+  at("migrate", "step-applied"),
   at("barrier", "data-published"),
   at("migrate", "committed"),
   at("write", "before-commit", 12),
