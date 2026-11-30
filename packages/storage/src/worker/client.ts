@@ -83,11 +83,8 @@ import type {
 
 const DEFAULT_ENTRY = new URL("./entry.ts", import.meta.url);
 
-/** A1 3.9: a request to a space's writer gets an answer within 10 s, or STORAGE_TIMEOUT. */
-export const REQUEST_TIMEOUT_MS = 10_000;
-
-/** How long a repair of the search index may take before its caller stops waiting. */
-const REPAIR_TIMEOUT_MS = 300_000;
+/** A call to the worker that takes at least this long, waiting and running, is reported slow. */
+export const SLOW_CALL_MS = 3_000;
 
 /** A1 3.9: at most 1,000 requests wait for a space's writer, or STORAGE_OVERLOADED. */
 export const WRITER_QUEUE_LIMIT = 1_000;
@@ -101,9 +98,23 @@ export interface StartOptions {
    * ServeOptions.clock. The product's entry ignores it.
    */
   clock?: SharedArrayBuffer;
+  /** Told of each call that took SLOW_CALL_MS or longer, once its answer came. */
+  onSlow?: (call: SlowCall) => void;
+}
+
+/**
+ * A slow call, in whole milliseconds: `waitedMs` before the worker took it up (behind other calls,
+ * or the thread not scheduled), `ranMs` while it ran. A slow disk shows as run time.
+ */
+export interface SlowCall {
+  kind: Kind;
+  waitedMs: number;
+  ranMs: number;
 }
 
 interface Pending {
+  kind: Kind;
+  sent: number;
   resolve: (value: unknown) => void;
   reject: (error: StorageError) => void;
 }
@@ -214,19 +225,6 @@ async function namingHolder<T>(dir: string, work: Promise<T>): Promise<T> {
   }
 }
 
-/** `answer`, or STORAGE_TIMEOUT when it takes longer than `ms`. The answer may still come. */
-function deadline<T>(answer: Promise<T>, ms: number): Promise<T> {
-  let timer: NodeJS.Timeout | undefined;
-  const late = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => {
-      reject(new StorageError("STORAGE_TIMEOUT", "The storage worker did not answer in time"));
-    }, ms);
-  });
-  return Promise.race([answer, late]).finally(() => {
-    clearTimeout(timer);
-  });
-}
-
 // ---------------------------------------------------------------------------------------------
 
 /** Waits for the worker's start-up message. */
@@ -261,8 +259,6 @@ export interface SpaceWriterOptions {
   machine: MachineInfo;
   appVersion?: string;
   busyTimeoutMs?: number;
-  /** Per request. Default: REQUEST_TIMEOUT_MS. */
-  timeoutMs?: number;
   /** Requests that may wait at once. Default: WRITER_QUEUE_LIMIT. */
   queueLimit?: number;
   /** Where a migration's barrier backup goes (machine-local `backup.dir`). Default: `backups/`. */
@@ -326,13 +322,18 @@ export class StorageWorker {
   #failure: StorageError | undefined;
   #closing: Promise<void> | undefined;
 
-  private constructor(worker: Worker, report: DriverReport) {
+  private constructor(worker: Worker, report: DriverReport, onSlow?: (call: SlowCall) => void) {
     this.#worker = worker;
     this.report = report;
     worker.on("message", (reply: Reply) => {
       const pending = this.#pending.get(reply.id);
       if (pending === undefined) return;
       this.#pending.delete(reply.id);
+      const took = performance.now() - pending.sent;
+      if (onSlow !== undefined && took >= SLOW_CALL_MS) {
+        const ranMs = Math.round(Math.min(reply.ms, took));
+        onSlow({ kind: pending.kind, waitedMs: Math.round(took) - ranMs, ranMs });
+      }
       if (reply.ok) pending.resolve(reply.value);
       else pending.reject(StorageError.fromJSON(reply.error));
     });
@@ -361,7 +362,7 @@ export class StorageWorker {
       await worker.terminate();
       throw error;
     }
-    return new StorageWorker(worker, report);
+    return new StorageWorker(worker, report, options.onSlow);
   }
 
   #fail(error: StorageError): void {
@@ -382,7 +383,7 @@ export class StorageWorker {
     const id = this.#nextId;
     this.#nextId += 1;
     return new Promise((resolve, reject) => {
-      this.#pending.set(id, { resolve, reject });
+      this.#pending.set(id, { kind, sent: performance.now(), resolve, reject });
       try {
         this.#worker.postMessage({ ...args, id, kind });
       } catch {
@@ -826,7 +827,6 @@ export class WorkerConnection {
 export class SpaceWriterHandle {
   readonly #worker: StorageWorker;
   readonly #onClose: () => void;
-  readonly #timeoutMs: number;
   readonly #queueLimit: number;
   readonly handle: number;
   readonly spaceId: Id<"sp">;
@@ -865,26 +865,19 @@ export class SpaceWriterHandle {
     this.migration = info.migration;
     this.authority = info.authority;
     this.lock = lock;
-    this.#timeoutMs = options.timeoutMs ?? REQUEST_TIMEOUT_MS;
     this.#queueLimit = options.queueLimit ?? WRITER_QUEUE_LIMIT;
-    if (!Number.isSafeInteger(this.#timeoutMs) || this.#timeoutMs < 1) {
-      throw misuse("timeoutMs is a whole number of milliseconds above 0");
-    }
     if (!Number.isSafeInteger(this.#queueLimit) || this.#queueLimit < 1) {
       throw misuse("queueLimit is a whole number above 0");
     }
   }
 
   /**
-   * Sends one write request (A1 3.7). Every decided outcome is a result. A full queue rejects
-   * with STORAGE_OVERLOADED and a late answer with STORAGE_TIMEOUT: both may be retried with the
-   * same request ID.
+   * Sends one write request (A1 3.7). Every decided outcome is a result, however long the worker
+   * takes. A full queue rejects with STORAGE_OVERLOADED, which may be retried with the same
+   * request ID.
    */
-  submit(request: unknown, options: { timeoutMs?: number } = {}): Promise<WriteResult> {
-    return this.#queued(
-      () => this.#worker.call("submit", { handle: this.handle, request }),
-      options.timeoutMs,
-    );
+  submit(request: unknown): Promise<WriteResult> {
+    return this.#queued(() => this.#worker.call("submit", { handle: this.handle, request }));
   }
 
   /**
@@ -933,15 +926,9 @@ export class SpaceWriterHandle {
     return this.#queued(() => this.#worker.call("openLaunches", { handle: this.handle, machine }));
   }
 
-  /**
-   * Checks the search index and makes it again when it is damaged. Waits in the writer's queue; a
-   * remake of a large space takes longer than a request, so it has a bound of its own.
-   */
+  /** Checks the search index and makes it again when it is damaged. Waits in the writer's queue. */
   repairSearchIndex(): Promise<"sound" | "remade" | "damaged"> {
-    return this.#queued(
-      () => this.#worker.call("repairSearchIndex", { handle: this.handle }),
-      REPAIR_TIMEOUT_MS,
-    );
+    return this.#queued(() => this.#worker.call("repairSearchIndex", { handle: this.handle }));
   }
 
   /** A run record as it is now (A4 3.16.1), or undefined, behind every request sent before. */
@@ -957,22 +944,25 @@ export class SpaceWriterHandle {
     return this.#queued(() => this.#worker.call("openRuns", { handle: this.handle, machine }));
   }
 
-  /** One call to the writer, within the queue limit and the time limit (A1 3.9). */
-  #queued<T>(send: () => Promise<T>, timeoutMs = this.#timeoutMs): Promise<T> {
+  /**
+   * One call to the writer, within the queue limit (A1 3.9). A call the queue took is answered by
+   * the worker, however long that takes: a caller told "failed" while the worker still commits
+   * would act on a false failure. Known limit: a worker that hangs for ever, without exiting,
+   * leaves its callers waiting; one that exits rejects them all.
+   */
+  #queued<T>(send: () => Promise<T>): Promise<T> {
     if (this.#waiting >= this.#queueLimit) {
       return Promise.reject(
         new StorageError("STORAGE_OVERLOADED", "The space's writer has too many requests waiting"),
       );
     }
-    // A request keeps its place until the worker answers it or stops, not until the caller stops
-    // waiting: a request that timed out still waits in the worker, which may still decide it.
     this.#waiting += 1;
     const answer = send();
     const free = (): void => {
       this.#waiting -= 1;
     };
     answer.then(free, free);
-    return deadline(answer, timeoutMs);
+    return answer;
   }
 
   async close(): Promise<void> {

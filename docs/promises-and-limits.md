@@ -14,6 +14,8 @@ the behaviour it describes, and keep each one to a sentence or two.
   you run them. A terminal that carries an agent app's marker counts as that agent's shell.
 - Changes sent together are saved together, or not at all.
 - A change that was reported as saved survives a crash of TTasks.
+- A slow disk makes an answer slow, never wrong: a change is not reported as failed while it is
+  still being saved.
 - A change sent again with the same request ID after a lost reply is applied once: for an agent,
   through the same connection, or through the tools and the shell of one agent TTasks opened. Its
   answer says what that change did, also when it changed nothing or the space changed since, and
@@ -718,6 +720,8 @@ the behaviour it describes, and keep each one to a sentence or two.
 - An entry without a space uses the default space when its bridge process starts. If that process
   restarts after you change the default, the same task reference can mean a different task.
 - A change retried after a restore that removed its earlier result is a new change.
+- When a space's storage stops answering without failing, a change to that space waits until
+  TTasks restarts.
 - What you typed before Open is a note on the task: every agent that loads the task later reads it,
   marked as the request of that launch, and backups and exports hold it.
 - Retracting a note does not reach an agent that already read it, a session that already has it,

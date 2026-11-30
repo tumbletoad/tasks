@@ -665,13 +665,15 @@ export function serve(
       let queue: Promise<void> = Promise.resolve();
       port.on("message", (request: Request) => {
         queue = queue.then(async () => {
+          const start = performance.now();
+          const ran = (): number => performance.now() - start;
           try {
             const handler = handlers[request.kind] as ((args: Request) => unknown) | undefined;
             if (handler === undefined) throw misuse("Unknown request kind");
             const value: unknown = await handler(request);
-            send({ id: request.id, ok: true, value });
+            send({ id: request.id, ms: ran(), ok: true, value });
           } catch (error) {
-            send({ id: request.id, ok: false, error: serialize(error) });
+            send({ id: request.id, ms: ran(), ok: false, error: serialize(error) });
           }
         });
       });

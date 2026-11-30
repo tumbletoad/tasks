@@ -134,7 +134,7 @@ function boot(): void {
     records,
     probe,
     platform: "linux",
-    machine: () => (machineFails ? Promise.reject(new Error("STORAGE_TIMEOUT")) : machine),
+    machine: () => (machineFails ? Promise.reject(new Error("STORAGE_BUSY")) : machine),
     environment: () => ({ kind: "service", env: base }),
     now: () => now,
   });

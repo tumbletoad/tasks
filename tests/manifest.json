@@ -952,7 +952,7 @@
     },
     {
       "id": "A1.5.writer.worker",
-      "title": "The writer worker opens a space with openSpace inside the storage worker, allows one writer per space in the process, takes operations only, and bounds each request with a timeout and the queue with a limit",
+      "title": "The writer worker opens a space with openSpace inside the storage worker, allows one writer per space in the process, takes operations only, answers each request it took however long the worker takes, and bounds the queue with a limit",
       "source": "A1 3.9",
       "owner": "M1",
       "kind": "ci",
