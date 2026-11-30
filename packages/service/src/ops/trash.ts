@@ -212,8 +212,8 @@ export async function readChangeTasks(
     { sql: "SELECT seq FROM commits WHERE id = $id", mode: "get", params: { id: change } },
     {
       sql:
-        "SELECT t.id FROM commits k JOIN changes ch ON ch.seq = k.seq JOIN tasks t ON " +
-        "t.id = ch.entity_id WHERE k.id = $id AND ch.entity = 'tasks' AND ch.field = 'deleted' " +
+        "SELECT t.id FROM commits k JOIN main.changes ch ON ch.seq = k.seq JOIN tasks t ON " +
+        "t.id = ch.entity_id WHERE k.id = $id AND ch.entity = 'nodes' AND ch.field = 'deleted' " +
         "AND json_extract(ch.after, '$.deleted_at') IS NOT NULL ORDER BY t.ref",
       mode: "all",
       params: { id: change },
