@@ -59,7 +59,12 @@ export function openTree(
   folder: string,
   create: boolean,
   at?: ConstructorParameters<typeof TreeWriter>[1]["at"],
-  on: { readonly file: string; readonly machine: Id<"m">; readonly random?: RandomSource } = {
+  on: {
+    readonly file: string;
+    readonly machine: Id<"m">;
+    readonly random?: RandomSource;
+    readonly clock?: () => number;
+  } = {
     file: TREE_FILE,
     machine: TEST_MACHINE,
   },
@@ -82,6 +87,7 @@ export function openTree(
   const writer = new TreeWriter(conn, {
     machineId: on.machine,
     ...(at === undefined ? {} : { at }),
+    ...(on.clock === undefined ? {} : { clock: on.clock }),
   });
   // The machine and the agent join the space as the service has them join: by system commits.
   if (create) writer.registerMachine({ name: "test", os: "windows" });

@@ -65,9 +65,13 @@ describe("[S2.tree.crash] the tree writer survives a kill at each write point an
       const folder = temp.make();
       // The space's own IDs from a count, so its ID, and with it every fingerprint, is the same.
       let made = 0;
-      const space = new TreeCrashSpace(checked, folder, (bytes) => {
-        made += 1;
-        bytes.fill(made);
+      // Each round's writer at a fixed time, so a receipt's time is the same every run too.
+      const space = new TreeCrashSpace(checked, folder, {
+        random: (bytes) => {
+          made += 1;
+          bytes.fill(made);
+        },
+        clock: (n) => Date.parse("2026-12-02T10:00:00Z") + (n + 1) * 60_000,
       });
       // Only kills at write points: what is decided, and in which round, is the same every run.
       const kills: TreeKill[] = [
@@ -92,9 +96,7 @@ describe("[S2.tree.crash] the tree writer survives a kill at each write point an
           .prepare("SELECT * FROM receipts ORDER BY scope_id, request_id")
           .all()
           .map(decodeReceipt);
-        for (const { scope_id, request_id, fingerprint, status, seq, result } of rows) {
-          transcript.add(named.value({ scope_id, request_id, fingerprint, status, seq, result }));
-        }
+        for (const receipt of rows) transcript.add(named.value(receipt));
       } finally {
         fx.close();
       }
