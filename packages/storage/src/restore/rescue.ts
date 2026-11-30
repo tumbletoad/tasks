@@ -98,7 +98,7 @@ export interface LatestRestored {
  * code, and nothing older is tried: the candidate may be whole, and an older one would bring back
  * older work as if it were the newest (BUNDLE_LIMIT_EXCEEDED for the free space or a size limit,
  * DURABILITY_FAILED for a failing disk, STORAGE_SQL for SQLite out of memory). BACKUP_INVALID when
- * none restores.
+ * none restores, or the refusal of a backup's format when that is all there is.
  */
 export async function restoreLatest(
   checked: CheckedDriver,
@@ -125,6 +125,8 @@ export async function restoreLatest(
   // has none that restores, which is not the same as having none.
   const own =
     incarnation === undefined ? undefined : all.find((h) => h.incarnation === incarnation);
+  // A whole backup of a format this build does not restore: when none restores, the answer.
+  let format: StorageError | undefined;
   for (const history of own === undefined ? histories : [own]) {
     for (const backup of history.backups) {
       if (backup.state !== "ok") continue;
@@ -140,6 +142,12 @@ export async function restoreLatest(
         );
       } catch (error) {
         if (backupFault(error, backup.file) !== "damaged") throw error;
+        if (
+          error instanceof StorageError &&
+          (error.code === "SPACE_VERSION_UNKNOWN" || error.code === "SPACE_TOO_NEW")
+        ) {
+          format ??= error;
+        }
         continue;
       }
       return {
@@ -151,7 +159,7 @@ export async function restoreLatest(
       };
     }
   }
-  throw new StorageError("BACKUP_INVALID", "No backup of the space verifies");
+  throw format ?? new StorageError("BACKUP_INVALID", "No backup of the space verifies");
 }
 
 /** The folder of rescued rows, inside the space folder. */

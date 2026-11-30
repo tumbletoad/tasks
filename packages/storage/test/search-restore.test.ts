@@ -79,6 +79,34 @@ describe("[A1.5.restore.search-derived] a restore makes the search index again f
       expect(treeHistoryProblems(restored)).toEqual([]);
     });
   });
+
+  test("a backup whose search tables are gone verifies, and restores with the index made again", async () => {
+    const checked = await checkedDriver();
+    const folder = await indexedSpace("missing");
+    const conn = await rawWriter(folder);
+    try {
+      conn.exec("DROP TABLE search_fts");
+      conn.exec("DROP TABLE search_docs");
+    } finally {
+      conn.close();
+    }
+    const backup = await backupSpace(checked, folder, {
+      backupDir: backupsBeside(folder),
+      kind: "manual",
+    });
+    const [listed] = listBackups(backupsBeside(folder)).backups;
+    expect(listed?.name).toBe(backup.name);
+    if (listed === undefined) return;
+    expect((await verifyBackup(checked, listed)).state).toBe("verified");
+    const copy = await restoreBackup(checked, backup.file, join(folders.make(), "mira"));
+    await read(copy.folder, (restored) => {
+      expect(treeHistoryProblems(restored)).toEqual([]);
+      const found = restored
+        .prepare("SELECT count(*) AS n FROM search_fts WHERE search_fts MATCH 'missing1'")
+        .get();
+      expect(found?.["n"]).toBe(1);
+    });
+  });
 });
 
 describe("[A1.5.search.repair] a damaged search index is made again and never costs a backup", () => {

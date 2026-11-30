@@ -446,12 +446,7 @@ function inspectDatabase(conn: Connection, steps: readonly SchemaStep[]): Databa
     // an older format, whose own build still opens it. An older known revision opens for a reader,
     // and for the migration runner's writer.
     const position = stepPosition(steps, userVersion);
-    if (position.state === "unknown") {
-      throw new StorageError(
-        "SPACE_VERSION_UNKNOWN",
-        "An older build made this space, in a format this build does not open: that build still opens it",
-      );
-    }
+    if (position.state === "unknown") throw olderBuilds();
     const step = position.state === "known" ? position.step : undefined;
     const pending = position.state === "known" ? position.pending : [];
     let row: Row | undefined;
@@ -559,14 +554,34 @@ function checkAllow(allow: readonly ReadOnlyReason[] | undefined): readonly Read
   return list;
 }
 
-/** The refusals space.json decides alone, before SQLite opens the database (A1 3.1, 3.17). */
-function manifestRefusal(read: ManifestRead, appVersion: string): StorageError | undefined {
+/** A space of a revision no registered step made: an older build's, which still opens it. */
+const olderBuilds = (): StorageError =>
+  new StorageError(
+    "SPACE_VERSION_UNKNOWN",
+    "An older build made this space, in a format this build does not open: that build still opens it",
+  );
+
+/**
+ * The refusals space.json decides alone, before SQLite opens the database (A1 3.1, 3.17). An older
+ * build's format is one of them: SQLite's read-only open would leave a -wal and a -shm in a folder
+ * this build never uses. A step's format is its revision. Without a readable space.json the
+ * database's own revision decides.
+ */
+function manifestRefusal(
+  read: ManifestRead,
+  appVersion: string,
+  steps: readonly SchemaStep[],
+): StorageError | undefined {
   if (read.state === "newer") {
     return new StorageError("SPACE_TOO_NEW", "space.json has a newer format than this build reads");
   }
   const minReader = read.state === "present" ? read.safety.min_reader : undefined;
   if (minReader !== undefined && compareAppVersions(appVersion, minReader) < 0) {
     return new StorageError("SPACE_TOO_NEW", "This space needs a newer app version to read it");
+  }
+  const format = read.state === "present" && !read.damaged ? read.safety.format : undefined;
+  if (format !== undefined && stepPosition(steps, encodeRevision(format)).state === "unknown") {
+    return olderBuilds();
   }
   return undefined;
 }
@@ -599,7 +614,7 @@ export function judgeAsWriter(
 ): WriterVerdict {
   const appVersion = checkAppVersion(options.appVersion);
   const allow = checkAllow(options.allow);
-  const early = manifestRefusal(read, appVersion);
+  const early = manifestRefusal(read, appVersion, options.steps ?? SCHEMA_STEPS);
   if (early !== undefined) throw early;
   checkFilesBeforeSqlite(dbPath);
   const timeout =
@@ -756,7 +771,7 @@ function inspectSpace(
   // Phase 1, inspection. space.json first: a newer format is refused before SQLite opens the file
   // (A1 3.1, 3.17), and so is a valid min_reader above this build, whatever else the file holds.
   const read = readManifest(dir, io);
-  const early = manifestRefusal(read, appVersion);
+  const early = manifestRefusal(read, appVersion, steps);
   if (early !== undefined) throw early;
   checkFilesBeforeSqlite(dbPath);
   const probe = openReader(checked, dbPath, timeout);

@@ -7,6 +7,7 @@ import {
   existsSync,
   mkdirSync,
   readdirSync,
+  readFileSync,
   renameSync,
   rmSync,
   statSync,
@@ -125,6 +126,25 @@ function writeSettings(home: string, spaceId: Id<"sp">, value: object): void {
 }
 
 describe("[A2.3.1.hub.startup] the start-up sequence for spaces (A2 3.1)", () => {
+  test("a registered space an older version made is unavailable(format_too_old) at start, and not a byte of its folder changes, while the tree beside it opens", async () => {
+    const machine = newId("m");
+    const { home, spaces } = setUp("older", machine);
+    const older = await fixtureSpaceAt01(join(spaces, "older"), machine);
+    const tree = await fixtureSpace(join(spaces, "tree"), machine);
+    const files = (folder: string) =>
+      Object.fromEntries(
+        readdirSync(folder).map((name) => [name, readFileSync(join(folder, name)).toString("hex")]),
+      );
+    const before = files(older.folder);
+    expect(Object.keys(before).sort()).toEqual(["space.db", "space.json"]);
+    const service = await start(home, [older.folder, tree.folder], { maintenance: false });
+    expect(service.spaces()).toEqual([
+      expect.objectContaining({ entry: 0, state: "unavailable", reason: "format_too_old" }),
+      { entry: 1, state: "open", id: tree.space.spaceId },
+    ]);
+    expect(files(older.folder)).toEqual(before);
+  });
+
   test("an older revision is migrated by the writer's open behind its barrier backup; a failed migration is read_only(migration_failed) at its revision", async () => {
     const machine = newId("m");
     const { home, spaces } = setUp("mig", machine);

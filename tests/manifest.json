@@ -3775,7 +3775,7 @@
     },
     {
       "id": "A2.3.10.cli.space.older",
-      "title": "A space on the storage before the tree is not opened: ttasks space open says an older version made it and still opens it, the space is listed unavailable(format_too_old), and its database and space.json keep their bytes with no lock taken",
+      "title": "A space on the storage before the tree is not opened and its backup is not restored: ttasks space open, a restore by name, in place and the latest each say an older version made it and still opens it, the space is listed unavailable(format_too_old), and not a byte of its folder changes",
       "source": "A1 3.1, A1 3.17",
       "owner": "M1",
       "kind": "installed",

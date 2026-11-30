@@ -15,8 +15,10 @@ import {
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { CLI_NAME } from "@ttasks/brand";
-import { configOf } from "@ttasks/service/test/harness";
+import { backupsOf, configOf } from "@ttasks/service/test/harness";
 import { createSpace, newId } from "@ttasks/storage";
+import { STEPS_0_6 } from "@ttasks/storage/revisions";
+import { backupSpaceWith } from "../../storage/src/backup/backup.ts";
 import { checkedDriver, seedTodayMira } from "@ttasks/testkit";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { wayOut } from "../src/space.ts";
@@ -810,41 +812,89 @@ describe("[A2.3.10.cli.space-words] what ttasks space says, and the ways it name
   }, 240_000);
 });
 
-/** Each file of `folder` by name, with its bytes' hash. */
-const filesOf = (folder: string): Record<string, string> =>
-  Object.fromEntries(
-    readdirSync(folder).map((name) => [
-      name,
-      createHash("sha256")
+/** Every file under `folder`, by its path inside it, with its bytes' hash: the whole folder. */
+function filesOf(folder: string, inside = ""): Record<string, string> {
+  const found: Record<string, string> = {};
+  for (const entry of readdirSync(join(folder, inside), { withFileTypes: true })) {
+    const name = inside === "" ? entry.name : `${inside}/${entry.name}`;
+    if (entry.isDirectory()) Object.assign(found, filesOf(folder, name));
+    else {
+      found[name] = createHash("sha256")
         .update(readFileSync(join(folder, name)))
-        .digest("hex"),
-    ]),
-  );
+        .digest("hex");
+    }
+  }
+  return found;
+}
 
-describe("[A2.3.10.cli.space.older] a space an older version made is not opened, and nothing in it changes", () => {
-  test("ttasks space open of a folder on today's storage: unavailable, in words that say the older version still opens it; its database as it was and no lock taken", async () => {
-    const parent = join(world.root, "s", "older");
-    mkdirSync(parent, { recursive: true });
-    const { folder } = await seedTodayMira(parent, { tasks: 3 });
+/** What a person reads of a space or a backup an older version made, wherever they meet it. */
+const OLDER =
+  "An older version of TTasks made this, in a format this version does not open or restore. " +
+  "That version still opens it and restores its backups.";
+
+/** The Mira sample on today's storage in `<world>/s/<name>`, as its build left it. */
+async function olderSpace(name: string): Promise<string> {
+  const parent = join(world.root, "s", name);
+  mkdirSync(parent, { recursive: true });
+  return (await seedTodayMira(parent, { tasks: 3 })).folder;
+}
+
+/** An older space, and a backup of it where this machine keeps the space's backups. */
+async function olderBackedUp(name: string) {
+  const folder = await olderSpace(name);
+  const { space_id: spaceId } = JSON.parse(readFileSync(join(folder, "space.json"), "utf8")) as {
+    space_id: string;
+  };
+  const backupDir = backupsOf(world.home, spaceId);
+  mkdirSync(backupDir, { recursive: true });
+  const backup = await backupSpaceWith(
+    await checkedDriver(),
+    folder,
+    { backupDir, kind: "manual" },
+    { steps: STEPS_0_6 },
+  );
+  return { folder, backup };
+}
+
+describe("[A2.3.10.cli.space.older] a space an older version made is not opened or restored, and nothing in it changes", () => {
+  test("ttasks space open of a folder on today's storage: unavailable, in the older version's words; the folder byte for byte as it was", async () => {
+    const folder = await olderSpace("older-open");
     const before = filesOf(folder);
+    expect(Object.keys(before).sort()).toEqual(["space.db", "space.json"]);
     const opened = await user(["space", "open", folder]);
-    expect(opened.stdout + opened.stderr).toContain(
-      "An older version of TTasks made this space, in a format this version does not open. That version still opens it.",
-    );
+    expect(opened.stdout + opened.stderr).toContain(OLDER);
+    expect(opened.stdout + opened.stderr).toContain("Nothing in the folder was changed.");
     const rows = parsed((await user(["space", "list", "--json"])).stdout)["spaces"] as Row[];
     expect(rows.find((r) => r.folder === folder)).toMatchObject({
       state: "unavailable",
       reason: "format_too_old",
     });
-    // What a read-only look leaves beside a WAL database, and nothing else: no lock, no write.
-    const after = filesOf(folder);
-    expect(after["space.db"]).toBe(before["space.db"]);
-    expect(after["space.json"]).toBe(before["space.json"]);
-    expect(
-      Object.keys(after).filter(
-        (name) => !(name in before) && !/^space\.db-(wal|shm)$/u.test(name),
-      ),
-    ).toEqual([]);
+    // No -wal, no -shm, no lock: not a byte of the folder changed.
+    expect(filesOf(folder)).toEqual(before);
+    expect((await user(["space", "forget", folder])).code).toBe(0);
+  }, 240_000);
+
+  test("its backup restored by name, in place over it and as the latest: refused in the same words, with nothing made and nothing taken", async () => {
+    const { folder, backup } = await olderBackedUp("older-restore");
+    await user(["space", "open", folder]);
+    const before = filesOf(folder);
+    const copy = join(world.root, "s", "older-restore", "copy");
+    const byName = await user(["space", "restore", backup.file, "--to", copy]);
+    expect(byName.code).not.toBe(0);
+    expect(byName.stdout + byName.stderr).toContain(OLDER);
+    expect(existsSync(copy)).toBe(false);
+    const inPlace = await user(["space", "restore", backup.file, "--in-place", folder]);
+    expect(inPlace.code).not.toBe(0);
+    expect(inPlace.stdout + inPlace.stderr).toContain(OLDER);
+    // Refused before the folder's lock: not a byte of it changed.
+    expect(filesOf(folder)).toEqual(before);
+    // The latest of its backups: the same words, never "does not verify", never another restore.
+    const latest = await user(["space", "restore", "latest", folder, "--to", copy]);
+    expect(latest.code).not.toBe(0);
+    expect(latest.stdout + latest.stderr).toContain(OLDER);
+    expect(latest.stdout + latest.stderr).not.toMatch(/does not verify|Restore one by its name/u);
+    expect(existsSync(copy)).toBe(false);
+    expect(filesOf(folder)).toEqual(before);
     expect((await user(["space", "forget", folder])).code).toBe(0);
   }, 240_000);
 });
