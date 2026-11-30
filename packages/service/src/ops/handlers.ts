@@ -265,6 +265,7 @@ import {
   projectToCreate,
   treeGroupList,
   type TreeGroups,
+  type TreePlace,
   type TreeProject,
 } from "./tree-groups.ts";
 import {
@@ -6117,10 +6118,12 @@ function treeScope(caller: Caller, archived: boolean, extra: Record<string, unkn
   return { archived, ...(shows === undefined ? {} : { shows }) };
 }
 
-/** The project a tree list's cursor names, in the list of `space`, whose list gave it. */
-function treeAfter(cursor: string, space: string): string {
-  const [from, project] = cursor.split(".");
-  if (!GROUP_CURSOR.test(cursor) || project === undefined || !isId(project, "p")) {
+/** The place a tree list's cursor names, in the list of `space`, whose list gave it. */
+function treeAfter(cursor: string, space: string): TreePlace {
+  const [from, ...parts] = cursor.split(".");
+  const id = parts.at(-1);
+  const positions = parts.slice(0, -1);
+  if (!GROUP_CURSOR.test(cursor) || id === undefined || !isId(id, "p") || positions.length === 0) {
     throw invalid("cursor", "The cursor is damaged", "Start the list again without a cursor.");
   }
   if (from !== space) {
@@ -6130,7 +6133,7 @@ function treeAfter(cursor: string, space: string): string {
       "Start the list again without a cursor, or pass it with the space it came from.",
     );
   }
-  return project;
+  return { positions, id };
 }
 
 /** A tree space's projects with each one's folder here and the repository in it. */

@@ -674,6 +674,8 @@ the behaviour it describes, and keep each one to a sentence or two.
   nothing from before the last upgrade that changed the data format can be undone.
 - A new project or area whose creation you undid is archived, not gone: it is under Archived, and
   a new one of the same name in the same place finds it.
+- organize's list of projects comes a page at a time: a project that moves between two pages may
+  be listed twice or not at all. Every project that stayed put is listed once.
 - Undo of a task's first area puts it back without an area at the end of that list, not at its
   earlier place.
 - Undoing a reopen finishes the task again as yours; its wrap-up dates from its finish when it has
