@@ -23,7 +23,13 @@ import {
 import { parseQuery, SEPARATOR_RANGES, termsOf } from "../src/search/query.ts";
 import { queryText } from "./search-queries.ts";
 import { tempRoot } from "./harness.ts";
-import { TREE_MACHINE, treeFixture, type TreeFixture } from "./tree-host.ts";
+import {
+  submitInOrder,
+  TREE_MACHINE,
+  treeFixture,
+  type EntryOp,
+  type TreeFixture,
+} from "./tree-host.ts";
 
 let temp: { root: string; cleanup: () => void };
 let fx: TreeFixture;
@@ -61,8 +67,8 @@ function envOf(f: TreeFixture, extra: Partial<SearchEnv> = {}): SearchEnv {
 const search = (input: Parameters<typeof runSearch>[1], extra: Partial<SearchEnv> = {}, f = fx) =>
   runSearch(f.reader, input, envOf(f, extra));
 
-function submit(f: TreeFixture, ops: Operation[], who = f.human): WriteResult {
-  const result = f.tree.submit(f.request(who, ops, { base: f.base() }));
+function submit(f: TreeFixture, ops: readonly (Operation | EntryOp)[], who = f.human): WriteResult {
+  const result = submitInOrder(f, who, ops);
   // A setup write that is refused would leave the space other than the test means it.
   if (result.status !== "applied" && result.status !== "unchanged") {
     throw new Error(JSON.stringify(result.error));

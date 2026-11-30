@@ -87,17 +87,26 @@ async function writerAs(caller: Caller) {
   return { writer, actor };
 }
 
+/** One of the tree's own commands as a request sends it, standing for an operation (`op`). */
+interface Command {
+  command: string;
+  input: Json;
+  op?: string;
+}
+
 /**
- * A request as another build decided it: the intent and the operations it sent the writer, and
- * the record it kept for the answer, if any.
+ * A request as another build decided it: the intent and the operations it sent the writer (or the
+ * tree's command), and the record it kept for the answer, if any.
  */
 async function decidedBefore(
   caller: Caller,
-  request: { entry: string; input: Json; ops: WriteRequest["ops"]; record?: Json },
+  request: { entry: string; input: Json; ops: WriteRequest["ops"] | Command; record?: Json },
 ): Promise<string> {
   const { writer, actor } = await writerAs(caller);
   const id = rid();
-  const history = request.ops.some((op) => op.kind === "undo" || op.kind === "redo");
+  const sent = request.ops;
+  const history =
+    Array.isArray(sent) && sent.some((op) => op.kind === "undo" || op.kind === "redo");
   const result = await writer.submit({
     space_id: w.space,
     request_id: id,
@@ -105,7 +114,7 @@ async function decidedBefore(
     ...(history ? {} : { base: await asOf() }),
     intent: { entry: request.entry, input: { ...request.input, request_id: id } },
     ...(request.record === undefined ? {} : { answer: request.record }),
-    ops: request.ops,
+    ...(Array.isArray(sent) ? { ops: sent } : sent),
   });
   expect(result.status, request.entry).toBe("applied");
   return id;
@@ -948,7 +957,7 @@ describe("[A3.answers.earlier-version] a request another version applied is answ
       caller: Caller;
       entry: string;
       input: Json;
-      ops: WriteRequest["ops"];
+      ops: WriteRequest["ops"] | Command;
       before?: () => Promise<unknown>;
     }[] = [
       {
@@ -967,13 +976,17 @@ describe("[A3.answers.earlier-version] a request another version applied is answ
         caller: AGENT,
         entry: "entry.add",
         input: { task: task.ref, text: "Logged earlier" },
-        ops: [{ kind: "log.add", task: task.id, body: "Logged earlier" }],
+        ops: {
+          command: "note.add",
+          input: { task: task.id, body: "Logged earlier", kind: "progress" },
+          op: "log.add",
+        },
       },
       {
         caller: USER,
         entry: "note.remove",
         input: { task: task.ref, remove: "n1" },
-        ops: [{ kind: "note.delete", task: task.id, ordinal: 1 }],
+        ops: { command: "note.remove", input: { task: task.id, ordinal: 1 }, op: "note.delete" },
       },
       {
         caller: AGENT,

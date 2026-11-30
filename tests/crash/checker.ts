@@ -242,6 +242,14 @@ function checkValues(conn: Connection, ledger: Ledger, found: Found): void {
     const seq = d.status === "applied" ? d.commit_seq : d.judged;
     if (planned === undefined || seq === null) continue;
     const want = new Map<string, { entity: string; id: string; field: string; value: unknown }>();
+    // A note or a log entry by the tree's command: its words are in the commit, as an operation's.
+    const said = planned.command?.command === "note.add" ? planned.command.input : undefined;
+    if (said !== undefined && d.status === "applied") {
+      const words = { seq, task: String(said["task"]), body: String(said["body"]) };
+      if (entry.get<{ n: number }>(words)?.n === 0) {
+        found.add("request-whole", `the commit at seq ${String(seq)} lost the words of an entry`);
+      }
+    }
     for (const op of planned.ops) {
       const fields =
         op.kind === "task.create"
@@ -257,7 +265,7 @@ function checkValues(conn: Connection, ledger: Ledger, found: Found): void {
           want.set(`${entity} ${field} ${fields.id}`, { entity, id: fields.id, field, value });
         }
       }
-      if ((op.kind === "note.add" || op.kind === "log.add") && d.status === "applied") {
+      if (op.kind === "log.add" && d.status === "applied") {
         if (entry.get<{ n: number }>({ seq, task: op.task, body: op.body })?.n === 0) {
           found.add("request-whole", `the commit at seq ${String(seq)} lost the words of an entry`);
         }

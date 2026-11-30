@@ -159,11 +159,12 @@ async function main(): Promise<void> {
         : planned.base === "stale"
           ? (seen[Math.max(0, seen.length - 6)] ?? newest)
           : undefined;
-    const request: WriteRequest = {
+    // A request of today's operations, or of one of the tree's own commands.
+    const request: Omit<WriteRequest, "ops"> & Partial<Pick<WriteRequest, "ops">> = {
       space_id: plan.spaceId as Id<"sp">,
       request_id: planned.request_id,
       actor: await credential(planned),
-      ops: planned.ops,
+      ...(planned.command === undefined ? { ops: planned.ops } : planned.command),
       ...(base === undefined ? {} : { base }),
     };
     emit({ t: "send", key: planned.key });

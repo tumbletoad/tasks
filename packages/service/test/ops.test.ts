@@ -682,6 +682,10 @@ describe("[A3.3.4.add.upsert] task.add upserts by source key (A3 3.4.5, A1 3.6)"
 });
 
 /** The requests the spaces' writers receive through the request path, recorded as sent. */
+/** What a request sends: its operations' kinds, or the tree's command it is. */
+const sentKinds = (request: WriteRequest & { command?: string }): string[] =>
+  request.command === undefined ? request.ops.map((o) => o.kind) : [request.command];
+
 function recordingHost(sent: WriteRequest[]): OpsHost {
   const wrapped = new WeakMap<SpaceWriterHandle, SpaceWriterHandle>();
   const wrap = (writer: SpaceWriterHandle): SpaceWriterHandle => {
@@ -776,10 +780,12 @@ describe("[A2.3.6.ops.launch-rule] launches stay the user's on the request path 
         "task.finish",
         "task.reopen",
       ]);
-      const kinds = new Set(requests.flatMap((r) => r.ops.map((o) => o.kind)));
+      const kinds = new Set(requests.flatMap(sentKinds));
       expect(kinds).toEqual(
         new Set([
           "task.create",
+          // entry.add's entry, as the tree's note command.
+          "note.add",
           "log.add",
           "source.add",
           "task.folder_set",
@@ -792,9 +798,9 @@ describe("[A2.3.6.ops.launch-rule] launches stay the user's on the request path 
       );
       for (const request of requests) {
         const entry = findEntry(request.intent?.entry ?? "");
-        for (const o of request.ops) {
-          expect(entry?.ops, `${String(request.intent?.entry)} sends ${o.kind}`).toContain(o.kind);
-          expect(isR7(o.kind)).toBe(false);
+        for (const kind of sentKinds(request)) {
+          expect(entry?.ops, `${String(request.intent?.entry)} sends ${kind}`).toContain(kind);
+          expect(isR7(kind)).toBe(false);
         }
         // The class's own actor (A3 3.7.4): the human for the user, the agent actor otherwise.
         expect(request.actor.actor_kind).toBe(kind);

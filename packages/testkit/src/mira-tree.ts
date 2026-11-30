@@ -130,6 +130,22 @@ export async function seedMira(
       seen = result.as_of;
       return result;
     };
+    /** A note or a log entry on a task, as the service sends one: right after what came before. */
+    const note = (actor: Credential, task: string, input: Record<string, unknown>): void => {
+      const kind = input["kind"] === "note" ? "note.add" : "log.add";
+      const result = writer.submit({
+        space_id: space,
+        request_id: id("op").slice(3),
+        actor,
+        command: "note.add",
+        input: { task, ...input },
+        op: kind,
+      });
+      if (result.status !== "applied") {
+        throw new Error(`a sample note was ${result.status}: ${result.error?.code ?? ""}`);
+      }
+      seen = result.as_of;
+    };
 
     // Two projects at the top, and three projects in them.
     const areas = [
@@ -209,8 +225,14 @@ export async function seedMira(
               },
             ]
           : []),
-        ...(withNote ? [{ kind: "note.add" as const, task: taskId, body, addressee }] : []),
       ]);
+      if (withNote) {
+        note(creator, taskId, {
+          body,
+          kind: "note",
+          ...(addressee === "agents" ? { for_agents: true } : {}),
+        });
+      }
       tasks.push(taskId);
     }
 
@@ -219,7 +241,10 @@ export async function seedMira(
       if (i === 0 || rng.chance(0.35)) {
         const agent = rng.pick(agents);
         const kind = rng.pick(LOG_KINDS);
-        send(agent, [{ kind: "log.add", task: taskId, body: rng.pick(LOGS), log_kind: kind }]);
+        // Drawn in the order the sample always drew them: the words, then the time.
+        const body = rng.pick(LOGS);
+        now += rng.range(1, 90) * 60_000;
+        note(agent, taskId, { body, kind });
       }
       if (i === 0 || rng.chance(0.25)) {
         send(
