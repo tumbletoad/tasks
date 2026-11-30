@@ -1,6 +1,8 @@
 // Stand-in schema steps after the tree's, for the migration runner's tests and the restore's (a
 // schema whose restore fails at its first write). They never ship. The made-up 1.1 does what a
 // later tree step will: a table, a column on the tasks and an index, and it raises the undo floor.
+// It also empties the search index, as a step that changes what the documents read leaves it
+// stale: only the runner's rebuild after the steps fills it again.
 // A tree space made by this build (1.0) migrates to it on its writer's open. The failing variants
 // of 1.1 fail midway through their `up`, in their `verify`, or leave a broken foreign key behind.
 // A failing 1.2 after the 1.1 serves the tests of an update whose second migration fails.
@@ -38,7 +40,8 @@ export const standIn0101: SchemaStep = {
       "CREATE TABLE test_labels (id TEXT PRIMARY KEY, node_id TEXT REFERENCES nodes(id), " +
         "name TEXT NOT NULL) STRICT; " +
         "ALTER TABLE tasks ADD COLUMN test_flag INTEGER NOT NULL DEFAULT 0; " +
-        "CREATE INDEX test_labels_name ON test_labels(name)",
+        "CREATE INDEX test_labels_name ON test_labels(name); " +
+        "DELETE FROM search_fts; DELETE FROM search_docs",
     );
   },
   verify(conn) {

@@ -392,14 +392,17 @@ describe("[A1.5.migration.stand-in-steps] the runner from the tree's 1.0 to a ma
       expect(conn.prepare("SELECT count(*) AS n FROM tasks WHERE test_flag = 0").get()?.["n"]).toBe(
         2,
       );
-      // The tree's own checks: the history plays back to the rows, and the index, made again on
-      // the final schema, equals a rebuild.
+      // The tree's own checks: the history plays back to the rows, and the index, which the step
+      // emptied, is made again on the final schema and equals a rebuild: the older tasks are found.
       expect(treeHistoryProblems(conn)).toEqual([]);
-      expect(
-        conn.prepare("SELECT count(*) AS n FROM search_fts WHERE search_fts MATCH 's2'").get()?.[
-          "n"
-        ],
-      ).toBe(1);
+      for (const word of ["s1", "s2"]) {
+        expect(
+          conn.prepare("SELECT count(*) AS n FROM search_fts WHERE search_fts MATCH $w").get({
+            w: word,
+          })?.["n"],
+          word,
+        ).toBe(1);
+      }
     });
     // space.json speaks for 1.1, and the space opens as the writer of a build with these steps.
     const manifest = readManifest(folder);

@@ -727,7 +727,7 @@ describe("[A1.5.backup.outside-home] an upgrade whose backups folder beside the 
   );
 });
 
-describe("[A2.3.1.hub.search-after-migration] word search on a migrated space, and on a new one", () => {
+describe("[A2.3.1.hub.search-after-migration] word search on a migrated space, a new one, and one whose update failed", () => {
   test(
     "a tree space migrates on open and answers words, and the index follows adds, edits, notes and completion through the request path",
     async () => {
@@ -797,6 +797,28 @@ describe("[A2.3.1.hub.search-after-migration] word search on a migrated space, a
         space: id,
       });
       expect(await titlesFound(user, id, "platypus")).toEqual(["Order the platypus feed"]);
+    },
+    LONG,
+  );
+
+  test(
+    "a space whose update failed is read-only and still finds its tasks by words and by filters",
+    async () => {
+      const { home, spaces } = setUp("search-failed");
+      const space = await earlySpace(join(spaces, "work"));
+      const id = space.space.spaceId;
+      const service = await start(home, space.folder, { startWorker: workers(() => "midway") });
+      expect(service.spaces()[0]).toMatchObject({
+        state: "read_only",
+        reason: "migration_failed",
+        code: "MIGRATION_FAILED",
+      });
+      const user = await session(home, service, "cli-interactive");
+      expect(await titlesFound(user, id, "early1")).toEqual(["Task early1"]);
+      expect((await titlesFound(user, id, "status:open")).sort()).toEqual([
+        "Task early1",
+        "Task early2",
+      ]);
     },
     LONG,
   );

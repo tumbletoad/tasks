@@ -126,7 +126,7 @@ describe("[A1.5.restore.new-folder] restore into a new folder", () => {
     opened.conn.close();
   });
 
-  test("a backup of a space on today's storage is refused as an older build's, and leaves nothing", async () => {
+  test("a backup of a space on today's storage is refused as an older build's before it is inflated, and leaves nothing", async () => {
     const checked = await checkedDriver();
     const { folder } = await createFixtureSpace(folders.make(), "mira", {}, STEPS_0_6);
     const backup = await backupSpaceWith(
@@ -136,11 +136,24 @@ describe("[A1.5.restore.new-folder] restore into a new folder", () => {
       { steps: STEPS_0_6 },
     );
     const target = join(folders.make(), "mira-copy");
+    let inflated = false;
     const refused = await expectCode(
-      () => restoreBackup(checked, backup.file, target),
+      () =>
+        restoreBackupWith(
+          checked,
+          backup.file,
+          target,
+          {},
+          {
+            held: () => {
+              inflated = true;
+            },
+          },
+        ),
       "SPACE_VERSION_UNKNOWN",
     );
     expect(refused.message).toMatch(/^An older build made this backup/u);
+    expect(inflated).toBe(false);
     expect(existsSync(target)).toBe(false);
   });
 
