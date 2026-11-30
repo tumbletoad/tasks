@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { CLI_NAME } from "@ttasks/brand";
+import { BLOCK_VERSION } from "@ttasks/service/setup";
 import { stateOf, tempRoot } from "@ttasks/service/test/harness";
 import type { AgentsSetupOptions } from "../src/setup-agents.ts";
 import { runMain } from "./cli-harness.ts";
@@ -79,7 +80,7 @@ describe("[A3.3.12.setup.block-cli] the instruction block through the CLI", () =
       expect(printed.code, printed.stderr).toBe(0);
       expect(printed.stdout).toContain(join(user, ".claude", "CLAUDE.md"));
       expect(printed.stdout).toContain(
-        "<!-- ttasks:begin v1 (from ttasks setup agents print-block; remove it by hand) -->",
+        `<!-- ttasks:begin v${String(BLOCK_VERSION)} (from ttasks setup agents print-block; remove it by hand) -->`,
       );
       expect(printed.stdout).toContain("<!-- ttasks:end -->\nNothing was changed.\n");
       const json = await run(
@@ -104,7 +105,9 @@ describe("[A3.3.12.setup.block-cli] the instruction block through the CLI", () =
       expect(text.stdout).toContain("adds the block at the end of the file:");
       expect(text.stdout).toContain("creates the file with the block:");
       expect(text.stdout).toContain(`--- ${claudeMd()}`);
-      expect(text.stdout).toContain("+<!-- ttasks:begin v1 (added by ttasks setup;");
+      expect(text.stdout).toContain(
+        `+<!-- ttasks:begin v${String(BLOCK_VERSION)} (added by ttasks setup;`,
+      );
       const preview = await run(["setup", "agents", "--parts", "block", "--json"], false);
       const planned = JSON.parse(preview.stdout) as {
         plan: string;
@@ -142,9 +145,11 @@ describe("[A3.3.12.setup.block-cli] the instruction block through the CLI", () =
       expect(applied.code, applied.stdout + applied.stderr).toBe(0);
       expect(applied.stdout).toContain("instruction block added");
       const withBlock = readFileSync(claudeMd(), "utf8");
-      expect(withBlock.startsWith(`${mine}\r\n<!-- ttasks:begin v1 `)).toBe(true);
+      expect(withBlock.startsWith(`${mine}\r\n<!-- ttasks:begin v${String(BLOCK_VERSION)} `)).toBe(
+        true,
+      );
       expect(withBlock.endsWith("<!-- ttasks:end -->\r\n")).toBe(true);
-      expect(readFileSync(agentsMd(), "utf8")).toMatch(/^<!-- ttasks:begin v1 [^\r]*\n/u);
+      expect(readFileSync(agentsMd(), "utf8")).toMatch(/^<!-- ttasks:begin v\d+ [^\r]*\n/u);
       expect((await blockRow())?.status).toBe("ok");
 
       // A second preview has nothing to do.
