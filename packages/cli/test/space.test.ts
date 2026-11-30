@@ -14,11 +14,10 @@ import {
   writeFileSync,
 } from "node:fs";
 import { createHash } from "node:crypto";
-import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { CLI_NAME } from "@ttasks/brand";
 import { backupsOf, configOf } from "@ttasks/service/test/harness";
-import { createSpace, newId } from "@ttasks/storage";
+import { createSpace, newId, openSpaceConnection } from "@ttasks/storage";
 import { STEPS_0_6 } from "@ttasks/storage/revisions";
 import { backupSpaceWith } from "../../storage/src/backup/backup.ts";
 import { checkedDriver, seedTodayMira } from "@ttasks/testkit";
@@ -847,10 +846,10 @@ async function olderSpace(name: string): Promise<string> {
  */
 async function olderWithLog(name: string): Promise<string> {
   const source = await olderSpace(`${name}-source`);
-  const conn = new DatabaseSync(join(source, "space.db"));
+  const conn = openSpaceConnection(await checkedDriver(), join(source, "space.db"), "writer");
   const folder = join(world.root, "s", name, "mira");
   try {
-    conn.exec("PRAGMA wal_autocheckpoint = 0");
+    conn.pragma("wal_autocheckpoint", 0);
     conn.exec("UPDATE space SET name = name WHERE one = 1");
     mkdirSync(join(world.root, "s", name), { recursive: true });
     cpSync(source, folder, { recursive: true });
