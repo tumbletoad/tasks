@@ -237,7 +237,7 @@ const TABLE: readonly Row[] = [
     space: "other",
     seen: s("on", "edited", false, true),
   },
-  // An earlier build's turning off, left midway: its record may still take the access back, so Off
+  // An undo left midway, before its revoke: its record may still take the access back, so Off
   // finishes it, and nothing is offered to turn on before.
   {
     entry: "removing",
@@ -536,13 +536,16 @@ async function put(row: Row): Promise<void> {
     } else if (row.program === "moved" || row.program === "older") byHand(app, "moved");
   }
   const record = JSON.parse(readFileSync(recordFile(), "utf8")) as {
-    homes: { entry: { command: string }; state: string }[];
+    homes: { entry: { command: string }; state: string; gives_access?: boolean }[];
   };
   for (const h of record.homes) {
     if (row.entry === "own" && (row.program === "moved" || row.program === "older")) {
       h.entry.command = old();
     }
-    if (row.entry === "removing") h.state = "removing";
+    if (row.entry === "removing") {
+      h.state = "removing";
+      h.gives_access = true;
+    }
   }
   writeFileSync(recordFile(), JSON.stringify(record));
   if (row.program === "gone" && row.entry !== "edited") renameSync(present(), `${present()}.away`);

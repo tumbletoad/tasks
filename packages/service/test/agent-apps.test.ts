@@ -461,6 +461,7 @@ describe("[A7.3.12.m5-12.page-apps] The page's agent apps: one click adds, the n
               account: "",
               space,
               state: "applying",
+              gives_access: true,
               entry: { command: argv[0], args: argv.slice(1) },
               also: [],
               made: { file: false, parent: true, spacing: null },
@@ -471,8 +472,8 @@ describe("[A7.3.12.m5-12.page-apps] The page's agent apps: one click adds, the n
           ],
         }),
       );
-      // An earlier build's pending record may still take the access back: until Off has settled
-      // it, nothing is offered to turn on.
+      // An add that asked for the access, left midway, may still take the access back: until Off
+      // has settled it, nothing is offered to turn on.
       const pending = row(await look(), "claude-code");
       expect(pending.tools).toMatchObject({ on: false, change: null, why: "interrupted" });
       expect(pending.tools?.off).toBeDefined();
