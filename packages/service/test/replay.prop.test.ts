@@ -10,28 +10,54 @@
 // CI runs a fixed list of seeds, 13 sequences each (`SEEDS`). A failure prints its seed; FC_SEED
 // runs one seed and FC_RUNS sets how many sequences it runs. The nightly deep job runs a new seed
 // with 300.
+//
+// Every answer, refusal and read of a sequence, and once it is done the feed's batch of the whole
+// space, each task's history and the activity list, are held to a transcript the repository keeps
+// (testkit's transcript.ts, `transcripts/replay/`): the clocks are pinned, so a later build that answers
+// anything otherwise fails at the first line that differs. TTASKS_RECORD=1 writes the transcripts
+// again; TTASKS_TRANSCRIPTS=<folder> writes or holds them there, for a wide run's own.
 // Fixture text only.
 import { join } from "node:path";
 import fc from "fast-check";
 import { afterAll, beforeAll, describe, onTestFailed, test } from "vitest";
+import { AppError } from "@ttasks/contracts";
+import { decodeReceipt } from "@ttasks/storage";
+import { readBatch } from "../src/http/feed.ts";
+import { opCall, type OpsHost } from "../src/ops/index.ts";
 import { contractWorld, type ContractWorld } from "./contract/suite.ts";
 import {
   foldersUnder,
   newSpace,
   play,
+  refsIn,
   REPLAY_INSTANCES,
+  USER,
   worldSteps,
   type Outside,
+  type Played,
+  type ReplaySpace,
   type Step,
 } from "./replay-helpers.ts";
+import { Normaliser, Transcript } from "../../testkit/src/transcript.ts";
 
 /** The nightly deep job's 300 sequences take minutes. */
 const LONG = process.env["TTASKS_DEEP"] === "1" ? 3_600_000 : 600_000;
 let w: ContractWorld & { root: string };
 let outside: Outside;
 
+/**
+ * The clock the writers, launching and the calls decide by: each sequence starts on Wednesday
+ * 2 December 2026 at 10:00 UTC, and each step a minute later than the one before.
+ */
+const clock = new SharedArrayBuffer(8);
+const now = new Float64Array(clock);
+const START = Date.parse("2026-12-02T10:00:00Z");
+let pinned: OpsHost;
+
 beforeAll(async () => {
-  w = await contractWorld("replay-prop", { instances: REPLAY_INSTANCES });
+  now[0] = START;
+  w = await contractWorld("replay-prop", { instances: REPLAY_INSTANCES, clock });
+  pinned = { ...w.service.ops, now: () => now[0] ?? START, timeZone: () => "UTC" };
   outside = worldSteps(w);
   foldersUnder(join(w.root, "work", "replay"));
 }, LONG);
@@ -870,6 +896,130 @@ const sequence: fc.Arbitrary<Step[]> = fc
   )
   .map(([first, rest]) => [first, ...rest.flat()]);
 
+/** IDs from `name` and a count: the same for one name every run, others for another name. */
+function seeded(name: string): (bytes: Uint8Array) => void {
+  let state = 7;
+  for (let i = 0; i < name.length; i += 1)
+    state = (Math.imul(state, 31) + name.charCodeAt(i)) >>> 0;
+  return (bytes) => {
+    for (let i = 0; i < bytes.length; i += 1) {
+      state = (Math.imul(state, 1_103_515_245) + 12_345) >>> 0;
+      bytes[i] = state >>> 24;
+    }
+  };
+}
+
+/** Where the transcripts are, and whether a comparing run must find one. */
+const TRANSCRIPTS = process.env["TTASKS_TRANSCRIPTS"];
+const transcriptOf = (name: string, required: boolean): Transcript =>
+  new Transcript(
+    join(TRANSCRIPTS ?? join(import.meta.dirname, "transcripts", "replay"), `${name}.jsonl`),
+    required && TRANSCRIPTS === undefined,
+  );
+
+/** The keys of a reader's view whose content a step changed, with their content now. */
+function changedIn(
+  before: Record<string, unknown>,
+  seen: Record<string, unknown>,
+): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(seen).filter(
+      ([key, value]) => JSON.stringify(before[key]) !== JSON.stringify(value),
+    ),
+  );
+}
+
+/**
+ * Plays `steps` on a new space by the pinned clock and writes into `transcript` what each step
+ * answered and what it changed of a reader's view; once they are done, the feed's batch of every
+ * commit, each task's history as a person reads it, and the activity list.
+ */
+async function recorded(
+  transcript: Transcript,
+  name: string,
+  steps: readonly Step[],
+): Promise<void> {
+  now[0] = START;
+  // Made at the pinned start, with IDs from the sequence's name: the same space every run, and
+  // another for each sequence.
+  const space = await newSpace(w, name, undefined, { now: () => START, random: seeded(name) });
+  // A request's record holds the print of its input as sent (`sent`), and a folder step's input
+  // names the run's own temporary folder: the print is that run's. What it decides, a retry's
+  // answer, is recorded whole.
+  const named = new Normaliser({ root: w.root }, ["sent"]);
+  let played: Played[];
+  try {
+    played = await play(w, space, steps, outside, {
+      ops: pinned,
+      beforeStep: (i) => {
+        now[0] = START + (i + 1) * 60_000;
+      },
+    });
+    let before: Record<string, unknown> = {};
+    for (const [i, { step, answer, seen }] of played.entries()) {
+      transcript.add(
+        named.value({
+          sequence: name,
+          step: i + 1,
+          op: step.op,
+          input: step.input,
+          answer,
+          seen: changedIn(before, seen),
+        }),
+      );
+      before = seen;
+    }
+    transcript.add(named.value({ sequence: name, ...(await afterwards(space, played)) }));
+  } finally {
+    await space.close();
+  }
+}
+
+/** What a space shows once a sequence is done: its feed, its tasks' histories, its activity. */
+async function afterwards(
+  space: ReplaySpace,
+  played: readonly Played[],
+): Promise<Record<string, unknown>> {
+  const reader = w.service.ops.spaces().find((s) => s.id === space.id)?.reader;
+  if (reader === undefined) throw new Error("The space has no reader");
+  const feed = await readBatch(reader, 0, { limit: 1_000_000 });
+  const refs = [...new Set(played.flatMap(({ answer }) => refsIn(answer.said)))].sort();
+  const histories: Record<string, unknown> = {};
+  for (const ref of refs) {
+    histories[ref] = await opCall(pinned, USER, {
+      op: "task.get",
+      input: { task: ref, sections: ["history"] },
+      space: space.id,
+    }).catch((error: unknown) => {
+      if (error instanceof AppError) return { error: error.toBody() };
+      throw error;
+    });
+  }
+  const activity = await opCall(pinned, USER, {
+    op: "activity.list",
+    input: { limit: 100 },
+    space: space.id,
+  });
+  // Every decision the writer kept, its results by their slots as stored. A new space's ID is
+  // random, and with it each fingerprint: the crash test holds fingerprints.
+  const receipts = (
+    await reader.all("SELECT * FROM receipts ORDER BY seq IS NULL, seq, at, scope_id, request_id")
+  ).map((row) => {
+    const r = decodeReceipt(row);
+    return {
+      scope_id: r.scope_id,
+      request_id: r.request_id,
+      status: r.status,
+      seq: r.seq,
+      epoch: r.epoch,
+      incarnation: r.incarnation,
+      at: r.at,
+      result: r.result,
+    };
+  });
+  return { feed, histories, activity, receipts };
+}
+
 describe("[S2.replay.generated] random ordinary sequences of the tree's families, each on a new tree space", () => {
   test(
     "each sequence keeps the tree's checks after every step, its refusals, retries and Redo as they promise, and its files a render",
@@ -886,21 +1036,237 @@ describe("[S2.replay.generated] random ordinary sequences of the tree's families
       onTestFailed(() => {
         console.error(`Replay with FC_SEED=${String(seed)} FC_RUNS=${String(runs)}`);
       });
-      let n = 0;
       for (seed of seeds) {
+        // The CI seeds' transcripts are in the repository; another seed's, where it was written.
+        const transcript = transcriptOf(
+          `${String(seed)}-${String(runs)}`,
+          SEEDS.includes(seed) && !DEEP && given === undefined,
+        );
+        let k = 0;
         await fc.assert(
           fc.asyncProperty(sequence, async (steps) => {
-            n += 1;
-            const space = await newSpace(w, `gen-${String(n)}`);
-            try {
-              await play(w, space, steps, outside);
-            } finally {
-              await space.close();
-            }
+            k += 1;
+            await recorded(transcript, `gen-${String(seed)}-${String(k)}`, steps);
           }),
           { seed, numRuns: runs, endOnFailure: true },
         );
+        transcript.close();
       }
+    },
+    LONG,
+  );
+});
+
+const ticket = (key: string) => ({
+  key: `fixture:${key}`,
+  kind: "ticket",
+  title: "Fixture ticket",
+});
+
+/**
+ * Sequences a change of the write path must answer as before, each named: notes on what is not a
+ * task, drafts of a task with its log and sources (a match leaving parts out), a launch refused
+ * and sent again, and Undo held back by a script's change.
+ */
+const NAMED: Readonly<Record<string, readonly Step[]>> = {
+  "holder-notes": [
+    {
+      op: "task.add",
+      input: { tasks: [{ title: "Sort the mail", area: "Home", project: "Papers" }] },
+      as: "t0",
+    },
+    { op: "entry.add", input: { on: "Home/Papers", kind: "note", text: "Keep the receipts" } },
+    { op: "entry.add", input: { on: "space", kind: "decision", text: "Paper goes in one box" } },
+    { op: "entry.add", input: { on: "Home", kind: "note", text: "Ask the office" }, user: true },
+    {
+      op: "entry.edit",
+      input: { on: "Home/Papers", entry: "n1", text: "Keep every receipt" },
+      user: true,
+      base: true,
+      retry: true,
+    },
+    {
+      op: "note.remove",
+      input: { on: "Home/Papers", remove: "n1" },
+      user: true,
+      base: true,
+      retry: true,
+    },
+    { op: "note.remove", input: { on: "Home/Papers", put_back: "n1" }, user: true, base: true },
+    // An agent does not correct a log entry: it writes a new one.
+    {
+      op: "entry.edit",
+      input: { on: "space", entry: "l1", text: "Paper goes in two boxes" },
+      base: true,
+    },
+    { op: "task.get", input: { task: "{t0}", sections: ["notes", "log", "history"] } },
+  ],
+  "compound-drafts": [
+    {
+      op: "task.add",
+      input: {
+        tasks: [
+          {
+            title: "Fix the gate",
+            area: "Garden",
+            project: "Fence",
+            log: "Found it broken",
+            sources: [ticket("gate-1")],
+          },
+        ],
+      },
+      as: "t0",
+    },
+    {
+      op: "task.add",
+      input: {
+        tasks: [
+          // Its key finds the gate: its log, sources and new groups are left out.
+          {
+            title: "Fix the gate again",
+            area: "Yard",
+            project: "Shed",
+            log: "It broke again",
+            sources: [ticket("gate-1"), ticket("gate-2")],
+          },
+          {
+            title: "Paint the shed",
+            area: "Yard",
+            log: "Green, as agreed",
+            sources: [ticket("paint-1"), ticket("paint-2")],
+          },
+          {
+            title: "Oil the hinges",
+            sources: [ticket("gate-1")],
+            on_existing: "add_sources",
+            log: "Squeaks",
+          },
+        ],
+      },
+      retry: true,
+    },
+    {
+      op: "task.finish",
+      input: {
+        task: "{t0}",
+        outcome: "Fixed with a new latch",
+        follow_ups: [
+          {
+            title: "Order wood",
+            area: "Barn",
+            project: "Wood",
+            log: "For the fence",
+            sources: [ticket("wood-1")],
+          },
+        ],
+      },
+      base: true,
+      retry: true,
+    },
+    { op: "task.get", input: { task: "{t0}", sections: ["log", "sources", "history"] } },
+  ],
+  "refused-launch": [
+    { op: "task.add", input: { tasks: [{ title: "Call the bank" }] }, as: "t0" },
+    { op: "task.add", input: { tasks: [{ title: "Pay the invoice" }] }, as: "t1" },
+    { op: "launch.open", input: { task: "{t1}" }, user: true, retry: true, sent: "open" },
+    { op: "task.delete", input: { tasks: ["{t0}"] }, user: true, base: true },
+    { op: "launch.open", input: { task: "{t0}" }, user: true, retry: true, sent: "refused" },
+    { op: "task.delete", input: { tasks: ["{t0}"], restore: true }, user: true, base: true },
+    // Sent again once the task is back: a refusal is decided again.
+    { op: "launch.open", input: { task: "{t0}" }, user: true, again: "refused" },
+    { op: "launch.open", input: { task: "{t1}" }, user: true, again: "open" },
+  ],
+  routine: [
+    {
+      op: "routine.manage",
+      input: { action: "make", title: "Water the plants", rule: "FREQ=WEEKLY;BYDAY=SA", tz: "UTC" },
+      as: "r0",
+      user: true,
+      retry: true,
+    },
+    {
+      op: "routine.manage",
+      input: { action: "done", routine: "{r0}" },
+      user: true,
+      base: true,
+      retry: true,
+    },
+    { op: "routine.manage", input: { action: "skip", routine: "{r0}" }, user: true, base: true },
+    {
+      op: "routine.manage",
+      input: { action: "pause", routine: "{r0}" },
+      user: true,
+      base: true,
+      retry: true,
+    },
+    // Routines are the person's: an agent's check-off is refused.
+    { op: "routine.manage", input: { action: "done", routine: "{r0}" }, base: true },
+    { op: "task.get", input: { task: "{r0}", sections: ["history"] }, user: true },
+  ],
+  "page-edits": [
+    { op: "task.add", input: { tasks: [{ title: "Renew the passport" }] }, as: "t0" },
+    {
+      op: "page.write",
+      input: {
+        action: "create",
+        task: "{t0}",
+        title: "Passport notes",
+        brief: "What it holds",
+        body: "## Notes\n\nBring a photo.",
+        why: "kept for later",
+      },
+      page: "g0",
+    },
+    {
+      op: "page.write",
+      input: {
+        target: "{g0}",
+        action: "edit",
+        old: "Bring a photo.",
+        new: "Bring two photos.",
+        why: "the office asks for two",
+      },
+      retry: true,
+    },
+    {
+      op: "page.write",
+      input: { target: "{g0}", action: "append", text: "Ask the office.", why: "a step" },
+    },
+    {
+      op: "page.write",
+      input: { target: "{g0}", action: "set", title: "Passport" },
+      user: true,
+      base: true,
+    },
+    { op: "page.read", input: { target: "{g0}" }, user: true },
+    { op: "page.history", input: { target: "{g0}" }, user: true },
+  ],
+  "script-undo": [
+    { op: "task.add", input: { tasks: [{ title: "Water the plants" }] }, as: "t0", user: true },
+    {
+      op: "task.update",
+      input: { task: "{t0}", set: { title: "Water the garden" } },
+      base: true,
+      user: true,
+    },
+    // A script logs on the task after the person's change, then changes a field.
+    { op: "entry.add", input: { task: "{t0}", kind: "progress", text: "Watered half" } },
+    { op: "history.undo", input: { check_script: true }, user: true },
+    { op: "task.update", input: { task: "{t0}", set: { priority: 2 } }, base: true },
+    { op: "history.undo", input: { check_script: true }, user: true },
+    { op: "history.undo", input: {}, user: true },
+    { op: "history.redo", input: {}, user: true },
+    { op: "task.get", input: { task: "{t0}", sections: ["history"] }, user: true },
+  ],
+};
+
+describe("[S2.replay.recorded] named sequences of the write path, held to their transcript", () => {
+  test(
+    "notes on a project and the space, compound drafts, a refused launch sent again, a routine made, done, skipped and paused, a page edited and Undo held back by a script answer as recorded",
+    async () => {
+      const transcript = transcriptOf("named", true);
+      for (const [name, steps] of Object.entries(NAMED)) await recorded(transcript, name, steps);
+      transcript.close();
     },
     LONG,
   );

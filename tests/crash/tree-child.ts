@@ -10,7 +10,7 @@ import type { TreeResult, WritePoint } from "../../packages/storage/src/tree/cor
 import type { Operation, WriteResult } from "../../packages/storage/src/write/request.ts";
 import { FilesProjector } from "../../packages/projection/src/index.ts";
 import { TEST_MACHINE } from "../../packages/storage/test/space-helpers.ts";
-import { openTree } from "../../packages/storage/test/tree-helpers.ts";
+import { openTree, TREE_FILE } from "../../packages/storage/test/tree-helpers.ts";
 import { writeSync } from "node:fs";
 import { KILL_WAIT_MS } from "./protocol.ts";
 
@@ -28,6 +28,8 @@ export interface TreePlanned {
 
 export interface TreePlan {
   folder: string;
+  /** The writer's clock, in milliseconds: fixed for the round. Default: the machine's. */
+  clock?: number;
   arm: { point: "before-commit" | "after-commit"; nth: number } | null;
   requests: TreePlanned[];
   /**
@@ -85,7 +87,12 @@ async function main(): Promise<void> {
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, KILL_WAIT_MS);
     throw new Error("The crash test did not kill the child at its point");
   };
-  const fx = openTree(await CheckedDriver.check(nodeSqliteDriver), plan.folder, false, at);
+  const { clock } = plan;
+  const fx = openTree(await CheckedDriver.check(nodeSqliteDriver), plan.folder, false, at, {
+    file: TREE_FILE,
+    machine: TEST_MACHINE,
+    ...(clock === undefined ? {} : { clock: () => clock }),
+  });
   emit({ t: "ready" });
   const seen: string[] = [];
   for (const planned of plan.requests) {

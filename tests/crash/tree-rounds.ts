@@ -16,7 +16,13 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { nodeSqliteDriver } from "../../packages/storage/src/node-sqlite.ts";
 import { CheckedDriver } from "../../packages/storage/src/startup-check.ts";
-import { openTree, treeHistoryProblems } from "../../packages/storage/test/tree-helpers.ts";
+import type { RandomSource } from "../../packages/storage/src/ids.ts";
+import { TEST_MACHINE } from "../../packages/storage/test/space-helpers.ts";
+import {
+  openTree,
+  TREE_FILE,
+  treeHistoryProblems,
+} from "../../packages/storage/test/tree-helpers.ts";
 import { Rng } from "../../packages/testkit/src/rng.ts";
 import type { TreeMessage, TreePlan, TreePlanned } from "./tree-child.ts";
 
@@ -296,10 +302,27 @@ export class TreeCrashSpace {
   #resend: TreePlanned | undefined;
   #previous: At | undefined;
 
-  constructor(checked: CheckedDriver, folder: string) {
+  readonly #clock: ((n: number) => number) | undefined;
+
+  /**
+   * For a space that is the same every run: `random`, what its own IDs are made from, and
+   * `clock`, the writer's time in round `n` (round -1 makes the space).
+   */
+  constructor(
+    checked: CheckedDriver,
+    folder: string,
+    pinned: { random?: RandomSource; clock?: (n: number) => number } = {},
+  ) {
     this.#checked = checked;
     this.#folder = folder;
-    openTree(checked, folder, true).close();
+    this.#clock = pinned.clock;
+    const made = pinned.clock?.(-1);
+    openTree(checked, folder, true, undefined, {
+      file: TREE_FILE,
+      machine: TEST_MACHINE,
+      ...(pinned.random === undefined ? {} : { random: pinned.random }),
+      ...(made === undefined ? {} : { clock: () => made }),
+    }).close();
   }
 
   /** Runs round `n` to `kill`, then checks the space as a restart finds it. */
@@ -316,7 +339,12 @@ export class TreeCrashSpace {
             nth: planned.findIndex((p) => p.request_id === requestId(n, kill.request)) + 1,
           };
     const end = await run(
-      { folder: this.#folder, arm, requests: planned },
+      {
+        folder: this.#folder,
+        arm,
+        requests: planned,
+        ...(this.#clock === undefined ? {} : { clock: this.#clock(n) }),
+      },
       kill !== null && "afterMs" in kill ? kill.afterMs : undefined,
       resend?.request_id,
     );

@@ -2222,7 +2222,21 @@
     },
     {
       "id": "S2.replay.generated",
-      "title": "Random ordinary sequences of the tree's families, each on a new tree space: writes sent twice under one request ID, sent again later and from a stale base, Undo and Redo with and without the script check, notes, groups, the Trash, dates, pages, folders moved on disk, settings and levels, Copy, Open and a background run; every answer held to its entry's contract, a retry to its first answer and its replay flag, a refusal to changing nothing a reader sees, an edited title to reading back and a Redo to giving back what the Undo took; composed sequences with their outcomes: a competing title edit from one read a conflict and another field's edit taken, a title after Undo and after Redo, a lost write sent again after a change answered as decided, an agent's Undo forbidden, the key's holder after a restore and a capture; after every step the tree's history played back and its search index against a rebuild, the readable files after one pass each and against a fresh render once the sequence is done; a failure prints its seed",
+      "title": "Random ordinary sequences of the tree's families, each on a new tree space: writes sent twice under one request ID, sent again later and from a stale base, Undo and Redo with and without the script check, notes, groups, the Trash, dates, pages, folders moved on disk, settings and levels, Copy, Open and a background run; every answer held to its entry's contract, a retry to its first answer and its replay flag, a refusal to changing nothing a reader sees, an edited title to reading back and a Redo to giving back what the Undo took; composed sequences with their outcomes: a competing title edit from one read a conflict and another field's edit taken, a title after Undo and after Redo, a lost write sent again after a change answered as decided, an agent's Undo forbidden, the key's holder after a restore and a capture; after every step the tree's history played back and its search index against a rebuild, the readable files after one pass each and against a fresh render once the sequence is done; every answer, refusal (whole, also on a retry and a read) and read, and each sequence's feed batch with its head, task histories, activity list and stored receipts, held by pinned clocks to the transcript the repository keeps; a failure prints its seed",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "S2.older-tree.receipts",
+      "title": "A tree space an earlier build made, with the receipts of one decided request of each write entry (one a refusal the writer kept, one ID sent again with other input) and of the launch store's own requests (one applied, one the writer refused), opened by this build: written on, then each request sent again under its request ID (the launch store's through its createIntent), one of them with other input, then the space read, every answer, refusal and the feed's batch held to the transcript the repository keeps",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "S2.replay.recorded",
+      "title": "Named sequences of the write path held by pinned clocks to the transcript the repository keeps, every answer, refusal and read with each sequence's feed batch, task histories and activity list: notes written, edited, removed and put back on a project and the space; drafts with their log and sources, one matching an existing task by its key with its log, sources and new groups left out, and a finish's follow-up in new groups; a launch refused for a task in the Trash and sent again once it is back; a routine made, done, skipped and paused, and an agent's check-off refused; a page edited, appended to and renamed; Undo held back by a script's log and by its change, then taken anyway and redone; and every receipt each sequence's space keeps, its results by their slots",
       "owner": "M3",
       "kind": "ci",
       "profiles": ["v1"]
