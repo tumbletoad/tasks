@@ -6,7 +6,7 @@
 // Comparisons follow the machine's case rule: Windows and macOS compare without case, Linux with.
 // A comparison is by whole segments, so `~/work/a` is inside `~/work` and `~/work-old` is not.
 import type { Connection, Row } from "../driver.ts";
-import { isId, type Id } from "../ids.ts";
+import { type Id } from "../ids.ts";
 import { RowReader } from "../rows.ts";
 
 export type FolderOs = "linux" | "windows" | "macos";
@@ -240,7 +240,7 @@ export function foldersOf(conn: Connection, kind: "project" | "task", owner: str
  * - `none`: else no folder anywhere, and the launch uses the space's work folder.
  * Never another folder in place of the one these name.
  */
-export type LaunchFolder =
+type LaunchFolder =
   | { kind: "task" | "project"; folder: FolderView }
   | { kind: "other_machine"; machine: { id: Id<"m">; name: string } }
   | { kind: "none" };
@@ -269,16 +269,4 @@ export function decideLaunchFolder(
 /** A folder row as the reads show it, from its row. */
 export function folderView(row: Row): FolderView {
   return viewOf(decodeFolder(row));
-}
-
-export function launchFolder(conn: Connection, task: string, machine: string): LaunchFolder {
-  const row = conn.prepare(FOLDER_SQL.task).get({ id: task });
-  if (row === undefined) return { kind: "none" };
-  const project = row["project_id"];
-  const own = foldersOf(conn, "task", task);
-  const projects = isId(project, "p") ? foldersOf(conn, "project", project) : [];
-  return decideLaunchFolder(own, projects, machine, (id) => {
-    const name = conn.prepare(FOLDER_SQL.machine).get({ id })?.["name"];
-    return typeof name === "string" ? name : undefined;
-  });
 }

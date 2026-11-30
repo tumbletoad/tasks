@@ -2,6 +2,7 @@
 // Fixture text only.
 import { afterAll, afterEach, beforeEach, describe, expect, test } from "vitest";
 import { mdLine, nodePath, readSnapshot, renderTree, yamlValue, type Level } from "../src/index.ts";
+import { linkText } from "../src/text.ts";
 import { markdownText } from "../src/files/render.ts";
 import { checkedDriver, tempFolders, TEST_MACHINE } from "../../storage/test/space-helpers.ts";
 import { openTree, type TreeFixture } from "../../storage/test/tree-helpers.ts";
@@ -481,6 +482,23 @@ describe("[A1.5.projection.escape] text in the readable files is shown, never ru
       expect(line, line).not.toMatch(/<|\[|&#?[0-9A-Za-z]+;/);
     }
     expect(index).toContain("\\<b>Client\\</b>");
+  });
+
+  test("a project's link in its parent's index keeps a closing backslash and a code span as their text", () => {
+    const outer = project("Client");
+    project("Drive C:\\", outer);
+    project("Plan `a]b` now", outer);
+    const index = [...files()].find(([path]) => /^[^/]+\/_index\.md$/u.test(path))?.[1] ?? "";
+    // The backslash is escaped, so the link's own `]` ends its text; a code span is left as it is.
+    expect(index).toMatch(/^- \[Drive C:\\\\\]\([^)]*_index\.md\)$/mu);
+    expect(index).toMatch(/^- \[Plan `a\]b` now\]\([^)]*_index\.md\)$/mu);
+    // Any run of closing backslashes reads back as it was written, and leaves the `]` unescaped.
+    const shown = (text: string): string => text.replace(/\\(.)/gu, "$1");
+    for (const title of ["one \\", "two \\\\", "three \\\\\\"]) {
+      const text = linkText(title);
+      expect(shown(text)).toBe(title);
+      expect(/(?<!\\)(?:\\\\)*$/u.test(text)).toBe(true);
+    }
   });
 
   test("what may still render of a one-line text is A1's list and nothing else: emphasis, strikethrough, code spans, a bare URL's autolink", () => {

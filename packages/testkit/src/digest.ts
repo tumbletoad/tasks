@@ -16,12 +16,8 @@ import {
 
 const IDENTIFIER = /^[a-z_][a-z0-9_]*$/;
 
+/** The search documents: each on the node that holds it. */
 const SEARCH_DOCUMENTS =
-  "SELECT d.entity_id, d.kind, d.task_id, d.lifecycle, d.audience, f.title, f.body, f.extra " +
-  "FROM search_docs d LEFT JOIN search_fts f ON f.rowid = d.doc ORDER BY d.entity_id";
-
-/** A tree's documents: each on the node that holds it. */
-const TREE_SEARCH_DOCUMENTS =
   "SELECT d.entity_id, d.kind, d.node_id, f.title, f.body, f.extra " +
   "FROM search_docs d LEFT JOIN search_fts f ON f.rowid = d.doc ORDER BY d.entity_id";
 
@@ -53,12 +49,7 @@ export function digestDatabase(conn: Connection): string {
   // anew: what it holds is each document's facts and text, by entity.
   if (hasSearchTables(conn)) {
     line({ search: "documents" });
-    const tree =
-      conn
-        .prepare("SELECT 1 FROM pragma_table_info('search_docs') WHERE name = 'node_id'")
-        .get() !== undefined;
-    const documents = tree ? TREE_SEARCH_DOCUMENTS : SEARCH_DOCUMENTS;
-    for (const row of conn.prepare(documents).iterate()) line(Object.values(row));
+    for (const row of conn.prepare(SEARCH_DOCUMENTS).iterate()) line(Object.values(row));
   }
   for (const table of tables) {
     if (!IDENTIFIER.test(table)) throw new Error("A table name is not a plain identifier");

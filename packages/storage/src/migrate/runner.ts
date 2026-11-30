@@ -127,21 +127,6 @@ const AWAY =
 const causeOf = (error: unknown): string =>
   error instanceof StorageError ? error.code : "an unexpected error";
 
-/**
- * Moves the space at `folder` to the build's latest schema revision, behind a verified barrier
- * backup, on a writer it opens in this thread (for tests and tools: the service migrates through
- * the storage worker's openSpaceWriter). Refusals of the open itself (a missing folder, a damaged
- * space.json, a newer space, a read-only copy) are thrown as open throws them. A failure of the
- * backup or of a step is the outcome `failed`.
- */
-export async function migrateSpace(
-  checked: CheckedDriver,
-  folder: string,
-  options: MigrateOptions = {},
-): Promise<MigrationOutcome> {
-  return migrateSpaceWith(checked, folder, options, {});
-}
-
 /** migrateSpace with test seams. */
 export async function migrateSpaceWith(
   checked: CheckedDriver,

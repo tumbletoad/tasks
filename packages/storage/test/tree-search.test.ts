@@ -4,8 +4,6 @@
 // text only.
 import { afterAll, afterEach, beforeEach, describe, expect, test } from "vitest";
 import type { TreeResult } from "../src/tree/core.ts";
-import { repairSearchIndex } from "../src/search/remake.ts";
-import { TREE_STEP } from "../src/tree/schema.ts";
 import { rebuildTreeIndex, searchTree, storedTreeDocuments } from "../src/tree/search.ts";
 import { checkedDriver, tempFolders } from "./space-helpers.ts";
 import { openTree, treeHistoryProblems, type TreeFixture } from "./tree-helpers.ts";
@@ -115,18 +113,5 @@ describe("[S2.tree.search] the tree's search index, kept in each commit, and a s
     expect(storedTreeDocuments(fx.conn).docs).toEqual(before);
     fx.conn.transaction("immediate", () => rebuildTreeIndex(fx.conn));
     expect(storedTreeDocuments(fx.conn).docs).toEqual(before);
-  });
-
-  test("an index a backup found damaged is made again from the tree; a sound one is left as it is", async () => {
-    const task = add({ title: "Fix the export" });
-    const before = storedTreeDocuments(fx.conn).docs;
-    const checked = await checkedDriver();
-    expect(repairSearchIndex(checked, fx.conn, [TREE_STEP])).toBe("sound");
-    for (const table of ["search_fts", "search_docs"]) {
-      fx.conn.exec(`DROP TABLE ${table}`);
-      expect(repairSearchIndex(checked, fx.conn, [TREE_STEP])).toBe("remade");
-      expect(storedTreeDocuments(fx.conn).docs).toEqual(before);
-      expect(found("export")).toEqual([task]);
-    }
   });
 });

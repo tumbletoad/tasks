@@ -48,62 +48,6 @@ export const PATCHABLE_FIELDS = [
 export type PatchableField = (typeof PATCHABLE_FIELDS)[number];
 
 /**
- * The logical fields of the rows other than tasks that an operation of this build changes after
- * their create (A1 3.4): a link's one field `removed` (a revival clears it), a place's folder,
- * which `place.set` binds as a unit, a launch's `state`, which `launch.transition` writes as a
- * unit with its reason, its evidence and the time (A4 3.9), a run's `state`, which
- * `run.transition` writes as a unit with its reason, evidence, times and result (A4 3.11.2), a
- * learning's tombstone, which a wrap-up sets when it removes the learning (A1 3.11.2), the
- * tombstone `deleted` of notes, log entries and sources, which undo writes when it inverts their
- * create (A1 3.10), a preference's `value` (A1 3.16, `pref.set`), the fields of areas and
- * projects, a folder's path and tombstone, and the body of a note or log entry the person
- * corrected. Later steps add the fields their operations change (`source.patch`, the deletes).
- */
-export const CHILD_FIELDS = {
-  task_sources: { removed: ["removed_at"] },
-  places: { folder: ["root_id", "rel_path", "kind", "identity"], deleted: ["deleted_at"] },
-  launches: { state: ["state", "reason", "detail", "updated_at"] },
-  runs: { state: ["state", "reason", "detail", "result", "started_at", "ended_at"] },
-  learnings: { deleted: ["deleted_at"] },
-  // The person's correction of an entry's words (`note.patch`, `log.patch`) writes its body.
-  notes: { body: ["body"], deleted: ["deleted_at"] },
-  log_entries: { body: ["body"], deleted: ["deleted_at"] },
-  sources: { deleted: ["deleted_at"] },
-  // A preference's value with the version of its shape, which `pref.set` writes as a unit.
-  preferences: { value: ["value", "schema_ver"] },
-  // An area's and a project's fields as the `area.*` and `project.*` operations change them. A
-  // project's grouping is its area and its place among that area's projects, which move together.
-  // The slug never changes: it is the group's stable name in references.
-  areas: {
-    title: ["title"],
-    brief: ["brief"],
-    color: ["color"],
-    lifecycle: ["lifecycle"],
-    deleted: ["deleted_at"],
-  },
-  projects: {
-    title: ["title"],
-    brief: ["brief"],
-    color: ["color"],
-    grouping: ["area_id", "position"],
-    lifecycle: ["lifecycle"],
-    deleted: ["deleted_at"],
-  },
-  // A folder's path on its machine, and its tombstone. Its owner and machine never change.
-  folders: { path: ["path"], deleted: ["deleted_at"] },
-  // A page's words, what holds it, and its tombstone: what `page.*` writes after its create.
-  pages: {
-    title: ["title"],
-    brief: ["brief"],
-    body: ["body"],
-    owner: ["owner_kind", "owner_id"],
-    deleted: ["deleted_at", "deleted_by"],
-  },
-  // A node's texts, each its own field: the space's brief, a description, the text for agents.
-  node_texts: { brief: ["brief"], description: ["description"], for_agents: ["for_agents"] },
-} as const satisfies Record<string, Record<string, readonly string[]>>;
-
-/**
  * The tables whose rows hold an `ext` map: each key of it is one logical field `ext.<key>` (A1
  * 3.4), whose versions sit in `fv` and `fp` like any field's. Only the prototype import wrote one,
  * so no operation writes them now, but a row it imported still holds their versions.
@@ -121,15 +65,6 @@ export function columnsValue(
 ): unknown {
   if (columns.length === 1) return row[columns[0] ?? ""] ?? null;
   return Object.fromEntries(columns.map((column) => [column, row[column] ?? null]));
-}
-
-/**
- * A logical field's value as `changes.before` and `changes.after` hold it: the column's value for
- * a one-column field, else an object of its columns in their fixed order. Integer flags stay
- * integers, so a replica writes the value back without business logic (A1 3.4).
- */
-export function fieldValue(row: Readonly<Record<string, unknown>>, field: TaskField): unknown {
-  return columnsValue(row, TASK_FIELDS[field]);
 }
 
 /** The one spelling of a field value, for equality and storage. */

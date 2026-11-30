@@ -71,11 +71,6 @@ export const treeQuestionWaits = (s = ""): string =>
 
 export const TREE_QUESTION_WAITS = treeQuestionWaits();
 
-/** The runs whose questions wait on the task `$task`, oldest question first: what a reply answers. */
-export const REPLIED_SQL =
-  `SELECT r.id AS id FROM tasks t JOIN runs r ON ${RUN_WAITS} WHERE t.id = $task ` +
-  `ORDER BY ${runAsked("r")}, r.id`;
-
 /** The same on the tree, whose notes name their owner `owner_id`: its task or routine `$task`. */
 export const TREE_REPLIED_SQL =
   `SELECT r.id AS id FROM tasks t JOIN runs r ON ${runWaits("owner_id")} WHERE t.id = $task ` +

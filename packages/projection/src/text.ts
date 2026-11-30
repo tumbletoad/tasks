@@ -43,9 +43,23 @@ export function mdLine(text: string): string {
     .replace(/^( {0,3}[0-9]{1,9})([.)])/, "$1\\$2");
 }
 
-/** Text as a link's text: mdLine, and a `]` escaped, which would end the link's text early. */
+/** A code span: a run of backticks, its text, and a run of the same length. */
+const CODE_SPAN = /(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g;
+
+/**
+ * Text as a link's text: mdLine, with a `]` outside a code span escaped, which would end the
+ * link's text early (inside one it is the span's own), and a closing backslash doubled, which
+ * would escape the link's own `]`.
+ */
 export function linkText(text: string): string {
-  return mdLine(text).replaceAll("]", "\\]");
+  const line = mdLine(text);
+  let out = "";
+  let from = 0;
+  for (const span of line.matchAll(CODE_SPAN)) {
+    out += line.slice(from, span.index).replaceAll("]", "\\]") + span[0];
+    from = span.index + span[0].length;
+  }
+  return (out + line.slice(from).replaceAll("]", "\\]")).replace(/(?<!\\)((?:\\\\)*)\\$/, "$1\\\\");
 }
 
 /** A heading of task text: mdLine, and a closing run of `#` escaped, which would be dropped. */
