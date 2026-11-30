@@ -143,6 +143,9 @@ describe("[S2.older-tree.receipts] a tree space made by an earlier build answers
         continue;
       }
       const answer = await said(CALLERS[one.caller], one.op, one.input);
+      // A click hosts the space's launches, and recovery then settles them in the background:
+      // the sweep settles them now, at this step, whenever that recovery runs.
+      if (one.op === "launch.open") await w.service.launches.tick();
       answers.push(answer);
       transcript.add(named.value({ again: one.input["request_id"], op: one.op, answer }));
     }

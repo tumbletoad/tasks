@@ -53,7 +53,10 @@ export function namedResults(tx: Tx): OpResult[] {
 /** The results of a command that stands for operations: its slots, in order. */
 export function slotResults(tx: Tx, slots: readonly Slot[]): OpResult[] {
   const did = tx.did(0, tx.mark);
-  return slots.map(({ row, status: given, ...rest }, i) => {
+  return slots.map((slot, i) => {
+    // The operation a slot stands for is its commit's record's, not its result's.
+    const { row, status: given, ...rest } = slot;
+    delete (rest as { op?: string }).op;
     const status = given ?? did;
     return { i, ...rest, status, version: versionOf(tx, row, status) };
   });

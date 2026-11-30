@@ -705,16 +705,19 @@ const nodeOf = (tx: Tx, note: Row): string => {
   return typeof page === "string" ? page : owner;
 };
 
-/** A task a note is written on, by its ID or reference, refused in the words of a task's notes. */
-function noteTask(tx: Tx, key: unknown): Row {
+/**
+ * A task something is written on, by its ID or reference, refused in the words of the service's
+ * operations on a task (`field`: the input that named it).
+ */
+export function taskByKey(tx: Tx, key: unknown, field = "task"): Row {
   const parsed = typeof key === "string" ? parseTaskRef(key) : undefined;
   if (parsed !== undefined && parsed.prefix !== tx.space.refPrefix) {
-    problem("SPACE_MISMATCH", OTHER_SPACE_TASK, "task");
+    problem("SPACE_MISMATCH", OTHER_SPACE_TASK, field);
   }
   const id = parsed === undefined ? key : tx.get(SQL.taskByRef, { ref: parsed.ref })?.["id"];
   const task = typeof id === "string" ? tx.get(SQL.task, { id }) : undefined;
-  if (task === undefined) return problem("NOT_FOUND", NO_SUCH_TASK, "task");
-  if (task["deleted_at"] !== null) problem("DELETED", "The task is deleted", "task");
+  if (task === undefined) return problem("NOT_FOUND", NO_SUCH_TASK, field);
+  if (task["deleted_at"] !== null) problem("DELETED", "The task is deleted", field);
   return task;
 }
 
@@ -724,7 +727,7 @@ function noteTask(tx: Tx, key: unknown): Row {
  */
 function findNote(tx: Tx, input: Input, kind?: "note" | "log", removed = false): Row {
   if (input["task"] !== undefined) {
-    const task = noteTask(tx, input["task"]);
+    const task = taskByKey(tx, input["task"]);
     const note = tx.get(SQL.noteAt, {
       owner: String(task["id"]),
       ordinal: Number(input["ordinal"]),
@@ -753,49 +756,49 @@ function findNote(tx: Tx, input: Input, kind?: "note" | "log", removed = false):
 const refOf = (tx: Tx, id: string): string => refText(tx, tx.get(SQL.refOf, { id })?.["ref"]);
 
 /** The task a note is on, by its reference, when it is on a task. */
-function taskOfNote(tx: Tx, owner: string): { task?: string; task_id?: string } {
+function taskOfNote(tx: Tx, owner: string): { task?: string } {
   const ref = tx.get(SQL.refOf, { id: owner })?.["ref"];
-  return ref === undefined ? {} : { task: refText(tx, ref), task_id: owner };
+  return ref === undefined ? {} : { task: refText(tx, ref) };
 }
 
-/** What a note command says of the note it wrote or found, and of the task it is on. */
-interface NoteSaid {
-  readonly note: { id: string; ordinal: number };
-  readonly task?: string;
-  readonly task_id?: string;
-}
+/** On a task, a note command stands for the service's operation of that entry (`op`). */
+const onTask = (op: (input: Input) => string): Pick<Command, "stands"> => ({
+  stands: (input) => (input["task"] === undefined ? undefined : [op(input)]),
+});
 
 /**
- * On a task, a note command stands for the service's operation of that entry (`op`): the one slot
- * it answers in, its entry by its number, `n2` for a note's operation and `l3` for the log's. On
- * anything else it stands for none.
+ * A task's entry in its slot: the note, its task and its number, `n2` for a note and `l3` for an
+ * entry of the log. Nothing for a note on anything else.
  */
-const onTask = (op: (input: Input) => string): Pick<Command, "stands" | "slots"> => ({
-  stands: (input) => (input["task"] === undefined ? undefined : [op(input)]),
-  slots: (said, stands) => {
-    const { note, task, task_id } = said as NoteSaid;
-    return stands.map((kind) => ({
-      id: note.id,
-      task: String(task_id) as Id<"t">,
-      ref: String(task),
-      entry: formatEntryRef(kind.startsWith("log.") ? "log" : "note", note.ordinal),
-      row: { entity: "note", id: note.id },
-    }));
-  },
-});
+function entrySlot(
+  tx: Tx,
+  note: { id: string; ordinal: number },
+  kind: string,
+  owner: string,
+  on: { task?: string },
+): void {
+  if (on.task === undefined) return;
+  tx.slots.push({
+    id: note.id,
+    task: owner as Id<"t">,
+    ref: on.task,
+    entry: formatEntryRef(kind === "note" ? "note" : "log", note.ordinal),
+    row: { entity: "note", id: note.id },
+  });
+}
 
 const noteAdd: Run = (tx, input) => {
   const onTask =
-    input["task"] === undefined ? undefined : String(noteTask(tx, input["task"])["id"]);
+    input["task"] === undefined ? undefined : String(taskByKey(tx, input["task"])["id"]);
   const { owner, node } =
     onTask === undefined ? noteHolder(tx, input["on"]) : { owner: onTask, node: onTask };
   const kind = str(input, "kind") ?? "note";
   const body = String(input["body"]);
   const at = typeof input["at"] === "number" ? input["at"] : tx.at;
-  return {
-    note: addNote(tx, owner, node, body, kind, input["for_agents"] === true, at),
-    ...taskOfNote(tx, owner),
-  };
+  const note = addNote(tx, owner, node, body, kind, input["for_agents"] === true, at);
+  const on = taskOfNote(tx, owner);
+  entrySlot(tx, note, kind, owner, on);
+  return { note, ...on };
 };
 
 /** A note's words, and its removal, are the person's to correct: an agent writes a new note. */
@@ -813,10 +816,13 @@ const noteEdit: Run = (tx, input) => {
   if (edited) {
     tx.set("notes", String(note["id"]), nodeOf(tx, note), { body: { body, edited_at: tx.at } });
   }
+  const on = taskOfNote(tx, String(note["owner_id"]));
+  const facts = { id: String(note["id"]), ordinal: Number(note["ordinal"]) };
+  entrySlot(tx, facts, String(note["kind"]), String(note["owner_id"]), on);
   return {
     note: { id: note["id"], ordinal: note["ordinal"], kind: note["kind"] },
     edited,
-    ...taskOfNote(tx, String(note["owner_id"])),
+    ...on,
   };
 };
 
@@ -831,11 +837,10 @@ const noteGone =
     if (!done) {
       tx.set("notes", String(note["id"]), nodeOf(tx, note), { deleted: gone ? tx.at : null });
     }
-    return {
-      note: { id: note["id"], ordinal: note["ordinal"] },
-      changed: !done,
-      ...taskOfNote(tx, String(note["owner_id"])),
-    };
+    const on = taskOfNote(tx, String(note["owner_id"]));
+    const facts = { id: String(note["id"]), ordinal: Number(note["ordinal"]) };
+    entrySlot(tx, facts, "note", String(note["owner_id"]), on);
+    return { note: { id: note["id"], ordinal: note["ordinal"] }, changed: !done, ...on };
   };
 
 /** A new project at the end of `under`'s, its slug free there. */
