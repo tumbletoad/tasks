@@ -224,7 +224,7 @@ export function taskColumns(): string {
     // brings back began where the status it undid had come from. A new person waited on is the
     // same wait.
     "CASE WHEN t.status = 'waiting' THEN COALESCE((SELECT CASE WHEN c.kind = 'undo' THEN " +
-    "(SELECT w.at FROM changes u JOIN commits w ON w.seq = u.before_prov WHERE u.seq = c.undo_of " +
+    "(SELECT w.at FROM main.changes u JOIN commits w ON w.seq = u.before_prov WHERE u.seq = c.undo_of " +
     "AND u.entity = 'tasks' AND u.entity_id = t.id AND u.field = 'status' " +
     "AND w.seq <> t.created_seq) ELSE c.at END FROM commits c " +
     "WHERE c.seq = json_extract(t.fp, '$.status') AND c.seq <> t.created_seq), t.created_at) " +

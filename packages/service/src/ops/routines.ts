@@ -79,9 +79,9 @@ export const LIVE_ROUTINES = `SELECT ${COLUMNS}, ${LAST}, ${RUN} ${FROM} AND n.d
  * runs moved: a run's own change names no node.
  */
 export const ROUTINE_ROWS =
-  `SELECT ${COLUMNS}, ${LAST}, ${RUN} ${FROM} AND (n.id IN (SELECT task_id FROM changes ` +
-  "WHERE seq > $after AND seq <= $upto AND task_id IS NOT NULL) OR n.id IN (SELECT u.task_id " +
-  "FROM main.runs u JOIN changes c ON c.entity = 'runs' AND c.entity_id = u.id " +
+  `SELECT ${COLUMNS}, ${LAST}, ${RUN} ${FROM} AND (n.id IN (SELECT c.node_id FROM main.changes c ` +
+  "WHERE c.seq > $after AND c.seq <= $upto) OR n.id IN (SELECT u.task_id " +
+  "FROM main.runs u JOIN main.changes c ON c.entity = 'runs' AND c.entity_id = u.id " +
   "WHERE c.seq > $after AND c.seq <= $upto))";
 
 const iso = (ms: number): string => new Date(ms).toISOString();

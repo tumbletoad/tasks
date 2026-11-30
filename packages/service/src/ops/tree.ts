@@ -154,58 +154,6 @@ const PROJECTS =
   "JOIN main.nodes a ON a.id = n.parent_id WHERE n.kind = 'project' AND a.kind = 'project')";
 
 /**
- * Today's area and project of the tree's node `$p` (an SQL expression), as JSON: a task under a
- * project at the top is in that area; under a project inside one, in both.
- */
-const GROUPING = (p: string) =>
-  `(SELECT json_object('area_id', CASE WHEN g.kind = 'project' THEN g.id ELSE x.id END, ` +
-  `'project_id', CASE WHEN g.kind = 'project' THEN x.id END) FROM main.nodes x ` +
-  `LEFT JOIN main.nodes g ON g.id = x.parent_id WHERE x.id = ${p} AND x.kind = 'project')`;
-
-/** A place's change as today's `grouping`: the area and project before or after it. */
-const AS_GROUPING = (side: "before" | "after") =>
-  `coalesce(${GROUPING(`json_extract(c.${side}, '$.parent_id')`)}, ` +
-  `json_object('area_id', NULL, 'project_id', NULL))`;
-
-/**
- * The tree's changes under today's names: a task's node row and its task row are today's `tasks`,
- * a project's node row an area's or a project's, a node's texts its `node_texts`, a note by its
- * kind, a link a task's source. A place is today's `grouping`, an archive its lifecycle, a task's
- * brief and description its summary and context. A task's create is one row, as today's, and a
- * task's and a project's say the area and project they were made in.
- */
-const CHANGES =
-  "changes AS (SELECT c.seq, c.n, c.op, CASE " +
-  "WHEN c.entity = 'nodes' AND c.field IN ('description', 'for_agents') THEN 'node_texts' " +
-  "WHEN c.entity = 'nodes' AND nk.kind = 'space' AND c.field = 'brief' THEN 'node_texts' " +
-  "WHEN c.entity = 'nodes' AND nk.kind = 'task' THEN 'tasks' " +
-  "WHEN c.entity = 'nodes' AND nk.kind = 'project' THEN " +
-  "CASE pk.kind WHEN 'space' THEN 'areas' ELSE 'projects' END " +
-  "WHEN c.entity = 'notes' THEN CASE nt.kind WHEN 'note' THEN 'notes' " +
-  "WHEN 'learning' THEN 'learnings' ELSE 'log_entries' END " +
-  "WHEN c.entity = 'links' THEN 'task_sources' ELSE c.entity END AS entity, " +
-  "c.entity_id, CASE WHEN substr(c.node_id, 1, 2) = 't_' THEN c.node_id END AS task_id, " +
-  "c.node_id, c.action, CASE WHEN c.entity = 'nodes' AND nk.kind IN ('task', 'project') THEN " +
-  "CASE c.field WHEN 'brief' THEN CASE nk.kind WHEN 'task' THEN 'summary' ELSE 'brief' END " +
-  "WHEN 'description' THEN CASE nk.kind WHEN 'task' THEN 'context' ELSE 'description' END " +
-  "WHEN 'place' THEN 'grouping' WHEN 'archived' THEN 'lifecycle' ELSE c.field END " +
-  "ELSE c.field END AS field, " +
-  "CASE WHEN c.entity = 'nodes' AND c.field = 'place' THEN " +
-  `${AS_GROUPING("before")} WHEN c.entity = 'nodes' AND c.field = 'archived' THEN ` +
-  "CASE WHEN json_extract(c.before, '$') IS NULL THEN '\"active\"' ELSE '\"archived\"' END " +
-  "ELSE c.before END AS before, " +
-  "CASE WHEN c.entity = 'nodes' AND c.field = 'place' THEN " +
-  `${AS_GROUPING("after")} WHEN c.entity = 'nodes' AND c.field = 'archived' THEN ` +
-  "CASE WHEN json_extract(c.after, '$') IS NULL THEN '\"active\"' ELSE '\"archived\"' END " +
-  "WHEN c.entity = 'nodes' AND c.action = 'create' AND nk.kind IN ('task', 'project') THEN " +
-  `json_patch(c.after, ${AS_GROUPING("after")}) ELSE c.after END AS after, ` +
-  "c.before_ver, c.before_prov, c.after_prov FROM main.changes c " +
-  "LEFT JOIN main.nodes nk ON c.entity = 'nodes' AND nk.id = c.entity_id " +
-  "LEFT JOIN main.nodes pk ON pk.id = nk.parent_id " +
-  "LEFT JOIN main.notes nt ON c.entity = 'notes' AND nt.id = c.entity_id " +
-  "WHERE NOT (c.entity = 'tasks' AND c.action = 'create'))";
-
-/**
  * A search document's task: the node of `kind` that holds it. A project's own document counts as a
  * task's, so the search that finds tasks finds a project by its name and brief too.
  */
@@ -283,7 +231,6 @@ const viewsOf = (kind: "task" | Presented): string =>
     PROJECTS,
     PAGES,
     NODE_TEXTS,
-    CHANGES,
     COMMITS,
     docsOf(kind),
     LOG_ENTRIES,

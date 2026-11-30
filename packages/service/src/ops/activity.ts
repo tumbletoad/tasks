@@ -10,6 +10,16 @@
 // only when its agent gave a final answer, as the thread says. A stopped run has none: the person
 // stopped it. A routine's run names the routine.
 import { runAsked, type Row, type WorkerConnection } from "@ttasks/storage";
+import {
+  AS_GROUPING,
+  CHANGE_JOINS,
+  COUNTED,
+  FIELD,
+  OF_PROJECT,
+  OF_TASK,
+  TASK_OF,
+  VALUE,
+} from "./tree-changes.ts";
 
 /** The actors whose changes the Activity screen lists: not the person, the system or an import. */
 const ACTORS = "c.actor_kind IN ('agent', 'routine')";
@@ -51,56 +61,67 @@ const OPS =
   "SELECT c.seq, j.key AS i, coalesce(json_extract(j.value, '$.op'), " +
   "json_extract(j.value, '$.command')) AS op FROM commits c, " +
   `json_each(c.ops) j WHERE c.seq IN (${SEQS})`;
-/** A field set by a change whose value a line may show. */
-const VALUED =
-  `action = 'set' AND ((entity = 'tasks' AND field NOT IN ${TASK_TEXT}) OR ` +
-  "(entity = 'projects' AND field = 'grouping'))";
 /**
- * What holds a note: a page (also one a task holds, whose change belongs to the
- * task), else a project at either level, else the task it is on.
+ * A field set by a change whose value a line may show: of a task, one without free text; of a
+ * project inside another, its place.
  */
-const NOTE_HOLDER = "(SELECT o.owner_id FROM main.notes o WHERE o.id = entity_id)";
-const NOTE = "entity IN ('notes', 'log_entries')";
-const ON_PAGE = `${NOTE} AND EXISTS (SELECT 1 FROM pages p WHERE p.id = ${NOTE_HOLDER})`;
-const NOTE_ON =
-  `WHEN ${NOTE} AND task_id IS NULL THEN CASE ` +
-  `WHEN EXISTS (SELECT 1 FROM areas g WHERE g.id = ${NOTE_HOLDER}) THEN 'area' ` +
-  `WHEN EXISTS (SELECT 1 FROM projects g WHERE g.id = ${NOTE_HOLDER}) THEN 'project' END `;
+const VALUED =
+  `c.action = 'set' AND ((${OF_TASK} AND ${FIELD} NOT IN ${TASK_TEXT}) OR ` +
+  `(${OF_PROJECT(false)} AND c.field = 'place'))`;
+/** A note or a log entry, not a lesson. */
+const NOTE = "(c.entity = 'notes' AND coalesce(nt.kind, '') <> 'learning')";
+/**
+ * What holds a note: a page (also one a task holds, whose change belongs to the task), else a
+ * project at either level, else the task it is on.
+ */
+const NOTE_HOLDER = "nt.owner_id";
+const ON_PAGE = `${NOTE} AND EXISTS (SELECT 1 FROM main.pages p WHERE p.id = ${NOTE_HOLDER})`;
+/** A project the note is on: an area at the top, else a project. */
+const HOLDER_KIND =
+  "(SELECT CASE WHEN a.kind = 'space' THEN 'area' ELSE 'project' END FROM main.nodes h " +
+  `JOIN main.nodes a ON a.id = h.parent_id WHERE h.id = ${NOTE_HOLDER} AND h.kind = 'project')`;
+/** A node's own folder on a machine, by its owner's kind. */
+const FOLDER =
+  "(SELECT CASE o.kind WHEN 'task' THEN 'task' ELSE 'project' END FROM main.folders f " +
+  "JOIN main.nodes o ON o.id = f.owner_id WHERE f.id = c.entity_id AND f.is_default = 1)";
+const FOLDER_OWNER =
+  "(SELECT f.owner_id FROM main.folders f WHERE f.id = c.entity_id AND f.is_default = 1)";
+const RUN_TASK = "(SELECT r.task_id FROM main.runs r WHERE r.id = c.entity_id)";
 
-/** The thing a change belongs to: its kind and ID. */
+/** The thing a change belongs to: its kind and ID, and whether the change is of it itself. */
 const SUBJECT =
   "CASE " +
   `WHEN ${ON_PAGE} THEN 'page' ` +
-  "WHEN task_id IS NOT NULL THEN 'task' WHEN entity = 'areas' THEN 'area' " +
-  "WHEN entity = 'projects' THEN 'project' WHEN entity = 'pages' THEN 'page' " +
-  NOTE_ON +
-  "WHEN entity = 'folders' THEN (SELECT owner_kind FROM folders f WHERE f.id = entity_id) " +
-  "WHEN entity = 'runs' AND (SELECT task_id FROM runs r WHERE r.id = entity_id) IS NOT NULL " +
-  "THEN 'task' " +
+  `WHEN ${TASK_OF} IS NOT NULL THEN 'task' WHEN ${OF_PROJECT(true)} THEN 'area' ` +
+  `WHEN ${OF_PROJECT(false)} THEN 'project' WHEN c.entity = 'pages' THEN 'page' ` +
+  `WHEN ${NOTE} THEN ${HOLDER_KIND} ` +
+  `WHEN c.entity = 'folders' THEN ${FOLDER} ` +
+  `WHEN c.entity = 'runs' AND ${RUN_TASK} IS NOT NULL THEN 'task' ` +
   "END AS subject, CASE " +
   `WHEN ${ON_PAGE} THEN ${NOTE_HOLDER} ` +
-  "WHEN task_id IS NOT NULL THEN task_id " +
-  "WHEN entity IN ('areas', 'projects', 'pages') THEN entity_id " +
-  `WHEN ${NOTE} AND task_id IS NULL THEN ${NOTE_HOLDER} ` +
-  "WHEN entity = 'folders' THEN (SELECT owner_id FROM folders f WHERE f.id = entity_id) " +
-  "WHEN entity = 'runs' THEN (SELECT task_id FROM runs r WHERE r.id = entity_id) " +
-  "END AS subject_id";
+  `WHEN ${TASK_OF} IS NOT NULL THEN ${TASK_OF} ` +
+  `WHEN ${OF_PROJECT()} OR c.entity = 'pages' THEN c.entity_id ` +
+  `WHEN ${NOTE} THEN ${NOTE_HOLDER} ` +
+  `WHEN c.entity = 'folders' THEN ${FOLDER_OWNER} ` +
+  `WHEN c.entity = 'runs' THEN ${RUN_TASK} ` +
+  "END AS subject_id, " +
+  `CASE WHEN ${ON_PAGE} THEN 0 WHEN ${TASK_OF} IS NOT NULL THEN ${OF_TASK} ` +
+  `ELSE ${OF_PROJECT()} OR c.entity = 'pages' END AS itself`;
 /** A log entry's kind, such as question or progress, when the change made one. */
 const ENTRY_KIND =
-  `CASE WHEN action = 'create' AND ${NOTE} THEN (SELECT n.kind FROM main.notes n ` +
-  "WHERE n.id = entity_id AND n.kind <> 'note') END AS entry_kind";
+  `CASE WHEN c.action = 'create' AND ${NOTE} AND nt.kind <> 'note' THEN nt.kind END ` +
+  "AS entry_kind";
 /**
  * The changes of the page's commits, without their values of free text: of a field that holds
- * none its value, of a created task or project its place, of a log entry its kind.
+ * none its value, of a created task or project inside another its place, of a log entry its kind.
  */
 const CHANGES =
-  `SELECT seq, op, entity, entity_id, action, field, ${SUBJECT}, ` +
-  `${ENTRY_KIND}, ` +
-  `CASE WHEN ${VALUED} THEN before END AS before, ` +
-  `CASE WHEN ${VALUED} THEN after ` +
-  "WHEN action = 'create' AND entity IN ('tasks', 'projects') THEN json_object('project_id', " +
-  "json_extract(after, '$.project_id'), 'area_id', json_extract(after, '$.area_id')) " +
-  `END AS after FROM changes WHERE seq IN (${SEQS}) ORDER BY seq, n`;
+  `SELECT c.seq, c.op, c.entity, c.action, ${FIELD} AS field, ${SUBJECT}, ${ENTRY_KIND}, ` +
+  `CASE WHEN ${VALUED} THEN ${VALUE("before")} END AS before, ` +
+  `CASE WHEN ${VALUED} THEN ${VALUE("after")} ` +
+  `WHEN c.action = 'create' AND (${OF_TASK} OR ${OF_PROJECT(false)}) THEN ${AS_GROUPING("after")} ` +
+  `END AS after FROM main.changes c ${CHANGE_JOINS} WHERE ${COUNTED} AND c.seq IN (${SEQS}) ` +
+  "ORDER BY c.seq, c.n";
 
 const NAMES =
   "SELECT 'task' AS kind, id, title AS name, ref, deleted_at FROM tasks WHERE id IN " +
@@ -282,10 +303,10 @@ export async function readActivity(
         target = { kind, id, created: false, acts: [], seen: new Set() };
         targets.set(key, target);
       }
-      const table = { task: "tasks", project: "projects", area: "areas", page: "pages" }[kind];
       // A field of a child (a note's body) is no field of its target: the operation says it.
-      const ownField = change["entity"] === table ? field : undefined;
-      if (change["entity"] === table && change["action"] === "create") target.created = true;
+      const itself = change["itself"] === 1;
+      const ownField = itself ? field : undefined;
+      if (itself && change["action"] === "create") target.created = true;
       const seen = `${op}:${ownField ?? ""}`;
       if (target.seen.has(seen)) continue;
       target.seen.add(seen);
