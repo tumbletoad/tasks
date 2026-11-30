@@ -12,7 +12,7 @@ import { nodeSqliteDriver } from "../src/node-sqlite.ts";
 import { encodeRevision } from "../src/schema.ts";
 import { openSpace } from "../src/space.ts";
 import { CheckedDriver } from "../src/startup-check.ts";
-import { TREE_USER_VERSION } from "../src/tree/schema.ts";
+import { isTreeRevision } from "../src/tree/schema.ts";
 import { TreeSpaceWriter } from "../src/tree/space-writer.ts";
 import { SpaceWriter } from "../src/write/writer.ts";
 import { createRequest, FIXTURE_MACHINE, ownerCredential } from "./fixture-requests.ts";
@@ -59,7 +59,7 @@ const { writer, owner, spaceId } = retrying(() => {
     opened.conn.close();
     throw error;
   }
-  if (encodeRevision(opened.revision) !== TREE_USER_VERSION) {
+  if (!isTreeRevision(encodeRevision(opened.revision))) {
     const today = SpaceWriter.open(opened, { machine: FIXTURE_MACHINE });
     return { writer: today, owner, spaceId: today.spaceId };
   }

@@ -207,9 +207,10 @@ describe("[A1.5.restore.new-folder] restore into a new folder", () => {
   test("a backup of a newer revision than this build is refused, and leaves nothing", async () => {
     const checked = await checkedDriver();
     const { folder } = await createFixtureSpace(folders.make());
-    // The space as a build one step on left it: its revision and format are 1.1.
+    // The space as a build one step on left it: its schema, revision and format are 1.1's.
     const raw = await rawWriter(folder);
     try {
+      standIn0101.up(raw);
       raw.pragma("user_version", encodeRevision(standIn0101.revision));
       raw.exec("UPDATE space SET format_minor = 1 WHERE one = 1");
     } finally {

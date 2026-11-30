@@ -3,8 +3,8 @@
 // copies are bounded by acts: a failure is recorded in the space's machine-local settings, and the
 // same build does not try the same state of the database again until something changed that could
 // change the outcome (another build, another state, the person's retry). Services run in this
-// process on temporary homes; fixture spaces only. "This build" here is a build of today's chain
-// (workerWithSteps("0.6")): the hub's handling of a migration is held on it until that chain goes.
+// process on temporary homes; fixture spaces only. "This build" here is the next build, one tree
+// step on (workerWithSteps("1.1"), stand-in-steps.ts), and every space a tree space at 1.0.
 import { createHash } from "node:crypto";
 import {
   existsSync,
@@ -17,8 +17,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import type { RpcSession } from "@ttasks/bridge/protocol";
-import { listBackups, StorageWorker, type Id } from "@ttasks/storage";
-import { createSpaceAt, STEPS_0_1, STEPS_0_3, STEPS_0_6 } from "@ttasks/storage/revisions";
+import { createSpace, listBackups, StorageWorker, type Id } from "@ttasks/storage";
 import { checkedDriver, digestSpace } from "@ttasks/testkit";
 import { afterEach, describe, expect, test } from "vitest";
 import { writeCommits } from "../../storage/test/backup-helpers.ts";
@@ -86,21 +85,20 @@ function setUp(label: string): { home: string; spaces: string } {
   return { home, spaces };
 }
 
-/** A space as a released 0.1 build made it, with this machine as its authority. */
-async function spaceAt01(folder: string) {
-  return createSpaceAt(
-    await checkedDriver(),
-    folder,
-    { name: "Work", ownerLabel: "Mira Okafor", machineId: MACHINE },
-    STEPS_0_1,
-  );
+/** A tree space as the build before made it (1.0), with this machine as its authority. */
+async function treeSpace(folder: string) {
+  return createSpace(await checkedDriver(), folder, {
+    name: "Work",
+    ownerLabel: "Mira Okafor",
+    machineId: MACHINE,
+  });
 }
 
 /** The storage workers of a build with the named steps, or of this build. */
-const workers = (set: () => StepSet | undefined) => () => workerWithSteps(set() ?? "0.6");
+const workers = (set: () => StepSet | undefined) => () => workerWithSteps(set() ?? "1.1");
 
 /** A storage worker of this build. */
-const thisBuild = (): Promise<StorageWorker> => workerWithSteps("0.6");
+const thisBuild = (): Promise<StorageWorker> => workerWithSteps("1.1");
 
 async function start(
   home: string,
@@ -207,14 +205,14 @@ const barrierBackups = (
 
 const events = (home: string, ev: string) => readLog(home).filter((e) => e["ev"] === ev);
 
-/** The view of a space whose migration this open tried, and which failed (0.2's stand-in). */
+/** The view of a space whose migration this open tried, and which failed (a failing 1.1). */
 const failedNow = (id: Id<"sp">, backup: string) => ({
   entry: 0,
   state: "read_only",
   reason: "migration_failed",
   code: "MIGRATION_FAILED",
   message:
-    "Migration to 0.2 failed (STORAGE_SQL). Your data is unchanged. The space stays at 0.1. " +
+    "Migration to 1.1 failed (STORAGE_SQL). Your data is unchanged. The space stays at 1.0. " +
     `Backup: ${backup}. ${TRIED_AGAIN}`,
   migration_backup: backup,
   id,
@@ -227,8 +225,8 @@ const notTried = (id: Id<"sp">, backup: string) => ({
   reason: "migration_failed",
   code: "MIGRATION_FAILED",
   message:
-    "Migration to 0.2 failed with this version (MIGRATION_FAILED) and was not tried again. " +
-    `Your data is unchanged. The space stays at 0.1. Backup: ${backup}. ${TRIED_AGAIN}`,
+    "Migration to 1.1 failed with this version (MIGRATION_FAILED) and was not tried again. " +
+    `Your data is unchanged. The space stays at 1.0. Backup: ${backup}. ${TRIED_AGAIN}`,
   migration_backup: backup,
   id,
 });
@@ -240,8 +238,8 @@ const failure = (
   build: { version: string; build: string } = BUILD,
 ) => ({
   build: { version: build.version, build: build.build },
-  from: 1,
-  to: 2,
+  from: 1000,
+  to: 1001,
   epoch: state.epoch,
   incarnation: state.incarnation,
   lastSeq: state.lastSeq,
@@ -254,9 +252,9 @@ describe("[A2.3.1.hub.failed-migration] a failed migration is not tried again by
     "ten opens of a space whose migration fails leave one barrier backup and one record, and the nine later opens write nothing",
     async () => {
       const { home, spaces } = setUp("ten");
-      const space = await spaceAt01(join(spaces, "work"));
+      const space = await treeSpace(join(spaces, "work"));
       const id = space.space.spaceId;
-      const failing = { startWorker: workers(() => "failing-0.2") };
+      const failing = { startWorker: workers(() => "midway") };
       const fixture = digestSpace(await checkedDriver(), space.folder);
 
       // Open 1: the migration is tried behind its own barrier backup, fails, and is recorded.
@@ -298,10 +296,10 @@ describe("[A2.3.1.hub.failed-migration] a failed migration is not tried again by
     "another build tries again behind a new barrier backup, and its record replaces the first build's",
     async () => {
       const { home, spaces } = setUp("build");
-      const space = await spaceAt01(join(spaces, "work"));
+      const space = await treeSpace(join(spaces, "work"));
       const id = space.space.spaceId;
       const state = await dbState(space.folder);
-      const startWorker = workers(() => "failing-0.2");
+      const startWorker = workers(() => "midway");
 
       let service = await start(home, space.folder, { startWorker });
       const [first = "?"] = barrierBackups(home, space);
@@ -333,9 +331,9 @@ describe("[A2.3.1.hub.failed-migration] a failed migration is not tried again by
     "another state of the database tries again: a restore in place, then another writer's commit",
     async () => {
       const { home, spaces } = setUp("state");
-      const space = await spaceAt01(join(spaces, "work"));
+      const space = await treeSpace(join(spaces, "work"));
       const id = space.space.spaceId;
-      const startWorker = workers(() => "failing-0.2");
+      const startWorker = workers(() => "midway");
 
       let service = await start(home, space.folder, { startWorker });
       const [first = "?"] = barrierBackups(home, space);
@@ -357,8 +355,8 @@ describe("[A2.3.1.hub.failed-migration] a failed migration is not tried again by
       ]);
       await stop(service);
 
-      // Another writer (the 0.1 build's) commits while the service is stopped: a new last_seq.
-      const lastSeq = await writeCommits(space.folder, 1, "x", STEPS_0_1);
+      // Another writer (the build before's) commits while the service is stopped: a new last_seq.
+      const lastSeq = await writeCommits(space.folder, 1, "x");
       expect(lastSeq).toBeGreaterThan(restored.lastSeq);
       service = await start(home, space.folder, { startWorker });
       const afterWrite = barrierBackups(home, space);
@@ -378,10 +376,10 @@ describe("[A2.3.1.hub.failed-migration] a failed migration is not tried again by
     "the person's retry tries again behind a new barrier backup, any other caller is refused, and a successful retry migrates and forgets the record",
     async () => {
       const { home, spaces } = setUp("retry");
-      const space = await spaceAt01(join(spaces, "work"));
+      const space = await treeSpace(join(spaces, "work"));
       const id = space.space.spaceId;
       const state = await dbState(space.folder);
-      let set: StepSet | undefined = "failing-0.2";
+      let set: StepSet | undefined = "midway";
       const service = await start(home, space.folder, { startWorker: workers(() => set) });
       const [first = "?"] = barrierBackups(home, space);
       expect(service.spaces()).toEqual([failedNow(id, first)]);
@@ -446,9 +444,9 @@ describe("[A2.3.1.hub.failed-migration] a failed migration is not tried again by
     "a damaged or unreadable record is no record: the open tries, behind a new barrier backup",
     async () => {
       const { home, spaces } = setUp("damaged");
-      const space = await spaceAt01(join(spaces, "work"));
+      const space = await treeSpace(join(spaces, "work"));
       const id = space.space.spaceId;
-      const startWorker = workers(() => "failing-0.2");
+      const startWorker = workers(() => "midway");
       const file = settingsFile(home, id);
       let service = await start(home, space.folder, { startWorker });
       await stop(service);
@@ -537,7 +535,7 @@ describe("[A2.3.1.hub.migration-timeout] a migration that runs past the open's b
     "a migration that succeeds after the bound passed is waited for: the space opens for writing, migrated, without a restart",
     async () => {
       const { home, spaces } = setUp("slowok");
-      const space = await spaceAt01(join(spaces, "work"));
+      const space = await treeSpace(join(spaces, "work"));
       const id = space.space.spaceId;
       const before = await dbState(space.folder);
       // Its barrier backup takes longer than the open's bound, as a large space's does.
@@ -559,8 +557,8 @@ describe("[A2.3.1.hub.migration-timeout] a migration that runs past the open's b
       // What the space list and doctor tell the person: the revisions, and the backup from before.
       // Outside the TTasks home, never in the space's own folder any more.
       expect(readSpaceSettings(stateOf(home), id).lastMigration).toMatchObject({
-        from: "0.1",
-        to: "0.6",
+        from: "1.0",
+        to: "1.1",
         backup,
         backup_folder: backupsOf(home, id),
       });
@@ -574,8 +572,8 @@ describe("[A2.3.1.hub.migration-timeout] a migration that runs past the open's b
       expect(added).toHaveProperty("tasks");
       const listed = (await call(user, "space/list", {}))["spaces"] as Record<string, unknown>[];
       expect(listed[0]?.["migrated"]).toMatchObject({
-        from: "0.1",
-        to: "0.6",
+        from: "1.0",
+        to: "1.1",
         backup,
         backup_folder: backupsOf(home, id),
       });
@@ -584,8 +582,8 @@ describe("[A2.3.1.hub.migration-timeout] a migration that runs past the open's b
         stateOf(home),
         id,
         {
-          from: 1,
-          to: 6,
+          from: 1000,
+          to: 1001,
           ...(backup === undefined ? {} : { backup }),
           backupFolder: backupsOf(home, id),
         },
@@ -593,8 +591,8 @@ describe("[A2.3.1.hub.migration-timeout] a migration that runs past the open's b
       );
       const later = (await call(user, "space/list", {}))["spaces"] as Record<string, unknown>[];
       expect(later[0]?.["migrated"]).toMatchObject({
-        from: "0.1",
-        to: "0.6",
+        from: "1.0",
+        to: "1.1",
         backup,
         backup_listed: true,
       });
@@ -605,10 +603,10 @@ describe("[A2.3.1.hub.migration-timeout] a migration that runs past the open's b
       expect(gone[0]?.["migrated"]).toMatchObject({ backup, backup_listed: false });
       await stop(service);
       const after = await dbState(space.folder);
-      expect(after.revision).toEqual({ major: 0, minor: 6 });
-      // The fixture's commits, then the migration's five, this machine's registration, the effort
-      // levels the open stored and the task's.
-      expect(after.lastSeq).toBe(before.lastSeq + 8);
+      expect(after.revision).toEqual({ major: 1, minor: 1 });
+      // The fixture's commit, then the migration's, this machine's registration, the effort levels
+      // the open stored and the task's.
+      expect(after.lastSeq).toBe(before.lastSeq + 4);
     },
     LONG,
   );
@@ -617,7 +615,7 @@ describe("[A2.3.1.hub.migration-timeout] a migration that runs past the open's b
     "a migration that fails after the bound passed is a failed migration like any other: the space stays unchanged and read-only, and the failure is recorded",
     async () => {
       const { home, spaces } = setUp("slowfail");
-      const space = await spaceAt01(join(spaces, "work"));
+      const space = await treeSpace(join(spaces, "work"));
       const id = space.space.spaceId;
       const fixture = digestSpace(await checkedDriver(), space.folder);
       const state = await dbState(space.folder);
@@ -654,15 +652,10 @@ async function titlesFound(
   return (result["rows"] as { title: string }[]).map((row) => row.title);
 }
 
-/** A space as a 0.3 build made it, with two tasks titled `Task early1` and `Task early2`. */
-async function spaceAt03(folder: string) {
-  const created = createSpaceAt(
-    await checkedDriver(),
-    folder,
-    { name: "Work", ownerLabel: "Mira Okafor", machineId: MACHINE },
-    STEPS_0_3,
-  );
-  await writeCommits(created.folder, 3, "early", STEPS_0_3);
+/** A tree space at 1.0 with two tasks titled `Task early1` and `Task early2`. */
+async function earlySpace(folder: string) {
+  const created = await treeSpace(folder);
+  await writeCommits(created.folder, 3, "early");
   return created;
 }
 
@@ -673,8 +666,8 @@ const awayNow = (id: Id<"sp">) => ({
   reason: "migration_failed",
   code: "BACKUP_FAILED",
   message:
-    "The barrier backup before the migration to 0.6 failed, so nothing was migrated. The space " +
-    "stays at 0.1. The space's backups folder is not there. If it is on a drive that is not " +
+    "The barrier backup before the migration to 1.1 failed, so nothing was migrated. The space " +
+    "stays at 1.0. The space's backups folder is not there. If it is on a drive that is not " +
     "connected, connect it: the migration is tried again when the space next opens.",
   id,
 });
@@ -684,7 +677,7 @@ describe("[A1.5.backup.folder-away] an upgrade whose backups folder set for the 
     "leaves the space read-only at its revision with no backup anywhere, and a plain open migrates it once the folder is back",
     async () => {
       const { home, spaces } = setUp("away-upgrade");
-      const space = await spaceAt01(join(spaces, "work"));
+      const space = await treeSpace(join(spaces, "work"));
       const id = space.space.spaceId;
       const fixture = digestSpace(await checkedDriver(), space.folder);
       // The drive the folder is on is not connected; the path's parent can be written.
@@ -722,7 +715,7 @@ describe("[A1.5.backup.outside-home] an upgrade whose backups folder beside the 
     "leaves the space read-only at its revision, with no backup in the space's own folder",
     async () => {
       const { home, spaces } = setUp("unmade-upgrade");
-      const space = await spaceAt01(join(spaces, "work"));
+      const space = await treeSpace(join(spaces, "work"));
       const id = space.space.spaceId;
       // A file where the folder beside the home goes.
       writeFileSync(`${home}-backups`, "not a folder");
@@ -734,16 +727,16 @@ describe("[A1.5.backup.outside-home] an upgrade whose backups folder beside the 
   );
 });
 
-describe("[A2.3.1.hub.search-after-migration] word search on a migrated space, a new one, and one whose update failed", () => {
+describe("[A2.3.1.hub.search-after-migration] word search on a migrated space, and on a new one", () => {
   test(
-    "a 0.3 space migrates on open and answers words, and the index follows adds, edits, notes and completion through the request path",
+    "a tree space migrates on open and answers words, and the index follows adds, edits, notes and completion through the request path",
     async () => {
       const { home, spaces } = setUp("search-migrated");
-      const space = await spaceAt03(join(spaces, "work"));
+      const space = await earlySpace(join(spaces, "work"));
       const id = space.space.spaceId;
       const service = await start(home, space.folder);
       expect(service.spaces()).toEqual([{ entry: 0, state: "open", id }]);
-      expect(await dbState(space.folder)).toMatchObject({ revision: { major: 0, minor: 6 } });
+      expect(await dbState(space.folder)).toMatchObject({ revision: { major: 1, minor: 1 } });
       const user = await session(home, service, "cli-interactive");
 
       // What the space held before its migration is found by its words.
@@ -789,14 +782,11 @@ describe("[A2.3.1.hub.search-after-migration] word search on a migrated space, a
     "a space this build creates answers words from its first task",
     async () => {
       const { home, spaces } = setUp("search-new");
-      const created = createSpaceAt(
-        await checkedDriver(),
-        join(spaces, "work"),
-        { name: "Work", ownerLabel: "Mira Okafor", machineId: MACHINE },
-        STEPS_0_6,
-      );
+      const created = await treeSpace(join(spaces, "work"));
       const id = created.space.spaceId;
-      const service = await start(home, created.folder);
+      const service = await start(home, created.folder, {
+        startWorker: () => StorageWorker.start({ driver: "node:sqlite" }),
+      });
       const user = await session(home, service, "cli-interactive");
       await call(user, "op/call", {
         op: "task.add",
@@ -807,42 +797,6 @@ describe("[A2.3.1.hub.search-after-migration] word search on a migrated space, a
         space: id,
       });
       expect(await titlesFound(user, id, "platypus")).toEqual(["Order the platypus feed"]);
-    },
-    LONG,
-  );
-
-  test(
-    "a space whose update failed answers filters, and refuses words with a line that says why",
-    async () => {
-      const { home, spaces } = setUp("search-failed");
-      const space = await spaceAt03(join(spaces, "work"));
-      const id = space.space.spaceId;
-      const service = await start(home, space.folder, {
-        startWorker: workers(() => "failing-0.4"),
-      });
-      expect(service.spaces()[0]).toMatchObject({
-        state: "read_only",
-        reason: "migration_failed",
-        code: "MIGRATION_FAILED",
-      });
-      const user = await session(home, service, "cli-interactive");
-      expect((await titlesFound(user, id, "status:open")).sort()).toEqual([
-        "Task early1",
-        "Task early2",
-      ]);
-      const error = await refused(
-        call(user, "op/call", { op: "task.search", input: { q: "early1" }, space: id }),
-      );
-      expect(error).toMatchObject({
-        code: "space_unavailable",
-        message:
-          "This space could not be updated from schema 0.3, so it has no word index yet and " +
-          "words cannot be searched.",
-        hint:
-          "Filters such as status:open work now. ttasks space list shows why the update failed " +
-          "and how to try it again.",
-        data: { reason: "not_indexed", retryable: false },
-      });
     },
     LONG,
   );

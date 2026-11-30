@@ -14,7 +14,7 @@ import { makeDurableFolder } from "../src/backup/backup.ts";
 import { tableCounts } from "../src/backup/snapshot.ts";
 import { openSpace } from "../src/space.ts";
 import { encodeRevision, type SchemaStep } from "../src/schema.ts";
-import { TREE_USER_VERSION } from "../src/tree/schema.ts";
+import { isTreeRevision } from "../src/tree/schema.ts";
 import { TreeSpaceWriter } from "../src/tree/space-writer.ts";
 import { SpaceWriter } from "../src/write/writer.ts";
 import { createRequest, FIXTURE_MACHINE, ownerCredential } from "./fixture-requests.ts";
@@ -48,7 +48,7 @@ export async function writeCommits(
       : openSpaceAt(checked, folder, { role: "writer" }, steps);
   const owner = opened.conn.prepare("SELECT id FROM actors WHERE kind = 'human'").get()?.["id"];
   if (!isId(owner, "ac")) throw new Error("the fixture space has no owner");
-  if (encodeRevision(opened.revision) === TREE_USER_VERSION) {
+  if (isTreeRevision(encodeRevision(opened.revision))) {
     const tree = new TreeSpaceWriter(opened.conn, FIXTURE_MACHINE);
     try {
       let written = count > 0 && tree.registerMachine() ? 1 : 0;

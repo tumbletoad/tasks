@@ -268,6 +268,9 @@ export const TREE_STEP: SchemaStep = {
 /** The user_version of a tree space's database. */
 export const TREE_USER_VERSION = encodeRevision(TREE_FORMAT);
 
+/** Whether a database at `userVersion` holds a tree: every step after the tree's builds on it. */
+export const isTreeRevision = (userVersion: number): boolean => userVersion >= TREE_USER_VERSION;
+
 /** What the space's first commit needs: the space row and its system actor are already there. */
 export interface TreeRoot {
   spaceId: string;

@@ -148,12 +148,12 @@ describe("[A2.3.1.hub.startup] the start-up sequence for spaces (A2 3.1)", () =>
   test("an older revision is migrated by the writer's open behind its barrier backup; a failed migration is read_only(migration_failed) at its revision", async () => {
     const machine = newId("m");
     const { home, spaces } = setUp("mig", machine);
-    const ok = await fixtureSpaceAt01(join(spaces, "ok"), machine);
-    const bad = await fixtureSpaceAt01(join(spaces, "bad"), machine);
+    const ok = await fixtureSpace(join(spaces, "ok"), machine);
+    const bad = await fixtureSpace(join(spaces, "bad"), machine);
 
-    // A build of today's real 0.2 to 0.6: the open migrates the 0.1 space.
+    // A build one tree step on (a made-up 1.1): the open migrates the 1.0 space.
     const migrating = await start(home, [ok.folder], {
-      spaceOptions: { startWorker: () => workerWithSteps("0.6") },
+      spaceOptions: { startWorker: () => workerWithSteps("1.1") },
       maintenance: false,
     });
     expect(migrating.spaces()).toEqual([{ entry: 0, state: "open", id: ok.space.spaceId }]);
@@ -161,9 +161,9 @@ describe("[A2.3.1.hub.startup] the start-up sequence for spaces (A2 3.1)", () =>
       expect.objectContaining({
         entry: 0,
         space: ok.space.spaceId,
-        from: encodeRevision({ major: 0, minor: 1 }),
-        to: encodeRevision({ major: 0, minor: 6 }),
-        steps: 5,
+        from: encodeRevision({ major: 1, minor: 0 }),
+        to: encodeRevision({ major: 1, minor: 1 }),
+        steps: 1,
       }),
     ]);
     expect(events(home, "space.open")).toEqual([expect.objectContaining({ migrated: true })]);
@@ -171,8 +171,8 @@ describe("[A2.3.1.hub.startup] the start-up sequence for spaces (A2 3.1)", () =>
     expect(barrier.map((b) => [b.sidecar?.kind, b.state])).toEqual([["pre-migrate", "ok"]]);
     await migrating.stop();
 
-    // A build whose migration fails midway, after the real steps ran in the same transaction: the
-    // space stays at its revision, read-only, with A1 3.17's message and how it is
+    // A build whose 1.1 fails midway, after it made its table: the space stays at its revision,
+    // read-only, with A1 3.17's message and how it is
     // tried again, which status shows and the log never holds.
     const failing = await start(home, [bad.folder], {
       spaceOptions: { startWorker: () => workerWithSteps("midway") },
@@ -180,14 +180,14 @@ describe("[A2.3.1.hub.startup] the start-up sequence for spaces (A2 3.1)", () =>
     });
     const [view] = failing.spaces();
     const backup = listBackups(backupsOf(home, bad.space.spaceId)).backups[0];
-    expect(backup?.sidecar).toMatchObject({ kind: "pre-migrate", user_version: 1 });
+    expect(backup?.sidecar).toMatchObject({ kind: "pre-migrate", user_version: 1000 });
     expect(view).toEqual({
       entry: 0,
       state: "read_only",
       reason: "migration_failed",
       code: "MIGRATION_FAILED",
       message:
-        "Migration to 0.7 failed (STORAGE_SQL). Your data is unchanged. The space stays at 0.1. " +
+        "Migration to 1.1 failed (STORAGE_SQL). Your data is unchanged. The space stays at 1.0. " +
         `Backup: ${backup?.name ?? "?"}. It is tried again after an update, or now with: ` +
         "ttasks space open <folder> --retry-migration",
       migration_backup: backup?.name,
@@ -195,13 +195,13 @@ describe("[A2.3.1.hub.startup] the start-up sequence for spaces (A2 3.1)", () =>
     });
     expect(JSON.stringify(readLog(home))).not.toContain("Your data is unchanged");
     await failing.stop();
-    // The service held no writer.lock for it, and the data is as it was: the 0.1 build opens it.
-    const worker = await workerWithSteps("0.1");
+    // The service held no writer.lock for it, and the data is as it was: this build opens it.
+    const worker = await StorageWorker.start({ driver: "node:sqlite" });
     try {
       const writer = await worker.openSpaceWriter(bad.folder, {
         machine: { id: machine, name: "fixture-machine", os: "linux" },
       });
-      expect(writer.revision).toEqual({ major: 0, minor: 1 });
+      expect(writer.revision).toEqual({ major: 1, minor: 0 });
       await writer.close();
     } finally {
       await worker.close();

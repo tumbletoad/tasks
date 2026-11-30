@@ -153,7 +153,8 @@ export function treeHistoryProblems(conn: Connection): string[] {
     .get()?.["n"];
   if (unreceipted !== 0 || orphan !== 0) problems.push("receipt-per-commit");
   // A system commit holds exactly what it writes: the space's root, a machine's create row, or no
-  // change row at all for an actor joining or a claim (`ops`: the claim's one `space.claim`).
+  // change row at all for an actor joining, a migration or a claim (`ops`: the claim's one
+  // `space.claim`).
   const system = conn
     .prepare(
       "SELECT k.kind AS kind, k.ops AS ops, (SELECT count(*) FROM changes c WHERE c.seq = k.seq) AS n, " +
@@ -165,6 +166,7 @@ export function treeHistoryProblems(conn: Connection): string[] {
     "space.create": "nodes:create",
     "machine.register": "machines:create",
     "actor.register": null,
+    migration: null,
     ops: null,
   };
   for (const k of system) {
@@ -223,9 +225,24 @@ export function treeHistoryProblems(conn: Connection): string[] {
     v.fv[field] = seq;
     v.version = seq;
   }
-  // Both ways: every live row is its history, and every row the history made is still there.
+  // Both ways: every live row is its history, and every row the history made is still there. A
+  // column that a later schema step added holds its default on a row made before it.
   const stored = new Set<string>();
   for (const entity of Object.keys(FIELDS)) {
+    const defaults = new Map(
+      conn
+        .prepare(`SELECT name, dflt_value AS d FROM pragma_table_info('${entity}')`)
+        .all()
+        .map((c) => {
+          const literal = c["d"];
+          return [
+            String(c["name"]),
+            typeof literal === "string"
+              ? conn.prepare(`SELECT ${literal} AS v`).get()?.["v"]
+              : null,
+          ];
+        }),
+    );
     for (const live of conn.prepare(`SELECT * FROM ${entity}`).all()) {
       const named = String(live[keyOf(entity as Entity)]);
       stored.add(`${entity}|${named}`);
@@ -238,7 +255,8 @@ export function treeHistoryProblems(conn: Connection): string[] {
       }
       for (const [column, value] of Object.entries(live)) {
         if (DERIVED.has(column)) continue;
-        if (JSON.stringify(value) !== JSON.stringify(played[column] ?? null)) {
+        const want = column in played ? played[column] : defaults.get(column);
+        if (JSON.stringify(value) !== JSON.stringify(want ?? null)) {
           problems.push(`history: ${entity}.${column} is not its history`);
         }
       }
