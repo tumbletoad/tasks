@@ -3244,6 +3244,13 @@
       "profiles": ["v1"]
     },
     {
+      "id": "A3.answers.unknown-field",
+      "title": "A field the operation does not take is named in the refusal with the field it was likely meant as, for every tool and at any depth (query for search's q, titel in a draft for title), a field close to none is named alone, and a key not shaped as a field's name is not repeated",
+      "owner": "M2",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "A3.answers.refusal-again",
       "title": "A refused request wrote nothing and is decided again when sent again: a batch of four drafts, whose first makes an area and a project and whose second has an effort the space does not have, is refused at the second draft's effort both times and makes no group, and once the effort is on the scale the same request applies once",
       "owner": "M2",

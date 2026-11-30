@@ -48,6 +48,7 @@ import {
   registry,
   SEARCH_IDS,
   shapeText,
+  shownSchemaFor,
   type AnyEntry,
   type PreferenceRead,
   type PreferenceSpec,
@@ -607,7 +608,10 @@ function checkedInput(
   checkHiddenFields(entry, input, principal.audience);
   refuseLater(entry.name, input, principal.audience);
   const parsed = parseInput(entry, principal.audience, input);
-  if (!parsed.success) throw schemaFailure(parsed.error, input, principal.origin, entry.name);
+  if (!parsed.success) {
+    const shown = shownSchemaFor(entry, principal.audience);
+    throw schemaFailure(parsed.error, input, principal.origin, entry.name, shown);
+  }
   checkActionFields(entry, parsed.data);
   return parsed.data;
 }
