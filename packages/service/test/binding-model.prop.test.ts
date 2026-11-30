@@ -666,7 +666,9 @@ async function run(initial: DefaultSpace, events: readonly Event[]): Promise<str
     [s2, s2.spaceId],
   ] as const) {
     const actual = f.conn
-      .prepare("SELECT body, owner_id AS task_id FROM notes WHERE body LIKE $prefix")
+      .prepare(
+        "SELECT body, owner_id AS task_id FROM notes WHERE kind = 'progress' AND body LIKE $prefix",
+      )
       .all({ prefix: `Fixture model ${tag} %` })
       .map((r) => `${String(r["body"])}|${refOf(String(r["task_id"]))}`)
       .sort();

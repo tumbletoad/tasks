@@ -20,7 +20,7 @@ import {
   type SearchReader,
   type SearchResult,
 } from "../src/search/search.ts";
-import { SEPARATOR_RANGES } from "../src/search/query.ts";
+import { parseQuery, SEPARATOR_RANGES, termsOf } from "../src/search/query.ts";
 import { queryText } from "./search-queries.ts";
 import { tempRoot } from "./harness.ts";
 import { TREE_MACHINE, treeFixture, type TreeFixture } from "./tree-host.ts";
@@ -103,8 +103,22 @@ async function refusal(promise: Promise<unknown>): Promise<AppError> {
 
 const ids = (result: SearchResult): string[] => result.rows.map((row) => String(row["id"]));
 
-/** What a tree has no form for: a proposed task and a task's place (A3 3.9.4). */
-const NOT_ON_TREE = /(?:^|[^a-z])(?:is:proposed|has:place)(?:$|[^a-z])/iu;
+/**
+ * Whether the query filters on what a tree has no form for: a proposed task or a task's place. The
+ * same words quoted are text, and are searched.
+ */
+function notOnTree(q: string): boolean {
+  try {
+    return termsOf(parseQuery(q)).some(
+      (t) =>
+        t.type === "filter" &&
+        ((t.key === "is" && t.value.toLowerCase() === "proposed") ||
+          (t.key === "has" && t.value.toLowerCase() === "place")),
+    );
+  } catch {
+    return false;
+  }
+}
 
 describe("[A3.5.search.query] random query strings never raise an SQLite error", () => {
   beforeAll(() => {
@@ -146,7 +160,7 @@ describe("[A3.5.search.query] random query strings never raise an SQLite error",
         fc.boolean(),
         async (q, scope, audience, cwd) => {
           // The request path refuses these on a tree before search reads them: held below.
-          if (NOT_ON_TREE.test(q)) return;
+          if (notOnTree(q)) return;
           try {
             const result = await search(
               {
@@ -428,10 +442,45 @@ describe("[A3.5.search.ranking] ranking, grouping, filters and rows", () => {
     });
     send("project.set", { project: fx.areas.home, title: "Home" });
     send("projects.refresh_names", {});
+  });
+
+  test("filter names resolve in the query's own snapshot, so a rename between the reads never mixes two", async () => {
+    const [moved = ""] = created(
+      submit(fx, [{ kind: "task.create", title: "Racingword task", area: fx.areas.lumen }]),
+    );
+    // Between the search's reads, the project named Home is renamed, its names refreshed, and the
+    // task moves into it: it never was in a project named Home.
     const inner = fx.reader;
+    let calls = 0;
+    const racing: SearchReader = {
+      backend: "tree",
+      transaction: async (mode, queries) => {
+        calls += 1;
+        if (calls === 2) {
+          send("project.set", { project: fx.areas.home, title: "Elsewhere" });
+          send("projects.refresh_names", {});
+          submit(fx, [{ kind: "task.move", task: moved, area: fx.areas.home }]);
+        }
+        return inner.transaction(mode, queries);
+      },
+    };
+    try {
+      const outcome = await runSearch(racing, { q: "racingword area:home" }, envOf(fx)).then(
+        (result) => ids(result),
+        (error: unknown) => (error instanceof AppError ? error.code : error),
+      );
+      expect(calls).toBeGreaterThanOrEqual(2);
+      expect(outcome === "not_found" || (Array.isArray(outcome) && outcome.length === 0)).toBe(
+        true,
+      );
+    } finally {
+      send("project.set", { project: fx.areas.home, title: "Home" });
+      send("projects.refresh_names", {});
+    }
     // Values that change at every read never settle: a retryable refusal, never a mixed answer.
     let reads = 0;
     const restless: SearchReader = {
+      backend: "tree",
       transaction: async (mode, queries) => {
         const results = await inner.transaction(mode, queries);
         reads += 1;

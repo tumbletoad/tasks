@@ -1,11 +1,11 @@
 // The page's read of finished tasks (`task.finished`): every completed or dropped task, newest first
 // by the time it was finished, a page at a time from a key, with the feed's compact rows. Against a
-// tree space in this thread, through the request path, its tasks made and finished by the tree's
-// own commands at the times a test names. Fixture text only.
+// tree space in this thread, through the request path, its tasks made and finished through the
+// tree's writer at the times a test names. Fixture text only.
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { AppError, FinishedRow, TaskFinishedResult } from "@ttasks/contracts";
-import type { WriteResult } from "@ttasks/storage";
+import { newId, type Operation, type WriteResult } from "@ttasks/storage";
 import { readBatch } from "../src/http/feed.ts";
 import type { Caller } from "../src/ops/caller.ts";
 import { opCall, type OpsHost } from "../src/ops/index.ts";
@@ -63,34 +63,28 @@ function submit(command: string, input: Record<string, unknown>, at: number): Wr
   return send(command, input);
 }
 
-/** Tasks made and finished at `at`: their IDs. */
+/** Tasks made and finished at `at`, in one commit: their IDs. */
 function finish(
   count: number,
   at: number,
   how: "wrapped" | "pending" | "dropped",
   title = "Fixture finished",
 ): string[] {
-  const made = submit(
-    "tasks.add",
-    {
-      tasks: Array.from({ length: count }, (_, i) => ({
-        title: `${title} ${String(i)}`,
-        under: home,
-      })),
-    },
-    at,
-  );
-  const ids = made.results.map((r) => r.id);
-  for (const task of ids) {
-    send(
-      "task.finish",
-      how === "dropped"
-        ? { task, status: "dropped" }
-        : how === "pending"
-          ? { task }
-          : { task, outcome: "Done as planned." },
-    );
-  }
+  const ids = Array.from({ length: count }, () => newId("t"));
+  const ops = ids.flatMap((task, i): Operation[] => [
+    { kind: "task.create", id: task, title: `${title} ${String(i)}`, area: home },
+    ...(how === "dropped"
+      ? [{ kind: "task.archive", task } as const]
+      : how === "pending"
+        ? [{ kind: "task.complete", task } as const]
+        : [
+            { kind: "task.complete", task } as const,
+            { kind: "task.wrap_up", task, outcome: "Done as planned." } as const,
+          ]),
+  ]);
+  clock = at;
+  const result = space.tree.submit(space.request(space.human, ops, { base: space.base() }));
+  if (result.status !== "applied") throw new Error(JSON.stringify(result.error));
   return ids;
 }
 

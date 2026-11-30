@@ -1,6 +1,6 @@
 // A tree space served in this thread, for the tests of the request path that set a space up as they
-// need it: the tree's writer and a reader on one connection, handed to the handlers as the service
-// hands them a space's worker handles, with a clock the test sets. A test reaches a state by the
+// need it: the tree's writer, and a reader on a connection of its own that cannot write, handed to
+// the handlers as the service hands them a space's worker handles, with a clock the test sets. A test reaches a state by the
 // service's own calls, by the tree's commands, or by a request of operations as the service's own
 // stores send one (the launch and run stores do). Fixture text only.
 import { join } from "node:path";
@@ -71,6 +71,10 @@ export async function treeHost(folder: string, now: () => number = Date.now): Pr
     now,
   });
   const conn = openSpaceConnection(checked, join(folder, DATABASE_FILE), "writer");
+  // No flush per commit: a test space is thrown away, never read after a crash, and a flush costs
+  // milliseconds on a busy runner, which a test of thousands of commits pays each time.
+  conn.pragma("synchronous", "OFF");
+  const readConn = openSpaceConnection(checked, join(folder, DATABASE_FILE), "reader");
   const clock = { at: undefined as number | undefined };
   const tree = new TreeSpaceWriter(conn, TREE_MACHINE, () => clock.at ?? now());
   tree.registerMachine();
@@ -97,7 +101,7 @@ export async function treeHost(folder: string, now: () => number = Date.now): Pr
     openRuns: (machine: string) => Promise.resolve(tree.openRuns(machine)),
   } as unknown as SpaceWriterHandle;
   // As the service serves it: its reads under the names the handlers use (ops/tree.ts).
-  const reader = servedReader(Object.assign(readerOf(conn), { backend: "tree" as const }));
+  const reader = servedReader(Object.assign(readerOf(readConn), { backend: "tree" as const }));
   const asOf = (): string => {
     const row =
       conn
@@ -157,6 +161,7 @@ export async function treeHost(folder: string, now: () => number = Date.now): Pr
         ...(command === "undo" || command === "redo" ? {} : { base: asOf() }),
       }),
     close: () => {
+      readConn.close();
       conn.close();
     },
   };

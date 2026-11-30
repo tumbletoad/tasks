@@ -257,6 +257,18 @@ describe("[A3.3.4.add.names] add_tasks: areas and projects by name, the Inbox an
       ["Garden", "Raised beds"],
       ["Garden", "Raised beds"],
     ]);
+    // A project's name is its area's own: with Lumen/Portal there, Home/Portal is a second Portal.
+    const node = (id: string) =>
+      drafted.conn.prepare("SELECT parent_id, title FROM nodes WHERE id = $id").get({ id });
+    const [under] = (
+      await add(drafted, script, [{ title: "Under Home", area: "Home", project: "Portal" }])
+    ).tasks;
+    const row = await rowOf(drafted, under?.ref ?? "");
+    expect([row.area, row.project]).toEqual(["Home", "Portal"]);
+    const parent = String(node(row.id)?.["parent_id"]);
+    expect(parent).not.toBe(drafted.project);
+    expect(node(parent)).toEqual({ parent_id: drafted.areas.home, title: "Portal" });
+    expect(node(drafted.project)).toEqual({ parent_id: drafted.areas.lumen, title: "Portal" });
   });
 
   test("an agent's task without area or project goes to the Inbox; the user's and inbox false do not", async () => {
@@ -424,6 +436,31 @@ describe("[A3.3.4.organize.list] organize: the list, one project, and writes tha
       ...many.map((name) => `Many/${name}`),
     ]);
     expect(all[0]).toMatchObject({ total_projects: GROUP_PAGE + 5 });
+    // A damaged cursor says to start again; one from another space's list says so.
+    const cursor = all[0]?.cursor ?? "";
+    expect(cursor).toMatch(/\.p_\w+$/u);
+    const damaged = await refusal(
+      call(paged, script, "group.manage", {
+        action: "list",
+        cursor: cursor.replace(/\.p_\w+$/u, ""),
+      }),
+    );
+    expect(damaged).toMatchObject({
+      code: "invalid_input",
+      data: { issues: [{ path: "cursor" }] },
+    });
+    expect(damaged.hint).toMatch(/start the list again/iu);
+    const elsewhere = cursor.replace(/^sp_\w+/u, moved.spaceId);
+    expect(elsewhere).not.toBe(cursor);
+    const foreign = await refusal(
+      call(paged, script, "group.manage", { action: "list", cursor: elsewhere }),
+    );
+    expect(foreign).toMatchObject({
+      code: "invalid_input",
+      data: { issues: [{ path: "cursor" }] },
+    });
+    expect(foreign.message).toMatch(/another space/u);
+    expect(foreign.hint).toMatch(/start the list again/iu);
     // One project, and all that is under it.
     expect((await pages({ path: "Many" })).flatMap(pathsOf)).toEqual([
       "Many",
@@ -665,8 +702,9 @@ describe("[A3.3.4.organize.write] organize: create, rename, move, archive and un
       result: "renamed",
       group: { id: created.group?.id, name: "Northwind" },
     });
-    // The retry names the old name, which the rename took away: the writer replays it.
-    expect(await write(rename, request)).toMatchObject({
+    // The retry names the old name, which the rename took away, from a fresh read: the writer
+    // replays it.
+    expect(await write({ ...rename, base: organized.base() }, request)).toMatchObject({
       result: "renamed",
       replayed: true,
       group: { id: created.group?.id },

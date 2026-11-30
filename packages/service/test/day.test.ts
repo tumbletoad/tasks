@@ -103,4 +103,18 @@ describe("[A5.3.4.day.one-rule] an agent's day follows the page's rule", () => {
       );
     }
   });
+
+  test("a ninth task due today is counted and not listed: 8 rows, 9 in all", async () => {
+    clock += 1000;
+    const draft = {
+      title: title("a ninth due today"),
+      status: "open",
+      due: { date: "2026-11-20" },
+    };
+    expect(space.send("tasks.add", { tasks: [draft] }).status).toBe("applied");
+    const [today] = (await status(["today"])).sections ?? [];
+    expect(unplanned(DAY_TODAY)).toHaveLength(8);
+    expect(today?.tasks).toHaveLength(8);
+    expect(today?.total).toBe(9);
+  });
 });
