@@ -28,7 +28,7 @@ export function TrashedRoutines({
   onRows,
 }: {
   readonly q: string;
-  /** Whether any routine is listed: the Trash is not empty then. */
+  /** Once the first read has its answer, failed or not: whether any routine is listed. */
   readonly onRows?: (any: boolean) => void;
 }) {
   const t = useT();
@@ -38,6 +38,7 @@ export function TrashedRoutines({
   const { instances, routines } = useLive();
   const clock = useClock(true);
   const [rows, setRows] = useState<readonly TrashedRoutine[]>([]);
+  const [answered, setAnswered] = useState(false);
   const [round, setRound] = useState(0);
   useEffect(
     () =>
@@ -51,11 +52,15 @@ export function TrashedRoutines({
     // The routines come with a first page; its one task row is the task list's to show.
     api.client.task.trash({ ...(q === "" ? {} : { q }), limit: 1 }).then(
       (answer) => {
-        if (current) setRows(answer.routines ?? []);
+        if (!current) return;
+        setRows(answer.routines ?? []);
+        setAnswered(true);
       },
       (error: unknown) => {
         // The Trash's tasks say when the service cannot be read: the routines add nothing to it.
-        if (current) live.failed(error);
+        if (!current) return;
+        live.failed(error);
+        setAnswered(true);
       },
     );
     return () => {
@@ -65,8 +70,8 @@ export function TrashedRoutines({
   const shown = rows.filter((row) => !routines.has(row.id));
   const any = shown.length > 0;
   useEffect(() => {
-    onRows?.(any);
-  }, [any, onRows]);
+    if (answered) onRows?.(any);
+  }, [answered, any, onRows]);
   if (!any) return null;
   const restore = (row: TrashedRoutine) => {
     void edits

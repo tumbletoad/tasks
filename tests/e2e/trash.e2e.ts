@@ -172,7 +172,7 @@ test.describe("[A5.trash.e2e] A task taken away and brought back in the page", (
 });
 
 test.describe("[A5.trash.e2e.unsent] Every unsent word of a removed task stays, and Discard takes one", () => {
-  test("a note on its way and a newer draft, the task removed from another tab while the note waits: after a reload the Trash lists both, and Discard of one keeps the other", async ({
+  test("a note on its way and a newer draft, the task removed from another tab while the note waits: after a reload the Trash lists both once all above them is in, and Discard of one keeps the other", async ({
     page,
     world,
   }) => {
@@ -211,9 +211,51 @@ test.describe("[A5.trash.e2e.unsent] Every unsent word of a removed task stays, 
     expect((await answered).status()).toBeGreaterThanOrEqual(400);
     await page.unroute("**/api/v1/op/entry.add");
 
+    // The list's and the trashed pages' first answers are held while the unsent words' own lookup
+    // is answered: the words wait for all that shows above them, which would otherwise arrive
+    // later and move Discard under a click.
+    let listed: () => void = () => undefined;
+    const listing = new Promise<void>((resolve) => {
+      listed = resolve;
+    });
+    let held = false;
+    await page.route("**/api/v1/op/task.trash", async (route) => {
+      const body = route.request().postDataJSON() as { tasks?: unknown; limit?: number };
+      if (!held && body.tasks === undefined && body.limit !== 1) {
+        held = true;
+        await listing;
+      }
+      await route.continue();
+    });
+    const lookedUp = page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/api/v1/op/task.trash") &&
+        (response.request().postDataJSON() as { tasks?: unknown }).tasks !== undefined,
+    );
+    let paged: () => void = () => undefined;
+    const paging = new Promise<void>((resolve) => {
+      paged = resolve;
+    });
+    let pagesHeld = false;
+    await page.route("**/api/v1/op/page.trashed", async (route) => {
+      if (!pagesHeld) {
+        pagesHeld = true;
+        await paging;
+      }
+      await route.continue();
+    });
     await page.goto(`${world.origin}/s/${space}/trash`);
     await showsSpace(page, world.mira.name);
+    await lookedUp;
+    await expect.poll(() => held && pagesHeld).toBe(true);
     const unsent = page.locator('[data-part="unsent-words"]');
+    await expect(unsent).toHaveCount(0);
+    listed();
+    await expect(rowOf(page, ref)).toBeVisible({ timeout: SLOW_MS });
+    await expect(unsent).toHaveCount(0);
+    paged();
+    await page.unroute("**/api/v1/op/task.trash");
+    await page.unroute("**/api/v1/op/page.trashed");
     await expect(unsent.filter({ hasText: note })).toHaveAttribute("data-kind", "note", {
       timeout: SLOW_MS,
     });
