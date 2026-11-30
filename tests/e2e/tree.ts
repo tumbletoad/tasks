@@ -62,7 +62,6 @@ export function makeTreeSpace(
     refPrefix: "G",
     machineId: machine,
     ownerLabel: "user",
-    tree: true,
   });
   return { folder, name };
 }

@@ -191,58 +191,52 @@ describe(
   },
 );
 
-describe.each([
-  { storage: "a tree space", tree: true },
-  { storage: "today's storage", tree: false },
-])(
-  "[S5.phone.kept] a check-off made while the space is closed on the computer, on $storage",
-  ({ tree }) => {
-    let world: Awaited<ReturnType<typeof phoneWorld>>;
+describe("[S5.phone.kept] a check-off made while the space is closed on the computer", () => {
+  let world: Awaited<ReturnType<typeof phoneWorld>>;
 
-    beforeAll(async () => {
-      world = await phoneWorld(`phone-kept-${String(tree)}`, { tree });
-    }, 300_000);
+  beforeAll(async () => {
+    world = await phoneWorld("phone-kept");
+  }, 300_000);
 
-    afterAll(async () => {
-      await world.end();
-    });
+  afterAll(async () => {
+    await world.end();
+  });
 
-    test("is kept across a restart of the app and lands once the space opens again", async () => {
-      const { key, saved } = await pairedPhone(world, "Kept");
-      const task = await world.added("Kept");
-      const keep = memory();
-      const s = started(key, saved, keep);
-      await until(() => s.row("Kept") !== undefined && s.seen.view?.live === true);
-      s.faults.holdFeed = true;
-      await world.close();
-      // What the computer answers a call that meets its space closing: not served, and the flag
-      // says a retry of its own does not help.
-      s.faults.answer = {
-        status: 503,
-        body: {
-          error: {
-            code: "space_unavailable",
-            message: "This space is not open on the computer now.",
-            data: { retryable: false },
-          },
+  test("is kept across a restart of the app and lands once the space opens again", async () => {
+    const { key, saved } = await pairedPhone(world, "Kept");
+    const task = await world.added("Kept");
+    const keep = memory();
+    const s = started(key, saved, keep);
+    await until(() => s.row("Kept") !== undefined && s.seen.view?.live === true);
+    s.faults.holdFeed = true;
+    await world.close();
+    // What the computer answers a call that meets its space closing: not served, and the flag
+    // says a retry of its own does not help.
+    s.faults.answer = {
+      status: 503,
+      body: {
+        error: {
+          code: "space_unavailable",
+          message: "This space is not open on the computer now.",
+          data: { retryable: false },
         },
-      };
-      s.live.finish(rowOf(s.row, "Kept"));
-      await until(() => s.faults.answer === undefined);
-      expect(s.seen.view?.refused).toEqual([]);
-      expect(shown(s, "Kept")).toBe(false);
-      s.live.stop();
+      },
+    };
+    s.live.finish(rowOf(s.row, "Kept"));
+    await until(() => s.faults.answer === undefined);
+    expect(s.seen.view?.refused).toEqual([]);
+    expect(shown(s, "Kept")).toBe(false);
+    s.live.stop();
 
-      const again = started(key, saved, keep);
-      await until(() => again.seen.view !== undefined);
-      expect(again.seen.view?.waiting.map((e) => e.kind)).toEqual(["finish"]);
-      expect(shown(again, "Kept")).toBe(false);
-      await world.open();
-      await again.quiet();
-      expect(await world.lifecycle(task.ref)).toBe("completed");
-      expect(again.seen.view?.refused).toEqual([]);
-      expect(shown(again, "Kept")).toBe(false);
-      again.live.stop();
-    });
-  },
-);
+    const again = started(key, saved, keep);
+    await until(() => again.seen.view !== undefined);
+    expect(again.seen.view?.waiting.map((e) => e.kind)).toEqual(["finish"]);
+    expect(shown(again, "Kept")).toBe(false);
+    await world.open();
+    await again.quiet();
+    expect(await world.lifecycle(task.ref)).toBe("completed");
+    expect(again.seen.view?.refused).toEqual([]);
+    expect(shown(again, "Kept")).toBe(false);
+    again.live.stop();
+  });
+});

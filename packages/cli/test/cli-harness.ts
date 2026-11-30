@@ -125,7 +125,6 @@ export async function startWorld(
         refPrefix: "M",
         ownerLabel: "user",
         machineId,
-        tree: true,
       });
       await user.call("space/open", { path: spaceFolder }, { timeoutMs: 120_000 });
     } finally {

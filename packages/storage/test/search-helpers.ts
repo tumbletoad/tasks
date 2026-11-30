@@ -3,11 +3,13 @@
 // redaction (M3.14), a learning (wrap-up, M3.04) and an authority change (M3.08). Each writes the
 // rows its operation will write and passes the change rows that operation will produce to the
 // index, as the writer does. Tests only; fixture text only.
+import { join } from "node:path";
 import type { Connection, NotPromise } from "../src/driver.ts";
 import { newId } from "../src/ids.ts";
 import { indexChanges, type IndexedChange } from "../src/search/documents.ts";
 import { decodeSpaceRow } from "../src/rows.ts";
-import { openSpace } from "../src/space.ts";
+import { DATABASE_FILE } from "../src/manifest.ts";
+import { openWriter } from "../src/open.ts";
 import { checkedDriver } from "./space-helpers.ts";
 import type { Fixture } from "./write-helpers.ts";
 
@@ -17,11 +19,11 @@ import type { Fixture } from "./write-helpers.ts";
  */
 export async function directly<T>(f: Fixture, fn: (conn: Connection) => NotPromise<T>): Promise<T> {
   f.writer.close();
-  const opened = openSpace(await checkedDriver(), f.folder, { role: "writer" });
+  const conn = openWriter(await checkedDriver(), join(f.folder, DATABASE_FILE));
   try {
-    return opened.conn.transaction("immediate", () => fn(opened.conn));
+    return conn.transaction("immediate", () => fn(conn));
   } finally {
-    opened.conn.close();
+    conn.close();
     f.reopen();
   }
 }

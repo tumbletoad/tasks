@@ -6,18 +6,17 @@ import { join } from "node:path";
 import {
   CLOSED_ENUMS,
   JSON_COLUMNS,
-  openSpace,
   readReceipt,
   StorageError,
   type Connection,
 } from "@ttasks/storage";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 // The registry's receipt.get shape. testkit does not depend on contracts; its tests may reach it.
-import { STEPS_0_1 } from "@ttasks/storage/revisions";
+import { openSpaceAt, STEPS_0_1, STEPS_0_6 } from "@ttasks/storage/revisions";
 import { ReceiptGetResult, receiptResult } from "../../contracts/src/index.ts";
 import { digestDatabase, digestSchema, digestSpace } from "./digest.ts";
 import { FIXED_SAMPLE, FIXED_SAMPLE_0_1, RELEASED_SCHEMAS } from "./known.ts";
-import { checkedDriver, MAX_TASKS, seedMira } from "./mira.ts";
+import { checkedDriver, MAX_TASKS, seedTodayMira } from "./mira.ts";
 import { Rng } from "./rng.ts";
 
 /**
@@ -265,8 +264,8 @@ describe("[A7.3.3.seed.deterministic] the Mira generator is deterministic", () =
   test("the same seed and size give the same space twice, with the fixed digest", async () => {
     const checked = await checkedDriver();
     const { seed, tasks, digest } = FIXED_SAMPLE;
-    const a = await seedMira(temp(), { seed, tasks });
-    const b = await seedMira(temp(), { seed, tasks });
+    const a = await seedTodayMira(temp(), { seed, tasks });
+    const b = await seedTodayMira(temp(), { seed, tasks });
     expect(a.counts).toEqual(b.counts);
     expect(digestSpace(checked, a.folder)).toBe(digestSpace(checked, b.folder));
     expect(digestSpace(checked, a.folder)).toBe(digest);
@@ -277,9 +276,9 @@ describe("[A7.3.3.seed.deterministic] the Mira generator is deterministic", () =
     // the released 0.1 builds gave the known sample.
     const checked = await checkedDriver();
     const { seed, tasks, digest } = FIXED_SAMPLE_0_1;
-    const a = await seedMira(temp(), { seed, tasks, steps: STEPS_0_1 });
+    const a = await seedTodayMira(temp(), { seed, tasks, steps: STEPS_0_1 });
     expect(digestSpace(checked, a.folder)).toBe(digest);
-    const { conn, revision } = openSpace(checked, a.folder, { role: "reader" });
+    const { conn, revision } = openSpaceAt(checked, a.folder, { role: "reader" }, STEPS_0_1);
     try {
       expect(revision).toEqual({ major: 0, minor: 1 });
       expect(conn.pragma("user_version")).toBe(1);
@@ -294,7 +293,7 @@ describe("[A7.3.3.seed.deterministic] the Mira generator is deterministic", () =
     // learnings (0.2) adds one commit with its receipt, the task's wrap change and the two
     // learnings. Her folders (0.5), the last request, add one commit with its receipt and two
     // folder rows with their create changes.
-    const b = await seedMira(temp(), { seed, tasks });
+    const b = await seedTodayMira(temp(), { seed, tasks });
     const more = (table: string, n: number): [string, number] => [
       table,
       (a.counts[table] ?? 0) + n,
@@ -312,9 +311,18 @@ describe("[A7.3.3.seed.deterministic] the Mira generator is deterministic", () =
 
   test("another seed or size gives another space", async () => {
     const checked = await checkedDriver();
-    const base = digestSpace(checked, (await seedMira(temp(), { seed: "fixed", tasks: 3 })).folder);
-    const seed = digestSpace(checked, (await seedMira(temp(), { seed: "other", tasks: 3 })).folder);
-    const size = digestSpace(checked, (await seedMira(temp(), { seed: "fixed", tasks: 4 })).folder);
+    const base = digestSpace(
+      checked,
+      (await seedTodayMira(temp(), { seed: "fixed", tasks: 3 })).folder,
+    );
+    const seed = digestSpace(
+      checked,
+      (await seedTodayMira(temp(), { seed: "other", tasks: 3 })).folder,
+    );
+    const size = digestSpace(
+      checked,
+      (await seedTodayMira(temp(), { seed: "fixed", tasks: 4 })).folder,
+    );
     expect(new Set([base, seed, size]).size).toBe(3);
   });
 
@@ -330,18 +338,23 @@ describe("[A7.3.3.seed.deterministic] the Mira generator is deterministic", () =
   });
 
   test("the size is checked", async () => {
-    await expect(seedMira(temp(), { tasks: 0 })).rejects.toThrow(RangeError);
-    await expect(seedMira(temp(), { tasks: 1.5 })).rejects.toThrow(RangeError);
-    await expect(seedMira(temp(), { tasks: MAX_TASKS + 1 })).rejects.toThrow(RangeError);
+    await expect(seedTodayMira(temp(), { tasks: 0 })).rejects.toThrow(RangeError);
+    await expect(seedTodayMira(temp(), { tasks: 1.5 })).rejects.toThrow(RangeError);
+    await expect(seedTodayMira(temp(), { tasks: MAX_TASKS + 1 })).rejects.toThrow(RangeError);
   });
 
   // Seed "fixed" at the largest size must not collide on a UNIQUE source key. About 2 s on
   // Windows 11. The sample flushes once, at its close (mira.ts), so the time is the generator's
   // work and not the disk's; the timeout allows a slow CI runner.
   test("the largest size the script accepts builds, with a valid history", async () => {
-    const space = await seedMira(temp(), { seed: "fixed", tasks: MAX_TASKS });
+    const space = await seedTodayMira(temp(), { seed: "fixed", tasks: MAX_TASKS });
     expect(space.counts["tasks"]).toBe(MAX_TASKS);
-    const { conn } = openSpace(await checkedDriver(), space.folder, { role: "reader" });
+    const { conn } = openSpaceAt(
+      await checkedDriver(),
+      space.folder,
+      { role: "reader" },
+      STEPS_0_6,
+    );
     try {
       checkHistory(conn);
       expect(Object.values(conn.prepare("PRAGMA foreign_key_check").all())).toEqual([]);
@@ -354,8 +367,13 @@ describe("[A7.3.3.seed.deterministic] the Mira generator is deterministic", () =
 describe("[A1.5.write.receipts] the sample's receipts are receipt.get's results", () => {
   test("every receipt of the known sample fits receipt.get's schema", async () => {
     const { seed, tasks } = FIXED_SAMPLE;
-    const space = await seedMira(temp(), { seed, tasks });
-    const { conn } = openSpace(await checkedDriver(), space.folder, { role: "reader" });
+    const space = await seedTodayMira(temp(), { seed, tasks });
+    const { conn } = openSpaceAt(
+      await checkedDriver(),
+      space.folder,
+      { role: "reader" },
+      STEPS_0_6,
+    );
     try {
       const keys = conn.prepare("SELECT scope_id, request_id FROM receipts ORDER BY at").all();
       expect(keys.length).toBeGreaterThan(5);
@@ -376,8 +394,8 @@ describe("[A1.5.schema.lint] on the sample space, the CHECKs refuse what the sch
   let counts: Record<string, number>;
 
   beforeAll(async () => {
-    const space = await seedMira(temp(), { seed: "lint", tasks: 12 });
-    conn = openSpace(await checkedDriver(), space.folder, { role: "writer" }).conn;
+    const space = await seedTodayMira(temp(), { seed: "lint", tasks: 12 });
+    conn = openSpaceAt(await checkedDriver(), space.folder, { role: "writer" }, STEPS_0_6).conn;
     // One valid row in each 0.2 table the sample leaves empty, so every CHECK below is tried on a
     // real row. Fixture rows without history, in this throwaway copy only.
     expect(EMPTY_0_2.map((t) => space.counts[t])).toEqual(EMPTY_0_2.map(() => 0));

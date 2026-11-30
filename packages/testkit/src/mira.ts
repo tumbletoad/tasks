@@ -16,14 +16,12 @@ import { join } from "node:path";
 import { EFFORT_LEVELS } from "@ttasks/contracts/preferences";
 import {
   CheckedDriver,
-  createSpace,
   DEFAULT_DRIVER,
   formatAsOf,
   intentFingerprint,
   isSearchObject,
   loadDriver,
   newId,
-  openSpace,
   positionBetween,
   SpaceWriter,
   type Connection,
@@ -38,7 +36,7 @@ import {
   type SqlValue,
   type WriteResult,
 } from "@ttasks/storage";
-import { createSpaceAt, openSpaceAt } from "@ttasks/storage/revisions";
+import { createSpaceAt, openSpaceAt, STEPS_0_6 } from "@ttasks/storage/revisions";
 import { Rng } from "./rng.ts";
 
 export const MIRA = {
@@ -61,9 +59,9 @@ export interface MiraOptions {
   /** The app version written into space.json. */
   appVersion?: string;
   /**
-   * The chain of schema steps to build with: this build's by default. A released revision's chain
-   * (@ttasks/storage/revisions: STEPS_0_1) builds the space as that release built it, through the
-   * same write path, so the sample is the fixture of that revision for the migration tests.
+   * The chain of schema steps to build with: today's latest (0.6) by default. A released
+   * revision's chain (@ttasks/storage/revisions: STEPS_0_1) builds the space as that release built
+   * it, through the same write path, so the sample is the fixture of that revision.
    */
   steps?: readonly SchemaStep[];
   /** The space's authority machine. Default: one drawn from the seed. */
@@ -411,10 +409,11 @@ function positions(n: number): string[] {
 const RELEASED_STEP = "UPDATE commits SET undo_status = 'done' WHERE seq = $seq";
 
 /**
- * Builds the Mira sample space at `<spacesRoot>/mira`. The folder must not exist yet. Returns the
- * folder and the rows per table.
+ * Builds the Mira sample space on today's storage at `<spacesRoot>/mira`: the requests the tree
+ * sample sends again (mira-tree.ts), and the fixture of today's released revisions. The folder must
+ * not exist yet. Returns the folder and the rows per table.
  */
-export async function seedMira(
+export async function seedTodayMira(
   spacesRoot: string,
   options: MiraOptions = {},
 ): Promise<SeededSpace> {
@@ -444,18 +443,13 @@ export async function seedMira(
     ...(options.appVersion === undefined ? {} : { appVersion: options.appVersion }),
   };
   const folder = join(spacesRoot, MIRA.slug);
-  const created =
-    options.steps === undefined
-      ? createSpace(driver, folder, createOptions)
-      : createSpaceAt(driver, folder, createOptions, options.steps);
+  const steps = options.steps ?? STEPS_0_6;
+  const created = createSpaceAt(driver, folder, createOptions, steps);
   const openOptions = {
     role: "writer" as const,
     ...(options.appVersion === undefined ? {} : { appVersion: options.appVersion }),
   };
-  const opened =
-    options.steps === undefined
-      ? openSpace(driver, created.folder, openOptions)
-      : openSpaceAt(driver, created.folder, openOptions, options.steps);
+  const opened = openSpaceAt(driver, created.folder, openOptions, steps);
   const { conn } = opened;
   // Every commit is some minutes after the one before.
   let now = start;

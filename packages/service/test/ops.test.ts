@@ -61,7 +61,7 @@ beforeAll(async () => {
   });
   spaceFolder = join(temp.root, "spaces", "mira");
   const user = await session("cli-interactive");
-  const created = await ownSpace(user, home, {
+  const created = await ownSpace(user, {
     name: "Mira",
     path: spaceFolder,
     ref_prefix: "M",

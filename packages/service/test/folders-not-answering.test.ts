@@ -62,7 +62,7 @@ beforeAll(async () => {
   });
   const user = await classSession(home, service.endpoint.path, "cli-interactive");
   sessions.push(user);
-  await ownSpace(user, home, { name: "Fixture", path: join(temp.root, "space"), ref_prefix: "F" });
+  await ownSpace(user, { name: "Fixture", path: join(temp.root, "space"), ref_prefix: "F" });
 }, 120_000);
 
 afterAll(async () => {

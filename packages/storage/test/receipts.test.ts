@@ -7,8 +7,6 @@ import { afterAll, afterEach, beforeEach, describe, expect, test } from "vitest"
 import { StorageError } from "../src/errors.ts";
 import { newId, type Id } from "../src/ids.ts";
 import { openWriter } from "../src/open.ts";
-import { openSpace } from "../src/space.ts";
-import { StorageWorker } from "../src/worker/client.ts";
 import { intentFingerprint, readReceipt } from "../src/write/receipts.ts";
 import {
   WRITE_LIMITS,
@@ -18,6 +16,8 @@ import {
 } from "../src/write/request.ts";
 import { SpaceWriter } from "../src/write/writer.ts";
 import { checkedDriver, tempFolders } from "./space-helpers.ts";
+import { workerWithSteps } from "./worker-helpers.ts";
+import { openSpaceAt, STEPS_0_6 } from "./revisions.ts";
 import {
   checkHistory,
   expectStatus,
@@ -340,7 +340,7 @@ describe("[A1.5.write.receipts] one receipt per decided request, in its own tran
     const kept = finish();
     expectStatus(fx.writer.submit(kept), "rejected");
     fx.writer.close();
-    const conn = openSpace(await checkedDriver(), fx.folder, { role: "writer" }).conn;
+    const conn = openSpaceAt(await checkedDriver(), fx.folder, { role: "writer" }, STEPS_0_6).conn;
     try {
       const refusal = {
         ...decided,
@@ -408,7 +408,7 @@ describe("[A1.5.write.receipts] one receipt per decided request, in its own tran
     fx.writer.close();
     const other = { ...MACHINE, id: newId("m") };
     const readOnly = SpaceWriter.open(
-      openSpace(await checkedDriver(), fx.folder, { role: "writer" }),
+      openSpaceAt(await checkedDriver(), fx.folder, { role: "writer" }, STEPS_0_6),
       { machine: other },
     );
     try {
@@ -695,7 +695,7 @@ describe("[A1.5.write.receipts] the intent, the writer scope and receipt.get", (
     const request = fx.request(fx.human, [{ kind: "task.create", title: "Fix the export" }]);
     const first = fx.writer.submit(request);
     fx.writer.close();
-    const worker = await StorageWorker.start({ driver: "node:sqlite" });
+    const worker = await workerWithSteps("0.6");
     try {
       const writer = await worker.openSpaceWriter(fx.folder, { machine: MACHINE });
       const found = await writer.receipt({

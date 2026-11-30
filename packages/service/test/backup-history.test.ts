@@ -12,8 +12,7 @@ import { RUN_LIMITS } from "@ttasks/contracts/runs";
 import { SpaceExecutionStore } from "@ttasks/launch";
 import { newId } from "@ttasks/storage";
 import type { ProcessGroups } from "@ttasks/runs";
-import { afterEach, describe, expect } from "vitest";
-import { eachBackend } from "../../storage/test/space-helpers.ts";
+import { afterEach, describe, expect, test } from "vitest";
 import { COPY_HEADER, SPACE_HEADER } from "../src/http/app.ts";
 import { heldSessions } from "../src/monitor/held.ts";
 import { instanceToml, stateOf } from "./harness.ts";
@@ -62,14 +61,13 @@ interface Fixture {
 }
 
 describe("[A2.3.10.5.copies.recorded] what a backup recorded open is history: shown as recorded in a restored copy, ended as restored by a claim or a restore in place before either answers, and joined with no live agent", () => {
-  eachBackend(
+  test(
     "a backup with a working and a waiting run on an active, a finished, a dropped and a trashed task, and an open terminal session: every read of the read-only copy answers, and says recorded; the first reads after a claim and after a restore in place say restored; a claim on another machine ends them too; no session of them is held for the Agents page",
-    async ({ tree }) => {
+    async () => {
       const w = await httpWorld(
         "backup-history",
         {},
         {
-          tree,
           toml: instanceToml({
             id: "claude-work",
             target: "claude-cli",

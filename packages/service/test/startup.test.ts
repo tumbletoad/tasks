@@ -131,8 +131,11 @@ describe("[A2.3.1.hub.startup] the start-up sequence for spaces (A2 3.1)", () =>
     const ok = await fixtureSpaceAt01(join(spaces, "ok"), machine);
     const bad = await fixtureSpaceAt01(join(spaces, "bad"), machine);
 
-    // This build's real 0.2 to 0.6: the open migrates the 0.1 space.
-    const migrating = await start(home, [ok.folder], { maintenance: false });
+    // A build of today's real 0.2 to 0.6: the open migrates the 0.1 space.
+    const migrating = await start(home, [ok.folder], {
+      spaceOptions: { startWorker: () => workerWithSteps("0.6") },
+      maintenance: false,
+    });
     expect(migrating.spaces()).toEqual([{ entry: 0, state: "open", id: ok.space.spaceId }]);
     expect(events(home, "space.migrated")).toEqual([
       expect.objectContaining({

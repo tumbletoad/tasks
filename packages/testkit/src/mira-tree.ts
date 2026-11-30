@@ -20,7 +20,7 @@ import {
 import {
   checkedDriver,
   MIRA,
-  seedMira,
+  seedTodayMira,
   type MiraJournal,
   type MiraOptions,
   type SeededSpace,
@@ -38,7 +38,7 @@ async function journalOf(
   const scratch = mkdtempSync(join(spacesRoot, "mira-journal-"));
   try {
     const journal: MiraJournal = { human: undefined, agents: [], steps: [] };
-    const seeded = await seedMira(scratch, { ...options, journal });
+    const seeded = await seedTodayMira(scratch, { ...options, journal });
     return { journal, machine: seeded.machine };
   } finally {
     rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
@@ -68,7 +68,7 @@ function onTree(op: Operation): Operation[] {
  * Builds the Mira sample as a tree space at `<spacesRoot>/mira`. The folder must not exist yet.
  * Returns the folder and the rows per table.
  */
-export async function seedTreeMira(
+export async function seedMira(
   spacesRoot: string,
   options: Omit<MiraOptions, "steps" | "journal"> = {},
 ): Promise<SeededSpace> {
@@ -86,7 +86,6 @@ export async function seedTreeMira(
     random: (bytes) => {
       rng.fill(bytes);
     },
-    tree: true,
     ...version,
   });
   const { conn } = openSpace(driver, created.folder, { role: "writer", ...version });

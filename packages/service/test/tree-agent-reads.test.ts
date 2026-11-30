@@ -17,7 +17,7 @@ const refs: Record<string, string> = {};
 
 beforeAll(async () => {
   world = await treeWorld("tree-agent-reads");
-  w = await world.space("tree", false, (send) => {
+  w = await world.space("tree", (send) => {
     const project = (name: string, title: string, under?: string) => {
       const made = send("project.create", { title, ...(under === undefined ? {} : { under }) });
       ids[name] = String((made["project"] as Json)["id"]);
@@ -332,18 +332,16 @@ const longText = (word: string, n: number) =>
 
 let pw: TreeWorld;
 let tree: Space;
-let today: Space;
 
 beforeAll(async () => {
   pw = await treeWorld("tree-read-pages");
   tree = await pw.space("tree");
-  today = await pw.space("today", true);
 }, 120_000);
 afterAll(async () => {
   await pw.close();
 });
 
-/** A project path made on `s` (organize on a tree, an area and a project on today's), its ID. */
+/** A project path made on `s` by organize, its ID. */
 async function made(s: Space, path: string): Promise<string> {
   const said = await s.call("group.manage", { action: "create", path }, USER);
   return String((said["group"] as Json)["id"]);
@@ -387,8 +385,9 @@ const page = async (s: Space, on: string, title: string, brief: string) =>
   );
 
 describe("[S2.tree.reads-on.pages] a node's read is paged by count, and every call it prints leads on", () => {
-  test("a long text for agents on the space: the description and every row are still met, on both storages", async () => {
-    for (const s of [tree, today]) {
+  test("a long text for agents on the space: the description and every row are still met", async () => {
+    {
+      const s = tree;
       const forAgents = longText("Standing rule", 520);
       const description = Array.from({ length: 100 }, (_, k) => `Space line ${String(k)}.`).join(
         "\n",
@@ -598,15 +597,10 @@ describe("[S2.tree.reads-on.pages] a node's read is paged by count, and every ca
         ],
       );
     /** Seven rows of each list the storage holds, each field at its longest, in four-byte script. */
-    const fill = async (s: Space, target: string, onTree: boolean, seed: number) => {
+    const fill = async (s: Space, target: string, seed: number) => {
       await describeOn(s, target, wide(16_000, seed));
       await set(s, target, { brief: wide(400, seed + 1) });
-      // A tree files a task under its project; today's by its area or project.
-      const place = onTree
-        ? { under: target }
-        : target === "space"
-          ? {}
-          : { [target.startsWith("a_") ? "area" : "project"]: target };
+      const place = { under: target };
       const task = String(
         ((
           (await s.call("task.add", { tasks: [{ title: wide(300, seed + 2), ...place }] }))[
@@ -633,7 +627,6 @@ describe("[S2.tree.reads-on.pages] a node's read is paged by count, and every ca
         });
         // The space lists no pages of the tasks loose in it.
         if (target !== "space") rows.push(onTask);
-        if (!onTree) continue;
         rows.push(
           await created(s, {
             on: target,
@@ -662,10 +655,8 @@ describe("[S2.tree.reads-on.pages] a node's read is paged by count, and every ca
       }
       return rows;
     };
-    for (const [s, onTree] of [
-      [tree, true],
-      [today, false],
-    ] as const) {
+    {
+      const s = tree;
       // Names past the bytes a row shows: an organize path takes at most 250 characters.
       const name = (seed: number) => wide(120, seed);
       const places = ["space", "top", "deep"] as const;
@@ -674,9 +665,9 @@ describe("[S2.tree.reads-on.pages] a node's read is paged by count, and every ca
         if (place === "top") target = await made(s, name(9));
         if (place === "deep") {
           // Each level made under the one before by its ID, at its longest, with a brief and a
-          // description; on a tree four levels, the top one archived, so the read says so.
+          // description; four levels, the top one archived, so the read says so.
           const ids: string[] = [];
-          for (let k = 0; k < (onTree ? 4 : 2); k += 1) {
+          for (let k = 0; k < 4; k += 1) {
             const at = ids.at(-1);
             ids.push(await made(s, at === undefined ? name(k + 1) : `${at}/${name(k + 1)}`));
           }
@@ -685,12 +676,10 @@ describe("[S2.tree.reads-on.pages] a node's read is paged by count, and every ca
             await describeOn(s, id, wide(100, k));
           }
           target = ids.at(-1) ?? "";
-          if (onTree) {
-            await s.call("group.manage", { action: "list" }, USER);
-            await s.call("group.manage", { action: "archive", path: ids[0], base: s.seen() }, USER);
-          }
+          await s.call("group.manage", { action: "list" }, USER);
+          await s.call("group.manage", { action: "archive", path: ids[0], base: s.seen() }, USER);
         }
-        const rows = await fill(s, target, onTree, 100 * (n + 1));
+        const rows = await fill(s, target, 100 * (n + 1));
         rowsOnce(await walk(s, target), rows);
       }
     }

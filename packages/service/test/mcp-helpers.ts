@@ -44,7 +44,7 @@ export async function world(label: string): Promise<{
   const user = await classSession(home, service.endpoint.path, "cli-interactive");
   let space: string;
   try {
-    const created = await ownSpace(user, home, {
+    const created = await ownSpace(user, {
       name: "Mira",
       path: join(temp.root, "s", "mira"),
       ref_prefix: "M",

@@ -12,14 +12,13 @@ import { AGENT, treeWorld, USER, type Json, type Space, type TreeWorld } from ".
 
 let world: TreeWorld;
 let w: Space;
-let today: Space;
 const ids: Record<string, string> = {};
 let task = "";
 let soil = "";
 
 beforeAll(async () => {
   world = await treeWorld("tree-links");
-  w = await world.space("tree", false, (send) => {
+  w = await world.space("tree", (send) => {
     ids["home"] = String((send("project.create", { title: "Home" })["project"] as Json)["id"]);
     for (const [key, title] of [
       ["garden", "Garden"],
@@ -45,7 +44,6 @@ beforeAll(async () => {
     AGENT,
   );
   soil = String(created["target"]);
-  today = await world.space("today", true);
 }, 120_000);
 afterAll(async () => {
   await world.close();
@@ -472,26 +470,5 @@ describe("[S2.tree.links.service] sources on any node and links across the tree"
     const back = TaskGetResult.parse(await w.call("task.get", { task: roofer }, AGENT));
     expect(back.view === "digest" && back.task.sources.map((s) => s.title)).toEqual(["Roof leak"]);
     await step();
-  });
-});
-
-describe("[S2.tree.links.today] a space on today's storage keeps sources on tasks and has no links", () => {
-  test("link, unlink and create with source are refused by name, and a page is written as before", async () => {
-    for (const input of [
-      { action: "link", on: "space", target: "M-1" },
-      { action: "unlink", on: "space", target: "M-1" },
-      { action: "create", on: "space", source: { kind: "doc", title: "Rules" } },
-    ]) {
-      const refused = await today.refused("page.write", { ...input, why: "fixture" }, AGENT);
-      expect(refused.code).toBe("invalid_input");
-      expect(refused.message).toContain("new storage");
-    }
-    expect(
-      await today.call(
-        "page.write",
-        { action: "create", on: "space", title: "Rules", brief: "House rules", why: "fixture" },
-        AGENT,
-      ),
-    ).toMatchObject({ result: "created" });
   });
 });

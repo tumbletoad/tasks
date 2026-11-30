@@ -12,13 +12,13 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
+import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { CLI_NAME } from "@ttasks/brand";
 import { configOf } from "@ttasks/service/test/harness";
 import { createSpace, newId } from "@ttasks/storage";
-import { checkedDriver } from "@ttasks/testkit";
+import { checkedDriver, seedTodayMira } from "@ttasks/testkit";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { eachBackend } from "../../storage/test/space-helpers.ts";
 import { wayOut } from "../src/space.ts";
 import { runMain, startWorld, type CliWorld } from "./cli-harness.ts";
 
@@ -43,25 +43,9 @@ interface Row {
 
 const user = (argv: string[]) => runMain(argv, { home: world.home, cwd: world.root, tty: true });
 
-/**
- * The space `name` in `folder`, open: made by `ttasks space create`, or as a tree space of this
- * machine's, which only tests and trial spaces are, and opened.
- */
-async function makeSpace(folder: string, name: string, tree: boolean): Promise<void> {
-  if (tree) {
-    const { machine_id: machineId } = JSON.parse(
-      readFileSync(join(world.home, "state", "machine.json"), "utf8"),
-    ) as { machine_id: `m_${string}` };
-    createSpace(await checkedDriver(), folder, {
-      name,
-      ownerLabel: "Fixture owner",
-      machineId,
-      tree: true,
-    });
-  }
-  const made = await user(
-    tree ? ["space", "open", folder] : ["space", "create", name, "--path", folder],
-  );
+/** The space `name` in `folder`, made by `ttasks space create`, and open. */
+async function makeSpace(folder: string, name: string): Promise<void> {
+  const made = await user(["space", "create", name, "--path", folder]);
   expect(made.code, made.stdout + made.stderr).toBe(0);
 }
 
@@ -475,13 +459,13 @@ describe("[A2.3.10.cli.space-export] ttasks space export writes a bundle that re
       secrets: { kind: string; place: string }[];
     };
     expect(existsSync(bundle.file)).toBe(true);
-    expect(bundle.secrets).toContainEqual({ kind: "github_token", place: "tasks.title" });
+    expect(bundle.secrets).toContainEqual({ kind: "github_token", place: "nodes.title" });
     for (const s of bundle.secrets) expect(s.place).toMatch(/^[a-z_]+\.[a-z_]+$/);
     expect(ran.stdout + ran.stderr).not.toContain(token);
 
     const said = await user(["space", "export", folder]);
     expect(said.code, said.stdout + said.stderr).toBe(0);
-    expect(said.stdout).toMatch(/Warning: .*github token in tasks\.title/);
+    expect(said.stdout).toMatch(/Warning: .*github token in nodes\.title/);
     expect(said.stdout + said.stderr).not.toContain(token);
     expect(readdirSync(join(folder, "exports"))).toHaveLength(2);
     expect((await user(["space", "close", folder, "--json"])).code).toBe(0);
@@ -712,72 +696,67 @@ describe("[A2.3.10.cli.space-words] what ttasks space says, and the ways it name
     expect((await user(["space", "close", folder])).code).toBe(0);
   }, 240_000);
 
-  eachBackend(
-    "a backup by the name space backups prints, restored into a new folder; --space takes that folder for any command",
-    async ({ tree }) => {
-      // Each its own name, so a name never means two spaces.
-      const space = tree ? "Tree" : "Named";
-      const folder = join(world.root, "s", space.toLowerCase());
-      await makeSpace(folder, space, tree);
-      const added = await world.tasks([
-        "add",
-        "Named task",
-        "--space",
-        folder,
-        "--request-id",
-        `fixture-named-${String(Number(tree))}001`,
-        "--json",
-      ]);
-      expect(added.code, added.stdout + added.stderr).toBe(0);
-      const ref = (parsed(added.stdout)["tasks"] as { ref: string }[])[0]?.ref ?? "";
-      expect((await user(["space", "backup", folder])).code).toBe(0);
-      const listed = await user(["space", "backups", folder]);
-      const name = /^(\S+) {2}ok/mu.exec(listed.stdout)?.[1] ?? "";
-      expect(name).not.toBe("");
-      const copy = join("s", `${space.toLowerCase()}-copy`);
-      const restored = await user(["space", "restore", name, folder, "--to", copy]);
-      expect(restored.code, restored.stdout + restored.stderr).toBe(0);
-      expect(restored.stdout).toMatch(
-        new RegExp(`^Restored into .*${space.toLowerCase()}-copy\\n${space} is open from `, "u"),
-      );
-      // As the answer says: the space closes, then the copy opens.
-      expect((await user(["space", "close", folder])).code).toBe(0);
-      const opened = await user(["space", "open", copy]);
-      expect(opened.code, opened.stdout + opened.stderr).toBe(0);
-      expect(opened.stdout).toMatch(
-        new RegExp(`^Opened ${space} .* read_only: read_only_copy `, "mu"),
-      );
+  test("a backup by the name space backups prints, restored into a new folder; --space takes that folder for any command", async () => {
+    const space = "Named";
+    const folder = join(world.root, "s", space.toLowerCase());
+    await makeSpace(folder, space);
+    const added = await world.tasks([
+      "add",
+      "Named task",
+      "--space",
+      folder,
+      "--request-id",
+      `fixture-named-001`,
+      "--json",
+    ]);
+    expect(added.code, added.stdout + added.stderr).toBe(0);
+    const ref = (parsed(added.stdout)["tasks"] as { ref: string }[])[0]?.ref ?? "";
+    expect((await user(["space", "backup", folder])).code).toBe(0);
+    const listed = await user(["space", "backups", folder]);
+    const name = /^(\S+) {2}ok/mu.exec(listed.stdout)?.[1] ?? "";
+    expect(name).not.toBe("");
+    const copy = join("s", `${space.toLowerCase()}-copy`);
+    const restored = await user(["space", "restore", name, folder, "--to", copy]);
+    expect(restored.code, restored.stdout + restored.stderr).toBe(0);
+    expect(restored.stdout).toMatch(
+      new RegExp(`^Restored into .*${space.toLowerCase()}-copy\\n${space} is open from `, "u"),
+    );
+    // As the answer says: the space closes, then the copy opens.
+    expect((await user(["space", "close", folder])).code).toBe(0);
+    const opened = await user(["space", "open", copy]);
+    expect(opened.code, opened.stdout + opened.stderr).toBe(0);
+    expect(opened.stdout).toMatch(
+      new RegExp(`^Opened ${space} .* read_only: read_only_copy `, "mu"),
+    );
 
-      // A relative folder is the working folder's, as for the space verbs. The copy answers reads
-      // and refuses writes; the name means the copy now, and the original again once it is back.
-      const shown = await world.tasks(["show", ref, "--space", copy, "--json"]);
-      expect(shown.code, shown.stdout + shown.stderr).toBe(0);
-      const write = await world.tasks([
-        "add",
-        "Into the copy",
-        "--space",
-        copy,
-        "--request-id",
-        `fixture-named-${String(Number(tree))}002`,
-        "--json",
-      ]);
-      expect(parsed(write.stdout)).toMatchObject({ error: { code: "read_only" } });
-      expect((await user(["space", "close", copy])).code).toBe(0);
-      expect((await user(["space", "open", folder])).code).toBe(0);
-      const original = await world.tasks([
-        "add",
-        "Into the original",
-        "--space",
-        space,
-        "--request-id",
-        `fixture-named-${String(Number(tree))}003`,
-        "--json",
-      ]);
-      expect(original.code, original.stdout + original.stderr).toBe(0);
-      expect((await user(["space", "close", folder])).code).toBe(0);
-    },
-    240_000,
-  );
+    // A relative folder is the working folder's, as for the space verbs. The copy answers reads
+    // and refuses writes; the name means the copy now, and the original again once it is back.
+    const shown = await world.tasks(["show", ref, "--space", copy, "--json"]);
+    expect(shown.code, shown.stdout + shown.stderr).toBe(0);
+    const write = await world.tasks([
+      "add",
+      "Into the copy",
+      "--space",
+      copy,
+      "--request-id",
+      `fixture-named-002`,
+      "--json",
+    ]);
+    expect(parsed(write.stdout)).toMatchObject({ error: { code: "read_only" } });
+    expect((await user(["space", "close", copy])).code).toBe(0);
+    expect((await user(["space", "open", folder])).code).toBe(0);
+    const original = await world.tasks([
+      "add",
+      "Into the original",
+      "--space",
+      space,
+      "--request-id",
+      `fixture-named-003`,
+      "--json",
+    ]);
+    expect(original.code, original.stdout + original.stderr).toBe(0);
+    expect((await user(["space", "close", folder])).code).toBe(0);
+  }, 240_000);
 
   test("a create where a space is names ttasks space open; ttasks recover is ttasks space recover; a record machine.toml cannot take is said on stderr", async () => {
     const there = await user(["space", "create", "Mira", "--path", world.spaceFolder]);
@@ -828,5 +807,44 @@ describe("[A2.3.10.cli.space-words] what ttasks space says, and the ways it name
     expect(recorded.stderr).toBe("");
     expect(readFileSync(file, "utf8")).toContain("unrecorded");
     expect((await user(["space", "close", join(world.root, "s", "unrecorded")])).code).toBe(0);
+  }, 240_000);
+});
+
+/** Each file of `folder` by name, with its bytes' hash. */
+const filesOf = (folder: string): Record<string, string> =>
+  Object.fromEntries(
+    readdirSync(folder).map((name) => [
+      name,
+      createHash("sha256")
+        .update(readFileSync(join(folder, name)))
+        .digest("hex"),
+    ]),
+  );
+
+describe("[A2.3.10.cli.space.older] a space an older version made is not opened, and nothing in it changes", () => {
+  test("ttasks space open of a folder on today's storage: unavailable, in words that say the older version still opens it; its database as it was and no lock taken", async () => {
+    const parent = join(world.root, "s", "older");
+    mkdirSync(parent, { recursive: true });
+    const { folder } = await seedTodayMira(parent, { tasks: 3 });
+    const before = filesOf(folder);
+    const opened = await user(["space", "open", folder]);
+    expect(opened.stdout + opened.stderr).toContain(
+      "An older version of TTasks made this space, in a format this version does not open. That version still opens it.",
+    );
+    const rows = parsed((await user(["space", "list", "--json"])).stdout)["spaces"] as Row[];
+    expect(rows.find((r) => r.folder === folder)).toMatchObject({
+      state: "unavailable",
+      reason: "format_too_old",
+    });
+    // What a read-only look leaves beside a WAL database, and nothing else: no lock, no write.
+    const after = filesOf(folder);
+    expect(after["space.db"]).toBe(before["space.db"]);
+    expect(after["space.json"]).toBe(before["space.json"]);
+    expect(
+      Object.keys(after).filter(
+        (name) => !(name in before) && !/^space\.db-(wal|shm)$/u.test(name),
+      ),
+    ).toEqual([]);
+    expect((await user(["space", "forget", folder])).code).toBe(0);
   }, 240_000);
 });

@@ -44,7 +44,7 @@ let home = "";
 let cleanup = (): void => undefined;
 let service: RunningService | undefined;
 let tree = "";
-let today = "";
+let other = "";
 
 /** The agent's call when the work is done: complete_task on the run's own task. */
 const DONE: readonly ToolCall[] = [
@@ -82,7 +82,7 @@ beforeAll(async () => {
   );
   mkdirSync(join(root, "spaces"));
   const os = windows ? "windows" : process.platform === "darwin" ? "macos" : "linux";
-  // Beside the tree space, one on today's storage by name: a round must change nothing in it.
+  // Beside the space with the routine, the sample, which has none: a round changes nothing in it.
   const seeded = await seedMira(join(root, "spaces"), { tasks: 1, machineId: machine, os });
   const folder = join(root, "spaces", "okafor");
   createSpace(await checkedDriver(), folder, {
@@ -90,12 +90,11 @@ beforeAll(async () => {
     refPrefix: "K",
     machineId: machine,
     ownerLabel: "user",
-    tree: true,
   });
   const idOf = (path: string) =>
     (JSON.parse(readFileSync(join(path, "space.json"), "utf8")) as { space_id: string }).space_id;
   tree = idOf(folder);
-  today = idOf(seeded.folder);
+  other = idOf(seeded.folder);
   registerSpaces(
     home,
     [seeded.folder, folder],
@@ -219,10 +218,10 @@ async function rowOf(id: string): Promise<Json | undefined> {
 
 describe("[S2.tree.routines.agent-runs] a routine an agent does, through the request path on a tree space", () => {
   test(
-    "its time starts a run with its words; the agent's complete_task marks that time; a week off runs once; a run without its done waits for the person; a start that failed is tried again a quarter of an hour on; nothing changes on today's storage",
+    "its time starts a run with its words; the agent's complete_task marks that time; a week off runs once; a run without its done waits for the person; a start that failed is tried again a quarter of an hour on; nothing changes in a space without routines",
     { timeout: 300_000 },
     async () => {
-      const todayBefore = (await call("space.status", {}, today))["as_of"];
+      const otherBefore = (await call("space.status", {}, other))["as_of"];
       const made = (await call("routine.manage", {
         action: "make",
         title: "Read the mail",
@@ -322,8 +321,8 @@ describe("[S2.tree.routines.agent-runs] a routine an agent does, through the req
       expect(reply).toContain("An earlier run on this task stopped to ask the person");
       expect(reply).toContain("Fixture reply: blue.");
 
-      // A space on today's storage: the rounds changed nothing in it.
-      expect((await call("space.status", {}, today))["as_of"]).toBe(todayBefore);
+      // A space without routines: the rounds changed nothing in it.
+      expect((await call("space.status", {}, other))["as_of"]).toBe(otherBefore);
     },
   );
 });

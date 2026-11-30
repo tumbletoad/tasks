@@ -12,11 +12,11 @@ export {
   DEFAULT_TASKS,
   MAX_TASKS,
   MIRA,
-  seedMira,
+  seedTodayMira,
   type MiraOptions,
   type SeededSpace,
 } from "./mira.ts";
-export { seedTreeMira } from "./mira-tree.ts";
+export { seedMira } from "./mira-tree.ts";
 export { Rng } from "./rng.ts";
 export {
   FAKE_AGENT,
@@ -48,7 +48,6 @@ export {
   openLaunchSpaceInWorker,
   type LaunchSpace,
   type LaunchSpaceFolder,
-  type LaunchStorage,
   type WorkerLaunchSpace,
 } from "./launch-space.ts";
 /**

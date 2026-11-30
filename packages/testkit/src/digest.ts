@@ -5,10 +5,11 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  DATABASE_FILE,
   hasSearchTables,
   isSearchObject,
   MANIFEST_FILE,
-  openSpace,
+  openSpaceConnection,
   type CheckedDriver,
   type Connection,
 } from "@ttasks/storage";
@@ -17,6 +18,11 @@ const IDENTIFIER = /^[a-z_][a-z0-9_]*$/;
 
 const SEARCH_DOCUMENTS =
   "SELECT d.entity_id, d.kind, d.task_id, d.lifecycle, d.audience, f.title, f.body, f.extra " +
+  "FROM search_docs d LEFT JOIN search_fts f ON f.rowid = d.doc ORDER BY d.entity_id";
+
+/** A tree's documents: each on the node that holds it. */
+const TREE_SEARCH_DOCUMENTS =
+  "SELECT d.entity_id, d.kind, d.node_id, f.title, f.body, f.extra " +
   "FROM search_docs d LEFT JOIN search_fts f ON f.rowid = d.doc ORDER BY d.entity_id";
 
 /** A row value as digest text: JSON, with integers beyond 2^53 and blobs spelt out. */
@@ -47,7 +53,12 @@ export function digestDatabase(conn: Connection): string {
   // anew: what it holds is each document's facts and text, by entity.
   if (hasSearchTables(conn)) {
     line({ search: "documents" });
-    for (const row of conn.prepare(SEARCH_DOCUMENTS).iterate()) line(Object.values(row));
+    const tree =
+      conn
+        .prepare("SELECT 1 FROM pragma_table_info('search_docs') WHERE name = 'node_id'")
+        .get() !== undefined;
+    const documents = tree ? TREE_SEARCH_DOCUMENTS : SEARCH_DOCUMENTS;
+    for (const row of conn.prepare(documents).iterate()) line(Object.values(row));
   }
   for (const table of tables) {
     if (!IDENTIFIER.test(table)) throw new Error("A table name is not a plain identifier");
@@ -91,9 +102,12 @@ export function digestSchema(conn: Connection): string {
   return hash.digest("hex");
 }
 
-/** The digest of a space folder: its database through a reader, and its space.json. */
+/**
+ * The digest of a space folder: its database through a reader, and its space.json. A sample of any
+ * revision, today's included, is read as it is.
+ */
 export function digestSpace(checked: CheckedDriver, folder: string): string {
-  const { conn } = openSpace(checked, folder, { role: "reader" });
+  const conn = openSpaceConnection(checked, join(folder, DATABASE_FILE), "reader");
   let rows: string;
   try {
     rows = digestDatabase(conn);

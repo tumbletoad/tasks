@@ -9,13 +9,12 @@ import { AGENT, treeWorld, USER, type Json, type Space, type TreeWorld } from ".
 
 let world: TreeWorld;
 let w: Space;
-let today: Space;
 const ids: Record<string, string> = {};
 const refs: Record<string, string> = {};
 
 beforeAll(async () => {
   world = await treeWorld("tree-reads");
-  w = await world.space("tree", false, (send) => {
+  w = await world.space("tree", (send) => {
     ids["print"] = String((send("project.create", { title: "Print" })["project"] as Json)["id"]);
     const add = (name: string, title: string, under: string) => {
       const made = send("tasks.add", { tasks: [{ title, under }] });
@@ -27,7 +26,6 @@ beforeAll(async () => {
     add("margin", "Inspect the margin", ids["plates"] ?? "");
     add("edge", "Sand the edge", ids["margin"] ?? "");
   });
-  today = await world.space("today", true);
 }, 120_000);
 afterAll(async () => {
   await world.close();
@@ -239,15 +237,5 @@ describe("[S2.tree.reads.service] what an agent handed one reference reads on a 
       expect.objectContaining({ ref, on: "Wipe the rollers" }),
     ]);
     expect(await w.problems()).toEqual([]);
-  });
-
-  test("a space on today's storage keeps its Library search: source: is refused by name", async () => {
-    const refused = await today.refused(
-      "task.search",
-      { scope: "library", q: "source:doc:press-manual" },
-      AGENT,
-    );
-    expect(refused).toMatchObject({ code: "invalid_input" });
-    expect(refused.message).toContain("takes words, id:, project: and area:");
   });
 });

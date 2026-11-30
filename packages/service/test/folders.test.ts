@@ -99,7 +99,7 @@ beforeAll(async () => {
     say: () => undefined,
   });
   const user = await session("cli-interactive");
-  const created = await ownSpace(user, home, {
+  const created = await ownSpace(user, {
     name: "Mira",
     path: join(temp.root, "spaces", "mira"),
     ref_prefix: "M",

@@ -7,7 +7,6 @@ import type { Connection } from "../src/driver.ts";
 import { newId, type Id } from "../src/ids.ts";
 import { opSpec } from "@ttasks/contracts";
 import { openWriter } from "../src/open.ts";
-import { openSpace } from "../src/space.ts";
 import {
   normaliseStored,
   OPERATION_KINDS,
@@ -17,6 +16,7 @@ import {
 } from "../src/write/request.ts";
 import { SpaceWriter } from "../src/write/writer.ts";
 import { checkedDriver, createFixtureSpace, TEST_MACHINE, tempFolders } from "./space-helpers.ts";
+import { openSpaceAt, STEPS_0_6 } from "./revisions.ts";
 import { checkSpace } from "./space-rules.ts";
 import {
   checkHistory,
@@ -1150,10 +1150,12 @@ describe("[A1.5.write.operations] the five task operations, their checks and the
     // surrogate alone, which the machine check used to let through unchanged.
     const checked = await checkedDriver();
     for (const name of ["Host\ud800", line("Mira's desk")]) {
-      const other = await createFixtureSpace(temp.make());
+      const other = await createFixtureSpace(temp.make(), "mira", {}, STEPS_0_6);
       const machine = { id: TEST_MACHINE, name, os: "linux" as const };
-      SpaceWriter.open(openSpace(checked, other.folder, { role: "writer" }), { machine }).close();
-      const reader = openSpace(checked, other.folder, { role: "reader" }).conn;
+      SpaceWriter.open(openSpaceAt(checked, other.folder, { role: "writer" }, STEPS_0_6), {
+        machine,
+      }).close();
+      const reader = openSpaceAt(checked, other.folder, { role: "reader" }, STEPS_0_6).conn;
       try {
         const stored = reader.prepare("SELECT name FROM machines").get()?.["name"];
         expect(stored).toBe(normal(name));

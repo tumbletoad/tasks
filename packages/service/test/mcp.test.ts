@@ -23,7 +23,6 @@ import {
   ContractError,
   contractSuite,
   contractWorld,
-  exampleWorld,
   grantSuite,
   type ContractTransport,
   type GrantTransport,
@@ -454,7 +453,7 @@ function noSession(answer: unknown): Binding {
 
 function mcpContract(era: "legacy" | "modern"): () => Promise<ContractTransport> {
   return async () => {
-    const w = await exampleWorld(`k${era[0] ?? ""}`);
+    const w = await contractWorld(`k${era[0] ?? ""}`);
     // The agent's home, registered for the world's space as setup does.
     await grantHome(w.home, w.path, { instance: "contract-agent", space: w.space });
     const context = bridgeContext({ instance: "contract-agent" });

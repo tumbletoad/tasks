@@ -31,6 +31,7 @@ import {
 } from "@ttasks/contracts";
 import { presetSession, SHIM_METHODS, type Attachment, type SpawnPlan } from "@ttasks/launch";
 import type { RpcSession } from "@ttasks/bridge/protocol";
+import type { StorageWorker } from "@ttasks/storage";
 import type { HttpStart } from "../../src/http/index.ts";
 import { startService, type RunningService, type StartOptions } from "../../src/hub/service.ts";
 import { renderError } from "../../src/mcp/index.ts";
@@ -187,16 +188,6 @@ const WORLD_PLAN: SpawnPlan = {
  * `work/lumen/portal`, and one space, Mira (prefix M), created by the user. Every folder and file
  * is created with its mode, so the umask does not matter.
  */
-/**
- * The world of the contract suite, on today's storage: the contract's examples say what the
- * product answers, a task's entry numbers and its learnings among them, and the product's own
- * spaces are on today's storage until the switch. The examples change with it.
- */
-export const exampleWorld = (
-  label: string,
-  options: Parameters<typeof contractWorld>[1] = {},
-): ReturnType<typeof contractWorld> => contractWorld(label, { ...options, tree: false });
-
 export async function contractWorld(
   label: string,
   options: {
@@ -206,11 +197,8 @@ export async function contractWorld(
     readonly launch?: StartOptions["launch"];
     /** The machine's instances, as machine.toml's `[[instance]]` tables (instanceToml). */
     readonly instances?: string;
-    /**
-     * Mira is a tree space of this machine's, opened. With false it is on today's storage, made
-     * by space/create: for a test of what only today's storage does, which goes with it.
-     */
-    readonly tree?: boolean;
+    /** The spaces' storage worker: the replay's todaysWorker serves its old side. */
+    readonly startWorker?: () => Promise<StorageWorker>;
   } = {},
 ): Promise<ContractWorld & { readonly root: string }> {
   const temp = tempRoot(label);
@@ -240,17 +228,15 @@ export async function contractWorld(
     ...(options.http === undefined
       ? {}
       : { http: { ports: [0], persist: false, ...options.http } }),
+    ...(options.startWorker === undefined
+      ? {}
+      : { spaceOptions: { startWorker: options.startWorker } }),
   });
   const user = await classSession(home, service.endpoint.path, "cli-interactive");
   let created: { space?: { id?: string }; id?: string };
   try {
     const mira = join(temp.root, "s", "mira");
-    created = await ownSpace(
-      user,
-      home,
-      { name: "Mira", path: mira, ref_prefix: "M" },
-      { today: options.tree === false },
-    );
+    created = await ownSpace(user, { name: "Mira", path: mira, ref_prefix: "M" });
   } finally {
     user.close();
   }
@@ -265,13 +251,11 @@ export async function contractWorld(
     (otherSpace ??= (async () => {
       const operator = await classSession(home, path, "cli-interactive");
       try {
-        // As the world's own space is: a tree, or on today's storage where the world asks for it.
-        const made = await ownSpace(
-          operator,
-          home,
-          { name: "Life", path: join(temp.root, "s", "life"), ref_prefix: "L" },
-          { today: options.tree === false },
-        );
+        const made = await ownSpace(operator, {
+          name: "Life",
+          path: join(temp.root, "s", "life"),
+          ref_prefix: "L",
+        });
         return made.space.id;
       } finally {
         operator.close();
@@ -423,21 +407,6 @@ const LATER: Readonly<Record<string, Later>> = {
     why: "every task of the world was made after the example's since, so all of them changed",
     now: { result: "schema" },
   },
-  "entry.add 2": {
-    owner: "the switch, after which the contract world is on the new storage",
-    why: "a note on a project is only on the new storage, and the contract world is on today's",
-    now: { error: "invalid_input" },
-  },
-  "page.write 7": {
-    owner: "the switch, after which the contract world is on the new storage",
-    why: "a source on a project is only on the new storage, and the contract world is on today's",
-    now: { error: "invalid_input" },
-  },
-  "page.write 8": {
-    owner: "the switch, after which the contract world is on the new storage",
-    why: "a link is only on the new storage, and the contract world is on today's",
-    now: { error: "invalid_input" },
-  },
   "launch.open 0": {
     owner: "the step that makes Open use folders",
     why: "the brief's folder line names the task's place, and the world's tasks have folders",
@@ -470,15 +439,21 @@ const LATER: Readonly<Record<string, Later>> = {
     why: "the next page after a task was deleted, under the example's cursor",
     now: { error: "cursor_expired" },
   },
+  "page.write 8": {
+    owner: "a world that holds Mira's projects, Reports among them",
+    why: "the world has no project Client work/Reports to link from",
+    now: { error: "not_found" },
+  },
   "routine.manage 0": {
-    owner: "the switch of a person's spaces to the new storage",
-    why: "routines work only on a space on the new storage, and the examples' world is on today's",
-    now: { error: "op_unknown" },
+    owner: "a world whose clock and counter are the example's",
+    why: "the routine's ID, reference, as_of and next time are the world's own",
+    now: { result: "schema" },
   },
   ...pagesLater(),
 };
 
 const VERIFIED = new Set([
+  "page.write 7",
   "activity.list 0",
   "space.status 2",
   "task.get 0",
@@ -490,6 +465,7 @@ const VERIFIED = new Set([
   "task.update 0",
   "entry.add 0",
   "entry.add 1",
+  "entry.add 2",
   "note.remove 0",
   "note.remove 1",
   "entry.edit 0",
@@ -968,9 +944,13 @@ async function partsNow(t: ContractTransport, entry: string, answer: Value): Pro
         ...((listed["projects"] ?? []) as Value[]),
       ];
       const row = rows.find((g) => g["id"] === group["id"]);
-      const area = ((listed["areas"] ?? []) as Value[]).find((a) =>
-        ((a["projects"] ?? []) as Value[]).some((p) => p["id"] === group["id"]),
-      );
+      // A project inside an area of today's list, or on a tree the project one level up its path.
+      const path = typeof row?.["path"] === "string" ? row["path"] : "";
+      const above = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : undefined;
+      const area =
+        ((listed["areas"] ?? []) as Value[]).find((a) =>
+          ((a["projects"] ?? []) as Value[]).some((p) => p["id"] === group["id"]),
+        ) ?? rows.find((g) => above !== undefined && g["path"] === above);
       return {
         name: row?.["name"],
         area:
@@ -994,13 +974,18 @@ async function partsNow(t: ContractTransport, entry: string, answer: Value): Pro
       const listed = await t.aside("group.manage", { action: "list" });
       const owner = (answer["owner"] ?? {}) as Value;
       const areas = (listed["areas"] ?? []) as Value[];
-      const area = areas.find((a) =>
-        ((a["projects"] ?? []) as Value[]).some((p) => p["id"] === owner["id"]),
-      );
-      const project = [
+      const rows = [
         ...areas.flatMap((a) => (a["projects"] ?? []) as Value[]),
         ...((listed["projects"] ?? []) as Value[]),
-      ].find((p) => p["id"] === owner["id"]);
+      ];
+      const project = rows.find((p) => p["id"] === owner["id"]);
+      // On a tree, the project one level up the owner's path.
+      const path = typeof project?.["path"] === "string" ? project["path"] : "";
+      const above = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : undefined;
+      const area =
+        areas.find((a) =>
+          ((a["projects"] ?? []) as Value[]).some((p) => p["id"] === owner["id"]),
+        ) ?? rows.find((g) => above !== undefined && g["path"] === above);
       return {
         name: owner["kind"] === "project" ? project?.["name"] : undefined,
         // Only a project's creation, or the project that holds the folder, names its area.
@@ -1391,14 +1376,13 @@ async function buildWorld(t: ContractTransport): Promise<{ asOf(): Promise<strin
     {
       task: "M-3",
       outcome: "Reports convert from UTC with the clinic's zone ID.",
-      learnings: ["Always store UTC plus the clinic's zone ID, never offsets."],
       base: await asOf(),
       request_id: rid(),
     },
     "agent",
   );
 
-  // M-14: the user's note for agents (n1), two log entries (l1, l2) and its ticket.
+  // M-14: the user's note for agents (n1), two log entries (l2, l3) and its ticket.
   await t.call(
     "entry.add",
     {

@@ -94,7 +94,7 @@ describe("[S2.tree.folders.generated] random sequences of folders on a tree spac
               n += 1;
               const ids = new Map<string, string>();
               const refs = new Map<string, string>();
-              const s = await world.space(`gen-${String(n)}`, false, (send) => {
+              const s = await world.space(`gen-${String(n)}`, (send) => {
                 for (const p of PROJECTS) {
                   const above = parentOf(p);
                   const made = send("project.create", {

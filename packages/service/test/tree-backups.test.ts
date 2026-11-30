@@ -138,7 +138,6 @@ describe("[A1.5.restore.tree-whole] a tree space is backed up daily and by hand 
         refPrefix: "M",
         machineId: machine,
         ownerLabel: "user",
-        tree: true,
       });
       const spaceId: Id<"sp"> = created.space.spaceId;
       const backups = backupsOf(home, spaceId);

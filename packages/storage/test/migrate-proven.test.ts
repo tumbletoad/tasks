@@ -6,10 +6,9 @@ import { afterEach, describe, expect, test } from "vitest";
 import { listBackups } from "../src/backup/list.ts";
 import { migrateSpaceWith, type MigrationOutcome } from "../src/migrate/runner.ts";
 import { openWriter } from "../src/open.ts";
-import { openSpace } from "../src/space.ts";
 import type { CheckedDriver } from "../src/startup-check.ts";
 import { backupsBeside, readFacts, writeCommits } from "./backup-helpers.ts";
-import { STEPS_0_1 } from "./revisions.ts";
+import { openSpaceAt, STEPS_0_1, STEPS_0_6 } from "./revisions.ts";
 import { checkedDriver, createFixtureSpace, tempFolders } from "./space-helpers.ts";
 
 const folders = tempFolders("migrate-proven");
@@ -59,6 +58,7 @@ describe("[A1.5.migration.proven-barrier] an upgrade starts only behind a backup
         folder,
         { backupDir: backupsBeside(folder) },
         {
+          steps: STEPS_0_6,
           backup: {
             at: (point) => {
               if (point === "copied") strayTableInSnapshot(checked, backups);
@@ -82,7 +82,7 @@ describe("[A1.5.migration.proven-barrier] an upgrade starts only behind a backup
     // copy of its trial restore is gone.
     expect(listBackups(backups).backups.map((b) => b.sidecar?.kind)).toEqual(["pre-migrate"]);
     expect(readdirSync(backups).filter((name) => name.startsWith(".backup.tmp-"))).toEqual([]);
-    const reader = openSpace(checked, folder, { role: "reader" });
+    const reader = openSpaceAt(checked, folder, { role: "reader" }, STEPS_0_6);
     expect(reader.readOnlyReasons).toEqual(["older_revision"]);
     reader.conn.close();
   });
@@ -98,7 +98,7 @@ describe("[A1.5.migration.proven-barrier] an upgrade starts only behind a backup
         checked,
         folder,
         { backupDir: backupsBeside(folder) },
-        { backup: { freeBytes } },
+        { steps: STEPS_0_6, backup: { freeBytes } },
       ),
     );
     expect(calls).toBe(2);

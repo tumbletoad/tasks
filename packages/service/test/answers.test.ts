@@ -1108,43 +1108,6 @@ describe("[A3.answers.earlier-version] a request another version applied is answ
     });
   });
 
-  describe("on today's storage", () => {
-    // A place is today's storage's alone, and so is a request that set or cleared one: this goes
-    // with it. The file's world is swapped for one on today's storage while it runs.
-    let tree: typeof w;
-    beforeAll(async () => {
-      tree = w;
-      w = await contractWorld("answers-today", { tree: false });
-    }, LONG);
-    afterAll(async () => {
-      await w.close();
-      w = tree;
-    }, LONG);
-
-    test("an update an earlier version applied that cleared a retired field's value says which task it changed and nothing about fields", async () => {
-      const task = await added("Placed earlier");
-      await decidedBefore(AGENT, {
-        entry: "task.update",
-        input: { task: task.ref, place: "Fixture place" },
-        ops: [{ kind: "place.set", task: task.id, root: "work", path: "placed" }],
-      });
-      const input = { task: task.ref, set: { summary: "Set earlier" }, clear: ["place"] };
-      const id = await decidedBefore(AGENT, {
-        entry: "task.update",
-        input,
-        ops: [
-          { kind: "task.patch", task: task.id, set: { summary: "Set earlier" } },
-          { kind: "place.clear", task: task.id },
-        ],
-      });
-      const [answer] = await sentAgain(AGENT, id, [{ op: "task.update", input }]);
-      expect(answer?.code).toBe("applied_earlier");
-      expect(Object.keys(answer?.data ?? {}).sort()).toEqual(["receipt", "request"]);
-      expect(answer?.data?.["receipt"]).toEqual(await call("receipt.get", { request: id }));
-      expect(JSON.stringify(answer)).not.toMatch(/"fields"|summary|place/u);
-    });
-  });
-
   test("an organize request an earlier version applied that only made an area, sent to folder.manage with a body that cannot be compared, names that area and clears nothing", async () => {
     const area = newId("a");
     const id = await decidedBefore(USER, {

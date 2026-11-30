@@ -3,9 +3,9 @@
 // the person's Undo: its Undo archives the group. Fixture text only, in a temporary space.
 import { afterAll, afterEach, beforeEach, describe, expect, test } from "vitest";
 import type { SqlValue } from "../src/driver.ts";
-import { openSpace } from "../src/space.ts";
 import type { Operation, WriteRequest, WriteResult } from "../src/write/request.ts";
 import { checkedDriver, tempFolders } from "./space-helpers.ts";
+import { openSpaceAt, STEPS_0_6 } from "./revisions.ts";
 import { checkHistory, expectStatus, type Fixture, fixtureCopies } from "./write-helpers.ts";
 
 const temp = tempFolders("groups");
@@ -332,7 +332,7 @@ const order = (): string[] =>
  */
 async function olderSpace(sql: string, params: Record<string, SqlValue>): Promise<void> {
   fx.writer.close();
-  const conn = openSpace(await checkedDriver(), fx.folder, { role: "writer" }).conn;
+  const conn = openSpaceAt(await checkedDriver(), fx.folder, { role: "writer" }, STEPS_0_6).conn;
   try {
     conn.prepare(sql).run(params);
   } finally {

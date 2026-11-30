@@ -19,6 +19,8 @@ import {
   DEFAULT_DRIVER,
 } from "@ttasks/storage";
 import type { Side } from "../../storage/test/both-helpers.ts";
+import { createSpaceAt, STEPS_0_6 } from "../../storage/test/revisions.ts";
+import { workerWithSteps } from "../../storage/test/worker-helpers.ts";
 
 export type { Side };
 import { lookPatience } from "../src/ops/folders.ts";
@@ -35,7 +37,8 @@ lookPatience(60);
 
 /**
  * A new space of each backend in the world's service, named and prefixed alike, so what one
- * shows of itself (its name, its prefix) is the other's too. `close` closes both, with their
+ * shows of itself (its name, its prefix) is the other's too. The world's service serves today's
+ * storage through todaysWorker. `close` closes both, with their
  * workers: a run of many sequences holds only the spaces of the one it runs. `seed` writes to the
  * tree space's folder before the service opens it: what a space brings along and no entry makes.
  */
@@ -51,13 +54,14 @@ export async function newSpaces(
     const open = async (tree: boolean) => {
       const folder = join(w.root, "s", `${name}-${tree ? "tree" : "today"}`);
       folders.push(folder);
-      createSpace(checked, folder, {
+      const options = {
         name: "Mira",
         refPrefix: "M",
         machineId: w.service.ops.machine.id as `m_${string}`,
         ownerLabel: "user",
-        tree,
-      });
+      };
+      if (tree) createSpace(checked, folder, options);
+      else createSpaceAt(checked, folder, options, STEPS_0_6);
       if (tree) seed?.(folder, checked);
       const opened = (await person.call("space/open", { path: folder })) as {
         space: { id: string };
@@ -82,6 +86,12 @@ export async function newSpaces(
     person.close();
   }
 }
+
+/**
+ * The storage worker of the replay's world: it serves today's storage (the 0.6 chain) beside tree
+ * spaces, for the replay's old side alone. Every other service opens tree spaces only.
+ */
+export const todaysWorker = () => workerWithSteps("0.6");
 
 export const AGENT: Caller = { class: "cli-script", env: {} };
 export const USER: Caller = { class: "cli-interactive", env: {} };

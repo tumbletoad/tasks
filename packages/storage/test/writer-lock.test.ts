@@ -26,7 +26,7 @@ import { restoreBackup, restoreInPlaceWith } from "../src/restore/restore.ts";
 import { openSpace } from "../src/space.ts";
 import type { CheckedDriver } from "../src/startup-check.ts";
 import { StorageWorker } from "../src/worker/client.ts";
-import { SpaceWriter } from "../src/write/writer.ts";
+import { TreeSpaceWriter } from "../src/tree/space-writer.ts";
 import {
   fileIdentity,
   readWriterHolder,
@@ -162,12 +162,13 @@ describe("[A1.5.writer.cross-process] a restore's swap and its writer.lock", () 
   function oneCommit(checked: CheckedDriver, folder: string, title: string): void {
     const opened = openSpace(checked, folder, { role: "writer" });
     const human = opened.conn.prepare("SELECT id FROM actors WHERE kind = 'human'").get()?.["id"];
-    const writer = SpaceWriter.attach(opened, { machine: FIXTURE_MACHINE });
+    const writer = new TreeSpaceWriter(opened.conn, FIXTURE_MACHINE);
     try {
       writer.registerMachine();
-      const result = writer.submit(
-        createRequest(writer.spaceId, ownerCredential(human as `ac_${string}`), title),
-      );
+      const result = writer.submit({
+        ...createRequest(opened.space.spaceId, ownerCredential(human as `ac_${string}`), title),
+        intent: { entry: "task.add", input: { tasks: [{ title }] } },
+      });
       expect(result.status).toBe("applied");
     } finally {
       writer.close();

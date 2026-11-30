@@ -271,11 +271,8 @@ export const freePort = () =>
     });
   });
 
-/**
- * The real service with one space, Mira, its phone listener on a port that outlives a restart.
- * Mira is a tree space; `tree: false` puts it on today's storage.
- */
-export async function phoneWorld(label: string, options: { tree?: boolean } = {}) {
+/** The real service with one space, Mira, its phone listener on a port that outlives a restart. */
+export async function phoneWorld(label: string) {
   const link = {
     link: {
       host: "127.0.0.1",
@@ -285,7 +282,7 @@ export async function phoneWorld(label: string, options: { tree?: boolean } = {}
       refuseMs: 10,
     },
   };
-  const world: HttpWorld = await httpWorld(label, link, options);
+  const world: HttpWorld = await httpWorld(label, link);
   let token = (await signIn(world)).token;
   const folder = join(world.root, "s", "mira");
 

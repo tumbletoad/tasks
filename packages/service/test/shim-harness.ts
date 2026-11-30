@@ -152,8 +152,6 @@ export interface LabOptions {
    * install's is: the agent homes registered before a restart are there at the next start.
    */
   readonly http?: boolean;
-  /** The lab's space is a tree space; with false it is on today's storage, made by space/create. */
-  readonly tree?: boolean;
 }
 
 /**
@@ -222,12 +220,11 @@ export class ShimLab {
       const service = await lab.start();
       const user = await classSession(lab.home, service.endpoint.path, "cli-interactive");
       try {
-        const created = await ownSpace(
-          user,
-          lab.home,
-          { name: "Mira", path: lab.spaceFolder, ref_prefix: "M" },
-          { today: options.tree === false },
-        );
+        const created = await ownSpace(user, {
+          name: "Mira",
+          path: lab.spaceFolder,
+          ref_prefix: "M",
+        });
         lab.spaceId = created.space.id;
         const added = (await user.call(
           "op/call",
