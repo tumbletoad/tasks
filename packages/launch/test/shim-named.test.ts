@@ -38,7 +38,7 @@ function world() {
       format: 1,
       space: SPACE,
       launch: id,
-      reference: "L7KQ2M",
+      reference: "L7KQ21",
       task: TASK,
       createdAt: 1_800_000_000_000 + n,
       plan: { argv: ["/opt/agent"], folder: null, env: {}, title: "Fixture", afterExit: "close" },

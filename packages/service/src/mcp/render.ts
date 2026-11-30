@@ -4,6 +4,7 @@
 // contract suite holds the two equal. text.ts frames stored text and fits the budget.
 import { CLI_NAME, PRODUCT_NAME } from "@ttasks/brand";
 import {
+  FROM_THE_USER,
   LIBRARY_BUDGET,
   LIMITS,
   TRAIL_NOTES,
@@ -316,7 +317,7 @@ function instructionsPart(notes: readonly Note[], total: number, calls: Calls, r
     title: (kept, all) =>
       all === 0
         ? undefined
-        : `From the user, for agents (${kept < all ? `${String(kept)} of ${String(all)} shown` : `${String(all)} of ${String(all)}`}):`,
+        : `${FROM_THE_USER} (${kept < all ? `${String(kept)} of ${String(all)} shown` : `${String(all)} of ${String(all)}`}):`,
     // The task by its reference: a session that is not bound to it can follow the line as it is.
     overflow: () => [
       `Load the rest with ${calls.task(ref, ["instructions"])} before you start${calls.end}`,
@@ -667,10 +668,7 @@ function noteText(
 const forAgentsLines = (forAgents: Level["for_agents"], on: string): string[] =>
   forAgents === undefined
     ? []
-    : [
-        `For agents, from the user, on ${on} (${day(forAgents.at)}):`,
-        ...entryLines("- ", forAgents.text),
-      ];
+    : [`${FROM_THE_USER}, on ${on} (${day(forAgents.at)}):`, ...entryLines("- ", forAgents.text)];
 
 /**
  * The user's own notes to agents on a node, outside the data block under one label, and how many
@@ -687,7 +685,7 @@ function nodeInstructions(
   const mine = notes.filter(isNodeInstruction);
   if (mine.length === 0 && more === 0) return [];
   return [
-    `Notes to agents, from the user, on ${on}:`,
+    `${FROM_THE_USER}, on ${on}:`,
     ...mine.flatMap((note) =>
       entryLines(
         `- ${note.ref} ${day(note.at)}: `,
@@ -1050,7 +1048,7 @@ function sectionsRendered(result: Extract<TaskGet, { view: "sections" }>, calls:
     if (mine.length > 0 || (byOthers.length === 0 && forAgents.length === 0)) {
       parts.push(
         section(
-          "From the user, for agents:",
+          `${FROM_THE_USER}:`,
           mine.map((note) =>
             entryLines(`- ${note.ref} ${day(note.at)} ${rangeOf(note.slice)}`, note.text),
           ),
@@ -1154,7 +1152,7 @@ function routineRendered(result: Extract<TaskGet, { view: "routine" }>, calls: C
       ),
       {
         fixed: true,
-        title: (kept) => (kept === 0 ? undefined : "From the user, for agents:"),
+        title: (kept) => (kept === 0 ? undefined : `${FROM_THE_USER}:`),
         units: mine.map((note) => entryLines(`- ${note.ref} ${day(note.at)} `, note.text)),
       },
       {
@@ -2054,6 +2052,10 @@ function descriptionParts(result: NodeView, target: string, calls: Calls): Part[
   ];
 }
 
+/** What a node's read is of, outside the data block: never its name, which is data. */
+const nodeHead = (result: Pick<NodeView, "kind" | "id">): string =>
+  result.kind === "space" ? "The space" : `${LEVEL_WORD[result.kind]} ${result.id}`;
+
 /** One answer of a node's read, by count (above). */
 function nodeRendered(result: NodeView, calls: Calls): Rendered {
   const target = result.kind === "space" ? "space" : result.id;
@@ -2098,8 +2100,8 @@ function nodeRendered(result: NodeView, calls: Calls): Rendered {
     parts: [
       fixed(
         first
-          ? `${LEVEL_WORD[result.kind]} ${target} · as_of ${result.as_of}`
-          : `${LEVEL_WORD[result.kind]} ${target}: ${which} from row ${String(from + 1)} · as_of ${result.as_of}`,
+          ? `${nodeHead(result)} · as_of ${result.as_of}`
+          : `${nodeHead(result)}: ${which} from row ${String(from + 1)} · as_of ${result.as_of}`,
       ),
       ...(forAgents.length === 0 ? [] : [{ fixed: true, whole: true, units: [forAgents] }]),
       ...(first
@@ -2178,7 +2180,7 @@ function partRendered(result: PartView, calls: Calls): Rendered {
   const range = `chars ${String(from + 1)}-${String(to)} of ${String(of)}`;
   const what = note === undefined ? "the description" : `note ${note.ref}`;
   const head = fixed(
-    `${note === undefined ? "Description" : `${note.ref} · note`} of ${result.kind} ${target} · as_of ${result.as_of}`,
+    `${note === undefined ? "Description" : `${note.ref} · note`} of ${result.kind === "space" ? "the space" : `${result.kind} ${target}`} · as_of ${result.as_of}`,
   );
   if (result.changed === true) {
     return {
@@ -2204,7 +2206,7 @@ function partRendered(result: PartView, calls: Calls): Rendered {
             whole: true,
             units: [
               [
-                `Notes to agents, from the user, on ${on}:`,
+                `${FROM_THE_USER}, on ${on}:`,
                 ...entryLines(`- ${note.ref} ${day(note.at)} (${range}): `, result.text),
               ],
             ],

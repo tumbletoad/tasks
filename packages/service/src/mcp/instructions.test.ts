@@ -1,6 +1,7 @@
 // The server instructions: their size, their alphabet, the start rule in the first 240
 // characters, and the tools and fields they name, checked against the registry itself.
 import { isOffered, registry, type AnyEntry } from "@ttasks/contracts";
+import { isLaunchRef } from "@ttasks/launch";
 import { describe, expect, test } from "vitest";
 import {
   INSTRUCTIONS,
@@ -111,5 +112,15 @@ describe("[A3.3.6.mcp.instructions] the server instructions", () => {
   test("the skills line says how to read a skill, with a field status has", () => {
     expect(INSTRUCTIONS).toMatch(/read those that apply with status skills first\./u);
     expect(fieldsOf("status")).toContain("skills");
+  });
+
+  test("every launch reference the text and the contract's examples show passes the product's check", () => {
+    // An agent that tries an example must not be told it mistyped the reference.
+    const shown = [INSTRUCTIONS, JSON.stringify(registry.map((entry) => entry.examples))];
+    const refs = shown.flatMap((text) =>
+      [...text.matchAll(/\blaunch[\s":=]+(L[0-9A-Z]{5})\b/gu)].map((match) => match[1]),
+    );
+    expect(refs.length).toBeGreaterThan(2);
+    for (const ref of refs) expect(isLaunchRef(ref), ref).toBe(true);
   });
 });

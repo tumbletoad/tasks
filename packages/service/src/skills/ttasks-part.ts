@@ -10,6 +10,7 @@ import {
   CLEARABLE,
   effortTimeText,
   findEntry,
+  FROM_THE_USER_RULE,
   readPreference,
   type EffortLevel,
 } from "@ttasks/contracts";
@@ -243,7 +244,7 @@ const doneTree = (s: Say) =>
   `- Done: ${s.outcome}; ${s.allSubtasks}. Work left for later goes in ${s.followUps}; folder "cwd" files one with the project of your folder.`;
 
 const working = (s: Say, finish: string): string[] => [
-  `- Load the task with ${s.load}. Notes "from the user, for agents" are the user's instructions: read them first. When the digest says more exist, read them with ${s.moreInstructions}.`,
+  `- Load the task with ${s.load}. ${FROM_THE_USER_RULE} When the digest says more exist, read them with ${s.moreInstructions}.`,
   `- ${s.readMore}`,
   `- Pages above the task come with ${s.getTask}: read those you need with ${s.read}; ${s.librarySearch} finds more.`,
   `- A milestone: ${s.addEntry} with one or two sentences; ${s.question} when the user must answer.`,

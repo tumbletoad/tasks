@@ -418,7 +418,7 @@ the behaviour it describes, and keep each one to a sentence or two.
   sources, and Claude Code names its session after them. So the title stands on the agent's
   command line and in its session history, never in a link. A title changed later does not rename
   a session already open. Copy's words too long for it are kept as a note, never cut.
-- The launch reference in a brief, such as `L7KQ2M`, is never given to another launch of the
+- The launch reference in a brief, such as `L7KQ21`, is never given to another launch of the
   space, so an old brief never names a newer launch.
 - What you type before Open never goes on a command line or into a link. It is saved on the task
   at the click, as your request to that agent, before anything starts: a launch that fails or a
