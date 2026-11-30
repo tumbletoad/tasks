@@ -31,7 +31,7 @@ export function TrashedPages({
   onRows,
 }: {
   readonly q: string;
-  /** Whether any page is listed: the Trash is not empty then. */
+  /** Once the first read has its answer, failed or not: whether any page is listed. */
   readonly onRows?: (any: boolean) => void;
 }) {
   const t = useT();
@@ -41,6 +41,7 @@ export function TrashedPages({
   const clock = useClock(true);
   const writes = useLibraryWrites();
   const [rows, setRows] = useState<{ list: TrashedPage[]; cursor?: string | undefined }>();
+  const [answered, setAnswered] = useState(false);
   const [round, setRound] = useState(0);
   useEffect(
     () =>
@@ -53,11 +54,15 @@ export function TrashedPages({
     let current = true;
     api.client.page.trashed(q === "" ? {} : { q }).then(
       (answer) => {
-        if (current) setRows({ list: answer.rows, cursor: answer.cursor });
+        if (!current) return;
+        setRows({ list: answer.rows, cursor: answer.cursor });
+        setAnswered(true);
       },
       (error: unknown) => {
         // The Trash's tasks say when the service cannot be read: the pages add nothing to it.
-        if (current) live.failed(error);
+        if (!current) return;
+        live.failed(error);
+        setAnswered(true);
       },
     );
     return () => {
@@ -66,8 +71,8 @@ export function TrashedPages({
   }, [api, live, q, round]);
   const any = (rows?.list.length ?? 0) > 0;
   useEffect(() => {
-    onRows?.(any);
-  }, [any, onRows]);
+    if (answered) onRows?.(any);
+  }, [answered, any, onRows]);
   if (rows === undefined || !any) return null;
   const more = () => {
     const cursor = rows.cursor;

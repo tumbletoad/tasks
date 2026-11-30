@@ -75,15 +75,17 @@ export function TrashPage({ task, onExpand }: TrashProps) {
   const [q, setQ] = useState("");
   // Routines are a tree space's: on today's storage the Trash asks for none.
   const tree = useLive().space?.tree === true;
-  // Routines or pages in the Trash: it is not empty, whatever its tasks.
-  const [routines, setRoutines] = useState(false);
-  const [pages, setPages] = useState(false);
-  // The unsent words show once the list's first read has its answer, failed or not: arriving
-  // above them later, the list would move their Discard under a click.
-  const [settled, setSettled] = useState(false);
+  // Routines or pages in the Trash: it is not empty, whatever its tasks. Undefined until the
+  // first read of them has its answer.
+  const [routines, setRoutines] = useState<boolean>();
+  const [pages, setPages] = useState<boolean>();
+  const [listed, setListed] = useState(false);
   const settle = useCallback(() => {
-    setSettled(true);
+    setListed(true);
   }, []);
+  // The unsent words show once everything above them has its first answer, failed or not:
+  // arriving later, it would move their Discard under a click.
+  const settled = listed && (!tree || routines !== undefined) && pages !== undefined;
   useEffect(() => {
     const timer = setTimeout(() => {
       setQ(typed.trim());
@@ -111,7 +113,7 @@ export function TrashPage({ task, onExpand }: TrashProps) {
         q={q}
         task={task}
         onExpand={onExpand}
-        others={routines || pages}
+        others={routines === true || pages === true}
         onSettled={settle}
       />
       {tree ? <TrashedRoutines q={q} onRows={setRoutines} /> : null}
