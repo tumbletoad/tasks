@@ -34,7 +34,7 @@ import { basename, dirname, join } from "node:path";
 import { PRODUCT_ID } from "@ttasks/brand";
 import { atomicWrite, createFile, makeDir, removeStaleTemps } from "../hub/files.ts";
 import { canonicalStatePath, HOME_MARKER, installId } from "../hub/paths.ts";
-import { isVersionName, MANIFEST_FILE, readVersionManifest, sha256File } from "./folder.ts";
+import { isVersionName, MANIFEST_FILE, sha256File } from "./folder.ts";
 import type { LauncherChange } from "./journal.ts";
 
 /** The file in a TTASKS_HOME install's root: one constant, the layout's (hub/paths.ts). */
@@ -643,8 +643,7 @@ export interface InstallRecord {
   readonly previous?: string;
   /**
    * The versions a service of this install was seen ready on: recorded by the service at its
-   * start, and by an install or update that found it running or brought it back. A version whose
-   * build does not record it (its manifest has no `notes_seen_working`) counts as seen.
+   * start, and by an install or update that found it running or brought it back.
    */
   readonly seen_working?: readonly string[];
   readonly last_update?: LastUpdate;
@@ -729,10 +728,9 @@ export interface RecordChange {
 }
 
 /**
- * The way back after a switch from `from` to `to`: `from` when a service of it was seen working,
- * or when its build does not note that (a version from before the note, which the person was
- * using). Otherwise `from` never ran, and the way back stays the one it had, while that is
- * installed and is not `to`.
+ * The way back after a switch from `from` to `to`: `from` when a service of it was seen working.
+ * Otherwise `from` never ran, and the way back stays the one it had, while that is installed and
+ * is not `to`.
  */
 function wayBack(
   root: string,
@@ -741,21 +739,8 @@ function wayBack(
   seen: readonly string[],
   had: string | undefined,
 ): string {
-  if (seen.includes(from) || !notesSeen(root, from)) return from;
+  if (seen.includes(from)) return from;
   return had !== undefined && had !== to && isInstalled(root, had) ? had : from;
-}
-
-/**
- * Whether the build of `version`, by its own manifest, notes when it is seen working. A manifest
- * that does not read says nothing: the version is not taken for one from before the note, so a
- * way back that is known to work is not given up for it.
- */
-function notesSeen(root: string, version: string): boolean {
-  try {
-    return readVersionManifest(join(root, VERSIONS, version)).notes_seen_working === true;
-  } catch {
-    return true;
-  }
 }
 
 /** Writes install.json (atomic replace, 0600) with `change` applied to what it held. */

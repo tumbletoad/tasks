@@ -32,7 +32,7 @@ const ROLLOUT = /^rollout-[A-Za-z0-9._-]{1,200}\.jsonl$/;
 export interface MatchTarget {
   /** The folder the agent works in, as the claim's reply gave it (`-C <folder>`). */
   readonly folder: string;
-  /** The launch reference in the brief, such as `L7KQ2M`. */
+  /** The launch reference in the brief, such as `L7KQ21`. */
   readonly reference: string;
   readonly platform: NodeJS.Platform;
 }

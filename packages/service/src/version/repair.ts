@@ -254,7 +254,7 @@ export function repairLocked(options: RepairOptions): RepairOutcome {
     }
     const problems = launchersOf(root, current, platform);
     if (problems.length > 0) return { kind: "stuck", problems };
-    removeJournal(state, read.of);
+    removeJournal(state);
     return {
       kind: "kept",
       current,
@@ -263,17 +263,6 @@ export function repairLocked(options: RepairOptions): RepairOutcome {
   }
   let journal = read.journal;
   const named = currentVersion(root, platform);
-  // An older version's updater, which never reads an install's journal, has switched to a third
-  // version since that install was cut off: the journal is no longer the install's state.
-  if (
-    journal.kind === "install" &&
-    named !== undefined &&
-    named !== journal.from &&
-    named !== journal.to
-  ) {
-    removeJournal(state, "install");
-    return { kind: "nothing" };
-  }
   const toIntact = intact(root, journal.to);
   let forward = journal.phase !== "rolling_back" && named === journal.to && toIntact;
   // The old version is gone or no longer matches its manifest: going back would leave current
@@ -391,7 +380,7 @@ export function repairLocked(options: RepairOptions): RepairOutcome {
       retryDelay: 100,
     });
   }
-  if (options.keepJournal !== true) removeJournal(state, journal.kind);
+  if (options.keepJournal !== true) removeJournal(state);
   at("repair:done");
   return {
     kind: forward ? "rolled_forward" : "rolled_back",

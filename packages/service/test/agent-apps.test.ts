@@ -461,6 +461,7 @@ describe("[A7.3.12.m5-12.page-apps] The page's agent apps: one click adds, the n
               account: "",
               space,
               state: "applying",
+              gives_access: true,
               entry: { command: argv[0], args: argv.slice(1) },
               also: [],
               made: { file: false, parent: true, spacing: null },
@@ -471,8 +472,8 @@ describe("[A7.3.12.m5-12.page-apps] The page's agent apps: one click adds, the n
           ],
         }),
       );
-      // An earlier build's pending record may still take the access back: until Off has settled
-      // it, nothing is offered to turn on.
+      // An add that asked for the access, left midway, may still take the access back: until Off
+      // has settled it, nothing is offered to turn on.
       const pending = row(await look(), "claude-code");
       expect(pending.tools).toMatchObject({ on: false, change: null, why: "interrupted" });
       expect(pending.tools?.off).toBeDefined();
@@ -901,106 +902,6 @@ describe("[A7.3.12.m5-12.page-files] A home with two settings files is one row: 
       expect(claudeEntry(w.user)).toBeUndefined();
       expect(readFileSync(inner, "utf8")).toBe('{"theme": "dark"}\n');
       rmSync(inner);
-    },
-    SLOW,
-  );
-});
-
-describe("[A7.3.12.m5-12.page-files] A damaged record file is named by its own path, and the homes it does not concern work as if nothing were wrong", () => {
-  let w: World;
-  let space: string;
-  beforeAll(async () => {
-    w = await world("damaged");
-    const made = await call<{ id: string }>(w, "/api/v1/space/create", {
-      name: "Mira",
-      folder: join(w.home, "mira"),
-    });
-    space = made.result.id;
-  }, SLOW);
-  afterAll(async () => {
-    await w.close();
-  }, SLOW);
-
-  it(
-    "Claude Code's further record file damaged: the page names that file, and Codex turns on and off (pull request 193's first review, point 2)",
-    async () => {
-      const inner = join(w.user, ".claude", ".claude.json");
-      const further = join(stateOf(w.home), "setup", "agents-further.json");
-      writeFileSync(inner, "{}\n");
-      mkdirSync(join(stateOf(w.home), "setup"), { recursive: true });
-      writeFileSync(further, '{"format": 2, "homes": [');
-      try {
-        const look = async () =>
-          (await call<AppsView>(w, "/api/v1/machine/apps", { space })).result;
-        const seen = await look();
-        expect(seen.record).toMatch(/[\\/]agents-further\.json$/u);
-        const codex = row(seen, "codex");
-        expect(codex.tools).toMatchObject({ on: false, change: "add" });
-        const on = await call<Applied>(w, "/api/v1/machine/apps_apply", {
-          space,
-          changes: [{ key: codex.key, part: "tools", on: true, plan: codex.tools?.plan }],
-        });
-        expect(on.result.outcomes).toMatchObject([{ result: "done" }]);
-        const shown = row(on.result.view, "codex");
-        const off = await call<Applied>(w, "/api/v1/machine/apps_apply", {
-          space,
-          changes: [{ key: shown.key, part: "tools", on: false, plan: shown.tools?.plan }],
-        });
-        expect(off.result.outcomes).toMatchObject([{ result: "done" }]);
-        // The file setup made for its entry goes with it.
-        expect(existsSync(join(w.user, ".codex", "config.toml"))).toBe(false);
-      } finally {
-        rmSync(further, { force: true });
-        rmSync(inner, { force: true });
-      }
-    },
-    SLOW,
-  );
-
-  it(
-    "both of Claude Code's entries in place, then its further record file damaged: Off says the inner entry stays, with its file, and the page keeps naming both (pull request 193's second review, finding 3)",
-    async () => {
-      const plain = join(w.user, ".claude.json");
-      const inner = join(w.user, ".claude", ".claude.json");
-      const further = join(stateOf(w.home), "setup", "agents-further.json");
-      const shownInner = join("~", ".claude", ".claude.json");
-      writeFileSync(plain, "{}\n");
-      writeFileSync(inner, "{}\n");
-      const look = async () =>
-        row((await call<AppsView>(w, "/api/v1/machine/apps", { space })).result, "claude-code");
-      const turn = async (on: boolean, found: AppsView["rows"][number]) =>
-        call<Applied>(w, "/api/v1/machine/apps_apply", {
-          space,
-          changes: [{ key: found.key, part: "tools", on, plan: found.tools?.plan }],
-        });
-      try {
-        expect((await turn(true, await look())).result.outcomes).toMatchObject([
-          { result: "done" },
-        ]);
-        writeFileSync(further, '{"format": 2, "homes": [');
-        const off = await turn(false, await look());
-        expect(off.result.outcomes).toMatchObject([
-          {
-            result: "done",
-            reason: "record_unreadable",
-            kept: true,
-            files: [{ file: shownInner, why: "record_unreadable" }],
-          },
-        ]);
-        expect(claudeEntry(w.user)).toBeUndefined();
-        expect(readFileSync(inner, "utf8")).toContain(MCP_SERVER_KEY);
-        // Afterwards the page names the damaged record, and the row the file whose entry stays.
-        const after = (await call<AppsView>(w, "/api/v1/machine/apps", { space })).result;
-        expect(after.record).toBe(further);
-        expect(row(after, "claude-code").tools?.files).toContainEqual({
-          file: shownInner,
-          why: "record_unreadable",
-        });
-      } finally {
-        rmSync(further, { force: true });
-        rmSync(inner, { force: true });
-        rmSync(plain, { force: true });
-      }
     },
     SLOW,
   );

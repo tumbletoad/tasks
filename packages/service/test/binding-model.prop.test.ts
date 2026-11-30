@@ -261,7 +261,7 @@ async function run(initial: DefaultSpace, events: readonly Event[]): Promise<str
       format: 1,
       space: s1.spaceId,
       launch: id,
-      reference: "L7KQ2M",
+      reference: "L7KQ21",
       task,
       createdAt: 1_800_000_000_000 + runs * 10 + i,
       plan: { argv: ["/opt/agent"], folder: null, env: {}, title: "Fixture", afterExit: "close" },

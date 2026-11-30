@@ -268,11 +268,10 @@ export async function finishInstall(options: FinishOptions): Promise<Finished> {
           : basename(before.value)
         : undefined;
     // An install over another version is journalled like an update before current changes:
-    // wherever it is cut off from here, whoever of this version or later takes update.lock next
-    // (this installer run again, an update, the running service) finishes it, and install.json
-    // then names the version before it as the way back. A service of a version from before this
-    // journal never reads it, so it keeps serving and is not restarted unasked. A first install
-    // has no way back to keep, and a journal no repair could finish stays as it is.
+    // wherever it is cut off from here, whoever takes update.lock next (this installer run again,
+    // an update, the running service) finishes it, and install.json then names the version before
+    // it as the way back. A first install has no way back to keep, and a journal no repair could
+    // finish stays as it is.
     const journal: Journal | undefined =
       previous !== undefined &&
       previous !== target.version &&
@@ -330,10 +329,8 @@ export async function finishInstall(options: FinishOptions): Promise<Finished> {
           ? { switched: { from: previous, to: target.version } }
           : {}),
       });
-      // Complete: an install's journal this run wrote, or one left by an install an older version
-      // then switched past, and a journal no repair could finish, are all done with.
-      removeJournal(state, "install");
-      if (repair.kind === "stuck") removeJournal(state);
+      // Complete: the journal this run wrote, or one no repair could finish, is done with.
+      removeJournal(state);
       await retireLocked({ root: target.root, state, platform });
       return {
         root: target.root,
@@ -355,7 +352,7 @@ export async function finishInstall(options: FinishOptions): Promise<Finished> {
       }
       // All put back: nothing is left to finish. Otherwise the journal stays, and the next run
       // takes the install the rest of the way back.
-      if (journal !== undefined && left.length === 0) removeJournal(state, "install");
+      if (journal !== undefined && left.length === 0) removeJournal(state);
       const why =
         error instanceof InstallError ? error.message : (error as Error).message || "an error";
       throw new InstallError(

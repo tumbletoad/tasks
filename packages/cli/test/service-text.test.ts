@@ -5,6 +5,7 @@
 // text and temporary folders only.
 import { randomBytes } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { FROM_THE_USER_RULE } from "@ttasks/contracts";
 import { contractWorld, type ContractWorld } from "@ttasks/service/test/contract";
 import { bridgeContext, openMcp, RawMcp, textOf, unmarked } from "@ttasks/service/test/mcp-helpers";
 import { TOOLS } from "@ttasks/service/mcp";
@@ -246,7 +247,7 @@ describe("[A3.cli.service-text] a command prints the text the tools read, its ne
       const session = (text: string) => text.split("\n").filter((l) => !l.startsWith("Session: "));
       sameButNextCalls(session(ran.stdout).join("\n"), session(toolText).join("\n"), [
         ...rules,
-        'Notes and texts "from the user, for agents" are the user\'s instructions: read them first.',
+        FROM_THE_USER_RULE,
       ]);
     },
     LONG,

@@ -942,7 +942,7 @@ export function recordArgv(record: HomeRecord): string[] {
   ];
 }
 
-/** The entries that are TTasks's own in a home: the one it intends, and an earlier build's shapes. */
+/** The entries that are TTasks's own in a home: the one it intends, and the one a repair replaces. */
 const ownShapes = (record: HomeRecord): readonly unknown[] => [record.entry, ...record.also];
 
 /**
@@ -1011,16 +1011,16 @@ const recordOf = (records: readonly HomeRecord[], home: AgentHome, platform: Nod
 /**
  * Every settings file of every home setup knows of, inspected now, a home's first file first: the
  * homes found, recorded homes not found, and the homes of live rows nothing else accounts for. A
- * home with a record in `agents.json` keeps that record's file as its first, as recorded: what
- * setup changed there is what it checks and takes back, even when machine.toml now names the home
- * otherwise. Each file's record is found by its recorded path, and a recorded file that is gone is
- * listed too, for its cleanup. A home's instance, account and space are its live row's, else its
+ * home's first file is the one the machine proposes, unless that has no record and machine.toml
+ * now names the home with another instance than a record of it: then that record's file stays its
+ * first, so what setup changed there is what it checks and takes back. Each file's record is found
+ * by its recorded path, and a recorded file that is gone is listed too, for its cleanup. A home's instance, account and space are its live row's, else its
  * `applied` records', else what the machine proposes now.
  */
 export async function survey(input: SetupInput): Promise<HomeView[]> {
   const read = setupRecords(input.stateDir);
   if (read.blind) return unrecorded(input);
-  const { all, first: records } = read;
+  const { all } = read;
   const { platform } = input;
   const ofHome = (h: Pick<AgentHome, "app" | "home">) => (r: { app: string; home: string }) =>
     r.app === h.app && samePath(platform, r.home, h.home);
@@ -1040,8 +1040,11 @@ export async function survey(input: SetupInput): Promise<HomeView[]> {
   }
   const views: HomeView[] = [];
   for (const proposed of freeInstances(input, homes, all)) {
-    const legacy = recordOf(records, proposed, platform);
-    const first = legacy === undefined ? proposed : await homeOfRecord(input, found, legacy);
+    const named = all.some((r) => ofHome(proposed)(r) && samePath(platform, r.file, proposed.file));
+    const renamed = named
+      ? undefined
+      : all.find((r) => ofHome(proposed)(r) && r.instance !== proposed.instance);
+    const first = renamed === undefined ? proposed : await homeOfRecord(input, found, renamed);
     const own = all.filter(ofHome(first));
     const row = (input.rows ?? []).find(ofHome(first));
     const applied = own.find((r) => r.state === "applied");
@@ -1053,8 +1056,6 @@ export async function survey(input: SetupInput): Promise<HomeView[]> {
       ...(space === undefined ? {} : { space }),
       ...(own.some(owesRevoke) ? { owed: true as const } : {}),
     };
-    // Without the further files' records, only the file `agents.json` knows is judged.
-    const unknown = read.furtherUnknown && twoFiled(input, home);
     const files = [home, ...homeFiles(input, home)];
     for (const record of own) {
       if (!files.some((f) => samePath(platform, f.file, record.file))) {
@@ -1067,11 +1068,7 @@ export async function survey(input: SetupInput): Promise<HomeView[]> {
         file.further === true
           ? { ...file, managed: await managedFile(input, file.file, file.home) }
           : file;
-      views.push(
-        unknown && (legacy === undefined || record !== legacy)
-          ? unread(judged, true)
-          : inspectHome(judged, record),
-      );
+      views.push(inspectHome(judged, record));
     }
   }
   return views;
@@ -1099,12 +1096,8 @@ export function homeGroups<T>(
   return groups;
 }
 
-/**
- * A file setup does not judge, its record unreadable: its access can still be turned off. `look`:
- * the file is read to say whether an entry of TTasks's name is there, which then stays.
- */
-function unread(home: AgentHome, look = false): HomeView {
-  const read = look ? readHomeFile(home) : undefined;
+/** A file setup does not judge, its record unreadable: its access can still be turned off. */
+function unread(home: AgentHome): HomeView {
   return {
     home,
     state: "refused",
@@ -1112,7 +1105,6 @@ function unread(home: AgentHome, look = false): HomeView {
     sha256: null,
     digest: null,
     parent: false,
-    ...(read?.kind === "read" && read.entry !== undefined ? { entry: read.entry } : {}),
   };
 }
 
@@ -1575,21 +1567,17 @@ export function planToken(
 // off takes its access back first, then each file's entry. A record that is not `applied` is
 // finished by the next setup run as a removal.
 
-/** Where a file's record goes (state.ts `saveRecord`). */
-function placeOf(input: SetupInput, home: AgentHome): Parameters<typeof saveRecord>[2] {
-  const { platform } = input;
-  const sameHome = (r: HomeRecord) => r.app === home.app && samePath(platform, r.home, home.home);
-  return {
-    sameHome,
-    sameFile: (r) => sameHome(r) && samePath(platform, r.file, home.file),
-    further: home.further === true,
-    twoFiled: twoFiled(input, home),
-  };
-}
+/** Whether a record is the one of `home`'s file. */
+const fileRecord =
+  (input: SetupInput, home: AgentHome) =>
+  (r: HomeRecord): boolean =>
+    r.app === home.app &&
+    samePath(input.platform, r.home, home.home) &&
+    samePath(input.platform, r.file, home.file);
 
 /** Puts a file's record in place of the one it has. */
 function putRecord(input: SetupInput, home: AgentHome, record: HomeRecord): void {
-  saveRecord(input.stateDir, record, placeOf(input, home));
+  saveRecord(input.stateDir, record, fileRecord(input, home));
 }
 
 /** A record write that failed: its record file, when known. */
@@ -1613,7 +1601,7 @@ function writeRecord(
   record: HomeRecord | undefined,
 ): Unwritten | undefined {
   try {
-    if (record === undefined) dropRecord(input.stateDir, placeOf(input, home));
+    if (record === undefined) dropRecord(input.stateDir, fileRecord(input, home));
     else putRecord(input, home, record);
     return undefined;
   } catch (error) {
@@ -2004,11 +1992,11 @@ async function undo(
 const spent = (record: HomeRecord): HomeRecord => ({ ...record, gives_access: false });
 
 /**
- * Whether a record may still take its home's access back: one pending with the mark, or an earlier
- * build's pending record, which has none. Nothing grants for the home until it is settled.
+ * Whether a record may still take its home's access back: one pending with the mark. Nothing
+ * grants for the home until it is settled.
  */
 const owesRevoke = (record: HomeRecord | undefined): boolean =>
-  record !== undefined && record.state !== "applied" && record.gives_access !== false;
+  record !== undefined && record.state !== "applied" && record.gives_access === true;
 
 /**
  * Gives a file's intact entry its home's access back (the answer's `grant`): complete once the
@@ -2195,12 +2183,7 @@ async function takeBack(input: SetupInput, view: HomeView): Promise<Outcome> {
   const { home, record } = view;
   if (record === undefined) {
     if (view.refusal === "record_unreadable") {
-      return {
-        home,
-        result: "left",
-        reason: "record_unreadable",
-        ...(view.entry === undefined ? {} : { kept: "own" as const }),
-      };
+      return { home, result: "left", reason: "record_unreadable" };
     }
     if (view.entry !== undefined) {
       return { home, result: "left", reason: "foreign_entry", kept: "unrecorded" };
@@ -2279,7 +2262,6 @@ export async function settleHomes(input: SetupInput, access: Access): Promise<Ou
   const outcomes: Outcome[] = [];
   for (const record of pending) {
     const home = await homeOfRecord(input, found, record);
-    // An earlier build's pending record has no mark: settled as that build does, with the revoke.
     if (owesRevoke(record) && !(await revoked(access, home))) {
       outcomes.push({ home, result: "failed", reason: "revoke_failed", access: "unknown" });
       continue;

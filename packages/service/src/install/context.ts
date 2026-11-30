@@ -15,7 +15,6 @@ import {
   LocalError,
   openRpc,
   parseKey,
-  RPC_ERROR,
   RpcError,
   rpcContextEnv,
   type ClientInfo,
@@ -519,9 +518,9 @@ const NO_RUNS: ReadonlySet<ProbeReason> = new Set([
 
 /**
  * `runs/hold`: no new run starts while the hold's connection is open, and the service says which
- * runs the update would cut short. Undefined when no service of this install runs, or one of an
- * earlier version that hosts no runs. A service that may run but does not answer, or does not say
- * which runs it has, is asked again until `answerMs` passed: then `silent`.
+ * runs the update would cut short. Undefined when no service of this install runs, or one that
+ * hosts no runs. A service that may run but does not answer, or does not say which runs it has,
+ * is asked again until `answerMs` passed: then `silent`.
  */
 export async function holdRuns(
   state: string,
@@ -573,10 +572,7 @@ async function tryHold(
         // Answered before it said anything: a service that hosts no runs.
         live.unsupported = !live.said && isObject(value) && value["held"] === false;
       },
-      (error: unknown) => {
-        // A service of an earlier version, which hosts no runs, does not know the request.
-        live.unsupported = error instanceof RpcError && error.code === RPC_ERROR.methodNotFound;
-      },
+      () => undefined,
     )
     .finally(() => {
       live.held = false;

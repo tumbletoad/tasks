@@ -70,7 +70,7 @@ import {
   type HostFacts,
   type Layout,
 } from "../hub/paths.ts";
-import { delegateUnit, startService, stopService } from "../install/commands.ts";
+import { startService, stopService } from "../install/commands.ts";
 import {
   holdRuns,
   requestRestart,
@@ -231,11 +231,6 @@ export interface ServiceControl {
    * service did not say which runs it has in time.
    */
   holdRuns?(): Promise<RunsHold | "silent" | undefined>;
-  /**
-   * Linux: adds `Delegate=yes`, which background runs need, to the service's unit when an earlier
-   * version wrote it without; the restart then runs the service with it. True when it changed.
-   */
-  delegateUnit?(): Promise<boolean>;
 }
 
 const pause = (ms: number) =>
@@ -287,7 +282,6 @@ export function osServiceControl(ctx: ServiceContext, env: Env): ServiceControl 
       }
     },
     holdRuns: () => holdRuns(ctx.layout.state, ctx.installId, env),
-    delegateUnit: () => delegateUnit(ctx),
   };
 }
 
@@ -716,7 +710,7 @@ async function repairFirst(
     return { repair, seen: true };
   } finally {
     // Brought back, tried, or left as the person decided: the install is complete either way.
-    if (journal !== undefined) removeJournal(install.state, journal.kind);
+    if (journal !== undefined) removeJournal(install.state);
   }
 }
 
@@ -1231,12 +1225,6 @@ async function switchTo(run: Switch): Promise<UpdateResult> {
     writeInstallRecord(state, root, platform, { installed: to });
     await at(options, "recorded");
     const control = options.control;
-    // A unit an earlier version wrote gets what background runs need, also when the service is
-    // stopped now, so a person never meets runs turned off for a line only a reinstall would have
-    // added. Not a reason to stop the update: `service status` and doctor say what is missing.
-    if (await control?.delegateUnit?.().catch(() => false)) {
-      say(options, "The service's systemd unit now has Delegate=yes, which background runs need.");
-    }
     if (control !== undefined && run.journal.service) {
       write({ ...run.journal, phase: "restarted" });
       restarted = true;

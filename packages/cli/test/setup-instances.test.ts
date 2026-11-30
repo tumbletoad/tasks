@@ -235,8 +235,8 @@ describe("[A4.3.2.setup.instances] ttasks setup instances through the CLI and th
     "a home whose only record is its further settings file's keeps the instance that record names (pull request 193's second review, finding 1)",
     async () => {
       const setup = join(stateOf(w.home), "setup");
-      const stores = [join(setup, "agents.json"), join(setup, "agents-further.json")] as const;
-      const kept = stores.map((f) => (existsSync(f) ? readFileSync(f, "utf8") : undefined));
+      const store = join(setup, "agents.json");
+      const kept = existsSync(store) ? readFileSync(store, "utf8") : undefined;
       // A hand-made entry in the plain file; setup registered the inner one as `custom-reader`.
       const record = {
         app: "claude-code",
@@ -254,8 +254,7 @@ describe("[A4.3.2.setup.instances] ttasks setup instances through the CLI and th
         at: "2026-11-24T00:00:00.000Z",
       };
       mkdirSync(setup, { recursive: true });
-      writeFileSync(stores[0], JSON.stringify({ format: 2, homes: [] }));
-      writeFileSync(stores[1], JSON.stringify({ format: 2, homes: [record] }));
+      writeFileSync(store, JSON.stringify({ format: 2, homes: [record] }));
       try {
         const claude = (await preview()).add.find(
           (a) => a.entry["config_home"] === join(user, ".claude"),
@@ -270,11 +269,8 @@ describe("[A4.3.2.setup.instances] ttasks setup instances through the CLI and th
           "custom-reader",
         ]);
       } finally {
-        stores.forEach((file, i) => {
-          const was = kept[i];
-          if (was === undefined) rmSync(file, { force: true });
-          else writeFileSync(file, was);
-        });
+        if (kept === undefined) rmSync(store, { force: true });
+        else writeFileSync(store, kept);
       }
     },
     SLOW,

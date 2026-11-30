@@ -165,6 +165,39 @@ describe("[A4.5.brief.pack] the context pack: framed task text, the user's notes
     expect(pack.text).toContain("My request:\n    const a = 1;\n      return a;\n");
   });
 
+  test("the user's instructions above the task follow its own, nearest level first, outside the data blocks, with how many were left out", () => {
+    const pack = renderContextPack({
+      ...BASE,
+      above: [
+        {
+          on: "prj_lumen",
+          text: { day: "2026-11-03", text: "Never mail the clinic directly." },
+          notes: [{ day: "2026-11-20", text: "Ask before writing to the clinic." }],
+          more: 3,
+        },
+        { on: "prj_client", notes: [], more: 0 },
+        { on: "the space", notes: [{ day: "2026-10-01", text: "Write in English." }], more: 0 },
+      ],
+      composer: "Look at the DST tests first.",
+    });
+    const order = [
+      "From the user, for agents:\n- 2026-11-11 Don't touch the reminders service.",
+      "From the user, for agents, on prj_lumen (2026-11-03):\n- Never mail the clinic directly.",
+      "From the user, for agents, on prj_lumen:\n- 2026-11-20 Ask before writing to the clinic.\n- 3 more notes: ask me for them.",
+      "From the user, for agents, on the space:\n- 2026-10-01 Write in English.",
+      "My request:",
+    ];
+    const at = order.map((needle) => index(pack.text, needle));
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    // A level with nothing of the user's says nothing.
+    expect(pack.text).not.toContain("prj_client");
+    // They stand between the two data blocks, outside both.
+    expect(index(pack.text, "on the space:")).toBeLessThan(pack.text.lastIndexOf("<<ttasks-data "));
+    expect(index(pack.text, "on prj_lumen (")).toBeGreaterThan(
+      index(pack.text, "<<end ttasks-data"),
+    );
+  });
+
   test("a note the user addressed to agents is never cut: over the budget it stays whole and the last line says so", () => {
     const long = `${"Keep this whole. ".repeat(600)}End of the note.`;
     const pack = renderContextPack({
