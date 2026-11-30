@@ -937,7 +937,6 @@
   "place.empty": "No project matches",
   "place.new": "New project “{name}”",
   "place.none": "No project",
-  "place.added": "Project {name} added",
   "place.addedNotMoved": "Project {name} added, and the task stayed where it was. {why}",
   "place.top": "Top level",
   "place.in": "In",

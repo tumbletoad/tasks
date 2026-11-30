@@ -150,8 +150,11 @@ describe("[S2.older-tree.receipts] a tree space made by an earlier build answers
       }
       const answer = await said(CALLERS[one.caller], one.op, one.input);
       // A click hosts the space's launches, and recovery then settles them in the background:
-      // the sweep settles them now, at this step, whenever that recovery runs.
-      if (one.op === "launch.open") await w.service.launches.tick();
+      // both end at this step, before the clock moves on.
+      if (one.op === "launch.open") {
+        await w.recovered(fixture.space);
+        await w.service.launches.tick();
+      }
       answers.push(answer);
       transcript.add(named.value({ again: one.input["request_id"], op: one.op, answer }));
     }
@@ -191,9 +194,10 @@ describe("[S2.older-tree.receipts] a tree space made by an earlier build answers
     // The stores' other requests on this build: a click that moves on, then a move from a state it
     // has left; a run queued, then cancelled.
     const stores = store(applied.store.credential);
-    const kept = async (made: Promise<unknown>): Promise<unknown> => {
+    // The clock moves before the call is made, never while one is under way.
+    const kept = async (make: () => Promise<unknown>): Promise<unknown> => {
       now[0] = (now[0] ?? 0) + 60_000;
-      return made.then(
+      return make().then(
         (value) => ({ ok: value }),
         (error: unknown) => {
           if (!(error instanceof ExecutionRefused) && !(error instanceof RunRefused)) throw error;
@@ -202,16 +206,15 @@ describe("[S2.older-tree.receipts] a tree space made by an earlier build answers
       );
     };
     const click = { ...applied.store.value, taskVersion: applied.store.value.taskVersion + 2 };
-    const opened = await kept(stores.createIntent(click, "older-after-launch-0001"));
+    const opened = await kept(() => stores.createIntent(click, "older-after-launch-0001"));
     transcript.add(named.value({ store: "createIntent", answer: opened }));
     const launch = (opened as { ok?: LaunchIntent }).ok;
     if (launch !== undefined) {
-      const moving = kept(stores.transitionIntent(launch.id, seen(launch), "dispatching"));
-      transcript.add(named.value({ store: "transitionIntent", answer: await moving }));
-      const left = kept(stores.transitionIntent(launch.id, seen(launch), "dispatching"));
-      transcript.add(named.value({ store: "transitionIntent", answer: await left }));
+      const move = () => stores.transitionIntent(launch.id, seen(launch), "dispatching");
+      transcript.add(named.value({ store: "transitionIntent", answer: await kept(move) }));
+      transcript.add(named.value({ store: "transitionIntent", answer: await kept(move) }));
     }
-    const queued = await kept(
+    const queued = await kept(() =>
       stores.createRun(
         {
           task: click.task,
@@ -230,8 +233,8 @@ describe("[S2.older-tree.receipts] a tree space made by an earlier build answers
     transcript.add(named.value({ store: "createRun", answer: queued }));
     const run = (queued as { ok?: RunRecord }).ok;
     if (run !== undefined) {
-      const cancelled = kept(stores.transitionRun(run.id, seenRun(run), "cancelled"));
-      transcript.add(named.value({ store: "transitionRun", answer: await cancelled }));
+      const cancel = () => stores.transitionRun(run.id, seenRun(run), "cancelled");
+      transcript.add(named.value({ store: "transitionRun", answer: await kept(cancel) }));
     }
     // What the writer keeps of the stores' requests whose input is fixed: their fingerprints, the
     // identity a retry is found by, and their results. A transition names a launch the writer

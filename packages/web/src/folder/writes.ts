@@ -5,7 +5,7 @@
 import { useContext, useMemo } from "react";
 import type { Client } from "@ttasks/contracts/generated/client.ts";
 import { Session } from "../context.ts";
-import type { Edits, WriteReceipt } from "../edit/edits.ts";
+import type { Edits } from "../edit/edits.ts";
 import { useEdits } from "../edit/useEdits.ts";
 import { useList } from "../i18n/intl.tsx";
 import type { Msg } from "../row/model.ts";
@@ -21,39 +21,18 @@ export type WrittenArea = NonNullable<FolderResult["owner"]["area"]>;
 export interface Written {
   /** `exists`: another project has the folder here, and nothing was written. */
   readonly result: string;
-  /** The project made or found; none when only the write's receipt answered. */
+  /** The project made or found. */
   readonly project?: { readonly id: string; readonly name: string };
   /** The project's area as of the write, as the service resolved it. */
   readonly area?: WrittenArea;
 }
 
 /** A new project in an archived area is out of sight: the caller says so, not an Undo toast. */
-const hidden = (result: FolderResult | GroupResult | WriteReceipt): boolean =>
-  !("receipt" in result) &&
+const hidden = (result: FolderResult | GroupResult): boolean =>
   ("owner" in result ? result.owner.area : result.group?.area)?.archived === true;
-
-/**
- * The project a create made, when its receipt answered before its reply: the last project its
- * operations acted on, named as asked.
- */
-function madeOf(receipt: WriteReceipt, name: string): Pick<Written, "project"> {
-  const id =
-    receipt.result === "updated" ? receipt.ids.findLast((one) => one.startsWith("p_")) : undefined;
-  return id === undefined ? {} : { project: { id, name } };
-}
 
 /** At most this many folders that moved along or stayed are named in a toast. */
 const NAMED = 3;
-
-/** A folder write's toast that names no folder inside the old one. */
-const NONE_INSIDE = {
-  count: 0,
-  names: "",
-  stayed: 0,
-  because: "",
-  kept: "",
-  also: "none",
-} as const;
 
 /** The folders a toast names: a task by its reference, a project by its name. */
 function namesOf(list: FolderResult["followed"], count: number): string {
@@ -63,21 +42,15 @@ function namesOf(list: FolderResult["followed"], count: number): string {
 
 /**
  * What the folder write did, what the folders inside the old one did, and the other projects with
- * the folder unless the dialog said so already (`told`), in the toast's words. A receipt says only
- * that it was written: the toast then says what was asked.
+ * the folder unless the dialog said so already (`told`), in the toast's words.
  */
 function said(
-  input: FolderInput,
-  result: FolderResult | WriteReceipt,
+  result: FolderResult,
   told: boolean,
   list: (items: readonly string[]) => string,
 ): Msg | undefined {
   if (result.result === "no_change" || result.result === "exists" || hidden(result)) {
     return undefined;
-  }
-  if ("receipt" in result) {
-    if (input.action === "clear") return { id: "toast.folderCleared" };
-    return { id: "toast.folderSet", values: { ...NONE_INSIDE, folder: input.folder ?? "" } };
   }
   const others = told ? [] : (result.also ?? []).map((p) => p.name);
   const also = others.length === 0 ? "none" : list(others);
@@ -130,19 +103,17 @@ export function folderWrites(
             ...(sent === undefined ? {} : { base: sent }),
             request_id: request,
           }),
-        (result) => said(input, result, told, list),
+        (result) => said(result, told, list),
         { base },
       )
       .then((result): Written => ({
         result: result.result,
-        ...("receipt" in result
+        ...(result.owner.kind !== "project"
           ? {}
-          : result.owner.kind !== "project"
-            ? {}
-            : {
-                project: { id: result.owner.id, name: result.owner.name ?? "" },
-                ...(result.owner.area === undefined ? {} : { area: result.owner.area }),
-              }),
+          : {
+              project: { id: result.owner.id, name: result.owner.name ?? "" },
+              ...(result.owner.area === undefined ? {} : { area: result.owner.area }),
+            }),
       }));
   return {
     setTask: (task, folder, base) => manage({ action: "set", task: task.ref, folder }, base),
@@ -164,12 +135,12 @@ export function folderWrites(
               mode: "apply",
               request_id: request,
             }),
-          (result: GroupResult | WriteReceipt) =>
-            !hidden(result) && (result.result === "created" || result.result === "updated")
+          (result: GroupResult) =>
+            !hidden(result) && result.result === "created"
               ? {
                   id: "toast.projectAdded",
                   values: {
-                    name: ("receipt" in result ? undefined : result.group?.name) ?? name,
+                    name: result.group?.name ?? name,
                     also: "none",
                   },
                 }
@@ -178,15 +149,13 @@ export function folderWrites(
         )
         .then((result): Written => ({
           result: result.result ?? "",
-          ...("receipt" in result
-            ? madeOf(result, name.trim())
-            : result.group?.kind !== "project"
-              ? {}
-              : {
-                  // An answer that could not read the name back names none: the one asked for.
-                  project: { id: result.group.id, name: result.group.name ?? name },
-                  ...(result.group.area === undefined ? {} : { area: result.group.area }),
-                }),
+          ...(result.group?.kind !== "project"
+            ? {}
+            : {
+                // An answer that could not read the name back names none: the one asked for.
+                project: { id: result.group.id, name: result.group.name ?? name },
+                ...(result.group.area === undefined ? {} : { area: result.group.area }),
+              }),
         }));
     },
   };

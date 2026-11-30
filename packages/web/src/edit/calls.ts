@@ -2,31 +2,27 @@
 // check-off, an undo or a redo. Plain code without React.
 //
 // The queue keeps the order the person acted in, so it waits for each request's outcome. An
-// outcome is known once the service decided the request: its answer, a refusal it decided, or the
-// request's receipt. It is not known while no answer has come, or when the call failed on
-// the way: the request may be in the service's queue still, and apply later.
+// outcome is known once the service answered the request: its result, or a refusal it decided. It
+// is not known while no answer has come, or when the call failed on the way: the request may be in
+// the service's queue still, and apply later.
 //
-// - No answer after `ASK_MS`, or a failure on the way: the page asks for the outcome by the
-//   request's own ID (`receipt.get`, a read the service answers even while its writer is busy) and
-//   sends the request again with the same ID and input, which applies it at most once (the
-//   writer replays a decided request, and one that races its first call). The first decision of
-//   any of them is the outcome.
-// - No decision within `ASK_MS` more, asked again every `AGAIN_MS` while the calls fail on the way
+// - No answer after `ASK_MS`, or a failure on the way: the page sends the request again with the
+//   same ID and input. The service applies it at most once and answers a decided one from what it
+//   stored, as the first answer would have said it, so whichever answer comes first is the outcome.
+// - No answer within `ASK_MS` more, sent again every `AGAIN_MS` while the calls fail on the way
 //   (the service is down, restarting or hangs, or the tab was stalled): the outcome is unknown. The
 //   request keeps its place: whatever waits behind it is not sent (`NotSent`), and the caller keeps
-//   the person's value as not saved. The next wait on it asks again, so Try again goes out once
+//   the person's value as not saved. The next wait on it sends it again, so Try again goes out once
 //   the outcome is known, never before it.
 // - A decision that comes later (the answer, or the feed naming the request) is still taken.
 //
-// An outcome is decided once: the first decision. What depends on it runs from that decision and
+// An outcome is decided once: the first answer. What depends on it runs from that decision and
 // nothing else (`noted` before anything waiting on the call goes on, `decided` for the rest), so an
-// answer or receipt that arrives after it changes nothing.
-import type { Client } from "@ttasks/contracts/generated/client.ts";
-
+// answer that arrives after it changes nothing.
 /**
  * How long the page waits for an answer before it asks for the outcome, and then for the outcome:
- * about when a person notices that nothing happened. Asking never treats the request as lost (a
- * late answer is still taken), and costs one read and a replay, so it can come early.
+ * about when a person notices that nothing happened. Sending again never treats the request as
+ * lost (a late answer is still taken), and costs one replay, so it can come early.
  */
 export const ASK_MS = 5_000;
 const STALL_MARGIN_MS = 1_000;
@@ -43,9 +39,6 @@ export class NotSent extends Error {
   override readonly name = "NotSent";
 }
 
-export type Receipt = Awaited<ReturnType<Client["receipt"]["get"]>>;
-export type Found = Extract<Receipt, { found: true }>;
-
 export type Decision<T> =
   { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: unknown };
 
@@ -55,8 +48,6 @@ export interface Timers {
 }
 
 export interface CallDeps {
-  /** `receipt.get` by the request's ID. */
-  readonly receipt: (request: string) => Promise<Receipt>;
   readonly timers: Timers;
   /** Whether an error is the service's decision about the request, or the page's own state. */
   readonly decided: (error: unknown) => boolean;
@@ -105,9 +96,7 @@ export class Call<T> implements Turn {
   /** The first decision, whenever it comes (also after `answer` said `Unanswered`). */
   readonly decided: Promise<Decision<T>>;
   readonly #deps: CallDeps;
-  readonly #request: string;
   readonly #post: () => Promise<T>;
-  readonly #fromReceipt: (found: Found) => Decision<T> | undefined;
   readonly #noted: (decision: Decision<T>) => void;
   #decision: Decision<T> | undefined;
   #decide!: (decision: Decision<T>) => void;
@@ -118,21 +107,16 @@ export class Call<T> implements Turn {
   #unknown = false;
 
   /**
-   * `post` sends the request with its ID and input, the same each time; `fromReceipt` reads a found
-   * receipt as the decision, or undefined when it cannot. `noted` runs once, for the first
-   * decision, before anything that waits on the call goes on (the next edit's base reads it).
+   * `post` sends the request with its ID and input, the same each time. `noted` runs once, for the
+   * first decision, before anything that waits on the call goes on (the next edit's base reads it).
    */
   constructor(
     deps: CallDeps,
-    request: string,
     post: () => Promise<T>,
-    fromReceipt: (found: Found) => Decision<T> | undefined,
     noted: (decision: Decision<T>) => void = () => undefined,
   ) {
     this.#deps = deps;
-    this.#request = request;
     this.#post = post;
-    this.#fromReceipt = fromReceipt;
     this.#noted = noted;
     this.decided = new Promise((resolve) => {
       this.#decide = (decision) => {
@@ -155,7 +139,7 @@ export class Call<T> implements Turn {
 
   /**
    * A wait that begins while the first answer is awaited gets its outcome; one that begins after
-   * an unknown outcome asks again.
+   * an unknown outcome sends the request again.
    */
   wait(): Promise<boolean> {
     if (!this.#firstDone) return this.#first;
@@ -185,9 +169,9 @@ export class Call<T> implements Turn {
   }
 
   /**
-   * Asks for the outcome and sends the request again with its ID, until it is decided or `ASK_MS`
-   * has passed. A send and a read that both fail on the way (a tab back from a stall, a service
-   * restarting) are tried again after `AGAIN_MS`, so "unknown" means no answer for `ASK_MS`.
+   * Sends the request again with its ID, until it is decided or `ASK_MS` has passed. A send that
+   * fails on the way (a tab back from a stall, a service restarting) is tried again after
+   * `AGAIN_MS`, so "unknown" means no answer for `ASK_MS`.
    */
   #learn(): Promise<boolean> {
     if (!this.#deps.alive()) return Promise.resolve(false);
@@ -197,7 +181,7 @@ export class Call<T> implements Turn {
       const done = () => over || this.#decision !== undefined || !this.#deps.alive();
       const asking = async () => {
         while (!done()) {
-          await Promise.all([this.#attempt(), this.#ask()]);
+          await this.#attempt();
           if (done()) return;
           await new Promise<void>((resolve) => this.#deps.timers.set(resolve, AGAIN_MS));
         }
@@ -220,17 +204,6 @@ export class Call<T> implements Turn {
       this.#decide({ ok: true, value: await this.#post() });
     } catch (error) {
       if (this.#deps.decided(error)) this.#decide({ ok: false, error });
-    }
-  }
-
-  async #ask(): Promise<void> {
-    try {
-      const receipt = await this.#deps.receipt(this.#request);
-      if (!receipt.found) return;
-      const decision = this.#fromReceipt(receipt);
-      if (decision !== undefined) this.#decide(decision);
-    } catch {
-      // The service cannot say now: the outcome stays unknown.
     }
   }
 }

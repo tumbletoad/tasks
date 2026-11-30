@@ -38,15 +38,12 @@ function routinesUnder(state: LiveState, group: string, paused: boolean): number
  * the page has not heard of yet, is still named. Resolves true once the service has the group
  * live; a refusal is said in a toast.
  */
-export function useUnarchive(): (
-  group: Pick<NodeRow, "id" | "title">,
-  area?: NodeRow,
-) => Promise<boolean> {
+export function useUnarchive(): (group: Pick<NodeRow, "id" | "title">) => Promise<boolean> {
   const t = useT();
   const say = useToast();
   const { api, live } = useContext(Session);
   const edits = useEdits();
-  return (group, area) => {
+  return (group) => {
     const name = group.title;
     const routines = routinesUnder(live.getState(), group.id, true);
     return edits
@@ -60,15 +57,7 @@ export function useUnarchive(): (
             ...(base === undefined ? {} : { base }),
           }),
         (result): Msg => {
-          // Known only from its receipt, the answer names no area: the page's own rows say it then.
-          const stays =
-            "receipt" in result
-              ? area?.state === "archived"
-                ? area.title
-                : undefined
-              : result.group?.area?.archived === true
-                ? result.group.area.name
-                : undefined;
+          const stays = result.group?.area?.archived === true ? result.group.area.name : undefined;
           return stays === undefined
             ? { id: "archived.back", values: { name, routines } }
             : {
@@ -150,7 +139,7 @@ export function ArchivedLine({ project }: { readonly project: string }) {
       <Button
         className={styles.act}
         onPress={() => {
-          void unarchive(shelved, path[at - 1]);
+          void unarchive(shelved);
         }}
       >
         {byArea ? t("archived.unarchiveArea", { area: name }) : t("archived.unarchive")}

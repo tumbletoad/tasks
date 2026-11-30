@@ -58,7 +58,6 @@ import {
   NotSent,
   Unanswered,
   type Decision,
-  type Found,
   type Timers,
   type Turn,
 } from "./calls.ts";
@@ -278,52 +277,8 @@ class NothingLeft extends Error {}
  */
 const UNDECIDED = new Set(["service_unavailable", "space_unavailable"]);
 
-/** A receipt's conflict as an error's (the service's `resultFailure`): who by a label. */
-const byOf = (by: { kind: string; label: string; origin?: string | undefined }): string =>
-  by.origin === "import" ? "import" : by.kind === "human" ? "user" : by.label;
-
-/** A receipt that is no success, as the error the service's answer would have carried. */
-function receiptError(found: Found): Error {
-  return Object.assign(new Error(found.error?.message ?? "Refused"), {
-    code: found.status === "conflict" ? "conflict" : "refused",
-    data: {
-      cause: found.error?.cause ?? "",
-      // A receipt keeps a conflict without its values.
-      conflicts: (found.conflicts ?? []).map((c) => ({
-        ...(c.ref === undefined ? {} : { task: c.ref }),
-        ...(c.entity === "tasks" ? {} : { entity: c.entity, id: c.id }),
-        field: c.field,
-        version: c.version,
-        by: byOf(c.by),
-        at: c.at,
-      })),
-    },
-  });
-}
-
-/** A write's answer learned from its receipt: where it landed, and whether it changed anything. */
-export interface WriteReceipt {
-  readonly result: "updated" | "no_change";
-  readonly as_of: string;
-  /** The rows its operations acted on, in their order: what a create made, when it answers first. */
-  readonly ids: readonly string[];
-  readonly receipt: true;
-}
-
 /** The results of a write that made no commit: another project had the folder, or nothing changed. */
 const WROTE_NOTHING: ReadonlySet<string> = new Set(["no_change", "exists"]);
-
-/** A write's receipt as its answer: where it landed, and whether it changed anything. */
-function writeOf(found: Found): Decision<Omit<WriteReceipt, "receipt">> {
-  const ids = found.results.map((r) => r.id);
-  if (found.status === "applied" || found.status === "proposed") {
-    return { ok: true, value: { result: "updated", as_of: found.as_of, ids } };
-  }
-  if (found.status === "unchanged") {
-    return { ok: true, value: { result: "no_change", as_of: found.as_of, ids } };
-  }
-  return { ok: false, error: receiptError(found) };
-}
 
 /** A conflict as the service names it. */
 interface Conflict {
@@ -410,28 +365,6 @@ function problemOf(error: unknown): Problem | undefined {
 
 type HistoryResult =
   Awaited<ReturnType<Client["history"]["undo"]>> | Awaited<ReturnType<Client["history"]["redo"]>>;
-
-/**
- * An undo's or redo's receipt as its answer. The commit it moved is its operation's result; the
- * tasks it changed are not in a receipt, so a row in its hold waits for the feed instead.
- */
-function historyOf(kind: "undo" | "redo", found: Found): Decision<HistoryResult> | undefined {
-  const kept = found.status === "unchanged" && found.kept === true;
-  if (found.status !== "applied" && !kept) return { ok: false, error: receiptError(found) };
-  const op = found.results[0];
-  if (op === undefined) return undefined;
-  const value = {
-    result: kept ? "kept" : kind === "redo" ? "redone" : "undone",
-    commit: op.id,
-    tasks: [],
-    task_count: 0,
-    as_of: found.as_of,
-    ...(found.newer_work === undefined ? {} : { newer_work: found.newer_work }),
-    ...(found.why === undefined ? {} : { why: found.why }),
-    ...(op.lifecycles === undefined ? {} : { lifecycles: op.lifecycles }),
-  };
-  return { ok: true, value: value as HistoryResult };
-}
 
 const AS_OF = /^(\d+)\.(\d+)\.([0-9a-z]+)$/u;
 
@@ -1298,15 +1231,14 @@ export class Edits {
    * toast says `said`; with `undo` it is an undoable step, and its Undo names its own commit.
    * The caller reads the answer, a refusal included, and says what a refusal means. Its base is
    * `base`, what a dialog showed when it opened, or else the screen's now, moved past the tab's own
-   * commits since. When the answer was lost and its receipt decided it, the caller gets only the
-   * receipt's word (`WriteReceipt`). An `overlay` shows its effect at once, until the feed does.
+   * commits since. An `overlay` shows its effect at once, until the feed does.
    * It rejects with `Unanswered` only once the tab is offline: until then it waits for a decision.
    * With `kept`, the caller keeps what the person typed, so it rejects with `Unanswered` as soon as
    * the outcome is unknown, or `NotSent` behind a request whose outcome is: the person is told.
    */
   write<T extends { as_of?: string; result?: unknown }>(
     send: (request: string, base: string | undefined) => Promise<T>,
-    said: (value: T | WriteReceipt) => Msg | undefined,
+    said: (value: T) => Msg | undefined,
     options: {
       readonly base?: string | undefined;
       readonly overlay?: Overlay;
@@ -1315,24 +1247,18 @@ export class Edits {
       readonly undone?: Msg;
       readonly kept?: boolean;
     } = {},
-  ): Promise<T | WriteReceipt> {
+  ): Promise<T> {
     const seen = options.base ?? this.#deps.asOf();
     const ahead = allOf(this.#ahead());
-    const { turn, made } = this.#turn<T | WriteReceipt>(ahead);
+    const { turn, made } = this.#turn<T>(ahead);
     const sent = this.#deps.write(async (request) => {
       try {
         if (!(await ahead.wait())) throw new NotSent();
         // The same base for a second send with the same request ID: one intent, sent again.
         const base = this.#ownRun(seen);
-        const one = this.#call<T | WriteReceipt>(
+        const one = this.#call<T>(
           request,
           () => send(request, base),
-          (found) => {
-            const decided = writeOf(found);
-            return decided.ok
-              ? { ok: true, value: { ...decided.value, receipt: true as const } }
-              : decided;
-          },
           (result) => {
             // `as_of` of an answer that wrote nothing is only the head, which may be another's.
             if (typeof result.as_of === "string" && !WROTE_NOTHING.has(String(result.result))) {
@@ -1437,7 +1363,6 @@ export class Edits {
             kind === "undo"
               ? this.#deps.client.history.undo(input)
               : this.#deps.client.history.redo(input),
-          (found) => historyOf(kind, found),
           (result) => {
             this.#ownCommits.add(result.as_of);
           },
@@ -1563,7 +1488,7 @@ export class Edits {
    * A request's outcome, the one place that acts on it.
    * `settle` runs once for `answer`: the decision, or, when no answer came (`Unanswered`), the
    * interim outcome the person sees as not saved. A decision that comes after that interim runs
-   * `settle` once more (`late`), and only then: `Call` decides once, so a second answer or receipt
+   * `settle` once more (`late`), and only then: `Call` decides once, so a second answer
    * of the same request changes nothing. The late run reconciles against what the page showed:
    * its toast replaces the interim one only while that is still the one shown (the person has moved
    * on otherwise), and `settle` keeps what the person did since. `shown` is a toast shown before
@@ -1603,26 +1528,18 @@ export class Edits {
   }
 
   /**
-   * One request through `Call`: its answer, else its outcome by its ID (calls.ts). `note` reads the
-   * decided success once, before anything that waits for the request goes on, so a later base can
-   * move past it; a later answer or receipt of the same request is not read again.
+   * One request through `Call`: its answer, to the first send or to the same request sent again
+   * (calls.ts). `note` reads the decided success once, before anything that waits for the request
+   * goes on, so a later base can move past it; a later answer of the same request is not read again.
    */
-  #call<T>(
-    request: string,
-    post: () => Promise<T>,
-    fromReceipt: (found: Found) => Decision<T> | undefined,
-    note: (value: T) => void,
-  ): Call<T> {
+  #call<T>(request: string, post: () => Promise<T>, note: (value: T) => void): Call<T> {
     const call = new Call<T>(
       {
-        receipt: (id) => this.#deps.client.receipt.get({ request: id }),
         timers: this.#timers,
         decided: (error) => this.#decided(error),
         alive: () => this.#deps.alive?.() ?? true,
       },
-      request,
       post,
-      fromReceipt,
       (decision) => {
         if (decision.ok) note(decision.value);
       },
@@ -1848,12 +1765,7 @@ export class Edits {
           }
           // The same base for a second send with the same request ID: one intent, sent again.
           const base = this.#baseFor(task, fields, seen);
-          const one = this.#call(
-            request,
-            () => call(base, request),
-            (found) => writeOf(found) as Decision<T>,
-            note,
-          );
+          const one = this.#call(request, () => call(base, request), note);
           made(one);
           if (options.request !== undefined) this.#decidedKept(request, one);
           return await one.answer;
