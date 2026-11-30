@@ -64,8 +64,8 @@ export interface PlannedRequest {
   base: "none" | "fresh" | "stale";
   /** Today's operations, or none when the request is one of the tree's own `command`s. */
   ops: Operation[];
-  /** One of the tree's own commands, standing for the operation `op` as the service sends it. */
-  command?: { command: string; input: Record<string, unknown>; op: string };
+  /** One of the tree's own commands, as the service sends it. */
+  command?: { command: string; input: Record<string, unknown> };
   /**
    * The label of the agent actor the request is from (`script`, `agent:unknown`), which
    * joins the space on its first act through `actor.register`, as the service's request path adds

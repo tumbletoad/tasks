@@ -156,11 +156,11 @@ function newRequest(rng: Rng, ledger: Ledger, round: number, n: number): Planned
   } else if (roll < 81) {
     ops = [];
     const input = { task: existing(), body: `Note ${String(c)}`, kind: "note" };
-    command = { command: "note.add", input, op: "note.add" };
+    command = { command: "note.add", input };
   } else if (roll < 89) {
     ops = [];
     const input = { task: existing(), body: `Log ${String(c)}`, kind: "progress" };
-    command = { command: "note.add", input, op: "log.add" };
+    command = { command: "note.add", input };
   } else if (roll < 93) {
     ops = [
       {

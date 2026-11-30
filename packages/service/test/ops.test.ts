@@ -18,7 +18,7 @@ import {
   TaskUpdateResult,
   type AnyEntry,
 } from "@ttasks/contracts";
-import type { SpaceWriterHandle, WriteRequest } from "@ttasks/storage";
+import { commandStands, type SpaceWriterHandle, type WriteRequest } from "@ttasks/storage";
 import { RpcError, type RpcSession } from "@ttasks/bridge/protocol";
 import { startService, type RunningService } from "../src/hub/service.ts";
 import type { ConnectionClass } from "../src/local/index.ts";
@@ -682,9 +682,13 @@ describe("[A3.3.4.add.upsert] task.add upserts by source key (A3 3.4.5, A1 3.6)"
 });
 
 /** The requests the spaces' writers receive through the request path, recorded as sent. */
-/** What a request sends: its operations' kinds, or the tree's command it is. */
-const sentKinds = (request: WriteRequest & { command?: string }): string[] =>
-  request.command === undefined ? request.ops.map((o) => o.kind) : [request.command];
+/** The operations a request sends: its own, or those the tree's command it is stands for. */
+const sentKinds = (
+  request: WriteRequest & { command?: string; input?: Record<string, unknown> },
+): readonly string[] =>
+  request.command === undefined
+    ? request.ops.map((o) => o.kind)
+    : (commandStands(request.command, request.input ?? {}) ?? [request.command]);
 
 function recordingHost(sent: WriteRequest[]): OpsHost {
   const wrapped = new WeakMap<SpaceWriterHandle, SpaceWriterHandle>();
@@ -784,8 +788,6 @@ describe("[A2.3.6.ops.launch-rule] launches stay the user's on the request path 
       expect(kinds).toEqual(
         new Set([
           "task.create",
-          // entry.add's entry, as the tree's note command.
-          "note.add",
           "log.add",
           "source.add",
           "task.folder_set",

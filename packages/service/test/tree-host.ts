@@ -207,7 +207,7 @@ export async function treeFixture(
 
 /**
  * A note, a log entry, or a note taken back or put back on a task, written as a test states it:
- * the service sends each as the tree's note command standing for its operation (`entryCommand`).
+ * the service sends each as the tree's note command on the task (`entryCommand`).
  */
 export type EntryOp =
   | { kind: "log.add"; task: string; body: string; log_kind?: string; at?: number }
@@ -222,11 +222,7 @@ const ENTRY_KINDS: ReadonlySet<string> = new Set([
 ]);
 
 /** The tree's note command an entry goes as, as the service sends it. */
-export function entryCommand(op: EntryOp): {
-  command: string;
-  input: Record<string, unknown>;
-  op: string;
-} {
+export function entryCommand(op: EntryOp): { command: string; input: Record<string, unknown> } {
   switch (op.kind) {
     case "log.add":
       return {
@@ -237,7 +233,6 @@ export function entryCommand(op: EntryOp): {
           kind: op.log_kind ?? "progress",
           ...(op.at === undefined ? {} : { at: op.at }),
         },
-        op: op.kind,
       };
     case "note.add":
       return {
@@ -248,14 +243,12 @@ export function entryCommand(op: EntryOp): {
           kind: "note",
           ...(op.addressee === "agents" ? { for_agents: true } : {}),
         },
-        op: op.kind,
       };
     case "note.delete":
     case "note.restore":
       return {
         command: op.kind === "note.delete" ? "note.remove" : "note.put_back",
         input: { task: op.task, ordinal: op.ordinal },
-        op: op.kind,
       };
   }
 }

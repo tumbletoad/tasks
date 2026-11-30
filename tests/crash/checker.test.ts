@@ -37,11 +37,10 @@ import { checkFolders, checkSpace } from "./checker.ts";
 import { Ledger, type Violation } from "./ledger.ts";
 import type { PlannedRequest } from "./protocol.ts";
 
-/** A log entry on a task as the service sends one: the tree's note command, standing for log.add. */
+/** A log entry on a task as the service sends one: the tree's note command. */
 const logOn = (task: string, body: string): NonNullable<PlannedRequest["command"]> => ({
   command: "note.add",
   input: { task, body, kind: "progress" },
-  op: "log.add",
 });
 import { backupsBeside, reduce, type Acked, type BackupFacts } from "./protocol.ts";
 import { HARNESS_STEPS, REVISION_1_0, REVISION_1_1 } from "./steps.ts";

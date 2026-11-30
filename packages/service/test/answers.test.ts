@@ -87,11 +87,10 @@ async function writerAs(caller: Caller) {
   return { writer, actor };
 }
 
-/** One of the tree's own commands as a request sends it, standing for an operation (`op`). */
+/** One of the tree's own commands as a request sends it. */
 interface Command {
   command: string;
   input: Json;
-  op?: string;
 }
 
 /**
@@ -979,14 +978,13 @@ describe("[A3.answers.earlier-version] a request another version applied is answ
         ops: {
           command: "note.add",
           input: { task: task.id, body: "Logged earlier", kind: "progress" },
-          op: "log.add",
         },
       },
       {
         caller: USER,
         entry: "note.remove",
         input: { task: task.ref, remove: "n1" },
-        ops: { command: "note.remove", input: { task: task.id, ordinal: 1 }, op: "note.delete" },
+        ops: { command: "note.remove", input: { task: task.id, ordinal: 1 } },
       },
       {
         caller: AGENT,
