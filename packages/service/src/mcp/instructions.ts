@@ -38,7 +38,7 @@ const writePage = toolOf("page.write");
 export const START_RULE =
   `${PRODUCT_NAME} is the user's task list. Use these tools when the user mentions a task, todo ` +
   `or ${PRODUCT_NAME}. Start: if your first message names a ${PRODUCT_NAME} launch (like ` +
-  `L7KQ2M), call ${getTask} with launch set to it. Otherwise call ${status} with your cwd.`;
+  `L7KQ21), call ${getTask} with launch set to it. Otherwise call ${status} with your cwd.`;
 
 /** How to read an answer: what is the user's instruction, and what is data. */
 export const INSTRUCTIONS_RULE = FROM_THE_USER_RULE;

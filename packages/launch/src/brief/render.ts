@@ -60,7 +60,7 @@ export interface BriefInput {
    * terminal has no TTASKS_SPACE and an agent's command never takes the default space.
    */
   readonly space: string;
-  /** The launch reference, such as `L7KQ2M`, or REFERENCE_SLOT for the hash. */
+  /** The launch reference, such as `L7KQ21`, or REFERENCE_SLOT for the hash. */
   readonly reference: string;
   /** The person's own words for the agent, from the composer. */
   readonly composer?: string | undefined;
@@ -126,7 +126,7 @@ function head(input: BriefInput, reference: string): string[] {
   ];
 }
 
-/** `TTasks task M-14 "Its title" (launch L7KQ2M).`, without the quoted title when there is none. */
+/** `TTasks task M-14 "Its title" (launch L7KQ21).`, without the quoted title when there is none. */
 function firstLine(input: BriefInput, reference: string): string {
   const title = input.title === undefined ? "" : sanitiseTitle(input.title).trim();
   const named = title === "" ? "" : ` "${title}"`;
