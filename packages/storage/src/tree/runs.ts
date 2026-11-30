@@ -312,22 +312,60 @@ const checkFolderClear: Check = (f) => {
   return read(f, { node: (k) => f.text(k, KEY) });
 };
 
+/**
+ * A launch's or a run's record as the service's stores write it: one slot, the record it made or
+ * moved (a second click's launch still opening, `existing`). A store's request is known by the
+ * operation it sent before the tree had its own commands (its fingerprint's `"plan"` and `{ops}`),
+ * so one decided then and sent again is the same request; the tree names a folder where that
+ * operation named a place.
+ */
+const recorded = (
+  kind: "launch.create" | "launch.transition" | "run.create" | "run.transition",
+  run: Command["run"],
+): Pick<Command, "run" | "stands" | "identity"> => ({
+  run: (tx, input) => {
+    const said = run(tx, input) as {
+      launch?: { id: string; existing?: true };
+      run?: { id: string };
+    };
+    const entity = kind.startsWith("launch.") ? "launch" : "run";
+    const id = String((said.launch ?? said.run)?.id);
+    tx.slots.push({
+      id,
+      row: { entity, id },
+      ...(said.launch?.existing === true ? { status: "existing" as const } : {}),
+    });
+    return said;
+  },
+  stands: () => [kind],
+  identity: (input) => {
+    const { folder, ...rest } = input;
+    const op = kind.endsWith(".create")
+      ? { kind, ...rest, place: folder ?? null }
+      : { kind, ...rest };
+    return { entry: "plan", input: { ops: [op] } };
+  },
+});
+
 export const RUNS: Readonly<Record<string, Command>> = {
-  "launch.create": { check: (f) => withFolder(f, launchCreateFields), run: launchCreate },
+  "launch.create": {
+    check: (f) => withFolder(f, launchCreateFields),
+    ...recorded("launch.create", launchCreate),
+  },
   "launch.transition": {
     check: (f) => {
       const out = { ...launchTransitionFields(f) };
       f.done();
       return out;
     },
-    run: launchTransition,
+    ...recorded("launch.transition", launchTransition),
   },
   "run.create": {
     check: (f) => {
       const due = f.has("due_at") ? f.instant("due_at") : undefined;
       return { ...withFolder(f, runCreateFields), ...(due === undefined ? {} : { due_at: due }) };
     },
-    run: runCreate,
+    ...recorded("run.create", runCreate),
   },
   "run.transition": {
     check: (f) => {
@@ -335,7 +373,7 @@ export const RUNS: Readonly<Record<string, Command>> = {
       f.done();
       return out;
     },
-    run: runTransition,
+    ...recorded("run.transition", runTransition),
   },
   "folder.set": { check: checkFolderSet, run: folderSet },
   "folder.clear": { check: checkFolderClear, run: folderClear },

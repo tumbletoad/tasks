@@ -1103,10 +1103,6 @@ export type Operation =
   | SourceRelink
   | PlaceSet
   | PlaceClear
-  | LaunchCreate
-  | LaunchTransition
-  | RunCreate
-  | RunTransition
   | PrefSet
   | Undo
   | Redo;
@@ -1129,10 +1125,6 @@ const OPERATION_KINDS = [
   "source.relink",
   "place.set",
   "place.clear",
-  "launch.create",
-  "launch.transition",
-  "run.create",
-  "run.transition",
   "pref.set",
   "undo",
   "redo",
@@ -1817,18 +1809,6 @@ function checkOperation(value: unknown, i: number): Operation {
       op = clear;
       break;
     }
-    case "launch.create":
-      op = { kind, ...launchCreateFields(f, placeOf) };
-      break;
-    case "launch.transition":
-      op = { kind, ...launchTransitionFields(f) };
-      break;
-    case "run.create":
-      op = { kind, ...runCreateFields(f, placeOf) };
-      break;
-    case "run.transition":
-      op = { kind, ...runTransitionFields(f) };
-      break;
     case "pref.set":
       op = prefSet(f, i);
       break;
@@ -2388,7 +2368,6 @@ export function checkRequest(value: unknown): CheckedRequest {
     ops: list.map((op, i) => checkOperation(op, i)),
   };
   if (f.has("intent")) request.intent = checkIntent(f.raw("intent"));
-  if (request.ops.some(isExecutionOp)) checkExecutionRequest(f, request);
   if (request.ops.some(isHistoryOperation)) checkHistoryRequest(f, request);
   // A1 3.16: the writer reads the space's preferences (statuses, efforts, dedupe's window) once,
   // as the request starts, so no other operation may share a request with a change of them.
@@ -2492,31 +2471,12 @@ function checkWarnings(value: unknown): string[] {
   return [...(value as string[])];
 }
 
-/** Launch and run operations: A4's execution records (A4 3.16.1). */
-const isExecutionOp = (op: Operation): boolean =>
-  op.kind.startsWith("launch.") || op.kind.startsWith("run.");
-
 /** A writer scope as a launch request carries it: an ID's characters, never a sentence. */
 const LAUNCH_SCOPE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 
 /**
- * A request with launch or run operations (A4 3.9, 3.11, 3.16): it stores IDs, states, instants,
- * counts, flags and fixed codes, and a run's request and result texts in their own fields only, so
- * the envelope may hold no text. It carries execution operations alone, no reason (a record's
- * reason is its code), no registry intent (whose input the receipt's fingerprint would cover), no
- * `active` mark (a launch or a run changes no task), and a writer scope of an ID's characters.
- * Each field is refused under its own name.
- */
-function checkExecutionRequest(f: Fields, request: CheckedRequest): void {
-  if (!request.ops.every(isExecutionOp)) {
-    f.fail("VALIDATION_FAILED", "A launch request holds launch operations only", "ops");
-  }
-  checkExecutionEnvelope(f, request);
-}
-
-/**
- * The envelope of a request that records a launch or a run, by operations or by the tree's own
- * commands: a person's or the system's, and holding no text (checkExecutionRequest).
+ * The envelope of a request that records a launch or a run by the tree's own commands: a person's
+ * or the system's, and holding no text.
  */
 export function checkExecutionEnvelope(
   f: Fields,
@@ -2563,15 +2523,6 @@ export function checkBaseOf(base: Base, asOf: AsOf): void {
     );
   }
   if (base.seq > asOf.seq) fail("BASE_FROM_FUTURE", "The base is newer than the space", "base");
-}
-
-/** A launch's or a run's place: a place ID, or null for the space's TTasks work folder. */
-function placeOf(f: Fields): Id<"pl"> | null {
-  const place = f.raw("place");
-  if (place !== null && !isId(place, "pl")) {
-    f.fail("VALIDATION_FAILED", "Expected a place ID or null", "place");
-  }
-  return place;
 }
 
 const instanceOf = (f: Fields): string => {

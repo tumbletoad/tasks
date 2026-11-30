@@ -87,10 +87,6 @@ const OPS: ReadonlySet<Operation["kind"]> = new Set([
   "task.folder_clear",
   "project.folder_clear",
   "pref.set",
-  "launch.create",
-  "launch.transition",
-  "run.create",
-  "run.transition",
 ]);
 
 /** A task's fields the tree keeps, by today's name, and the tree's node or task column. */
@@ -168,10 +164,6 @@ export function planGap(op: Operation): string | undefined {
     case "area.create":
     case "project.create":
       return given(op, ["slug", "brief", "color"]);
-    // A launch or a run names a place only in a space with places; the tree has folders.
-    case "launch.create":
-    case "run.create":
-      return op.place === null ? undefined : "place";
     default:
       return undefined;
   }
@@ -635,27 +627,6 @@ function runOne(plan: Plan, i: number): Done {
         ...(said.off_list === undefined ? {} : { off_list: said.off_list }),
         row: { entity: "preference", id: op.key },
       };
-    }
-    case "launch.create":
-    case "run.create": {
-      const { kind, place, ...rest } = op;
-      const said = call(tx, kind, { ...rest, folder: place }) as {
-        launch?: { id: string; existing?: true };
-        run?: { id: string };
-      };
-      const entity = kind === "launch.create" ? "launch" : "run";
-      const id = (said.launch ?? said.run)?.id ?? "";
-      // A second click gets the launch still opening, as today's writer answers it.
-      const again = said.launch?.existing === true ? { status: "existing" as const } : {};
-      return { id, ...again, row: { entity, id } };
-    }
-    case "launch.transition":
-    case "run.transition": {
-      const { kind, ...rest } = op;
-      call(tx, kind, rest);
-      return op.kind === "launch.transition"
-        ? { id: op.launch, row: { entity: "launch", id: op.launch } }
-        : { id: op.run, row: { entity: "run", id: op.run } };
     }
     default:
       throw new TreeProblem("VALIDATION_FAILED", "The tree does not take this operation yet");

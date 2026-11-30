@@ -537,11 +537,17 @@ export class TreeWriter {
     const stands = commandStands(request.command, request.input);
     const tool = stands !== undefined && stands.length > 0;
     const entry = tool ? request.intent?.entry : undefined;
+    // A store's request carries no intent: its command says what it is known by.
+    const identity =
+      tool && request.intent === undefined
+        ? COMMANDS[request.command]?.identity?.(request.input)
+        : undefined;
     const result = this.#submitted({
       ...request,
       plan: true,
       ...(tool ? { stands } : {}),
       ...(entry === undefined ? {} : { entry }),
+      ...(identity === undefined ? {} : { identity }),
     });
     return this.#conn.transaction("deferred", () => this.#answer(result));
   }
@@ -673,8 +679,8 @@ export class TreeWriter {
     // A plan's is the caller's intent, as today's writer's is (receipts.ts requestFingerprint).
     const fingerprint = intentFingerprint({
       space_id: request.space_id,
-      entry: request.intent?.entry ?? request.entry ?? request.command,
-      input: request.intent?.input ?? request.input,
+      entry: request.identity?.entry ?? request.intent?.entry ?? request.entry ?? request.command,
+      input: request.identity?.input ?? request.intent?.input ?? request.input,
       reason: request.reason ?? null,
     });
     const prior = this.#conn.prepare(SQL.receipt).get(lookup);
