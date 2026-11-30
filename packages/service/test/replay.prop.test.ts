@@ -1940,7 +1940,7 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
     },
     {
       op: "task.update",
-      input: { task: "{t2}", set: { folder: "~/b" } },
+      input: { task: "{t2}", set: { folder: "{dir:b}" } },
       user: true,
       base: true,
     },
@@ -1959,7 +1959,7 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
     },
     {
       op: "task.update",
-      input: { task: "{t1}", set: { folder: "~/c" } },
+      input: { task: "{t1}", set: { folder: "{dir:c}" } },
       user: true,
       base: true,
     },
@@ -1991,6 +1991,24 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
       input: { task: "{t0}", set: { due: "2026-12-24", focus: false } },
       user: true,
       baseOf: "read",
+    },
+    // An append within the characters a part may have but over 64 KiB in bytes, after a title.
+    {
+      op: "task.update",
+      input: {
+        task: "{t0}",
+        set: { title: "Mend it twice" },
+        context: { mode: "append", text: "€".repeat(22_000) },
+      },
+      user: true,
+      base: true,
+    },
+    { op: "task.update", input: { task: "{t0}", set: { effort: "S!" } }, user: true, base: true },
+    {
+      op: "task.update",
+      input: { task: "{t0}", set: { waiting_on: "   " } },
+      user: true,
+      base: true,
     },
   ],
 };
