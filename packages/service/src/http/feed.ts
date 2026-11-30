@@ -177,7 +177,8 @@ export const AGENT_CHANGE_DAYS = 7;
 export const AGENT_CHANGE_TASKS = 100;
 /**
  * Each live task's newest commit by an agent or a routine since `$since`, newest first, at most
- * `AGENT_CHANGE_TASKS`. Commit times only move forward, so the week is the newest commits: the
+ * `AGENT_CHANGE_TASKS`; the tasks of one commit by their IDs, the highest first, also where the
+ * limit falls among them. Commit times only move forward, so the week is the newest commits: the
  * walk goes back from the newest one by one and stops at the first one older.
  */
 const AGENT_CHANGED =
@@ -186,12 +187,13 @@ const AGENT_CHANGED =
   "(SELECT max(seq) FROM commits WHERE seq < w.seq) WHERE c.at >= $since), recent AS (SELECT " +
   "c.node_id AS task, max(w.seq) AS seq FROM week w JOIN commits k ON k.seq = w.seq JOIN " +
   "main.changes c ON c.seq = w.seq JOIN tasks t ON t.id = c.node_id WHERE k.actor_kind IN " +
-  "('agent', 'routine') AND t.deleted_at IS NULL GROUP BY c.node_id ORDER BY seq DESC LIMIT " +
+  "('agent', 'routine') AND t.deleted_at IS NULL GROUP BY c.node_id ORDER BY seq DESC, " +
+  "task DESC LIMIT " +
   `${String(AGENT_CHANGE_TASKS)}) `;
 const AGENT_CHANGES =
   AGENT_CHANGED +
   "SELECT r.task AS task, k.at AS at, a.label AS actor FROM recent r JOIN commits k ON " +
-  "k.seq = r.seq JOIN actors a ON a.id = k.principal_id ORDER BY r.seq DESC";
+  "k.seq = r.seq JOIN actors a ON a.id = k.principal_id ORDER BY r.seq DESC, r.task DESC";
 /** The rows of the tasks agents changed that the open tasks do not hold. */
 const AGENT_CHANGED_ROWS =
   `${AGENT_CHANGED}SELECT ${taskColumns()} FROM tasks t WHERE t.id IN ` +
