@@ -114,11 +114,6 @@ export const EXT_TABLES: ReadonlySet<string> = new Set(["tasks", "areas", "proje
 export const isExtField = (field: string): boolean =>
   field.startsWith("ext.") && /^ext\.[a-z][a-z0-9_]{0,39}$/.test(field);
 
-export type ChildEntity = keyof typeof CHILD_FIELDS;
-
-/** Columns a create change leaves out of its row: each follows from the change's seq. */
-export const DERIVED_COLUMNS = ["created_seq", "version", "touched", "fv", "fp"] as const;
-
 /** A value of the given columns: the column's value for one, else an object in their order. */
 export function columnsValue(
   row: Readonly<Record<string, unknown>>,

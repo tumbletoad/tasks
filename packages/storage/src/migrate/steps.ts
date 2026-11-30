@@ -3,20 +3,6 @@
 // migration runner (runner.ts) both read the chain here, so they always agree on it.
 import { misuse } from "../errors.ts";
 import { encodeRevision, type SchemaStep } from "../schema.ts";
-import { isTreeRevision, TREE_STEP } from "../tree/schema.ts";
-
-const TREE_CHAIN: readonly SchemaStep[] = [TREE_STEP];
-
-/**
- * The chain a database at `userVersion` was built by: `steps`, which start with the tree's step,
- * or for a tree space under a test's chain of today's storage (test/revisions.ts) the tree's own,
- * so such a test still serves tree spaces beside it.
- */
-export const chainFor = (
-  steps: readonly SchemaStep[],
-  userVersion: number,
-): readonly SchemaStep[] =>
-  isTreeRevision(userVersion) && !steps.includes(TREE_STEP) ? TREE_CHAIN : steps;
 
 /** Where a space's user_version stands against the registered steps. */
 export type StepPosition =
@@ -32,8 +18,7 @@ export type StepPosition =
  * starts from the revision of the one before it, and the first from 0. A broken chain is a build
  * error, so it throws STORAGE_MISUSE rather than judging the space.
  */
-export function stepPosition(registered: readonly SchemaStep[], userVersion: number): StepPosition {
-  const steps = chainFor(registered, userVersion);
+export function stepPosition(steps: readonly SchemaStep[], userVersion: number): StepPosition {
   let from = 0;
   for (const step of steps) {
     if (step.from !== from) throw misuse("The schema steps do not form a chain");

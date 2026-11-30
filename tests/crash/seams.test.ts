@@ -12,7 +12,7 @@ import { claimSpace } from "../../packages/storage/src/restore/claim.ts";
 import { createSpace, openSpace } from "../../packages/storage/src/space.ts";
 import { TreeSpaceWriter } from "../../packages/storage/src/tree/space-writer.ts";
 import type { WriteRequest, WriteResult } from "../../packages/storage/src/write/request.ts";
-import type { WritePoint } from "../../packages/storage/src/write/writer.ts";
+import type { WritePoint } from "../../packages/storage/src/tree/core.ts";
 import { FIXTURE_MACHINE } from "../../packages/storage/test/fixture-requests.ts";
 import { checkedDriver } from "../../packages/storage/test/space-helpers.ts";
 

@@ -250,7 +250,6 @@ describe("[A1.5.migration.barrier] a migration whose backup fails never starts",
     });
     expect(migratedWriter.revision).toEqual({ major: 1, minor: 1 });
     expect(migratedWriter.readOnlyReasons).toEqual([]);
-    expect(migratedWriter.backend).toBe("tree");
     expect(migratedWriter.migration).toMatchObject({
       from: { major: 1, minor: 0 },
       to: { major: 1, minor: 1 },

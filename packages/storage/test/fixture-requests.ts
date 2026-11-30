@@ -2,7 +2,7 @@
 // vitest, so a writer thread can use them too. Fixture text only.
 import { newId, type Id } from "../src/ids.ts";
 import type { Credential, WriteRequest } from "../src/write/request.ts";
-import type { MachineInfo } from "../src/write/writer.ts";
+import type { MachineInfo } from "../src/tree/space-writer.ts";
 import { TEST_MACHINE } from "./space-helpers.ts";
 
 /** This machine in the fixtures: the authority of every fixture space. */

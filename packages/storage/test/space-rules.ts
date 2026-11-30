@@ -4,7 +4,7 @@
 import { expect } from "vitest";
 import type { Connection } from "../src/driver.ts";
 import { hasFolders } from "../src/write/folders.ts";
-import { WRITE_LIMITS, type WriteRequest, type WriteResult } from "../src/write/request.ts";
+import { WRITE_LIMITS } from "../src/write/request.ts";
 
 /** The space as a step found it: what a rule about the step compares with. */
 export interface SpaceState {
@@ -120,22 +120,6 @@ export function checkSpace(conn: Connection, before?: SpaceState): SpaceState {
     }
   }
   return { lastSeq, lifecycles, open };
-}
-
-/**
- * `submit`, with the rules checked on the space each write leaves (checkSpace), the space as the
- * write found it as `before`: a step that sends several writes is checked after each of them.
- */
-export function ruled(
-  conn: Connection,
-  submit: (request: WriteRequest) => WriteResult,
-): (request: WriteRequest) => WriteResult {
-  let state = checkSpace(conn);
-  return (request) => {
-    const result = submit(request);
-    state = checkSpace(conn, state);
-    return result;
-  };
 }
 
 /**

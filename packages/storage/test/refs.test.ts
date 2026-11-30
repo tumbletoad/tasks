@@ -5,19 +5,16 @@ import fc from "fast-check";
 import { afterEach, describe, expect, test } from "vitest";
 import type { Connection } from "../src/driver.ts";
 import { StorageError } from "../src/errors.ts";
-import { newId } from "../src/ids.ts";
 import {
   defaultRefPrefix,
   formatEntryRef,
   formatTaskRef,
-  nextEntryOrdinal,
   parseEntryRef,
   parseTaskRef,
   takeTaskRef,
 } from "../src/refs.ts";
 import { RANGES } from "../src/rows.ts";
 import { openSpace } from "../src/space.ts";
-import { openSpaceAt, STEPS_0_6 } from "./revisions.ts";
 import { checkedDriver, createFixtureSpace, tempFolders } from "./space-helpers.ts";
 
 const folders = tempFolders("refs");
@@ -34,19 +31,6 @@ async function writer(): Promise<Connection> {
   const { conn } = openSpace(await checkedDriver(), created.folder, { role: "writer" });
   open.push(conn);
   return conn;
-}
-
-/** A writer's connection on a space of today's storage, whose entry ordinals this test counts. */
-async function olderWriter(): Promise<{ conn: Connection; human: string }> {
-  const created = await createFixtureSpace(folders.make(), "mira", {}, STEPS_0_6);
-  const { conn } = openSpaceAt(
-    await checkedDriver(),
-    created.folder,
-    { role: "writer" },
-    STEPS_0_6,
-  );
-  open.push(conn);
-  return { conn, human: created.actors.human };
 }
 
 function expectCode(fn: () => unknown, code: string): void {
@@ -156,30 +140,5 @@ describe("[A1.5.refs.short] task references and entry ordinals", () => {
     expectCode(() => conn.transaction("immediate", () => takeTaskRef(conn)), "SPACE_INVALID");
     conn.exec("UPDATE space SET next_ref = 1152921504606846976");
     expectCode(() => conn.transaction("immediate", () => takeTaskRef(conn)), "SPACE_INVALID");
-  });
-
-  test("entry ordinals count per task and kind", async () => {
-    const { conn, human } = await olderWriter();
-    const task = newId("t");
-    conn.transaction("immediate", () => {
-      conn
-        .prepare(
-          "INSERT INTO tasks (id, ref, title, position, created_at, created_by, created_seq, " +
-            "version, touched) VALUES ($id, 1, 'Fixture task', 'a0', 0, $by, 0, 0, 0)",
-        )
-        .run({ id: task, by: human });
-      expect(nextEntryOrdinal(conn, "note", task)).toBe(1);
-      const note = conn.prepare(
-        "INSERT INTO notes (id, task_id, ordinal, author_id, body, created_at, created_seq, " +
-          "version) VALUES ($id, $task, $n, $by, 'Fixture note', 0, 0, 0)",
-      );
-      note.run({ id: newId("n"), task, n: 1, by: human });
-      note.run({ id: newId("n"), task, n: 2, by: human });
-      expect(nextEntryOrdinal(conn, "note", task)).toBe(3);
-      expect(nextEntryOrdinal(conn, "log", task)).toBe(1);
-      note.run({ id: newId("n"), task, n: RANGES.ordinal.max, by: human });
-      expectCode(() => nextEntryOrdinal(conn, "note", task), "STORAGE_CONSTRAINT");
-    });
-    expectCode(() => nextEntryOrdinal(conn, "note", task), "STORAGE_MISUSE");
   });
 });

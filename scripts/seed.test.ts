@@ -6,7 +6,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, test } from "vitest";
 import { DATABASE_FILE, openSpaceConnection } from "../packages/storage/src/index.ts";
-import { FIXED_SAMPLE } from "../packages/testkit/src/known.ts";
 import { checkedDriver, MAX_TASKS } from "../packages/testkit/src/mira.ts";
 import { repoRoot } from "./run.ts";
 
@@ -49,7 +48,7 @@ async function held(out: string): Promise<unknown[]> {
 
 describe("[A7.3.3.seed.deterministic] pnpm seed", () => {
   test("with a fixed seed it gives the same space twice", async () => {
-    const { seed: fixed, tasks } = FIXED_SAMPLE;
+    const [fixed, tasks] = ["fixed", 3];
     const spaces: unknown[][] = [];
     for (const out of [temp(), temp()]) {
       const result = seed(["--out", out, "--seed", fixed, "--tasks", String(tasks)]);

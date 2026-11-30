@@ -1,5 +1,5 @@
-// Dedupe by source key (A1 3.6, R4; A3 3.4.5, 3.11.1): which task a draft's keys name. The writer's
-// staging (writer.ts) asks this module for each `task.create` and tells it what the request itself
+// Dedupe by source key (A1 3.6, R4; A3 3.4.5, 3.11.1): which task a draft's keys name. The tree's
+// commands (tree/commands.ts) ask this module for each draft and tell it what the request itself
 // does, so a draft, and a link put back, see the request's earlier work the way execution will:
 //
 // - A key's holders are the tasks linked to the live source with that key by a live link, that
@@ -77,7 +77,7 @@ export interface Match {
   ambiguous?: Id<"t">[];
   /**
    * Whether the draft's later operations may follow it: only to one active match. Which of them
-   * do is the writer's rebinding rule (writer.ts: follows).
+   * do is the caller's rule.
    */
   follows: boolean;
   /** The draft's sources follow it too (`link_sources`, A3's `add_sources`). */

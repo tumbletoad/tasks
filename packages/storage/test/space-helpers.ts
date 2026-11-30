@@ -6,9 +6,13 @@ import { join } from "node:path";
 import type { Id } from "../src/ids.ts";
 import { nodeSqliteDriver } from "../src/node-sqlite.ts";
 import type { SchemaStep } from "../src/schema.ts";
-import { createSpace, type CreatedSpace, type CreateSpaceOptions } from "../src/space.ts";
+import {
+  createSpace,
+  createSpaceWith,
+  type CreatedSpace,
+  type CreateSpaceOptions,
+} from "../src/space.ts";
 import { CheckedDriver } from "../src/startup-check.ts";
-import { createSpaceAt } from "./revisions.ts";
 
 /** A fixed machine ID for fixture spaces. */
 export const TEST_MACHINE: Id<"m"> = "m_3q7k9d2xw8f4r6t1c5v0b2n8aa";
@@ -35,7 +39,7 @@ export function tempFolders(prefix: string): { make: () => string; cleanup: () =
 
 /**
  * Creates the fixture space "Mira" at `<parent>/<slug>`, at this build's revision, or with the
- * chain `steps` (revisions.ts: STEPS_0_1 builds a space as a released 0.1 build did).
+ * chain `steps` as a build with that chain would (stand-in-steps.ts).
  */
 export async function createFixtureSpace(
   parent: string,
@@ -47,5 +51,5 @@ export async function createFixtureSpace(
   const checked = await checkedDriver();
   return steps === undefined
     ? createSpace(checked, join(parent, slug), all)
-    : createSpaceAt(checked, join(parent, slug), all, steps);
+    : createSpaceWith(checked, join(parent, slug), all, { steps });
 }

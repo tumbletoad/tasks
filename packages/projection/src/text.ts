@@ -43,6 +43,11 @@ export function mdLine(text: string): string {
     .replace(/^( {0,3}[0-9]{1,9})([.)])/, "$1\\$2");
 }
 
+/** Text as a link's text: mdLine, and a `]` escaped, which would end the link's text early. */
+export function linkText(text: string): string {
+  return mdLine(text).replaceAll("]", "\\]");
+}
+
 /** A heading of task text: mdLine, and a closing run of `#` escaped, which would be dropped. */
 export function heading(level: number, text: string): string {
   return `${"#".repeat(level)} ${mdLine(text).replace(/(^|[ \t])(#+)([ \t]*)$/, "$1\\$2$3")}`;

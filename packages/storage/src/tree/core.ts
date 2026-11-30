@@ -237,15 +237,25 @@ export interface TreeWriterOptions {
   machineId: string;
   random?: RandomSource;
   clock?: () => number;
-  /**
-   * Called before COMMIT and after it, with the result as the request path returns it and the
-   * request: the crash harness stops there.
-   */
-  at?: (
-    point: "before-commit" | "after-commit",
-    result: WriteResult,
-    request: CheckedTreeRequest,
-  ) => void;
+  /** Called before COMMIT and after it: the crash harness stops there. */
+  at?: (point: WritePoint, decision: WriteDecision) => void;
+}
+
+/**
+ * The points the crash harness kills at, for every request decided in a transaction:
+ * `before-commit` when its rows and receipt are written and COMMIT has not run, and `after-commit`
+ * when COMMIT returned and the result has not gone back to the caller.
+ */
+export type WritePoint = "before-commit" | "after-commit";
+
+/**
+ * The request a write point is reached for, and its result as the request path returns it: at
+ * `before-commit` decided and not committed, at `after-commit` durable. The harness holds a
+ * decision whose reply a kill cut off to the receipt guarantees (A1 3.8).
+ */
+interface WriteDecision {
+  readonly request: CheckedTreeRequest;
+  readonly result: WriteResult;
 }
 
 /** The writer of one tree space, on its writer connection. Synchronous. */
@@ -543,10 +553,10 @@ export class TreeWriter {
     const result = this.#conn.transaction("immediate", () => {
       const decided = this.#decide(request);
       shape?.(decided);
-      this.#at?.("before-commit", this.#answer(decided), request);
+      this.#at?.("before-commit", { request, result: this.#answer(decided) });
       return decided;
     });
-    this.#at?.("after-commit", this.#answer(result), request);
+    this.#at?.("after-commit", { request, result: this.#answer(result) });
     return result;
   }
 

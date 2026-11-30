@@ -1444,13 +1444,6 @@ export class SpaceManager {
         // Only what the space list says about the migration: the migration itself is done.
       }
     }
-    if (writer.searchIndex !== undefined) {
-      log.log("space.search_index", {
-        entry: space.index,
-        space: writer.spaceId,
-        outcome: writer.searchIndex,
-      });
-    }
     // A migration succeeded, this open's or the stopped one's: what failed before is forgotten.
     if (writer.migration !== undefined || again) this.#forgetFailures(writer.spaceId);
     if (writer.authority.machineId !== machine.id) {

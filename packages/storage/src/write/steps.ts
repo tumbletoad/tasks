@@ -535,19 +535,3 @@ export function newerOn(
   }
   return moved || hidden ? work.list : undefined;
 }
-
-/** Someone else's work since on the tasks of `changes`: who to name when an opposite cannot apply. */
-export function workOnTasks(
-  conn: Connection,
-  changes: readonly StoredChange[],
-  since: number,
-  principal: Id<"ac">,
-  refPrefix: string,
-): NewerWork["work"] {
-  const work = new Work(conn, refPrefix);
-  const tasks = new Set(changes.flatMap((c) => (c.taskId === null ? [] : [c.taskId])));
-  for (const task of tasks) {
-    work.add({ since, principal, anyone: false, entity: "tasks", id: task, field: null, task });
-  }
-  return work.list;
-}

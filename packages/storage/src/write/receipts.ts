@@ -25,7 +25,7 @@ import { misuse } from "../errors.ts";
 import type { Id } from "../ids.ts";
 import { invalidValue, RowReader } from "../rows.ts";
 import { canonicalJson } from "./canonical.ts";
-import { keptResult, type CheckedRequest, type WriteResult, type WriteStatus } from "./request.ts";
+import { type CheckedRequest, type WriteResult, type WriteStatus } from "./request.ts";
 
 /** A stored receipt. */
 export interface Receipt {
@@ -158,57 +158,4 @@ export function readReceipt(conn: Connection, lookup: ReceiptLookup): Receipt | 
   }
   const row = conn.prepare(SQL.get).get({ scope: scope_id, request: request_id });
   return row === undefined ? undefined : decodeReceipt(row);
-}
-
-/**
- * The result as a receipt stores it: without `replayed`, conflicts without their values (the
- * value now, and an undo's value written and value to restore), and of the folders a move took
- * along or left, those `insideKept` names, with their counts.
- */
-function storedResult(result: WriteResult): string {
-  const decided: WriteResult = {
-    ...result,
-    results: result.results.map(keptResult),
-    conflicts: result.conflicts.map((conflict) => {
-      const kept = { ...conflict };
-      delete kept.value;
-      delete kept.wrote;
-      delete kept.restore;
-      return kept;
-    }),
-  };
-  delete decided.replayed;
-  return JSON.stringify(decided);
-}
-
-/**
- * Drops the receipt of a registry entry's request that the writer refused, as an earlier build kept
- * one: that request wrote nothing, and it is decided again.
- */
-export function forgetRefusal(conn: Connection, lookup: ReceiptLookup): void {
-  if (!conn.inTransaction) throw misuse("A receipt is dropped in its request's transaction");
-  conn.prepare(SQL.forget).run({ scope: lookup.scope_id, request: lookup.request_id });
-}
-
-/**
- * Writes the receipt of a decided request, inside the request's write transaction, under the
- * request's current writer scope.
- */
-export function writeReceipt(
-  conn: Connection,
-  receipt: { request: CheckedRequest; fingerprint: string; result: WriteResult; at: number },
-): void {
-  if (!conn.inTransaction) throw misuse("A receipt is written in its request's transaction");
-  const { request, fingerprint, result, at } = receipt;
-  conn.prepare(SQL.insert).run({
-    scope: request.actor.scope_id,
-    request: request.request_id,
-    fingerprint,
-    status: result.status,
-    seq: result.status === "applied" ? result.seq : null,
-    epoch: result.epoch,
-    incarnation: result.incarnation,
-    result: storedResult(result),
-    at,
-  });
 }

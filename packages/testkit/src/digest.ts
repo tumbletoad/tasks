@@ -83,26 +83,6 @@ export function digestDatabase(conn: Connection): string {
 }
 
 /**
- * The digest of the schema behind `conn`: every table, index and trigger with the SQL SQLite keeps
- * for it, in type and name order. digestDatabase sees tables and columns only, so this is what
- * pins an index, a CHECK or a foreign key. A virtual table's shadow tables are left out: their
- * text is the module's, not the steps'.
- */
-export function digestSchema(conn: Connection): string {
-  const hash = createHash("sha256");
-  for (const row of conn
-    .prepare(
-      "SELECT type, name, tbl_name, sql FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' " +
-        "AND name NOT IN (SELECT name FROM pragma_table_list WHERE schema = 'main' " +
-        "AND type = 'shadow') ORDER BY type, name",
-    )
-    .iterate()) {
-    hash.update(`${JSON.stringify([row["type"], row["name"], row["tbl_name"], row["sql"]])}\n`);
-  }
-  return hash.digest("hex");
-}
-
-/**
  * The digest of a space folder: its database through a reader, and its space.json. A sample of any
  * revision, today's included, is read as it is.
  */

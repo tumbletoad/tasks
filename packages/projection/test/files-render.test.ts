@@ -1,7 +1,7 @@
 // The readable files of a tree space, rendered from a tree made through the tree's own commands.
 // Fixture text only.
 import { afterAll, afterEach, beforeEach, describe, expect, test } from "vitest";
-import { nodePath, readSnapshot, renderTree, type Level } from "../src/index.ts";
+import { mdLine, nodePath, readSnapshot, renderTree, yamlValue, type Level } from "../src/index.ts";
 import { markdownText } from "../src/files/render.ts";
 import { checkedDriver, tempFolders, TEST_MACHINE } from "../../storage/test/space-helpers.ts";
 import { openTree, type TreeFixture } from "../../storage/test/tree-helpers.ts";
@@ -417,5 +417,87 @@ describe("[S3.files.content] what a tree's readable files hold", () => {
   test("the same rows give the same bytes", () => {
     exampleTree();
     expect(files()).toEqual(files());
+  });
+});
+
+/** A line with its backslash escapes taken out: what is left is what CommonMark reads as markup. */
+const unescaped = (line: string): string => line.replace(/\\[!-/:-@[-`{-~]/g, "");
+
+/** The lines of `text` outside its fences, and the lines of each fence without their indent. */
+function fences(text: string): { outside: string[]; blocks: string[][]; closed: boolean } {
+  const outside: string[] = [];
+  const blocks: string[][] = [];
+  let open: { fence: string; indent: number } | undefined;
+  for (const line of text.split("\n")) {
+    const trimmed = line.trimStart();
+    if (open === undefined) {
+      const fence = /^(`{3,}|~{3,})/u.exec(trimmed)?.[1];
+      if (fence === undefined) outside.push(line);
+      else {
+        open = { fence, indent: line.length - trimmed.length };
+        blocks.push([]);
+      }
+    } else if (trimmed === open.fence) open = undefined;
+    else blocks.at(-1)?.push(line.slice(open.indent));
+  }
+  return { outside, blocks, closed: open === undefined };
+}
+
+describe("[A1.5.projection.escape] text in the readable files is shown, never run: one line escaped, more lines fenced", () => {
+  const title =
+    "Fixture <img src=x onerror=fixture()> [link](javascript:fixture()) &#8238; \\<b> #";
+  const note = "# Not a heading\n```\n<script>fixture()</script>\n- [x](javascript:x)";
+
+  test("outside fences no line of a task's file holds HTML, a link, an entity or a forged heading; inside them the text is verbatim", () => {
+    const ref = add({ title, brief: "```js" });
+    ok(fx.send("note.add", { on: ref, body: note }));
+    const found = [...files()].find(([path]) => path.startsWith(`${ref}-`));
+    expect(found).toBeDefined();
+    const file = found?.[1] ?? "";
+    const body = file.slice(file.indexOf("\n---\n", 4) + 5);
+    const { outside, blocks, closed } = fences(body);
+    expect(closed).toBe(true);
+    for (const line of outside.map(unescaped)) {
+      expect(line, line).not.toMatch(/<|\[|&#?[0-9A-Za-z]+;/);
+    }
+    const headings = outside.filter((line) => line.startsWith("#"));
+    expect(headings.slice(1)).toEqual(["## Notes"]);
+    // The heading shows the title: undoing the escapes gives it back.
+    const shown = (line: string): string => line.replace(/\\([!-/:-@[-`{-~])/g, "$1");
+    expect(shown(headings[0] ?? "")).toBe(`# ${title}`);
+    expect(outside).toContain("\\```js");
+    expect(blocks).toEqual([note.split("\n")]);
+  });
+
+  test("a project's index escapes the titles of its projects and tasks", () => {
+    const outer = project("<b>Client</b>");
+    project("[Portal](javascript:x)", outer);
+    add({ under: outer, title: "<i>Task</i>" });
+    const index = [...files()].find(([path]) => /^[^/]+\/_index\.md$/u.test(path))?.[1] ?? "";
+    // The index's own links to its projects and tasks are links on purpose, their text escaped:
+    // what is left of a line once they and its escapes are out holds no markup.
+    const own = /\[(?:\\.|[^\\\]])*\]\([^)]*\.md\)/gu;
+    for (const line of index.split("\n").map((l) => unescaped(l.replace(own, "")))) {
+      expect(line, line).not.toMatch(/<|\[|&#?[0-9A-Za-z]+;/);
+    }
+    expect(index).toContain("\\<b>Client\\</b>");
+  });
+
+  test("what may still render of a one-line text is A1's list and nothing else: emphasis, strikethrough, code spans, a bare URL's autolink", () => {
+    const line = mdLine(
+      "**bold** _it_ ~~gone~~ `code` https://example.org <b> [l](u) ![i](u) &amp; \\* end ##",
+    );
+    // Kept on purpose: they run and load nothing, and escaping them would bury the text.
+    expect(line).toContain("**bold** _it_ ~~gone~~ `code` https://example.org ");
+    // Everything else that could be markup is escaped.
+    expect(unescaped(line)).not.toMatch(/<|\[|&[a-z]+;/);
+    // At a line's start a fence of tildes, like one of backticks, is escaped.
+    expect(mdLine("~~~ fence")).toBe("\\~~~ fence");
+  });
+
+  test("front-matter values that YAML 1.2 reads as numbers are quoted", () => {
+    for (const value of ["0x1f", "0o17", "0x1F"]) {
+      expect(yamlValue(value)).toBe(JSON.stringify(value));
+    }
   });
 });

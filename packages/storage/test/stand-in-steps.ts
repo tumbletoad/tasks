@@ -10,7 +10,6 @@ import type { Connection } from "../src/driver.ts";
 import { StorageError } from "../src/errors.ts";
 import { encodeRevision, type SchemaStep } from "../src/schema.ts";
 import { TREE_STEP, TREE_USER_VERSION } from "../src/tree/schema.ts";
-import { STEPS_0_6 } from "./revisions.ts";
 
 const TABLES_1_1 = [...TREE_STEP.tables, "test_labels"];
 
@@ -125,8 +124,6 @@ export const SLOW_BARRIER_MS = 3_000;
 
 /** The step lists a test storage worker can serve (stand-in-steps-worker.ts), by name. */
 export const STEP_SETS = {
-  /** Today's chain, for the tests of today's writer until it goes. */
-  "0.6": STEPS_0_6,
   /** A build one tree step on: it migrates a 1.0 space to 1.1 on its writer's open. */
   "1.1": STEPS_1_1,
   midway: [TREE_STEP, failingMidway],

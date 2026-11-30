@@ -33,7 +33,6 @@ import { decodeSpaceRow, inRange, type SpaceRow } from "../rows.ts";
 import { APP_ID, encodeRevision, type SchemaStep } from "../schema.ts";
 import { isSearchObject } from "../search/tables.ts";
 import type { CheckedDriver } from "../startup-check.ts";
-import { chainFor } from "../migrate/steps.ts";
 import { checkDatabaseSize, type BundlePolicy } from "./policy.ts";
 
 /**
@@ -212,10 +211,9 @@ function dataTablesOf(conn: Connection): ProductTable[] {
  */
 function reference(
   checked: CheckedDriver,
-  registered: readonly SchemaStep[],
+  steps: readonly SchemaStep[],
   userVersion: number,
 ): Reference | undefined {
-  const steps = chainFor(registered, userVersion);
   const known = REFERENCES.get(steps)?.get(userVersion);
   if (known !== undefined) return known;
   const conn = checked.driver.open(MEMORY, { readOnly: false, busyTimeoutMs: 0, create: true });

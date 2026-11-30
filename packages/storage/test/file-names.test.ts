@@ -14,7 +14,7 @@ import { StorageWorker, type WorkerConnection } from "../src/worker/client.ts";
 import type { WriteRequest } from "../src/write/request.ts";
 import { checkedDriver, createFixtureSpace, tempFolders, TEST_MACHINE } from "./space-helpers.ts";
 import { blocked, rejection, sent } from "./worker-helpers.ts";
-import { MACHINE } from "./write-helpers.ts";
+import { FIXTURE_MACHINE as MACHINE } from "./fixture-requests.ts";
 
 const WINDOWS = process.platform === "win32";
 

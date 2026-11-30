@@ -42,15 +42,6 @@ export interface SearchDocument {
   extra: string;
 }
 
-/** A change row of a commit, as far as the index needs it. */
-export interface IndexedChange {
-  entity: string;
-  entityId: string;
-  taskId: string | null;
-  action: "create" | "set";
-  field: string | null;
-}
-
 // ---------------------------------------------------------------------------------------------
 // Statements
 
@@ -347,83 +338,6 @@ export function expectedDocuments(conn: Connection): Map<string, SearchDocument>
   return new Map(docs.map((doc) => [doc.entityId, doc]));
 }
 
-/** The document of one task, or undefined when the task has none (tombstoned or gone). */
-function oneTaskDocument(conn: Connection, prefix: string, id: string): SearchDocument | undefined {
-  const row = conn.prepare(SQL.oneTask).get({ id });
-  if (row === undefined) return undefined;
-  return taskDocument(
-    row,
-    prefix,
-    conn.prepare(SQL.taskSources).all({ id }),
-    conn.prepare(SQL.taskLabels).all({ id }),
-  );
-}
-
-/**
- * The documents of a task's notes, log entries, learnings and pages, by entity ID.
- */
-function childDocuments(conn: Connection, id: string): Map<string, SearchDocument> {
-  const prefix = refPrefix(conn);
-  const docs = [
-    ...(withPages(conn)
-      ? conn
-          .prepare(SQL.taskPages)
-          .all({ id })
-          .map((row) => pageDocument(row, prefix))
-      : []),
-    ...conn
-      .prepare(SQL.taskNotes)
-      .all({ id })
-      .map((row) => entryDocument("note", row)),
-    ...conn
-      .prepare(SQL.taskLogs)
-      .all({ id })
-      .map((row) => entryDocument("log", row)),
-    ...conn.prepare(SQL.taskLearnings).all({ id }).map(learningDocument),
-  ];
-  return new Map(docs.map((doc) => [doc.entityId, doc]));
-}
-
-type OtherKind = "note" | "log" | "learning" | "area" | "project" | "page";
-
-/**
- * The document of one entity that is not a task, or undefined when it has none.
- */
-function oneDocument(conn: Connection, kind: OtherKind, id: string): SearchDocument | undefined {
-  switch (kind) {
-    case "note": {
-      const row = conn.prepare(SQL.oneNote).get({ id });
-      return row === undefined ? undefined : entryDocument("note", row);
-    }
-    case "log": {
-      const row = conn.prepare(SQL.oneLog).get({ id });
-      return row === undefined ? undefined : entryDocument("log", row);
-    }
-    case "learning": {
-      const row = conn.prepare(SQL.oneLearning).get({ id });
-      return row === undefined ? undefined : learningDocument(row);
-    }
-    case "area":
-    case "project": {
-      const texts = withPages(conn);
-      const sql =
-        kind === "area"
-          ? texts
-            ? SQL.oneTextArea
-            : SQL.oneArea
-          : texts
-            ? SQL.oneTextProject
-            : SQL.oneProject;
-      const row = conn.prepare(sql).get({ id });
-      return row === undefined ? undefined : groupDocument(kind, row);
-    }
-    case "page": {
-      const row = conn.prepare(SQL.onePage).get({ id });
-      return row === undefined ? undefined : pageDocument(row, refPrefix(conn));
-    }
-  }
-}
-
 // ---------------------------------------------------------------------------------------------
 // Writing documents
 
@@ -446,15 +360,6 @@ function stored(row: Row): StoredDocument {
   };
 }
 
-const sameText = (a: SearchDocument, b: SearchDocument): boolean =>
-  a.title === b.title && a.body === b.body && a.extra === b.extra;
-
-const sameFacts = (a: SearchDocument, b: SearchDocument): boolean =>
-  a.kind === b.kind &&
-  a.taskId === b.taskId &&
-  a.lifecycle === b.lifecycle &&
-  a.audience === b.audience;
-
 function insertDocument(conn: Connection, seq: number, doc: SearchDocument): void {
   const row = conn.prepare(SQL.insertDoc).get({
     kind: doc.kind,
@@ -472,153 +377,6 @@ function insertDocument(conn: Connection, seq: number, doc: SearchDocument): voi
 }
 
 /**
- * Makes the stored document of `entityId` equal `want`: removed when `want` is undefined, added
- * when there is none, and otherwise rewritten only where it differs. The FTS row keeps the
- * document's number, so `doc` stays the FTS rowid.
- */
-function putDocument(
-  conn: Connection,
-  seq: number,
-  entityId: string,
-  want: SearchDocument | undefined,
-): void {
-  const row = conn.prepare(SQL.stored).get({ id: entityId });
-  const have = row === undefined ? undefined : stored(row);
-  if (have === undefined) {
-    if (want !== undefined) insertDocument(conn, seq, want);
-    return;
-  }
-  if (want === undefined) {
-    conn.prepare(SQL.deleteText).run({ doc: have.doc });
-    conn.prepare(SQL.deleteDoc).run({ doc: have.doc });
-    return;
-  }
-  const textSame = sameText(have, want);
-  if (textSame && sameFacts(have, want)) return;
-  if (!textSame) {
-    conn.prepare(SQL.deleteText).run({ doc: have.doc });
-    conn
-      .prepare(SQL.insertText)
-      .run({ doc: have.doc, title: want.title, body: want.body, extra: want.extra });
-  }
-  conn.prepare(SQL.updateDoc).run({
-    doc: have.doc,
-    kind: want.kind,
-    task: want.taskId,
-    lifecycle: want.lifecycle,
-    audience: want.audience,
-    seq,
-  });
-}
-
-/**
- * The task fields only a task's own document shows, and those its children's documents show too:
- * every child shows the task's title and lifecycle and leaves with its tombstone, and a learning
- * shows the task's project title (LEARNING_DOC), so a move reaches the learnings.
- */
-const TASK_DOC_FIELDS = new Set(["summary", "context", "wrap"]);
-const TASK_WIDE_FIELDS = new Set(["title", "lifecycle", "deleted", "grouping"]);
-
-const ENTRY_KINDS: Readonly<Record<string, "note" | "log" | "learning" | undefined>> = {
-  notes: "note",
-  log_entries: "log",
-  learnings: "learning",
-};
-
-/**
- * Brings the documents a commit's changes reach up to date, inside the commit's transaction
- * (A1 3.12: "the write handlers delete and re-insert each affected document in the write
- * transaction"). A task's title, lifecycle or tombstone reaches its notes, log entries, learnings
- * and pages too; a source, label, area or project reaches the tasks that show it, and a group
- * reaches its pages.
- */
-export function indexChanges(conn: Connection, seq: number, changes: readonly IndexedChange[]) {
-  if (!conn.inTransaction) throw misuse("The search index changes inside a write transaction");
-  /** Task IDs, with whether their children's documents need it too. */
-  const tasks = new Map<string, boolean>();
-  const mark = (id: string | null, wide: boolean): void => {
-    if (id === null || id === "") return;
-    tasks.set(id, (tasks.get(id) ?? false) || wide);
-  };
-  const markAll = (sql: string, id: string, wide: boolean): void => {
-    for (const row of conn.prepare(sql).all({ id })) mark(str(row["task_id"]), wide);
-  };
-  const others = new Map<string, OtherKind>();
-  // A group's title and tombstone reach the pages it holds.
-  const pagesOf = (id: string): void => {
-    for (const row of conn.prepare(SQL.pagesOf).all({ id })) others.set(str(row["id"]), "page");
-  };
-  for (const change of changes) {
-    const entry = ENTRY_KINDS[change.entity];
-    if (entry !== undefined) {
-      others.set(change.entityId, entry);
-      continue;
-    }
-    switch (change.entity) {
-      case "tasks":
-        if (change.action === "create" || TASK_WIDE_FIELDS.has(change.field ?? "")) {
-          mark(change.entityId, true);
-        } else if (TASK_DOC_FIELDS.has(change.field ?? "")) mark(change.entityId, false);
-        break;
-      case "task_sources":
-      case "task_labels":
-        mark(change.taskId, false);
-        break;
-      // A new source, label, area or project is shown by no task yet: the links and tasks its commit
-      // adds have change rows of their own, so only a change to an existing one reads its tasks.
-      case "sources":
-        if (change.action === "create") mark(change.taskId, false);
-        else markAll(SQL.tasksOfSource, change.entityId, false);
-        break;
-      case "labels":
-        if (change.action !== "create") markAll(SQL.tasksOfLabel, change.entityId, false);
-        break;
-      case "areas":
-        others.set(change.entityId, "area");
-        if (change.action !== "create") markAll(SQL.tasksOfArea, change.entityId, false);
-        if (change.action !== "create") pagesOf(change.entityId);
-        break;
-      case "projects":
-        // A learning shows its task's project title.
-        others.set(change.entityId, "project");
-        if (change.action !== "create") markAll(SQL.tasksOfProject, change.entityId, true);
-        if (change.action !== "create") pagesOf(change.entityId);
-        break;
-      case "pages":
-        others.set(change.entityId, "page");
-        break;
-      // A node's texts are keyed by its ID: a description shows in its area's or project's document.
-      case "node_texts":
-        if (change.entityId.startsWith("a_")) others.set(change.entityId, "area");
-        else if (change.entityId.startsWith("p_")) others.set(change.entityId, "project");
-        break;
-      default:
-        // Places, launches, machines, preferences, proposals and exchanges hold no search text.
-        break;
-    }
-  }
-  if (tasks.size === 0 && others.size === 0) return;
-  const prefix = refPrefix(conn);
-  for (const [id, wide] of tasks) {
-    putDocument(conn, seq, id, oneTaskDocument(conn, prefix, id));
-    if (!wide) continue;
-    const children = childDocuments(conn, id);
-    const ids = new Set([
-      ...children.keys(),
-      ...conn
-        .prepare(SQL.storedChildren)
-        .all({ id })
-        .map((row) => str(row["entity_id"])),
-    ]);
-    for (const child of ids) {
-      putDocument(conn, seq, child, children.get(child));
-      others.delete(child);
-    }
-  }
-  for (const [id, kind] of others) putDocument(conn, seq, id, oneDocument(conn, kind, id));
-}
-
-/**
  * Empties both search tables and fills them from the current state, inside the caller's write
  * transaction: after a migration, and when a restore or an export makes the index again. Every
  * document gets the space's last seq. Returns the number of documents.
@@ -632,32 +390,6 @@ export function rebuildSearchIndex(conn: Connection): number {
   const docs = expectedDocuments(conn);
   for (const doc of docs.values()) insertDocument(conn, seq, doc);
   return docs.size;
-}
-
-/**
- * Makes every stored document equal what the current state defines, inside the caller's write
- * transaction: an index that an earlier build filled by another definition of the documents holds
- * this build's from then on, with no commit and no person doing anything. Only the documents that
- * differ are written, with the space's last seq. Returns how many documents it wrote or removed.
- */
-export function refreshSearchIndex(conn: Connection): number {
-  if (!conn.inTransaction) throw misuse("The search index is refreshed inside a write transaction");
-  const seq = decodeSpaceRow(conn.prepare(SQL.space).get()).lastSeq;
-  const want = expectedDocuments(conn);
-  const { docs: have } = storedDocuments(conn);
-  let written = 0;
-  for (const [id, doc] of want) {
-    const old = have.get(id);
-    if (old !== undefined && sameText(old, doc) && sameFacts(old, doc)) continue;
-    putDocument(conn, seq, id, doc);
-    written += 1;
-  }
-  for (const id of have.keys()) {
-    if (want.has(id)) continue;
-    putDocument(conn, seq, id, undefined);
-    written += 1;
-  }
-  return written;
 }
 
 /**

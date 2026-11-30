@@ -2693,7 +2693,6 @@ export function checkRequest(value: unknown): CheckedRequest {
   if (prefs > 0 && prefs < request.ops.length) {
     f.fail("VALIDATION_FAILED", "A preference request holds pref.set operations only", "ops");
   }
-  // Its answer gives each row's version as it is (writer.ts), which a preference's key names.
   if (request.dry_run === true && prefs === 0) {
     f.fail("VALIDATION_FAILED", "A dry run decides preferences only", "dry_run");
   }
@@ -2901,7 +2900,7 @@ const reasonOf = (f: Fields): string => {
 type In<T, P> = Omit<T, "kind" | "place"> & { place: P };
 
 /**
- * A launch as today's writer and the tree's read one (A4 3.9), with the place it opens in read by
+ * A launch as the tree reads one (A4 3.9), with the place it opens in read by
  * `where`. The keys keep their order: a commit stores the operation as read. The caller refuses
  * keys left unread.
  */

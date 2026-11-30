@@ -6,8 +6,7 @@ import type { WorkerConnection } from "@ttasks/storage";
 import { servedReader, treeTables } from "./tree.ts";
 
 /** A reader of the tree that says which statement it was given. */
-const tree = (): WorkerConnection =>
-  ({ backend: "tree", get: (sql: string) => Promise.resolve({ sql }) }) as never;
+const tree = (): WorkerConnection => ({ get: (sql: string) => Promise.resolve({ sql }) }) as never;
 
 describe("[S2.tree.reader] a tree space's reader under today's names and its own", () => {
   test("today's statement reads the tree's tables, and its own tables are found through a wrapper", async () => {

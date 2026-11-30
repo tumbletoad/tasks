@@ -78,8 +78,7 @@ export interface PrefRefusal {
 }
 
 /**
- * What decides a preference's change before anything it changes is read, for today's writer and
- * the tree's: whether it is the space's own filling of a default (a value every space holds,
+ * What decides a preference's change before anything it changes is read: whether it is the space's own filling of a default (a value every space holds,
  * where it holds none), and why it is refused. Who may write the key comes first; then a newer
  * build's value, read-only here, said before any other reason so nobody changes tasks for a change
  * this build cannot make; then a first setting of the effort levels without a base, which would

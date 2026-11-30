@@ -1,4 +1,4 @@
-// How a launch and a run move (A4 3.9.1, 3.11.2, 3.16.1), for today's writer and the tree's alike:
+// How a launch and a run move (A4 3.9.1, 3.11.2, 3.16.1):
 // an edge of the state machine, a reason code exactly when a state takes one, one compare-and-set
 // on the state (and the version) the caller saw, evidence that only grows, and a run's result
 // written once, entering a final state. Neither schema writes these rules a second time.

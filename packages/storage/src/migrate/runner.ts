@@ -54,11 +54,8 @@ import {
 } from "../schema.ts";
 import { openSpaceWith, SOURCE_APP_VERSION, type OpenedSpace } from "../space.ts";
 import type { CheckedDriver } from "../startup-check.ts";
-import { rebuildSearchIndex } from "../search/documents.ts";
-import { hasSearchTables } from "../search/tables.ts";
 import { rebuildTreeIndex } from "../tree/search.ts";
-import { isTreeRevision } from "../tree/schema.ts";
-import { writeSystemCommit } from "../write/writer.ts";
+import { writeSystemCommit } from "../tree/system.ts";
 import { stepPosition } from "./steps.ts";
 
 export interface MigrateOptions {
@@ -366,8 +363,7 @@ function runSteps(conn: Connection, pending: readonly SchemaStep[], run: StepRun
       // The search index is derived from the tasks, so it is filled here, once the schema is this
       // build's, by this build's documents, and never by a step: a frozen step cannot know what a
       // later build's documents hold, and a later step may change what they read.
-      if (isTreeRevision(current)) rebuildTreeIndex(conn);
-      else if (hasSearchTables(conn)) rebuildSearchIndex(conn);
+      rebuildTreeIndex(conn);
       checkAfter(conn, pending, seqs);
       run.at?.("checked");
       return seqs;
