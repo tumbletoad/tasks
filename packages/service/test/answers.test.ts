@@ -1285,6 +1285,27 @@ describe("[A3.answers.refusal-again] a refused request wrote nothing, and is dec
   });
 });
 
+describe("[A3.answers.unknown-field] a refused field is named, with the field it was likely meant as", () => {
+  test("a search with query, a draft with titel, a field no tool has, and a key that is no field's name", async () => {
+    const search = await tool("search", { query: "fixture" });
+    expect(search).toContain("- query: Unknown field; did you mean q?");
+    const draft = await refusal("task.add", {
+      tasks: [{ titel: "Fixture draft" }],
+      request_id: rid(),
+    });
+    expect(draft.data?.["issues"]).toContainEqual({
+      path: "tasks.0.titel",
+      message: "Unknown field; did you mean title?",
+    });
+    const far = await refusal("task.search", { zebra: 1 });
+    expect(far.data?.["issues"]).toEqual([{ path: "zebra", message: "Unknown field" }]);
+    // A key that is not shaped as a field's name may be text of a task: it is not repeated.
+    const text = await tool("search", { q: "fixture", "Fixture secret plan": 1 });
+    expect(text).toContain("- input: Unknown field");
+    expect(text).not.toContain("Fixture secret plan");
+  });
+});
+
 describe("[A3.answers.groups] an import makes groups only for the drafts it adds", () => {
   const ticket = (key: string) => ({ key, kind: "ticket", title: "Fixture ticket" });
 
