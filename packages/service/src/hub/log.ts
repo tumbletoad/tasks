@@ -373,8 +373,6 @@ export const EVENTS = {
       ms: "int",
     },
   },
-  // The search index failed its check (at a writer's open, or in a backup's copy): made again
-  // from the tasks, or still damaged.
   // A call to a space's storage worker that took SLOW_CALL_MS or longer: what it was, how long it
   // waited behind other calls or for its thread, and how long it ran (a slow disk runs long).
   "space.slow_call": {
@@ -382,6 +380,8 @@ export const EVENTS = {
     c: "space",
     fields: { kind: CALL_KINDS, waited_ms: "int", ran_ms: "int" },
   },
+  // The search index failed its check (at a writer's open, or in a backup's copy): made again
+  // from the tasks, or still damaged.
   "space.search_index": {
     lvl: "warn",
     c: "space",
