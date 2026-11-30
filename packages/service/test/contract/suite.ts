@@ -17,7 +17,7 @@
 // - LATER examples need a feature a later step builds. Each names that step and the outcome it
 //   gives now. When the step lands, that outcome changes, the suite fails, and the step moves its
 //   example to VERIFIED. No example can be left out: the suite fails on an example in neither list.
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { CLI_NAME } from "@ttasks/brand";
@@ -31,6 +31,7 @@ import {
 } from "@ttasks/contracts";
 import { presetSession, SHIM_METHODS, type Attachment, type SpawnPlan } from "@ttasks/launch";
 import type { RpcSession } from "@ttasks/bridge/protocol";
+import { DEFAULT_DRIVER, StorageWorker } from "@ttasks/storage";
 import type { HttpStart } from "../../src/http/index.ts";
 import { startService, type RunningService, type StartOptions } from "../../src/hub/service.ts";
 import { renderError } from "../../src/mcp/index.ts";
@@ -196,6 +197,13 @@ export async function contractWorld(
     readonly launch?: StartOptions["launch"];
     /** The machine's instances, as machine.toml's `[[instance]]` tables (instanceToml). */
     readonly instances?: string;
+    /**
+     * A clock the test moves, one Float64 of milliseconds: the spaces' writers and launching
+     * decide by it (clock-worker.ts). Without it, by the machine's clock.
+     */
+    readonly clock?: SharedArrayBuffer;
+    /** This machine's identity (machine.json), for a space made on it before. Default: a new one. */
+    readonly machine?: { readonly id: string; readonly name: string };
   } = {},
 ): Promise<ContractWorld & { readonly root: string }> {
   const temp = tempRoot(label);
@@ -205,6 +213,19 @@ export async function contractWorld(
   mkdirSync(portal, { recursive: true, mode: 0o700 });
   const tickets = new Map<string, string>();
   if (options.instances !== undefined) registerSpaces(home, [], options.instances);
+  const { clock, machine } = options;
+  if (machine !== undefined) {
+    mkdirSync(join(home, "state"), { recursive: true, mode: 0o700 });
+    writeFileSync(
+      join(home, "state", "machine.json"),
+      JSON.stringify({
+        machine_id: machine.id,
+        name: machine.name,
+        created_at: "2026-11-30T00:00:00.000Z",
+      }),
+    );
+  }
+  const now = clock === undefined ? undefined : new Float64Array(clock);
   const service = await startService({
     env: serviceEnv(home),
     identity: () => ({ root: false, elevated: false, package: null }),
@@ -220,8 +241,21 @@ export async function contractWorld(
       probe: {
         startTimes: (pids) => Promise.resolve(new Map(pids.map((pid) => [pid, WORLD_START]))),
       },
+      ...(now === undefined ? {} : { now: () => now[0] ?? Date.now() }),
       ...options.launch,
     },
+    ...(clock === undefined
+      ? {}
+      : {
+          spaceOptions: {
+            startWorker: () =>
+              StorageWorker.start({
+                driver: DEFAULT_DRIVER,
+                entry: new URL("../clock-worker.ts", import.meta.url),
+                clock,
+              }),
+          },
+        }),
     ...(options.http === undefined
       ? {}
       : { http: { ports: [0], persist: false, ...options.http } }),

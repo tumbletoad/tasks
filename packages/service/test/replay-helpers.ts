@@ -503,6 +503,12 @@ export const backend = (ops: OpsHost, space: () => string, outside: Outside = {}
   },
 });
 
+/** A run whose clock the test moves: the host its calls go to, and a tick before each step. */
+export interface Pinned {
+  readonly ops?: OpsHost;
+  readonly beforeStep?: (i: number) => void;
+}
+
 /** What a step answered and what a reader saw after it. */
 export interface Played {
   readonly step: Step;
@@ -546,8 +552,9 @@ export async function play(
   space: ReplaySpace,
   steps: readonly Step[],
   outside: Outside = {},
+  pinned: Pinned = {},
 ): Promise<Played[]> {
-  const side = backend(w.service.ops, () => space.id, outside);
+  const side = backend(pinned.ops ?? w.service.ops, () => space.id, outside);
   const checked = await CheckedDriver.check(await loadDriver(DEFAULT_DRIVER));
   const conn = openSpaceConnection(checked, join(space.folder, DATABASE_FILE), "reader");
   const machine = w.service.ops.machine.id;
@@ -567,6 +574,7 @@ export async function play(
     let beforeUndo: Record<string, unknown> | undefined;
     for (const [i, step] of steps.entries()) {
       const at = `step ${String(i + 1)}: ${JSON.stringify(step).slice(0, 200)}`;
+      pinned.beforeStep?.(i);
       const answer = await side.step(session, step);
       const seen = await side.seen(session);
       expect(treeHistoryProblems(conn), `${at}, the tree's checks`).toEqual([]);
