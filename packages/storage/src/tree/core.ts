@@ -25,6 +25,7 @@ import {
   Fields,
   formatAsOf,
   keptResult,
+  notActive,
   RequestProblem,
   type CheckedRequest,
   type FieldConflict,
@@ -38,7 +39,7 @@ import {
 import { runPlan } from "./plan.ts";
 import { slotConflicts, TASK_ORDER } from "./conflicts.ts";
 import { namedResults, slotResults } from "./results.ts";
-import { checkHistory } from "./commands.ts";
+import { checkHistory, taskByKey } from "./commands.ts";
 import { COMMANDS } from "./registry.ts";
 import { TreeProblem } from "./fields.ts";
 import { DERIVED } from "./schema.ts";
@@ -56,6 +57,7 @@ import {
 export type { CheckedTreeRequest, TreeActor, TreeRequest } from "./tx.ts";
 
 const SQL = {
+  lifecycle: "SELECT lifecycle FROM tasks WHERE id = $id",
   space: "SELECT * FROM space WHERE one = 1",
   receipt: "SELECT * FROM receipts WHERE scope_id = $scope AND request_id = $request",
   insertReceipt:
@@ -139,9 +141,12 @@ const LISTED_RUN = { run: (tx: Tx) => runListed(tx, listOf(tx.request)) };
  */
 function runListed(tx: Tx, list: readonly Listed[]): unknown {
   const slotted = tx.request.stands !== undefined;
+  // Every task the request names is found before anything is written, as a request of today's
+  // operations is staged.
+  const tasks = slotted ? preflight(tx, list) : [];
   let said: unknown;
   let first = 0;
-  for (const { command, input } of list) {
+  for (const [k, { command, input }] of list.entries()) {
     const named = COMMANDS[command];
     if (named === undefined) throw new Error("A checked request names no command of the tree's");
     const count = slotted ? (named.stands?.(input)?.length ?? 0) : 0;
@@ -149,8 +154,17 @@ function runListed(tx: Tx, list: readonly Listed[]): unknown {
     const order = (slot: number) => orders?.[slot - first] ?? TASK_ORDER;
     const clashes = tx.conflicts.length;
     if (slotted) tx.op = first;
+    tx.stands = count > 0;
+    // The task as the command finds it: a request marked active changes active tasks only,
+    // whether or not this command writes anything, once its base holds.
+    const life = tasks[k] === undefined ? undefined : tx.get(SQL.lifecycle, { id: tasks[k] });
     try {
       said = named.run(tx, input);
+      const refusal =
+        life === undefined ? undefined : notActive(tx.request.active, life["lifecycle"]);
+      if (refusal !== undefined && tx.conflicts.length === clashes) {
+        throw new TreeProblem(refusal.code, refusal.message, refusal.field);
+      }
     } catch (error) {
       if (slotted) {
         if (error instanceof TreeProblem) error.op ??= tx.op ?? first;
@@ -171,6 +185,27 @@ function runListed(tx: Tx, list: readonly Listed[]): unknown {
     first += count;
   }
   return list.length === 1 ? said : undefined;
+}
+
+/**
+ * The task each command writes on (`Command.task`), found and live, in the request's order; a
+ * refusal is of the first slot of the command that named it.
+ */
+function preflight(tx: Tx, list: readonly Listed[]): (string | undefined)[] {
+  let first = 0;
+  return list.map(({ command, input }) => {
+    const named = COMMANDS[command];
+    const key = named?.task?.(input);
+    const at = first;
+    first += named?.stands?.(input)?.length ?? 0;
+    if (key === undefined) return undefined;
+    try {
+      return String(taskByKey(tx, key)["id"]);
+    } catch (error) {
+      if (error instanceof TreeProblem) error.op ??= at;
+      throw error;
+    }
+  });
 }
 
 /** The command a request of today's operations runs as (plan.ts). */

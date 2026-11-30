@@ -6,8 +6,9 @@
 // moves take no base: the compare-and-set guards them. A folder is a node's default one on the
 // request's machine, as that machine spells it.
 import type { Row } from "../driver.ts";
+import type { Id } from "../ids.ts";
 import { OPEN_RUN } from "../questions.ts";
-import { FOLDER_HELD, folderProblem, machineOs } from "../write/folders.ts";
+import { carriedTo, FOLDER_HELD, folderProblem, machineOs } from "../write/folders.ts";
 import {
   decodeLaunch,
   detailText,
@@ -33,17 +34,38 @@ import {
   runCreateFields,
   runTransitionFields,
   TASK_DELETED,
-  type Fields,
+  Fields,
+  type InsideFolder,
 } from "../write/request.ts";
 import { decodeRun, runDetailText, sortedJson } from "../write/runs.ts";
 import { TREE_REPLIED_SQL } from "../questions.ts";
-import { findNode, KEY, problem, read, required, str, type Check, type Input } from "./commands.ts";
+import {
+  findNode,
+  KEY,
+  problem,
+  read,
+  refText,
+  required,
+  str,
+  type Check,
+  type Input,
+} from "./commands.ts";
 import type { Command, Tx } from "./tx.ts";
 
 type Run = Command["run"];
 
 const SQL = {
   machine: "SELECT 1 FROM machines WHERE id = $id",
+  /** An owner's folder on a machine: its default one. */
+  ownFolder:
+    "SELECT * FROM folders WHERE owner_id = $owner AND machine_id = $machine AND is_default = 1 " +
+    "AND deleted_at IS NULL",
+  /** Every live default folder on a machine, with what its owner is. */
+  foldersOn:
+    "SELECT f.*, o.kind AS owner_kind, t.ref AS task_ref FROM folders f " +
+    "JOIN nodes o ON o.id = f.owner_id LEFT JOIN tasks t ON t.id = o.id " +
+    "WHERE f.machine_id = $machine AND f.is_default = 1 AND f.deleted_at IS NULL",
+  ref: "SELECT ref FROM tasks WHERE id = $id",
   task: "SELECT n.id, n.deleted_at FROM nodes n JOIN tasks t ON t.id = n.id WHERE n.id = $id",
   folder: "SELECT * FROM folders WHERE id = $id",
   defaultFolder:
@@ -306,6 +328,15 @@ const checkFolderSet: Check = (f) => {
   return read(f, {
     node: (k) => f.text(k, KEY),
     path: (k) => f.text(k, { chars: 4096, line: true }),
+    // The owners whose folders inside the old one move along with it.
+    carry: (k) => {
+      const list = f.raw(k);
+      if (!Array.isArray(list) || list.length > 1000) {
+        return f.fail("VALIDATION_FAILED", "Expected a list of owners", k);
+      }
+      const owners = new Fields(Object.fromEntries(list.map((v, i) => [String(i), v])), k);
+      return list.map((_, i) => owners.text(String(i), KEY));
+    },
   });
 };
 
@@ -379,4 +410,123 @@ export const RUNS: Readonly<Record<string, Command>> = {
   },
   "folder.set": { check: checkFolderSet, run: folderSet },
   "folder.clear": { check: checkFolderClear, run: folderClear },
+  // A tool's request of today's operations on a node's folder, a slot each.
+  "task.folder_set": { check: checkFolderSet, run: folderSetTool, ...ofFolder("task.folder_set") },
+  "project.folder_set": {
+    check: checkFolderSet,
+    run: folderSetTool,
+    ...ofFolder("project.folder_set"),
+  },
+  "task.folder_clear": {
+    check: checkFolderClear,
+    run: folderClearTool,
+    ...ofFolder("task.folder_clear"),
+  },
+  "project.folder_clear": {
+    check: checkFolderClear,
+    run: folderClearTool,
+    ...ofFolder("project.folder_clear"),
+  },
 };
+
+/** A node's folder as a tool's request names it: a task's, or a project's. */
+function ofFolder(op: string): Pick<Command, "stands" | "task"> {
+  return {
+    stands: () => [op],
+    task: (input) => (op.startsWith("task.") ? String(input["node"]) : undefined),
+  };
+}
+
+/** The node a tool's folder command names: its task, or a project, by its ID. */
+function ownerId(tx: Tx, key: unknown): string {
+  const node = findNode(tx, key);
+  return node === undefined ? String(key) : String(node["id"]);
+}
+
+function isTask(node: unknown): node is Id<"t"> {
+  return typeof node === "string" && node.startsWith("t_");
+}
+
+/** The owner a folder's slot names: a task with its reference, or a project. */
+function ownerOf(tx: Tx, node: string): { task?: Id<"t">; ref?: string } {
+  if (!isTask(node)) return {};
+  return { task: node, ref: refText(tx, tx.get(SQL.ref, { id: node })?.["ref"]) };
+}
+
+/**
+ * A folder set by a tool, as today's operation: the owner's folder on this machine, and the folders inside the old one
+ * that move along (`carry`, their owners), the rest of each path as it is. The others inside it
+ * stay, and its slot says which did which.
+ */
+function folderSetTool(tx: Tx, input: Input): unknown {
+  const owner = ownerId(tx, input["node"]);
+  const path = String(input["path"]);
+  const machine = tx.request.actor.machine_id;
+  const old = tx.get(SQL.ownFolder, { owner, machine });
+  const carried = new Set((input["carry"] as string[] | undefined) ?? []);
+  const os = machineOs(tx.conn, machine);
+  const others =
+    old === undefined || os === undefined
+      ? []
+      : tx.all(SQL.foldersOn, { machine }).flatMap((row) => {
+          if (row["id"] === old["id"]) return [];
+          const to = carriedTo(String(row["path"]), String(old["path"]), path, os);
+          return to === undefined || to === row["path"] ? [] : [{ row, to }];
+        });
+  // The base covers every folder that moves along, so one set since is not moved unseen.
+  for (const { row } of others) {
+    if (carried.has(String(row["owner_id"]))) {
+      tx.held("folders", String(row["id"]), String(row["owner_id"]), [...FOLDER_HELD]);
+    }
+  }
+  const said = folderSet(tx, { node: owner, path }) as { folder: { id: string } | null };
+  const was = old?.["id"];
+  const id = said.folder?.id ?? (typeof was === "string" ? was : owner);
+  const along: InsideFolder[] = [];
+  const left: InsideFolder[] = [];
+  if (old !== undefined && old["path"] !== path && tx.conflicts.length === 0) {
+    for (const { row, to } of others) {
+      const task = row["owner_kind"] === "task";
+      const named = {
+        kind: task ? ("task" as const) : ("project" as const),
+        owner: String(row["owner_id"]),
+        ...(task ? { ref: refText(tx, row["task_ref"]) } : {}),
+        from: String(row["path"]),
+      };
+      if (!carried.has(named.owner)) {
+        left.push({ ...named, to: named.from });
+        continue;
+      }
+      tx.set("folders", String(row["id"]), named.owner, { path: to }, false);
+      along.push({ ...named, to });
+    }
+  }
+  tx.say({
+    id,
+    ...ownerOf(tx, owner),
+    ...(along.length > 0 || left.length > 0
+      ? { inside: { moved: along.length, along, stayed: left.length, left } }
+      : {}),
+    row: { entity: "folder", id },
+  });
+  return said;
+}
+
+/** A folder cleared by a tool: its slot names the folder, or the owner where none was here. */
+function folderClearTool(tx: Tx, input: Input): unknown {
+  const owner = ownerId(tx, input["node"]);
+  const held = tx.get(SQL.ownFolder, { owner, machine: tx.request.actor.machine_id });
+  const said = folderClear(tx, input);
+  const id = held === undefined ? owner : String(held["id"]);
+  tx.say({
+    id,
+    ...ownerOf(tx, owner),
+    row:
+      held !== undefined
+        ? { entity: "folder", id }
+        : isTask(owner)
+          ? { entity: "task", id }
+          : { entity: "node", id },
+  });
+  return said;
+}

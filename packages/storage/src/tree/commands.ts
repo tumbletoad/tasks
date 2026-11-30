@@ -40,6 +40,10 @@ const NOTE_KINDS = [
 
 const SQL = {
   node: "SELECT * FROM nodes WHERE id = $id",
+  /** Where a task is: its parent's kind, and its grandparent's. */
+  groups:
+    "SELECT p.id AS parent, p.kind AS kind, g.id AS grand, g.kind AS above FROM nodes n " +
+    "JOIN nodes p ON p.id = n.parent_id LEFT JOIN nodes g ON g.id = p.parent_id WHERE n.id = $id",
   sameLog:
     "SELECT 1 FROM notes WHERE owner_id = $owner AND body = $body AND deleted_at IS NULL " +
     "AND kind NOT IN ('note', 'learning')",
@@ -1170,10 +1174,142 @@ const checkNothing: Check = (f) => read(f, {});
 /** An undo or a redo: of the newest step, or of the one change it names. */
 export const checkHistory: Check = (f) => read(f, { commit: (k) => f.id(k, "op") });
 
+/** A task's fields by the names today's operations give them: its brief, its description. */
+const TODAY: Readonly<Record<string, string>> = { brief: "summary", description: "context" };
+
+/** The task a tool's command writes on, by its input. */
+const onTheTask = (input: Input): string | undefined =>
+  typeof input["task"] === "string" ? input["task"] : undefined;
+
+/** A tool's slot on a task: the task by its ID and reference, and the fields it changed. */
+function taskSlot(
+  tx: Tx,
+  id: string,
+  ref: unknown,
+  fields: readonly string[] = [],
+  status?: "created",
+): void {
+  tx.say({
+    id,
+    ref: refText(tx, ref),
+    ...(fields.length === 0 ? {} : { fields: [...fields] }),
+    ...(status === undefined ? {} : { status }),
+    row: { entity: "task", id },
+  });
+}
+
+/** Whether node `id`, or the project it is in, was made by this request. */
+function madeNow(tx: Tx, id: unknown): boolean {
+  const node = typeof id === "string" ? tx.get(SQL.node, { id }) : undefined;
+  if (node === undefined) return false;
+  if (node["created_seq"] === tx.seq) return true;
+  const above = tx.get(SQL.node, { id: String(node["parent_id"]) });
+  return above?.["kind"] === "project" && above["created_seq"] === tx.seq;
+}
+
+/** An update of a task's fields, which a tool sends as today's `task.patch`. */
+const update: Run = (tx, input) => {
+  const said = taskUpdate(tx, input) as { task: { id: string; ref: string }; fields: string[] };
+  if (tx.tool) {
+    const { id } = said.task;
+    taskSlot(
+      tx,
+      id,
+      tx.get(SQL.task, { id })?.["ref"],
+      said.fields.map((f) => TODAY[f] ?? f),
+    );
+  }
+  return said;
+};
+
+/** Where a task is by today's names: its area and project, the tree's two levels above it. */
+function groupsOf(tx: Tx, id: string): { area: string | null; project: string | null } {
+  const at = tx.get(SQL.groups, { id });
+  if (at?.["kind"] !== "project") return { area: null, project: null };
+  return at["above"] === "project"
+    ? { area: String(at["grand"]), project: String(at["parent"]) }
+    : { area: String(at["parent"]), project: null };
+}
+
+/**
+ * A task moved by a tool, as today's `task.move`: held to the base whether or not it moves, its
+ * slot naming the area and project it changed.
+ */
+const move: Run = (tx, input) => {
+  if (!tx.tool) return taskMove(tx, input);
+  const task = taskByKey(tx, input["task"]);
+  const id = String(task["id"]);
+  const before = groupsOf(tx, id);
+  tx.held("nodes", id, id, ["place"]);
+  const said = taskMove(tx, input);
+  const now = groupsOf(tx, id);
+  // A move into an area or project the request made says it created, as the move that made
+  // them said it.
+  taskSlot(
+    tx,
+    id,
+    task["ref"],
+    (["area", "project"] as const).filter((f) => before[f] !== now[f]),
+    madeNow(tx, input["under"]) ? "created" : undefined,
+  );
+  return said;
+};
+
+/**
+ * Text added to a task's description, without a base: two appends both land, and the field's
+ * version still moves.
+ */
+const taskAppend: Run = (tx, input) => {
+  const task = taskByKey(tx, input["task"]);
+  const id = String(task["id"]);
+  const text = String(input["text"]);
+  const current = typeof task["description"] === "string" ? task["description"] : "";
+  const description =
+    current === ""
+      ? text
+      : `${current}
+
+${text}`;
+  if (Buffer.byteLength(description, "utf8") > WRITE_LIMITS.context) {
+    problem("TOO_LARGE", "The context would be larger than 64 KiB", "text");
+  }
+  tx.set("nodes", id, id, { description }, false);
+  if (tx.tool) taskSlot(tx, id, task["ref"], ["context"]);
+  return { task: { id } };
+};
+
+const checkAppend: Check = (f) => {
+  required(f, "task");
+  required(f, "text");
+  return read(f, {
+    task: (k) => f.text(k, KEY),
+    text: (k) => f.text(k, { bytes: WRITE_LIMITS.context }),
+  });
+};
+
+/**
+ * An update as a tool sends today's patch: with the order its fields were given in, set ones
+ * first and cleared ones after, which is the order its conflicts are named in.
+ */
+const checkPatch: Check = (f) => {
+  const given = f.raw("set");
+  const out = checkUpdate(f);
+  const set = (out["set"] ?? {}) as Input;
+  const order = typeof given === "object" && given !== null ? Object.keys(given) : [];
+  return { ...out, order: order.filter((k) => k in set) };
+};
+
+/** A project made by a tool: its slot names it by the ID it was given. */
+const create: Run = (tx, input) => {
+  const said = projectCreate(tx, input) as { project: { id: string } };
+  if (tx.tool) tx.say({ id: said.project.id, row: { entity: "node", id: said.project.id } });
+  return said;
+};
+
 export const TASK_COMMANDS: Readonly<Record<string, Command>> = {
   "tasks.add": { check: checkTasksAdd, run: tasksAdd },
-  "task.update": { check: checkUpdate, run: taskUpdate },
-  "task.move": { check: checkMove, run: taskMove },
+  "task.update": { check: checkUpdate, run: update },
+  "task.move": { check: checkMove, run: move },
   "task.finish": { check: checkFinish, run: taskFinish },
   "task.reopen": { check: oneTask, run: taskReopen },
   "nodes.trash": { check: oneTask, run: nodesTrash },
@@ -1192,10 +1328,27 @@ export const TASK_COMMANDS: Readonly<Record<string, Command>> = {
   },
   "note.remove": { check: checkNote, run: noteGone(true), ...onTask(() => "note.delete") },
   "note.put_back": { check: checkNote, run: noteGone(false), ...onTask(() => "note.restore") },
-  "project.create": { check: checkProjectCreate, run: projectCreate },
+  "project.create": { check: checkProjectCreate, run: create },
   "project.set": { check: checkProjectSet, run: projectSet },
   "project.move": { check: checkProjectMove, run: projectMove },
   "project.archive": { check: checkProject, run: projectArchived(true) },
   "project.unarchive": { check: checkProject, run: projectArchived(false) },
   "projects.refresh_names": { check: checkNothing, run: projectsRefreshNames },
+  // A tool's request of today's operations on a task, a slot each (`Command.stands`).
+  "task.patch": {
+    check: checkPatch,
+    run: update,
+    stands: () => ["task.patch"],
+    task: onTheTask,
+    // Its conflicts in the order its fields were given, as today's patch names them.
+    orders: (input) => [((input["order"] ?? []) as string[]).map((k) => TODAY[k] ?? k)],
+  },
+  "task.context_append": {
+    check: checkAppend,
+    run: taskAppend,
+    stands: () => ["task.context_append"],
+    task: onTheTask,
+  },
+  "task.file": { check: checkMove, run: move, stands: () => ["task.move"], task: onTheTask },
+  "project.make": { check: checkProjectCreate, run: create, stands: () => ["project.create"] },
 };
