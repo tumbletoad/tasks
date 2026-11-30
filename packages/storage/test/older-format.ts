@@ -9,36 +9,42 @@ import { DATA_SUFFIX, SIDECAR_SUFFIX } from "../src/backup/sidecar.ts";
 import { DATABASE_FILE, MANIFEST_FILE } from "../src/manifest.ts";
 import { encodeRevision } from "../src/schema.ts";
 
+/** A revision of the older storage: 0.1 to 0.6. */
+export interface OlderRevision {
+  readonly major: 0;
+  readonly minor: 1 | 2 | 3 | 4 | 5 | 6;
+}
+
 /** The last revision of the older storage: what a 0.6 build wrote. */
-export const OLDER_REVISION = { major: 0, minor: 6 } as const;
+export const OLDER_REVISION: OlderRevision = { major: 0, minor: 6 };
 
 /** SQLite's header field PRAGMA user_version reads: four bytes, big-endian. */
 const USER_VERSION_AT = 60;
 
+/** A JSON file written back with one more field, as its writer writes it. */
+function rewrite(file: string, fields: Record<string, unknown>): void {
+  const json = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
+  writeFileSync(file, `${JSON.stringify({ ...json, ...fields }, null, 2)}\n`);
+}
+
 /**
- * Gives the space in `folder`, closed, the older revision: its database header and space.json say
- * 0.6. The rest of the file is this build's, which the refusal never reaches.
+ * Gives the space in `folder`, closed, an older revision (0.6 unless named): its database header
+ * and space.json say it. The rest of the file is this build's, which the refusal never reaches.
  */
-export function markOlder(folder: string): void {
+export function markOlder(folder: string, revision: OlderRevision = OLDER_REVISION): void {
   const header = Buffer.alloc(4);
-  header.writeUInt32BE(encodeRevision(OLDER_REVISION));
+  header.writeUInt32BE(encodeRevision(revision));
   const fd = openSync(join(folder, DATABASE_FILE), "r+");
   try {
     writeSync(fd, header, 0, 4, USER_VERSION_AT);
   } finally {
     closeSync(fd);
   }
-  const manifest = join(folder, MANIFEST_FILE);
-  const json = JSON.parse(readFileSync(manifest, "utf8")) as Record<string, unknown>;
-  writeFileSync(manifest, `${JSON.stringify({ ...json, format: OLDER_REVISION }, null, 2)}\n`);
+  rewrite(join(folder, MANIFEST_FILE), { format: revision });
 }
 
-/** Gives the backup `file` (its `.db.gz`) an older build's revision in its sidecar. */
-export function markOlderBackup(file: string): void {
+/** Gives the backup `file` (its `.db.gz`) an older revision (0.6 unless named) in its sidecar. */
+export function markOlderBackup(file: string, revision: OlderRevision = OLDER_REVISION): void {
   const sidecar = join(dirname(file), `${basename(file, DATA_SUFFIX)}${SIDECAR_SUFFIX}`);
-  const json = JSON.parse(readFileSync(sidecar, "utf8")) as Record<string, unknown>;
-  writeFileSync(
-    sidecar,
-    `${JSON.stringify({ ...json, user_version: encodeRevision(OLDER_REVISION) }, null, 2)}\n`,
-  );
+  rewrite(sidecar, { user_version: encodeRevision(revision) });
 }

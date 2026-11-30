@@ -123,7 +123,7 @@ describe("[S2.tree.space] a tree space in a folder, served by the storage worker
     await conn.close();
     await writer.close();
   });
-  test("captures of one source sent at once through the worker leave one task that holds it", async () => {
+  test("captures of one source sent at once from two sessions through the worker leave one task that holds it", async () => {
     const created = await createFixtureSpace(temp.make(), "mira");
     const worker = await StorageWorker.start({ driver: "node:sqlite" });
     workers.push(worker);
@@ -137,8 +137,9 @@ describe("[S2.tree.space] a tree space in a folder, served by the storage worker
       return writer.submit({
         space_id: writer.spaceId,
         request_id: newId("op").slice(3),
+        // Two sessions, each its own writer scope.
         actor: {
-          scope_id: "cli:fixture",
+          scope_id: n % 2 === 0 ? "cli:fixture" : "cli:other",
           principal_id: human,
           actor_kind: "human",
           machine_id: TEST_MACHINE,
@@ -160,6 +161,20 @@ describe("[S2.tree.space] a tree space in a folder, served by the storage worker
       "existing",
       "existing",
     ]);
-    expect(new Set(results.map((r) => r.results[0]?.id)).size).toBe(1);
+    const held = results.map((r) => r.results[0]?.id);
+    expect(new Set(held).size).toBe(1);
+    // Read back: one live task, and it alone holds the key.
+    const { conn } = await worker.openSpaceReader(created.folder);
+    expect(await conn.get("SELECT count(*) AS n FROM nodes WHERE kind = 'task'")).toEqual({
+      n: 1,
+    });
+    expect(
+      await conn.all(
+        "SELECT l.owner_id AS task FROM links l JOIN sources s ON s.id = l.target_id " +
+          "WHERE s.source_key = 'jira:LUM-212' AND l.removed_at IS NULL",
+      ),
+    ).toEqual([{ task: held[0] }]);
+    await conn.close();
+    await writer.close();
   });
 });

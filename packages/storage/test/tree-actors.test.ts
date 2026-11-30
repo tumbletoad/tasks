@@ -73,6 +73,12 @@ describe("[S2.tree.actors] a tree space's machine, agents and default preference
         "An actor label is one line of 1 to 100 characters",
       );
     }
-    expect(fx.writer.actor("agent", "x".repeat(100))).toMatch(/^ac_/u);
+    // Accepted, the label is kept as it was spelled, and found by that spelling again.
+    const label = `Café · ${"x".repeat(93)}`;
+    const id = fx.writer.actor("agent", label);
+    expect(fx.conn.prepare("SELECT label FROM actors WHERE id = $id").get({ id })?.["label"]).toBe(
+      label,
+    );
+    expect(fx.writer.actor("agent", label)).toBe(id);
   });
 });

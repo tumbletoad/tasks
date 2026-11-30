@@ -85,10 +85,10 @@ async function fixtureSpace(folder: string, machine: Id<"m">) {
   });
 }
 
-/** A space as an older build left it: the refusal reads its header's revision. */
+/** A space as a 0.1 build left it: the refusal reads its header's revision. */
 async function olderSpace(folder: string, machine: Id<"m">) {
   const made = await fixtureSpace(folder, machine);
-  markOlder(made.folder);
+  markOlder(made.folder, { major: 0, minor: 1 });
   return made;
 }
 

@@ -242,4 +242,32 @@ describe("[S2.tree.pages] notes, pages and a node's texts on the tree", () => {
       fx.conn.prepare("SELECT session_id, run_id FROM notes WHERE body = 'Fixture progress'").get(),
     ).toEqual({ session_id: session, run_id: run });
   });
+  test("someone else's newer work keeps an Undo that would put a page or a task out of sight again", () => {
+    const p = page("space");
+    ok(fx.send("page.trash", { page: p.ref }));
+    ok(fx.send("page.restore", { page: p.ref }));
+    ok(fx.send("note.add", { on: p.ref, body: "Take the old one too" }, { who: fx.agent }));
+    const kept = fx.send("undo", {});
+    expect(kept.status).toBe("unchanged");
+    expect(kept.result).toHaveProperty("kept.target");
+    expect(row("pages", p.id)["deleted_at"]).toBeNull();
+    // A task restored, then given a page by an agent: Undo keeps it, and names the agent.
+    const ref = task("Renew the passport");
+    ok(fx.send("nodes.trash", { task: ref }));
+    ok(fx.send("nodes.restore", { task: ref }));
+    ok(
+      fx.send(
+        "page.create",
+        { on: ref, title: "Forms", brief: "Which forms", body: "Form A." },
+        { who: fx.agent },
+      ),
+    );
+    const undone = fx.send("undo", {});
+    expect(undone.status).toBe("unchanged");
+    expect(undone.result).toHaveProperty("kept.target");
+    expect(JSON.stringify(undone.result)).toContain("agent:codex");
+    expect(
+      fx.conn.prepare("SELECT deleted_at FROM nodes WHERE kind = 'task'").get()?.["deleted_at"],
+    ).toBeNull();
+  });
 });

@@ -916,6 +916,38 @@ describe("[A3.3.4.tools.five] update_task, add_entry and complete_task", () => {
     ).toMatchObject({ code: "request_id_conflict" });
   });
 
+  test("an append that takes the context past 64 KiB is refused, and the context stays; one that fits lands", async () => {
+    const [task] = await add("Fixture long context");
+    const big = "a".repeat(64 * 1024 - 10);
+    await call(
+      "task.update",
+      { task, context: { mode: "replace", text: big }, base: await asOf(), request_id: rid() },
+      USER,
+    );
+    /** How many characters the context holds: its read comes a page at a time. */
+    const length = async () => {
+      const sections = (await call("task.get", { task, sections: ["context"] }, USER))[
+        "sections"
+      ] as Json;
+      const slice = sections["context_slice"] as Json | undefined;
+      return slice === undefined ? String(sections["context"]).length : Number(slice["of"]);
+    };
+    const over = await refusal(
+      "task.update",
+      { task, context: { mode: "append", text: "0123456789" }, request_id: rid() },
+      USER,
+    );
+    expect(over.code).toBe("too_large");
+    expect(await length()).toBe(big.length);
+    // The blank line between counts: eight characters fit.
+    await call(
+      "task.update",
+      { task, context: { mode: "append", text: "01234567" }, request_id: rid() },
+      USER,
+    );
+    expect(await length()).toBe(big.length + 10);
+  });
+
   test("a conflict names who wrote the current value: an import, not the user who applied it", async () => {
     const [task] = await add("Fixture conflict provenance task");
     const read = await asOf();
