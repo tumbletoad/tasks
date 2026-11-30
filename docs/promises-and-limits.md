@@ -550,6 +550,10 @@ the behaviour it describes, and keep each one to a sentence or two.
   stays where it is while the files have no use for its name, and is moved whole to the space's
   `rescued/` when they do. A file that another program holds open is written once it is let go.
   The README says which change the files show, and only once every file shows it.
+- A renamed project keeps its folder in the readable files until you refresh them (Settings, or
+  `ttasks view rebuild`): then every project's folder gets the project's name, moved with the
+  files you put in it. A path you kept to the old folder no longer works, and the project is no
+  longer found by its former name.
 
 ## Your phone
 
@@ -662,6 +666,8 @@ the behaviour it describes, and keep each one to a sentence or two.
   own `_done/`) is removed when it is empty again. After a power cut a file being written may be
   left half-written: beside its place, named like `.M-214-fix.md.<hex>.<hex>.tmp`, which you may
   delete, or at its place, which the next start moves to `rescued/` as if you had changed it.
+  Two projects that traded names: after a refresh one of them has `-2` after its name, and a
+  second refresh gives it the plain one.
 - Undo and Restore do not unsend a mail, reverse a commit or undo anything done outside TTasks.
 - Undo steps back through your own changes. A change by an agent or a script is not on it, and
   nothing from before the last upgrade that changed the data format can be undone.

@@ -2422,6 +2422,22 @@
       "profiles": ["v1"]
     },
     {
+      "id": "S3.files.refresh",
+      "title": "A refresh of a tree space's readable files: a renamed project keeps its folder until a refresh, which moves the folder whole with a person's own file in it and rescues nothing; a second refresh changes nothing; a name one project leaves goes to another that waited for it; a project inside a renamed project gets its new name below its parent's; a task's path as an agent is told it is its file after a refresh; a folder that cannot be renamed leaves the files as they were, and the next pass moves it",
+      "source": "PLAN step 3",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "S3.files.settings",
+      "title": "Settings' Readable files for a tree space, against the real service at 1,440 and 390 px: where the files are, Refresh the readable files, which says Refreshing… while the service works on it, then how many folders were renamed and files written or that everything was already up to date, and when they were last written; a refresh that did not happen says the files are as they were; nothing sideways and no violation",
+      "source": "PLAN step 3",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "S3.files.kill",
       "title": "A kill at every act of a first build and of a pass of renames, moves, a reopening and a new task, the record's writes included, with a commit before the restart: the tree holds whole files only, each the bytes before or after; the restart recognises what the killed pass placed and rescues nothing; it settles to a fresh render with no temporary file and no pending hash",
       "source": "PLAN step 3",
