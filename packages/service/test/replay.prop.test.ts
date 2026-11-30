@@ -1972,6 +1972,26 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
     { op: "task.update", input: { task: "{t1}", set: { area: "Shed" } }, user: true, base: true },
     { op: "task.update", input: { task: "{t0}" }, user: true, base: true },
     { op: "task.update", input: { task: "{t0}", set: {} }, user: true, base: true },
+    // A stale edit's conflicts in the older parser's order of its fields, whatever order it gave.
+    {
+      op: "task.update",
+      input: { task: "{t0}", set: { priority: 3 } },
+      user: true,
+      base: true,
+      mark: "read",
+    },
+    {
+      op: "task.update",
+      input: { task: "{t0}", set: { focus: true, due: "2026-12-20" } },
+      user: true,
+      base: true,
+    },
+    {
+      op: "task.update",
+      input: { task: "{t0}", set: { due: "2026-12-24", focus: false } },
+      user: true,
+      baseOf: "read",
+    },
   ],
 };
 
