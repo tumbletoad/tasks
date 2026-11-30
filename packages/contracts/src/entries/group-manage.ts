@@ -43,10 +43,10 @@ const B32 = "[0-9a-hjkmnp-tv-z]{26}";
 /**
  * Where the next page starts: the space's ID, then after the last group's place in the list's
  * order, the position and ID of its area (`~`: none), then of the project. A tree space's: the
- * space's ID, then the page's last project.
+ * space's ID, then the page's last project's place: the positions from the top down, and its ID.
  */
 export const GROUP_CURSOR = new RegExp(
-  `^sp_${B32}\\.(?:${POSITION}\\.a_${B32}(?:\\.${POSITION}\\.p_${B32})?|~\\.${POSITION}\\.p_${B32}|p_${B32})$`,
+  `^sp_${B32}\\.(?:${POSITION}\\.a_${B32}(?:\\.${POSITION}\\.p_${B32})?|~\\.${POSITION}\\.p_${B32}|(?:${POSITION}\\.)+p_${B32})$`,
   "u",
 );
 /** A cursor's longest form. */
