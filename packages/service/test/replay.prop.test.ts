@@ -19,10 +19,10 @@
 // Fixture text only.
 import { join } from "node:path";
 import fc from "fast-check";
-import { afterAll, beforeAll, describe, onTestFailed, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, onTestFailed, test } from "vitest";
 import { AppError } from "@ttasks/contracts";
 import { decodeReceipt } from "@ttasks/storage";
-import { readBatch } from "../src/http/feed.ts";
+import { AGENT_CHANGE_TASKS, readBatch, readSnapshot } from "../src/http/feed.ts";
 import { opCall, type OpsHost } from "../src/ops/index.ts";
 import { contractWorld, type ContractWorld } from "./contract/suite.ts";
 import {
@@ -1632,4 +1632,42 @@ describe("[S2.replay.recorded] named sequences of the write path, held to their 
     },
     LONG,
   );
+});
+
+describe("[S2.replay.recorded] the tasks agents changed lately, as Recent lists them", () => {
+  test("newest commit first, a commit's tasks by ID, the highest first, also where the limit falls among them", async () => {
+    const name = "recent-limit";
+    now[0] = START;
+    const space = await newSpace(w, name, undefined, { now: () => START, random: seeded(name) });
+    try {
+      // The oldest commit's three tasks under 98 newer ones: the limit takes two of the three.
+      const sizes = [3, 25, 25, 25, 23];
+      const steps = sizes.map((n, k): Step => ({
+        op: "task.add",
+        input: {
+          tasks: Array.from({ length: n }, (_, i) => ({
+            title: `Batch ${String(k)} ${String(i)}`,
+          })),
+        },
+      }));
+      const played = await play(w, space, steps, outside, {
+        ops: pinned,
+        beforeStep: (i) => {
+          now[0] = START + (i + 1) * 60_000;
+        },
+      });
+      const made = played.map(({ answer }) =>
+        (answer.said as { tasks: { id: string }[] }).tasks.map((t) => t.id),
+      );
+      const reader = w.service.ops.spaces().find((s) => s.id === space.id)?.reader;
+      if (reader === undefined) throw new Error("The space has no reader");
+      const recent = (await readSnapshot(reader, undefined, now[0])).agent_changes;
+      const highestFirst = (ids: string[]) => [...ids].sort().reverse();
+      expect(recent.map((c) => c.task)).toEqual(
+        made.reverse().flatMap(highestFirst).slice(0, AGENT_CHANGE_TASKS),
+      );
+    } finally {
+      await space.close();
+    }
+  }, 120_000);
 });
