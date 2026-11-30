@@ -219,9 +219,7 @@ interface Walked {
 
 /** The estimated tokens of an answer's text without its block of the person's texts for agents. */
 const tokensOf = (text: string): number =>
-  Math.ceil(
-    Buffer.byteLength(text.replace(/^(?:For agents|Notes to agents)[^]*?(?=^<<)/mu, "")) / 1.5,
-  );
+  Math.ceil(Buffer.byteLength(text.replace(/^From the user, for agents[^]*?(?=^<<)/mu, "")) / 1.5);
 
 /** Every `read target "X" cursor "Y"` the answers print, followed once each, from `target` on. */
 async function walk(s: Space, target: string): Promise<Walked[]> {
@@ -497,7 +495,7 @@ describe("[S2.tree.reads-on.pages] a node's read is paged by count, and every ca
     });
     rowsOnce(answers, rows);
     for (const later of pages(answers).slice(1)) {
-      expect(later.text).not.toContain("Notes to agents");
+      expect(later.text).not.toContain("From the user, for agents");
       expect(later.text).not.toContain("Description");
     }
   });

@@ -4080,7 +4080,7 @@
     },
     {
       "id": "A3.3.13.setup.home-files",
-      "title": "Each settings file of a home by itself: Claude Code's default folder has one for each way it is started; both there, one apply writes the same entry into each and asks for the access once, each file with its own record (the first where an earlier build reads it), and Off takes the access first, then each entry out byte for byte; a further file is never created; an edited, unreadable, read-only or copied entry in one file never keeps the other from being turned on or off, and is named with its file; a repair keeps a working entry when its write fails; a damaged agents-further.json concerns only that home, and an entry it covers is said to stay, with its file and that record, by Off, status and preview, the command line's Remove exiting 10 each time; a recorded file that is gone keeps Off offered, and Off or settling forgets its record and says so; through the command line, a file that cannot be read is named and the apply exits 10 each time, the same command again being a stale plan, and an apply's exit concerns only the homes it was asked about, another home's settling being a note",
+      "title": "Each settings file of a home by itself: Claude Code's default folder has one for each way it is started; both there, one apply writes the same entry into each and asks for the access once, each file with its own record, and Off takes the access first, then each entry out byte for byte; a further file is never created; an edited, unreadable, read-only or copied entry in one file never keeps the other from being turned on or off, and is named with its file; a repair keeps a working entry when its write fails; a recorded file that is gone keeps Off offered, and Off or settling forgets its record and says so; through the command line, a file that cannot be read is named and the apply exits 10 each time, the same command again being a stale plan, and an apply's exit concerns only the homes it was asked about, another home's settling being a note",
       "source": "A3 3.13.1",
       "owner": "M4",
       "kind": "ci",
@@ -4103,24 +4103,8 @@
       "profiles": ["v1"]
     },
     {
-      "id": "A3.3.13.setup.earlier-builds",
-      "title": "Installs the four earlier builds set up keep their access and show on, the default folder's further file is written by one apply without asking for access, and each home turns off and comes out; rolled back to an earlier build, its Off leaves the further file's recorded entry, which this build offers to turn off and on",
-      "source": "A3 3.13.1",
-      "owner": "M4",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
       "id": "A3.3.13.setup.plan-bound",
       "title": "A plan is bound to what its apply writes and gives: each file as read (Claude Code's: its servers' table), for turning on and for turning off, and the access it gives back (on, off and unknown are three plans); an apply that cannot read the access gives none back",
-      "source": "A3 3.13.1",
-      "owner": "M4",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "A3.3.13.setup.one-reader",
-      "title": "Setup's two record files are read in one place, both at once: no product source but the record module names either file",
       "source": "A3 3.13.1",
       "owner": "M4",
       "kind": "ci",
@@ -5879,14 +5863,6 @@
       "profiles": ["v1"]
     },
     {
-      "id": "A2.3.3.3.service-install.delegate",
-      "title": "Linux: a unit an earlier version wrote without Delegate=yes gets that line at the end of its [Service] section with every other byte kept, and systemd reads it again; a unit that sets Delegate itself, or is not this install's, is left as it is",
-      "source": "A2 3.3.3, A7 3.13 M6.03",
-      "owner": "M6",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
       "id": "A2.3.12.6.update.runs",
       "title": "Before anything changes an update holds new background runs back and names the runs a restart would cut short; runs that finish during the wait let it go on without a question; still running after the wait, the person's answer decides: giving up changes nothing, stopping them goes on, with the hold kept until the restart and let go after it",
       "source": "A2 3.12.6, A7 3.13 M6.03",
@@ -5896,7 +5872,7 @@
     },
     {
       "id": "A2.3.12.6.update.repair",
-      "title": "A repair finishes or rolls back every state a cut-off update leaves (by what current names and whether the new version is intact), brings each Windows launcher to its side from an aside copy or a version folder, removes the named staging folder and the journal, is finished by the next repair when cut off at any of its own steps, keeps current's version for an unreadable journal, and runs before an install's finish switches; an install's journal is kept where a service of an older version never reads it, and one an older version's update switched past is dropped",
+      "title": "A repair finishes or rolls back every state a cut-off update leaves (by what current names and whether the new version is intact), brings each Windows launcher to its side from an aside copy or a version folder, removes the named staging folder and the journal, is finished by the next repair when cut off at any of its own steps, keeps current's version for an unreadable journal, and runs before an install's finish switches; an install's journal is finished by the next install",
       "source": "A2 3.12.6, SL-08, A7 3.13 M6.12",
       "owner": "M6",
       "kind": "ci",

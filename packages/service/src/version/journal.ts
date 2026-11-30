@@ -12,26 +12,18 @@
 //   - phase `rolling_back`, before a rollback changes anything, so a repair never rolls forward an
 //     update that had already decided to go back.
 // The other phases (`prepare`, `staged`, `switched`, `launchers_done`, `restarted`) say how far it
-// came, for doctor and for people; a repair decides from what is on disk.
-//
-// An install over another version (install.ts) keeps the same journal in a file of its own,
-// `<state>/install-update.json`: a service of a version from before it reads update.json in any
-// form and restarts after repairing it, and it must never do that unasked for an install.
+// came, for doctor and for people; a repair decides from what is on disk. An install over another
+// version (install.ts) keeps the same journal, of kind `install`.
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { atomicWrite } from "../hub/files.ts";
 import { isVersionName } from "./folder.ts";
 
 export const UPDATE_JOURNAL = "update.json";
-export const INSTALL_JOURNAL = "install-update.json";
 export const JOURNAL_FORMAT = 1;
 
 const KINDS = ["update", "rollback", "install"] as const;
 export type JournalKind = (typeof KINDS)[number];
-
-/** The file of a journal of `kind`. */
-const fileOf = (kind: JournalKind): string =>
-  kind === "install" ? INSTALL_JOURNAL : UPDATE_JOURNAL;
 export const PHASES = [
   "prepare",
   "staged",
@@ -88,11 +80,8 @@ export const isStagingName = (name: string): boolean => STAGING.test(name);
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
-/**
- * Parses a journal strictly. Undefined when it is not one this build wrote in that file: an
- * install's in its own, an update's or a rollback's in update.json.
- */
-function parseJournal(text: string, file: string): Journal | undefined {
+/** Parses a journal strictly. Undefined when it is not one this build wrote. */
+function parseJournal(text: string): Journal | undefined {
   let json: unknown;
   try {
     json = JSON.parse(text);
@@ -103,7 +92,6 @@ function parseJournal(text: string, file: string): Journal | undefined {
   const { format, kind, from, to, phase, pid, started_at, staging, service, tested } = json;
   if (format !== JOURNAL_FORMAT) return undefined;
   if (typeof kind !== "string" || !(KINDS as readonly string[]).includes(kind)) return undefined;
-  if (fileOf(kind as JournalKind) !== file) return undefined;
   if (typeof from !== "string" || !isVersionName(from)) return undefined;
   if (typeof to !== "string" || !isVersionName(to) || to === from) return undefined;
   if (typeof phase !== "string" || !(PHASES as readonly string[]).includes(phase)) return undefined;
@@ -137,42 +125,34 @@ function parseJournal(text: string, file: string): Journal | undefined {
   };
 }
 
-/**
- * What the journals hold: none, a journal, or a file no updater of this build wrote (`of` names
- * whose file it is). update.json first: an older version's update after an install was cut off is
- * the later of the two.
- */
+/** What update.json holds: none, a journal, or a file no updater of this build wrote. */
 export type JournalRead =
   | { readonly kind: "none" }
   | { readonly kind: "journal"; readonly journal: Journal }
-  | { readonly kind: "invalid"; readonly of: JournalKind };
+  | { readonly kind: "invalid" };
 
 export function readJournal(state: string): JournalRead {
-  for (const kind of ["update", "install"] as const) {
-    const file = fileOf(kind);
-    let text: string;
-    try {
-      text = readFileSync(join(state, file), "utf8");
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
-      return { kind: "invalid", of: kind };
-    }
-    const journal = parseJournal(text, file);
-    return journal === undefined ? { kind: "invalid", of: kind } : { kind: "journal", journal };
+  let text: string;
+  try {
+    text = readFileSync(join(state, UPDATE_JOURNAL), "utf8");
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "ENOENT"
+      ? { kind: "none" }
+      : { kind: "invalid" };
   }
-  return { kind: "none" };
+  const journal = parseJournal(text);
+  return journal === undefined ? { kind: "invalid" } : { kind: "journal", journal };
 }
 
-/** Whether a journal of either kind is there: an update or an install runs, or was cut off. */
-export const journalPresent = (state: string): boolean =>
-  existsSync(join(state, UPDATE_JOURNAL)) || existsSync(join(state, INSTALL_JOURNAL));
+/** Whether a journal is there: an update or an install runs, or was cut off. */
+export const journalPresent = (state: string): boolean => existsSync(join(state, UPDATE_JOURNAL));
 
-/** Writes a journal into its kind's file: a new file, flushed, renamed over the old (0600). */
+/** Writes the journal: a new file, flushed, renamed over the old (0600). */
 export function writeJournal(state: string, journal: Journal): void {
-  atomicWrite(join(state, fileOf(journal.kind)), `${JSON.stringify(journal, null, 2)}\n`, 0o600);
+  atomicWrite(join(state, UPDATE_JOURNAL), `${JSON.stringify(journal, null, 2)}\n`, 0o600);
 }
 
-/** Removes the journal of `kind` (an update's by default): the install is complete again. */
-export function removeJournal(state: string, kind: JournalKind = "update"): void {
-  rmSync(join(state, fileOf(kind)), { force: true });
+/** Removes the journal: the install is complete again. */
+export function removeJournal(state: string): void {
+  rmSync(join(state, UPDATE_JOURNAL), { force: true });
 }

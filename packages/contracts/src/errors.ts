@@ -39,7 +39,11 @@ export const ERROR_CODES = {
   ambiguous: { class: "not_found", http: 404, when: "A reference matches several entities" },
   unbound: { class: "unbound", http: 404, when: "No task given and the call is no session's" },
   launch_unknown: { class: "not_found", http: 404, when: "Unknown launch reference" },
-  conflict: { class: "conflict", http: 409, when: "base older than a touched field" },
+  conflict: {
+    class: "conflict",
+    http: 409,
+    when: "No base, one older than a touched field, or a state that refuses the change",
+  },
   wrong_tool: { class: "usage", http: 400, when: "Completing or reopening with the wrong tool" },
   forbidden: { class: "forbidden", http: 403, when: "User-only, grant or limit rule" },
   request_id_conflict: { class: "conflict", http: 409, when: "Same request_id, different intent" },

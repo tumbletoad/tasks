@@ -465,7 +465,7 @@ export const taskGet = defineEntry({
   examples: [
     {
       title: "Load M-14 by the launch reference from the Brief, with the user's request",
-      input: { launch: "L7KQ2M" },
+      input: { launch: "L7KQ21" },
       output: {
         view: "digest",
         as_of: AS_OF,
@@ -486,7 +486,7 @@ export const taskGet = defineEntry({
               for_agents: false,
               at: "2026-11-12T10:20:00Z",
               text: REQUEST_TEXT,
-              request_for: [{ launch: "L7KQ2M", instance: "claude-work" }],
+              request_for: [{ launch: "L7KQ21", instance: "claude-work" }],
             },
           ],
           log: [evidence],

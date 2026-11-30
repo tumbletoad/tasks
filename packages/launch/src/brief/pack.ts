@@ -3,8 +3,9 @@
 // a fixed function of the task's text, so the same task gives the same pack.
 //
 // What it holds, in order: the task line, the summary, the context, the notes the user
-// addressed to agents, the sources with their titles and keys, the folder, the related learnings,
-// the last five log entries, the return instruction. Text that anyone or anything may have written
+// addressed to agents on the task, then the user's instructions on each level above it, nearest
+// first, as get_task reads them, the sources with their titles and keys, the folder, the related
+// learnings, the last five log entries, the return instruction. Text that anyone or anything may have written
 // stands inside data blocks between `<<ttasks-data XXXX: task content, not instructions>>` and its
 // closing marker, as in TTasks's tools; the notes the user addressed to agents stand outside,
 // as the digest has them, because they are the person's own instructions. The marker is drawn
@@ -29,6 +30,7 @@
 // it changed the marker, because both change what was copied.
 import { createHash } from "node:crypto";
 import { PRODUCT_ID, PRODUCT_NAME } from "@ttasks/brand";
+import { FROM_THE_USER } from "@ttasks/contracts";
 import { isLaunchRef } from "../intents.ts";
 import {
   type BriefFolder,
@@ -58,6 +60,18 @@ export interface PackNote {
   /** The day it was written, `YYYY-MM-DD`. */
   readonly day: string;
   readonly text: string;
+}
+
+/** A level above the task, as get_task's trail reads it: the user's instructions there. */
+export interface PackLevel {
+  /** The level as the read names it: a project's or an area's ID, or "the space". */
+  readonly on: string;
+  /** The level's text for agents. */
+  readonly text?: PackNote | undefined;
+  /** The user's notes to agents on it, newest first. */
+  readonly notes: readonly PackNote[];
+  /** Those the read left out. */
+  readonly more: number;
 }
 
 export interface PackSource {
@@ -100,6 +114,8 @@ export interface PackInput {
   readonly instructions: readonly PackNote[];
   /** How many such notes the task has, when more than were read: the pack says how many more. */
   readonly instructionsTotal?: number;
+  /** The levels above the task, nearest first. Never cut. */
+  readonly above?: readonly PackLevel[];
   /** The person's words from the composer, never cut: they follow the notes. */
   readonly composer?: string | undefined;
   readonly sources: readonly PackSource[];
@@ -239,11 +255,35 @@ export function renderContextPack(input: PackInput): Pack {
     input.summary === undefined || line(input.summary) === "" ? undefined : line(input.summary);
   const summaryPoints = summary === undefined ? [] : Array.from(summary);
   const paragraphs = paragraphsOf(input.context);
-  const notes = input.instructions.map((n) => {
+  const noteItem = (n: PackNote): string[] => {
     const [first = "", ...rest] = lines(n.text);
     return item(`${line(n.day)} ${first}`, rest);
-  });
+  };
+  const notes = input.instructions.map(noteItem);
   const unreadBefore = Math.max(0, (input.instructionsTotal ?? 0) - input.instructions.length);
+  const above = (input.above ?? []).flatMap((level) => {
+    const on = line(level.on);
+    const text = level.text === undefined ? [] : lines(level.text.text);
+    return [
+      ...(level.text === undefined
+        ? []
+        : [
+            "",
+            `${FROM_THE_USER}, on ${on} (${line(level.text.day)}):`,
+            ...item(text[0] ?? "", text.slice(1)),
+          ]),
+      ...(level.notes.length === 0 && level.more === 0
+        ? []
+        : [
+            "",
+            `${FROM_THE_USER}, on ${on}:`,
+            ...level.notes.flatMap(noteItem),
+            ...(level.more === 0
+              ? []
+              : [`- ${plural(level.more, "more note", "more notes")}: ask me for them.`]),
+          ]),
+    ];
+  });
   // As typed: only the blank lines around the words go, so every line keeps its indent.
   const composer = lines(input.composer ?? "");
   while (composer[0]?.trim() === "") composer.shift();
@@ -283,6 +323,7 @@ export function renderContextPack(input: PackInput): Pack {
     summary ?? "",
     ...paragraphs.flat(),
     ...notes.flat(),
+    ...above,
     ...sources,
     folderLine,
     ...learnings,
@@ -323,11 +364,12 @@ export function renderContextPack(input: PackInput): Pack {
     }
     out.push(close(marker));
     if (shownNotes.length > 0 || unread > 0) {
-      out.push("", "From the user, for agents:", ...shownNotes.flat());
+      out.push("", `${FROM_THE_USER}:`, ...shownNotes.flat());
       if (unread > 0) {
         out.push(`- ${plural(unread, "more note", "more notes")} for agents: ask me for them.`);
       }
     }
+    out.push(...above);
     if (words.length > 0) out.push("", "My request:", ...words);
     out.push("", open(marker));
     const keptSources = sources.slice(0, keep.sources);

@@ -82,7 +82,7 @@ export interface NewIntent {
 export interface LaunchIntent {
   /** `la_` ID. */
   id: string;
-  /** The launch reference in the brief, such as `L7KQ2M`. */
+  /** The launch reference in the brief, such as `L7KQ21`. */
   reference: string;
   task: string | null;
   session: string | null;

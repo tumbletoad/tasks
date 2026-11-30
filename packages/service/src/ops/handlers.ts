@@ -102,6 +102,7 @@ import {
   PACK_LOG,
   T3_TEXT,
   type LaunchIntent,
+  type PackLevel,
 } from "@ttasks/launch";
 import {
   ambiguousError,
@@ -5135,14 +5136,18 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
         throw invalid("pack", "The context pack is a Copy", "Leave out instance.");
       }
       try {
-        pack = packOf(
-          await taskReadOf(call)(readerOf(call.space), read.id, {
-            machine: host.machine.id,
-            instructions: { upto: null, limit: PACK_NOTES },
-            notes: { upto: null, limit: 0 },
-            log: { upto: null, limit: PACK_LOG },
-          }),
-        );
+        const reader = readerOf(call.space);
+        const task = await taskReadOf(call)(reader, read.id, {
+          machine: host.machine.id,
+          instructions: { upto: null, limit: PACK_NOTES },
+          notes: { upto: null, limit: 0 },
+          log: { upto: null, limit: PACK_LOG },
+        });
+        // What get_task shows from above, read by its own reader.
+        const listed = isTree(call.space)
+          ? await treeTrail(reader, task.space, task.row)
+          : await trailOf(reader, task.space, task.row);
+        pack = packOf(task, listed?.trail ?? []);
       } catch (error) {
         if (error instanceof AppError) throw error;
         throw storageFailure(error);
@@ -6853,12 +6858,42 @@ function launchReceipt(intent: LaunchIntent): Record<string, unknown> {
 /** At most this many notes the user addressed to agents are read for a pack; it counts the rest. */
 const PACK_NOTES = 200;
 
+/** A level of get_task's trail, as far as the pack reads it: the user's instructions there. */
+interface InstructedLevel {
+  readonly kind?: unknown;
+  readonly id?: unknown;
+  readonly for_agents?: { readonly text: string; readonly at: string };
+  readonly instructions?: readonly {
+    readonly by: string;
+    readonly at: string;
+    readonly text: string;
+    readonly for_agents?: true;
+  }[];
+  readonly instructions_more?: number;
+}
+
+/** A level above the task as the pack takes it: what get_task shows of it as the user's. */
+function packLevel(level: InstructedLevel): PackLevel {
+  const day = (at: string): string => at.slice(0, 10);
+  return {
+    on: level.kind === "space" ? "the space" : String(level.id),
+    ...(level.for_agents === undefined
+      ? {}
+      : { text: { day: day(level.for_agents.at), text: level.for_agents.text } }),
+    notes: (level.instructions ?? [])
+      .filter((note) => note.for_agents === true && note.by === "user")
+      .map((note) => ({ day: day(note.at), text: note.text })),
+    more: level.instructions_more ?? 0,
+  };
+}
+
 /**
  * What the context pack takes of a task (A4 3.15.5), from one read: its row, the notes the user
- * addressed to agents (oldest first), its sources and its newest log entries. Related learnings
- * come with A3's retrieval (M4.03): until then the pack has none.
+ * addressed to agents (oldest first), the user's instructions on the levels above it (`trail`,
+ * as get_task reads them), its sources and its newest log entries. Related learnings come with
+ * A3's retrieval (M4.03): until then the pack has none.
  */
-function packOf(read: TaskRead): PackContent {
+function packOf(read: TaskRead, trail: readonly InstructedLevel[]): PackContent {
   const row = taskRow(read.row, read.space.refPrefix);
   const due = row["due"];
   const day = (at: string): string => at.slice(0, 10);
@@ -6882,6 +6917,7 @@ function packOf(read: TaskRead): PackContent {
       .reverse()
       .map((note) => ({ day: day(note.at), text: note.text })),
     instructionsTotal: read.counts.instructions,
+    above: trail.map(packLevel),
     sources: read.sources.map(sourceOf).map((s) => ({
       kind: s.kind,
       title: s.title,

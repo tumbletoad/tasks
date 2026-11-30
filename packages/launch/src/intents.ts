@@ -346,7 +346,7 @@ export function cleanEvidence(evidence: Evidence): Evidence {
 
 // ---------------------------------------------------------------------------------------------
 // Launch references: `L`, four random symbols from the ID alphabet in upper case, and a
-// check character, for example `L7KQ2M`. The space's writer makes them (never one a launch of the
+// check character, for example `L7KQ21`. The space's writer makes them (never one a launch of the
 // space held); this module only reads them.
 
 /** The ID alphabet in upper case: Crockford base32 without I, L, O and U. */

@@ -241,7 +241,7 @@ describe("[S2.tree.notes.service] notes on a project, the space and a page of a 
     // A project's read carries the instructions from above it as a task's does: here the
     // studio's and its parent's.
     const below = outside(renderResult("page.read", await read("Home/Studio/Proofs")));
-    expect(below).toContain(`Notes to agents, from the user, on ${studio}:`);
+    expect(below).toContain(`From the user, for agents, on ${studio}:`);
     expect(below).toContain("Studio rule 23.");
     expect(below).toContain(`+3 more: read target "${studio}"`);
     expect(below).toContain("Ask before buying any plants.");

@@ -999,7 +999,7 @@ describe("[A3.3.4.tools.five] update_task, add_entry and complete_task", () => {
       });
       expect(body.hint, `${op} ${path}`).toContain(step);
     }
-    expect(await refusal("task.get", { launch: "L7KQ2M" })).toMatchObject({
+    expect(await refusal("task.get", { launch: "L7KQ21" })).toMatchObject({
       code: "launch_unknown",
     });
   });

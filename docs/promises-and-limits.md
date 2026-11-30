@@ -417,7 +417,7 @@ the behaviour it describes, and keep each one to a sentence or two.
   sources, and Claude Code names its session after them. So the title stands on the agent's
   command line and in its session history, never in a link. A title changed later does not rename
   a session already open. Copy's words too long for it are kept as a note, never cut.
-- The launch reference in a brief, such as `L7KQ2M`, is never given to another launch of the
+- The launch reference in a brief, such as `L7KQ21`, is never given to another launch of the
   space, so an old brief never names a newer launch.
 - What you type before Open never goes on a command line or into a link. It is saved on the task
   at the click, as your request to that agent, before anything starts: a launch that fails or a
@@ -596,9 +596,9 @@ the behaviour it describes, and keep each one to a sentence or two.
   the access back, only turning it off is offered, which finishes it. While its access may still
   be on, or an entry setup wrote is still there, turning it off is offered, whatever else is
   missing.
-- When setup cannot read its own record of an agent home, it changes no file that record covers:
-  turning the tools off still takes the access away, and names each time the file whose entry stays
-  and the record it cannot read. `ttasks doctor` says how to clean up.
+- When setup cannot read its own record of the agent homes, it changes no app's settings file:
+  turning the tools off still takes the access away, and names the record it cannot read.
+  `ttasks doctor` says how to clean up.
 - Claude Code reads its default folder's settings from `~/.claude.json`, and from
   `~/.claude/.claude.json` when a program starts it with that folder as its home. Setup puts its
   entry into each of the two that is there and takes it out of each, never creating the second;
@@ -609,8 +609,7 @@ the behaviour it describes, and keep each one to a sentence or two.
 - An install or an update that was cut off is finished or undone by the next one, or by the
   service. However often it is run again, and whatever is installed over it, `ttasks update
   --rollback` still goes back to the version that was current before it, passing over any
-  version the service never ran. A version from before this rule cannot say whether it ran, and
-  counts as one that did.
+  version the service never ran.
 - Every update ends by asking the service, for up to 2 minutes, how each space opened. It names
   each space that is not usable now in the service's own words, which name the backup of a failed
   migration, says how to go back, and then exits 8. When the service stops answering, also before

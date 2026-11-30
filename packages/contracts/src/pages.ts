@@ -71,6 +71,13 @@ export const TaskPageRow = PageRow.extend({
   task: TaskRef.describe("The task it is on"),
 });
 
+/**
+ * The label every read, brief and pack puts above the person's instructions to agents, and the
+ * rule that tells an agent to look for it: an agent searches for the quoted words.
+ */
+export const FROM_THE_USER = "From the user, for agents";
+export const FROM_THE_USER_RULE = `"${FROM_THE_USER}" marks the user's instructions: read them first.`;
+
 /** The person's standing instruction on a node: their own words and when they wrote them. */
 export const ForAgents = z.strictObject({
   text: z.string().describe("The user's instruction for every task below"),
