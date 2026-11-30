@@ -8,13 +8,12 @@
 // top when it has no area. A group the request makes is made when an operation that is not left
 // out puts a task in it, or at the end when no operation names it: a group only a draft that found
 // its task named is not made, as today's writer leaves it out.
-import type { Row, SqlValue } from "../driver.ts";
+import type { Row } from "../driver.ts";
 import type { Id } from "../ids.ts";
 import { formatEntryRef, parseTaskRef } from "../refs.ts";
 import {
   NO_SUCH_TASK,
   notActive,
-  NOT_NOW,
   OTHER_SPACE_TASK,
   TASK_DELETED,
   WRITE_LIMITS,
@@ -30,6 +29,7 @@ import { versionOf } from "./results.ts";
 import { TreeProblem } from "./fields.ts";
 import type { RowEntity, Tx } from "./tx.ts";
 import { setFolder } from "./runs.ts";
+import { finishTask, reopenTask, trashTask, wrapUpTask } from "./finish.ts";
 
 const SQL = {
   task:
@@ -164,27 +164,6 @@ export function planGap(op: Operation): string | undefined {
   }
 }
 
-/** Today's task row's fields, in its order (write/fields.ts TASK_FIELDS), as the tree keeps them. */
-const GUARDED: readonly (readonly ["nodes" | "tasks", string])[] = [
-  ["nodes", "title"],
-  ["nodes", "brief"],
-  ["nodes", "description"],
-  ["tasks", "status"],
-  ["tasks", "inbox"],
-  ["tasks", "priority"],
-  ["tasks", "effort"],
-  ["tasks", "planned_for"],
-  ["tasks", "focus"],
-  ["tasks", "waiting_on"],
-  ["tasks", "source_at"],
-  ["tasks", "reviewed_at"],
-  ["tasks", "due"],
-  ["nodes", "place"],
-  ["tasks", "lifecycle"],
-  ["tasks", "wrap"],
-  ["nodes", "deleted"],
-];
-
 /** What an operation did, before its status and version are known. */
 type Done = Omit<OpResult, "i" | "status" | "version"> & {
   /** Its status, when its own writes do not say it: a draft's part, or one left out. */
@@ -217,7 +196,6 @@ class Plan {
   /** Operations a draft took into its `tasks.add`: their results, by index. */
   readonly taken = new Map<number, Done>();
   /** The tasks a restore by its change brought back in this request. */
-  readonly restored = new Set<string>();
   /** The groups the request makes, by today's key. */
   readonly groups = new Map<string, Group>();
   /** Today's keys of the groups an operation puts a task in, or a project's area. */
@@ -473,80 +451,15 @@ function runOne(plan: Plan, i: number): Done {
       return { ...named(task, tx), ...(fields.length === 0 ? {} : { fields }) };
     }
     case "task.complete":
-    case "task.archive": {
-      const task = taskRow(plan, op.task);
-      const id = String(task["id"]);
-      // The base first, as today's writer checks it: a finish from a stale read is a conflict. A
-      // task finished already is left as it is with `if_active`, so nothing of it is held then.
-      const fields = op.kind === "task.archive" ? ["lifecycle"] : ["lifecycle", "wrap"];
-      const leftAsItIs = task["lifecycle"] !== "active" && op.if_active === true;
-      if (!leftAsItIs && tx.held("tasks", id, id, fields)) return finished(tx, id, false);
-      if (task["lifecycle"] !== "active" && op.if_active !== true) {
-        problem(
-          "INVALID_TRANSITION",
-          NOT_NOW[op.kind === "task.archive" ? "archive" : "complete"],
-          "task",
-        );
-      }
-      const dropped = op.kind === "task.archive";
-      call(tx, "task.finish", {
-        task: String(task["id"]),
-        ...(dropped ? { status: "dropped" } : {}),
-        ...(op.kind === "task.complete" && op.at !== undefined ? { at: op.at } : {}),
-        ...(op.kind === "task.archive" && op.reason !== undefined ? { reason: op.reason } : {}),
-        ...(op.subtasks === undefined ? {} : { subtasks: op.subtasks }),
-      });
-      return finished(tx, String(task["id"]), false);
-    }
+    case "task.archive":
+      return finishTask(tx, { ...op }, op.kind === "task.archive");
     case "task.wrap_up":
-      return wrapUp(plan, op.task, op.outcome, op.once === true);
-    case "task.reopen": {
-      const task = taskRow(plan, op.task);
-      if (tx.held("tasks", String(task["id"]), String(task["id"]), ["lifecycle", "wrap"])) {
-        return finished(tx, String(task["id"]), true);
-      }
-      if (task["lifecycle"] === "active") problem("INVALID_TRANSITION", NOT_NOW.reopen, "task");
-      call(tx, "task.reopen", { task: String(task["id"]) });
-      return finished(tx, String(task["id"]), true);
-    }
+      return wrapUpTask(tx, { ...op });
+    case "task.reopen":
+      return reopenTask(tx, { ...op });
     case "task.delete":
-    case "task.restore": {
-      const task = taskRow(plan, op.task);
-      const id = String(task["id"]);
-      // As today's: a task goes to the Trash as the person saw it, every field of its row held
-      // to the base, in today's order.
-      if (op.kind === "task.delete" && task["deleted_at"] === null) {
-        for (const [entity, field] of GUARDED) tx.held(entity, id, id, [field]);
-      }
-      // A restore by its change brings back a task with what the change took below it and
-      // above it. Each of those is back by this request, whichever of them an operation named.
-      if (op.kind === "task.restore" && plan.restored.has(id)) {
-        return { ...named(task, tx), task: id as Id<"t">, status: "updated", back: backOf(tx, id) };
-      }
-      const said = call(tx, op.kind === "task.delete" ? "nodes.trash" : "nodes.restore", {
-        task: id,
-        ...(op.kind === "task.restore" && op.change !== undefined ? { change: op.change } : {}),
-      }) as {
-        tasks: number;
-        restored?: string[];
-        later?: true;
-        held_links?: { source: Id<"s">; by: string }[];
-        along?: { steps: number; pages: number };
-      };
-      const back = op.kind === "task.restore" && said.tasks > 0;
-      if (op.kind === "task.restore" && op.change !== undefined) {
-        for (const one of said.restored ?? []) plan.restored.add(one);
-      }
-      return {
-        ...named(task, tx),
-        task: id as Id<"t">,
-        ...(back ? { status: "updated" as const } : {}),
-        ...(said.later === true ? { later: true as const } : {}),
-        ...(said.held_links === undefined ? {} : { held_links: said.held_links }),
-        ...(said.tasks > 0 && said.along !== undefined ? { along: said.along } : {}),
-        ...(back ? { back: backOf(tx, id) } : {}),
-      };
-    }
+    case "task.restore":
+      return trashTask(tx, { ...op }, op.kind === "task.restore");
     case "source.add": {
       const task = taskRow(plan, op.task);
       const id = String(task["id"]);
@@ -656,74 +569,6 @@ function folderSet(plan: Plan, op: FolderSet): Done {
     ...owner.task,
     ...(inside === undefined ? {} : { inside }),
     row: { entity: "folder", id },
-  };
-}
-
-/** The task as the request left it, which the answer of a finish or a reopen says. */
-function finished(tx: Tx, id: string, reopened: boolean): Done {
-  const read = () => tx.get(SQL.task, { id }) as Row;
-  return {
-    ...named(read(), tx),
-    after: () => {
-      const task = read();
-      const wrap = task["wrap_state"];
-      return {
-        lifecycle: task["lifecycle"] as TaskLifecycle,
-        ...(reopened ? { status_key: String(task["status"]) } : {}),
-        ...(!reopened && (wrap === "pending" || wrap === "wrapped") ? { wrap_state: wrap } : {}),
-      };
-    },
-  };
-}
-
-/**
- * Today's wrap-up of a finished task: its outcome, and the task marked wrapped. `once`: a task
- * wrapped already is left as it is when the outcome is the same, and a conflict on its wrap-up
- * otherwise, whatever the base.
- */
-function wrapUp(plan: Plan, key: string, outcome: string | undefined, once: boolean): Done {
-  const { tx } = plan;
-  const task = taskRow(plan, key);
-  const id = String(task["id"]);
-  tx.done.add(id);
-  // A finish a base held back leaves the task open: the request is a conflict, its wrap-up's too.
-  if (tx.conflicts.length > 0) {
-    tx.held("tasks", id, id, ["wrap"]);
-    return named(task, tx);
-  }
-  if (task["lifecycle"] === "active") {
-    problem("INVALID_TRANSITION", NOT_NOW.wrapUp, "task");
-  }
-  const wrapped = task["wrap_state"] === "wrapped";
-  const same = outcome === undefined || outcome === task["outcome"];
-  if (once && wrapped && !same) tx.clash("tasks", id, id, "wrap");
-  else if (!(once && wrapped)) {
-    const wrap: Record<string, SqlValue> = {
-      wrap_state: "wrapped",
-      wrapped_at: tx.at,
-      wrapped_by: tx.author,
-    };
-    if (outcome !== undefined) wrap["outcome"] = outcome;
-    tx.set("tasks", id, id, { wrap });
-  }
-  return named(task, tx);
-}
-
-/** Where a restored task is back, by today's names: an area, a project in it, or the Inbox. */
-function backOf(tx: Tx, id: string): NonNullable<OpResult["back"]> {
-  const task = tx.get(SQL.task, { id }) as Row;
-  const at = tx.get(SQL.place, { id });
-  const group =
-    at?.["kind"] !== "project"
-      ? {}
-      : at["above"] === "project"
-        ? { area: String(at["area"]), project: String(at["title"]) }
-        : { area: String(at["title"]) };
-  return {
-    lifecycle: task["lifecycle"] as NonNullable<OpResult["back"]>["lifecycle"],
-    status: String(task["status"]),
-    inbox: task["inbox"] === 1,
-    ...group,
   };
 }
 

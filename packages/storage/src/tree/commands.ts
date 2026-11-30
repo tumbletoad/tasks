@@ -714,7 +714,7 @@ const nodeOf = (tx: Tx, note: Row): string => {
  * A task something is written on, by its ID or reference, refused in the words of the service's
  * operations on a task (`field`: the input that named it).
  */
-export function taskByKey(tx: Tx, key: unknown, field = "task"): Row {
+export function taskByKey(tx: Tx, key: unknown, field = "task", trashed = false): Row {
   const parsed = typeof key === "string" ? parseTaskRef(key) : undefined;
   if (parsed !== undefined && parsed.prefix !== tx.space.refPrefix) {
     problem("SPACE_MISMATCH", OTHER_SPACE_TASK, field);
@@ -722,7 +722,7 @@ export function taskByKey(tx: Tx, key: unknown, field = "task"): Row {
   const id = parsed === undefined ? key : tx.get(SQL.taskByRef, { ref: parsed.ref })?.["id"];
   const task = typeof id === "string" ? tx.get(SQL.task, { id }) : undefined;
   if (task === undefined) return problem("NOT_FOUND", NO_SUCH_TASK, field);
-  if (task["deleted_at"] !== null) problem("DELETED", TASK_DELETED, field);
+  if (task["deleted_at"] !== null && !trashed) problem("DELETED", TASK_DELETED, field);
   return task;
 }
 
