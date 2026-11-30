@@ -1057,6 +1057,11 @@ describe("[S2.replay.generated] random ordinary sequences of the tree's families
   );
 });
 
+/** A note over 64 KiB in fewer characters than a note may have: two bytes each. */
+const WIDE_NOTE = "é".repeat(33_000);
+/** A log entry over 16 KiB. */
+const LONG_LOG = "x".repeat(16_385);
+
 const ticket = (key: string) => ({
   key: `fixture:${key}`,
   kind: "ticket",
@@ -1258,11 +1263,30 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
     { op: "history.redo", input: {}, user: true },
     { op: "task.get", input: { task: "{t0}", sections: ["history"] }, user: true },
   ],
+  // What a person pastes or sends that a task's note refuses: a reference with a line break, a
+  // blank one or none; a blank note; a note over 64 KiB; a log entry over 16 KiB.
+  "note-refusals": [
+    { op: "task.add", input: { tasks: [{ title: "Renew the passport" }] }, as: "t0", user: true },
+    { op: "entry.add", input: { task: "{t0}", kind: "note", text: "Bring a photo" }, user: true },
+    { op: "entry.add", input: { task: "{t0}\n", kind: "note", text: "Pasted" }, user: true },
+    { op: "entry.add", input: { task: "  ", kind: "note", text: "Blank" }, user: true },
+    { op: "entry.add", input: { task: "", kind: "note", text: "None" }, user: true },
+    { op: "entry.add", input: { task: "{t0}", kind: "note", text: "   " }, user: true },
+    { op: "entry.add", input: { task: "{t0}", kind: "note", text: WIDE_NOTE }, user: true },
+    { op: "entry.add", input: { task: "{t0}", kind: "progress", text: LONG_LOG }, user: true },
+    {
+      op: "entry.edit",
+      input: { task: "{t0}", entry: "n1", text: "   " },
+      user: true,
+      base: true,
+    },
+    { op: "task.get", input: { task: "{t0}", sections: ["notes", "log"] }, user: true },
+  ],
 };
 
 describe("[S2.replay.recorded] named sequences of the write path, held to their transcript", () => {
   test(
-    "notes on a project and the space, compound drafts, a refused launch sent again, a routine made, done, skipped and paused, a page edited and Undo held back by a script answer as recorded",
+    "notes on a project and the space, compound drafts, a refused launch sent again, a routine made, done, skipped and paused, a page edited, a note refused for its reference or its text, and Undo held back by a script answer as recorded",
     async () => {
       const transcript = transcriptOf("named", true);
       for (const [name, steps] of Object.entries(NAMED)) await recorded(transcript, name, steps);

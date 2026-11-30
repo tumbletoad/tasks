@@ -58,6 +58,7 @@ import { parseRepeat } from "@ttasks/contracts/repeat";
 import { formatRule, parseRule } from "@ttasks/contracts/schedule";
 import {
   byFolder,
+  commandStands,
   folderKey,
   formatEntryRef,
   formatTaskRef,
@@ -1070,7 +1071,9 @@ async function submit(
   const writer = writerOf(call.space);
   const { principal, input } = call;
   const ops = Array.isArray(sent) ? sent : [];
-  const kinds = Array.isArray(sent) ? sent.map((op) => op.kind) : [sent.command];
+  const kinds = Array.isArray(sent)
+    ? sent.map((op) => op.kind)
+    : [sent.command, ...(commandStands(sent.command, sent.input) ?? [])];
   // A handler sends only the operations its entry declares, so contracts' rules on an entry's
   // operations hold on this path: an entry an agent may call never declares one of R7's launches,
   // runs or routines (check.ts, A1 3.6), and a launch request carries no registry intent,
@@ -1151,7 +1154,14 @@ async function submit(
       }
     }
     const failure = resultFailure(result, hints, options.wrapUp, faceOf(call), own, options.pathOf);
-    throw (await inTrash(call, ops, result, failure)) ?? failure;
+    // The task a refused operation names, as the request gave it: by an operation, or by a command
+    // on a task, which answers as the operation it stands for.
+    const task = Array.isArray(sent)
+      ? refusedTask(ops, result)
+      : result.error?.op === 0
+        ? keyText(sent.input["task"])
+        : undefined;
+    throw (await inTrash(call, task, result, failure)) ?? failure;
   }
   committed.set(call, result);
   return result;
@@ -1161,9 +1171,10 @@ async function submit(
 function refusedTask(ops: readonly Operation[], result: WriteResult): string | undefined {
   const at = result.error?.op;
   const op = at === undefined ? undefined : ops[at];
-  const task = op !== undefined && "task" in op ? op.task : undefined;
-  return typeof task === "string" ? task : undefined;
+  return keyText(op !== undefined && "task" in op ? op.task : undefined);
 }
+
+const keyText = (key: unknown): string | undefined => (typeof key === "string" ? key : undefined);
 
 /**
  * A write refused because its task is in the Trash, or a restore because an earlier version undid
@@ -1173,12 +1184,11 @@ function refusedTask(ops: readonly Operation[], result: WriteResult): string | u
  */
 async function inTrash(
   call: Call,
-  ops: readonly Operation[],
+  task: string | undefined,
   result: WriteResult,
   failure: AppError,
 ): Promise<AppError | undefined> {
   const problem = result.error;
-  const task = refusedTask(ops, result);
   if (task === undefined) return undefined;
   const undone = problem?.code === "NOT_FOUND" && problem.reason === "creation_undone";
   if (!undone && (problem?.code !== "DELETED" || problem.field !== "task")) return undefined;
@@ -4642,36 +4652,17 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     }
     const at = pastAt(call, input["at"], "at");
     const holder = await holderOf(call);
-    if (holder !== undefined) {
-      const sent: TreeCommand = {
-        command: "note.add",
-        input: {
-          on: holder.owner,
-          body,
-          kind,
-          ...(input["for_agents"] === true ? { for_agents: true } : {}),
-          ...(at === undefined ? {} : { at }),
-        },
-      };
-      return answerOf(call, await submit(call, sent, { answer: { kind, ...holder } }));
-    }
-    const task = await taskOf(call);
-    const op: Operation =
-      kind === "note"
-        ? {
-            kind: "note.add",
-            task,
-            body,
-            addressee: input["for_agents"] === true ? "agents" : "self",
-          }
-        : {
-            kind: "log.add",
-            task,
-            body,
-            log_kind: kind as never,
-            ...(at === undefined ? {} : { at }),
-          };
-    return answerOf(call, await submit(call, [op], { answer: { kind } }));
+    const sent: TreeCommand = {
+      command: "note.add",
+      input: {
+        ...(holder === undefined ? { task: await taskOf(call) } : { on: holder.owner }),
+        body,
+        kind,
+        ...(input["for_agents"] === true ? { for_agents: true } : {}),
+        ...(at === undefined ? {} : { at }),
+      },
+    };
+    return answerOf(call, await submit(call, sent, { answer: { kind, ...holder } }));
   },
 
   "note.remove": async (call) => {
@@ -4697,11 +4688,11 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       const answer = { action, ref: `n${String(ordinal)}`, ...holder };
       return answerOf(call, await submit(call, sent, { answer }));
     }
-    const kind = remove === undefined ? "note.restore" : "note.delete";
-    const result = await submit(call, [{ kind, task: await taskOf(call), ordinal }], {
-      answer: { action },
-    });
-    return answerOf(call, result);
+    const sent: TreeCommand = {
+      command: remove === undefined ? "note.put_back" : "note.remove",
+      input: { task: await taskOf(call), ordinal },
+    };
+    return answerOf(call, await submit(call, sent, { answer: { action } }));
   },
 
   "entry.edit": async (call) => {
@@ -4715,14 +4706,17 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       };
       return answerOf(call, await submit(call, sent, { answer: { ref: entry, ...holder } }));
     }
-    const kind = entry.startsWith("n") ? "note.patch" : "log.patch";
-    const op: Operation = {
-      kind,
-      task: await taskOf(call),
-      ordinal: Number(entry.slice(1)),
-      body: String(input["text"]),
+    const note = entry.startsWith("n");
+    const sent: TreeCommand = {
+      command: "note.edit",
+      input: {
+        task: await taskOf(call),
+        ordinal: Number(entry.slice(1)),
+        kind: note ? "note" : "log",
+        body: String(input["text"]),
+      },
     };
-    return answerOf(call, await submit(call, [op]));
+    return answerOf(call, await submit(call, sent));
   },
 
   "task.finish": async (call) => {

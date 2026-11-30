@@ -87,6 +87,7 @@ function newRequest(rng: Rng, ledger: Ledger, round: number, n: number): Planned
   const existing = (): string => rng.pick(ledger.tasks);
   const fresh = rng.chance(0.85) ? "fresh" : rng.chance(0.7) ? "stale" : "none";
   let ops: Operation[];
+  let command: PlannedRequest["command"];
   let base: PlannedRequest["base"] = "none";
   const roll = ledger.tasks.length === 0 ? 0 : rng.int(100);
   if (roll < 24) {
@@ -113,7 +114,7 @@ function newRequest(rng: Rng, ledger: Ledger, round: number, n: number): Planned
         title: `Crash task ${String(c)}`,
         dedupe: "new",
       },
-      { kind: "note.add", task: id, body: `Note ${String(c)}` },
+      { kind: "log.add", task: id, body: `Log ${String(c)}` },
       {
         kind: "source.add",
         task: id,
@@ -153,9 +154,13 @@ function newRequest(rng: Rng, ledger: Ledger, round: number, n: number): Planned
     base = fresh;
     ops = [{ kind: "task.reopen", task: existing() }];
   } else if (roll < 81) {
-    ops = [{ kind: "note.add", task: existing(), body: `Note ${String(c)}` }];
+    ops = [];
+    const input = { task: existing(), body: `Note ${String(c)}`, kind: "note" };
+    command = { command: "note.add", input };
   } else if (roll < 89) {
-    ops = [{ kind: "log.add", task: existing(), body: `Log ${String(c)}` }];
+    ops = [];
+    const input = { task: existing(), body: `Log ${String(c)}`, kind: "progress" };
+    command = { command: "note.add", input };
   } else if (roll < 93) {
     ops = [
       {
@@ -189,6 +194,7 @@ function newRequest(rng: Rng, ledger: Ledger, round: number, n: number): Planned
     scope_id,
     base,
     ops,
+    ...(command === undefined ? {} : { command }),
     ...(agent === undefined ? {} : { agent }),
   };
   ledger.requests.set(planned.key, planned);

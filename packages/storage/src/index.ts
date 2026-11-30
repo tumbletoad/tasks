@@ -297,7 +297,6 @@ export {
   byFolder,
   insideKept,
   type ActorKind,
-  type Addressee,
   type AreaCreate,
   type AreaPatch,
   type FolderClear,
@@ -324,7 +323,6 @@ export {
   type LinkRole,
   type LogAdd,
   type LogKind,
-  type NoteAdd,
   type Operation,
   type PageOwner,
   type OperationKind,
@@ -404,7 +402,7 @@ export {
 export { provenBackup } from "./backup/barrier.ts";
 // The tree: only test and trial spaces are trees until the switch (piece v).
 export type { TreeConflict, TreeRequest } from "./tree/tx.ts";
-export type { TreeResult } from "./tree/core.ts";
+export { commandStands, type TreeResult } from "./tree/core.ts";
 export { planGap } from "./tree/plan.ts";
 export { TreeSpaceWriter, type MachineInfo, type MachineOs } from "./tree/space-writer.ts";
 export { claimRequestId } from "./tree/routines.ts";

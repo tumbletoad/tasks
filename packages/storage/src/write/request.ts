@@ -661,8 +661,6 @@ export interface TaskRestore {
 }
 
 /** Who a note is for (A1 3.4): the user, or the user's agents. */
-const ADDRESSEES = ["self", "agents"] as const;
-export type Addressee = (typeof ADDRESSEES)[number];
 
 /** A1 3.4's log kinds. */
 export const LOG_KINDS = [
@@ -685,35 +683,6 @@ export type LinkRole = (typeof LINK_ROLES)[number];
 
 const PLACE_KINDS = ["folder", "file"] as const;
 export type PlaceKind = (typeof PLACE_KINDS)[number];
-
-/** `note.add` (A1 3.6): a new note on a task, with the task's next ordinal. */
-export interface NoteAdd {
-  kind: "note.add";
-  task: string;
-  body: string;
-  /** Default `self`. */
-  addressee?: Addressee;
-}
-
-/**
- * `note.delete`: retracts one note of a task, by its ordinal. The row stays with its ordinal,
- * author and audience, and every read of notes skips it. A removed note is unchanged. Needs a base.
- */
-export interface NoteDelete {
-  kind: "note.delete";
-  task: string;
-  ordinal: number;
-}
-
-/**
- * `note.restore`: puts back a note that `note.delete` retracted, as it was. A live note is
- * unchanged. A note removed by an undo of its writing is Redo's to bring back. Needs a base.
- */
-export interface NoteRestore {
-  kind: "note.restore";
-  task: string;
-  ordinal: number;
-}
 
 /**
  * What holds a page, and whose texts a node row holds: the space, an area or a project by ID or
@@ -793,18 +762,6 @@ export interface NodeInstruct {
   kind: "node.instruct";
   node: TextNode;
   text: string;
-}
-
-/**
- * `note.patch` and `log.patch`: the person's new words for one note or log entry of a task, by its
- * ordinal. The entry keeps its ordinal, author and time, and the same words are unchanged. A removed
- * entry is not found. Needs a base.
- */
-export interface EntryPatch {
-  kind: "note.patch" | "log.patch";
-  task: string;
-  ordinal: number;
-  body: string;
 }
 
 /** `log.add` (A1 3.6): a new log entry. Its session and run come from the credential. */
@@ -1227,11 +1184,7 @@ export type Operation =
   | TaskWrapUp
   | TaskDelete
   | TaskRestore
-  | NoteAdd
-  | NoteDelete
-  | NoteRestore
   | LogAdd
-  | EntryPatch
   | SourceAdd
   | SourceUnlink
   | SourceRelink
@@ -1265,12 +1218,7 @@ const OPERATION_KINDS = [
   "task.wrap_up",
   "task.delete",
   "task.restore",
-  "note.add",
-  "note.delete",
-  "note.restore",
-  "note.patch",
   "log.add",
-  "log.patch",
   "source.add",
   "source.unlink",
   "source.relink",
@@ -1907,39 +1855,6 @@ function checkOperation(value: unknown, i: number): Operation {
       const reason = f.optText("reason", { chars: WRITE_LIMITS.reason });
       if (reason !== undefined) reopen.reason = reason;
       op = reopen;
-      break;
-    }
-    case "note.add": {
-      const note: NoteAdd = {
-        kind,
-        task: f.reference("task"),
-        body: f.text("body", { bytes: WRITE_LIMITS.note }),
-      };
-      if (f.has("addressee")) note.addressee = f.oneOf("addressee", ADDRESSEES);
-      op = note;
-      break;
-    }
-    case "note.delete":
-    case "note.restore": {
-      const note: NoteDelete | NoteRestore = {
-        kind,
-        task: f.reference("task"),
-        ordinal: f.int("ordinal", 1, RANGES.seq.max),
-      };
-      op = note;
-      break;
-    }
-    case "note.patch":
-    case "log.patch": {
-      const patch: EntryPatch = {
-        kind,
-        task: f.reference("task"),
-        ordinal: f.int("ordinal", 1, RANGES.seq.max),
-        body: f.text("body", {
-          bytes: kind === "note.patch" ? WRITE_LIMITS.note : WRITE_LIMITS.log,
-        }),
-      };
-      op = patch;
       break;
     }
     case "log.add": {
@@ -2694,7 +2609,6 @@ export function checkRequest(value: unknown): CheckedRequest {
  */
 const MATCHABLE_DRAFT_OPS: ReadonlySet<Operation["kind"]> = new Set([
   "log.add",
-  "note.add",
   "task.context_append",
   "source.add",
   "place.set",

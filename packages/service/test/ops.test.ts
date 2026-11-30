@@ -18,7 +18,7 @@ import {
   TaskUpdateResult,
   type AnyEntry,
 } from "@ttasks/contracts";
-import type { SpaceWriterHandle, WriteRequest } from "@ttasks/storage";
+import { commandStands, type SpaceWriterHandle, type WriteRequest } from "@ttasks/storage";
 import { RpcError, type RpcSession } from "@ttasks/bridge/protocol";
 import { startService, type RunningService } from "../src/hub/service.ts";
 import type { ConnectionClass } from "../src/local/index.ts";
@@ -682,6 +682,14 @@ describe("[A3.3.4.add.upsert] task.add upserts by source key (A3 3.4.5, A1 3.6)"
 });
 
 /** The requests the spaces' writers receive through the request path, recorded as sent. */
+/** The operations a request sends: its own, or those the tree's command it is stands for. */
+const sentKinds = (
+  request: WriteRequest & { command?: string; input?: Record<string, unknown> },
+): readonly string[] =>
+  request.command === undefined
+    ? request.ops.map((o) => o.kind)
+    : (commandStands(request.command, request.input ?? {}) ?? [request.command]);
+
 function recordingHost(sent: WriteRequest[]): OpsHost {
   const wrapped = new WeakMap<SpaceWriterHandle, SpaceWriterHandle>();
   const wrap = (writer: SpaceWriterHandle): SpaceWriterHandle => {
@@ -776,7 +784,7 @@ describe("[A2.3.6.ops.launch-rule] launches stay the user's on the request path 
         "task.finish",
         "task.reopen",
       ]);
-      const kinds = new Set(requests.flatMap((r) => r.ops.map((o) => o.kind)));
+      const kinds = new Set(requests.flatMap(sentKinds));
       expect(kinds).toEqual(
         new Set([
           "task.create",
@@ -792,9 +800,9 @@ describe("[A2.3.6.ops.launch-rule] launches stay the user's on the request path 
       );
       for (const request of requests) {
         const entry = findEntry(request.intent?.entry ?? "");
-        for (const o of request.ops) {
-          expect(entry?.ops, `${String(request.intent?.entry)} sends ${o.kind}`).toContain(o.kind);
-          expect(isR7(o.kind)).toBe(false);
+        for (const kind of sentKinds(request)) {
+          expect(entry?.ops, `${String(request.intent?.entry)} sends ${kind}`).toContain(kind);
+          expect(isR7(kind)).toBe(false);
         }
         // The class's own actor (A3 3.7.4): the human for the user, the agent actor otherwise.
         expect(request.actor.actor_kind).toBe(kind);

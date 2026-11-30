@@ -35,6 +35,13 @@ import { FIXTURE_MACHINE } from "../../packages/storage/test/fixture-requests.ts
 import { checkedDriver } from "../../packages/storage/test/space-helpers.ts";
 import { checkFolders, checkSpace } from "./checker.ts";
 import { Ledger, type Violation } from "./ledger.ts";
+import type { PlannedRequest } from "./protocol.ts";
+
+/** A log entry on a task as the service sends one: the tree's note command. */
+const logOn = (task: string, body: string): NonNullable<PlannedRequest["command"]> => ({
+  command: "note.add",
+  input: { task, body, kind: "progress" },
+});
 import { backupsBeside, reduce, type Acked, type BackupFacts } from "./protocol.ts";
 import { HARNESS_STEPS, REVISION_1_0, REVISION_1_1 } from "./steps.ts";
 
@@ -89,7 +96,7 @@ async function build(): Promise<Built> {
   const other = newId("t");
   let n = 0;
   const send = (
-    ops: WriteRequest["ops"],
+    ops: WriteRequest["ops"] | NonNullable<PlannedRequest["command"]>,
     base?: string,
     agent?: { label: string; id: Id<"ac"> },
   ): Acked => {
@@ -103,7 +110,8 @@ async function build(): Promise<Built> {
       request_id,
       scope_id,
       base: base === undefined ? "none" : "fresh",
-      ops,
+      ops: Array.isArray(ops) ? ops : [],
+      ...(Array.isArray(ops) ? {} : { command: ops }),
       ...(agent === undefined ? {} : { agent: agent.label }),
     });
     const result = reduce(
@@ -117,7 +125,7 @@ async function build(): Promise<Built> {
           machine_id: FIXTURE_MACHINE.id,
           origin: "cli",
         },
-        ops,
+        ...(Array.isArray(ops) ? { ops } : ops),
         ...(base === undefined ? {} : { base }),
       }),
     );
@@ -126,20 +134,14 @@ async function build(): Promise<Built> {
   };
   const first = send([
     { kind: "task.create", id: task, title: "Crash task 1" },
-    { kind: "note.add", task, body: "Note 1" },
+    { kind: "log.add", task, body: "Log first" },
     { kind: "source.add", task, source: { kind: "ticket", title: "Source 1", key: "crash:k1" } },
   ]);
   send([{ kind: "task.create", id: other, title: "Crash task 2" }]);
   // An agent actor joins on its first act (actor.register, a system commit), then writes.
   const script = { label: "script", id: writer.actor("agent", "script") };
-  send(
-    [
-      { kind: "task.create", id: newId("t"), title: "Crash task 3" },
-      { kind: "log.add", task: other, body: "Log 0" },
-    ],
-    undefined,
-    script,
-  );
+  send([{ kind: "task.create", id: newId("t"), title: "Crash task 3" }], undefined, script);
+  send(logOn(other, "Log 0"), undefined, script);
   const stale = first.as_of;
   const latest = send([{ kind: "task.patch", task, set: { summary: "Summary 1" } }], stale);
   send(
@@ -149,7 +151,7 @@ async function build(): Promise<Built> {
     ],
     latest.as_of,
   );
-  send([{ kind: "log.add", task: other, body: "Log 1" }]);
+  send(logOn(other, "Log 1"));
   send([{ kind: "task.patch", task, set: { summary: "Late" } }], stale);
   send([{ kind: "task.complete", task: newId("t") }]);
   // A no-op: the task already holds this summary.
@@ -612,13 +614,14 @@ describe(
       const writer = new TreeSpaceWriter(conn, FIXTURE_MACHINE);
       const request_id = "checker-request-0100";
       const key = `cli:crash-1 ${request_id}`;
-      const ops: WriteRequest["ops"] = [{ kind: "log.add", task: built.task, body: "Log 2" }];
+      const command = logOn(built.task, "Log 2");
       built.ledger.requests.set(key, {
         key,
         request_id,
         scope_id: "cli:crash-1",
         base: "none",
-        ops,
+        ops: [],
+        command,
       });
       const result = writer.submit({
         space_id: built.ledger.spaceId,
@@ -630,7 +633,7 @@ describe(
           machine_id: FIXTURE_MACHINE.id,
           origin: "cli",
         },
-        ops,
+        ...command,
       });
       conn.close();
       built.ledger.take({ t: "ack", key, result: reduce(result) });

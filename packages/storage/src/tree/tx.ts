@@ -14,6 +14,7 @@ import {
   type Credential,
   type Envelope,
   type Intent,
+  type OpResult,
 } from "../write/request.ts";
 import { provenanceOf, rowState, versionOf, type RowState } from "../write/row-state.ts";
 import {
@@ -66,6 +67,11 @@ export interface CheckedTreeRequest extends Envelope {
   /** Answered, and kept in its receipt, in today's shape: today's request (plan.ts), or the service's. */
   plan?: true;
   input: Record<string, unknown>;
+  /**
+   * The operations the command stands for, by its input (`Command.stands`): one slot each in its
+   * result, in its commit's record and on its change rows.
+   */
+  stands?: readonly string[];
 }
 
 /**
@@ -494,6 +500,14 @@ export interface ChangeRow {
 
 const head = (row: Written) => ({ entity: row.entity, entityId: row.id, node: row.node });
 
+/** What a command that stands for an operation says in its slot, besides its status and version. */
+export type Slot = Omit<OpResult, "i" | "status" | "version"> & {
+  /** Its status, when its writes do not say it. */
+  readonly status?: OpResult["status"];
+  /** The row whose version the result gives. */
+  readonly row: { readonly entity: RowEntity; readonly id: string };
+};
+
 /**
  * A command. `check` reads its input from the request alone, normalised, and refuses what is not
  * valid whatever the space holds, so such a request is decided by nothing and stores nothing. `run`
@@ -504,6 +518,13 @@ export interface Command {
   run: (tx: Tx, input: Record<string, unknown>) => unknown;
   /** A look that is asked again: an answer that wrote nothing keeps no receipt. */
   poll?: true;
+  /**
+   * The operations it stands for, by its input alone, one slot each: what a tool's request of them
+   * is answered and recorded as. None when it stands for none.
+   */
+  stands?: (input: Record<string, unknown>) => readonly string[] | undefined;
+  /** Its slots, one for each operation `stands` named, in that order, from what it said. */
+  slots?: (said: unknown, stands: readonly string[]) => readonly Slot[];
 }
 
 /** What Undo and Redo ask the core for: the commit they answer, and what to run. */

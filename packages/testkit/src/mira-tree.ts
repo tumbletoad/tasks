@@ -130,6 +130,28 @@ export async function seedMira(
       seen = result.as_of;
       return result;
     };
+    /**
+     * A note or a log entry on a task, as the service sends one, under `request`: right after what
+     * came before.
+     */
+    const note = (
+      actor: Credential,
+      task: string,
+      input: Record<string, unknown>,
+      request: string,
+    ): void => {
+      const result = writer.submit({
+        space_id: space,
+        request_id: request,
+        actor,
+        command: "note.add",
+        input: { task, ...input },
+      });
+      if (result.status !== "applied") {
+        throw new Error(`a sample note was ${result.status}: ${result.error?.code ?? ""}`);
+      }
+      seen = result.as_of;
+    };
 
     // Two projects at the top, and three projects in them.
     const areas = [
@@ -209,8 +231,17 @@ export async function seedMira(
               },
             ]
           : []),
-        ...(withNote ? [{ kind: "note.add" as const, task: taskId, body, addressee }] : []),
       ]);
+      if (withNote) {
+        // Its request ID is its task's, so the seed draws what it drew when the note came with
+        // the task's own request.
+        note(
+          creator,
+          taskId,
+          { body, kind: "note", ...(addressee === "agents" ? { for_agents: true } : {}) },
+          `note-${taskId.slice(2)}`,
+        );
+      }
       tasks.push(taskId);
     }
 
@@ -219,7 +250,10 @@ export async function seedMira(
       if (i === 0 || rng.chance(0.35)) {
         const agent = rng.pick(agents);
         const kind = rng.pick(LOG_KINDS);
-        send(agent, [{ kind: "log.add", task: taskId, body: rng.pick(LOGS), log_kind: kind }]);
+        // Drawn in the order the sample always drew them: the words, then the time.
+        const body = rng.pick(LOGS);
+        now += rng.range(1, 90) * 60_000;
+        note(agent, taskId, { body, kind }, id("op").slice(3));
       }
       if (i === 0 || rng.chance(0.25)) {
         send(

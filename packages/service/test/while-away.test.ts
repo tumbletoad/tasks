@@ -12,7 +12,7 @@ import { opCall, type OpsHost } from "../src/ops/index.ts";
 import { readReplied } from "../src/ops/read.ts";
 import { runBrief, WORK_ON_IT } from "../src/runs/agent.ts";
 import { tempRoot } from "./harness.ts";
-import { treeFixture, type TreeFixture } from "./tree-host.ts";
+import { submitInOrder, treeFixture, type EntryOp, type TreeFixture } from "./tree-host.ts";
 
 let temp: { root: string; cleanup: () => void };
 let fx: TreeFixture;
@@ -40,10 +40,12 @@ const call = (op: string, input: Record<string, unknown>) =>
   opCall(host(), PERSON, { op, input }) as Promise<Record<string, unknown>>;
 
 /** `ops` as `actor` at `at`; an undo has no base. */
-function submit(actor: Credential, ops: Operation[], at: number): void {
+function submit(actor: Credential, ops: readonly (Operation | EntryOp)[], at: number): void {
   clock = at;
   const undo = ops.some((op) => op.kind === "undo");
-  const result = fx.tree.submit(fx.request(actor, ops, undo ? {} : { base: fx.base() }));
+  const result = undo
+    ? fx.tree.submit(fx.request(actor, ops as Operation[]))
+    : submitInOrder(fx, actor, ops);
   if (result.status !== "applied") throw new Error(JSON.stringify(result.error));
 }
 

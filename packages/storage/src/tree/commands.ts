@@ -4,14 +4,21 @@
 // below and before any transaction, as today's writer checks a request: storage never trusts a
 // caller with the space.
 import type { Row, SqlValue } from "../driver.ts";
-import { formatTaskRef, parseTaskRef } from "../refs.ts";
+import { formatEntryRef, formatTaskRef, parseTaskRef } from "../refs.ts";
 import { positionBetween } from "../write/positions.ts";
 import { freeSlug } from "../write/slugs.ts";
 import { listPreference, type ScaleKey } from "../preferences.ts";
 import type { Id } from "../ids.ts";
 import { Dedupe, type DedupeReads, type Match } from "../write/dedupe.ts";
 import { alreadyThere } from "../write/pages.ts";
-import { Fields, OTHER_SPACE_TASK, sourceFields, WRITE_LIMITS } from "../write/request.ts";
+import {
+  Fields,
+  NO_SUCH_ENTRY,
+  NO_SUCH_TASK,
+  OTHER_SPACE_TASK,
+  sourceFields,
+  WRITE_LIMITS,
+} from "../write/request.ts";
 import type { Command, Tx } from "./tx.ts";
 
 type Run = Command["run"];
@@ -698,8 +705,39 @@ const nodeOf = (tx: Tx, note: Row): string => {
   return typeof page === "string" ? page : owner;
 };
 
-/** A note by ID, or by its owner and ordinal. */
-function findNote(tx: Tx, input: Input): Row {
+/** A task a note is written on, by its ID or reference, refused in the words of a task's notes. */
+function noteTask(tx: Tx, key: unknown): Row {
+  const parsed = typeof key === "string" ? parseTaskRef(key) : undefined;
+  if (parsed !== undefined && parsed.prefix !== tx.space.refPrefix) {
+    problem("SPACE_MISMATCH", OTHER_SPACE_TASK, "task");
+  }
+  const id = parsed === undefined ? key : tx.get(SQL.taskByRef, { ref: parsed.ref })?.["id"];
+  const task = typeof id === "string" ? tx.get(SQL.task, { id }) : undefined;
+  if (task === undefined) return problem("NOT_FOUND", NO_SUCH_TASK, "task");
+  if (task["deleted_at"] !== null) problem("DELETED", "The task is deleted", "task");
+  return task;
+}
+
+/**
+ * A note by ID, or by what it is on and its number there. On a task (`task`), it is an entry of
+ * `kind`, a note or one of the log, and a live one unless a removed note is looked for (`removed`).
+ */
+function findNote(tx: Tx, input: Input, kind?: "note" | "log", removed = false): Row {
+  if (input["task"] !== undefined) {
+    const task = noteTask(tx, input["task"]);
+    const note = tx.get(SQL.noteAt, {
+      owner: String(task["id"]),
+      ordinal: Number(input["ordinal"]),
+    });
+    if (
+      note === undefined ||
+      (note["kind"] === "note") !== (kind === "note") ||
+      (!removed && note["deleted_at"] !== null)
+    ) {
+      return problem("NOT_FOUND", NO_SUCH_ENTRY[removed ? "note" : "entry"], "ordinal");
+    }
+    return note;
+  }
   const on = input["on"];
   const row =
     typeof input["note"] === "string"
@@ -715,39 +753,61 @@ function findNote(tx: Tx, input: Input): Row {
 const refOf = (tx: Tx, id: string): string => refText(tx, tx.get(SQL.refOf, { id })?.["ref"]);
 
 /** The task a note is on, by its reference, when it is on a task. */
-function taskOfNote(tx: Tx, owner: string): { task?: string } {
+function taskOfNote(tx: Tx, owner: string): { task?: string; task_id?: string } {
   const ref = tx.get(SQL.refOf, { id: owner })?.["ref"];
-  return ref === undefined ? {} : { task: refText(tx, ref) };
+  return ref === undefined ? {} : { task: refText(tx, ref), task_id: owner };
 }
 
+/** What a note command says of the note it wrote or found, and of the task it is on. */
+interface NoteSaid {
+  readonly note: { id: string; ordinal: number };
+  readonly task?: string;
+  readonly task_id?: string;
+}
+
+/**
+ * On a task, a note command stands for the service's operation of that entry (`op`): the one slot
+ * it answers in, its entry by its number, `n2` for a note's operation and `l3` for the log's. On
+ * anything else it stands for none.
+ */
+const onTask = (op: (input: Input) => string): Pick<Command, "stands" | "slots"> => ({
+  stands: (input) => (input["task"] === undefined ? undefined : [op(input)]),
+  slots: (said, stands) => {
+    const { note, task, task_id } = said as NoteSaid;
+    return stands.map((kind) => ({
+      id: note.id,
+      task: String(task_id) as Id<"t">,
+      ref: String(task),
+      entry: formatEntryRef(kind.startsWith("log.") ? "log" : "note", note.ordinal),
+      row: { entity: "note", id: note.id },
+    }));
+  },
+});
+
 const noteAdd: Run = (tx, input) => {
-  const { owner, node } = noteHolder(tx, input["on"]);
+  const onTask =
+    input["task"] === undefined ? undefined : String(noteTask(tx, input["task"])["id"]);
+  const { owner, node } =
+    onTask === undefined ? noteHolder(tx, input["on"]) : { owner: onTask, node: onTask };
   const kind = str(input, "kind") ?? "note";
   const body = String(input["body"]);
+  const at = typeof input["at"] === "number" ? input["at"] : tx.at;
   return {
-    note: addNote(
-      tx,
-      owner,
-      node,
-      body,
-      kind,
-      input["for_agents"] === true,
-      typeof input["at"] === "number" ? input["at"] : tx.at,
-    ),
+    note: addNote(tx, owner, node, body, kind, input["for_agents"] === true, at),
     ...taskOfNote(tx, owner),
   };
 };
 
 /** A note's words, and its removal, are the person's to correct: an agent writes a new note. */
-function personsNote(tx: Tx, input: Input): Row {
+function personsNote(tx: Tx, input: Input, kind?: "note" | "log", removed = false): Row {
   if (tx.request.actor.actor_kind !== "human") {
     problem("USER_ONLY", "Only a person corrects or removes a note", "note");
   }
-  return findNote(tx, input);
+  return findNote(tx, input, kind, removed);
 }
 
 const noteEdit: Run = (tx, input) => {
-  const note = personsNote(tx, input);
+  const note = personsNote(tx, input, input["kind"] === "log" ? "log" : "note");
   const body = String(input["body"]);
   const edited = note["body"] !== body;
   if (edited) {
@@ -763,7 +823,7 @@ const noteEdit: Run = (tx, input) => {
 const noteGone =
   (gone: boolean): Run =>
   (tx, input) => {
-    const note = personsNote(tx, input);
+    const note = personsNote(tx, input, "note", true);
     // A log entry is a record of the work: it is corrected, never taken back.
     if (note["kind"] !== "note") problem("NOT_FOUND", "The space has no such note", "note");
     // As today: a note removed already, or there already, changes nothing.
@@ -919,6 +979,8 @@ export const TITLE = { chars: WRITE_LIMITS.title, line: true } as const;
 export const BRIEF = { chars: WRITE_LIMITS.summary, line: true, empty: true } as const;
 export const DESCRIPTION = { bytes: WRITE_LIMITS.context, empty: true } as const;
 export const NOTE = { bytes: WRITE_LIMITS.note } as const;
+/** A task's log entry is a line of the work's record, not a document. */
+const LOG = { bytes: WRITE_LIMITS.log } as const;
 
 export type Check = Command["check"];
 
@@ -1032,15 +1094,18 @@ const checkFinish: Check = (f) => {
 const noteKey = (f: Fields) => ({
   note: (k: string) => f.id(k, "n"),
   on: (k: string) => f.text(k, KEY),
+  task: (k: string) => f.reference(k),
   ordinal: (k: string) => f.int(k, 1, 1_000_000_000),
 });
 
 const checkNoteAdd: Check = (f) => {
-  required(f, "on");
+  if (!f.has("task")) required(f, "on");
   required(f, "body");
+  const log = f.has("task") && f.raw("kind") !== undefined && f.raw("kind") !== "note";
   return read(f, {
     on: (k) => f.text(k, KEY),
-    body: (k) => f.text(k, NOTE),
+    task: (k) => f.reference(k),
+    body: (k) => f.text(k, log ? LOG : NOTE),
     kind: (k) => f.oneOf(k, NOTE_KINDS),
     for_agents: (k) => f.boolean(k),
     at: (k) => f.instant(k),
@@ -1049,7 +1114,13 @@ const checkNoteAdd: Check = (f) => {
 
 const checkNoteEdit: Check = (f) => {
   required(f, "body");
-  return read(f, { ...noteKey(f), body: (k) => f.text(k, NOTE) });
+  // On a task, the entry's kind: its number is a note's (`n2`) or the log's (`l3`).
+  const log = f.raw("kind") === "log";
+  return read(f, {
+    ...noteKey(f),
+    kind: (k) => f.oneOf(k, ["note", "log"]),
+    body: (k) => f.text(k, log ? LOG : NOTE),
+  });
 };
 
 const checkNote: Check = (f) => read(f, noteKey(f));
@@ -1101,10 +1172,20 @@ export const TASK_COMMANDS: Readonly<Record<string, Command>> = {
   "task.reopen": { check: oneTask, run: taskReopen },
   "nodes.trash": { check: oneTask, run: nodesTrash },
   "nodes.restore": { check: checkRestore, run: nodesRestore },
-  "note.add": { check: checkNoteAdd, run: noteAdd },
-  "note.edit": { check: checkNoteEdit, run: noteEdit },
-  "note.remove": { check: checkNote, run: noteGone(true) },
-  "note.put_back": { check: checkNote, run: noteGone(false) },
+  "note.add": {
+    check: checkNoteAdd,
+    run: noteAdd,
+    ...onTask((input) =>
+      input["kind"] === undefined || input["kind"] === "note" ? "note.add" : "log.add",
+    ),
+  },
+  "note.edit": {
+    check: checkNoteEdit,
+    run: noteEdit,
+    ...onTask((input) => (input["kind"] === "log" ? "log.patch" : "note.patch")),
+  },
+  "note.remove": { check: checkNote, run: noteGone(true), ...onTask(() => "note.delete") },
+  "note.put_back": { check: checkNote, run: noteGone(false), ...onTask(() => "note.restore") },
   "project.create": { check: checkProjectCreate, run: projectCreate },
   "project.set": { check: checkProjectSet, run: projectSet },
   "project.move": { check: checkProjectMove, run: projectMove },

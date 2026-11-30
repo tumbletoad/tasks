@@ -204,3 +204,82 @@ export async function treeFixture(
     project,
   });
 }
+
+/**
+ * A note, a log entry, or a note taken back or put back on a task, written as a test states it:
+ * the service sends each as the tree's note command on the task (`entryCommand`).
+ */
+export type EntryOp =
+  | { kind: "log.add"; task: string; body: string; log_kind?: string; at?: number }
+  | { kind: "note.add"; task: string; body: string; addressee?: "self" | "agents" }
+  | { kind: "note.delete" | "note.restore"; task: string; ordinal: number };
+
+const ENTRY_KINDS: ReadonlySet<string> = new Set([
+  "log.add",
+  "note.add",
+  "note.delete",
+  "note.restore",
+]);
+
+/** The tree's note command an entry goes as, as the service sends it. */
+export function entryCommand(op: EntryOp): { command: string; input: Record<string, unknown> } {
+  switch (op.kind) {
+    case "log.add":
+      return {
+        command: "note.add",
+        input: {
+          task: op.task,
+          body: op.body,
+          kind: op.log_kind ?? "progress",
+          ...(op.at === undefined ? {} : { at: op.at }),
+        },
+      };
+    case "note.add":
+      return {
+        command: "note.add",
+        input: {
+          task: op.task,
+          body: op.body,
+          kind: "note",
+          ...(op.addressee === "agents" ? { for_agents: true } : {}),
+        },
+      };
+    case "note.delete":
+    case "note.restore":
+      return {
+        command: op.kind === "note.delete" ? "note.remove" : "note.put_back",
+        input: { task: op.task, ordinal: op.ordinal },
+      };
+  }
+}
+
+/**
+ * `ops` in their order, each from the space as it is then: a run of operations as one request,
+ * each entry as its own command. The last answer.
+ */
+export function submitInOrder(
+  f: Pick<TreeHost, "tree" | "request" | "base">,
+  who: Credential,
+  ops: readonly (Operation | EntryOp)[],
+  extra: Partial<WriteRequest> = {},
+): WriteResult {
+  let last: WriteResult | undefined;
+  let run: Operation[] = [];
+  const flush = (): void => {
+    if (run.length > 0) last = f.tree.submit(f.request(who, run, { base: f.base(), ...extra }));
+    run = [];
+  };
+  for (const op of ops) {
+    if (!ENTRY_KINDS.has(op.kind)) {
+      run.push(op as Operation);
+      continue;
+    }
+    flush();
+    const envelope: Partial<WriteRequest> = f.request(who, [], { base: f.base(), ...extra });
+    delete envelope.ops;
+    last = f.tree.submit({ ...envelope, ...entryCommand(op as EntryOp) });
+  }
+  flush();
+  if (last === undefined) throw new Error("No operation to send");
+  return last;
+}
