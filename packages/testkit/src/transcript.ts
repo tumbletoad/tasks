@@ -2,8 +2,8 @@
 // under a change that must leave every answer as it was. A run with TTASKS_RECORD=1 writes its
 // transcripts; any other run compares, line by line, and fails at the first line that differs
 // with both lines in the failure. What differs from run to run without meaning anything (an ID's
-// random body, a temporary folder, a time the test does not pin) is normalised before a line is
-// written or compared. Fixture text only.
+// random body, a temporary folder) is normalised before a line is written or compared; a time is
+// kept, unless the test names its key as one that a clock it does not pin gives. Fixture text only.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname } from "node:path";
@@ -20,28 +20,28 @@ const AS_OF = /\b(\d+)\.(\d+)\.[0-9a-z]{8}\b/gu;
 const BODY = /\b[0-9a-hjkmnp-tv-z]{26}\b/gu;
 /** A launch's reference: `L`, four random symbols and their check. */
 const REFERENCE = /\bL[0-9A-HJKMNP-TV-Z]{5}\b/gu;
-/** A time the service's own clock gave, outside what the test pins. */
-const INSTANT = /\b\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z\b/gu;
 /** A named folder and the path below it, up to a blank, a quote or a bracket. */
 const BELOW = /<[a-z]+>[^\s"'`<>()]*/gu;
-/** Keys whose number is a time in milliseconds or a duration. */
-const TIMED = /(?:^|_)(?:at|since|ms|until|seen|started|ended|elapsed)$/u;
 
 /**
  * Makes values of one run comparable with another's: each ID by its prefix and the order it was
- * first seen in (`t#1`, a launch's reference `L#1`), each of `paths` by its name, a time no test clock gave by `<at>`. One
- * normaliser serves one transcript, so the order IDs are first seen in is the transcript's.
+ * first seen in (`t#1`, a launch's reference `L#1`), each of `paths` by its name, and the value of
+ * each `unpinned` key by `<unpinned>`. One normaliser serves one transcript, so the order IDs are
+ * first seen in is the transcript's.
  */
 export class Normaliser {
   readonly #ids = new Map<string, string>();
   readonly #counts = new Map<string, number>();
   readonly #paths: [string, string][];
+  readonly #unpinned: ReadonlySet<string>;
 
   /**
    * `paths`: each folder a run makes anew, by the name it is written as, also as a person reads it
    * under their home (`~/…`). What follows such a folder is written with `/`, as on every OS.
+   * `unpinned`: the keys whose value a clock the test does not pin gives, such as a run's times.
    */
-  constructor(paths: Readonly<Record<string, string>> = {}) {
+  constructor(paths: Readonly<Record<string, string>> = {}, unpinned: readonly string[] = []) {
+    this.#unpinned = new Set(unpinned);
     const home = homedir();
     const spellings = Object.entries(paths).flatMap(([name, path]) => {
       const shown = path.startsWith(home) ? [`~${path.slice(home.length)}`] : [];
@@ -73,14 +73,13 @@ export class Normaliser {
       .replace(ID, (id, prefix: string) => this.#id(id, prefix))
       .replace(BODY, (body) => this.#id(body, "id"))
       .replace(REFERENCE, (reference) => this.#id(reference, "L"))
-      .replace(AS_OF, "$1.$2.<inc>")
-      .replace(INSTANT, "<at>");
+      .replace(AS_OF, "$1.$2.<inc>");
   }
 
   /** `value` with its IDs, folders and unpinned times named. Keys keep their order. */
   value(value: unknown, key = ""): unknown {
+    if (this.#unpinned.has(key) && value !== null && value !== undefined) return "<unpinned>";
     if (typeof value === "string") return this.#text(value);
-    if (typeof value === "number" && TIMED.test(key)) return "<n>";
     if (Array.isArray(value)) return value.map((v) => this.value(v));
     if (typeof value === "object" && value !== null) {
       return Object.fromEntries(

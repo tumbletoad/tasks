@@ -16,6 +16,7 @@ import {
   CheckedDriver,
   createSpace,
   DATABASE_FILE,
+  type CreateSpaceOptions,
   DEFAULT_DRIVER,
   loadDriver,
   openSpaceConnection,
@@ -42,12 +43,13 @@ export interface ReplaySpace {
 
 /**
  * A new tree space in the world's service. `seed` writes to its folder before the service opens it:
- * what a space brings along and no entry makes.
+ * what a space brings along and no entry makes. `made`: the clock and the IDs it is made with.
  */
 export async function newSpace(
   w: ContractWorld & { root: string },
   name: string,
   seed?: (folder: string, checked: CheckedDriver) => void,
+  made: Pick<CreateSpaceOptions, "now" | "random"> = {},
 ): Promise<ReplaySpace> {
   const checked = await CheckedDriver.check(await loadDriver(DEFAULT_DRIVER));
   const folder = join(w.root, "s", name);
@@ -56,6 +58,7 @@ export async function newSpace(
     refPrefix: "M",
     machineId: w.service.ops.machine.id as `m_${string}`,
     ownerLabel: "user",
+    ...made,
   });
   seed?.(folder, checked);
   const person = await classSession(w.home, w.path, "cli-interactive");
@@ -361,9 +364,13 @@ export interface Side {
   seen(session: Session): Promise<Record<string, unknown>>;
 }
 
-/** The answer an applied write gives again under its request ID, without the replay's flag. */
+/** An answer or a refusal given again under its request ID, whole, without the replay's flag. */
 const plain = (sent: Sent): unknown => {
-  if (sent.ok === undefined) return { error: sent.error.code };
+  if (sent.ok === undefined) {
+    const data: Record<string, unknown> = { ...sent.error.data };
+    delete data["replayed"];
+    return { error: { ...sent.error, data } };
+  }
   const rest = { ...sent.ok };
   delete rest["replayed"];
   return rest;
@@ -488,12 +495,12 @@ export const backend = (ops: OpsHost, space: () => string, outside: Outside = {}
     for (const ref of s.refs) {
       const read = await send(ops, s, "task.get", { task: ref }, USER);
       for (const target of readsIn(read.ok)) targets.add(target);
-      seen[names.get(ref) ?? ref] = read.ok ?? { error: read.error.code };
+      seen[names.get(ref) ?? ref] = read.ok ?? { error: read.error };
     }
     // Every node a read hands out to read next (a trail's `read`) is followed as it was given.
     for (const target of targets) {
       const read = await send(ops, s, "page.read", { target }, USER);
-      seen[`read ${target}`] = read.ok ?? { error: read.error.code };
+      seen[`read ${target}`] = read.ok ?? { error: read.error };
     }
     // The marker each folder a step named has on disk: whose folder the service says it is.
     for (const name of [...s.dirs].sort()) {

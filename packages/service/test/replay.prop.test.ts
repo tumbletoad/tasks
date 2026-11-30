@@ -20,6 +20,8 @@
 import { join } from "node:path";
 import fc from "fast-check";
 import { afterAll, beforeAll, describe, onTestFailed, test } from "vitest";
+import { AppError } from "@ttasks/contracts";
+import { decodeReceipt } from "@ttasks/storage";
 import { readBatch } from "../src/http/feed.ts";
 import { opCall, type OpsHost } from "../src/ops/index.ts";
 import { contractWorld, type ContractWorld } from "./contract/suite.ts";
@@ -894,6 +896,17 @@ const sequence: fc.Arbitrary<Step[]> = fc
   )
   .map(([first, rest]) => [first, ...rest.flat()]);
 
+/** IDs from `name` and a count: the same for one name every run, others for another name. */
+function seeded(name: string): (bytes: Uint8Array) => void {
+  let state = [...name].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0, 7);
+  return (bytes) => {
+    for (let i = 0; i < bytes.length; i += 1) {
+      state = (Math.imul(state, 1_103_515_245) + 12_345) >>> 0;
+      bytes[i] = state >>> 24;
+    }
+  };
+}
+
 /** Where the transcripts are, and whether a comparing run must find one. */
 const TRANSCRIPTS = process.env["TTASKS_TRANSCRIPTS"];
 const transcriptOf = (name: string, required: boolean): Transcript =>
@@ -925,8 +938,13 @@ async function recorded(
   steps: readonly Step[],
 ): Promise<void> {
   now[0] = START;
-  const space = await newSpace(w, name);
-  const named = new Normaliser({ root: w.root });
+  // Made at the pinned start, with IDs from the sequence's name: the same space every run, and
+  // another for each sequence.
+  const space = await newSpace(w, name, undefined, { now: () => START, random: seeded(name) });
+  // A request's record holds the print of its input as sent (`sent`), and a folder step's input
+  // names the run's own temporary folder: the print is that run's. What it decides, a retry's
+  // answer, is recorded whole.
+  const named = new Normaliser({ root: w.root }, ["sent"]);
   let played: Played[];
   try {
     played = await play(w, space, steps, outside, {
@@ -962,7 +980,7 @@ async function afterwards(
 ): Promise<Record<string, unknown>> {
   const reader = w.service.ops.spaces().find((s) => s.id === space.id)?.reader;
   if (reader === undefined) throw new Error("The space has no reader");
-  const { batch } = await readBatch(reader, 0, { limit: 1_000_000 });
+  const feed = await readBatch(reader, 0, { limit: 1_000_000 });
   const refs = [...new Set(played.flatMap(({ answer }) => refsIn(answer.said)))].sort();
   const histories: Record<string, unknown> = {};
   for (const ref of refs) {
@@ -970,14 +988,34 @@ async function afterwards(
       op: "task.get",
       input: { task: ref, sections: ["history"] },
       space: space.id,
-    }).catch((error: unknown) => ({ error: String(error) }));
+    }).catch((error: unknown) => {
+      if (error instanceof AppError) return { error: error.toBody() };
+      throw error;
+    });
   }
   const activity = await opCall(pinned, USER, {
     op: "activity.list",
     input: { limit: 100 },
     space: space.id,
   });
-  return { feed: batch.events, histories, activity };
+  // Every decision the writer kept, its results by their slots as stored. A new space's ID is
+  // random, and with it each fingerprint: the crash test holds fingerprints.
+  const receipts = (
+    await reader.all("SELECT * FROM receipts ORDER BY seq IS NULL, seq, at, scope_id, request_id")
+  ).map((row) => {
+    const r = decodeReceipt(row);
+    return {
+      scope_id: r.scope_id,
+      request_id: r.request_id,
+      status: r.status,
+      seq: r.seq,
+      epoch: r.epoch,
+      incarnation: r.incarnation,
+      at: r.at,
+      result: r.result,
+    };
+  });
+  return { feed, histories, activity, receipts };
 }
 
 describe("[S2.replay.generated] random ordinary sequences of the tree's families, each on a new tree space", () => {
@@ -1136,6 +1174,71 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
     { op: "launch.open", input: { task: "{t0}" }, user: true, again: "refused" },
     { op: "launch.open", input: { task: "{t1}" }, user: true, again: "open" },
   ],
+  routine: [
+    {
+      op: "routine.manage",
+      input: { action: "make", title: "Water the plants", rule: "FREQ=WEEKLY;BYDAY=SA", tz: "UTC" },
+      as: "r0",
+      user: true,
+      retry: true,
+    },
+    {
+      op: "routine.manage",
+      input: { action: "done", routine: "{r0}" },
+      user: true,
+      base: true,
+      retry: true,
+    },
+    { op: "routine.manage", input: { action: "skip", routine: "{r0}" }, user: true, base: true },
+    {
+      op: "routine.manage",
+      input: { action: "pause", routine: "{r0}" },
+      user: true,
+      base: true,
+      retry: true,
+    },
+    // Routines are the person's: an agent's check-off is refused.
+    { op: "routine.manage", input: { action: "done", routine: "{r0}" }, base: true },
+    { op: "task.get", input: { task: "{r0}", sections: ["history"] }, user: true },
+  ],
+  "page-edits": [
+    { op: "task.add", input: { tasks: [{ title: "Renew the passport" }] }, as: "t0" },
+    {
+      op: "page.write",
+      input: {
+        action: "create",
+        task: "{t0}",
+        title: "Passport notes",
+        brief: "What it holds",
+        body: "## Notes\n\nBring a photo.",
+        why: "kept for later",
+      },
+      page: "g0",
+    },
+    {
+      op: "page.write",
+      input: {
+        target: "{g0}",
+        action: "edit",
+        old: "Bring a photo.",
+        new: "Bring two photos.",
+        why: "the office asks for two",
+      },
+      retry: true,
+    },
+    {
+      op: "page.write",
+      input: { target: "{g0}", action: "append", text: "Ask the office.", why: "a step" },
+    },
+    {
+      op: "page.write",
+      input: { target: "{g0}", action: "set", title: "Passport" },
+      user: true,
+      base: true,
+    },
+    { op: "page.read", input: { target: "{g0}" }, user: true },
+    { op: "page.history", input: { target: "{g0}" }, user: true },
+  ],
   "script-undo": [
     { op: "task.add", input: { tasks: [{ title: "Water the plants" }] }, as: "t0", user: true },
     {
@@ -1157,7 +1260,7 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
 
 describe("[S2.replay.recorded] named sequences of the write path, held to their transcript", () => {
   test(
-    "notes on a project and the space, compound drafts, a refused launch sent again and Undo held back by a script answer as recorded",
+    "notes on a project and the space, compound drafts, a refused launch sent again, a routine made, done, skipped and paused, a page edited and Undo held back by a script answer as recorded",
     async () => {
       const transcript = transcriptOf("named", true);
       for (const [name, steps] of Object.entries(NAMED)) await recorded(transcript, name, steps);
