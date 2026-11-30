@@ -84,6 +84,8 @@ export type FilesMessage =
       readonly written: number;
       /** The pass did not place everything: its code. */
       readonly code?: string;
+      /** What stands where a project's folder must go, relative to `view/`. */
+      readonly inTheWay?: string;
     }
   | { readonly kind: "error"; readonly code: string };
 
@@ -95,12 +97,23 @@ export interface FilesEvents {
   readonly failed: (code: string | undefined) => void;
 }
 
-/** A refresh whose pass could not place every file: the loop tries again by itself. */
-function filesHeld(code: string): AppError {
+/**
+ * A refresh whose pass could not place every file. What it moved stays moved, and the loop tries
+ * the rest again by itself; a folder in a project's way waits for the person.
+ */
+function notFinished(code: string, inTheWay: string | undefined): AppError {
+  if (inTheWay !== undefined) {
+    return new AppError({
+      code: "space_unavailable",
+      message: `The refresh could not finish: view/${inTheWay} stands where a project's folder must go, so that project keeps its folder for now.`,
+      hint: "Move or rename that folder, then refresh again.",
+      data: { reason: "folder_in_the_way", retryable: false },
+    });
+  }
   return new AppError({
     code: "space_unavailable",
-    message: `Some readable files could not be written or moved (${code}), so they are as they were. Another program may hold them.`,
-    hint: "They are tried again by themselves. Close the program, then refresh again.",
+    message: `The refresh could not finish (${code}): another program may hold a file or folder. What could not be written or moved is tried again by itself.`,
+    hint: "Close the program, then refresh again to see that it is done.",
     data: { reason: "files_held", retryable: true },
   });
 }
@@ -138,7 +151,7 @@ export class FilesRunner {
           const { written, code } = message;
           for (const waiting of this.#rebuilds.splice(0)) {
             if (code === undefined) waiting.resolve({ written });
-            else waiting.reject(filesHeld(code));
+            else waiting.reject(notFinished(code, message.inTheWay));
           }
           return;
         }

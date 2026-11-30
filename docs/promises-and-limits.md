@@ -552,8 +552,10 @@ the behaviour it describes, and keep each one to a sentence or two.
   The README says which change the files show, and only once every file shows it.
 - A renamed project keeps its folder in the readable files until you refresh them (Settings, or
   `ttasks view rebuild`): then every project's folder gets the project's name, moved with the
-  files you put in it. A path you kept to the old folder no longer works, and the project is no
-  longer found by its former name.
+  files you put in it, also after a restart or a stop halfway. A path you kept to the old folder
+  no longer works, and the project is no longer found by its former name. Where a folder of yours
+  already has the new name, the project keeps its old folder until you move yours away, and the
+  refresh says which folder is in the way.
 
 ## Your phone
 

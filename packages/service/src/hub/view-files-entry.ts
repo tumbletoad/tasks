@@ -51,7 +51,13 @@ try {
             : report !== undefined && report.failed > 0
               ? (report.code ?? "EIO")
               : undefined;
-        send({ kind: "rebuilt", written, ...(code === undefined ? {} : { code }) });
+        const inTheWay = error === undefined ? report?.inTheWay : undefined;
+        send({
+          kind: "rebuilt",
+          written,
+          ...(code === undefined ? {} : { code }),
+          ...(inTheWay === undefined ? {} : { inTheWay }),
+        });
       },
       onStart: (report) => {
         send({ kind: "started", report });

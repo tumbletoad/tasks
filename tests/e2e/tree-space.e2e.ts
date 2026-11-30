@@ -531,7 +531,7 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
 });
 
 test.describe("[S3.files.settings] Settings refreshes a tree space's readable files", () => {
-  test("the row says where the files are; Refresh says it runs, then what it did, and a failure that the files are as they were, at 1,440 and 390 px", async ({
+  test("the row says where the files are; Refresh says it runs, then what it did, and a lost answer that it could not be confirmed, at 1,440 and 390 px", async ({
     browser,
     tree: world,
   }) => {
@@ -580,10 +580,10 @@ test.describe("[S3.files.settings] Settings refreshes a tree space's readable fi
             { timeout: SLOW_MS },
           );
           await expect(button(page)).toHaveText("Refresh the readable files");
-          await expect(files(page)).toContainText("Last written");
+          await expect(files(page)).toContainText("Last checked");
           await picture(files(page), name("done"));
 
-          // A refresh that did not happen says the files are as they were.
+          // A refresh whose answer is lost says so, and how to see where it stands.
           await page.route("**/api/v1/space/refresh", (route) =>
             route.fulfill({
               status: 503,
@@ -592,7 +592,7 @@ test.describe("[S3.files.settings] Settings refreshes a tree space's readable fi
             }),
           );
           await button(page).click();
-          await expect(files(page).getByRole("status")).toContainText("so they are as they were");
+          await expect(files(page).getByRole("status")).toContainText("could not be confirmed");
           await picture(files(page), name("failed"));
           await page.unroute("**/api/v1/space/refresh");
         } finally {

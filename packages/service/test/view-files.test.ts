@@ -149,7 +149,7 @@ describe("[S3.files.service] the service keeps a tree space's readable files, in
         .call("view/rebuild", { space: folder }, { timeoutMs: 30_000 })
         .catch((e: unknown) => e);
       expect(errorOf(error)).toMatchObject({ code: "space_unavailable" });
-      expect(errorOf(error).message).toContain("are as they were");
+      expect(errorOf(error).message).toContain("could not finish");
     } finally {
       again.close();
     }
@@ -210,6 +210,26 @@ describe("[S3.files.refresh] a refresh through the service gives a renamed proje
         written: 0,
       });
       expect(await lastSeq()).toBe(before + 1);
+
+      // A folder of the person's at the next name: the refresh says it is in the way.
+      mkdirSync(join(view, "notes"));
+      const status = await call("op/call", { op: "space.status", input: {} });
+      await call("op/call", {
+        op: "group.manage",
+        input: {
+          action: "rename",
+          path: "Print",
+          to: "Notes",
+          base: status["as_of"],
+          request_id: "view-refresh-000003",
+        },
+      });
+      const error = await user
+        .call("view/rebuild", { space: folder }, { timeoutMs: 30_000 })
+        .catch((e: unknown) => e);
+      expect(errorOf(error).message).toContain("view/notes stands where a project's folder");
+      expect(readdirSync(join(view, "notes"))).toEqual([]);
+      expect(readFileSync(join(view, "print", "notes.txt"), "utf8")).toBe("mine");
     } finally {
       user.close();
     }

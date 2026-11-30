@@ -458,7 +458,7 @@ class Hosted {
   backupFolder: { readonly dir: string; readonly set: boolean } | undefined;
   /** The projection's worker while the space is open as this machine's. */
   projection: ProjectionRunner | FilesRunner | undefined;
-  /** When a pass of a tree space's readable files last placed every file. */
+  /** When a pass last found a tree space's readable files all in place. */
   filesAt: number | undefined;
   /** The hourly check whether the next daily backup is due. */
   daily: NodeJS.Timeout | undefined;
@@ -1072,7 +1072,7 @@ export class SpaceManager {
 
   /**
    * A tree space's readable files while it is open as this machine's: their folder, and when a
-   * pass last placed every file, since the service started.
+   * pass last found them all in place, since the service started.
    */
   viewFiles(entry: number): { folder: string; renderedAt?: number } | undefined {
     const space = this.#space(entry);
