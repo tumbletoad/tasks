@@ -168,6 +168,7 @@ export const NO_SUCH_ENTRY = {
 
 /** Both writers' refusal of a task reference the space does not hold, and of another space's. */
 export const NO_SUCH_TASK = "No task has this reference";
+export const TASK_DELETED = "The task is deleted";
 export const OTHER_SPACE_TASK = "The reference has another space's prefix";
 
 /**
@@ -2480,7 +2481,7 @@ const LAUNCH_SCOPE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
  */
 export function checkExecutionEnvelope(
   f: Fields,
-  request: Envelope & { readonly intent?: Intent | undefined },
+  request: Envelope & { readonly intent?: Intent | undefined; readonly entry?: string | undefined },
 ): void {
   const { actor } = request;
   // R7: launches are the user's. The service writes them for the person who clicked, or as the
@@ -2497,6 +2498,9 @@ export function checkExecutionEnvelope(
   }
   if (request.intent !== undefined) {
     f.fail("VALIDATION_FAILED", "A launch request takes no registry intent", "intent");
+  }
+  if (request.entry !== undefined) {
+    f.fail("VALIDATION_FAILED", "A launch request takes no entry", "entry");
   }
   // `active` marks the tasks a request changes (A3 3.4.6), and a launch changes no task.
   if (request.active !== undefined) {

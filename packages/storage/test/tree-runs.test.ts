@@ -198,6 +198,9 @@ describe("[S2.tree.runs] what Open and Run record, and a node's folder, on the t
       extra: { reason: "Sentinel composer text: rewrite the invoice export" },
     });
     expect(reason.error).toMatchObject({ code: "VALIDATION_FAILED", field: "reason" });
+    // A tool's entry would keep no receipt of its refusal: a launch names none.
+    const entry = fx.send("launch.create", fields(task()), { extra: { entry: "task.get" } });
+    expect(entry.error).toMatchObject({ code: "VALIDATION_FAILED", field: "entry" });
     for (const extra of [
       { route: "carrier-pigeon" },
       { brief_hash: "not a hash" },

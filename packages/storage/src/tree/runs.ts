@@ -29,8 +29,10 @@ import {
 import {
   launchCreateFields,
   launchTransitionFields,
+  NO_SUCH_TASK,
   runCreateFields,
   runTransitionFields,
+  TASK_DELETED,
   type Fields,
 } from "../write/request.ts";
 import { decodeRun, runDetailText, sortedJson } from "../write/runs.ts";
@@ -79,8 +81,8 @@ function machineOf(tx: Tx): string {
 
 function liveTask(tx: Tx, id: unknown): string {
   const task = tx.get(SQL.task, { id: String(id) });
-  if (task === undefined) return problem("NOT_FOUND", "The space has no such task", "task");
-  if (task["deleted_at"] !== null) problem("DELETED", "The task is in the Trash", "task");
+  if (task === undefined) return problem("NOT_FOUND", NO_SUCH_TASK, "task");
+  if (task["deleted_at"] !== null) problem("DELETED", TASK_DELETED, "task");
   return String(task["id"]);
 }
 

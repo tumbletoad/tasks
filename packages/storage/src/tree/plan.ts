@@ -16,6 +16,7 @@ import {
   notActive,
   NOT_NOW,
   OTHER_SPACE_TASK,
+  TASK_DELETED,
   WRITE_LIMITS,
   type FolderSet,
   type InsideFolder,
@@ -262,7 +263,7 @@ export function runPlan(tx: Tx, ops: readonly Operation[]): OpResult[] {
       const task = taskRow(plan, key);
       // Only the Trash's own operations name a task in it.
       const trash = op.kind === "task.delete" || op.kind === "task.restore";
-      if (task["deleted_at"] !== null && !trash) problem("DELETED", "The task is deleted", "task");
+      if (task["deleted_at"] !== null && !trash) problem("DELETED", TASK_DELETED, "task");
     } catch (error) {
       if (error instanceof TreeProblem) error.op = i;
       throw error;
