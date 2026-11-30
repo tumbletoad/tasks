@@ -304,20 +304,19 @@ describe("[A5.while-away.service.run-question] a run that ended asking keeps its
   /** A run of `task` queued now, its ID. */
   function queue(task: Id<"t">, request = "Fixture request"): Id<"ru"> {
     clock += 60_000;
-    const result = fx.tree.submit(
-      fx.request(ui(), [
-        {
-          kind: "run.create",
-          task,
-          instance: "codex-work",
-          adapter: "codex",
-          place: null,
-          request,
-          brief_hash: "a1b2c3d4".repeat(8),
-          permission: "full-access",
-          limits: { max_turns: 50, wall_ms: 1_800_000, idle_ms: 600_000 },
-        },
-      ]),
+    const result = fx.send(
+      "run.create",
+      {
+        task,
+        instance: "codex-work",
+        adapter: "codex",
+        folder: null,
+        request,
+        brief_hash: "a1b2c3d4".repeat(8),
+        permission: "full-access",
+        limits: { max_turns: 50, wall_ms: 1_800_000, idle_ms: 600_000 },
+      },
+      ui(),
     );
     if (result.status !== "applied") throw new Error(JSON.stringify(result.error));
     return result.results[0]?.id as Id<"ru">;
@@ -325,17 +324,10 @@ describe("[A5.while-away.service.run-question] a run that ended asking keeps its
   function move(run: Id<"ru">, next: string, more: Record<string, unknown> = {}): void {
     clock += 60_000;
     const record = fx.tree.run(run);
-    const result = fx.tree.submit(
-      fx.request(ui(), [
-        {
-          kind: "run.transition",
-          run,
-          expect: record?.state,
-          expect_version: record?.version ?? 0,
-          next,
-          ...more,
-        } as Operation,
-      ]),
+    const result = fx.send(
+      "run.transition",
+      { run, expect: record?.state, expect_version: record?.version ?? 0, next, ...more },
+      ui(),
     );
     if (result.status !== "applied") throw new Error(JSON.stringify(result.error));
   }

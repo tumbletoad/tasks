@@ -114,13 +114,18 @@ export async function seedMira(
     });
     /** The as_of of the last answer: what a request with a base saw. */
     let seen: string | undefined;
-    const send = (actor: Credential, ops: Operation[], base = false): WriteResult => {
+    /** Operations as one request, or one of the tree's commands as the page's stores send it. */
+    const send = (
+      actor: Credential,
+      sent: Operation[] | { command: string; input: Record<string, unknown> },
+      base = false,
+    ): WriteResult => {
       now += rng.range(1, 90) * 60_000;
       const result = writer.submit({
         space_id: space,
         request_id: id("op").slice(3),
         actor,
-        ops,
+        ...(Array.isArray(sent) ? { ops: sent } : sent),
         ...(base && seen !== undefined ? { base: seen } : {}),
       });
       // A random patch can set the values a task already has: then nothing changes.
@@ -281,7 +286,9 @@ export async function seedMira(
     // track of in a restart; she runs it in Codex · work, which succeeds, and queues a second run
     // that she takes out of the queue.
     const ui: Credential = { ...human, scope_id: "ui:mira", origin: "ui" };
-    const page = (op: Operation): string => String(send(ui, [op]).results[0]?.id);
+    /** A launch's or a run's record, as the page's execution store writes it. */
+    const page = (command: string, input: Record<string, unknown>): string =>
+      String(send(ui, { command, input }).results[0]?.id);
     const opened = tasks.find((t) => !wrapped.has(t)) ?? tasks[0];
     if (opened === undefined) throw new Error("no task");
     const taskVersion = Number(
@@ -293,12 +300,11 @@ export async function seedMira(
         .get({ id: opened })?.["v"],
     );
     const click = (instance: string, route: string): Id<"la"> =>
-      page({
-        kind: "launch.create",
+      page("launch.create", {
         task: opened,
         instance,
         route,
-        place: null,
+        folder: null,
         task_version: taskVersion,
         // SHA-256 of the brief, which is never stored.
         brief_hash: "5f1d0c3a".repeat(8),
@@ -309,7 +315,7 @@ export async function seedMira(
       next: LaunchState,
       more: { reason?: string; evidence?: Record<string, string | number | boolean> } = {},
     ): void => {
-      page({ kind: "launch.transition", launch, expect, next, ...more });
+      page("launch.transition", { launch, expect, next, ...more });
     };
     const terminal = click("codex-work", "terminal");
     step(terminal, "prepared", "dispatching");
@@ -324,12 +330,11 @@ export async function seedMira(
     step(link, "dispatching", "unknown", { reason: "lost" });
 
     const limits = { max_turns: 50, wall_ms: 1_800_000, idle_ms: 600_000 };
-    const queued = page({
-      kind: "run.create",
+    const queued = page("run.create", {
       task: opened,
       instance: "codex-work",
       adapter: "codex",
-      place: null,
+      folder: null,
       request: "Check the appointment export and fix the time zone.",
       brief_hash: "7c2e9a41".repeat(8),
       permission: "full-access",
@@ -342,8 +347,7 @@ export async function seedMira(
       more: { reason?: string; evidence?: Record<string, string | number | boolean> } = {},
       result?: RunResultRow,
     ): void => {
-      page({
-        kind: "run.transition",
+      page("run.transition", {
         run,
         expect,
         // Every transition names the version it was decided on, as the execution store's do.
@@ -380,12 +384,11 @@ export async function seedMira(
         duration_ms: 412_000,
       },
     );
-    const refresh = page({
-      kind: "run.create",
+    const refresh = page("run.create", {
       task: opened,
       instance: "codex-work",
       adapter: "codex",
-      place: null,
+      folder: null,
       request: "Check the other exports for the same time zone.",
       brief_hash: "3b8d0f62".repeat(8),
       permission: "read-only",
