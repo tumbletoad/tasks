@@ -58,6 +58,7 @@ import { parseRepeat } from "@ttasks/contracts/repeat";
 import { formatRule, parseRule } from "@ttasks/contracts/schedule";
 import {
   byFolder,
+  commandStands,
   folderKey,
   formatEntryRef,
   formatTaskRef,
@@ -407,11 +408,6 @@ interface Call {
 interface TreeCommand {
   readonly command: string;
   readonly input: Record<string, unknown>;
-  /**
-   * The operation it stands for, as a receipt's result and the space's history name it (`log.add`):
-   * its answer is that operation's result. A note on a task names one; one on a project does not.
-   */
-  readonly op?: string;
 }
 
 /** What a write's answer is built from besides the stored record: never the call's input. */
@@ -1075,7 +1071,9 @@ async function submit(
   const writer = writerOf(call.space);
   const { principal, input } = call;
   const ops = Array.isArray(sent) ? sent : [];
-  const kinds = Array.isArray(sent) ? sent.map((op) => op.kind) : [sent.command];
+  const kinds = Array.isArray(sent)
+    ? sent.map((op) => op.kind)
+    : [sent.command, ...(commandStands(sent.command, sent.input) ?? [])];
   // A handler sends only the operations its entry declares, so contracts' rules on an entry's
   // operations hold on this path: an entry an agent may call never declares one of R7's launches,
   // runs or routines (check.ts, A1 3.6), and a launch request carries no registry intent,
@@ -1157,10 +1155,10 @@ async function submit(
     }
     const failure = resultFailure(result, hints, options.wrapUp, faceOf(call), own, options.pathOf);
     // The task a refused operation names, as the request gave it: by an operation, or by a command
-    // that stands for one.
+    // on a task, which answers as the operation it stands for.
     const task = Array.isArray(sent)
       ? refusedTask(ops, result)
-      : sent.op !== undefined && result.error?.op === 0
+      : result.error?.op === 0
         ? keyText(sent.input["task"])
         : undefined;
     throw (await inTrash(call, task, result, failure)) ?? failure;
@@ -4663,7 +4661,6 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
         ...(input["for_agents"] === true ? { for_agents: true } : {}),
         ...(at === undefined ? {} : { at }),
       },
-      ...(holder === undefined ? { op: kind === "note" ? "note.add" : "log.add" } : {}),
     };
     return answerOf(call, await submit(call, sent, { answer: { kind, ...holder } }));
   },
@@ -4694,7 +4691,6 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const sent: TreeCommand = {
       command: remove === undefined ? "note.put_back" : "note.remove",
       input: { task: await taskOf(call), ordinal },
-      op: remove === undefined ? "note.restore" : "note.delete",
     };
     return answerOf(call, await submit(call, sent, { answer: { action } }));
   },
@@ -4719,7 +4715,6 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
         kind: note ? "note" : "log",
         body: String(input["text"]),
       },
-      op: note ? "note.patch" : "log.patch",
     };
     return answerOf(call, await submit(call, sent));
   },

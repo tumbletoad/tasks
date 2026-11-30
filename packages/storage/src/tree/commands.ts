@@ -19,7 +19,7 @@ import {
   sourceFields,
   WRITE_LIMITS,
 } from "../write/request.ts";
-import type { Command, Slot, Tx } from "./tx.ts";
+import type { Command, Tx } from "./tx.ts";
 
 type Run = Command["run"];
 import { TreeProblem } from "./fields.ts";
@@ -753,24 +753,36 @@ function findNote(tx: Tx, input: Input, kind?: "note" | "log", removed = false):
 const refOf = (tx: Tx, id: string): string => refText(tx, tx.get(SQL.refOf, { id })?.["ref"]);
 
 /** The task a note is on, by its reference, when it is on a task. */
-function taskOfNote(tx: Tx, owner: string): { task?: string } {
+function taskOfNote(tx: Tx, owner: string): { task?: string; task_id?: string } {
   const ref = tx.get(SQL.refOf, { id: owner })?.["ref"];
-  return ref === undefined ? {} : { task: refText(tx, ref) };
+  return ref === undefined ? {} : { task: refText(tx, ref), task_id: owner };
 }
 
-/** A task's entry in its slot: the note, its task and its number there, such as `l3`. */
-const entrySlot = (tx: Tx, said: unknown): Slot => {
-  const id = String((said as { note: { id: unknown } }).note.id);
-  const note = tx.get(SQL.note, { id }) as Row;
-  const task = String(note["owner_id"]);
-  return {
-    id,
-    task: task as Id<"t">,
-    ref: refOf(tx, task),
-    entry: formatEntryRef(note["kind"] === "note" ? "note" : "log", Number(note["ordinal"])),
-    row: { entity: "note", id },
-  };
-};
+/** What a note command says of the note it wrote or found, and of the task it is on. */
+interface NoteSaid {
+  readonly note: { id: string; ordinal: number };
+  readonly task?: string;
+  readonly task_id?: string;
+}
+
+/**
+ * On a task, a note command stands for the service's operation of that entry (`op`): the one slot
+ * it answers in, its entry by its number, `n2` for a note's operation and `l3` for the log's. On
+ * anything else it stands for none.
+ */
+const onTask = (op: (input: Input) => string): Pick<Command, "stands" | "slots"> => ({
+  stands: (input) => (input["task"] === undefined ? undefined : [op(input)]),
+  slots: (said, stands) => {
+    const { note, task, task_id } = said as NoteSaid;
+    return stands.map((kind) => ({
+      id: note.id,
+      task: String(task_id) as Id<"t">,
+      ref: String(task),
+      entry: formatEntryRef(kind.startsWith("log.") ? "log" : "note", note.ordinal),
+      row: { entity: "note", id: note.id },
+    }));
+  },
+});
 
 const noteAdd: Run = (tx, input) => {
   const onTask =
@@ -779,16 +791,9 @@ const noteAdd: Run = (tx, input) => {
     onTask === undefined ? noteHolder(tx, input["on"]) : { owner: onTask, node: onTask };
   const kind = str(input, "kind") ?? "note";
   const body = String(input["body"]);
+  const at = typeof input["at"] === "number" ? input["at"] : tx.at;
   return {
-    note: addNote(
-      tx,
-      owner,
-      node,
-      body,
-      kind,
-      input["for_agents"] === true,
-      typeof input["at"] === "number" ? input["at"] : tx.at,
-    ),
+    note: addNote(tx, owner, node, body, kind, input["for_agents"] === true, at),
     ...taskOfNote(tx, owner),
   };
 };
@@ -1089,7 +1094,7 @@ const checkFinish: Check = (f) => {
 const noteKey = (f: Fields) => ({
   note: (k: string) => f.id(k, "n"),
   on: (k: string) => f.text(k, KEY),
-  task: (k: string) => f.text(k, KEY),
+  task: (k: string) => f.reference(k),
   ordinal: (k: string) => f.int(k, 1, 1_000_000_000),
 });
 
@@ -1099,7 +1104,7 @@ const checkNoteAdd: Check = (f) => {
   const log = f.has("task") && f.raw("kind") !== undefined && f.raw("kind") !== "note";
   return read(f, {
     on: (k) => f.text(k, KEY),
-    task: (k) => f.text(k, KEY),
+    task: (k) => f.reference(k),
     body: (k) => f.text(k, log ? LOG : NOTE),
     kind: (k) => f.oneOf(k, NOTE_KINDS),
     for_agents: (k) => f.boolean(k),
@@ -1167,10 +1172,20 @@ export const TASK_COMMANDS: Readonly<Record<string, Command>> = {
   "task.reopen": { check: oneTask, run: taskReopen },
   "nodes.trash": { check: oneTask, run: nodesTrash },
   "nodes.restore": { check: checkRestore, run: nodesRestore },
-  "note.add": { check: checkNoteAdd, run: noteAdd, slot: entrySlot },
-  "note.edit": { check: checkNoteEdit, run: noteEdit, slot: entrySlot },
-  "note.remove": { check: checkNote, run: noteGone(true), slot: entrySlot },
-  "note.put_back": { check: checkNote, run: noteGone(false), slot: entrySlot },
+  "note.add": {
+    check: checkNoteAdd,
+    run: noteAdd,
+    ...onTask((input) =>
+      input["kind"] === undefined || input["kind"] === "note" ? "note.add" : "log.add",
+    ),
+  },
+  "note.edit": {
+    check: checkNoteEdit,
+    run: noteEdit,
+    ...onTask((input) => (input["kind"] === "log" ? "log.patch" : "note.patch")),
+  },
+  "note.remove": { check: checkNote, run: noteGone(true), ...onTask(() => "note.delete") },
+  "note.put_back": { check: checkNote, run: noteGone(false), ...onTask(() => "note.restore") },
   "project.create": { check: checkProjectCreate, run: projectCreate },
   "project.set": { check: checkProjectSet, run: projectSet },
   "project.move": { check: checkProjectMove, run: projectMove },

@@ -55,11 +55,6 @@ export interface TreeRequest {
   answer?: Record<string, unknown>;
   command: string;
   input: Record<string, unknown>;
-  /**
-   * The service's operation the command stands for: its result is that operation's (slot 0,
-   * `Command.slot`), and its commit's record and change rows name it so.
-   */
-  op?: string;
 }
 
 /** A tree request as `checkTreeRequest` leaves it: today's envelope, the command and its input. */
@@ -72,8 +67,11 @@ export interface CheckedTreeRequest extends Envelope {
   /** Answered, and kept in its receipt, in today's shape: today's request (plan.ts), or the service's. */
   plan?: true;
   input: Record<string, unknown>;
-  /** The service's operation the command stands for (TreeRequest.op). */
-  op?: string;
+  /**
+   * The operations the command stands for, by its input (`Command.stands`): one slot each in its
+   * result, in its commit's record and on its change rows.
+   */
+  stands?: readonly string[];
 }
 
 /**
@@ -520,8 +518,13 @@ export interface Command {
   run: (tx: Tx, input: Record<string, unknown>) => unknown;
   /** A look that is asked again: an answer that wrote nothing keeps no receipt. */
   poll?: true;
-  /** What it says in its slot when it stands for an operation (TreeRequest.op), from what it said. */
-  slot?: (tx: Tx, said: unknown) => Slot;
+  /**
+   * The operations it stands for, by its input alone, one slot each: what a tool's request of them
+   * is answered and recorded as. None when it stands for none.
+   */
+  stands?: (input: Record<string, unknown>) => readonly string[] | undefined;
+  /** Its slots, one for each operation `stands` named, in that order, from what it said. */
+  slots?: (said: unknown, stands: readonly string[]) => readonly Slot[];
 }
 
 /** What Undo and Redo ask the core for: the commit they answer, and what to run. */

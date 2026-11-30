@@ -50,9 +50,11 @@ export function namedResults(tx: Tx): OpResult[] {
   });
 }
 
-/** The one result of a command that stands for an operation: slot 0. */
-export function slotResult(tx: Tx, slot: Slot): OpResult {
-  const { row, status: given, ...rest } = slot;
-  const status = given ?? tx.did(0, tx.mark);
-  return { i: 0, ...rest, status, version: versionOf(tx, row, status) };
+/** The results of a command that stands for operations: its slots, in order. */
+export function slotResults(tx: Tx, slots: readonly Slot[]): OpResult[] {
+  const did = tx.did(0, tx.mark);
+  return slots.map(({ row, status: given, ...rest }, i) => {
+    const status = given ?? did;
+    return { i, ...rest, status, version: versionOf(tx, row, status) };
+  });
 }
