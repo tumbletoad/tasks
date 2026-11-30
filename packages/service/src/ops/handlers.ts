@@ -2944,7 +2944,7 @@ const ROUTINE_RUN = {
  */
 async function finishTime(call: Call, row: Row): Promise<Record<string, unknown>> {
   const { input } = call;
-  const other = ["status", "finished", "learnings", "library", "follow_ups"].find(
+  const other = ["status", "finished", "learnings", "follow_ups"].find(
     (k) => input[k] !== undefined && !(k === "status" && input[k] === "done"),
   );
   if (other !== undefined) {
@@ -2986,7 +2986,12 @@ async function finishTime(call: Call, row: Row): Promise<Record<string, unknown>
     }
     run = String(found["id"]);
   }
-  const outcome = typeof input["outcome"] === "string" ? input["outcome"] : undefined;
+  // The pages a run updated, each one the space shows, stand below its outcome as on a task;
+  // "nothing reusable" adds nothing.
+  const library = libraryOf(input["library"]);
+  await checkLibrary(call, []);
+  const given = typeof input["outcome"] === "string" ? input["outcome"] : undefined;
+  const outcome = library === NOTHING_REUSABLE ? given : withLibrary(given, library);
   const sent = {
     command: "routine.done",
     input: {
@@ -2995,7 +3000,8 @@ async function finishTime(call: Call, row: Row): Promise<Record<string, unknown>
       ...(outcome === undefined ? {} : { note: outcome }),
     },
   };
-  return answerOf(call, await submit(call, sent, { answer: { routine: id } }));
+  const answer = { routine: id, ...(library === undefined ? {} : { library }) };
+  return answerOf(call, await submit(call, sent, { answer }));
 }
 
 /** complete_task's answer for a routine's time: the routine stays active. */
@@ -3008,6 +3014,7 @@ async function timeDone(view: View, stored: WriteResult): Promise<Record<string,
     task: said["ref"],
     lifecycle: "active",
     learnings: 0,
+    ...(stored.answer?.["library"] === undefined ? {} : { library: stored.answer["library"] }),
     follow_ups: [],
     ...(marked
       ? {}
