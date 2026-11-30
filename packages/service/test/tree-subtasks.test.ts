@@ -8,13 +8,12 @@ import { AGENT, treeWorld, USER, type Json, type Space, type TreeWorld } from ".
 
 let world: TreeWorld;
 let w: Space;
-let today: Space;
 const ids: Record<string, string> = {};
 const refs: Record<string, string> = {};
 
 beforeAll(async () => {
   world = await treeWorld("tree-subtasks");
-  w = await world.space("tree", false, (send) => {
+  w = await world.space("tree", (send) => {
     ids["home"] = String((send("project.create", { title: "Home" })["project"] as Json)["id"]);
     ids["garden"] = String((send("project.create", { title: "Garden" })["project"] as Json)["id"]);
     const add = (name: string, title: string, under: string) => {
@@ -27,7 +26,6 @@ beforeAll(async () => {
     add("tape", "Tape the skirting", ids["paint"] ?? "");
     add("coat", "Give it two coats", ids["paint"] ?? "");
   });
-  today = await world.space("today", true);
 }, 120_000);
 afterAll(async () => {
   await world.close();
@@ -167,38 +165,5 @@ describe("[S2.tree.subtasks.service] a task with subtasks on a tree space", () =
     await w.call("history.undo", {});
     await step();
     for (const t of ["buy", "colour"]) expect(await trashed(t)).toBeUndefined();
-  });
-});
-
-describe("[S2.tree.subtasks.today] a space on today's storage has no subtasks", () => {
-  test("a finish that names subtasks is refused by name", async () => {
-    const added = (await today.call("task.add", { tasks: [{ title: "Paint the hall" }] })) as {
-      tasks: { ref: string }[];
-    };
-    const refused = await today.refused("task.finish", {
-      task: added.tasks[0]?.ref,
-      subtasks: "all",
-      outcome: "Done.",
-    });
-    expect(refused.message).toBe(
-      "Subtasks are only on a space on the new storage, and this one is on today's.",
-    );
-  });
-
-  test("a draft or an update under a task is refused by name", async () => {
-    const added = (await today.call("task.add", { tasks: [{ title: "Paint the door" }] })) as {
-      tasks: { ref: string }[];
-    };
-    const sentence =
-      "A task under a task is only on a space on the new storage, and this one is on today's.";
-    const draft = await today.refused("task.add", {
-      tasks: [{ title: "Sand it", under: added.tasks[0]?.ref }],
-    });
-    expect(draft.message).toBe(sentence);
-    const update = await today.refused("task.update", {
-      task: added.tasks[0]?.ref,
-      under: added.tasks[0]?.ref,
-    });
-    expect(update.message).toBe(sentence);
   });
 });

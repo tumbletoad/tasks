@@ -1,7 +1,7 @@
 // Stand-in schema steps after the real ones, for the migration runner's tests and the restore's (a
-// schema whose restore fails at its first write). They never ship: migrations/index.ts holds the
-// real steps. The real chain ends at 0.6, so the stand-in is a 0.7: a table, a column and an index,
-// and it raises the undo floor. A space built at 0.1 (revisions.ts) migrates through the real 0.2
+// schema whose restore fails at its first write). They never ship. They extend today's chain, which
+// ends at 0.6, so the stand-in is a 0.7: a table, a column and an index, and it raises the undo
+// floor. A space built at 0.1 (revisions.ts) migrates through the real 0.2
 // to 0.6 and the stand-in 0.7 in one migration of six steps. The failing variants of 0.7 fail
 // midway through their `up`, in their `verify`, or leave a broken foreign key behind, after the
 // real steps ran in the same transaction. A new real step rebases the stand-ins above it.
@@ -11,10 +11,10 @@
 import type { Connection } from "../src/driver.ts";
 import { StorageError } from "../src/errors.ts";
 import type { SchemaStep } from "../src/schema.ts";
+import { TREE_STEP, TREE_USER_VERSION } from "../src/tree/schema.ts";
 import { step0002 } from "../migrations/0002-schema-0.2.ts";
 import { step0004 } from "../migrations/0004-schema-0.4.ts";
 import { step0006 } from "../migrations/0006-schema-0.6.ts";
-import { SCHEMA_STEPS } from "../migrations/index.ts";
 import { STEPS_0_1, STEPS_0_2, STEPS_0_3, STEPS_0_4, STEPS_0_5, STEPS_0_6 } from "./revisions.ts";
 
 const TABLES_0_7 = [...step0006.tables, "test_labels"];
@@ -111,8 +111,25 @@ export const failing0004: SchemaStep = {
  */
 export const SLOW_BARRIER_MS = 3_000;
 
-/** This build's real steps, then the stand-in 0.7. */
-export const STEPS_0_7: readonly SchemaStep[] = [...SCHEMA_STEPS, standIn0007];
+/**
+ * A stand-in 1.1 after the tree's step that changes no table: a space set to it is a newer build's.
+ */
+export const standIn0101: SchemaStep = {
+  ...TREE_STEP,
+  id: 9101,
+  from: TREE_USER_VERSION,
+  revision: { major: 1, minor: 1 },
+  kind: "additive",
+  format: { major: 1, minor: 1 },
+  up() {},
+  verify() {},
+};
+
+/** The tree's step, then the stand-in 1.1. */
+export const STEPS_1_1: readonly SchemaStep[] = [TREE_STEP, standIn0101];
+
+/** Today's real steps, then the stand-in 0.7. */
+export const STEPS_0_7: readonly SchemaStep[] = [...STEPS_0_6, standIn0007];
 
 /**
  * A 0.7 whose schema refuses a restore's first write once the space has three commits: an index on
@@ -133,7 +150,7 @@ export const markGuard0007: SchemaStep = {
 };
 
 /** This build's real steps, then the 0.7 whose schema refuses a later restore's first write. */
-export const STEPS_MARK_GUARD: readonly SchemaStep[] = [...SCHEMA_STEPS, markGuard0007];
+export const STEPS_MARK_GUARD: readonly SchemaStep[] = [...STEPS_0_6, markGuard0007];
 
 /** The step lists a test storage worker can serve (stand-in-steps-worker.ts), by name. */
 export const STEP_SETS = {
@@ -150,9 +167,9 @@ export const STEP_SETS = {
   /** A 0.6 build: pages and the texts of a node. */
   "0.6": STEPS_0_6,
   "0.7": STEPS_0_7,
-  midway: [...SCHEMA_STEPS, failingMidway],
-  verify: [...SCHEMA_STEPS, failingVerify],
-  "foreign-key": [...SCHEMA_STEPS, brokenForeignKey],
+  midway: [...STEPS_0_6, failingMidway],
+  verify: [...STEPS_0_6, failingVerify],
+  "foreign-key": [...STEPS_0_6, brokenForeignKey],
   /** A 0.2 build whose 0.2 fails at once, after its barrier backup. */
   "failing-0.2": [...STEPS_0_1, failing0002],
   /** A 0.4 build whose 0.4 fails at once, after its barrier backup. */
@@ -160,7 +177,7 @@ export const STEP_SETS = {
   /** A 0.2 build whose barrier backup is slow (SLOW_BARRIER_MS) and whose 0.2 then fails. */
   "slow-failing": [...STEPS_0_1, failing0002],
   /** This build's real steps, with a slow barrier backup (SLOW_BARRIER_MS): the migration succeeds. */
-  "slow-real": SCHEMA_STEPS,
+  "slow-real": STEPS_0_6,
 } as const satisfies Record<string, readonly SchemaStep[]>;
 
 export type StepSet = keyof typeof STEP_SETS;

@@ -3,31 +3,12 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "vitest";
 import type { Id } from "../src/ids.ts";
 import { nodeSqliteDriver } from "../src/node-sqlite.ts";
 import type { SchemaStep } from "../src/schema.ts";
 import { createSpace, type CreatedSpace, type CreateSpaceOptions } from "../src/space.ts";
 import { CheckedDriver } from "../src/startup-check.ts";
 import { createSpaceAt } from "./revisions.ts";
-
-/** Both storages a space can be on. */
-export const BACKENDS = [
-  { backend: "today's storage", tree: false },
-  { backend: "a tree space", tree: true },
-] as const;
-
-/**
- * A test of a promise that runs on each storage, with `tree` to pass to createFixtureSpace (or
- * createSpace); its title ends in the storage's name.
- */
-export function eachBackend(
-  title: string,
-  fn: (backend: { tree: boolean }) => Promise<void>,
-  timeout?: number,
-): void {
-  test.each(BACKENDS)(`${title}, on $backend`, fn, timeout);
-}
 
 /** A fixed machine ID for fixture spaces. */
 export const TEST_MACHINE: Id<"m"> = "m_3q7k9d2xw8f4r6t1c5v0b2n8aa";

@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
 import type { Connection } from "../../packages/storage/src/driver.ts";
 import { newId } from "../../packages/storage/src/ids.ts";
-import { createSpace, openSpace } from "../../packages/storage/src/space.ts";
+import { createSpaceAt, openSpaceAt, STEPS_0_6 } from "../../packages/storage/test/revisions.ts";
 import type { WriteRequest, WriteResult } from "../../packages/storage/src/write/request.ts";
 import { SpaceWriter, type WritePoint } from "../../packages/storage/src/write/writer.ts";
 import { FIXTURE_MACHINE } from "../../packages/storage/test/fixture-requests.ts";
@@ -32,17 +32,19 @@ describe(
       const dir = mkdtempSync(join(tmpdir(), "ttasks-crash-seams-"));
       made.push(dir);
       const checked = await checkedDriver();
-      const created = createSpace(checked, join(dir, "space"), {
-        name: "Crash",
-        ownerLabel: "Crash owner",
-        machineId: FIXTURE_MACHINE.id,
-      });
-      const reader = openSpace(checked, created.folder, { role: "reader" }).conn;
+      // Today's writer's seams, on today's chain.
+      const created = createSpaceAt(
+        checked,
+        join(dir, "space"),
+        { name: "Crash", ownerLabel: "Crash owner", machineId: FIXTURE_MACHINE.id },
+        STEPS_0_6,
+      );
+      const reader = openSpaceAt(checked, created.folder, { role: "reader" }, STEPS_0_6).conn;
       const seen: { point: WritePoint; seq: unknown; receipts: unknown }[] = [];
       const decisions: { point: WritePoint; request: string; result: WriteResult }[] = [];
       let fail: WritePoint | undefined;
       const writer = SpaceWriter.open(
-        openSpace(checked, created.folder, { role: "writer" }),
+        openSpaceAt(checked, created.folder, { role: "writer" }, STEPS_0_6),
         { machine: FIXTURE_MACHINE },
         {
           at: (point, decision) => {

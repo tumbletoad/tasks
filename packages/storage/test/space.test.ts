@@ -224,13 +224,14 @@ describe("[A1.5.space.create-open] creating a space", () => {
     expect(readdirSync(created.folder).sort()).toEqual(["space.db", "space.json"]);
   });
 
-  test("the space row: the latest schema, epoch 1, a random incarnation, an empty history", async () => {
+  test("the space row: the latest schema, epoch 1, a random incarnation, its making the one commit", async () => {
     const { space, actors, manifest } = await createFixtureSpace(folders.make());
     expect(isId(space.spaceId, "sp")).toBe(true);
     expect(space.name).toBe("Mira");
     expect(space.refPrefix).toBe("M");
     expect(space.format).toEqual(LATEST_REVISION);
-    expect(space.lastSeq).toBe(0);
+    // The tree's root, the space's node, is the space's first commit.
+    expect(space.lastSeq).toBe(1);
     expect(space.nextRef).toBe(1);
     expect(space.authority.machineId).toBe(TEST_MACHINE);
     expect(space.authority.epoch).toBe(1);

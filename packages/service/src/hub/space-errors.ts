@@ -3,6 +3,14 @@
 import { CLI_NAME, PRODUCT_NAME } from "@ttasks/brand";
 import { a1ErrorBody, type ErrorBody } from "@ttasks/contracts";
 
+/**
+ * A space or a backup of a format no step of this build made: an older build's. Open, the space
+ * list and every restore say it in these words.
+ */
+export const OLDER_FORMAT =
+  `An older version of ${PRODUCT_NAME} made this, in a format this version does not open or ` +
+  "restore. That version still opens it and restores its backups.";
+
 const MESSAGES: Readonly<Record<string, string>> = {
   SPACE_EXISTS: "A folder is already there.",
   SPACE_NOT_FOUND: "No space is there.",
@@ -10,6 +18,7 @@ const MESSAGES: Readonly<Record<string, string>> = {
   // A backup of another space, or a folder that holds another space than its entry names.
   SPACE_ID_MISMATCH: "That holds another space than the one named.",
   SPACE_TOO_NEW: `The backup is from a newer ${PRODUCT_NAME}.`,
+  SPACE_VERSION_UNKNOWN: OLDER_FORMAT,
   BACKUP_INVALID: "The backup does not verify.",
   BACKUP_FAILED: "The backup or export failed. Nothing was changed.",
   BUNDLE_LIMIT_EXCEEDED:
@@ -35,5 +44,9 @@ export function storageFailureBody(code: string | undefined): ErrorBody {
       data: { cause, issues: [{ path: "space", message: "Not in a state for this" }] },
     };
   }
-  return a1ErrorBody(cause, MESSAGES[cause] ?? `The space's storage failed (${cause}).`);
+  const body = a1ErrorBody(cause, MESSAGES[cause] ?? `The space's storage failed (${cause}).`);
+  // No other backup of this build's helps: the way is the older version.
+  return cause === "SPACE_VERSION_UNKNOWN"
+    ? { ...body, hint: `Use the version of ${PRODUCT_NAME} that made it.` }
+    : body;
 }

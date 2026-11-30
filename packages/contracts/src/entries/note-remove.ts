@@ -71,16 +71,16 @@ export const noteRemove = defineEntry({
   ],
   examples: [
     {
-      title: "Take back note n2 on M-14",
+      title: "Take back note n5 on M-14",
       actor: "user",
-      input: { task: "M-14", remove: "2", base: AS_OF, request_id: requestId(80) },
-      output: { result: "removed", task: "M-14", note: "n2", as_of: AS_OF_NEXT },
+      input: { task: "M-14", remove: "5", base: AS_OF, request_id: requestId(80) },
+      output: { result: "removed", task: "M-14", note: "n5", as_of: AS_OF_NEXT },
     },
     {
       title: "Put it back",
       actor: "user",
-      input: { task: "M-14", put_back: "n2", base: AS_OF, request_id: requestId(81) },
-      output: { result: "put_back", task: "M-14", note: "n2", as_of: AS_OF_NEXT },
+      input: { task: "M-14", put_back: "n5", base: AS_OF, request_id: requestId(81) },
+      output: { result: "put_back", task: "M-14", note: "n5", as_of: AS_OF_NEXT },
     },
   ],
 });

@@ -41,6 +41,9 @@ test.describe.configure({ mode: "serial" });
 
 const nameField = (page: Page) => page.getByRole("textbox", { name: "Name" });
 const appsHeading = (page: Page) => page.getByRole("heading", { name: "Agent apps" });
+/** What the agent apps' section says of its last Apply: its own status line, never another's. */
+const appsStatus = (page: Page) =>
+  page.locator("section", { has: appsHeading(page) }).getByRole("status");
 const toggle = (page: Page, name: string) => page.getByRole("switch", { name, exact: true });
 const changes = (page: Page) => page.locator('[data-part="changes"]');
 const openIn = (app: string) => `Open tasks in ${app}`;
@@ -182,7 +185,7 @@ test.describe("[A7.3.12.m5-12.e2e.settings] A second visit in Settings: removing
     await flip(page, toolsFor("Codex"), false);
     await expect(changes(page)).toContainText(`Codex no longer has the ${PRODUCT_NAME} tools`);
     await page.getByRole("button", { name: "Apply" }).click();
-    await expect(page.getByRole("status")).toContainText("Done.");
+    await expect(appsStatus(page)).toContainText("Done.");
     expect(fresh.codexConfig()).not.toContain("[mcp_servers.ttasks]");
 
     // Codex's file changes between the view and the click: nothing is written, the new view shows.
@@ -196,7 +199,7 @@ test.describe("[A7.3.12.m5-12.e2e.settings] A second visit in Settings: removing
     // The choice stays, against the new view: one more press applies it.
     await expect(toggle(page, toolsFor("Codex"))).toBeChecked();
     await page.getByRole("button", { name: "Apply" }).click();
-    await expect(page.getByRole("status")).toContainText("Done.");
+    await expect(appsStatus(page)).toContainText("Done.");
     expect(fresh.codexConfig()).toContain("[mcp_servers.ttasks]");
 
     // Changed by hand: the switch still turns the tools off, and the person's entry stays, said
@@ -209,7 +212,7 @@ test.describe("[A7.3.12.m5-12.e2e.settings] A second visit in Settings: removing
     await widths(page, "settings-apps-edited");
     await flip(page, toolsFor("Codex"), false);
     await page.getByRole("button", { name: "Apply" }).click();
-    await expect(page.getByRole("status")).toContainText(
+    await expect(appsStatus(page)).toContainText(
       `Codex no longer has the ${PRODUCT_NAME} tools. Your changed entry is still in ~`,
     );
     await widths(page, "settings-apps-kept");
@@ -224,7 +227,7 @@ test.describe("[A7.3.12.m5-12.e2e.settings] A second visit in Settings: removing
     // switch shows off, says why, and the access is taken away beside it.
     await flip(page, toolsFor("Codex"), true);
     await page.getByRole("button", { name: "Apply" }).click();
-    await expect(page.getByRole("status")).toContainText("Done.");
+    await expect(appsStatus(page)).toContainText("Done.");
     const withEntry = fresh.codexConfig();
     const broken = `${withEntry}[broken\n`;
     fresh.writeCodex(broken);
@@ -235,7 +238,7 @@ test.describe("[A7.3.12.m5-12.e2e.settings] A second visit in Settings: removing
     await widths(page, "settings-apps-unreadable");
     await page.getByRole("button", { name: "Take Codex's access away" }).click();
     await page.getByRole("button", { name: "Apply" }).click();
-    await expect(page.getByRole("status")).toContainText(
+    await expect(appsStatus(page)).toContainText(
       `Codex no longer has the ${PRODUCT_NAME} tools. Its entry is still in ~`,
     );
     await expect(toggle(page, toolsFor("Codex"))).not.toBeChecked();
@@ -250,19 +253,19 @@ test.describe("[A7.3.12.m5-12.e2e.settings] A second visit in Settings: removing
     // Turning it on finishes the removal first, then adds the entry again.
     await flip(page, toolsFor("Codex"), true);
     await page.getByRole("button", { name: "Apply" }).click();
-    await expect(page.getByRole("status")).toContainText("Done.");
+    await expect(appsStatus(page)).toContainText("Done.");
     await expect(toggle(page, toolsFor("Codex"))).toBeChecked();
     expect(fresh.codexConfig()).toBe(withEntry);
     await flip(page, toolsFor("Codex"), false);
     await page.getByRole("button", { name: "Apply" }).click();
-    await expect(page.getByRole("status")).toContainText("Done.");
+    await expect(appsStatus(page)).toContainText("Done.");
     expect(fresh.codexConfig()).toBe(bare);
 
     // Setup's own record cannot be read: the page names it, the tools still turn off, nothing
     // turns on, and no file changes.
     await flip(page, toolsFor("Codex"), true);
     await page.getByRole("button", { name: "Apply" }).click();
-    await expect(page.getByRole("status")).toContainText("Done.");
+    await expect(appsStatus(page)).toContainText("Done.");
     const registered = fresh.codexConfig();
     const restore = fresh.damageRecord();
     try {
@@ -276,7 +279,7 @@ test.describe("[A7.3.12.m5-12.e2e.settings] A second visit in Settings: removing
       await widths(page, "settings-apps-record-unreadable");
       await page.getByRole("button", { name: "Take Codex's access away" }).click();
       await page.getByRole("button", { name: "Apply" }).click();
-      await expect(page.getByRole("status")).toContainText("Done.");
+      await expect(appsStatus(page)).toContainText("Done.");
       await expect(toggle(page, toolsFor("Codex"))).not.toBeChecked();
       await expect(toggle(page, toolsFor("Codex"))).toBeDisabled();
       expect(fresh.codexConfig()).toBe(registered);
@@ -291,7 +294,7 @@ test.describe("[A7.3.12.m5-12.e2e.settings] A second visit in Settings: removing
     await widths(page, "settings-apps-access-off");
     await flip(page, toolsFor("Codex"), true);
     await page.getByRole("button", { name: "Apply" }).click();
-    await expect(page.getByRole("status")).toContainText("Done.");
+    await expect(appsStatus(page)).toContainText("Done.");
     expect(fresh.codexConfig()).toBe(registered);
     // Someone takes the entry out while its access is on: the tools cannot start, so the switch is
     // off and says why, and turning it on writes it again.
@@ -311,7 +314,7 @@ test.describe("[A7.3.12.m5-12.e2e.settings] A second visit in Settings: removing
     await expect(page.locator('[data-part="changes"]')).toHaveCount(0);
     await flip(page, toolsFor("Codex"), true);
     await page.getByRole("button", { name: "Apply" }).click();
-    await expect(page.getByRole("status")).toContainText("Done.");
+    await expect(appsStatus(page)).toContainText("Done.");
     expect(fresh.codexConfig()).toBe(registered);
     // Taken out again: this time its access is taken away from beside the switch.
     fresh.writeCodex(bare);
@@ -319,7 +322,7 @@ test.describe("[A7.3.12.m5-12.e2e.settings] A second visit in Settings: removing
     await expect(appsHeading(page)).toBeVisible();
     await page.getByRole("button", { name: "Take Codex's access away" }).click();
     await page.getByRole("button", { name: "Apply" }).click();
-    await expect(page.getByRole("status")).toContainText("Done.");
+    await expect(appsStatus(page)).toContainText("Done.");
     await expect(page.getByRole("button", { name: "Take Codex's access away" })).toHaveCount(0);
     await expect(toggle(page, toolsFor("Codex"))).not.toBeChecked();
     expect(fresh.codexConfig()).toBe(bare);
@@ -343,7 +346,7 @@ test.describe("[A7.3.12.m5-12.e2e.settings] A second visit in Settings: removing
     await flip(page, openIn("Claude Code"), false);
     await flip(page, toolsFor("Claude Code"), false);
     await page.getByRole("button", { name: "Apply" }).click();
-    await expect(page.getByRole("status")).toContainText("Done.");
+    await expect(appsStatus(page)).toContainText("Done.");
     expect(fresh.claudeEntry()).toBeUndefined();
     expect(fresh.codexConfig()).not.toContain("[mcp_servers.ttasks]");
     expect(fresh.machineToml()).not.toContain('id = "claude"');
@@ -486,7 +489,7 @@ test.describe("[A7.3.12.m5-12.e2e.two-files] Claude Code's two settings files: o
       await expect(changes(page)).toContainText(inside);
       await widths(page, "two-files-chosen");
       await page.getByRole("button", { name: "Apply" }).click();
-      await expect(page.getByRole("status")).toContainText("Done");
+      await expect(appsStatus(page)).toContainText("Done");
       expect(fresh.insideClaudeEntry()).toBeDefined();
       await expect(claude.locator('[data-part="file"]')).toHaveCount(0);
       await expect(claude.locator('[data-part="more"]')).toHaveCount(0);
@@ -499,7 +502,7 @@ test.describe("[A7.3.12.m5-12.e2e.two-files] Claude Code's two settings files: o
         await flip(page, openIn(app), false);
       }
       await page.getByRole("button", { name: "Apply" }).click();
-      await expect(page.getByRole("status")).toContainText("Done");
+      await expect(appsStatus(page)).toContainText("Done");
       expect(fresh.claudeEntry()).toBeUndefined();
       expect(fresh.insideClaudeEntry()).toBeUndefined();
     } finally {

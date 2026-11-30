@@ -476,6 +476,39 @@ test.describe("[A5.3.3.e2e.not-open] A space that is not open says why and what 
     await picture(page, "landing-needs-recovery.png");
   });
 
+  test("a space an older version made says that version still opens it, and offers nothing to run @one-browser", async ({
+    page,
+    world,
+  }) => {
+    await page.route("**/api/v1/space/list", async (route) => {
+      const response = await route.fetch();
+      const body = (await response.json()) as { result: Record<string, unknown> };
+      await route.fulfill({
+        response,
+        json: {
+          ...body,
+          result: {
+            spaces: [
+              { id: world.mira.id, name: "Old", state: "unavailable", reason: "format_too_old" },
+            ],
+            unopened: [],
+            default: null,
+          },
+        },
+      });
+    });
+    await signIn(page, world, "/");
+    const note = page.locator('[data-part="not-open"]');
+    await expect(note).toHaveAttribute("data-why", "format_too_old");
+    await expect(note).toHaveText(
+      `Old is not open. An older version of ${PRODUCT_NAME} made it, in a format this version does not open. That version still opens it.`,
+    );
+    await picture(page, "landing-older-format.png");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await picture(page, "landing-older-format-390.png");
+    await page.setViewportSize({ width: 1440, height: 900 });
+  });
+
   test("a link to a space the machine does not have says so, and never lands on the default", async ({
     page,
     world,

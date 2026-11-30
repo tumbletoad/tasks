@@ -16,7 +16,7 @@ import {
 } from "@ttasks/service/test/harness";
 import { classSession } from "@ttasks/service/test/ops-helpers";
 import { newId, type Id } from "@ttasks/storage";
-import { seedTreeMira } from "@ttasks/testkit";
+import { seedMira } from "@ttasks/testkit";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import type { Session } from "../src/connect.ts";
 import { described } from "../src/runs.ts";
@@ -56,7 +56,7 @@ beforeAll(async () => {
   const folders: string[] = [];
   for (const seed of ["first", "second"]) {
     mkdirSync(join(root, seed));
-    const seeded = await seedTreeMira(join(root, seed), { seed, tasks: 1, machineId: machine, os });
+    const seeded = await seedMira(join(root, seed), { seed, tasks: 1, machineId: machine, os });
     folders.push(seeded.folder);
   }
   const idOf = (folder: string) =>

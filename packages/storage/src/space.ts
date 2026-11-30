@@ -55,7 +55,15 @@
 //   -wal and -shm. Or it does nothing. Open cannot close these windows. One writer per space
 //   (M1.04's worker, A2's service lock) and no outside replacement of a live space do.
 // Measured with node:sqlite (SQLite 3.54.1) on Windows, and by the tests on the Ubuntu CI runner.
-import { existsSync, lstatSync, renameSync, statSync } from "node:fs";
+import {
+  closeSync,
+  existsSync,
+  lstatSync,
+  openSync,
+  readSync,
+  renameSync,
+  statSync,
+} from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { SCHEMA_STEPS } from "../migrations/index.ts";
 import { seedTreeRoot, TREE_STEP } from "./tree/schema.ts";
@@ -154,8 +162,6 @@ export interface CreateSpaceOptions {
   now?: () => number;
   /** The source of every ID the space starts with. Default: the OS. */
   random?: RandomSource;
-  /** A tree space (tree/schema.ts), which only tests and trial spaces are until the switch. */
-  tree?: boolean;
 }
 
 /** The actors every space starts with. Other actors join as they first act. */
@@ -306,7 +312,7 @@ export function createSpaceWith(
   const random = options.random ?? osRandom;
   // The steps the space is built with: this build's, or a test's chain (an older revision's, to
   // build the fixture of a released revision, or one with stand-in steps).
-  const steps = options.tree === true ? [TREE_STEP] : (seams.steps ?? SCHEMA_STEPS);
+  const steps = seams.steps ?? SCHEMA_STEPS;
   const last = steps.at(-1);
   if (last === undefined) throw misuse("No schema step is registered");
 
@@ -380,7 +386,7 @@ export function createSpaceWith(
       );
       actor.run({ id: ids.human, kind: "human", label: ownerLabel, now });
       actor.run({ id: ids.system, kind: "system", label: SYSTEM_LABEL, now });
-      if (options.tree === true) {
+      if (last === TREE_STEP) {
         seedTreeRoot(
           db,
           {
@@ -444,12 +450,11 @@ function inspectDatabase(conn: Connection, steps: readonly SchemaStep[]): Databa
     if (revision === undefined || typeof userVersion !== "number") {
       throw new StorageError("SPACE_VERSION_UNKNOWN", "The database has no schema revision");
     }
-    // A revision a registered step produced, newer than every step, or one this build never had.
-    // An older known revision opens for a reader, and for the migration runner's writer.
+    // A revision a registered step produced, newer than every step, or one this build never had:
+    // an older format, whose own build still opens it. An older known revision opens for a reader,
+    // and for the migration runner's writer.
     const position = stepPosition(steps, userVersion);
-    if (position.state === "unknown") {
-      throw new StorageError("SPACE_VERSION_UNKNOWN", "The schema revision is unknown");
-    }
+    if (position.state === "unknown") throw olderBuilds();
     const step = position.state === "known" ? position.step : undefined;
     const pending = position.state === "known" ? position.pending : [];
     let row: Row | undefined;
@@ -557,6 +562,13 @@ function checkAllow(allow: readonly ReadOnlyReason[] | undefined): readonly Read
   return list;
 }
 
+/** A space of a revision no registered step made: an older build's, which still opens it. */
+const olderBuilds = (): StorageError =>
+  new StorageError(
+    "SPACE_VERSION_UNKNOWN",
+    "An older build made this space, in a format this build does not open: that build still opens it",
+  );
+
 /** The refusals space.json decides alone, before SQLite opens the database (A1 3.1, 3.17). */
 function manifestRefusal(read: ManifestRead, appVersion: string): StorageError | undefined {
   if (read.state === "newer") {
@@ -600,6 +612,7 @@ export function judgeAsWriter(
   const early = manifestRefusal(read, appVersion);
   if (early !== undefined) throw early;
   checkFilesBeforeSqlite(dbPath);
+  refuseOlderFile(dbPath, options.steps ?? SCHEMA_STEPS);
   const timeout =
     options.busyTimeoutMs === undefined ? {} : { busyTimeoutMs: options.busyTimeoutMs };
   const probe = openReader(checked, dbPath, timeout);
@@ -642,6 +655,35 @@ function checkFilesBeforeSqlite(dbPath: string): void {
   const db = fsCall(() => statSync(dbPath, { throwIfNoEntry: false }));
   if (db === undefined) throw notFound("the folder has no database");
   if (db.size === 0) throw new StorageError("SPACE_INVALID", "The database file is empty");
+}
+
+/** SQLite's file header: its magic string, and where it keeps user_version (the revision). */
+const SQLITE_MAGIC = "SQLite format 3\0";
+const USER_VERSION_AT = 60;
+
+/**
+ * Refuses an older build's database by the revision in its file header, read as bytes before SQLite
+ * opens it: SQLite's read-only open would leave a -wal and a -shm in a folder this build never
+ * uses, or change those its build left. A -wal beside it holds only what that older build
+ * committed, which never makes the database one of this build's revisions. Every other header is
+ * left to SQLite's own read, which sees the log.
+ */
+function refuseOlderFile(dbPath: string, steps: readonly SchemaStep[]): void {
+  const header = Buffer.alloc(100);
+  let read: number;
+  const fd = fsCall(() => openSync(dbPath, "r"));
+  try {
+    read = fsCall(() => readSync(fd, header, 0, header.length, 0));
+  } finally {
+    fsCall(() => {
+      closeSync(fd);
+    });
+  }
+  if (read < header.length || header.toString("latin1", 0, 16) !== SQLITE_MAGIC) return;
+  const userVersion = header.readUInt32BE(USER_VERSION_AT);
+  if (userVersion !== 0 && stepPosition(steps, userVersion).state === "unknown") {
+    throw olderBuilds();
+  }
 }
 
 /** Opens a space folder as its writer or as a reader. The caller closes `conn`. */
@@ -757,6 +799,7 @@ function inspectSpace(
   const early = manifestRefusal(read, appVersion);
   if (early !== undefined) throw early;
   checkFilesBeforeSqlite(dbPath);
+  refuseOlderFile(dbPath, steps);
   const probe = openReader(checked, dbPath, timeout);
   try {
     const facts = inspectDatabase(probe, steps);

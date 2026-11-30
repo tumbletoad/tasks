@@ -50,7 +50,7 @@ Usage: `ttasks add <title> [flags]`
 | `--summary` | `tasks[].summary` | string | One line: the next step |
 | `--area` | `tasks[].area` | string | Area name or slug |
 | `--project` | `tasks[].project` | string | Project name or slug |
-| `--under` | `tasks[].under` | string | New storage only: the task it is a step of (M-14), or its project by path or ID |
+| `--under` | `tasks[].under` | string | The task it is a step of (M-14), or its project by path or ID |
 | `--status` | `tasks[].status` | string | A status of the space; default open |
 | `--inbox` | `tasks[].inbox` | boolean | Put it in the Inbox for the user |
 | `-p`, `--priority` | `tasks[].priority` | integer | 1 highest, 4 none: read skill setting-priority first |
@@ -307,7 +307,7 @@ Usage: `ttasks set [<task>] <key>=<value>... [flags]`
 | `--clear` | `clear` | "summary" \| "priority" \| "effort" \| "due" \| "waiting_on" \| "folder" \| "focus" | Fields to clear (repeatable) |
 | `--remove-source` | `remove_sources` | string | Sources to detach (ID, key or URL): captures stop finding this task (repeatable) |
 | `--put-back-source` | `put_back_sources` | string | Detached sources to link again; refused on an active task if another has the key (repeatable) |
-| `--under` | `under` | string | New storage only, alone: the task it becomes a step of, or a project |
+| `--under` | `under` | string | Alone: the task it becomes a step of, or a project |
 | `--repeat` | `repeat` | string | A routine you do: "every saturday" makes or changes one; "" pauses it |
 | `--base` | `base` | string | The as_of of the read that showed what this changes, or of your own write that set it. An agent's shell must give it (a context append needs none); elsewhere the command reads one |
 | `--reason` | `reason` | string | Why, shown in history |

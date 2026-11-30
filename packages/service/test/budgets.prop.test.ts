@@ -228,7 +228,7 @@ async function runCorpus(size: number, pool: readonly string[], heavyCount: numb
   const session = await classSession(w.home, w.path, "cli-interactive");
   let space: string;
   try {
-    const created = await ownSpace(session, w.home, {
+    const created = await ownSpace(session, {
       name: `Budget ${String(counter)}`,
       path: join(w.root, "spaces", `b${String(counter)}`),
       ref_prefix: "B",

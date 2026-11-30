@@ -59,11 +59,6 @@ export async function httpWorld(
   http: HttpStart = {},
   options: {
     space?: boolean;
-    /**
-     * Mira is a tree space of this machine's, opened. With false it is on today's storage, made
-     * by space/create: for a test of what only today's storage does, which goes with it.
-     */
-    tree?: boolean;
     toml?: string;
     launch?: LaunchOptions;
     monitor?: StartOptions["monitor"];
@@ -122,12 +117,7 @@ export async function httpWorld(
   if (options.space !== false) {
     const user = await world.user();
     const folder = join(temp.root, "s", "mira");
-    await ownSpace(
-      user,
-      home,
-      { name: "Mira", path: folder, ref_prefix: "M" },
-      { today: options.tree === false },
-    );
+    await ownSpace(user, { name: "Mira", path: folder, ref_prefix: "M" });
   }
   return world;
 }

@@ -30,6 +30,7 @@ import { claimCopy } from "../restore/claim.ts";
 import { checkSwapPath } from "../restore/folders.ts";
 import { recoverSpaceWith } from "../restore/recover.ts";
 import { restoreInPlaceWith, type RestoreSeams } from "../restore/restore.ts";
+import { refuseOlderBackup } from "../restore/unpack.ts";
 import { encodeRevision, type SchemaStep } from "../schema.ts";
 import { repairSearchIndex } from "../search/remake.ts";
 import {
@@ -560,6 +561,7 @@ export function serve(
           holder,
           ...rest
         }) => {
+          refuseOlderBackup(backupFile, steps);
           const { dir, lock } = await lockSpace(checked, folder, holder, {
             check: checkSwapPath,
           });

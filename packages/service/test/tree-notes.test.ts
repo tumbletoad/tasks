@@ -12,14 +12,13 @@ import { AGENT, treeWorld, USER, type Json, type Space, type TreeWorld } from ".
 
 let world: TreeWorld;
 let w: Space;
-let today: Space;
 const ids: Record<string, string> = {};
 let task = "";
 let page = "";
 
 beforeAll(async () => {
   world = await treeWorld("tree-notes");
-  w = await world.space("tree", false, (send) => {
+  w = await world.space("tree", (send) => {
     ids["home"] = String((send("project.create", { title: "Home" })["project"] as Json)["id"]);
     ids["garden"] = String(
       (send("project.create", { title: "Garden", under: ids["home"] })["project"] as Json)["id"],
@@ -40,7 +39,6 @@ beforeAll(async () => {
     AGENT,
   );
   page = String(created["target"]);
-  today = await world.space("today", true);
 }, 120_000);
 afterAll(async () => {
   await world.close();
@@ -549,27 +547,5 @@ describe("[S2.tree.notes.service] notes on a project, the space and a page of a 
     expect(await found("garden", "all")).toEqual([["Fixture hoe the beds"], ["Garden"]]);
     await w.call("group.manage", { action: "unarchive", path: "Home", base: w.seen() });
     await step();
-  });
-});
-
-describe("[S2.tree.notes.today] a space on today's storage writes notes on tasks only", () => {
-  test("add_entry, the pen and the bin with on are refused by name", async () => {
-    const made = await today.call("task.add", { tasks: [{ title: "Sweep the yard" }] });
-    const ref = String(((made["tasks"] as Json[])[0] ?? {})["ref"]);
-    for (const [op, input] of [
-      ["entry.add", { on: "space", kind: "note", text: "Quiet hours." }],
-      ["entry.edit", { on: "space", entry: "n1", text: "Quiet.", base: today.seen() }],
-      ["note.remove", { on: "space", remove: "1", base: today.seen() }],
-    ] as const) {
-      const refused = await today.refused(op, input);
-      expect(refused.code).toBe("invalid_input");
-      expect(refused.message).toContain("only on a space on the new storage");
-    }
-    expect(
-      await today.call("entry.add", { task: ref, kind: "note", text: "Swept." }),
-    ).toMatchObject({
-      result: "logged",
-      task: ref,
-    });
   });
 });
