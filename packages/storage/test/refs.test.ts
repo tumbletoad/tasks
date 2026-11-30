@@ -16,6 +16,7 @@ import {
   takeTaskRef,
 } from "../src/refs.ts";
 import { RANGES } from "../src/rows.ts";
+import { openSpace } from "../src/space.ts";
 import { openSpaceAt, STEPS_0_6 } from "./revisions.ts";
 import { checkedDriver, createFixtureSpace, tempFolders } from "./space-helpers.ts";
 
@@ -27,8 +28,16 @@ afterEach(() => {
   folders.cleanup();
 });
 
-/** A writer's connection on a space of today's storage, whose entry ordinals these tests count. */
-async function writer(): Promise<{ conn: Connection; human: string }> {
+/** A writer's connection on a tree space, whose task references these tests take. */
+async function writer(): Promise<Connection> {
+  const created = await createFixtureSpace(folders.make(), "mira");
+  const { conn } = openSpace(await checkedDriver(), created.folder, { role: "writer" });
+  open.push(conn);
+  return conn;
+}
+
+/** A writer's connection on a space of today's storage, whose entry ordinals this test counts. */
+async function olderWriter(): Promise<{ conn: Connection; human: string }> {
   const created = await createFixtureSpace(folders.make(), "mira", {}, STEPS_0_6);
   const { conn } = openSpaceAt(
     await checkedDriver(),
@@ -120,7 +129,7 @@ describe("[A1.5.refs.short] task references and entry ordinals", () => {
   });
 
   test("task references are taken in the creating transaction, in order, never reused", async () => {
-    const { conn } = await writer();
+    const conn = await writer();
     expectCode(() => takeTaskRef(conn), "STORAGE_MISUSE");
     expect(conn.transaction("immediate", () => [takeTaskRef(conn), takeTaskRef(conn)])).toEqual([
       1, 2,
@@ -136,7 +145,7 @@ describe("[A1.5.refs.short] task references and entry ordinals", () => {
   });
 
   test("the counter stops at the largest reference the wire carries", async () => {
-    const { conn } = await writer();
+    const conn = await writer();
     conn.exec(`UPDATE space SET next_ref = ${String(RANGES.taskRef.max)}`);
     expect(conn.transaction("immediate", () => takeTaskRef(conn))).toBe(RANGES.taskRef.max);
     expectCode(() => conn.transaction("immediate", () => takeTaskRef(conn)), "STORAGE_CONSTRAINT");
@@ -150,7 +159,7 @@ describe("[A1.5.refs.short] task references and entry ordinals", () => {
   });
 
   test("entry ordinals count per task and kind", async () => {
-    const { conn, human } = await writer();
+    const { conn, human } = await olderWriter();
     const task = newId("t");
     conn.transaction("immediate", () => {
       conn

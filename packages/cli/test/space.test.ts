@@ -18,9 +18,9 @@ import { join } from "node:path";
 import { CLI_NAME } from "@ttasks/brand";
 import { backupsOf, configOf } from "@ttasks/service/test/harness";
 import { createSpace, newId, openSpaceConnection } from "@ttasks/storage";
-import { STEPS_0_6 } from "@ttasks/storage/revisions";
-import { backupSpaceWith } from "../../storage/src/backup/backup.ts";
-import { checkedDriver, seedTodayMira } from "@ttasks/testkit";
+import { markOlder, markOlderBackup } from "@ttasks/storage/older-format";
+import { backupSpace } from "../../storage/src/backup/backup.ts";
+import { checkedDriver, seedMira } from "@ttasks/testkit";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { wayOut } from "../src/space.ts";
 import { runMain, startWorld, type CliWorld } from "./cli-harness.ts";
@@ -833,11 +833,13 @@ const OLDER =
   "An older version of TTasks made this, in a format this version does not open or restore. " +
   "That version still opens it and restores its backups.";
 
-/** The Mira sample on today's storage in `<world>/s/<name>`, as its build left it. */
-async function olderSpace(name: string): Promise<string> {
+/** The Mira sample in `<world>/s/<name>`, as an older build left it: its header's revision. */
+async function olderSpace(name: string, mark = true): Promise<string> {
   const parent = join(world.root, "s", name);
   mkdirSync(parent, { recursive: true });
-  return (await seedTodayMira(parent, { tasks: 3 })).folder;
+  const { folder } = await seedMira(parent, { tasks: 3 });
+  if (mark) markOlder(folder);
+  return folder;
 }
 
 /**
@@ -861,18 +863,19 @@ async function olderWithLog(name: string): Promise<string> {
 
 /** An older space, and a backup of it where this machine keeps the space's backups. */
 async function olderBackedUp(name: string) {
-  const folder = await olderSpace(name);
+  const folder = await olderSpace(name, false);
   const { space_id: spaceId } = JSON.parse(readFileSync(join(folder, "space.json"), "utf8")) as {
     space_id: string;
   };
   const backupDir = backupsOf(world.home, spaceId);
   mkdirSync(backupDir, { recursive: true });
-  const backup = await backupSpaceWith(
-    await checkedDriver(),
-    folder,
-    { backupDir, kind: "manual" },
-    { steps: STEPS_0_6 },
-  );
+  // Backed up before both are marked: an older build's backup says its revision in its sidecar.
+  const backup = await backupSpace(await checkedDriver(), folder, {
+    backupDir,
+    kind: "manual",
+  });
+  markOlder(folder);
+  markOlderBackup(backup.file);
   return { folder, backup };
 }
 

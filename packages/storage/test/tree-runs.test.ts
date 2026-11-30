@@ -4,8 +4,10 @@
 // only grows, and a run's result written once, entering a final state. A node's default folder on
 // the machine, as that machine spells it. Fixture text only.
 import { afterAll, afterEach, beforeEach, describe, expect, test } from "vitest";
+import { newId } from "../src/ids.ts";
 import type { TreeResult } from "../src/tree/core.ts";
-import { checkedDriver, tempFolders } from "./space-helpers.ts";
+import { TreeSpaceWriter } from "../src/tree/space-writer.ts";
+import { checkedDriver, tempFolders, TEST_MACHINE } from "./space-helpers.ts";
 import { openTree, treeHistoryProblems, type TreeFixture } from "./tree-helpers.ts";
 
 const temp = tempFolders("tree-runs");
@@ -176,24 +178,90 @@ describe("[S2.tree.runs] what Open and Run record, and a node's folder, on the t
     ok(fx.send("nodes.trash", { task: trashed }));
     expect(launch(trashed).error?.code).toBe("DELETED");
   });
-  test("only a person or the system records a launch, and its request holds no text of its own", () => {
-    const id = task();
-    const launches = () =>
-      Number(fx.conn.prepare("SELECT count(*) AS n FROM launches").get()?.["n"]);
-    const agent = launch(id, {}, { who: fx.agent });
+  test("only a person or the system makes a launch, and it holds IDs and codes only", () => {
+    const count = () => Number(fx.conn.prepare("SELECT count(*) AS n FROM launches").get()?.["n"]);
+    const fields = (taskId: string, extra: Record<string, unknown> = {}) => ({
+      task: taskId,
+      instance: "codex-work",
+      route: "terminal",
+      folder: null,
+      task_version: 3,
+      brief_hash: HASH,
+      ...extra,
+    });
+    // An agent's launch of a task no launch was made for is refused by name.
+    const agent = fx.send("launch.create", fields(task()), { who: fx.agent });
     expect(agent.status).toBe("rejected");
     expect(agent.error).toMatchObject({ code: "VALIDATION_FAILED", field: "actor.actor_kind" });
-    const text = "Sentinel composer text: rewrite the invoice export";
-    const reason = launch(id, {}, { extra: { reason: text } });
+    // Text in the request beside its fields is refused, and kept nowhere.
+    const reason = fx.send("launch.create", fields(task()), {
+      extra: { reason: "Sentinel composer text: rewrite the invoice export" },
+    });
     expect(reason.error).toMatchObject({ code: "VALIDATION_FAILED", field: "reason" });
-    expect(launches()).toBe(0);
-    // Nothing of the refused requests' text is kept anywhere in the space.
-    const stored = fx.conn.prepare("SELECT group_concat(ops, '') AS ops FROM commits").get()?.[
-      "ops"
-    ];
-    expect(String(stored)).not.toContain("Sentinel");
+    for (const extra of [
+      { route: "carrier-pigeon" },
+      { brief_hash: "not a hash" },
+      { instance: "Codex · work" },
+      { evidence: { title: "Fix the export" } },
+      { evidence: { "Fix the export": 1 } },
+      { evidence: { thread: "has spaces in it" } },
+    ]) {
+      const refused = fx.send("launch.create", fields(task(), extra));
+      expect(refused.error?.code, JSON.stringify(extra)).toBe("VALIDATION_FAILED");
+      expect(JSON.stringify(refused.error)).not.toContain("Fix the export");
+    }
+    expect(count()).toBe(0);
+    const kept = fx.conn.prepare("SELECT group_concat(ops, '') AS o FROM commits").get()?.["o"];
+    expect(String(kept)).not.toContain("Sentinel");
     expect(
       String(fx.conn.prepare("SELECT group_concat(result, '') AS r FROM receipts").get()?.["r"]),
     ).not.toContain("Sentinel");
+  });
+  test("a machine's open launches and runs, oldest first: ended ones left out, a stop that awaits its confirmation kept", () => {
+    const space = new TreeSpaceWriter(fx.conn, { id: TEST_MACHINE, name: "test", os: "windows" });
+    const made = (): string => (ok(launch(task())) as { launch: { id: string } }).launch.id;
+    const [a, b, c, d] = [made(), made(), made(), made()];
+    const go = (id: string, expect_: string, next: string, more: Record<string, unknown> = {}) =>
+      ok(fx.send("launch.transition", { launch: id, expect: expect_, next, ...more }));
+    go(b, "prepared", "dispatching", { evidence: { grant: "grant-7" } });
+    go(c, "prepared", "failed", { reason: "cancelled" });
+    go(d, "prepared", "dispatching", { evidence: { grant: "grant-8" } });
+    go(d, "dispatching", "unknown", { reason: "no_answer" });
+    expect(space.openLaunches(TEST_MACHINE).map((l) => l.id)).toEqual([a, b]);
+    expect(space.openLaunches(newId("m"))).toEqual([]);
+    expect(space.openLaunches("not a machine")).toEqual([]);
+
+    const queued = (): string =>
+      (
+        ok(
+          fx.send("run.create", {
+            task: task(),
+            instance: "codex-work",
+            adapter: "codex",
+            folder: null,
+            request: "Check the export.",
+            brief_hash: HASH,
+            permission: "full-access",
+            limits: LIMITS,
+          }),
+        ) as { run: { id: string } }
+      ).run.id;
+    const step = (run: string, expect_: string, next: string, more: Record<string, unknown> = {}) =>
+      ok(
+        fx.send("run.transition", {
+          run,
+          expect: expect_,
+          expect_version: Number(row("runs", run)["version"]),
+          next,
+          ...more,
+        }),
+      );
+    const [r1, r2, r3, r4] = [queued(), queued(), queued(), queued()];
+    step(r3, "queued", "cancelled");
+    step(r4, "queued", "starting");
+    step(r4, "starting", "cancelling");
+    step(r4, "cancelling", "unknown", { reason: "stop_timed_out" });
+    expect(space.openRuns(TEST_MACHINE).map((r) => r.id)).toEqual([r1, r2, r4]);
+    expect(space.openRuns(newId("m"))).toEqual([]);
   });
 });
