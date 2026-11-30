@@ -898,7 +898,9 @@ const sequence: fc.Arbitrary<Step[]> = fc
 
 /** IDs from `name` and a count: the same for one name every run, others for another name. */
 function seeded(name: string): (bytes: Uint8Array) => void {
-  let state = [...name].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0, 7);
+  let state = 7;
+  for (let i = 0; i < name.length; i += 1)
+    state = (Math.imul(state, 31) + name.charCodeAt(i)) >>> 0;
   return (bytes) => {
     for (let i = 0; i < bytes.length; i += 1) {
       state = (Math.imul(state, 1_103_515_245) + 12_345) >>> 0;
