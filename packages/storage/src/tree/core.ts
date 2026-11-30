@@ -34,7 +34,8 @@ import {
   type WriteProblem,
   type WriteResult,
 } from "../write/request.ts";
-import { namedResults, runPlan } from "./plan.ts";
+import { runPlan } from "./plan.ts";
+import { namedResults, slotResult } from "./results.ts";
 import { checkHistory } from "./commands.ts";
 import { COMMANDS } from "./registry.ts";
 import { TreeProblem } from "./fields.ts";
@@ -520,7 +521,14 @@ export class TreeWriter {
     } catch (error) {
       return this.#refused(error);
     }
-    const result = this.#submitted({ ...request, plan: true });
+    // One that stands for a tool's operation is decided as that tool's plan is: its refusal keeps
+    // no receipt, so the same request ID can carry the corrected request.
+    const entry = request.op === undefined ? undefined : request.intent?.entry;
+    const result = this.#submitted({
+      ...request,
+      plan: true,
+      ...(entry === undefined ? {} : { entry }),
+    });
     return this.#conn.transaction("deferred", () => this.#answer(result));
   }
 
@@ -741,6 +749,8 @@ export class TreeWriter {
     // Undo and Redo are guarded by newer work (steps.ts), not by a base.
     const guard = history ? "history" : base;
     const tx = new Tx(this.#conn, seq, at, request, space, guard, this.#random, COMMANDS);
+    // A command that stands for an operation writes as that operation, slot 0.
+    if (request.op !== undefined) tx.op = 0;
     try {
       let said: unknown;
       if (history) {
@@ -760,7 +770,13 @@ export class TreeWriter {
         const message = "A field changed after the base: read again";
         throw new TreeProblem("VERSION_CONFLICT", message, undefined, tx.conflicts);
       }
-      const own = plan === undefined && request.command !== PLAN ? namedResults(tx) : [];
+      const slot = request.op === undefined ? undefined : COMMANDS[request.command]?.slot;
+      const own =
+        plan !== undefined || request.command === PLAN
+          ? []
+          : slot === undefined
+            ? namedResults(tx)
+            : [slotResult(tx, slot(tx, said))];
       const rows = own.length === 0 ? {} : { rows: own };
       const changes = tx.finish();
       if (changes.length === 0) {
@@ -850,7 +866,7 @@ export class TreeWriter {
           message: error.message,
           ...(error.field === undefined ? {} : { field: error.field }),
           ...(error.data === undefined ? {} : { data: error.data }),
-          ...(error.op === undefined ? {} : { op: error.op }),
+          ...(error.op === undefined && request.op === undefined ? {} : { op: error.op ?? 0 }),
         },
       });
     }
@@ -903,7 +919,9 @@ export class TreeWriter {
       origin: actor.origin,
       request: tx.request.request_id,
       // Today's request keeps today's record: each operation by its kind, as a change names it.
-      kind: plan?.kind ?? (tx.request.command === PLAN ? "ops" : "command"),
+      kind:
+        plan?.kind ??
+        (tx.request.command === PLAN || tx.request.op !== undefined ? "ops" : "command"),
       // An Undo's or a Redo's record is its opposites, each under the name a history says it by.
       ops: JSON.stringify(
         plan !== undefined
@@ -914,7 +932,14 @@ export class TreeWriter {
                 op: op.kind,
                 input: op,
               }))
-            : [{ v: 1, command: tx.request.command, input: tx.request.input }],
+            : [
+                {
+                  v: 1,
+                  ...(tx.request.op === undefined ? {} : { op: tx.request.op }),
+                  command: tx.request.command,
+                  input: tx.request.input,
+                },
+              ],
       ),
       reason: tx.request.reason ?? null,
       undo_of: plan?.kind === "undo" ? plan.target : null,
@@ -945,6 +970,7 @@ export function checkTreeRequest(value: unknown): CheckedTreeRequest {
   };
   if (f.has("entry")) request.entry = f.text("entry", { chars: 64, line: true });
   if (f.has("intent")) request.intent = checkIntent(f.raw("intent"));
+  if (f.has("op")) request.op = f.text("op", { chars: 64, line: true });
   // A launch or a run is recorded as the operations' path records it: by a person or the system,
   // with no text beside its own fields.
   if (/^(launch|run)\./u.test(request.command)) checkExecutionEnvelope(f, request);

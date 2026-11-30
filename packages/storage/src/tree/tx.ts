@@ -14,6 +14,7 @@ import {
   type Credential,
   type Envelope,
   type Intent,
+  type OpResult,
 } from "../write/request.ts";
 import { provenanceOf, rowState, versionOf, type RowState } from "../write/row-state.ts";
 import {
@@ -54,6 +55,11 @@ export interface TreeRequest {
   answer?: Record<string, unknown>;
   command: string;
   input: Record<string, unknown>;
+  /**
+   * The service's operation the command stands for: its result is that operation's (slot 0,
+   * `Command.slot`), and its commit's record and change rows name it so.
+   */
+  op?: string;
 }
 
 /** A tree request as `checkTreeRequest` leaves it: today's envelope, the command and its input. */
@@ -66,6 +72,8 @@ export interface CheckedTreeRequest extends Envelope {
   /** Answered, and kept in its receipt, in today's shape: today's request (plan.ts), or the service's. */
   plan?: true;
   input: Record<string, unknown>;
+  /** The service's operation the command stands for (TreeRequest.op). */
+  op?: string;
 }
 
 /**
@@ -494,6 +502,14 @@ export interface ChangeRow {
 
 const head = (row: Written) => ({ entity: row.entity, entityId: row.id, node: row.node });
 
+/** What a command that stands for an operation says in its slot, besides its status and version. */
+export type Slot = Omit<OpResult, "i" | "status" | "version"> & {
+  /** Its status, when its writes do not say it. */
+  readonly status?: OpResult["status"];
+  /** The row whose version the result gives. */
+  readonly row: { readonly entity: RowEntity; readonly id: string };
+};
+
 /**
  * A command. `check` reads its input from the request alone, normalised, and refuses what is not
  * valid whatever the space holds, so such a request is decided by nothing and stores nothing. `run`
@@ -504,6 +520,8 @@ export interface Command {
   run: (tx: Tx, input: Record<string, unknown>) => unknown;
   /** A look that is asked again: an answer that wrote nothing keeps no receipt. */
   poll?: true;
+  /** What it says in its slot when it stands for an operation (TreeRequest.op), from what it said. */
+  slot?: (tx: Tx, said: unknown) => Slot;
 }
 
 /** What Undo and Redo ask the core for: the commit they answer, and what to run. */

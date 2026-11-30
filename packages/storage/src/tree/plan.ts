@@ -12,7 +12,6 @@ import type { Row, SqlValue } from "../driver.ts";
 import type { Id } from "../ids.ts";
 import { formatEntryRef, parseTaskRef } from "../refs.ts";
 import {
-  NO_SUCH_ENTRY,
   NO_SUCH_TASK,
   notActive,
   NOT_NOW,
@@ -28,6 +27,7 @@ import {
   type TextNode,
 } from "../write/request.ts";
 import { keysOf, matchOf, problem, refText } from "./commands.ts";
+import { versionOf } from "./results.ts";
 import { TreeProblem } from "./fields.ts";
 import type { RowEntity, TreeConflict, Tx } from "./tx.ts";
 import { carriedTo, FOLDER_HELD, machineOs } from "../write/folders.ts";
@@ -43,15 +43,10 @@ const SQL = {
   groupBySlug:
     "SELECT n.id FROM nodes n JOIN nodes p ON p.id = n.parent_id WHERE n.kind = 'project' " +
     "AND n.slug = $slug AND n.deleted_at IS NULL ORDER BY (p.kind = $above) DESC LIMIT 1",
-  note: "SELECT id, ordinal, kind, version FROM notes WHERE id = $id",
-  noteAt:
-    "SELECT id, ordinal, kind, deleted_at FROM notes WHERE owner_id = $owner AND ordinal = $ordinal",
   newestLog:
     "SELECT id, ordinal FROM notes WHERE owner_id = $owner AND body = $body AND deleted_at IS NULL " +
     "ORDER BY ordinal DESC LIMIT 1",
-  link: "SELECT version FROM links WHERE id = $id",
   linkEnds: "SELECT owner_id, target_id FROM links WHERE id = $id",
-  source: "SELECT version FROM sources WHERE id = $id",
   page: "SELECT id, ref, owner_id, version FROM pages WHERE id = $id",
   /** An owner's folder on a machine: its default one. */
   folder:
@@ -62,10 +57,6 @@ const SQL = {
     "SELECT f.*, o.kind AS owner_kind, t.ref AS task_ref FROM folders f " +
     "JOIN nodes o ON o.id = f.owner_id LEFT JOIN tasks t ON t.id = o.id " +
     "WHERE f.machine_id = $machine AND f.is_default = 1 AND f.deleted_at IS NULL",
-  folderVersion: "SELECT version FROM folders WHERE id = $id",
-  preference: "SELECT version FROM preferences WHERE key = $key",
-  launch: "SELECT version FROM launches WHERE id = $id",
-  run: "SELECT version FROM runs WHERE id = $id",
   /** Where a task is: its parent's kind and title, and its grandparent's. */
   place:
     "SELECT p.id AS parent, p.kind AS kind, p.title AS title, g.id AS grand, g.kind AS above, " +
@@ -88,12 +79,8 @@ const OPS: ReadonlySet<Operation["kind"]> = new Set([
   "source.add",
   "source.unlink",
   "source.relink",
+  // A draft's first log entry; a note on its own is the tree's note.add.
   "log.add",
-  "note.add",
-  "note.patch",
-  "log.patch",
-  "note.delete",
-  "note.restore",
   "area.create",
   "project.create",
   "area.patch",
@@ -428,46 +415,6 @@ function asToday(tx: Tx, c: TreeConflict, i: number): void {
   c.value = { ...groups, position: was.position ?? null };
 }
 
-/**
- * The result of one of the tree's own commands, by the rows it named: each with what it did (what
- * the command said, else what its writes did) and its version as a plan's result gives it.
- */
-export function namedResults(tx: Tx): OpResult[] {
-  const did = tx.did(0, tx.mark);
-  return tx.named.map((row, i) => {
-    const status = row.status ?? did;
-    return { i, status, id: row.id, version: versionOf(tx, row, status) };
-  });
-}
-
-function versionOf(tx: Tx, row: Done["row"], status: string): number {
-  if (status !== "unchanged" && status !== "existing") return tx.seq;
-  switch (row.entity) {
-    case "task": {
-      const task = tx.get(SQL.task, { id: row.id });
-      return Math.max(Number(task?.["node_version"] ?? 0), Number(task?.["version"] ?? 0));
-    }
-    case "node":
-      return Number(tx.get(SQL.node, { id: row.id })?.["version"] ?? 0);
-    case "page":
-      return Number(tx.get(SQL.page, { id: row.id })?.["version"] ?? 0);
-    case "note":
-      return Number(tx.get(SQL.note, { id: row.id })?.["version"] ?? 0);
-    case "source":
-      return Number(tx.get(SQL.source, { id: row.id })?.["version"] ?? 0);
-    case "link":
-      return Number(tx.get(SQL.link, { id: row.id })?.["version"] ?? 0);
-    case "folder":
-      return Number(tx.get(SQL.folderVersion, { id: row.id })?.["version"] ?? 0);
-    case "preference":
-      return Number(tx.get(SQL.preference, { key: row.id })?.["version"] ?? 0);
-    case "launch":
-      return Number(tx.get(SQL.launch, { id: row.id })?.["version"] ?? 0);
-    case "run":
-      return Number(tx.get(SQL.run, { id: row.id })?.["version"] ?? 0);
-  }
-}
-
 /** A task by today's key (an ID or `M-14`), refused as today's writer refuses one. */
 function taskRow(plan: Plan, key: string, field = "task"): Row {
   const { tx } = plan;
@@ -603,9 +550,9 @@ function nodeKey(plan: Plan, node: PageOwner | TextNode, field = "node"): string
 function runOne(plan: Plan, i: number): Done {
   const { tx } = plan;
   const op = plan.ops[i] as Operation;
-  // A later operation of a matched draft: its entries go to an open match, the rest is left out.
+  // A later operation of a matched draft is left out: its log and sources its create took.
   const on = "task" in op && typeof op.task === "string" ? plan.matched.get(op.task) : undefined;
-  if (on !== undefined && !((op.kind === "log.add" || op.kind === "note.add") && on.follows)) {
+  if (on !== undefined) {
     const row = taskRow(plan, on.task);
     return { ...named(row, tx), task: String(row["id"]) as Id<"t">, status: "existing" };
   }
@@ -749,50 +696,6 @@ function runOne(plan: Plan, i: number): Done {
         ...(op.link_version === undefined ? {} : { version: op.link_version }),
       }) as Added;
       return { ...addedOf(said), task: id as Id<"t">, ref: refText(tx, task["ref"]) };
-    }
-    case "log.add":
-    case "note.add": {
-      const task = taskRow(plan, op.task);
-      const id = String(task["id"]);
-      const log = op.kind === "log.add";
-      const said = call(tx, "note.add", {
-        on: id,
-        body: op.body,
-        kind: log ? (op.log_kind ?? "progress") : "note",
-        ...(!log && op.addressee === "agents" ? { for_agents: true } : {}),
-        ...(log && op.at !== undefined ? { at: op.at } : {}),
-      }) as { note: { id: string; ordinal: number } };
-      return entryDone(tx, task, said.note.id, log ? "log" : "note", said.note.ordinal);
-    }
-    case "note.patch":
-    case "log.patch":
-    case "note.delete":
-    case "note.restore": {
-      const task = taskRow(plan, op.task);
-      const id = String(task["id"]);
-      const note = tx.get(SQL.noteAt, { owner: id, ordinal: op.ordinal });
-      // As today's: an edit is of a live entry; a removed one is found only to be put back.
-      const patch = op.kind === "note.patch" || op.kind === "log.patch";
-      if (
-        note === undefined ||
-        (note["kind"] === "note") !== op.kind.startsWith("note.") ||
-        (patch && note["deleted_at"] !== null)
-      ) {
-        problem("NOT_FOUND", NO_SUCH_ENTRY[patch ? "entry" : "note"], "ordinal");
-      }
-      const command =
-        op.kind === "note.delete"
-          ? "note.remove"
-          : op.kind === "note.restore"
-            ? "note.put_back"
-            : "note.edit";
-      call(tx, command, {
-        on: id,
-        ordinal: op.ordinal,
-        ...("body" in op ? { body: op.body } : {}),
-      });
-      const kind = op.kind === "log.patch" ? "log" : "note";
-      return entryDone(tx, task, String(note?.["id"]), kind, op.ordinal);
     }
     case "area.create":
     case "project.create": {
@@ -1005,17 +908,6 @@ function folderSet(plan: Plan, op: FolderSet): Done {
       ? { inside: { moved: along.length, along, stayed: left.length, left } }
       : {}),
     row: { entity: "folder", id },
-  };
-}
-
-/** A note's or a log entry's result, by today's kind of entry. */
-function entryDone(tx: Tx, task: Row, note: string, kind: "note" | "log", ordinal: number): Done {
-  return {
-    id: note,
-    task: String(task["id"]) as Id<"t">,
-    ref: refText(tx, task["ref"]),
-    entry: formatEntryRef(kind, ordinal),
-    row: { entity: "note", id: note },
   };
 }
 
