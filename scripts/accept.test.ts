@@ -62,13 +62,6 @@ describe("[A7.3.18.6.accept.parts] pnpm accept m<N> [--part <name>]", () => {
       profile: "v1",
       installed: "dist/linux-x64",
     });
-    // The installed-build migration drill.
-    expect(PARTS["m3"]?.["migration"]).toEqual(["A1.5.migration.drill"]);
-    const drill = [...entries, entry("A1.5.migration.drill", "M3"), entry("A3.d", "M3")];
-    expect(
-      selectEntries(drill, { ...all, milestone: 3, part: "migration" }).map((e) => e.id),
-    ).toEqual(["A1.5.migration.drill"]);
-    expect(parseAcceptArgs(["m3", "--part", "migration"])).toMatchObject({ part: "migration" });
   });
 
   test("--installed names a version folder, or the one version folder inside a folder", () => {
@@ -119,7 +112,7 @@ describe("[A7.3.18.6.accept.parts] pnpm accept m<N> [--part <name>]", () => {
 
   test("every part runs all of its entries against an installed build, in the real manifest", () => {
     // An installed run takes only `installed` entries: a part naming a `ci` entry would run nothing
-    // there and still pass (the migration drill).
+    // there and still pass.
     const { entries, errors } = parseManifest(
       JSON.parse(readFileSync(join(repoRoot, "tests", "manifest.json"), "utf8")) as unknown,
     );

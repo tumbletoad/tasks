@@ -34,13 +34,6 @@ export const PARTS: Readonly<Record<string, Readonly<Record<string, readonly str
     // launcher against the folder's own bundled service.
     build: ["A2.3.10.cli.accept", "A2.3.10.cli.space", "A4.5.shim.installed"],
   },
-  m3: {
-    // The installed-build migration drill with the real 0.2: an
-    // `installed` entry, run with --installed against an install root (the smoke job's) or the
-    // version folder `pnpm build --sign test` makes. Real 0.1 spaces are upgraded
-    // only after it passes.
-    migration: ["A1.5.migration.drill"],
-  },
 };
 
 /** The variable that tells the test harness which built version folder to run. */
