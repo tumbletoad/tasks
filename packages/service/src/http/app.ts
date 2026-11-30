@@ -18,6 +18,8 @@
 //                               file manager, and T3 Code's Start, Pair and Open in T3 (launches.ts)
 //   POST /api/v1/space/list     this machine's spaces and its default space (the space switcher)
 //   POST /api/v1/space/default  Make default: machine.toml's `[service] default_space`
+//   POST /api/v1/space/files    Settings: where a space's readable files are, and when written
+//   POST /api/v1/space/refresh  Settings: the readable files refreshed (`ttasks view rebuild`)
 //   POST /api/v1/machine/pref    Settings: set or reset a machine preference of the page's
 //   POST /api/v1/machine/terminal  Settings: Open's terminal, and with `app` the choice of one
 //   POST /api/v1/machine/folders   the folder chooser: the folders in a folder here, by name
@@ -157,11 +159,16 @@ export interface UiPhones {
 /** A page's call into one of the hub's verbs: the UI's sign-in is the person. */
 type UiVerb = (input: Record<string, unknown>) => Promise<unknown>;
 
-/** New space and Open folder: a name's proposal, a new space, a space folder served. */
+/**
+ * New space and Open folder: a name's proposal, a new space, a space folder served. Settings: a
+ * space's readable files, and their refresh.
+ */
 export interface UiSpaces {
   readonly propose: UiVerb;
   readonly create: UiVerb;
   readonly open: UiVerb;
+  readonly files: UiVerb;
+  readonly refresh: UiVerb;
 }
 
 /** This machine's agent apps: what was found and each switch, and the switches turned over. */
@@ -925,7 +932,13 @@ export class HttpApp {
         });
         return;
       }
-      if (action === "propose" || action === "create" || action === "open") {
+      if (
+        action === "propose" ||
+        action === "create" ||
+        action === "open" ||
+        action === "files" ||
+        action === "refresh"
+      ) {
         const verbs = this.options.spaces;
         if (verbs === undefined) {
           throw new AppError({
@@ -935,7 +948,7 @@ export class HttpApp {
           });
         }
         const result = await verbs[action](input);
-        if (action !== "propose") this.feed.poke();
+        if (action === "create" || action === "open") this.feed.poke();
         this.#json(res, port, 200, { result });
         return;
       }

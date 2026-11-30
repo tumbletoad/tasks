@@ -157,7 +157,7 @@ export const LOCAL_COMMANDS: readonly LocalCommand[] = [
   },
   {
     name: "view",
-    summary: "Check a space's generated view/ and render it again (view rebuild)",
+    summary: "Refresh a space's readable files in view/ (view rebuild)",
     help: VIEW_HELP,
     subcommands: ["rebuild"],
   },

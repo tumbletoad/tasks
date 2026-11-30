@@ -270,7 +270,10 @@ describe("[A1.5.restore.tree-whole] a tree space is backed up daily and by hand 
         60_000,
         "the restored space's readable files",
       );
-      expect(await call("view/rebuild", { space: folder })).toMatchObject({ rewritten: 0 });
+      expect(await call("view/rebuild", { space: folder })).toMatchObject({
+        renamed: 0,
+        written: 0,
+      });
       const found = await call("op/call", { op: "task.search", input: { q: "gate" } });
       expect(found["rows"]).toMatchObject([{ id: gate }]);
 
