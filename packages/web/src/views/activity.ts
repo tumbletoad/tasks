@@ -94,6 +94,9 @@ const logged: Words = (act, { t }) => t("activity.logged", { kind: text(act.to) 
 /** The operations that say what they did in their own words, whatever fields they set. */
 const OPS: Readonly<Record<string, Words>> = {
   "task.create": added,
+  // A tree records a task's steps by its own command, and a routine's run its done.
+  "tasks.add": added,
+  "routine.done": said("activity.routineDone"),
   "project.create": added,
   "area.create": added,
   "task.complete": said("activity.completed"),
@@ -147,6 +150,8 @@ const BY_FIELD: ReadonlySet<string> = new Set([
   "task.patch",
   "task.move",
   "project.patch",
+  // A tree's change of a project's own fields: its title, brief or colour.
+  "project.set",
   "project.move",
   "area.patch",
   "area.move",

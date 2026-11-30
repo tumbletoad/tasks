@@ -105,6 +105,21 @@ describe("[A5.activity.web] the Activity screen's words and lines", () => {
     ).toBe("completed");
   });
 
+  test("a tree's own kinds read in the screen's words: a project renamed, a step added, a routine's run done", () => {
+    const project: Target = {
+      kind: "project",
+      id: "p_1",
+      name: "Documents",
+      acts: [{ op: "project.set", field: "title" }],
+    };
+    expect(wordsOf(project, say)).toBe("renamed");
+    expect(wordsOf({ ...project, acts: [{ op: "project.set", field: "brief" }] }, say)).toBe(
+      "brief changed",
+    );
+    expect(wordsOf(task([{ op: "tasks.add" }], { created: true }), say)).toBe("added");
+    expect(wordsOf(task([{ op: "routine.done" }]), say)).toBe("done for this time");
+  });
+
   test("a log entry says its kind: a question, progress, a decision", () => {
     const logged = (to?: string) =>
       wordsOf(task([{ op: "log.add", ...(to === undefined ? {} : { to }) }]), say);
