@@ -130,16 +130,22 @@ export async function seedMira(
       seen = result.as_of;
       return result;
     };
-    /** A note or a log entry on a task, as the service sends one: right after what came before. */
-    const note = (actor: Credential, task: string, input: Record<string, unknown>): void => {
-      const kind = input["kind"] === "note" ? "note.add" : "log.add";
+    /**
+     * A note or a log entry on a task, as the service sends one, under `request`: right after what
+     * came before.
+     */
+    const note = (
+      actor: Credential,
+      task: string,
+      input: Record<string, unknown>,
+      request: string,
+    ): void => {
       const result = writer.submit({
         space_id: space,
-        request_id: id("op").slice(3),
+        request_id: request,
         actor,
         command: "note.add",
         input: { task, ...input },
-        op: kind,
       });
       if (result.status !== "applied") {
         throw new Error(`a sample note was ${result.status}: ${result.error?.code ?? ""}`);
@@ -227,11 +233,14 @@ export async function seedMira(
           : []),
       ]);
       if (withNote) {
-        note(creator, taskId, {
-          body,
-          kind: "note",
-          ...(addressee === "agents" ? { for_agents: true } : {}),
-        });
+        // Its request ID is its task's, so the seed draws what it drew when the note came with
+        // the task's own request.
+        note(
+          creator,
+          taskId,
+          { body, kind: "note", ...(addressee === "agents" ? { for_agents: true } : {}) },
+          `note-${taskId.slice(2)}`,
+        );
       }
       tasks.push(taskId);
     }
@@ -244,7 +253,7 @@ export async function seedMira(
         // Drawn in the order the sample always drew them: the words, then the time.
         const body = rng.pick(LOGS);
         now += rng.range(1, 90) * 60_000;
-        note(agent, taskId, { body, kind });
+        note(agent, taskId, { body, kind }, id("op").slice(3));
       }
       if (i === 0 || rng.chance(0.25)) {
         send(
