@@ -53,12 +53,12 @@ describe("[A1.5.projection.cli] ttasks view rebuild from the CLI", () => {
       );
     expect(rebuilt.code, `${rebuilt.stdout} ${events()}`).toBe(0);
     // A tree space keeps no queue: the rebuild writes what is missing itself, and says how much.
-    expect(parsed(rebuilt.stdout)).toMatchObject({ rewritten: 1 });
+    expect(parsed(rebuilt.stdout)).toMatchObject({ renamed: 0, written: 1 });
     await waitFor(() => (existsSync(file) ? true : undefined), 30_000, "the file again");
 
     const text = await user(["view", "rebuild"]);
     expect(text.code).toBe(0);
-    expect(text.stdout).toMatch(/^Checked \d+ generated files\. 0 were missing or changed/);
+    expect(text.stdout).toBe("The readable files were already up to date.\n");
     const help = await user(["help", "view"]);
     expect(help.stdout).toContain("rebuild [<space>]");
     expect((await user(["view"])).code).not.toBe(0);

@@ -46,6 +46,8 @@ const SAMPLE = {
   space: "Mira",
   name: "Mira",
   count: 2,
+  renamed: 2,
+  written: 3,
   title: "Fix appointment time zones",
   author: "Codex",
   label: "Claude Code",

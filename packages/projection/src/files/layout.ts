@@ -2,7 +2,8 @@
 // the renderer and by whatever names a task's file to an agent, so a move cannot give two answers.
 //
 // The space and each project are a folder with `_index.md`; a project's folder is its stored slug,
-// which the tree keeps unique among siblings and never changes, so a rename moves nothing. A task
+// which the tree keeps unique among siblings. A rename moves nothing: only a refresh of the
+// readable files gives each project the slug of its title as it is then. A task
 // is `<ref>-<title slug>.md`, and what it holds goes in `_<ref>/` beside it. A finished or dropped
 // task with nothing open below it goes to `_done/` of its folder, and what it holds goes with it.
 // Every name added here starts with `_`, which no slug has, so none meets a project, also where

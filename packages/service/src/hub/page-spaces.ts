@@ -1,6 +1,7 @@
 // New space and Open folder in the page: the same `space/create` and `space/open` as the command
 // line, with the folder as the person reads it (the home as `~`) and the name's own proposal for
-// the reference prefix and the folder, so one field and one button make a space.
+// the reference prefix and the folder, so one field and one button make a space. And Settings'
+// readable files: where they are, and their refresh, the same `view/rebuild` as the command line.
 import { posix, win32 } from "node:path";
 import type { JsonObject } from "@ttasks/bridge/protocol";
 import { AppError } from "@ttasks/contracts";
@@ -82,6 +83,8 @@ export function pageSpaceVerbs(host: PageSpacesHost): {
   readonly propose: Verb;
   readonly create: Verb;
   readonly open: Verb;
+  readonly files: Verb;
+  readonly refresh: Verb;
 } {
   const { platform } = host.layout;
   const p = platform === "win32" ? win32 : posix;
@@ -106,6 +109,13 @@ export function pageSpaceVerbs(host: PageSpacesHost): {
       throw invalid(key, "Expected a full folder path, such as ~/work/tasks");
     }
     return p.resolve(expanded);
+  };
+  const spaceOf = (params: JsonObject): string => {
+    const space = params["space"];
+    if (typeof space !== "string" || space === "" || space.length > 200) {
+      throw invalid("space", "Expected a space");
+    }
+    return space;
   };
   const taken = () =>
     host.spaces.manager
@@ -132,6 +142,22 @@ export function pageSpaceVerbs(host: PageSpacesHost): {
       );
       return described(result, host.copyOf);
     },
+    files: (params) => {
+      const space = spaceOf(params);
+      const open = host.spaces.manager
+        .list()
+        .find((view) => view.id === space && view.state === "open");
+      const files = open === undefined ? undefined : host.spaces.manager.viewFiles(open.entry);
+      if (files === undefined) return Promise.resolve({ files: null });
+      return Promise.resolve({
+        files: {
+          folder: shownPath(platform, host.userHome, files.folder),
+          rendered_at:
+            files.renderedAt === undefined ? null : new Date(files.renderedAt).toISOString(),
+        },
+      });
+    },
+    refresh: (params, cls) => verb("view/rebuild")({ space: spaceOf(params) }, cls),
     open: async (params, cls) => {
       const path = folderOf(params, "folder");
       if (path === undefined) throw invalid("folder", "Expected a folder");
