@@ -7,6 +7,7 @@ import {
   agentGivesBase,
   AppError,
   cliFaces,
+  defOf,
   findEntry,
   laterIn,
   ReceiptGetResult,
@@ -51,7 +52,10 @@ export function invalid(path: string, message: string, hint?: string): AppError 
   });
 }
 
-/** Zod's issue codes as fixed sentences: a message never quotes the input, nor a key it holds. */
+/**
+ * Zod's issue codes as fixed sentences: a message never quotes a value of the input. An unknown
+ * key is named only when it is shaped as a field's name (`unknownFields`).
+ */
 const ISSUE: Readonly<Record<string, string>> = {
   invalid_type: "Wrong type",
   too_big: "Over its limit",
@@ -96,11 +100,81 @@ function overLimit(maximum: unknown, origin: unknown, value: unknown): string {
   return `At most ${most}`;
 }
 
+/** A contract's schema, as contracts reads its definition. */
+type Schema = Parameters<typeof defOf>[0];
+
+/** A key an agent mistook for a field: shaped as one, so naming it repeats no text of a task. */
+const FIELD_NAME = /^[a-z][a-z0-9_]{0,39}$/u;
+
+/** The names of the fields the object at `path` of `schema` takes: of every form a union allows. */
+function fieldsAt(schema: Schema, path: readonly PropertyKey[]): string[] {
+  const def = defOf(schema);
+  const inner = (["innerType", "in", "element"] as const).find((k) => def[k] !== undefined);
+  if (def.type !== "object" && def.type !== "union" && inner !== undefined) {
+    return fieldsAt(def[inner] as Schema, def.type === "array" ? path.slice(1) : path);
+  }
+  if (def.type === "union") {
+    return (def["options"] as Schema[]).flatMap((option) => fieldsAt(option, path));
+  }
+  if (def.type !== "object") return [];
+  const shape = def["shape"] as Record<string, Schema>;
+  if (path.length === 0) return Object.keys(shape);
+  const next = shape[String(path[0])];
+  return next === undefined ? [] : fieldsAt(next, path.slice(1));
+}
+
+/** Edits from `a` to `b`: inserts, deletes and changes of one letter. */
+function distance(a: string, b: string): number {
+  let row = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i += 1) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j += 1) {
+      const change = (row[j - 1] ?? 0) + (a[i - 1] === b[j - 1] ? 0 : 1);
+      next.push(Math.min(change, (row[j] ?? 0) + 1, (next[j - 1] ?? 0) + 1));
+    }
+    row = next;
+  }
+  return row[b.length] ?? 0;
+}
+
+/** The field `key` was most likely meant as: one it begins with or that begins with it, or two edits away. */
+function closest(key: string, fields: readonly string[]): string | undefined {
+  const near = fields
+    .filter((f) => f !== key && (key.startsWith(f) || f.startsWith(key) || distance(key, f) <= 2))
+    .sort((a, b) => distance(key, a) - distance(key, b));
+  return near[0];
+}
+
+/**
+ * One issue for each unknown key, at the key's own path with the field it was likely meant as,
+ * when the key is shaped as a field's name; any other key is not repeated, as a value is not.
+ */
+function unknownFields(
+  keys: readonly string[],
+  path: readonly PropertyKey[],
+  schema: Schema | undefined,
+): { path: string; message: string }[] {
+  const fields = schema === undefined ? [] : fieldsAt(schema, path);
+  const at = path.map(String);
+  const named = keys.filter((k) => FIELD_NAME.test(k));
+  return [
+    ...named.map((key) => {
+      const meant = closest(key, fields);
+      return {
+        path: [...at, key].join("."),
+        message: meant === undefined ? "Unknown field" : `Unknown field; did you mean ${meant}?`,
+      };
+    }),
+    ...(named.length < keys.length ? [{ path: at.join("."), message: "Unknown field" }] : []),
+  ];
+}
+
 /**
  * A schema failure: `too_large` when every issue is a limit (A3 3.5: over a field, item or
  * request limit), else `invalid_input`, with each issue's path and a fixed sentence: a limit says
  * how much the field takes and how much it got, a format what it looks like. A field the input
- * leaves out is `Missing`, never a wrong type: the caller gave nothing to be wrong.
+ * leaves out is `Missing`, never a wrong type: the caller gave nothing to be wrong. An unknown
+ * field is named, with the one of `schema` it was likely meant as.
  * `face` and `entry` say where the caller reads its help: a command names its own.
  */
 export function schemaFailure(
@@ -110,13 +184,18 @@ export function schemaFailure(
       readonly path: readonly PropertyKey[];
       readonly maximum?: unknown;
       readonly origin?: unknown;
+      readonly keys?: readonly string[];
     }[];
   },
   input?: unknown,
   face: Face = "mcp",
   entry?: string,
+  schema?: Schema,
 ): AppError {
-  const issues = error.issues.slice(0, 20).map((issue) => {
+  const issues = error.issues.slice(0, 20).flatMap((issue) => {
+    if (issue.code === "unrecognized_keys" && issue.keys !== undefined) {
+      return unknownFields(issue.keys, issue.path, schema);
+    }
     const path = issue.path.map(String).join(".");
     const value = valueAt(input, issue.path);
     const format = FORMATS[String(issue.path[issue.path.length - 1])];
