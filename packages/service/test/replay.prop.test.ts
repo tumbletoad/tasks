@@ -954,6 +954,8 @@ async function recorded(
       beforeStep: (i) => {
         now[0] = START + (i + 1) * 60_000;
       },
+      // A click hosts the space's launches, and their recovery goes on in the background.
+      afterStep: (step) => (step.op === "launch.open" ? w.recovered(space.id) : Promise.resolve()),
     });
     let before: Record<string, unknown> = {};
     for (const [i, { step, answer, seen }] of played.entries()) {
