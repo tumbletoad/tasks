@@ -43,12 +43,6 @@ export interface VersionManifest {
   readonly sqlite: string;
   /** ttasks-local/1's protocol range of this build's service (A2 3.6.6). */
   readonly protocol: { readonly min: number; readonly max: number };
-  /**
-   * This build's service notes in install.json's `seen_working` when it is ready, so a version
-   * without that note never ran (switch.ts). Absent in a build from before the note, which cannot
-   * say, and an older checker ignores it.
-   */
-  readonly notes_seen_working?: true;
   /** Every other file of the folder: relative path to lowercase hex SHA-256. */
   readonly files: Readonly<Record<string, string>>;
 }
@@ -85,7 +79,6 @@ export function serializeManifest(manifest: VersionManifest): string {
     node: manifest.node,
     sqlite: manifest.sqlite,
     protocol: { min: manifest.protocol.min, max: manifest.protocol.max },
-    ...(manifest.notes_seen_working === true ? { notes_seen_working: true } : {}),
     files,
   };
   return `${JSON.stringify(ordered, null, 2)}\n`;
@@ -135,7 +128,6 @@ export function parseManifest(text: string): VersionManifest {
     node: node as string,
     sqlite: sqlite as string,
     protocol: { min: protocol["min"] as number, max: protocol["max"] as number },
-    ...(json["notes_seen_working"] === true ? { notes_seen_working: true as const } : {}),
     files: listed,
   };
 }
@@ -197,11 +189,8 @@ export function listFolder(folder: string): FolderListing {
   return { files, problems };
 }
 
-/** What a build says of itself; the writer adds the rest, this build's `notes_seen_working` too. */
-export type ManifestFields = Omit<
-  VersionManifest,
-  "format" | "name" | "notes_seen_working" | "files"
->;
+/** What a build says of itself; the writer adds the rest. */
+export type ManifestFields = Omit<VersionManifest, "format" | "name" | "files">;
 
 /**
  * Hashes every file of `folder` and writes its manifest.json. The folder must hold no link and no
@@ -222,7 +211,6 @@ export function writeVersionManifest(folder: string, fields: ManifestFields): Ve
     name: PRODUCT_ID,
     ...fields,
     protocol: { min: fields.protocol.min, max: fields.protocol.max },
-    notes_seen_working: true,
     files,
   };
   // Checked by the same parser every reader uses, so the build never writes what they refuse.

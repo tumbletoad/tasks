@@ -575,7 +575,7 @@ async function serviceChecks(
 
 /**
  * Whether background runs get a process group here, as the service found at its start. Runs start
- * either way; where a person can give them one (an earlier unit without Delegate=yes, a missing
+ * either way; where a person can give them one (a unit without Delegate=yes, a missing
  * ttasks-run.exe), a warning with what to do; on a platform without process groups, only a note.
  */
 function runsCheck(runs: Status["runs"]): Check {
@@ -658,7 +658,7 @@ export function withVersions(
  */
 function updateCheck(state: string, installFile: string): Check {
   // An update's journal, or an install's (service/src/version/journal.ts).
-  if (["update.json", "install-update.json"].some((file) => existsSync(join(state, file)))) {
+  if (existsSync(join(state, "update.json"))) {
     return {
       id: "update",
       status: "warn",

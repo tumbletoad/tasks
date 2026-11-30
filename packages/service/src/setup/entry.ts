@@ -41,7 +41,7 @@ export interface Made {
   /**
    * Bytes beside the entry that TTasks's add put or replaced: in TOML the line breaks before its
    * table, in JSON the whitespace that was inside the object it went into when that was empty.
-   * Null when there are none, or for an entry an earlier build wrote.
+   * Null when there are none.
    */
   readonly spacing: string | null;
   /** TOML: the file the add met without a final line break, as `textDigest` (edit.ts `remove_table`). */
@@ -94,7 +94,7 @@ function lineBefore(text: string, at: number): string {
 
 /**
  * Whose the entry in `text` is: `own` when it is exactly one of `own` (TTasks's intended entry,
- * and for an earlier build's record the shapes its writers left), and in TOML a table of its own
+ * and the one a repair replaces), and in TOML a table of its own
  * with no comment inside it or on the line right above it; `edited` when it is there otherwise;
  * `absent` when there is none. `entry` is the entry as the caller parsed it from `text` already.
  */

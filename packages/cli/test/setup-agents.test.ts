@@ -759,42 +759,6 @@ describe("[A3.3.13.setup.home-files] ttasks setup agents with Claude Code's two 
 
 describe("[A3.3.13.setup.home-files] A home is judged by its own records, and nothing is offered without the service", () => {
   test(
-    "Claude Code's further record file damaged: Remove of Codex takes Codex's entry out as if nothing were wrong, and a Remove of Claude Code names the damaged file by its own path (pull request 193's first review, point 2)",
-    async () => {
-      const codexFile = join(user, ".codex", "config.toml");
-      const inner = join(user, ".claude", ".claude.json");
-      const further = join(stateOf(home), "setup", "agents-further.json");
-      const plan = async (argv: string[]) => {
-        const ran = await run([...argv, "--space", space, "--json"], false);
-        return (JSON.parse(ran.stdout) as { apply: string[] }).apply;
-      };
-      const codexApply = await plan(["setup", "agents", "--app", "codex"]);
-      expect((await run(codexApply.slice(1))).code).toBe(0);
-      expect(readFileSync(codexFile, "utf8")).toContain("[mcp_servers.ttasks]");
-      // Its access taken away by another program: only its entry and record are left.
-      await revokeAll();
-      writeFileSync(inner, "{}\n");
-      mkdirSync(join(stateOf(home), "setup"), { recursive: true });
-      writeFileSync(further, '{"format": 2, "homes": [');
-      try {
-        const removed = await run(["setup", "agents", "--app", "codex", "--remove", "--json"]);
-        expect(removed.code, removed.stdout).toBe(0);
-        expect(
-          (JSON.parse(removed.stdout) as { homes: { app: string; result: string }[] }).homes,
-        ).toMatchObject([{ app: "codex", result: "removed" }]);
-        expect(readFileSync(codexFile, "utf8")).not.toContain("[mcp_servers.ttasks]");
-        const claude = await run(["setup", "agents", "--app", "claude-code", "--remove"]);
-        expect(claude.stdout).toContain(`cannot read its own record ${further}`);
-        expect(claude.stdout).not.toContain("agents.json,");
-      } finally {
-        rmSync(further, { force: true });
-        rmSync(inner, { force: true });
-      }
-    },
-    SLOW,
-  );
-
-  test(
     "with the service stopped, status says the access is not known and the preview offers no apply (point 6)",
     async () => {
       const codexApply = (
@@ -862,29 +826,9 @@ describe("[A3.3.13.setup.home-files] A home is judged by its own records, and no
   );
 });
 
-/** Takes every live agent-home row away, as another program could. */
-async function revokeAll(): Promise<void> {
-  const session = await classSession(home, service.endpoint.path, "cli-interactive");
-  try {
-    const listed = (await session.call("setup/homes", {}, { timeoutMs: 30_000 })) as {
-      homes: { grant: string }[];
-    };
-    if (listed.homes.length > 0) {
-      await session.call(
-        "setup/home_revoke",
-        { grants: listed.homes.map((h) => h.grant) },
-        { timeoutMs: 30_000 },
-      );
-    }
-  } finally {
-    session.close();
-  }
-}
-
 describe("[A3.3.13.setup.home-files] ttasks setup agents cleans up by what it recorded, says what it could not, and an apply's exit is about the homes it was asked about", () => {
   const plain = () => join(user, ".claude.json");
   const inner = () => join(user, ".claude", ".claude.json");
-  const further = () => join(stateOf(home), "setup", "agents-further.json");
   const claude = ["setup", "agents", "--app", "claude-code"];
   interface Done {
     homes: { file: string; result: string; reason?: string; kept?: string; notes?: string[] }[];
@@ -897,13 +841,11 @@ describe("[A3.3.13.setup.home-files] ttasks setup agents cleans up by what it re
     expect(applied.code, applied.stdout).toBe(0);
   };
   const recordedFiles = () =>
-    [recordFile(), further()].flatMap((f) =>
-      existsSync(f)
-        ? (JSON.parse(readFileSync(f, "utf8")) as { homes: { file: string }[] }).homes.map(
-            (h) => h.file,
-          )
-        : [],
-    );
+    existsSync(recordFile())
+      ? (JSON.parse(readFileSync(recordFile(), "utf8")) as { homes: { file: string }[] }).homes.map(
+          (h) => h.file,
+        )
+      : [];
 
   test(
     "Off with the inner file malformed, then that file deleted: Remove forgets its record, saying the file is gone, and exits 0 (pull request 193's second review, finding 2)",
@@ -925,37 +867,6 @@ describe("[A3.3.13.setup.home-files] ttasks setup agents cleans up by what it re
       } finally {
         rmSync(inner(), { force: true });
       }
-    },
-    SLOW,
-  );
-
-  test(
-    "both entries in place, then agents-further.json damaged: Remove exits 10 and names the inner file and that record, the first time and every time after; status and preview name the record too (finding 3)",
-    async () => {
-      const before = readFileSync(plain(), "utf8");
-      writeFileSync(inner(), "{}\n");
-      let good: string | undefined;
-      try {
-        await claudeOn();
-        good = readFileSync(further(), "utf8");
-        writeFileSync(further(), '{"format": 2, "homes": [');
-        const status = await run([...claude, "--status"], false);
-        expect(status.stdout).toContain(further());
-        const preview = await run([...claude, "--space", space], false);
-        expect(preview.stdout).toContain(further());
-        for (const time of ["first", "again"]) {
-          const removed = await run([...claude, "--remove"]);
-          expect(removed.code, `${time}: ${removed.stdout}`).toBe(10);
-          expect(removed.stdout).toContain(`The entry is still in ${inner()}.`);
-          expect(removed.stdout).toContain(further());
-        }
-        expect(readFileSync(plain(), "utf8")).toBe(before);
-      } finally {
-        if (good !== undefined) writeFileSync(further(), good);
-        await run([...claude, "--remove"]);
-        rmSync(inner(), { force: true });
-      }
-      expect(recordedFiles()).toEqual([]);
     },
     SLOW,
   );
