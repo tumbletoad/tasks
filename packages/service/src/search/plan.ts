@@ -23,8 +23,7 @@
 // - Filters are SQL over the task, each wrapped so a NULL is false and a negation is exact.
 import type { FolderOs, SqlValue } from "@ttasks/storage";
 import { normaliseSourceKey, separatorOf, SOURCE_KINDS } from "@ttasks/storage";
-import { CLI_NAME } from "@ttasks/brand";
-import { AppError, type SEARCH_SCOPES } from "@ttasks/contracts";
+import type { SEARCH_SCOPES } from "@ttasks/contracts";
 import { addDays } from "../ops/dates.ts";
 import { foldersAbove } from "../ops/read.ts";
 import { lookupProject, type TreeProject } from "../ops/tree-groups.ts";
@@ -59,10 +58,6 @@ export interface Vocabulary {
 
 export interface PlanContext {
   readonly vocabulary: Vocabulary;
-  /** Whether the space holds the search tables (A1 3.12). Text needs them. */
-  readonly indexed: boolean;
-  /** Why it does not, for the refusal of a query with words. */
-  readonly unindexed?: Unindexed;
   readonly scope: Scope;
   readonly audience: "user" | "agent";
   /** Today in the space's time zone, `YYYY-MM-DD`. */
@@ -78,8 +73,6 @@ export interface PlanContext {
    * theirs; undefined without `cwd`.
    */
   readonly here?: HereSets;
-  /** The space has its folders (schema 0.5 on): without them no task opens on any machine. */
-  readonly folders: boolean;
   /** How many IDs the search keeps (SearchEnv.keep): the plan reads one more, to tell there are more. */
   readonly keep: number;
   /** Tasks with a live session: `is:bound`. */
@@ -108,36 +101,6 @@ export interface SearchPlan {
    * groups, since each may match another document; null without it.
    */
   readonly match: string | null;
-}
-
-/** Why a space has no search index: what notIndexed says. */
-export interface Unindexed {
-  /** The space's schema revision, `major.minor`. */
-  readonly revision: string;
-  /** Whether this machine tried to update the space and failed. */
-  readonly updateFailed: boolean;
-}
-
-/**
- * A search's words need the search index, which a space holds from schema 0.4 on. A space this
- * build serves at an older schema is one it could not update, or one another machine writes: it
- * cannot answer words, and a retry will not help until the space is updated. Filters work.
- */
-export function notIndexed(why: Unindexed): AppError {
-  return new AppError({
-    code: "space_unavailable",
-    message: why.updateFailed
-      ? `This space could not be updated from schema ${why.revision}, so it has no word ` +
-        "index yet and words cannot be searched."
-      : `This space is at schema ${why.revision}, from before word search, so words cannot be ` +
-        "searched yet.",
-    hint: why.updateFailed
-      ? `Filters such as status:open work now. ${CLI_NAME} space list shows why the update ` +
-        "failed and how to try it again."
-      : `Filters such as status:open work now. Words work once the space is updated to this ` +
-        `version: ${CLI_NAME} space list shows its state.`,
-    data: { reason: "not_indexed", retryable: false },
-  });
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -221,7 +184,6 @@ export interface HereSets {
  * with no folder of their own on this machine, which open in their project's folder.
  */
 function hereWhere(here: HereSets, ctx: PlanContext, b: Binder): string {
-  if (!ctx.folders) return "0";
   const machine = b.bind(ctx.machine);
   const opensIn = nearestHere("owner_id", machine);
   return (
@@ -405,7 +367,6 @@ function folderCondition(term: FilterTerm, ctx: PlanContext, b: Binder): string 
       "Use folder:cwd or folder:~/work/portal.",
     );
   }
-  if (!ctx.folders) return "0";
   const fold = found.os === "linux" ? (s: string) => s : asciiLower;
   const column = found.os === "linux" ? "f.path" : "lower(f.path)";
   const path = fold(found.stored);
@@ -484,11 +445,11 @@ function filterCondition(term: FilterTerm, ctx: PlanContext, b: Binder): string 
       switch (value) {
         case "folder":
           // Its own folder or one of a level above it (its project's), on any machine.
-          return ctx.folders
-            ? "(EXISTS (SELECT 1 FROM folders f WHERE f.owner_kind = 'task' AND f.owner_id = t.id " +
-                "AND f.deleted_at IS NULL) OR EXISTS (SELECT 1 FROM folders f WHERE " +
-                `${ABOVE_TASK} AND f.deleted_at IS NULL))`
-            : "0";
+          return (
+            "(EXISTS (SELECT 1 FROM folders f WHERE f.owner_kind = 'task' AND f.owner_id = t.id " +
+            "AND f.deleted_at IS NULL) OR EXISTS (SELECT 1 FROM folders f WHERE " +
+            `${ABOVE_TASK} AND f.deleted_at IS NULL))`
+          );
         case "place":
           return (
             "EXISTS (SELECT 1 FROM places pl WHERE pl.owner_kind = 'task' AND pl.owner_id = t.id " +
@@ -551,10 +512,8 @@ function filterCondition(term: FilterTerm, ctx: PlanContext, b: Binder): string 
       }
       // A task works on a machine where it or a level above it has a folder.
       const placed = (machines: string): string =>
-        ctx.folders
-          ? `EXISTS (SELECT 1 FROM folders f WHERE f.deleted_at IS NULL AND f.machine_id IN ${machines} ` +
-            `AND ((f.owner_kind = 'task' AND f.owner_id = t.id) OR ${ABOVE_TASK}))`
-          : "0";
+        `EXISTS (SELECT 1 FROM folders f WHERE f.deleted_at IS NULL AND f.machine_id IN ${machines} ` +
+        `AND ((f.owner_kind = 'task' AND f.owner_id = t.id) OR ${ABOVE_TASK}))`;
       if (value === "this-machine") return placed(b.list([ctx.machine]));
       const machines = v.machines.filter((m) => lowerOf(m.name) === value).map((m) => m.id);
       if (machines.length === 0) {
@@ -632,9 +591,6 @@ export function planSearch(query: Query, ctx: PlanContext): SearchPlan {
   const b = new Binder();
   const groups = positiveGroups(query);
   const negative = negativeMatch(query);
-  if ((groups.length > 0 || negative !== null) && !ctx.indexed) {
-    throw notIndexed(ctx.unindexed ?? { revision: "?", updateFailed: false });
-  }
   const audience = ctx.audience === "agent" ? " AND d.audience = 'all'" : "";
   const where = ["t.deleted_at IS NULL", ...filterWhere(query, ctx, b)];
   const lifecycles = LIFECYCLES[ctx.scope];

@@ -48,23 +48,15 @@ export async function viewCommand(
     const result = await call("view/rebuild", {
       space: await whichSpace(io, globals, rest[0], call),
     });
+    const renamed = Number(result["renamed"]);
+    const written = Number(result["written"]);
     if (globals.json) io.stdout(`${JSON.stringify(result)}\n`);
-    else if (typeof result["renamed"] === "number") {
-      const renamed = result["renamed"];
-      const written = Number(result["written"]);
-      if (renamed === 0 && written === 0) {
-        io.stdout("The readable files were already up to date.\n");
-      } else {
-        const folders = renamed === 1 ? "1 folder" : `${String(renamed)} folders`;
-        const files = written === 1 ? "1 file" : `${String(written)} files`;
-        io.stdout(`Renamed ${folders} and wrote ${files}.\n`);
-      }
+    else if (renamed === 0 && written === 0) {
+      io.stdout("The readable files were already up to date.\n");
     } else {
-      const checked = Number(result["checked"]);
-      const queued = Number(result["queued"]);
-      const files = checked === 1 ? "1 generated file" : `${String(checked)} generated files`;
-      const tasks = queued === 1 ? "1 task is" : `${String(queued)} tasks are`;
-      io.stdout(`Checked ${files}. ${tasks} rendered again in the background.\n`);
+      const folders = renamed === 1 ? "1 folder" : `${String(renamed)} folders`;
+      const files = written === 1 ? "1 file" : `${String(written)} files`;
+      io.stdout(`Renamed ${folders} and wrote ${files}.\n`);
     }
     return 0;
   } catch (error) {

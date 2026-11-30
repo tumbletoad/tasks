@@ -22,10 +22,9 @@
 //                   `exchange/rescued/` (A1 3.2)
 //   space/claim     claim a read-only copy                    (SpaceManager.claim)
 //   space/recover   play a rollback journal back              (SpaceManager.recover)
-//   view/rebuild    the space's readable files refreshed: on a tree space each project's folder
-//                   gets its current name and every file is rendered again; today's projection is
-//                   reconciled with every task queued (SpaceManager.rebuildView). Nothing it
-//                   cannot prove it wrote is removed. Settings' Refresh is the same verb.
+//   view/rebuild    the space's readable files refreshed: each project's folder gets its current
+//                   name and every file is rendered again (SpaceManager.rebuildView). Nothing
+//                   they cannot prove they wrote is removed. Settings' Refresh is the same verb.
 //
 // A1 3.2: a space in a synced folder opens read-only until the person confirms the folder is
 // excluded from sync (`space/open` with `excluded`), and one on a network file system is never
@@ -738,14 +737,11 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
       const running = view.state === "open" ? manager.rebuildView(view.entry, by) : undefined;
       if (running === undefined) throw viewNotKept(view.state);
       try {
-        const found = await running;
-        // A tree space's answer: folders renamed and files written; today's projection's: files
-        // checked and tasks queued.
-        if ("renamed" in found) return { renamed: found.renamed, written: found.written };
-        return { checked: found.checked, queued: found.queued, forgotten: found.forgotten };
+        const { renamed, written } = await running;
+        return { renamed, written };
       } catch (error) {
         if (error instanceof StorageError || error instanceof AppError) throw failure(error);
-        // The projection ended before its reconciliation ran: the space closed meanwhile.
+        // The readable files ended before their refresh ran: the space closed meanwhile.
         throw viewNotKept("closed");
       }
     },

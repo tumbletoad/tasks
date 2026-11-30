@@ -35,7 +35,6 @@ import {
   type NotesAsk,
 } from "./node-notes.ts";
 import { knownFrom, knownQueries, SOURCE_HOLDER, sourceFacts, sourceOwner } from "./node-links.ts";
-import { PARENT_OF_TASK } from "./task-rows.ts";
 import { treeTables } from "./tree.ts";
 import { lookupProject, type TreeProject } from "./tree-groups.ts";
 import { spaceFacts, type SpaceFacts } from "./read.ts";
@@ -622,6 +621,10 @@ export async function readHistory(
   };
 }
 
+/** The node a task `t` sits under, from the served columns: its project, else its area, else the space. */
+const PARENT_OF_TASK =
+  "COALESCE(t.project_id, t.area_id, (SELECT space_id FROM space WHERE one = 1))";
+
 /**
  * The feed's and the Trash's page row: everything but the body, with what holds it, and who made
  * the change `seq` names (an SQL expression).
@@ -764,14 +767,6 @@ export function textNode(
     ? { kind: "area", area: node.id }
     : { kind: "project", project: node.id };
 }
-
-/** A space at a revision before pages: it has no library until its migration runs. */
-export const noLibrary = (): AppError =>
-  new AppError({
-    code: "not_found",
-    message: "This space has no library yet: it opens at an older version.",
-    hint: "Ask the user to open the space for writing, so it upgrades.",
-  });
 
 export const noPage = (field: string): AppError => notFound(field, "page");
 

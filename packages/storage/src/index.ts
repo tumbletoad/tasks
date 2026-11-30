@@ -139,7 +139,6 @@ export {
   type FrozenKind,
 } from "./search/rows.ts";
 export {
-  HAS_SEARCH_TABLES_SQL,
   hasSearchTables,
   isSearchObject,
   SEARCH_DOC_KINDS,

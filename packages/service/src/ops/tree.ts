@@ -2,16 +2,10 @@
 // requests (storage's tree/plan.ts), and its reader shows the tree's tables under today's names.
 // A field or an operation the tree does not take is refused by name.
 import { AppError, type AnyEntry } from "@ttasks/contracts";
-import type { Operation, Query, SpaceWriterHandle, WorkerConnection } from "@ttasks/storage";
+import type { Operation, Query, WorkerConnection } from "@ttasks/storage";
 import { planGap } from "@ttasks/storage";
 import { parseQuery, termsOf } from "../search/query.ts";
 import { invalid } from "./errors.ts";
-
-/** Whether a space is a tree: its writer or its reader says so. */
-export const isTree = (space: {
-  readonly writer?: Pick<SpaceWriterHandle, "backend"> | undefined;
-  readonly reader?: Pick<WorkerConnection, "backend"> | undefined;
-}): boolean => space.writer?.backend === "tree" || space.reader?.backend === "tree";
 
 /** The refusal of a field or a form the tree does not take. */
 export const notOnTreeYet = (what: string): AppError =>

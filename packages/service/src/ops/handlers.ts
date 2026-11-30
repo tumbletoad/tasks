@@ -176,7 +176,6 @@ import { runSearch, type SearchInput, type SearchResult } from "../search/search
 import { parseQuery, printQuery, termsOf, type Term } from "../search/query.ts";
 import { editDistance, fold, resolveGroup } from "./groups.ts";
 import {
-  hasPageTable,
   readBind,
   readGroupNames,
   readGroups,
@@ -262,7 +261,6 @@ import {
   nodePartView,
   nodeView,
   PART_CURSOR,
-  noLibrary,
   noPage,
   ownerOf,
   pageOrSpace,
@@ -3916,7 +3914,6 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
   "page.read": async (call) => {
     const { input } = call;
     const reader = readerOf(call.space);
-    if (!(await hasPageTable(reader))) throw noLibrary();
     const space = await readSpace(reader);
     const target = await targetIn(call, String(input["target"]), space.refPrefix, "target");
     const cursor = typeof input["cursor"] === "string" ? input["cursor"] : undefined;
@@ -3980,7 +3977,6 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const { input } = call;
     const action = String(input["action"]);
     const reader = readerOf(call.space);
-    if (!(await hasPageTable(reader))) throw noLibrary();
     const space = await readSpace(reader);
     const text = (key: string): string | undefined =>
       typeof input[key] === "string" ? input[key] : undefined;
@@ -4104,7 +4100,6 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
   "page.history": async (call) => {
     const { input } = call;
     const reader = readerOf(call.space);
-    if (!(await hasPageTable(reader))) throw noLibrary();
     const space = await readSpace(reader);
     const target = await targetIn(call, String(input["target"]), space.refPrefix, "target");
     let of: { entity: "pages" | "node_texts"; id: string };
@@ -4124,7 +4119,6 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
   "page.trashed": async (call) => {
     const { input } = call;
     const reader = readerOf(call.space);
-    if (!(await hasPageTable(reader))) return { rows: [] };
     return readPageTrash(reader, {
       q: typeof input["q"] === "string" ? input["q"] : undefined,
       limit: Number(input["limit"]),
@@ -4135,7 +4129,6 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
   "node.instruct": async (call) => {
     const { input } = call;
     const reader = readerOf(call.space);
-    if (!(await hasPageTable(reader))) throw noLibrary();
     const space = await readSpace(reader);
     const target = await targetIn(call, String(input["target"]), space.refPrefix, "target");
     if (!("node" in target))
@@ -5106,7 +5099,6 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     // A read through the reader (A3 3.9): a read-only space answers too.
     const reader = readerOf(call.space);
     if (call.input["scope"] === "library") {
-      if (!(await hasPageTable(reader))) throw noLibrary();
       const query = parseQuery(typeof call.input["q"] === "string" ? call.input["q"] : "");
       const grouped = termsOf(query).some(
         (t) => t.type === "filter" && (t.key === "project" || t.key === "area"),
@@ -5148,7 +5140,6 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
         timeZone,
         machine: host.machine.id,
         ...(boundTask === undefined ? {} : { boundTask }),
-        updateFailed: call.space.state === "read_only" && call.space.reason === "migration_failed",
         beside: async (plan) => {
           beside = await foundBeside(call, input, plan);
         },

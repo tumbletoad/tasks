@@ -5602,14 +5602,6 @@
       "profiles": ["v1"]
     },
     {
-      "id": "A7.3.12.m5-10.e2e.unindexed",
-      "title": "In Chromium and Firefox, with the service answering as for a space before the word index: the page says in plain words that words cannot be searched, leaves them out and shows what the filters match",
-      "source": "A5 3.13, A7 3.12 M5.10",
-      "owner": "M5",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
       "id": "A7.3.12.m5-10.e2e.screens",
       "title": "In Chromium and Firefox: the capture's chips and the search results with Results changed in Sumi and Washi at 1,440 and 390 px, axe clean and no sideways scroll, saved as screenshots for review (Washi, axe and the screenshots in Chromium only)",
       "source": "A5 3.13, A5 3.19, A7 3.12 M5.10",

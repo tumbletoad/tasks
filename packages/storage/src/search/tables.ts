@@ -47,7 +47,7 @@ export function isSearchObject(name: unknown, table: unknown): boolean {
 }
 
 /** Finds both search tables in the main schema; the FTS table is a virtual `table` row. */
-export const HAS_SEARCH_TABLES_SQL =
+const HAS_SEARCH_TABLES_SQL =
   "SELECT count(*) AS n FROM sqlite_schema WHERE type = 'table' " +
   "AND name IN ('search_docs', 'search_fts')";
 

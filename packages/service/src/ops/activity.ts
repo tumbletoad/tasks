@@ -10,7 +10,6 @@
 // only when its agent gave a final answer, as the thread says. A stopped run has none: the person
 // stopped it. A routine's run names the routine.
 import { runAsked, type Row, type WorkerConnection } from "@ttasks/storage";
-import { hasFolderTable, hasPageTable } from "./read.ts";
 
 /** The actors whose changes the Activity screen lists: not the person, the system or an import. */
 const ACTORS = "c.actor_kind IN ('agent', 'routine')";
@@ -28,10 +27,10 @@ const TARGETS = 50;
 /** The acts a target holds at most. */
 const ACTS = 40;
 
-const page = (order: "before" | "after", runs: boolean) =>
+const page = (order: "before" | "after") =>
   "SELECT c.seq, c.at, c.kind, c.actor_kind, a.label FROM commits c JOIN actors a ON a.id = " +
   `c.principal_id WHERE ${order === "before" ? "c.seq < $at" : "c.seq > $at"} AND ` +
-  (runs ? `(${ACTORS} OR c.seq IN (SELECT seq FROM (${RUN_ENDS}))) ` : `${ACTORS} `) +
+  `(${ACTORS} OR c.seq IN (SELECT seq FROM (${RUN_ENDS}))) ` +
   `ORDER BY c.seq ${order === "before" ? "DESC" : "ASC"} LIMIT $limit`;
 /** The ends of runs among the page's commits. */
 const RUN_ENDS_IN = `SELECT * FROM (${RUN_ENDS}) WHERE seq IN (SELECT value FROM json_each($seqs))`;
@@ -69,26 +68,22 @@ const NOTE_ON =
   `WHEN EXISTS (SELECT 1 FROM projects g WHERE g.id = ${NOTE_HOLDER}) THEN 'project' END `;
 
 /** The thing a change belongs to: its kind and ID. */
-const subject = (folders: boolean) =>
+const SUBJECT =
   "CASE " +
   `WHEN ${ON_PAGE} THEN 'page' ` +
   "WHEN task_id IS NOT NULL THEN 'task' WHEN entity = 'areas' THEN 'area' " +
   "WHEN entity = 'projects' THEN 'project' WHEN entity = 'pages' THEN 'page' " +
   NOTE_ON +
-  (folders
-    ? "WHEN entity = 'folders' THEN (SELECT owner_kind FROM folders f WHERE f.id = entity_id) " +
-      "WHEN entity = 'runs' AND (SELECT task_id FROM runs r WHERE r.id = entity_id) IS NOT NULL " +
-      "THEN 'task' "
-    : "") +
+  "WHEN entity = 'folders' THEN (SELECT owner_kind FROM folders f WHERE f.id = entity_id) " +
+  "WHEN entity = 'runs' AND (SELECT task_id FROM runs r WHERE r.id = entity_id) IS NOT NULL " +
+  "THEN 'task' " +
   "END AS subject, CASE " +
   `WHEN ${ON_PAGE} THEN ${NOTE_HOLDER} ` +
   "WHEN task_id IS NOT NULL THEN task_id " +
   "WHEN entity IN ('areas', 'projects', 'pages') THEN entity_id " +
   `WHEN ${NOTE} AND task_id IS NULL THEN ${NOTE_HOLDER} ` +
-  (folders
-    ? "WHEN entity = 'folders' THEN (SELECT owner_id FROM folders f WHERE f.id = entity_id) " +
-      "WHEN entity = 'runs' THEN (SELECT task_id FROM runs r WHERE r.id = entity_id) "
-    : "") +
+  "WHEN entity = 'folders' THEN (SELECT owner_id FROM folders f WHERE f.id = entity_id) " +
+  "WHEN entity = 'runs' THEN (SELECT task_id FROM runs r WHERE r.id = entity_id) " +
   "END AS subject_id";
 /** A log entry's kind, such as question or progress, when the change made one. */
 const ENTRY_KIND =
@@ -98,8 +93,8 @@ const ENTRY_KIND =
  * The changes of the page's commits, without their values of free text: of a field that holds
  * none its value, of a created task or project its place, of a log entry its kind.
  */
-const changes = (folders: boolean) =>
-  `SELECT seq, op, entity, entity_id, action, field, ${subject(folders)}, ` +
+const CHANGES =
+  `SELECT seq, op, entity, entity_id, action, field, ${SUBJECT}, ` +
   `${ENTRY_KIND}, ` +
   `CASE WHEN ${VALUED} THEN before END AS before, ` +
   `CASE WHEN ${VALUED} THEN after ` +
@@ -204,13 +199,11 @@ export async function readActivity(
   request: ActivityRequest,
 ): Promise<{ lines: ActivityLine[]; more: boolean }> {
   const newer = request.after !== undefined;
-  // A space before folders has no runs either.
-  const folders = await hasFolderTable(reader);
   const at = request.after ?? request.before ?? Number.MAX_SAFE_INTEGER;
   const [prefixRow, commitRows] = await reader.transaction("deferred", [
     { sql: "SELECT ref_prefix FROM space WHERE one = 1", mode: "get" },
     {
-      sql: page(newer ? "after" : "before", folders),
+      sql: page(newer ? "after" : "before"),
       mode: "all",
       params: { at, limit: request.limit + 1 },
     },
@@ -224,12 +217,8 @@ export async function readActivity(
   const seqs = JSON.stringify(found.map((c) => Number(c["seq"])));
   const [opRows, changeRows, endRows] = await reader.transaction("deferred", [
     { sql: OPS, mode: "all", params: { seqs } },
-    { sql: changes(folders), mode: "all", params: { seqs } },
-    {
-      sql: folders ? RUN_ENDS_IN : "SELECT 1 WHERE 0",
-      mode: "all",
-      params: folders ? { seqs } : {},
-    },
+    { sql: CHANGES, mode: "all", params: { seqs } },
+    { sql: RUN_ENDS_IN, mode: "all", params: { seqs } },
   ]);
   const ends = new Map((endRows as Row[]).map((row) => [Number(row["seq"]), row]));
 
@@ -311,7 +300,7 @@ export async function readActivity(
     return { commit, targets: [...targets.values()], loose };
   });
 
-  const pages = pageIds.size > 0 && (await hasPageTable(reader));
+  const pages = pageIds.size > 0;
   const [nameRows] = await reader.transaction("deferred", [
     {
       sql: NAMES + (pages ? PAGE_NAMES : "") + ROUTINE_NAMES,

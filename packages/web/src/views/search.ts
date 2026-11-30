@@ -118,27 +118,10 @@ export function searchSource(options: SourceOptions): PageSource<FoundRow> {
 /** Whether an error is the service saying a search cursor expired: the search starts again. */
 export const isExpired = (error: unknown): boolean => codeOf(error) === "cursor_expired";
 
-/**
- * Whether an error of the library's search means only that there are no pages to find: a space at
- * an older version has no library, one without the word index finds no words.
- */
-export const findsNoPages = (error: unknown): boolean =>
-  codeOf(error) === "not_found" || isUnindexed(error);
-
-/** Whether an error is the service saying the space has no word index (an older space). */
-export const isUnindexed = (error: unknown): boolean =>
-  codeOf(error) === "space_unavailable" && dataOf(error)?.["reason"] === "not_indexed";
-
 function codeOf(error: unknown): unknown {
   return typeof error === "object" && error !== null
     ? (error as { code?: unknown }).code
     : undefined;
-}
-
-function dataOf(error: unknown): Readonly<Record<string, unknown>> | undefined {
-  if (typeof error !== "object" || error === null) return undefined;
-  const data = (error as { data?: unknown }).data;
-  return typeof data === "object" && data !== null ? (data as Record<string, unknown>) : undefined;
 }
 
 /** The terms of a query as the service splits them: words, "phrases", filters and OR. */
@@ -193,7 +176,7 @@ function termsOf(q: string): Term[] {
   return terms;
 }
 
-/** Whether a query has words besides its filters: the part an older space cannot search. */
+/** Whether a query has words besides its filters. */
 export function hasWords(q: string): boolean {
   return termsOf(q).some((term) => !term.filter && term.text !== "OR");
 }
@@ -224,19 +207,6 @@ export function wordsOf(q: string): string {
 export function pageWords(q: string): string {
   const terms = termsOf(q);
   return hasWords(q) && terms.every((term) => !term.filter) ? q : "";
-}
-
-/** The query's filters alone, for a space without the word index. */
-export function filtersOnly(q: string): string {
-  const terms = termsOf(q);
-  const kept: string[] = [];
-  terms.forEach((term, i) => {
-    if (term.filter) kept.push(term.text);
-    else if (term.text === "OR" && terms[i - 1]?.filter === true && terms[i + 1]?.filter === true) {
-      kept.push(term.text);
-    }
-  });
-  return kept.join(" ");
 }
 
 /** A filter's key, as the service reads it, and the logical task fields it reads (A1's names). */
