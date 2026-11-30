@@ -358,6 +358,30 @@ describe("[A4.5.routes.apps] Open in Claude Desktop and the Codex app: the link,
       expect(pack).toContain(`Folder: ${task.folder}`);
       expect(pack).toContain(`launch: ${result.launch.reference}`);
       expect(pack.length).toBeLessThanOrEqual(8_000);
+      // The user's instruction on the space reaches the pack, as get_task shows it from above.
+      const seen = (await r.user.call(
+        "op/call",
+        { space: r.lab.spaceId, op: "page.read", input: { target: "space" } },
+        { timeoutMs: 60_000 },
+      )) as { as_of: string };
+      await r.user.call(
+        "op/call",
+        {
+          space: r.lab.spaceId,
+          op: "node.instruct",
+          input: {
+            target: "space",
+            text: "Write in English.",
+            base: seen.as_of,
+            request_id: rid(),
+          },
+        },
+        { timeoutMs: 60_000 },
+      );
+      const above = (await open(r, { task: task.ref, pack: true })).copy ?? "";
+      expect(above).toMatch(
+        /From the user, for agents, on the space \(\d{4}-\d{2}-\d{2}\):\n- Write in English\./u,
+      );
       let refused: unknown;
       try {
         await open(r, { task: task.ref, instance: "desktop", pack: true });
