@@ -40,8 +40,7 @@ import {
 } from "./protocol.ts";
 import { HARNESS_STEPS } from "./steps.ts";
 
-/** Generous limits: a slow runner must not turn a slow request into a failure. */
-const REQUEST_TIMEOUT_MS = 120_000;
+/** A generous limit: a slow runner must not turn a slow request into a failure. */
 const BUSY_TIMEOUT_MS = 60_000;
 
 function codeOf(error: unknown): string {
@@ -97,7 +96,6 @@ async function main(): Promise<void> {
   const open = async (): Promise<SpaceWriterHandle> => {
     const handle = await worker.openSpaceWriter(plan.folder, {
       machine,
-      timeoutMs: REQUEST_TIMEOUT_MS,
       busyTimeoutMs: BUSY_TIMEOUT_MS,
       backupDir,
       queueLimit: 100_000,

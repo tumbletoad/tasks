@@ -141,11 +141,12 @@ export {
   StorageWorker,
   WorkerConnection,
   openSpaceConnections,
+  type SlowCall,
   type SpaceConnections,
   type StartOptions,
 } from "./worker/client.ts";
+export { CALL_KINDS } from "./worker/protocol.ts";
 export {
-  REQUEST_TIMEOUT_MS,
   SpaceWriterHandle,
   WRITER_QUEUE_LIMIT,
   type ClaimCopyOptions,

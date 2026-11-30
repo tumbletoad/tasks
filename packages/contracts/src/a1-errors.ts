@@ -80,8 +80,6 @@ export const A1_ERRORS = {
   /** The space turns read-only until there is room again. */
   DURABILITY_FAILED: readOnly("durability_failed"),
   // The storage worker.
-  /** No answer within 10 s: the writer may still decide it, so retry with the same ID. */
-  STORAGE_TIMEOUT: unavailable("timeout", true),
   /** SQLite recovers the space's WAL after a crash. */
   STORAGE_RECOVERING: unavailable("opening", true),
   STORAGE_WORKER_FAILED: unavailable("restarting", true),
