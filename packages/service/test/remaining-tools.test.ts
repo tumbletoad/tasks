@@ -43,6 +43,9 @@ let moved: Fixture;
 let long: Fixture;
 /** A fixture whose groups share names. */
 let named: Fixture;
+/** Fixtures whose search tables are taken away by hand: one each. */
+let noFts: Fixture;
+let noDocs: Fixture;
 const clock = Date.UTC(2026, 10, 12, 9, 0, 0);
 
 beforeAll(async () => {
@@ -56,6 +59,8 @@ beforeAll(async () => {
   moved = await treeFixture(join(temp.root, "moved"));
   long = await treeFixture(join(temp.root, "long"));
   named = await treeFixture(join(temp.root, "named"));
+  noFts = await treeFixture(join(temp.root, "no-fts"));
+  noDocs = await treeFixture(join(temp.root, "no-docs"));
 });
 
 afterAll(() => {
@@ -68,6 +73,8 @@ afterAll(() => {
   moved.close();
   long.close();
   named.close();
+  noFts.close();
+  noDocs.close();
   temp.cleanup();
 });
 
@@ -864,6 +871,31 @@ describe("[A3.3.4.search.text] search's text through the request path", () => {
     expect(lines[2]).toBe("Query: searchable");
     expect(lines[3]).toMatch(/^M-\d+ · open · P4 · Lumen \/ Portal · Searchable fixture task$/u);
   });
+});
+
+describe("[A3.3.4.search.damaged] a tree whose search table is gone", () => {
+  for (const [name, table] of [
+    ["search_fts", () => noFts],
+    ["search_docs", () => noDocs],
+  ] as const) {
+    test(`without ${name}, words answer as a damaged index and filters still find the task`, async () => {
+      const f = table();
+      await add(f, user, [{ title: "Fixture hedge trimming" }]);
+      await edit(f, `DROP TABLE ${name}`, {});
+      const refused = await refusal(call(f, user, "task.search", { q: "hedge" }));
+      expect(refused).toMatchObject({
+        code: "space_unavailable",
+        message:
+          "The space's search index is damaged, so words cannot be searched. Filters such as " +
+          "status:open still work.",
+        data: { reason: "needs_recovery", retryable: false },
+      });
+      const found = (await call(f, user, "task.search", { q: "status:open" })) as {
+        rows: { title?: string }[];
+      };
+      expect(found.rows.map((row) => row.title)).toContain("Fixture hedge trimming");
+    });
+  }
 });
 
 describe("[A3.3.2.3.exposure.user-only] the user-only class and R7 refusals for every agent actor", () => {

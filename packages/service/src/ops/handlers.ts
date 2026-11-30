@@ -172,7 +172,7 @@ import type { FolderMarkers } from "./marker.ts";
 import { repoName } from "./repo.ts";
 import { SearchCursors } from "../search/cursors.ts";
 import type { SearchPlan } from "../search/plan.ts";
-import { runSearch, type SearchInput, type SearchResult } from "../search/search.ts";
+import { damagedIndex, runSearch, type SearchInput, type SearchResult } from "../search/search.ts";
 import { parseQuery, printQuery, termsOf, type Term } from "../search/query.ts";
 import { editDistance, fold, resolveGroup } from "./groups.ts";
 import {
@@ -5104,14 +5104,20 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
         (t) => t.type === "filter" && (t.key === "project" || t.key === "area"),
       );
       const tree = grouped ? await treeProjectsOf(call) : undefined;
-      return searchLibrary(reader, {
-        query,
-        limit: typeof call.input["limit"] === "number" ? call.input["limit"] : 15,
-        agent: call.principal.audience === "agent",
-        parsed: printQuery(query),
-        task: sessionIn(call)?.task,
-        ...(tree === undefined ? {} : { tree: { projects: tree.projects, space: tree.space.id } }),
-      });
+      try {
+        return await searchLibrary(reader, {
+          query,
+          limit: typeof call.input["limit"] === "number" ? call.input["limit"] : 15,
+          agent: call.principal.audience === "agent",
+          parsed: printQuery(query),
+          task: sessionIn(call)?.task,
+          ...(tree === undefined
+            ? {}
+            : { tree: { projects: tree.projects, space: tree.space.id } }),
+        });
+      } catch (error) {
+        throw storageFailure(await damagedIndex(reader, error));
+      }
     }
     const { host } = call;
     const space = call.space.id ?? "";
@@ -5166,7 +5172,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       });
       return withBeside(found);
     } catch (error) {
-      throw storageFailure(error);
+      throw storageFailure(await damagedIndex(reader, error));
     }
   },
 

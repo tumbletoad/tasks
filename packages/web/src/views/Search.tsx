@@ -146,15 +146,13 @@ export function SearchPage({ q, task, onExpand }: SearchPageProps) {
           </button>
         </p>
       )}
-      <Results key={query} q={query} typed={query} task={task} onExpand={onExpand} />
+      <Results key={query} q={query} task={task} onExpand={onExpand} />
     </>
   );
 }
 
-interface ResultsProps extends SearchPageProps {
-  /** The search as the person typed it, trimmed: what Enter in the field asks focus for. */
-  readonly typed: string;
-}
+/** `q`: the search trimmed, also what Enter in the field asks focus for. */
+type ResultsProps = SearchPageProps;
 
 /**
  * The first result as drawn: a project's, a routine's title, a task's (the one in the list's tab order), a
@@ -173,7 +171,7 @@ function firstResult(): HTMLElement | null {
 /** How many frames the results wait for their first row to be drawn before giving up focus. */
 const FOCUS_FRAMES = 10;
 
-function Results({ q, typed, task, onExpand }: ResultsProps) {
+function Results({ q, task, onExpand }: ResultsProps) {
   const t = useT();
   const { api, live } = useContext(Session);
   const state = useLive();
@@ -319,7 +317,7 @@ function Results({ q, typed, task, onExpand }: ResultsProps) {
     let frame = 0;
     let frames = 0;
     const attempt = () => {
-      if (!isWanted(typed)) return;
+      if (!isWanted(q)) return;
       const title = firstResult();
       if (title !== null) {
         wantResults(undefined);
@@ -335,7 +333,7 @@ function Results({ q, typed, task, onExpand }: ResultsProps) {
     return () => {
       cancelAnimationFrame(frame);
     };
-  }, [ready, nothing, typed, asks]);
+  }, [ready, nothing, q, asks]);
 
   return (
     <>

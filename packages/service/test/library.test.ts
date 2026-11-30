@@ -267,8 +267,8 @@ describe("[A3.pages.service] the library through the request path", () => {
     const reader = w.service.ops.spaces().find((s) => s.reader !== undefined)?.reader;
     if (reader === undefined) throw new Error("no space is served");
     const snapshot = await readSnapshot(reader);
-    expect(snapshot.pages?.map((p) => p["ref"])).toEqual([page, visa]);
-    expect(snapshot.pages?.[0]).not.toHaveProperty("body");
+    expect(snapshot.pages.map((p) => p["ref"])).toEqual([page, visa]);
+    expect(snapshot.pages[0]).not.toHaveProperty("body");
   });
 
   test("a page in the Trash is not read as a live page, and its history still is", async () => {

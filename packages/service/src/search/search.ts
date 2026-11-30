@@ -14,7 +14,9 @@ import {
   decodeSpaceRow,
   formatAsOf,
   formatTaskRef,
+  HAS_SEARCH_TABLES_SQL,
   ROWS_BY_IDS_SQL,
+  StorageError,
   type FolderOs,
   type FrozenEntry,
   type Query as SqlQuery,
@@ -99,6 +101,24 @@ export interface SearchResult {
 }
 
 const SPACE: SqlQuery = { sql: "SELECT * FROM space WHERE one = 1", mode: "get" };
+
+/**
+ * A search that failed on a space whose search tables are not both there: its index is damaged,
+ * answered as a damaged index is, and a search with filters alone, which reads no search table,
+ * still works. Any other failure is the search's own.
+ */
+export async function damagedIndex(reader: SearchReader, error: unknown): Promise<unknown> {
+  if (!(error instanceof StorageError) || error.code !== "STORAGE_SQL") return error;
+  const found = await reader
+    .transaction("deferred", [{ sql: HAS_SEARCH_TABLES_SQL, mode: "get" }])
+    .catch(() => undefined);
+  if (Number((found?.[0] as Row | null | undefined)?.["n"] ?? 2) === 2) return error;
+  return new StorageError(
+    "STORAGE_CORRUPT",
+    "The space's search index is damaged, so words cannot be searched. Filters such as " +
+      "status:open still work.",
+  );
+}
 
 /**
  * The vocabulary's reads, with the folders' stamp, and for an `effort:` filter the sizes tasks

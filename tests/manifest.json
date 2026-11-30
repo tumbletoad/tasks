@@ -1270,7 +1270,7 @@
     },
     {
       "id": "A2.3.1.hub.search-after-migration",
-      "title": "Through a running service's request path: a 0.3 space migrates on open and its words are found, and the index follows an add, a title change, a note and a completion; a space the build creates answers words from its first task; a space whose update failed answers filters and refuses words with not_indexed and a line that says the update failed and where to see why",
+      "title": "Through a running service's request path: a tree space migrates on open and its words are found, and the index follows an add, a title change, a note and a completion; a space the build creates answers words from its first task; a space whose update failed is read-only and still finds its tasks by words and by filters",
       "source": "A1 3.12, A1 3.17, A3 3.9",
       "owner": "M3",
       "kind": "ci",
@@ -6718,6 +6718,14 @@
       "id": "A3.3.4.search.text",
       "title": "search through the request path renders its rows inside the data block",
       "source": "A3 3.4.3, A3 3.9.2, A3 3.9.4, A3 3.10, A7 3.11 M4.01",
+      "owner": "M4",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "A3.3.4.search.damaged",
+      "title": "On a tree whose search_fts or search_docs is gone, a search with words answers space_unavailable with reason needs_recovery and says filters still work, and status:open alone still finds the task",
+      "source": "A1 3.12, A3 3.9",
       "owner": "M4",
       "kind": "ci",
       "profiles": ["v1"]
