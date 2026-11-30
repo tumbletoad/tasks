@@ -1,68 +1,50 @@
-// The Mira sample on a tree space: the requests the sample's generator sends (mira.ts), sent again
-// through the tree's own writer at the instants they were committed, so both samples hold the same
-// people, projects, tasks and words. What only today's storage has is left out: a place, an
-// alias, learnings on a finish, and two preference rows no space keeps any more. The IDs the
-// tree's writer makes itself are its own. Fixture text only.
+// The Mira sample space, through the tree's own writer: fixture text only, for the invented Mira
+// Okafor and her space "Mira" with reference prefix M. Deterministic in what it holds: the same
+// seed and size give the same projects, tasks, words, people, instants, sources, folders, launches
+// and runs on every machine. The IDs the tree's writer makes itself (its commits and changes) are
+// its own.
 //
-// The generator writes today's sample as it draws it, so the requests are taken from a sample
-// made in a folder of its own. When today's storage goes, the generator sends them here alone.
-import { mkdtempSync, rmSync } from "node:fs";
+// Every row comes from a request through the writer, as a person, an agent or the page sends it:
+// two projects at the top with their projects, the tasks with their first source and note, the
+// agents' log entries, Mira's edits and check-offs, her wrap-up of the first task, the folders of
+// the portal project and of that task, two launches and two runs.
 import { join } from "node:path";
 import {
   createSpace,
   isSearchObject,
+  newId,
   openSpace,
   TreeSpaceWriter,
   type Credential,
   type Id,
+  type IdPrefix,
+  type LaunchState,
   type Operation,
+  type RunResultRow,
+  type RunState,
+  type WriteResult,
 } from "@ttasks/storage";
 import {
+  CONTEXTS,
   checkedDriver,
+  day,
+  DEFAULT_SEED,
+  DEFAULT_TASKS,
+  EFFORTS,
+  LOG_KINDS,
+  LOGS,
+  MAX_TASKS,
   MIRA,
-  seedTodayMira,
-  type MiraJournal,
+  NOTES,
+  OUTCOMES,
+  SOURCE_NUMBER_BASE,
+  STATUSES,
+  SUMMARIES,
+  TITLES,
   type MiraOptions,
   type SeededSpace,
 } from "./mira.ts";
 import { Rng } from "./rng.ts";
-
-/**
- * The sample's requests for `options`, from the sample on today's storage in a folder of its own
- * beside where the tree sample goes, removed before this returns.
- */
-async function journalOf(
-  spacesRoot: string,
-  options: Omit<MiraOptions, "steps" | "journal">,
-): Promise<{ journal: MiraJournal; machine: Id<"m"> }> {
-  const scratch = mkdtempSync(join(spacesRoot, "mira-journal-"));
-  try {
-    const journal: MiraJournal = { human: undefined, agents: [], steps: [] };
-    const seeded = await seedTodayMira(scratch, { ...options, journal });
-    return { journal, machine: seeded.machine };
-  } finally {
-    rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
-  }
-}
-
-/**
- * One of today's operations as a tree space takes it, or none: a place is today's storage's, a
- * launch or a run names none, and a finish is the task done and then wrapped up with its outcome.
- */
-function onTree(op: Operation): Operation[] {
-  if (op.kind === "place.set" || op.kind === "place.clear") return [];
-  if (op.kind === "launch.create" || op.kind === "run.create") return [{ ...op, place: null }];
-  if (op.kind === "task.complete" && op.outcome !== undefined) {
-    const { outcome, ...done } = op;
-    return [done, { kind: "task.wrap_up", task: op.task, outcome }];
-  }
-  if (op.kind === "task.wrap_up") {
-    return op.outcome === undefined
-      ? []
-      : [{ kind: "task.wrap_up", task: op.task, outcome: op.outcome }];
-  }
-  return [op];
-}
 
 /**
  * Builds the Mira sample as a tree space at `<spacesRoot>/mira`. The folder must not exist yet.
@@ -70,12 +52,24 @@ function onTree(op: Operation): Operation[] {
  */
 export async function seedMira(
   spacesRoot: string,
-  options: Omit<MiraOptions, "steps" | "journal"> = {},
+  options: Omit<MiraOptions, "steps"> = {},
 ): Promise<SeededSpace> {
-  const { journal, machine } = await journalOf(spacesRoot, options);
-  const rng = new Rng(`mira-tree:${options.seed ?? "mira"}`);
+  const seed = options.seed ?? DEFAULT_SEED;
+  const taskCount = options.tasks ?? DEFAULT_TASKS;
+  if (!Number.isSafeInteger(taskCount) || taskCount < 1 || taskCount > MAX_TASKS) {
+    throw new RangeError(`tasks is an integer from 1 to ${String(MAX_TASKS)}`);
+  }
+  const rng = new Rng(`mira-tree:${seed}`);
+  const random = (bytes: Uint8Array): void => {
+    rng.fill(bytes);
+  };
+  const id = <P extends IdPrefix>(prefix: P): Id<P> => newId(prefix, random);
   const start = Date.UTC(2026, 10, 2, 8, 0, 0);
   const driver = await checkedDriver();
+  // Drawn either way, so a given machine changes nothing else the seed draws.
+  const drawn = newId("m", random);
+  const machine = options.machineId ?? drawn;
+  const os = options.os ?? MIRA.machine.os;
   const version = options.appVersion === undefined ? {} : { appVersion: options.appVersion };
   const created = createSpace(driver, join(spacesRoot, MIRA.slug), {
     name: MIRA.name,
@@ -83,79 +77,316 @@ export async function seedMira(
     refPrefix: MIRA.refPrefix,
     machineId: machine,
     now: () => start,
-    random: (bytes) => {
-      rng.fill(bytes);
-    },
+    random,
     ...version,
   });
+  const space = created.space.spaceId;
   const { conn } = openSpace(driver, created.folder, { role: "writer", ...version });
-  // Each request is committed at the instant the sample's own was.
+  // No flush per commit while the sample is built: nobody uses the new folder before this returns,
+  // and a sample that a crash cut short is thrown away. FULL comes back before the close, whose
+  // checkpoint then flushes the finished sample once.
+  conn.pragma("synchronous", "OFF");
+  // Every commit is some minutes after the one before.
   let now = start;
-  const writer = new TreeSpaceWriter(
-    conn,
-    { id: machine, name: MIRA.machine.name, os: options.os ?? MIRA.machine.os },
-    () => now,
-  );
+  const writer = new TreeSpaceWriter(conn, { id: machine, name: MIRA.machine.name, os }, () => now);
   try {
     writer.registerMachine();
-    // Who sent each request: the space's person, or the agent of the same label.
-    const actors = new Map<string, Id<"ac">>();
-    if (journal.human !== undefined) actors.set(journal.human, created.actors.human);
-    for (const agent of journal.agents) {
-      const id = writer.actor("agent", agent.label);
-      // An agent's instance is a bookkeeping column, as on today's storage.
+    const credential = (
+      principal: Id<"ac">,
+      kind: "human" | "agent",
+      scope: string,
+    ): Credential => ({
+      scope_id: scope,
+      principal_id: principal,
+      actor_kind: kind,
+      machine_id: machine,
+      origin: kind === "human" ? "cli" : "mcp",
+    });
+    const human = credential(created.actors.human, "human", "cli:mira");
+    // An agent is recorded under the label its instance's tools connection gives it, as it first
+    // connects; its instance is a bookkeeping column.
+    const agents = ["codex-work", "claude-work"].map((instance) => {
+      const agent = writer.actor("agent", `agent:${instance}`);
       conn
         .prepare("UPDATE actors SET instance_id = $instance WHERE id = $id")
-        .run({ instance: agent.instance, id });
-      actors.set(agent.id, id);
-    }
-    /** The launches and runs the sample made, by the IDs its own requests name them with. */
-    const made = new Map<string, string>();
-    const here = (id: string): string => made.get(id) ?? id;
-    const taskVersion = (task: string): number =>
-      Number(
-        conn
-          .prepare(
-            "SELECT max(n.version, t.version) AS v FROM tasks t JOIN nodes n ON n.id = t.id " +
-              "WHERE t.id = $id",
-          )
-          .get({ id: task })?.["v"],
-      );
-    /** A launch or a run named, and decided on, as the tree holds it. */
-    const named = (op: Operation): Operation => {
-      if (op.kind === "launch.create") return { ...op, task_version: taskVersion(op.task) };
-      if (op.kind === "launch.transition") return { ...op, launch: here(op.launch) as Id<"la"> };
-      if (op.kind === "run.transition") {
-        const run = here(op.run) as Id<"ru">;
-        return { ...op, run, expect_version: writer.run(run)?.version ?? 0 };
-      }
-      return op;
-    };
-
-    /** The as_of of the last answer: what the next request with a base saw. */
+        .run({ instance, id: agent });
+      return credential(agent, "agent", `grant:${instance}`);
+    });
+    /** The as_of of the last answer: what a request with a base saw. */
     let seen: string | undefined;
-    for (const [n, step] of journal.steps.entries()) {
-      const ops = step.ops.flatMap(onTree).map(named);
-      if (ops.length === 0) continue;
-      now = step.at ?? now;
-      const principal = actors.get(step.actor.principal_id);
-      if (principal === undefined) throw new Error("a sample request of an unknown actor");
-      const actor: Credential = { ...step.actor, principal_id: principal };
+    const send = (actor: Credential, ops: Operation[], base = false): WriteResult => {
+      now += rng.range(1, 90) * 60_000;
       const result = writer.submit({
-        space_id: created.space.spaceId,
-        request_id: `mira-tree-${String(n).padStart(8, "0")}`,
+        space_id: space,
+        request_id: id("op").slice(3),
         actor,
         ops,
-        ...(step.base && seen !== undefined ? { base: seen } : {}),
+        ...(base && seen !== undefined ? { base: seen } : {}),
       });
       // A random patch can set the values a task already has: then nothing changes.
       if (result.status !== "applied" && result.status !== "unchanged") {
         throw new Error(`a sample request was ${result.status}: ${result.error?.code ?? ""}`);
       }
       seen = result.as_of;
-      if (step.made !== undefined) made.set(step.made, String(result.results[0]?.id));
+      return result;
+    };
+
+    // Two projects at the top, and three projects in them.
+    const areas = [
+      { id: id("a"), title: "Lumen" },
+      { id: id("a"), title: "Home" },
+    ];
+    const projects = [
+      { id: id("p"), area: 0, title: "Lumen portal" },
+      { id: id("p"), area: 0, title: "Clinic sync" },
+      { id: id("p"), area: 1, title: "Garden" },
+    ];
+    send(human, [
+      ...areas.map((a): Operation => ({ kind: "area.create", id: a.id, title: a.title })),
+      ...projects.map((p): Operation => ({
+        kind: "project.create",
+        id: p.id,
+        title: p.title,
+        area: areas[p.area]?.id ?? null,
+      })),
+    ]);
+    const portal = projects[0];
+    if (portal === undefined) throw new Error("no project");
+
+    // Tasks, each created by one request with its first source and note.
+    const tasks: Id<"t">[] = [];
+    const wrapped = new Map<Id<"t">, boolean>();
+    for (let i = 0; i < taskCount; i += 1) {
+      const creator = rng.chance(0.6) ? human : rng.pick(agents);
+      const project = rng.chance(0.8) ? rng.pick(projects) : undefined;
+      const taskId = id("t");
+      const base = TITLES[i % TITLES.length] ?? "Task";
+      const title =
+        i < TITLES.length ? base : `${base} (${String(Math.floor(i / TITLES.length) + 1)})`;
+      const effort = rng.pick(EFFORTS);
+      const due = rng.chance(0.3) ? day(start + rng.range(0, 40) * 86_400_000) : null;
+      const withSource = i === 0 || rng.chance(0.4);
+      const withNote = i === 0 || rng.chance(0.3);
+      // A task has at most one source, so a number from the task's index makes every source key
+      // unique by construction.
+      const n = SOURCE_NUMBER_BASE + i;
+      const kind = rng.pick(["email", "ticket", "pr"] as const);
+      const source = {
+        email: { key: `email:<${String(n)}.fixture@mail.lumen.example>`, who: "Tomas" },
+        ticket: { key: `jira:LUM-${String(n)}`, who: "Aiko" },
+        pr: { key: `github:lumen/portal#${String(n)}`, who: "Aiko" },
+      }[kind];
+      const sent = start - rng.range(1, 48) * 3_600_000;
+      const addressee = rng.pick(["self", "agents"] as const);
+      const body = rng.pick(NOTES);
+      send(creator, [
+        {
+          kind: "task.create",
+          id: taskId,
+          title,
+          summary: rng.pick(SUMMARIES),
+          context: rng.pick(CONTEXTS),
+          status: rng.pick(STATUSES),
+          inbox: project === undefined,
+          priority: rng.range(1, 4),
+          ...(effort === null ? {} : { effort }),
+          ...(due === null ? {} : { due: { date: due } }),
+          ...(project === undefined ? {} : { project: project.id }),
+        },
+        ...(withSource
+          ? [
+              {
+                kind: "source.add" as const,
+                task: taskId,
+                source: {
+                  kind,
+                  title: `Re: ${title}`,
+                  key: source.key,
+                  who: source.who,
+                  url: `https://lumen.example/${kind}/${String(n)}`,
+                  at: sent,
+                },
+              },
+            ]
+          : []),
+        ...(withNote ? [{ kind: "note.add" as const, task: taskId, body, addressee }] : []),
+      ]);
+      tasks.push(taskId);
     }
 
+    // Follow-ups: agents log progress, Mira edits and checks tasks off.
+    tasks.forEach((taskId, i) => {
+      if (i === 0 || rng.chance(0.35)) {
+        const agent = rng.pick(agents);
+        const kind = rng.pick(LOG_KINDS);
+        send(agent, [{ kind: "log.add", task: taskId, body: rng.pick(LOGS), log_kind: kind }]);
+      }
+      if (i === 0 || rng.chance(0.25)) {
+        send(
+          human,
+          [
+            { kind: "task.patch", task: taskId, set: { summary: rng.pick(SUMMARIES.slice(2)) } },
+            { kind: "task.patch", task: taskId, set: { priority: rng.range(1, 3) } },
+          ],
+          true,
+        );
+      }
+      if (i === 0 || rng.chance(0.2)) {
+        const outcome = rng.chance(0.5) ? rng.pick(OUTCOMES) : undefined;
+        send(human, [{ kind: "task.complete", task: taskId }], true);
+        if (outcome !== undefined) {
+          send(human, [{ kind: "task.wrap_up", task: taskId, outcome }], true);
+        }
+        wrapped.set(taskId, outcome !== undefined);
+      }
+    });
+
+    // Launches and runs, as the execution store writes them: one request per click and per
+    // transition, from the page. Mira opens an open task in Codex · work's terminal, whose shim
+    // claims and settles, and the same task through Claude Code's link, which the service loses
+    // track of in a restart; she runs it in Codex · work, which succeeds, and queues a second run
+    // that she takes out of the queue.
+    const ui: Credential = { ...human, scope_id: "ui:mira", origin: "ui" };
+    const page = (op: Operation): string => String(send(ui, [op]).results[0]?.id);
+    const opened = tasks.find((t) => !wrapped.has(t)) ?? tasks[0];
+    if (opened === undefined) throw new Error("no task");
+    const taskVersion = Number(
+      conn
+        .prepare(
+          "SELECT max(n.version, t.version) AS v FROM tasks t JOIN nodes n ON n.id = t.id " +
+            "WHERE t.id = $id",
+        )
+        .get({ id: opened })?.["v"],
+    );
+    const click = (instance: string, route: string): Id<"la"> =>
+      page({
+        kind: "launch.create",
+        task: opened,
+        instance,
+        route,
+        place: null,
+        task_version: taskVersion,
+        // SHA-256 of the brief, which is never stored.
+        brief_hash: "5f1d0c3a".repeat(8),
+      }) as Id<"la">;
+    const step = (
+      launch: Id<"la">,
+      expect: LaunchState,
+      next: LaunchState,
+      more: { reason?: string; evidence?: Record<string, string | number | boolean> } = {},
+    ): void => {
+      page({ kind: "launch.transition", launch, expect, next, ...more });
+    };
+    const terminal = click("codex-work", "terminal");
+    step(terminal, "prepared", "dispatching");
+    step(terminal, "dispatching", "dispatched", {
+      evidence: { claim: "claim-fixture-1", claimed_at: start + 3_600_000 },
+    });
+    step(terminal, "dispatched", "confirmed", {
+      evidence: { pid: 48213, pid_started_at: start + 3_600_400 },
+    });
+    const link = click("claude-work", "link");
+    step(link, "prepared", "dispatching");
+    step(link, "dispatching", "unknown", { reason: "lost" });
+
+    const limits = { max_turns: 50, wall_ms: 1_800_000, idle_ms: 600_000 };
+    const queued = page({
+      kind: "run.create",
+      task: opened,
+      instance: "codex-work",
+      adapter: "codex",
+      place: null,
+      request: "Check the appointment export and fix the time zone.",
+      brief_hash: "7c2e9a41".repeat(8),
+      permission: "full-access",
+      limits,
+    }) as Id<"ru">;
+    const runStep = (
+      run: Id<"ru">,
+      expect: RunState,
+      next: RunState,
+      more: { reason?: string; evidence?: Record<string, string | number | boolean> } = {},
+      result?: RunResultRow,
+    ): void => {
+      page({
+        kind: "run.transition",
+        run,
+        expect,
+        // Every transition names the version it was decided on, as the execution store's do.
+        expect_version: writer.run(run)?.version ?? 0,
+        next,
+        ...more,
+        ...(result === undefined ? {} : { result }),
+      });
+    };
+    runStep(queued, "queued", "starting");
+    runStep(queued, "starting", "running", {
+      evidence: { pid: 51007, pid_started_at: start + 7_200_300 },
+    });
+    runStep(queued, "running", "running", {
+      evidence: { native_id: "0199a3f2-7c41-7d20-9b6e-3f1c2a4b5d6e" },
+    });
+    runStep(
+      queued,
+      "running",
+      "succeeded",
+      {},
+      {
+        ok: true,
+        outcome: "success",
+        exit_code: 0,
+        signal: null,
+        native_id: "0199a3f2-7c41-7d20-9b6e-3f1c2a4b5d6e",
+        text: "The export now writes local times with their zone.",
+        error: null,
+        usage: { input_tokens: 18_400, cached_input_tokens: 12_000, output_tokens: 2_100 },
+        app_tools: null,
+        declined: 0,
+        permission_denials: 0,
+        duration_ms: 412_000,
+      },
+    );
+    const refresh = page({
+      kind: "run.create",
+      task: opened,
+      instance: "codex-work",
+      adapter: "codex",
+      place: null,
+      request: "Check the other exports for the same time zone.",
+      brief_hash: "3b8d0f62".repeat(8),
+      permission: "read-only",
+      limits,
+    }) as Id<"ru">;
+    runStep(refresh, "queued", "cancelled");
+
+    // Mira wraps up her first task, which the sample always checks off, when it has no outcome
+    // yet; then she gives the portal project its folder on her machine, and that task a folder of
+    // its own inside it.
+    const first = tasks[0];
+    if (first === undefined) throw new Error("no task");
+    const outcome = OUTCOMES[0];
+    if (wrapped.get(first) === false && outcome !== undefined) {
+      send(human, [{ kind: "task.wrap_up", task: first, outcome }], true);
+    }
+    const sep = os === "windows" ? "\\" : "/";
+    send(
+      human,
+      [
+        {
+          kind: "project.folder_set",
+          project: portal.id,
+          path: ["~", "work", "lumen", "portal"].join(sep),
+        },
+        {
+          kind: "task.folder_set",
+          task: first,
+          path: ["~", "work", "lumen", "portal", "appointments"].join(sep),
+        },
+      ],
+      true,
+    );
+
+    conn.pragma("synchronous", "FULL");
     const counts: Record<string, number> = {};
     for (const { name } of conn
       .prepare("SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
