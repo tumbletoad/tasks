@@ -1010,10 +1010,11 @@ const recordOf = (records: readonly HomeRecord[], home: AgentHome, platform: Nod
 
 /**
  * Every settings file of every home setup knows of, inspected now, a home's first file first: the
- * homes found, recorded homes not found, and the homes of live rows nothing else accounts for.
- * Each file's record is found by its recorded path, so what setup changed is what it checks and
- * takes back, even when machine.toml now names the home otherwise; a recorded file that is gone is
- * listed too, for its cleanup. A home's instance, account and space are its live row's, else its
+ * homes found, recorded homes not found, and the homes of live rows nothing else accounts for. A
+ * home's first file is the one the machine proposes, unless that has no record and machine.toml
+ * now names the home with another instance than a record of it: then that record's file stays its
+ * first, so what setup changed there is what it checks and takes back. Each file's record is found
+ * by its recorded path, and a recorded file that is gone is listed too, for its cleanup. A home's instance, account and space are its live row's, else its
  * `applied` records', else what the machine proposes now.
  */
 export async function survey(input: SetupInput): Promise<HomeView[]> {
@@ -1038,15 +1039,20 @@ export async function survey(input: SetupInput): Promise<HomeView[]> {
     });
   }
   const views: HomeView[] = [];
-  for (const first of freeInstances(input, homes, all)) {
+  for (const proposed of freeInstances(input, homes, all)) {
+    const named = all.some((r) => ofHome(proposed)(r) && samePath(platform, r.file, proposed.file));
+    const renamed = named
+      ? undefined
+      : all.find((r) => ofHome(proposed)(r) && r.instance !== proposed.instance);
+    const first = renamed === undefined ? proposed : await homeOfRecord(input, found, renamed);
     const own = all.filter(ofHome(first));
     const row = (input.rows ?? []).find(ofHome(first));
     const applied = own.find((r) => r.state === "applied");
     const space = row?.space ?? applied?.space;
     const home: AgentHome = {
       ...first,
-      instance: row?.instance ?? applied?.instance ?? first.instance,
-      account: row?.account ?? applied?.account ?? first.account,
+      instance: row?.instance ?? applied?.instance ?? proposed.instance,
+      account: row?.account ?? applied?.account ?? proposed.account,
       ...(space === undefined ? {} : { space }),
       ...(own.some(owesRevoke) ? { owed: true as const } : {}),
     };

@@ -1276,7 +1276,6 @@ describe("[A3.3.13.setup.fixtures] agent setup's fixture table: each file and ev
     },
     SLOW,
   );
-
 });
 
 type Write = (fd: number, ...rest: unknown[]) => number;
@@ -2333,7 +2332,6 @@ describe("[A3.3.13.setup.home-files] Every record names a home to show: a record
     },
     SLOW,
   );
-
 });
 
 describe("[A3.3.13.setup.home-files] What setup recorded is what it cleans up: a recorded file that is gone, and an entry whose record cannot be read, are never passed over", () => {
@@ -2395,7 +2393,6 @@ describe("[A3.3.13.setup.home-files] What setup recorded is what it cleans up: a
     },
     SLOW,
   );
-
 });
 
 /**
