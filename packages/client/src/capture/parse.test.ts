@@ -362,3 +362,35 @@ describe("[A5.routines.capture] a capture that says a schedule is a routine you 
     expect(routine("every now and then I water").draft?.repeat).toBeUndefined();
   });
 });
+
+describe("[S5.phone.capture] the phone's capture: no chips to correct, and a task alone", () => {
+  const OFFICE = [{ id: "p_office", title: "Office" }];
+  const BELOW = [
+    { id: "p_billing", title: "Billing", parent: "p_office" },
+    { id: "p_clients", title: "Clients", parent: "p_office" },
+    { id: "p_deep", title: "Billing", parent: "p_clients" },
+  ];
+  const phone = (text: string) =>
+    parseCapture(text, { today: TODAY, areas: OFFICE, projects: BELOW, chipless: true });
+
+  test("a schedule's words stay in the title: the phone sends no routine", () => {
+    expect(phone("Review invoices weekly")).toMatchObject({
+      chips: [],
+      draft: { title: "Review invoices weekly", inbox: true },
+    });
+    expect(phone("water the plants every saturday").draft?.repeat).toBeUndefined();
+  });
+
+  test("a #name several projects have stays text, unless its path names one", () => {
+    expect(phone("Review #billing").draft).toEqual({ title: "Review #billing", inbox: true });
+    expect(phone("Review #office/billing").draft).toEqual({
+      title: "Review",
+      inbox: false,
+      project: "p_billing",
+    });
+    expect(phone("Review #clients/billing").draft?.project).toBe("p_deep");
+    // The page shows its chip, so it takes the one nearest the top.
+    const page = parseCapture("Review #billing", { today: TODAY, areas: OFFICE, projects: BELOW });
+    expect(page.draft?.project).toBe("p_billing");
+  });
+});

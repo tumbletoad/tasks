@@ -44,6 +44,11 @@ export interface CaptureContext {
   readonly efforts?: readonly string[];
   /** The keys of shortcuts the person turned back into text. */
   readonly kept?: ReadonlySet<string>;
+  /**
+   * A surface that shows no chips and sends a task alone, as the phone: it reads no schedule, and a
+   * `#name` it files under must name one project, so a name several projects have stays text.
+   */
+  readonly chipless?: true;
 }
 
 interface Span {
@@ -316,9 +321,17 @@ const endsWith = (slugs: readonly string[], parts: readonly string[]): boolean =
   parts.length <= slugs.length &&
   parts.every((p, i) => slugs[slugs.length - parts.length + i] === p);
 
-/** Of the groups `parts` names, the one it means: the only one, or the only one nearest the top. */
-function nearest(groups: readonly TreeGroup[], parts: readonly string[]): TreeGroup | undefined {
+/**
+ * Of the groups `parts` names, the one it means: the only one, or the only one nearest the top
+ * unless `only`.
+ */
+function nearest(
+  groups: readonly TreeGroup[],
+  parts: readonly string[],
+  only = false,
+): TreeGroup | undefined {
   const named = groups.filter((g) => endsWith(g.slugs, parts));
+  if (only) return named.length === 1 ? named[0] : undefined;
   const depth = Math.min(...named.map((g) => g.slugs.length));
   const top = named.filter((g) => g.slugs.length === depth);
   return top.length === 1 ? top[0] : undefined;
@@ -326,14 +339,15 @@ function nearest(groups: readonly TreeGroup[], parts: readonly string[]): TreeGr
 
 /**
  * On a tree, the project `#words` names at any depth: by its name alone, or with the names of the
- * levels above it (`#renovation/kitchen`). Of several, the one nearest the top, when only one is;
- * an archived one when no live one has the name.
+ * levels above it (`#renovation/kitchen`). Of several, the one nearest the top, when only one is
+ * and not `only`; an archived one when no live one has the name.
  */
 function treeGroupOf(
   word: string,
   areas: readonly CaptureArea[],
   projects: readonly CaptureProject[],
   shelved: NonNullable<CaptureContext["archived"]>,
+  only: boolean,
 ): { area: CaptureArea; project?: CaptureProject } | { archived: string } | undefined {
   const match = TREE_GROUP.exec(word);
   if (match === null) return undefined;
@@ -342,11 +356,11 @@ function treeGroupOf(
   const groups = treeGroups(areas, projects, shelved);
   const live = groups.filter((g) => !g.archived);
   if (live.some((g) => endsWith(g.slugs, parts))) {
-    const found = nearest(live, parts);
+    const found = nearest(live, parts, only);
     if (found === undefined) return undefined;
     return { area: found.area, ...(found.project === undefined ? {} : { project: found.project }) };
   }
-  const gone = nearest(groups, parts);
+  const gone = nearest(groups, parts, only);
   return gone === undefined ? undefined : { archived: (gone.project ?? gone.area).title };
 }
 
@@ -380,7 +394,7 @@ export function parseCapture(text: string, ctx: CaptureContext): Capture {
   for (let i = 0; i < words.length; i += 1) {
     if (taken.has(i)) continue;
     const word = words[i] as Word;
-    if (!seen.has("repeat") && REPEAT_LEADS.has(word.lower)) {
+    if (ctx.chipless !== true && !seen.has("repeat") && REPEAT_LEADS.has(word.lower)) {
       const said = repeatAt(words, i, ctx.today);
       if (said !== undefined) {
         const s = span(i, said.count);
@@ -455,7 +469,13 @@ export function parseCapture(text: string, ctx: CaptureContext): Capture {
       const who = person[1] ?? "";
       if (one({ kind: "waiting", key: keyOf("waiting", s.text), ...s, who })) continue;
     }
-    const group = treeGroupOf(word.text, ctx.areas, ctx.projects, ctx.archived ?? NOTHING_ARCHIVED);
+    const group = treeGroupOf(
+      word.text,
+      ctx.areas,
+      ctx.projects,
+      ctx.archived ?? NOTHING_ARCHIVED,
+      ctx.chipless === true,
+    );
     if (group !== undefined && "archived" in group) archived ??= group.archived;
     else if (group !== undefined) one({ kind: "area", key: keyOf("area", s.text), ...s, ...group });
   }

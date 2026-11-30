@@ -7635,8 +7635,15 @@
       "profiles": ["v1"]
     },
     {
+      "id": "S5.phone.capture",
+      "title": "The phone's capture shows no chips and sends a task alone: a schedule's words stay in the title, and a #name several projects have stays text unless its path names one",
+      "owner": "M6",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "S5.phone.sequences",
-      "title": "Against the real service, the phone's outbox through the sequences a review found: Undo after the computer applied a check-off whose answer was lost, Undo before the feed showed the check-off, the feed before the answer and a reopening on the computer, an answer withheld on an open link, a 503 that says it will never work, a closed space, a refused capture across a restart, and a task the computer adds after a capture",
+      "title": "Against the real service, the phone's outbox through the sequences a review found: Undo after the computer applied a check-off whose answer was lost, Undo before the feed showed the check-off, the feed before the answer and a reopening on the computer, an answer withheld on an open link, a 503 that says it will never work, a closed space, a refused capture across a restart, a task the computer adds after a capture, and a capture with a schedule's word saved with its whole title, at once and from the queue",
       "owner": "M6",
       "kind": "ci",
       "profiles": ["v1"]

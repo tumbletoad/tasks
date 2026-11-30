@@ -3,6 +3,7 @@
 // showing what the computer holds and nothing waiting. Fixture data only.
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { phoneCapture } from "@ttasks/client/capture";
 import { spaceSession, type Keep, type Saved, type SpaceView } from "@ttasks/client/link";
 import { faulty, memory, pairedPhone, phone, phoneWorld, until } from "./phone-link.ts";
 import type { PhoneKey } from "./phone-client.ts";
@@ -132,6 +133,27 @@ describe(
       await w.added("After capture added");
       await until(() => shown(s, "After capture added"));
       expect(shown(s, "After capture capture")).toBe(true);
+      s.live.stop();
+    });
+
+    test("a capture with a schedule's word is saved with its whole title, at once and from the queue", async () => {
+      const s = await ready("Weekly", "Weekly");
+      const capture = (text: string) => {
+        const draft = phoneCapture(text, "2026-11-30", s.seen.view?.nodes ?? new Map()).draft;
+        if (draft === undefined) throw new Error("no draft");
+        return draft;
+      };
+      s.live.add(capture("Review invoices weekly"), "Review invoices weekly");
+      await s.quiet();
+      expect(await w.found('"Review invoices weekly"')).toBe(1);
+      // Out of reach, the capture waits, and is sent as it was once the link is back.
+      s.faults.holdAnswers = true;
+      s.faults.drop();
+      s.live.add(capture("Pay rent monthly"), "Pay rent monthly");
+      s.faults.release();
+      await s.quiet();
+      expect(await w.found('"Pay rent monthly"')).toBe(1);
+      expect(s.seen.view?.refused).toEqual([]);
       s.live.stop();
     });
 

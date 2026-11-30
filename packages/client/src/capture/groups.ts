@@ -4,7 +4,7 @@
 import type { NodeRow } from "../store/rows.ts";
 import { topLevel, type Nodes } from "../store/tree.ts";
 import { liveGroups } from "../today/groups.ts";
-import type { CaptureContext } from "./parse.ts";
+import { parseCapture, type Capture, type CaptureContext } from "./parse.ts";
 
 export function captureGroups(nodes: Nodes): {
   readonly areas: NodeRow[];
@@ -26,3 +26,7 @@ export function captureGroups(nodes: Nodes): {
     },
   };
 }
+
+/** A capture as the phone reads it: with no chips, in the space's projects, as a task alone. */
+export const phoneCapture = (text: string, today: string, nodes: Nodes): Capture =>
+  parseCapture(text, { today, ...captureGroups(nodes), chipless: true });
