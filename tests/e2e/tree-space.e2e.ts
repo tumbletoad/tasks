@@ -529,3 +529,76 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
     });
   });
 });
+
+test.describe("[S3.files.settings] Settings refreshes a tree space's readable files", () => {
+  test("the row says where the files are; Refresh says it runs, then what it did, and a failure that the files are as they were, at 1,440 and 390 px", async ({
+    browser,
+    tree: world,
+  }) => {
+    test.setTimeout(300_000);
+    const tree = treeOf(world);
+    const files = (p: Page) => p.locator('[data-part="readable-files"]');
+    const button = (p: Page) => files(p).getByRole("button");
+    await eachTheme(world, async (theme) => {
+      for (const width of [1440, 390]) {
+        const context = await browser.newContext({
+          bypassCSP: true,
+          viewport: { width, height: width === 1440 ? 1000 : 844 },
+          reducedMotion: "reduce",
+        });
+        try {
+          const page = await context.newPage();
+          const name = (what: string) => `files-${what}-${theme}-${String(width)}.png`;
+          await signIn(page, world, `/s/${tree.id}/settings`);
+          await expect(files(page).getByRole("heading", { name: "Readable files" })).toBeVisible({
+            timeout: SLOW_MS,
+          });
+          await expect(files(page)).toContainText("view");
+          await expect(button(page)).toHaveText("Refresh the readable files");
+          await files(page).scrollIntoViewIfNeeded();
+          expect(await sideways(page)).toBe(0);
+          expect(await axeFound(page, ['[data-part="readable-files"]'])).toEqual([]);
+          await picture(files(page), name("idle"));
+
+          // While the service works on it, the button says so.
+          let release!: () => void;
+          const gate = new Promise<void>((resolve) => {
+            release = resolve;
+          });
+          const held: Promise<void>[] = [];
+          await page.route("**/api/v1/space/refresh", (route) => {
+            held.push(gate.then(() => route.continue()));
+          });
+          await button(page).click();
+          await expect(button(page)).toHaveText("Refreshing…");
+          await picture(files(page), name("running"));
+          release();
+          await Promise.all(held);
+          await page.unroute("**/api/v1/space/refresh");
+          await expect(files(page).getByRole("status")).toHaveText(
+            /^(Everything was already up to date\.|.* renamed, .* written\.)$/u,
+            { timeout: SLOW_MS },
+          );
+          await expect(button(page)).toHaveText("Refresh the readable files");
+          await expect(files(page)).toContainText("Last written");
+          await picture(files(page), name("done"));
+
+          // A refresh that did not happen says the files are as they were.
+          await page.route("**/api/v1/space/refresh", (route) =>
+            route.fulfill({
+              status: 503,
+              contentType: "application/json",
+              body: JSON.stringify({ error: { code: "service_unavailable" } }),
+            }),
+          );
+          await button(page).click();
+          await expect(files(page).getByRole("status")).toContainText("so they are as they were");
+          await picture(files(page), name("failed"));
+          await page.unroute("**/api/v1/space/refresh");
+        } finally {
+          await context.close();
+        }
+      }
+    });
+  });
+});

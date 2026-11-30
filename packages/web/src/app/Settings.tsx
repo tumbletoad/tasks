@@ -2,7 +2,7 @@
 // changes something at once and can go back to its default; the page says once that all of it is
 // kept for this machine, the same in every space and browser here. Only what works is here. The
 // agent apps are the one exception: switches that change other apps' settings wait for Apply. The
-// effort levels belong to the space, and their section says so.
+// effort levels and the readable files belong to the space, and their sections say so.
 import { useParams } from "@tanstack/react-router";
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import {
@@ -16,7 +16,7 @@ import {
   SwitchField,
   Text,
 } from "react-aria-components";
-import { Refused, type TerminalView } from "../api.ts";
+import { Refused, type TerminalView, type ViewFiles } from "../api.ts";
 import { Session } from "../context.ts";
 import { useT, type MessageId, type Translate } from "../i18n/intl.tsx";
 import { useSheet } from "../keys/Sheet.tsx";
@@ -35,6 +35,7 @@ const styles = classes(css, [
   "button",
   "description",
   "dot",
+  "folder",
   "group",
   "heading",
   "label",
@@ -81,6 +82,7 @@ export function SettingsPage() {
       <Apps />
       <PhonesHere />
       <EffortLevels headingClass={styles.heading} />
+      <FilesHere />
     </div>
   );
 }
@@ -109,6 +111,79 @@ function PhonesHere() {
   const { space } = useParams({ strict: false });
   if (space === undefined) return null;
   return <Phones space={space} />;
+}
+
+/** The tab's space's readable files, read again for another space. */
+function FilesHere() {
+  const { space } = useParams({ strict: false });
+  if (space === undefined) return null;
+  return <ReadableFiles key={space} space={space} />;
+}
+
+type Refresh =
+  | { readonly kind: "idle" }
+  | { readonly kind: "running" }
+  | { readonly kind: "done"; readonly renamed: number; readonly written: number }
+  | { readonly kind: "failed"; readonly said: string | undefined };
+
+/**
+ * The space's readable files: where they are, when they were last written, and Refresh, which
+ * gives every project's folder its name now and writes every file again. Nothing a person wrote is
+ * removed, so it asks nothing first.
+ */
+function ReadableFiles({ space }: { readonly space: string }) {
+  const t = useT();
+  const { api } = useMachine();
+  const [files, setFiles] = useState<ViewFiles | null | undefined>(undefined);
+  const [refresh, setRefresh] = useState<Refresh>({ kind: "idle" });
+
+  const read = useCallback(() => {
+    if (api === undefined) return;
+    api.viewFiles(space).then(setFiles, () => undefined);
+  }, [api, space]);
+  useEffect(read, [read]);
+
+  if (files === undefined || files === null || api === undefined) return null;
+  const run = () => {
+    setRefresh({ kind: "running" });
+    api.refreshFiles(space).then(
+      (done) => {
+        setRefresh({ kind: "done", ...done });
+        read();
+      },
+      (error: unknown) => {
+        setRefresh({ kind: "failed", said: error instanceof Refused ? error.said : undefined });
+      },
+    );
+  };
+  const outcome =
+    refresh.kind === "done"
+      ? refresh.renamed === 0 && refresh.written === 0
+        ? t("files.same")
+        : t("files.done", { renamed: refresh.renamed, written: refresh.written })
+      : refresh.kind === "failed"
+        ? (refresh.said ?? t("files.failed"))
+        : "";
+  return (
+    <section className={styles.section} data-part="readable-files">
+      <Heading level={2} className={styles.heading}>
+        {t("files.heading")}
+      </Heading>
+      <p className={styles.description}>{t("files.lead")}</p>
+      <p className={styles.folder} data-machine="" dir="ltr">
+        {files.folder}
+      </p>
+      {files.renderedAt === null ? null : (
+        <p className={styles.description}>{t("files.rendered", { at: files.renderedAt })}</p>
+      )}
+      <Button className={styles.button} isPending={refresh.kind === "running"} onPress={run}>
+        {refresh.kind === "running" ? t("files.refreshing") : t("files.refresh")}
+      </Button>
+      <p className={styles.status} role="status">
+        {outcome}
+      </p>
+    </section>
+  );
 }
 
 function Appearance() {
