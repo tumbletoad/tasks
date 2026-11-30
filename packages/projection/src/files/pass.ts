@@ -30,7 +30,7 @@ import type { Connection } from "@ttasks/storage";
 import { sha256, type Hook } from "../tree.ts";
 import { Disk, foldersOf, newStem, newTag, Rescue, type Owned } from "./disk.ts";
 import { layoutOf, type Layout } from "./layout.ts";
-import { allowedOf, FilesRecord, type Move } from "./record.ts";
+import { allowedOf, FilesRecord } from "./record.ts";
 import { renderTree } from "./render.ts";
 import { readSnapshot } from "./snapshot.ts";
 
@@ -87,6 +87,15 @@ export interface PassReport {
 }
 
 const depth = (folder: string): number => folder.split("/").length;
+
+/** A project that cannot be at its place yet. */
+interface Waiting {
+  /** Where the record holds its folder; none for a project not written yet. */
+  readonly from?: string;
+  readonly to: string;
+  /** Something not a project's is at its place; another project's folder is; its parent waits. */
+  readonly why: "taken" | "held" | "parent";
+}
 
 const same = (a: Owned | undefined, b: Owned | undefined): boolean =>
   a !== undefined && b !== undefined && a.sha256 === b.sha256 && a.size === b.size;
@@ -217,62 +226,84 @@ export class FilesProjector {
   }
 
   /**
-   * Each project's folder moved from where the record holds it to its place in `layout`, the
-   * shallowest first, and again while a move frees a name another waits for. A folder that is gone
-   * is written anew at its place. One whose place is taken stays where it is, and so does every
-   * project inside it: they are returned, and nothing of theirs is written at the new place. A
-   * rename that fails returns what it threw, the move recorded as begun.
+   * Each project's folder brought to its place in `layout`, parents first: a project is settled
+   * when the record holds it at its place. One settles when its parent has, and its place is
+   * free: held by no other project in the record, and on disk nothing there (a new project, or one
+   * whose folder is gone, is written anew; another's folder is moved there). A project that cannot
+   * settle waits where the record holds it, with everything below it, and nothing of it is written
+   * at its place; it settles in a later round of the same pass when a move frees its place. One
+   * folder holds one project, and a folder moves at most once a pass. A rename that fails returns
+   * what it threw, the move recorded as begun.
    */
-  #moveFolders(layout: Layout): { readonly blocked: Move[] } | { readonly error: unknown } {
+  #moveFolders(layout: Layout): { readonly waiting: Waiting[] } | { readonly error: unknown } {
     this.#settleMove();
-    const wanted = new Map<string, string>();
+    const folders = this.#record.folders;
+    const wanted = new Map<string, { readonly to: string; readonly parent: string | null }>();
     for (const [id, node] of layout.nodes) {
       const place = layout.places.get(id);
-      if (node.kind === "project" && place !== undefined) wanted.set(id, place.folder);
-    }
-    const order = [...wanted].sort(([, a], [, b]) => depth(a) - depth(b) || (a < b ? -1 : 1));
-    const inside = (path: string, folders: readonly string[]): boolean =>
-      folders.some((folder) => path === folder || path.startsWith(`${folder}/`));
-    let taken: string[] = [];
-    for (let progress = true; progress;) {
-      progress = false;
-      taken = [];
-      for (const [id, to] of order) {
-        const from = this.#record.folders.get(id);
-        if (from === undefined || from === to) continue;
-        if (inside(to, taken)) continue;
-        const can = this.#disk.canMove(from, to);
-        if (can === "taken") taken.push(to);
-        else if (can === "gone") this.#record.folders.set(id, to);
-        else {
-          this.#record.moving = { from, to };
-          this.#save();
-          try {
-            this.#disk.moveFolder(from, to);
-          } catch (error) {
-            return { error };
-          }
-          this.#settleMove();
-          progress = true;
-        }
+      if (node.kind === "project" && place !== undefined) {
+        const parent = node.parent !== null && layout.nodes.get(node.parent)?.kind === "project";
+        wanted.set(id, { to: place.folder, parent: parent ? node.parent : null });
       }
     }
-    const blocked: Move[] = [];
-    const known = new Map<string, string>();
-    for (const [id, to] of order) {
-      const from = this.#record.folders.get(id);
-      if (from !== undefined && from !== to && inside(to, taken)) {
-        blocked.push({ from, to });
-        known.set(id, from);
-      } else known.set(id, to);
+    let changed = false;
+    for (const id of [...folders.keys()]) {
+      if (wanted.has(id)) continue;
+      folders.delete(id);
+      changed = true;
     }
-    const folders = this.#record.folders;
-    if (known.size !== folders.size || [...known].some(([id, at]) => folders.get(id) !== at)) {
-      folders.clear();
-      for (const [id, at] of known) folders.set(id, at);
-      this.#save();
+    const order = [...wanted].sort(
+      ([, a], [, b]) => depth(a.to) - depth(b.to) || (a.to < b.to ? -1 : 1),
+    );
+    const settled = new Set<string>();
+    const why = new Map<string, Waiting["why"]>();
+    for (let progress = true; progress;) {
+      progress = false;
+      for (const [id, { to, parent }] of order) {
+        if (settled.has(id)) continue;
+        const from = folders.get(id);
+        if (parent !== null && !settled.has(parent)) {
+          why.set(id, "parent");
+          continue;
+        }
+        if (from !== to) {
+          if ([...folders].some(([other, at]) => other !== id && at === to)) {
+            why.set(id, "held");
+            continue;
+          }
+          const can = from === undefined ? "gone" : this.#disk.canMove(from, to);
+          if (can === "taken") {
+            why.set(id, "taken");
+            continue;
+          }
+          if (can === "yes" && from !== undefined) {
+            this.#record.moving = { from, to };
+            this.#save();
+            try {
+              this.#disk.moveFolder(from, to);
+            } catch (error) {
+              return { error };
+            }
+            this.#settleMove();
+          } else {
+            folders.set(id, to);
+            changed = true;
+          }
+        }
+        settled.add(id);
+        why.delete(id);
+        progress = true;
+      }
     }
-    return { blocked };
+    if (changed) this.#save();
+    const waiting: Waiting[] = [];
+    for (const [id, { to }] of order) {
+      const reason = why.get(id);
+      if (reason === undefined) continue;
+      const from = folders.get(id);
+      waiting.push({ to, why: reason, ...(from === undefined ? {} : { from }) });
+    }
+    return { waiting };
   }
 
   /** One pass, from the snapshot as it is now. */
@@ -296,15 +327,18 @@ export class FilesProjector {
         stamped: false,
       };
     }
-    const { blocked } = moved;
+    const { waiting } = moved;
     this.missing();
 
-    // A project whose new place is taken keeps its folder as it is until the way is free.
-    const waiting = (path: string, side: "from" | "to"): boolean =>
-      blocked.some((move) => path.startsWith(`${move[side]}/`));
+    // A project that waits keeps its folder as it is, and nothing of it goes to its place.
+    const held = (path: string, side: "from" | "to"): boolean =>
+      waiting.some((w) => {
+        const folder = w[side];
+        return folder !== undefined && path.startsWith(`${folder}/`);
+      });
     const wanted = new Map<string, { content: string; own: Owned }>();
     for (const [path, content] of files) {
-      if (waiting(path, "to")) continue;
+      if (held(path, "to")) continue;
       wanted.set(path, {
         content,
         own: { sha256: sha256(content), size: Buffer.byteLength(content) },
@@ -317,13 +351,13 @@ export class FilesProjector {
     };
     const writes = [...wanted.keys()].filter((path) => path !== README && due(path)).sort();
     const retired = [...this.#record.files.keys()]
-      .filter((path) => !wanted.has(path) && !waiting(path, "from"))
+      .filter((path) => !wanted.has(path) && !held(path, "from"))
       .sort();
 
     let written = 0;
     let removed = 0;
-    let failed = blocked.length === 0 ? 0 : 1;
-    let code: string | undefined = blocked.length === 0 ? undefined : "EEXIST";
+    let failed = waiting.length === 0 ? 0 : 1;
+    let code: string | undefined = waiting.length === 0 ? undefined : "EEXIST";
     const fail = (error: unknown): void => {
       failed += 1;
       code ??= codeOf(error);
@@ -376,6 +410,7 @@ export class FilesProjector {
     const needed = new Set([...wanted.keys()].flatMap((path) => foldersOf(path)));
     this.#disk.prune(emptied.filter((folder) => !needed.has(folder)));
 
+    const inTheWay = waiting.find((w) => w.why === "taken");
     let stamped = false;
     let readme = false;
     if (failed === 0) {
@@ -400,7 +435,7 @@ export class FilesProjector {
       ...(rescue.folder === undefined ? {} : { rescueFolder: rescue.folder }),
       failed,
       ...(code === undefined ? {} : { code }),
-      ...(blocked[0] === undefined ? {} : { inTheWay: blocked[0].to }),
+      ...(inTheWay === undefined ? {} : { inTheWay: inTheWay.to }),
       stamped,
     };
   }

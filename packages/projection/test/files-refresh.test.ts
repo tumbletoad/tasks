@@ -264,4 +264,34 @@ describe("[S3.files.refresh] a refresh gives every project's folder its name now
     expectConverged(w, new Set(["print/my-notes.txt", "kept/theirs.txt"]));
     w.fx.close();
   });
+
+  test("a new project given the name of one that waits waits too, and both get their folders once the way is free", async () => {
+    const w = await filesWorld(temp.make());
+    const paper = w.project("Paper");
+    const p = w.projector();
+    p.start();
+    settle(p);
+    own(w, "paper/my-notes.txt", "mine");
+    mkdirSync(join(w.view, "print"));
+    own(w, "print/theirs.txt", "theirs");
+    w.ok("project.set", { project: paper, title: "Print" });
+    refresh(w);
+    expect(p.pass()).toMatchObject({ failed: 1, inTheWay: "print" });
+
+    const again = w.project("Paper");
+    const pens = w.add({ under: again, title: "Buy pens" });
+    expect(p.pass()).toMatchObject({ failed: 1, inTheWay: "print" });
+    expect(there(w, `paper/${pens}-buy-pens.md`)).toBe(false);
+    expect(read(w, "paper/my-notes.txt")).toBe("mine");
+
+    renameSync(join(w.view, "print"), join(w.view, "kept"));
+    const restarted = w.projector();
+    restarted.start();
+    settle(restarted);
+    expect(read(w, "print/my-notes.txt")).toBe("mine");
+    expect(read(w, `paper/${pens}-buy-pens.md`)).toContain("# Buy pens");
+    expect(there(w, "paper/my-notes.txt")).toBe(false);
+    expectConverged(w, new Set(["print/my-notes.txt", "kept/theirs.txt"]));
+    w.fx.close();
+  }, 20_000);
 });
