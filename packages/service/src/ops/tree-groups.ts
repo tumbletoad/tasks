@@ -255,40 +255,81 @@ export interface TreeListScope {
   readonly archived: boolean;
   /** The project a path named: it and everything under it. */
   readonly only?: string;
-  /** The project the page before ended with. */
-  readonly after?: string;
+  /** The place the page before ended at. */
+  readonly after?: TreePlace;
   readonly shows?: ((page: Record<string, unknown>) => boolean) | undefined;
 }
 
-/** A cursor: the space, then the last project of the page. */
-export const treeCursor = (space: string, project: string): string => `${space}.${project}`;
+/**
+ * A place in the list's order: the positions of the project's levels from the top down, its own
+ * last, then its ID. Siblings come in the order of their positions, then their IDs.
+ */
+export interface TreePlace {
+  readonly positions: readonly string[];
+  readonly id: string;
+}
+
+/** Whether the place `a` comes after `b` in the list's order. */
+function isAfter(a: TreePlace, b: TreePlace): boolean {
+  const shared = Math.min(a.positions.length, b.positions.length);
+  for (let i = 0; i < shared; i += 1) {
+    const [x = "", y = ""] = [a.positions[i], b.positions[i]];
+    if (x !== y) return x > y;
+  }
+  // A project comes before what is under it.
+  if (a.positions.length !== b.positions.length) return a.positions.length > b.positions.length;
+  return a.id > b.id;
+}
+
+/** A cursor: the space, then the place of the page's last project. */
+export const treeCursor = (space: string, place: TreePlace): string =>
+  [space, ...place.positions, place.id].join(".");
 
 /**
  * Every project in tree order, each after the one it is in, with the names from the top down
  * (`path`). An archived project is left out unless the caller asks for archived ones, names it,
  * or a project the list holds is under it, as today's lists an archived area with its live
- * projects. A page goes on after the project the cursor names, wherever it is now.
+ * projects. A page goes on after the place the cursor names, wherever its project is now: what
+ * stayed put is listed once, and a project that moved between two pages may come twice or not.
  */
 export function treeGroupList(read: TreeGroups, scope: TreeListScope): Record<string, unknown> {
   const children = new Map<string, ListedProject[]>();
   for (const p of read.projects) children.set(p.parent, [...(children.get(p.parent) ?? []), p]);
-  const order: { project: ListedProject; path: string; shown: boolean; archivedIn?: string }[] = [];
+  const order: {
+    project: ListedProject;
+    path: string;
+    place: TreePlace;
+    shown: boolean;
+    archivedIn?: string;
+  }[] = [];
   /** `archivedIn`: the path of the nearest level above that is archived. */
-  const visit = (p: ListedProject, above: string, archivedIn?: string): boolean => {
+  const visit = (
+    p: ListedProject,
+    above: string,
+    positions: readonly string[],
+    archivedIn?: string,
+  ): boolean => {
     const path = above === "" ? p.title : `${above}/${p.title}`;
+    const place = { positions: [...positions, p.position], id: p.id };
     const shown = scope.archived || !p.archived || p.id === scope.only;
-    const entry = { project: p, path, shown, ...(archivedIn === undefined ? {} : { archivedIn }) };
+    const entry = {
+      project: p,
+      path,
+      place,
+      shown,
+      ...(archivedIn === undefined ? {} : { archivedIn }),
+    };
     order.push(entry);
     const below = p.archived ? path : archivedIn;
     for (const child of children.get(p.id) ?? []) {
-      entry.shown = visit(child, path, below) || entry.shown;
+      entry.shown = visit(child, path, place.positions, below) || entry.shown;
     }
     return entry.shown;
   };
   const byId = new Map(read.projects.map((p) => [p.id, p]));
   const root = scope.only === undefined ? undefined : byId.get(scope.only);
   if (root === undefined) {
-    for (const top of children.get(read.space.id) ?? []) visit(top, "");
+    for (const top of children.get(read.space.id) ?? []) visit(top, "", []);
   } else {
     const above: ListedProject[] = [];
     for (let at = byId.get(root.parent); at !== undefined; at = byId.get(at.parent)) {
@@ -300,20 +341,16 @@ export function treeGroupList(read: TreeGroups, scope: TreeListScope): Record<st
         .map((p) => p.title)
         .join("/");
     const nearest = above.findLastIndex((p) => p.archived);
-    visit(root, pathTo(above.length - 1), nearest < 0 ? undefined : pathTo(nearest));
-  }
-  const start =
-    scope.after === undefined ? -1 : order.findIndex((o) => o.project.id === scope.after);
-  if (scope.after !== undefined && start < 0) {
-    throw new AppError({
-      code: "invalid_input",
-      message: "The cursor names a project this list does not hold.",
-      hint: "Start the list again without a cursor, with the same path and archived.",
-      data: { issues: [{ path: "cursor", message: "Not this list's" }] },
-    });
+    visit(
+      root,
+      pathTo(above.length - 1),
+      above.map((p) => p.position),
+      nearest < 0 ? undefined : pathTo(nearest),
+    );
   }
   const all = order.filter((o) => o.shown);
-  const rest = order.slice(start + 1).filter((o) => o.shown);
+  const { after } = scope;
+  const rest = after === undefined ? all : all.filter((o) => isAfter(o.place, after));
   const ambiguous = (p: TreeProject) =>
     p.title.includes("/") ||
     (children.get(p.parent) ?? []).some((s) => s.id !== p.id && named(s, p.title));
@@ -343,7 +380,7 @@ export function treeGroupList(read: TreeGroups, scope: TreeListScope): Record<st
       total_areas: 0,
       total_projects: all.length,
       ...(rest.length > count && last !== undefined
-        ? { cursor: treeCursor(read.space.id, last.project.id) }
+        ? { cursor: treeCursor(read.space.id, last.place) }
         : {}),
     };
   };

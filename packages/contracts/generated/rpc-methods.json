@@ -1139,7 +1139,7 @@
           "cursor": {
             "description": "Pass it for the next page",
             "maxLength": 330,
-            "pattern": "^sp_[0-9a-hjkmnp-tv-z]{26}\\.(?:[0-9A-Za-z]{2,120}\\.a_[0-9a-hjkmnp-tv-z]{26}(?:\\.[0-9A-Za-z]{2,120}\\.p_[0-9a-hjkmnp-tv-z]{26})?|~\\.[0-9A-Za-z]{2,120}\\.p_[0-9a-hjkmnp-tv-z]{26}|p_[0-9a-hjkmnp-tv-z]{26})$",
+            "pattern": "^sp_[0-9a-hjkmnp-tv-z]{26}\\.(?:[0-9A-Za-z]{2,120}\\.a_[0-9a-hjkmnp-tv-z]{26}(?:\\.[0-9A-Za-z]{2,120}\\.p_[0-9a-hjkmnp-tv-z]{26})?|~\\.[0-9A-Za-z]{2,120}\\.p_[0-9a-hjkmnp-tv-z]{26}|(?:[0-9A-Za-z]{2,120}\\.)+p_[0-9a-hjkmnp-tv-z]{26})$",
             "type": "string"
           },
           "followed": {

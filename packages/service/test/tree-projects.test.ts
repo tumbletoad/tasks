@@ -240,6 +240,54 @@ describe("[S2.tree.projects.service] projects at any depth through organize on a
     expect(await w.problems()).toEqual([]);
   });
 
+  test("a page goes on from its place in the list while projects move: every project that stayed put comes once", async () => {
+    const s = await world.space("paging");
+    const list = async (more: Json = {}) =>
+      (await s.call("group.manage", { action: "list", ...more })) as {
+        projects: Row[];
+        cursor?: string;
+      };
+    const write = (input: Json) =>
+      s.call("group.manage", input["action"] === "create" ? input : { ...input, base: s.seen() });
+    const alpha = Array.from({ length: 24 }, (_, k) => `Item ${String(k + 1).padStart(2, "0")}`);
+    for (const name of alpha) await write({ action: "create", path: `Alpha/${name}` });
+    for (const name of ["Later 1", "Later 2", "Later 3", "Later 4"]) {
+      await write({ action: "create", path: `Beta/${name}` });
+    }
+    await write({ action: "create", path: "Gamma" });
+    const first = await list();
+    const last = first.projects.at(-1)?.path ?? "";
+    expect(last).toBe("Alpha/Item 24");
+    // Between the pages: the last project listed moves to a later project, an unlisted one to an
+    // earlier one, one is renamed and one archived.
+    await write({ action: "move", path: last, to: "Beta" });
+    await write({ action: "move", path: "Beta/Later 1", to: "Alpha" });
+    await write({ action: "rename", path: "Beta/Later 2", to: "Later two" });
+    await write({ action: "archive", path: "Beta/Later 3" });
+    const second = await list({ cursor: first.cursor });
+    const seen = [...first.projects, ...second.projects].map((p) => p.path);
+    const stayed = [
+      ...alpha.slice(0, -1).map((name) => `Alpha/${name}`),
+      "Beta",
+      "Beta/Later two",
+      "Beta/Later 4",
+      "Gamma",
+    ];
+    for (const path of stayed)
+      expect(
+        seen.filter((p) => p === path),
+        path,
+      ).toHaveLength(1);
+    expect(seen).not.toContain("Beta/Later 3");
+    // A cursor is a place: one whose project is no project still goes on from there.
+    const place = (first.cursor ?? "").replace(/p_\w+$/u, `p_${"0".repeat(26)}`);
+    const fromPlace = (await list({ cursor: place })).projects.map((p) => p.path);
+    expect(fromPlace).toEqual(
+      expect.arrayContaining(stayed.filter((p) => !p.startsWith("Alpha/"))),
+    );
+    expect(await s.problems()).toEqual([]);
+  });
+
   test("a project made with its folder at any depth, and one that exists given its first folder", async () => {
     const made = await organize("create", {
       path: "Studio/Sites/Portal",
