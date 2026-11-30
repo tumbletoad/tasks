@@ -1,44 +1,36 @@
 // The page's read of finished tasks (`task.finished`): every completed or dropped task, newest first
 // by the time it was finished, a page at a time from a key, with the feed's compact rows. Against a
-// real space in this thread, through the request path with a reader shaped like the service's.
-// Fixture text only.
-import { mkdirSync } from "node:fs";
+// tree space in this thread, through the request path, its tasks made and finished through the
+// tree's writer at the times a test names. Fixture text only.
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { AppError, FinishedRow, TaskFinishedResult } from "@ttasks/contracts";
-import { newId, type Id, type Operation, type WriteResult } from "@ttasks/storage";
-import { MACHINE, writeFixture, type Fixture } from "@ttasks/storage/write-helpers";
+import { newId, type Operation, type WriteResult } from "@ttasks/storage";
 import { readBatch } from "../src/http/feed.ts";
 import type { Caller } from "../src/ops/caller.ts";
 import { opCall, type OpsHost } from "../src/ops/index.ts";
-import { readerOf, tempRoot } from "./harness.ts";
+import { tempRoot } from "./harness.ts";
+import { treeHost, type TreeHost } from "./tree-host.ts";
 
 let temp: { root: string; cleanup: () => void };
-let fx: Fixture;
+let space: TreeHost;
 /** The writer's clock: each test moves it on, so commits land at the times it names. */
 let clock = Date.UTC(2026, 10, 20, 9, 0, 0);
+/** The project the tasks are made in. */
+let home = "";
 
 beforeAll(async () => {
   temp = tempRoot("finished");
-  const folder = join(temp.root, "space");
-  mkdirSync(folder);
-  fx = await writeFixture(folder, { flush: false });
-  fx.reopen({ now: () => clock });
+  space = await treeHost(join(temp.root, "space"), () => clock);
+  home = String(send("project.create", { title: "Home" }).results[0]?.id);
 }, 60_000);
 
 afterAll(() => {
-  fx.close();
+  space.close();
   temp.cleanup();
 });
 
-const host = (): OpsHost => ({
-  machine: { id: MACHINE.id },
-  spaces: () => [
-    { id: fx.spaceId, name: "Mira", state: "open", writer: undefined, reader: readerOf(fx.reader) },
-  ],
-  now: () => clock,
-  timeZone: () => "Europe/Lisbon",
-});
+const host = (): OpsHost => space.host({ now: () => clock, timeZone: () => "Europe/Lisbon" });
 const user: Caller = { class: "cli-interactive", env: {} };
 
 type Result = ReturnType<typeof TaskFinishedResult.parse>;
@@ -58,41 +50,41 @@ async function all(input: Record<string, unknown>): Promise<Result["rows"]> {
   return rows;
 }
 
-/** The person's own change. An undo carries no base. */
-function submit(ops: Operation[], at: number): WriteResult {
-  clock = at;
-  const undo = ops.some((op) => op.kind === "undo");
-  const result = fx.writer.submit(fx.request(fx.human, ops, undo ? {} : { base: fx.base() }));
+/** One of the tree's commands, as the person, at the writer's clock. */
+function send(command: string, input: Record<string, unknown>): WriteResult {
+  const result = space.send(command, input);
   if (result.status !== "applied") throw new Error(JSON.stringify(result.error));
   return result;
 }
 
-/** Tasks made and finished in one request at `at`: their IDs. */
+/** The person's own command at `at`. */
+function submit(command: string, input: Record<string, unknown>, at: number): WriteResult {
+  clock = at;
+  return send(command, input);
+}
+
+/** Tasks made and finished at `at`, in one commit: their IDs. */
 function finish(
   count: number,
   at: number,
   how: "wrapped" | "pending" | "dropped",
   title = "Fixture finished",
-): Id<"t">[] {
+): string[] {
   const ids = Array.from({ length: count }, () => newId("t"));
-  submit(
-    [
-      ...ids.map((id, i): Operation => ({
-        kind: "task.create",
-        id,
-        title: `${title} ${String(i)}`,
-        area: fx.areas.home,
-      })),
-      ...ids.map((task): Operation =>
-        how === "dropped"
-          ? { kind: "task.archive", task }
-          : how === "pending"
-            ? { kind: "task.complete", task }
-            : { kind: "task.complete", task, outcome: "Done as planned." },
-      ),
-    ],
-    at,
-  );
+  const ops = ids.flatMap((task, i): Operation[] => [
+    { kind: "task.create", id: task, title: `${title} ${String(i)}`, area: home },
+    ...(how === "dropped"
+      ? [{ kind: "task.archive", task } as const]
+      : how === "pending"
+        ? [{ kind: "task.complete", task } as const]
+        : [
+            { kind: "task.complete", task } as const,
+            { kind: "task.wrap_up", task, outcome: "Done as planned." } as const,
+          ]),
+  ]);
+  clock = at;
+  const result = space.tree.submit(space.request(space.human, ops, { base: space.base() }));
+  if (result.status !== "applied") throw new Error(JSON.stringify(result.error));
   return ids;
 }
 
@@ -154,7 +146,7 @@ describe("[A5.3.5.service.finished] the read of finished tasks behind Completed"
     expect(row).toMatchObject({
       lifecycle: "completed",
       wrap_state: "pending",
-      parent: fx.areas.home,
+      parent: home,
       completed_at: Date.UTC(2026, 10, 25, 12),
       finished_at: Date.UTC(2026, 10, 25, 12),
     });
@@ -167,9 +159,10 @@ describe("[A5.3.5.service.finished] the read of finished tasks behind Completed"
     const [kept] = finish(1, Date.UTC(2026, 10, 26, 9), "wrapped", "Fixture dropped later");
     if (kept === undefined) throw new Error("no task");
     // Reopened, then dropped: it is finished when it was dropped, not when it was made or done.
-    submit([{ kind: "task.reopen", task: kept }], Date.UTC(2026, 10, 26, 10));
+    submit("task.reopen", { task: kept }, Date.UTC(2026, 10, 26, 10));
     submit(
-      [{ kind: "task.archive", task: kept, reason: "Not needed." }],
+      "task.finish",
+      { task: kept, status: "dropped", reason: "Not needed." },
       Date.UTC(2026, 10, 26, 11),
     );
     const [top] = (await finished({ checked_off: false, limit: 1 })).rows;
@@ -180,15 +173,15 @@ describe("[A5.3.5.service.finished] the read of finished tasks behind Completed"
     });
     expect(top).not.toHaveProperty("completed_at");
     // A finished task in the Trash is not in the list.
-    submit([{ kind: "task.delete", task: kept }], Date.UTC(2026, 10, 26, 12));
+    submit("nodes.trash", { task: kept }, Date.UTC(2026, 10, 26, 12));
     expect((await finished({ checked_off: false, limit: 1 })).rows[0]?.id).not.toBe(kept);
   });
 
   test("an undone reopen puts a finished task back at the time it was finished, not the undo's", async () => {
     const [task] = finish(1, Date.UTC(2026, 10, 26, 13), "wrapped", "Fixture done, reopened");
     if (task === undefined) throw new Error("no task");
-    submit([{ kind: "task.reopen", task }], Date.UTC(2026, 10, 26, 15));
-    submit([{ kind: "undo" }], Date.UTC(2026, 10, 26, 16));
+    submit("task.reopen", { task }, Date.UTC(2026, 10, 26, 15));
+    submit("undo", {}, Date.UTC(2026, 10, 26, 16));
     const rows = await all({ checked_off: false, limit: 200 });
     expect(rows.find((r) => r.id === task)).toMatchObject({
       lifecycle: "completed",
@@ -204,7 +197,7 @@ describe("[A5.3.5.service.finished] the read of finished tasks behind Completed"
     const [late] = finish(1, Date.UTC(2026, 10, 27, 9), "wrapped", "Fixture finished late");
     const gone = before[700]?.id;
     if (gone === undefined || late === undefined) throw new Error("no task");
-    submit([{ kind: "task.reopen", task: gone }], Date.UTC(2026, 10, 27, 10));
+    submit("task.reopen", { task: gone }, Date.UTC(2026, 10, 27, 10));
     const seen = [...first.rows];
     let cursor = first.cursor;
     while (cursor !== undefined) {
@@ -236,9 +229,9 @@ describe("[A5.3.5.service.finished] the read of finished tasks behind Completed"
   });
 
   test("the feed's row of a finished task carries when it was finished", async () => {
-    const after = Number(fx.reader.prepare("SELECT max(seq) AS seq FROM commits").get()?.["seq"]);
+    const after = Number(space.conn.prepare("SELECT max(seq) AS seq FROM commits").get()?.["seq"]);
     const [task] = finish(1, Date.UTC(2026, 10, 28, 9), "dropped", "Fixture dropped in the feed");
-    const { batch } = await readBatch(readerOf(fx.reader), after);
+    const { batch } = await readBatch(space.reader, after);
     const rows = batch.events.flatMap((e) => e.entities).filter((e) => e.id === task);
     expect(rows.at(-1)?.row).toMatchObject({
       lifecycle: "archived",
@@ -247,40 +240,37 @@ describe("[A5.3.5.service.finished] the read of finished tasks behind Completed"
   });
 
   test("a row says how the task ended: its outcome's first line, or why it was dropped", async () => {
-    const [shipped, heading, long, again, why, droppedWrapped, plain] = Array.from(
-      { length: 7 },
-      () => newId("t"),
-    ) as [Id<"t">, Id<"t">, Id<"t">, Id<"t">, Id<"t">, Id<"t">, Id<"t">];
-    const ids = [shipped, heading, long, again, why, droppedWrapped, plain];
-    const create = (id: Id<"t">, i: number): Operation => ({
-      kind: "task.create",
-      id,
-      title: `Fixture ending ${String(i)}`,
-      summary: `Fixture summary ${String(i)}`,
-      area: fx.areas.home,
-    });
     const at = Date.UTC(2026, 10, 29, 9);
-    submit(
-      [
-        ...ids.map(create),
-        {
-          kind: "task.complete",
-          task: shipped,
-          outcome: "Shipped the fix.\nEvidence: the nightly report balances.",
-        },
-        { kind: "task.complete", task: heading, outcome: "\n\n## Moved to the new host  \nDone." },
-        { kind: "task.complete", task: long, outcome: "x".repeat(4_000) },
-        { kind: "task.complete", task: again, outcome: "An earlier result." },
-        { kind: "task.archive", task: why, reason: "Not needed after all." },
-        { kind: "task.archive", task: droppedWrapped },
-        { kind: "task.wrap_up", task: droppedWrapped, outcome: "Superseded by the new plan." },
-        { kind: "task.archive", task: plain },
-      ],
+    const made = submit(
+      "tasks.add",
+      {
+        tasks: Array.from({ length: 7 }, (_, i) => ({
+          title: `Fixture ending ${String(i)}`,
+          brief: `Fixture summary ${String(i)}`,
+          under: home,
+        })),
+      },
       at,
     );
+    const ids = made.results.map((r) => r.id);
+    const [shipped, heading, long, again, why, droppedWrapped, plain] = ids;
+    send("task.finish", {
+      task: shipped,
+      outcome: "Shipped the fix.\nEvidence: the nightly report balances.",
+    });
+    send("task.finish", { task: heading, outcome: "\n\n## Moved to the new host  \nDone." });
+    send("task.finish", { task: long, outcome: "x".repeat(4_000) });
+    send("task.finish", { task: again, outcome: "An earlier result." });
+    send("task.finish", { task: why, status: "dropped", reason: "Not needed after all." });
+    send("task.finish", {
+      task: droppedWrapped,
+      status: "dropped",
+      outcome: "Superseded by the new plan.",
+    });
+    send("task.finish", { task: plain, status: "dropped" });
     // Reopened and checked off again: the earlier outcome is the previous result, not this ending.
-    submit([{ kind: "task.reopen", task: again }], at + 1);
-    submit([{ kind: "task.complete", task: again }], at + 2);
+    submit("task.reopen", { task: again }, at + 1);
+    submit("task.finish", { task: again }, at + 2);
 
     const rows = await all({ limit: 200 });
     const of = (id: string | undefined) => rows.find((r) => r.id === id);

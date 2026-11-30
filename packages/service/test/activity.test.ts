@@ -1,59 +1,69 @@
 // The read behind the Activity screen (`activity.list`): one line per change an agent or a routine
 // made, newest first, with the tasks it touched and what it did, read a page at a time by commit
-// number. Against a real space in this thread, through the request path. Fixture text only.
-import { mkdirSync } from "node:fs";
+// number. Against a tree space in this thread, through the request path. Fixture text only.
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { ActivityListResult } from "@ttasks/contracts";
-import { newId, type Credential, type Id, type Operation } from "@ttasks/storage";
-import { MACHINE, writeFixture, type Fixture } from "@ttasks/storage/write-helpers";
 import type { Caller } from "../src/ops/caller.ts";
 import { opCall, type OpsHost } from "../src/ops/index.ts";
-import { readerOf, tempRoot } from "./harness.ts";
+import { tempRoot } from "./harness.ts";
+import { treeHost, type TreeHost } from "./tree-host.ts";
 
 let temp: { root: string; cleanup: () => void };
-let fx: Fixture;
+let space: TreeHost;
+/** The project the tests file tasks in, and the one above it: `Lumen/Portal` and `Home`. */
+let project = "";
 
-beforeAll(async () => {
-  temp = tempRoot("activity");
-  const folder = join(temp.root, "space");
-  mkdirSync(folder);
-  fx = await writeFixture(folder, { flush: false });
-}, 60_000);
-
-afterAll(() => {
-  fx.close();
-  temp.cleanup();
-});
-
-const host = (): OpsHost => ({
-  machine: { id: MACHINE.id },
-  spaces: () => [
-    { id: fx.spaceId, name: "Mira", state: "open", writer: undefined, reader: readerOf(fx.reader) },
-  ],
-  now: () => Date.now(),
-  timeZone: () => "Europe/Lisbon",
-});
+const host = (): OpsHost => space.host({ now: () => Date.now(), timeZone: () => "Europe/Lisbon" });
 const user: Caller = { class: "cli-interactive", env: {} };
+/** Two agents: a script's calls, and an agent's shell's. */
+const codex: Caller = { class: "cli-script", env: {} };
+const claude: Caller = { class: "cli-agent", env: {} };
 
+type Json = Record<string, unknown>;
 type Result = ReturnType<typeof ActivityListResult.parse>;
 type Line = Result["lines"][number];
 
-const activity = async (input: Record<string, unknown> = {}): Promise<Result> =>
+let n = 0;
+const call = async (caller: Caller, op: string, input: Json): Promise<Json> =>
+  (await opCall(host(), caller, {
+    op,
+    input: { ...input, request_id: `fixture-activity-${String((n += 1)).padStart(6, "0")}` },
+    space: space.spaceId,
+  })) as Json;
+const read = async (op: string, input: Json): Promise<Json> =>
+  (await opCall(host(), user, { op, input })) as Json;
+const asOf = async (): Promise<string> => String((await read("space.status", {}))["as_of"]);
+
+const activity = async (input: Json = {}): Promise<Result> =>
   ActivityListResult.parse(await opCall(host(), user, { op: "activity.list", input }));
 
-/** One request by `actor`: its commit number. */
-function submit(actor: Credential, ops: Operation[]): number {
-  const result = fx.writer.submit(fx.request(actor, ops, { base: fx.base() }));
-  if (result.status !== "applied") throw new Error(JSON.stringify(result));
-  return result.seq;
+/** The commit a write made: the seq of the as_of it answered. */
+const seqOf = (answer: Json): number => Number(String(answer["as_of"]).split(".")[1]);
+
+/** A task `caller` adds: its ID. */
+async function create(caller: Caller, title: string, extra: Json = {}): Promise<string> {
+  const added = await call(caller, "task.add", { tasks: [{ title, ...extra }] });
+  return String((added["tasks"] as { id: string }[])[0]?.id);
 }
 
-const create = (actor: Credential, title: string, extra: Partial<Operation> = {}): Id<"t"> => {
-  const id = newId("t");
-  submit(actor, [{ kind: "task.create", id, title, ...extra } as Operation]);
-  return id;
-};
+/** An update of `task` from the space as it is now: its commit. */
+async function update(caller: Caller, task: string, input: Json): Promise<number> {
+  return seqOf(await call(caller, "task.update", { task, ...input, base: await asOf() }));
+}
+
+beforeAll(async () => {
+  temp = tempRoot("activity");
+  space = await treeHost(join(temp.root, "space"));
+  const made = await call(user, "group.manage", { action: "create", path: "Lumen/Portal" });
+  project = (made["group"] as { id: string }).id;
+  await call(user, "group.manage", { action: "create", path: "Home" });
+}, 60_000);
+
+afterAll(() => {
+  space.close();
+  temp.cleanup();
+});
 
 const only = (lines: readonly Line[], seq: number): Line => {
   const line = lines.find((l) => l.seq === seq);
@@ -67,12 +77,10 @@ const opsOf = (line: Line): Record<string, string[]> =>
 
 describe("[A5.activity.service] the lines of what agents did", () => {
   test("one line per change of an agent, newest first; the person's own changes are not there", async () => {
-    const mine = create(fx.human, "Fixture person's task");
-    const a = create(fx.codex, "Fixture agent task", { priority: 2 });
-    const patched = submit(fx.codex, [
-      { kind: "task.patch", task: a, set: { priority: 1, due: { date: "2026-12-03" } } },
-    ]);
-    submit(fx.human, [{ kind: "task.patch", task: mine, set: { priority: 1 } }]);
+    const mine = await create(user, "Fixture person's task");
+    const a = await create(codex, "Fixture agent task", { priority: 2 });
+    const patched = await update(codex, a, { set: { priority: 1, due: "2026-12-03" } });
+    await update(user, mine, { set: { priority: 1 } });
 
     const { lines } = await activity();
     expect(lines.map((l) => l.seq)).toEqual([...lines.map((l) => l.seq)].sort((x, y) => y - x));
@@ -80,7 +88,7 @@ describe("[A5.activity.service] the lines of what agents did", () => {
     expect(lines.some((l) => l.targets.some((t) => t.id === mine))).toBe(false);
     // Two fields set by one request: one line, each field with its value before and after.
     expect(only(lines, patched)).toMatchObject({
-      by: "Codex · work",
+      by: "script",
       count: 1,
       targets: [
         {
@@ -97,13 +105,15 @@ describe("[A5.activity.service] the lines of what agents did", () => {
   });
 
   test("several tasks made by one request are one line, each with the place it was made in", async () => {
-    const ids = [newId("t"), newId("t"), newId("t")];
-    const seq = submit(fx.claude, [
-      { kind: "task.create", id: ids[0], title: "Fixture batch 0", project: fx.project },
-      { kind: "task.create", id: ids[1], title: "Fixture batch 1", area: fx.areas.home },
-      { kind: "task.create", id: ids[2], title: "Fixture batch 2", project: fx.project },
-    ] as Operation[]);
-    const line = only((await activity()).lines, seq);
+    const added = await call(claude, "task.add", {
+      tasks: [
+        { title: "Fixture batch 0", under: "Lumen/Portal" },
+        { title: "Fixture batch 1", under: "Home" },
+        { title: "Fixture batch 2", under: "Lumen/Portal" },
+      ],
+    });
+    const ids = (added["tasks"] as { id: string }[]).map((t) => t.id);
+    const line = only((await activity()).lines, seqOf(added));
     expect(line.count).toBe(3);
     expect(line.targets.map((t) => [t.id, t.created, t.acts])).toEqual([
       [ids[0], true, [{ op: "task.create", to: "Portal" }]],
@@ -113,13 +123,16 @@ describe("[A5.activity.service] the lines of what agents did", () => {
   });
 
   test("a finish that makes a follow-up names both, each with what happened to it", async () => {
-    const task = create(fx.codex, "Fixture finished with a follow-up");
-    const next = newId("t");
-    const seq = submit(fx.codex, [
-      { kind: "task.complete", task },
-      { kind: "task.create", id: next, title: "Fixture follow-up" },
-    ]);
-    const line = only((await activity()).lines, seq);
+    const task = await create(codex, "Fixture finished with a follow-up");
+    const finished = await call(codex, "task.finish", {
+      task,
+      outcome: "Done",
+      library: "nothing reusable",
+      follow_ups: [{ title: "Fixture follow-up" }],
+      base: await asOf(),
+    });
+    const line = only((await activity()).lines, seqOf(finished));
+    const next = line.targets.find((t) => t.id !== task)?.id ?? "";
     expect(line.targets.map((t) => [t.id, t.name, t.created === true])).toEqual([
       [task, "Fixture finished with a follow-up", false],
       [next, "Fixture follow-up", true],
@@ -128,14 +141,12 @@ describe("[A5.activity.service] the lines of what agents did", () => {
   });
 
   test("free text says that it changed, never what it says; a move names where", async () => {
-    const task = create(fx.codex, "Fixture text task", { area: fx.areas.home });
-    const text = submit(fx.codex, [
-      { kind: "task.patch", task, set: { summary: "Fixture words that stay off the line" } },
-    ]);
-    const waiting = submit(fx.codex, [
-      { kind: "task.patch", task, set: { waiting_on: "Fixture person waited on" } },
-    ]);
-    const moved = submit(fx.codex, [{ kind: "task.move", task, project: fx.project }]);
+    const task = await create(codex, "Fixture text task", { under: "Home" });
+    const text = await update(codex, task, {
+      set: { summary: "Fixture words that stay off the line" },
+    });
+    const waiting = await update(codex, task, { set: { waiting_on: "Fixture person waited on" } });
+    const moved = await update(codex, task, { under: "Lumen/Portal" });
     const { lines } = await activity();
     expect(only(lines, text).targets[0]?.acts).toEqual([{ op: "task.patch", field: "summary" }]);
     expect(only(lines, waiting).targets[0]?.acts).toEqual([
@@ -149,9 +160,9 @@ describe("[A5.activity.service] the lines of what agents did", () => {
   });
 
   test("the Inbox flag reads as a flag, both ways", async () => {
-    const task = create(fx.codex, "Fixture inbox task", { inbox: false });
-    const into = submit(fx.codex, [{ kind: "task.patch", task, set: { inbox: true } }]);
-    const out = submit(fx.codex, [{ kind: "task.patch", task, set: { inbox: false } }]);
+    const task = await create(codex, "Fixture inbox task", { inbox: false });
+    const into = await update(codex, task, { set: { inbox: true } });
+    const out = await update(codex, task, { set: { inbox: false } });
     const { lines } = await activity();
     expect(only(lines, into).targets[0]?.acts).toEqual([
       { op: "task.patch", field: "inbox", from: false, to: true },
@@ -162,19 +173,27 @@ describe("[A5.activity.service] the lines of what agents did", () => {
   });
 
   test("a change to a project names the project; a task's note and Trash name their task", async () => {
-    const renamed = submit(fx.codex, [
-      { kind: "project.patch", project: fx.project, set: { title: "Fixture portal renamed" } },
-    ]);
-    const task = create(fx.codex, "Fixture finished by an agent");
-    const note = submit(fx.codex, [{ kind: "note.add", task, body: "Fixture note body" }]);
-    const trashed = submit(fx.codex, [{ kind: "task.delete", task }]);
+    const renamed = seqOf(
+      await call(codex, "group.manage", {
+        action: "rename",
+        path: "Lumen/Portal",
+        to: "Fixture portal renamed",
+        base: await asOf(),
+      }),
+    );
+    const task = await create(codex, "Fixture finished by an agent");
+    const note = seqOf(
+      await call(codex, "entry.add", { task, kind: "note", text: "Fixture note body" }),
+    );
+    const trashed = seqOf(await call(codex, "task.delete", { tasks: [task], base: await asOf() }));
     const { lines } = await activity();
     expect(only(lines, renamed).targets).toEqual([
       {
         kind: "project",
-        id: fx.project,
+        id: project,
         name: "Fixture portal renamed",
-        acts: [{ op: "project.patch", field: "title" }],
+        // A tree's change of a project's own fields, which the screen words by field: "renamed".
+        acts: [{ op: "project.set", field: "title" }],
       },
     ]);
     expect(opsOf(only(lines, note))).toEqual({ [task]: ["note.add"] });
@@ -183,11 +202,13 @@ describe("[A5.activity.service] the lines of what agents did", () => {
   });
 
   test("a log entry says its kind, never its words", async () => {
-    const task = create(fx.codex, "Fixture task an agent asks about");
-    const asked = submit(fx.codex, [
-      { kind: "log.add", task, body: "Fixture question body", log_kind: "question" },
-    ]);
-    const progress = submit(fx.codex, [{ kind: "log.add", task, body: "Fixture progress body" }]);
+    const task = await create(codex, "Fixture task an agent asks about");
+    const asked = seqOf(
+      await call(codex, "entry.add", { task, kind: "question", text: "Fixture question body" }),
+    );
+    const progress = seqOf(
+      await call(codex, "entry.add", { task, kind: "progress", text: "Fixture progress body" }),
+    );
     const { lines } = await activity();
     expect(only(lines, asked).targets[0]?.acts).toEqual([{ op: "log.add", to: "question" }]);
     expect(only(lines, progress).targets[0]?.acts).toEqual([{ op: "log.add", to: "progress" }]);
@@ -195,7 +216,7 @@ describe("[A5.activity.service] the lines of what agents did", () => {
   });
 
   test("pages by commit number: older ones before the last, newer ones after the first, none twice", async () => {
-    for (let i = 0; i < 7; i += 1) create(fx.codex, `Fixture paged ${String(i)}`);
+    for (let i = 0; i < 7; i += 1) await create(codex, `Fixture paged ${String(i)}`);
     const every = (await activity({ limit: 200 })).lines;
     const seen: number[] = [];
     let page = await activity({ limit: 3 });
@@ -208,7 +229,10 @@ describe("[A5.activity.service] the lines of what agents did", () => {
 
     const top = every[0]?.seq ?? 0;
     expect(await activity({ after: top })).toEqual({ lines: [], more: false });
-    const fresh = [create(fx.claude, "Fixture newer 1"), create(fx.claude, "Fixture newer 2")];
+    const fresh = [
+      await create(claude, "Fixture newer 1"),
+      await create(claude, "Fixture newer 2"),
+    ];
     const newer = await activity({ after: top, limit: 1 });
     expect(newer.more).toBe(true);
     expect(newer.lines.map((l) => l.targets[0]?.id)).toEqual([fresh[0]]);

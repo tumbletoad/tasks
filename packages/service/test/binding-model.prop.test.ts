@@ -19,15 +19,12 @@
 // ID are independent. What docs/promises-and-limits.md does not protect (a retry after the agent's
 // end, chats of one app sharing request IDs) is predicted as it happens, never a failure. Fixture
 // text only.
-import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import fc from "fast-check";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import type { JsonObject } from "@ttasks/bridge/protocol";
 import { AppError } from "@ttasks/contracts";
 import { MemoryRecords, newTicket, secretHash, ShimHost } from "@ttasks/launch";
-import type { ReceiptLookup, SpaceWriterHandle, WriteRequest } from "@ttasks/storage";
-import { writeFixture, type Fixture } from "@ttasks/storage/write-helpers";
 import { Bridges, sessionPort } from "../src/binding/index.ts";
 import { homeGate } from "../src/hub/home-gate.ts";
 import { homeRows } from "../src/hub/home-rows.ts";
@@ -35,39 +32,28 @@ import { namedBy } from "../src/hub/named.ts";
 import type { Grant } from "../src/local/index.ts";
 import { bridgeCaller } from "../src/mcp/index.ts";
 import { opCall, type Binding, type OpsHost, type ServedSpace } from "../src/ops/index.ts";
-import { readerOf, tempRoot } from "./harness.ts";
+import { tempRoot } from "./harness.ts";
+import { treeHost, type TreeHost } from "./tree-host.ts";
 
 type Json = Record<string, unknown>;
 const MACHINE = "m_00000000000000000000000001";
 const PRESET = "6f1c2a4e-9b3d-4c7e-8a5f-0d2e4b6c8a1f";
 
 let temp: { root: string; cleanup: () => void };
-let s1: Fixture;
-let s2: Fixture;
+let s1: TreeHost;
+let s2: TreeHost;
 /** The tasks the agents work on, in the first space: A's, P's, and the desktop chats'. */
 let tasks: { ref: string; id: string }[] = [];
 /** The task in the second space. */
 let task2 = { ref: "", id: "" };
 
-const writerOf = (f: Fixture): SpaceWriterHandle =>
-  ({
-    spaceId: f.spaceId,
-    submit: (request: WriteRequest) => Promise.resolve(f.writer.submit(request)),
-    receipt: (lookup: ReceiptLookup) => Promise.resolve(f.writer.receipt(lookup)),
-    actor: (kind: "human" | "agent", label: string) => Promise.resolve(f.writer.actor(kind, label)),
-  }) as unknown as SpaceWriterHandle;
-
-const served = (f: Fixture, name: string): ServedSpace => ({
-  id: f.spaceId,
+const served = (f: TreeHost, name: string): ServedSpace => ({
+  ...f.served(name),
   registered: f.spaceId,
-  name,
-  state: "open",
-  writer: writerOf(f),
-  reader: readerOf(f.reader),
 });
 
 /** The person adds `titles` as tasks to the space of `f`. */
-async function addTasks(f: Fixture, name: string, titles: string[], requestId: string) {
+async function addTasks(f: TreeHost, name: string, titles: string[], requestId: string) {
   const host: OpsHost = { machine: { id: MACHINE }, spaces: () => [served(f, name)] };
   const added = (await opCall(
     host,
@@ -79,9 +65,8 @@ async function addTasks(f: Fixture, name: string, titles: string[], requestId: s
 
 beforeAll(async () => {
   temp = tempRoot("bind-model");
-  for (const name of ["s1", "s2"]) mkdirSync(join(temp.root, name));
-  s1 = await writeFixture(join(temp.root, "s1"));
-  s2 = await writeFixture(join(temp.root, "s2"));
+  s1 = await treeHost(join(temp.root, "s1"));
+  s2 = await treeHost(join(temp.root, "s2"));
   tasks = await addTasks(
     s1,
     "One",
@@ -680,8 +665,10 @@ async function run(initial: DefaultSpace, events: readonly Event[]): Promise<str
     [s1, s1.spaceId],
     [s2, s2.spaceId],
   ] as const) {
-    const actual = f.reader
-      .prepare("SELECT body, task_id FROM log_entries WHERE body LIKE $prefix")
+    const actual = f.conn
+      .prepare(
+        "SELECT body, owner_id AS task_id FROM notes WHERE kind = 'progress' AND body LIKE $prefix",
+      )
       .all({ prefix: `Fixture model ${tag} %` })
       .map((r) => `${String(r["body"])}|${refOf(String(r["task_id"]))}`)
       .sort();
@@ -697,7 +684,7 @@ async function run(initial: DefaultSpace, events: readonly Event[]): Promise<str
         `${space} kept ${JSON.stringify(actual)}, expected ${JSON.stringify(expectedChanges)}`,
       );
     }
-    const receipts = f.reader
+    const receipts = f.conn
       .prepare("SELECT scope_id, request_id FROM receipts WHERE request_id LIKE $prefix")
       .all({ prefix: `fixture-model-${tag}-%` })
       .map((r) => `${String(r["scope_id"])}|${String(r["request_id"])}`)
