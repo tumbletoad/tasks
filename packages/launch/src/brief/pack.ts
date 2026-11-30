@@ -29,6 +29,7 @@
 // it changed the marker, because both change what was copied.
 import { createHash } from "node:crypto";
 import { PRODUCT_ID, PRODUCT_NAME } from "@ttasks/brand";
+import { FROM_THE_USER } from "@ttasks/contracts";
 import { isLaunchRef } from "../intents.ts";
 import {
   type BriefFolder,
@@ -323,7 +324,7 @@ export function renderContextPack(input: PackInput): Pack {
     }
     out.push(close(marker));
     if (shownNotes.length > 0 || unread > 0) {
-      out.push("", "From the user, for agents:", ...shownNotes.flat());
+      out.push("", `${FROM_THE_USER}:`, ...shownNotes.flat());
       if (unread > 0) {
         out.push(`- ${plural(unread, "more note", "more notes")} for agents: ask me for them.`);
       }
