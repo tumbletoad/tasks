@@ -157,8 +157,13 @@ export class Tx {
    * are done, and a draft after one is new work (commands.ts `matchOf`).
    */
   readonly done = new Set<string>();
-  /** The rows one of the tree's own commands names in its result, in order (plan.ts namedResults). */
+  /** The rows one of the tree's own commands names in its result, in order (namedResults). */
   readonly named: NamedRow[] = [];
+  /**
+   * What a command that stands for operations (`Command.stands`) says in each slot, in order: what
+   * it wrote or found, as the result of the operation it stands for.
+   */
+  readonly slots: Slot[] = [];
 
   constructor(
     conn: Connection,
@@ -504,6 +509,11 @@ const head = (row: Written) => ({ entity: row.entity, entityId: row.id, node: ro
 export type Slot = Omit<OpResult, "i" | "status" | "version"> & {
   /** Its status, when its writes do not say it. */
   readonly status?: OpResult["status"];
+  /**
+   * The operation it stands for, where the input alone did not say which (`Command.stands`): what
+   * it found decides, such as a project's brief at the top, an area's.
+   */
+  readonly op?: string;
   /** The row whose version the result gives. */
   readonly row: { readonly entity: RowEntity; readonly id: string };
 };
@@ -520,11 +530,9 @@ export interface Command {
   poll?: true;
   /**
    * The operations it stands for, by its input alone, one slot each: what a tool's request of them
-   * is answered and recorded as. None when it stands for none.
+   * is answered and recorded as. None when it stands for none. Its run says each slot on `tx.slots`.
    */
   stands?: (input: Record<string, unknown>) => readonly string[] | undefined;
-  /** Its slots, one for each operation `stands` named, in that order, from what it said. */
-  slots?: (said: unknown, stands: readonly string[]) => readonly Slot[];
 }
 
 /** What Undo and Redo ask the core for: the commit they answer, and what to run. */

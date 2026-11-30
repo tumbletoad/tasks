@@ -3577,6 +3577,10 @@ const PAGE_DONE: Readonly<Record<string, string>> = {
 };
 
 /** How the tree's commands name the node a page owner is. */
+/** What holds a page, as the tree's page commands take it: a task by its key, else a node. */
+const holderInput = (owner: PageOwner): { task: string } | { on: string } =>
+  owner.kind === "task" ? { task: owner.task } : { on: nodeKeyOf(owner) };
+
 function nodeKeyOf(owner: PageOwner): string {
   switch (owner.kind) {
     case "space":
@@ -4021,7 +4025,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     if (known !== undefined) {
       return answerOf(call, await submit(call, known, { answer: { action }, ...reason }));
     }
-    let op: Operation;
+    let sent: TreeCommand;
     switch (action) {
       case "create": {
         const brief = text("brief") ?? "";
@@ -4033,26 +4037,34 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
           );
         }
         const owner = await holderFor(call, reader, space, text("on"), "on");
-        op = { kind: "page.create", owner, title: needs("title"), brief, body: text("body") ?? "" };
+        sent = {
+          command: "page.create",
+          input: { ...holderInput(owner), title: needs("title"), brief, body: text("body") ?? "" },
+        };
         break;
       }
       case "edit":
-        op = { kind: "page.edit", page: await page(), old: needs("old"), new: needs("new") };
+        sent = {
+          command: "page.edit",
+          input: { page: await page(), old: needs("old"), new: needs("new") },
+        };
         break;
       case "append":
-        op = { kind: "page.append", page: await page(), text: needs("text") };
+        sent = { command: "page.append", input: { page: await page(), text: needs("text") } };
         break;
       case "set": {
         const found = await target();
         const from = input["from_seq"];
         if ("page" in found) {
-          op = {
-            kind: "page.set",
-            page: found.page,
-            ...(text("title") === undefined ? {} : { title: needs("title") }),
-            ...(text("brief") === undefined ? {} : { brief: needs("brief") }),
-            ...(text("body") === undefined ? {} : { body: needs("body") }),
-            ...(typeof from === "number" ? { from_seq: from } : {}),
+          sent = {
+            command: "page.set",
+            input: {
+              page: found.page,
+              ...(text("title") === undefined ? {} : { title: needs("title") }),
+              ...(text("brief") === undefined ? {} : { brief: needs("brief") }),
+              ...(text("body") === undefined ? {} : { body: needs("body") }),
+              ...(typeof from === "number" ? { from_seq: from } : {}),
+            },
           };
           break;
         }
@@ -4066,30 +4078,29 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
             "Set the brief, then the description.",
           );
         }
-        if (brief !== undefined && node.kind === "project") {
-          op = { kind: "project.patch", project: node.id, set: { brief } };
-        } else if (brief !== undefined && node.kind === "area") {
-          op = { kind: "area.patch", area: node.id, set: { brief } };
-        } else {
-          op = {
-            kind: "node.set",
-            node: textNode(node),
+        // A project's or an area's brief is its own field: the command says so of what it finds.
+        sent = {
+          command: "node.set",
+          input: {
+            node: nodeKeyOf(textNode(node)),
             ...(brief === undefined ? {} : { brief }),
             ...(description === undefined ? {} : { description }),
-          };
-        }
-        break;
-      }
-      case "move":
-        op = {
-          kind: "page.move",
-          page: await page(),
-          owner: await holderFor(call, reader, space, needs("to"), "to"),
+          },
         };
         break;
+      }
+      case "move": {
+        const moved = await page();
+        const owner = await holderFor(call, reader, space, needs("to"), "to");
+        sent = { command: "page.move", input: { page: moved, ...holderInput(owner) } };
+        break;
+      }
       case "trash":
       case "restore":
-        op = { kind: action === "trash" ? "page.trash" : "page.restore", page: await page() };
+        sent = {
+          command: action === "trash" ? "page.trash" : "page.restore",
+          input: { page: await page() },
+        };
         break;
       default:
         throw invalid("action", "Not an action of write_page.");
@@ -4104,7 +4115,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
               ["read", read],
             ),
           };
-    return answerOf(call, await submit(call, [op], { answer: { action }, ...reason, ...hints }));
+    return answerOf(call, await submit(call, sent, { answer: { action }, ...reason, ...hints }));
   },
 
   "page.history": async (call) => {
@@ -4143,12 +4154,11 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const target = await targetIn(call, String(input["target"]), space.refPrefix, "target");
     if (!("node" in target))
       throw invalid("target", "A text for agents is on the space, an area or a project.");
-    const op: Operation = {
-      kind: "node.instruct",
-      node: textNode(target.node),
-      text: String(input["text"]),
+    const sent: TreeCommand = {
+      command: "node.instruct",
+      input: { node: nodeKeyOf(textNode(target.node)), text: String(input["text"]) },
     };
-    return answerOf(call, await submit(call, [op]));
+    return answerOf(call, await submit(call, sent));
   },
   "activity.list": async (call) => {
     const { input } = call;

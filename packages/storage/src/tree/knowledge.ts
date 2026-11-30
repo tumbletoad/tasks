@@ -40,6 +40,7 @@ import {
   refText,
   required,
   str,
+  taskByKey,
   type Check,
 } from "./commands.ts";
 import type { Command, Tx } from "./tx.ts";
@@ -77,13 +78,49 @@ const textsWritten = (node: Row): boolean => {
   return ["brief", "description", "for_agents"].some((field) => field in fv);
 };
 
-const pageAnswer = (tx: Tx, page: Row, extra: Record<string, unknown> = {}) => ({
-  page: { id: page["id"], ref: refText(tx, page["ref"]) },
-  ...extra,
-});
+/** What holds a page as its result names it: the space, a task, an area at the top, a project. */
+function holderOf(tx: Tx, id: string): { kind: "space" | "task" | "area" | "project"; id: string } {
+  const node = findNode(tx, id);
+  if (node?.["kind"] === "space") return { kind: "space", id };
+  if (node?.["kind"] === "task") return { kind: "task", id };
+  const above = findNode(tx, node?.["parent_id"]);
+  return { kind: above?.["kind"] === "space" ? "area" : "project", id };
+}
+
+/**
+ * A page's slot: the page and what holds it now (`owner`); of an edit that wrote nothing, how often
+ * its old words stand (`found`) and the page's start.
+ */
+function pageSlot(tx: Tx, page: Row, owner: string, found?: number, excerpt?: string): void {
+  const id = String(page["id"]);
+  tx.slots.push({
+    id,
+    ref: refText(tx, page["ref"]),
+    ...(found === undefined ? { owner: holderOf(tx, owner) } : { found }),
+    ...(found !== undefined && excerpt !== undefined ? { excerpt } : {}),
+    row: { entity: "page", id },
+  });
+}
+
+const pageAnswer = (tx: Tx, page: Row, extra: Record<string, unknown> = {}) => {
+  const found =
+    typeof extra["found"] === "number" && extra["found"] !== 1 ? extra["found"] : undefined;
+  const owner = typeof extra["on"] === "string" ? extra["on"] : String(page["owner_id"]);
+  const excerpt = typeof extra["excerpt"] === "string" ? extra["excerpt"] : undefined;
+  pageSlot(tx, page, owner, found, excerpt);
+  return { page: { id: page["id"], ref: refText(tx, page["ref"]) }, ...extra };
+};
+
+/** Where a page goes: a task by its key, refused as the operation named its owner, or a node. */
+const holder = (tx: Tx, input: Record<string, unknown>): string =>
+  String(
+    input["task"] === undefined
+      ? liveNode(tx, input["on"] ?? input["owner"], "on")["id"]
+      : taskByKey(tx, input["task"], "owner.id")["id"],
+  );
 
 const pageCreate: Run = (tx, input) => {
-  const owner = String(liveNode(tx, input["owner"], "on")["id"]);
+  const owner = holder(tx, input);
   const id = str(input, "id") ?? tx.newId("pg");
   const ref = tx.ref();
   tx.create(
@@ -100,6 +137,7 @@ const pageCreate: Run = (tx, input) => {
     },
     owner,
   );
+  pageSlot(tx, { id, ref }, owner);
   return { page: { id, ref: refText(tx, ref) } };
 };
 
@@ -155,7 +193,7 @@ const pageSet: Run = (tx, input) => {
 /** A page moves to another node; its change rows belong to where it goes. */
 const pageMove: Run = (tx, input) => {
   const page = livePage(tx, input["page"]);
-  const to = String(liveNode(tx, input["on"], "on")["id"]);
+  const to = holder(tx, input);
   if (page["owner_id"] !== to) tx.set("pages", String(page["id"]), to, { owner: to }, false);
   return pageAnswer(tx, page, { on: to });
 };
@@ -184,8 +222,22 @@ function setTexts(tx: Tx, node: Row, given: ReturnType<typeof nodeTexts>): boole
 const nodeSet: Run = (tx, input) => {
   const node = liveNode(tx, input["node"], "node");
   setTexts(tx, node, nodeTexts({ kind: "node.set", ...input }));
+  // A project's brief is its own field to the service: an area's at the top, a project's below.
+  const own = node["kind"] === "project" && input["brief"] !== undefined;
+  const op = own
+    ? holderOf(tx, String(node["id"])).kind === "area"
+      ? "area.patch"
+      : "project.patch"
+    : undefined;
+  nodeSlot(tx, node, op);
   return { node: { id: node["id"] } };
 };
+
+/** A node's slot: the node whose texts it wrote, and the operation, where its input did not say. */
+function nodeSlot(tx: Tx, node: Row, op?: string): void {
+  const id = String(node["id"]);
+  tx.slots.push({ id, row: { entity: "node", id }, ...(op === undefined ? {} : { op }) });
+}
 
 /** The text for agents on the space or a project: instructions, so only a person writes it. */
 const nodeInstruct: Run = (tx, input) => {
@@ -201,6 +253,7 @@ const nodeInstruct: Run = (tx, input) => {
     node,
     nodeTexts({ kind: "node.instruct", text: str(input, "text") ?? "" }),
   );
+  nodeSlot(tx, node);
   return { node: { id: node["id"] }, changed };
 };
 
@@ -220,34 +273,70 @@ const whole =
     return out;
   };
 
+/** A page by its ID or reference, read as the service's page operations read it. */
+const pageKey = (f: Fields): string => f.reference("page");
+
 const onePage: Check = (f) => {
   required(f, "page");
-  return read(f, { page: (k) => f.text(k, KEY) });
+  return read(f, { page: (k) => f.reference(k) });
+};
+
+/** Where a page goes: a node (`on`), or a task by its ID or reference (`task`), as the service names one. */
+const holderKey = (f: Fields): { on: string } | { task: string } => {
+  if (f.has("task")) return { task: f.reference("task") };
+  required(f, "on");
+  return { on: f.text("on", KEY) };
 };
 
 const checkCreate: Check = (f) => {
   const id = f.has("id") ? f.id("id", "pg") : undefined;
-  required(f, "on");
-  const out = { ...pageCreateFields(f, keyOf("on")), ...(id === undefined ? {} : { id }) };
+  // Its input as checked is what a request's fingerprint covers: a node is still its `owner`.
+  const { owner, ...out } = pageCreateFields(f, holderKey);
   f.done();
-  return out;
+  const held = "task" in owner ? owner : { owner: owner.on };
+  return { ...held, ...out, ...(id === undefined ? {} : { id }) };
 };
 
 const checkMove: Check = (f) => {
   required(f, "page");
-  required(f, "on");
-  return read(f, { page: (k) => f.text(k, KEY), on: (k) => f.text(k, KEY) });
+  const page = pageKey(f);
+  const owner = holderKey(f);
+  f.done();
+  return { page, ...owner };
 };
 
+/** A tool's request of one stands for the service's operation of the same name. */
+const itself = (op: string): Pick<Command, "stands"> => ({ stands: () => [op] });
+
 export const KNOWLEDGE: Readonly<Record<string, Command>> = {
-  "page.create": { check: checkCreate, run: pageCreate },
-  "page.edit": { check: whole((f) => pageEditFields(f, keyOf("page"))), run: pageEdit },
-  "page.append": { check: whole((f) => pageAppendFields(f, keyOf("page"))), run: pageAppend },
-  "page.set": { check: whole((f) => pageSetFields(f, keyOf("page"))), run: pageSet },
-  "page.move": { check: checkMove, run: pageMove },
-  "page.trash": { check: onePage, run: pageTrashed(true) },
-  "page.restore": { check: onePage, run: pageTrashed(false) },
+  "page.create": { check: checkCreate, run: pageCreate, ...itself("page.create") },
+  "page.edit": {
+    check: whole((f) => pageEditFields(f, pageKey)),
+    run: pageEdit,
+    ...itself("page.edit"),
+  },
+  "page.append": {
+    check: whole((f) => pageAppendFields(f, pageKey)),
+    run: pageAppend,
+    ...itself("page.append"),
+  },
+  "page.set": {
+    check: whole((f) => pageSetFields(f, pageKey)),
+    run: pageSet,
+    ...itself("page.set"),
+  },
+  "page.move": { check: checkMove, run: pageMove, ...itself("page.move") },
+  "page.trash": { check: onePage, run: pageTrashed(true), ...itself("page.trash") },
+  "page.restore": { check: onePage, run: pageTrashed(false), ...itself("page.restore") },
   // A tree node holds its brief in one place, whatever its kind.
-  "node.set": { check: whole((f) => nodeSetFields(f, keyOf("node"), () => true)), run: nodeSet },
-  "node.instruct": { check: whole((f) => nodeInstructFields(f, keyOf("node"))), run: nodeInstruct },
+  "node.set": {
+    check: whole((f) => nodeSetFields(f, keyOf("node"), () => true)),
+    run: nodeSet,
+    ...itself("node.set"),
+  },
+  "node.instruct": {
+    check: whole((f) => nodeInstructFields(f, keyOf("node"))),
+    run: nodeInstruct,
+    ...itself("node.instruct"),
+  },
 };
