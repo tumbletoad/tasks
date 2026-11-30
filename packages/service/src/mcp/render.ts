@@ -1147,13 +1147,17 @@ function routineRendered(result: Extract<TaskGet, { view: "routine" }>, calls: C
   return {
     parts: [
       fixed(
-        `${join(r.ref, "routine", r.state, `next ${r.next.at ?? r.next.date}`)} · as_of ${result.as_of}`,
+        // A paused routine has no next time: it runs only when the person starts it.
+        `${join(r.ref, "routine", r.state, r.state === "active" ? `next ${r.next.at ?? r.next.date}` : undefined)} · as_of ${result.as_of}`,
         result.say,
       ),
       {
         fixed: true,
         title: (kept) => (kept === 0 ? undefined : `${FROM_THE_USER}:`),
-        units: mine.map((note) => entryLines(`- ${note.ref} ${day(note.at)} `, note.text)),
+        units: [
+          ...(r.words === undefined ? [] : [entryLines("- request of each run: ", r.words)]),
+          ...mine.map((note) => entryLines(`- ${note.ref} ${day(note.at)} `, note.text)),
+        ],
       },
       {
         data: true,
@@ -1163,10 +1167,11 @@ function routineRendered(result: Extract<TaskGet, { view: "routine" }>, calls: C
           ...(r.summary === undefined ? [] : [[`Summary: ${r.summary}`]]),
         ],
       },
+      ...(result.history.length === 0 ? [fixed("Done or skipped: never yet.")] : []),
       section(
-        "Entries, newest first:",
+        "Done or skipped, newest first, each with its outcome:",
         result.history.map((e) => [
-          `- ${e.due === undefined ? "extra" : (e.due.at ?? e.due.date)} ${e.state} by ${e.by} at ${e.at}${e.note === undefined ? "" : `: ${e.note}`}`,
+          `- ${e.due === undefined ? "extra" : (e.due.at ?? e.due.date)} ${e.why === "run_failed" ? "skipped because the run failed" : `${e.state} by ${e.by}`} at ${e.at}${e.note === undefined ? "" : `: ${e.note}`}`,
         ]),
       ),
       section("Context:", context === undefined ? [] : [textLines(context, "  ")]),

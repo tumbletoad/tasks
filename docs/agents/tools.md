@@ -3972,6 +3972,7 @@ When `view` is `"routine"`:
 | `routine.last.note` | string | no | What was done |
 | `routine.summary` | string | no | One line |
 | `routine.context` | string | no | Markdown context |
+| `routine.words` | string | no | An agent's routine: the person's request, which each run is given |
 | `history` | object[], max 10 items | yes | Its newest entries, newest first |
 | `history[].due` | object | no | The time it was for; absent for an extra time |
 | `history[].due.date` | string, max 10 | yes | Its date, on the routine's calendar |

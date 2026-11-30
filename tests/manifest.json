@@ -7499,6 +7499,13 @@
       "profiles": ["v1"]
     },
     {
+      "id": "S2.tree.routines.run-start",
+      "title": "An agent's routine on a tree space, paused and run by the person: its run's agent reads the request each run is given, the person's notes on it, that it was never done yet, no next time while paused, and a time whose run failed as skipped because the run failed, never by the person; the first run's start says it is the first and looks back seven days, and names the skills to read before the first write; complete_task with library \"nothing reusable\" marks the time and adds nothing to the outcome; the next run takes up where the last finished run began, not where it reported, with that report between data markers; with no run finished yet a retry looks back seven days from the first run tried; and a run that names a page it updated keeps it below the outcome as a task's finish does",
+      "owner": "M6",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "S2.tree.routines.agent-reads",
       "title": "The routines you do as an agent reads them on a tree space with a clock the test moves, as data and as text: status with today and week names a routine due today and, days on, the same one late on today, one due later in the week on week, never a paused one, each marked as a routine the person checks off; a search of plain words and quoted phrases names a routine whose title holds every word and every phrase as it stands, paused ones too, beside the tasks, and a query with a filter, OR, a word left out, a phrase its title does not hold as it stands or a word its title lacks names none; beside such a routine, the line for task rows that hold only some words speaks of the tasks",
       "owner": "M6",

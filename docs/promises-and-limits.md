@@ -42,7 +42,9 @@ the behaviour it describes, and keep each one to a sentence or two.
 - An agent's routine runs at its time with the agent and the words you chose, and that time is done
   only when the agent says it did the work. A time missed while the computer was off or asleep runs
   once when it is back, and a run that could not start is tried again every 15 minutes until the
-  next time comes. Only you make, change, pause or finish an agent's routine.
+  next time comes. Only you make, change, pause or finish an agent's routine. Each run is told when
+  the routine last reported and what it said; its first run looks back seven days, unless your words
+  name another period.
 - Refresh in the top bar is the space's own agent's routine: its first press makes it with the
   app's words, which you read and change on its card, and after that a press runs it now. It runs
   only when you press it until you resume it on its schedule.

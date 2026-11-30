@@ -11536,6 +11536,10 @@
                   "tz": {
                     "description": "The IANA time zone its days are counted in",
                     "type": "string"
+                  },
+                  "words": {
+                    "description": "An agent's routine: the person's request, which each run is given",
+                    "type": "string"
                   }
                 },
                 "required": [
