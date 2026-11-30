@@ -2614,7 +2614,9 @@ describe("[A7.3.12.m5-14.web-write] a write that is no field of a task: in turn,
         (request) => {
           sent.push(request);
           if (sent.length === 1) return first.promise;
-          return from === "send again" ? Promise.resolve(answer) : new Promise(() => undefined);
+          return from === "send again"
+            ? Promise.resolve(answer)
+            : new Promise<typeof answer>(() => undefined);
         },
         (value) => ({
           id: "toast.projectAdded",

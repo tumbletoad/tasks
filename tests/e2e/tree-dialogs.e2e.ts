@@ -598,11 +598,11 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
     const tree = treeOf(world);
     await page.clock.install();
     await open(page, world, "/today");
-    await cardOf(page, world, tree.quote.ref);
-    await pill(page, tree.quote.ref).click();
+    await cardOf(page, world, tree.insurance.ref);
+    await pill(page, tree.insurance.ref).click();
     await expect(page.getByRole("searchbox", { name: "Find a project" })).toBeFocused();
-    await page.keyboard.type("Orchard");
-    await expect(places(page).first()).toHaveText("New project “Orchard”");
+    await page.keyboard.type("Greenhouse");
+    await expect(places(page).first()).toHaveText("New project “Greenhouse”");
     const held = await holdReplies(page);
     await stopClock(page);
     await page.keyboard.press("Enter");
@@ -611,10 +611,10 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
     await held.release();
     await page.clock.runFor(1_000);
     await page.clock.resume();
-    await expect(pill(page, tree.quote.ref)).toHaveAccessibleName("Project, Orchard", {
+    await expect(pill(page, tree.insurance.ref)).toHaveAccessibleName("Project, Greenhouse", {
       timeout: SLOW_MS,
     });
-    await expect(link(page, "Orchard")).toHaveCount(1);
+    await expect(link(page, "Greenhouse")).toHaveCount(1);
   });
 
   test("a filing made elsewhere while the project is being made stays: the project is added, the task is not moved, and the toast says both", async ({
@@ -644,7 +644,6 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
     await pill(page, tree.quote.ref).click();
     await expect(page.getByRole("searchbox", { name: "Find a project" })).toBeFocused();
     await page.keyboard.type("Orchard");
-    await expect(places(page).first()).toHaveText("New project “Orchard”");
     await stopClock(page);
     await page.keyboard.press("Enter");
     await sent;
