@@ -2807,10 +2807,21 @@ const LAUNCH_SCOPE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
  * Each field is refused under its own name.
  */
 function checkExecutionRequest(f: Fields, request: CheckedRequest): void {
-  const { actor } = request;
   if (!request.ops.every(isExecutionOp)) {
     f.fail("VALIDATION_FAILED", "A launch request holds launch operations only", "ops");
   }
+  checkExecutionEnvelope(f, request);
+}
+
+/**
+ * The envelope of a request that records a launch or a run, by operations or by the tree's own
+ * commands: a person's or the system's, and holding no text (checkExecutionRequest).
+ */
+export function checkExecutionEnvelope(
+  f: Fields,
+  request: Envelope & { readonly intent?: Intent | undefined },
+): void {
+  const { actor } = request;
   // R7: launches are the user's. The service writes them for the person who clicked, or as the
   // space's system for what it observes. No agent, routine or import writes one (A3 3.2.3).
   if (actor.actor_kind !== "human" && actor.actor_kind !== "system") {
