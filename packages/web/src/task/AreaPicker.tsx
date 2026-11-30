@@ -34,7 +34,6 @@ const w = {
   new: "place.new",
   none: "place.none",
   fact: "fact.project",
-  added: "place.added",
   notAdded: "project.notAdded",
   addedNotMoved: "place.addedNotMoved",
 } as const;
@@ -117,14 +116,13 @@ export function AreaPicker({ task }: { readonly task: TaskRow }) {
             mode: "apply",
             request_id: request,
           }),
-        // Known only from its receipt, the area is not named: the task stays, and the toast says so.
-        (result) => ("receipt" in result ? { id: w.added, values: { name: title } } : undefined),
+        () => undefined,
         // The page has no way to take an area away.
         { undo: true },
       )
       .then(
         (result) => {
-          const made = "receipt" in result ? undefined : result.group;
+          const made = result.group;
           // A project at the top is the area the operations take.
           if (made?.kind !== "project") return;
           // An answer that could not read the name back names none: the one typed.
