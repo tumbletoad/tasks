@@ -86,7 +86,7 @@
   "refresh.onRequest": "Runs when you press Refresh. Resume to run it {schedule}.",
   "refresh.pressed": "Runs when you press Refresh",
   "refresh.scheduleOnResume": "Schedule after Resume",
-  "refresh.words": "Bring my tasks up to date with what came in since your last report. Look in the sources your own tools reach, such as mail, calendar, tracker and chat, for what is new or changed since then. Search my tasks before you add one: update the tasks a change concerns, and add a task only for what needs me and has none yet. Only read those sources: never send, reply, accept, decline or change anything there. If there was nothing new, say so and complete. End with what you read, what you changed and what you could not reach.",
+  "refresh.words": "Bring my tasks up to date with what came in since your last report. Look in the sources your own tools reach, such as mail, calendar, tracker and chat, for what is new or changed since then. Search my tasks before you add one: update the tasks a change concerns, and add a task only for what needs me and has none yet. Log on a task only what changes its state or next step, or what I would want to know about it: what changed nothing goes in your report alone. Only read those sources: never send, reply, accept, decline or change anything there. If there was nothing new, say so and complete. End with what you read, what you changed and what you could not reach.",
   "refresh.make": "Refresh: make an agent's routine that brings your tasks up to date",
   "refresh.run": "Refresh now",
   "refresh.working": "Refresh is working: open it",
