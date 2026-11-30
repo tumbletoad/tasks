@@ -271,8 +271,11 @@ export interface LaunchOptions {
    * Default: the install's stable launcher, else `node <entry>` for a service run from source.
    */
   readonly shimCommand?: readonly string[];
-  /** How often the sweep and the PID check run. Default: CHECK_MS. */
-  readonly checkMs?: number;
+  /**
+   * How often the sweep and the PID check run. Default: CHECK_MS. Null: never on their own timing,
+   * only when the caller ticks them, as a test with a clock it moves does.
+   */
+  readonly checkMs?: number | null;
   /**
    * A fixed base for the agent's environment, taken through the allow-list as the service's own
    * would be. Tests only; `environment` wins when both are given.
@@ -562,10 +565,11 @@ export class LaunchService {
 
   /** Starts the periodic sweep and PID check, with one round at once. */
   start(): void {
-    if (this.#stopped || this.#timer !== undefined) return;
+    const ms = this.#options.checkMs;
+    if (this.#stopped || this.#timer !== undefined || ms === null) return;
     this.#timer = setInterval(() => {
       void this.tick();
-    }, this.#options.checkMs ?? CHECK_MS);
+    }, ms ?? CHECK_MS);
     this.#timer.unref();
     void this.tick();
   }
