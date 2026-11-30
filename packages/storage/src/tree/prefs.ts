@@ -21,10 +21,13 @@ import {
   type Mover,
 } from "../preferences.ts";
 import { canonicalJson } from "../write/canonical.ts";
-import { prefSet, type PrefSet } from "../write/request.ts";
+import { prefSet, type OpResult, type PrefSet } from "../write/request.ts";
 import { problem, type Check } from "./commands.ts";
 import { TreeProblem } from "./fields.ts";
-import type { Command } from "./tx.ts";
+import type { Command, Tx } from "./tx.ts";
+
+/** What a setting says: its key, and of a change of levels what moved and what is off the list. */
+type Said = { key: string } & Pick<OpResult, "moved" | "off_list">;
 
 const SQL = {
   row: "SELECT * FROM preferences WHERE key = $key",
@@ -54,7 +57,20 @@ const check: Check = (f) => {
   return { ...set };
 };
 
+/**
+ * Sets one key. As a tool's request, it stands for today's `pref.set`: its slot names the key, and
+ * what a change of levels moved.
+ */
 const run: Command["run"] = (tx, input) => {
+  const said = set(tx, input);
+  if (!tx.nested) {
+    const { key, ...rest } = said;
+    tx.slots.push({ id: key, ...rest, row: { entity: "preference", id: key } });
+  }
+  return said;
+};
+
+function set(tx: Tx, input: Record<string, unknown>): Said {
   const { key, value: given, moves } = input as unknown as PrefSet;
   const spec = preferenceSpec(key);
   if (spec === undefined)
@@ -144,6 +160,8 @@ const run: Command["run"] = (tx, input) => {
     moved: movedOf(moves ?? [], movers),
     ...offListOf(tx.all(SQL.offList, { keys: JSON.stringify(keys) }), tx.space.refPrefix),
   };
-};
+}
 
-export const PREFS: Readonly<Record<string, Command>> = { "pref.set": { check, run } };
+export const PREFS: Readonly<Record<string, Command>> = {
+  "pref.set": { check, run, stands: () => ["pref.set"] },
+};

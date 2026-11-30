@@ -58,6 +58,12 @@ export interface TreeRequest {
 }
 
 /** A tree request as `checkTreeRequest` leaves it: today's envelope, the command and its input. */
+/** One of the tree's commands in a request of several (`commands`). */
+export interface Listed {
+  readonly command: string;
+  readonly input: Record<string, unknown>;
+}
+
 export interface CheckedTreeRequest extends Envelope {
   command: string;
   /** The tool entry the request comes from: its refusals store no receipt. */
@@ -166,6 +172,8 @@ export class Tx {
    * it wrote or found, as the result of the operation it stands for.
    */
   readonly slots: Slot[] = [];
+  /** The writes of each slot, from mark to mark: what it did when its command does not say. */
+  readonly spans: { from: number; to: number }[] = [];
 
   constructor(
     conn: Connection,

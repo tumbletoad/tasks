@@ -4,7 +4,9 @@
 // back, with no receipt; and the tasks' statuses, sizes and the capture window read from the space's
 // own preferences. Fixture text only.
 import { afterAll, afterEach, beforeEach, describe, expect, test } from "vitest";
+import { newId } from "../src/ids.ts";
 import type { TreeResult } from "../src/tree/core.ts";
+import type { WriteResult } from "../src/write/request.ts";
 import { checkedDriver, tempFolders } from "./space-helpers.ts";
 import { openTree, treeHistoryProblems, type TreeFixture } from "./tree-helpers.ts";
 
@@ -95,6 +97,107 @@ describe("[S2.tree.prefs] a space's preferences on the tree", () => {
     expect(preview.commit).toBeUndefined();
     expect(value("tasks.dedupe_window_days")).toBe("7");
     expect(count("SELECT count(*) AS n FROM receipts")).toBe(before);
+  });
+
+  test("several settings in one request: one commit, a slot each with what it did, a refusal and a conflict of the slot that met it, a preview kept nowhere", () => {
+    const DEDUPE = "tasks.dedupe_window_days";
+    const STATUSES = "tasks.statuses";
+    // As a tool sends them: one setting per key, answered as today's operations, slot by slot.
+    const send = (
+      sets: [string, unknown][],
+      more: { base?: string; dry_run?: true } = {},
+    ): WriteResult =>
+      fx.writer.submitCommand({
+        space_id: fx.spaceId,
+        request_id: newId("op").slice(3),
+        actor: fx.human,
+        base: more.base ?? fx.asOf(),
+        ...(more.dry_run === undefined ? {} : { dry_run: true }),
+        commands: sets.map(([key, value]) => ({ command: "pref.set", input: { key, value } })),
+        intent: { entry: "prefs.manage", input: { set: sets } },
+      });
+    const commits = () => count("SELECT count(*) AS n FROM commits");
+    const version = (key: string) =>
+      Number(
+        fx.conn.prepare("SELECT version FROM preferences WHERE key = $key").get({ key })?.[
+          "version"
+        ] ?? 0,
+      );
+    ok(fx.send("pref.set", { key: DEDUPE, value: 7 }));
+    ok(fx.send("tasks.add", { tasks: [{ title: "A" }] }));
+
+    const made = commits();
+    const both = send([
+      [DEDUPE, 7],
+      [STATUSES, ["open", "waiting", "someday"]],
+    ]);
+    expect(both.status).toBe("applied");
+    expect(commits()).toBe(made + 1);
+    expect(both.results).toEqual([
+      { i: 0, id: DEDUPE, status: "unchanged", version: version(DEDUPE) },
+      {
+        i: 1,
+        id: STATUSES,
+        status: expect.stringMatching(/^(created|updated)$/u) as string,
+        version: both.seq,
+      },
+    ]);
+    // One label per slot; each setting's change is its own slot's.
+    const record = JSON.parse(
+      String(
+        fx.conn.prepare("SELECT ops FROM commits WHERE seq = $seq").get({ seq: both.seq })?.["ops"],
+      ),
+    ) as { op: string; command: string; input: { key: string } }[];
+    expect(record.map((r) => [r.op, r.command, r.input.key])).toEqual([
+      ["pref.set", "pref.set", DEDUPE],
+      ["pref.set", "pref.set", STATUSES],
+    ]);
+    expect(
+      fx.conn.prepare("SELECT DISTINCT op FROM changes WHERE seq = $seq").all({ seq: both.seq }),
+    ).toEqual([{ op: 1 }]);
+
+    // A refusal of the second setting is its slot's, and nothing of the first stays.
+    const dropped = send([
+      [DEDUPE, 9],
+      [STATUSES, ["waiting", "someday"]],
+    ]);
+    expect(dropped.error).toMatchObject({ code: "VALIDATION_FAILED", op: 1, field: "value" });
+    expect(value(DEDUPE)).toBe("7");
+
+    // A change since the read of the second key is its slot's conflict.
+    const seen = fx.asOf();
+    ok(fx.send("pref.set", { key: STATUSES, value: ["open", "waiting"] }));
+    const stale = send(
+      [
+        [DEDUPE, 9],
+        [STATUSES, ["open", "someday"]],
+      ],
+      { base: seen },
+    );
+    expect(stale.status).toBe("conflict");
+    expect(stale.conflicts.map((c) => [c.op, c.id])).toEqual([[1, STATUSES]]);
+
+    // A preview answers each key's version as it is, and leaves no commit and no receipt.
+    const kept = count("SELECT count(*) AS n FROM receipts");
+    const before = commits();
+    const preview = send(
+      [
+        [DEDUPE, 9],
+        [STATUSES, ["open", "waiting", "someday"]],
+      ],
+      { dry_run: true },
+    );
+    expect(preview.status).toBe("applied");
+    expect(preview.commit).toBeUndefined();
+    expect(preview.results.map((r) => [r.id, r.version])).toEqual([
+      [DEDUPE, version(DEDUPE)],
+      [STATUSES, version(STATUSES)],
+    ]);
+    expect([commits(), count("SELECT count(*) AS n FROM receipts"), value(DEDUPE)]).toEqual([
+      before,
+      kept,
+      "7",
+    ]);
   });
 
   test("a task takes a status and a size of the space's lists only; a status active tasks hold stays", () => {
