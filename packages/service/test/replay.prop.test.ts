@@ -1,35 +1,27 @@
-// The generated replay (piece iii): random ordinary sequences of the calls of the families on a
-// tree space, sent to a new space of each backend and compared by the replay's strict helper
-// (replay-helpers.ts), so the sequences are not the ones a person thought of. A write is sometimes
-// sent twice under one request ID, its second answer held to the first, and sometimes from a stale
-// base; every task an answer names is read after each step, and every node a read hands out.
+// The generated replay: random ordinary sequences of the calls of the families, each on a new tree
+// space, so the sequences are not the ones a person thought of. A write is sometimes sent twice
+// under one request ID, its second answer held to the first, and sometimes from a stale base; every
+// task an answer names is read after each step, and every node a read hands out. After every step
+// the tree's own checks run, and a refusal, a retry and a Redo are held to what they promise; once
+// a sequence is done its readable files are held to a fresh render (replay-helpers.ts `play`).
 //
-// The vocabulary is the list of step makers below, one per call. Each family that moves to the tree
-// adds its calls here. What the backends differ in by decision is left out of it, each with its
-// reason: a project without an area (S2.replay.projects marks it, and S2.replay.folders holds the
-// folder the tree refuses it), a node's history (marked in S2.replay.reviewed), and a project's or
-// an area's brief set by the pen, which Undo takes back on a tree and passes over today
-// (S2.replay.pages holds both). What the sequences meet that differs by decision is
-// left out of both sides (`known`, `marked`).
+// The vocabulary is the list of step makers below, one per call.
 //
-// CI runs a fixed list of seeds, 13 sequences each, about a minute (`SEEDS`). A failure prints its
-// seed; FC_SEED runs one seed and FC_RUNS sets how many sequences it runs. The nightly deep job runs
-// a new seed with 300.
+// CI runs a fixed list of seeds, 13 sequences each (`SEEDS`). A failure prints its seed; FC_SEED
+// runs one seed and FC_RUNS sets how many sequences it runs. The nightly deep job runs a new seed
+// with 300.
 // Fixture text only.
 import { join } from "node:path";
 import fc from "fast-check";
 import { afterAll, beforeAll, describe, onTestFailed, test } from "vitest";
-import { both, type Answer, type Sequence, type Side } from "../../storage/test/both-helpers.ts";
 import { contractWorld, type ContractWorld } from "./contract/suite.ts";
 import {
-  backend,
   foldersUnder,
-  newSpaces,
-  todaysWorker,
+  newSpace,
+  play,
   REPLAY_INSTANCES,
   worldSteps,
   type Outside,
-  type Session,
   type Step,
 } from "./replay-helpers.ts";
 
@@ -39,90 +31,13 @@ let w: ContractWorld & { root: string };
 let outside: Outside;
 
 beforeAll(async () => {
-  w = await contractWorld("replay-prop", {
-    instances: REPLAY_INSTANCES,
-    startWorker: todaysWorker,
-  });
+  w = await contractWorld("replay-prop", { instances: REPLAY_INSTANCES });
   outside = worldSteps(w);
   foldersUnder(join(w.root, "work", "replay"));
 }, LONG);
 afterAll(async () => {
   await w.close();
 }, LONG);
-
-/**
- * The marks of the generated replay: what the backends answer differently by decision, taken out
- * of both answers. Today's task row has an `owner`, which nothing in the product writes and the
- * tree does not keep, so a conflict on every field of a task names it only today.
- */
-function known(answer: Answer): Answer {
-  // When a step is refused, only that it is refused is compared, with what a reader sees after
-  // it: which refusal is named when several apply is each writer's own order, and the written
-  // sequences hold the ones a person meets.
-  if (answer.status === "error") return { status: "error" };
-  const said = answer.said as { data?: { conflicts?: { field?: string }[] } } | undefined;
-  const conflicts = said?.data?.conflicts;
-  if (said?.data === undefined || conflicts === undefined) return answer;
-  const kept = conflicts.filter((c) => c.field !== "owner");
-  return { ...answer, said: { ...said, data: { ...said.data, conflicts: kept } } };
-}
-
-/**
- * Today's writer leaves a task's source link removed when the task comes back from the Trash by
- * Undo; the tree keeps it, and today's writer goes at the switch. So a task's sources are not
- * compared once a step of the sequence put it in the Trash; every other task's are.
- */
-const trashed = new WeakMap<Session, Set<string>>();
-
-function trashedOf(s: Session): Set<string> {
-  let names = trashed.get(s);
-  if (names === undefined) {
-    names = new Set();
-    trashed.set(s, names);
-  }
-  return names;
-}
-
-function withoutTrashedSources(s: Session, seen: unknown): unknown {
-  const read = { ...(seen as Record<string, unknown>) };
-  for (const name of trashedOf(s)) {
-    const one = read[name] as { task?: Record<string, unknown> } | undefined;
-    if (one?.task === undefined) continue;
-    const task: Record<string, unknown> = { ...one.task };
-    delete task["sources"];
-    const more = task["more"] as Record<string, unknown> | undefined;
-    read[name] = {
-      ...one,
-      task: { ...task, ...(more === undefined ? {} : { more: { ...more, sources: "<marked>" } }) },
-    };
-  }
-  return read;
-}
-
-/**
- * The refusals of the sequence that is running, by backend. Only that a step is refused is
- * compared, so a failure prints which refusal each backend gave.
- */
-const refusals: string[] = [];
-
-const marked = (name: string, side: Side<Step, Session>): Side<Step, Session> => ({
-  ...side,
-  step: async (s, step) => {
-    const got = await side.step(s, step);
-    if (got.status === "error") {
-      const said = got.said as { message?: string } | undefined;
-      refusals.push(`${name}, ${step.op}: ${got.code ?? ""} ${said?.message ?? ""}`);
-    }
-    const answer = known(got);
-    if (step.op === "task.delete" && step.input["restore"] !== true) {
-      for (const key of (step.input["tasks"] as string[] | undefined) ?? []) {
-        trashedOf(s).add(key.replace(/^\{(\w+)\}$/u, "$1"));
-      }
-    }
-    return answer;
-  },
-  seen: async (s) => withoutTrashedSources(s, await side.seen(s)),
-});
 
 /**
  * The seeds CI runs, the same every run, so a pull request that changes nothing here never meets
@@ -154,7 +69,7 @@ const words = fc.constantFrom(
 );
 /** A size a task takes: levels a space has at first, and one only a changed list has. */
 const size = fc.constantFrom("S", "M", "XL", "Huge");
-/** A group by today's names: a project always in an area. */
+/** A group by the names a draft gives: an area, and a project in it. */
 const group = fc.constantFrom(
   {},
   { area: "Home" },
@@ -602,8 +517,7 @@ const folders = fc.oneof(
     ...r.sent,
   })),
   filed,
-  // organize, as an agent gives a project its folder: made with it, set, changed and cleared. By
-  // a path of two levels, which both storages have.
+  // organize, as an agent gives a project its folder: made with it, set, changed and cleared.
   fc
     .record({
       path: fc.constantFrom("Home/Holder", "Garden/Second", "Home/Papers"),
@@ -849,10 +763,17 @@ const followedAfter: fc.Arbitrary<Step[]> = fc
  * the key stays with the task that took it, and the restore is a step Undo and Redo take.
  */
 const restoredAfterTaken: fc.Arbitrary<Step[]> = fc
-  .record({ as: task, key, again: fc.boolean() })
+  .record({ as: task, n: fc.nat({ max: 999_999 }), again: fc.boolean() })
   .map((r): Step[] => {
     const draft = (title: string) => ({
-      tasks: [{ title, sources: [{ key: r.key, kind: "ticket", title: "Fixture ticket" }] }],
+      tasks: [
+        {
+          title,
+          sources: [
+            { key: `fixture:taken-${String(r.n)}`, kind: "ticket", title: "Fixture ticket" },
+          ],
+        },
+      ],
     });
     const trash = (restore: boolean): Step => ({
       op: "task.delete",
@@ -868,8 +789,65 @@ const restoredAfterTaken: fc.Arbitrary<Step[]> = fc
       trash(true),
       { op: "history.undo", input: {}, user: true },
       ...(r.again ? [redo] : []),
+      // The key stays with the task that took it, whether the restore stands or not.
+      { op: "task.add", input: draft("Fix the gate, once more"), names: "Fix the gate, anew" },
     ];
   });
+
+/**
+ * Two edits of one task from one read: a second edit of the title is a conflict, and an edit of
+ * another field from that read is taken.
+ */
+const competing: fc.Arbitrary<Step[]> = fc.record({ as: task, title, who }).map((r): Step[] => [
+  { op: "task.add", input: { tasks: [{ title: "Sort the mail" }] }, as: r.as, mark: "read" },
+  { op: "task.update", input: { task: `{${r.as}}`, set: { title: r.title } }, base: true },
+  {
+    op: "task.update",
+    input: { task: `{${r.as}}`, set: { title: "Sort the post" } },
+    baseOf: "read",
+    want: "conflict",
+    ...r.who,
+  },
+  {
+    op: "task.update",
+    input: { task: `{${r.as}}`, set: { priority: 1 } },
+    baseOf: "read",
+    want: "ok",
+  },
+]);
+
+/** A title the person edits, Undo and Redo: each reads back as it should. */
+const undoneAndRedone: fc.Arbitrary<Step[]> = fc.record({ as: task, title }).map((r): Step[] => [
+  { op: "task.add", input: { tasks: [{ title: "Water the plants" }] }, as: r.as, user: true },
+  {
+    op: "task.update",
+    input: { task: `{${r.as}}`, set: { title: r.title } },
+    base: true,
+    user: true,
+  },
+  { op: "history.undo", input: {}, user: true, reads: { task: r.as, title: "Water the plants" } },
+  { op: "history.redo", input: {}, user: true, reads: { task: r.as, title: r.title } },
+]);
+
+/** A write whose reply was lost, sent again after another change: answered as it was decided. */
+const sentAgainLater: fc.Arbitrary<Step[]> = fc.record({ as: task, title }).map((r): Step[] => {
+  const add: Step = {
+    op: "task.add",
+    input: { tasks: [{ title: "Renew the permit" }] },
+    as: r.as,
+    sent: "lost",
+  };
+  return [
+    add,
+    { op: "task.update", input: { task: `{${r.as}}`, set: { title: r.title } }, base: true },
+    { op: add.op, input: add.input, as: r.as, again: "lost", want: "ok" },
+  ];
+});
+
+/** An agent's call of what only the person may do. */
+const forbidden: fc.Arbitrary<Step[]> = fc
+  .constantFrom("history.undo", "history.redo")
+  .map((op): Step[] => [{ op, input: {}, want: "forbidden" }]);
 
 /** A sequence starts by making something to act on. */
 const sequence: fc.Arbitrary<Step[]> = fc
@@ -882,15 +860,19 @@ const sequence: fc.Arbitrary<Step[]> = fc
         previewedThenSent,
         followedAfter,
         restoredAfterTaken,
+        competing,
+        undoneAndRedone,
+        sentAgainLater,
+        forbidden,
       ),
       { minLength: 3, maxLength: 16 },
     ),
   )
   .map(([first, rest]) => [first, ...rest.flat()]);
 
-describe("[S2.replay.generated] random ordinary sequences of the tree's families through both backends", () => {
+describe("[S2.replay.generated] random ordinary sequences of the tree's families, each on a new tree space", () => {
   test(
-    "each sequence answers and reads the same on both, by the strict comparison",
+    "each sequence keeps the tree's checks after every step, its refusals, retries and Redo as they promise, and its files a render",
     async () => {
       const given = process.env["FC_SEED"];
       const seeds =
@@ -903,31 +885,17 @@ describe("[S2.replay.generated] random ordinary sequences of the tree's families
       let seed = 0;
       onTestFailed(() => {
         console.error(`Replay with FC_SEED=${String(seed)} FC_RUNS=${String(runs)}`);
-        console.error(["Refused in the failing sequence:", ...refusals].join("\n  "));
       });
       let n = 0;
       for (seed of seeds) {
         await fc.assert(
           fc.asyncProperty(sequence, async (steps) => {
             n += 1;
-            refusals.length = 0;
-            const spaces = await newSpaces(w, `gen-${String(n)}`);
+            const space = await newSpace(w, `gen-${String(n)}`);
             try {
-              await both(
-                {
-                  today: marked(
-                    "today's",
-                    backend(w.service.ops, () => spaces.today, outside),
-                  ),
-                  tree: marked(
-                    "the tree",
-                    backend(w.service.ops, () => spaces.tree, outside),
-                  ),
-                },
-                steps as Sequence<Step>,
-              );
+              await play(w, space, steps, outside);
             } finally {
-              await spaces.close();
+              await space.close();
             }
           }),
           { seed, numRuns: runs, endOnFailure: true },

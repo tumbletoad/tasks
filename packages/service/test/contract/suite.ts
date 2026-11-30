@@ -31,7 +31,6 @@ import {
 } from "@ttasks/contracts";
 import { presetSession, SHIM_METHODS, type Attachment, type SpawnPlan } from "@ttasks/launch";
 import type { RpcSession } from "@ttasks/bridge/protocol";
-import type { StorageWorker } from "@ttasks/storage";
 import type { HttpStart } from "../../src/http/index.ts";
 import { startService, type RunningService, type StartOptions } from "../../src/hub/service.ts";
 import { renderError } from "../../src/mcp/index.ts";
@@ -197,8 +196,6 @@ export async function contractWorld(
     readonly launch?: StartOptions["launch"];
     /** The machine's instances, as machine.toml's `[[instance]]` tables (instanceToml). */
     readonly instances?: string;
-    /** The spaces' storage worker: the replay's todaysWorker serves its old side. */
-    readonly startWorker?: () => Promise<StorageWorker>;
   } = {},
 ): Promise<ContractWorld & { readonly root: string }> {
   const temp = tempRoot(label);
@@ -228,9 +225,6 @@ export async function contractWorld(
     ...(options.http === undefined
       ? {}
       : { http: { ports: [0], persist: false, ...options.http } }),
-    ...(options.startWorker === undefined
-      ? {}
-      : { spaceOptions: { startWorker: options.startWorker } }),
   });
   const user = await classSession(home, service.endpoint.path, "cli-interactive");
   let created: { space?: { id?: string }; id?: string };

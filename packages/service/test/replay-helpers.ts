@@ -1,28 +1,27 @@
-// The replay's machinery (piece iii): one call as a step, said to a service that serves a space on
-// today's writer and a tree space, and what a reader then sees, compared by the strict helper
-// (storage's both-helpers.ts). Each space numbers its own IDs, references, as_of and versions, so
-// both are compared by their relations: each value becomes a token in order of first appearance,
-// and a value that comes back gets its token again. Times the clock gave are left out of that, as
-// two commits in one millisecond are chance; a retry is held to the as_of its first answer gave, in
-// each space.
+// The replay's machinery: one call as a step, said to a service that serves a tree space, and
+// what a reader then sees. After every step the tree's own checks run on the space (its history
+// played back, its search index against a rebuild), and once a sequence is done its readable files
+// are held to a fresh render. What every step must keep is held as it runs: an answer is its
+// entry's, a retry is answered as its request was decided and says so, a refusal changes nothing a
+// reader sees, an edited title reads back, and a Redo right after an Undo gives back what the Undo
+// took. A step may say what it must answer and what a reader then sees (`want`, `reads`, `names`).
 // Fixture text only.
 import { existsSync, mkdirSync, readFileSync, renameSync } from "node:fs";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import { expect } from "vitest";
 import { FOLDER_MARKER } from "@ttasks/brand";
 import { AppError, findEntry, type ErrorBody } from "@ttasks/contracts";
+import { FilesProjector, readSnapshot as readFiles, renderTree } from "@ttasks/projection";
 import {
   CheckedDriver,
   createSpace,
-  isLaunchRef,
-  loadDriver,
+  DATABASE_FILE,
   DEFAULT_DRIVER,
+  loadDriver,
+  openSpaceConnection,
 } from "@ttasks/storage";
-import type { Side } from "../../storage/test/both-helpers.ts";
-import { createSpaceAt, STEPS_0_6 } from "../../storage/test/revisions.ts";
-import { workerWithSteps } from "../../storage/test/worker-helpers.ts";
-
-export type { Side };
+import { filesBelow } from "../../projection/test/files-helpers.ts";
+import { treeHistoryProblems } from "../../storage/test/tree-helpers.ts";
 import { lookPatience } from "../src/ops/folders.ts";
 import { opCall, type Caller, type OpsHost } from "../src/ops/index.ts";
 import { runView } from "../src/runs/verbs.ts";
@@ -31,52 +30,44 @@ import type { ContractWorld, WorldLaunch } from "./contract/suite.ts";
 import { instanceToml } from "./harness.ts";
 import { classSession } from "./ops-helpers.ts";
 
-// The replay compares what two backends answer, not how fast this machine's disk does: a look at
-// a folder gets the time it needs, so a loaded machine refuses a folder that is fine on neither.
+// A look at a folder gets the time it needs: a loaded machine refuses no folder that is fine.
 lookPatience(60);
 
+/** A tree space the replay plays a sequence on, served by the world's service. */
+export interface ReplaySpace {
+  readonly id: string;
+  readonly folder: string;
+  close(): Promise<void>;
+}
+
 /**
- * A new space of each backend in the world's service, named and prefixed alike, so what one
- * shows of itself (its name, its prefix) is the other's too. The world's service serves today's
- * storage through todaysWorker. `close` closes both, with their
- * workers: a run of many sequences holds only the spaces of the one it runs. `seed` writes to the
- * tree space's folder before the service opens it: what a space brings along and no entry makes.
+ * A new tree space in the world's service. `seed` writes to its folder before the service opens it:
+ * what a space brings along and no entry makes.
  */
-export async function newSpaces(
+export async function newSpace(
   w: ContractWorld & { root: string },
   name: string,
   seed?: (folder: string, checked: CheckedDriver) => void,
-): Promise<{ today: string; tree: string; close(): Promise<void> }> {
+): Promise<ReplaySpace> {
   const checked = await CheckedDriver.check(await loadDriver(DEFAULT_DRIVER));
+  const folder = join(w.root, "s", name);
+  createSpace(checked, folder, {
+    name: "Mira",
+    refPrefix: "M",
+    machineId: w.service.ops.machine.id as `m_${string}`,
+    ownerLabel: "user",
+  });
+  seed?.(folder, checked);
   const person = await classSession(w.home, w.path, "cli-interactive");
   try {
-    const folders: string[] = [];
-    const open = async (tree: boolean) => {
-      const folder = join(w.root, "s", `${name}-${tree ? "tree" : "today"}`);
-      folders.push(folder);
-      const options = {
-        name: "Mira",
-        refPrefix: "M",
-        machineId: w.service.ops.machine.id as `m_${string}`,
-        ownerLabel: "user",
-      };
-      if (tree) createSpace(checked, folder, options);
-      else createSpaceAt(checked, folder, options, STEPS_0_6);
-      if (tree) seed?.(folder, checked);
-      const opened = (await person.call("space/open", { path: folder })) as {
-        space: { id: string };
-      };
-      return opened.space.id;
-    };
-    const today = await open(false);
-    const tree = await open(true);
+    const opened = (await person.call("space/open", { path: folder })) as { space: { id: string } };
     return {
-      today,
-      tree,
+      id: opened.space.id,
+      folder,
       close: async () => {
         const closer = await classSession(w.home, w.path, "cli-interactive");
         try {
-          for (const folder of folders) await closer.call("space/close", { space: folder });
+          await closer.call("space/close", { space: folder });
         } finally {
           closer.close();
         }
@@ -86,12 +77,6 @@ export async function newSpaces(
     person.close();
   }
 }
-
-/**
- * The storage worker of the replay's world: it serves today's storage (the 0.6 chain) beside tree
- * spaces, for the replay's old side alone. Every other service opens tree spaces only.
- */
-export const todaysWorker = () => workerWithSteps("0.6");
 
 export const AGENT: Caller = { class: "cli-script", env: {} };
 export const USER: Caller = { class: "cli-interactive", env: {} };
@@ -106,29 +91,37 @@ export interface Step {
   entry?: string;
   /** The page this call's answer names (its `target`), by a name later steps use. */
   page?: string;
-  /** The project this call's answer names (its `group`'s ID), by a name later steps use. */
-  group?: string;
   /** The launch this call's answer names (its reference), by a name later steps use. */
   launch?: string;
   /** The change this call's answer names (its `commit`), by a name later steps use. */
   change?: string;
   /** The oldest version this call's answer lists (its seq), by a name later steps use: `{#name}`. */
   version?: string;
+  /** This call's request ID, by a name a later step sends it again with (`again`). */
+  sent?: string;
   user?: true;
   base?: true;
-  /** A stale base: the as_of after that earlier step (1 is the first). */
-  baseFrom?: number;
-  /** The request ID of an earlier step, sent again as a client whose reply was lost does. */
-  again?: number;
+  /** The base a step named `mark` left: a read from before what came after it. */
+  baseOf?: string;
+  /** The as_of this call leaves, by a name a later step takes as its base (`baseOf`). */
+  mark?: string;
+  /** The request ID of an earlier step (its `sent` name), sent again as a client whose reply was lost does. */
+  again?: string;
   /** The base of two steps back: a read from before the last change. */
   stale?: true;
-  /** Sent twice under one request ID: the second answer is held to the first, in each space. */
+  /** Sent twice under one request ID: the second answer is held to the first. */
   retry?: true;
   /**
    * Before it is sent, the person moves a folder of the space's own on disk, from the first to the
    * second, when the first is there and the second is free.
    */
   moved?: readonly [string, string];
+  /** What the call must answer: `ok`, or a refusal's code. */
+  want?: string;
+  /** After the call, the task a step named reads with this title. */
+  reads?: { readonly task: string; readonly title: string };
+  /** The first task the call's answer names has this title. */
+  names?: string;
 }
 
 export interface Session {
@@ -139,197 +132,26 @@ export interface Session {
   /** The versions steps named, by their seqs. */
   versions: Map<string, number>;
   asOf: string | undefined;
-  ids: Map<string, string>;
-  sent: string[];
+  /** The as_of steps marked, by their names. */
+  marks: Map<string, string>;
+  /** The request IDs steps named, with the as_of each first answered, when it applied. */
+  requests: Map<string, { id: string; asOf: string | undefined }>;
+  /** How many requests the session sent. */
+  count: number;
   /** The as_of after each step. */
   after: (string | undefined)[];
-  /** The as_of each step's own answer gave. */
-  answered: (string | undefined)[];
   /** Every task reference an answer named, read after each step. */
   refs: Set<string>;
-  /** How many tokens of each kind the space has given. */
-  counts: Map<string, number>;
   /** This sequence's run in its space: request IDs are a space's, across sequences. */
   run: number;
   /** The folders of the space's own that steps named, by their names. */
   dirs: Set<string>;
+  /** The request ID of the step being sent. */
+  current: string;
 }
 
 /** How many sequences each space has run. */
 const runs = new Map<string, number>();
-
-/** `value`'s token in this space: the same value, the same token. */
-export function token(s: Session, kind: string, value: string): string {
-  const key = `${kind}:${value}`;
-  let found = s.ids.get(key);
-  if (found === undefined) {
-    // Each kind counts its own, so one kind's coincidence never shifts another's numbers.
-    const n = (s.counts.get(kind) ?? 0) + 1;
-    s.counts.set(kind, n);
-    found = `<${kind}${String(n)}>`;
-    s.ids.set(key, found);
-  }
-  return found;
-}
-
-/**
- * A time before this is one a step gave, of work done earlier, and compares as itself; a later one
- * is the clock's, `<at>`.
- */
-const GIVEN_BEFORE = Date.parse("2026-01-01T00:00:00Z");
-const atOf = (ms: number, as: string): string => (ms < GIVEN_BEFORE ? as : "<at>");
-
-/** An entry's reference is its task's own: `n2` of one task is not `n2` of another. */
-const ENTRY = /^[nl][1-9]\d{0,5}$/u;
-
-/** A node read's fields only a tree has: its open tasks and its archive. */
-const TREE_NODE_FIELDS = new Set(["open_tasks", "archived", "archived_in"]);
-
-/** The two forms of the warning a tree gives a task filed in or below an archived project. */
-const ARCHIVED_FILING =
-  /^tasks\.\d+: filed (?:in|below) archived project p_[0-9a-z]{26}; the task is open and found as any other$/u;
-
-/**
- * A mark: what only a tree says is left out of both sides, by name. Its get_task names the level
- * its folder comes from and the folders above it as hints (`folder.level`, `other_folders`); its
- * read of a node counts the open tasks and says it is archived (TREE_NODE_FIELDS); its Trash and
- * restore receipts count the steps and pages that went along (`along`); its filing in an archived
- * project warns (ARCHIVED_FILING). S2.tree.folders and S2.tree.reads-on hold the tree's.
- */
-function withoutTreeOnly(value: object): object {
-  const row = value as Record<string, unknown>;
-  const node = row["view"] === "node";
-  const receipt = Array.isArray(row["moved"]) && typeof row["result"] === "string";
-  const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(value) as [string, unknown][]) {
-    if (k === "other_folders" || (node && TREE_NODE_FIELDS.has(k)) || (receipt && k === "along")) {
-      continue;
-    }
-    if (k === "warnings" && Array.isArray(v)) {
-      out[k] = v.filter((w) => typeof w !== "string" || !ARCHIVED_FILING.test(w));
-      continue;
-    }
-    if (k !== "folder" || typeof v !== "object" || v === null) {
-      out[k] = v;
-      continue;
-    }
-    const own: Record<string, unknown> = {};
-    for (const [f, x] of Object.entries(v) as [string, unknown][]) if (f !== "level") own[f] = x;
-    out[k] = own;
-  }
-  return out;
-}
-
-/** Each space's own IDs, references, as_of and versions as tokens; its times left out. */
-export function normal(value: unknown, s: Session, task = ""): unknown {
-  if (typeof value === "string") {
-    // An entry's number is its space's own: the tree numbers a task's notes and log in one thread.
-    if (ENTRY.test(value)) return token(s, "e", `${task}|${value}`);
-    return (
-      inDir(value, s)
-        .replace(/\b\d+\.\d+\.[0-9a-z]{8,}\b/gu, (asOf) => token(s, "as_of", asOf))
-        .replace(/\b\d{4}-\d\d-\d\dT[\d:.]+Z\b/gu, (at) => atOf(Date.parse(at), at))
-        .replace(/\b(?:[a-z]{1,3}_[0-9a-z]{26}|[A-Z]{1,6}-\d+)\b/gu, (id) => token(s, "", id))
-        // A launch's reference is random: its check character tells it from a word.
-        .replace(/\bL[0-9A-HJKMNP-TV-Z]{5}\b/gu, (ref) =>
-          isLaunchRef(ref) ? token(s, "launch", ref) : ref,
-        )
-        // An instance the test's world made for one launch, and its click, are numbered across
-        // the world's spaces.
-        .replace(/\bcontract-(agent|launch)-\d+\b/gu, (name, kind: string) => token(s, kind, name))
-        // A context pack's markers carry a random mark, so no task text can close one.
-        .replace(/\bttasks-data [0-9A-Z]{4}\b/gu, "ttasks-data <mark>")
-        // A system commit's request ID ends in a random part of its own.
-        .replace(/\b(register-[a-z]+)-[0-9a-z]{26}\b/gu, (_, name: string) => `${name}-<random>`)
-        // A launch's or a run's move is sent under a random request ID, never repeated.
-        .replace(/\blaunch-[0-9a-z]{26}\b/gu, "launch-<random>")
-    );
-  }
-  if (Array.isArray(value)) return value.map((v) => normal(v, s, task));
-  if (typeof value === "object" && value !== null) {
-    // What an answer says of one task is that task's: its entries are numbered in it.
-    const own = (value as Record<string, unknown>)["task"];
-    const named =
-      typeof own === "string" ? own : (own as { ref?: unknown } | null | undefined)?.ref;
-    const scope = typeof named === "string" ? named : task;
-    // A batch's coverage is in commit seqs.
-    const batch = (value as Record<string, unknown>)["type"] === "batch";
-    // A version and a seq count the space's own commits; a time in milliseconds is a time.
-    return Object.fromEntries(
-      Object.entries(withoutTreeOnly(value)).map(([k, v]) => [
-        k,
-        (k === "version" ||
-          k === "seq" ||
-          k === "restored_from" ||
-          k === "touched" ||
-          (batch && (k === "from" || k === "through"))) &&
-        typeof v === "number"
-          ? token(s, "v", String(v))
-          : /(?:^|_)(?:at|since)$/u.test(k) && typeof v === "number"
-            ? atOf(v, new Date(v).toISOString())
-            : k === "at" && typeof v === "object" && v !== null
-              ? // A launch's instants, by the state it entered at each.
-                Object.fromEntries(Object.keys(v as object).map((state) => [state, "<at>"]))
-              : k === "cursor" && typeof v === "string"
-                ? // A list's cursor: a commit number or a time of the space's own, then the number
-                  // of a task's reference (every space of the replay has the prefix M) or an ID.
-                  normal(
-                    v
-                      .replace(/^\d+/u, (n) => token(s, "v", n))
-                      .replace(/\.(\d+)$/u, (_, n: string) => `.${token(s, "", `M-${n}`)}`),
-                    s,
-                    scope,
-                  )
-                : k === "what" && typeof v === "string"
-                  ? // A history line names the entries its commit added.
-                    v.replace(/\b[nl][1-9]\d{0,5}\b/gu, (e) => token(s, "e", `${scope}|${e}`))
-                  : normal(v, s, scope),
-      ]),
-    );
-  }
-  return value;
-}
-
-type Listed = {
-  name: string;
-  path?: string;
-  archived?: true;
-  archived_in?: string;
-  projects?: Listed[];
-};
-
-/**
- * organize as both backends answer it. Its list is each storage's own (areas with their projects;
- * a tree's projects, each with its path): a list is compared by the paths it holds, each with
- * whether it is archived and the archived level it is in, and a write by what it did, without the
- * list after it. A list of one project (`path` with a slash) holds today's area only around it.
- */
-function organized(
-  op: string,
-  ok: Record<string, unknown>,
-  input: Record<string, unknown>,
-): Record<string, unknown> {
-  if (op !== "group.manage") return ok;
-  const own = new Set(["areas", "projects", "total_areas", "total_projects", "cursor"]);
-  const said = Object.fromEntries(Object.entries(ok).filter(([key]) => !own.has(key)));
-  if (ok["action"] !== "list") return said;
-  const marked = (path: string, row: Listed, archivedIn: string | undefined) =>
-    `${path}${row.archived === true ? " (archived)" : ""}` +
-    (archivedIn === undefined ? "" : ` (in archived ${archivedIn})`);
-  const one = typeof input["path"] === "string" && input["path"].includes("/");
-  const areas = (ok["areas"] ?? []) as Listed[];
-  const projects = (ok["projects"] ?? []) as Listed[];
-  const paths = [
-    ...areas.flatMap((a) => [
-      ...(one ? [] : [marked(a.name, a, undefined)]),
-      ...(a.projects ?? []).map((p) =>
-        marked(`${a.name}/${p.name}`, p, a.archived === true ? a.name : undefined),
-      ),
-    ]),
-    ...projects.map((p) => marked(p.path ?? p.name, p, p.archived_in)),
-  ];
-  return { ...said, paths };
-}
 
 /** Where each space's folders are made: steps name them `{dir:name}`. */
 let foldersRoot = "";
@@ -341,14 +163,6 @@ export function foldersUnder(root: string): void {
 
 /** A space's own folder: its folders, as an answer names them, are `<dir>` and what follows. */
 const dirOf = (s: Session): string => join(foldersRoot, s.space);
-
-/** A path in the space's own folder as `<dir>` and what follows, however an answer spells home. */
-function inDir(value: string, s: Session): string {
-  if (foldersRoot === "") return value;
-  const mark = join(basename(foldersRoot), s.space);
-  const at = value.indexOf(mark);
-  return at < 0 ? value : `<dir>${value.slice(at + mark.length)}`;
-}
 
 const filled = (value: unknown, s: Session): unknown => {
   if (typeof value === "string") {
@@ -383,15 +197,20 @@ function markerOf(folder: string): unknown {
   }
 }
 
-/** What a click or an agent of the world did: its answer, or its refusal as an error's body. */
+/**
+ * What a click or an agent of the world did: its answer, or the product's refusal, an entry's or
+ * the launch's and the run store's by its code. Anything else is the test's own failure, and
+ * fails the step.
+ */
 async function outsideOf(act: () => Promise<Record<string, unknown>>): Promise<Sent> {
   try {
     return { ok: await act() };
   } catch (error) {
     if (error instanceof AppError) return { error: error.toBody() };
-    if (!(error instanceof Error)) throw error;
-    // A refusal of the launch or the run store, by its name: no entry's error.
-    return { error: { code: "internal", message: error.name, data: {} } };
+    const code = (error as { code?: unknown } | null)?.code;
+    if (!(error instanceof Error) || typeof code !== "string") throw error;
+    // The stores refuse with an entry's codes.
+    return { error: { code: code as ErrorBody["code"], message: error.message, data: {} } };
   }
 }
 
@@ -430,10 +249,9 @@ export function readsIn(value: unknown): string[] {
 export const refsIn = (answer: unknown): string[] =>
   JSON.stringify(answer ?? {}).match(/\b[A-Z]{1,6}-\d+\b/gu) ?? [];
 
-/** One backend: the steps sent to its space, and the tasks they named read after each. */
 /**
  * What a step does that is no entry's call: a click or an agent of the test's world, by a name a
- * step gives as its `op`, in the session's space. What it answers is compared as an answer is.
+ * step gives as its `op`, in the session's space. Its answer is held as an answer is.
  */
 export type Outside = Readonly<
   Record<string, (s: Session, input: Record<string, unknown>) => Promise<Record<string, unknown>>>
@@ -475,7 +293,7 @@ export function worldSteps(w: ContractWorld): Outside {
           limits: { maxTurns: 50, wallMs: 10 * 60_000, idleMs: 10 * 60_000 },
         },
         // The step's own request ID in its space, as a call's is.
-        s.sent[s.sent.length - 1] ?? "",
+        s.current,
         () => ({
           command: process.execPath,
           args: ["-e", ANSWERS],
@@ -487,18 +305,6 @@ export function worldSteps(w: ContractWorld): Outside {
       );
       const done = await w.service.runs.ended(s.space, queued.id);
       return { queued: queued.state, run: done === undefined ? null : runView(done, null) };
-    },
-    // `ttasks run` of a task with the machine's own instance, to its end: the instance's command is
-    // no agent, so the run fails as it would on any machine without that app.
-    "world.queue": async (s, input) => {
-      const queued = await w.service.runs.queueTask(s.space, {
-        task: String(input["task"]),
-        request: typeof input["request"] === "string" ? input["request"] : null,
-        requestId: s.sent[s.sent.length - 1] ?? "",
-      });
-      const done = await w.service.runs.ended(s.space, queued.id);
-      const { state, reason } = done ?? queued;
-      return { queued: queued.state, run: { id: queued.id, state, reason } };
     },
     // The runs of a task as `ttasks run list` shows them.
     "world.runs": async (s, input) => ({
@@ -516,14 +322,15 @@ export function worldSteps(w: ContractWorld): Outside {
     // `calls` is one of its tools, with what it answered as the agent reads it.
     "world.agent": async (s, input) => {
       const launch = launches.get(String(input["launch"]));
-      if (launch === undefined) throw new Error("NoSuchLaunch");
+      // A sequence may name a launch no step of it made: there is no agent to start.
+      if (launch === undefined) return { binding: null, said: [] };
       const agent = await bridge(w, launchContext(s.space, launch));
       try {
         const said: string[] = [];
         const calls = input["calls"] as [string, Record<string, unknown>][];
         for (const [k, [op, given]] of calls.entries()) {
           // A write goes under a request ID of the step's own, one per call.
-          const id = `${s.sent[s.sent.length - 1] ?? ""}-${String(k)}`;
+          const id = `${s.current}-${String(k)}`;
           const args = findEntry(op)?.kind === "write" ? { ...given, request_id: id } : given;
           said.push(
             await agent.call(op, args as never).catch((error: unknown) => {
@@ -540,37 +347,53 @@ export function worldSteps(w: ContractWorld): Outside {
   };
 }
 
-export const backend = (
-  ops: OpsHost,
-  space: () => string,
-  outside: Outside = {},
-): Side<Step, Session> => ({
-  open: () =>
-    Promise.resolve({
-      space: space(),
-      names: new Map(),
-      entries: new Map(),
-      versions: new Map(),
-      asOf: undefined,
-      ids: new Map(),
-      counts: new Map(),
-      sent: [],
-      after: [],
-      answered: [],
-      refs: new Set(),
-      dirs: new Set(),
-      run: (() => {
-        const n = (runs.get(space()) ?? 0) + 1;
-        runs.set(space(), n);
-        return n;
-      })(),
-    }),
+/** What a person or an agent meets of a step: its status, a refusal's code, and what it said. */
+export interface Answer {
+  status: string;
+  code?: string;
+  said?: unknown;
+}
+
+/** One space of the service: each step said to it, and what its reader then sees. */
+export interface Side {
+  open(): Session;
+  step(session: Session, step: Step): Promise<Answer>;
+  seen(session: Session): Promise<Record<string, unknown>>;
+}
+
+/** The answer an applied write gives again under its request ID, without the replay's flag. */
+const plain = (sent: Sent): unknown => {
+  if (sent.ok === undefined) return { error: sent.error.code };
+  const rest = { ...sent.ok };
+  delete rest["replayed"];
+  return rest;
+};
+
+export const backend = (ops: OpsHost, space: () => string, outside: Outside = {}): Side => ({
+  open: () => ({
+    space: space(),
+    names: new Map(),
+    entries: new Map(),
+    versions: new Map(),
+    asOf: undefined,
+    marks: new Map(),
+    requests: new Map(),
+    count: 0,
+    after: [],
+    refs: new Set(),
+    dirs: new Set(),
+    current: "",
+    run: (() => {
+      const n = (runs.get(space()) ?? 0) + 1;
+      runs.set(space(), n);
+      return n;
+    })(),
+  }),
   step: async (s, step) => {
-    const id =
-      step.again === undefined
-        ? `replay-${String(s.run)}-request-${String(s.sent.length + 1).padStart(6, "0")}`
-        : (s.sent[step.again - 1] ?? "");
-    s.sent.push(id);
+    const first = step.again === undefined ? undefined : s.requests.get(step.again);
+    s.count += 1;
+    const id = first?.id ?? `replay-${String(s.run)}-request-${String(s.count).padStart(6, "0")}`;
+    s.current = id;
     if (step.moved !== undefined) {
       const [from, to] = step.moved.map((name) => join(dirOf(s), ...name.split("/"))) as [
         string,
@@ -587,12 +410,13 @@ export const backend = (
       }
       s.dirs.add(step.moved[1]);
     }
+    const write = findEntry(step.op)?.kind === "write";
+    const was = s.asOf;
     const input = {
       ...(filled(step.input, s) as Record<string, unknown>),
-      // A read takes no request ID.
       ...(findEntry(step.op)?.kind === "read" ? {} : { request_id: id }),
       ...(step.base === true && s.asOf !== undefined ? { base: s.asOf } : {}),
-      ...(step.baseFrom === undefined ? {} : { base: s.after[step.baseFrom - 1] }),
+      ...(step.baseOf === undefined ? {} : { base: s.marks.get(step.baseOf) }),
       ...(step.stale === true && s.after.length > 1 ? { base: s.after[s.after.length - 2] } : {}),
     };
     const caller = step.user === true ? USER : AGENT;
@@ -601,90 +425,202 @@ export const backend = (
       world === undefined
         ? await send(ops, s, step.op, input, caller)
         : await outsideOf(() => world(s, filled(step.input, s) as Record<string, unknown>));
-    // An answer is its entry's: IDs compare as tokens, so their forms are held here.
     if (got.ok !== undefined) {
       const parsed = findEntry(step.op)?.output.safeParse(got.ok);
       expect(parsed?.error?.issues, `${step.op} answers by its contract`).toBeUndefined();
     }
     // A first send whose writer answered after its deadline is answered from its receipt, marked
-    // replayed: that says how busy the machine was, and nothing of either storage.
-    if (step.again === undefined && got.ok !== undefined) delete got.ok["replayed"];
+    // replayed: that says how busy the machine was.
+    if (first === undefined && got.ok !== undefined) delete got.ok["replayed"];
+    const asOf = got.ok?.["as_of"];
+    // A write that committed is answered from its receipt when it is sent again, and says so; a
+    // preview or a write that changed nothing commits nothing to answer from.
+    const committed =
+      write && step.input["dry_run"] !== true && typeof asOf === "string" && asOf !== was;
     if (step.retry === true) {
       // A lost reply: the same request again is answered as it was decided, at that commit.
       const again = await send(ops, s, step.op, input, caller);
-      const plain = (sent: Sent) => {
-        if (sent.ok === undefined) return { error: sent.error.code };
-        const rest = { ...sent.ok };
-        delete rest["replayed"];
-        return rest;
-      };
       expect(plain(again), `a retry of ${step.op}`).toEqual(plain(got));
+      if (committed) {
+        expect(again.ok?.["replayed"], `a retry of ${step.op} says it is one`).toBe(true);
+      }
     }
-    s.after.push(undefined);
-    s.answered.push(undefined);
-    if (got.ok !== undefined) {
-      const asOf = (got.ok as { as_of?: unknown }).as_of;
-      if (typeof asOf === "string") s.asOf = asOf;
-      s.after[s.after.length - 1] = s.asOf;
-      s.answered[s.answered.length - 1] = typeof asOf === "string" ? asOf : undefined;
-      // A retry is answered as its request was decided: at that commit, in this space too.
-      const first = step.again === undefined ? undefined : s.answered[step.again - 1];
-      if (first !== undefined && got.ok["replayed"] === true) {
-        expect(asOf, `a retry of step ${String(step.again)}`).toBe(first);
-      }
-      const refs = refsIn(got.ok);
-      for (const ref of refs) s.refs.add(ref);
-      if (step.as !== undefined && refs[0] !== undefined) s.names.set(step.as, refs[0]);
-      const entry = got.ok["entry"] ?? got.ok["note"];
-      if (step.entry !== undefined && typeof entry === "string") s.entries.set(step.entry, entry);
-      const target = got.ok["target"];
-      if (step.page !== undefined && typeof target === "string") s.entries.set(step.page, target);
-      const group = (got.ok["group"] as { id?: unknown } | undefined)?.id;
-      if (step.group !== undefined && typeof group === "string") s.entries.set(step.group, group);
-      const commit = got.ok["commit"];
-      if (step.change !== undefined && typeof commit === "string") {
-        s.entries.set(step.change, commit);
-      }
-      const listed = got.ok["versions"];
-      const oldest = Array.isArray(listed) ? (listed.at(-1) as { seq?: unknown }) : undefined;
-      if (step.version !== undefined && typeof oldest?.seq === "number") {
-        s.versions.set(step.version, oldest.seq);
-      }
-      const launched = (got.ok["launch"] as { reference?: unknown } | undefined)?.reference;
-      if (step.launch !== undefined && typeof launched === "string") {
-        s.entries.set(step.launch, launched);
-      }
-      return { status: "ok", said: normal(organized(step.op, got.ok, input), s) };
+    if (first !== undefined && first.asOf !== undefined && got.ok !== undefined) {
+      // A request sent again later is answered as it was decided, at that commit, and says so.
+      expect(got.ok["replayed"], `${step.op} sent again`).toBe(true);
+      expect(asOf, `${step.op} sent again, its as_of`).toBe(first.asOf);
     }
-    return { status: "error", code: got.error.code, said: normal(got.error, s) };
+    if (typeof asOf === "string") s.asOf = asOf;
+    s.after.push(s.asOf);
+    if (step.mark !== undefined && s.asOf !== undefined) s.marks.set(step.mark, s.asOf);
+    if (step.sent !== undefined) {
+      s.requests.set(step.sent, {
+        id,
+        asOf: committed ? asOf : undefined,
+      });
+    }
+    if (got.ok === undefined) return { status: "error", code: got.error.code, said: got.error };
+    const refs = refsIn(got.ok);
+    for (const ref of refs) s.refs.add(ref);
+    if (step.as !== undefined && refs[0] !== undefined) s.names.set(step.as, refs[0]);
+    const entry = got.ok["entry"] ?? got.ok["note"];
+    if (step.entry !== undefined && typeof entry === "string") s.entries.set(step.entry, entry);
+    const target = got.ok["target"];
+    if (step.page !== undefined && typeof target === "string") s.entries.set(step.page, target);
+    const commit = got.ok["commit"];
+    if (step.change !== undefined && typeof commit === "string") s.entries.set(step.change, commit);
+    const listed = got.ok["versions"];
+    const oldest = Array.isArray(listed) ? (listed.at(-1) as { seq?: unknown }) : undefined;
+    if (step.version !== undefined && typeof oldest?.seq === "number") {
+      s.versions.set(step.version, oldest.seq);
+    }
+    const launched = (got.ok["launch"] as { reference?: unknown } | undefined)?.reference;
+    if (step.launch !== undefined && typeof launched === "string") {
+      s.entries.set(step.launch, launched);
+    }
+    return { status: "ok", said: got.ok };
   },
   seen: async (s) => {
     const seen: Record<string, unknown> = {};
     const targets = new Set<string>();
-    // A task a step named is keyed by that name, so a mark can name it; the rest by token.
+    // A task a step named is keyed by that name; the rest by their references.
     const names = new Map([...s.names].map(([name, ref]) => [ref, name]));
     for (const ref of s.refs) {
       const read = await send(ops, s, "task.get", { task: ref }, USER);
       for (const target of readsIn(read.ok)) targets.add(target);
-      seen[names.get(ref) ?? token(s, "", ref)] = normal(
-        read.ok ?? { error: read.error.code },
-        s,
-        ref,
-      );
+      seen[names.get(ref) ?? ref] = read.ok ?? { error: read.error.code };
     }
-    // Every node a read hands out to read next (a trail's `read`) is followed as it was given,
-    // keyed by its title.
+    // Every node a read hands out to read next (a trail's `read`) is followed as it was given.
     for (const target of targets) {
       const read = await send(ops, s, "page.read", { target }, USER);
-      const title = read.ok?.["title"];
-      const key = typeof title === "string" ? title : String(normal(target, s));
-      seen[`read ${key}`] = normal(read.ok ?? { error: read.error.code }, s);
+      seen[`read ${target}`] = read.ok ?? { error: read.error.code };
     }
     // The marker each folder a step named has on disk: whose folder the service says it is.
     for (const name of [...s.dirs].sort()) {
-      seen[`marker ${name}`] = normal(markerOf(join(dirOf(s), ...name.split("/"))), s);
+      seen[`marker ${name}`] = markerOf(join(dirOf(s), ...name.split("/")));
     }
     return seen;
   },
-  close: () => undefined,
 });
+
+/** What a step answered and what a reader saw after it. */
+export interface Played {
+  readonly step: Step;
+  readonly answer: Answer;
+  readonly seen: Record<string, unknown>;
+}
+
+/** Keys whose number counts the space's own commits, and keys of a time. */
+const COUNTED = new Set(["version", "seq", "restored_from", "touched"]);
+const TIMED = /(?:^|_)(?:at|since)$/u;
+
+/**
+ * What a reader sees, without what every new commit gives anew: its as_of, the versions and seqs it
+ * counts, the times the clock gave and the IDs of commits.
+ */
+const content = (seen: unknown): string =>
+  JSON.stringify(seen, (key, value: unknown) => {
+    if (typeof value === "number" && (COUNTED.has(key) || TIMED.test(key))) return "<n>";
+    if (key === "as_of" || key === "cursor") return "<as_of>";
+    if (typeof value !== "string") return value;
+    return value
+      .replace(/\b\d+\.\d+\.[0-9a-z]{8,}\b/gu, "<as_of>")
+      .replace(/\b\d{4}-\d\d-\d\dT[\d:.]+Z\b/gu, "<at>")
+      .replace(/\bop_[0-9a-z]{26}\b/gu, "<op>");
+  });
+
+/** The title the task a step named reads with in `seen`. */
+const titleIn = (seen: Record<string, unknown>, task: string): unknown =>
+  (seen[task] as { task?: { title?: unknown } } | undefined)?.task?.title;
+
+/**
+ * Plays `steps` on `space` and returns what each answered and what a reader saw after it. After
+ * every step the tree's own checks find nothing wrong: its history plays back to its rows, and its
+ * search index is a rebuild's, and the readable files take the step in one pass. A refused call
+ * leaves what a reader sees as it was; an edited title reads back; a Redo right after an Undo gives
+ * back what the Undo took; and a step's own expectations hold (`want`, `reads`, `names`). Once the
+ * steps are done, the readable files are a fresh render of the space.
+ */
+export async function play(
+  w: ContractWorld,
+  space: ReplaySpace,
+  steps: readonly Step[],
+  outside: Outside = {},
+): Promise<Played[]> {
+  const side = backend(w.service.ops, () => space.id, outside);
+  const checked = await CheckedDriver.check(await loadDriver(DEFAULT_DRIVER));
+  const conn = openSpaceConnection(checked, join(space.folder, DATABASE_FILE), "reader");
+  const machine = w.service.ops.machine.id;
+  const view = join(space.folder, "replay-view");
+  const files = new FilesProjector({
+    conn,
+    machine,
+    dir: view,
+    spaceFolder: space.folder,
+    record: join(space.folder, "replay-files.json"),
+    timeZone: "UTC",
+  });
+  const session = side.open();
+  const out: Played[] = [];
+  try {
+    let before = await side.seen(session);
+    let beforeUndo: Record<string, unknown> | undefined;
+    for (const [i, step] of steps.entries()) {
+      const at = `step ${String(i + 1)}: ${JSON.stringify(step).slice(0, 200)}`;
+      const answer = await side.step(session, step);
+      const seen = await side.seen(session);
+      expect(treeHistoryProblems(conn), `${at}, the tree's checks`).toEqual([]);
+      expect(files.pass().failed, `${at}, the files' pass`).toBe(0);
+      if (step.want !== undefined) expect(answer.code ?? answer.status, at).toBe(step.want);
+      if (step.reads !== undefined) {
+        expect(titleIn(seen, step.reads.task), `${at}, the title`).toBe(step.reads.title);
+      }
+      if (step.names !== undefined) {
+        const named = (answer.said as { tasks?: { title?: unknown }[] }).tasks?.[0]?.title;
+        expect(named, `${at}, the task it names`).toBe(step.names);
+      }
+      const said = (answer.said ?? {}) as Record<string, unknown>;
+      const result = answer.status === "ok" ? said["result"] : undefined;
+      // An edited title reads back.
+      const edit = step.input["set"] as { title?: unknown } | undefined;
+      const task = /^\{(\w+)\}$/u.exec(String(step.input["task"]))?.[1];
+      if (step.op === "task.update" && result === "updated" && task !== undefined) {
+        if (typeof edit?.title === "string") {
+          expect(titleIn(seen, task), `${at}, the title`).toBe(edit.title);
+        }
+      }
+      // A folder the person moved before the call is theirs, whatever the call answers.
+      if (
+        answer.status === "error" &&
+        findEntry(step.op) !== undefined &&
+        step.moved === undefined
+      ) {
+        // An agent's first call registers it, a commit of its own: the as_of may move on. A folder
+        // the call names is made for it, and its marker read from then on.
+        const was = Object.keys(before);
+        const kept = Object.fromEntries(Object.entries(seen).filter(([key]) => was.includes(key)));
+        expect(content(kept), `${at}, refused, changes nothing a reader sees`).toBe(
+          content(before),
+        );
+      }
+      if (step.op === "history.redo" && beforeUndo !== undefined && result === "redone") {
+        expect(content(seen), `${at}, a Redo gives back what the Undo took`).toBe(
+          content(beforeUndo),
+        );
+      }
+      beforeUndo = step.op === "history.undo" && result === "undone" ? before : undefined;
+      out.push({ step, answer, seen });
+      before = seen;
+    }
+    const want = renderTree(readFiles(conn, machine), "UTC");
+    const have = filesBelow(view);
+    const differs = [
+      ...[...want].filter(([path, text]) => have.get(path) !== text).map(([path]) => path),
+      ...[...have.keys()].filter((path) => !want.has(path)),
+    ];
+    expect(differs, "the readable files are a fresh render").toEqual([]);
+    return out;
+  } finally {
+    conn.close();
+  }
+}
