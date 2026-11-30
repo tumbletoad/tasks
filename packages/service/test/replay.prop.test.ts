@@ -1282,6 +1282,175 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
     },
     { op: "task.get", input: { task: "{t0}", sections: ["notes", "log"] }, user: true },
   ],
+  // Pages on each kind of holder, written, moved, put in the Trash and back; edits that find their
+  // words twice or not at all; a page on a task in the Trash; the texts of the space, an area and a
+  // project; and a page's and a text's change from a read before another one.
+  pages: [
+    {
+      op: "task.add",
+      input: { tasks: [{ title: "Renew the passport", area: "Home", project: "Papers" }] },
+      as: "t0",
+      user: true,
+    },
+    { op: "task.add", input: { tasks: [{ title: "Call the bank" }] }, as: "t1", user: true },
+    ...(
+      [
+        ["task", "{t0}", "g0"],
+        ["space", "space", "g1"],
+        ["area", "Home", "g2"],
+        ["project", "Home/Papers", "g3"],
+      ] as const
+    ).map(([kind, on, as]): Step => ({
+      op: "page.write",
+      input: {
+        action: "create",
+        on,
+        title: `Notes on the ${kind}`,
+        brief: "What it holds",
+        body: "## Notes\n\nBring a photo. Bring a pen.",
+        why: "kept for later",
+      },
+      page: as,
+      user: true,
+    })),
+    // Made by default where the task is filed: its project.
+    {
+      op: "page.write",
+      input: {
+        action: "create",
+        task: "{t0}",
+        title: "Filed with the task",
+        brief: "Where it goes",
+        body: "Bring a photo.",
+        why: "kept for later",
+      },
+    },
+    {
+      op: "page.write",
+      input: {
+        action: "edit",
+        target: "{g0}",
+        old: "Bring a photo.",
+        new: "Bring two photos.",
+        why: "a fix",
+      },
+      mark: "read",
+    },
+    {
+      op: "page.write",
+      input: { action: "edit", target: "{g1}", old: "Bring", new: "Take", why: "twice" },
+    },
+    {
+      op: "page.write",
+      input: {
+        action: "edit",
+        target: "{g1}",
+        old: "Bring a map.",
+        new: "Take a map.",
+        why: "gone",
+      },
+    },
+    {
+      op: "page.write",
+      input: { action: "append", target: "{g2}", text: "Ask the office.", why: "a step" },
+    },
+    {
+      op: "page.write",
+      input: { action: "set", target: "{g0}", title: "Passport", brief: "The passport's page" },
+      user: true,
+      base: true,
+    },
+    // A title from the read before that edit: the page's words moved on since.
+    {
+      op: "page.write",
+      input: { action: "set", target: "{g0}", title: "Passport, again" },
+      user: true,
+      baseOf: "read",
+    },
+    { op: "page.history", input: { target: "{g0}" }, user: true, version: "g0" },
+    {
+      op: "page.write",
+      input: { action: "set", target: "{g0}", from_seq: "{#g0}" },
+      user: true,
+      base: true,
+    },
+    {
+      op: "page.write",
+      input: { action: "move", target: "{g0}", to: "space", why: "for everyone" },
+    },
+    { op: "page.write", input: { action: "move", target: "{g1}", to: "{t1}", why: "the bank's" } },
+    {
+      op: "page.write",
+      input: { action: "move", target: "{g2}", to: "Home/Papers", why: "papers" },
+    },
+    { op: "page.write", input: { action: "trash", target: "{g3}", why: "done" }, user: true },
+    { op: "page.trashed", input: {}, user: true },
+    { op: "page.write", input: { action: "restore", target: "{g3}", why: "needed" }, user: true },
+    { op: "task.delete", input: { tasks: ["{t1}"] }, user: true, base: true, mark: "texts" },
+    {
+      op: "page.write",
+      input: {
+        action: "create",
+        on: "{t1}",
+        title: "On a task in the Trash",
+        brief: "Never made",
+        body: "Nothing.",
+        why: "a try",
+      },
+    },
+    {
+      op: "page.write",
+      input: {
+        action: "set",
+        target: "space",
+        brief: "Mira's space",
+        description: "What lives here",
+      },
+      user: true,
+      base: true,
+    },
+    {
+      op: "page.write",
+      input: { action: "set", target: "Home", brief: "The house" },
+      user: true,
+      base: true,
+    },
+    {
+      op: "page.write",
+      input: { action: "set", target: "Home/Papers", brief: "Forms and letters" },
+      user: true,
+      base: true,
+    },
+    {
+      op: "page.write",
+      input: { action: "set", target: "Home", description: "Rooms, garden, bills" },
+      user: true,
+      base: true,
+    },
+    // The space's texts from a read before they were set.
+    {
+      op: "page.write",
+      input: { action: "set", target: "space", description: "Something else" },
+      user: true,
+      baseOf: "texts",
+    },
+    {
+      op: "node.instruct",
+      input: { target: "space", text: "Ask before buying" },
+      user: true,
+      base: true,
+    },
+    {
+      op: "node.instruct",
+      input: { target: "Home/Papers", text: "Keep originals" },
+      user: true,
+      base: true,
+    },
+    { op: "page.read", input: { target: "space" }, user: true },
+    { op: "page.read", input: { target: "Home" }, user: true },
+    { op: "page.history", input: { target: "space" }, user: true },
+    { op: "activity.list", input: { limit: 50 }, user: true },
+  ],
 };
 
 describe("[S2.replay.recorded] named sequences of the write path, held to their transcript", () => {
