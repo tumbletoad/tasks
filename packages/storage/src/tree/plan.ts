@@ -19,7 +19,6 @@ import {
   TASK_DELETED,
   WRITE_LIMITS,
   type FolderSet,
-  type InsideFolder,
   type Operation,
   type OpResult,
   type TaskCreate,
@@ -30,7 +29,7 @@ import { namedConflicts, TASK_ORDER } from "./conflicts.ts";
 import { versionOf } from "./results.ts";
 import { TreeProblem } from "./fields.ts";
 import type { RowEntity, Tx } from "./tx.ts";
-import { carriedTo, FOLDER_HELD, machineOs } from "../write/folders.ts";
+import { setFolder } from "./runs.ts";
 
 const SQL = {
   task:
@@ -50,11 +49,6 @@ const SQL = {
   folder:
     "SELECT * FROM folders WHERE owner_id = $owner AND machine_id = $machine AND is_default = 1 " +
     "AND deleted_at IS NULL",
-  /** Every live default folder on a machine, with what its owner is. */
-  foldersOn:
-    "SELECT f.*, o.kind AS owner_kind, t.ref AS task_ref FROM folders f " +
-    "JOIN nodes o ON o.id = f.owner_id LEFT JOIN tasks t ON t.id = o.id " +
-    "WHERE f.machine_id = $machine AND f.is_default = 1 AND f.deleted_at IS NULL",
   /** Where a task is: its parent's kind and title, and its grandparent's. */
   place:
     "SELECT p.id AS parent, p.kind AS kind, p.title AS title, g.id AS grand, g.kind AS above, " +
@@ -653,62 +647,14 @@ function madeGroup(plan: Plan, key: string, kind: "area" | "project"): string {
   return groupNode(plan, key, kind, kind);
 }
 
-/**
- * Today's folder change: the owner's folder on this machine, and the folders inside the old one
- * that move along (`carry`), the rest of each path as it is. The others inside it stay, and the
- * result says which did which, as today's writer says it.
- */
+/** Today's folder change: the owner's folder on this machine, and what moved along (runs.ts). */
 function folderSet(plan: Plan, op: FolderSet): Done {
-  const { tx } = plan;
   const owner = folderOwner(plan, op);
-  const machine = tx.request.actor.machine_id;
-  const old = tx.get(SQL.folder, { owner: owner.id, machine });
-  const carried = new Set(op.carry ?? []);
-  const os = machineOs(tx.conn, machine);
-  const others =
-    old === undefined || os === undefined
-      ? []
-      : tx.all(SQL.foldersOn, { machine }).flatMap((row) => {
-          if (row["id"] === old["id"]) return [];
-          const to = carriedTo(String(row["path"]), String(old["path"]), op.path, os);
-          return to === undefined || to === row["path"] ? [] : [{ row, to }];
-        });
-  // The base covers every folder that moves along, so one set since is not moved unseen.
-  for (const { row } of others) {
-    if (carried.has(String(row["owner_id"]))) {
-      tx.held("folders", String(row["id"]), String(row["owner_id"]), [...FOLDER_HELD]);
-    }
-  }
-  const said = call(tx, "folder.set", { node: owner.id, path: op.path }) as {
-    folder: { id: string } | null;
-  };
-  const was = old?.["id"];
-  const id = said.folder?.id ?? (typeof was === "string" ? was : owner.id);
-  const along: InsideFolder[] = [];
-  const left: InsideFolder[] = [];
-  if (old !== undefined && old["path"] !== op.path && tx.conflicts.length === 0) {
-    for (const { row, to } of others) {
-      const task = row["owner_kind"] === "task";
-      const named = {
-        kind: task ? ("task" as const) : ("project" as const),
-        owner: String(row["owner_id"]),
-        ...(task ? { ref: refText(tx, row["task_ref"]) } : {}),
-        from: String(row["path"]),
-      };
-      if (!carried.has(named.owner)) {
-        left.push({ ...named, to: named.from });
-        continue;
-      }
-      tx.set("folders", String(row["id"]), named.owner, { path: to }, false);
-      along.push({ ...named, to });
-    }
-  }
+  const { id, inside } = setFolder(plan.tx, owner.id, op.path, op.carry);
   return {
     id,
     ...owner.task,
-    ...(along.length > 0 || left.length > 0
-      ? { inside: { moved: along.length, along, stayed: left.length, left } }
-      : {}),
+    ...(inside === undefined ? {} : { inside }),
     row: { entity: "folder", id },
   };
 }

@@ -224,6 +224,14 @@ export class Tx {
     return this.#depth > 0;
   }
 
+  /** Whether the request's command running now stands for an operation (`Command.stands`). */
+  stands = false;
+
+  /** Whether the command running is a tool's request's own and says its slot. */
+  get tool(): boolean {
+    return this.stands && this.#depth === 0;
+  }
+
   /** Runs another command in this request: its writes are this commit's. */
   call(command: string, input: Record<string, unknown>): unknown {
     const named = this.#commands[command];
@@ -589,6 +597,11 @@ export interface Command {
    * where it is not the task row's.
    */
   orders?: (input: Record<string, unknown>) => readonly (readonly string[] | undefined)[];
+  /**
+   * The task it writes on, by its input: found before any command of the request runs, and, of a
+   * request that changes active tasks only, active (`Envelope.active`).
+   */
+  task?: (input: Record<string, unknown>) => string | undefined;
 }
 
 /** What Undo and Redo ask the core for: the commit they answer, and what to run. */
