@@ -763,10 +763,17 @@ const followedAfter: fc.Arbitrary<Step[]> = fc
  * the key stays with the task that took it, and the restore is a step Undo and Redo take.
  */
 const restoredAfterTaken: fc.Arbitrary<Step[]> = fc
-  .record({ as: task, key, again: fc.boolean() })
+  .record({ as: task, n: fc.nat({ max: 999_999 }), again: fc.boolean() })
   .map((r): Step[] => {
     const draft = (title: string) => ({
-      tasks: [{ title, sources: [{ key: r.key, kind: "ticket", title: "Fixture ticket" }] }],
+      tasks: [
+        {
+          title,
+          sources: [
+            { key: `fixture:taken-${String(r.n)}`, kind: "ticket", title: "Fixture ticket" },
+          ],
+        },
+      ],
     });
     const trash = (restore: boolean): Step => ({
       op: "task.delete",
@@ -782,8 +789,65 @@ const restoredAfterTaken: fc.Arbitrary<Step[]> = fc
       trash(true),
       { op: "history.undo", input: {}, user: true },
       ...(r.again ? [redo] : []),
+      // The key stays with the task that took it, whether the restore stands or not.
+      { op: "task.add", input: draft("Fix the gate, once more"), names: "Fix the gate, anew" },
     ];
   });
+
+/**
+ * Two edits of one task from one read: a second edit of the title is a conflict, and an edit of
+ * another field from that read is taken.
+ */
+const competing: fc.Arbitrary<Step[]> = fc.record({ as: task, title, who }).map((r): Step[] => [
+  { op: "task.add", input: { tasks: [{ title: "Sort the mail" }] }, as: r.as, mark: "read" },
+  { op: "task.update", input: { task: `{${r.as}}`, set: { title: r.title } }, base: true },
+  {
+    op: "task.update",
+    input: { task: `{${r.as}}`, set: { title: "Sort the post" } },
+    baseOf: "read",
+    want: "conflict",
+    ...r.who,
+  },
+  {
+    op: "task.update",
+    input: { task: `{${r.as}}`, set: { priority: 1 } },
+    baseOf: "read",
+    want: "ok",
+  },
+]);
+
+/** A title the person edits, Undo and Redo: each reads back as it should. */
+const undoneAndRedone: fc.Arbitrary<Step[]> = fc.record({ as: task, title }).map((r): Step[] => [
+  { op: "task.add", input: { tasks: [{ title: "Water the plants" }] }, as: r.as, user: true },
+  {
+    op: "task.update",
+    input: { task: `{${r.as}}`, set: { title: r.title } },
+    base: true,
+    user: true,
+  },
+  { op: "history.undo", input: {}, user: true, reads: { task: r.as, title: "Water the plants" } },
+  { op: "history.redo", input: {}, user: true, reads: { task: r.as, title: r.title } },
+]);
+
+/** A write whose reply was lost, sent again after another change: answered as it was decided. */
+const sentAgainLater: fc.Arbitrary<Step[]> = fc.record({ as: task, title }).map((r): Step[] => {
+  const add: Step = {
+    op: "task.add",
+    input: { tasks: [{ title: "Renew the permit" }] },
+    as: r.as,
+    sent: "lost",
+  };
+  return [
+    add,
+    { op: "task.update", input: { task: `{${r.as}}`, set: { title: r.title } }, base: true },
+    { op: add.op, input: add.input, as: r.as, again: "lost", want: "ok" },
+  ];
+});
+
+/** An agent's call of what only the person may do. */
+const forbidden: fc.Arbitrary<Step[]> = fc
+  .constantFrom("history.undo", "history.redo")
+  .map((op): Step[] => [{ op, input: {}, want: "forbidden" }]);
 
 /** A sequence starts by making something to act on. */
 const sequence: fc.Arbitrary<Step[]> = fc
@@ -796,6 +860,10 @@ const sequence: fc.Arbitrary<Step[]> = fc
         previewedThenSent,
         followedAfter,
         restoredAfterTaken,
+        competing,
+        undoneAndRedone,
+        sentAgainLater,
+        forbidden,
       ),
       { minLength: 3, maxLength: 16 },
     ),

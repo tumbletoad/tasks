@@ -2394,14 +2394,14 @@
     },
     {
       "id": "S2.replay.projects",
-      "title": "On a tree space, a rename to another project's name in its level, in other letters and of an archived one, and to its own name as no change; a write's receipt naming the rows a create made with the level above, the project a rename acted on, and none for a create that found its project; and a project an Undo took back: archived with the new level above it, left out of organize's list, and what is made in it again by organize, a draft (with the warning that it is filed in or below an archived project) or add_project listed with it",
+      "title": "On a tree space, a rename to another project's name in its level, in other letters and of an archived one, and to its own name as no change; a write's receipt naming the rows a create made with the level above, the project a rename acted on, and none for a create that found its project; and a project an Undo took back: archived with the new level above it, left out of organize's list, and what is made in it again by organize, a draft (with the warning that it is filed in or below an archived project) or add_project listed with it; a filing reads back after Undo and Redo, one from a read before it is a conflict that leaves the task where it is, and a project made for a folder, undone and redone, takes the next draft from that folder",
       "owner": "M3",
       "kind": "ci",
       "profiles": ["v1"]
     },
     {
       "id": "S2.replay.pages",
-      "title": "On a tree space, Undo takes back a change of a project's brief as it does its description",
+      "title": "On a tree space, Undo takes back a change of a project's brief as it does its description; and the person restores a page's first version, which reads with its first words",
       "owner": "M3",
       "kind": "ci",
       "profiles": ["v1"]
@@ -2415,14 +2415,14 @@
     },
     {
       "id": "S2.replay.generated",
-      "title": "Random ordinary sequences of the tree's families, each on a new tree space: writes sent twice under one request ID and from a stale base, Undo and Redo with and without the script check, notes, groups, the Trash, dates, pages, folders moved on disk, settings and levels, Copy, Open and a background run; every answer held to its entry's contract, a retry to its first answer, a refusal to changing nothing a reader sees and a Redo to giving back what the Undo took; after every step the tree's history played back and its search index against a rebuild, the readable files after one pass each and against a fresh render once the sequence is done; a failure prints its seed",
+      "title": "Random ordinary sequences of the tree's families, each on a new tree space: writes sent twice under one request ID, sent again later and from a stale base, Undo and Redo with and without the script check, notes, groups, the Trash, dates, pages, folders moved on disk, settings and levels, Copy, Open and a background run; every answer held to its entry's contract, a retry to its first answer and its replay flag, a refusal to changing nothing a reader sees, an edited title to reading back and a Redo to giving back what the Undo took; composed sequences with their outcomes: a competing title edit from one read a conflict and another field's edit taken, a title after Undo and after Redo, a lost write sent again after a change answered as decided, an agent's Undo forbidden, the key's holder after a restore and a capture; after every step the tree's history played back and its search index against a rebuild, the readable files after one pass each and against a fresh render once the sequence is done; a failure prints its seed",
       "owner": "M3",
       "kind": "ci",
       "profiles": ["v1"]
     },
     {
       "id": "S2.replay.changes",
-      "title": "On a tree space, tasks by who made them (by:, -by:, by:agent:<name>), in the order of their size (sort:effort both ways and with a filter, sort:size refused) and by when they last changed (updated: by day and by a date); a restore by its change brings a task back with the tasks below it, whichever was made first",
+      "title": "On a tree space, tasks by who made them (by:, -by:, by:agent:<name>), in the order of their size (sort:effort both ways and with a filter, sort:size refused) and by when they last changed (updated: by day and by a date); a restore by its change brings a task back with the tasks below it; an Undo of a restore a run worked on since is kept and says the run did; and an Undo and a Redo of an edit are each a change in the task's history, by the person, the title reading back each time",
       "owner": "M3",
       "kind": "ci",
       "profiles": ["v1"]
@@ -2437,6 +2437,48 @@
     {
       "id": "S2.replay.folders",
       "title": "On a tree space, a move with more folders inside than an answer names, taken along and left, naming the same first twenty by path when it is sent again and the tasks of one folder by their references; and a session's new task from a folder two top projects share joins the project its own task is right under",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "S2.replay.notes",
+      "title": "On a tree space, a removal that names a task the space lacks refuses the whole call and leaves the known task where it is; a change named beside tasks, to remove or to restore, is refused; and the space's text for agents set again as it is changes nothing",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "S2.replay.search",
+      "title": "On a tree space, search finds exactly its tasks by words, OR and a negation, by status, due date, area and project alone and together, by the Inbox, the star, id: and has:questions, and a finished task only by its scope",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "S2.replay.prefs",
+      "title": "On a tree space, a change of the effort levels with a move: its preview keeps the task's level and the setting, the change moves the task and its row on the page, and a reset gives the default list back",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "S2.replay.sources",
+      "title": "On a tree space, a person's detach of a source is no step to undo: the key then finds no task, and a capture by it is new work",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "S2.replay.feed",
+      "title": "On a tree space, a question the bound agent asks reaches its task's row on the page",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "S2.replay.run",
+      "title": "On a tree space, a queued run sent again under its request ID is one run, which the task's runs list once with its end",
       "owner": "M3",
       "kind": "ci",
       "profiles": ["v1"]

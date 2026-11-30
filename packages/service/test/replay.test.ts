@@ -1,15 +1,19 @@
-// Written sequences on a tree space, each a case no other test holds: dates in drafts and updates,
-// a project an Undo took back, a rename to a name taken, a write's receipt, tasks by who made them
-// and when they last changed, many folders inside a moved one, a project's brief and Undo, a folder
-// two top projects share, a restore that brings back a task with its steps, the learnings a space
-// brought along, and what a tree space's skills tell an agent. Each sequence plays on a space of its own through the replay's runner
-// (replay-helpers.ts `play`): the tree's checks after every step, and what each call promises.
+// Written sequences on a tree space, each a case no other tree test holds, with what it must
+// answer: dates; projects an Undo took back, renamed to a taken name, filed and refiled, and a
+// write's receipt; search by its filters, by who made a task and by when it changed; the effort
+// levels changed with a move; many folders inside one, and one two top projects share; a project's
+// brief and a page's earlier version; the Trash's arguments and the space's text; a person's
+// detach; Undo after a run and in a task's history; a restore with steps; an agent's question on
+// the page; a queued run sent again; the learnings a space brought along; and what a tree space's
+// skills tell an agent. Most play through the replay's runner (replay-helpers.ts `play`): the
+// tree's checks after every step, and what each call promises.
 // Fixture text only.
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { openTree } from "../../storage/test/tree-helpers.ts";
 import { bridge, launchContext, Refused } from "./agents.ts";
 import { contractWorld, type ContractWorld } from "./contract/suite.ts";
+import { readSnapshot } from "../src/http/feed.ts";
 import {
   backend,
   foldersUnder,
@@ -48,6 +52,9 @@ async function answers(name: string, steps: readonly Step[]): Promise<Answer[]> 
 type Said = Record<string, unknown>;
 const said = (answer: Answer | undefined): Said => (answer?.said ?? {}) as Said;
 
+/** What a task read answered of the task. */
+const taskOf = (answer: Answer | undefined): Said => (said(answer)["task"] ?? {}) as Said;
+
 /** The titles a search answered, in its order. */
 const titles = (answer: Answer | undefined): string[] =>
   ((said(answer)["rows"] ?? []) as { title: string }[]).map((row) => row.title);
@@ -77,6 +84,11 @@ describe("[S2.replay.dates] dates, a star and a wait in drafts and updates", () 
   test(
     "a due date, a phrase and one refused; a finished status refused as the wrong tool; a star taken away; a due date and a wait cleared, and cleared again",
     async () => {
+      // A phrase is a day of this machine's calendar: the day the call was made, or the next when
+      // the steps ran across midnight.
+      const day = (offset: number) => (at: number) =>
+        new Date(at + offset * 86_400_000).toLocaleDateString("sv-SE");
+      const started = Date.now();
       const got = await answers("dates", [
         {
           op: "task.add",
@@ -88,7 +100,11 @@ describe("[S2.replay.dates] dates, a star and a wait in drafts and updates", () 
           as: "pay",
           user: true,
         },
-        { op: "task.add", input: { tasks: [{ title: "Call the office", due: "tomorrow" }] } },
+        {
+          op: "task.add",
+          input: { tasks: [{ title: "Call the office", due: "tomorrow" }] },
+          as: "call",
+        },
         { op: "task.add", input: { tasks: [{ title: "Undated", due: "someday soon" }] } },
         {
           op: "task.update",
@@ -120,6 +136,14 @@ describe("[S2.replay.dates] dates, a star and a wait in drafts and updates", () 
           base: true,
           user: true,
         },
+        {
+          op: "task.update",
+          input: { task: "{pay}", set: { due: "+3d" } },
+          base: true,
+          user: true,
+        },
+        { op: "task.get", input: { task: "{pay}" }, user: true },
+        { op: "task.get", input: { task: "{call}" }, user: true },
       ]);
       expect(got.map((a) => a.code ?? a.status)).toEqual([
         "ok",
@@ -130,7 +154,14 @@ describe("[S2.replay.dates] dates, a star and a wait in drafts and updates", () 
         "ok",
         "ok",
         "ok",
+        "ok",
+        "ok",
+        "ok",
       ]);
+      const ended = Date.now();
+      const days = (offset: number) => [day(offset)(started), day(offset)(ended)];
+      expect(days(3)).toContain(taskOf(got[9])["due"]);
+      expect(days(1)).toContain(taskOf(got[10])["due"]);
       expect(said(got[2])["data"]).toEqual({
         issues: [{ path: "tasks.0.due", message: "Not a date this service reads" }],
       });
@@ -138,6 +169,187 @@ describe("[S2.replay.dates] dates, a star and a wait in drafts and updates", () 
       expect(said(got[5])["fields"]).toEqual(["focus"]);
       expect(said(got[6])).toMatchObject({ result: "updated", fields: ["due", "waiting_on"] });
       expect(said(got[7])).toMatchObject({ result: "no_change", fields: [] });
+    },
+    LONG,
+  );
+});
+
+/** The refs of the tasks a step named by `as`, from what each add answered. */
+const refsOf = (got: readonly Answer[], steps: readonly Step[]): Map<string, string> =>
+  new Map(
+    steps.flatMap((step, i) => {
+      const ref = (said(got[i])["tasks"] as { ref?: string }[] | undefined)?.[0]?.ref;
+      return step.as === undefined || ref === undefined ? [] : [[step.as, ref] as const];
+    }),
+  );
+
+/** The refs a search answered, in its order. */
+const refs = (answer: Answer | undefined): string[] =>
+  ((said(answer)["rows"] ?? []) as { ref: string }[]).map((row) => row.ref);
+
+describe("[S2.replay.search] search by words and the filters a person and an agent use most", () => {
+  test(
+    "words, OR and a negation; status, due, area and project, alone and together; the Inbox, the star, id: and has:questions; a finished task by scope",
+    async () => {
+      const search = (q: string, more: Record<string, unknown> = {}): Step => ({
+        op: "task.search",
+        input: { q, ...more },
+        user: true,
+      });
+      const steps: Step[] = [
+        {
+          op: "task.add",
+          input: {
+            tasks: [
+              {
+                title: "Renew the passport",
+                summary: "Bring a photo",
+                area: "Home",
+                project: "Papers",
+              },
+            ],
+          },
+          as: "a",
+          user: true,
+        },
+        {
+          op: "task.add",
+          input: { tasks: [{ title: "Pay the invoice", due: "2026-12-01" }] },
+          as: "b",
+        },
+        {
+          op: "task.add",
+          input: { tasks: [{ title: "Call the bank", focus: true, area: "Home" }] },
+          as: "c",
+          user: true,
+        },
+        { op: "task.update", input: { task: "{b}", set: { status: "waiting" } }, base: true },
+        {
+          op: "entry.add",
+          input: { task: "{a}", kind: "note", text: "Ask about the photo booth" },
+          user: true,
+        },
+        { op: "entry.add", input: { task: "{c}", kind: "question", text: "Which branch?" } },
+        search("photo"),
+        search("passport OR invoice"),
+        search("status:waiting"),
+        search("due<2026-12-05"),
+        search("area:Home"),
+        search("project:Papers photo"),
+        search("area:Home is:focus"),
+        search("status:waiting due<2026-12-05"),
+        search("is:inbox"),
+        search("is:focus"),
+        search("id:{a}"),
+        search("bank -photo"),
+        search("has:questions"),
+        search("Home passport"),
+        { op: "task.finish", input: { task: "{a}", outcome: "Renewed" }, base: true, user: true },
+        search("photo"),
+        search("photo", { scope: "all" }),
+        search("is:completed"),
+      ];
+      const got = await answers("search", steps);
+      expect(got.map((a) => a.code ?? a.status)).toEqual(got.map(() => "ok"));
+      const ref = refsOf(got, steps);
+      const [a, b, c] = ["a", "b", "c"].map((name) => ref.get(name) ?? name);
+      const found = got.slice(6).map((answer) => refs(answer).sort());
+      expect(found).toEqual([
+        [a],
+        [a, b].sort(),
+        [b],
+        [b],
+        [a, c].sort(),
+        [a],
+        [c],
+        [b],
+        [b],
+        [c],
+        [a],
+        [c],
+        [c],
+        [a],
+        [],
+        [],
+        [a],
+        [a],
+      ]);
+    },
+    LONG,
+  );
+});
+
+describe("[S2.replay.prefs] the effort levels changed with a move", () => {
+  test(
+    "a preview keeps the task's level and the setting; the change moves the task and its row on the page; a reset gives the default back",
+    async () => {
+      const LEVELS = "tasks.effort_scale";
+      const set = (change: Record<string, unknown>, more: Record<string, unknown> = {}): Step => ({
+        op: "prefs.manage",
+        input: { action: "set", set: [{ key: LEVELS, ...change }], ...more },
+        user: true,
+        base: true,
+      });
+      const get: Step = {
+        op: "prefs.manage",
+        input: { action: "get", keys: [LEVELS] },
+        user: true,
+      };
+      const large: Step = { op: "task.get", input: { task: "{large}" }, user: true };
+      const space = await newSpace(w, "levels");
+      try {
+        const change = { value: "XS, S, M, XL", moves: [{ from: "L", to: "XL" }] };
+        // One session for the whole sequence: each part reads the page's row in between.
+        const side = backend(w.service.ops, () => space.id, outside);
+        const s = side.open();
+        const run = async (steps: Step[]): Promise<Answer[]> => {
+          const got: Answer[] = [];
+          for (const step of steps) got.push(await side.step(s, step));
+          return got;
+        };
+        const [, before, previewed, afterPreview, keptPreview] = await run([
+          {
+            op: "task.add",
+            input: { tasks: [{ title: "Fixture large", effort: "L" }] },
+            as: "large",
+            user: true,
+          },
+          get,
+          set(change, { dry_run: true }),
+          large,
+          get,
+        ]);
+        const value = (answer: Answer | undefined) => JSON.stringify(said(answer));
+        expect(previewed?.status).toBe("ok");
+        expect((said(afterPreview)["task"] as { effort?: unknown }).effort).toBe("L");
+        expect(value(keptPreview)).toBe(value(before));
+        const row = async (ref: string) => {
+          const reader = w.service.ops.spaces().find((x) => x.id === space.id)?.reader;
+          if (reader === undefined) throw new Error("The space is not served");
+          return (await readSnapshot(reader)).tasks.find((t) => t.ref === ref) as
+            Record<string, unknown> | undefined;
+        };
+        const ref = String((said(afterPreview)["task"] as { ref?: unknown }).ref);
+        expect((await row(ref))?.["effort"]).toBe("L");
+        const levels = (answer: Answer | undefined) => {
+          const [pref] = said(answer)["prefs"] as {
+            value: { key: string }[];
+            is_default: boolean;
+          }[];
+          return { keys: pref?.value.map((level) => level.key), isDefault: pref?.is_default };
+        };
+        const [applied, afterApply, setting] = await run([set(change), large, get]);
+        expect(applied?.status).toBe("ok");
+        expect((said(afterApply)["task"] as { effort?: unknown }).effort).toBe("XL");
+        expect((await row(ref))?.["effort"]).toBe("XL");
+        expect(levels(setting)).toEqual({ keys: ["XS", "S", "M", "XL"], isDefault: false });
+        const [reset, afterReset] = await run([set({ reset: true }), get]);
+        expect(reset?.status).toBe("ok");
+        expect(levels(afterReset)).toEqual({ ...levels(before), isDefault: true });
+        expect(levels(before).keys).toEqual(["XS", "S", "M", "L", "XL"]);
+      } finally {
+        await space.close();
+      }
     },
     LONG,
   );
@@ -175,10 +387,14 @@ describe("[S2.replay.projects] a project an Undo took back", () => {
       expect(pathsOf(said(got[3]))).toEqual(["Top (archived)", "Top/Two (in archived Top)"]);
       expect(pathsOf(said(got[4]))).toEqual(["Top/Two (in archived Top)"]);
       expect(said(got[5])["warnings"]).toEqual([
-        expect.stringMatching(/^tasks\.0: filed below archived project <\d+>; the task is open/u),
+        expect.stringMatching(
+          /^tasks\.0: filed below archived project p_[0-9a-z]{26}; the task is open/u,
+        ),
       ]);
       expect(said(got[8])["warnings"]).toEqual([
-        expect.stringMatching(/^tasks\.0: filed in archived project <\d+>; the task is open/u),
+        expect.stringMatching(
+          /^tasks\.0: filed in archived project p_[0-9a-z]{26}; the task is open/u,
+        ),
       ]);
       expect(said(got[11])).toMatchObject({
         result: "exists",
@@ -379,6 +595,23 @@ describe("[S2.replay.folders] many folders inside one", () => {
         stayed_because: "old_folder_there",
       });
       expect(named(got[3], "kept")).toEqual(first20);
+      // The tasks of one folder by their references, in order, then one task of each folder.
+      const added = new Map(
+        (said(got[1])["tasks"] as { title: string; ref: string }[]).map((t) => [t.title, t.ref]),
+      );
+      const order = (ref: string | undefined) => Number(ref?.split("-")[1]);
+      const want = [
+        ...["Shared 1", "Shared 2", "Shared 3", "Shared 4"]
+          .map((title) => added.get(title))
+          .sort((a, b) => order(a) - order(b)),
+        ...Array.from({ length: 16 }, (_, k) => added.get(`Part ${two(k + 1)}`)),
+      ];
+      for (const [answer, key] of [
+        [got[2], "followed"],
+        [got[3], "kept"],
+      ] as const) {
+        expect(((said(answer)[key] ?? []) as { ref: string }[]).map((f) => f.ref)).toEqual(want);
+      }
     },
     LONG,
   );
@@ -432,41 +665,37 @@ describe("[S2.replay.folders] a session's new task from a folder that two projec
       const space = await newSpace(w, "bound-shared");
       try {
         const side = backend(w.service.ops, () => space.id, outside);
-        const s = await side.open();
-        try {
-          const ok = async (step: Step): Promise<Record<string, unknown>> => {
-            const got = await side.step(s, step);
-            expect(got.status, JSON.stringify(step.input)).toBe("ok");
-            return got.said as Record<string, unknown>;
-          };
-          await ok(organize({ action: "create", path: "Left", folder: "{dir:b-shared}" }));
-          await ok(organize({ action: "create", path: "Right", folder: "{dir:b-shared}" }));
-          await ok({
-            op: "task.add",
-            input: { tasks: [{ title: "Mend the left side", under: "Left" }] },
-            as: "t",
-            user: true,
-          });
-          await ok({ op: "world.launch", input: { task: "{t}" }, launch: "term" });
-          await ok({
-            op: "world.agent",
-            input: {
-              launch: "{term}",
-              calls: [
-                [
-                  "task.add",
-                  { tasks: [{ title: "Found on the way", folder: "cwd" }], cwd: "{dir:b-shared}" },
-                ],
+        const s = side.open();
+        const ok = async (step: Step): Promise<Record<string, unknown>> => {
+          const got = await side.step(s, step);
+          expect(got.status, JSON.stringify(step.input)).toBe("ok");
+          return got.said as Record<string, unknown>;
+        };
+        await ok(organize({ action: "create", path: "Left", folder: "{dir:b-shared}" }));
+        await ok(organize({ action: "create", path: "Right", folder: "{dir:b-shared}" }));
+        await ok({
+          op: "task.add",
+          input: { tasks: [{ title: "Mend the left side", under: "Left" }] },
+          as: "t",
+          user: true,
+        });
+        await ok({ op: "world.launch", input: { task: "{t}" }, launch: "term" });
+        await ok({
+          op: "world.agent",
+          input: {
+            launch: "{term}",
+            calls: [
+              [
+                "task.add",
+                { tasks: [{ title: "Found on the way", folder: "cwd" }], cwd: "{dir:b-shared}" },
               ],
-            },
-          });
-          const left = await ok({ op: "task.search", input: { q: "in:Left" } });
-          expect(left["total"]).toBe(2);
-          const right = await ok({ op: "task.search", input: { q: "in:Right" } });
-          expect(right["total"]).toBe(0);
-        } finally {
-          side.close(s);
-        }
+            ],
+          },
+        });
+        const left = await ok({ op: "task.search", input: { q: "in:Left" } });
+        expect(left["total"]).toBe(2);
+        const right = await ok({ op: "task.search", input: { q: "in:Right" } });
+        expect(right["total"]).toBe(0);
       } finally {
         await space.close();
       }
@@ -502,44 +731,40 @@ describe("[S2.replay.changes] a restore by its change on a tree space brings bac
       });
       try {
         const tree = backend(w.service.ops, () => space.id);
-        const s = await tree.open();
-        try {
-          expect((await tree.step(s, { op: "space.status", input: {}, user: true })).status).toBe(
-            "ok",
-          );
-          // A task out of the Trash is found by its reference; one in it is not.
-          const found = async (task: string): Promise<number> => {
-            const got = await tree.step(s, { op: "task.search", input: { q: `id:${task}` } });
-            return (got.said as { total: number }).total;
-          };
-          for (const [parent, child] of [
-            ["M-2", "M-1"],
-            ["M-3", "M-4"],
-          ] as const) {
-            const trashed = await tree.step(s, {
-              op: "task.delete",
-              input: { tasks: [parent] },
-              base: true,
-              user: true,
-              change: "moved",
-            });
-            expect(trashed.status, parent).toBe("ok");
-            expect(await found(child), child).toBe(0);
-            const back = await tree.step(s, {
-              op: "task.delete",
-              input: { restore: true, change: "{moved}" },
-              base: true,
-              user: true,
-            });
-            expect(back, parent).toMatchObject({ status: "ok", said: { result: "restored" } });
-            const said = back.said as { restored: unknown[]; moved: unknown[]; already?: unknown };
-            expect(said.restored).toHaveLength(2);
-            expect(said.moved).toHaveLength(2);
-            expect(said.already).toBeUndefined();
-            for (const task of [parent, child]) expect(await found(task), task).toBe(1);
-          }
-        } finally {
-          tree.close(s);
+        const s = tree.open();
+        expect((await tree.step(s, { op: "space.status", input: {}, user: true })).status).toBe(
+          "ok",
+        );
+        // A task out of the Trash is found by its reference; one in it is not.
+        const found = async (task: string): Promise<number> => {
+          const got = await tree.step(s, { op: "task.search", input: { q: `id:${task}` } });
+          return (got.said as { total: number }).total;
+        };
+        for (const [parent, child] of [
+          ["M-2", "M-1"],
+          ["M-3", "M-4"],
+        ] as const) {
+          const trashed = await tree.step(s, {
+            op: "task.delete",
+            input: { tasks: [parent] },
+            base: true,
+            user: true,
+            change: "moved",
+          });
+          expect(trashed.status, parent).toBe("ok");
+          expect(await found(child), child).toBe(0);
+          const back = await tree.step(s, {
+            op: "task.delete",
+            input: { restore: true, change: "{moved}" },
+            base: true,
+            user: true,
+          });
+          expect(back, parent).toMatchObject({ status: "ok", said: { result: "restored" } });
+          const said = back.said as { restored: unknown[]; moved: unknown[]; already?: unknown };
+          expect(said.restored).toHaveLength(2);
+          expect(said.moved).toHaveLength(2);
+          expect(said.already).toBeUndefined();
+          for (const task of [parent, child]) expect(await found(task), task).toBe(1);
         }
       } finally {
         await space.close();
@@ -617,25 +842,21 @@ describe("[A3.3.6.mcp.skills] what a tree space's skills tell an agent is so", (
       const space = await newSpace(w, "skills");
       try {
         const side = backend(w.service.ops, () => space.id);
-        const s = await side.open();
-        try {
-          const got = await side.step(s, {
-            op: "space.status",
-            input: { skills: ["working-a-task", "writing-tasks", "organizing"] },
-          });
-          expect(got.status).toBe("ok");
-          const asked = (got.said as { asked: { text?: string }[] }).asked;
-          const text = asked.map((skill) => skill.text ?? "").join("\n");
-          for (const line of [
-            'subtasks, "all" only when this work did them all',
-            "a task's reference makes it a step of that task",
-            "in:<path> keeps a search to one project",
-            "create or set_folder",
-          ]) {
-            expect(text, line).toContain(line);
-          }
-        } finally {
-          side.close(s);
+        const s = side.open();
+        const got = await side.step(s, {
+          op: "space.status",
+          input: { skills: ["working-a-task", "writing-tasks", "organizing"] },
+        });
+        expect(got.status).toBe("ok");
+        const asked = (got.said as { asked: { text?: string }[] }).asked;
+        const text = asked.map((skill) => skill.text ?? "").join("\n");
+        for (const line of [
+          'subtasks, "all" only when this work did them all',
+          "a task's reference makes it a step of that task",
+          "in:<path> keeps a search to one project",
+          "create or set_folder",
+        ]) {
+          expect(text, line).toContain(line);
         }
       } finally {
         await space.close();
@@ -650,66 +871,62 @@ describe("[A3.3.6.mcp.skills] what a tree space's skills tell an agent is so", (
       const space = await newSpace(w, "skills-true");
       try {
         const tree = backend(w.service.ops, () => space.id);
-        const s = await tree.open();
-        try {
-          const ok = async (step: Step): Promise<Record<string, unknown>> => {
-            const got = await tree.step(s, step);
-            expect(got.status, JSON.stringify(step.input)).toBe("ok");
-            return got.said as Record<string, unknown>;
-          };
-          const organize = (input: Record<string, unknown>, base = true): Step => ({
-            op: "group.manage",
-            input,
-            ...(base ? { base: true as const } : {}),
-          });
-          await ok(organize({ action: "create", path: "Home/Papers/Tax" }, false));
-          const listed = await ok(organize({ action: "list", path: "Home" }, false));
-          expect(pathsOf(listed)).toEqual(["Home", "Home/Papers", "Home/Papers/Tax"]);
-          await ok({ op: "task.add", input: { tasks: [{ title: "File the return" }] }, as: "t" });
-          await ok({
-            op: "task.update",
-            input: { task: "{t}", under: "Home/Papers/Tax" },
-            base: true,
-          });
-          await ok({
-            op: "task.update",
-            input: { task: "{t}", set: { status: "waiting", inbox: false } },
-            base: true,
-          });
-          const found = await ok({ op: "task.search", input: { q: "in:Home/Papers" } });
-          expect(found["total"]).toBe(1);
-          // A draft filed by under, three levels deep.
-          await ok({
-            op: "task.add",
-            input: { tasks: [{ title: "Keep the receipts", under: "Home/Papers/Tax" }] },
-          });
-          const filed = await ok({ op: "task.search", input: { q: "in:Home/Papers/Tax" } });
-          expect(filed["total"]).toBe(2);
-          // A step, and the finish that asks what becomes of it.
-          await ok({
-            op: "task.add",
-            input: { tasks: [{ title: "Find the form", under: "{t}" }] },
-          });
-          const asked = await tree.step(s, {
-            op: "task.finish",
-            input: { task: "{t}", outcome: "Filed" },
-            base: true,
-          });
-          expect(asked).toMatchObject({ status: "error", code: "invalid_input" });
-          await ok({
-            op: "task.finish",
-            input: { task: "{t}", outcome: "Filed", subtasks: "all", library: "nothing reusable" },
-            base: true,
-          });
-          await ok(organize({ action: "move", path: "Home/Papers/Tax", to: "space" }));
-          await ok(organize({ action: "rename", path: "Tax", to: "Taxes" }));
-          const folder = await ok(
-            organize({ action: "set_folder", path: "Taxes", folder: "{dir:a}" }),
-          );
-          expect(folder["result"]).toBe("folder_set");
-        } finally {
-          tree.close(s);
-        }
+        const s = tree.open();
+        const ok = async (step: Step): Promise<Record<string, unknown>> => {
+          const got = await tree.step(s, step);
+          expect(got.status, JSON.stringify(step.input)).toBe("ok");
+          return got.said as Record<string, unknown>;
+        };
+        const organize = (input: Record<string, unknown>, base = true): Step => ({
+          op: "group.manage",
+          input,
+          ...(base ? { base: true as const } : {}),
+        });
+        await ok(organize({ action: "create", path: "Home/Papers/Tax" }, false));
+        const listed = await ok(organize({ action: "list", path: "Home" }, false));
+        expect(pathsOf(listed)).toEqual(["Home", "Home/Papers", "Home/Papers/Tax"]);
+        await ok({ op: "task.add", input: { tasks: [{ title: "File the return" }] }, as: "t" });
+        await ok({
+          op: "task.update",
+          input: { task: "{t}", under: "Home/Papers/Tax" },
+          base: true,
+        });
+        await ok({
+          op: "task.update",
+          input: { task: "{t}", set: { status: "waiting", inbox: false } },
+          base: true,
+        });
+        const found = await ok({ op: "task.search", input: { q: "in:Home/Papers" } });
+        expect(found["total"]).toBe(1);
+        // A draft filed by under, three levels deep.
+        await ok({
+          op: "task.add",
+          input: { tasks: [{ title: "Keep the receipts", under: "Home/Papers/Tax" }] },
+        });
+        const filed = await ok({ op: "task.search", input: { q: "in:Home/Papers/Tax" } });
+        expect(filed["total"]).toBe(2);
+        // A step, and the finish that asks what becomes of it.
+        await ok({
+          op: "task.add",
+          input: { tasks: [{ title: "Find the form", under: "{t}" }] },
+        });
+        const asked = await tree.step(s, {
+          op: "task.finish",
+          input: { task: "{t}", outcome: "Filed" },
+          base: true,
+        });
+        expect(asked).toMatchObject({ status: "error", code: "invalid_input" });
+        await ok({
+          op: "task.finish",
+          input: { task: "{t}", outcome: "Filed", subtasks: "all", library: "nothing reusable" },
+          base: true,
+        });
+        await ok(organize({ action: "move", path: "Home/Papers/Tax", to: "space" }));
+        await ok(organize({ action: "rename", path: "Tax", to: "Taxes" }));
+        const folder = await ok(
+          organize({ action: "set_folder", path: "Taxes", folder: "{dir:a}" }),
+        );
+        expect(folder["result"]).toBe("folder_set");
       } finally {
         await space.close();
       }
@@ -726,7 +943,7 @@ describe("[A3.3.6.mcp.skills] what a tree space's skills tell an agent is so", (
       try {
         // The agent of a task the person opened: it may write in the space.
         const person = backend(w.service.ops, () => space.id);
-        const opened = await person.open();
+        const opened = person.open();
         await person.step(opened, {
           op: "task.add",
           input: { tasks: [{ title: "File the return" }] },
@@ -799,6 +1016,342 @@ describe("[A3.3.6.mcp.skills] what a tree space's skills tell an agent is so", (
         } finally {
           await agent.close();
         }
+      } finally {
+        await space.close();
+      }
+    },
+    LONG,
+  );
+});
+
+const PERSON = { user: true, base: true } as const;
+const undo: Step = { op: "history.undo", input: {}, user: true };
+const redo: Step = { op: "history.redo", input: {}, user: true };
+
+describe("[S2.replay.notes] the Trash's arguments and the space's text", () => {
+  test(
+    "a removal that names a task the space lacks refuses the whole call and leaves the known task where it is; a change beside tasks, to remove or to restore, is refused",
+    async () => {
+      const change = "op_0000000000000000000000000a";
+      const got = await answers("trash-arguments", [
+        { op: "task.add", input: { tasks: [{ title: "Old invoice" }] }, as: "a", user: true },
+        { op: "task.delete", input: { tasks: ["{a}", "X-999"] }, ...PERSON, want: "not_found" },
+        { op: "task.get", input: { task: "{a}" }, user: true },
+        { op: "task.delete", input: { tasks: ["{a}"], change }, ...PERSON, want: "invalid_input" },
+        {
+          op: "task.delete",
+          input: { restore: true, tasks: ["{a}"], change },
+          ...PERSON,
+          want: "invalid_input",
+        },
+        { op: "task.trash", input: {}, user: true },
+      ]);
+      expect(taskOf(got[2])).toMatchObject({ title: "Old invoice", lifecycle: "active" });
+      expect(said(got[5])["rows"]).toEqual([]);
+    },
+    LONG,
+  );
+
+  test(
+    "the space's text for agents, set again as it is, changes nothing",
+    async () => {
+      const instruct: Step = {
+        op: "node.instruct",
+        input: { target: "space", text: "Ask before you file a task." },
+        ...PERSON,
+      };
+      // The space as read first: the as_of the text is set from.
+      const got = await answers("space-text", [
+        { op: "space.status", input: {}, user: true },
+        instruct,
+        instruct,
+      ]);
+      expect(got.slice(1).map((a) => a.code ?? said(a)["result"])).toEqual(["set", "no_change"]);
+    },
+    LONG,
+  );
+});
+
+describe("[S2.replay.projects] a filing with Undo and Redo, and from an older read", () => {
+  test(
+    "a filing reads back after Undo and Redo; one from a read before it is a conflict and leaves the task where it is; a project made for a folder, undone and redone, takes the next draft from that folder",
+    async () => {
+      const get: Step = { op: "task.get", input: { task: "{t}" }, user: true };
+      const got = await answers("filing", [
+        {
+          op: "task.add",
+          input: { tasks: [{ title: "To be filed" }] },
+          as: "t",
+          user: true,
+          mark: "read",
+        },
+        {
+          op: "task.update",
+          input: { task: "{t}", set: { area: "Home", project: "Papers" } },
+          ...PERSON,
+        },
+        get,
+        undo,
+        get,
+        redo,
+        get,
+        {
+          op: "task.update",
+          input: { task: "{t}", set: { area: "Garden", project: "Shed" } },
+          user: true,
+          baseOf: "read",
+          want: "conflict",
+        },
+        get,
+        {
+          op: "folder.manage",
+          input: { action: "add_project", project: "Shed", area: "Home", folder: "{dir:shed}" },
+          user: true,
+        },
+        undo,
+        redo,
+        {
+          op: "task.add",
+          input: { tasks: [{ title: "In the shed", folder: "{dir:shed}" }] },
+          user: true,
+        },
+      ]);
+      const where = (answer: Answer | undefined) => {
+        const { area, project } = taskOf(answer);
+        return { area, project };
+      };
+      expect(where(got[2])).toEqual({ area: "Home", project: "Papers" });
+      expect(where(got[4])).toEqual({ area: undefined, project: undefined });
+      expect(where(got[6])).toEqual({ area: "Home", project: "Papers" });
+      expect(where(got[8])).toEqual({ area: "Home", project: "Papers" });
+      expect(got.slice(10, 12).map((a) => said(a)["result"])).toEqual(["undone", "redone"]);
+      expect((said(got[12])["tasks"] as Said[])[0]).toMatchObject({
+        title: "In the shed",
+        project: "Shed",
+      });
+    },
+    LONG,
+  );
+});
+
+describe("[S2.replay.pages] a page's earlier version", () => {
+  test(
+    "the person restores a page's first version, and it reads with its first words",
+    async () => {
+      const body = "## Steps\n\nBring a photo.\n\n## Fees\n\nPay at the desk.";
+      const got = await answers("page-version", [
+        {
+          op: "task.add",
+          input: { tasks: [{ title: "Renew the passport", area: "Home", project: "Papers" }] },
+          as: "t",
+          user: true,
+        },
+        {
+          op: "page.write",
+          input: {
+            action: "create",
+            task: "{t}",
+            title: "Passport",
+            brief: "What to bring",
+            body,
+            why: "what the renewal needs",
+          },
+          page: "page",
+        },
+        {
+          op: "page.write",
+          input: {
+            action: "edit",
+            target: "{page}",
+            old: "Bring a photo.",
+            new: "Bring two photos.",
+            why: "two",
+          },
+        },
+        { op: "page.read", input: { target: "{page}" } },
+        { op: "page.history", input: { target: "{page}" }, user: true, version: "first" },
+        {
+          op: "page.write",
+          input: { action: "set", target: "{page}", from_seq: "{#first}" },
+          ...PERSON,
+        },
+        { op: "page.read", input: { target: "{page}" } },
+      ]);
+      expect(got.map((a) => a.code ?? a.status)).toEqual(got.map(() => "ok"));
+      expect(said(got[3])["body"]).toBe(body.replace("Bring a photo.", "Bring two photos."));
+      expect(said(got[5])["result"]).toBe("set");
+      expect(said(got[6])["body"]).toBe(body);
+    },
+    LONG,
+  );
+});
+
+describe("[S2.replay.sources] a person's detach", () => {
+  test(
+    "it is no step to undo; the key then finds no task, and a capture by it is new work",
+    async () => {
+      const ticket = { key: "fixture:gate-1", kind: "ticket", title: "Fixture ticket" };
+      const got = await answers("detach", [
+        {
+          op: "task.add",
+          input: { tasks: [{ title: "Fix the gate", sources: [ticket] }] },
+          as: "gate",
+          user: true,
+        },
+        { op: "task.search", input: { q: "source:fixture:gate-1" }, user: true },
+        {
+          op: "task.update",
+          input: { task: "{gate}", remove_sources: ["fixture:gate-1"] },
+          ...PERSON,
+        },
+        { ...undo, want: "not_found" },
+        { op: "task.search", input: { q: "source:fixture:gate-1" }, user: true },
+        {
+          op: "task.add",
+          input: { tasks: [{ title: "Fix the gate, anew", sources: [ticket] }] },
+          names: "Fix the gate, anew",
+        },
+      ]);
+      expect(titles(got[1])).toEqual(["Fix the gate"]);
+      expect(said(got[2])).toMatchObject({ result: "updated", fields: ["sources"] });
+      expect(titles(got[4])).toEqual([]);
+      expect((said(got[5])["tasks"] as Said[])[0]?.["result"]).toBe("created");
+    },
+    LONG,
+  );
+});
+
+describe("[S2.replay.changes] Undo after a background run, and a task's history", () => {
+  test(
+    "an Undo of a restore a run worked on since keeps it, and says the run did",
+    async () => {
+      const got = await answers("run-since", [
+        { op: "task.add", input: { tasks: [{ title: "Renew the passport" }] }, as: "t" },
+        { op: "task.delete", input: { tasks: ["{t}"] }, ...PERSON },
+        { op: "task.delete", input: { tasks: ["{t}"], restore: true }, ...PERSON },
+        { op: "world.run", input: { task: "{t}" } },
+        undo,
+      ]);
+      expect((said(got[3])["run"] as Said | null)?.["state"]).toBe("succeeded");
+      expect(said(got[4])).toMatchObject({
+        result: "kept",
+        newer_work: [{ by: "run" }],
+      });
+    },
+    LONG,
+  );
+
+  test(
+    "an Undo and a Redo of an edit are each a change of the task's history, by the person, and the title reads back each time",
+    async () => {
+      const history: Step = {
+        op: "task.get",
+        input: { task: "{t}", sections: ["history"] },
+        user: true,
+      };
+      const got = await answers("history-undone", [
+        {
+          op: "task.add",
+          input: { tasks: [{ title: "Renew the passport" }] },
+          as: "t",
+          user: true,
+        },
+        { op: "task.update", input: { task: "{t}", set: { title: "Renew both" } }, ...PERSON },
+        { ...undo, reads: { task: "t", title: "Renew the passport" } },
+        history,
+        { ...redo, reads: { task: "t", title: "Renew both" } },
+        history,
+      ]);
+      const lines = (answer: Answer | undefined) =>
+        (said(answer)["sections"] as { history: { actor: string; what: string }[] }).history.map(
+          (line) => `${line.actor}: ${line.what}`,
+        );
+      expect(lines(got[3])).toEqual([
+        "user: task.patch title",
+        "user: task.patch title",
+        "user: task.create",
+      ]);
+      expect(lines(got[5])).toEqual([
+        "user: task.patch title",
+        "user: task.patch title",
+        "user: task.patch title",
+        "user: task.create",
+      ]);
+    },
+    LONG,
+  );
+});
+
+describe("[S2.replay.feed] an agent's question on the page", () => {
+  test(
+    "a question the bound agent asks reaches its task's row",
+    async () => {
+      const space = await newSpace(w, "question");
+      try {
+        await play(
+          w,
+          space,
+          [
+            {
+              op: "task.add",
+              input: { tasks: [{ title: "Fix the gate" }] },
+              as: "gate",
+              user: true,
+            },
+            { op: "world.launch", input: { task: "{gate}" }, launch: "term" },
+            {
+              op: "world.agent",
+              input: {
+                launch: "{term}",
+                calls: [["entry.add", { kind: "question", text: "Which paint?" }]],
+              },
+            },
+          ],
+          outside,
+        );
+        const reader = w.service.ops.spaces().find((x) => x.id === space.id)?.reader;
+        if (reader === undefined) throw new Error("The space is not served");
+        const row = (await readSnapshot(reader)).tasks.find((t) => t.title === "Fix the gate") as
+          { questions?: { text: string }[] } | undefined;
+        expect(row?.questions?.map((q) => q.text)).toEqual(["Which paint?"]);
+      } finally {
+        await space.close();
+      }
+    },
+    LONG,
+  );
+});
+
+describe("[S2.replay.run] a queued run sent again", () => {
+  test(
+    "the same request ID queues one run, which the task's runs list once with its end",
+    async () => {
+      const space = await newSpace(w, "queued");
+      try {
+        const [added] = await play(
+          w,
+          space,
+          [{ op: "task.add", input: { tasks: [{ title: "Look into it" }] }, user: true }],
+          outside,
+        );
+        const ref = String((said(added?.answer)["tasks"] as { ref: string }[])[0]?.ref);
+        const queue = () =>
+          w.service.runs.queueTask(space.id, {
+            task: ref,
+            request: null,
+            requestId: "fixture-queue-000001",
+          });
+        const first = await queue();
+        const again = await queue();
+        expect(again.id).toBe(first.id);
+        const ended = await w.service.runs.ended(space.id, first.id);
+        // The world's instance runs no agent: the run ends as failed to start.
+        expect({ state: ended?.state, reason: ended?.reason }).toEqual({
+          state: "failed",
+          reason: "spawn_failed",
+        });
+        const listed = await w.service.runs.list(space.id, ref);
+        expect(listed.map(({ run }) => [run.id, run.state])).toEqual([[first.id, "failed"]]);
       } finally {
         await space.close();
       }
