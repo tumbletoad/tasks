@@ -57,10 +57,14 @@ const SQL = {
     "SELECT e.ordinal, e.kind, e.for_agents, e.body, e.created_at, a.kind AS by_kind, " +
     "a.label AS by_label FROM main.notes e JOIN actors a ON a.id = e.author_id " +
     "WHERE e.owner_id = $id AND e.deleted_at IS NULL ORDER BY e.ordinal DESC",
-  /** A routine's newest done: when its last run, or the person, said its work was done. */
+  /** A routine's newest done, and when the run that did it began: none for the person's. */
   report:
-    "SELECT o.at, o.note FROM occurrences o WHERE o.routine_id = $id AND o.deleted_at IS NULL " +
-    "AND o.state = 'done' ORDER BY o.created_seq DESC, o.id DESC LIMIT 1",
+    "SELECT o.at, o.note, u.started_at FROM occurrences o LEFT JOIN main.runs u ON u.id = o.run_id " +
+    "WHERE o.routine_id = $id AND o.deleted_at IS NULL AND o.state = 'done' " +
+    "ORDER BY o.created_seq DESC, o.id DESC LIMIT 1",
+  /** When the routine's first run other than `$run` began, or was queued if it never began. */
+  tried:
+    "SELECT min(coalesce(started_at, queued_at)) AS at FROM main.runs WHERE task_id = $id AND id <> $run",
   entries:
     "SELECT o.due_date, o.due_at, o.state, o.at, o.why, o.note, a.kind AS by_kind, " +
     "a.label AS by_label FROM occurrences o JOIN actors a ON a.id = o.actor_id " +
@@ -168,18 +172,43 @@ export async function entriesOf(
   }));
 }
 
-/** When routine `id` was last done and the outcome it was done with; undefined before its first. */
-export async function lastReport(
+/** Where run `run` of routine `id` takes up: after the last finished run, or none finished yet. */
+export type RoutineSince =
+  | {
+      readonly kind: "report";
+      /** When the last finished run began (the person's check-off: when they made it). */
+      readonly began: number;
+      readonly at: number;
+      readonly note?: string;
+    }
+  | {
+      readonly kind: "none";
+      /** When the first run that was tried began; undefined when this run is the first. */
+      readonly tried?: number;
+    };
+
+/**
+ * Where a run of routine `id` takes up. What came in while the last finished run read its sources
+ * belongs to the next period, so that period begins when that run began, not at its report.
+ */
+export async function routineSince(
   reader: WorkerConnection,
   id: string,
-): Promise<{ at: string; note?: string } | undefined> {
+  run: string,
+): Promise<RoutineSince> {
   const row = await reader.get(SQL.report, { id });
-  if (row === undefined) return undefined;
-  const note = row["note"];
-  return {
-    at: iso(Number(row["at"])),
-    ...(typeof note === "string" && note.trim() !== "" ? { note } : {}),
-  };
+  if (row !== undefined) {
+    const note = row["note"];
+    const at = Number(row["at"]);
+    return {
+      kind: "report",
+      began: typeof row["started_at"] === "number" ? row["started_at"] : at,
+      at,
+      ...(typeof note === "string" && note.trim() !== "" ? { note } : {}),
+    };
+  }
+  const tried = (await reader.get(SQL.tried, { id, run }))?.["at"];
+  return { kind: "none", ...(typeof tried === "number" ? { tried } : {}) };
 }
 
 /** Resuming a routine is the person's alone: the operation refuses everyone else. */
@@ -207,7 +236,8 @@ export async function routineGet(
   const by = agents ? (labelOf(key) ?? key) : key;
   const finish =
     `${typeof face === "object" ? `Run ${String(way(face, "task.finish", ref))}` : "Call complete_task"} when its work is done, also when there was nothing to do; it ` +
-    "marks this time, never the routine. Only the person changes, pauses or finishes it.";
+    `marks this time, never the routine, and takes no follow-ups: add them with ${typeof face === "object" ? String(way(face, "task.add", "<title>")) : "add_tasks"} first. ` +
+    "Only the person changes, pauses or finishes it.";
   const say =
     state === "finished"
       ? `A routine, finished for good: ${String(routine["repeat"])}, by ${by}.`

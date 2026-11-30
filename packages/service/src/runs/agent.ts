@@ -36,7 +36,8 @@ import type { WorkerConnection } from "@ttasks/storage";
 import type { RunFolderFound } from "../launch/index.ts";
 import type { ServedSpace } from "../ops/index.ts";
 import { readLaunchTask, readReplied, type TaskFolder } from "../ops/read.ts";
-import { lastReport, readRoutine } from "../ops/routines.ts";
+import { readRoutine, routineSince } from "../ops/routines.ts";
+import { closeMarker, drawMarker, openMarker } from "../mcp/text.ts";
 import { isTree } from "../ops/tree.ts";
 import { runAdapter, runsWith } from "./drivers.ts";
 import { homeDigest, physicalHome } from "../setup/agents.ts";
@@ -129,58 +130,71 @@ export const ASK_IN_LOG =
 
 /**
  * What a routine's run is told: nobody watches it, the routine goes on after it, and its time is
- * marked only when the agent says it did the work.
+ * marked only when the agent says it did the work. The request may say what its report holds.
  */
 const ROUTINE_RUN = [
-  "This is a routine: it runs at its time with nobody watching, and it comes back. Never finish the routine itself.",
-  "End with a report of what you did, what you found and what remains.",
-  "Call complete_task when its work is done, also when there was nothing to do: it marks this time, never the routine.",
+  "This is a routine: nobody watches this run, and the routine comes back after it. Never finish the routine itself.",
+  "End with a report, as the request below asks for one; if it does not say what the report holds, say what you did, what you found and what remains.",
+  "Call complete_task when its work is done, also when there was nothing to do: it marks this time, never the routine. It takes no follow_ups: add them with add_tasks first.",
 ];
 
 /** How far back a routine's first run looks, with no report of its own before it. */
 const FIRST_RUN_DAYS = 7;
 
+const iso = (ms: number): string => new Date(ms).toISOString();
+
 /**
- * Where a routine's run starts looking: its last report, quoted, or on its first run the last
- * FIRST_RUN_DAYS days before `now`, so a request that says "since your last report" has its answer.
+ * Where run `run` of a routine starts looking (`routineSince`): from when its last finished run
+ * began, with that run's report as data; with none finished, FIRST_RUN_DAYS days back from the
+ * first run tried, or from `now` on the first run. So "since your last report" has its answer.
  */
 export async function routinePeriod(
   reader: WorkerConnection,
   routine: string,
+  run: string,
   now: number,
 ): Promise<string[]> {
-  const last = await lastReport(reader, routine);
-  if (last === undefined) {
-    const from = new Date(now - FIRST_RUN_DAYS * 86_400_000).toISOString();
-    return [
-      `This is the routine's first run: no report came before it. Look back ${String(FIRST_RUN_DAYS)} days, to ${from}, unless the request below names another period.`,
-    ];
+  const since = await routineSince(reader, routine, run);
+  const back = (from: number) =>
+    `Look back ${String(FIRST_RUN_DAYS)} days, to ${iso(from - FIRST_RUN_DAYS * 86_400_000)}, unless the request below names another period.`;
+  if (since.kind === "none") {
+    return since.tried === undefined
+      ? [`This is the routine's first run: no report came before it. ${back(now)}`]
+      : [
+          `No run of this routine has finished yet; the first was tried at ${iso(since.tried)}. ${back(since.tried)}`,
+        ];
   }
-  const lead = `This routine's last report was at ${last.at}: look at what came since then.`;
-  return last.note === undefined
-    ? [`${lead} That report has no text.`]
-    : fenced(`${lead} The report, quoted between the lines of tildes:`, last.note);
+  const lead = `This routine's last finished run began at ${iso(since.began)}: look at what came in since then.`;
+  if (since.note === undefined) return [`${lead} Its report, of ${iso(since.at)}, has no text.`];
+  const text = sanitiseComposer(since.note).text;
+  const marker = drawMarker(text);
+  return [
+    `${lead} Its report, of ${iso(since.at)}:`,
+    openMarker(marker),
+    text,
+    closeMarker(marker),
+  ];
 }
 
 /** What a run asks for when the person gave no words of their own. */
 export const WORK_ON_IT = "Work on this task until it is done, then reply with what you did.";
 
 /**
- * An earlier agent's text as quoted data: between two lines of tildes, longer than any run of
+ * An earlier agent's question as quoted data: between two lines of tildes, longer than any run of
  * tildes in its text, so the text cannot end the quote and nothing after it reads as the agent's.
  */
-function fenced(lead: string, said: string): string[] {
-  const text = sanitiseComposer(said).text;
+function quoted(question: string): string[] {
+  const text = sanitiseComposer(question).text;
   const longest = Math.max(0, ...Array.from(text.matchAll(/~+/gu), (run) => run[0].length));
   const fence = "~".repeat(Math.max(3, longest + 1));
-  return ["", lead, fence, text, fence];
-}
-
-const quoted = (question: string): string[] =>
-  fenced(
+  return [
+    "",
     "An earlier run on this task stopped to ask the person, quoted between the lines of tildes:",
-    question,
-  );
+    fence,
+    text,
+    fence,
+  ];
+}
 
 /**
  * The run's brief: the task's reference and sanitised title in fixed places, how to read it, the
@@ -288,7 +302,7 @@ export async function buildRun(
   // The brief of an agent's routine: a routine you do has no time an agent marks.
   const routine =
     isTree(served) && typeof (await readRoutine(reader, task.id))?.row["instance"] === "string"
-      ? await routinePeriod(reader, task.id, Date.now())
+      ? await routinePeriod(reader, task.id, run.id, Date.now())
       : undefined;
   const replied = await readReplied(reader, run.id);
   const request = runBrief(task.ref, task.title, run.request, replied, routine);

@@ -1147,7 +1147,8 @@ function routineRendered(result: Extract<TaskGet, { view: "routine" }>, calls: C
   return {
     parts: [
       fixed(
-        `${join(r.ref, "routine", r.state, `next ${r.next.at ?? r.next.date}`)} · as_of ${result.as_of}`,
+        // A paused routine has no next time: it runs only when the person starts it.
+        `${join(r.ref, "routine", r.state, r.state === "active" ? `next ${r.next.at ?? r.next.date}` : undefined)} · as_of ${result.as_of}`,
         result.say,
       ),
       {
@@ -1170,7 +1171,7 @@ function routineRendered(result: Extract<TaskGet, { view: "routine" }>, calls: C
       section(
         "Done or skipped, newest first, each with its outcome:",
         result.history.map((e) => [
-          `- ${e.due === undefined ? "extra" : (e.due.at ?? e.due.date)} ${e.state} by ${e.by} at ${e.at}${e.note === undefined ? "" : `: ${e.note}`}`,
+          `- ${e.due === undefined ? "extra" : (e.due.at ?? e.due.date)} ${e.why === "run_failed" ? "skipped because the run failed" : `${e.state} by ${e.by}`} at ${e.at}${e.note === undefined ? "" : `: ${e.note}`}`,
         ]),
       ),
       section("Context:", context === undefined ? [] : [textLines(context, "  ")]),
