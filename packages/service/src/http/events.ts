@@ -145,6 +145,13 @@ export type HttpEvent =
   | { readonly ev: "http.holder_check_failed"; readonly os: "linux" | "windows" | "macos" }
   /** A sighting (A2 3.8.2 step 3) or a first start's port could not be written. */
   | { readonly ev: "http.port_write_failed"; readonly stage: "sighting" | "persist" }
+  /** A request answered 500: the error's class and code (hub/crash.ts), never its message. */
+  | {
+      readonly ev: "http.failed";
+      readonly route: Route;
+      readonly type: string;
+      readonly code?: string;
+    }
   /** A launch's dispatch ended with an error the machine did not record (launches.ts). */
   | { readonly ev: "http.launch_failed"; readonly stage: "dispatch" }
   /** The phone's link (link/service.ts). */

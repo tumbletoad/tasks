@@ -117,11 +117,6 @@ export const STORAGE_ERROR_CODES = [
   /** The writer's queue is full (A1 3.9: at most 1,000 requests wait). Retryable later. */
   "STORAGE_OVERLOADED",
   /**
-   * The worker did not answer within the request's time limit (A1 3.9: 10 s). The request may
-   * still be decided: retry it with the same request ID.
-   */
-  "STORAGE_TIMEOUT",
-  /**
    * SQLite is recovering the space's WAL after a crash: another connection runs the recovery
    * (SQLITE_BUSY_RECOVERY), or a read-only connection found a WAL that needs it and cannot run it
    * (SQLITE_READONLY_RECOVERY). The writer's next open recovers it. Retryable shortly.
@@ -180,7 +175,6 @@ export class StorageError extends Error {
     return (
       this.code === "STORAGE_BUSY" ||
       this.code === "STORAGE_OVERLOADED" ||
-      this.code === "STORAGE_TIMEOUT" ||
       this.code === "STORAGE_RECOVERING"
     );
   }
