@@ -514,6 +514,8 @@ export const backend = (ops: OpsHost, space: () => string, outside: Outside = {}
 export interface Pinned {
   readonly ops?: OpsHost;
   readonly beforeStep?: (i: number) => void;
+  /** What a step leaves going on in the background, ended before the next step moves the clock. */
+  readonly afterStep?: (step: Step) => Promise<void>;
 }
 
 /** What a step answered and what a reader saw after it. */
@@ -583,6 +585,7 @@ export async function play(
       const at = `step ${String(i + 1)}: ${JSON.stringify(step).slice(0, 200)}`;
       pinned.beforeStep?.(i);
       const answer = await side.step(session, step);
+      await pinned.afterStep?.(step);
       const seen = await side.seen(session);
       expect(treeHistoryProblems(conn), `${at}, the tree's checks`).toEqual([]);
       expect(files.pass().failed, `${at}, the files' pass`).toBe(0);
