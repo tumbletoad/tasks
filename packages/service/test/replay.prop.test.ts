@@ -1550,6 +1550,110 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
       base: true,
     },
   ],
+  // What an update of a task sends: every part in one request (new groups, fields, an append,
+  // a move, a source); conflicts of a set field and a cleared one, the set one first, although
+  // the task's row holds them the other way; a move from a read
+  // before another move; an update of a finished task that changes nothing, refused, and one
+  // from a stale read, a conflict; an append refused for its size; sources detached from a
+  // finished task and put back.
+  "task-update": [
+    {
+      op: "task.add",
+      input: { tasks: [{ title: "Paint the shed", summary: "Buy paint", effort: "M" }] },
+      as: "t0",
+      user: true,
+    },
+    {
+      op: "task.add",
+      input: { tasks: [{ title: "Fix the gate", sources: [ticket("gate-1")] }] },
+      as: "t1",
+      user: true,
+    },
+    {
+      op: "task.update",
+      input: {
+        task: "{t0}",
+        set: { title: "Paint the barn", priority: 2, area: "Farm", project: "Barn" },
+        context: { mode: "append", text: "Two coats" },
+        add_sources: [ticket("barn-1")],
+      },
+      base: true,
+      retry: true,
+    },
+    {
+      op: "task.update",
+      input: { task: "{t0}", set: { effort: "L" }, clear: ["summary"] },
+      user: true,
+      base: true,
+      mark: "read",
+    },
+    {
+      op: "task.update",
+      input: { task: "{t0}", set: { waiting_on: "Bob" } },
+      user: true,
+      base: true,
+    },
+    {
+      op: "task.update",
+      input: { task: "{t0}", set: { effort: "XL" } },
+      user: true,
+      base: true,
+    },
+    {
+      op: "task.update",
+      input: { task: "{t0}", set: { waiting_on: "Ann" }, clear: ["effort"] },
+      baseOf: "read",
+    },
+    {
+      op: "task.update",
+      input: { task: "{t0}", set: { area: "Home" } },
+      user: true,
+      base: true,
+      mark: "moved",
+    },
+    { op: "task.update", input: { task: "{t0}", set: { area: "Farm" } }, user: true, base: true },
+    { op: "task.update", input: { task: "{t0}", set: { area: "Garden" } }, baseOf: "moved" },
+    {
+      op: "task.update",
+      input: { task: "{t1}", set: { priority: 3 } },
+      user: true,
+      base: true,
+      mark: "open",
+    },
+    { op: "task.update", input: { task: "{t1}", set: { priority: 2 } }, user: true, base: true },
+    { op: "task.finish", input: { task: "{t1}", outcome: "New hinge" }, user: true, base: true },
+    { op: "task.update", input: { task: "{t1}", set: { priority: 2 } }, base: true, retry: true },
+    { op: "task.update", input: { task: "{t1}", set: { priority: 1 } }, baseOf: "open" },
+    {
+      op: "task.update",
+      input: { task: "{t1}", remove_sources: ["fixture:gate-1"] },
+      base: true,
+      retry: true,
+    },
+    {
+      op: "task.update",
+      input: { task: "{t1}", put_back_sources: ["fixture:gate-1"] },
+      base: true,
+    },
+    {
+      op: "task.update",
+      input: { task: "{t0}", context: { mode: "replace", text: "x".repeat(60_000) } },
+      user: true,
+      base: true,
+    },
+    {
+      op: "task.update",
+      input: {
+        task: "{t0}",
+        set: { priority: 1 },
+        context: { mode: "append", text: "y".repeat(8_000) },
+      },
+      user: true,
+      base: true,
+    },
+    { op: "task.get", input: { task: "{t0}", sections: ["history", "sources"] }, user: true },
+    { op: "task.get", input: { task: "{t1}", sections: ["history", "sources"] }, user: true },
+  ],
 };
 
 describe("[S2.replay.recorded] named sequences of the write path, held to their transcript", () => {
