@@ -8,7 +8,8 @@ import { testClock, type TestClock } from "../../test/clock.ts";
 import { idle, post, raw, send, upgrade, upgradeHead, type Reply } from "../../test/http-client.ts";
 import { openFeed } from "../../test/http-world.ts";
 import { UI_IDLE_MS, UI_MAX_MS, type Grant } from "../local/index.ts";
-import { HttpApp } from "./app.ts";
+import { StorageError } from "@ttasks/storage";
+import { HttpApp, type AppOptions } from "./app.ts";
 import { checkRequest } from "./checks.ts";
 import type { HttpEvent } from "./events.ts";
 import { DurableGrants } from "./grants.ts";
@@ -57,6 +58,7 @@ async function serve(
     peer?: () => boolean;
     redeem?: () => boolean;
     installed?: () => string | undefined;
+    machine?: AppOptions["machine"];
   } = {},
 ): Promise<Served> {
   const events: HttpEvent[] = [];
@@ -76,6 +78,7 @@ async function serve(
     timers: clock.timers,
     redeemCheck: options.redeem ?? (() => true),
     ...(options.installed === undefined ? {} : { installed: options.installed }),
+    ...(options.machine === undefined ? {} : { machine: options.machine }),
   });
   const listener = await listenHttp(app, 0, options.peer ?? (() => true));
   const served: Served = {
@@ -795,6 +798,27 @@ describe("[A2.3.8.http.listener] the UI listener", () => {
     expect(
       s.events.some((e) => e.ev === "http.request" && e.route === "op" && e.entry === "task.add"),
     ).toBe(true);
+  });
+});
+
+describe("[A2.3.8.http.listener] an answer of 500 says why in the log", () => {
+  test("by the error's class and code, never its message", SLOW, async () => {
+    const s = await serve({
+      machine: {
+        onChange: () => () => undefined,
+        setPreference: () =>
+          Promise.reject(new StorageError("STORAGE_SQL", 'near "Fix the export": syntax error')),
+      } as unknown as NonNullable<AppOptions["machine"]>,
+    });
+    const token = await signIn(s);
+    const reply = await post(s.port, "/api/v1/machine/pref", { key: "k", value: 1 }, { token });
+    expect(reply.status).toBe(500);
+    expect(reply.body).not.toContain("Fix the export");
+    const failed = s.events.filter((e) => e.ev === "http.failed");
+    expect(failed).toEqual([
+      { ev: "http.failed", route: "machine", type: "StorageError", code: "STORAGE_SQL" },
+    ]);
+    expect(JSON.stringify(s.events)).not.toContain("Fix the export");
   });
 });
 
