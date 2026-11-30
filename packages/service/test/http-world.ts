@@ -30,13 +30,8 @@ export interface HttpWorld {
   close(): Promise<void>;
 }
 
-function start(
-  home: string,
-  http: HttpStart,
-  launch?: LaunchOptions,
-  monitor?: StartOptions["monitor"],
-  runs?: StartOptions["runs"],
-): Promise<RunningService> {
+function start(home: string, http: HttpStart, options: WorldOptions): Promise<RunningService> {
+  const { launch, monitor, runs, spaceOptions } = options;
   return startService({
     env: serviceEnv(home),
     identity: () => ({ root: false, elevated: false, package: null }),
@@ -46,7 +41,18 @@ function start(
     ...(launch === undefined ? {} : { launch }),
     ...(monitor === undefined ? {} : { monitor }),
     ...(runs === undefined ? {} : { runs }),
+    ...(spaceOptions === undefined ? {} : { spaceOptions }),
   });
+}
+
+interface WorldOptions {
+  space?: boolean;
+  toml?: string;
+  launch?: LaunchOptions;
+  monitor?: StartOptions["monitor"];
+  runs?: StartOptions["runs"];
+  /** The space manager's worker start: a test's storage worker. */
+  spaceOptions?: StartOptions["spaceOptions"];
 }
 
 /**
@@ -57,13 +63,7 @@ function start(
 export async function httpWorld(
   label: string,
   http: HttpStart = {},
-  options: {
-    space?: boolean;
-    toml?: string;
-    launch?: LaunchOptions;
-    monitor?: StartOptions["monitor"];
-    runs?: StartOptions["runs"];
-  } = {},
+  options: WorldOptions = {},
 ): Promise<HttpWorld> {
   const temp = tempRoot(label);
   const home = join(temp.root, "h");
@@ -71,13 +71,7 @@ export async function httpWorld(
     mkdirSync(configOf(home), { recursive: true, mode: 0o700 });
     writeFileSync(join(configOf(home), "machine.toml"), options.toml, { mode: 0o600 });
   }
-  let service: RunningService | undefined = await start(
-    home,
-    http,
-    options.launch,
-    options.monitor,
-    options.runs,
-  );
+  let service: RunningService | undefined = await start(home, http, options);
   const sessions: RpcSession[] = [];
   const current = (): RunningService => {
     if (service === undefined) throw new Error("the service is stopped");
@@ -105,7 +99,7 @@ export async function httpWorld(
     },
     restart: async (again = {}) => {
       await stop();
-      service = await start(home, again, options.launch, options.monitor, options.runs);
+      service = await start(home, again, options);
       return service;
     },
     stop,
