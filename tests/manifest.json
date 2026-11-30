@@ -2885,7 +2885,7 @@
     },
     {
       "id": "A5.trash.e2e.unsent",
-      "title": "Every unsent word of a removed task stays: a note on its way and a newer draft, the task removed from another tab while the note waits, are both listed at the foot of the Trash after a reload with Copy and Discard, and Discard of the note keeps the draft",
+      "title": "Every unsent word of a removed task stays: a note on its way and a newer draft, the task removed from another tab while the note waits, are both listed at the foot of the Trash after a reload with Copy and Discard, shown only once the list above them is in so nothing moves under a click, and Discard of the note keeps the draft",
       "owner": "M5",
       "kind": "ci",
       "profiles": ["v1"]

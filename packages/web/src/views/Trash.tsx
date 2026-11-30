@@ -78,6 +78,12 @@ export function TrashPage({ task, onExpand }: TrashProps) {
   // Routines or pages in the Trash: it is not empty, whatever its tasks.
   const [routines, setRoutines] = useState(false);
   const [pages, setPages] = useState(false);
+  // The unsent words show once the list's first read has its answer, failed or not: arriving
+  // above them later, the list would move their Discard under a click.
+  const [settled, setSettled] = useState(false);
+  const settle = useCallback(() => {
+    setSettled(true);
+  }, []);
   useEffect(() => {
     const timer = setTimeout(() => {
       setQ(typed.trim());
@@ -100,10 +106,17 @@ export function TrashPage({ task, onExpand }: TrashProps) {
         }}
       />
       {/* Another search is another query: it starts at its top. */}
-      <TrashList key={q} q={q} task={task} onExpand={onExpand} others={routines || pages} />
+      <TrashList
+        key={q}
+        q={q}
+        task={task}
+        onExpand={onExpand}
+        others={routines || pages}
+        onSettled={settle}
+      />
       {tree ? <TrashedRoutines q={q} onRows={setRoutines} /> : null}
       <TrashedPages q={q} onRows={setPages} />
-      <UnsentWords />
+      <UnsentWords hidden={!settled} />
       <p className={styles.foot}>{t("trash.footer")}</p>
     </div>
   );
@@ -139,7 +152,12 @@ function TrashList({
   task,
   onExpand,
   others,
-}: TrashProps & { readonly q: string; readonly others: boolean }) {
+  onSettled,
+}: TrashProps & {
+  readonly q: string;
+  readonly others: boolean;
+  readonly onSettled: () => void;
+}) {
   const t = useT();
   const say = useToast();
   const { api, live } = useContext(Session);
@@ -155,6 +173,9 @@ function TrashList({
     if (space !== undefined && q === "" && state.phase === "ready")
       keepTrashSeen(space, state.rows);
   }, [space, q, state.phase, state.rows]);
+  useEffect(() => {
+    if (state.phase === "ready" || state.phase === "failed") onSettled();
+  }, [state.phase, onSettled]);
   // "Restore these": the change's tasks still in the Trash, as one change with its own Undo.
   const restoreChange = useCallback(
     (removal: Removal) => {
@@ -390,7 +411,7 @@ async function whereAre(
  * service, asked again whenever a task is removed or restored or a snapshot replaces what the page
  * knew: a task that is live again leaves at once, and its words are its card's.
  */
-function UnsentWords() {
+function UnsentWords({ hidden }: { readonly hidden: boolean }) {
   const t = useT();
   const say = useToast();
   const { api, live } = useContext(Session);
@@ -433,7 +454,7 @@ function UnsentWords() {
     };
   }, [api, live, asked, round]);
   const shown = words.filter((word) => where.has(word.task) && !known.has(word.task));
-  if (shown.length === 0) return null;
+  if (hidden || shown.length === 0) return null;
   const textOf = (word: (typeof shown)[number]): string =>
     word.kind !== "edit"
       ? word.text
