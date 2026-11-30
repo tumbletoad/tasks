@@ -1547,6 +1547,43 @@ describe("[A3.3.13.setup.home-files] Each settings file of a home by itself: Cla
   );
 
   test(
+    "both files on, the outer entry taken out by hand: setup writes it again, both files are registered with a record each, and Off takes both out and leaves nothing of setup's",
+    async () => {
+      const w = await world();
+      const { plain, inner } = twoFiles(w);
+      seed(plain, '{\n  "numStartups": 3\n}\n');
+      seed(inner, '{"theme":"dark"}');
+      const before = [bytesOf(plain), bytesOf(inner)];
+      await turnOn(w);
+      // The person takes the entry out of the outer file; the inner one stays.
+      seed(plain, '{\n  "numStartups": 3\n}\n');
+      expect((await answers(w)).map((a) => a.answer.why)).toEqual(["missing", undefined]);
+      expect(await turnOn(w)).toMatchObject([
+        { result: "applied", access: "on" },
+        { result: "unchanged", access: "on" },
+      ]);
+      expect((await filesOf(w)).map((v) => [v.home.file, v.state])).toEqual([
+        [plain, "registered"],
+        [inner, "registered"],
+      ]);
+      expect(readRecords(w.input.stateDir).map((r) => [r.file, r.state])).toEqual([
+        [plain, "applied"],
+        [inner, "applied"],
+      ]);
+      const off = await turnOff(w);
+      expect(off).toMatchObject([
+        { result: "removed", access: "off" },
+        { result: "removed", access: "off" },
+      ]);
+      expect(off.map((o) => o.kept)).toEqual([undefined, undefined]);
+      expect([bytesOf(plain), bytesOf(inner)]).toEqual(before);
+      expect(readRecords(w.input.stateDir)).toEqual([]);
+      expect(w.rows.live).toEqual([]);
+    },
+    SLOW,
+  );
+
+  test(
     "a further file counts only while it is there, and setup never creates it: not for a reader T3 starts with its home set to the folder, not when it goes between the survey and the write",
     async () => {
       const w = await world();
