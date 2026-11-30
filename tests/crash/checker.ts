@@ -187,6 +187,93 @@ export async function checkSpace(
   return { violations: found.list, observed };
 }
 
+/** A task field a request sets, as the tree keeps it: its table and its column. */
+const TREE_FIELDS: Readonly<Record<string, readonly [string, string]>> = {
+  title: ["nodes", "title"],
+  summary: ["nodes", "brief"],
+  priority: ["tasks", "priority"],
+  status: ["tasks", "status"],
+};
+
+/**
+ * Every decided request holds the values it asked for at the state its receipt names: each field a
+ * create or a patch set (the last one, when a request sets it twice) is that value at the commit's
+ * seq, or, for a no-op, at the seq it was judged on; each entry it added has its words. A commit
+ * whose reply a kill cut off is held to the same.
+ */
+function checkValues(conn: Connection, ledger: Ledger, found: Found): void {
+  const decided = conn
+    .prepare(
+      `SELECT r.scope_id, r.request_id, r.status, json_extract(r.result, '$.seq') AS judged,
+              c.seq AS commit_seq
+         FROM receipts r LEFT JOIN commits c
+           ON c.scope_id = r.scope_id AND c.request_id = r.request_id
+        WHERE r.status IN ('applied', 'unchanged')`,
+    )
+    .all<{
+      scope_id: string;
+      request_id: string;
+      status: string;
+      judged: number | null;
+      commit_seq: number | null;
+    }>();
+  const lastSet = conn.prepare(
+    "SELECT after FROM changes WHERE entity = $entity AND entity_id = $id AND field = $field " +
+      "AND action = 'set' AND seq <= $seq ORDER BY seq DESC, n DESC LIMIT 1",
+  );
+  const created = conn.prepare(
+    "SELECT after FROM changes WHERE entity = $entity AND entity_id = $id AND action = 'create' " +
+      "AND seq <= $seq",
+  );
+  const entry = conn.prepare(
+    "SELECT count(*) AS n FROM changes WHERE seq = $seq AND entity = 'notes' AND action = 'create' " +
+      "AND json_extract(after, '$.owner_id') = $task AND json_extract(after, '$.body') = $body",
+  );
+  /** The field's value at `seq`: its last set by then, else its create's. */
+  const valueAt = (entity: string, id: string, field: string, seq: number): string | undefined => {
+    const set = lastSet.get<{ after: string }>({ entity, id, field, seq });
+    if (set !== undefined) return set.after;
+    const row = created.get<{ after: string }>({ entity, id, seq });
+    if (row === undefined) return undefined;
+    return JSON.stringify((JSON.parse(row.after) as Record<string, unknown>)[field] ?? null);
+  };
+  for (const d of decided) {
+    const planned = ledger.requests.get(`${d.scope_id} ${d.request_id}`);
+    const seq = d.status === "applied" ? d.commit_seq : d.judged;
+    if (planned === undefined || seq === null) continue;
+    const want = new Map<string, { entity: string; id: string; field: string; value: unknown }>();
+    for (const op of planned.ops) {
+      const fields =
+        op.kind === "task.create"
+          ? { id: op.id, set: op as unknown as Record<string, unknown> }
+          : op.kind === "task.patch"
+            ? { id: op.task, set: op.set as Record<string, unknown> }
+            : undefined;
+      if (fields?.id !== undefined) {
+        for (const [name, value] of Object.entries(fields.set)) {
+          const column = TREE_FIELDS[name];
+          if (column === undefined) continue;
+          const [entity, field] = column;
+          want.set(`${entity} ${field} ${fields.id}`, { entity, id: fields.id, field, value });
+        }
+      }
+      if ((op.kind === "note.add" || op.kind === "log.add") && d.status === "applied") {
+        if (entry.get<{ n: number }>({ seq, task: op.task, body: op.body })?.n === 0) {
+          found.add("request-whole", `the commit at seq ${String(seq)} lost the words of an entry`);
+        }
+      }
+    }
+    for (const w of want.values()) {
+      if (valueAt(w.entity, w.id, w.field, seq) !== JSON.stringify(w.value)) {
+        found.add(
+          "request-whole",
+          `the ${d.status === "applied" ? "commit" : "no-op"} at seq ${String(seq)} does not hold the ${w.field} its request set`,
+        );
+      }
+    }
+  }
+}
+
 /**
  * Every commit of a request the harness sent as an agent is by that agent's actor: everything it
  * created names the agent, so only the commit's principal tells.
@@ -261,6 +348,7 @@ function checkDatabase(conn: Connection, ledger: Ledger, found: Found): Observed
   checkExpected(conn, ledger.expected, found, "acked-present");
   checkUncommitted(conn, ledger, found);
   checkPrincipals(conn, ledger, found);
+  checkValues(conn, ledger, found);
   // Every row is its history played back, each commit has its receipt, and the search index is
   // what a rebuild writes (the tree's own check, tree-helpers.ts).
   for (const problem of treeHistoryProblems(conn)) found.add("history", problem);
@@ -828,6 +916,7 @@ async function checkBackups(
   found: Found,
 ): Promise<void> {
   const present = new Set<string>();
+  let barriers = 0;
   try {
     for (const backup of listBackups(backupsBeside(ledger.folder)).backups) {
       // A kill between the publication of the data and of its sidecar leaves this.
@@ -837,6 +926,7 @@ async function checkBackups(
         continue;
       }
       present.add(backup.name);
+      if (backup.sidecar.kind === "pre-migrate") barriers += 1;
       // Verified once per content: the key holds both files' SHA-256 (cheap at the harness's
       // sizes), so a backup whose bytes changed after its check, by any means, is checked again.
       const id = [backup.name, fileHash(backup.file), fileHash(backup.sidecarFile)].join(" ");
@@ -857,5 +947,11 @@ async function checkBackups(
   for (const name of ledger.backups.keys()) {
     if (!present.has(name))
       found.add("backup-complete-or-absent", "a backup that completed is gone");
+  }
+  if (barriers < ledger.barriers) {
+    found.add(
+      "backup-complete-or-absent",
+      `${String(ledger.barriers)} migrations reached their backup, and ${String(barriers)} pre-migration backups are whole`,
+    );
   }
 }

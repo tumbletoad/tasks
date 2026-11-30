@@ -7,7 +7,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
 import type { Connection } from "../../packages/storage/src/driver.ts";
-import { newId } from "../../packages/storage/src/ids.ts";
+import { newId, osRandom } from "../../packages/storage/src/ids.ts";
+import { claimSpace } from "../../packages/storage/src/restore/claim.ts";
 import { createSpace, openSpace } from "../../packages/storage/src/space.ts";
 import { TreeSpaceWriter } from "../../packages/storage/src/tree/space-writer.ts";
 import type { WriteRequest, WriteResult } from "../../packages/storage/src/write/request.ts";
@@ -100,6 +101,32 @@ describe(
         expect(() => writer.submit(request(3))).toThrow("planted failure at the seam");
         expect(lastSeq(reader)).toBe(result.seq + 1);
         expect(receipts(reader)).toBe(2);
+
+        // After a claim, as a restore in place makes one, a resend is answered from its receipt:
+        // the seam sees what the caller gets, and both are the first answer, authority and all.
+        fail = undefined;
+        const refused = {
+          ...request(4),
+          ops: [{ kind: "task.complete" as const, task: newId("t") }],
+        };
+        const no = writer.submit(refused);
+        expect(no.status).toBe("rejected");
+        claimSpace(conn, {
+          kind: "restore_claim",
+          machineId: FIXTURE_MACHINE.id,
+          now: Date.now(),
+          random: osRandom,
+        });
+        for (const [sent, answered] of [
+          [first, result],
+          [refused, no],
+        ] as const) {
+          decisions.length = 0;
+          const again = writer.submit(sent);
+          expect(again.replayed).toBe(true);
+          expect({ ...again, replayed: undefined }).toEqual({ ...answered, replayed: undefined });
+          expect(decisions.map((d) => d.result)).toEqual([again, again]);
+        }
       } finally {
         conn.close();
         reader.close();

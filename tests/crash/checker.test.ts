@@ -265,6 +265,56 @@ describe(
       expect(names(await check(value))).toContain("history");
     });
 
+    test("a commit that does not hold a value its request set: a two-field patch that kept the priority and lost the summary", async () => {
+      const built = await build();
+      const { conn } = openSpace(built.checked, built.folder, { role: "writer" });
+      const writer = new TreeSpaceWriter(conn, FIXTURE_MACHINE);
+      const request_id = "checker-request-0200";
+      const key = `cli:crash-1 ${request_id}`;
+      // What the harness planned, and what reached the space: the summary is gone from it.
+      built.ledger.requests.set(key, {
+        key,
+        request_id,
+        scope_id: "cli:crash-1",
+        base: "none",
+        ops: [{ kind: "task.patch", task: built.task, set: { priority: 1, summary: "Kept?" } }],
+      });
+      const result = writer.submit({
+        space_id: built.ledger.spaceId,
+        request_id,
+        actor: {
+          scope_id: "cli:crash-1",
+          principal_id: built.ledger.owner as Id<"ac">,
+          actor_kind: "human",
+          machine_id: FIXTURE_MACHINE.id,
+          origin: "cli",
+        },
+        base: built.ledger.base,
+        ops: [{ kind: "task.patch", task: built.task, set: { priority: 1 } }],
+      });
+      conn.close();
+      expect(result.status).toBe("applied");
+      built.ledger.take({ t: "ack", key, result: reduce(result) });
+      const found = await check(built);
+      expect(names(found)).toEqual(["request-whole"]);
+      expect(found.map((v) => v.detail).join()).toContain("does not hold the brief");
+    });
+
+    test("a migration that reached its backup keeps that backup whole, its sidecar too, after any kill", async () => {
+      const built = await build();
+      const barrier = await backupSpaceWith(
+        built.checked,
+        built.folder,
+        { kind: "pre-migrate", backupDir: backupsBeside(built.folder) },
+        { steps: HARNESS_STEPS },
+      );
+      // A kill at a point of the migration: its backup was published before it.
+      built.ledger.take({ t: "at", where: "migrate", point: "step-applied", nth: 1 });
+      expect(names(await check(built))).toEqual([]);
+      unlinkSync(barrier.sidecarFile);
+      expect(names(await check(built))).toEqual(["backup-complete-or-absent"]);
+    });
+
     test("a migration half done: the step's revision without its table, or its table without its revision", async () => {
       // What a migration cut short would leave: the 1.1 revision without its table, or its table at
       // 1.0. The build's chain has no revision between the two.

@@ -1,10 +1,18 @@
 // The crash test of the tree writer in pnpm verify: a few rounds of tree-rounds.ts whose kills
 // are fixed, before a COMMIT, after one and by a timer, in one of the tree's own commands and
 // inside a request of several of today's operations. `pnpm crash --tree` runs the long form.
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterAll, describe, expect, test } from "vitest";
-import { checkedDriver, tempFolders } from "../../packages/storage/test/space-helpers.ts";
+import { FilesProjector } from "../../packages/projection/src/index.ts";
+import type { Connection } from "../../packages/storage/src/driver.ts";
+import {
+  checkedDriver,
+  tempFolders,
+  TEST_MACHINE,
+} from "../../packages/storage/test/space-helpers.ts";
 import { openTree } from "../../packages/storage/test/tree-helpers.ts";
-import { TreeCrashSpace, type TreeKill } from "./tree-rounds.ts";
+import { run, TreeCrashSpace, type TreeKill } from "./tree-rounds.ts";
 
 const temp = tempFolders("tree-crash");
 afterAll(temp.cleanup);
@@ -61,6 +69,54 @@ describe("[S2.tree.crash] the tree writer survives a kill at each write point an
         .run({ request: "round-0-request-17" });
       fx.close();
       expect((await space.round(1, null)).problems).not.toEqual([]);
+    },
+  );
+  test(
+    "a pass of the readable files killed right after it renamed a folder: at the next start the person's file is in the folder's new place",
+    { timeout: 120_000 },
+    async () => {
+      const checked = await checkedDriver();
+      const folder = temp.make();
+      const dir = join(folder, "view");
+      const record = join(folder, "view.json");
+      const projector = (conn: Connection) =>
+        new FilesProjector({
+          conn,
+          machine: TEST_MACHINE,
+          dir,
+          spaceFolder: folder,
+          record,
+          timeZone: "UTC",
+        });
+      const fx = openTree(checked, folder, true);
+      const project = (
+        fx.send("project.create", { title: "Client work" }).result as { project: { id: string } }
+      ).project.id;
+      fx.send("tasks.add", { tasks: [{ title: "Fixture task", under: project }] });
+      const first = projector(fx.conn);
+      first.start();
+      first.pass();
+      writeFileSync(join(dir, "client-work", "sketch.txt"), "sketch");
+      // The project renamed and the names refreshed: the next pass renames its folder.
+      fx.send("project.set", { project, title: "Clients" });
+      fx.send("projects.refresh_names", {});
+      fx.close();
+      const end = await run({
+        folder,
+        arm: null,
+        requests: [],
+        files: { dir, record, stop: "client-work" },
+      });
+      expect(end.killed).toBe(true);
+      expect(end.messages).toContainEqual(
+        expect.objectContaining({ t: "at", point: "files-renamed" }),
+      );
+      const again = openTree(checked, folder, false);
+      const next = projector(again.conn);
+      next.start();
+      expect(next.pass().failed).toBe(0);
+      expect(readFileSync(join(dir, "clients", "sketch.txt"), "utf8")).toBe("sketch");
+      again.close();
     },
   );
 });
