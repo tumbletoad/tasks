@@ -1820,7 +1820,6 @@ describe("[A5.3.12.web.undo-late] Undo and Redo when answers come late, or not a
     await checkedOff(w, 1, 11);
     w.answer("history.undo", network);
     w.answer("history.undo", network);
-    w.answer("receipt.get", network);
     const failed = w.edits.undo();
     await vi.advanceTimersByTimeAsync(ASK_MS);
     await failed;
@@ -1983,9 +1982,8 @@ describe("[A5.3.11.web.edit-queue] no request holds the edit queue for ever", ()
     throw new Error("network");
   };
 
-  test("an undo that gets no answer holds later edits until its receipt says what it did; they then go out with a base past it", async () => {
+  test("an undo that gets no answer holds later edits until the same undo sent again says what it did; they then go out with a base past it", async () => {
     const w = new World([task(1), task(2)]);
-    w.answer("history.undo", never);
     w.answer("history.undo", never);
     void w.edits.undo(STEP);
     // The person edits two tasks after Ctrl+Z: each shows at once, and waits for the undo.
@@ -1996,13 +1994,12 @@ describe("[A5.3.11.web.edit-queue] no request holds the edit queue for ever", ()
     await flush();
     expect(names(w)).toEqual(["history.undo"]);
     const undo = requestOf(w, "history.undo");
-    w.answer("receipt.get", (input) => applied(w, String(input["request"]), 11));
+    w.answer("history.undo", () => undone(w, 11));
     w.answer("task.update", () => updated(w, 12));
     w.answer("task.update", () => updated(w, 13));
     await vi.advanceTimersByTimeAsync(ASK_MS);
     await flush();
-    // Asked by the undo's own ID, and sent again with the same ID, which applies it at most once.
-    expect(w.calls.find((c) => c.name === "receipt.get")?.input).toEqual({ request: undo });
+    // Sent again with the same ID, which applies it at most once and answers as the first would.
     expect(requestOf(w, "history.undo", 1)).toBe(undo);
     // The undo's commit (seq 11) directly follows what the person saw: the bases move past it.
     expect(w.calls.filter((c) => c.name === "task.update").map((c) => c.input)).toEqual([
@@ -2013,49 +2010,28 @@ describe("[A5.3.11.web.edit-queue] no request holds the edit queue for ever", ()
     expect(w.edits.getState().unsaved.size).toBe(0);
   });
 
-  test("an undo the service has not decided yet is sent again with its own ID, and that answer lets the queue go on", async () => {
-    const w = new World([task(1), task(2)]);
-    w.answer("history.undo", never);
-    w.answer("history.undo", () => undone(w, 11));
-    w.answer("receipt.get", () => ({ found: false }));
-    w.answer("task.update", () => updated(w, 12));
-    void w.edits.undo(STEP);
-    w.edits.edit(task(2), effortChange("M", w.levels));
-    await flush();
-    expect(names(w)).toEqual(["history.undo"]);
-    await vi.advanceTimersByTimeAsync(ASK_MS);
-    await flush();
-    expect(requestOf(w, "history.undo", 1)).toBe(requestOf(w, "history.undo"));
-    expect(w.calls.find((c) => c.name === "task.update")?.input).toMatchObject({
-      task: "t_00002",
-      base: w.asOf(11),
-    });
-  });
-
   test("a slow answer that comes after the page asked is still taken: no third send, and the edit goes out once", async () => {
     const w = new World([task(1), task(2)]);
     let answerFirst!: (value: unknown) => void;
     w.answer("history.undo", () => new Promise((resolve) => (answerFirst = resolve)));
     w.answer("history.undo", never);
-    w.answer("receipt.get", () => ({ found: false }));
     w.answer("task.update", () => updated(w, 12));
     void w.edits.undo(STEP);
     w.edits.edit(task(2), effortChange("M", w.levels));
     await vi.advanceTimersByTimeAsync(ASK_MS);
     await flush();
-    expect(names(w)).toEqual(["history.undo", "history.undo", "receipt.get"]);
+    expect(names(w)).toEqual(["history.undo", "history.undo"]);
     answerFirst(undone(w, 11));
     await flush();
-    expect(names(w)).toEqual(["history.undo", "history.undo", "receipt.get", "task.update"]);
+    expect(names(w)).toEqual(["history.undo", "history.undo", "task.update"]);
     expect(w.toasts.filter((t) => t?.text.id === "toast.undone")).toHaveLength(1);
   });
 
   test("when the outcome cannot be learned, the waiting edits are kept as not saved and never sent; Try again asks again first", async () => {
     const w = new World([task(1), task(2)]);
     w.answer("history.undo", never);
-    // The service is down: the receipt and the second send fail on the way.
+    // The service is down: the second send fails on the way.
     w.answer("history.undo", down);
-    w.answer("receipt.get", down);
     void w.edits.undo(STEP);
     w.edits.edit(task(2), effortChange("M", w.levels));
     // No answer for ASK_MS, then ASK_MS of asking that fails on the way.
@@ -2071,29 +2047,26 @@ describe("[A5.3.11.web.edit-queue] no request holds the edit queue for ever", ()
       action: { label: { id: "toast.tryAgain" } },
     });
     // A later edit asks again first, and is kept too: Ctrl+Z might still take back the newest.
-    w.answer("history.undo", down);
-    w.answer("receipt.get", down);
     w.edits.edit(task(1), priorityChange(1));
     await failed();
     expect(names(w).filter((n) => n === "task.update")).toEqual([]);
     expect(w.edits.unsaved("t_00001", "priority")).toMatchObject({ reason: "failed" });
     // The service is back: Try again first learns what the undo did, then sends the edit.
     const undo = requestOf(w, "history.undo");
-    w.answer("history.undo", never);
-    w.answer("receipt.get", (input) => applied(w, String(input["request"]), 11));
+    w.answer("history.undo", () => undone(w, 11));
     w.answer("task.update", () => updated(w, 12));
     w.edits.apply("t_00002", "effort");
     expect(w.row("t_00002")?.effort).toBe("M");
     await flush();
-    expect(w.calls.filter((c) => c.name === "receipt.get").at(-1)?.input).toEqual({
-      request: undo,
+    expect(w.calls.filter((c) => c.name === "history.undo").at(-1)?.input).toMatchObject({
+      request_id: undo,
     });
     expect(w.calls.filter((c) => c.name === "task.update").map((c) => c.input)).toEqual([
       expect.objectContaining({ task: "t_00002", set: { effort: "M" }, base: w.asOf(11) }),
     ]);
   });
 
-  test.each(["answer", "receipt"])(
+  test.each(["answer", "replay"])(
     "a stalled page handles the ready answer before the overdue %s deadline",
     async (stage) => {
       const row = task(1);
@@ -2102,9 +2075,8 @@ describe("[A5.3.11.web.edit-queue] no request holds the edit queue for ever", ()
       w.answer("task.update", () => first.promise);
       w.edits.edit(row, priorityChange(1));
       w.edits.edit(row, effortChange("M", w.levels));
-      if (stage === "receipt") {
+      if (stage === "replay") {
         w.answer("task.update", never);
-        w.answer("receipt.get", never);
         await vi.advanceTimersByTimeAsync(ASK_MS);
       }
       const sent = w.calls.length;
@@ -2124,30 +2096,27 @@ describe("[A5.3.11.web.edit-queue] no request holds the edit queue for ever", ()
     },
   );
 
-  test("back from a stall, a resend and a read that fail on the way are asked again: the service's answer half a second later saves the edit, and the one behind it goes out", async () => {
+  test("back from a stall, a resend that fails on the way is sent again: the service's answer half a second later saves the edit, and the one behind it goes out", async () => {
     const row = task(1);
     const w = new World([row]);
     // The tab stalls with the priority on its way: its answer never reaches the page.
     w.answer("task.update", never);
     w.edits.edit(row, priorityChange(1));
     w.edits.edit(row, effortChange("M", w.levels));
-    // Back after 49 s, the overdue deadline gets one more wait; then the resend and the receipt
-    // fail on the way.
+    // Back after 49 s, the overdue deadline gets one more wait; then the resend fails on the way.
     w.answer("task.update", down);
-    w.answer("receipt.get", down);
     vi.setSystemTime(Date.now() + 49_000);
     await vi.advanceTimersToNextTimerAsync();
     await vi.advanceTimersByTimeAsync(ASK_MS);
     await flush();
-    expect(names(w)).toEqual(["task.update", "task.update", "receipt.get"]);
+    expect(names(w)).toEqual(["task.update", "task.update"]);
     // Still asking: nothing says "not saved", and the effort waits.
     expect(w.edits.unsaved(row.id, "priority")).toBeUndefined();
     expect(w.edits.unsaved(row.id, "effort")).toBeUndefined();
     expect(w.toasts).toEqual([]);
-    // Half a second later the service answers: the replay and the receipt say it was applied.
+    // Half a second later the service answers: the replay says it was applied.
     const request = requestOf(w, "task.update");
     w.answer("task.update", () => updated(w, 11));
-    w.answer("receipt.get", () => applied(w, request, 11));
     w.answer("task.update", () => updated(w, 12));
     await vi.advanceTimersByTimeAsync(AGAIN_MS);
     await flush();
@@ -2160,12 +2129,11 @@ describe("[A5.3.11.web.edit-queue] no request holds the edit queue for ever", ()
     expect(w.toasts).toEqual([]);
   });
 
-  test("a late receipt deadline gives an unanswered edit only one more wait, even if the page stalls again", async () => {
+  test("a late replay deadline gives an unanswered edit only one more wait, even if the page stalls again", async () => {
     const row = task(1);
     const w = new World([row]);
     w.answer("task.update", never);
     w.answer("task.update", never);
-    w.answer("receipt.get", never);
     w.edits.edit(row, priorityChange(1));
     await vi.advanceTimersByTimeAsync(ASK_MS);
 
@@ -2185,7 +2153,6 @@ describe("[A5.3.11.web.edit-queue] no request holds the edit queue for ever", ()
       const w = new World([row]);
       w.answer("task.update", never);
       w.answer("task.update", never);
-      w.answer("receipt.get", never);
       w.edits.edit(row, priorityChange(1));
       if (next === "effort") {
         w.edits.edit(row, effortChange("M", w.levels));
@@ -2196,7 +2163,7 @@ describe("[A5.3.11.web.edit-queue] no request holds the edit queue for ever", ()
       }
       await vi.advanceTimersByTimeAsync(2 * ASK_MS);
 
-      expect(names(w)).toEqual(["task.update", "task.update", "receipt.get"]);
+      expect(names(w)).toEqual(["task.update", "task.update"]);
       expect(w.calls[1]).toEqual(w.calls[0]);
       expect(w.edits.unsaved(row.id, "priority")).toMatchObject({ reason: "failed" });
       expect(w.row(row.id)).toMatchObject({ lifecycle: "active", status: "open" });
@@ -2208,16 +2175,15 @@ describe("[A5.3.11.web.edit-queue] no request holds the edit queue for ever", ()
     },
   );
 
-  test("an edit without an answer: the next edit of the task waits for its receipt, and its base moves past it", async () => {
+  test("an edit without an answer: the next edit of the task waits for the answer to it sent again, and its base moves past it", async () => {
     const w = new World([task(1)]);
-    w.answer("task.update", never);
     w.answer("task.update", never);
     w.edits.edit(task(1), priorityChange(1));
     w.edits.edit(task(1), priorityChange(2));
     await flush();
     expect(names(w)).toEqual(["task.update"]);
     const first = requestOf(w, "task.update");
-    w.answer("receipt.get", (input) => applied(w, String(input["request"]), 11));
+    w.answer("task.update", () => updated(w, 11));
     w.answer("task.update", () => updated(w, 12));
     await vi.advanceTimersByTimeAsync(ASK_MS);
     await flush();
@@ -2233,13 +2199,11 @@ describe("[A5.3.11.web.edit-queue] no request holds the edit queue for ever", ()
     const w = new World([task(1)]);
     w.answer("task.update", never);
     w.answer("task.update", down);
-    w.answer("receipt.get", down);
     w.edits.edit(task(1), priorityChange(1));
     await unanswered();
     expect(w.edits.unsaved("t_00001", "priority")).toMatchObject({ reason: "failed" });
-    // It had reached the service: the feed brings it, and its receipt says so.
-    w.answer("receipt.get", (input) => applied(w, String(input["request"]), 11));
-    w.answer("task.update", never);
+    // It had reached the service: the feed brings it, and the same request sent again says so.
+    w.answer("task.update", () => updated(w, 11));
     w.feed([task(1, { priority: 1, version: 2 })], requestOf(w, "task.update"), ["priority"]);
     await flush();
     expect(w.edits.unsaved("t_00001", "priority")).toBeUndefined();
@@ -2316,7 +2280,7 @@ describe("[A5.3.11.web.edit-queue] an outcome is decided once, and what arrives 
   });
   /**
    * The first send of the next request of `name` hangs until the test settles it, and the page
-   * cannot learn its outcome (the replay and the receipt fail on the way): it shows as not saved.
+   * cannot learn its outcome (every replay fails on the way): it shows as not saved.
    */
   const hanging = (w: World, name: string) => {
     const first: { resolve?: (value: unknown) => void; reject?: (error: Error) => void } = {};
@@ -2329,7 +2293,6 @@ describe("[A5.3.11.web.edit-queue] an outcome is decided once, and what arrives 
         }),
     );
     w.answer(name, down);
-    w.answer("receipt.get", down);
     return first;
   };
   const updates = (w: World) => w.calls.filter((c) => c.name === "task.update").map((c) => c.input);
@@ -2340,7 +2303,6 @@ describe("[A5.3.11.web.edit-queue] an outcome is decided once, and what arrives 
     w.answer("task.update", () => new Promise((resolve) => (answerFirst = resolve)));
     // The replay with the same request ID answers: the edit landed at 11.
     w.answer("task.update", () => updated(w, 11));
-    w.answer("receipt.get", () => ({ found: false }));
     w.edits.edit(task(1), priorityChange(1));
     await vi.advanceTimersByTimeAsync(ASK_MS);
     await flush();
@@ -2458,7 +2420,6 @@ describe("[A5.3.11.web.edit-queue] an outcome is decided once, and what arrives 
     w.edits.edit(task(2), effortChange("S", w.levels), { base: w.asOf(12) });
     await unanswered();
     w.answer("task.update", () => new Promise(() => undefined));
-    w.answer("receipt.get", () => ({ found: false }));
     w.lastToast()?.action?.run();
     await unanswered();
     const retried = w.edits.unsaved("t_00002", "effort");
@@ -2626,37 +2587,50 @@ describe("[A7.3.12.m5-14.web-write] a write that is no field of a task: in turn,
     expect(bases.at(-1)).toBe(w.asOf(12));
   });
 
-  test("an answer that was lost and found by its receipt reaches the caller as the receipt's word, with the rows it acted on", async () => {
-    const w = new World([task(1)]);
-    let request = "";
-    w.answer("receipt.get", () => ({
-      found: true,
-      request,
-      status: "applied",
-      decided_at: "2026-11-12T10:00:00.000Z",
-      as_of: w.asOf(11),
-      incarnation: INCARNATION,
-      commit: `op_${"11".padStart(26, "0")}`,
-      results: [{ i: 0, status: "updated", id: "p_1", version: 11 }],
-      warnings: [],
-    }));
-    const written = w.edits.write(
-      (sent) => {
-        request = sent;
-        return new Promise<{ result: string; as_of: string }>(() => undefined);
-      },
-      (value) => ("receipt" in value ? { id: "toast.folderCleared" } : undefined),
-    );
-    await vi.advanceTimersByTimeAsync(ASK_MS);
-    await flush();
-    expect(await written).toEqual({
-      result: "updated",
-      as_of: w.asOf(11),
-      ids: ["p_1"],
-      receipt: true,
-    });
-    expect(w.lastToast()).toMatchObject({ text: { id: "toast.folderCleared" } });
-  });
+  test.each(["first send", "send again"])(
+    "a write answered only after the page's own wait reaches the caller and its toast with the whole answer, from the %s",
+    async (from) => {
+      const w = new World([task(1)]);
+      const answer = {
+        result: "created",
+        as_of: w.asOf(11),
+        group: { kind: "project", id: "p_1", name: "Writing" },
+      };
+      // The service has decided it: asked by its ID, it would say so, without the answer's content.
+      w.answer("receipt.get", (input) => ({
+        found: true,
+        request: input["request"],
+        status: "applied",
+        decided_at: "2026-11-12T10:00:00.000Z",
+        as_of: w.asOf(11),
+        incarnation: INCARNATION,
+        commit: `op_${"11".padStart(26, "0")}`,
+        results: [{ i: 0, status: "created", id: "p_1", version: 11 }],
+        warnings: [],
+      }));
+      const first = Promise.withResolvers<typeof answer>();
+      const sent: string[] = [];
+      const written = w.edits.write(
+        (request) => {
+          sent.push(request);
+          if (sent.length === 1) return first.promise;
+          return from === "send again" ? Promise.resolve(answer) : new Promise(() => undefined);
+        },
+        (value) => ({
+          id: "toast.projectAdded",
+          values: { name: value.group.name, also: "none" },
+        }),
+      );
+      await vi.advanceTimersByTimeAsync(ASK_MS);
+      if (from === "first send") first.resolve(answer);
+      await flush();
+      expect(await written).toEqual(answer);
+      expect(sent).toEqual([sent[0], sent[0]]);
+      expect(w.lastToast()).toMatchObject({
+        text: { id: "toast.projectAdded", values: { name: "Writing" } },
+      });
+    },
+  );
 });
 
 describe("[A5.3.11.web.kept-actions] a check-off, a reopen or an undo waiting behind an edit is kept when the page goes, and sent only when the person tries it again", () => {
@@ -2809,7 +2783,6 @@ describe("[A5.3.11.web.kept-actions] a check-off, a reopen or an undo waiting be
     const away = new World([task(1)], undefined, undefined, { actions });
     for (let i = 0; i < 40; i += 1) {
       away.answer("task.finish", never);
-      away.answer("receipt.get", () => ({ found: false }));
     }
     away.edits.retryKept(action, task(1));
     await vi.advanceTimersByTimeAsync(ASK_MS);

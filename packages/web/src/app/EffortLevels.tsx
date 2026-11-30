@@ -26,7 +26,6 @@ import {
 } from "@ttasks/contracts/preferences";
 import type { Api } from "../api.ts";
 import { Session } from "../context.ts";
-import type { WriteReceipt } from "../edit/edits.ts";
 import { useEdits } from "../edit/useEdits.ts";
 import { refusalText } from "../folder/FolderDialog.tsx";
 import { useT, type MessageId, type Translate } from "../i18n/intl.tsx";
@@ -113,10 +112,9 @@ function overlayOf(write: LevelsWrite, tasks: ReadonlyMap<string, TaskRow>): Ove
 }
 
 /** The toast of a saved change: what it did, and the tasks it moved or left off the levels. */
-function savedMsg(edit: LevelEdit, result: SetAnswer | WriteReceipt): Msg {
-  const answer = "receipt" in result ? undefined : result;
-  const moved = (answer?.moved ?? []).reduce((n, m) => n + m.active + m.finished + m.trash, 0);
-  const off = answer?.off_list ?? [];
+function savedMsg(edit: LevelEdit, answer: SetAnswer): Msg {
+  const moved = (answer.moved ?? []).reduce((n, m) => n + m.active + m.finished + m.trash, 0);
+  const off = answer.off_list ?? [];
   const was = edit.kind === "add" ? "" : edit.key;
   const to = edit.kind === "remove" ? edit.to : undefined;
   return {
