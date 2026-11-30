@@ -1,11 +1,18 @@
 // A refresh of a tree space's readable files: every project's folder takes the name its project
 // has now, moved whole with what a person put in it. Fixture text only.
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { afterAll, describe, expect, test } from "vitest";
 import { tempFolders, TEST_MACHINE } from "../../storage/test/space-helpers.ts";
 import { nodePath, readSnapshot, type Level } from "../src/index.ts";
-import { expectConverged, filesWorld, settle, type FilesWorld } from "./files-helpers.ts";
+import { expectConverged, filesWorld, Killed, settle, type FilesWorld } from "./files-helpers.ts";
 
 const temp = tempFolders("files-refresh");
 afterAll(temp.cleanup);
@@ -159,6 +166,102 @@ describe("[S3.files.refresh] a refresh gives every project's folder its name now
     settle(p);
     expect(read(w, "print/my-notes.txt")).toBe("mine");
     expectConverged(w, new Set(["print/my-notes.txt"]));
+    w.fx.close();
+  });
+
+  test("a rename, a restart of the service, then a refresh: the person's file is in the new folder", async () => {
+    const w = await filesWorld(temp.make());
+    const paper = w.project("Paper");
+    const before = w.projector();
+    before.start();
+    settle(before);
+    own(w, "paper/my-notes.txt", "mine");
+    w.ok("project.set", { project: paper, title: "Print" });
+    settle(before);
+
+    const after = w.projector();
+    after.start();
+    refresh(w);
+    settle(after);
+    expect(read(w, "print/my-notes.txt")).toBe("mine");
+    expect(there(w, "paper")).toBe(false);
+    expectConverged(w, new Set(["print/my-notes.txt"]));
+    w.fx.close();
+  });
+
+  test("a stop right after a folder's rename is finished by the next start, a project inside it too", async () => {
+    const w = await filesWorld(temp.make());
+    const client = w.project("Client work");
+    const site = w.project("Website", client);
+    const first = w.projector();
+    first.start();
+    settle(first);
+    own(w, "client-work/website/sketch.txt", "sketch");
+    w.ok("project.set", { project: client, title: "Clients" });
+    w.ok("project.set", { project: site, title: "Shop" });
+    refresh(w);
+
+    let renamed = false;
+    const killed = w.projector((act, path) => {
+      if (act === "rename" && path === "client-work") renamed = true;
+      else if (renamed && act === "record") throw new Killed();
+    });
+    killed.start();
+    expect(() => killed.pass()).toThrow(Killed);
+    expect(there(w, "clients/website/sketch.txt")).toBe(true);
+
+    const again = w.projector();
+    again.start();
+    settle(again);
+    expect(read(w, "clients/shop/sketch.txt")).toBe("sketch");
+    expect(existsSync(join(w.space, "rescued"))).toBe(false);
+    expectConverged(w, new Set(["clients/shop/sketch.txt"]));
+    w.fx.close();
+  });
+
+  test("a project moved into a project made since the last pass goes into it with the person's file", async () => {
+    const w = await filesWorld(temp.make());
+    const paper = w.project("Paper");
+    const p = w.projector();
+    p.start();
+    settle(p);
+    own(w, "paper/my-notes.txt", "mine");
+    const office = w.project("Office");
+    w.ok("project.move", { project: paper, under: office });
+
+    settle(p);
+    expect(read(w, "office/paper/my-notes.txt")).toBe("mine");
+    expect(there(w, "paper")).toBe(false);
+    expectConverged(w, new Set(["office/paper/my-notes.txt"]));
+    w.fx.close();
+  });
+
+  test("a folder of the person's at the new name is in the way: nothing is written into it, the project keeps its folder, and it moves once the way is free", async () => {
+    const w = await filesWorld(temp.make());
+    const paper = w.project("Paper");
+    const p = w.projector();
+    p.start();
+    settle(p);
+    own(w, "paper/my-notes.txt", "mine");
+    mkdirSync(join(w.view, "print"));
+    own(w, "print/theirs.txt", "theirs");
+    w.ok("project.set", { project: paper, title: "Print" });
+    refresh(w);
+
+    expect(p.pass()).toMatchObject({ failed: 1, code: "EEXIST", inTheWay: "print" });
+    expect(readdirSync(join(w.view, "print"))).toEqual(["theirs.txt"]);
+    expect(read(w, "paper/my-notes.txt")).toBe("mine");
+    expect(there(w, "paper/_index.md")).toBe(true);
+    // A second refresh, with the folder still there, takes it no more than the first.
+    refresh(w);
+    expect(p.pass()).toMatchObject({ failed: 1, inTheWay: "print" });
+    expect(readdirSync(join(w.view, "print"))).toEqual(["theirs.txt"]);
+
+    renameSync(join(w.view, "print"), join(w.view, "kept"));
+    settle(p);
+    expect(read(w, "print/my-notes.txt")).toBe("mine");
+    expect(read(w, "kept/theirs.txt")).toBe("theirs");
+    expectConverged(w, new Set(["print/my-notes.txt", "kept/theirs.txt"]));
     w.fx.close();
   });
 });

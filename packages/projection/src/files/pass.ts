@@ -22,12 +22,15 @@
 //
 // **A project's folder** that a pass finds in another place than the record holds (a refresh of
 // the names, a move) is moved there whole before anything is written, so a person's own files in
-// it go along. A rename that fails stops the pass before it writes: the next pass tries again.
+// it go along. The move is recorded before the rename, so a stop between the two is finished at
+// the next start. A rename that fails stops the pass before it writes: the next pass tries again.
+// Where something already stands at the new place, the project keeps its folder and nothing of
+// it is written there; the pass says what is in the way, and moves it once the way is free.
 import type { Connection } from "@ttasks/storage";
 import { sha256, type Hook } from "../tree.ts";
 import { Disk, foldersOf, newStem, newTag, Rescue, type Owned } from "./disk.ts";
 import { layoutOf, type Layout } from "./layout.ts";
-import { allowedOf, FilesRecord } from "./record.ts";
+import { allowedOf, FilesRecord, type Move } from "./record.ts";
 import { renderTree } from "./render.ts";
 import { readSnapshot } from "./snapshot.ts";
 
@@ -61,7 +64,7 @@ export interface StartReport {
   readonly suspect: number;
 }
 
-/** What one pass did. Counts and a code only: no path, no text. */
+/** What one pass did. Counts and a code only, and the folder in a project's way. */
 export interface PassReport {
   /** The snapshot's commit. */
   readonly seq: number;
@@ -76,6 +79,11 @@ export interface PassReport {
   readonly code?: string;
   /** The README now says the files show `seq`. */
   readonly stamped: boolean;
+  /**
+   * What stands where a project's folder must go, relative to the tree's root: for the person who
+   * asked for a refresh, never for the log.
+   */
+  readonly inTheWay?: string;
 }
 
 const depth = (folder: string): number => folder.split("/").length;
@@ -128,6 +136,7 @@ export class FilesProjector {
    */
   start(): StartReport {
     this.#record = FilesRecord.load(this.#options.record);
+    this.#settleMove();
     let recovered = 0;
     let changed = false;
     for (const [path, entry] of this.#record.files) {
@@ -194,40 +203,76 @@ export class FilesProjector {
   }
 
   /**
-   * Each project's folder moved to its place in `layout`, the shallowest first and again while a
-   * move frees a name another waits for. A folder that cannot move (gone, or its new name taken)
-   * stays, and the pass writes the project's files at the new place. Returns what a rename threw.
+   * The folder move a stop interrupted: done when its folder is at `to` and no longer at `from`,
+   * else not begun. Either way the record says where the folders are, and forgets the move.
    */
-  #moveFolders(layout: Layout): unknown {
+  #settleMove(): void {
+    const move = this.#record.moving;
+    if (move === undefined) return;
+    if (!this.#disk.isFolder(move.from) && this.#disk.isFolder(move.to)) {
+      this.#moved(move.from, move.to);
+    }
+    this.#record.moving = undefined;
+    this.#save();
+  }
+
+  /**
+   * Each project's folder moved from where the record holds it to its place in `layout`, the
+   * shallowest first, and again while a move frees a name another waits for. A folder that is gone
+   * is written anew at its place. One whose place is taken stays where it is, and so does every
+   * project inside it: they are returned, and nothing of theirs is written at the new place. A
+   * rename that fails returns what it threw, the move recorded as begun.
+   */
+  #moveFolders(layout: Layout): { readonly blocked: Move[] } | { readonly error: unknown } {
+    this.#settleMove();
     const wanted = new Map<string, string>();
     for (const [id, node] of layout.nodes) {
       const place = layout.places.get(id);
       if (node.kind === "project" && place !== undefined) wanted.set(id, place.folder);
     }
     const order = [...wanted].sort(([, a], [, b]) => depth(a) - depth(b) || (a < b ? -1 : 1));
+    const inside = (path: string, folders: readonly string[]): boolean =>
+      folders.some((folder) => path === folder || path.startsWith(`${folder}/`));
+    let taken: string[] = [];
     for (let progress = true; progress;) {
       progress = false;
+      taken = [];
       for (const [id, to] of order) {
         const from = this.#record.folders.get(id);
         if (from === undefined || from === to) continue;
-        try {
-          if (this.#disk.moveFolder(from, to) === "skipped") continue;
-        } catch (error) {
-          return error;
+        if (inside(to, taken)) continue;
+        const can = this.#disk.canMove(from, to);
+        if (can === "taken") taken.push(to);
+        else if (can === "gone") this.#record.folders.set(id, to);
+        else {
+          this.#record.moving = { from, to };
+          this.#save();
+          try {
+            this.#disk.moveFolder(from, to);
+          } catch (error) {
+            return { error };
+          }
+          this.#settleMove();
+          progress = true;
         }
-        this.#moved(from, to);
-        this.#record.folders.set(id, to);
-        this.#save();
-        progress = true;
       }
     }
-    const known = this.#record.folders;
-    if (known.size !== wanted.size || [...wanted].some(([id, to]) => known.get(id) !== to)) {
-      known.clear();
-      for (const [id, to] of wanted) known.set(id, to);
+    const blocked: Move[] = [];
+    const known = new Map<string, string>();
+    for (const [id, to] of order) {
+      const from = this.#record.folders.get(id);
+      if (from !== undefined && from !== to && inside(to, taken)) {
+        blocked.push({ from, to });
+        known.set(id, from);
+      } else known.set(id, to);
+    }
+    const folders = this.#record.folders;
+    if (known.size !== folders.size || [...known].some(([id, at]) => folders.get(id) !== at)) {
+      folders.clear();
+      for (const [id, at] of known) folders.set(id, at);
       this.#save();
     }
-    return undefined;
+    return { blocked };
   }
 
   /** One pass, from the snapshot as it is now. */
@@ -239,22 +284,27 @@ export class FilesProjector {
       timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
     );
     this.#disk.root();
-    const held = this.#moveFolders(layoutOf(snapshot));
-    if (held !== undefined) {
+    const moved = this.#moveFolders(layoutOf(snapshot));
+    if ("error" in moved) {
       return {
         seq: snapshot.seq,
         written: 0,
         removed: 0,
         rescued: 0,
         failed: 1,
-        code: codeOf(held),
+        code: codeOf(moved.error),
         stamped: false,
       };
     }
+    const { blocked } = moved;
     this.missing();
 
+    // A project whose new place is taken keeps its folder as it is until the way is free.
+    const waiting = (path: string, side: "from" | "to"): boolean =>
+      blocked.some((move) => path.startsWith(`${move[side]}/`));
     const wanted = new Map<string, { content: string; own: Owned }>();
     for (const [path, content] of files) {
+      if (waiting(path, "to")) continue;
       wanted.set(path, {
         content,
         own: { sha256: sha256(content), size: Buffer.byteLength(content) },
@@ -266,12 +316,14 @@ export class FilesProjector {
       return this.#suspect.has(path) || entry?.pending !== undefined || !same(entry?.placed, own);
     };
     const writes = [...wanted.keys()].filter((path) => path !== README && due(path)).sort();
-    const retired = [...this.#record.files.keys()].filter((path) => !wanted.has(path)).sort();
+    const retired = [...this.#record.files.keys()]
+      .filter((path) => !wanted.has(path) && !waiting(path, "from"))
+      .sort();
 
     let written = 0;
     let removed = 0;
-    let failed = 0;
-    let code: string | undefined;
+    let failed = blocked.length === 0 ? 0 : 1;
+    let code: string | undefined = blocked.length === 0 ? undefined : "EEXIST";
     const fail = (error: unknown): void => {
       failed += 1;
       code ??= codeOf(error);
@@ -348,6 +400,7 @@ export class FilesProjector {
       ...(rescue.folder === undefined ? {} : { rescueFolder: rescue.folder }),
       failed,
       ...(code === undefined ? {} : { code }),
+      ...(blocked[0] === undefined ? {} : { inTheWay: blocked[0].to }),
       stamped,
     };
   }

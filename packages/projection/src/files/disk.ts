@@ -11,7 +11,8 @@
 //   renames it over the path. Windows refuses a rename over a read-only file, so the attribute of
 //   a file proven ours is cleared through the descriptor that proved it. A path held by another
 //   program fails at once: the pass goes on with the others and is tried again.
-// - **A project's folder that moves** is renamed whole, never copied, when its new name is free.
+// - **A project's folder that moves** is renamed whole, never copied, when its new name is free;
+//   the folders on the way to it are made first.
 // - **Temporary files prove themselves**: `.<name>.<32 hex>.<8 hex>.tmp`, the start of the
 //   content's SHA-256 and the pass's tag. Clean-up removes one only when its content hashes to its
 //   name, or when it is empty (a kill between its creation and its write): a person's words in a
@@ -365,23 +366,33 @@ export class Disk {
     return "removed";
   }
 
+  /** Whether `rel` is a real folder, and every folder on the way to it. */
+  isFolder(rel: string): boolean {
+    return this.#reachable(`${rel}/_`);
+  }
+
+  /**
+   * Whether the real folder `from` can move to `to`: "gone" when `from` is not a real folder,
+   * "taken" when something is at `to` or a file stands on the way to it.
+   */
+  canMove(from: string, to: string): "yes" | "gone" | "taken" {
+    if (!this.isFolder(from)) return "gone";
+    const exists = (rel: string) => lstatSync(this.#abs(rel), { throwIfNoEntry: false });
+    const blocking = foldersOf(to).some((rel) => !this.#realFolder(rel) && exists(rel));
+    return to.startsWith(`${from}/`) || exists(to) !== undefined || blocking ? "taken" : "yes";
+  }
+
   /**
    * Moves the real folder `from` to `to` by one rename, never followed, so what a person put in it
-   * goes along. "skipped" when `from` is not a real folder, or `to` is taken, inside `from`, or not
-   * in a real folder: the pass then writes its files at `to` anew. Throws when the rename fails.
+   * goes along; the folders on the way to `to` are made first. Only after canMove said yes.
    */
-  moveFolder(from: string, to: string): "moved" | "skipped" {
-    if (
-      to.startsWith(`${from}/`) ||
-      !this.#reachable(`${from}/_`) ||
-      !this.#reachable(to) ||
-      lstatSync(this.#abs(to), { throwIfNoEntry: false }) !== undefined
-    ) {
-      return "skipped";
+  moveFolder(from: string, to: string): void {
+    for (const rel of foldersOf(to).filter((f) => !this.#realFolder(f))) {
+      this.#act("mkdir", rel);
+      makeDir(this.#abs(rel), FOLDER_MODE, { recursive: false });
     }
     this.#act("rename", from);
     renameSync(this.#abs(from), this.#abs(to));
-    return "moved";
   }
 
   /** Removes each of `folders` that is an empty real folder, the deepest first; never the root. */
