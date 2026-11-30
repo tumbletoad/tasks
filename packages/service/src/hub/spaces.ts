@@ -117,7 +117,7 @@ import { BackupWatch, type BackupTroubleView } from "./backup-health.ts";
 import { MaintenanceFailed, type Maintenance, type MaintenanceReport } from "./maintenance.ts";
 import { BUILD } from "./build.ts";
 import { ProjectionRunner } from "./projection.ts";
-import { FilesRunner, type FilesRebuilt } from "./view-files.ts";
+import { FilesRunner, refreshNames, type FilesRefreshed, type RefreshBy } from "./view-files.ts";
 import {
   clearFailedMigrations,
   failedOn,
@@ -457,6 +457,8 @@ class Hosted {
   backupFolder: { readonly dir: string; readonly set: boolean } | undefined;
   /** The projection's worker while the space is open as this machine's. */
   projection: ProjectionRunner | FilesRunner | undefined;
+  /** When a pass of a tree space's readable files last placed every file. */
+  filesAt: number | undefined;
   /** The hourly check whether the next daily backup is due. */
   daily: NodeJS.Timeout | undefined;
   /** The next look at a folder the check could not see (#recheck). */
@@ -569,6 +571,7 @@ class Hosted {
     this.restored = undefined;
     this.copy = undefined;
     this.incarnation = undefined;
+    this.filesAt = undefined;
     this.backups.reset();
   }
 
@@ -1067,13 +1070,33 @@ export class SpaceManager {
   }
 
   /**
-   * `ttasks view rebuild` (A1 3.13 rule 5): the space's projection looks at every file it placed
-   * and queues every task again, removing nothing it cannot prove it wrote. Resolves with what the
-   * reconciliation found, or undefined while the space has no projection running (it is not open
-   * as this machine's).
+   * A tree space's readable files while it is open as this machine's: their folder, and when a
+   * pass last placed every file, since the service started.
    */
-  rebuildView(entry: number): Promise<Reconciled | FilesRebuilt> | undefined {
-    return this.#space(entry).projection?.rebuild();
+  viewFiles(entry: number): { folder: string; renderedAt?: number } | undefined {
+    const space = this.#space(entry);
+    if (!(space.projection instanceof FilesRunner)) return undefined;
+    const folder = join(space.folder, "view");
+    return space.filesAt === undefined ? { folder } : { folder, renderedAt: space.filesAt };
+  }
+
+  /**
+   * `ttasks view rebuild` and Settings' refresh. On a tree space each project's folder gets the
+   * name of its title as it is now, and every file is read and rendered again; today's projection
+   * looks at every file it placed and queues every task again. Neither removes anything it cannot
+   * prove it wrote. Undefined while the space has no projection running (not open as this
+   * machine's).
+   */
+  rebuildView(entry: number, by: RefreshBy): Promise<Reconciled | FilesRefreshed> | undefined {
+    const { projection, writer } = this.#space(entry);
+    if (projection === undefined) return undefined;
+    if (!(projection instanceof FilesRunner)) return projection.rebuild();
+    if (writer === undefined) return undefined;
+    return (async () => {
+      const renamed = await refreshNames(writer, by);
+      const { written } = await projection.rebuild();
+      return { renamed, written };
+    })();
   }
 
   /**
@@ -1582,6 +1605,7 @@ export class SpaceManager {
           log.log("space.files_started", { entry, space: spaceId, ...report });
         },
         pass: (report, ms) => {
+          if (report.failed === 0) space.filesAt = Date.now();
           log.log("space.files_passed", {
             entry,
             space: spaceId,

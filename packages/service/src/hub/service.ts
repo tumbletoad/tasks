@@ -110,6 +110,7 @@ import {
   type SpaceManagerOptions,
   type SpaceView,
 } from "./spaces.ts";
+import type { RefreshBy } from "./view-files.ts";
 import { personSpace, type OpsHost, type ServedSpace } from "../ops/index.ts";
 import { FolderMarkers, MARKS_FILE } from "../ops/marker.ts";
 import { MemoryGrants, type GrantStore } from "../local/index.ts";
@@ -961,7 +962,8 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
             spaceManager().restoreInPlace(entry, file),
           recover: (entry: number) => spaceManager().recover(entry),
           folderOf: (entry: number) => spaceManager().folderOf(entry),
-          rebuildView: (entry: number) => spaceManager().rebuildView(entry),
+          rebuildView: (entry: number, by: RefreshBy) => spaceManager().rebuildView(entry, by),
+          viewFiles: (entry: number) => spaceManager().viewFiles(entry),
           repairSearch: (entry: number) => {
             spaceManager().repairSearch(entry);
           },
@@ -1215,6 +1217,8 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
           propose: (input) => pageSpaces.propose(input, "ui"),
           create: (input) => pageSpaces.create(input, "ui"),
           open: (input) => pageSpaces.open(input, "ui"),
+          files: (input) => pageSpaces.files(input, "ui"),
+          refresh: (input) => pageSpaces.refresh(input, "ui"),
         },
         apps: {
           view: (input) => apps.view(input, "ui"),

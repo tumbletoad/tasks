@@ -1,8 +1,8 @@
 // A tree space's readable files in the service: open as this machine's, it gets the tree's layout
 // in its `view/`, kept by a worker of its own with its record beside the space's settings; a task
 // added through the request path shows in it; `ttasks view rebuild` reads every file and puts back
-// what a person changed, rescued first. Services run in this process on temporary homes; fixture
-// spaces only.
+// what a person changed, rescued first, and gives a renamed project's folder its new name.
+// Services run in this process on temporary homes; fixture spaces only.
 import {
   chmodSync,
   existsSync,
@@ -130,9 +130,8 @@ describe("[S3.files.service] the service keeps a tree space's readable files, in
         { space: folder },
         { timeoutMs: 30_000 },
       )) as Record<string, unknown>;
-      // Counted in files: every file read, and the one changed written again.
-      expect(result).toMatchObject({ rewritten: 1 });
-      expect(Number(result["checked"])).toBeGreaterThanOrEqual(3);
+      // No project renamed, and the one file changed written again.
+      expect(result).toMatchObject({ renamed: 0, written: 1 });
     } finally {
       user.close();
     }
@@ -149,10 +148,64 @@ describe("[S3.files.service] the service keeps a tree space's readable files, in
       const error = await again
         .call("view/rebuild", { space: folder }, { timeoutMs: 30_000 })
         .catch((e: unknown) => e);
-      expect(errorOf(error)).toMatchObject({ code: "internal" });
-      expect(errorOf(error).message).toContain("could not be checked");
+      expect(errorOf(error)).toMatchObject({ code: "space_unavailable" });
+      expect(errorOf(error).message).toContain("are as they were");
     } finally {
       again.close();
+    }
+  }, 120_000);
+});
+
+describe("[S3.files.refresh] a refresh through the service gives a renamed project's folder its new name", () => {
+  test("a rename moves no folder; view/rebuild renames it with the person's file, as one commit, and a second changes nothing", async () => {
+    const { service, home, folder } = await treeService("view-refresh");
+    const user = await classSession(home, service.endpoint.path, "cli-interactive");
+    const call = async (method: string, params: Record<string, unknown>) =>
+      (await user.call(method, params, { timeoutMs: 30_000 })) as Record<string, unknown>;
+    /** The space's last commit: the middle of its `as_of`. */
+    const lastSeq = async (): Promise<number> =>
+      Number(
+        String((await call("op/call", { op: "space.status", input: {} }))["as_of"]).split(".")[1],
+      );
+    try {
+      await call("op/call", {
+        op: "group.manage",
+        input: { action: "create", path: "Paper", request_id: "view-refresh-000001" },
+      });
+      const view = join(folder, "view");
+      await waitFor(
+        () => (existsSync(join(view, "paper", "_index.md")) ? true : undefined),
+        30_000,
+        "the project's folder",
+      );
+      writeFileSync(join(view, "paper", "notes.txt"), "mine");
+      await call("op/call", {
+        op: "group.manage",
+        input: { action: "rename", path: "Paper", to: "Print", request_id: "view-refresh-000002" },
+      });
+      await waitFor(
+        () =>
+          readFileSync(join(view, "paper", "_index.md"), "utf8").includes("Print")
+            ? true
+            : undefined,
+        30_000,
+        "the renamed project's index",
+      );
+      expect(existsSync(join(view, "print"))).toBe(false);
+
+      const before = await lastSeq();
+      expect(await call("view/rebuild", { space: folder })).toMatchObject({ renamed: 1 });
+      expect(readFileSync(join(view, "print", "notes.txt"), "utf8")).toBe("mine");
+      expect(existsSync(join(view, "paper"))).toBe(false);
+      expect(await lastSeq()).toBe(before + 1);
+
+      expect(await call("view/rebuild", { space: folder })).toMatchObject({
+        renamed: 0,
+        written: 0,
+      });
+      expect(await lastSeq()).toBe(before + 1);
+    } finally {
+      user.close();
     }
   }, 120_000);
 });

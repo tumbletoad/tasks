@@ -43,12 +43,15 @@ try {
         asked = false;
         return taken;
       },
-      onRebuilt: ({ checked: files, suspect, error }) => {
-        send(
-          error === undefined
-            ? { kind: "rebuilt", checked: files, rewritten: suspect }
-            : { kind: "rebuilt", checked: files, rewritten: suspect, code: codeOf(error) },
-        );
+      onRebuilt: ({ report, error }) => {
+        const written = report?.written ?? 0;
+        const code =
+          error !== undefined
+            ? codeOf(error)
+            : report !== undefined && report.failed > 0
+              ? (report.code ?? "EIO")
+              : undefined;
+        send({ kind: "rebuilt", written, ...(code === undefined ? {} : { code }) });
       },
       onStart: (report) => {
         send({ kind: "started", report });
