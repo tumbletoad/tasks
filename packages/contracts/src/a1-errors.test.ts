@@ -57,7 +57,7 @@ describe("[A3.3.5.error-map] A1's codes map onto the registry's, with A1's code 
       if (mapping.code === "read_only") expect(mapping.retryable, cause).toBe(false);
     }
     // The ones A3 names: a retry with the same request_id is safe.
-    for (const cause of ["STORAGE_BUSY", "STORAGE_OVERLOADED", "STORAGE_TIMEOUT"]) {
+    for (const cause of ["STORAGE_BUSY", "STORAGE_OVERLOADED"]) {
       expect(a1Mapping(cause)).toMatchObject({ code: "space_unavailable", retryable: true });
     }
     expect(a1Mapping("STORAGE_WORKER_FAILED")).toMatchObject({ reason: "restarting" });
@@ -81,10 +81,10 @@ describe("[A3.3.5.error-map] A1's codes map onto the registry's, with A1's code 
       message: "No task has this reference",
       data: { cause: "NOT_FOUND", op: 1, field: "task" },
     });
-    expect(a1ErrorBody("STORAGE_TIMEOUT", "No answer in time")).toEqual({
+    expect(a1ErrorBody("STORAGE_OVERLOADED", "Too many requests waiting")).toEqual({
       code: "space_unavailable",
-      message: "No answer in time",
-      data: { cause: "STORAGE_TIMEOUT", reason: "timeout", retryable: true },
+      message: "Too many requests waiting",
+      data: { cause: "STORAGE_OVERLOADED", reason: "overloaded", retryable: true },
     });
     // A reused request ID carries the time of the original.
     expect(

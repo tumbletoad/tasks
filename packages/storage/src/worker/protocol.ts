@@ -226,11 +226,40 @@ export interface Calls {
 
 export type Kind = keyof Calls;
 
+const EVERY_KIND: Record<Kind, true> = {
+  open: true,
+  openSpace: true,
+  openSpaceWriter: true,
+  proceed: true,
+  restoreInPlace: true,
+  recoverSpace: true,
+  registerMachine: true,
+  storeDefaults: true,
+  actor: true,
+  submit: true,
+  receipt: true,
+  launch: true,
+  openLaunches: true,
+  repairSearchIndex: true,
+  run: true,
+  openRuns: true,
+  exec: true,
+  query: true,
+  transaction: true,
+  pragma: true,
+  backup: true,
+  close: true,
+  shutdown: true,
+};
+/** Every kind of call, a closed list: what a log line may name. */
+export const CALL_KINDS = Object.keys(EVERY_KIND) as readonly Kind[];
+
 export type Request = { [K in Kind]: { id: number; kind: K } & Calls[K]["args"] }[Kind];
 
+/** A request's answer. `ms`: how long the worker ran it. */
 export type Reply =
-  | { id: number; ok: true; value: unknown }
-  | { id: number; ok: false; error: SerializedStorageError };
+  | { id: number; ms: number; ok: true; value: unknown }
+  | { id: number; ms: number; ok: false; error: SerializedStorageError };
 
 export type StartupMessage =
   { kind: "ready"; report: DriverReport } | { kind: "refused"; error: SerializedStorageError };
