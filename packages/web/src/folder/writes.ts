@@ -116,16 +116,13 @@ export interface FolderWrites {
   setProject(project: string, folder: string, base?: string, told?: boolean): Promise<Written>;
   clearProject(project: string, base?: string): Promise<Written>;
   /**
-   * A project for `folder` (none: a project without a folder) in `area`: an area's ID, or a new
-   * area's name; on a tree, the ID of the project it goes in, none for the top.
+   * A project for `folder` (none: a project without a folder) in `area`, the ID of the project it
+   * goes in, none for the top: organize makes it with its folder in one write.
    */
   addProject(input: {
     readonly folder?: string;
     readonly name: string;
     readonly area?: string;
-    readonly told?: boolean;
-    /** A tree space's: organize makes it with its folder in one write. */
-    readonly tree?: boolean;
   }): Promise<Written>;
 }
 
@@ -165,19 +162,7 @@ export function folderWrites(
     setProject: (project, folder, base, told) =>
       manage({ action: "set", project, folder }, base, told),
     clearProject: (project, base) => manage({ action: "clear", project }, base),
-    addProject: ({ folder, name, area, told, tree = false }) => {
-      if (folder !== undefined && !tree) {
-        return manage(
-          {
-            action: "add_project",
-            folder,
-            ...(area === undefined ? {} : { area }),
-            ...(name.trim() === "" ? {} : { project: name.trim() }),
-          },
-          undefined,
-          told,
-        );
-      }
+    addProject: ({ folder, name, area }) => {
       // The area and the name together name the project; a slash would cut them apart.
       const own = name.trim().replaceAll("/", " ");
       const path = area === undefined ? own : `${area.replaceAll("/", " ")}/${own}`;

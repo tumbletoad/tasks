@@ -235,65 +235,7 @@ button.item {
   padding-block-start: 20px;
 }
 
-/* An area's New project: over the end of its line, where its count is, shown while the line has
-   the pointer or focus. The count steps aside meanwhile: a click never lands on a number that
-   turns out to be the button. */
-.add {
-  position: absolute;
-  inset-block-start: 4px;
-  inset-inline-end: 4px;
-  display: inline-grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: 0;
-  border-radius: 6px;
-  background: var(--k-raised);
-  color: var(--k-muted);
-  cursor: pointer;
-  opacity: 0;
-  transition: opacity var(--k-fast) var(--k-ease);
-}
-
-.add svg {
-  width: 14px;
-  height: 14px;
-}
-
-.area:hover > .add,
-.add[data-hovered],
-.add[data-focus-visible] {
-  opacity: 1;
-}
-
-@media (hover: hover) {
-  .area:has(> .add):hover > .item .count,
-  .area:has(> .add[data-focus-visible]) > .item .count {
-    visibility: hidden;
-  }
-}
-
-.add[data-hovered] {
-  color: var(--k-text);
-}
-
-.add[data-focus-visible] {
-  outline: 2px solid var(--k-focus);
-  outline-offset: 1px;
-}
-
-/* A touch screen has no hover: the way stays in sight, in a place of its own after the count, and
-   the projects' counts line up with their area's. */
 @media (hover: none) {
-  .add {
-    position: static;
-    flex: none;
-    margin-inline-end: 4px;
-    opacity: 1;
-    background: transparent;
-  }
-
   .children .item {
     padding-inline-end: 38px;
   }

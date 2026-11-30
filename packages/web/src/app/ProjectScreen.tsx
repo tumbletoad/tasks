@@ -1,23 +1,16 @@
 // A project's screen, for a project at any depth: where it sits (its breadcrumbs, each crumb to that
 // project), what it is (its brief, with the pen), how it stands (its status line, from its open
-// tasks and everything below it), and its tabs, Tasks, Library and, on a tree space, Notes. Under Tasks its own tasks come first, then each project below it as a
-// headed group with its own short status line, which folds. An archived project's screen begins
-// with the way back. At a narrow width the breadcrumbs keep the last two levels. On a tree space the
-// project's name is renamed with its pen in the crumbs, Move to… puts it anywhere else in the
+// tasks and everything below it), and its tabs, Tasks, Library and Notes. Under Tasks its own tasks
+// come first, then each project below it as a headed group with its own short status line, which
+// folds. An archived project's screen begins with the way back. At a narrow width the breadcrumbs
+// keep the last two levels. The project's name is renamed with its pen in the crumbs, Move to… puts it anywhere else in the
 // tree, never inside itself, Archive puts it away, and a quiet line under its tasks opens what was
 // completed in it and below it.
 import { Link } from "@tanstack/react-router";
 import { Fragment, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { Button } from "react-aria-components";
 import { useIntl } from "react-intl";
-import {
-  childrenOf,
-  isUnder,
-  projectWithoutArea,
-  trail,
-  type NodeRow,
-  type TaskRow,
-} from "@ttasks/client/store";
+import { childrenOf, isUnder, trail, type NodeRow, type TaskRow } from "@ttasks/client/store";
 import { subtreeGroups, underFilter, type Clock, type GroupTasks } from "@ttasks/client/today";
 import type { EffortLevel } from "@ttasks/contracts/preferences";
 import { projectStatus, type StatusPart } from "@ttasks/contracts/project-status";
@@ -212,7 +205,7 @@ function Brief({ node }: { readonly node: NodeRow }) {
 const NAME_MAX = 120;
 
 /**
- * The crumbs, with the pen that renames the project where its name stands, on a tree space. A
+ * The crumbs, with the pen that renames the project where its name stands. A
  * change is based on the feed's state the crumbs show.
  */
 function NamedCrumbs({
@@ -305,7 +298,7 @@ function Archive({ node }: { readonly node: NodeRow }) {
 
 type Tab = "tasks" | "library" | "notes";
 
-/** Tasks and Library, each with its count, and on a space on the new storage its Notes. */
+/** Tasks and Library, each with its count, and its Notes. */
 function Tabs({
   project,
   tasks,
@@ -342,7 +335,7 @@ function Tabs({
         {t("library.libraryTab")}
         {count(pages)}
       </LibraryLink>
-      {state.space?.tree === true ? (
+      {state.space === undefined ? null : (
         <Link
           to="/s/$space/project/$project/notes"
           params={{ space: state.space.id, project }}
@@ -351,7 +344,7 @@ function Tabs({
         >
           {t("library.notesTab")}
         </Link>
-      ) : null}
+      )}
     </nav>
   );
 }
@@ -442,12 +435,10 @@ export function ProjectScreen({
   // A folded group hides its rows, not the project's tasks, and a project below is a heading with
   // nothing open too: the project is empty only when there is neither.
   const empty = count === 0 && !below;
-  // Every project of a tree keeps a folder on this machine; on today's storage, not an area.
-  const folder = state.space?.tree === true || path.length > 1 || projectWithoutArea(project);
-  // A space on the new storage holds a project in any project. An archived one, or one inside an
-  // archived one, takes no new work and is not reshaped until it is back.
+  // A project holds a project at any depth. An archived one, or one inside an archived one, takes
+  // no new work and is not reshaped until it is back.
   const active = path.every((node) => node.state !== "archived");
-  const holds = active && state.space?.tree === true;
+  const holds = active && state.space !== undefined;
   return (
     <>
       <ArchivedLine project={project} />
@@ -498,15 +489,12 @@ export function ProjectScreen({
       {tab === "library" ? (
         <NodeLibrary node={{ kind: "project", id: project }} />
       ) : tab === "notes" ? (
-        // Only a space on the new storage keeps notes on a project.
-        state.space?.tree === true ? (
-          <ProjectNotes project={project} />
-        ) : null
+        <ProjectNotes project={project} />
       ) : (
         <>
           {/* One key in both places: the line moves when the first task arrives, and a chooser
               open in it stays open. */}
-          {folder && !empty ? <ProjectFolder key="folder" project={project} /> : null}
+          {empty ? null : <ProjectFolder key="folder" project={project} />}
           <TaskList
             view="area"
             grouping="project"
@@ -517,8 +505,8 @@ export function ProjectScreen({
             onExpand={onExpand}
           />
           {/* Under the empty line: a folder is not the next step of a project with no task. */}
-          {folder && empty ? <ProjectFolder key="folder" project={project} /> : null}
-          {state.space?.tree === true ? (
+          {empty ? <ProjectFolder key="folder" project={project} /> : null}
+          {state.space === undefined ? null : (
             <p className={styles.done}>
               <Link
                 to="/s/$space/search"
@@ -529,7 +517,7 @@ export function ProjectScreen({
                 {t("project.completed")}
               </Link>
             </p>
-          ) : null}
+          )}
           <ProjectRoutines project={project} clock={clock} />
         </>
       )}

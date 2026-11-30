@@ -65,7 +65,7 @@ const UNSAVED_FACTS: readonly (readonly [Field, MessageId])[] = [
   ["priority", "fact.priority"],
   ["effort", "fact.effort"],
   ["due", "fact.due"],
-  ["grouping", "fact.area"],
+  ["grouping", "fact.project"],
 ];
 
 /** The priorities a person sets here: P1 to P3, and none (P4) by choosing the chosen one again. */
@@ -408,18 +408,12 @@ function WaitingOn({
     </>
   );
 }
-/**
- * Whether "Repeat…" is offered on a task: on a space that keeps routines, an open task with no task
- * above it and none below.
- */
+/** Whether "Repeat…" is offered on a task: an open task with no task above it and none below. */
 function repeatable(
   task: TaskRow,
-  state: {
-    readonly space?: { readonly tree?: true } | undefined;
-    readonly tasks: ReadonlyMap<string, TaskRow>;
-  },
+  state: { readonly tasks: ReadonlyMap<string, TaskRow> },
 ): boolean {
-  if (state.space?.tree !== true || task.lifecycle !== "active") return false;
+  if (task.lifecycle !== "active") return false;
   if (task.above !== undefined) return false;
   for (const other of state.tasks.values()) if (other.above === task.id) return false;
   return true;
@@ -545,7 +539,7 @@ export function Facts({ task, clock }: { readonly task: TaskRow; readonly clock:
           </Fact>
         )}
         {area === undefined ? null : (
-          <Fact label={t(state.space?.tree === true ? "fact.project" : "fact.area")}>
+          <Fact label={t("fact.project")}>
             <span
               className={`${styles.dot} slot-${String(slot ?? 1)}`}
               aria-hidden="true"
@@ -560,7 +554,7 @@ export function Facts({ task, clock }: { readonly task: TaskRow; readonly clock:
             key={field}
             task={task.id}
             field={field}
-            label={t(label === "fact.area" && state.space?.tree === true ? "fact.project" : label)}
+            label={t(label)}
             trashed={trashed}
           />
         ))}
@@ -660,7 +654,7 @@ export function Facts({ task, clock }: { readonly task: TaskRow; readonly clock:
         />
         <Unsaved task={task.id} field="due" />
       </Fact>
-      <Fact label={t(state.space?.tree === true ? "fact.project" : "fact.area")}>
+      <Fact label={t("fact.project")}>
         <AreaPicker task={task} />
         <Unsaved task={task.id} field="grouping" />
       </Fact>

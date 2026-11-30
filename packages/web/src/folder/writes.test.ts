@@ -26,11 +26,11 @@ function sent(): { writes: ReturnType<typeof folderWrites>; inputs: Record<strin
   return { writes: folderWrites(client, edits, (items) => items.join(", ")), inputs };
 }
 
-describe("[S2.tree.naming.web] the page names where a new project on a tree goes", () => {
+describe("[S2.tree.naming.web] the page names where a new project goes", () => {
   test("at the top by its name alone, inside a project by that project's ID", async () => {
     const { writes, inputs } = sent();
-    await writes.addProject({ name: "Maps", tree: true });
-    await writes.addProject({ name: "Maps", tree: true, area: "p_6ckpyb8bk0e0604qk2p8g3d04a" });
+    await writes.addProject({ name: "Maps" });
+    await writes.addProject({ name: "Maps", area: "p_6ckpyb8bk0e0604qk2p8g3d04a" });
     expect(inputs.map((input) => input["path"])).toEqual([
       "Maps",
       "p_6ckpyb8bk0e0604qk2p8g3d04a/Maps",

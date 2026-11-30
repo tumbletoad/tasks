@@ -44,7 +44,7 @@ export function PlacePicker({
   const { nodes } = useLive();
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
-  const contains = usePlaceFilter(t, true);
+  const contains = usePlaceFilter(t);
   const items = useMemo((): Place[] => {
     const slots = areaSlots(nodes);
     const live = treePlaces(nodes, slots, t).filter(

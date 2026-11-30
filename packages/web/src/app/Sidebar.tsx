@@ -20,7 +20,6 @@ import { Link, useParams } from "@tanstack/react-router";
 import { useId, useMemo, useState, type FocusEvent, type PointerEvent } from "react";
 import { Button } from "react-aria-components";
 import { useIntl } from "react-intl";
-import { AddProject } from "../folder/AddProject.tsx";
 import { NewProjectIn } from "../folder/NewProjectIn.tsx";
 import {
   groupCounts,
@@ -31,7 +30,7 @@ import {
   type ShelvedEntry,
   type TreeEntry,
 } from "@ttasks/client/today";
-import { isUnder, projectWithoutArea, trail } from "@ttasks/client/store";
+import { isUnder } from "@ttasks/client/store";
 import { useT } from "../i18n/intl.tsx";
 import { ChevronIcon, PlusIcon, SettingsIcon, ViewIcon } from "./Icons.tsx";
 import { useLive } from "../store/hooks.ts";
@@ -42,7 +41,6 @@ import { useFolds } from "./folds.ts";
 import { classes } from "./css.ts";
 
 const styles = classes(css, [
-  "add",
   "area",
   "children",
   "count",
@@ -131,8 +129,6 @@ interface TreeProps {
   readonly onToggle: (node: string) => void;
   /** The project on screen. */
   readonly shown: string | undefined;
-  /** New project in a project at the top; none under Archived. */
-  readonly onAdd?: ((area: string) => void) | undefined;
 }
 
 /**
@@ -162,8 +158,6 @@ function Branch({
     tree.shown !== undefined &&
     tree.shown !== node.id &&
     isUnder(nodes, tree.shown, node.id);
-  const add =
-    level === 1 && entry.depth === 1 && !projectWithoutArea(node.id) ? tree.onAdd : undefined;
   return (
     <li data-node={node.id} data-depth={level} data-folded={isFolded || undefined}>
       {/* A line of its own takes its project's colour: on its fold button, or its dot. */}
@@ -189,18 +183,6 @@ function Branch({
           </span>
         )}
         <ProjectLink space={tree.space} project={node} label={label} n={n} within={within} />
-        {add === undefined ? null : (
-          <Button
-            className={styles.add}
-            aria-label={t("project.newIn", { area: node.title })}
-            data-tip={t("project.newIn", { area: node.title })}
-            onPress={() => {
-              add(node.id);
-            }}
-          >
-            <PlusIcon />
-          </Button>
-        )}
       </div>
       {isFolded || children.length === 0 ? null : (
         <ul className={styles.children} id={list}>
@@ -300,8 +282,8 @@ export function Sidebar({
   const { folded, toggle } = useFolds(space);
   // The side menu and the drawer can both be in the page: each names its own lists.
   const menu = useId();
-  // New project: open, and the area it goes in unless the person chooses another.
-  const [adding, setAdding] = useState<{ area: string | undefined }>();
+  // New project: open.
+  const [adding, setAdding] = useState(false);
   const here = useParams({ strict: false });
   const shown = "project" in here ? here.project : undefined;
   const moved = useMovedByOthers("view" in here && here.view === "trash");
@@ -312,54 +294,48 @@ export function Sidebar({
     folded,
     onToggle: toggle,
     shown,
-    onAdd: (area) => {
-      setAdding({ area });
-    },
   };
 
   return (
     <div className={styles.sidebar}>
       <SpaceSwitcher space={space} name={state.space?.name} />
       <ul className={styles.list}>
-        {[...entries]
-          // Routines are a tree space's: a space on today's storage has none to list.
-          .filter(([view]) => view !== "routines" || state.space?.tree === true)
-          .map(([view, { count, empty }]) => {
-            const label = t(VIEW_LABEL[view]);
-            // The Trash counts only what agents moved there since the person last had it open.
-            const mark = view === "trash" && moved > 0 ? moved : undefined;
-            return (
-              <li key={view}>
-                <Link
-                  to="/s/$space/$view"
-                  params={{ space, view }}
-                  className={styles.item}
-                  activeProps={{ "aria-current": "page" }}
-                  activeOptions={IGNORE_TASK}
-                  data-view={view}
-                  data-empty={empty || undefined}
-                  {...(mark !== undefined
-                    ? { "aria-label": t("nav.trashMoved", { view: label, count: mark }) }
-                    : count === undefined
-                      ? {}
-                      : { "aria-label": t("nav.counted", { view: label, count }) })}
-                >
-                  <ViewIcon view={view} />
-                  <span className={styles.label}>{label}</span>
-                  {count === undefined || empty ? null : (
-                    <span className={styles.count} aria-hidden="true">
-                      {intl.formatNumber(count)}
-                    </span>
-                  )}
-                  {mark === undefined ? null : (
-                    <span className={styles.count} data-mark aria-hidden="true">
-                      {intl.formatNumber(mark)}
-                    </span>
-                  )}
-                </Link>
-              </li>
-            );
-          })}
+        {[...entries].map(([view, { count, empty }]) => {
+          const label = t(VIEW_LABEL[view]);
+          // The Trash counts only what agents moved there since the person last had it open.
+          const mark = view === "trash" && moved > 0 ? moved : undefined;
+          return (
+            <li key={view}>
+              <Link
+                to="/s/$space/$view"
+                params={{ space, view }}
+                className={styles.item}
+                activeProps={{ "aria-current": "page" }}
+                activeOptions={IGNORE_TASK}
+                data-view={view}
+                data-empty={empty || undefined}
+                {...(mark !== undefined
+                  ? { "aria-label": t("nav.trashMoved", { view: label, count: mark }) }
+                  : count === undefined
+                    ? {}
+                    : { "aria-label": t("nav.counted", { view: label, count }) })}
+              >
+                <ViewIcon view={view} />
+                <span className={styles.label}>{label}</span>
+                {count === undefined || empty ? null : (
+                  <span className={styles.count} aria-hidden="true">
+                    {intl.formatNumber(count)}
+                  </span>
+                )}
+                {mark === undefined ? null : (
+                  <span className={styles.count} data-mark aria-hidden="true">
+                    {intl.formatNumber(mark)}
+                  </span>
+                )}
+              </Link>
+            </li>
+          );
+        })}
       </ul>
       {groups.live.length === 0 ? null : (
         <ul className={styles.list} data-group="projects">
@@ -372,7 +348,7 @@ export function Sidebar({
         <Shelf
           id={`${menu}-archived`}
           entries={groups.archived}
-          tree={{ ...tree, onAdd: undefined }}
+          tree={tree}
           open={shelfOpen}
           onToggle={() => {
             onShelf(!shelfOpen);
@@ -395,30 +371,22 @@ export function Sidebar({
           aria-label={t("project.new")}
           data-tip={t("project.new")}
           onPress={() => {
-            setAdding({ area: shown === undefined ? undefined : trail(state.nodes, shown)[0]?.id });
+            setAdding(true);
           }}
         >
           <PlusIcon />
         </Button>
       </div>
-      {adding === undefined ? null : state.space?.tree === true ? (
-        // On a tree, the foot's project goes at the top unless the person chooses a place.
+      {adding ? (
+        // The foot's project goes at the top unless the person chooses a place.
         <NewProjectIn
           space={space}
           parent={undefined}
           onClose={() => {
-            setAdding(undefined);
+            setAdding(false);
           }}
         />
-      ) : (
-        <AddProject
-          space={space}
-          area={adding.area}
-          onClose={() => {
-            setAdding(undefined);
-          }}
-        />
-      )}
+      ) : null}
     </div>
   );
 }

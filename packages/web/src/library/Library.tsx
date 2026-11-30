@@ -2,11 +2,10 @@
 // every agent working below it. Whose Library it is first (a project's name heads its screen), then
 // its own brief (a project's stands in its screen's head), the person's text for agents and its
 // description, each with its pen, those not written yet folded behind Details; then its pages by
-// title, New page first where there are none, and on a space on the new storage Add source and
-// Link a page beside it, the pages of its tasks, and, folded, what comes from the levels above. The lists are the live store's, so an agent's page arrives without a reload and
+// title, New page first where there are none, and Add source and Link a page beside it, the pages of its tasks, and, folded, what comes from the levels above. The lists are the live store's, so an agent's page arrives without a reload and
 // one moved to the Trash leaves; the texts are read from the service, and read again when the feed
 // says they changed. A project's Library is a tab beside its tasks, the space's an entry of the side
-// menu, with the space's notes on a space on the new storage (Notes.tsx).
+// menu, with the space's notes (Notes.tsx).
 import { Link } from "@tanstack/react-router";
 import {
   useContext,
@@ -427,9 +426,8 @@ export function NodeLibrary({ node }: { readonly node: LibraryNode }) {
   // The sources and links as last read: shown at once, also while newer texts wait above.
   const [known, setKnown] = useState<NodeView | undefined>(undefined);
   // The texts, the sources and the links change with no row in the feed: a change to the texts
-  // or to the area's or project's own row (its brief) reads them again; on a tree space also a
-  // change to any source or link, a page moved to the Trash or back, or a page it links to.
-  const tree = state.space?.tree === true;
+  // or to the area's or project's own row (its brief) reads them again, and so does a change to any
+  // source or link, a page moved to the Trash or back, or a page it links to.
   const edits = useEdits();
   const linked = useRef(new Set<string>());
   linked.current = new Set((known?.links ?? []).map((link) => link.ref));
@@ -439,12 +437,11 @@ export function NodeLibrary({ node }: { readonly node: LibraryNode }) {
         const ofTexts = (change: Change) => change.id === key && change.type !== "task";
         const touches = (change: Change) =>
           ofTexts(change) ||
-          (tree &&
-            (change.type === "source" ||
-              change.type === "link" ||
-              (change.type === "page" &&
-                (change.changed.includes("deleted") ||
-                  linked.current.has(refOf(change.after) ?? refOf(change.before) ?? "")))));
+          change.type === "source" ||
+          change.type === "link" ||
+          (change.type === "page" &&
+            (change.changed.includes("deleted") ||
+              linked.current.has(refOf(change.after) ?? refOf(change.before) ?? "")));
         if (!reset && !changes.some(touches)) return;
         // The person's own change of these texts, an Undo of one included, shows at once. Their own
         // change of anything else (a link, a source) leaves newer texts waiting behind their notice.
@@ -453,7 +450,7 @@ export function NodeLibrary({ node }: { readonly node: LibraryNode }) {
         }
         setRound((n) => n + 1);
       }),
-    [live, key, tree, edits],
+    [live, key, edits],
   );
   useEffect(() => {
     let current = true;
@@ -547,17 +544,13 @@ export function NodeLibrary({ node }: { readonly node: LibraryNode }) {
         {writable ? (
           <div className={styles.starts}>
             <NewPage on={target} from={from} first={lists.own.length === 0} />
-            {tree ? (
-              <>
-                <AddSource on={target} onDone={reread} />
-                <LinkPage
-                  on={target}
-                  owner={node.kind === "space" ? spaceId : node.id}
-                  linked={linked.current}
-                  onDone={reread}
-                />
-              </>
-            ) : null}
+            <AddSource on={target} onDone={reread} />
+            <LinkPage
+              on={target}
+              owner={node.kind === "space" ? spaceId : node.id}
+              linked={linked.current}
+              onDone={reread}
+            />
             {node.kind === "space" ? null : (
               // Nothing here yet, its tasks' pages included: an agent can build it from them.
               <BuildLibrary
@@ -578,9 +571,7 @@ export function NodeLibrary({ node }: { readonly node: LibraryNode }) {
       {read === "failed" ? null : (
         <Known node={node} read={known ?? read} from={from} onDone={reread} />
       )}
-      {node.kind === "space" && state.space?.tree === true ? (
-        <Notes target="space" owner={spaceId} kind="notes" />
-      ) : null}
+      {node.kind === "space" ? <Notes target="space" owner={spaceId} kind="notes" /> : null}
       <Above levels={lists.above} from={from} />
     </div>
   );

@@ -875,14 +875,12 @@ export function Expanded({
         <Facts task={facts} clock={clock} />
         {/* Under the facts, from the card's first frame; the trail the card reads adds to its fold. */}
         <Knowledge task={task} above={detail?.above} />
-        {live.getState().space?.tree === true ? (
-          <Steps
-            task={task}
-            actions={actions}
-            canAdd={writes !== undefined && task.lifecycle === "active"}
-            finished={detail?.task.subtasks?.filter((s) => s.lifecycle !== "active")}
-          />
-        ) : null}
+        <Steps
+          task={task}
+          actions={actions}
+          canAdd={writes !== undefined && task.lifecycle === "active"}
+          finished={detail?.task.subtasks?.filter((s) => s.lifecycle !== "active")}
+        />
       </div>
       <div className={styles.content}>
         {/* All that the card's reads bring, drawn once with them: nothing drawn moves when they

@@ -267,8 +267,6 @@ export interface SpaceHead {
   readonly read_only?: { readonly reason: string; readonly message?: string };
   /** A restored copy not claimed: when it was restored, and the backup file it came from. */
   readonly restored?: { readonly at: string; readonly backup?: string };
-  /** The space is one tree of nodes: its projects at the top are what today's operations call areas. */
-  readonly tree?: true;
 }
 
 /** A restored copy's record, checked by its shape. */
@@ -301,7 +299,6 @@ function headOf(space: Record<string, unknown> & { id: string }): SpaceHead {
     ...(isString(space["folder"]) ? { folder: space["folder"] } : {}),
     ...(readOnly === undefined ? {} : { read_only: readOnly }),
     ...(restored === undefined ? {} : { restored }),
-    ...(space["tree"] === true ? { tree: true as const } : {}),
   };
 }
 
@@ -370,7 +367,7 @@ export interface SnapshotMessage {
   readonly nodes: readonly NodeRow[];
   /** Every page of the space that is shown; none from a service before pages. */
   readonly pages?: readonly PageRow[];
-  /** A tree space's routines that are not finished; none on today's storage. */
+  /** The space's routines that are not finished. */
   readonly routines?: readonly RoutineRow[];
   readonly instances: readonly Instance[];
   /** The space's statuses and effort scale; the defaults when the snapshot carries none. */

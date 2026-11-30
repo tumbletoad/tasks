@@ -127,7 +127,7 @@ function UnsavedLine({
   };
   const shown = unsaved.change.shown;
   const mine = typeof shown === "string" ? shown : sayMsg(t, shown);
-  const named = { field: t(fieldWords(field, state.space?.tree === true)) };
+  const named = { field: t(fieldWords(field)) };
   const conflict = unsaved.reason === "conflict";
   const blocked = trashed
     ? "trash"

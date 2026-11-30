@@ -10,8 +10,7 @@
 //
 // The feed never moves the reader's words: someone else's newer change shows a line with the way to
 // the newest words, and an open pen keeps what the person typed. The person's own change, an Undo
-// or a Redo from a toast included, shows at once. On a space on the new storage the page's
-// comments follow its words (Notes.tsx).
+// or a Redo from a toast included, shows at once. The page's comments follow its words (Notes.tsx).
 import { Link, useRouter, useRouterState } from "@tanstack/react-router";
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { classes } from "../app/css.ts";
@@ -709,7 +708,7 @@ export function PageScreen({ page: ref }: { readonly page: string }) {
           </div>
         )}
       </div>
-      {state.space?.tree === true && trashed === undefined ? (
+      {trashed === undefined ? (
         <div className={styles.comments}>
           <Notes
             target={view.ref}

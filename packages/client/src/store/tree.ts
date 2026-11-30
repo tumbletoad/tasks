@@ -50,25 +50,14 @@ export const isUnder = (nodes: Nodes, id: string | undefined, node: string): boo
   trail(nodes, id).some((n) => n.id === node);
 
 /**
- * Whether today's operations take this project at the top as a project, not as an area: it was
- * made as a project without an area, and its ID says so. Such a project holds no project, and work
- * filed into it names it as the project. Goes when the operations take a node.
- */
-export const projectWithoutArea = (id: string): boolean => id.startsWith("p_");
-
-/**
- * What today's operations take as the area and as the project, to file work into `area`'s
- * `project`. A tree space takes its top project as the area and any project below by itself, at
- * any depth.
+ * What the operations take as the area and as the project, to file work into `area`'s `project`:
+ * the top project as the area, and any project below by itself, at any depth.
  */
 export function filedAs<T extends { readonly id: string }>(
   area: T,
   project?: T,
-  tree = false,
 ): { readonly area?: T; readonly project?: T } {
-  if (tree) return project === undefined ? { area } : { project };
-  if (project !== undefined) return { area, project };
-  return projectWithoutArea(area.id) ? { project: area } : { area };
+  return project === undefined ? { area } : { project };
 }
 
 /** The projects at the top, under the space, archived ones too, in their order. */
@@ -80,8 +69,8 @@ export function topLevel(nodes: Nodes): NodeRow[] {
 /**
  * The node a read names by its area's and its project's names (`task.get`, a search): the project
  * of that name in a project of the area's name, at any depth (a tree's read names a task's two
- * nearest levels); else the area at the top; else a project made without an area of the project's
- * name; else the space. An area and such a project may share a name: the read says which it is.
+ * nearest levels); else the project at the top of the area's name, or of the project's name when
+ * there is no area; else the space.
  */
 export function nodeNamed(nodes: Nodes, area?: string, project?: string): string {
   const tops = topLevel(nodes);
@@ -98,12 +87,7 @@ export function nodeNamed(nodes: Nodes, area?: string, project?: string): string
             above.title === area
           );
         });
-  const named =
-    inArea ??
-    (area === undefined
-      ? tops.find((p) => p.title === project && projectWithoutArea(p.id))
-      : (tops.find((a) => a.title === area && !projectWithoutArea(a.id)) ??
-        tops.find((a) => a.title === area)));
+  const named = inArea ?? tops.find((p) => p.title === (area ?? project));
   return named?.id ?? [...nodes.values()].find((n) => n.kind === "space")?.id ?? "";
 }
 

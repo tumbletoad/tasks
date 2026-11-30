@@ -1,12 +1,10 @@
 // The area and project control: a pill button with the area's dot that opens a
-// type-ahead over the tree (PlaceList). On a tree space it speaks of projects only. Typing filters the areas and their projects; the arrows move in
+// type-ahead over the tree (PlaceList), which speaks of projects only. Typing filters the projects; the arrows move in
 // the list while focus stays in the field, Enter or a click moves the task. The first choice is
 // what Enter takes, so a live area whose name is close to what was typed comes first and a typo
 // lands in the area meant. A name no area has is offered as a new area below it, and archived areas
-// and projects come last, marked. Escape closes, and focus returns to the pill. On a tree "No
-// project" takes the task out of every project; on today's storage a task leaves its area only for
-// another one, since `task.update` there moves a task into an area or project, never out of every
-// area.
+// and projects come last, marked. Escape closes, and focus returns to the pill. "No project" takes
+// the task out of every project.
 import { useContext, useMemo, useState } from "react";
 import { Button, DialogTrigger, Popover } from "react-aria-components";
 import { useToast } from "../app/frame.ts";
@@ -28,30 +26,17 @@ import {
 } from "./PlaceList.tsx";
 import { PlacePath, pathText } from "./PlacePath.tsx";
 
-/** The words of the control: a tree space has projects only. */
-const WORDS = {
-  areas: {
-    label: "area.label",
-    search: "area.search",
-    empty: "area.empty",
-    new: "area.new",
-    none: "fact.noArea",
-    fact: "fact.area",
-    added: "area.added",
-    notAdded: "area.notAdded",
-    addedNotMoved: "area.addedNotMoved",
-  },
-  tree: {
-    label: "fact.project",
-    search: "place.search",
-    empty: "place.empty",
-    new: "place.new",
-    none: "place.none",
-    fact: "fact.project",
-    added: "place.added",
-    notAdded: "project.notAdded",
-    addedNotMoved: "place.addedNotMoved",
-  },
+/** The words of the control: a space has projects only. */
+const w = {
+  label: "fact.project",
+  search: "place.search",
+  empty: "place.empty",
+  new: "place.new",
+  none: "place.none",
+  fact: "fact.project",
+  added: "place.added",
+  notAdded: "project.notAdded",
+  addedNotMoved: "place.addedNotMoved",
 } as const;
 
 /** The choice that makes a new area of what was typed. */
@@ -66,21 +51,19 @@ export function AreaPicker({ task }: { readonly task: TaskRow }) {
   const { api } = useContext(Session);
   const edits = useEdits();
   const state = useLive();
-  const tree = state.space?.tree === true;
-  const w = WORDS[tree ? "tree" : "areas"];
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
-  const contains = usePlaceFilter(t, tree);
+  const contains = usePlaceFilter(t);
   const slots = useMemo(() => areaSlots(state.nodes), [state.nodes]);
   const areas = useMemo(() => topLevel(state.nodes), [state.nodes]);
   const choices = useMemo(() => treePlaces(state.nodes, slots, t), [state.nodes, slots, t]);
-  // On a tree the top is a place too, named as the pill names a task in no project.
+  // The top is a place too, named as the pill names a task in no project.
   const top = useMemo((): TreePlace | undefined => {
-    const space = tree ? [...state.nodes.values()].find((n) => n.kind === "space") : undefined;
+    const space = [...state.nodes.values()].find((n) => n.kind === "space");
     if (space === undefined) return undefined;
     const text = t("place.none");
     return { id: space.id, text, area: { id: space.id, title: text }, slot: 0 };
-  }, [tree, state.nodes, t]);
+  }, [state.nodes, t]);
   // A slash would make the name an area and a project.
   const name = typed.replaceAll("/", " ").trim();
   // The areas the name likely means are shown whatever the filter's spelling: the same name, then a
@@ -103,8 +86,8 @@ export function AreaPicker({ task }: { readonly task: TaskRow }) {
     ...meant.flatMap((a) => choices.find((c) => c.id === a.id) ?? []),
     ...(top === undefined ? [] : [top]),
     ...choices.filter((c) => c.archived !== true && !first.has(c.id)),
-    // On a tree a slash names a path to find, not a new project's name.
-    ...(name === "" || named || (tree && typed.includes("/"))
+    // A slash names a path to find, not a new project's name.
+    ...(name === "" || named || typed.includes("/")
       ? []
       : [
           {
@@ -142,13 +125,13 @@ export function AreaPicker({ task }: { readonly task: TaskRow }) {
       .then(
         (result) => {
           const made = "receipt" in result ? undefined : result.group;
-          // A tree's project at the top is the area today's operations take.
-          if (made?.kind !== (tree ? "project" : "area")) return;
+          // A project at the top is the area the operations take.
+          if (made?.kind !== "project") return;
           // An answer that could not read the name back names none: the one typed.
           const name = made.name ?? title;
           // The new area is a step of its own, which the move must not end: Undo takes back the
           // move, and then the area.
-          edits.edit(task, groupingChange({ id: made.id, title: name }, undefined, tree), {
+          edits.edit(task, groupingChange({ id: made.id, title: name }, undefined), {
             base: seen,
             undo: true,
             refused: (why) => ({ id: w.addedNotMoved, values: { name, why } }),
@@ -177,7 +160,7 @@ export function AreaPicker({ task }: { readonly task: TaskRow }) {
     if (choice === undefined || choice.id === current) return;
     if (choice.id === NEW_AREA) addArea(choice.area.title, seen);
     else if (choice.id === top?.id) edits.edit(task, unfiledChange(choice.id));
-    else edits.edit(task, groupingChange(choice.area, choice.project, tree, choice.text));
+    else edits.edit(task, groupingChange(choice.area, choice.project, choice.text));
   };
   return (
     <DialogTrigger

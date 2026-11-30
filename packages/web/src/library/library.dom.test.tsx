@@ -327,9 +327,8 @@ describe("[A5.pages.web.library] a project's Library against the contract's exam
     expect(part("texts-newer")).toBeNull();
   });
 
-  test("the person's own change of something else, a link on a tree space, leaves newer texts waiting behind their notice", async () => {
-    const tree = { ...snapshot, space: { ...snapshot.space, tree: true } } as SnapshotMessage;
-    await mount(<NodeLibrary node={{ kind: "project", id: PROJECT }} />, "/", undefined, tree);
+  test("the person's own change of something else, a link, leaves newer texts waiting behind their notice", async () => {
+    await mount(<NodeLibrary node={{ kind: "project", id: PROJECT }} />, "/", undefined, snapshot);
     nodeRead = () => ({ ...nodeExample, description: "Rewritten by an agent." });
     feed(batchOf(CURSOR.seq, [{ ...PAGE_FEED_EXAMPLES.textChanged, seq: CURSOR.seq + 1 }]));
     await settle();
@@ -551,6 +550,8 @@ describe("[A5.pages.web.page] a page's screen against the contract's examples", 
         label: "Lumen Health · Library",
       },
     });
+    // The page's words and its comments are read with the same call.
+    const atMount = reads(PAGE.ref);
     expect(part("page-changed")?.textContent).toContain("Changed by Codex");
     expect(part("page-changed")?.textContent).toContain("store the zone ID");
     expect(part("page-back")?.textContent).toBe("Lumen Health · Library");
@@ -580,7 +581,7 @@ describe("[A5.pages.web.page] a page's screen against the contract's examples", 
     });
     // Written back: the current words again, read anew, with the focus on them.
     expect(part("page-version")).toBeNull();
-    expect(reads(PAGE.ref)).toBe(2);
+    expect(reads(PAGE.ref)).toBe(atMount + 1);
     expect(document.activeElement).toBe(part("page-words"));
   });
 
@@ -610,10 +611,12 @@ describe("[A5.pages.web.page] a page's screen against the contract's examples", 
         Object.assign(new Error(PAGE_CONFLICT_EXAMPLE.message), PAGE_CONFLICT_EXAMPLE),
       );
     await mount(<PageScreen page={PAGE.ref} />);
+    // The page's words and its comments are read with the same call.
+    const atMount = reads(PAGE.ref);
     await click(part("versions-toggle"));
     await click(parts("version-show")[0]);
     await click(part("restore-shown"));
-    expect(reads(PAGE.ref)).toBe(2);
+    expect(reads(PAGE.ref)).toBe(atMount + 1);
     // The old version is no longer on screen: its Restore is not there to press over unseen words.
     expect(part("page-version")).toBeNull();
     expect(part("restore-shown")).toBeNull();
@@ -623,9 +626,11 @@ describe("[A5.pages.web.page] a page's screen against the contract's examples", 
 
   test("the person's own change shows at once, read again with no line; someone else's after it is offered", async () => {
     await mount(<PageScreen page={PAGE.ref} />);
+    // The page's words and its comments are read with the same call.
+    const atMount = reads(PAGE.ref);
     await click(part("versions-toggle"));
     await click(parts("version-restore")[0]);
-    expect(reads(PAGE.ref)).toBe(2);
+    expect(reads(PAGE.ref)).toBe(atMount + 1);
     const request = calls.find(([name]) => name === "page.write")?.[1]["request_id"];
     const [row] = PAGE_FEED_EXAMPLES.snapshotPages;
     const change = (seq: number, request_id: unknown, kind: string) => ({
@@ -646,16 +651,18 @@ describe("[A5.pages.web.page] a page's screen against the contract's examples", 
     feed(batchOf(CURSOR.seq, [change(1046, request, "human")]));
     await settle();
     expect(part("page-newer")).toBeNull();
-    expect(reads(PAGE.ref)).toBe(3);
+    expect(reads(PAGE.ref)).toBe(atMount + 2);
 
     feed(batchOf(1046, [change(1047, "r1047", "agent")]));
     await settle();
     expect(part("page-newer")?.textContent).toContain("Codex");
-    expect(reads(PAGE.ref)).toBe(3);
+    expect(reads(PAGE.ref)).toBe(atMount + 2);
   });
 
   test("the feed never moves the reader's words: a newer change shows a line, and an open pen keeps what was typed", async () => {
     await mount(<PageScreen page={PAGE.ref} />);
+    // The page's words and its comments are read with the same call.
+    const atMount = reads(PAGE.ref);
     await click(named("Edit the page"));
     const box = part("text-edit") as HTMLTextAreaElement;
     type(box, "My own words, half typed");
@@ -686,7 +693,7 @@ describe("[A5.pages.web.page] a page's screen against the contract's examples", 
     await settle();
     expect((part("text-edit") as HTMLTextAreaElement).value).toBe("My own words, half typed");
     expect(part("page-newer")?.textContent).toContain("Codex");
-    expect(reads(PAGE.ref)).toBe(1);
+    expect(reads(PAGE.ref)).toBe(atMount);
 
     press(part("text-edit"), "Enter", { ctrlKey: true });
     await settle();
@@ -820,8 +827,7 @@ describe("[A5.pages.web.card-known] a task's From above holds what its levels li
   });
 });
 
-describe("[A5.pages.web.add-known] the person adds a source and links a page in a Library on a tree", () => {
-  const tree = { ...snapshot, space: { ...snapshot.space, tree: true } } as SnapshotMessage;
+describe("[A5.pages.web.add-known] the person adds a source and links a page in a Library", () => {
   let toasts: { text: string; action?: ToastAction | undefined }[];
   const withToasts = (node: ReactNode) => (
     <ToastContext.Provider
@@ -857,7 +863,7 @@ describe("[A5.pages.web.add-known] the person adds a source and links a page in 
       withToasts(<NodeLibrary node={{ kind: "project", id: BILLING }} />),
       "/",
       undefined,
-      tree,
+      snapshot,
     );
     await click(part("add-source"));
     const field = (name: string) => container.querySelector(`input[name="${name}"]`);
@@ -897,7 +903,7 @@ describe("[A5.pages.web.add-known] the person adds a source and links a page in 
       withToasts(<NodeLibrary node={{ kind: "project", id: BILLING }} />),
       "/",
       undefined,
-      tree,
+      snapshot,
     );
     await click(part("add-source"));
     fill("title", "Quote");
@@ -936,7 +942,7 @@ describe("[A5.pages.web.add-known] the person adds a source and links a page in 
     expect(writes()[2]).toMatchObject({ action: "unlink", on: BILLING, target: "M-401" });
   });
 
-  test("a source's bin removes it as a step of Undo, whose toast's Undo is the tab's own; a refusal says how many hold it; on today's storage neither action shows", async () => {
+  test("a source's bin removes it as a step of Undo, whose toast's Undo is the tab's own; a refusal says how many hold it", async () => {
     nodeRead = () => ({
       ...nodeExample,
       sources: [{ ref: "M-402", kind: "doc", title: "Old sheet" }],
@@ -949,7 +955,7 @@ describe("[A5.pages.web.add-known] the person adds a source and links a page in 
       withToasts(<NodeLibrary node={{ kind: "project", id: PROJECT }} />),
       "/",
       undefined,
-      tree,
+      snapshot,
     );
     written = () =>
       Promise.reject(
@@ -992,15 +998,6 @@ describe("[A5.pages.web.add-known] the person adds a source and links a page in 
     expect(calls.filter(([name]) => name === "history.undo").map(([, input]) => input)).toEqual([
       expect.objectContaining({ commit: `op_${"12".padStart(26, "0")}` }),
     ]);
-
-    act(() => {
-      root.unmount();
-    });
-    root = createRoot(container);
-    await mount(<NodeLibrary node={{ kind: "project", id: PROJECT }} />);
-    expect(part("new-page")).not.toBeNull();
-    expect(part("add-source")).toBeNull();
-    expect(part("link-page")).toBeNull();
   });
 });
 
@@ -1009,7 +1006,8 @@ describe("[A5.pages.web.build] Build this project's library", () => {
     const router = await mount(<NodeLibrary node={{ kind: "project", id: BILLING }} />);
     await click(part("build-library"));
     expect(calls.find(([name]) => name === "task.add")?.[1]).toMatchObject({
-      tasks: [{ title: "Build this project's library", area: "Client work", project: "Billing" }],
+      // The project by its ID: its name can be another's at another depth.
+      tasks: [{ title: "Build this project's library", project: BILLING }],
     });
     const note = calls.find(([name]) => name === "entry.add")?.[1];
     expect(note).toMatchObject({ task: "M-231", kind: "note", for_agents: true });
@@ -1051,9 +1049,7 @@ describe("[A5.pages.web.tidy] Tidy this project's library", () => {
     const added = calls.filter(([name]) => name === "task.add");
     expect(added).toHaveLength(1);
     expect(added[0]?.[1]).toMatchObject({
-      tasks: [
-        { title: "Tidy this project's library", area: "Client work", project: "Lumen Health" },
-      ],
+      tasks: [{ title: "Tidy this project's library", project: PROJECT }],
     });
     const note = calls.find(([name]) => name === "entry.add")?.[1];
     expect(note).toMatchObject({ task: "M-231", kind: "note", for_agents: true });

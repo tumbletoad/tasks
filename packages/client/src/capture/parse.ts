@@ -38,11 +38,6 @@ export interface CaptureContext {
     readonly areas: readonly CaptureArea[];
     readonly projects: readonly CaptureProject[];
   };
-  /**
-   * The space is a tree: its projects are filed as filedAs takes them there, and a capture that
-   * says a schedule ("every saturday") is a routine you do.
-   */
-  readonly tree?: boolean;
   /** The area (and project) of the view the person is in: a capture lands there by default. */
   readonly here?: { readonly area: string; readonly project?: string } | undefined;
   /** The space's effort levels: `effort:<name>` names one of them, in any case. */
@@ -276,52 +271,6 @@ function effortAt(
   return undefined;
 }
 const PERSON = /^@([\p{L}\p{N}][\p{L}\p{N}._'-]*)$/u;
-const GROUP = /^#([^#/\s]+)(?:\/([^#/\s]+))?$/u;
-
-/**
- * The area and project `#words` names, when it names exactly one live one; the archived group it
- * names, when it names one and no live one has the name; else none. An area's name comes before a
- * project's, archived or not.
- */
-function groupOf(
-  word: string,
-  areas: readonly CaptureArea[],
-  projects: readonly CaptureProject[],
-  shelved: NonNullable<CaptureContext["archived"]>,
-): { area: CaptureArea; project?: CaptureProject } | { archived: string } | undefined {
-  const match = GROUP.exec(word);
-  if (match === null) return undefined;
-  const first = slugOf(match[1] ?? "");
-  const second = match[2] === undefined ? undefined : slugOf(match[2]);
-  if (first === "") return undefined;
-  const areasNamed = areas.filter((a) => slugOf(a.title) === first);
-  const shelvedArea = shelved.areas.find((a) => slugOf(a.title) === first);
-  if (second !== undefined) {
-    if (areasNamed.length === 0) {
-      return shelvedArea === undefined ? undefined : { archived: shelvedArea.title };
-    }
-    if (areasNamed.length !== 1) return undefined;
-    const area = areasNamed[0] as CaptureArea;
-    const inArea = projects.filter((p) => p.parent === area.id && slugOf(p.title) === second);
-    if (inArea.length === 1) return { area, project: inArea[0] as CaptureProject };
-    if (inArea.length > 1) return undefined;
-    const gone = shelved.projects.find((p) => p.parent === area.id && slugOf(p.title) === second);
-    return gone === undefined ? undefined : { archived: gone.title };
-  }
-  if (areasNamed.length === 1) return { area: areasNamed[0] as CaptureArea };
-  if (areasNamed.length > 1) return undefined;
-  if (shelvedArea !== undefined) return { archived: shelvedArea.title };
-  // A project's name alone, when one project in an area has it.
-  const named = projects.filter((p) => slugOf(p.title) === first && p.parent !== undefined);
-  if (named.length > 1) return undefined;
-  const project = named[0];
-  if (project === undefined) {
-    const gone = shelved.projects.find((p) => slugOf(p.title) === first);
-    return gone === undefined ? undefined : { archived: gone.title };
-  }
-  const area = areas.find((a) => a.id === project.parent);
-  return area === undefined ? undefined : { area, project };
-}
 
 /** A tree's `#words`: the names of one or more levels, the last one's own name last. */
 const TREE_GROUP = /^#([^#\s]+)$/u;
@@ -431,7 +380,7 @@ export function parseCapture(text: string, ctx: CaptureContext): Capture {
   for (let i = 0; i < words.length; i += 1) {
     if (taken.has(i)) continue;
     const word = words[i] as Word;
-    if (ctx.tree === true && !seen.has("repeat") && REPEAT_LEADS.has(word.lower)) {
+    if (!seen.has("repeat") && REPEAT_LEADS.has(word.lower)) {
       const said = repeatAt(words, i, ctx.today);
       if (said !== undefined) {
         const s = span(i, said.count);
@@ -506,12 +455,7 @@ export function parseCapture(text: string, ctx: CaptureContext): Capture {
       const who = person[1] ?? "";
       if (one({ kind: "waiting", key: keyOf("waiting", s.text), ...s, who })) continue;
     }
-    const group = (ctx.tree === true ? treeGroupOf : groupOf)(
-      word.text,
-      ctx.areas,
-      ctx.projects,
-      ctx.archived ?? NOTHING_ARCHIVED,
-    );
+    const group = treeGroupOf(word.text, ctx.areas, ctx.projects, ctx.archived ?? NOTHING_ARCHIVED);
     if (group !== undefined && "archived" in group) archived ??= group.archived;
     else if (group !== undefined) one({ kind: "area", key: keyOf("area", s.text), ...s, ...group });
   }
@@ -551,12 +495,12 @@ export function parseCapture(text: string, ctx: CaptureContext): Capture {
   return {
     title,
     chips: found,
-    draft: title === "" ? undefined : draftOf(title, found, ctx.tree === true),
+    draft: title === "" ? undefined : draftOf(title, found),
     ...(archived === undefined ? {} : { archived }),
   };
 }
 
-function draftOf(title: string, chips: readonly Chip[], tree: boolean): CaptureDraft {
+function draftOf(title: string, chips: readonly Chip[]): CaptureDraft {
   let draft: {
     -readonly [K in keyof CaptureDraft]: CaptureDraft[K];
   } = { title, inbox: true };
@@ -581,14 +525,12 @@ function draftOf(title: string, chips: readonly Chip[], tree: boolean): CaptureD
         draft.repeat = chip.text;
         break;
       case "area": {
-        const filed = filedAs(chip.area, chip.project, tree);
+        const filed = filedAs(chip.area, chip.project);
         draft = {
           ...draft,
           ...(filed.area === undefined ? {} : { area: filed.area.title }),
-          // A tree's project by its ID: its name can be another's at another depth.
-          ...(filed.project === undefined
-            ? {}
-            : { project: tree ? filed.project.id : filed.project.title }),
+          // A project by its ID: its name can be another's at another depth.
+          ...(filed.project === undefined ? {} : { project: filed.project.id }),
           inbox: false,
         };
         break;
@@ -632,63 +574,38 @@ export interface GroupSuggestion {
 }
 
 /**
- * Areas and projects whose `#name` starts with what is typed, areas first, at most `max`. On a tree
- * (`tree`), a project at any depth, nearest the top first, each with as few of the levels above it
- * as name it alone.
+ * The projects at any depth whose `#name` starts with what is typed, nearest the top first, at most
+ * `max`, each with as few of the levels above it as name it alone.
  */
 export function groupSuggestions(
   typed: string,
   areas: readonly CaptureArea[],
   projects: readonly CaptureProject[],
   max = 5,
-  tree = false,
 ): GroupSuggestion[] {
   const body = typed.replace(/^#/u, "");
-  if (tree) {
-    const parts = body.split("/").map(slugOf);
-    const above = parts.slice(0, -1);
-    const start = parts.at(-1) ?? "";
-    const live = treeGroups(areas, projects, NOTHING_ARCHIVED);
-    // The shortest words the parser reads as this project.
-    const shortest = (g: TreeGroup): string | undefined => {
-      for (let k = Math.max(1, parts.length); k <= g.slugs.length; k += 1) {
-        const tail = g.slugs.slice(-k);
-        if (nearest(live, tail) === g) return `#${tail.join("/")}`;
-      }
-      return undefined;
-    };
-    return live
-      .filter(
-        (g) => (g.slugs.at(-1) ?? "").startsWith(start) && endsWith(g.slugs.slice(0, -1), above),
-      )
-      .sort((a, b) => a.slugs.length - b.slugs.length)
-      .flatMap((g): GroupSuggestion[] => {
-        const insert = shortest(g);
-        if (insert === undefined) return [];
-        return [
-          { insert, area: g.area, ...(g.project === undefined ? {} : { project: g.project }) },
-        ];
-      })
-      .filter((s) => s.insert !== typed.toLowerCase())
-      .slice(0, max);
-  }
-  const [first = "", second] = body.split("/");
-  const out: { insert: string; area: CaptureArea; project?: CaptureProject }[] = [];
-  const a = slugOf(first);
-  if (second === undefined) {
-    for (const area of areas) {
-      if (slugOf(area.title).startsWith(a)) out.push({ insert: `#${slugOf(area.title)}`, area });
+  const parts = body.split("/").map(slugOf);
+  const above = parts.slice(0, -1);
+  const start = parts.at(-1) ?? "";
+  const live = treeGroups(areas, projects, NOTHING_ARCHIVED);
+  // The shortest words the parser reads as this project.
+  const shortest = (g: TreeGroup): string | undefined => {
+    for (let k = Math.max(1, parts.length); k <= g.slugs.length; k += 1) {
+      const tail = g.slugs.slice(-k);
+      if (nearest(live, tail) === g) return `#${tail.join("/")}`;
     }
-  }
-  for (const area of areas) {
-    const areaSlug = slugOf(area.title);
-    if (second !== undefined && areaSlug !== a) continue;
-    for (const project of projects) {
-      if (project.parent !== area.id) continue;
-      const p = slugOf(project.title);
-      const wanted = second === undefined ? p.startsWith(a) : p.startsWith(slugOf(second));
-      if (wanted) out.push({ insert: `#${areaSlug}/${p}`, area, project });
-    }
-  }
-  return out.filter((s) => s.insert !== typed.toLowerCase()).slice(0, max);
+    return undefined;
+  };
+  return live
+    .filter(
+      (g) => (g.slugs.at(-1) ?? "").startsWith(start) && endsWith(g.slugs.slice(0, -1), above),
+    )
+    .sort((a, b) => a.slugs.length - b.slugs.length)
+    .flatMap((g): GroupSuggestion[] => {
+      const insert = shortest(g);
+      if (insert === undefined) return [];
+      return [{ insert, area: g.area, ...(g.project === undefined ? {} : { project: g.project }) }];
+    })
+    .filter((s) => s.insert !== typed.toLowerCase())
+    .slice(0, max);
 }

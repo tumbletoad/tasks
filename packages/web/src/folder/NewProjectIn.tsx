@@ -1,4 +1,4 @@
-// New project on a tree space: its name, where it goes (at the top or inside any live project) and,
+// New project: its name, where it goes (at the top or inside any live project) and,
 // if the person asks for it, its folder, which names it when no name is typed. One write makes it; the
 // page then opens the new project, or the one already there by that name, and says so. A project
 // that lands in an archived one (archived while the dialog was open) is out of sight: the toast
@@ -14,7 +14,7 @@ import { useT } from "../i18n/intl.tsx";
 import { trail } from "@ttasks/client/store";
 import { useUnarchive } from "../app/Archived.tsx";
 import { useToast } from "../app/frame.ts";
-import { arrival } from "./AddProject.tsx";
+import type { Live } from "../live.ts";
 import { chosenFolder } from "./chooser.ts";
 import { refusalText } from "./FolderDialog.tsx";
 import type { FolderLook } from "./FolderField.tsx";
@@ -36,6 +36,27 @@ const sheet = classes(setup, [
   "quiet",
   "title",
 ]);
+
+/** How long the page waits for the feed to bring a new project before it stays where it is. */
+const ARRIVE_MS = 10_000;
+
+/** Whether the feed brought the new project within `ARRIVE_MS`. */
+function arrival(live: Live, project: string): Promise<boolean> {
+  const here = () => live.getState().nodes.has(project);
+  if (here()) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      stop();
+      resolve(false);
+    }, ARRIVE_MS);
+    const stop = live.onChanges(() => {
+      if (!here()) return;
+      clearTimeout(timer);
+      stop();
+      resolve(true);
+    });
+  });
+}
 
 export function NewProjectIn({
   space,
@@ -80,7 +101,6 @@ export function NewProjectIn({
     writes
       .addProject({
         name: sent,
-        tree: true,
         ...(place === undefined ? {} : { area: place }),
         ...(folder === undefined ? {} : { folder }),
       })
