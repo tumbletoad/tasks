@@ -1,7 +1,8 @@
 // The migration runner behind its barrier backup, on spaces built at 0.1 as a released 0.1 build
-// built them (revisions.ts), with the real 0.2 to 0.6 and a stand-in 0.7 that lives in the
-// test tree only, in the calling thread and on open in the storage worker, where the space's writer migrates it under its own claim before the write
-// path attaches.
+// built them (revisions.ts), with the real 0.2 to 0.6 and a stand-in 0.7 that lives in the test
+// tree only, in the calling thread and on open in the storage worker, where the space's writer
+// migrates it under its own claim before the write path attaches. "This build" here is a build of
+// today's chain (0.6): the runner's behaviour is held on it until today's chain goes.
 import { copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
@@ -15,12 +16,12 @@ import {
   type MigrationPoint,
 } from "../src/migrate/runner.ts";
 import { openWriter } from "../src/open.ts";
-import { restoreBackup } from "../src/restore/restore.ts";
-import { openSpace, openSpaceWith } from "../src/space.ts";
+import { restoreBackupWith } from "../src/restore/restore.ts";
+import { openSpaceWith } from "../src/space.ts";
 import { StorageWorker } from "../src/worker/client.ts";
 import { backupsBeside, readFacts, writeCommits } from "./backup-helpers.ts";
 import { createRequest, FIXTURE_MACHINE, ownerCredential } from "./fixture-requests.ts";
-import { openSpaceAt, STEPS_0_1 } from "./revisions.ts";
+import { openSpaceAt, STEPS_0_1, STEPS_0_6 } from "./revisions.ts";
 import { checkedDriver, createFixtureSpace, tempFolders } from "./space-helpers.ts";
 import { STEP_SETS, STEPS_0_7 } from "./stand-in-steps.ts";
 import { rejection, workerWithSteps } from "./worker-helpers.ts";
@@ -51,12 +52,9 @@ async function spaceAt01(commits = 3): Promise<string> {
   return folder;
 }
 
-/** A storage worker of this build, or of a build with stand-in steps. */
+/** A storage worker of a build of today's chain, or of a build with stand-in steps. */
 async function worker(set?: keyof typeof STEP_SETS): Promise<StorageWorker> {
-  const started =
-    set === undefined
-      ? await StorageWorker.start({ driver: "node:sqlite" })
-      : await workerWithSteps(set);
+  const started = await workerWithSteps(set ?? "0.6");
   workers.push(started);
   return started;
 }
@@ -107,6 +105,7 @@ describe("[A1.5.migration.barrier] a migration whose backup fails never starts",
           folder,
           { backupDir: backupsBeside(folder) },
           {
+            steps: STEPS_0_6,
             backup: {
               at: (p) => {
                 if (p === point) throw new Error("a stand-in fault");
@@ -132,8 +131,11 @@ describe("[A1.5.migration.barrier] a migration whose backup fails never starts",
     // this build, which would migrate it. Only the migration runner's writer accepts the older
     // revision.
     openSpaceAt(checked, folder, { role: "writer" }, STEPS_0_1).conn.close();
-    await expectCode(() => openSpace(checked, folder, { role: "writer" }), "SPACE_NEEDS_MIGRATION");
-    const reader = openSpace(checked, folder, { role: "reader" });
+    await expectCode(
+      () => openSpaceAt(checked, folder, { role: "writer" }, STEPS_0_6),
+      "SPACE_NEEDS_MIGRATION",
+    );
+    const reader = openSpaceAt(checked, folder, { role: "reader" }, STEPS_0_6);
     expect(reader.readOnlyReasons).toEqual(["older_revision"]);
     reader.conn.close();
   });
@@ -170,6 +172,7 @@ describe("[A1.5.migration.barrier] a migration whose backup fails never starts",
         folder,
         { backupDir: backupsBeside(folder) },
         {
+          steps: STEPS_0_6,
           backup: {
             at: (p) => {
               if (p !== "sidecar-published") return;
@@ -290,7 +293,7 @@ describe("[A1.5.migration.barrier] only the authority migrates", () => {
 
 /** The fixture space's owner. */
 async function readOwner(folder: string) {
-  const conn = openSpace(await checkedDriver(), folder, { role: "reader" }).conn;
+  const conn = openSpaceAt(await checkedDriver(), folder, { role: "reader" }, STEPS_0_6).conn;
   try {
     const id = conn.prepare("SELECT id FROM actors WHERE kind = 'human'").get()?.["id"];
     if (typeof id !== "string" || !id.startsWith("ac_")) throw new Error("no owner");
@@ -430,15 +433,20 @@ describe("[A1.5.migration.stand-in-steps] the runner from 0.1 through the real 0
     expect(writer.manifestRebuilt).toBe(false);
     writer.conn.close();
     // This build's real steps end at 0.6: a writer refuses the newer space, a reader reads it.
-    await expectCode(() => openSpace(checked, folder, { role: "writer" }), "SPACE_TOO_NEW");
-    const reader = openSpace(checked, folder, { role: "reader" });
+    await expectCode(
+      () => openSpaceAt(checked, folder, { role: "writer" }, STEPS_0_6),
+      "SPACE_TOO_NEW",
+    );
+    const reader = openSpaceAt(checked, folder, { role: "reader" }, STEPS_0_6);
     expect(reader.readOnlyReasons).toEqual(["newer_revision"]);
     reader.conn.close();
     // The downgrade is a restore of the pre-migration backup (A1 3.17).
-    const restored = await restoreBackup(
+    const restored = await restoreBackupWith(
       checked,
       outcome.backup.file,
       join(folders.make(), "mira"),
+      {},
+      { steps: STEPS_0_6 },
     );
     expect(restored.revision).toEqual({ major: 0, minor: 1 });
     expect(restored.space.lastSeq).toBe(3);
@@ -448,8 +456,14 @@ describe("[A1.5.migration.stand-in-steps] the runner from 0.1 through the real 0
     const checked = await checkedDriver();
     const folder = await spaceAt01(1);
     expect(
-      migrated(await migrateSpaceWith(checked, folder, { backupDir: backupsBeside(folder) }, {}))
-        .seqs,
+      migrated(
+        await migrateSpaceWith(
+          checked,
+          folder,
+          { backupDir: backupsBeside(folder) },
+          { steps: STEPS_0_6 },
+        ),
+      ).seqs,
     ).toEqual([2, 3, 4, 5, 6]);
     expect(
       migrated(

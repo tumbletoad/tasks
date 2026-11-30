@@ -359,7 +359,7 @@ describe("[A1.5.writer.file-names] SQLite acts on exactly the file the claim nam
     expect((await rejection(w2.open(db, "writer"))).code).toBe("SPACE_WRITER_TAKEN");
     await writer.close();
     const { conn } = await w2.openSpaceReader(created.folder);
-    expect(await conn.get("SELECT last_seq FROM space")).toEqual({ last_seq: 2 });
+    expect(await conn.get("SELECT last_seq FROM space")).toEqual({ last_seq: 3 });
     await conn.close();
     expect(readdirSync(parent)).toEqual(["mira"]);
   });

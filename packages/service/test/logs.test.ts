@@ -12,7 +12,7 @@ import { hostname } from "node:os";
 import { join } from "node:path";
 import { openRpc } from "@ttasks/bridge/protocol";
 import { openSpace } from "@ttasks/storage";
-import { checkedDriver, seedTreeMira } from "@ttasks/testkit";
+import { checkedDriver, seedMira } from "@ttasks/testkit";
 import { afterEach, describe, expect, test } from "vitest";
 import { EXIT } from "../src/hub/exit.ts";
 import {
@@ -77,7 +77,7 @@ describe("[A2.3.13.hub.logs-content-free] logs and crash files of a running serv
     cleanups.push(cleanup);
     const spacesRoot = join(root, "Tasks-Mira-Okafor-fixture");
     mkdirSync(spacesRoot);
-    const seeded = await seedTreeMira(spacesRoot, { tasks: 40 });
+    const seeded = await seedMira(spacesRoot, { tasks: 40 });
     const { texts, machine } = await spaceText(seeded.folder);
     expect(texts.length).toBeGreaterThan(40);
 

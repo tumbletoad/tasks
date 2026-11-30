@@ -47,7 +47,7 @@ describe("[A1.5.history.across-restart] the undo history survives a restart and 
     const first = await start(home);
     const user = await classSession(home, first.endpoint.path, "cli-interactive");
     try {
-      await ownSpace(user, home, { name: "Mira", path: join(root, "s", "mira"), ref_prefix: "M" });
+      await ownSpace(user, { name: "Mira", path: join(root, "s", "mira"), ref_prefix: "M" });
     } finally {
       user.close();
     }

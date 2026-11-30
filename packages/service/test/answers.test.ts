@@ -1108,43 +1108,6 @@ describe("[A3.answers.earlier-version] a request another version applied is answ
     });
   });
 
-  describe("on today's storage", () => {
-    // A place is today's storage's alone, and so is a request that set or cleared one: this goes
-    // with it. The file's world is swapped for one on today's storage while it runs.
-    let tree: typeof w;
-    beforeAll(async () => {
-      tree = w;
-      w = await contractWorld("answers-today", { tree: false });
-    }, LONG);
-    afterAll(async () => {
-      await w.close();
-      w = tree;
-    }, LONG);
-
-    test("an update an earlier version applied that cleared a retired field's value says which task it changed and nothing about fields", async () => {
-      const task = await added("Placed earlier");
-      await decidedBefore(AGENT, {
-        entry: "task.update",
-        input: { task: task.ref, place: "Fixture place" },
-        ops: [{ kind: "place.set", task: task.id, root: "work", path: "placed" }],
-      });
-      const input = { task: task.ref, set: { summary: "Set earlier" }, clear: ["place"] };
-      const id = await decidedBefore(AGENT, {
-        entry: "task.update",
-        input,
-        ops: [
-          { kind: "task.patch", task: task.id, set: { summary: "Set earlier" } },
-          { kind: "place.clear", task: task.id },
-        ],
-      });
-      const [answer] = await sentAgain(AGENT, id, [{ op: "task.update", input }]);
-      expect(answer?.code).toBe("applied_earlier");
-      expect(Object.keys(answer?.data ?? {}).sort()).toEqual(["receipt", "request"]);
-      expect(answer?.data?.["receipt"]).toEqual(await call("receipt.get", { request: id }));
-      expect(JSON.stringify(answer)).not.toMatch(/"fields"|summary|place/u);
-    });
-  });
-
   test("an organize request an earlier version applied that only made an area, sent to folder.manage with a body that cannot be compared, names that area and clears nothing", async () => {
     const area = newId("a");
     const id = await decidedBefore(USER, {
@@ -1282,6 +1245,27 @@ describe("[A3.answers.refusal-again] a refused request wrote nothing, and is dec
     expect(applied["replayed"]).toBeUndefined();
     expect(await groupNames()).toContain("Refused area");
     expect(await call("task.add", input)).toMatchObject({ replayed: true });
+  });
+});
+
+describe("[A3.answers.unknown-field] a refused field is named, with the field it was likely meant as", () => {
+  test("a search with query, a draft with titel, a field no tool has, and a key that is no field's name", async () => {
+    const search = await tool("search", { query: "fixture" });
+    expect(search).toContain("- query: Unknown field; did you mean q?");
+    const draft = await refusal("task.add", {
+      tasks: [{ titel: "Fixture draft" }],
+      request_id: rid(),
+    });
+    expect(draft.data?.["issues"]).toContainEqual({
+      path: "tasks.0.titel",
+      message: "Unknown field; did you mean title?",
+    });
+    const far = await refusal("task.search", { zebra: 1 });
+    expect(far.data?.["issues"]).toEqual([{ path: "zebra", message: "Unknown field" }]);
+    // A key that is not shaped as a field's name may be text of a task: it is not repeated.
+    const text = await tool("search", { q: "fixture", "Fixture secret plan": 1 });
+    expect(text).toContain("- input: Unknown field");
+    expect(text).not.toContain("Fixture secret plan");
   });
 });
 

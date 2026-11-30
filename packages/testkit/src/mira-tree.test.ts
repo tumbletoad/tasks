@@ -5,10 +5,10 @@
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { openSpace, type Connection } from "@ttasks/storage";
+import { DATABASE_FILE, openSpaceConnection, type Connection } from "@ttasks/storage";
 import { afterAll, describe, expect, test } from "vitest";
-import { checkedDriver, seedMira } from "./mira.ts";
-import { seedTreeMira } from "./mira-tree.ts";
+import { checkedDriver, seedTodayMira } from "./mira.ts";
+import { seedMira } from "./mira-tree.ts";
 
 const roots: string[] = [];
 afterAll(() => {
@@ -143,7 +143,8 @@ function heldTree(conn: Connection): Held {
 }
 
 async function held(folder: string, read: (conn: Connection) => Held): Promise<Held> {
-  const { conn } = openSpace(await checkedDriver(), folder, { role: "reader" });
+  // Both samples are read as they are: today's sample is on a revision this build does not open.
+  const conn = openSpaceConnection(await checkedDriver(), join(folder, DATABASE_FILE), "reader");
   try {
     return read(conn);
   } finally {
@@ -152,7 +153,7 @@ async function held(folder: string, read: (conn: Connection) => Held): Promise<H
 }
 
 const seeded = async (
-  seed: typeof seedMira | typeof seedTreeMira,
+  seed: typeof seedTodayMira | typeof seedMira,
   options: { seed?: string; tasks: number },
 ) => {
   const root = temp();
@@ -164,8 +165,8 @@ describe("[A7.3.3.seed.deterministic] the Mira sample on a tree space is the sam
   test.each([{ tasks: 12 }, { seed: "fixed", tasks: 30 }, { seed: "scaled-0", tasks: 1 }])(
     "its projects, its tasks with their references, places, words and instants, entries, sources, folders, launches, runs and agents are the same, for $tasks tasks",
     async (options) => {
-      const today = await held((await seeded(seedMira, options)).folder, heldToday);
-      const tree = await held((await seeded(seedTreeMira, options)).folder, heldTree);
+      const today = await held((await seeded(seedTodayMira, options)).folder, heldToday);
+      const tree = await held((await seeded(seedMira, options)).folder, heldTree);
       // Each part on its own, so a difference names what differs.
       for (const part of Object.keys(today) as (keyof Held)[]) {
         expect(tree[part], part).toEqual(today[part]);
@@ -175,9 +176,9 @@ describe("[A7.3.3.seed.deterministic] the Mira sample on a tree space is the sam
   );
 
   test("the same seed gives the same sample twice, and another seed another one", async () => {
-    const one = await seeded(seedTreeMira, { seed: "fixed", tasks: 12 });
-    const two = await seeded(seedTreeMira, { seed: "fixed", tasks: 12 });
-    const other = await seeded(seedTreeMira, { seed: "other", tasks: 12 });
+    const one = await seeded(seedMira, { seed: "fixed", tasks: 12 });
+    const two = await seeded(seedMira, { seed: "fixed", tasks: 12 });
+    const other = await seeded(seedMira, { seed: "other", tasks: 12 });
     expect(two.counts).toEqual(one.counts);
     expect(await held(two.folder, heldTree)).toEqual(await held(one.folder, heldTree));
     expect(await held(other.folder, heldTree)).not.toEqual(await held(one.folder, heldTree));

@@ -8,14 +8,14 @@
       "tokens": 818
     },
     {
-      "bytes": 3558,
+      "bytes": 3540,
       "name": "add_tasks",
-      "tokens": 1779
+      "tokens": 1770
     },
     {
-      "bytes": 4663,
+      "bytes": 4645,
       "name": "complete_task",
-      "tokens": 2332
+      "tokens": 2323
     },
     {
       "bytes": 1263,
@@ -58,19 +58,19 @@
       "tokens": 619
     },
     {
-      "bytes": 4111,
+      "bytes": 4093,
       "name": "update_task",
-      "tokens": 2056
+      "tokens": 2047
     },
     {
-      "bytes": 2967,
+      "bytes": 2941,
       "name": "write_page",
-      "tokens": 1484
+      "tokens": 1471
     }
   ],
   "total": {
-    "bytes": 26279,
-    "tokens": 13142,
+    "bytes": 26199,
+    "tokens": 13102,
     "tools": 13
   }
 }

@@ -3,7 +3,8 @@
 // copies are bounded by acts: a failure is recorded in the space's machine-local settings, and the
 // same build does not try the same state of the database again until something changed that could
 // change the outcome (another build, another state, the person's retry). Services run in this
-// process on temporary homes; fixture spaces only.
+// process on temporary homes; fixture spaces only. "This build" here is a build of today's chain
+// (workerWithSteps("0.6")): the hub's handling of a migration is held on it until that chain goes.
 import { createHash } from "node:crypto";
 import {
   existsSync,
@@ -17,7 +18,7 @@ import {
 import { join } from "node:path";
 import type { RpcSession } from "@ttasks/bridge/protocol";
 import { listBackups, StorageWorker, type Id } from "@ttasks/storage";
-import { createSpaceAt, STEPS_0_1, STEPS_0_3, STEPS_LATEST } from "@ttasks/storage/revisions";
+import { createSpaceAt, STEPS_0_1, STEPS_0_3, STEPS_0_6 } from "@ttasks/storage/revisions";
 import { checkedDriver, digestSpace } from "@ttasks/testkit";
 import { afterEach, describe, expect, test } from "vitest";
 import { writeCommits } from "../../storage/test/backup-helpers.ts";
@@ -96,12 +97,10 @@ async function spaceAt01(folder: string) {
 }
 
 /** The storage workers of a build with the named steps, or of this build. */
-const workers = (set: () => StepSet | undefined) => () => {
-  const named = set();
-  return named === undefined
-    ? StorageWorker.start({ driver: "node:sqlite" })
-    : workerWithSteps(named);
-};
+const workers = (set: () => StepSet | undefined) => () => workerWithSteps(set() ?? "0.6");
+
+/** A storage worker of this build. */
+const thisBuild = (): Promise<StorageWorker> => workerWithSteps("0.6");
 
 async function start(
   home: string,
@@ -114,7 +113,7 @@ async function start(
     identity: () => ({ root: false, elevated: false, package: null }),
     say: () => undefined,
     maintenance: false,
-    spaceOptions,
+    spaceOptions: { startWorker: thisBuild, ...spaceOptions },
   });
   running.push(service);
   await service.spacesSettled;
@@ -181,7 +180,7 @@ function written(home: string, folder: string, id: Id<"sp">): Record<string, str
 async function dbState(
   folder: string,
 ): Promise<{ revision: unknown; epoch: number; incarnation: string; lastSeq: number }> {
-  const worker = await StorageWorker.start({ driver: "node:sqlite" });
+  const worker = await thisBuild();
   try {
     const { conn, info } = await worker.openSpaceReader(folder);
     await conn.close();
@@ -531,8 +530,7 @@ async function watched(
  * one run in five, whether or not the hub used it, while the same flows with every other worker
  * started by the hub did not. The cause is not known yet.
  */
-const inOrder = (ready: StorageWorker[]) => () =>
-  Promise.resolve(ready.shift() ?? StorageWorker.start({ driver: "node:sqlite" }));
+const inOrder = (ready: StorageWorker[]) => () => Promise.resolve(ready.shift() ?? thisBuild());
 
 describe("[A2.3.1.hub.migration-timeout] a migration that runs past the open's bound", () => {
   test(
@@ -795,7 +793,7 @@ describe("[A2.3.1.hub.search-after-migration] word search on a migrated space, a
         await checkedDriver(),
         join(spaces, "work"),
         { name: "Work", ownerLabel: "Mira Okafor", machineId: MACHINE },
-        STEPS_LATEST,
+        STEPS_0_6,
       );
       const id = created.space.spaceId;
       const service = await start(home, created.folder);

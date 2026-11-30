@@ -8,14 +8,15 @@ import { TREE_STEP, TREE_USER_VERSION } from "../tree/schema.ts";
 const TREE_CHAIN: readonly SchemaStep[] = [TREE_STEP];
 
 /**
- * The chain a database at `userVersion` was built by: the tree's own step for a tree space, which
- * stays outside the migration chain until the switch, else `steps`. Whatever reads a space's
- * revision reads it through here, so a tree space opens, backs up, restores and exports as any.
+ * The chain a database at `userVersion` was built by: `steps`, which start with the tree's step,
+ * or for a tree space under a test's chain of today's storage (test/revisions.ts) the tree's own,
+ * so such a test still serves tree spaces beside it.
  */
 export const chainFor = (
   steps: readonly SchemaStep[],
   userVersion: number,
-): readonly SchemaStep[] => (userVersion === TREE_USER_VERSION ? TREE_CHAIN : steps);
+): readonly SchemaStep[] =>
+  userVersion === TREE_USER_VERSION && !steps.includes(TREE_STEP) ? TREE_CHAIN : steps;
 
 /** Where a space's user_version stands against the registered steps. */
 export type StepPosition =

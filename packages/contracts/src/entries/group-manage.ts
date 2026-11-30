@@ -95,13 +95,10 @@ const ProjectRow = z.strictObject({
   repo: z.string().max(255).describe("The Git repository in its folder, by name").optional(),
   archived: z.literal(true).describe("Archived").optional(),
   ref: Ref.optional(),
-  path: z
-    .string()
-    .describe("On the new storage: its names from the top, as path takes them")
-    .optional(),
+  path: z.string().describe("Its names from the top, as path takes them").optional(),
   archived_in: z
     .string()
-    .describe("On the new storage: the nearest level above it that is archived, by its path")
+    .describe("The nearest level above it that is archived, by its path")
     .optional(),
 });
 
@@ -119,9 +116,7 @@ const AreaRow = z.strictObject({
 const GroupList = {
   areas: z.array(AreaRow).describe("Areas in the space's order, each with its projects"),
   /** Projects without an area: a project's area is optional. */
-  projects: z
-    .array(ProjectRow)
-    .describe("Projects without an area after every area; a tree space's: all, in tree order"),
+  projects: z.array(ProjectRow).describe("Every project, in tree order"),
   total_areas: Count.describe("Areas the whole list holds"),
   total_projects: Count.describe("Projects the whole list holds"),
 };

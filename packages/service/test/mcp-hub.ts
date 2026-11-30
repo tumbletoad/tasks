@@ -30,7 +30,6 @@ export async function hubSpace(
     ownerLabel: "Mira Okafor",
     machineId: machine,
     refPrefix: "M",
-    tree: true,
   });
   registerSpaces(home, [space.folder]);
   return { id: space.space.spaceId, folder: space.folder };

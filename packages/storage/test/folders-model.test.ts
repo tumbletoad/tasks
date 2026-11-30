@@ -19,10 +19,10 @@
 import fc from "fast-check";
 import { afterAll, describe, expect, test } from "vitest";
 import { newId, type Id } from "../src/ids.ts";
-import { openSpace } from "../src/space.ts";
 import { type FolderOs } from "../src/write/folders.ts";
 import type { Credential, Operation, WriteResult } from "../src/write/request.ts";
 import { checkedDriver, tempFolders } from "./space-helpers.ts";
+import { openSpaceAt, STEPS_0_6 } from "./revisions.ts";
 import { checkSpace, listsOf } from "./space-rules.ts";
 import { checkHistory, fixtureCopies, type Fixture } from "./write-helpers.ts";
 
@@ -371,7 +371,7 @@ async function world(): Promise<World> {
   const fx = await fixture();
   const second = newId("m");
   fx.writer.close();
-  const conn = openSpace(await checkedDriver(), fx.folder, { role: "writer" }).conn;
+  const conn = openSpaceAt(await checkedDriver(), fx.folder, { role: "writer" }, STEPS_0_6).conn;
   try {
     conn.pragma("synchronous", "OFF");
     conn.transaction("immediate", () => {

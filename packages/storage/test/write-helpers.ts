@@ -8,7 +8,7 @@ import { newId, type Id } from "../src/ids.ts";
 import type { SchemaStep } from "../src/schema.ts";
 import { rebuildSearchIndex } from "../src/search/documents.ts";
 import { hasSearchTables } from "../src/search/tables.ts";
-import { openSpace, type OpenedSpace, type OpenSpaceOptions } from "../src/space.ts";
+import type { OpenedSpace, OpenSpaceOptions } from "../src/space.ts";
 import type { CheckedDriver } from "../src/startup-check.ts";
 import { CHILD_FIELDS, TASK_FIELDS, type TaskField } from "../src/write/fields.ts";
 import { isPosition } from "../src/write/positions.ts";
@@ -20,7 +20,7 @@ import {
   type WriteResult,
 } from "../src/write/request.ts";
 import { SpaceWriter, type MachineInfo, type WriterOptions } from "../src/write/writer.ts";
-import { openSpaceAt } from "./revisions.ts";
+import { openSpaceAt, STEPS_0_6 } from "./revisions.ts";
 import { checkedDriver, createFixtureSpace, TEST_MACHINE } from "./space-helpers.ts";
 
 export const MACHINE: MachineInfo = { id: TEST_MACHINE, name: "mira-desktop", os: "linux" };
@@ -60,8 +60,9 @@ export function steppingClock(): () => number {
  * Creates the fixture space in `parent`, with the writer open on it. The areas and the project are
  * fixture rows written before the writer opens: their operations arrive in later steps.
  *
- * `steps`: the chain the space is built and written with, as a build with that chain does: this
- * build's by default. `STEPS_0_3` gives a space without the search index, as a 0.3 build kept it.
+ * `steps`: the chain the space is built and written with, as a build with that chain does: today's
+ * latest (0.6) by default, as this is today's writer. `STEPS_0_3` gives a space without the search
+ * index, as a 0.3 build kept it.
  *
  * `flush: false`: the writer's connection commits without a flush (`synchronous=OFF`), for a test
  * whose subject is which writes apply, not what survives a power cut, and that commits thousands
@@ -108,12 +109,10 @@ export function fixtureCopies(
 const opener =
   (checked: CheckedDriver, options: FixtureOptions) =>
   (folder: string, open: OpenSpaceOptions): OpenedSpace =>
-    options.steps === undefined
-      ? openSpace(checked, folder, open)
-      : openSpaceAt(checked, folder, open, options.steps);
+    openSpaceAt(checked, folder, open, options.steps ?? STEPS_0_6);
 
 async function seedFixture(parent: string, options: FixtureOptions): Promise<FixtureSeed> {
-  const created = await createFixtureSpace(parent, "mira", {}, options.steps);
+  const created = await createFixtureSpace(parent, "mira", {}, options.steps ?? STEPS_0_6);
   const opened = opener(await checkedDriver(), options)(created.folder, { role: "writer" });
   const conn = opened.conn;
   const ids = {
@@ -193,7 +192,7 @@ async function openFixture(seed: FixtureSeed, options: FixtureOptions): Promise<
   const opened = openAt(folder, { role: "writer" });
   if (options.flush === false) opened.conn.pragma("synchronous", "OFF");
   let writer = SpaceWriter.open(opened, { machine: MACHINE, now: steppingClock() });
-  const reader = openSpace(checked, folder, { role: "reader" }).conn;
+  const reader = openAt(folder, { role: "reader" }).conn;
   const credential = (id: Id<"ac">, kind: "human" | "agent", scope: string): Credential => ({
     scope_id: scope,
     principal_id: id,

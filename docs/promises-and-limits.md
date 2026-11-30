@@ -32,13 +32,13 @@ the behaviour it describes, and keep each one to a sentence or two.
   agents, a move out of the Inbox or into it, a task's first area, setting questions aside, a new
   project or area, and archiving or unarchiving one. Anything else you change back by doing it again, and
   Undo passes over it, in the page and at the command line alike.
-- A routine (only on a space on the new storage, until the switch) is one task that comes back:
-  checking it off logs that time under it and shows the next, and never finishes it. Times you
-  missed leave one time still to do, never a pile. Undo takes back your own check-off or skip until
-  anything of the routine changed since. Finishing it for good is its own action, and the Trash and
-  archiving its project pause it. In the Trash it is listed with its own Restore, which brings it
-  back still paused. Today's Late and Due today count the routines you do, and the search each
-  opens lists them beside the tasks; an agent's routine that needs you stands on Today in neither.
+- A routine is one task that comes back: checking it off logs that time under it and shows the next,
+  and never finishes it. Times you missed leave one time still to do, never a pile. Undo takes back
+  your own check-off or skip until anything of the routine changed since. Finishing it for good is
+  its own action, and the Trash and archiving its project pause it. In the Trash it is listed with
+  its own Restore, which brings it back still paused. Today's Late and Due today count the routines
+  you do, and the search each opens lists them beside the tasks; an agent's routine that needs you
+  stands on Today in neither.
 - An agent's routine runs at its time with the agent and the words you chose, and that time is done
   only when the agent says it did the work. A time missed while the computer was off or asleep runs
   once when it is back, and a run that could not start is tried again every 15 minutes until the
@@ -48,14 +48,12 @@ the behaviour it describes, and keep each one to a sentence or two.
 - Refresh in the top bar is the space's own agent's routine: its first press makes it with the
   app's words, which you read and change on its card, and after that a press runs it now. It runs
   only when you press it until you resume it on its schedule.
-- Projects (at any depth only on a space on the new storage, until the switch) move with everything
-  under them. A move into the project itself or one below it is refused, and so is one beside a
-  project of the same name; the name it had before a rename no longer counts. A rename and a move
-  are not on Undo: you rename or move it back.
-- Subtasks (only on a space on the new storage, until the switch): finishing a task with open
-  subtasks asks first, this task alone or with all of them, and an agent must say which. "All" is
-  one step, and one Undo takes all of it back. The Trash takes a task with its subtasks, and they
-  come back together.
+- Projects, at any depth, move with everything under them. A move into the project itself or one
+  below it is refused, and so is one beside a project of the same name; the name it had before a
+  rename no longer counts. A rename and a move are not on Undo: you rename or move it back.
+- Subtasks: finishing a task with open subtasks asks first, this task alone or with all of them, and
+  an agent must say which. "All" is one step, and one Undo takes all of it back. The Trash takes a
+  task with its subtasks, and they come back together.
 - Undo and Redo never write over a change made since: not where what your change wrote was changed
   again, by anyone, you included, not where a wrap-up was written since a finish, and never by
   taking a task or a note out of sight that someone else worked on since. What counts is what a
@@ -121,15 +119,14 @@ the behaviour it describes, and keep each one to a sentence or two.
   purpose links it, and the answer says that a capture of it now asks which task.
 - A finished task takes a detached source back even while an active task holds its key, and
   captures still go to the active one. Reopening that finished task makes them ask which of the two.
-- On a space on the new storage (until the switch), a source can live on a project or the space,
-  and moving a captured task's source there leaves the capture finding that task: the same mail
-  never makes a second task, and the source is never made twice. A project or the space can link a
-  page or a source that lives elsewhere; the link follows it when it moves, is not shown while it
-  is in the Trash, and shows again when it comes back. Removing a link deletes nothing. You remove a
-  source from a project or the space only while it still lies where you saw it and nothing else
-  holds it, and Undo brings it back; a source on a task is taken off on its card. A removed source
-  is not kept in the Trash, and Activity does not list its removal or its putting back. Agents take
-  a source off where it is held, never remove it.
+- A source can live on a project or the space, and moving a captured task's source there leaves the
+  capture finding that task: the same mail never makes a second task, and the source is never made
+  twice. A project or the space can link a page or a source that lives elsewhere; the link follows
+  it when it moves, is not shown while it is in the Trash, and shows again when it comes back.
+  Removing a link deletes nothing. You remove a source from a project or the space only while it
+  still lies where you saw it and nothing else holds it, and Undo brings it back; a source on a task
+  is taken off on its card. A removed source is not kept in the Trash, and Activity does not list
+  its removal or its putting back. Agents take a source off where it is held, never remove it.
 
 ## Backups, restore and export
 
@@ -208,6 +205,9 @@ the behaviour it describes, and keep each one to a sentence or two.
 
 ## Your spaces on this machine
 
+- A space made by a version of TTasks before the one tree of projects is not opened, and a backup
+  of one is not restored: nothing in its folder is changed, and the version that made it still
+  opens it.
 - A space you create, open, restore or claim opens again after a restart, and one you close stays
   closed, also when a restore over it fails. TTasks never takes a space off its list by itself.
 - Recording this keeps your own comments and settings in the configuration file. When the file
@@ -229,11 +229,11 @@ the behaviour it describes, and keep each one to a sentence or two.
 - A project has at most one folder on each machine, and a task may have its own. Any number of
   projects may share one folder: setting it tells you which others have it, and an agent working
   there sees the tasks of all of them, each with its project.
-- On a space on the new storage, a task without a folder of its own on this machine opens in the
-  nearest folder on this machine of the levels above it, a project at the top included. When none
-  has one here but one has a folder on another machine, the task names that machine, and Open says
-  its folder is there and opens nothing. What an agent reads of the task names the level its folder
-  comes from, and the nearest three other folders here above it, as hints.
+- A task without a folder of its own on this machine opens in the nearest folder on this machine of
+  the levels above it, a project at the top included. When none has one here but one has a folder on
+  another machine, the task names that machine, and Open says its folder is there and opens nothing.
+  What an agent reads of the task names the level its folder comes from, and the nearest three other
+  folders here above it, as hints.
 - A new task that an agent files from its working folder, with no project named, joins the project
   whose folder holds that folder most closely. When several projects share that folder, it joins
   the project of the agent's own task, else it goes to the Inbox and the agent is told which
@@ -297,17 +297,16 @@ the behaviour it describes, and keep each one to a sentence or two.
   from then on no agent and no search reads it, the task's readable file loses it within about a
   second, a launch it was the request of says the request was taken back, and Put back brings it
   back as it was. Only you take notes back, and nothing is deleted for good.
-- On a space on the new storage (until the switch), a project, the space and a Library page take
-  notes too, yours and agents'. Only a note you wrote to agents is an instruction to them: no agent
-  can write one. An agent that reads a task or a project is given every one of yours on each level
-  above it, nearest first; past 20 on one level it is told how many more there are and the read
-  that has them. Reading the project itself, it is given all of yours on it first, up to 100, and
-  then every other note, list and description a part at a time, each part ending in the call for
-  the next. Of the other notes it reads the newest of each level above. You correct one and take it
-  back as on a task. A question logged there does not wait under Needs you. Limit: the read's
-  budget of 14,000 estimated tokens holds it in Latin text; with every name, brief and note at its
-  longest in a dense script, such as Chinese, it can take up to four times that, more than some
-  agent apps take in at once.
+- A project, the space and a Library page take notes too, yours and agents'. Only a note you wrote
+  to agents is an instruction to them: no agent can write one. An agent that reads a task or a
+  project is given every one of yours on each level above it, nearest first; past 20 on one level it
+  is told how many more there are and the read that has them. Reading the project itself, it is
+  given all of yours on it first, up to 100, and then every other note, list and description a part
+  at a time, each part ending in the call for the next. Of the other notes it reads the newest of
+  each level above. You correct one and take it back as on a task. A question logged there does not
+  wait under Needs you. Limit: the read's budget of 14,000 estimated tokens holds it in Latin text;
+  with every name, brief and note at its longest in a dense script, such as Chinese, it can take up
+  to four times that, more than some agent apps take in at once.
 - You can write, correct or empty an open task's brief and description, and correct any note or log
   entry in its thread, whoever wrote them, behind the pen beside them. A finished task's brief and
   description are only read: reopen it to change them. The words before stay in the history and
@@ -546,12 +545,11 @@ the behaviour it describes, and keep each one to a sentence or two.
 - The generated folder of readable files is not where tasks are stored. A file you edit or add
   there is kept or moved to a rescue folder, never deleted. A generated file that goes missing,
   removed by hand or by a sync, is written again within seconds while TTasks runs.
-- A space made as one tree (only test and trial spaces, until the switch) has its readable files
-  in the tree's shape: a folder per project, a file per task, and `_pages/`, `_sources/` and
-  `_done/` beside them. A file or folder of yours there, a generated file you changed included,
-  stays where it is while the files have no use for its name, and is moved whole to the space's
-  `rescued/` when they do. A file that another program holds open is written once it is let go.
-  The README says which change the files show, and only once every file shows it.
+- A space's readable files are in the tree's shape: a folder per project, a file per task, and
+  `_pages/`, `_sources/` and `_done/` beside them. A file or folder of yours there, a generated file
+  you changed included, stays where it is while the files have no use for its name, and is moved
+  whole to the space's `rescued/` when they do. A file that another program holds open is written
+  once it is let go. The README says which change the files show, and only once every file shows it.
 - A renamed project keeps its folder in the readable files until you refresh them (Settings, or
   `ttasks view rebuild`): then every project's folder gets the project's name, moved with the
   files you put in it, also after a restart or a stop halfway. A path you kept to the old folder
@@ -665,12 +663,12 @@ the behaviour it describes, and keep each one to a sentence or two.
   missed runs as soon as it is back, also when that is too late to be useful.
 - Refresh's words tell its agent only to read your mail, calendar and other sources, but the agent
   keeps the rights its account has there: TTasks cannot stop it from sending or changing something.
-- In a tree space's readable files, an empty folder you made at a name the files later use (your
-  own `_done/`) is removed when it is empty again. After a power cut a file being written may be
-  left half-written: beside its place, named like `.M-214-fix.md.<hex>.<hex>.tmp`, which you may
-  delete, or at its place, which the next start moves to `rescued/` as if you had changed it.
-  Two projects that traded names: after a refresh one of them has `-2` after its name, and a
-  second refresh gives it the plain one.
+- In a space's readable files, an empty folder you made at a name the files later use (your own
+  `_done/`) is removed when it is empty again. After a power cut a file being written may be left
+  half-written: beside its place, named like `.M-214-fix.md.<hex>.<hex>.tmp`, which you may delete,
+  or at its place, which the next start moves to `rescued/` as if you had changed it. Two projects
+  that traded names: after a refresh one of them has `-2` after its name, and a second refresh gives
+  it the plain one.
 - Undo and Restore do not unsend a mail, reverse a commit or undo anything done outside TTasks.
 - Undo steps back through your own changes. A change by an agent or a script is not on it, and
   nothing from before the last upgrade that changed the data format can be undone.

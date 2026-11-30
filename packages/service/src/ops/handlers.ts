@@ -48,6 +48,7 @@ import {
   registry,
   SEARCH_IDS,
   shapeText,
+  shownSchemaFor,
   type AnyEntry,
   type PreferenceRead,
   type PreferenceSpec,
@@ -236,7 +237,6 @@ import { readChangeTasks, readTrash } from "./trash.ts";
 import { readActivity } from "./activity.ts";
 import { digestFolderOf } from "./digest-folder.ts";
 import {
-  checkOnToday,
   checkOnTree,
   checkPlan,
   isTree,
@@ -558,7 +558,7 @@ async function callWith(
     if (space === undefined) throw unpicked;
     return space;
   };
-  if (space !== undefined) (isTree(space) ? checkOnTree : checkOnToday)(entry, input);
+  if (space !== undefined && isTree(space)) checkOnTree(entry, input);
   const requestId = input["request_id"];
   // A launch is the user's record of its own, which answers a repeated click itself.
   if (
@@ -607,7 +607,10 @@ function checkedInput(
   checkHiddenFields(entry, input, principal.audience);
   refuseLater(entry.name, input, principal.audience);
   const parsed = parseInput(entry, principal.audience, input);
-  if (!parsed.success) throw schemaFailure(parsed.error, input, principal.origin, entry.name);
+  if (!parsed.success) {
+    const shown = shownSchemaFor(entry, principal.audience);
+    throw schemaFailure(parsed.error, input, principal.origin, entry.name, shown);
+  }
   checkActionFields(entry, parsed.data);
   return parsed.data;
 }

@@ -16,7 +16,7 @@ import {
   type ProcessGroups,
   type ProbeResult,
 } from "@ttasks/runs";
-import { seedMira, seedTreeMira } from "@ttasks/testkit";
+import { seedMira } from "@ttasks/testkit";
 import { afterEach, describe, expect, test } from "vitest";
 import type { Logger } from "../src/hub/log.ts";
 import { startService, type RunningService, type StartOptions } from "../src/hub/service.ts";
@@ -47,11 +47,8 @@ afterEach(async () => {
   for (const cleanup of cleanups.splice(0)) cleanup();
 });
 
-/**
- * A home whose machine.json names `machine`, and the Mira sample in `<root>/spaces/mira`: on a
- * tree space, or with `tree` false on today's storage, for the test that runs on both.
- */
-async function setUp(label: string, machineToml = "", tree = true) {
+/** A home whose machine.json names `machine`, and the Mira sample in `<root>/spaces/mira`. */
+async function setUp(label: string, machineToml = "") {
   const { root, cleanup } = tempRoot(label);
   cleanups.push(cleanup);
   const machine = newId("m");
@@ -69,7 +66,7 @@ async function setUp(label: string, machineToml = "", tree = true) {
   mkdirSync(join(root, "spaces"));
   // The space's machine is this one, with this OS: its folders take this OS's form.
   const os = windows ? "windows" : process.platform === "darwin" ? "macos" : "linux";
-  const seeded = await (tree ? seedTreeMira : seedMira)(join(root, "spaces"), {
+  const seeded = await seedMira(join(root, "spaces"), {
     tasks: 1,
     machineId: machine,
     os,
@@ -185,18 +182,15 @@ const alive = (pid: number | undefined): boolean => {
 };
 
 describe("[A4.3.11.9.run.service] the service probes its process groups at start, recovers each open space's runs, and hosts a run started through its internal call", () => {
-  test.for([
-    ["", false],
-    [" on a tree space", true],
-  ] as const)(
-    "Windows%s: a run ends with its answer, and one left by a stopped service is interrupted at the next start",
+  test(
+    "Windows: a run ends with its answer, and one left by a stopped service is interrupted at the next start",
     { timeout: 180_000 },
-    async ([, tree], ctx) => {
+    async (ctx) => {
       if (!windows)
         ctx.skip(
           "in this process a run is grouped on Windows only: Linux needs the service's own user unit",
         );
-      const { root, home, spaceId } = await setUp(tree ? "runs-host-tree" : "runs-host", "", tree);
+      const { root, home, spaceId } = await setUp("runs-host");
       const helper = buildRunHelper(join(root, "bin"));
       const runs = { runHelper: helper, times: { stopGraceMs: 1_000 } };
       const service = await start(home, runs);
@@ -311,34 +305,28 @@ describe("[A4.3.11.9.run.service] the service probes its process groups at start
     }
   });
 
-  test.for([
-    ["", false],
-    [" on a tree space", true],
-  ] as const)(
-    "where no process group can hold runs%s, the probe says why and a run starts anyway: its work is done, and its cleanup says TTasks ended what it could find",
-    async ([, tree]) => {
-      const { home, spaceId } = await setUp(tree ? "runs-none-tree" : "runs-none", "", tree);
-      // On Windows without ttasks-run.exe; elsewhere a service outside a delegated systemd unit.
-      const runs = windows ? { runHelper: join(home, "missing", "ttasks-run.exe") } : undefined;
-      const service = await start(home, runs);
-      const probe = await service.runs.probe();
-      expect(probe.available).toBe(false);
-      if (probe.available) return;
-      expect(probe.message.length).toBeGreaterThan(20);
-      const task = await addTask(home, service, 1);
-      const queued = await service.runs.start(
-        spaceId,
-        input(task),
-        "runs-service-run-000003",
-        agent(ANSWERS, home),
-      );
-      const done = await service.runs.ended(spaceId, queued.id);
-      expect(done).toMatchObject({
-        state: "succeeded",
-        result: { text: "Found it in the export.", cleanup: "ended_found" },
-      });
-    },
-  );
+  test("where no process group can hold runs, the probe says why and a run starts anyway: its work is done, and its cleanup says TTasks ended what it could find", async () => {
+    const { home, spaceId } = await setUp("runs-none");
+    // On Windows without ttasks-run.exe; elsewhere a service outside a delegated systemd unit.
+    const runs = windows ? { runHelper: join(home, "missing", "ttasks-run.exe") } : undefined;
+    const service = await start(home, runs);
+    const probe = await service.runs.probe();
+    expect(probe.available).toBe(false);
+    if (probe.available) return;
+    expect(probe.message.length).toBeGreaterThan(20);
+    const task = await addTask(home, service, 1);
+    const queued = await service.runs.start(
+      spaceId,
+      input(task),
+      "runs-service-run-000003",
+      agent(ANSWERS, home),
+    );
+    const done = await service.runs.ended(spaceId, queued.id);
+    expect(done).toMatchObject({
+      state: "succeeded",
+      result: { text: "Found it in the export.", cleanup: "ended_found" },
+    });
+  });
 });
 
 /**

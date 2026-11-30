@@ -13,7 +13,7 @@ const refs: Record<string, string> = {};
 
 beforeAll(async () => {
   world = await treeWorld("tree-run-ends");
-  w = await world.space("tree", false, (send) => {
+  w = await world.space("tree", (send) => {
     for (const name of ["answered", "finished", "asked", "failed", "stopped"]) {
       const made = send("tasks.add", { tasks: [{ title: `Fixture ${name} task` }] });
       const one = (made["tasks"] as Json[])[0] ?? {};

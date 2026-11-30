@@ -1,8 +1,6 @@
-// A tree space, served by the same handlers as today's: its writer takes today's requests
-// (storage's tree/plan.ts), and its reader shows the tree's tables under today's names, so one
-// handler per entry decides, plans and answers for both backends. Only test and trial spaces are
-// trees until the switch; an entry, a field or an operation whose family has not moved yet is
-// refused on them by name.
+// A tree space, served by the handlers written for today's storage: its writer takes today's
+// requests (storage's tree/plan.ts), and its reader shows the tree's tables under today's names.
+// An entry, a field or an operation the tree does not take is refused by name.
 import { AppError, type AnyEntry } from "@ttasks/contracts";
 import type { Operation, Query, SpaceWriterHandle, WorkerConnection } from "@ttasks/storage";
 import { planGap } from "@ttasks/storage";
@@ -15,15 +13,11 @@ export const isTree = (space: {
   readonly reader?: Pick<WorkerConnection, "backend"> | undefined;
 }): boolean => space.writer?.backend === "tree" || space.reader?.backend === "tree";
 
-/** The refusal of an entry, a field or a form whose family has not moved to the tree yet. */
+/** The refusal of an entry, a field or a form the tree does not take. */
 export const notOnTreeYet = (what: string): AppError =>
-  new AppError({
-    code: "op_unknown",
-    message: `${what} does not work on a tree space yet.`,
-    hint: "Use a space made before the tree, or wait for the step that moves it.",
-  });
+  new AppError({ code: "op_unknown", message: `${what} does not work in this version.` });
 
-/** The entries a tree space serves, with the fields of each whose family has not moved yet. */
+/** The entries a tree space serves, with the fields of each it does not take yet. */
 const ON_TREE: Readonly<Record<string, readonly string[]>> = {
   "task.add": [],
   "task.update": [],
@@ -93,7 +87,14 @@ const HAS: ReadonlySet<string> = new Set(["folder", "sources", "notes", "questio
 /** A search's part the tree does not answer yet, by its name. */
 function searchGap(input: Record<string, unknown>): string | undefined {
   if (typeof input["q"] !== "string") return undefined;
-  for (const term of termsOf(parseQuery(input["q"]))) {
+  let terms: ReturnType<typeof termsOf>;
+  try {
+    terms = termsOf(parseQuery(input["q"]));
+  } catch {
+    // The search refuses a query it cannot read itself, after the schema's own limits.
+    return undefined;
+  }
+  for (const term of terms) {
     if (term.type !== "filter") continue;
     const value = term.value.toLowerCase();
     if (
@@ -110,7 +111,7 @@ function searchGap(input: Record<string, unknown>): string | undefined {
   return undefined;
 }
 
-/** Refuses on a tree space an entry, or a field of one, that the tree does not take yet. */
+/** Refuses an entry, or a field of one, that the tree does not take. */
 export function checkOnTree(entry: AnyEntry, input: Record<string, unknown>): void {
   const later = ON_TREE[entry.name];
   if (later === undefined) throw notOnTreeYet(entry.name);
@@ -128,95 +129,6 @@ export function checkOnTree(entry: AnyEntry, input: Record<string, unknown>): vo
     later.find((key) => input[key] !== undefined) ??
     (entry.name === "task.search" ? searchGap(input) : undefined);
   if (field !== undefined) throw notOnTreeYet(`${entry.name} with ${field}`);
-}
-
-/** Whether a search names `in:`, a place at any depth, which only a tree has. */
-function searchesIn(input: Record<string, unknown>): boolean {
-  if (typeof input["q"] !== "string") return false;
-  try {
-    return termsOf(parseQuery(input["q"])).some((t) => t.type === "filter" && t.key === "in");
-  } catch {
-    // The search refuses a query it cannot read itself.
-    return false;
-  }
-}
-
-/** The entries that write a note, which a tree space also takes `on` a project, the space or a page. */
-const NOTE_ENTRIES: ReadonlySet<string> = new Set(["entry.add", "entry.edit", "note.remove"]);
-
-/**
- * Refuses on a space on today's storage what only the tree has: a routine, a task's `repeat`, a
- * search `in:` a place, and a note `on` something other than a task,
- * a source on a project or the space, and a link. Every space a person has is
- * on today's storage until the switch.
- */
-export function checkOnToday(entry: AnyEntry, input: Record<string, unknown>): void {
-  const drafted = (key: string) =>
-    Array.isArray(input[key]) &&
-    (input[key] as unknown[]).some((d) => typeof d === "object" && d !== null && "under" in d);
-  if (
-    (entry.name === "task.update" && input["under"] !== undefined) ||
-    (entry.name === "task.add" && drafted("tasks")) ||
-    (entry.name === "task.finish" && drafted("follow_ups"))
-  ) {
-    throw new AppError({
-      code: "invalid_input",
-      message:
-        "A task under a task is only on a space on the new storage, and this one is on today's.",
-      hint: "Leave out under: name its area or project.",
-      data: { issues: [{ path: "under", message: "under is for the new storage" }] },
-    });
-  }
-  if (NOTE_ENTRIES.has(entry.name) && input["on"] !== undefined) {
-    throw new AppError({
-      code: "invalid_input",
-      message:
-        "A note on a project, the space or a page is only on a space on the new storage, and this one is on today's.",
-      hint: "Leave out on: name the task it belongs to.",
-      data: { issues: [{ path: "on", message: "on is for the new storage" }] },
-    });
-  }
-  const linking = input["action"] === "link" || input["action"] === "unlink";
-  if (entry.name === "page.write" && (linking || input["source"] !== undefined)) {
-    const field = linking ? "action" : "source";
-    throw new AppError({
-      code: "invalid_input",
-      message:
-        "A source on a project or the space, and a link, are only on a space on the new storage, and this one is on today's.",
-      hint: linking
-        ? "Move the page up to the level both need it at."
-        : "Put the source on the task it belongs to with update_task add_sources.",
-      data: { issues: [{ path: field, message: `${field} is for the new storage` }] },
-    });
-  }
-  if (entry.name === "task.finish" && input["subtasks"] !== undefined) {
-    throw new AppError({
-      code: "invalid_input",
-      message: "Subtasks are only on a space on the new storage, and this one is on today's.",
-      hint: "Leave out subtasks.",
-      data: { issues: [{ path: "subtasks", message: "subtasks is for the new storage" }] },
-    });
-  }
-  if (entry.name === "task.search" && searchesIn(input)) {
-    throw new AppError({
-      code: "invalid_input",
-      message: "in: works only on a space on the new storage, and this one is on today's.",
-      hint: "Use area: or project: here.",
-      data: { issues: [{ path: "q", message: "in: is for the new storage" }] },
-    });
-  }
-  const drafts = Array.isArray(input["tasks"]) ? (input["tasks"] as unknown[]) : [];
-  const repeats =
-    entry.name === "routine.manage" ||
-    (entry.name === "task.update" && input["repeat"] !== undefined) ||
-    (entry.name === "task.add" &&
-      drafts.some((d) => typeof d === "object" && d !== null && "repeat" in d));
-  if (!repeats) return;
-  throw new AppError({
-    code: "op_unknown",
-    message: "Routines work only on a space on the new storage, and this one is on today's.",
-    hint: "Add it as a task with a due date for now.",
-  });
 }
 
 /** Refuses a plan with an operation, or a field of one, that the tree does not take yet. */

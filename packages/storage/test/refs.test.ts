@@ -16,7 +16,7 @@ import {
   takeTaskRef,
 } from "../src/refs.ts";
 import { RANGES } from "../src/rows.ts";
-import { openSpace } from "../src/space.ts";
+import { openSpaceAt, STEPS_0_6 } from "./revisions.ts";
 import { checkedDriver, createFixtureSpace, tempFolders } from "./space-helpers.ts";
 
 const folders = tempFolders("refs");
@@ -27,9 +27,15 @@ afterEach(() => {
   folders.cleanup();
 });
 
+/** A writer's connection on a space of today's storage, whose entry ordinals these tests count. */
 async function writer(): Promise<{ conn: Connection; human: string }> {
-  const created = await createFixtureSpace(folders.make());
-  const { conn } = openSpace(await checkedDriver(), created.folder, { role: "writer" });
+  const created = await createFixtureSpace(folders.make(), "mira", {}, STEPS_0_6);
+  const { conn } = openSpaceAt(
+    await checkedDriver(),
+    created.folder,
+    { role: "writer" },
+    STEPS_0_6,
+  );
   open.push(conn);
   return { conn, human: created.actors.human };
 }

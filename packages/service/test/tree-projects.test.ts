@@ -15,11 +15,9 @@ import { AGENT, treeWorld, type Json, type Space, type TreeWorld } from "./tree-
 let world: TreeWorld;
 const work = mkdtempSync(join(tmpdir(), "tree-projects-"));
 let w: Space;
-let today: Space;
 beforeAll(async () => {
   world = await treeWorld("tree-projects");
   w = await world.space("tree");
-  today = await world.space("today", true);
 }, 120_000);
 afterAll(async () => {
   await world.close();
@@ -474,29 +472,5 @@ describe("[S2.tree.projects.service] projects at any depth through organize on a
     const path = (await organize("list", { path: kitchen })).projects[0]?.path ?? "";
     expect(await found(`in:"${path}" is:completed`)).toEqual(["Fit the drawer"]);
     expect(await w.problems()).toEqual([]);
-  });
-});
-
-describe("[S2.tree.projects.today] a space on today's storage keeps its two levels", () => {
-  test("its areas and projects are made as before; a third level and in: are refused by name", async () => {
-    const made = await today.call("group.manage", {
-      action: "create",
-      path: "Client work/Lumen Health",
-    });
-    expect(made).toMatchObject({
-      result: "created",
-      group: { kind: "project", name: "Lumen Health" },
-    });
-    const deep = await today.refused("group.manage", {
-      action: "create",
-      path: "Client work/Lumen Health/Portal",
-    });
-    expect(deep.data["issues"]).toEqual([
-      { path: "path", message: "Expected Area or Area/Project" },
-    ]);
-    const inside = await today.refused("task.search", { q: "in:Client work" });
-    expect(inside.message).toBe(
-      "in: works only on a space on the new storage, and this one is on today's.",
-    );
   });
 });

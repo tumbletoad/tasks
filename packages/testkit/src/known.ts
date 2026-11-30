@@ -1,5 +1,5 @@
-// The known sample: the content digest of `seedMira(root, { seed: "fixed", tasks: 3 })`. Tests on
-// Windows and Ubuntu assert it, so both prove they build the same space. It changes whenever the
+// The known sample: the content digest of `seedTodayMira(root, { seed: "fixed", tasks: 3 })`. Tests
+// on Windows and Ubuntu assert it, so both prove they build the same space. It changes whenever the
 // schema or the generator changes: update it in the same commit.
 export const FIXED_SAMPLE = {
   seed: "fixed",

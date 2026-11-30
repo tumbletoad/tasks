@@ -50,14 +50,7 @@ import {
   treeDigest,
   writeCommits,
 } from "./backup-helpers.ts";
-import {
-  eachBackend,
-  checkedDriver,
-  createFixtureSpace,
-  tempFolders,
-  TEST_MACHINE,
-} from "./space-helpers.ts";
-import { STEPS_0_1 } from "./revisions.ts";
+import { checkedDriver, createFixtureSpace, tempFolders, TEST_MACHINE } from "./space-helpers.ts";
 import { STEPS_MARK_GUARD } from "./stand-in-steps.ts";
 
 const folders = tempFolders("bundle");
@@ -188,6 +181,10 @@ function plant(db: string, sql: string): void {
     conn.close();
   }
 }
+
+/** Sets the description of the task with reference 1 to `$text`. */
+const DESCRIBE_FIRST =
+  "UPDATE nodes SET description = $text WHERE id = (SELECT id FROM tasks WHERE ref = 1)";
 
 /** Restores `zip` into a new folder, expects `code`, and that no folder was left behind. */
 async function refused(zip: string, code: string, policy?: BundlePolicy): Promise<StorageError> {
@@ -450,11 +447,11 @@ describe("[A1.5.bundle.export-restore] export bundles restore as read-only copie
   test("backup mode: the bundle holds the snapshot, space.json and export.json, and restores", async () => {
     const checked = await checkedDriver();
     const { folder, space } = await createFixtureSpace(folders.make());
-    await writeCommits(folder, 5);
+    const seq = await writeCommits(folder, 5);
     const at = Date.UTC(2026, 10, 14, 9, 30, 0, 250);
     const bundle = await exportBundle(checked, folder, { mode: "backup", now: () => at });
-    expect(bundle.name).toBe(exportName("backup", at, 1, 5));
-    expect(bundle.name).toBe("backup-20261114T093000.250Z-e1-s5.zip");
+    expect(bundle.name).toBe(exportName("backup", at, 1, seq));
+    expect(bundle.name).toBe(`backup-20261114T093000.250Z-e1-s${String(seq)}.zip`);
     // Only the published bundle is in the exports folder: no work folder.
     expect(readdirSync(join(folder, "exports"))).toEqual([bundle.name]);
     expect(Object.keys(bundle.manifest.files).sort()).toEqual(["space.db", "space.json"]);
@@ -464,7 +461,7 @@ describe("[A1.5.bundle.export-restore] export bundles restore as read-only copie
       space_id: space.spaceId,
       epoch: 1,
       incarnation: space.authority.incarnation,
-      seq: 5,
+      seq,
       // This build's revision: the fixture space is created at it.
       user_version: encodeRevision(LATEST_REVISION),
       created_at: at,
@@ -480,7 +477,7 @@ describe("[A1.5.bundle.export-restore] export bundles restore as read-only copie
     expect(readdirSync(restored.folder).sort()).toEqual(["space.db", "space.json"]);
     const facts = await readFacts(restored.folder);
     expect(facts.integrity).toBe("ok");
-    expect(facts.space.lastSeq).toBe(5);
+    expect(facts.space.lastSeq).toBe(seq);
     expect(facts.counts).toEqual(bundle.manifest.counts);
     const opened = openSpace(checked, restored.folder, { role: "reader" });
     expect(opened.readOnlyReasons).toEqual(["read_only_copy"]);
@@ -554,7 +551,12 @@ describe("[A1.5.bundle.export-restore] export bundles restore as read-only copie
     await writeCommits(folder, 2);
     const conn = await rawWriter(folder);
     try {
-      conn.prepare("UPDATE tasks SET context = replace(hex(zeroblob(32768)), '00', 'ab')").run();
+      conn
+        .prepare(
+          "UPDATE nodes SET description = replace(hex(zeroblob(32768)), '00', 'ab') " +
+            "WHERE kind = 'task'",
+        )
+        .run();
     } finally {
       conn.close();
     }
@@ -620,7 +622,7 @@ describe("[A1.5.bundle.export-restore] export bundles restore as read-only copie
   test("a fault before publication leaves no bundle and no work folder; after it, the bundle stays", async () => {
     const checked = await checkedDriver();
     const { folder } = await createFixtureSpace(folders.make());
-    await writeCommits(folder, 2);
+    const seq = await writeCommits(folder, 2);
     const points: ExportPoint[] = ["snapshot", "scanned", "written", "verified", "published"];
     for (const point of points) {
       await expectCode(
@@ -643,114 +645,42 @@ describe("[A1.5.bundle.export-restore] export bundles restore as read-only copie
         continue;
       }
       // Published, then the last step failed: the bundle is kept, whole, for the reader.
-      expect(left).toEqual([exportName("backup", Date.UTC(2026, 10, 14), 1, 2)]);
+      expect(left).toEqual([exportName("backup", Date.UTC(2026, 10, 14), 1, seq)]);
       await readBundle(join(folder, "exports", left[0] ?? ""), BUNDLE_POLICY);
     }
   });
 
-  eachBackend(
-    "publication never replaces: a file at the bundle's name stays, with links or without",
-    async ({ tree }) => {
-      const checked = await checkedDriver();
-      const { folder } = await createFixtureSpace(folders.make(), "mira", { tree });
-      const seq = await writeCommits(folder, 1);
-      const at = Date.UTC(2026, 10, 14);
-      const name = exportName("backup", at, 1, seq);
-      mkdirSync(join(folder, "exports"));
-      writeFileSync(join(folder, "exports", name), "someone else's file");
-      const noLinks = {
-        ...NODE_IO,
-        linkSync: () => {
-          throw Object.assign(new Error("no links here"), { code: "EPERM" });
-        },
-      };
-      for (const io of [NODE_IO, noLinks]) {
-        const error = await expectCode(
-          () => exportBundleWith(checked, folder, { mode: "backup", now: () => at }, { io }),
-          "BACKUP_FAILED",
-        );
-        expect(error.message).toContain("already exists");
-        expect(readFileSync(join(folder, "exports", name), "utf8")).toBe("someone else's file");
-        expect(readdirSync(join(folder, "exports"))).toEqual([name]);
-      }
-      // Without links the bundle is a copy made by an exclusive create, and it restores.
-      const copied = await exportBundleWith(
-        checked,
-        folder,
-        { mode: "backup", now: () => at + 1 },
-        { io: noLinks },
-      );
-      await restoreBackup(checked, copied.file, join(folders.make(), "mira"));
-    },
-  );
-
-  test("attachments: exactly the live rows' blobs go into the bundle and come back", async () => {
+  test("publication never replaces: a file at the bundle's name stays, with links or without", async () => {
     const checked = await checkedDriver();
-    const { folder } = await createFixtureSpace(folders.make());
-    await writeCommits(folder, 2);
-    const blob = Buffer.from("an attached file's content\n".repeat(100));
-    const hash = sha(blob);
-    const stale = Buffer.from("a deleted attachment");
-    await addAttachment(folder, blob, null);
-    await addAttachment(folder, stale, 5);
-    // A deleted attachment's blob is gone (A1 3.11.4); only the live one goes into the bundle.
-    const bundle = await exportBundle(checked, folder, { mode: "backup" });
-    const path = `attachments/sha256/${hash.slice(0, 2)}/${hash}`;
-    expect(Object.keys(bundle.manifest.files).sort()).toEqual([path, "space.db", "space.json"]);
-    const restored = await restoreBackup(checked, bundle.file, join(folders.make(), "mira"));
-    expect(readFileSync(join(restored.folder, ...path.split("/")))).toEqual(blob);
-    // A live row whose blob is missing: no bundle.
-    const { rmSync } = await import("node:fs");
-    rmSync(join(folder, ...path.split("/")));
-    await expectCode(() => exportBundle(checked, folder, { mode: "backup" }), "BUNDLE_INVALID");
-    expect(readdirSync(join(folder, "exports"))).toEqual([bundle.name]);
-  });
-
-  test("attachments: a blob whose content is not its name's hash, or not its row's size, is refused", async () => {
-    const checked = await checkedDriver();
-    const { folder } = await createFixtureSpace(folders.make());
-    await writeCommits(folder, 2);
-    const blob = Buffer.from("an attached file's content\n");
-    const hash = sha(blob);
-    const path = `attachments/sha256/${hash.slice(0, 2)}/${hash}`;
-    await addAttachment(folder, blob, null);
-    const bundle = await exportBundle(checked, folder, { mode: "backup" });
-    const unpacked = folders.make();
-    const { manifest } = await readBundle(bundle.file, BUNDLE_POLICY, {
-      extractTo: (name) => join(unpacked, ...name.split("/")),
-    });
-    /** The bundle again, with export.json's digests made to agree with each file as it is now. */
-    const rebuilt = (replace: Record<string, Buffer>): string => {
-      const file = join(folders.make(), "rebuilt.zip");
-      const writer = ZipWriter.create(file, 0);
-      const files: typeof manifest.files = {};
-      for (const name of Object.keys(manifest.files)) {
-        const data = replace[name] ?? readFileSync(join(unpacked, ...name.split("/")));
-        const entry = writer.addBytes(name, data);
-        files[name] = { size: entry.size, sha256: entry.sha256 };
-      }
-      writer.addBytes("export.json", Buffer.from(exportText({ ...manifest, files })));
-      writer.finish();
-      return file;
+    const { folder } = await createFixtureSpace(folders.make(), "mira");
+    const seq = await writeCommits(folder, 1);
+    const at = Date.UTC(2026, 10, 14);
+    const name = exportName("backup", at, 1, seq);
+    mkdirSync(join(folder, "exports"));
+    writeFileSync(join(folder, "exports", name), "someone else's file");
+    const noLinks = {
+      ...NODE_IO,
+      linkSync: () => {
+        throw Object.assign(new Error("no links here"), { code: "EPERM" });
+      },
     };
-    // Other bytes under the blob's name.
-    const swapped = rebuilt({ [path]: Buffer.from("other bytes, another length\n") });
-    await expectCode(
-      () => restoreBackup(checked, swapped, join(folders.make(), "mira")),
-      "BUNDLE_INVALID",
-    );
-    // The right bytes, but the row records another size.
-    const conn = await rawWriter(unpacked);
-    try {
-      conn.prepare("UPDATE attachments SET size = size + 1").run();
-    } finally {
-      conn.close();
+    for (const io of [NODE_IO, noLinks]) {
+      const error = await expectCode(
+        () => exportBundleWith(checked, folder, { mode: "backup", now: () => at }, { io }),
+        "BACKUP_FAILED",
+      );
+      expect(error.message).toContain("already exists");
+      expect(readFileSync(join(folder, "exports", name), "utf8")).toBe("someone else's file");
+      expect(readdirSync(join(folder, "exports"))).toEqual([name]);
     }
-    const sized = rebuilt({ "space.db": readFileSync(join(unpacked, "space.db")) });
-    await expectCode(
-      () => restoreBackup(checked, sized, join(folders.make(), "mira")),
-      "BUNDLE_INVALID",
+    // Without links the bundle is a copy made by an exclusive create, and it restores.
+    const copied = await exportBundleWith(
+      checked,
+      folder,
+      { mode: "backup", now: () => at + 1 },
+      { io: noLinks },
     );
+    await restoreBackup(checked, copied.file, join(folders.make(), "mira"));
   });
 });
 
@@ -767,7 +697,7 @@ describe("[A1.5.backup.free-reserve] the backup writer and the exporter keep the
     const raw = await rawWriter(folder);
     try {
       raw
-        .prepare("UPDATE tasks SET context = $noise WHERE id = (SELECT min(id) FROM tasks)")
+        .prepare("UPDATE nodes SET description = $noise WHERE id = (SELECT min(id) FROM tasks)")
         .run({ noise });
     } finally {
       raw.close();
@@ -871,7 +801,7 @@ describe("[A1.5.backup.free-reserve] the backup writer and the exporter keep the
     const raw = await rawWriter(folder);
     try {
       raw
-        .prepare("UPDATE tasks SET context = $text WHERE id = (SELECT min(id) FROM tasks)")
+        .prepare("UPDATE nodes SET description = $text WHERE id = (SELECT min(id) FROM tasks)")
         .run({ text: "\u0001".repeat(2 * 1024 * 1024) });
     } finally {
       raw.close();
@@ -907,56 +837,53 @@ describe("[A1.5.backup.free-reserve] the backup writer and the exporter keep the
 });
 
 describe("[A1.5.bundle.restore-drill] the restore drill, from a backup and from a bundle", () => {
-  eachBackend(
-    "each restores into a new folder with integrity_check, last_seq and counts; a copy stays read-only; in place it is claimed",
-    async ({ tree }) => {
-      const checked = await checkedDriver();
-      const { folder } = await createFixtureSpace(folders.make(), "mira", { tree });
-      await writeCommits(folder, 12);
-      const live = await readFacts(folder);
-      const backup = await backupSpace(checked, folder, {
-        backupDir: backupsBeside(folder),
-        kind: "manual",
-      });
-      const bundle = await exportBundle(checked, folder, { mode: "backup" });
-      for (const file of [backup.file, bundle.file]) {
-        const restored = await restoreBackup(checked, file, join(folders.make(), "mira"));
-        const facts = await readFacts(restored.folder);
-        expect(facts.integrity, file).toBe("ok");
-        expect(facts.space.lastSeq, file).toBe(live.space.lastSeq);
-        expect(facts.counts, file).toEqual(live.counts);
-        // A copy of the restored folder is a read-only copy too (A6 K2).
-        const copy = join(folders.make(), "mira");
-        copyTree(restored.folder, copy);
-        for (const where of [restored.folder, copy]) {
-          const opened = openSpace(checked, where, { role: "reader" });
-          expect(opened.readOnlyReasons, file).toEqual(["read_only_copy"]);
-          opened.conn.close();
-          await expectCode(
-            () => openSpace(checked, where, { role: "writer" }),
-            "SPACE_READ_ONLY_COPY",
-          );
-        }
+  test("each restores into a new folder with integrity_check, last_seq and counts; a copy stays read-only; in place it is claimed", async () => {
+    const checked = await checkedDriver();
+    const { folder } = await createFixtureSpace(folders.make(), "mira");
+    await writeCommits(folder, 12);
+    const live = await readFacts(folder);
+    const backup = await backupSpace(checked, folder, {
+      backupDir: backupsBeside(folder),
+      kind: "manual",
+    });
+    const bundle = await exportBundle(checked, folder, { mode: "backup" });
+    for (const file of [backup.file, bundle.file]) {
+      const restored = await restoreBackup(checked, file, join(folders.make(), "mira"));
+      const facts = await readFacts(restored.folder);
+      expect(facts.integrity, file).toBe("ok");
+      expect(facts.space.lastSeq, file).toBe(live.space.lastSeq);
+      expect(facts.counts, file).toEqual(live.counts);
+      // A copy of the restored folder is a read-only copy too (A6 K2).
+      const copy = join(folders.make(), "mira");
+      copyTree(restored.folder, copy);
+      for (const where of [restored.folder, copy]) {
+        const opened = openSpace(checked, where, { role: "reader" });
+        expect(opened.readOnlyReasons, file).toEqual(["read_only_copy"]);
+        opened.conn.close();
+        await expectCode(
+          () => openSpace(checked, where, { role: "writer" }),
+          "SPACE_READ_ONLY_COPY",
+        );
       }
-      // In place from the bundle: claimed with a new epoch and incarnation, the old folder kept.
-      const inPlace = await restoreInPlace(checked, bundle.file, folder, {
-        machineId: TEST_MACHINE,
-      });
-      expect(inPlace.source.kind).toBe("bundle");
-      expect(inPlace.claim.epoch).toBe(2);
-      expect(existsSync(inPlace.replaced)).toBe(true);
-      const writer = openSpace(checked, folder, { role: "writer" });
-      expect(writer.space.lastSeq).toBe(live.space.lastSeq + 1);
-      writer.conn.close();
-    },
-  );
+    }
+    // In place from the bundle: claimed with a new epoch and incarnation, the old folder kept.
+    const inPlace = await restoreInPlace(checked, bundle.file, folder, {
+      machineId: TEST_MACHINE,
+    });
+    expect(inPlace.source.kind).toBe("bundle");
+    expect(inPlace.claim.epoch).toBe(2);
+    expect(existsSync(inPlace.replaced)).toBe(true);
+    const writer = openSpace(checked, folder, { role: "writer" });
+    expect(writer.space.lastSeq).toBe(live.space.lastSeq + 1);
+    writer.conn.close();
+  });
 
   test("a database whose tables, indexes or views are not its revision's is refused before anything writes to it, and so is its export", async () => {
     const checked = await checkedDriver();
     const changes = [
       // A table, an index and a view the schema does not have.
       "CREATE TABLE notes_copy (id TEXT PRIMARY KEY, body TEXT) STRICT",
-      "CREATE INDEX tasks_by_title ON tasks (title)",
+      "CREATE INDEX nodes_by_title ON nodes (title)",
       "CREATE VIEW open_tasks AS SELECT id FROM tasks",
       // A name that SQL's LIKE 'sqlite_%' takes for SQLite's own (`_` matches any character): an
       // index whose expression fails the restore's first write. Compared by the literal prefix.
@@ -978,7 +905,7 @@ describe("[A1.5.bundle.restore-drill] the restore drill, from a backup and from 
         () => exportBundle(checked, folder, { mode: "backup" }),
         "SPACE_SCHEMA_FOREIGN",
       );
-      expect(refusal.message).not.toMatch(/notes_copy|tasks_by_title|open_tasks|sqlitexguard/);
+      expect(refusal.message).not.toMatch(/notes_copy|nodes_by_title|open_tasks|sqlitexguard/);
       expect(readdirSync(join(folder, "exports")), sql).toEqual([clean.name]);
       // A backup is still taken (the writer copies what is there), and a crafted bundle holds the
       // change: a restore refuses both before its first write.
@@ -1016,28 +943,6 @@ describe("[A1.5.bundle.restore-drill] the restore drill, from a backup and from 
         state: "failed",
       });
     }
-  });
-
-  test("a backup at an older revision verifies, restores into a new folder and in place: the trial claim runs on the copy's own revision, as the real claim does", async () => {
-    const checked = await checkedDriver();
-    const { folder } = await createFixtureSpace(folders.make(), "mira", {}, STEPS_0_1);
-    await writeCommits(folder, 2, "s", STEPS_0_1);
-    const backup = await backupSpaceWith(
-      checked,
-      folder,
-      { backupDir: backupsBeside(folder), kind: "manual" },
-      { steps: STEPS_0_1 },
-    );
-    const listed = listBackups(backupsBeside(folder)).backups[0];
-    if (listed === undefined) throw new Error("the backup is listed");
-    expect(await verifyBackup(checked, listed)).toEqual({
-      state: "verified",
-      sidecar: backup.sidecar,
-    });
-    const copy = await restoreBackup(checked, backup.file, join(folders.make(), "mira"));
-    expect(copy.revision).toEqual({ major: 0, minor: 1 });
-    const inPlace = await restoreInPlace(checked, backup.file, folder, { machineId: TEST_MACHINE });
-    expect(inPlace.claim.epoch).toBe(backup.sidecar.epoch + 1);
   });
 
   test("a space row larger than a space's is refused before the first write rewrites it, and an export of it publishes nothing", async () => {
@@ -1088,7 +993,7 @@ describe("[A1.5.bundle.restore-drill] the restore drill, from a backup and from 
         "((CASE WHEN authority_epoch > 1 THEN abs(-9223372036854775808) ELSE 0 END))",
       // Named like the index SQLite makes for a key, with a definition of its own: it refuses every
       // later task whose title another task has.
-      "CREATE UNIQUE INDEX sqlite_autoindex_tasks_9 ON tasks (title)",
+      "CREATE UNIQUE INDEX sqlite_autoindex_nodes_9 ON nodes (title)",
       // A table no statement may create, holding a secret-shaped string the scan never reads.
       `CREATE TABLE sqlite_probe_secret (value TEXT); INSERT INTO sqlite_probe_secret VALUES ('${token}')`,
     ];
@@ -1199,7 +1104,7 @@ describe("[A1.5.bundle.restore-drill] the restore drill, from a backup and from 
   test("a space with the search index backs up, exports, verifies and restores; a table under the FTS table's prefix is refused", async () => {
     const checked = await checkedDriver();
     const { folder } = await createFixtureSpace(folders.make());
-    await writeCommits(folder, 3, "s");
+    const seq = await writeCommits(folder, 3, "s");
     const backup = await backupSpace(checked, folder, {
       backupDir: backupsBeside(folder),
       kind: "manual",
@@ -1212,7 +1117,7 @@ describe("[A1.5.bundle.restore-drill] the restore drill, from a backup and from 
     for (const file of [backup.file, bundle.file]) {
       const restored = await restoreBackup(checked, file, join(folders.make(), "mira"));
       expect(restored.revision, file).toEqual(LATEST_REVISION);
-      expect(restored.space.lastSeq, file).toBe(3);
+      expect(restored.space.lastSeq, file).toBe(seq);
     }
     const listed = listBackups(backupsBeside(folder)).backups[0];
     if (listed === undefined) throw new Error("the backup is listed");
@@ -1364,112 +1269,106 @@ describe("[A1.5.bundle.restore-drill] the restore drill, from a backup and from 
 });
 
 describe("[A1.5.sync.check-failed-ways] restore latest restores the newest backup that restores", () => {
-  eachBackend(
-    "a newer one that does not verify, or that goes away before its files are open, is skipped and the next is restored; the target is checked first",
-    async ({ tree }) => {
-      const checked = await checkedDriver();
-      const { folder, space } = await createFixtureSpace(folders.make(), "mira", { tree });
-      const id = space.spaceId;
-      const dir = backupsBeside(folder);
-      const at = Date.UTC(2026, 10, 14);
-      await writeCommits(folder, 1);
-      const oldest = await backupSpace(checked, folder, {
-        backupDir: backupsBeside(folder),
-        kind: "daily",
-        now: () => at - 3_000,
-      });
-      await writeCommits(folder, 1);
-      const middle = await backupSpace(checked, folder, {
-        backupDir: backupsBeside(folder),
-        kind: "daily",
-        now: () => at - 2_000,
-      });
-      await writeCommits(folder, 1);
-      const newest = await backupSpace(checked, folder, {
-        backupDir: backupsBeside(folder),
-        kind: "manual",
-        now: () => at - 1_000,
-      });
-      // The newest no longer verifies, though its size is right.
-      const bytes = readFileSync(newest.file);
-      bytes[bytes.length - 5] = (bytes[bytes.length - 5] ?? 0) ^ 1;
-      writeFileSync(newest.file, bytes);
+  test("a newer one that does not verify, or that goes away before its files are open, is skipped and the next is restored; the target is checked first", async () => {
+    const checked = await checkedDriver();
+    const { folder, space } = await createFixtureSpace(folders.make(), "mira");
+    const id = space.spaceId;
+    const dir = backupsBeside(folder);
+    const at = Date.UTC(2026, 10, 14);
+    await writeCommits(folder, 1);
+    const oldest = await backupSpace(checked, folder, {
+      backupDir: backupsBeside(folder),
+      kind: "daily",
+      now: () => at - 3_000,
+    });
+    await writeCommits(folder, 1);
+    const middle = await backupSpace(checked, folder, {
+      backupDir: backupsBeside(folder),
+      kind: "daily",
+      now: () => at - 2_000,
+    });
+    await writeCommits(folder, 1);
+    const newest = await backupSpace(checked, folder, {
+      backupDir: backupsBeside(folder),
+      kind: "manual",
+      now: () => at - 1_000,
+    });
+    // The newest no longer verifies, though its size is right.
+    const bytes = readFileSync(newest.file);
+    bytes[bytes.length - 5] = (bytes[bytes.length - 5] ?? 0) ^ 1;
+    writeFileSync(newest.file, bytes);
 
-      // The middle one goes away after the listing, before its restore opens its files (retention,
-      // say): it is skipped as a candidate.
-      const { rmSync } = await import("node:fs");
-      const parent = folders.make();
-      const { restored, backup } = await restoreLatest(
-        checked,
-        dir,
-        id,
-        join(parent, "mira"),
-        {},
-        {
-          held: (file) => {
-            if (file !== newest.file) return;
-            rmSync(middle.sidecarFile);
-            rmSync(middle.file);
-          },
+    // The middle one goes away after the listing, before its restore opens its files (retention,
+    // say): it is skipped as a candidate.
+    const { rmSync } = await import("node:fs");
+    const parent = folders.make();
+    const { restored, backup } = await restoreLatest(
+      checked,
+      dir,
+      id,
+      join(parent, "mira"),
+      {},
+      {
+        held: (file) => {
+          if (file !== newest.file) return;
+          rmSync(middle.sidecarFile);
+          rmSync(middle.file);
         },
-      );
-      expect(backup).toBe(oldest.name);
-      expect(restored.space.lastSeq).toBe(oldest.sidecar.seq);
-      expect(readdirSync(parent)).toEqual(["mira"]);
-      // The newer one that does not verify is kept.
-      expect(existsSync(newest.file)).toBe(true);
+      },
+    );
+    expect(backup).toBe(oldest.name);
+    expect(restored.space.lastSeq).toBe(oldest.sidecar.seq);
+    expect(readdirSync(parent)).toEqual(["mira"]);
+    // The newer one that does not verify is kept.
+    expect(existsSync(newest.file)).toBe(true);
 
-      // The target is checked before any candidate: one already there is refused at once.
-      await expectCode(() => restoreLatest(checked, dir, id, join(parent, "mira")), "SPACE_EXISTS");
-      // No backup of the space restores.
-      await expectCode(
-        () => restoreLatest(checked, dir, newId("sp", osRandom), join(parent, "other")),
-        "BACKUP_INVALID",
-      );
-    },
-  );
+    // The target is checked before any candidate: one already there is refused at once.
+    await expectCode(() => restoreLatest(checked, dir, id, join(parent, "mira")), "SPACE_EXISTS");
+    // No backup of the space restores.
+    await expectCode(
+      () => restoreLatest(checked, dir, newId("sp", osRandom), join(parent, "other")),
+      "BACKUP_INVALID",
+    );
+  });
 
-  eachBackend(
-    "a disk with room for an older backup but not the newest refuses, and never restores the older one",
-    async ({ tree }) => {
-      const checked = await checkedDriver();
-      const { folder, space } = await createFixtureSpace(folders.make(), "mira", { tree });
-      const dir = backupsBeside(folder);
-      const at = Date.UTC(2026, 10, 14);
-      const older = await backupSpace(checked, folder, {
-        backupDir: backupsBeside(folder),
-        kind: "daily",
-        now: () => at - 2_000,
-      });
-      await writeCommits(folder, 40);
-      const newest = await backupSpace(checked, folder, {
-        backupDir: backupsBeside(folder),
-        kind: "manual",
-        now: () => at - 1_000,
-      });
-      expect(newest.sidecar.size).toBeGreaterThan(older.sidecar.size);
-      const parent = folders.make();
-      const room = BUNDLE_POLICY.freeSpaceReserveBytes + older.sidecar.size;
-      await expectCode(
-        () =>
-          restoreLatest(
-            checked,
-            dir,
-            space.spaceId,
-            join(parent, "mira"),
-            {},
-            {
-              freeBytes: () => room,
-            },
-          ),
-        "BUNDLE_LIMIT_EXCEEDED",
-      );
-      expect(readdirSync(parent)).toEqual([]);
-      // With room for it, the newest is the one restored.
-      const { backup } = await restoreLatest(checked, dir, space.spaceId, join(parent, "mira"));
-      expect(backup).toBe(newest.name);
-    },
-  );
+  test("a disk with room for an older backup but not the newest refuses, and never restores the older one", async () => {
+    const checked = await checkedDriver();
+    const { folder, space } = await createFixtureSpace(folders.make(), "mira");
+    const dir = backupsBeside(folder);
+    const at = Date.UTC(2026, 10, 14);
+    const older = await backupSpace(checked, folder, {
+      backupDir: backupsBeside(folder),
+      kind: "daily",
+      now: () => at - 2_000,
+    });
+    await writeCommits(folder, 40);
+    const newest = await backupSpace(checked, folder, {
+      backupDir: backupsBeside(folder),
+      kind: "manual",
+      now: () => at - 1_000,
+    });
+    expect(newest.sidecar.size).toBeGreaterThan(older.sidecar.size);
+    const parent = folders.make();
+    const room = BUNDLE_POLICY.freeSpaceReserveBytes + older.sidecar.size;
+    await expectCode(
+      () =>
+        restoreLatest(
+          checked,
+          dir,
+          space.spaceId,
+          join(parent, "mira"),
+          {},
+          {
+            freeBytes: () => room,
+          },
+        ),
+      "BUNDLE_LIMIT_EXCEEDED",
+    );
+    expect(readdirSync(parent)).toEqual([]);
+    // With room for it, the newest is the one restored.
+    const { backup } = await restoreLatest(checked, dir, space.spaceId, join(parent, "mira"));
+    expect(backup).toBe(newest.name);
+  });
 });
 
 describe("[A1.5.restore.not-the-backup] a failure that is not the backup's is said as itself", () => {
@@ -1682,7 +1581,7 @@ describe("[A1.5.rescue.damaged] rescue keeps the rows that can still be read (A1
   test("a damaged table stops partway and is named, the others are written whole, and the space is unchanged", async () => {
     const checked = await checkedDriver();
     const { folder } = await createFixtureSpace(folders.make());
-    await writeCommits(folder, 3);
+    const seq = await writeCommits(folder, 3);
     const conn = await rawWriter(folder);
     try {
       const system = String(
@@ -1691,13 +1590,20 @@ describe("[A1.5.rescue.damaged] rescue keeps the rows that can still be read (A1
       conn
         .prepare(
           `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 3000)
-           INSERT INTO tasks (id, ref, title, context, position, created_at, created_by,
-             created_seq, version, touched)
-           SELECT 't_rescue' || i, 100 + i, 'Rescue task ' || i, hex(randomblob(400)), 'a0', 0,
-             $actor, 0, 0, 0
+           INSERT INTO nodes (id, kind, parent_id, position, title, description, created_at,
+             created_by, touched, created_seq, version)
+           SELECT 't_rescue' || i, 'task', (SELECT id FROM nodes WHERE kind = 'space'), 'a0',
+             'Rescue task ' || i, hex(randomblob(400)), 0, $actor, 0, 0, 0
            FROM n`,
         )
         .run({ actor: system });
+      conn
+        .prepare(
+          `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 3000)
+           INSERT INTO tasks (id, ref, created_seq, version)
+           SELECT 't_rescue' || i, 100 + i, 0, 0 FROM n`,
+        )
+        .run();
     } finally {
       // The last connection's close checkpoints every page into the database file.
       conn.close();
@@ -1716,14 +1622,14 @@ describe("[A1.5.rescue.damaged] rescue keeps the rows that can still be read (A1
     expect(report.file).toBe(
       join(folder, "exchange", "rescued", "rescued-20261114T000000.000Z.jsonl"),
     );
-    expect(report.failed).toContain("tasks");
+    expect(report.failed).toContain("nodes");
     const lines = readFileSync(report.file, "utf8")
       .trimEnd()
       .split("\n")
       .map((line) => JSON.parse(line) as { table: string });
     expect(lines).toHaveLength(report.rows);
     expect(lines.filter((l) => l.table === "space")).toHaveLength(1);
-    expect(lines.filter((l) => l.table === "commits")).toHaveLength(3);
+    expect(lines.filter((l) => l.table === "commits")).toHaveLength(seq);
     // Every file of the space is as it was, and the rescued file is the one new file.
     expect(withoutRescued(treeDigest(folder))).toEqual(before);
     expect(readdirSync(join(folder, "exchange", "rescued"))).toEqual([basename(report.file)]);
@@ -1754,7 +1660,10 @@ describe("[A1.5.rescue.damaged] rescue keeps the rows that can still be read (A1
     const crashed = join(folders.make(), "mira");
     try {
       live.pragma("wal_autocheckpoint", 0);
-      live.exec("UPDATE tasks SET title = 'Rescued from the log' WHERE ref = 1");
+      live.exec(
+        "UPDATE nodes SET title = 'Rescued from the log' " +
+          "WHERE id = (SELECT id FROM tasks WHERE ref = 1)",
+      );
       copyTree(folder, crashed);
     } finally {
       live.close();
@@ -1835,103 +1744,63 @@ async function crashWithHotJournal(db: string): Promise<void> {
   expect(readFileSync(`${db}-journal`)[0]).toBe(0xd9);
 }
 
-/** Adds an attachment row (deleted at `deletedAt` when given) and, for a live one, its blob. */
-async function addAttachment(
-  folder: string,
-  blob: Buffer,
-  deletedAt: number | null,
-): Promise<void> {
-  const hash = sha(blob);
-  const conn = await rawWriter(folder);
-  try {
-    const task = String(conn.prepare("SELECT id FROM tasks LIMIT 1").get()?.["id"]);
-    const actor = String(conn.prepare("SELECT id FROM actors WHERE kind = 'human'").get()?.["id"]);
-    conn
-      .prepare(
-        `INSERT INTO attachments (id, task_id, sha256, size, media_type, filename, created_by,
-           created_at, deleted_at, created_seq, version)
-         VALUES ($id, $task, $hash, $size, 'text/plain', 'notes.txt', $actor, 0, $deleted, 1, 1)`,
-      )
-      .run({
-        id: newId("at", osRandom),
-        task,
-        hash,
-        size: blob.length,
-        actor,
-        deleted: deletedAt,
-      });
-  } finally {
-    conn.close();
-  }
-  if (deletedAt !== null) return;
-  const dir = join(folder, "attachments", "sha256", hash.slice(0, 2));
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, hash), blob);
-}
-
 describe("[A1.5.rescue.registered] a rescue takes only the rows of the space it is for", () => {
-  eachBackend(
-    "a database that names another space is refused with no rows file; one too damaged to say is rescued, and says so",
-    async ({ tree }) => {
-      const checked = await checkedDriver();
-      const { folder, space } = await createFixtureSpace(folders.make(), "mira", { tree });
-      await writeCommits(folder, 2);
-      const at = Date.UTC(2026, 10, 14);
-      await expectCode(
-        () => rescueSpace(checked, folder, { spaceId: newId("sp"), now: () => at }),
-        "SPACE_ID_MISMATCH",
-      );
-      expect(readdirSync(join(folder, "exchange", "rescued"))).toEqual([]);
-      const own = rescueSpace(checked, folder, { spaceId: space.spaceId, now: () => at + 1 });
-      expect(own.identity).toBe("confirmed");
-      // The space row no longer says which space this is.
-      const conn = await rawWriter(folder);
-      try {
-        conn.exec("UPDATE space SET space_id = 'unreadable' WHERE one = 1");
-      } finally {
-        conn.close();
-      }
-      const damaged = rescueSpace(checked, folder, { spaceId: space.spaceId, now: () => at + 2 });
-      expect(damaged.identity).toBe("unconfirmed");
-      expect(damaged.rows).toBe(own.rows);
-    },
-  );
+  test("a database that names another space is refused with no rows file; one too damaged to say is rescued, and says so", async () => {
+    const checked = await checkedDriver();
+    const { folder, space } = await createFixtureSpace(folders.make(), "mira");
+    await writeCommits(folder, 2);
+    const at = Date.UTC(2026, 10, 14);
+    await expectCode(
+      () => rescueSpace(checked, folder, { spaceId: newId("sp"), now: () => at }),
+      "SPACE_ID_MISMATCH",
+    );
+    expect(readdirSync(join(folder, "exchange", "rescued"))).toEqual([]);
+    const own = rescueSpace(checked, folder, { spaceId: space.spaceId, now: () => at + 1 });
+    expect(own.identity).toBe("confirmed");
+    // The space row no longer says which space this is.
+    const conn = await rawWriter(folder);
+    try {
+      conn.exec("UPDATE space SET space_id = 'unreadable' WHERE one = 1");
+    } finally {
+      conn.close();
+    }
+    const damaged = rescueSpace(checked, folder, { spaceId: space.spaceId, now: () => at + 2 });
+    expect(damaged.identity).toBe("unconfirmed");
+    expect(damaged.rows).toBe(own.rows);
+  });
 });
 
 describe("[A1.5.rescue.whole] a rescue of a space in use holds every change committed before it", () => {
-  eachBackend(
-    "a checkpoint between the copy of the database and of its log loses no committed task",
-    async ({ tree }) => {
-      const checked = await checkedDriver();
-      const { folder } = await createFixtureSpace(folders.make(), "mira", { tree });
-      // A connection that stays open keeps the log beside the database, as a served space does.
-      const holder = await rawWriter(folder);
-      try {
-        await writeCommits(folder, 3);
-        const tasks = Number(holder.prepare("SELECT count(*) AS n FROM tasks").get()?.["n"]);
-        expect(tasks).toBe(2);
-        let checkpoints = 0;
-        const report = rescueSpace(checked, folder, {
-          now: () => Date.UTC(2026, 10, 14),
-          copied: (suffix) => {
-            // The space's writer moves the log into the database, and empties the log, just now.
-            if (suffix !== "" || checkpoints > 0) return;
-            checkpoints += 1;
-            holder.exec("PRAGMA wal_checkpoint(TRUNCATE)");
-          },
-        });
-        expect(checkpoints).toBe(1);
-        expect(report.failed).toEqual([]);
-        const rescued = readFileSync(report.file, "utf8")
-          .trimEnd()
-          .split("\n")
-          .map((line) => JSON.parse(line) as { table: string });
-        expect(rescued.filter((l) => l.table === "tasks")).toHaveLength(tasks);
-      } finally {
-        holder.close();
-      }
-    },
-  );
+  test("a checkpoint between the copy of the database and of its log loses no committed task", async () => {
+    const checked = await checkedDriver();
+    const { folder } = await createFixtureSpace(folders.make(), "mira");
+    // A connection that stays open keeps the log beside the database, as a served space does.
+    const holder = await rawWriter(folder);
+    try {
+      await writeCommits(folder, 3);
+      const tasks = Number(holder.prepare("SELECT count(*) AS n FROM tasks").get()?.["n"]);
+      expect(tasks).toBe(2);
+      let checkpoints = 0;
+      const report = rescueSpace(checked, folder, {
+        now: () => Date.UTC(2026, 10, 14),
+        copied: (suffix) => {
+          // The space's writer moves the log into the database, and empties the log, just now.
+          if (suffix !== "" || checkpoints > 0) return;
+          checkpoints += 1;
+          holder.exec("PRAGMA wal_checkpoint(TRUNCATE)");
+        },
+      });
+      expect(checkpoints).toBe(1);
+      expect(report.failed).toEqual([]);
+      const rescued = readFileSync(report.file, "utf8")
+        .trimEnd()
+        .split("\n")
+        .map((line) => JSON.parse(line) as { table: string });
+      expect(rescued.filter((l) => l.table === "tasks")).toHaveLength(tasks);
+    } finally {
+      holder.close();
+    }
+  });
 
   test("a checkpoint that starts the log over between the copies is seen without the files' times, which a file system with coarse times keeps", async () => {
     const checked = await checkedDriver();
@@ -1941,7 +1810,7 @@ describe("[A1.5.rescue.whole] a rescue of a space in use holds every change comm
     try {
       // The tasks are in the database file, their new titles only in the log.
       holder.exec("PRAGMA wal_checkpoint(TRUNCATE)");
-      holder.exec("UPDATE tasks SET title = title || ' (new)'");
+      holder.exec("UPDATE nodes SET title = title || ' (new)' WHERE kind = 'task'");
       const db = join(folder, "space.db");
       // One tick of a coarse clock: no write below moves the files' times.
       const tick = new Date(Date.UTC(2026, 10, 14));
@@ -1969,8 +1838,10 @@ describe("[A1.5.rescue.whole] a rescue of a space in use holds every change comm
       const titles = readFileSync(report.file, "utf8")
         .trimEnd()
         .split("\n")
-        .map((line) => JSON.parse(line) as { table: string; row: { title?: string } })
-        .filter((line) => line.table === "tasks")
+        .map(
+          (line) => JSON.parse(line) as { table: string; row: { kind?: string; title?: string } },
+        )
+        .filter((line) => line.table === "nodes" && line.row.kind === "task")
         .map((line) => line.row.title);
       expect(titles.length).toBeGreaterThan(0);
       for (const title of titles) expect(title).toMatch(/ \(new\)$/);
@@ -1979,59 +1850,53 @@ describe("[A1.5.rescue.whole] a rescue of a space in use holds every change comm
     }
   });
 
-  eachBackend(
-    "a space its service has open is read as one snapshot through SQLite, without copying its files",
-    async ({ tree }) => {
-      const checked = await checkedDriver();
-      const { folder, space } = await createFixtureSpace(folders.make(), "mira", { tree });
-      // A connection that stays open keeps the log beside the database, as a served space does.
-      const holder = await rawWriter(folder);
-      try {
-        await writeCommits(folder, 3);
-        const tasks = Number(holder.prepare("SELECT count(*) AS n FROM tasks").get()?.["n"]);
-        const copied: string[] = [];
-        const report = rescueSpace(checked, folder, {
-          served: true,
-          spaceId: space.spaceId,
-          now: () => Date.UTC(2026, 10, 14),
-          copied: (suffix) => copied.push(suffix),
-        });
-        expect(copied).toEqual([]);
-        expect(report).toMatchObject({ identity: "confirmed", failed: [] });
-        const rescued = readFileSync(report.file, "utf8").trimEnd().split("\n");
-        expect(rescued.filter((line) => line.startsWith('{"table":"tasks"'))).toHaveLength(tasks);
-        expect(readdirSync(join(folder, "exchange", "rescued"))).toEqual([basename(report.file)]);
-      } finally {
-        holder.close();
-      }
-    },
-  );
+  test("a space its service has open is read as one snapshot through SQLite, without copying its files", async () => {
+    const checked = await checkedDriver();
+    const { folder, space } = await createFixtureSpace(folders.make(), "mira");
+    // A connection that stays open keeps the log beside the database, as a served space does.
+    const holder = await rawWriter(folder);
+    try {
+      await writeCommits(folder, 3);
+      const tasks = Number(holder.prepare("SELECT count(*) AS n FROM tasks").get()?.["n"]);
+      const copied: string[] = [];
+      const report = rescueSpace(checked, folder, {
+        served: true,
+        spaceId: space.spaceId,
+        now: () => Date.UTC(2026, 10, 14),
+        copied: (suffix) => copied.push(suffix),
+      });
+      expect(copied).toEqual([]);
+      expect(report).toMatchObject({ identity: "confirmed", failed: [] });
+      const rescued = readFileSync(report.file, "utf8").trimEnd().split("\n");
+      expect(rescued.filter((line) => line.startsWith('{"table":"tasks"'))).toHaveLength(tasks);
+      expect(readdirSync(join(folder, "exchange", "rescued"))).toEqual([basename(report.file)]);
+    } finally {
+      holder.close();
+    }
+  });
 
-  eachBackend(
-    "a space that changes during every copy is refused, and no rows file is written",
-    async ({ tree }) => {
-      const checked = await checkedDriver();
-      const { folder } = await createFixtureSpace(folders.make(), "mira", { tree });
-      const holder = await rawWriter(folder);
-      try {
-        await writeCommits(folder, 3);
-        // A table of its own: each insert is a commit into the log, whatever the product allows.
-        holder.exec("CREATE TABLE churn (n INTEGER)");
-        await expectCode(
-          () =>
-            rescueSpace(checked, folder, {
-              copied: (suffix) => {
-                if (suffix === "") holder.exec("INSERT INTO churn VALUES (1)");
-              },
-            }),
-          "SPACE_CHANGED",
-        );
-        expect(readdirSync(join(folder, "exchange", "rescued"))).toEqual([]);
-      } finally {
-        holder.close();
-      }
-    },
-  );
+  test("a space that changes during every copy is refused, and no rows file is written", async () => {
+    const checked = await checkedDriver();
+    const { folder } = await createFixtureSpace(folders.make(), "mira");
+    const holder = await rawWriter(folder);
+    try {
+      await writeCommits(folder, 3);
+      // A table of its own: each insert is a commit into the log, whatever the product allows.
+      holder.exec("CREATE TABLE churn (n INTEGER)");
+      await expectCode(
+        () =>
+          rescueSpace(checked, folder, {
+            copied: (suffix) => {
+              if (suffix === "") holder.exec("INSERT INTO churn VALUES (1)");
+            },
+          }),
+        "SPACE_CHANGED",
+      );
+      expect(readdirSync(join(folder, "exchange", "rescued"))).toEqual([]);
+    } finally {
+      holder.close();
+    }
+  });
 });
 
 describe("[A1.5.bundle.secret-scan] the export's secret scan", () => {
@@ -2046,13 +1911,13 @@ describe("[A1.5.bundle.secret-scan] the export's secret scan", () => {
     expect(existsSync(bundle.file)).toBe(true);
   });
 
-  test("a secret in a task or in an attachment is a warning that names its kind and place, and the bundle is written", async () => {
+  test("a secret in a task is a warning that names its kind and place, and an edit takes it out of the next bundle", async () => {
     const checked = await checkedDriver();
     const { folder } = await createFixtureSpace(folders.make());
     await writeCommits(folder, 2);
     const conn = await rawWriter(folder);
     try {
-      conn.prepare("UPDATE tasks SET context = $text WHERE ref = 1").run({
+      conn.prepare(DESCRIBE_FIRST).run({
         text: `Deploy with ${token} tomorrow, and ${token} again.`,
       });
     } finally {
@@ -2068,7 +1933,7 @@ describe("[A1.5.bundle.secret-scan] the export's secret scan", () => {
       names.push(bundle.name);
       expect(existsSync(bundle.file)).toBe(true);
       // Each kind and place once, and never the text.
-      expect(bundle.secrets).toEqual([{ kind: "github_token", place: "tasks.context" }]);
+      expect(bundle.secrets).toEqual([{ kind: "github_token", place: "nodes.description" }]);
       expect(JSON.stringify(bundle.secrets)).not.toContain(token);
     }
     expect(readdirSync(join(folder, "exports")).sort()).toEqual(names.sort());
@@ -2076,7 +1941,7 @@ describe("[A1.5.bundle.secret-scan] the export's secret scan", () => {
     // Edited away, the token is in the vacuumed snapshot only if a row still holds it: none does.
     const clean = await rawWriter(folder);
     try {
-      clean.prepare("UPDATE tasks SET context = '' WHERE ref = 1").run();
+      clean.prepare(DESCRIBE_FIRST).run({ text: "" });
     } finally {
       clean.close();
     }
@@ -2087,17 +1952,11 @@ describe("[A1.5.bundle.secret-scan] the export's secret scan", () => {
       extractTo: (name) => (name === "space.db" ? join(out, "space.db") : undefined),
     });
     expect(readFileSync(join(out, "space.db")).includes(Buffer.from(token))).toBe(false);
-
-    // An attachment that holds a token.
-    await addAttachment(folder, Buffer.from(`key file\n${token}\n`), null);
-    const withBlob = await exportBundle(checked, folder, { mode: "backup", now: () => 11 });
-    expect(withBlob.secrets).toEqual([{ kind: "github_token", place: "an attachment" }]);
-    expect(existsSync(withBlob.file)).toBe(true);
   });
 
   test("on a tree space, a secret in a task is a warning that names its kind and place, and the bundle is written", async () => {
     const checked = await checkedDriver();
-    const { folder } = await createFixtureSpace(folders.make(), "mira", { tree: true });
+    const { folder } = await createFixtureSpace(folders.make(), "mira");
     await writeCommits(folder, 2);
     const conn = await rawWriter(folder);
     try {
@@ -2117,48 +1976,6 @@ describe("[A1.5.bundle.secret-scan] the export's secret scan", () => {
       expect(bundle.secrets).toEqual([{ kind: "github_token", place: "nodes.description" }]);
       expect(JSON.stringify(bundle.secrets)).not.toContain(token);
     }
-  });
-
-  test("a long token across the boundary of the attachment's read chunks is found", async () => {
-    const checked = await checkedDriver();
-    const { folder } = await createFixtureSpace(folders.make());
-    await writeCommits(folder, 2);
-    // A JWT whose payload is longer than a short overlap, its head in one 1 MiB read and its
-    // signature in the next. Built from parts: the source holds no token.
-    const part = (value: object): string =>
-      Buffer.from(JSON.stringify(value)).toString("base64url");
-    const jwt = [
-      part({ alg: "HS256", typ: "JWT" }),
-      part({ sub: "fixture", pad: "a".repeat(8_000) }),
-      "AbCdEf12".repeat(6),
-    ].join(".");
-    const blob = Buffer.from(`${" ".repeat(1024 * 1024 - 4_000)}${jwt}\n`);
-    await addAttachment(folder, blob, null);
-    const bundle = await exportBundle(checked, folder, { mode: "backup" });
-    expect(bundle.secrets).toEqual([{ kind: "jwt", place: "an attachment" }]);
-  });
-
-  test("an attachment reached through a link out of the space, into the secrets folder, is refused", async () => {
-    const checked = await checkedDriver();
-    const { folder } = await createFixtureSpace(folders.make());
-    await writeCommits(folder, 2);
-    await addAttachment(folder, Buffer.from("attached"), null);
-    const secrets = folders.make();
-    // The space's attachments folder is a link into the secrets folder: nothing goes out.
-    const moved = join(secrets, "attachments");
-    copyTree(join(folder, "attachments"), moved);
-    const { rmSync } = await import("node:fs");
-    rmSync(join(folder, "attachments"), { recursive: true });
-    try {
-      symlinkSync(moved, join(folder, "attachments"), "junction");
-    } catch {
-      return; // No links on this file system for this user: nothing to test.
-    }
-    await expectCode(
-      () => exportBundle(checked, folder, { mode: "backup", secretFolders: [secrets] }),
-      "BUNDLE_INVALID",
-    );
-    expect(readdirSync(join(folder, "exports"))).toEqual([]);
   });
 });
 

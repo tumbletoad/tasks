@@ -16,14 +16,14 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
 import {
-  backupSpace,
+  backupSpaceWith,
   makeDurableFolder,
   type BackupRecord,
 } from "../../packages/storage/src/backup/backup.ts";
 import { newId, osRandom, type Id } from "../../packages/storage/src/ids.ts";
 import { claimSpace } from "../../packages/storage/src/restore/claim.ts";
 import { swapIntoPlace, swapNames } from "../../packages/storage/src/restore/folders.ts";
-import { restoreInPlace } from "../../packages/storage/src/restore/restore.ts";
+import { restoreInPlaceWith } from "../../packages/storage/src/restore/restore.ts";
 import { unpackBackup } from "../../packages/storage/src/restore/unpack.ts";
 import { DATABASE_FILE, manifestFor, writeManifest } from "../../packages/storage/src/manifest.ts";
 import { openWriter } from "../../packages/storage/src/open.ts";
@@ -44,6 +44,7 @@ import { Ledger, type Violation } from "./ledger.ts";
 import { backupsBeside, reduce, type Acked, type BackupFacts } from "./protocol.ts";
 import {
   CREATE_STEPS,
+  HARNESS_STEPS,
   REVISION_0_1,
   REVISION_0_2,
   REVISION_0_3,
@@ -386,10 +387,15 @@ describe(
     test("a backup that is incomplete, does not verify, or went missing", async () => {
       for (const harm of ["data", "bytes", "both"] as const) {
         const built = await build();
-        const record = await backupSpace(built.checked, built.folder, {
-          kind: "manual",
-          backupDir: backupsBeside(built.folder),
-        });
+        const record = await backupSpaceWith(
+          built.checked,
+          built.folder,
+          {
+            kind: "manual",
+            backupDir: backupsBeside(built.folder),
+          },
+          { steps: HARNESS_STEPS },
+        );
         built.ledger.take({ t: "backup-start", n: 1 });
         built.ledger.take({
           t: "backup-done",
@@ -575,10 +581,15 @@ describe(
       // acknowledged result is lost and no counter goes back, but the old incarnation now has
       // the space's name and the folder it replaced.
       const built = await build();
-      const record = await backupSpace(built.checked, built.folder, {
-        kind: "manual",
-        backupDir: backupsBeside(built.folder),
-      });
+      const record = await backupSpaceWith(
+        built.checked,
+        built.folder,
+        {
+          kind: "manual",
+          backupDir: backupsBeside(built.folder),
+        },
+        { steps: HARNESS_STEPS },
+      );
       built.ledger.take({ t: "backup-start", n: 1 });
       built.ledger.take({ t: "backup-done", n: 1, backup: facts(record) });
       built.ledger.take({ t: "restore-start", backup: record.name });
@@ -589,6 +600,7 @@ describe(
         record.file,
         join(swap.staging, DATABASE_FILE),
         {},
+        { steps: HARNESS_STEPS },
       );
       writeManifest(swap.staging, manifestFor(unpacked.space, unpacked.step, SOURCE_APP_VERSION));
       swapIntoPlace(swap);
@@ -597,17 +609,28 @@ describe(
 
     test("a backup or a replaced folder harmed after it was checked is checked again", async () => {
       const built = await build();
-      const record = await backupSpace(built.checked, built.folder, {
-        kind: "manual",
-        backupDir: backupsBeside(built.folder),
-      });
+      const record = await backupSpaceWith(
+        built.checked,
+        built.folder,
+        {
+          kind: "manual",
+          backupDir: backupsBeside(built.folder),
+        },
+        { steps: HARNESS_STEPS },
+      );
       built.ledger.take({ t: "backup-start", n: 1 });
       built.ledger.take({ t: "backup-done", n: 1, backup: facts(record) });
       built.ledger.take({ t: "restore-start", backup: record.name });
-      const restored = await restoreInPlace(built.checked, record.file, built.folder, {
-        machineId: FIXTURE_MACHINE.id,
-        knownEpochs: [...built.ledger.epochs],
-      });
+      const restored = await restoreInPlaceWith(
+        built.checked,
+        record.file,
+        built.folder,
+        {
+          machineId: FIXTURE_MACHINE.id,
+          knownEpochs: [...built.ledger.epochs],
+        },
+        { steps: HARNESS_STEPS },
+      );
       built.ledger.take({
         t: "restore-done",
         backup: record.name,
@@ -651,10 +674,15 @@ describe(
     test("a restore that reported its end but claimed another backup than it was asked for", async () => {
       // Both backups hold every acknowledged result, so only the claim tells them apart.
       const built = await build();
-      const asked = await backupSpace(built.checked, built.folder, {
-        kind: "manual",
-        backupDir: backupsBeside(built.folder),
-      });
+      const asked = await backupSpaceWith(
+        built.checked,
+        built.folder,
+        {
+          kind: "manual",
+          backupDir: backupsBeside(built.folder),
+        },
+        { steps: HARNESS_STEPS },
+      );
       built.ledger.take({ t: "backup-start", n: 1 });
       built.ledger.take({ t: "backup-done", n: 1, backup: facts(asked) });
       const writer = SpaceWriter.open(
@@ -685,17 +713,28 @@ describe(
       });
       writer.close();
       built.ledger.take({ t: "ack", key, result: reduce(result) });
-      const other = await backupSpace(built.checked, built.folder, {
-        kind: "manual",
-        backupDir: backupsBeside(built.folder),
-      });
+      const other = await backupSpaceWith(
+        built.checked,
+        built.folder,
+        {
+          kind: "manual",
+          backupDir: backupsBeside(built.folder),
+        },
+        { steps: HARNESS_STEPS },
+      );
       built.ledger.take({ t: "backup-start", n: 2 });
       built.ledger.take({ t: "backup-done", n: 2, backup: facts(other) });
       built.ledger.take({ t: "restore-start", backup: asked.name });
-      const restored = await restoreInPlace(built.checked, other.file, built.folder, {
-        machineId: FIXTURE_MACHINE.id,
-        knownEpochs: [...built.ledger.epochs],
-      });
+      const restored = await restoreInPlaceWith(
+        built.checked,
+        other.file,
+        built.folder,
+        {
+          machineId: FIXTURE_MACHINE.id,
+          knownEpochs: [...built.ledger.epochs],
+        },
+        { steps: HARNESS_STEPS },
+      );
       built.ledger.take({
         t: "restore-done",
         backup: asked.name,

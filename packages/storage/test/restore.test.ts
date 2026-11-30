@@ -12,11 +12,10 @@ import {
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
-import { backupSpace, type BackupRecord } from "../src/backup/backup.ts";
+import { backupSpace, backupSpaceWith, type BackupRecord } from "../src/backup/backup.ts";
 import { StorageError } from "../src/errors.ts";
 import { newId, type Id } from "../src/ids.ts";
 import { DATABASE_FILE, MANIFEST_FILE, MANIFEST_MAX_BYTES, readManifest } from "../src/manifest.ts";
-import { migrateSpaceWith } from "../src/migrate/runner.ts";
 import { finishInterruptedRestore, type SwapPoint } from "../src/restore/folders.ts";
 import { recoverSpace, recoverSpaceWith } from "../src/restore/recover.ts";
 import {
@@ -38,14 +37,10 @@ import {
   writeCommits,
 } from "./backup-helpers.ts";
 import { createRequest, FIXTURE_MACHINE, ownerCredential } from "./fixture-requests.ts";
-import {
-  eachBackend,
-  checkedDriver,
-  createFixtureSpace,
-  TEST_MACHINE,
-  tempFolders,
-} from "./space-helpers.ts";
-import { STEPS_0_7 } from "./stand-in-steps.ts";
+import { checkedDriver, createFixtureSpace, TEST_MACHINE, tempFolders } from "./space-helpers.ts";
+import { STEPS_0_6 } from "./revisions.ts";
+import { encodeRevision } from "../src/schema.ts";
+import { standIn0101, STEPS_1_1 } from "./stand-in-steps.ts";
 import { blocked, rejection, sent } from "./worker-helpers.ts";
 
 const folders = tempFolders("restore");
@@ -96,10 +91,9 @@ function expectSameTree(after: Record<string, string>, before: Record<string, st
 async function spaceWithBackup(
   before: number,
   after: number,
-  tree = false,
 ): Promise<{ folder: string; backup: BackupRecord; seq: number }> {
   const checked = await checkedDriver();
-  const { folder } = await createFixtureSpace(folders.make(), "mira", { tree });
+  const { folder } = await createFixtureSpace(folders.make(), "mira");
   const seq = await writeCommits(folder, before, "a");
   const backup = await backupSpace(checked, folder, {
     backupDir: backupsBeside(folder),
@@ -110,75 +104,87 @@ async function spaceWithBackup(
 }
 
 describe("[A1.5.restore.new-folder] restore into a new folder", () => {
-  eachBackend(
-    "the copy keeps the backup's identity and state, and the live space is not touched",
-    async ({ tree }) => {
-      const checked = await checkedDriver();
-      const { folder, backup, seq } = await spaceWithBackup(4, 2, tree);
-      const live = treeDigest(folder);
-      const target = join(folders.make(), "mira-copy");
-      const restored = await restoreBackup(checked, backup.file, target);
-      expect(restored.folder).toBe(target);
-      expect(restored.space.lastSeq).toBe(seq);
-      expect(restored.space.spaceId).toBe(backup.sidecar.space_id);
-      expect(restored.space.authority.incarnation).toBe(backup.sidecar.incarnation);
-      expect(readdirSync(target).sort()).toEqual([DATABASE_FILE, MANIFEST_FILE]);
-      expect(treeDigest(folder)).toEqual(live);
-      const manifest = readManifest(target);
-      expect(manifest.state === "present" && manifest.manifest?.space_id).toBe(
-        backup.sidecar.space_id,
-      );
-      // It is a read-only copy until it is claimed ([A1.5.restore.read-only-copy]).
-      const opened = openSpace(checked, target, { role: "reader" });
-      expect(opened.readOnlyReasons).toEqual(["read_only_copy"]);
-      opened.conn.close();
-    },
-  );
+  test("the copy keeps the backup's identity and state, and the live space is not touched", async () => {
+    const checked = await checkedDriver();
+    const { folder, backup, seq } = await spaceWithBackup(4, 2);
+    const live = treeDigest(folder);
+    const target = join(folders.make(), "mira-copy");
+    const restored = await restoreBackup(checked, backup.file, target);
+    expect(restored.folder).toBe(target);
+    expect(restored.space.lastSeq).toBe(seq);
+    expect(restored.space.spaceId).toBe(backup.sidecar.space_id);
+    expect(restored.space.authority.incarnation).toBe(backup.sidecar.incarnation);
+    expect(readdirSync(target).sort()).toEqual([DATABASE_FILE, MANIFEST_FILE]);
+    expect(treeDigest(folder)).toEqual(live);
+    const manifest = readManifest(target);
+    expect(manifest.state === "present" && manifest.manifest?.space_id).toBe(
+      backup.sidecar.space_id,
+    );
+    // It is a read-only copy until it is claimed ([A1.5.restore.read-only-copy]).
+    const opened = openSpace(checked, target, { role: "reader" });
+    expect(opened.readOnlyReasons).toEqual(["read_only_copy"]);
+    opened.conn.close();
+  });
 
-  eachBackend(
-    "refuses an existing target, a tampered or mismatched backup, and leaves nothing",
-    async ({ tree }) => {
-      const checked = await checkedDriver();
-      const { folder, backup, seq } = await spaceWithBackup(1, 0, tree);
-      const parent = folders.make();
-      await expectCode(() => restoreBackup(checked, backup.file, folder), "SPACE_EXISTS");
-      await expectCode(
-        () => restoreBackup(checked, backup.file, join(parent, "x", "mira")),
-        "SPACE_NOT_FOUND",
-      );
-      const target = join(parent, "mira");
-      const original = readFileSync(backup.file);
-      const sidecar = readFileSync(backup.sidecarFile, "utf8");
-      // One flipped byte inside the compressed data.
-      const flipped = Buffer.from(original);
-      const middle = Math.floor(flipped.length / 2);
-      flipped[middle] = (flipped[middle] ?? 0) ^ 0xff;
-      writeFileSync(backup.file, flipped);
+  test("a backup of a space on today's storage is refused as an older build's, and leaves nothing", async () => {
+    const checked = await checkedDriver();
+    const { folder } = await createFixtureSpace(folders.make(), "mira", {}, STEPS_0_6);
+    const backup = await backupSpaceWith(
+      checked,
+      folder,
+      { backupDir: backupsBeside(folder), kind: "manual" },
+      { steps: STEPS_0_6 },
+    );
+    const target = join(folders.make(), "mira-copy");
+    const refused = await expectCode(
+      () => restoreBackup(checked, backup.file, target),
+      "SPACE_VERSION_UNKNOWN",
+    );
+    expect(refused.message).toMatch(/^An older build made this backup/u);
+    expect(existsSync(target)).toBe(false);
+  });
+
+  test("refuses an existing target, a tampered or mismatched backup, and leaves nothing", async () => {
+    const checked = await checkedDriver();
+    const { folder, backup, seq } = await spaceWithBackup(1, 0);
+    const parent = folders.make();
+    await expectCode(() => restoreBackup(checked, backup.file, folder), "SPACE_EXISTS");
+    await expectCode(
+      () => restoreBackup(checked, backup.file, join(parent, "x", "mira")),
+      "SPACE_NOT_FOUND",
+    );
+    const target = join(parent, "mira");
+    const original = readFileSync(backup.file);
+    const sidecar = readFileSync(backup.sidecarFile, "utf8");
+    // One flipped byte inside the compressed data.
+    const flipped = Buffer.from(original);
+    const middle = Math.floor(flipped.length / 2);
+    flipped[middle] = (flipped[middle] ?? 0) ^ 0xff;
+    writeFileSync(backup.file, flipped);
+    await expectCode(() => restoreBackup(checked, backup.file, target), "BACKUP_INVALID");
+    writeFileSync(backup.file, original);
+    // A sidecar whose hash or counts differ from the content.
+    const json = JSON.parse(sidecar) as Record<string, unknown>;
+    for (const edit of [
+      { sha256: "0".repeat(64) },
+      { compressed_sha256: "0".repeat(64) },
+      { counts: { ...(json["counts"] as object), commits: 99 } },
+      { seq: seq + 1 },
+    ]) {
+      writeFileSync(backup.sidecarFile, JSON.stringify({ ...json, ...edit }));
       await expectCode(() => restoreBackup(checked, backup.file, target), "BACKUP_INVALID");
-      writeFileSync(backup.file, original);
-      // A sidecar whose hash or counts differ from the content.
-      const json = JSON.parse(sidecar) as Record<string, unknown>;
-      for (const edit of [
-        { sha256: "0".repeat(64) },
-        { compressed_sha256: "0".repeat(64) },
-        { counts: { ...(json["counts"] as object), commits: 99 } },
-        { seq: seq + 1 },
-      ]) {
-        writeFileSync(backup.sidecarFile, JSON.stringify({ ...json, ...edit }));
-        await expectCode(() => restoreBackup(checked, backup.file, target), "BACKUP_INVALID");
-      }
-      // A missing sidecar, a file not named like a backup.
-      rmSync(backup.sidecarFile);
-      await expectCode(() => restoreBackup(checked, backup.file, target), "BACKUP_INVALID");
-      writeFileSync(backup.sidecarFile, sidecar);
-      const renamed = join(dirname(backup.file), "copy.db.gz");
-      copyFileSync(backup.file, renamed);
-      await expectCode(() => restoreBackup(checked, renamed, target), "BACKUP_INVALID");
-      expect(readdirSync(parent)).toEqual([]);
-      // After all that, the untouched backup restores.
-      await restoreBackup(checked, backup.file, target);
-    },
-  );
+    }
+    // A missing sidecar, a file not named like a backup.
+    rmSync(backup.sidecarFile);
+    await expectCode(() => restoreBackup(checked, backup.file, target), "BACKUP_INVALID");
+    writeFileSync(backup.sidecarFile, sidecar);
+    const renamed = join(dirname(backup.file), "copy.db.gz");
+    copyFileSync(backup.file, renamed);
+    await expectCode(() => restoreBackup(checked, renamed, target), "BACKUP_INVALID");
+    expect(readdirSync(parent)).toEqual([]);
+    // After all that, the untouched backup restores.
+    await restoreBackup(checked, backup.file, target);
+  });
 
   test("a backup reached through a link is refused, never followed", async () => {
     const checked = await checkedDriver();
@@ -198,156 +204,150 @@ describe("[A1.5.restore.new-folder] restore into a new folder", () => {
     );
   });
 
-  test("a backup of a newer revision than this build is refused; an older one restores", async () => {
+  test("a backup of a newer revision than this build is refused, and leaves nothing", async () => {
     const checked = await checkedDriver();
     const { folder } = await createFixtureSpace(folders.make());
-    const outcome = await migrateSpaceWith(
+    // The space as a build one step on left it: its revision and format are 1.1.
+    const raw = await rawWriter(folder);
+    try {
+      raw.pragma("user_version", encodeRevision(standIn0101.revision));
+      raw.exec("UPDATE space SET format_minor = 1 WHERE one = 1");
+    } finally {
+      raw.close();
+    }
+    const newer = await backupSpaceWith(
       checked,
       folder,
-      { backupDir: backupsBeside(folder) },
-      { steps: STEPS_0_7 },
+      { backupDir: backupsBeside(folder), kind: "manual" },
+      { steps: STEPS_1_1 },
     );
-    if (outcome.state !== "migrated") throw new Error("the stand-in migration failed");
-    const newer = await backupSpace(checked, folder, {
-      backupDir: backupsBeside(folder),
-      kind: "manual",
-    });
-    expect(newer.sidecar.user_version).toBe(7);
+    expect(newer.sidecar.user_version).toBe(encodeRevision(standIn0101.revision));
     const parent = folders.make();
     await expectCode(
       () => restoreBackup(checked, newer.file, join(parent, "mira")),
       "SPACE_TOO_NEW",
     );
     expect(readdirSync(parent)).toEqual([]);
-    // The pre-migration backup is 0.6, which this build writes.
-    const older = await restoreBackup(checked, outcome.backup.file, join(parent, "mira"));
-    expect(older.revision).toEqual({ major: 0, minor: 6 });
   });
 });
 
 describe("[A1.5.restore.read-only-copy] a backup restored into a new folder is a read-only copy until claimed", () => {
-  eachBackend(
-    "a writer is refused, a reader reads, a claim makes it writable with a new incarnation, and the original is untouched",
-    async ({ tree }) => {
-      const checked = await checkedDriver();
-      const { folder, backup, seq } = await spaceWithBackup(3, 1, tree);
-      const originalFacts = await readFacts(folder);
-      const originalTree = treeDigest(folder);
-      const target = join(folders.make(), "mira");
-      const at = Date.UTC(2026, 10, 13, 12, 0, 0);
-      const restored = await restoreBackup(checked, backup.file, target, { now: () => at });
-      expect(restored.space.transfer).toEqual({
-        state: "restored_copy",
-        at,
-        backup: basename(backup.file),
-      });
+  test("a writer is refused, a reader reads, a claim makes it writable with a new incarnation, and the original is untouched", async () => {
+    const checked = await checkedDriver();
+    const { folder, backup, seq } = await spaceWithBackup(3, 1);
+    const originalFacts = await readFacts(folder);
+    const originalTree = treeDigest(folder);
+    const target = join(folders.make(), "mira");
+    const at = Date.UTC(2026, 10, 13, 12, 0, 0);
+    const restored = await restoreBackup(checked, backup.file, target, { now: () => at });
+    expect(restored.space.transfer).toEqual({
+      state: "restored_copy",
+      at,
+      backup: basename(backup.file),
+    });
 
-      // Every writer is refused with the reason's own code: in the calling thread and in a worker.
-      await expectCode(
-        () => openSpace(checked, target, { role: "writer" }),
-        "SPACE_READ_ONLY_COPY",
-      );
-      const w = await worker();
-      const refused = await rejection(
-        w.openSpaceWriter(target, { backupDir: backupsBeside(target), machine: FIXTURE_MACHINE }),
-      );
-      expect(refused.code).toBe("SPACE_READ_ONLY_COPY");
-      expect(refused.message).toBe(
-        "This space is a restored copy and opens read-only until it is claimed",
-      );
-      // A reader reads it, with the reason.
-      const { conn, info } = await w.openSpaceReader(target);
-      expect(info.readOnlyReasons).toEqual(["read_only_copy"]);
-      expect(await conn.get("SELECT count(*) AS n FROM commits")).toEqual({ n: seq });
-      await conn.close();
-      // space.json describes the mark; the database holds it.
-      const described = readManifest(target);
-      expect(described.state === "present" && described.manifest?.transfer).toEqual({
-        state: "restored_copy",
-        at,
-        backup: basename(backup.file),
-      });
+    // Every writer is refused with the reason's own code: in the calling thread and in a worker.
+    await expectCode(() => openSpace(checked, target, { role: "writer" }), "SPACE_READ_ONLY_COPY");
+    const w = await worker();
+    const refused = await rejection(
+      w.openSpaceWriter(target, { backupDir: backupsBeside(target), machine: FIXTURE_MACHINE }),
+    );
+    expect(refused.code).toBe("SPACE_READ_ONLY_COPY");
+    expect(refused.message).toBe(
+      "This space is a restored copy and opens read-only until it is claimed",
+    );
+    // A reader reads it, with the reason.
+    const { conn, info } = await w.openSpaceReader(target);
+    expect(info.readOnlyReasons).toEqual(["read_only_copy"]);
+    expect(await conn.get("SELECT count(*) AS n FROM commits")).toEqual({ n: seq });
+    await conn.close();
+    // space.json describes the mark; the database holds it.
+    const described = readManifest(target);
+    expect(described.state === "present" && described.manifest?.transfer).toEqual({
+      state: "restored_copy",
+      at,
+      backup: basename(backup.file),
+    });
 
-      // The claim: a new epoch above every known one, a new incarnation, one commit that also ends
-      // the copy state, in the one commits.ops format.
-      const claim = await w.claimSpace(target, { machine: FIXTURE_MACHINE, knownEpochs: [4] });
-      expect(claim.epoch).toBe(5);
-      expect(claim.incarnation).not.toBe(backup.sidecar.incarnation);
-      expect(claim.seq).toBe(seq + 1);
-      expect(claim.parent).toEqual({ incarnation: backup.sidecar.incarnation, through_seq: seq });
-      expect(claim.space.transfer).toBeNull();
-      const facts = await readFacts(target);
-      expect(facts.space.authority).toEqual({
-        machineId: TEST_MACHINE,
-        epoch: 5,
-        incarnation: claim.incarnation,
-        sinceSeq: seq + 1,
-      });
-      expect(facts.space.transfer).toBeNull();
-      const reader = openSpace(checked, target, { role: "reader" });
-      expect(reader.readOnlyReasons).toEqual([]);
-      const commit =
-        reader.conn.prepare("SELECT * FROM commits WHERE seq = $seq").get({ seq: seq + 1 }) ?? {};
-      expect(commit).toMatchObject({
-        kind: "ops",
-        origin: "system",
-        actor_kind: "system",
-        scope_id: "system",
-        request_id: `claim-${claim.incarnation.slice(3)}`,
-        epoch: 5,
-        incarnation: claim.incarnation,
-        machine_id: TEST_MACHINE,
-      });
-      expect(JSON.parse(String(commit["ops"]))).toEqual([
-        {
-          v: 1,
-          op: "space.claim",
-          target: backup.sidecar.space_id,
-          input: { kind: "claim", epoch: 5, incarnation: claim.incarnation, parent: claim.parent },
-        },
-      ]);
-      expect(facts.space.lineage.incarnations.at(-1)).toEqual({
-        incarnation: claim.incarnation,
-        epoch: 5,
-        kind: "claim",
-        parent: claim.parent,
-        machine_id: TEST_MACHINE,
-        at: commit["at"],
-      });
-      reader.conn.close();
-      const manifest = readManifest(target);
-      expect(manifest.state === "present" && manifest.manifest?.transfer).toBeNull();
+    // The claim: a new epoch above every known one, a new incarnation, one commit that also ends
+    // the copy state, in the one commits.ops format.
+    const claim = await w.claimSpace(target, { machine: FIXTURE_MACHINE, knownEpochs: [4] });
+    expect(claim.epoch).toBe(5);
+    expect(claim.incarnation).not.toBe(backup.sidecar.incarnation);
+    expect(claim.seq).toBe(seq + 1);
+    expect(claim.parent).toEqual({ incarnation: backup.sidecar.incarnation, through_seq: seq });
+    expect(claim.space.transfer).toBeNull();
+    const facts = await readFacts(target);
+    expect(facts.space.authority).toEqual({
+      machineId: TEST_MACHINE,
+      epoch: 5,
+      incarnation: claim.incarnation,
+      sinceSeq: seq + 1,
+    });
+    expect(facts.space.transfer).toBeNull();
+    const reader = openSpace(checked, target, { role: "reader" });
+    expect(reader.readOnlyReasons).toEqual([]);
+    const commit =
+      reader.conn.prepare("SELECT * FROM commits WHERE seq = $seq").get({ seq: seq + 1 }) ?? {};
+    expect(commit).toMatchObject({
+      kind: "ops",
+      origin: "system",
+      actor_kind: "system",
+      scope_id: "system",
+      request_id: `claim-${claim.incarnation.slice(3)}`,
+      epoch: 5,
+      incarnation: claim.incarnation,
+      machine_id: TEST_MACHINE,
+    });
+    expect(JSON.parse(String(commit["ops"]))).toEqual([
+      {
+        v: 1,
+        op: "space.claim",
+        target: backup.sidecar.space_id,
+        input: { kind: "claim", epoch: 5, incarnation: claim.incarnation, parent: claim.parent },
+      },
+    ]);
+    expect(facts.space.lineage.incarnations.at(-1)).toEqual({
+      incarnation: claim.incarnation,
+      epoch: 5,
+      kind: "claim",
+      parent: claim.parent,
+      machine_id: TEST_MACHINE,
+      at: commit["at"],
+    });
+    reader.conn.close();
+    const manifest = readManifest(target);
+    expect(manifest.state === "present" && manifest.manifest?.transfer).toBeNull();
 
-      // Now it opens for writing, under its new incarnation.
-      const writer = await w.openSpaceWriter(target, {
-        backupDir: backupsBeside(target),
-        machine: FIXTURE_MACHINE,
-      });
-      const result = await writer.submit({
-        ...createRequest(
-          writer.spaceId,
-          ownerCredential(await ownerOf(target)),
-          "In the claimed copy",
-        ),
-        intent: { entry: "task.add", input: { tasks: [{ title: "In the claimed copy" }] } },
-      });
-      expect(result.status).toBe("applied");
-      expect(result.incarnation).toBe(claim.incarnation);
-      expect(result.seq).toBe(seq + 2);
-      await writer.close();
-      // A claim again is refused: it is no read-only copy any more.
-      expect((await rejection(w.claimSpace(target, { machine: FIXTURE_MACHINE }))).code).toBe(
-        "STORAGE_MISUSE",
-      );
+    // Now it opens for writing, under its new incarnation.
+    const writer = await w.openSpaceWriter(target, {
+      backupDir: backupsBeside(target),
+      machine: FIXTURE_MACHINE,
+    });
+    const result = await writer.submit({
+      ...createRequest(
+        writer.spaceId,
+        ownerCredential(await ownerOf(target)),
+        "In the claimed copy",
+      ),
+      intent: { entry: "task.add", input: { tasks: [{ title: "In the claimed copy" }] } },
+    });
+    expect(result.status).toBe("applied");
+    expect(result.incarnation).toBe(claim.incarnation);
+    expect(result.seq).toBe(seq + 2);
+    await writer.close();
+    // A claim again is refused: it is no read-only copy any more.
+    expect((await rejection(w.claimSpace(target, { machine: FIXTURE_MACHINE }))).code).toBe(
+      "STORAGE_MISUSE",
+    );
 
-      // The original space is untouched.
-      expectSameTree(treeDigest(folder), originalTree);
-      const after = await readFacts(folder);
-      expect(after.space.authority).toEqual(originalFacts.space.authority);
-      expect(after.space.lastSeq).toBe(originalFacts.space.lastSeq);
-      expect(after.counts).toEqual(originalFacts.counts);
-    },
-  );
+    // The original space is untouched.
+    expectSameTree(treeDigest(folder), originalTree);
+    const after = await readFacts(folder);
+    expect(after.space.authority).toEqual(originalFacts.space.authority);
+    expect(after.space.lastSeq).toBe(originalFacts.space.lastSeq);
+    expect(after.counts).toEqual(originalFacts.counts);
+  });
 
   test("the mark survives a copy of the folder or of the database alone, and a missing or damaged space.json", async () => {
     const checked = await checkedDriver();
@@ -504,7 +504,7 @@ describe("[A1.5.restore.one-writer] restore in place, recovery and a claim hold 
   });
 
   test("no writer of the process opens the space while a restore in place runs, and it opens after", async () => {
-    const { folder, backup } = await spaceWithBackup(2, 1);
+    const { folder, backup, seq } = await spaceWithBackup(2, 1);
     const w1 = await worker();
     const w2 = await worker();
     const hold = await blocked(w1, folders.make());
@@ -524,7 +524,7 @@ describe("[A1.5.restore.one-writer] restore in place, recovery and a claim hold 
     ).toBe("SPACE_WRITER_TAKEN");
     await hold.release();
     const restored = await restoring;
-    expect(restored.space.lastSeq).toBe(3);
+    expect(restored.space.lastSeq).toBe(seq + 1);
     const writer = await w2.openSpaceWriter(folder, {
       backupDir: backupsBeside(folder),
       machine: FIXTURE_MACHINE,
@@ -535,87 +535,84 @@ describe("[A1.5.restore.one-writer] restore in place, recovery and a claim hold 
 });
 
 describe("[A1.5.restore.claim] restore in place claims the copy", () => {
-  eachBackend(
-    "a restore-claim gets a new epoch and a new incarnation, and the old folder is kept",
-    async ({ tree }) => {
-      const checked = await checkedDriver();
-      const { folder, backup, seq } = await spaceWithBackup(3, 2, tree);
-      const live = await readFacts(folder);
-      const oldTree = treeDigest(folder);
-      const at = Date.UTC(2026, 10, 13, 12, 0, 0, 5);
-      const restored = await restoreInPlace(checked, backup.file, folder, {
-        machineId: OTHER_MACHINE,
-        now: () => at,
-      });
-      // The old folder moved aside, byte for byte.
-      expect(restored.replaced).toBe(join(dirname(folder), "mira.replaced-20261113T120000.005Z"));
-      expect(treeDigest(restored.replaced)).toEqual(oldTree);
+  test("a restore-claim gets a new epoch and a new incarnation, and the old folder is kept", async () => {
+    const checked = await checkedDriver();
+    const { folder, backup, seq } = await spaceWithBackup(3, 2);
+    const live = await readFacts(folder);
+    const oldTree = treeDigest(folder);
+    const at = Date.UTC(2026, 10, 13, 12, 0, 0, 5);
+    const restored = await restoreInPlace(checked, backup.file, folder, {
+      machineId: OTHER_MACHINE,
+      now: () => at,
+    });
+    // The old folder moved aside, byte for byte.
+    expect(restored.replaced).toBe(join(dirname(folder), "mira.replaced-20261113T120000.005Z"));
+    expect(treeDigest(restored.replaced)).toEqual(oldTree);
 
-      // The claim: a new incarnation, an epoch above every known one, a lineage entry, a commit.
-      const { claim } = restored;
-      expect(claim.incarnation).not.toBe(backup.sidecar.incarnation);
-      expect(claim.epoch).toBe(2);
-      expect(claim.seq).toBe(seq + 1);
-      expect(claim.parent).toEqual({ incarnation: backup.sidecar.incarnation, through_seq: seq });
-      const facts = await readFacts(folder);
-      expect(facts.space.authority).toEqual({
-        machineId: OTHER_MACHINE,
-        epoch: 2,
-        incarnation: claim.incarnation,
-        sinceSeq: seq + 1,
-      });
-      expect(facts.space.lastSeq).toBe(seq + 1);
-      expect(facts.counts["commits"]).toBe(seq + 1);
-      const opened = openSpace(checked, folder, { role: "writer" });
-      expect(opened.manifestRebuilt).toBe(false);
-      const commit =
-        opened.conn.prepare("SELECT * FROM commits WHERE seq = $seq").get({ seq: seq + 1 }) ?? {};
-      // The writer's own system commit (write/writer.ts writeSystemCommit), in the one ops format.
-      expect(commit).toMatchObject({
-        kind: "ops",
-        origin: "system",
-        actor_kind: "system",
-        scope_id: "system",
-        request_id: `claim-${claim.incarnation.slice(3)}`,
-        epoch: 2,
-        incarnation: claim.incarnation,
-        machine_id: OTHER_MACHINE,
-      });
-      expect(JSON.parse(String(commit["ops"]))).toEqual([
-        {
-          v: 1,
-          op: "space.claim",
-          target: backup.sidecar.space_id,
-          input: {
-            kind: "restore_claim",
-            epoch: 2,
-            incarnation: claim.incarnation,
-            parent: claim.parent,
-            // The live space had given references up to 4 since the backup: the counter goes on
-            // from there, never back to the backup's 3.
-            next_ref: 5,
-          },
+    // The claim: a new incarnation, an epoch above every known one, a lineage entry, a commit.
+    const { claim } = restored;
+    expect(claim.incarnation).not.toBe(backup.sidecar.incarnation);
+    expect(claim.epoch).toBe(2);
+    expect(claim.seq).toBe(seq + 1);
+    expect(claim.parent).toEqual({ incarnation: backup.sidecar.incarnation, through_seq: seq });
+    const facts = await readFacts(folder);
+    expect(facts.space.authority).toEqual({
+      machineId: OTHER_MACHINE,
+      epoch: 2,
+      incarnation: claim.incarnation,
+      sinceSeq: seq + 1,
+    });
+    expect(facts.space.lastSeq).toBe(seq + 1);
+    expect(facts.counts["commits"]).toBe(seq + 1);
+    const opened = openSpace(checked, folder, { role: "writer" });
+    expect(opened.manifestRebuilt).toBe(false);
+    const commit =
+      opened.conn.prepare("SELECT * FROM commits WHERE seq = $seq").get({ seq: seq + 1 }) ?? {};
+    // The writer's own system commit (write/writer.ts writeSystemCommit), in the one ops format.
+    expect(commit).toMatchObject({
+      kind: "ops",
+      origin: "system",
+      actor_kind: "system",
+      scope_id: "system",
+      request_id: `claim-${claim.incarnation.slice(3)}`,
+      epoch: 2,
+      incarnation: claim.incarnation,
+      machine_id: OTHER_MACHINE,
+    });
+    expect(JSON.parse(String(commit["ops"]))).toEqual([
+      {
+        v: 1,
+        op: "space.claim",
+        target: backup.sidecar.space_id,
+        input: {
+          kind: "restore_claim",
+          epoch: 2,
+          incarnation: claim.incarnation,
+          parent: claim.parent,
+          // The live space had given references up to 4 since the backup: the counter goes on
+          // from there, never back to the backup's 3.
+          next_ref: 5,
         },
-      ]);
-      expect(facts.space.nextRef).toBe(5);
-      expect(live.space.nextRef).toBe(5);
-      // The commit's time never goes below the previous commit's (A1 3.9), and the lineage says so.
-      expect(commit["at"]).toBeGreaterThanOrEqual(at);
-      expect(facts.space.lineage.incarnations.at(-1)).toEqual({
-        incarnation: claim.incarnation,
-        epoch: 2,
-        kind: "restore_claim",
-        parent: { incarnation: live.space.authority.incarnation, through_seq: seq },
-        machine_id: OTHER_MACHINE,
-        at: commit["at"],
-      });
-      opened.conn.close();
-      const manifest = readManifest(folder);
-      expect(manifest.state === "present" && manifest.manifest?.authority.incarnation).toBe(
-        claim.incarnation,
-      );
-    },
-  );
+      },
+    ]);
+    expect(facts.space.nextRef).toBe(5);
+    expect(live.space.nextRef).toBe(5);
+    // The commit's time never goes below the previous commit's (A1 3.9), and the lineage says so.
+    expect(commit["at"]).toBeGreaterThanOrEqual(at);
+    expect(facts.space.lineage.incarnations.at(-1)).toEqual({
+      incarnation: claim.incarnation,
+      epoch: 2,
+      kind: "restore_claim",
+      parent: { incarnation: live.space.authority.incarnation, through_seq: seq },
+      machine_id: OTHER_MACHINE,
+      at: commit["at"],
+    });
+    opened.conn.close();
+    const manifest = readManifest(folder);
+    expect(manifest.state === "present" && manifest.manifest?.authority.incarnation).toBe(
+      claim.incarnation,
+    );
+  });
 
   test("two claims of one backup make two incarnations, each epoch above every known one", async () => {
     const checked = await checkedDriver();
@@ -642,20 +639,17 @@ describe("[A1.5.restore.claim] restore in place claims the copy", () => {
     ]);
   });
 
-  eachBackend(
-    "a backup of another space is refused, and the live space stays as it was",
-    async ({ tree }) => {
-      const checked = await checkedDriver();
-      const { folder } = await spaceWithBackup(1, 0, tree);
-      const other = await spaceWithBackup(1, 0, tree);
-      const before = treeDigest(dirname(folder));
-      await expectCode(
-        () => restoreInPlace(checked, other.backup.file, folder, { machineId: TEST_MACHINE }),
-        "SPACE_ID_MISMATCH",
-      );
-      expectSameTree(treeDigest(dirname(folder)), before);
-    },
-  );
+  test("a backup of another space is refused, and the live space stays as it was", async () => {
+    const checked = await checkedDriver();
+    const { folder } = await spaceWithBackup(1, 0);
+    const other = await spaceWithBackup(1, 0);
+    const before = treeDigest(dirname(folder));
+    await expectCode(
+      () => restoreInPlace(checked, other.backup.file, folder, { machineId: TEST_MACHINE }),
+      "SPACE_ID_MISMATCH",
+    );
+    expectSameTree(treeDigest(dirname(folder)), before);
+  });
 
   test("a live space that no longer opens is replaced too: that is what the restore is for", async () => {
     const checked = await checkedDriver();
@@ -676,7 +670,7 @@ describe("[A1.5.restore.claim] restore in place claims the copy", () => {
 describe("[A1.5.restore.crash-windows] a crash at each point of a restore in place", () => {
   test("leaves the old space, the claimed new one, or a missing one that resume completes", async () => {
     const checked = await checkedDriver();
-    const { folder, backup } = await spaceWithBackup(2, 3);
+    const { folder, backup, seq } = await spaceWithBackup(2, 3);
     const old = await readFacts(folder);
     const crashes = new Map<RestorePoint, string>();
     const restored = await restoreInPlaceWith(
@@ -712,7 +706,7 @@ describe("[A1.5.restore.crash-windows] a crash at each point of a restore in pla
       if (before) {
         // The old space, untouched; the staging folder is a leftover that names itself.
         expect(facts.space.authority.incarnation, point).toBe(old.space.authority.incarnation);
-        expect(facts.space.lastSeq, point).toBe(5);
+        expect(facts.space.lastSeq, point).toBe(seq + 3);
         expect(
           readdirSync(dirname(copy)).some((n) => n.startsWith(".mira.restoring-")),
           point,
@@ -720,7 +714,7 @@ describe("[A1.5.restore.crash-windows] a crash at each point of a restore in pla
       } else {
         // The claimed new space, never the unclaimed backup.
         expect(facts.space.authority.incarnation, point).toBe(restored.claim.incarnation);
-        expect(facts.space.lastSeq, point).toBe(3);
+        expect(facts.space.lastSeq, point).toBe(seq + 1);
       }
       openSpace(checked, copy, { role: "writer" }).conn.close();
       // Resume is idempotent.
@@ -777,7 +771,7 @@ describe("[A1.5.restore.recovery] recovering a space with a rollback journal", (
   test("a hot journal is played back into a copy, which replaces the space; the original is kept", async () => {
     const checked = await checkedDriver();
     const { folder } = await createFixtureSpace(folders.make());
-    await writeCommits(folder, 3);
+    const seq = await writeCommits(folder, 3);
     const before = await readFacts(folder);
     const db = join(folder, DATABASE_FILE);
     await crashWithHotJournal(db);
@@ -785,7 +779,7 @@ describe("[A1.5.restore.recovery] recovering a space with a rollback journal", (
     await expectCode(() => openSpace(checked, folder, { role: "writer" }), "SPACE_NEEDS_RECOVERY");
 
     const recovered = recoverSpace(checked, folder, { now: () => Date.UTC(2026, 10, 13, 1) });
-    expect(recovered.space.lastSeq).toBe(3);
+    expect(recovered.space.lastSeq).toBe(seq);
     // The original files, journal included, are kept as they were.
     expect(treeDigest(recovered.replaced)).toEqual(crashed);
     expect(readdirSync(folder).sort()).toEqual([DATABASE_FILE, MANIFEST_FILE]);
@@ -811,7 +805,7 @@ describe("[A1.5.restore.recovery] recovering a space with a rollback journal", (
 
   test("a copy that does not verify changes nothing; a restore from a backup still works", async () => {
     const checked = await checkedDriver();
-    const { folder, backup } = await spaceWithBackup(2, 0);
+    const { folder, backup, seq } = await spaceWithBackup(2, 0);
     // Another application's database with a journal, in the space's place.
     const db = join(folder, DATABASE_FILE);
     rmSync(db);
@@ -827,7 +821,7 @@ describe("[A1.5.restore.recovery] recovering a space with a rollback journal", (
     const restored = await restoreInPlace(checked, backup.file, folder, {
       machineId: TEST_MACHINE,
     });
-    expect(restored.space.lastSeq).toBe(3);
+    expect(restored.space.lastSeq).toBe(seq + 1);
     openSpace(checked, folder, { role: "writer" }).conn.close();
     expect(existsSync(join(restored.replaced, `${DATABASE_FILE}-journal`))).toBe(true);
   });
@@ -868,10 +862,10 @@ describe("[A1.5.restore.recovery] recovering a space with a rollback journal", (
     const checked = await checkedDriver();
     const { folder } = await createFixtureSpace(folders.make());
     writeFileSync(join(folder, `${DATABASE_FILE}-journal`), "");
-    const recovered = recoverSpaceWith(checked, folder, {}, { steps: STEPS_0_7 });
-    expect(recovered.revision).toEqual({ major: 0, minor: 6 });
-    expect((await readFacts(folder)).userVersion).toBe(6);
-    const reader = openSpaceWith(checked, folder, { role: "reader" }, { steps: STEPS_0_7 });
+    const recovered = recoverSpaceWith(checked, folder, {}, { steps: STEPS_1_1 });
+    expect(recovered.revision).toEqual({ major: 1, minor: 0 });
+    expect((await readFacts(folder)).userVersion).toBe(encodeRevision({ major: 1, minor: 0 }));
+    const reader = openSpaceWith(checked, folder, { role: "reader" }, { steps: STEPS_1_1 });
     expect(reader.readOnlyReasons).toEqual(["older_revision"]);
     reader.conn.close();
   });

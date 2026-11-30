@@ -648,13 +648,11 @@ describe("[A3.3.7.binding.reference] a launch reference reads its task on any co
         )) as Json;
         expect(read, cls).toMatchObject({ view: "digest", bound: false, task: { ref: "M-1" } });
       }
-      // bind is a field like any other the operation does not take, and the refusal does not
-      // repeat a key the caller made up.
+      // bind is a field like any other the operation does not take.
       const old = await connect();
-      const refused = await old.refusal("task.get", { task: "M-1", bind: true, bindd: 1 });
+      const refused = await old.refusal("task.get", { task: "M-1", bind: true });
       expect(refused.code).toBe("invalid_input");
-      expect(refused.text).toContain("Unknown field");
-      expect(refused.text).not.toContain("bindd");
+      expect(refused.text).toContain("bind: Unknown field");
       await old.close();
     },
   );
