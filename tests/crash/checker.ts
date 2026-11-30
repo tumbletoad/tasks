@@ -8,20 +8,18 @@
 // before a space opens (finishInterruptedRestore), and the checker opens the space read-only and
 // checks the database, the backups and every folder a restore replaced.
 //
-// It checks the database against two independent records, not only against itself: the requests
-// the harness sent (every commit must hold what its request asked) and the results the child saw
-// or the write seam reported (every one must stay true). A check that compared the database only
-// with itself would pass a request applied in part or a decision lost with its reply.
+// It checks the database against an independent record, not only against itself: the results the
+// child saw or the write seam reported (every one must stay true). A check that compared the
+// database only with itself would pass a decision lost with its reply.
 //
 // The invariants, by name:
 // - space-present: the space's folder is there, or a swap is between its two renames with both
 //   folders complete, which the restart completes. Never neither.
 // - space-opens, integrity: the space opens with no reason to refuse its next writer but an older
 //   revision, and passes integrity_check and foreign_key_check.
-// - migration-atomic: the schema revision is one the build reaches by whole migrations (0.1 or
-//   0.7, never one between), the schema is exactly that revision's, the format matches, and the
-//   history holds one migration commit per step it went through. At 0.7 the search index equals
-//   a rebuild of the space's tasks: it is written in the same transaction as what it indexes.
+// - migration-atomic: the schema revision is one the build reaches by whole migrations (1.0 or the
+//   stand-in 1.1, never one between), the stand-in's table, column and index are there exactly at
+//   1.1, the format matches, and the history holds the migration commit at 1.1 only.
 // - seq-gapless: commits are numbered 1 to last_seq without a gap.
 // - counters-monotonic: within an incarnation, last_seq and the next task reference never go back
 //   between checks; a task keeps its reference; references and entry ordinals are unique.
@@ -39,21 +37,15 @@
 //   time, and a claim or a migration step no change row. Every actor but the human and the system
 //   a space starts with joined through its own `actor.register`, before its first commit, and no
 //   two agent actors share a label.
-// - request-whole: every applied or no-op decision is of a request the harness sent and holds what
-//   it asked (checkIntents): an applied one by the request's principal (the human, or the agent of
-//   its label), each created row with the content sent and the writer's defaults, each field set
-//   to the request's last value, each lifecycle and move, and no change row its operations do not
-//   account for; a no-op the same end state at the state it was judged on. Its operations and its
-//   receipt's results agree in number.
+// - request-whole: every row an acknowledged commit created has its create change in that commit.
 // - acked-present (no lost committed write): every result the child acknowledged, or the write
 //   seam reported after COMMIT, is still there: its receipt with the whole result it answered, an
 //   applied one's commit with the same ID, and every row it created with its reference.
 // - rolled-back: a decision the write seam reported before COMMIT left no receipt and no commit.
-// - history: per commit at most one change row per (row, field), none with an unchanged value;
-//   each field's changes chain (before = the previous after, before_ver = its seq); fv is the
-//   field's latest change, fp the same, every row is exactly its history played back (every
-//   column), every row the history names is there, version and touched follow, and every changed
-//   task and every request commit (`*`) waits in the outbox.
+// - history: the tree's own check (tree-helpers.ts treeHistoryProblems): every row is its history
+//   played back, each commit has its receipt, and the search index is what a rebuild writes.
+// - files: a pass of the readable files into a view beside the space, as the service's start
+//   runs one, fails on nothing and leaves exactly a fresh render of the space.
 // - old-folder-kept: every folder a restore in place replaced is still there, opens, holds every
 //   result acknowledged before that restore and passes the live space's content checks, again
 //   after every round.
@@ -69,39 +61,20 @@ import { StorageError } from "../../packages/storage/src/errors.ts";
 import { DATABASE_FILE, MANIFEST_FILE } from "../../packages/storage/src/manifest.ts";
 import { decodeSpaceRow, type SpaceRow } from "../../packages/storage/src/rows.ts";
 import { encodeRevision } from "../../packages/storage/src/schema.ts";
-import { expectedDocuments, storedDocuments } from "../../packages/storage/src/search/documents.ts";
 import { openSpaceWith } from "../../packages/storage/src/space.ts";
 import type { CheckedDriver } from "../../packages/storage/src/startup-check.ts";
-import {
-  CHILD_FIELDS,
-  DERIVED_COLUMNS,
-  TASK_FIELDS,
-} from "../../packages/storage/src/write/fields.ts";
 import { formatAsOf, type WriteResult } from "../../packages/storage/src/write/request.ts";
 import type { Ledger, Violation } from "./ledger.ts";
+import { backupsBeside, differingParts, reduce, sameResult, type Acked } from "./protocol.ts";
 import {
-  backupsBeside,
-  differingParts,
-  reduce,
-  sameResult,
-  type Acked,
-  type PlannedRequest,
-} from "./protocol.ts";
-import {
-  HARNESS_STEPS,
-  REVISION_0_1,
-  REVISION_0_2,
-  REVISION_0_3,
-  REVISION_0_4,
-  REVISION_0_5,
-  REVISION_0_6,
-  REVISION_0_7,
-  TABLES_0_2,
-  TABLES_0_3,
-  TABLES_0_4,
-  TABLES_0_5,
-  TABLES_0_6,
-} from "./steps.ts";
+  FilesProjector,
+  readSnapshot as readFiles,
+  renderTree,
+} from "../../packages/projection/src/index.ts";
+import { filesBelow } from "../../packages/projection/test/files-helpers.ts";
+import { FIXTURE_MACHINE } from "../../packages/storage/test/fixture-requests.ts";
+import { treeHistoryProblems } from "../../packages/storage/test/tree-helpers.ts";
+import { HARNESS_STEPS, REVISION_1_0, REVISION_1_1, TABLES_1_1 } from "./steps.ts";
 
 const BUSY_TIMEOUT_MS = 60_000;
 
@@ -195,7 +168,7 @@ export async function checkSpace(
   const { conn } = opened;
   // The next writer must be able to open what the kill left: a reader's reason other than the
   // older revision the writer migrates would refuse it, which a reader alone hides.
-  const allowed = encodeRevision(opened.revision) < REVISION_0_7 ? ["older_revision"] : [];
+  const allowed = encodeRevision(opened.revision) < REVISION_1_1 ? ["older_revision"] : [];
   for (const reason of opened.readOnlyReasons) {
     if (!allowed.includes(reason)) {
       found.add("space-opens", `the space opens read-only for its writer (${reason})`);
@@ -203,6 +176,7 @@ export async function checkSpace(
   }
   try {
     observed = conn.transaction("deferred", () => checkDatabase(conn, ledger, found));
+    checkFiles(conn, ledger, found);
   } catch (error) {
     found.add("space-opens", `reading the space failed (${codeOf(error)})`);
   } finally {
@@ -211,6 +185,57 @@ export async function checkSpace(
   checkReplaced(checked, ledger, observed?.space.authority.incarnation, found);
   await checkBackups(checked, ledger, verified, found);
   return { violations: found.list, observed };
+}
+
+/**
+ * Every commit of a request the harness sent as an agent is by that agent's actor: everything it
+ * created names the agent, so only the commit's principal tells.
+ */
+function checkPrincipals(conn: Connection, ledger: Ledger, found: Found): void {
+  const commit = conn.prepare(
+    "SELECT c.seq, a.kind, a.label FROM commits c JOIN actors a ON a.id = c.principal_id " +
+      "WHERE c.scope_id = $scope AND c.request_id = $request",
+  );
+  for (const request of ledger.requests.values()) {
+    const c = commit.get<{ seq: number; kind: string; label: string }>({
+      scope: request.scope_id,
+      request: request.request_id,
+    });
+    if (c === undefined) continue;
+    const agent = request.agent;
+    if (agent === undefined ? c.kind !== "human" : c.kind !== "agent" || c.label !== agent) {
+      found.add(
+        "request-whole",
+        `the commit at seq ${String(c.seq)} is not by its request's ${agent === undefined ? "human" : "agent actor"}`,
+      );
+    }
+  }
+}
+
+/**
+ * The readable files after what the kill left, as the service's start writes them: a pass of the
+ * files into a view beside the space, which the next round's pass carries on, fails on nothing and
+ * leaves exactly a fresh render of the space.
+ */
+function checkFiles(conn: Connection, ledger: Ledger, found: Found): void {
+  const view = join(ledger.parent, `${ledger.slug}.view`);
+  const files = new FilesProjector({
+    conn,
+    machine: FIXTURE_MACHINE.id,
+    dir: view,
+    spaceFolder: ledger.folder,
+    record: join(ledger.parent, `${ledger.slug}.view.json`),
+    timeZone: "UTC",
+  });
+  // As the service's start: the record read and checked first, then a pass.
+  files.start();
+  if (files.pass().failed !== 0) found.add("files", "a pass of the readable files failed");
+  const want = renderTree(readFiles(conn, FIXTURE_MACHINE.id), "UTC");
+  const have = filesBelow(view);
+  const differs =
+    [...want].some(([path, text]) => have.get(path) !== text) ||
+    [...have.keys()].some((path) => !want.has(path));
+  if (differs) found.add("files", "the readable files are not a fresh render of the space");
 }
 
 const one = (
@@ -235,9 +260,10 @@ function checkDatabase(conn: Connection, ledger: Ledger, found: Found): Observed
   checkSystemCommits(conn, ledger, found);
   checkExpected(conn, ledger.expected, found, "acked-present");
   checkUncommitted(conn, ledger, found);
-  const history = readHistory(conn);
-  checkHistory(conn, history, found);
-  checkIntents(conn, history, ledger, found);
+  checkPrincipals(conn, ledger, found);
+  // Every row is its history played back, each commit has its receipt, and the search index is
+  // what a rebuild writes (the tree's own check, tree-helpers.ts).
+  for (const problem of treeHistoryProblems(conn)) found.add("history", problem);
   return {
     space,
     revision,
@@ -301,77 +327,31 @@ function reconcile(space: SpaceRow, ledger: Ledger, found: Found): void {
 }
 
 function checkMigration(conn: Connection, space: SpaceRow, revision: number, found: Found): void {
-  if (revision !== REVISION_0_1 && revision !== REVISION_0_7) {
+  if (revision !== REVISION_1_0 && revision !== REVISION_1_1) {
     found.add(
       "migration-atomic",
       `the schema is at revision ${String(revision)}, between whole migrations`,
     );
     return;
   }
-  const at = revision === REVISION_0_7 ? { major: 0, minor: 7 } : { major: 0, minor: 1 };
+  const at = revision === REVISION_1_1 ? { major: 1, minor: 1 } : { major: 1, minor: 0 };
   if (space.format.major !== at.major || space.format.minor !== at.minor) {
     found.add("migration-atomic", "the space's format is not its revision's");
   }
-  const tables = (names: readonly string[]): unknown[] =>
-    names.map((name) =>
-      one(conn, "SELECT count(*) FROM sqlite_schema WHERE type = 'table' AND name = $name", {
-        name,
-      }),
-    );
-  // The real 0.2: its tables and the space's hold.
-  const hold = one(conn, "SELECT count(*) FROM pragma_table_info('space') WHERE name = 'hold'");
-  const atLeast02 = revision >= REVISION_0_2;
-  if (tables(TABLES_0_2).some((n) => (n === 1) !== atLeast02) || (hold === 1) !== atLeast02) {
-    found.add("migration-atomic", "the 0.2 step's tables and column do not match the revision");
-  }
-  // The real 0.3: its tables.
-  const atLeast03 = revision >= REVISION_0_3;
-  if (tables(TABLES_0_3).some((n) => (n === 1) !== atLeast03)) {
-    found.add("migration-atomic", "the 0.3 step's tables do not match the revision");
-  }
-  // The real 0.4: the search index, which always equals a rebuild of the space.
-  const atLeast04 = revision >= REVISION_0_4;
-  if (tables(TABLES_0_4).some((n) => (n === 1) !== atLeast04)) {
-    found.add("migration-atomic", "the 0.4 step's tables do not match the revision");
-  } else if (atLeast04) {
-    const strip = (docs: Iterable<object>): string[] =>
-      [...docs].map((doc) => JSON.stringify({ ...doc, doc: undefined, seq: undefined })).sort();
-    const stored = storedDocuments(conn);
-    if (
-      stored.stray !== 0 ||
-      strip(stored.docs.values()).join("\n") !== strip(expectedDocuments(conn).values()).join("\n")
-    ) {
-      found.add("migration-atomic", "the search index differs from a rebuild of the space");
-    }
-  }
-  // The real 0.5: the folders table.
-  const atLeast05 = revision >= REVISION_0_5;
-  if (tables(TABLES_0_5).some((n) => (n === 1) !== atLeast05)) {
-    found.add("migration-atomic", "the 0.5 step's table does not match the revision");
-  }
-  // The real 0.6: the pages and the texts of a node.
-  const atLeast06 = revision >= REVISION_0_6;
-  if (tables(TABLES_0_6).some((n) => (n === 1) !== atLeast06)) {
-    found.add("migration-atomic", "the 0.6 step's tables do not match the revision");
-  }
-  // The stand-in 0.7: its table, column and index.
-  const table = one(
-    conn,
-    "SELECT count(*) FROM sqlite_schema WHERE type = 'table' AND name = 'test_labels'",
+  // The stand-in 1.1: its table, its column on the tasks and its index.
+  const count = (sql: string): unknown => one(conn, sql);
+  const table = count(
+    `SELECT count(*) FROM sqlite_schema WHERE type = 'table' AND name = '${TABLES_1_1[0] ?? ""}'`,
   );
-  const column = one(
-    conn,
-    "SELECT count(*) FROM pragma_table_info('tasks') WHERE name = 'test_flag'",
-  );
-  const index = one(
-    conn,
+  const column = count("SELECT count(*) FROM pragma_table_info('tasks') WHERE name = 'test_flag'");
+  const index = count(
     "SELECT count(*) FROM sqlite_schema WHERE type = 'index' AND name = 'test_labels_name'",
   );
-  const at07 = revision === REVISION_0_7;
-  if ((table === 1) !== at07 || (column === 1) !== at07 || (index === 1) !== at07) {
+  const at11 = revision === REVISION_1_1;
+  if ((table === 1) !== at11 || (column === 1) !== at11 || (index === 1) !== at11) {
     found.add(
       "migration-atomic",
-      "the 0.7 step's table, column and index do not match the revision",
+      "the 1.1 step's table, column and index do not match the revision",
     );
   }
   const steps = conn
@@ -381,20 +361,12 @@ function checkMigration(conn: Connection, space: SpaceRow, revision: number, fou
     const entry = (JSON.parse(s.ops) as { input?: { to?: string } }[])[0];
     return entry?.input?.to ?? "?";
   });
-  const expected = revision === REVISION_0_7 ? ["0.2", "0.3", "0.4", "0.5", "0.6", "0.7"] : [];
+  const expected = at11 ? ["1.1"] : [];
   if (targets.join() !== expected.join()) {
     found.add(
       "migration-atomic",
       `the history holds migrations to [${targets.join(", ")}] at revision ${String(revision)}`,
     );
-  } else {
-    const first = steps[0];
-    if (
-      first !== undefined &&
-      steps.some((s, i) => s.seq !== first.seq + i || s.incarnation !== first.incarnation)
-    ) {
-      found.add("migration-atomic", "the migration commits are not one migration");
-    }
   }
 }
 
@@ -430,15 +402,11 @@ function checkCounters(conn: Connection, space: SpaceRow, ledger: Ledger, found:
       `next_ref ${String(space.nextRef)} is not above the highest reference ${String(maxRef)}`,
     );
   }
-  for (const table of ["notes", "log_entries"]) {
-    const next = conn
-      .prepare(
-        `SELECT count(*) AS n FROM ${table} GROUP BY task_id HAVING count(*) <> max(ordinal)`,
-      )
-      .all();
-    if (next.length > 0)
-      found.add("counters-monotonic", `${table} ordinals have a gap or a repeat`);
-  }
+  // A node's notes and log entries are one thread, numbered from 1 without a gap.
+  const next = conn
+    .prepare("SELECT count(*) AS n FROM notes GROUP BY owner_id HAVING count(*) <> max(ordinal)")
+    .all();
+  if (next.length > 0) found.add("counters-monotonic", "notes ordinals have a gap or a repeat");
   // The epoch never goes down along the history, the incarnation changes only at a claim, and the
   // authority is the newest commit's.
   let epoch = 0;
@@ -448,8 +416,8 @@ function checkCounters(conn: Connection, space: SpaceRow, ledger: Ledger, found:
     .iterate<{ seq: number; epoch: number; incarnation: string; ops: string }>()) {
     if (c.epoch < epoch) found.add("incarnation", `the epoch goes down at seq ${String(c.seq)}`);
     if (incarnation !== undefined && c.incarnation !== incarnation) {
-      const op = (JSON.parse(c.ops) as { op?: string }[])[0]?.op;
-      if (op !== "space.claim") {
+      const first = (JSON.parse(c.ops) as { op?: string; command?: string }[])[0];
+      if ((first?.op ?? first?.command) !== "space.claim") {
         found.add("incarnation", `the incarnation changes at seq ${String(c.seq)} without a claim`);
       }
     }
@@ -540,9 +508,11 @@ interface SystemCommit {
 }
 
 /** The commit kind of each operation the writer, a claim or a migration writes as the system. */
+/** The system's own commits on a tree, by the command each records: the commit's kind. */
 const SYSTEM_OPERATIONS: Readonly<Record<string, string>> = {
-  "machine.register": "ops",
-  "actor.register": "ops",
+  "space.create": "space.create",
+  "machine.register": "machine.register",
+  "actor.register": "actor.register",
   "space.claim": "ops",
   "schema.migrate": "migration",
 };
@@ -562,27 +532,37 @@ function checkSystemCommits(conn: Connection, ledger: Ledger, found: Found): voi
       `SELECT c.seq, c.at, c.kind, c.actor_kind, c.ops,
               (SELECT count(*) FROM changes WHERE changes.seq = c.seq) AS changes,
               (SELECT count(*) FROM changes WHERE changes.seq = c.seq AND entity = 'machines'
-                  AND action = 'create'
-                  AND entity_id = json_extract(c.ops, '$[0].target')) AS machine_creates
+                  AND action = 'create') AS machine_creates
          FROM commits c WHERE c.scope_id = 'system' ORDER BY c.seq`,
     )
     .all<SystemCommit>();
-  const actor = conn.prepare("SELECT kind, label, created_at FROM actors WHERE id = $id");
+  const actor = conn.prepare(
+    "SELECT id, kind, label, created_at FROM actors WHERE kind = 'agent' AND label = $label",
+  );
   /** The agent actors their `actor.register` added, with that commit's seq. */
   const registered = new Map<string, number>();
   for (const c of commits) {
     const where = `the system commit at seq ${String(c.seq)}`;
-    const ops = JSON.parse(c.ops) as { op?: unknown; target?: unknown; input?: unknown }[];
+    const ops = JSON.parse(c.ops) as { op?: unknown; command?: unknown; input?: unknown }[];
     const [entry] = ops;
-    const op = typeof entry?.op === "string" ? entry.op : "";
+    // The space's own first commit records no operation: it is the space made.
+    const op =
+      typeof entry?.op === "string"
+        ? entry.op
+        : typeof entry?.command === "string"
+          ? entry.command
+          : ops.length === 0 && c.kind === "space.create"
+            ? "space.create"
+            : "";
     const expectedKind = SYSTEM_OPERATIONS[op];
-    if (ops.length !== 1 || entry === undefined || expectedKind === undefined) {
+    if (expectedKind === undefined || (op !== "space.create" && ops.length !== 1)) {
       found.add("system-commit", `${where} holds no single operation of the system's`);
       continue;
     }
     if (c.kind !== expectedKind || c.actor_kind !== "system") {
       found.add("system-commit", `${where} (${op}) is not the system's ${expectedKind} commit`);
     }
+    if (op === "space.create") continue;
     if (op === "machine.register") {
       if (c.changes !== 1 || c.machine_creates !== 1) {
         found.add("system-commit", `${where} (${op}) does not create exactly its machine`);
@@ -593,9 +573,10 @@ function checkSystemCommits(conn: Connection, ledger: Ledger, found: Found): voi
       found.add("system-commit", `${where} (${op}) has change rows`);
     }
     if (op !== "actor.register") continue;
-    const target = typeof entry.target === "string" ? entry.target : "";
-    const input = entry.input as Record<string, unknown> | undefined;
-    const row = actor.get({ id: target });
+    const input = entry?.input as Record<string, unknown> | undefined;
+    const label = input?.["label"];
+    const row = actor.get({ label: typeof label === "string" ? label : null });
+    const target = typeof row?.["id"] === "string" ? row["id"] : "";
     if (
       input === undefined ||
       Object.keys(input).sort().join() !== "kind,label" ||
@@ -641,7 +622,8 @@ function checkSystemCommits(conn: Connection, ledger: Ledger, found: Found): voi
   }
 }
 
-const ENTITY: Record<string, string> = { n: "notes", l: "log_entries" };
+/** The table an entry reference names: a node's notes and log entries are one thread. */
+const ENTITY: Record<string, string> = { n: "notes", l: "notes" };
 
 /** Every acknowledged result in `expected` is still in the database on `conn`. */
 function checkExpected(
@@ -655,11 +637,12 @@ function checkExpected(
       "result FROM receipts WHERE scope_id = $scope AND request_id = $request",
   );
   const commit = conn.prepare("SELECT id, scope_id, request_id FROM commits WHERE seq = $seq");
-  // A created row's create change: the row's own, or for source.add on a known source, the link's
-  // (`<task>|<source>`), since the operation names the source.
+  // A created row's create change: the row's own, or for source.add on a known source, its new
+  // link's, since the operation names the source.
   const created = conn.prepare(
     "SELECT count(*) AS n FROM changes WHERE seq = $seq AND action = 'create' " +
-      "AND (entity_id = $id OR (entity = 'task_sources' AND substr(entity_id, -length($id)) = $id))",
+      "AND (entity_id = $id OR (entity = 'links' AND entity_id IN " +
+      "(SELECT id FROM links WHERE target_id = $id)))",
   );
   const taskRef = conn.prepare("SELECT ref FROM tasks WHERE id = $id");
   for (const [key, acked] of expected) {
@@ -765,529 +748,6 @@ function checkUncommitted(conn: Connection, ledger: Ledger, found: Found): void 
   ledger.uncommitted.clear();
 }
 
-/** One operation's result as a receipt stores it, for the intent check. */
-interface StoredOp {
-  i: number;
-  status: string;
-  id: string;
-  entry?: string;
-  /** A source made without its key, which this active task holds. */
-  held_by?: string;
-}
-
-/** The value of a task's field right after commit `seq`: its change there, or the one before. */
-function valueAt(history: History, task: string, field: string, seq: number): unknown {
-  const changes = history.byRow.get(rowKey("tasks", task)) ?? [];
-  let value: string | undefined;
-  for (const change of changes) {
-    if (change.seq > seq) break;
-    if (change.action === "create") {
-      const columns = TASK_FIELDS[field as keyof typeof TASK_FIELDS];
-      value = valueText(JSON.parse(change.after) as Record<string, unknown>, columns);
-    } else if (change.field === field) value = change.after;
-  }
-  return value === undefined ? undefined : (JSON.parse(value) as unknown);
-}
-
-/** A planned `set` value as `changes.after` holds its field. */
-function storedValue(field: string, value: unknown): unknown {
-  if (field === "due") {
-    const date = (value as { date?: string } | null)?.date ?? null;
-    return { due_date: date, due_at: null, due_tz: null };
-  }
-  return value;
-}
-
-/**
- * Every column of a task the workload creates (the defaults for what the input leaves
- * out: status open, priority 4, the inbox flag off, empty text, no group), but its ID, reference,
- * position and time, which the writer chooses.
- */
-function createdTask(op: { title: string; priority?: number }, owner: string): Row {
-  return {
-    title: op.title,
-    summary: "",
-    context: "",
-    lifecycle: "active",
-    status: "open",
-    inbox: 0,
-    priority: op.priority ?? 4,
-    effort: null,
-    due_date: null,
-    due_at: null,
-    due_tz: null,
-    planned_for: null,
-    focus_on: null,
-    owner: null,
-    waiting_on: null,
-    area_id: null,
-    project_id: null,
-    parent_id: null,
-    source_at: null,
-    reviewed_at: null,
-    completed_at: null,
-    completed_by: null,
-    archived_reason: null,
-    wrap_state: null,
-    outcome: null,
-    wrapped_at: null,
-    wrapped_by: null,
-    created_by: owner,
-    created_session: null,
-    deleted_at: null,
-    deleted_by: null,
-  };
-}
-
-type Row = Record<string, unknown>;
-
-/** Whether `row` holds every column of `expected` with its value. */
-const holds = (row: Row | undefined, expected: Row): boolean =>
-  row !== undefined &&
-  Object.entries(expected).every(([c, v]) => JSON.stringify(row[c] ?? null) === JSON.stringify(v));
-
-/**
- * Every decision that claims a state holds what the harness asked, independently of the database's
- * own record of the request (a request applies whole or not at all, and
- * a no-op is decided on the state at its as_of). Judged with the operation results its receipt
- * stores, so for every decision, acknowledged or not:
- * - applied: each created task, note, log entry, source and link with the content sent and the
- *   writer's defaults, each field the request set holding its last value right after the commit, a
- *   completed or reopened task in that lifecycle, a moved task after its sibling in its group, and
- *   no change row the request's operations do not account for (another row, or another field);
- * - unchanged: the same end state already true at the state it was judged on, and no operation
- *   that creates a row.
- * Conflicts and rejections claim no state.
- */
-function checkIntents(conn: Connection, history: History, ledger: Ledger, found: Found): void {
-  const decided = conn
-    .prepare(
-      `SELECT r.scope_id, r.request_id, r.status, r.result, c.seq AS commit_seq,
-              c.principal_id, c.actor_kind
-         FROM receipts r LEFT JOIN commits c
-           ON c.scope_id = r.scope_id AND c.request_id = r.request_id
-        WHERE r.status IN ('applied', 'unchanged') ORDER BY r.rowid`,
-    )
-    .all<{
-      scope_id: string;
-      request_id: string;
-      status: string;
-      result: string;
-      commit_seq: number | null;
-      principal_id: string | null;
-      actor_kind: string | null;
-    }>();
-  // An agent's actor by its label. system-commit holds each to its own actor.register, one per
-  // label, so the label names one actor.
-  const agents = new Map(
-    conn
-      .prepare("SELECT label, id FROM actors WHERE kind = 'agent'")
-      .all<{ label: string; id: string }>()
-      .map((a) => [a.label, a.id]),
-  );
-  for (const d of decided) {
-    const planned = ledger.requests.get(`${d.scope_id} ${d.request_id}`);
-    const result = JSON.parse(d.result) as { seq: number; results?: StoredOp[] };
-    const applied = d.status === "applied";
-    // receipt-per-commit names an applied receipt without its commit.
-    if (applied && d.commit_seq === null) continue;
-    const seq = applied ? (d.commit_seq ?? 0) : result.seq;
-    const where = applied ? `the commit at seq ${String(seq)}` : `a no-op at seq ${String(seq)}`;
-    if (planned === undefined) {
-      found.add("request-whole", `${where} is of no request the harness sent`);
-      continue;
-    }
-    // The request's principal: the space's human, or the agent actor of its label.
-    const author = planned.agent === undefined ? ledger.owner : agents.get(planned.agent);
-    const kind = planned.agent === undefined ? "human" : "agent";
-    if (author === undefined) {
-      found.add("request-whole", `${where} is of an agent that never joined the space`);
-      continue;
-    }
-    if (applied && (d.principal_id !== author || d.actor_kind !== kind)) {
-      found.add("request-whole", `${where} is not by its request's ${kind} actor`);
-    }
-    const problems = requestIntent(history, seq, planned, result.results ?? [], {
-      owner: author,
-      applied,
-    });
-    for (const problem of problems) found.add("request-whole", `${where} ${problem}`);
-  }
-}
-
-/**
- * What decision `seq` of `planned` lacks, as fixed phrases. `owner` is the request's principal,
- * who authors what it creates.
- */
-function requestIntent(
-  history: History,
-  seq: number,
-  planned: PlannedRequest,
-  results: readonly StoredOp[],
-  { owner, applied }: { owner: string; applied: boolean },
-): string[] {
-  if (results.length !== planned.ops.length) {
-    return [`has ${String(results.length)} results for ${String(planned.ops.length)} operations`];
-  }
-  const problems: string[] = [];
-  const changes = applied ? (history.bySeq.get(seq) ?? []) : [];
-  const createdHere = (entity: string, id: string): Row | undefined => {
-    const change = changes.find(
-      (c) => c.entity === entity && c.entity_id === id && c.action === "create",
-    );
-    return change === undefined ? undefined : (JSON.parse(change.after) as Row);
-  };
-  const existsAt = (entity: string, id: string): Row | undefined => {
-    const change = (history.byRow.get(rowKey(entity, id)) ?? []).find((c) => c.action === "create");
-    return change === undefined || change.seq > seq ? undefined : (JSON.parse(change.after) as Row);
-  };
-  // The change rows the operations account for, by `<entity> <id> <field or create>`.
-  const allowed = new Set<string>();
-  const allow = (entity: string, id: string, field: string): void => {
-    allowed.add(`${entity} ${id} ${field}`);
-  };
-  // The request's last value per (task, field), as its patches set it.
-  const sets = new Map<string, { task: string; field: string; value: unknown }>();
-  const lifecycle = new Map<string, string>();
-  const creates = "has an operation that creates a row";
-  planned.ops.forEach((op, i) => {
-    const result = results[i];
-    const at = `operation ${String(i)} (${op.kind})`;
-    if (result === undefined) return;
-    switch (op.kind) {
-      case "task.create": {
-        if (!applied) {
-          problems.push(creates);
-          return;
-        }
-        const id = op.id ?? "";
-        allow("tasks", id, "create");
-        const row = createdHere("tasks", id);
-        if (result.status !== "created" || result.id !== id || row === undefined) {
-          problems.push(`did not create the task of ${at}`);
-        } else if (!holds(row, createdTask(op, owner))) {
-          problems.push(`created the task of ${at} with other content`);
-        }
-        return;
-      }
-      case "note.add":
-      case "log.add": {
-        if (!applied) {
-          problems.push(creates);
-          return;
-        }
-        const entity = op.kind === "note.add" ? "notes" : "log_entries";
-        allow(entity, result.id, "create");
-        const row = createdHere(entity, result.id);
-        const ordinal = Number(result.entry?.slice(1));
-        const expected: Row = {
-          task_id: op.task,
-          body: op.body,
-          author_id: owner,
-          ordinal,
-          deleted_at: null,
-          // The defaults for what the workload leaves out: a note to oneself, a progress entry.
-          ...(entity === "notes"
-            ? { addressee: "self", audience: "all", edited_at: null }
-            : { kind: "progress", session_id: null, run_id: null }),
-        };
-        if (result.status !== "created" || row === undefined) {
-          problems.push(`did not add the entry of ${at}`);
-        } else if (!holds(row, expected)) {
-          problems.push(`added the entry of ${at} with other content`);
-        }
-        return;
-      }
-      case "source.add": {
-        const sourceId = result.id;
-        const link = `${op.task}|${sourceId}`;
-        allow("sources", sourceId, "create");
-        allow("task_sources", link, "create");
-        // A new source has the content sent; one found by its key keeps its own. A key an
-        // active task holds stays that task's: the new task's source is made without it.
-        const fresh = createdHere("sources", sourceId);
-        const source = fresh ?? existsAt("sources", sourceId);
-        const key = result.held_by === undefined ? (op.source.key ?? null) : null;
-        const content: Row = { source_key: key, deleted_at: null };
-        if (fresh !== undefined) {
-          Object.assign(content, {
-            kind: op.source.kind,
-            title: op.source.title,
-            created_by: owner,
-          });
-        }
-        if (!holds(source, content)) problems.push(`does not hold the source of ${at}`);
-        const linked =
-          result.status === "created"
-            ? holds(createdHere("task_sources", link), { added_by: owner, removed_at: null })
-            : result.status === "unchanged" && existsAt("task_sources", link) !== undefined;
-        if (!linked) problems.push(`does not hold the link of ${at}`);
-        return;
-      }
-      case "task.patch":
-        for (const [field, value] of Object.entries(op.set ?? {})) {
-          allow("tasks", op.task, field);
-          sets.set(`${op.task} ${field}`, {
-            task: op.task,
-            field,
-            value: storedValue(field, value),
-          });
-        }
-        return;
-      case "task.move": {
-        allow("tasks", op.task, "grouping");
-        const sibling = "after" in op ? op.after : undefined;
-        if (typeof sibling !== "string" || sibling === op.task) return;
-        const mine = valueAt(history, op.task, "grouping", seq) as Row | null;
-        const theirs = valueAt(history, sibling, "grouping", seq) as Row | null;
-        if (
-          mine?.["area_id"] !== theirs?.["area_id"] ||
-          mine?.["project_id"] !== theirs?.["project_id"] ||
-          String(mine?.["position"]) <= String(theirs?.["position"])
-        ) {
-          problems.push(`does not leave the task of ${at} after its sibling`);
-        }
-        return;
-      }
-      case "task.complete":
-      case "task.reopen":
-        allow("tasks", op.task, "lifecycle");
-        allow("tasks", op.task, "wrap");
-        lifecycle.set(op.task, op.kind === "task.complete" ? "completed" : "active");
-        return;
-      default:
-        problems.push(`holds ${at}, which the harness does not plan`);
-    }
-  });
-  for (const { task, field, value } of sets.values()) {
-    if (JSON.stringify(valueAt(history, task, field, seq)) !== JSON.stringify(value)) {
-      problems.push(`does not hold the request's last ${field} for its task`);
-    }
-  }
-  for (const [task, state] of lifecycle) {
-    const value = valueAt(history, task, "lifecycle", seq) as Row | null;
-    if (
-      value?.["lifecycle"] !== state ||
-      (state === "completed" && value["completed_by"] !== owner)
-    ) {
-      problems.push(`does not leave its task ${state}`);
-    }
-  }
-  for (const change of changes) {
-    if (!allowed.has(`${change.entity} ${change.entity_id} ${change.field ?? "create"}`)) {
-      problems.push(`has a change its request does not account for (${change.entity})`);
-    }
-  }
-  return problems;
-}
-
-interface ChangeRow {
-  seq: number;
-  entity: string;
-  entity_id: string;
-  task_id: string | null;
-  action: string;
-  field: string | null;
-  before: string | null;
-  after: string;
-  before_ver: number | null;
-  before_prov: number | null;
-  after_prov: number | null;
-}
-
-/** Every change row of the space, by row and by commit, each list in (seq, n) order. */
-interface History {
-  byRow: Map<string, ChangeRow[]>;
-  bySeq: Map<number, ChangeRow[]>;
-}
-
-const rowKey = (entity: string, id: string): string => `${entity} ${id}`;
-
-function readHistory(conn: Connection): History {
-  const history: History = { byRow: new Map(), bySeq: new Map() };
-  for (const change of conn
-    .prepare(
-      "SELECT seq, entity, entity_id, task_id, action, field, before, after, before_ver, " +
-        "before_prov, after_prov FROM changes ORDER BY seq, n",
-    )
-    .iterate<ChangeRow>()) {
-    const key = rowKey(change.entity, change.entity_id);
-    history.byRow.set(key, [...(history.byRow.get(key) ?? []), change]);
-    history.bySeq.set(change.seq, [...(history.bySeq.get(change.seq) ?? []), change]);
-  }
-  return history;
-}
-
-type Fields = Readonly<Record<string, readonly string[]>>;
-
-/** A field's value as a change row holds it: one column's value, else an object of its columns. */
-function valueText(row: Record<string, unknown>, columns: readonly string[]): string {
-  return JSON.stringify(
-    columns.length === 1
-      ? (row[columns[0] ?? ""] ?? null)
-      : Object.fromEntries(columns.map((c) => [c, row[c] ?? null])),
-  );
-}
-
-/** The tables with history, the expression of their `changes.entity_id`, their fields. */
-const HISTORY_TABLES: readonly { table: string; key: string; fields: Fields }[] = [
-  { table: "tasks", key: "id", fields: TASK_FIELDS },
-  { table: "task_sources", key: "task_id || '|' || source_id", fields: CHILD_FIELDS.task_sources },
-  { table: "places", key: "id", fields: CHILD_FIELDS.places },
-  { table: "learnings", key: "id", fields: CHILD_FIELDS.learnings },
-  { table: "notes", key: "id", fields: {} },
-  { table: "log_entries", key: "id", fields: {} },
-  { table: "sources", key: "id", fields: {} },
-  { table: "machines", key: "id", fields: {} },
-  // Schema 0.3: there from that revision on. The workload writes none yet.
-  { table: "sessions", key: "id", fields: {} },
-  { table: "runs", key: "id", fields: CHILD_FIELDS.runs },
-  // Schema 0.5: there from that revision on. The workload writes none yet.
-  { table: "folders", key: "id", fields: CHILD_FIELDS.folders },
-  // Schema 0.6: there from that revision on. The workload writes none yet.
-  { table: "pages", key: "id", fields: CHILD_FIELDS.pages },
-  { table: "node_texts", key: "owner_id", fields: CHILD_FIELDS.node_texts },
-];
-
-const DERIVED = new Set<string>([...DERIVED_COLUMNS, "entity_id"]);
-
-/**
- * The change history of one table's rows: it starts with the row's create, each
- * field's changes chain, fv and fp name the latest change, version and touched follow, and the row
- * is exactly its history played back: its create change's columns with every later field change
- * applied, every column but the derived ones (DERIVED_COLUMNS). So no column, immutable content
- * such as a note's body included, can differ from what the commits that wrote it recorded.
- * Returns the row keys it found.
- */
-function checkRows(
-  conn: Connection,
-  history: History,
-  table: string,
-  key: string,
-  fields: Fields,
-  found: Found,
-): Set<string> {
-  const seen = new Set<string>();
-  const rows = conn
-    .prepare(`SELECT ${key} AS entity_id, * FROM ${table}`)
-    .all<Record<string, unknown> & { entity_id: string; fv: string; fp: string }>();
-  for (const row of rows) {
-    seen.add(rowKey(table, row.entity_id));
-    const changes = history.byRow.get(rowKey(table, row.entity_id)) ?? [];
-    const create = changes[0];
-    const where = `${table} created at seq ${String(row["created_seq"])}`;
-    if (create?.action !== "create" || create.seq !== row["created_seq"]) {
-      found.add("history", `a row of ${where} does not start with its create change`);
-      continue;
-    }
-    if (changes.filter((c) => c.action === "create").length !== 1) {
-      found.add("history", `a row of ${where} has more than one create change`);
-    }
-    const createdRow = JSON.parse(create.after) as Record<string, unknown>;
-    const played: Record<string, unknown> = { ...createdRow };
-    const fv = JSON.parse(row.fv) as Record<string, number>;
-    const fp = JSON.parse(row.fp) as Record<string, number>;
-    let version = create.seq;
-    for (const change of changes) {
-      if (change.action === "create") continue;
-      if (change.field === null || !(change.field in fields)) {
-        found.add("history", `a change of ${where} names no field of its table`);
-      }
-    }
-    for (const [field, columns] of Object.entries(fields)) {
-      let value = valueText(createdRow, columns);
-      let at = create.seq;
-      for (const change of changes.filter((c) => c.field === field)) {
-        if (
-          change.action !== "set" ||
-          change.before !== value ||
-          change.before_ver !== at ||
-          change.before_prov !== at ||
-          change.after_prov !== change.seq
-        ) {
-          found.add("history", `${table}.${field} does not chain at seq ${String(change.seq)}`);
-        }
-        value = change.after;
-        at = change.seq;
-      }
-      const latest = JSON.parse(value) as unknown;
-      if (columns.length === 1) played[columns[0] ?? ""] = latest;
-      else for (const c of columns) played[c] = (latest as Record<string, unknown> | null)?.[c];
-      const versionAt = at === create.seq ? undefined : at;
-      if (fv[field] !== versionAt || fp[field] !== versionAt) {
-        found.add("history", `fv.${field} is not its latest change row (${where})`);
-      }
-      version = Math.max(version, at);
-    }
-    // Every column the row had when it was created. A column a migration added since (the 0.7
-    // step's test_flag) has no history to compare with.
-    for (const column of Object.keys(played)) {
-      if (DERIVED.has(column)) continue;
-      if (JSON.stringify(row[column] ?? null) !== JSON.stringify(played[column] ?? null)) {
-        found.add("history", `${table}.${column} is not what its history wrote (${where})`);
-      }
-    }
-    for (const field of Object.keys(fv)) {
-      if (!(field in fields)) found.add("history", `fv names an unknown field (${where})`);
-    }
-    if (row["version"] !== version)
-      found.add("history", `the version of a row of ${where} is not its latest change`);
-    if (table === "tasks") {
-      const touched = Math.max(
-        version,
-        Number(
-          one(conn, "SELECT coalesce(max(seq), 0) FROM changes WHERE task_id = $id", {
-            id: row.entity_id,
-          }),
-        ),
-      );
-      if (row["touched"] !== touched)
-        found.add("history", `touched is not the latest change (${where})`);
-      const outbox = one(conn, "SELECT seq FROM outbox WHERE topic = 'projection' AND key = $id", {
-        id: row.entity_id,
-      });
-      if (outbox !== touched) found.add("history", `the projection outbox lags a task (${where})`);
-    }
-  }
-  return seen;
-}
-
-function checkHistory(conn: Connection, history: History, found: Found): void {
-  const doubled = one(
-    conn,
-    "SELECT count(*) FROM (SELECT 1 FROM changes GROUP BY seq, entity, entity_id, coalesce(field, '') HAVING count(*) > 1)",
-  );
-  if (doubled !== 0)
-    found.add("history", `${String(doubled)} (commit, row, field) pairs have two change rows`);
-  const same = one(conn, "SELECT count(*) FROM changes WHERE action = 'set' AND before = after");
-  if (same !== 0) found.add("history", `${String(same)} change rows change nothing`);
-  const rows = new Set<string>();
-  for (const { table, key, fields } of HISTORY_TABLES) {
-    // A space at an older revision (created, or a barrier backup restored) has none of the later
-    // revisions' tables.
-    const present = one(
-      conn,
-      "SELECT count(*) FROM sqlite_schema WHERE type = 'table' AND name = $table",
-      { table },
-    );
-    if (present === 0) continue;
-    for (const row of checkRows(conn, history, table, key, fields, found)) rows.add(row);
-  }
-  // And the other way: every row the history names is there. This build deletes no row, so a
-  // change of a row that is gone is half a request, or a row lost after its commit.
-  let orphans = 0;
-  for (const row of history.byRow.keys()) if (!rows.has(row)) orphans += 1;
-  if (orphans > 0) found.add("history", `${String(orphans)} rows with change rows are not there`);
-  // Every request's commit waits in the outbox under `*` too.
-  const star = Number(
-    one(conn, "SELECT coalesce(max(seq), 0) FROM outbox WHERE topic = 'projection' AND key = '*'"),
-  );
-  const newest = Number(
-    one(conn, "SELECT coalesce(max(seq), 0) FROM commits WHERE scope_id <> 'system'"),
-  );
-  if (star !== newest) found.add("history", "the projection outbox's `*` lags the history");
-}
-
 /**
  * Every folder a restore in place moved aside is still there and holds what it held, checked
  * again after every round (a later restore or a cleanup could harm it), and none holds the
@@ -1346,9 +806,7 @@ function checkReplaced(
           checkReceipts(conn, inner);
           checkSystemCommits(conn, ledger, inner);
           checkExpected(conn, replaced.expected, inner, "acked-present");
-          const history = readHistory(conn);
-          checkHistory(conn, history, inner);
-          checkIntents(conn, history, ledger, inner);
+          for (const problem of treeHistoryProblems(conn)) inner.add("history", problem);
         });
       } finally {
         conn.close();

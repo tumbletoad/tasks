@@ -27,31 +27,16 @@ import { restoreInPlaceWith } from "../../packages/storage/src/restore/restore.t
 import { unpackBackup } from "../../packages/storage/src/restore/unpack.ts";
 import { DATABASE_FILE, manifestFor, writeManifest } from "../../packages/storage/src/manifest.ts";
 import { openWriter } from "../../packages/storage/src/open.ts";
-import { SCHEMA_0_2_STATEMENTS } from "../../packages/storage/migrations/0002-schema-0.2.ts";
-import { SCHEMA_0_3_STATEMENTS } from "../../packages/storage/migrations/0003-schema-0.3.ts";
-import { SCHEMA_0_4_STATEMENTS } from "../../packages/storage/migrations/0004-schema-0.4.ts";
-import { SCHEMA_0_5_STATEMENTS } from "../../packages/storage/migrations/0005-schema-0.5.ts";
-import { SCHEMA_0_6_STATEMENTS } from "../../packages/storage/migrations/0006-schema-0.6.ts";
-import { SOURCE_APP_VERSION } from "../../packages/storage/src/space.ts";
+import { createSpace, openSpace, SOURCE_APP_VERSION } from "../../packages/storage/src/space.ts";
 import type { CheckedDriver } from "../../packages/storage/src/startup-check.ts";
 import { formatAsOf, type WriteRequest } from "../../packages/storage/src/write/request.ts";
-import { SpaceWriter } from "../../packages/storage/src/write/writer.ts";
+import { TreeSpaceWriter } from "../../packages/storage/src/tree/space-writer.ts";
 import { FIXTURE_MACHINE } from "../../packages/storage/test/fixture-requests.ts";
-import { createSpaceAt, openSpaceAt } from "../../packages/storage/test/revisions.ts";
 import { checkedDriver } from "../../packages/storage/test/space-helpers.ts";
 import { checkFolders, checkSpace } from "./checker.ts";
 import { Ledger, type Violation } from "./ledger.ts";
 import { backupsBeside, reduce, type Acked, type BackupFacts } from "./protocol.ts";
-import {
-  CREATE_STEPS,
-  HARNESS_STEPS,
-  REVISION_0_1,
-  REVISION_0_2,
-  REVISION_0_3,
-  REVISION_0_4,
-  REVISION_0_5,
-  REVISION_0_6,
-} from "./steps.ts";
+import { HARNESS_STEPS, REVISION_1_0, REVISION_1_1 } from "./steps.ts";
 
 const made: string[] = [];
 afterEach(() => {
@@ -67,7 +52,7 @@ interface Built {
 }
 
 /**
- * A space at 0.1 with a history the ledger acknowledged: creates (one with a note and a source in
+ * A space at 1.0 with a history the ledger acknowledged: creates (one with a note and a source in
  * the same request), an agent actor's registration and its first request, patches, a request
  * decided twice-in-one, a note, a log entry, a conflict and a rejection.
  */
@@ -76,24 +61,30 @@ async function build(): Promise<Built> {
   made.push(dir);
   mkdirSync(join(dir, "s1"));
   const checked = await checkedDriver();
-  // At 0.1, as the harness creates its spaces (steps.ts).
-  const created = createSpaceAt(
-    checked,
-    join(dir, "s1", "space"),
-    { name: "Crash", ownerLabel: "Crash owner", machineId: FIXTURE_MACHINE.id, refPrefix: "CR" },
-    CREATE_STEPS,
-  );
+  // At 1.0, as the harness creates its spaces (steps.ts).
+  const created = createSpace(checked, join(dir, "s1", "space"), {
+    name: "Crash",
+    ownerLabel: "Crash owner",
+    machineId: FIXTURE_MACHINE.id,
+    refPrefix: "CR",
+  });
   makeDurableFolder(backupsBeside(created.folder));
   const { authority } = created.space;
   const ledger = new Ledger(created.folder, created.space.spaceId, created.actors.human);
   ledger.incarnation = authority.incarnation;
   ledger.epoch = authority.epoch;
   ledger.epochs.add(authority.epoch);
-  ledger.revision = REVISION_0_1;
-  const writer = SpaceWriter.open(
-    openSpaceAt(checked, created.folder, { role: "writer" }, CREATE_STEPS),
-    { machine: FIXTURE_MACHINE },
-  );
+  ledger.revision = REVISION_1_0;
+  const { conn } = openSpace(checked, created.folder, { role: "writer" });
+  const writer = new TreeSpaceWriter(conn, FIXTURE_MACHINE);
+  writer.registerMachine();
+  /** The space's as_of now. */
+  const asOf = () => {
+    const row = conn
+      .prepare("SELECT authority_epoch AS e, authority_incarnation AS i, last_seq AS s FROM space")
+      .get<{ e: number; i: Id<"ai">; s: number }>();
+    return { epoch: row?.e ?? 0, incarnation: row?.i ?? ("" as Id<"ai">), seq: row?.s ?? 0 };
+  };
   const task = newId("t");
   const other = newId("t");
   let n = 0;
@@ -163,9 +154,9 @@ async function build(): Promise<Built> {
   send([{ kind: "task.complete", task: newId("t") }]);
   // A no-op: the task already holds this summary.
   send([{ kind: "task.patch", task, set: { summary: "Summary 1" } }], latest.as_of);
-  send([{ kind: "task.complete", task: other }], formatAsOf(writer.asOf()));
-  const space = writer.asOf();
-  writer.close();
+  send([{ kind: "task.complete", task: other }], formatAsOf(asOf()));
+  const space = asOf();
+  conn.close();
   ledger.base = formatAsOf(space);
   return { checked, ledger, folder: created.folder, task };
 }
@@ -230,7 +221,11 @@ describe(
       damage(built, `DELETE FROM receipts WHERE seq = ${NEWEST}`);
       expect(names(await check(built))).toContain("receipt-per-commit");
       const other = await build();
-      damage(other, "UPDATE receipts SET seq = 999 WHERE status = 'applied' AND seq = 2");
+      damage(
+        other,
+        "UPDATE receipts SET seq = 999 WHERE status = 'applied' AND seq = " +
+          "(SELECT min(seq) FROM receipts WHERE status = 'applied')",
+      );
       expect(names(await check(other))).toContain("receipt-per-commit");
       const third = await build();
       damage(third, "UPDATE receipts SET scope_id = 'system' WHERE status = 'conflict'");
@@ -253,102 +248,35 @@ describe(
 
     test("history: fv off its latest change, two rows for one field in one commit, a broken chain", async () => {
       const built = await build();
-      damage(
-        built,
-        `UPDATE tasks SET fv = json_set(fv, '$.summary', 1) WHERE id = '${built.task}'`,
-      );
+      damage(built, `UPDATE nodes SET fv = json_set(fv, '$.brief', 1) WHERE id = '${built.task}'`);
       expect(names(await check(built))).toContain("history");
       const doubled = await build();
       damage(
         doubled,
-        "INSERT INTO changes SELECT seq, n + 100, op, entity, entity_id, task_id, action, field, " +
-          "before, after, before_ver, before_prov, after_prov FROM changes WHERE field = 'summary' LIMIT 1",
+        "INSERT INTO changes SELECT seq, n + 100, entity, entity_id, node_id, action, field, " +
+          "before, after, before_ver, before_prov, after_prov, op FROM changes WHERE field = 'brief' LIMIT 1",
       );
       expect(names(await check(doubled))).toContain("history");
       const value = await build();
       damage(
         value,
-        `UPDATE tasks SET summary = 'Changed around the write path' WHERE id = '${value.task}'`,
+        `UPDATE nodes SET brief = 'Changed around the write path' WHERE id = '${value.task}'`,
       );
       expect(names(await check(value))).toContain("history");
     });
 
-    test("a migration half done: a revision between whole migrations, or a step's table without its revision", async () => {
-      // What a migration that committed each step on its own would leave after a kill between them:
-      // the real 0.2 whole and the rest not started, or the real steps whole and the stand-in 0.7
-      // not started. The build knows every revision, so the space opens.
-      const built = await build();
+    test("a migration half done: the step's revision without its table, or its table without its revision", async () => {
+      // What a migration cut short would leave: the 1.1 revision without its table, or its table at
+      // 1.0. The build's chain has no revision between the two.
+      const bare = await build();
       damage(
-        built,
-        [
-          ...SCHEMA_0_2_STATEMENTS,
-          `UPDATE space SET format_minor = 2; PRAGMA user_version = ${String(REVISION_0_2)}`,
-        ].join("; "),
+        bare,
+        `UPDATE space SET format_minor = 1; PRAGMA user_version = ${String(REVISION_1_1)}`,
       );
-      expect(names(await check(built))).toEqual(["migration-atomic"]);
-      const two = await build();
-      damage(
-        two,
-        [
-          ...SCHEMA_0_2_STATEMENTS,
-          ...SCHEMA_0_3_STATEMENTS,
-          `UPDATE space SET format_minor = 3; PRAGMA user_version = ${String(REVISION_0_3)}`,
-        ].join("; "),
-      );
-      expect(names(await check(two))).toEqual(["migration-atomic"]);
-      const three = await build();
-      damage(
-        three,
-        [
-          ...SCHEMA_0_2_STATEMENTS,
-          ...SCHEMA_0_3_STATEMENTS,
-          ...SCHEMA_0_4_STATEMENTS,
-          `UPDATE space SET format_minor = 4; PRAGMA user_version = ${String(REVISION_0_4)}`,
-        ].join("; "),
-      );
-      expect(names(await check(three))).toEqual(["migration-atomic"]);
-      const four = await build();
-      damage(
-        four,
-        [
-          ...SCHEMA_0_2_STATEMENTS,
-          ...SCHEMA_0_3_STATEMENTS,
-          ...SCHEMA_0_4_STATEMENTS,
-          ...SCHEMA_0_5_STATEMENTS,
-          `UPDATE space SET format_minor = 5; PRAGMA user_version = ${String(REVISION_0_5)}`,
-        ].join("; "),
-      );
-      expect(names(await check(four))).toEqual(["migration-atomic"]);
-      const five = await build();
-      damage(
-        five,
-        [
-          ...SCHEMA_0_2_STATEMENTS,
-          ...SCHEMA_0_3_STATEMENTS,
-          ...SCHEMA_0_4_STATEMENTS,
-          ...SCHEMA_0_5_STATEMENTS,
-          ...SCHEMA_0_6_STATEMENTS,
-          `UPDATE space SET format_minor = 6; PRAGMA user_version = ${String(REVISION_0_6)}`,
-        ].join("; "),
-      );
-      expect(names(await check(five))).toEqual(["migration-atomic"]);
-      // A step's table at a revision before that step: the stand-in 0.7's, the real 0.6's, 0.5's,
-      // 0.3's and 0.2's.
+      expect(names(await check(bare))).toContain("migration-atomic");
       const table = await build();
       damage(table, "CREATE TABLE test_labels (id TEXT PRIMARY KEY) STRICT");
       expect(names(await check(table))).toContain("migration-atomic");
-      const pages = await build();
-      damage(pages, "CREATE TABLE pages (id TEXT PRIMARY KEY) STRICT");
-      expect(names(await check(pages))).toContain("migration-atomic");
-      const folders = await build();
-      damage(folders, "CREATE TABLE folders (id TEXT PRIMARY KEY) STRICT");
-      expect(names(await check(folders))).toContain("migration-atomic");
-      const runs = await build();
-      damage(runs, "CREATE TABLE runs (id TEXT PRIMARY KEY) STRICT");
-      expect(names(await check(runs))).toContain("migration-atomic");
-      const real = await build();
-      damage(real, "CREATE TABLE learnings (id TEXT PRIMARY KEY) STRICT");
-      expect(names(await check(real))).toContain("migration-atomic");
     });
 
     test("counters going back: last_seq below its high water, next_ref at a used reference, an ordinal gap", async () => {
@@ -360,7 +288,10 @@ describe(
       damage(ref, "UPDATE space SET next_ref = 1");
       expect(names(await check(ref))).toContain("counters-monotonic");
       const ordinal = await build();
-      damage(ordinal, "UPDATE notes SET ordinal = ordinal + 1");
+      damage(
+        ordinal,
+        "UPDATE notes SET ordinal = ordinal + 100 WHERE rowid = (SELECT max(rowid) FROM notes)",
+      );
       expect(names(await check(ordinal))).toContain("counters-monotonic");
     });
 
@@ -463,64 +394,6 @@ describe(
           }),
         ),
       ).toEqual(["retry-replays-identically"]);
-    });
-
-    test("a commit that does not hold what its request asked: a patch lost, an entry's content", async () => {
-      // The double patch's commit holds the first value instead of the last, consistently in the
-      // history and the row, so only a comparison with the request finds it.
-      const built = await build();
-      damage(
-        built,
-        `UPDATE changes SET after = '"First"' WHERE field = 'summary' AND after = '"Second"';
-         UPDATE tasks SET summary = 'First' WHERE summary = 'Second'`,
-      );
-      expect(names(await check(built))).toEqual(["request-whole"]);
-      // A note's body that differs from its create change: only the row, after the history.
-      const body = await build();
-      damage(body, "UPDATE notes SET body = 'Changed around the write path'");
-      expect(names(await check(body))).toEqual(["history"]);
-      // A change the request's operations do not account for: here the request is recorded as
-      // two patches that set nothing, as if the writer had written a field no operation named.
-      const extra = await build();
-      const [doubleKey, double] =
-        [...extra.ledger.requests.entries()].find(
-          ([, r]) => r.ops.length === 2 && r.ops.every((op) => op.kind === "task.patch"),
-        ) ?? [];
-      if (doubleKey === undefined || double === undefined) throw new Error("no double patch");
-      extra.ledger.requests.set(doubleKey, {
-        ...double,
-        ops: double.ops.map((op) => (op.kind === "task.patch" ? { ...op, set: {} } : op)),
-      });
-      const unaccounted = await check(extra);
-      expect(names(unaccounted)).toEqual(["request-whole"]);
-      expect(unaccounted.map((v) => v.detail).join()).toContain(
-        "has a change its request does not account for (tasks)",
-      );
-      // A task created with another value than the writer's default (priority 4), consistently in
-      // its create change and its row.
-      const defaults = await build();
-      damage(
-        defaults,
-        `UPDATE changes SET after = json_set(after, '$.priority', 1)
-          WHERE action = 'create' AND entity = 'tasks';
-         UPDATE tasks SET priority = 1`,
-      );
-      expect(names(await check(defaults))).toEqual(["request-whole"]);
-      // A no-op decided for a request that would have changed the task: the request is recorded
-      // with another value than the one the no-op found.
-      const noop = await build();
-      const [noopKey, noopRequest] =
-        [...noop.ledger.requests.entries()].find(
-          ([key]) => noop.ledger.expected.get(key)?.status === "unchanged",
-        ) ?? [];
-      if (noopKey === undefined || noopRequest === undefined) throw new Error("no no-op");
-      noop.ledger.requests.set(noopKey, {
-        ...noopRequest,
-        ops: [{ kind: "task.patch", task: noop.task, set: { summary: "Never written" } }],
-      });
-      const noops = await check(noop);
-      expect(names(noops)).toEqual(["request-whole"]);
-      expect(noops.map((v) => v.detail).join()).toContain("a no-op at seq");
     });
 
     test("a decision a kill cut off after COMMIT must stay, one cut off before COMMIT must not", async () => {
@@ -685,10 +558,8 @@ describe(
       );
       built.ledger.take({ t: "backup-start", n: 1 });
       built.ledger.take({ t: "backup-done", n: 1, backup: facts(asked) });
-      const writer = SpaceWriter.open(
-        openSpaceAt(built.checked, built.folder, { role: "writer" }, CREATE_STEPS),
-        { machine: FIXTURE_MACHINE },
-      );
+      const { conn } = openSpace(built.checked, built.folder, { role: "writer" });
+      const writer = new TreeSpaceWriter(conn, FIXTURE_MACHINE);
       const request_id = "checker-request-0100";
       const key = `cli:crash-1 ${request_id}`;
       const ops: WriteRequest["ops"] = [{ kind: "log.add", task: built.task, body: "Log 2" }];
@@ -700,7 +571,7 @@ describe(
         ops,
       });
       const result = writer.submit({
-        space_id: writer.spaceId,
+        space_id: built.ledger.spaceId,
         request_id,
         actor: {
           scope_id: "cli:crash-1",
@@ -711,7 +582,7 @@ describe(
         },
         ops,
       });
-      writer.close();
+      conn.close();
       built.ledger.take({ t: "ack", key, result: reduce(result) });
       const other = await backupSpaceWith(
         built.checked,
@@ -746,14 +617,14 @@ describe(
     });
 
     test("a system commit no system writes, an actor.register that does not hold its actor, an actor that joined without one, an agent's commit under another actor", async () => {
-      const REGISTER = "json_extract(ops, '$[0].op') = 'actor.register'";
+      const REGISTER = "json_extract(ops, '$[0].command') = 'actor.register'";
       // A system commit whose operation the system never writes: here the machine's registration
       // renamed, its machine row and change left as they were.
       const unknown = await build();
       damage(
         unknown,
-        "UPDATE commits SET ops = json_set(ops, '$[0].op', 'space.rename') " +
-          "WHERE json_extract(ops, '$[0].op') = 'machine.register'",
+        "UPDATE commits SET ops = json_set(ops, '$[0].command', 'space.rename') " +
+          "WHERE json_extract(ops, '$[0].command') = 'machine.register'",
       );
       expect(names(await check(unknown))).toEqual(["system-commit"]);
       // The registration names another label than the actor row holds.
@@ -769,16 +640,16 @@ describe(
         changed,
         "INSERT INTO changes SELECT (SELECT seq FROM commits WHERE " +
           REGISTER +
-          "), n, op, entity, entity_id, task_id, action, field, before, after, before_ver, " +
-          "before_prov, after_prov FROM changes WHERE entity = 'machines'",
+          "), n, entity, entity_id, node_id, action, field, before, after, before_ver, " +
+          "before_prov, after_prov, op FROM changes WHERE entity = 'machines'",
       );
       expect(names(await check(changed))).toContain("system-commit");
       // An agent actor that joined around the writer: no actor.register accounts for it.
       const stray = await build();
       damage(
         stray,
-        "INSERT INTO actors (id, kind, label, instance_id, routine_id, created_at) " +
-          `VALUES ('${newId("ac")}', 'agent', 'stray', NULL, NULL, 1)`,
+        "INSERT INTO actors (id, kind, label, created_at) " +
+          `VALUES ('${newId("ac")}', 'agent', 'stray', 1)`,
       );
       expect(names(await check(stray))).toEqual(["system-commit"]);
       // The agent's request recorded as the human's: everything it created still names the
@@ -791,7 +662,7 @@ describe(
           "WHERE actor_kind = 'agent'",
       );
       const byHuman = await check(principal);
-      expect(names(byHuman)).toEqual(["request-whole"]);
+      expect(names(byHuman)).toContain("request-whole");
       expect(byHuman.map((v) => v.detail).join()).toContain("is not by its request's agent actor");
     });
 

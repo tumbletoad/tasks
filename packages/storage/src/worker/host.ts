@@ -396,7 +396,7 @@ export function serve(
         }
         if (isTreeRevision(encodeRevision(ready.revision))) {
           // A tree space keeps its index in every commit: nothing to repair on open.
-          writers.set(handle, new TreeSpaceWriter(ready.conn, machine, clock));
+          writers.set(handle, new TreeSpaceWriter(ready.conn, machine, clock, writeSeams));
           return { ...spaceInfo(handle, ready), ...(migration === undefined ? {} : { migration }) };
         }
         // A migration made the index just now. Otherwise the owner's open repairs or refreshes it

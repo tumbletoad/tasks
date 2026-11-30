@@ -237,8 +237,15 @@ export interface TreeWriterOptions {
   machineId: string;
   random?: RandomSource;
   clock?: () => number;
-  /** Called before COMMIT and after it: the crash harness stops the process there. */
-  at?: (point: "before-commit" | "after-commit", result: TreeResult) => void;
+  /**
+   * Called before COMMIT and after it, with the result as the request path returns it and the
+   * request: the crash harness stops there.
+   */
+  at?: (
+    point: "before-commit" | "after-commit",
+    result: WriteResult,
+    request: CheckedTreeRequest,
+  ) => void;
 }
 
 /** The writer of one tree space, on its writer connection. Synchronous. */
@@ -532,10 +539,10 @@ export class TreeWriter {
   #submitted(request: CheckedTreeRequest): TreeResult {
     const result = this.#conn.transaction("immediate", () => {
       const decided = this.#decide(request);
-      this.#at?.("before-commit", decided);
+      this.#at?.("before-commit", written(decided, this.#space()), request);
       return decided;
     });
-    this.#at?.("after-commit", result);
+    this.#at?.("after-commit", written(result, this.#space()), request);
     return result;
   }
 

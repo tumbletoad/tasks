@@ -15,7 +15,7 @@ import type { Operation } from "../../packages/storage/src/write/request.ts";
 import type { Rng } from "../../packages/testkit/src/rng.ts";
 import type { Ledger } from "./ledger.ts";
 import { POINTS, type Action, type Kill, type PlannedRequest, type RoundPlan } from "./protocol.ts";
-import { REVISION_0_1 } from "./steps.ts";
+import { REVISION_1_0 } from "./steps.ts";
 
 export const SESSIONS = 10;
 
@@ -33,14 +33,12 @@ const STATUSES = ["open", "waiting", "review", "backlog"] as const;
 
 /** How the round ends, before the plan is built (the plan makes the chosen point reachable). */
 export function chooseKill(rng: Rng, ledger: Ledger): Kill {
-  if (ledger.revision === REVISION_0_1 && rng.chance(0.75)) {
+  if (ledger.revision === REVISION_1_0 && rng.chance(0.75)) {
     // The space migrates when the writer opens: kill inside the migration or its barrier backup.
     // A space migrates once (and again after a restore of its barrier backup), so most of those
     // rounds stop inside it.
     const where = rng.chance(0.6) ? "migrate" : "barrier";
-    const point = rng.pick(POINTS[where]);
-    const nth = where === "migrate" && point === "step-applied" ? rng.range(1, 2) : 1;
-    return { kind: "point", arm: { where, point, nth } };
+    return { kind: "point", arm: { where, point: rng.pick(POINTS[where]), nth: 1 } };
   }
   const roll = rng.int(100);
   if (roll < 38) {

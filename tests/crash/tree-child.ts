@@ -70,7 +70,7 @@ async function main(): Promise<void> {
   const plan = JSON.parse(Buffer.concat(chunks).toString("utf8")) as TreePlan;
   let current = "";
   const counts = new Map<string, number>();
-  const at = (point: "before-commit" | "after-commit", result: TreeResult): void => {
+  const at = (point: "before-commit" | "after-commit", result: WriteResult): void => {
     const nth = (counts.get(point) ?? 0) + 1;
     counts.set(point, nth);
     if (plan.arm?.point !== point || plan.arm.nth !== nth) return;
