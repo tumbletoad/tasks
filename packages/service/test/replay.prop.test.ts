@@ -2190,6 +2190,18 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
     // An agent's finish without an outcome, and one of a task the person finished.
     { op: "task.finish", input: { task: "{t0}" }, base: true },
     { op: "task.finish", input: { task: "{t2}", outcome: "Again" }, base: true },
+    // A pasted reference with a control character, or a line break at its end, names no task,
+    // never the task its cleaned form would; and a finish instant before 1970.
+    { op: "task.delete", input: { tasks: ["M-\u00071"] }, user: true, base: true },
+    { op: "task.delete", input: { tasks: ["M-1\n"] }, user: true, base: true },
+    { op: "task.reopen", input: { task: "M-\u00074" }, user: true, base: true },
+    { op: "task.finish", input: { task: "M-1\n", outcome: "Done" }, user: true, base: true },
+    {
+      op: "task.finish",
+      input: { task: "{t1}", outcome: "Done", finished: "1969-12-31T23:59:59Z" },
+      user: true,
+      base: true,
+    },
   ],
 };
 
