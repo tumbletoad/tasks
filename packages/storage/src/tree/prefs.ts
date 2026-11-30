@@ -52,7 +52,7 @@ const SQL = {
 } as const;
 
 const check: Check = (f) => {
-  const set = prefSet(f, 0);
+  const set = prefSet(f, f.op ?? 0);
   f.done();
   return { ...set };
 };
@@ -65,7 +65,7 @@ const run: Command["run"] = (tx, input) => {
   const said = set(tx, input);
   if (!tx.nested) {
     const { key, ...rest } = said;
-    tx.slots.push({ id: key, ...rest, row: { entity: "preference", id: key } });
+    tx.say({ id: key, ...rest, row: { entity: "preference", id: key } });
   }
   return said;
 };

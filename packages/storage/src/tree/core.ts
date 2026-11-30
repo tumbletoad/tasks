@@ -36,7 +36,7 @@ import {
   WRITE_LIMITS,
 } from "../write/request.ts";
 import { runPlan } from "./plan.ts";
-import { namedConflicts, TASK_ORDER } from "./conflicts.ts";
+import { slotConflicts, TASK_ORDER } from "./conflicts.ts";
 import { namedResults, slotResults } from "./results.ts";
 import { checkHistory } from "./commands.ts";
 import { COMMANDS } from "./registry.ts";
@@ -132,18 +132,21 @@ const LISTED_RUN = { run: (tx: Tx) => runListed(tx, listOf(tx.request)) };
 
 /**
  * Runs a request's commands in order on one Tx, each reading what those before it wrote. Of a
- * tool's request, each command's slots come after those before it: its writes, its conflicts and
- * its refusal are the slot it writes (`tx.op`, its first unless it moves it), named while the
- * transaction's rows are there.
+ * tool's request, every slot's index is known from the input before anything runs: each command's
+ * slots follow those its predecessors stand for, whatever they said. A write, a conflict and a
+ * refusal are of the slot the command writes then (`tx.op`, its first unless it moves it); each
+ * slot's conflicts are named in its own order while the transaction's rows are there.
  */
 function runListed(tx: Tx, list: readonly Listed[]): unknown {
   const slotted = tx.request.stands !== undefined;
   let said: unknown;
+  let first = 0;
   for (const { command, input } of list) {
     const named = COMMANDS[command];
     if (named === undefined) throw new Error("A checked request names no command of the tree's");
-    const first = tx.slots.length;
-    const from = tx.mark;
+    const count = slotted ? (named.stands?.(input)?.length ?? 0) : 0;
+    const orders = named.orders?.(input);
+    const order = (slot: number) => orders?.[slot - first] ?? TASK_ORDER;
     const clashes = tx.conflicts.length;
     if (slotted) tx.op = first;
     try {
@@ -151,19 +154,21 @@ function runListed(tx: Tx, list: readonly Listed[]): unknown {
     } catch (error) {
       if (slotted) {
         if (error instanceof TreeProblem) error.op ??= tx.op ?? first;
-        namedConflicts(tx, clashes, first, TASK_ORDER);
+        slotConflicts(tx, clashes, first, order);
       }
       throw error;
     }
     if (!slotted) continue;
     const held = tx.conflicts.length > clashes;
-    namedConflicts(tx, clashes, first, TASK_ORDER);
-    // Every slot's index is known from the input before anything runs.
-    const count = named.stands?.(input)?.length ?? 0;
-    if (!held && tx.slots.length !== first + count) {
-      throw new Error("A command said other slots than it stands for");
+    slotConflicts(tx, clashes, first, order);
+    // A conflict leaves the request nothing to answer but the conflict.
+    for (let slot = first; slot < first + count && !held; slot += 1) {
+      if (tx.slots[slot] === undefined)
+        throw new Error("A command did not say a slot it stands for");
     }
-    for (let s = first; s < tx.slots.length; s += 1) tx.spans[s] = { from, to: tx.mark };
+    if (tx.slots.length > first + count)
+      throw new Error("A command said a slot it does not stand for");
+    first += count;
   }
   return list.length === 1 ? said : undefined;
 }
@@ -1072,14 +1077,19 @@ export function checkTreeRequest(value: unknown): CheckedTreeRequest {
   if (!listed && !history && named === undefined) {
     return f.fail("VALIDATION_FAILED", "No command of that name", "command");
   }
+  const list = listed ? checkListed(f) : undefined;
+  // A list of one is that command: the same request, known and polled as one.
+  const one = list?.length === 1 ? list[0] : undefined;
   const request: CheckedTreeRequest = {
     ...envelope,
-    command: command as string,
-    input: listed
-      ? { commands: checkListed(f) }
-      : history
-        ? checkHistory(inputOf(f))
-        : (named?.check(inputOf(f)) ?? {}),
+    command: one?.command ?? (command as string),
+    input:
+      one?.input ??
+      (list !== undefined
+        ? { commands: list }
+        : history
+          ? checkHistory(inputOf(f))
+          : (named?.check(inputOf(f)) ?? {})),
   };
   if (f.has("entry")) request.entry = f.text("entry", { chars: 64, line: true });
   if (f.has("intent")) request.intent = checkIntent(f.raw("intent"));
@@ -1100,7 +1110,7 @@ export function checkTreeRequest(value: unknown): CheckedTreeRequest {
  * A command's input, its fields named as the command names them (`tasks.0.title`), as a refusal of
  * its run names them too.
  */
-const inputOf = (f: Fields): Fields => new Fields(f.raw("input"), "");
+const inputOf = (f: Fields, slot?: number): Fields => new Fields(f.raw("input"), "", slot);
 
 /** A request's commands, each checked as a request of one is, in one commit. */
 function checkListed(f: Fields): Listed[] {
@@ -1111,14 +1121,17 @@ function checkListed(f: Fields): Listed[] {
   if (raw.length > WRITE_LIMITS.ops) {
     f.fail("TOO_LARGE", `A request has at most ${String(WRITE_LIMITS.ops)} commands`, "commands");
   }
+  // Each command's input is checked as of its first slot, which a refusal of it names.
+  let slot = 0;
   return raw.map((item: unknown, k) => {
     const one = new Fields(item, `commands.${String(k)}`);
     const command = one.raw("command");
     const named = typeof command === "string" ? COMMANDS[command] : undefined;
     if (named === undefined)
       return one.fail("VALIDATION_FAILED", "No command of that name", "command");
-    const input = named.check(inputOf(one));
+    const input = named.check(inputOf(one, slot));
     one.done();
+    slot += named.stands?.(input)?.length ?? 0;
     return { command: command as string, input };
   });
 }

@@ -41,6 +41,25 @@ export function namedConflicts(tx: Tx, from: number, i: number, order: readonly 
   tx.conflicts.push(...kept);
 }
 
+/**
+ * The conflicts met from `from` on, each of the slot that met it (else `first`), named and ordered
+ * slot by slot (`order`: a slot's task fields).
+ */
+export function slotConflicts(
+  tx: Tx,
+  from: number,
+  first: number,
+  order: (slot: number) => readonly string[],
+): void {
+  const mine = tx.conflicts.splice(from);
+  const slots = [...new Set(mine.map((c) => c.op ?? first))].sort((a, b) => a - b);
+  for (const slot of slots) {
+    const at = tx.conflicts.length;
+    tx.conflicts.push(...mine.filter((c) => (c.op ?? first) === slot));
+    namedConflicts(tx, at, slot, order(slot));
+  }
+}
+
 /** One conflict, of slot `i`, as a person reads it. */
 function named(tx: Tx, c: TreeConflict, i: number): void {
   c.op = i;

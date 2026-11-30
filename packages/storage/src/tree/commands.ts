@@ -779,7 +779,7 @@ function entrySlot(
   on: { task?: string },
 ): void {
   if (on.task === undefined) return;
-  tx.slots.push({
+  tx.say({
     id: note.id,
     task: owner as Id<"t">,
     ref: on.task,

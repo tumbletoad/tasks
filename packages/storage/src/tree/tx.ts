@@ -158,7 +158,7 @@ export class Tx {
   /** The operation of today's request that writes now (plan.ts), or none. */
   op: number | null = null;
   /** Each write in order, a row's creation with no field: what one of today's operations did. */
-  readonly #log: { key: string; field: string | null }[] = [];
+  readonly #log: { key: string; field: string | null; op: number | null }[] = [];
   readonly conflicts: TreeConflict[] = [];
   /**
    * The tasks the request finished or wrapped up, also where that changed nothing: it says they
@@ -172,8 +172,6 @@ export class Tx {
    * it wrote or found, as the result of the operation it stands for.
    */
   readonly slots: Slot[] = [];
-  /** The writes of each slot, from mark to mark: what it did when its command does not say. */
-  readonly spans: { from: number; to: number }[] = [];
 
   constructor(
     conn: Connection,
@@ -254,7 +252,7 @@ export class Tx {
       `${[...columns.map((c) => `$${c}`), "$seq", "$seq", ...(entity === "nodes" ? ["$seq"] : [])].join(", ")})`;
     this.conn.prepare(sql).run({ ...values, seq: this.seq });
     const id = String(values[keyOf(entity)]);
-    this.#log.push({ key: `${entity}|${id}`, field: null });
+    this.#log.push({ key: `${entity}|${id}`, field: null, op: this.op });
     this.#rows.set(`${entity}|${id}`, {
       entity,
       id,
@@ -313,7 +311,15 @@ export class Tx {
       if (seen) continue;
       const value = columnsValue(row.start.raw, columnsOf(row.entity, field));
       const task = isId(row.node, "t") ? { task: row.node } : {};
-      this.conflicts.push({ entity: row.entity, id: row.id, ...task, field, value, version });
+      this.conflicts.push({
+        entity: row.entity,
+        id: row.id,
+        ...task,
+        field,
+        value,
+        version,
+        ...this.#slot(),
+      });
     }
     return newer;
   }
@@ -337,7 +343,15 @@ export class Tx {
     if (this.conflicts.some((c) => c.entity === entity && c.id === id && c.field === field)) return;
     const value = columnsValue(start.raw, columnsOf(entity, field));
     const task = isId(node, "t") ? { task: node } : {};
-    this.conflicts.push({ entity, id, ...task, field, value, version: versionOf(start, field) });
+    this.conflicts.push({
+      entity,
+      id,
+      ...task,
+      field,
+      value,
+      version: versionOf(start, field),
+      ...this.#slot(),
+    });
   }
 
   /**
@@ -393,7 +407,7 @@ export class Tx {
       }
       row.fields.add(field);
       if (!row.ops.has(field)) row.ops.set(field, this.op);
-      this.#log.push({ key: `${entity}|${id}`, field });
+      this.#log.push({ key: `${entity}|${id}`, field, op: this.op });
     }
     if (assign.length > 0) {
       const where = `WHERE ${keyOf(entity)} = $id`;
@@ -408,6 +422,21 @@ export class Tx {
     for (const key of [...row.ops.keys(), ...(row.created ? [""] : [])]) row.ops.set(key, op);
   }
 
+  /** The slot the request writes now, which a conflict met now is of. */
+  #slot(): { op?: number } {
+    return this.op === null ? {} : { op: this.op };
+  }
+
+  /** Says what the slot the command writes now (`op`) did, at that slot's index. */
+  say(slot: Slot): void {
+    this.slots[this.op ?? 0] = slot;
+  }
+
+  /** What the writes of slot `op` did, wherever in the request they were made. */
+  didIn(op: number): "created" | "updated" | "unchanged" {
+    return this.#did(this.#log.filter((w) => w.op === op));
+  }
+
   /** Where the request's writes stand now: what follows is the next operation's. */
   get mark(): number {
     return this.#log.length;
@@ -418,7 +447,12 @@ export class Tx {
    * a row, changed a field of one (any write to a row this request made), or nothing.
    */
   did(from: number, to: number): "created" | "updated" | "unchanged" {
-    const writes = this.#log.slice(from, to);
+    return this.#did(this.#log.slice(from, to));
+  }
+
+  #did(
+    writes: readonly { key: string; field: string | null }[],
+  ): "created" | "updated" | "unchanged" {
     if (writes.some((w) => w.field === null)) return "created";
     for (const { key, field } of writes) {
       const row = this.#rows.get(key);
@@ -526,6 +560,8 @@ export type Slot = Omit<OpResult, "i" | "status" | "version"> & {
   readonly op?: string;
   /** The row whose version the result gives. */
   readonly row: { readonly entity: RowEntity; readonly id: string };
+  /** What the slot says once every command of the request has run, such as a task's final state. */
+  readonly after?: () => Partial<Omit<OpResult, "i" | "version">>;
 };
 
 /**
@@ -548,6 +584,11 @@ export interface Command {
    * the service's stores sent before is the same request when it is sent again.
    */
   identity?: (input: Record<string, unknown>) => { entry: string; input: unknown };
+  /**
+   * The order each slot names a task's conflicting fields in, by its input (an update's own),
+   * where it is not the task row's.
+   */
+  orders?: (input: Record<string, unknown>) => readonly (readonly string[] | undefined)[];
 }
 
 /** What Undo and Redo ask the core for: the commit they answer, and what to run. */

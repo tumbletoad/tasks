@@ -54,10 +54,10 @@ export function namedResults(tx: Tx): OpResult[] {
 export function slotResults(tx: Tx, slots: readonly Slot[]): OpResult[] {
   return slots.map((slot, i) => {
     // The operation a slot stands for is its commit's record's, not its result's.
-    const { row, status: given, ...rest } = slot;
+    const { row, status: given, after, ...rest } = slot;
     delete (rest as { op?: string }).op;
-    const span = tx.spans[i] ?? { from: 0, to: tx.mark };
-    const status = given ?? tx.did(span.from, span.to);
-    return { i, ...rest, status, version: versionOf(tx, row, status) };
+    const late = after?.() ?? {};
+    const status = late.status ?? given ?? tx.didIn(i);
+    return { i, ...rest, ...late, status, version: versionOf(tx, row, status) };
   });
 }

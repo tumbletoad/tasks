@@ -1534,6 +1534,19 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
     { op: "prefs.manage", input: { action: "get" }, user: true },
     { op: "task.get", input: { task: "{t0}", sections: ["history"] }, user: true },
     { op: "activity.list", input: { limit: 50 }, user: true },
+    // A move of the second setting with no size to move from: the refusal names that setting.
+    {
+      op: "prefs.manage",
+      input: {
+        action: "set",
+        set: [
+          { key: "tasks.dedupe_window_days", value: 12 },
+          { key: "tasks.effort_scale", value: "S, M", moves: [{ from: "", to: "S" }] },
+        ],
+      },
+      user: true,
+      base: true,
+    },
   ],
 };
 
