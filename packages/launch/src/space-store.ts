@@ -148,12 +148,17 @@ export interface SpaceReceipt {
   readonly result?: { readonly results: readonly { readonly id: string }[] };
 }
 
-/** A write request with launch operations (storage: `WriteRequest`). */
+/**
+ * A write request of one of the tree's launch or run commands (storage: `TreeRequest`). The
+ * writer knows it by the operation this store sent before, so a retry of one decided then is the
+ * same request.
+ */
 export interface SpaceWriteRequest {
   space_id: string;
   request_id: string;
   actor: SpaceCredential;
-  ops: Record<string, unknown>[];
+  command: string;
+  input: Record<string, unknown>;
 }
 
 export interface SpaceExecutionStoreOptions {
@@ -196,12 +201,11 @@ export class SpaceExecutionStore implements ExecutionStore {
     if (input.machine !== this.#credential.machine_id) {
       throw new ExecutionRefused("invalid", "This store writes for its own machine", "machine");
     }
-    const result = await this.#submit(requestId, {
-      kind: "launch.create",
+    const result = await this.#submit(requestId, "launch.create", {
       task: input.task,
       instance: input.instance,
       route: input.route,
-      place: input.place,
+      folder: input.place,
       task_version: input.taskVersion,
       brief_hash: input.briefHash,
       ...(input.session === undefined ? {} : { session: input.session }),
@@ -219,8 +223,7 @@ export class SpaceExecutionStore implements ExecutionStore {
     outcome?: Outcome,
   ): Promise<LaunchIntent> {
     const change = checkTransition(id, expect, next, outcome);
-    const result = await this.#submit(transitionRequestId(), {
-      kind: "launch.transition",
+    const result = await this.#submit(transitionRequestId(), "launch.transition", {
       launch: change.id,
       expect: change.expect,
       ...(change.version === undefined ? {} : { expect_version: change.version }),
@@ -297,12 +300,11 @@ export class SpaceExecutionStore implements ExecutionStore {
       throw new RunRefused("invalid", "This store writes for its own machine", "machine");
     }
     const { limits } = input;
-    const result = await this.#submit(requestId, {
-      kind: "run.create",
+    const result = await this.#submit(requestId, "run.create", {
       task: input.task,
       instance: input.instance,
       adapter: input.adapter,
-      place: input.place,
+      folder: input.place,
       ...(input.session === undefined ? {} : { session: input.session }),
       request: input.request,
       brief_hash: input.briefHash,
@@ -326,8 +328,7 @@ export class SpaceExecutionStore implements ExecutionStore {
     patch?: RunPatch,
   ): Promise<RunRecord> {
     const change = checkRunTransition(id, expect, next, patch);
-    const result = await this.#submit(transitionRequestId(), {
-      kind: "run.transition",
+    const result = await this.#submit(transitionRequestId(), "run.transition", {
       run: change.id,
       expect: change.expect.state,
       expect_version: change.expect.version,
@@ -363,12 +364,17 @@ export class SpaceExecutionStore implements ExecutionStore {
     return intent;
   }
 
-  async #submit(requestId: string, op: Record<string, unknown>): Promise<SpaceWriteResult> {
+  async #submit(
+    requestId: string,
+    command: string,
+    input: Record<string, unknown>,
+  ): Promise<SpaceWriteResult> {
     return this.#writer.submit({
       space_id: this.#spaceId,
       request_id: requestId,
       actor: this.#credential,
-      ops: [op],
+      command,
+      input,
     });
   }
 }

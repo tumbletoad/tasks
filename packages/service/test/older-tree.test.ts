@@ -12,10 +12,16 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { AppError } from "@ttasks/contracts";
 import {
   ExecutionRefused,
+  RunRefused,
+  seen,
+  seenRun,
   SpaceExecutionStore,
+  type LaunchIntent,
   type NewIntent,
   type SpaceCredential,
 } from "@ttasks/launch";
+import type { RunRecord } from "@ttasks/contracts";
+import { decodeReceipt } from "@ttasks/storage";
 import { readBatch } from "../src/http/feed.ts";
 import { opCall, type Caller, type OpsHost } from "../src/ops/index.ts";
 import { Normaliser, Transcript } from "../../testkit/src/transcript.ts";
@@ -182,6 +188,60 @@ describe("[S2.older-tree.receipts] a tree space made by an earlier build answers
       transcript.add(named.value({ read: op, input, answer: await said(user, op, input) }));
     }
     transcript.add(named.value({ feed: await readBatch(reader, 0, { limit: 1_000_000 }) }));
+    // The stores' other requests on this build: a click that moves on, then a move from a state it
+    // has left; a run queued, then cancelled.
+    const stores = store(applied.store.credential);
+    const kept = async (made: Promise<unknown>): Promise<unknown> => {
+      now[0] = (now[0] ?? 0) + 60_000;
+      return made.then(
+        (value) => ({ ok: value }),
+        (error: unknown) => {
+          if (!(error instanceof ExecutionRefused) && !(error instanceof RunRefused)) throw error;
+          return { refused: { code: error.code, message: error.message, field: error.field } };
+        },
+      );
+    };
+    const click = { ...applied.store.value, taskVersion: applied.store.value.taskVersion + 2 };
+    const opened = await kept(stores.createIntent(click, "older-after-launch-0001"));
+    transcript.add(named.value({ store: "createIntent", answer: opened }));
+    const launch = (opened as { ok?: LaunchIntent }).ok;
+    if (launch !== undefined) {
+      const moving = kept(stores.transitionIntent(launch.id, seen(launch), "dispatching"));
+      transcript.add(named.value({ store: "transitionIntent", answer: await moving }));
+      const left = kept(stores.transitionIntent(launch.id, seen(launch), "dispatching"));
+      transcript.add(named.value({ store: "transitionIntent", answer: await left }));
+    }
+    const queued = await kept(
+      stores.createRun(
+        {
+          task: click.task,
+          machine: fixture.machine.id,
+          instance: "codex-work",
+          adapter: "codex",
+          place: null,
+          request: "Bring my tasks up to date.",
+          briefHash: "a1b2c3d4".repeat(8),
+          permission: "full-access",
+          limits: { maxTurns: 50, wallMs: 1_800_000, idleMs: 600_000 },
+        },
+        "older-after-run-0001",
+      ),
+    );
+    transcript.add(named.value({ store: "createRun", answer: queued }));
+    const run = (queued as { ok?: RunRecord }).ok;
+    if (run !== undefined) {
+      const cancelled = kept(stores.transitionRun(run.id, seenRun(run), "cancelled"));
+      transcript.add(named.value({ store: "transitionRun", answer: await cancelled }));
+    }
+    // What the writer keeps of the stores' requests whose input is fixed: their fingerprints, the
+    // identity a retry is found by, and their results. A transition names a launch the writer
+    // gave a new ID, so its fingerprint is the run's own.
+    const receipts = await reader.all(
+      "SELECT * FROM receipts WHERE request_id IN ('older-request-launch-applied', " +
+        "'older-request-launch-refused', 'older-after-launch-0001', 'older-after-run-0001') " +
+        "ORDER BY request_id",
+    );
+    transcript.add(named.value({ receipts: receipts.map(decodeReceipt) }));
     transcript.close();
   }, 120_000);
 });

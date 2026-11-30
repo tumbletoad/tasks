@@ -91,6 +91,11 @@ export interface RunOptions {
   /** Windows: ttasks-run.exe. Default: the one in this version folder's `bin`. */
   readonly runHelper?: string;
   readonly times?: Partial<RunTimes>;
+  /**
+   * How often a round runs. Default: ROUND_MS. Null: never on its own timing, only when the caller
+   * ticks it, as a test with a clock it moves does.
+   */
+  readonly roundMs?: number | null;
 }
 
 export interface RunServiceOptions extends RunOptions {
@@ -367,10 +372,11 @@ export class RunService {
 
   /** Recovers every open space now and every 30 s the spaces that opened since. */
   watch(): void {
-    if (this.#stopped || this.#timer !== undefined) return;
+    const ms = this.#options.roundMs;
+    if (this.#stopped || this.#timer !== undefined || ms === null) return;
     this.#timer = setInterval(() => {
       void this.tick();
-    }, ROUND_MS);
+    }, ms ?? ROUND_MS);
     this.#timer.unref();
     void this.tick();
   }

@@ -262,18 +262,18 @@ function requests(n: number): TreePlanned[] {
       request_id: id(18),
       agent: false,
       base: "none",
+      // As the launch store sends it: the tree's command, known as the operation it sent before.
       send: {
-        ops: [
-          {
-            kind: "launch.create",
-            task: follow,
-            instance: "codex-work",
-            route: "terminal",
-            place: null,
-            task_version: 1,
-            brief_hash: "a1b2c3d4".repeat(8),
-          },
-        ],
+        store: true,
+        command: "launch.create",
+        input: {
+          task: follow,
+          instance: "codex-work",
+          route: "terminal",
+          folder: null,
+          task_version: 1,
+          brief_hash: "a1b2c3d4".repeat(8),
+        },
       },
     },
   ];

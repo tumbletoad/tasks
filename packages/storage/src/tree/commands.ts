@@ -17,6 +17,7 @@ import {
   NO_SUCH_TASK,
   OTHER_SPACE_TASK,
   sourceFields,
+  TASK_DELETED,
   WRITE_LIMITS,
 } from "../write/request.ts";
 import type { Command, Tx } from "./tx.ts";
@@ -717,7 +718,7 @@ export function taskByKey(tx: Tx, key: unknown, field = "task"): Row {
   const id = parsed === undefined ? key : tx.get(SQL.taskByRef, { ref: parsed.ref })?.["id"];
   const task = typeof id === "string" ? tx.get(SQL.task, { id }) : undefined;
   if (task === undefined) return problem("NOT_FOUND", NO_SUCH_TASK, field);
-  if (task["deleted_at"] !== null) problem("DELETED", "The task is deleted", field);
+  if (task["deleted_at"] !== null) problem("DELETED", TASK_DELETED, field);
   return task;
 }
 

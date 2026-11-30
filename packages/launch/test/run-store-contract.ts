@@ -638,16 +638,14 @@ export function runStoreContract(
                 space_id: judge.spaceId,
                 request_id: `run-judge-${String((judged += 1)).padStart(8, "0")}`,
                 actor: judge.credential,
-                ops: [
-                  {
-                    kind: "run.transition",
-                    run: target.id,
-                    expect: "queued",
-                    expect_version: target.version,
-                    next: "cancelled",
-                    result: writerForm(value),
-                  },
-                ],
+                command: "run.transition",
+                input: {
+                  run: target.id,
+                  expect: "queued",
+                  expect_version: target.version,
+                  next: "cancelled",
+                  result: writerForm(value),
+                },
               });
               let writers: Verdict;
               if (written.status === "applied") {
@@ -655,7 +653,7 @@ export function runStoreContract(
               } else {
                 const field = written.error?.field ?? "";
                 expect(written.error?.code).toBe("VALIDATION_FAILED");
-                expect(field).toMatch(/^ops\[0\]\.result(\.|$)/u);
+                expect(field).toMatch(/^result(\.|$)/u);
                 writers = { refused: true };
               }
               // As JSON, which is what the space keeps: -0 is 0 there.

@@ -16,6 +16,7 @@ import {
   notActive,
   NOT_NOW,
   OTHER_SPACE_TASK,
+  TASK_DELETED,
   WRITE_LIMITS,
   type FolderSet,
   type InsideFolder,
@@ -87,10 +88,6 @@ const OPS: ReadonlySet<Operation["kind"]> = new Set([
   "task.folder_clear",
   "project.folder_clear",
   "pref.set",
-  "launch.create",
-  "launch.transition",
-  "run.create",
-  "run.transition",
 ]);
 
 /** A task's fields the tree keeps, by today's name, and the tree's node or task column. */
@@ -168,10 +165,6 @@ export function planGap(op: Operation): string | undefined {
     case "area.create":
     case "project.create":
       return given(op, ["slug", "brief", "color"]);
-    // A launch or a run names a place only in a space with places; the tree has folders.
-    case "launch.create":
-    case "run.create":
-      return op.place === null ? undefined : "place";
     default:
       return undefined;
   }
@@ -270,7 +263,7 @@ export function runPlan(tx: Tx, ops: readonly Operation[]): OpResult[] {
       const task = taskRow(plan, key);
       // Only the Trash's own operations name a task in it.
       const trash = op.kind === "task.delete" || op.kind === "task.restore";
-      if (task["deleted_at"] !== null && !trash) problem("DELETED", "The task is deleted", "task");
+      if (task["deleted_at"] !== null && !trash) problem("DELETED", TASK_DELETED, "task");
     } catch (error) {
       if (error instanceof TreeProblem) error.op = i;
       throw error;
@@ -635,27 +628,6 @@ function runOne(plan: Plan, i: number): Done {
         ...(said.off_list === undefined ? {} : { off_list: said.off_list }),
         row: { entity: "preference", id: op.key },
       };
-    }
-    case "launch.create":
-    case "run.create": {
-      const { kind, place, ...rest } = op;
-      const said = call(tx, kind, { ...rest, folder: place }) as {
-        launch?: { id: string; existing?: true };
-        run?: { id: string };
-      };
-      const entity = kind === "launch.create" ? "launch" : "run";
-      const id = (said.launch ?? said.run)?.id ?? "";
-      // A second click gets the launch still opening, as today's writer answers it.
-      const again = said.launch?.existing === true ? { status: "existing" as const } : {};
-      return { id, ...again, row: { entity, id } };
-    }
-    case "launch.transition":
-    case "run.transition": {
-      const { kind, ...rest } = op;
-      call(tx, kind, rest);
-      return op.kind === "launch.transition"
-        ? { id: op.launch, row: { entity: "launch", id: op.launch } }
-        : { id: op.run, row: { entity: "run", id: op.run } };
     }
     default:
       throw new TreeProblem("VALIDATION_FAILED", "The tree does not take this operation yet");

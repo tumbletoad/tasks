@@ -585,24 +585,22 @@ describe("[S2.tree.routines] routines on the tree writer, by a person and by the
     );
     expect(again.error).toBeUndefined();
     expect(again.result).toMatchObject({ run: { id: pressed.run.id } });
-    // As the run service sends it, an operation of a plan: the answer names that run too.
-    const planned = writer.submitPlan({
+    // As the run service's store sends it: the answer names that run too.
+    const planned = writer.submitCommand({
       space_id: fx.spaceId,
       request_id: newId("op").slice(3),
       actor: fx.human,
-      ops: [
-        {
-          kind: "run.create",
-          task: first,
-          instance: "codex-work",
-          place: null,
-          request: "Bring my tasks up to date.",
-          adapter: RUN.adapter,
-          brief_hash: RUN.brief_hash,
-          permission: RUN.permission,
-          limits: RUN.limits,
-        },
-      ],
+      command: "run.create",
+      input: {
+        task: first,
+        instance: "codex-work",
+        folder: null,
+        request: "Bring my tasks up to date.",
+        adapter: RUN.adapter,
+        brief_hash: RUN.brief_hash,
+        permission: RUN.permission,
+        limits: RUN.limits,
+      },
     });
     expect(planned.error).toBeUndefined();
     expect(planned.results[0]?.id).toBe(pressed.run.id);
