@@ -2052,6 +2052,10 @@ function descriptionParts(result: NodeView, target: string, calls: Calls): Part[
   ];
 }
 
+/** What a node's read is of, outside the data block: never its name, which is data. */
+const nodeHead = (result: Pick<NodeView, "kind" | "id">): string =>
+  result.kind === "space" ? "The space" : `${LEVEL_WORD[result.kind]} ${result.id}`;
+
 /** One answer of a node's read, by count (above). */
 function nodeRendered(result: NodeView, calls: Calls): Rendered {
   const target = result.kind === "space" ? "space" : result.id;
@@ -2096,8 +2100,8 @@ function nodeRendered(result: NodeView, calls: Calls): Rendered {
     parts: [
       fixed(
         first
-          ? `${LEVEL_WORD[result.kind]} ${target} · as_of ${result.as_of}`
-          : `${LEVEL_WORD[result.kind]} ${target}: ${which} from row ${String(from + 1)} · as_of ${result.as_of}`,
+          ? `${nodeHead(result)} · as_of ${result.as_of}`
+          : `${nodeHead(result)}: ${which} from row ${String(from + 1)} · as_of ${result.as_of}`,
       ),
       ...(forAgents.length === 0 ? [] : [{ fixed: true, whole: true, units: [forAgents] }]),
       ...(first
@@ -2176,7 +2180,7 @@ function partRendered(result: PartView, calls: Calls): Rendered {
   const range = `chars ${String(from + 1)}-${String(to)} of ${String(of)}`;
   const what = note === undefined ? "the description" : `note ${note.ref}`;
   const head = fixed(
-    `${note === undefined ? "Description" : `${note.ref} · note`} of ${result.kind} ${target} · as_of ${result.as_of}`,
+    `${note === undefined ? "Description" : `${note.ref} · note`} of ${result.kind === "space" ? "the space" : `${result.kind} ${target}`} · as_of ${result.as_of}`,
   );
   if (result.changed === true) {
     return {
