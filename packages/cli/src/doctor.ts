@@ -658,7 +658,7 @@ export function withVersions(
  */
 function updateCheck(state: string, installFile: string): Check {
   // An update's journal, or an install's (service/src/version/journal.ts).
-  if (["update.json", "install-update.json"].some((file) => existsSync(join(state, file)))) {
+  if (existsSync(join(state, "update.json"))) {
     return {
       id: "update",
       status: "warn",

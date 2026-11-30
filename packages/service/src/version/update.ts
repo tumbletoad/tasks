@@ -716,7 +716,7 @@ async function repairFirst(
     return { repair, seen: true };
   } finally {
     // Brought back, tried, or left as the person decided: the install is complete either way.
-    if (journal !== undefined) removeJournal(install.state, journal.kind);
+    if (journal !== undefined) removeJournal(install.state);
   }
 }
 
