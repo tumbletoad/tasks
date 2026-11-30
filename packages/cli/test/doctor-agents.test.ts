@@ -23,7 +23,6 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { stateOf } from "@ttasks/service/test/harness";
 import { classSession } from "@ttasks/service/test/ops-helpers";
 import { MCP_SERVER_KEY } from "@ttasks/brand";
 import {
@@ -271,10 +270,6 @@ describe("[A3.3.14.doctor.agents] ttasks doctor's agent checks against fakes", (
         "Claude Code (claude, the .claude.json inside its folder)",
       );
 
-      const furtherFile = join(stateOf(home), "setup", "agents-further.json");
-      const furtherRecord = readFileSync(furtherFile);
-      const innerWithEntry = readFileSync(inner);
-
       // Remove: every entry and row back, every file as it was (T3's file only by this test).
       const removed = await run(["setup", "agents", "--remove", "--json"]);
       expect(removed.code, removed.stdout).toBe(0);
@@ -284,47 +279,7 @@ describe("[A3.3.14.doctor.agents] ttasks doctor's agent checks against fakes", (
       // Code made is as it made it.
       expect(existsSync(join(user, ".codex-t3x", "config.toml"))).toBe(false);
       expect(readFileSync(inner, "utf8")).toBe("{}\n");
-
-      // An earlier build's Off left the further file's entry and its record: doctor still sees a
-      // home set up, and names that file.
-      writeFileSync(furtherFile, furtherRecord);
-      writeFileSync(inner, innerWithEntry);
-      const left = await doctor();
-      expect(row(left, "agents")).toBeUndefined();
-      expect(row(left, "mcp.claude.further")).toBeDefined();
-      rmSync(furtherFile);
       rmSync(inner);
-    },
-    SLOW,
-  );
-
-  test(
-    "an entry Off had to leave because its record file is damaged: doctor names the file and that record file, and both ways out (pull request 193's third check, fix 3)",
-    async () => {
-      const inner = join(user, ".claude", ".claude.json");
-      const furtherFile = join(stateOf(home), "setup", "agents-further.json");
-      const claude = ["setup", "agents", "--app", "claude-code"];
-      writeFileSync(inner, "{}\n");
-      try {
-        await applyAll(["--app", "claude-code"]);
-        const intact = readFileSync(furtherFile);
-        writeFileSync(furtherFile, '{"format": 2, "homes": [');
-        expect((await run([...claude, "--remove"])).code).toBe(10);
-        const check = row(await doctor(), "mcp.claude.further");
-        expect(check?.status).toBe("fail");
-        expect(check?.detail).toContain(furtherFile);
-        expect(check?.detail).toContain("put that record file back as it was");
-        expect(check?.detail).toContain("out of this file by hand");
-        expect(check?.detail).not.toContain(user);
-        // The first way out: the record file back, Off takes the entry out.
-        writeFileSync(furtherFile, intact);
-        const off = await run([...claude, "--remove"]);
-        expect(off.code, off.stdout).toBe(0);
-        expect(readFileSync(inner, "utf8")).toBe("{}\n");
-      } finally {
-        rmSync(furtherFile, { force: true });
-        rmSync(inner, { force: true });
-      }
     },
     SLOW,
   );

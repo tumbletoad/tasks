@@ -44,7 +44,7 @@ import {
   type HomeView,
   type SetupInput,
 } from "../src/setup/index.ts";
-import { FURTHER_FILE, SETUP_FILE, readRecords, writeRecords } from "./setup-records.ts";
+import { SETUP_FILE, readRecords, writeRecords } from "./setup-records.ts";
 import { keptRows, type KeptRows } from "./setup-rows.ts";
 import { installedTasks } from "./harness.ts";
 
@@ -767,18 +767,13 @@ describe("[A3.3.13.setup.fixtures] agent setup's fixture table: each file and ev
 
         // Ended after the entry was written, before its access, and after its access, before the
         // record said so: the entry comes out and the access is off. The person turns it on again.
-        // The record is as an earlier build writes it, without the mark: settled as that build
-        // does, with the revoke; this build's own marked record is settled the same way.
-        expect(record).not.toHaveProperty("gives_access");
-        for (const [granted, mark] of [
-          [false, {}],
-          [true, {}],
-          [true, { gives_access: true }],
-        ] as const) {
+        for (const granted of [false, true]) {
           writeFileSync(file, withEntry);
           await w.rows.revoke((await viewOf(w, a)).home);
           if (granted) await w.rows.grant((await viewOf(w, a)).home, SPACE);
-          writeRecords(w.input.stateDir, [{ ...record, state: "applying", grant: null, ...mark }]);
+          writeRecords(w.input.stateDir, [
+            { ...record, state: "applying", gives_access: true, grant: null },
+          ]);
           const asked = w.rows.asked.length;
           expect(await settleHomes(w.input, w.rows), a.app).toMatchObject([
             { result: "removed", access: "off" },
@@ -808,7 +803,9 @@ describe("[A3.3.13.setup.fixtures] agent setup's fixture table: each file and ev
         // Ended after its record, before the entry was written: nothing to finish.
         writeFileSync(file, before);
         await w.rows.revoke((await viewOf(w, a)).home);
-        writeRecords(w.input.stateDir, [{ ...record, state: "applying", grant: null }]);
+        writeRecords(w.input.stateDir, [
+          { ...record, state: "applying", gives_access: true, grant: null },
+        ]);
         expect(await settleHomes(w.input, w.rows), a.app).toMatchObject([
           { result: "removed", access: "off" },
         ]);
@@ -817,7 +814,7 @@ describe("[A3.3.13.setup.fixtures] agent setup's fixture table: each file and ev
 
         // Ended while turning off, after the access went: the entry comes out.
         writeFileSync(file, withEntry);
-        writeRecords(w.input.stateDir, [{ ...record, state: "removing" }]);
+        writeRecords(w.input.stateDir, [{ ...record, state: "removing", gives_access: false }]);
         expect(await settleHomes(w.input, w.rows), a.app).toMatchObject([
           { result: "removed", access: "off" },
         ]);
@@ -1280,120 +1277,6 @@ describe("[A3.3.13.setup.fixtures] agent setup's fixture table: each file and ev
     SLOW,
   );
 
-  test(
-    "an earlier build's records: an intact entry comes out, one with a field it took for its own stays and loses its access, and an apply it left midway is undone",
-    async () => {
-      for (const a of ADAPTERS) {
-        const w = await world();
-        const file = a.file(w);
-        const instance = (await viewOf(w, a)).home.instance;
-        const argv = [
-          w.input.tasks,
-          "mcp",
-          "--space",
-          SPACE,
-          "--instance",
-          instance,
-          "--app",
-          a.app,
-        ];
-        const ran = { command: argv[0], args: argv.slice(1) };
-        // The entry as that build's writers left it: Claude Code's own `mcp add` added `type` and
-        // an empty `env`; Codex's wrote the table, then that build its two keys.
-        const left =
-          a.app === "claude-code"
-            ? { type: "stdio", ...ran, env: {} }
-            : a.app === "codex"
-              ? { ...ran, env_vars: [envVar("TICKET")], startup_timeout_sec: 20 }
-              : ran;
-        const bare = a.format === "json" ? '{\n  "theme": "dark"\n}\n' : 'model = "m"\n';
-        const withEntry =
-          a.format === "json"
-            ? `${JSON.stringify({ theme: "dark", mcpServers: { [MCP_SERVER_KEY]: left } }, null, 2)}\n`
-            : `model = "m"\n\n[mcp_servers.${MCP_SERVER_KEY}]\ncommand = ${JSON.stringify(argv[0])}\nargs = [${argv
-                .slice(1)
-                .map((s) => JSON.stringify(s))
-                .join(", ")}]\nenv_vars = ["${envVar("TICKET")}"]\nstartup_timeout_sec = 20\n`;
-        const v1 = (over: Record<string, unknown>) => ({
-          app: a.app,
-          home: a.folder === undefined ? w.desktop : join(w.home, a.folder),
-          file,
-          is_default: a.app === "claude-desktop",
-          instance,
-          account: "",
-          space: SPACE,
-          state: "applied",
-          file_existed: true,
-          parent_existed: false,
-          sha256_before: null,
-          sha256_after: null,
-          args: [],
-          undo: [],
-          entry_argv: argv,
-          env: {},
-          entry: left,
-          patches: [],
-          grant: null,
-          at: "2026-11-01T00:00:00.000Z",
-          ...over,
-        });
-        const writeV1 = (record: Record<string, unknown>) => {
-          mkdirSync(setupDir(w.input.stateDir), { recursive: true });
-          writeFileSync(
-            join(setupDir(w.input.stateDir), SETUP_FILE),
-            JSON.stringify({ format: 1, homes: [record] }),
-          );
-        };
-
-        // Intact: it comes out, with the servers' table that build made.
-        writeFileSync(file, withEntry);
-        writeV1(v1({}));
-        expect((await viewOf(w, a)).state, a.app).toBe("registered");
-        expect(await remove(w, a), a.app).toMatchObject({ result: "removed", access: "off" });
-        const after = readFileSync(file, "utf8");
-        expect(a.format === "json" ? JSON.parse(after) : after, a.app).toEqual(
-          a.format === "json" ? { theme: "dark" } : bare,
-        );
-
-        // A field that build read back and took for its own: the entry stays, its access goes.
-        const adopted = { ...left, env: { PERSON: "1" } };
-        if (a.format === "json") {
-          writeFileSync(
-            file,
-            `${JSON.stringify({ theme: "dark", mcpServers: { [MCP_SERVER_KEY]: adopted } }, null, 2)}\n`,
-          );
-        } else {
-          writeFileSync(file, `${withEntry}tool_timeout_sec = 99\n`);
-        }
-        const kept = readFileSync(file, "utf8");
-        writeV1(v1({ entry: a.format === "json" ? adopted : { ...left, tool_timeout_sec: 99 } }));
-        await w.rows.grant((await viewOf(w, a)).home, SPACE);
-        expect(await remove(w, a), a.app).toMatchObject({
-          result: "left",
-          reason: "edited",
-          access: "off",
-        });
-        expect(readFileSync(file, "utf8")).toBe(kept);
-        expect(accessOf(w, a, file)).toBe(false);
-
-        // An apply that build left while Codex's own command ran: the table without its two keys.
-        if (a.app === "codex") {
-          writeFileSync(
-            file,
-            `model = "m"\n\n[mcp_servers.${MCP_SERVER_KEY}]\ncommand = ${JSON.stringify(argv[0])}\nargs = [${argv
-              .slice(1)
-              .map((s) => JSON.stringify(s))
-              .join(", ")}]\n`,
-          );
-          writeV1(v1({ state: "applying", entry: null }));
-          expect(await settleHomes(w.input, w.rows)).toMatchObject([{ result: "removed" }]);
-          expect(readFileSync(file, "utf8")).toBe(bare);
-          expect(readRecords(w.input.stateDir)).toEqual([]);
-        }
-      }
-    },
-    SLOW,
-  );
 });
 
 type Write = (fd: number, ...rest: unknown[]) => number;
@@ -1537,7 +1420,17 @@ async function turnOff(w: World, rows: Access = w.rows, input: SetupInput = live
   return removeFiles(input, await filesOf(w, input), rows);
 }
 
-const furtherRecords = (w: World) => readRecords(w.input.stateDir, FURTHER_FILE);
+/** The records of `file`. */
+const recordsOf = (w: World, file: string) =>
+  readRecords(w.input.stateDir).filter((r) => r.file === file);
+
+/** Drops the record of `file`, keeping the others. */
+const dropRecordOf = (w: World, file: string) => {
+  writeRecords(
+    w.input.stateDir,
+    readRecords(w.input.stateDir).filter((r) => r.file !== file),
+  );
+};
 
 /** Each of the default home's files with its answer, as the command line's status reads it. */
 async function answers(w: World, input: SetupInput = live(w)) {
@@ -1564,16 +1457,12 @@ function editEntry(file: string): void {
   writeFileSync(file, JSON.stringify(doc, null, 2));
 }
 
-/** Each record of `file`, in either record file, changed by `change`. */
+/** Each record of `file` changed by `change`. */
 function rewriteRecord(w: World, file: string, change: (r: HomeRecord) => HomeRecord): void {
-  for (const store of [SETUP_FILE, FURTHER_FILE]) {
-    const records = readRecords(w.input.stateDir, store);
-    writeRecords(
-      w.input.stateDir,
-      records.map((r) => (r.file === file ? change(r) : r)),
-      store,
-    );
-  }
+  writeRecords(
+    w.input.stateDir,
+    readRecords(w.input.stateDir).map((r) => (r.file === file ? change(r) : r)),
+  );
 }
 
 /** The entry in `file` and its record name `command`, as an install elsewhere wrote them. */
@@ -1615,7 +1504,7 @@ async function afterPlaced<T>(file: string, act: () => void, body: () => Promise
 
 describe("[A3.3.13.setup.home-files] Each settings file of a home by itself: Claude Code's default folder has one for each way it is started, and the entry goes into each that is there and comes out of each", () => {
   test(
-    "both files there: one apply writes the same entry into each and asks for the access once; Off takes the access first, then each entry out byte for byte; each file has its own record, the first where an earlier build reads it",
+    "both files there: one apply writes the same entry into each and asks for the access once; Off takes the access first, then each entry out byte for byte; each file has its own record",
     async () => {
       const w = await world();
       const { plain, inner } = twoFiles(w);
@@ -1631,14 +1520,12 @@ describe("[A3.3.13.setup.home-files] Each settings file of a home by itself: Cla
       const instance = (await filesOf(w))[0]?.home.instance ?? "";
       expect(entryIn(CLAUDE, plain)).toEqual(expectedEntry(w, CLAUDE, instance));
       expect(entryIn(CLAUDE, inner)).toEqual(expectedEntry(w, CLAUDE, instance));
-      // One record per file: the first file's in agents.json, as an earlier build reads it.
-      const [first] = readRecords(w.input.stateDir);
-      expect(readRecords(w.input.stateDir)).toHaveLength(1);
-      expect(first).toMatchObject({ file: plain, state: "applied", made: { file: false } });
-      expect(first).not.toHaveProperty("gives_access");
-      expect(furtherRecords(w)).toMatchObject([
+      // One record per file, the first file's first; an applied record owes no revoke.
+      expect(readRecords(w.input.stateDir)).toMatchObject([
+        { file: plain, state: "applied", made: { file: false } },
         { file: inner, state: "applied", made: { file: false } },
       ]);
+      expect(readRecords(w.input.stateDir)[0]).not.toHaveProperty("gives_access");
       expect(homeAnswer(await answers(w))).toEqual({ status: "on", files: [], off: true });
 
       // Off: the access goes before either file changes, then each entry comes out.
@@ -1656,7 +1543,6 @@ describe("[A3.3.13.setup.home-files] Each settings file of a home by itself: Cla
       expect(watched.live).toEqual([]);
       expect([bytesOf(plain), bytesOf(inner)]).toEqual(before);
       expect(readRecords(w.input.stateDir)).toEqual([]);
-      expect(furtherRecords(w)).toEqual([]);
     },
     SLOW,
   );
@@ -1697,7 +1583,7 @@ describe("[A3.3.13.setup.home-files] Each settings file of a home by itself: Cla
         { result: "failed", reason: "changed_meanwhile", access: "on" },
       ]);
       expect(existsSync(two.inner)).toBe(false);
-      expect(furtherRecords(v)).toEqual([]);
+      expect(recordsOf(v, two.inner)).toEqual([]);
     },
     SLOW,
   );
@@ -1937,34 +1823,6 @@ describe("[A3.3.13.setup.home-files] Each settings file of a home by itself: Cla
   );
 
   test(
-    "agents-further.json that cannot be read concerns only the home that can have a further file: its first file works, the other is named and untouched, Off still revokes; every other home works",
-    async () => {
-      const w = await world();
-      const { plain, inner } = twoFiles(w);
-      seed(plain, "{}\n");
-      seed(inner, "{}\n");
-      await turnOn(w);
-      const codex = ADAPTERS[1] as Adapter;
-      seed(codex.file(w), 'model = "m"\n');
-      writeFileSync(join(setupDir(w.input.stateDir), FURTHER_FILE), '{"format": 2, "homes": [');
-      const innerBytes = bytesOf(inner);
-      const views = await filesOf(w);
-      expect(views.map((v) => [v.state, v.refusal])).toEqual([
-        ["registered", undefined],
-        ["refused", "record_unreadable"],
-      ]);
-      expect(await apply(w, codex)).toMatchObject({ result: "applied", access: "on" });
-      expect(await turnOff(w)).toMatchObject([
-        { result: "removed", access: "off" },
-        { result: "left", reason: "record_unreadable", access: "off" },
-      ]);
-      expect(bytesOf(inner)).toEqual(innerBytes);
-      expect(accessOf(w, codex, codex.file(w))).toBe(true);
-    },
-    SLOW,
-  );
-
-  test(
     "the home's space and instance are its live row's: a file whose record names another instance is not counted as on, and Off cleans it",
     async () => {
       const w = await world();
@@ -2003,8 +1861,8 @@ describe("[A3.3.13.setup.access-rule] Only the apply that finds a home's access 
         { result: "applied", access: "on" },
       ]);
       expect(w.rows.asked).toEqual([]);
-      expect(furtherRecords(w)).toMatchObject([{ file: inner, state: "applied" }]);
-      expect(furtherRecords(w)[0]).not.toHaveProperty("gives_access");
+      expect(recordsOf(w, inner)).toMatchObject([{ file: inner, state: "applied" }]);
+      expect(recordsOf(w, inner)[0]).not.toHaveProperty("gives_access");
     },
     SLOW,
   );
@@ -2025,7 +1883,7 @@ describe("[A3.3.13.setup.access-rule] Only the apply that finds a home's access 
         access: "on",
         notes: ["undo_failed"],
       });
-      expect(furtherRecords(w)).toMatchObject([{ state: "removing" }]);
+      expect(recordsOf(w, inner)).toMatchObject([{ state: "removing" }]);
       expect(await settleHomes(live(w), w.rows)).toMatchObject([
         { result: "removed", access: "on" },
       ]);
@@ -2134,7 +1992,7 @@ describe("[A3.3.13.setup.cuts] What a run cut between two of its steps leaves: w
       expect(await settleHomes(live(w), w.rows)).toMatchObject([
         { result: "left", reason: "edited", kept: "edited" },
       ]);
-      expect(furtherRecords(w)).toEqual([]);
+      expect(recordsOf(w, inner)).toEqual([]);
 
       const v = await world();
       const two = await bothOn(v);
@@ -2150,7 +2008,7 @@ describe("[A3.3.13.setup.cuts] What a run cut between two of its steps leaves: w
         { result: "left", reason: "invalid_file", kept: "own" },
       ]);
       expect(readFileSync(two.inner, "utf8")).toBe(broken);
-      expect(furtherRecords(v)).toMatchObject([{ state: "removing" }]);
+      expect(recordsOf(v, two.inner)).toMatchObject([{ state: "removing" }]);
       expect(verbs(v)).toEqual([]);
     },
     SLOW,
@@ -2250,186 +2108,6 @@ function missingHome(): never {
   throw new Error("no default home");
 }
 
-describe("[A3.3.13.setup.earlier-builds] Installs set up by earlier builds keep their access after the update, and a rollback to one leaves a state this build answers", () => {
-  const EARLIER = ["42d05231", "491a6d74", "2f09505f", "11ebfa74"] as const;
-
-  interface Earlier {
-    readonly record: { readonly format: number; readonly homes: Record<string, unknown>[] };
-    readonly after: Readonly<Record<string, string | null>>;
-  }
-
-  /** A fixture's text with each placeholder as this world's path, escaped as its place needs. */
-  function placed(w: World, text: string, escape: (path: string) => string): string {
-    const paths: Record<string, string> = {
-      user: w.home,
-      desktop: w.desktop,
-      root: w.dir,
-      tasks: w.input.tasks,
-    };
-    return text.replace(
-      /\{\{(user|desktop|root|tasks)\}\}((?:\/[^"'\s,\]]*)?)/gu,
-      (_m, token: string, rest: string) =>
-        escape(join(paths[token] ?? "", ...rest.split("/").filter((s) => s !== ""))),
-    );
-  }
-  const raw = (path: string) => path;
-  const escaped = (path: string) => JSON.stringify(path).slice(1, -1);
-
-  test.each(EARLIER)(
-    "an install the build %s set up keeps its access and shows on; the default folder's further file shows without its entry, and one apply writes it without asking for access; each home then turns off and comes out",
-    async (build) => {
-      const fixture = JSON.parse(
-        readFileSync(
-          join(import.meta.dirname, "fixtures", "setup-earlier", `${build}.json`),
-          "utf8",
-        ),
-      ) as Earlier;
-      const w = await world();
-      mkdirSync(join(w.home, ".claude-two"));
-      const input: SetupInput = {
-        ...w.input,
-        detection: await detect(nodeDetectHost({ env: w.input.env, home: w.home })),
-      };
-      const files: Record<string, string> = {};
-      for (const [key, text] of Object.entries(fixture.after)) {
-        const file = placed(w, key, raw);
-        files[key] = file;
-        // A TOML literal string holds the path as it is, every other string escaped.
-        seed(
-          file,
-          text === null
-            ? null
-            : placed(w, text.replaceAll("'{{tasks}}'", `'${w.input.tasks}'`), escaped),
-        );
-      }
-      mkdirSync(setupDir(w.input.stateDir), { recursive: true });
-      writeFileSync(recordPath(w), placed(w, JSON.stringify(fixture.record), escaped));
-      for (const r of fixture.record.homes) {
-        w.rows.live.push({
-          app: r["app"] as string,
-          home: placed(w, r["home"] as string, raw),
-          instance: r["instance"] as string,
-          space: r["space"] as string,
-          grant: r["grant"] as string,
-        });
-      }
-      const rowed = () => live(w, input);
-      const bytes = () => Object.values(files).map(bytesOf);
-      const written = bytes();
-
-      // After the update: each home on, with nothing to say and nothing written.
-      const views = await survey(rowed());
-      expect(views.map((v) => v.home.instance).sort(), build).toEqual(
-        ["claude", "claude-desktop", "claude-two", "claude-work", "codex", "codex-work"].sort(),
-      );
-      for (const view of views) {
-        expect(view.state, `${build}: ${view.home.instance}`).toBe("registered");
-        expect(toolsOf(rowed(), view, ""), `${build}: ${view.home.instance}`).toEqual({
-          status: "on",
-          off: true,
-        });
-      }
-      expect(bytes(), build).toEqual(written);
-
-      // Claude Code started with its home set to the folder makes its own file: no entry yet.
-      const { plain, inner } = twoFiles(w);
-      seed(inner, '{"numStartups": 1}\n');
-      const seen = await answers(w, rowed());
-      expect(homeAnswer(seen), build).toEqual({
-        status: "on",
-        files: [{ file: inner, why: "missing", on: "add" }],
-        off: true,
-      });
-      expect(bytes(), `${build}: nothing is written before an apply`).toEqual(written);
-      w.rows.asked.length = 0;
-      // As the command line applies: from no space of its own, the home's is the one.
-      expect(await turnOn(w, w.rows, rowed(), ""), build).toMatchObject([
-        { result: "unchanged", access: "on" },
-        { result: "applied", access: "on" },
-      ]);
-      expect(w.rows.asked, build).toEqual([]);
-      // This install's entry, for the instance and space of the home's row.
-      const space = (
-        fixture.record.homes.find((h) => h["instance"] === "claude") as {
-          space: string;
-        }
-      ).space;
-      expect(entryIn(CLAUDE, inner), build).toEqual({
-        command: w.input.tasks,
-        args: ["mcp", "--space", space, "--instance", "claude", "--app", "claude-code"],
-      });
-      expect(entryIn(CLAUDE, plain), build).toBeDefined();
-
-      // Each turns off and comes out of every file.
-      for (const group of await survey(rowed())) {
-        expect(
-          await removeHome(rowed(), group, w.rows),
-          `${build}: ${group.home.instance} ${group.home.file}`,
-        ).toMatchObject({ result: "removed", access: "off" });
-        const adapter = ADAPTERS.find((a) => a.app === group.home.app) as Adapter;
-        if (existsSync(group.home.file)) {
-          expect(entryIn(adapter, group.home.file), group.home.file).toBeUndefined();
-        }
-      }
-      expect(w.rows.live, build).toEqual([]);
-      expect(readRecords(w.input.stateDir), build).toEqual([]);
-      expect(furtherRecords(w), build).toEqual([]);
-    },
-    SLOW,
-  );
-
-  test(
-    "rolled back to an earlier build, which knows the first file only: its Off takes that file's entry out, and after the update the further file's recorded entry offers Off and turning on; its turning on again is on in both",
-    async () => {
-      const w = await world();
-      const { plain, inner } = twoFiles(w);
-      seed(plain, "{}\n");
-      seed(inner, "{}\n");
-      await turnOn(w);
-      const home = (await filesOf(w))[0]?.home ?? missingHome();
-      const further = readFileSync(join(setupDir(w.input.stateDir), FURTHER_FILE));
-
-      // The earlier build's Off: the folder's rows, then the one file it knows, then its record.
-      await w.rows.revoke(home);
-      seed(plain, "{}\n");
-      writeRecords(w.input.stateDir, []);
-      expect(readFileSync(join(setupDir(w.input.stateDir), FURTHER_FILE))).toEqual(further);
-
-      // Updated again.
-      const seen = await answers(w);
-      expect(seen.map((s) => s.answer)).toEqual([
-        { status: "off", on: "add", off: false },
-        { status: "off", why: "access_off", on: "grant", off: true },
-      ]);
-      expect(homeAnswer(seen)).toMatchObject({ status: "off", off: true });
-      expect(await turnOff(w)).toMatchObject([
-        { result: "unchanged", access: "off" },
-        { result: "removed", access: "off" },
-      ]);
-      expect(entryIn(CLAUDE, inner)).toBeUndefined();
-      expect(furtherRecords(w)).toEqual([]);
-
-      // Or the earlier build turns it on again: its entry, its record, its row.
-      const v = await world();
-      const two = twoFiles(v);
-      seed(two.plain, "{}\n");
-      seed(two.inner, "{}\n");
-      await turnOn(v);
-      const vHome = (await filesOf(v))[0]?.home ?? missingHome();
-      const vEntry = bytesOf(two.plain);
-      const vLegacy = readRecords(v.input.stateDir);
-      await v.rows.revoke(vHome);
-      seed(two.plain, "{}\n");
-      writeRecords(v.input.stateDir, []);
-      writeFileSync(two.plain, vEntry ?? "");
-      writeRecords(v.input.stateDir, vLegacy);
-      await v.rows.grant(vHome, SPACE);
-      expect(homeAnswer(await answers(v))).toEqual({ status: "on", files: [], off: true });
-    },
-    SLOW,
-  );
-});
-
 describe("[A3.3.13.setup.plan-bound] A plan is bound to what its apply writes and gives: each file as read, and the access", () => {
   const tokenOf = async (w: World, a: Adapter, input: SetupInput = w.input) => {
     const view = (await survey(input)).find(
@@ -2509,7 +2187,7 @@ describe("[A3.3.13.setup.plan-bound] A plan is bound to what its apply writes an
   );
 });
 
-describe("[A3.3.13.setup.access-rule] A mark is one revoke: once it is done the record takes nothing back, an earlier build's pending record is settled with its revoke, and nothing turns on while a revoke is owed", () => {
+describe("[A3.3.13.setup.access-rule] A mark is one revoke: once it is done the record takes nothing back, and nothing turns on while a revoke is owed", () => {
   test(
     "a marked add cut after its grant, its file then unreadable: settling revokes once and spends the mark, so the access the other file gets later is never taken by the next settling (pull request 193's first review, point 1)",
     async () => {
@@ -2521,14 +2199,14 @@ describe("[A3.3.13.setup.access-rule] A mark is one revoke: once it is done the 
       // The plain file not set up; the inner file's add cut right after the service gave it the
       // access: pending and marked, the row live. Then the inner file cannot be read.
       seed(plain, "{}\n");
-      writeRecords(w.input.stateDir, []);
+      dropRecordOf(w, plain);
       rewriteRecord(w, inner, (r) => ({ ...r, state: "applying", gives_access: true }));
       writeFileSync(inner, `${readFileSync(inner, "utf8")},`);
       w.rows.asked.length = 0;
       expect(await settleHomes(live(w), w.rows)).toMatchObject([
         { result: "left", reason: "invalid_file", kept: "own", access: "off" },
       ]);
-      expect(furtherRecords(w)).toMatchObject([{ state: "removing", gives_access: false }]);
+      expect(recordsOf(w, inner)).toMatchObject([{ state: "removing", gives_access: false }]);
       // The plain file is turned on: it asks for the access, and gets it.
       expect(await turnOn(w)).toMatchObject([
         { result: "applied", access: "on" },
@@ -2583,7 +2261,7 @@ describe("[A3.3.13.setup.access-rule] A mark is one revoke: once it is done the 
       seed(inner, "{}\n");
       await turnOn(w);
       seed(plain, "{}\n");
-      writeRecords(w.input.stateDir, []);
+      dropRecordOf(w, plain);
       rewriteRecord(w, inner, (r) => ({ ...r, state: "applying", gives_access: true }));
       w.rows.refuse.revoke = true;
       expect(await settleHomes(live(w), w.rows)).toMatchObject([
@@ -2614,10 +2292,10 @@ describe("[A3.3.13.setup.access-rule] A mark is one revoke: once it is done the 
         { result: "unchanged", access: "on" },
         { result: "unchanged", access: "on" },
       ]);
-      // After a rollback's Off: the first file needs its entry, the second keeps its own.
+      // The first file's entry and record gone: it needs its entry, the second keeps its own.
       await w.rows.revoke(home);
       seed(plain, "{}\n");
-      writeRecords(w.input.stateDir, []);
+      dropRecordOf(w, plain);
       expect(await turnOn(w)).toMatchObject([
         { result: "applied", access: "on" },
         { result: "unchanged", access: "on" },
@@ -2627,22 +2305,18 @@ describe("[A3.3.13.setup.access-rule] A mark is one revoke: once it is done the 
   );
 });
 
-describe("[A3.3.13.setup.home-files] Every record names a home to show: a recorded entry whose folder is gone, or whose record an earlier build left in the further file, is shown and taken out by Off", () => {
+describe("[A3.3.13.setup.home-files] Every record names a home to show: a recorded entry whose folder is gone is shown and taken out by Off", () => {
   test(
-    "the inner file first and the plain one further: an earlier build's Off took the inner entry out, then the folder was renamed; the plain file's entry and record are shown, and Off takes them out (point 5)",
+    "the inner file's entry and record gone, then the folder renamed: the plain file's entry and record are shown, and Off takes them out (point 5)",
     async () => {
       const w = await world();
       const { folder, plain, inner } = twoFiles(w);
       seed(plain, "{}\n");
       seed(inner, "{}\n");
       await turnOn(w);
-      // The earlier build's Off: the access taken away, the inner entry and its record gone; the
-      // plain file's record where that build does not look. Then the folder renamed.
-      const [first] = readRecords(w.input.stateDir);
-      if (first === undefined) throw new Error("no record");
+      // The access taken away, the inner entry and its record gone. Then the folder renamed.
       await w.rows.revoke((await filesOf(w))[0]?.home ?? missingHome());
-      writeRecords(w.input.stateDir, []);
-      writeRecords(w.input.stateDir, [first], FURTHER_FILE);
+      dropRecordOf(w, inner);
       rmSync(inner);
       renameSync(folder, `${folder}-moved`);
       // The next start looks for the homes again.
@@ -2655,35 +2329,11 @@ describe("[A3.3.13.setup.home-files] Every record names a home to show: a record
       expect(toolsOf(now, views[0] as HomeView, "").off).toBe(true);
       expect(await turnOff(w, w.rows, now)).toMatchObject([{ result: "removed", access: "off" }]);
       expect(entryIn(CLAUDE, plain)).toBeUndefined();
-      expect(furtherRecords(w)).toEqual([]);
+      expect(readRecords(w.input.stateDir)).toEqual([]);
     },
     SLOW,
   );
 
-  test(
-    "a limit stated, its second half true: after two rollbacks with a change of how Claude Code is started, both records may be in the further file; this build shows the home, offers Off with the access off, and Off takes both entries out (point 4)",
-    async () => {
-      const w = await world();
-      const { plain, inner } = twoFiles(w);
-      seed(plain, "{}\n");
-      seed(inner, "{}\n");
-      const before = [bytesOf(plain), bytesOf(inner)];
-      await turnOn(w);
-      const records = [...readRecords(w.input.stateDir), ...furtherRecords(w)];
-      writeRecords(w.input.stateDir, []);
-      writeRecords(w.input.stateDir, records, FURTHER_FILE);
-      await w.rows.revoke((await filesOf(w))[0]?.home ?? missingHome());
-      const seen = await answers(w);
-      expect(seen.map((s) => s.answer)).toEqual([
-        { status: "off", why: "access_off", on: "grant", off: true },
-        { status: "off", why: "access_off", on: "grant", off: true },
-      ]);
-      expect(await turnOff(w)).toMatchObject([{ result: "removed" }, { result: "removed" }]);
-      expect([bytesOf(plain), bytesOf(inner)]).toEqual(before);
-      expect(furtherRecords(w)).toEqual([]);
-    },
-    SLOW,
-  );
 });
 
 describe("[A3.3.13.setup.home-files] What setup recorded is what it cleans up: a recorded file that is gone, and an entry whose record cannot be read, are never passed over", () => {
@@ -2701,7 +2351,7 @@ describe("[A3.3.13.setup.home-files] What setup recorded is what it cleans up: a
           { result: "removed", access: "off" },
           { result: "left", reason: "invalid_file" },
         ]);
-        expect(furtherRecords(w)).toMatchObject([{ state: "removing" }]);
+        expect(recordsOf(w, inner)).toMatchObject([{ state: "removing" }]);
         rmSync(inner);
         const seen = await answers(w);
         expect(seen.map((s) => s.file)).toEqual([plain, inner]);
@@ -2714,7 +2364,7 @@ describe("[A3.3.13.setup.home-files] What setup recorded is what it cleans up: a
           result: "removed",
           notes: ["file_gone"],
         });
-        expect(furtherRecords(w), by).toEqual([]);
+        expect(recordsOf(w, inner), by).toEqual([]);
         expect((await filesOf(w)).map((v) => v.home.file)).toEqual([plain]);
         expect(homeAnswer(await answers(w)).off).toBe(false);
       }
@@ -2740,38 +2390,12 @@ describe("[A3.3.13.setup.home-files] What setup recorded is what it cleans up: a
         { result: "removed", access: "off" },
         { result: "removed", notes: ["file_gone"] },
       ]);
-      expect([readRecords(w.input.stateDir), furtherRecords(w)]).toEqual([[], []]);
+      expect(readRecords(w.input.stateDir)).toEqual([]);
       expect(entryIn(CLAUDE, plain)).toBeUndefined();
     },
     SLOW,
   );
 
-  test(
-    "both entries in place and agents-further.json then damaged: Off says the inner entry stays, with its file, the first time and every time after, and the file says why (pull request 193's second review, finding 3)",
-    async () => {
-      const w = await world();
-      const { plain, inner } = twoFiles(w);
-      seed(plain, "{}\n");
-      seed(inner, "{}\n");
-      await turnOn(w);
-      writeFileSync(join(setupDir(w.input.stateDir), FURTHER_FILE), '{"format": 2, "homes": [');
-      const innerBytes = bytesOf(inner);
-      expect(await turnOff(w)).toMatchObject([
-        { result: "removed", access: "off" },
-        { result: "left", reason: "record_unreadable", kept: "own", access: "off" },
-      ]);
-      expect((await answers(w))[1]?.answer).toMatchObject({ why: "record_unreadable" });
-      const again = await turnOff(w);
-      expect(again).toMatchObject([
-        { result: "left", reason: "record_unreadable" },
-        { result: "left", reason: "record_unreadable", kept: "own" },
-      ]);
-      expect(again[0]?.kept).toBeUndefined();
-      expect(bytesOf(inner)).toEqual(innerBytes);
-      expect(entryIn(CLAUDE, plain)).toBeUndefined();
-    },
-    SLOW,
-  );
 });
 
 /**
@@ -2852,7 +2476,7 @@ describe("[A3.3.13.setup.access-rule] Nothing turns on for a home while a record
       seed(inner, "{}\n");
       await turnOn(w);
       seed(plain, "{}\n");
-      writeRecords(w.input.stateDir, []);
+      dropRecordOf(w, plain);
       rewriteRecord(w, inner, (r) => ({ ...r, state: "applying", gives_access: true }));
       w.rows.refuse.revoke = true;
       expect(await settleHomes(live(w), w.rows)).toMatchObject([
