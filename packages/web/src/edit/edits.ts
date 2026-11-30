@@ -183,8 +183,6 @@ export interface EditDeps {
   readonly space: () => string | undefined;
   /** The instances this machine has: a toast names an agent by its instance's label. */
   readonly instances: () => readonly Instance[];
-  /** The space is a tree: its tasks are in projects only. */
-  readonly tree?: () => boolean;
   /** The effort levels the screen shows, keyed as a kept size remembers them (levelsKey). */
   readonly levels?: () => string;
   readonly newRequest: () => string;
@@ -529,14 +527,13 @@ const FIELD_WORDS: Readonly<Record<string, Msg["id"]>> = {
   effort: "field.effort",
   due: "field.due",
   waiting_on: "field.waitingOn",
-  grouping: "field.grouping",
+  grouping: "field.project",
   focus: "field.focus",
   lifecycle: "field.lifecycle",
   wrap: "field.lifecycle",
 };
 
-export const fieldWords = (field: string, tree = false): Msg["id"] =>
-  tree && field === "grouping" ? "field.project" : (FIELD_WORDS[field] ?? "field.other");
+export const fieldWords = (field: string): Msg["id"] => FIELD_WORDS[field] ?? "field.other";
 
 /** A short list as a message: "A", "A and B", "A, B and C", "A, B and 4 more". */
 function listText({ shown, more }: ShortList, name: (item: string) => string | Msg): Msg {
@@ -1934,7 +1931,7 @@ export class Edits {
     if (first === undefined) return lines;
     const conflict = conflictOf(first);
     const field = first.fields[0] ?? "title";
-    const words = fieldWords(field, this.#deps.tree?.() === true);
+    const words = fieldWords(field);
     const text: Msg =
       conflict === undefined
         ? { id: "toast.notSaved", values: { field: { id: words } } }

@@ -70,8 +70,6 @@ export type Source =
       readonly kind: "grouping";
       readonly area: Named;
       readonly project?: Named;
-      /** Filed as a tree space takes it (filedAs). */
-      readonly tree?: true;
       /** The place as the picker named it, every level from the top. */
       readonly path?: string;
     }
@@ -225,12 +223,8 @@ export function waitingChange(person: string | undefined): Change {
 }
 
 /** The IDs `task.move` takes for an area and a project of it. */
-function filedSet(
-  area: { id: string },
-  project: { id: string } | undefined,
-  tree: boolean,
-): UpdateSet {
-  const filed = filedAs(area, project, tree);
+function filedSet(area: { id: string }, project: { id: string } | undefined): UpdateSet {
+  const filed = filedAs(area, project);
   return {
     ...(filed.area === undefined ? {} : { area: filed.area.id }),
     ...(filed.project === undefined ? {} : { project: filed.project.id }),
@@ -238,14 +232,12 @@ function filedSet(
 }
 
 /**
- * Into an area, or a project of it (the service moves the task with `task.move`). A project made
- * without an area takes the task as its project; on a tree space, a project at any depth, named by
- * `path` so the levels between show too.
+ * Into a project at the top (`area`), or one at any depth below it (the service moves the task with
+ * `task.move`), named by `path` so the levels between show too.
  */
 export function groupingChange(
   area: { id: string; title: string },
   project: { id: string; title: string } | undefined,
-  tree = false,
   path?: string,
 ): Change {
   const shown: Words =
@@ -256,7 +248,7 @@ export function groupingChange(
         : { id: "fact.areaProject", values: { area: area.title, project: project.title } };
   return {
     fields: ["grouping"],
-    set: filedSet(area, project, tree),
+    set: filedSet(area, project),
     overlay: { set: { parent: project?.id ?? area.id } },
     said: { id: "toast.moved", values: { value: shown } },
     shown,
@@ -264,7 +256,6 @@ export function groupingChange(
       kind: "grouping",
       area: { id: area.id, title: area.title },
       ...(project === undefined ? {} : { project: { id: project.id, title: project.title } }),
-      ...(tree ? { tree: true } : {}),
       ...(path === undefined ? {} : { path }),
     },
   };
@@ -436,7 +427,7 @@ export function changeOf(source: unknown): Change | undefined {
       ) {
         return undefined;
       }
-      return groupingChange(area, project, s["tree"] === true, path);
+      return groupingChange(area, project, path);
     }
     case "unfiled":
       return typeof s["space"] === "string" && ID.test(s["space"])

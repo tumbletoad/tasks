@@ -1,6 +1,6 @@
 // A tree space, served by the handlers written for today's storage: its writer takes today's
 // requests (storage's tree/plan.ts), and its reader shows the tree's tables under today's names.
-// An entry, a field or an operation the tree does not take is refused by name.
+// A field or an operation the tree does not take is refused by name.
 import { AppError, type AnyEntry } from "@ttasks/contracts";
 import type { Operation, Query, SpaceWriterHandle, WorkerConnection } from "@ttasks/storage";
 import { planGap } from "@ttasks/storage";
@@ -13,78 +13,11 @@ export const isTree = (space: {
   readonly reader?: Pick<WorkerConnection, "backend"> | undefined;
 }): boolean => space.writer?.backend === "tree" || space.reader?.backend === "tree";
 
-/** The refusal of an entry, a field or a form the tree does not take. */
+/** The refusal of a field or a form the tree does not take. */
 export const notOnTreeYet = (what: string): AppError =>
   new AppError({ code: "op_unknown", message: `${what} does not work in this version.` });
 
-/** The entries a tree space serves, with the fields of each it does not take yet. */
-const ON_TREE: Readonly<Record<string, readonly string[]>> = {
-  "task.add": [],
-  "task.update": [],
-  "folder.manage": [],
-  "prefs.manage": [],
-  "task.finish": [],
-  "task.reopen": [],
-  "task.delete": [],
-  "task.get": [],
-  "launch.open": [],
-  "activity.list": [],
-  "task.trash": [],
-  "entry.add": [],
-  "entry.edit": [],
-  "note.remove": [],
-  "node.instruct": [],
-  "history.undo": [],
-  "history.redo": [],
-  "page.write": [],
-  "page.read": [],
-  "page.history": [],
-  "page.trashed": [],
-  "receipt.get": [],
-  "task.search": [],
-  "space.status": [],
-  "task.finished": [],
-  "routine.manage": [],
-  "group.manage": [],
-};
-
-/**
- * The search filters a tree space answers now: words, a task's status, size, priority, due date
- * and dates, its area and project, its folder and the machines it has one on, its sources, the
- * Inbox, the star, overdue, finished and wrapped, live sessions, and `id:`. The others read what a
- * tree keeps elsewhere (its notes, learnings and proposals), and come with their families.
- */
-const FILTERS: ReadonlySet<string> = new Set([
-  "in",
-  "status",
-  "effort",
-  "area",
-  "project",
-  "p",
-  "due",
-  "created",
-  "completed",
-  "id",
-  "folder",
-  "on",
-  "source",
-  "by",
-  "updated",
-  "sort",
-]);
-const IS: ReadonlySet<string> = new Set([
-  "inbox",
-  "focus",
-  "overdue",
-  "completed",
-  "archived",
-  "unwrapped",
-  "bound",
-]);
-
-const HAS: ReadonlySet<string> = new Set(["folder", "sources", "notes", "questions", "learnings"]);
-
-/** A search's part the tree does not answer yet, by its name. */
+/** A search's filter on what a tree has no form for: a proposed task or a task's place. */
 function searchGap(input: Record<string, unknown>): string | undefined {
   if (typeof input["q"] !== "string") return undefined;
   let terms: ReturnType<typeof termsOf>;
@@ -94,27 +27,17 @@ function searchGap(input: Record<string, unknown>): string | undefined {
     // The search refuses a query it cannot read itself, after the schema's own limits.
     return undefined;
   }
-  for (const term of terms) {
-    if (term.type !== "filter") continue;
-    const value = term.value.toLowerCase();
-    if (
-      term.key === "is"
-        ? IS.has(value)
-        : term.key === "has"
-          ? HAS.has(value)
-          : FILTERS.has(term.key)
-    ) {
-      continue;
-    }
-    return `${term.key}:${term.key === "is" || term.key === "has" ? term.value : ""}`;
-  }
-  return undefined;
+  const gap = terms.find(
+    (t) =>
+      t.type === "filter" &&
+      ((t.key === "is" && t.value.toLowerCase() === "proposed") ||
+        (t.key === "has" && t.value.toLowerCase() === "place")),
+  );
+  return gap?.type === "filter" ? `${gap.key}:${gap.value}` : undefined;
 }
 
-/** Refuses an entry, or a field of one, that the tree does not take. */
-export function checkOnTree(entry: AnyEntry, input: Record<string, unknown>): void {
-  const later = ON_TREE[entry.name];
-  if (later === undefined) throw notOnTreeYet(entry.name);
+/** Refuses what of an entry's input a tree does not take. */
+export function checkInput(entry: AnyEntry, input: Record<string, unknown>): void {
   // A tree space keeps its lessons in pages. A session on a skill older than the library still
   // sends them with its finish, and is told what to send.
   const lessons = entry.name === "task.finish" ? input["learnings"] : undefined;
@@ -125,10 +48,8 @@ export function checkOnTree(entry: AnyEntry, input: Record<string, unknown>): vo
       'Write each lesson into a page with write_page, then finish with library: the pages you updated, such as library: ["<page-ref>"], or library: "nothing reusable".',
     );
   }
-  const field =
-    later.find((key) => input[key] !== undefined) ??
-    (entry.name === "task.search" ? searchGap(input) : undefined);
-  if (field !== undefined) throw notOnTreeYet(`${entry.name} with ${field}`);
+  const gap = entry.name === "task.search" ? searchGap(input) : undefined;
+  if (gap !== undefined) throw notOnTreeYet(`${entry.name} with ${gap}`);
 }
 
 /** Refuses a plan with an operation, or a field of one, that the tree does not take yet. */

@@ -27,17 +27,11 @@ describe("[A5.tree.client.tree] the space's tree in the store", () => {
     expect(childrenOf(nodes, "a_lumen").map((n) => n.title)).toEqual(["Sync", "Portal"]);
   });
 
-  test("today's operations take an area and its project, and a project made without an area as a project", () => {
-    expect(filedAs(lumen, portal)).toEqual({ area: lumen, project: portal });
-    expect(filedAs(lumen)).toEqual({ area: lumen });
-    expect(filedAs(shed)).toEqual({ project: shed });
-  });
-
-  test("a tree space takes its top project as the area and a project at any depth by itself", () => {
+  test("a space takes its top project as the area and a project at any depth by itself", () => {
     const home = areaNode({ id: "p_home", title: "Home", position: "a0" });
     const kitchen = projectNode("p_home", { id: "p_kitchen", title: "Kitchen", position: "b0" });
-    expect(filedAs(home, undefined, true)).toEqual({ area: home });
-    expect(filedAs(home, kitchen, true)).toEqual({ project: kitchen });
+    expect(filedAs(home, undefined)).toEqual({ area: home });
+    expect(filedAs(home, kitchen)).toEqual({ project: kitchen });
   });
 
   test("a task's place is its top project and its own project at any depth", () => {
@@ -69,16 +63,12 @@ describe("[A5.tree.client.tree] the space's tree in the store", () => {
     expect(nodeNamed(treeOf(top, mira, inMira), "Mira", "Design")).toBe("p_inmira");
   });
 
-  test("a read's names find the project under its area, else the area, else a project at the top, else the space", () => {
+  test("a read's names find the project under its area, else the project at the top, else the space", () => {
     expect(nodeNamed(nodes, "Lumen", "Portal")).toBe("p_portal");
     expect(nodeNamed(nodes, "Lumen")).toBe("a_lumen");
     expect(nodeNamed(nodes, "Lumen", "Gone")).toBe("a_lumen");
     expect(nodeNamed(nodes, undefined, "Shed")).toBe("p_shed");
     expect(nodeNamed(nodes, "Gone")).toBe(TEST_SPACE);
-    // An area and a project made without an area of one name: the read says which.
-    const twins = treeOf(lumen, areaNode({ id: "p_lumen", title: "Lumen", position: "~a0" }));
-    expect(nodeNamed(twins, undefined, "Lumen")).toBe("p_lumen");
-    expect(nodeNamed(twins, "Lumen")).toBe("a_lumen");
     expect(nodeNamed(nodes)).toBe(TEST_SPACE);
   });
 });

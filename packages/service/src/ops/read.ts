@@ -39,7 +39,6 @@ import {
   type DayClock,
   preferenceValue,
   readPreference,
-  REMOVED_NOTES,
   REQUEST_LAUNCHES,
   type PreferenceRead,
 } from "@ttasks/contracts";
@@ -192,88 +191,11 @@ const PREFIX_ALIAS: Statement = {
 const imported = (e: string): string =>
   `EXISTS (SELECT 1 FROM commits k WHERE k.seq = ${e}.created_seq AND k.origin = 'import')`;
 /**
- * Who wrote entry `e`, from history: `import`, `user` for the space's human, else the actor. The
- * same rule labels a conflict's `by` (errors.ts) and a history row's actor (HISTORY below).
- */
-const authorOf = (e: string): string =>
-  `CASE WHEN ${imported(e)} THEN 'import' WHEN x.kind = 'human' THEN 'user' ELSE x.label END`;
-/**
  * A note the user addressed to agents: the only stored text presented as instructions (A3 3.10).
  * Written by the space's human directly, never through an import; a note for agents by anyone
  * else, or imported, is a note like the others.
  */
 const INSTRUCTION = `(n.addressee = 'agents' AND x.kind = 'human' AND NOT ${imported("n")})`;
-/** The launches that name note `n` as their request, oldest first: `[[reference, instance]]`. */
-const REQUEST_FOR =
-  "(SELECT json_group_array(json_array(l.reference, l.instance_id) ORDER BY l.created_at, l.id) " +
-  "FROM launches l WHERE l.task_id = n.task_id " +
-  "AND json_extract(l.detail, '$.evidence.request') = 'n' || n.ordinal)";
-/**
- * Entry `e` of `table`'s words as someone corrected them: the commit whose write its body holds, as
- * `{at, by}`, while the words differ from those it was written with. An undo of the correction
- * gives the words back, and with them no mark.
- */
-const EDITED = (e: string, table: "notes" | "log_entries"): string =>
-  "(SELECT json_object('at', c.at, 'by', CASE WHEN c.origin = 'import' THEN 'import' " +
-  "WHEN a.kind = 'human' THEN 'user' ELSE a.label END) FROM commits c " +
-  `JOIN actors a ON a.id = c.author_id WHERE c.seq = json_extract(${e}.fp, '$.body') ` +
-  `AND c.seq <> ${e}.created_seq AND ${e}.body IS NOT (SELECT json_extract(w.after, '$.body') ` +
-  `FROM changes w WHERE w.seq = ${e}.created_seq AND w.entity = '${table}' ` +
-  `AND w.entity_id = ${e}.id AND w.action = 'create'))`;
-const NOTE_COLUMNS = `n.ordinal, n.addressee, n.body, n.created_at, ${authorOf("n")} AS author, ${REQUEST_FOR} AS request_for, ${EDITED("n", "notes")} AS edited`;
-const NOTES_FROM = `FROM notes n JOIN actors x ON x.id = n.author_id WHERE n.task_id = ${MATCH} AND n.deleted_at IS NULL`;
-/** Newest first, from ordinal `$iupto` down (all when null), at most `$ilimit`. */
-const INSTRUCTIONS: Statement = {
-  sql:
-    `SELECT ${NOTE_COLUMNS} ${NOTES_FROM} AND ${INSTRUCTION} ` +
-    "AND ($iupto IS NULL OR n.ordinal <= $iupto) ORDER BY n.ordinal DESC LIMIT $ilimit",
-  mode: "all",
-};
-const NOTES: Statement = {
-  sql:
-    `SELECT ${NOTE_COLUMNS} ${NOTES_FROM} AND NOT ${INSTRUCTION} ` +
-    "AND ($nupto IS NULL OR n.ordinal <= $nupto) ORDER BY n.ordinal DESC LIMIT $nlimit",
-  mode: "all",
-};
-/** The notes whose ordinals `$named` lists (a JSON array), whatever their age, newest first. */
-const NAMED: Statement = {
-  sql:
-    `SELECT ${NOTE_COLUMNS} ${NOTES_FROM} ` +
-    "AND n.ordinal IN (SELECT value FROM json_each($named)) ORDER BY n.ordinal DESC",
-  mode: "all",
-};
-
-/**
- * The notes taken back from the task, newest removal first, with who removed them: the person's
- * alone to see and put back. A note whose writing an earlier version undid is not one.
- */
-const REMOVED_NOTE_ROWS: Statement = {
-  sql:
-    `SELECT ${NOTE_COLUMNS}, n.deleted_at, CASE WHEN c.origin = 'import' THEN 'import' ` +
-    "WHEN rx.kind = 'human' THEN 'user' ELSE rx.label END AS removed_by " +
-    "FROM notes n JOIN actors x ON x.id = n.author_id " +
-    "JOIN commits c ON c.seq = json_extract(n.fp, '$.deleted') " +
-    `JOIN actors rx ON rx.id = c.author_id WHERE n.task_id = ${MATCH} ` +
-    "AND n.deleted_at IS NOT NULL AND c.undo_of IS NOT n.created_seq " +
-    `ORDER BY n.deleted_at DESC, n.ordinal DESC LIMIT ${String(REMOVED_NOTES)}`,
-  mode: "all",
-};
-const NOTE_COUNTS: Statement = {
-  sql: `SELECT count(*) FILTER (WHERE ${INSTRUCTION}) AS i, count(*) FILTER (WHERE NOT ${INSTRUCTION}) AS n ${NOTES_FROM}`,
-  mode: "get",
-};
-const LOG: Statement = {
-  sql:
-    `SELECT l.ordinal, l.kind, l.body, l.created_at, ${authorOf("l")} AS author, ` +
-    `${EDITED("l", "log_entries")} AS edited FROM log_entries l ` +
-    `JOIN actors x ON x.id = l.author_id WHERE l.task_id = ${MATCH} AND l.deleted_at IS NULL ` +
-    "AND ($lupto IS NULL OR l.ordinal <= $lupto) ORDER BY l.ordinal DESC LIMIT $llimit",
-  mode: "all",
-};
-const LOG_COUNT: Statement = {
-  sql: `SELECT count(*) AS n FROM log_entries WHERE task_id = ${MATCH} AND deleted_at IS NULL`,
-  mode: "get",
-};
 /**
  * Where captures of a source's item go when this link does not decide it: for a source linked as
  * plain context (its key kept as its reference) and for a detached keyed link, every active task a
@@ -311,56 +233,6 @@ const REMOVED_SOURCES: Statement = {
     `JOIN actors x ON x.id = c.author_id WHERE ts.task_id = ${MATCH} ` +
     "AND ts.removed_at IS NOT NULL AND s.deleted_at IS NULL AND c.undo_of IS NOT ts.created_seq " +
     "ORDER BY ts.removed_at DESC, s.id",
-  mode: "all",
-};
-/**
- * The task's own learnings in their order, removed ones too (A1 3.11.2): a learning's rank among
- * them is its key on a page, which no later wrap-up moves, because a new learning goes after the
- * others and a removed one keeps its row.
- */
-const LEARNINGS: Statement = {
-  sql: `SELECT body, deleted_at FROM learnings WHERE task_id = ${MATCH} ORDER BY position, id`,
-  mode: "all",
-};
-const LEARNINGS_TABLE: Statement = {
-  sql: "SELECT count(*) AS n FROM sqlite_schema WHERE type = 'table' AND name = 'learnings'",
-  mode: "get",
-};
-/** A statement in a list whose slot is not read: it holds no row. */
-const NOTHING: Statement = { sql: "SELECT 1 WHERE 0", mode: "all" };
-/** The readers whose space has the learnings table: a table, once there, stays. */
-const learningReaders = new WeakSet<WorkerConnection>();
-
-/**
- * Whether the reader's space has learnings to read: schema 0.2 on. A space at 0.1, served
- * read-only until its migration runs (A1 3.17), has none, and its tasks still read.
- */
-async function readsLearnings(reader: WorkerConnection): Promise<boolean> {
-  if (learningReaders.has(reader)) return true;
-  const [found] = await snapshot(reader, [LEARNINGS_TABLE]);
-  if (Number((found as Row | null)?.["n"] ?? 0) === 0) return false;
-  learningReaders.add(reader);
-  return true;
-}
-/**
- * One row per commit that changed the task or a row under it, newest first, from commit `hupto`
- * down: what each did to this task, from its change rows of this task alone, so a commit that
- * also made another task says nothing of that one.
- */
-const HISTORY: Statement = {
-  sql:
-    "SELECT k.seq AS seq, CASE WHEN k.origin = 'import' THEN 'import' " +
-    "WHEN x.kind = 'human' THEN 'user' ELSE x.label END AS actor, " +
-    "(SELECT group_concat(DISTINCT json_extract(k.ops, '$[' || c.op || '].op')) FROM changes c " +
-    `WHERE c.seq = k.seq AND c.task_id = ${MATCH}) AS ops, ` +
-    "(SELECT group_concat(DISTINCT field) FROM changes WHERE seq = k.seq " +
-    `AND task_id = ${MATCH} AND entity = 'tasks' AND field IS NOT NULL) AS fields, ` +
-    "(SELECT group_concat(CASE entity WHEN 'notes' THEN 'n' ELSE 'l' END || " +
-    "json_extract(after, '$.ordinal'), ',') FROM changes WHERE seq = k.seq " +
-    `AND task_id = ${MATCH} AND action = 'create' AND entity IN ('notes', 'log_entries')) ` +
-    "AS entries FROM commits k JOIN actors x ON x.id = k.author_id WHERE k.seq IN " +
-    `(SELECT DISTINCT seq FROM changes WHERE task_id = ${MATCH} ` +
-    "AND ($hupto IS NULL OR seq <= $hupto)) ORDER BY k.seq DESC LIMIT $hlimit",
   mode: "all",
 };
 
@@ -554,128 +426,6 @@ export interface TaskRead {
     readonly notes: number;
     readonly log: number;
     readonly sources: number;
-  };
-}
-
-/**
- * Reads one task and what hangs from it in one snapshot: of the instructions, notes and log the
- * ranges asked for, and the notes named by ordinal. A reference with another space's prefix is
- * `not_found`, never a task elsewhere (A3 3.4.1), and so is a deleted task (A1 3.5), unless
- * `trash` asks for one in the Trash. A creation that was undone is `not_found` either way.
- */
-export async function readTask(
-  reader: WorkerConnection,
-  ref: string,
-  options: {
-    readonly machine: string;
-    readonly instructions: EntryRange;
-    readonly notes: EntryRange;
-    readonly log: EntryRange;
-    /** Commits by their seq; none without it. */
-    readonly history?: EntryRange;
-    readonly named?: readonly number[];
-    readonly trash?: boolean;
-    /** The notes taken back too: for the person, never for an agent. */
-    readonly removed?: boolean;
-  },
-): Promise<TaskRead> {
-  const key = taskKey(ref);
-  const params = {
-    id: key.id,
-    ref: key.ref,
-    alias: key.alias,
-    prefix: key.prefix,
-    machine: options.machine,
-    iupto: options.instructions.upto,
-    ilimit: options.instructions.limit,
-    nupto: options.notes.upto,
-    nlimit: options.notes.limit,
-    lupto: options.log.upto,
-    llimit: options.log.limit,
-    hupto: options.history?.upto ?? null,
-    hlimit: options.history?.limit ?? 0,
-    named: JSON.stringify(options.named ?? []),
-  };
-  const learned = await readsLearnings(reader);
-  const folders = await hasFolderTable(reader);
-  const [
-    space,
-    alias,
-    row,
-    instructions,
-    notes,
-    counts,
-    log,
-    logCount,
-    sources,
-    removedSources,
-    history,
-    learnings,
-    named,
-    removedNotes,
-    own,
-    project,
-  ] = await snapshot(
-    reader,
-    [
-      SPACE,
-      PREFIX_ALIAS,
-      TASK,
-      INSTRUCTIONS,
-      NOTES,
-      NOTE_COUNTS,
-      LOG,
-      LOG_COUNT,
-      SOURCES,
-      REMOVED_SOURCES,
-      options.history === undefined || options.history.limit === 0 ? NOTHING : HISTORY,
-      learned ? LEARNINGS : NOTHING,
-      options.named === undefined || options.named.length === 0 ? NOTHING : NAMED,
-      options.removed === true ? REMOVED_NOTE_ROWS : NOTHING,
-      ...(folders
-        ? [
-            OWN_FOLDERS_OF_MATCH,
-            reader.backend === "tree" ? FOLDERS_ABOVE_MATCH : PROJECT_FOLDERS_OF_MATCH,
-          ]
-        : []),
-    ],
-    params,
-  );
-  const facts = spaceFacts(space);
-  if (
-    key.prefix !== null &&
-    key.prefix !== facts.refPrefix &&
-    (alias as Row | null)?.["entity_kind"] !== "space"
-  ) {
-    throw notFound();
-  }
-  const task = row as Row | null;
-  if (task === null) throw notFound();
-  const removal = removalOf(task);
-  if (removal !== undefined && (options.trash !== true || removal.undone)) throw notFound();
-  const noteCounts = counts as Row | null;
-  const sourceRows = sources as Row[];
-  return {
-    space: facts,
-    row: task,
-    instructions: instructions as Row[],
-    notes: notes as Row[],
-    named: (named ?? []) as Row[],
-    log: log as Row[],
-    sources: sourceRows,
-    removedSources: removedSources as Row[],
-    removedNotes: (removedNotes ?? []) as Row[],
-    folder: taskFolderOf((own ?? []) as Row[], (project ?? []) as Row[], options.machine),
-    history: history as Row[],
-    learnings: ((learnings ?? []) as Row[]).flatMap((learning, k) =>
-      learning["deleted_at"] === null ? [{ key: k + 1, text: text(learning["body"]) }] : [],
-    ),
-    counts: {
-      instructions: Number(noteCounts?.["i"] ?? 0),
-      notes: Number(noteCounts?.["n"] ?? 0),
-      log: Number((logCount as Row | null)?.["n"] ?? 0),
-      sources: sourceRows.length,
-    },
   };
 }
 
@@ -1508,7 +1258,6 @@ export async function readStatus(
   );
   const queried = include.filter((name) => !DAY_SECTIONS.has(name));
   const day = include.some((name) => DAY_SECTIONS.has(name));
-  const routines = day && reader.backend === "tree";
   const { clock } = options;
   const results = await snapshot(
     reader,
@@ -1520,7 +1269,7 @@ export async function readStatus(
       ...(options.bound === undefined ? [] : [BOUND]),
       ...(options.here === undefined ? [] : [HERE_TASKS]),
       ...(day ? [DAY_CANDIDATES] : []),
-      ...(routines ? [DAY_ROUTINES] : []),
+      ...(day ? [DAY_ROUTINES] : []),
       ...queried.map((name) => SECTION_SQL[name] as Statement),
     ],
     {
@@ -1536,7 +1285,7 @@ export async function readStatus(
   const boundRow = options.bound === undefined ? undefined : rest.shift();
   const here = options.here === undefined ? [] : ((rest.shift() ?? []) as Row[]);
   const days = day ? daySections((rest.shift() ?? []) as Row[], clock) : undefined;
-  const dayRoutineRows = routines ? ((rest.shift() ?? []) as Row[]) : undefined;
+  const dayRoutineRows = day ? ((rest.shift() ?? []) as Row[]) : undefined;
   const found = new Map(queried.map((name, i) => [name, (rest[i] ?? []) as Row[]]));
   if (days !== undefined) found.set("today", days.today).set("week", days.week);
   const facts = spaceFacts(space);
@@ -1697,15 +1446,6 @@ const OWN_FOLDERS_OF_MATCH: Statement = {
     "ORDER BY f.created_seq DESC, f.id",
   mode: "all",
 };
-/** The live folders of the project of the task `MATCH` names, newest first. */
-const PROJECT_FOLDERS_OF_MATCH: Statement = {
-  sql:
-    "SELECT f.*, m.name AS machine_name FROM folders f JOIN tasks t ON t.project_id = f.owner_id " +
-    `JOIN machines m ON m.id = f.machine_id WHERE t.id = ${MATCH} AND f.owner_kind = 'project' ` +
-    "AND f.deleted_at IS NULL ORDER BY f.created_seq DESC, f.id",
-  mode: "all",
-};
-
 /**
  * On a tree, the folders of the levels above task `task` (an SQL expression), nearest level first,
  * each level's newest first: the first on a machine is the one the task opens in there.
@@ -1865,17 +1605,7 @@ export async function readLaunchTask(
   const folders = await hasFolderTable(reader);
   const [space, alias, row, own, project] = await snapshot(
     reader,
-    [
-      SPACE,
-      PREFIX_ALIAS,
-      TASK,
-      ...(folders
-        ? [
-            OWN_FOLDERS_OF_MATCH,
-            reader.backend === "tree" ? FOLDERS_ABOVE_MATCH : PROJECT_FOLDERS_OF_MATCH,
-          ]
-        : []),
-    ],
+    [SPACE, PREFIX_ALIAS, TASK, ...(folders ? [OWN_FOLDERS_OF_MATCH, FOLDERS_ABOVE_MATCH] : [])],
     params,
   );
   const facts = spaceFacts(space);
@@ -1887,10 +1617,7 @@ export async function readLaunchTask(
     throw notFound();
   }
   const task = row as Row | null;
-  if (task === null && reader.backend === "tree") {
-    return routineLaunch(reader, facts, params, machine);
-  }
-  if (task === null) throw notFound();
+  if (task === null) return routineLaunch(reader, facts, params, machine);
   const removal = removalOf(task);
   if (removal !== undefined && (options.trash !== true || removal.undone)) throw notFound();
   return {
@@ -1973,35 +1700,6 @@ export async function readGroups(
 ): Promise<{ space: SpaceFacts; areas: Row[]; projects: Row[] }> {
   const [space, areas, projects] = await snapshot(reader, [SPACE, AREA_LIST, PROJECT_LIST]);
   return { space: spaceFacts(space), areas: areas as Row[], projects: projects as Row[] };
-}
-
-/**
- * The groups as `readGroups` reads them, and each live project's folder on `machine`, in one
- * snapshot. A space whose schema has no folders has none.
- */
-export async function readGroupsAt(
-  reader: WorkerConnection,
-  machine: string,
-): Promise<{
-  space: SpaceFacts;
-  areas: Row[];
-  projects: Row[];
-  folders: ProjectFolderRow[];
-}> {
-  const folders = await hasFolderTable(reader);
-  const [space, areas, projects, here] = await snapshot(
-    reader,
-    folders
-      ? [SPACE, AREA_LIST, PROJECT_LIST, PROJECT_FOLDERS_HERE]
-      : [SPACE, AREA_LIST, PROJECT_LIST],
-    { machine },
-  );
-  return {
-    space: spaceFacts(space),
-    areas: areas as Row[],
-    projects: projects as Row[],
-    folders: ((here ?? []) as Row[]).map(projectFolderRow),
-  };
 }
 
 /** One area or project as a name resolves against it (groups.ts). */
@@ -2288,48 +1986,11 @@ export interface Destination {
 /** The newest active tasks a duplicate check reads per call: enough for any one group. */
 export const SIBLING_LIMIT = 2000;
 
-const SIBLINGS: Statement = {
-  sql:
-    "SELECT id, ref, title, area_id, project_id, inbox FROM tasks WHERE lifecycle = 'active' " +
-    "AND deleted_at IS NULL AND (project_id IN (SELECT value FROM json_each($projects)) " +
-    "OR (project_id IS NULL AND area_id IN (SELECT value FROM json_each($areas))) " +
-    "OR ($loose = 1 AND project_id IS NULL AND area_id IS NULL)) " +
-    `ORDER BY touched DESC, id LIMIT ${String(SIBLING_LIMIT)}`,
-  mode: "all",
-};
-
 /** An active task as a duplicate check sees it: its reference, title and group. */
 export interface Sibling {
   readonly ref: string;
   readonly title: string;
   readonly destination: Destination;
-}
-
-/** The active tasks in the groups of `destinations`, newest first, with the space's facts. */
-export async function readSiblings(
-  reader: WorkerConnection,
-  destinations: readonly Destination[],
-): Promise<Sibling[]> {
-  const projects = destinations.flatMap((d) => (d.project === null ? [] : [d.project]));
-  const areas = destinations.flatMap((d) =>
-    d.project === null && d.area !== null ? [d.area] : [],
-  );
-  const loose = destinations.some((d) => d.project === null && d.area === null);
-  const [space, rows] = await snapshot(reader, [SPACE, SIBLINGS], {
-    projects: JSON.stringify([...new Set(projects)]),
-    areas: JSON.stringify([...new Set(areas)]),
-    loose: loose ? 1 : 0,
-  });
-  const prefix = spaceFacts(space).refPrefix;
-  return (rows as Row[]).map((row) => ({
-    ref: formatTaskRef(prefix, Number(row["ref"])),
-    title: text(row["title"]),
-    destination: {
-      project: typeof row["project_id"] === "string" ? row["project_id"] : null,
-      area: typeof row["area_id"] === "string" ? row["area_id"] : null,
-      inbox: row["inbox"] === 1,
-    },
-  }));
 }
 
 // ---------------------------------------------------------------------------------------------

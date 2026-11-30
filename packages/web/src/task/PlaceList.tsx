@@ -86,15 +86,12 @@ export function asPath(input: string, t: Translate): string {
 }
 
 /**
- * A filter that finds a place by part of its name as written, and on a tree (`tree`) also by a path
- * typed with slashes: a name may hold a slash itself ("CI/CD").
+ * A filter that finds a place by part of its name as written, and also by a path typed with
+ * slashes: a name may hold a slash itself ("CI/CD").
  */
-export function usePlaceFilter(
-  t: Translate,
-  tree: boolean,
-): (text: string, input: string) => boolean {
+export function usePlaceFilter(t: Translate): (text: string, input: string) => boolean {
   const { contains } = useFilter({ sensitivity: "base" });
-  return (text, input) => contains(text, input) || (tree && contains(text, asPath(input, t)));
+  return (text, input) => contains(text, input) || contains(text, asPath(input, t));
 }
 
 /**

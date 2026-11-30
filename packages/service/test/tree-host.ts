@@ -60,8 +60,15 @@ export interface TreeHost {
   close(): void;
 }
 
-/** Makes a tree space in `folder` (a path that is not there yet) and serves it in this thread. */
-export async function treeHost(folder: string, now: () => number = Date.now): Promise<TreeHost> {
+/**
+ * Makes a tree space in `folder` (a path that is not there yet) and serves it in this thread.
+ * `defaults: false` leaves its levels unstored, as a space is before its first open.
+ */
+export async function treeHost(
+  folder: string,
+  now: () => number = Date.now,
+  options: { readonly defaults?: false } = {},
+): Promise<TreeHost> {
   const checked = await checkedDriver();
   const created = createSpace(checked, folder, {
     name: "Mira",
@@ -78,7 +85,7 @@ export async function treeHost(folder: string, now: () => number = Date.now): Pr
   const clock = { at: undefined as number | undefined };
   const tree = new TreeSpaceWriter(conn, TREE_MACHINE, () => clock.at ?? now());
   tree.registerMachine();
-  tree.storeDefaults();
+  if (options.defaults !== false) tree.storeDefaults();
   const spaceId = created.space.spaceId;
   const credential = (kind: "human" | "agent", label: string, scope: string): Credential => ({
     scope_id: scope,

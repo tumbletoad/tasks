@@ -216,13 +216,16 @@ const settle = () =>
   });
 
 /** Each section's heading and its rows' titles, in order. */
+/** The page's sections, without those inside an open card (its steps). */
 const sections = () =>
-  [...container.querySelectorAll<HTMLElement>("section")].map((section) => [
-    section.querySelector("h2")?.textContent ?? "",
-    [...section.querySelectorAll<HTMLElement>('li [data-part="title"]')].map(
-      (title) => title.textContent,
-    ),
-  ]);
+  [...container.querySelectorAll<HTMLElement>("section")]
+    .filter((section) => section.closest("li") === null)
+    .map((section) => [
+      section.querySelector("h2")?.textContent ?? "",
+      [...section.querySelectorAll<HTMLElement>('li [data-part="title"]')].map(
+        (title) => title.textContent,
+      ),
+    ]);
 
 const titleOf = (title: string) =>
   [...container.querySelectorAll<HTMLElement>('[data-part="title"]')].find(

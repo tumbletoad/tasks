@@ -16,7 +16,7 @@ import {
   View,
 } from "react-native";
 import { PRODUCT_NAME } from "@ttasks/brand";
-import { captureGroups, parseCapture, type CaptureDraft } from "@ttasks/client/capture";
+import { phoneCapture, type CaptureDraft } from "@ttasks/client/capture";
 import {
   spaceSession,
   type PageLink,
@@ -64,10 +64,12 @@ function useClock(): Clock {
   return clock;
 }
 
-/** Where a capture went, as the page names it: its project or area, Waiting, or the Inbox. */
+/**
+ * Where a capture went, as the page names it: its project (a draft names one below the top by its
+ * ID, one at the top by its name), Waiting, or the Inbox.
+ */
 function whereOf(draft: CaptureDraft, nodes: ReadonlyMap<string, NodeRow>): string {
-  const group = draft.project ?? draft.area;
-  const title = group === undefined ? undefined : nodes.get(group)?.title;
+  const title = draft.project === undefined ? draft.area : nodes.get(draft.project)?.title;
   if (title !== undefined) return title;
   return draft.status === "waiting" ? WORDS.waitingList : WORDS.inbox;
 }
@@ -206,10 +208,7 @@ export function Today(props: {
   const add = () => {
     const live = session.current;
     if (live === undefined || text.trim() === "") return;
-    const capture = parseCapture(text, {
-      today: clock.today,
-      ...captureGroups(nodes ?? new Map()),
-    });
+    const capture = phoneCapture(text, clock.today, nodes ?? new Map());
     if (capture.draft === undefined) {
       setNote(WORDS.noTitle);
       return;

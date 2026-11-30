@@ -1,5 +1,5 @@
-// The top bar: one field that adds a task or searches, a New task button, and on a tree space
-// Refresh (routine/Refresh.tsx).
+// The top bar: one field that adds a task or searches, a New task button, and Refresh
+// (routine/Refresh.tsx).
 //
 // Adding is the field's own mode and the fast path: click it, type, Enter. The text's shortcuts
 // (a date, p1 to p4, effort:<level>, #area/project, @person, *) show under the field as what they became, each
@@ -387,7 +387,6 @@ export function TopBar({
   const { areas, projects, archived } = useMemo(() => captureGroups(state.nodes), [state.nodes]);
   // Only a project's routes have one. A capture there goes into that project, at any depth.
   const [hereTop, hereBelow] = placeOf(state.nodes, params.project);
-  const tree = state.space?.tree === true;
   const hereArea = hereTop?.id;
   const hereProject = hereBelow?.id;
   const efforts = useMemo(() => state.scales.efforts.map((level) => level.key), [state.scales]);
@@ -404,9 +403,8 @@ export function TopBar({
       here,
       efforts,
       kept,
-      tree,
     });
-  }, [text, clock.today, areas, projects, archived, hereArea, hereProject, efforts, kept, tree]);
+  }, [text, clock.today, areas, projects, archived, hereArea, hereProject, efforts, kept]);
   // On a group's page a capture usually lands in that group: one that goes to the Inbox instead (an
   // archived group, the page's chip taken off) says so.
   const toInbox =
@@ -421,8 +419,7 @@ export function TopBar({
     return id === params.project ? (titles.at(-1) ?? "") : pathText(titles, 0, t);
   };
   const typed = searching ? undefined : groupTyped(text, caret);
-  const suggestions =
-    typed === undefined ? [] : groupSuggestions(typed.typed, areas, projects, 5, tree);
+  const suggestions = typed === undefined ? [] : groupSuggestions(typed.typed, areas, projects, 5);
 
   const take = (insert: string) => {
     if (typed === undefined) return;
@@ -610,11 +607,7 @@ export function TopBar({
         {showPanel ? (
           <div className={styles.panel} id="top-capture">
             {suggestions.length === 0 ? null : (
-              <div
-                className={styles.suggestions}
-                role="group"
-                aria-label={t(tree ? "place.suggestions" : "top.suggestions")}
-              >
+              <div className={styles.suggestions} role="group" aria-label={t("place.suggestions")}>
                 {suggestions.map((s) => (
                   <button
                     key={s.insert}

@@ -571,9 +571,11 @@ const linkTo = (
 });
 
 /** TTasks' own groups and labels with their rows' references, in order. */
+/** The list's headings and rows, without the headings inside an open card (its steps). */
 const layout = () =>
   [...container.querySelectorAll<HTMLElement>("h2, h3, li[data-task]")]
     .filter((e) => e.closest('[data-part="computer"], [data-part="usage"]') === null)
+    .filter((e) => e.tagName === "LI" || e.closest("li[data-task]") === null)
     .map((e) => (e.tagName === "LI" ? e.dataset["task"] : `${e.tagName}:${e.textContent}`));
 
 /** The states the agents beneath the task `ref` say, in order. */

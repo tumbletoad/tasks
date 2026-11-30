@@ -38,7 +38,6 @@ import type { ServedSpace } from "../ops/index.ts";
 import { readLaunchTask, readReplied, type TaskFolder } from "../ops/read.ts";
 import { readRoutine, routineSince } from "../ops/routines.ts";
 import { closeMarker, drawMarker, openMarker } from "../mcp/text.ts";
-import { isTree } from "../ops/tree.ts";
 import { runAdapter, runsWith } from "./drivers.ts";
 import { homeDigest, physicalHome } from "../setup/agents.ts";
 
@@ -301,7 +300,7 @@ export async function buildRun(
   if (!program.ok) return "spawn_failed";
   // The brief of an agent's routine: a routine you do has no time an agent marks.
   const routine =
-    isTree(served) && typeof (await readRoutine(reader, task.id))?.row["instance"] === "string"
+    typeof (await readRoutine(reader, task.id))?.row["instance"] === "string"
       ? await routinePeriod(reader, task.id, run.id, Date.now())
       : undefined;
   const replied = await readReplied(reader, run.id);

@@ -45,8 +45,7 @@ export function RoutinesPage({
         }}
         below={(routine) => <OpenCard routine={routine} />}
       />
-      {/* Only a space that keeps routines makes one, as the side menu lists them only there. */}
-      {state.space?.tree === true ? (
+      {state.space === undefined ? null : (
         <NewRoutine
           space={state.space.id}
           clock={clock}
@@ -55,7 +54,7 @@ export function RoutinesPage({
             make({ title }, rule, clock.timeZone, undefined, agent).then((m) => m !== undefined)
           }
         />
-      ) : null}
+      )}
     </>
   );
 }

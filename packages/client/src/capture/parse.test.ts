@@ -95,16 +95,16 @@ describe("[A5.3.13.web.capture] a quick capture reads its shortcuts and leaves t
       area: "Client work",
       inbox: false,
     });
+    // A project below the top by its ID: its name can be another's at another depth.
     expect(read("Draft the brief #Client-Work/lumen-health").draft).toMatchObject({
-      area: "Client work",
-      project: "Lumen Health",
+      project: "p_lumen",
     });
-    expect(read("Weed the beds #garden").draft).toMatchObject({ area: "Home", project: "Garden" });
+    expect(read("Weed the beds #garden").draft).toMatchObject({ project: "p_garden" });
     // An accent is matched without it.
     expect(read("Order beans #cafe").draft?.area).toBe("Café");
     // Two projects of that name: the text stays text.
     expect(read("Fix the tap #repairs").chips).toEqual([]);
-    expect(read("Fix the tap #home/repairs").draft?.project).toBe("Repairs");
+    expect(read("Fix the tap #home/repairs").draft?.project).toBe("p_repairs");
     for (const text of ["Close issue #3", "Fix #nowhere", "Ask #home/nowhere", "Tag #", "a#home"]) {
       const capture = read(text);
       expect(capture.chips, text).toEqual([]);
@@ -190,8 +190,7 @@ describe("[A5.3.13.web.capture] a quick capture reads its shortcuts and leaves t
   test("the view's area applies unless the text names another or the person turns it off", () => {
     const here = { area: "a_home", project: "p_garden" };
     expect(read("Weed the beds", { here }).draft).toMatchObject({
-      area: "Home",
-      project: "Garden",
+      project: "p_garden",
       inbox: false,
     });
     expect(read("Weed the beds", { here }).chips[0]).toMatchObject({
@@ -228,7 +227,8 @@ describe("[A5.3.13.web.capture] a quick capture reads its shortcuts and leaves t
       "#home/garden",
       "#home/repairs",
     ]);
-    expect(groupSuggestions("#ga", AREAS, PROJECTS).map((s) => s.insert)).toEqual(["#home/garden"]);
+    // A project by as few levels as name it alone.
+    expect(groupSuggestions("#ga", AREAS, PROJECTS).map((s) => s.insert)).toEqual(["#garden"]);
   });
 
   test("on a tree space a capture on a screen at any depth goes into that project, named by its ID", () => {
@@ -236,7 +236,6 @@ describe("[A5.3.13.web.capture] a quick capture reads its shortcuts and leaves t
     const capture = read("Order oak samples", {
       projects: [...PROJECTS, kitchen],
       here: { area: "a_home", project: "p_kitchen" },
-      tree: true,
     });
     expect(capture.chips[0]).toMatchObject({ kind: "area", project: kitchen, fromView: true });
     expect(capture.draft).toEqual({
@@ -245,7 +244,7 @@ describe("[A5.3.13.web.capture] a quick capture reads its shortcuts and leaves t
       project: "p_kitchen",
     });
     // At the top of a tree, the screen's project is the area.
-    expect(read("Check the boiler", { here: { area: "a_home" }, tree: true }).draft).toEqual({
+    expect(read("Check the boiler", { here: { area: "a_home" } }).draft).toEqual({
       title: "Check the boiler",
       inbox: false,
       area: "Home",
@@ -267,7 +266,7 @@ describe("[A5.3.13.web.capture] a quick capture reads its shortcuts and leaves t
       { id: "p_notes2", title: "Notes", parent: "p_writing" },
     ];
     const tree = (text: string, archived?: Parameters<typeof parseCapture>[1]["archived"]) =>
-      read(text, { areas: tops, projects: below, tree: true, ...(archived ? { archived } : {}) });
+      read(text, { areas: tops, projects: below, ...(archived ? { archived } : {}) });
     const filed = (text: string) => tree(text).draft;
 
     expect(filed("Fit hinges #worktop")).toEqual({
@@ -290,70 +289,30 @@ describe("[A5.3.13.web.capture] a quick capture reads its shortcuts and leaves t
     expect(tree("Clear #attic", shelf)).toMatchObject({ chips: [], archived: "Attic" });
 
     const suggested = (typed: string) =>
-      groupSuggestions(typed, tops, below, 5, true).map((s) => s.insert);
+      groupSuggestions(typed, tops, below, 5).map((s) => s.insert);
     expect(suggested("#k")).toEqual(["#kitchen"]);
     expect(suggested("#wo")).toEqual(["#worktop"]);
     expect(suggested("#no")).toEqual(["#home/notes", "#writing/notes"]);
     expect(suggested("#kitchen/")).toEqual(["#kitchen/worktop", "#kitchen/essays"]);
     // Each suggestion is read back as the project it offers, a top one before one below.
     const notes = [{ id: "p_notes", title: "Notes" }, ...tops];
-    const offered = groupSuggestions("#no", notes, below, 5, true);
+    const offered = groupSuggestions("#no", notes, below, 5);
     expect(offered.map((o) => o.insert)).toEqual(["#notes", "#home/notes", "#writing/notes"]);
     for (const one of offered) {
-      const chip = read(`Sort ${one.insert}`, { areas: notes, projects: below, tree: true })
-        .chips[0];
+      const chip = read(`Sort ${one.insert}`, { areas: notes, projects: below }).chips[0];
       expect(chip).toMatchObject({
         area: one.area,
         ...(one.project ? { project: one.project } : {}),
       });
     }
-    const chosen = groupSuggestions("#wor", tops, below, 5, true)[0];
+    const chosen = groupSuggestions("#wor", tops, below, 5)[0];
     expect(chosen).toMatchObject({ area: { id: "p_home" }, project: { id: "p_worktop" } });
-  });
-
-  test("an archived group's name means it and files nothing there: never a live project of the same name; #area/project still picks the live one", () => {
-    const garden = { id: "a_garden", title: "Garden" };
-    const shed = { id: "p_shed", title: "Shed", parent: "a_home" };
-    const archived = { areas: [garden], projects: [shed] };
-    const live = read("Weed the beds #garden", { areas: [...AREAS, garden] });
-    expect(live.chips).toMatchObject([{ kind: "area", area: garden }]);
-
-    const after = read("Weed the beds #garden", { archived });
-    expect(after.chips).toEqual([]);
-    expect(after.archived).toBe("Garden");
-    expect(after.title).toBe("Weed the beds #garden");
-    expect(after.draft).toEqual({ title: "Weed the beds #garden", inbox: true });
-
-    expect(read("Weed #home/garden", { archived }).draft).toMatchObject({
-      area: "Home",
-      project: "Garden",
-    });
-    expect(read("Weed #home/garden", { archived }).archived).toBeUndefined();
-    expect(read("Paint #shed", { archived })).toMatchObject({ chips: [], archived: "Shed" });
-    expect(read("Paint #home/shed", { archived })).toMatchObject({ chips: [], archived: "Shed" });
-    expect(read("Paint #garden/beds", { archived })).toMatchObject({ archived: "Garden" });
-    // A live area of the name wins over an archived one.
-    expect(
-      read("Weed #home", { archived: { areas: [{ id: "a_old", title: "Home" }], projects: [] } }),
-    ).toMatchObject({ chips: [{ kind: "area", area: { id: "a_home" } }] });
-  });
-
-  test("a project made without an area is named as an area and filed as the project it is", () => {
-    const kiln = { id: "p_kiln", title: "Kiln" };
-    const capture = read("Fire the pots #kiln", { areas: [...AREAS, kiln] });
-    expect(capture.chips).toMatchObject([{ kind: "area", area: kiln }]);
-    expect(capture.draft).toEqual({ title: "Fire the pots", inbox: false, project: "Kiln" });
-    expect(read("Glaze", { areas: [...AREAS, kiln], here: { area: "p_kiln" } }).draft).toEqual({
-      title: "Glaze",
-      inbox: false,
-      project: "Kiln",
-    });
   });
 });
 
 describe("[A5.routines.capture] a capture that says a schedule is a routine you do", () => {
   const routine = (text: string, more: Partial<Parameters<typeof parseCapture>[1]> = {}) =>
-    read(text, { tree: true, ...more });
+    read(text, { ...more });
 
   test("water the plants every saturday: its chip, its title and its draft", () => {
     const said = routine("water the plants every saturday");
@@ -393,8 +352,7 @@ describe("[A5.routines.capture] a capture that says a schedule is a routine you 
     });
   });
 
-  test("on a space without routines, or kept as text, the words stay the title", () => {
-    expect(read("water the plants every saturday").chips.map((c) => c.kind)).toEqual(["due"]);
+  test("kept as text, the words stay the title", () => {
     const kept = routine("water the plants every saturday", {
       kept: new Set([routine("water the plants every saturday").chips[0]?.key ?? ""]),
     });
@@ -402,5 +360,37 @@ describe("[A5.routines.capture] a capture that says a schedule is a routine you 
     expect(kept.chips).toEqual([]);
     expect(kept.title).toBe("water the plants every saturday");
     expect(routine("every now and then I water").draft?.repeat).toBeUndefined();
+  });
+});
+
+describe("[S5.phone.capture] the phone's capture: no chips to correct, and a task alone", () => {
+  const OFFICE = [{ id: "p_office", title: "Office" }];
+  const BELOW = [
+    { id: "p_billing", title: "Billing", parent: "p_office" },
+    { id: "p_clients", title: "Clients", parent: "p_office" },
+    { id: "p_deep", title: "Billing", parent: "p_clients" },
+  ];
+  const phone = (text: string) =>
+    parseCapture(text, { today: TODAY, areas: OFFICE, projects: BELOW, chipless: true });
+
+  test("a schedule's words stay in the title: the phone sends no routine", () => {
+    expect(phone("Review invoices weekly")).toMatchObject({
+      chips: [],
+      draft: { title: "Review invoices weekly", inbox: true },
+    });
+    expect(phone("water the plants every saturday").draft?.repeat).toBeUndefined();
+  });
+
+  test("a #name several projects have stays text, unless its path names one", () => {
+    expect(phone("Review #billing").draft).toEqual({ title: "Review #billing", inbox: true });
+    expect(phone("Review #office/billing").draft).toEqual({
+      title: "Review",
+      inbox: false,
+      project: "p_billing",
+    });
+    expect(phone("Review #clients/billing").draft?.project).toBe("p_deep");
+    // The page shows its chip, so it takes the one nearest the top.
+    const page = parseCapture("Review #billing", { today: TODAY, areas: OFFICE, projects: BELOW });
+    expect(page.draft?.project).toBe("p_billing");
   });
 });

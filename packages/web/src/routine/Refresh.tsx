@@ -3,7 +3,7 @@
 // computer that runs in the background and weekdays at 07:00, paused, so it runs only when pressed
 // until the person resumes it, and opens its card on Routines, where the person reads and corrects
 // all of it. After that a press runs it now, or opens its card while it works, asks something or
-// its agent is not on this computer. Only a tree space has it.
+// its agent is not on this computer.
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { Button } from "react-aria-components";
@@ -50,7 +50,7 @@ export function Refresh({ space, live }: { readonly space: string; readonly live
   const actions = useRoutineActions();
   const make = useMakeRoutine();
   const [making, setMaking] = useState(false);
-  if (state.space?.tree !== true) return null;
+  if (state.space === undefined) return null;
   const agents = runners(state.instances);
   const refresh = refreshOf(state.routines.values());
   const wait = refresh === undefined ? undefined : routineWait(refresh);

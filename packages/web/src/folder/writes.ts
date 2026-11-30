@@ -1,7 +1,7 @@
 // The page's folder and project writes: a new project with its folder, and setting or clearing a
-// project's or a task's folder here. Each goes through folder.manage (or group.manage for a project
-// without a folder, and for any new project on a tree space) as the person, in turn with the page's other edits. A new project is on Undo, as
-// the page cannot remove one; a folder is set or cleared again by hand.
+// project's or a task's folder here. A folder goes through folder.manage and a new project through
+// group.manage, as the person, in turn with the page's other edits. A new project is on Undo, as the
+// page cannot remove one; a folder is set or cleared again by hand.
 import { useContext, useMemo } from "react";
 import type { Client } from "@ttasks/contracts/generated/client.ts";
 import { Session } from "../context.ts";
@@ -77,20 +77,10 @@ function said(
   }
   if ("receipt" in result) {
     if (input.action === "clear") return { id: "toast.folderCleared" };
-    if (input.action === "add_project") {
-      const own = (input.folder ?? "").split(/[\\/]/u).findLast((part) => part !== "");
-      return {
-        id: "toast.projectAdded",
-        values: { name: input.project ?? own ?? "", also: "none" },
-      };
-    }
     return { id: "toast.folderSet", values: { ...NONE_INSIDE, folder: input.folder ?? "" } };
   }
   const others = told ? [] : (result.also ?? []).map((p) => p.name);
   const also = others.length === 0 ? "none" : list(others);
-  if (input.action === "add_project") {
-    return { id: "toast.projectAdded", values: { name: result.owner.name ?? "", also } };
-  }
   if (result.result === "cleared") return { id: "toast.folderCleared" };
   const count = result.moved ?? 0;
   const stayed = result.stayed ?? 0;
@@ -116,16 +106,13 @@ export interface FolderWrites {
   setProject(project: string, folder: string, base?: string, told?: boolean): Promise<Written>;
   clearProject(project: string, base?: string): Promise<Written>;
   /**
-   * A project for `folder` (none: a project without a folder) in `area`: an area's ID, or a new
-   * area's name; on a tree, the ID of the project it goes in, none for the top.
+   * A project for `folder` (none: a project without a folder) in `area`, the ID of the project it
+   * goes in, none for the top: organize makes it with its folder in one write.
    */
   addProject(input: {
     readonly folder?: string;
     readonly name: string;
     readonly area?: string;
-    readonly told?: boolean;
-    /** A tree space's: organize makes it with its folder in one write. */
-    readonly tree?: boolean;
   }): Promise<Written>;
 }
 
@@ -144,14 +131,12 @@ export function folderWrites(
             request_id: request,
           }),
         (result) => said(input, result, told, list),
-        { base, undo: input.action === "add_project" },
+        { base },
       )
       .then((result): Written => ({
         result: result.result,
         ...("receipt" in result
-          ? input.action === "add_project"
-            ? madeOf(result, input.project ?? "")
-            : {}
+          ? {}
           : result.owner.kind !== "project"
             ? {}
             : {
@@ -165,19 +150,7 @@ export function folderWrites(
     setProject: (project, folder, base, told) =>
       manage({ action: "set", project, folder }, base, told),
     clearProject: (project, base) => manage({ action: "clear", project }, base),
-    addProject: ({ folder, name, area, told, tree = false }) => {
-      if (folder !== undefined && !tree) {
-        return manage(
-          {
-            action: "add_project",
-            folder,
-            ...(area === undefined ? {} : { area }),
-            ...(name.trim() === "" ? {} : { project: name.trim() }),
-          },
-          undefined,
-          told,
-        );
-      }
+    addProject: ({ folder, name, area }) => {
       // The area and the name together name the project; a slash would cut them apart.
       const own = name.trim().replaceAll("/", " ");
       const path = area === undefined ? own : `${area.replaceAll("/", " ")}/${own}`;

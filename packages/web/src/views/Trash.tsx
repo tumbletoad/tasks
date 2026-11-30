@@ -2,7 +2,7 @@
 // (trash.ts) because the live store never holds removed tasks. A change of several tasks is headed
 // by who moved them and when, with "Restore these"; every row says where its task was and has its
 // own Restore. One field finds an old one by reference or title words across every page. The page
-// reads again whenever the feed restores or removes a task (queries.ts). A tree space's routines in
+// reads again whenever the feed restores or removes a task (queries.ts). The routines in
 // the Trash follow the tasks (routine/TrashedRoutines.tsx), then the library's pages
 // (library/TrashedPages.tsx), found by the same field. At its foot: the unsent
 // words of tasks in the Trash or that this space does not have now, with Copy and Discard, and
@@ -73,8 +73,6 @@ export function TrashPage({ task, onExpand }: TrashProps) {
   const t = useT();
   const [typed, setTyped] = useState("");
   const [q, setQ] = useState("");
-  // Routines are a tree space's: on today's storage the Trash asks for none.
-  const tree = useLive().space?.tree === true;
   // Routines or pages in the Trash: it is not empty, whatever its tasks. Undefined until the
   // first read of them has its answer.
   const [routines, setRoutines] = useState<boolean>();
@@ -85,7 +83,7 @@ export function TrashPage({ task, onExpand }: TrashProps) {
   }, []);
   // The unsent words show once everything above them has its first answer, failed or not:
   // arriving later, it would move their Discard under a click.
-  const settled = listed && (!tree || routines !== undefined) && pages !== undefined;
+  const settled = listed && routines !== undefined && pages !== undefined;
   useEffect(() => {
     const timer = setTimeout(() => {
       setQ(typed.trim());
@@ -116,7 +114,7 @@ export function TrashPage({ task, onExpand }: TrashProps) {
         others={routines === true || pages === true}
         onSettled={settle}
       />
-      {tree ? <TrashedRoutines q={q} onRows={setRoutines} /> : null}
+      <TrashedRoutines q={q} onRows={setRoutines} />
       <TrashedPages q={q} onRows={setPages} />
       <UnsentWords hidden={!settled} />
       <p className={styles.foot}>{t("trash.footer")}</p>

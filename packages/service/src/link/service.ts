@@ -155,12 +155,11 @@ const ACTS_ON: ReadonlySet<string> = new Set([
   "/api/v1/launch/stop",
 ]);
 
-/** Whether a call's task, or its run's task, is a routine: only a tree space has one. */
+/** Whether a call's task, or its run's task, is a routine. */
 async function namesRoutine(
   reader: WorkerConnection,
   body: Record<string, unknown>,
 ): Promise<boolean> {
-  if (reader.backend !== "tree") return false;
   let task = body["task"];
   if (typeof body["run"] === "string") {
     task = (

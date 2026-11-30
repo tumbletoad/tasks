@@ -1,42 +1,35 @@
-// A fixture space served in this thread for tests of the effort scale: the person's calls, an
-// agent's tools as MCP renders them, a raw row for states no build of this version writes, and the
-// readable file of a task as the projection renders it. Fixture text only.
-import { mkdirSync } from "node:fs";
+// A tree space served in this thread for tests of the effort scale: the person's calls, an agent's
+// tools as MCP renders them, a raw row for states no build of this version writes, and the readable
+// file of a task as the files render it. Fixture text only.
 import { join } from "node:path";
 import { AppError, type ErrorBody } from "@ttasks/contracts";
-import { readBatch, renderTask } from "@ttasks/projection";
-import { openSpaceConnection, type ReceiptLookup, type SpaceWriterHandle } from "@ttasks/storage";
-import type { WriteRequest } from "@ttasks/storage";
-import { fixtureCopies, MACHINE, type Fixture } from "@ttasks/storage/write-helpers";
-import { checkedDriver } from "@ttasks/testkit";
+import { readSnapshot as readFiles, renderTree } from "@ttasks/projection";
 import { toolCaller } from "../src/mcp/index.ts";
 import type { Caller } from "../src/ops/caller.ts";
 import { opCall, type OpsHost } from "../src/ops/index.ts";
-import { readerOf, tempRoot } from "./harness.ts";
+import { tempRoot } from "./harness.ts";
+import { TREE_MACHINE, treeHost, type TreeHost } from "./tree-host.ts";
 
 export type Json = Record<string, unknown>;
 
-/** Fresh copies of one fixture space, made once, and the folder they live in. */
+/** Fresh tree spaces, each without its levels stored yet, and the folder they live in. */
 export function effortSpaces(label: string): {
   next: () => Promise<EffortWorld>;
   cleanup: () => void;
 } {
   const temp = tempRoot(label);
   let k = 0;
-  const copies = fixtureCopies(() => {
-    const folder = join(temp.root, String((k += 1)));
-    mkdirSync(folder);
-    return folder;
-  });
-  const open: Fixture[] = [];
+  const open: TreeHost[] = [];
   return {
     next: async () => {
-      const fx = await copies();
-      open.push(fx);
-      return effortWorld(fx);
+      const space = await treeHost(join(temp.root, String((k += 1))), Date.now, {
+        defaults: false,
+      });
+      open.push(space);
+      return effortWorld(space);
     },
     cleanup: () => {
-      for (const fx of open.splice(0)) fx.close();
+      for (const space of open.splice(0)) space.close();
       temp.cleanup();
     },
   };
@@ -45,7 +38,8 @@ export function effortSpaces(label: string): {
 const person: Caller = { class: "cli-interactive", env: {} };
 
 export interface EffortWorld {
-  readonly fx: Fixture;
+  /** The tree space, with its writer and its connection. */
+  readonly space: TreeHost;
   /** An operation as the person calls it from a terminal. */
   call(op: string, input: Json): Promise<Json>;
   /** The refusal an operation of the person's ends in. */
@@ -55,40 +49,24 @@ export interface EffortWorld {
   /** `ttasks prefs set tasks.effort_scale <names>` as the person. */
   setScale(names: readonly string[]): Promise<void>;
   /** The preference's row as some build wrote it, past every check of this one. */
-  store(value: string, schemaVer: number): Promise<void>;
+  store(value: string, schemaVer: number): void;
   base(): Promise<string>;
   rid(): string;
   /** The readable file of the task `ref`. */
   file(ref: string): string;
 }
 
-function effortWorld(fx: Fixture): EffortWorld {
-  const host: OpsHost = {
-    machine: { id: MACHINE.id },
-    spaces: () => [
-      {
-        id: fx.spaceId,
-        name: "Mira",
-        state: "open",
-        writer: {
-          spaceId: fx.spaceId,
-          submit: (request: WriteRequest) => Promise.resolve(fx.writer.submit(request)),
-          receipt: (lookup: ReceiptLookup) => Promise.resolve(fx.writer.receipt(lookup)),
-          actor: (kind: "human" | "agent", label: string) =>
-            Promise.resolve(fx.writer.actor(kind, label)),
-        } as unknown as SpaceWriterHandle,
-        reader: readerOf(fx.reader),
-      },
-    ],
+function effortWorld(space: TreeHost): EffortWorld {
+  const host: OpsHost = space.host({
     now: () => Date.UTC(2026, 10, 23, 9, 0, 0),
     timeZone: () => "UTC",
-    homes: { may: (_, space) => space === fx.spaceId, spaceOf: () => fx.spaceId },
-  };
+    homes: { may: (_, id) => id === space.spaceId, spaceOf: () => space.spaceId },
+  });
   const agent = toolCaller({
     ops: host,
     context: { space: null, instance: "effort-agent", app: "test", env: {} },
     conn: 1,
-    binding: { kind: "none", space: fx.spaceId, named: false },
+    binding: { kind: "none", space: space.spaceId, named: false },
   });
   let n = 0;
   const call = async (op: string, input: Json): Promise<Json> =>
@@ -96,7 +74,7 @@ function effortWorld(fx: Fixture): EffortWorld {
   const base = async (): Promise<string> => (await call("space.status", {}))["as_of"] as string;
   const rid = (): string => `fixture-effort-${String((n += 1)).padStart(8, "0")}`;
   return {
-    fx,
+    space,
     call,
     refusal: async (op, input) => {
       try {
@@ -116,33 +94,24 @@ function effortWorld(fx: Fixture): EffortWorld {
         request_id: rid(),
       });
     },
-    store: async (value, schemaVer) => {
-      const conn = openSpaceConnection(
-        await checkedDriver(),
-        join(fx.folder, "space.db"),
-        "writer",
-      );
-      try {
-        conn
-          .prepare(
-            "INSERT INTO preferences (key, value, schema_ver, policy, created_seq, version) " +
-              "VALUES ('tasks.effort_scale', $value, $ver, 0, 0, 0) " +
-              "ON CONFLICT (key) DO UPDATE SET value = $value, schema_ver = $ver",
-          )
-          .run({ value, ver: schemaVer });
-      } finally {
-        conn.close();
-      }
+    store: (value, schemaVer) => {
+      space.conn
+        .prepare(
+          "INSERT INTO preferences (key, value, schema_ver, policy, created_seq, version) " +
+            "VALUES ('tasks.effort_scale', $value, $ver, 0, 0, 0) " +
+            "ON CONFLICT (key) DO UPDATE SET value = $value, schema_ver = $ver",
+        )
+        .run({ value, ver: schemaVer });
     },
     base,
     rid,
     file: (ref) => {
-      const batch = readBatch(fx.reader, 10_000);
-      const task = [...batch.tasks.values()].find(
-        (t) => `${batch.space.refPrefix}-${String(t.ref)}` === ref,
+      const files = renderTree(readFiles(space.conn, TREE_MACHINE.id), "UTC");
+      const found = [...files].find(([path]) =>
+        (path.split("/").at(-1) ?? "").startsWith(`${ref}-`),
       );
-      if (task === undefined) throw new Error(`no readable file for ${ref}`);
-      return renderTask(batch.space, task, "UTC").content;
+      if (found === undefined) throw new Error(`no readable file for ${ref}`);
+      return found[1];
     },
   };
 }

@@ -266,7 +266,7 @@ describe("[S2.nav.screen] the side menu and a project's screen, four levels deep
     expect(part("project-status")?.textContent).toBe(
       "5 open · 1 waiting · about 5 h · 2 not sized · next due Thu 3 Dec 2099",
     );
-    expect(part("node-tabs")?.textContent).toBe("Tasks5Library");
+    expect(part("node-tabs")?.textContent).toBe("Tasks5LibraryNotes");
 
     const rows = () =>
       [...(main()?.querySelectorAll<HTMLElement>('[data-part="title"]') ?? [])].map(
@@ -394,14 +394,13 @@ describe("[S2.nav.screen] the side menu and a project's screen, four levels deep
     expect(row()?.dataset["expanded"]).toBe("true");
   });
 
-  test("on a tree, a project's screen offers Archive beside Move to…, and under its tasks the way to what was completed in it", async () => {
+  test("a project's screen offers Archive beside Move to…, and under its tasks the way to what was completed in it", async () => {
     const manage = vi.fn<(input: Record<string, unknown>) => Promise<never>>(
       () => new Promise(() => undefined),
     );
     (api.client as unknown as { group: { manage: typeof manage } }).group = { manage };
-    const tree = { ...SPACE, tree: true as const };
     act(() => {
-      live.store.push({ ...snapshot, space: tree });
+      live.store.push({ ...snapshot, space: SPACE });
       live.store.flush();
     });
     await mount(at(PORTAL));
@@ -422,7 +421,7 @@ describe("[S2.nav.screen] the side menu and a project's screen, four levels deep
     act(() => {
       live.store.push({
         ...snapshot,
-        space: tree,
+        space: SPACE,
         nodes: nodes.map((node) => (node.id === PORTAL ? { ...node, state: "archived" } : node)),
       });
       live.store.flush();
@@ -435,11 +434,5 @@ describe("[S2.nav.screen] the side menu and a project's screen, four levels deep
       "Unarchive",
     );
     expect(main()?.querySelector('[data-part="project-completed"]')).not.toBeNull();
-  });
-
-  test("on today's storage, a project's screen offers Archive but no completed line, which needs the tree's search", async () => {
-    await mount(at(PORTAL));
-    expect(main()?.querySelector('[data-part="archive-project"]')).not.toBeNull();
-    expect(main()?.querySelector('[data-part="project-completed"]')).toBeNull();
   });
 });

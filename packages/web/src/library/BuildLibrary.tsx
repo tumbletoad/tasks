@@ -49,18 +49,14 @@ export function BuildLibrary({
   const router = useRouter({ warn: false }) as ReturnType<typeof useRouter> | null;
   const { api, live } = useContext(Session);
   const edits = useEdits();
-  const { nodes, space } = useLive();
-  const tree = space?.tree === true;
+  const { nodes } = useLive();
   const [sending, setSending] = useState(false);
   /** The task made for it whose note for agents did not land yet. */
   const [made, setMade] = useState<string | undefined>(undefined);
   const [area, project] = placeOf(nodes, node.id);
-  const filed = area === undefined ? {} : filedAs(area, project, tree);
-  // A tree has projects only.
-  const kind =
-    !tree && filed.area !== undefined && filed.project === undefined ? "area" : "project";
+  const filed = area === undefined ? {} : filedAs(area, project);
   const add = async (): Promise<string | undefined> => {
-    const title = t(WORDS[job].title, { kind });
+    const title = t(WORDS[job].title);
     const added = await edits.write(
       (request_id) =>
         api.client.task.add({
@@ -68,9 +64,7 @@ export function BuildLibrary({
             {
               title,
               ...(filed.area === undefined ? {} : { area: filed.area.title }),
-              ...(filed.project === undefined
-                ? {}
-                : { project: tree ? filed.project.id : filed.project.title }),
+              ...(filed.project === undefined ? {} : { project: filed.project.id }),
             },
           ],
           request_id,
@@ -90,7 +84,7 @@ export function BuildLibrary({
             task: ref,
             kind: "note",
             for_agents: true,
-            text: t(WORDS[job].brief, { kind, tree: String(tree) }),
+            text: t(WORDS[job].brief),
             request_id,
           }),
         () => undefined,

@@ -5,7 +5,6 @@ import { EFFORT_KEY_MAX, EFFORT_LEVELS, EFFORT_NAME_MAX } from "@ttasks/contract
 import { afterAll, describe, expect, test } from "vitest";
 import { readSnapshot } from "../src/http/feed.ts";
 import { effortSpaces, type EffortWorld, type Json } from "./effort-world.ts";
-import { readerOf } from "./harness.ts";
 
 const spaces = effortSpaces("effort-scales");
 afterAll(spaces.cleanup);
@@ -15,7 +14,7 @@ const hintFor = (names: readonly string[]) =>
 
 /** What each reader of the scale offers: the snapshot's value, the hint, and the sizes taken. */
 async function readers(w: EffortWorld, names: readonly string[]) {
-  const snapshot = await readSnapshot(readerOf(w.fx.reader));
+  const snapshot = await readSnapshot(w.space.reader);
   const scale = snapshot.preferences.find((p) => p.key === "tasks.effort_scale");
   const added: string[] = [];
   for (const effort of names) {
@@ -37,35 +36,9 @@ async function readers(w: EffortWorld, names: readonly string[]) {
 const level = (key: string) => EFFORT_LEVELS.find((known) => known.key === key) ?? { key };
 
 describe("[A1.3.16.prefs.effort-any] every reader takes the names of any stored list of sizes", () => {
-  test("a list of names an earlier build stored: a default level's name means that level, another stays a name", async () => {
-    const w = await spaces.next();
-    await w.store(JSON.stringify([{ key: "XS" }, { key: "S" }, { key: "Q" }]), 1);
-    const { scale, added, wrong } = await readers(w, ["XS", "S", "Q"]);
-    expect(scale).toEqual({
-      key: "tasks.effort_scale",
-      value: [level("XS"), level("S"), { key: "Q" }],
-      state: "set",
-    });
-    expect(added).toEqual(["XS", "S", "Q"]);
-    expect(wrong).toContain(hintFor(["XS", "S", "Q"]));
-    // M is not a level of this space, though the defaults have it.
-    expect(
-      await w.refusal("task.add", {
-        tasks: [{ title: "Fixture M", effort: "M" }],
-        request_id: w.rid(),
-      }),
-    ).toMatchObject({ hint: hintFor(["XS", "S", "Q"]) });
-    // What the tasks hold never changes by the reading; a set by names writes what was read.
-    await w.setScale(["XS", "S", "Q", "XL"]);
-    const shown = (await w.call("prefs.manage", { action: "get", keys: ["tasks.effort_scale"] }))[
-      "prefs"
-    ] as Json[];
-    expect(shown[0]?.["value"]).toEqual([level("XS"), level("S"), { key: "Q" }, { key: "XL" }]);
-  });
-
   test("a newer build's list offers its names, and stays the newer build's to change", async () => {
     const w = await spaces.next();
-    await w.store(
+    w.store(
       JSON.stringify([
         { key: "XS", time: { amount: 10, unit: "minutes" }, colour: "teal" },
         { key: "S", time: { amount: 1, unit: "fortnights" } },
@@ -106,7 +79,7 @@ describe("[A1.3.16.prefs.effort-any] every reader takes the names of any stored 
       "prefs"
     ] as Json[];
     expect(shown[0]).toMatchObject({ key: "tasks.effort_scale", writable: false });
-    expect((await readSnapshot(readerOf(w.fx.reader))).preferences).toContainEqual(scale);
+    expect((await readSnapshot(w.space.reader)).preferences).toContainEqual(scale);
   });
 
   test("a space that never set its levels, or reset them, has the five default levels", async () => {
@@ -143,8 +116,8 @@ describe("[A1.3.16.prefs.effort-any] every reader takes the names of any stored 
     });
     expect(own.wrong).toContain(hintFor(["S", "M", "Half a day"]));
     for (const junk of [["XS", "S"], [{ name: "XS" }], { key: "XS" }, [], [{ key: "" }]]) {
-      await w.store(JSON.stringify(junk), 2);
-      const snapshot = await readSnapshot(readerOf(w.fx.reader));
+      w.store(JSON.stringify(junk), 2);
+      const snapshot = await readSnapshot(w.space.reader);
       expect(
         snapshot.preferences.find((p) => p.key === "tasks.effort_scale")?.value,
         JSON.stringify(junk),
@@ -156,7 +129,7 @@ describe("[A1.3.16.prefs.effort-any] every reader takes the names of any stored 
 describe("[A1.3.16.prefs.effort-stored] a space holds its levels, so every build reads the same", () => {
   /** The stored row of the levels, and the commit that last wrote one: by whom, from where. */
   const stored = (w: EffortWorld) =>
-    w.fx.reader
+    w.space.conn
       .prepare(
         "SELECT p.value AS value, p.schema_ver AS ver, k.actor_kind AS actor, k.origin AS origin, " +
           "k.undo_status AS undo FROM preferences p LEFT JOIN commits k ON k.seq = p.version " +
@@ -184,8 +157,8 @@ describe("[A1.3.16.prefs.effort-stored] a space holds its levels, so every build
       base: await w.base(),
       request_id: w.rid(),
     });
-    expect(w.fx.writer.storeDefaults()).toBe(true);
-    expect(w.fx.writer.storeDefaults()).toBe(false);
+    expect(w.space.tree.storeDefaults()).toBe(true);
+    expect(w.space.tree.storeDefaults()).toBe(false);
     const row = stored(w);
     expect(row).toMatchObject({ ver: 2, actor: "system", origin: "system", undo: null });
     expect(JSON.parse(String(row?.["value"]))).toEqual(EFFORT_LEVELS);
@@ -193,8 +166,8 @@ describe("[A1.3.16.prefs.effort-stored] a space holds its levels, so every build
     // Ctrl+Z takes back the person's change and leaves the levels.
     await w.call("history.undo", { request_id: w.rid() });
     expect(
-      w.fx.reader
-        .prepare("SELECT count(*) AS n FROM tasks WHERE title = $t")
+      w.space.conn
+        .prepare("SELECT count(*) AS n FROM nodes WHERE kind = 'task' AND title = $t")
         .get({ t: "Fixture undone title" })?.["n"],
     ).toBe(0);
     expect(JSON.parse(String(stored(w)?.["value"]))).toEqual(EFFORT_LEVELS);
@@ -208,51 +181,26 @@ describe("[A1.3.16.prefs.effort-stored] a space holds its levels, so every build
     });
     expect(stored(w)).toMatchObject({ ver: 2, actor: "human" });
     expect(JSON.parse(String(stored(w)?.["value"]))).toEqual(EFFORT_LEVELS);
-    // A reset an earlier build left as null gets the five at the next open.
-    await w.store("null", 1);
-    expect(w.fx.writer.storeDefaults()).toBe(true);
-    expect(stored(w)).toMatchObject({ ver: 2, actor: "system" });
-    expect(JSON.parse(String(stored(w)?.["value"]))).toEqual(EFFORT_LEVELS);
     // A reset a NEWER build left is that build's: this one leaves it, and the open goes on.
-    await w.store("null", 3);
-    expect(w.fx.writer.storeDefaults()).toBe(false);
+    w.store("null", 3);
+    expect(w.space.tree.storeDefaults()).toBe(false);
     expect(stored(w)).toMatchObject({ value: "null", ver: 3 });
-  });
-
-  test("a list of names stays as it is at an open; its untouched export saved back changes nothing", async () => {
-    const w = await spaces.next();
-    const names = EFFORT_LEVELS.map((known) => known.key);
-    const v1 = JSON.stringify(names.map((key) => ({ key })));
-    await w.store(v1, 1);
-    expect(w.fx.writer.storeDefaults()).toBe(false);
-    expect(stored(w)).toMatchObject({ value: v1, ver: 1 });
-    const read = await prefs(w);
-    expect(read).toMatchObject({ value: EFFORT_LEVELS, is_default: true });
-    const saved = await w.call("prefs.manage", {
-      action: "set",
-      set: [{ key: "tasks.effort_scale", value: read?.["value"] }],
-      base: await w.base(),
-      request_id: w.rid(),
-    });
-    expect(saved).toMatchObject({ result: "no_change", changed: [] });
-    expect(stored(w)).toMatchObject({ value: v1, ver: 1 });
-    expect(await prefs(w)).toMatchObject({ value: EFFORT_LEVELS, is_default: true });
   });
 
   test("the system stores only the default, only where nothing is stored", async () => {
     const w = await spaces.next();
     await w.setScale(["XS", "S"]);
     const system = String(
-      w.fx.reader.prepare("SELECT id FROM actors WHERE kind = 'system'").get()?.["id"],
+      w.space.conn.prepare("SELECT id FROM actors WHERE kind = 'system'").get()?.["id"],
     );
-    const result = w.fx.writer.submit({
-      space_id: w.fx.spaceId,
+    const result = w.space.tree.submit({
+      space_id: w.space.spaceId,
       request_id: "fixture-system-levels-01",
       actor: {
         scope_id: "defaults",
         principal_id: system,
         actor_kind: "system",
-        machine_id: w.fx.human.machine_id,
+        machine_id: w.space.human.machine_id,
         origin: "system",
       },
       base: await w.base(),
@@ -275,7 +223,7 @@ describe("[A1.3.16.prefs.effort-longest] a size of the longest name goes through
       const w = await spaces.next();
       expect([EFFORT_NAME_MAX, EFFORT_KEY_MAX]).toContain(longest.length);
       if (longest.length > EFFORT_NAME_MAX) {
-        await w.store(JSON.stringify([{ key: "S" }, { key: longest }]), 1);
+        w.store(JSON.stringify([{ key: "S" }, { key: longest }]), 2);
         // It stays while the person changes the levels around it, and cannot be set anew.
         await w.setScale(["XS", "S", longest]);
         const anew = await w.refusal("prefs.manage", {
@@ -333,7 +281,7 @@ describe("[A1.3.16.prefs.effort-longest] a size of the longest name goes through
 describe("[A3.5.search.effort-exact] search tells apart two sizes that differ only in case", () => {
   test("effort:s finds the tasks on s and effort:S those on S; another case still finds one", async () => {
     const w = await spaces.next();
-    await w.store(JSON.stringify([{ key: "s" }, { key: "S" }, { key: "Long" }]), 1);
+    w.store(JSON.stringify([{ key: "s" }, { key: "S" }, { key: "Long" }]), 2);
     await w.tool("add_tasks", {
       tasks: [
         { title: "Fixture lower", effort: "s" },
@@ -353,7 +301,7 @@ describe("[A3.5.search.effort-exact] search tells apart two sizes that differ on
 describe("[A1.3.16.prefs.effort-off-list] a size the list lacks stays readable everywhere", () => {
   test("search finds it, sort puts it last, and the tools' text and the readable file show it", async () => {
     const w = await spaces.next();
-    await w.store(JSON.stringify([{ key: "S" }, { key: "Gone" }, { key: "L" }]), 1);
+    w.store(JSON.stringify([{ key: "S" }, { key: "Gone" }, { key: "L" }]), 2);
     await w.tool("add_tasks", {
       tasks: [
         { title: "Fixture large", effort: "L" },
@@ -363,7 +311,7 @@ describe("[A1.3.16.prefs.effort-off-list] a size the list lacks stays readable e
       request_id: w.rid(),
     });
     // A list stored past the writer's check: the task keeps the size the list no longer has.
-    await w.store(JSON.stringify([{ key: "S" }, { key: "L" }]), 1);
+    w.store(JSON.stringify([{ key: "S" }, { key: "L" }]), 2);
     const rows = async (q: string) => (await w.call("task.search", { q }))["rows"] as Json[];
     const [gone] = await rows("effort:Gone");
     expect(gone).toMatchObject({ title: "Fixture gone", effort: "Gone" });

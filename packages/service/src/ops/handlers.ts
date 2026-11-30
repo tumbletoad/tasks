@@ -25,7 +25,6 @@ import {
   fitsShape,
   TRASH_CURSOR,
   GROUP_CURSOR,
-  GROUP_PAGE,
   isKeyList,
   effortKeys,
   effortNamesFit,
@@ -181,7 +180,6 @@ import {
   readBind,
   readGroupNames,
   readGroups,
-  readGroupsAt,
   readProjectFolders,
   readLaunch,
   readFoldersHere,
@@ -194,10 +192,8 @@ import {
   readSpacePreferences,
   readLaunchTask,
   readPersonsNote,
-  readSiblings,
   readSpace,
   readStatus,
-  readTask,
   readReviewedMark,
   readTaskLinks,
   readEffortHeld,
@@ -217,7 +213,6 @@ import {
   type BindRead,
   type MoveRead,
   type Destination,
-  type GroupName,
   type GroupNames,
   type ProjectFolderRow,
   type SpaceFacts,
@@ -236,14 +231,7 @@ import { readFinished } from "./task-rows.ts";
 import { readChangeTasks, readTrash } from "./trash.ts";
 import { readActivity } from "./activity.ts";
 import { digestFolderOf } from "./digest-folder.ts";
-import {
-  checkOnTree,
-  checkPlan,
-  isTree,
-  presentedSql,
-  treeTables,
-  type Presented,
-} from "./tree.ts";
+import { checkInput, checkPlan, presentedSql, treeTables, type Presented } from "./tree.ts";
 import {
   noRoutine,
   readRoutine,
@@ -283,10 +271,8 @@ import {
   readPageRow,
   readPageTrash,
   searchLibrary,
-  targetOf,
   taskGroups,
   textNode,
-  trailOf,
   treeTrail,
   type Target,
 } from "./library.ts";
@@ -559,7 +545,7 @@ async function callWith(
     if (space === undefined) throw unpicked;
     return space;
   };
-  if (space !== undefined && isTree(space)) checkOnTree(entry, input);
+  if (space !== undefined) checkInput(entry, input);
   const requestId = input["request_id"];
   // A launch is the user's record of its own, which answers a repeated click itself.
   if (
@@ -1097,7 +1083,7 @@ async function submit(
       message: "The service built an operation its entry does not declare.",
     });
   }
-  if (isTree(call.space)) checkPlan(call.entry, ops);
+  checkPlan(call.entry, ops);
   let result: WriteResult;
   try {
     // The grant again before anything reaches the space (A3 3.7.8): a row revoked while this call
@@ -1586,7 +1572,7 @@ async function holderFor(
     return { kind: "task", task };
   }
   if ((await taskGroups(reader, given)) !== undefined) return { kind: "task", task: given };
-  const target = await targetIn(call, reader, given, space.refPrefix, field);
+  const target = await targetIn(call, given, space.refPrefix, field);
   if ("page" in target)
     throw invalid(field, "A page holds no page: name a task, a project, an area or the space.");
   return textNode(target.node);
@@ -1598,12 +1584,10 @@ async function holderFor(
  */
 async function targetIn(
   call: Call,
-  reader: WorkerConnection,
   given: string,
   refPrefix: string,
   field: string,
 ): Promise<Target> {
-  if (!isTree(call.space)) return targetOf(given, await readGroupNames(reader), refPrefix, field);
   const head = pageOrSpace(given, refPrefix);
   if (head !== undefined) return head;
   const read = await treeProjectsOf(call);
@@ -1698,10 +1682,6 @@ async function hereFor(
  */
 const digestFolder = (call: Call, folder: TaskFolder): Promise<DigestFolder | undefined> =>
   digestFolderOf(call.host, folder);
-
-/** The read of one task with what hangs from it, for the call's space: a tree space's is its own. */
-const taskReadOf = (call: Call): typeof readTreeTask =>
-  isTree(call.space) ? readTreeTask : readTask;
 
 function due(value: unknown, today: string, path: string): { date: string } | undefined {
   if (typeof value !== "string") return undefined;
@@ -2148,7 +2128,7 @@ interface Made {
  * (groups.ts, A3 3.4.5), as the writer takes them; `path` gives each item's input path. A name no
  * group has, and none is close to, is a new group: its create goes with the request, once however
  * many drafts name it, so the drafts and their new groups are one commit and one undo. Without
- * names to resolve, nothing is read. A tree space reads them as one path (`treeDrafts`).
+ * names to resolve, nothing is read (`treeDrafts`).
  */
 async function resolvedDrafts(
   call: Call,
@@ -2157,84 +2137,7 @@ async function resolvedDrafts(
 ): Promise<ResolvedDrafts> {
   const named = list.some((d) => d["area"] !== undefined || d["project"] !== undefined);
   if (!named) return { list: [...list], groups: [], made: [] };
-  if (isTree(call.space)) return treeDrafts(call, list, path);
-  let names: GroupNames;
-  try {
-    names = await readGroupNames(readerOf(call.space));
-  } catch (error) {
-    throw storageFailure(error);
-  }
-  const groups: Operation[] = [];
-  const made: Made[] = [];
-  const face = faceOf(call);
-  // The groups an earlier draft makes join the names, with the slugs the writer will give them, so
-  // a later draft resolves them by the same rules as the space's own: one call answers as its
-  // drafts sent one by one would.
-  const areas = [...names.areas];
-  const projects = [...names.projects];
-  const working: GroupNames = { areas, projects, aliases: names.aliases };
-  /** The areas the call makes. */
-  const fresh = new Set<string>();
-  const slugOf = (title: string, kind: "area" | "project"): string =>
-    freeSlug(title, kind, (slug) =>
-      (kind === "area" ? areas : projects).some((group) => group.slug === slug),
-    );
-  const resolved = list.map((draft, k) => {
-    const at = path(k);
-    const out = { ...draft };
-    const area = draft["area"];
-    if (typeof area === "string") {
-      let id = resolveGroup(working, "area", area, `${at}.area`, { face });
-      if (id === undefined) {
-        const created = newId("a");
-        fresh.add(created);
-        areas.push({
-          id: created,
-          slug: slugOf(area.trim(), "area"),
-          title: area.trim(),
-          area: null,
-        });
-        groups.push({ kind: "area.create", id: created, title: area.trim() });
-        made.push({ kind: "area", at: `${at}.area` });
-        id = created;
-      }
-      out["area"] = id;
-    }
-    const project = draft["project"];
-    if (typeof project === "string") {
-      const within = typeof out["area"] === "string" ? out["area"] : undefined;
-      // An area the call makes holds only the projects the call makes there: a project of
-      // that name elsewhere is no reason to refuse, and no typo of one there.
-      const among =
-        within !== undefined && fresh.has(within)
-          ? { ...working, projects: projects.filter((p) => p.area === within) }
-          : working;
-      let id = resolveGroup(among, "project", project, `${at}.project`, {
-        area: within,
-        face,
-      });
-      if (id === undefined) {
-        const created = newId("p");
-        projects.push({
-          id: created,
-          slug: slugOf(project.trim(), "project"),
-          title: project.trim(),
-          area: within ?? null,
-        });
-        groups.push({
-          kind: "project.create",
-          id: created,
-          title: project.trim(),
-          ...(within === undefined ? {} : { area: within }),
-        });
-        made.push({ kind: "project", at: `${at}.project` });
-        id = created;
-      }
-      out["project"] = id;
-    }
-    return out;
-  });
-  return { list: resolved, groups, made };
+  return treeDrafts(call, list, path);
 }
 
 /**
@@ -2357,10 +2260,9 @@ async function duplicateWarnings(
 ): Promise<string[]> {
   if (list.length === 0) return [];
   const destinations = list.map((draft) => destinationOf(draft, agent));
-  const read = isTree(call.space) ? readTreeSiblings : readSiblings;
   let siblings;
   try {
-    siblings = await read(readerOf(call.space), destinations);
+    siblings = await readTreeSiblings(readerOf(call.space), destinations);
   } catch (error) {
     throw storageFailure(error);
   }
@@ -2518,7 +2420,6 @@ async function archivedWarnings(
   path: (k: number) => string,
   projects?: readonly TreeProject[],
 ): Promise<string[]> {
-  if (!isTree(call.space)) return [];
   const places = list.map((draft) => draft["project"] ?? draft["area"]);
   if (!places.some((place) => typeof place === "string")) return [];
   const tree = projects ?? (await treeProjectsOf(call)).projects;
@@ -3544,49 +3445,24 @@ function alsoNow(
   return also.length === 0 ? {} : { also };
 }
 
-/**
- * What organize's write did, from its record (`groupWrite`): the action, the word for what the
- * call decided (`exists`, in a record of an earlier build) or for a write that applied (`done`),
- * the group by kind, ID and folder, and the other projects with that folder here (`also`). Names
- * and areas, and the list, are read now, in one snapshot.
- */
+/** What organize's write did, from its record (`treeGroupWrite`), with the list read now. */
 const groupAnswer: Answer = async (view, stored) => {
   const record = stored.answer ?? {};
   const action = textOf(record["action"]);
   const changed = stored.status === "applied";
-  if (isTree(view.space)) {
-    const written = record["group"] as { id: string };
-    return treeGroupAnswer(
-      view,
-      {
-        action,
-        as_of: stored.as_of,
-        result: changed ? textOf(record["done"]) : "no_change",
-        id: written.id,
-        archived: record["archived"] === true,
-        ...replayed(stored),
-      },
-      stored,
-    );
-  }
-  const written = record["group"] as { kind: "area" | "project"; id: string; folder?: string };
-  const read = await now(view, (reader) => readGroupsHere(view, reader));
-  const answer = {
-    action,
-    as_of: stored.as_of,
-    result: record["result"] ?? (changed ? (record["done"] ?? GROUP_DONE[action]) : "no_change"),
-    group: { ...written, ...groupNow(read, written.kind, written.id) },
-    ...alsoNow(record, read),
-    ...movedOf(stored, read === undefined ? undefined : projectNames(read)),
-    ...replayed(stored),
-  };
-  // A write whose list could not be read leaves it out: never part of it shown as whole.
-  return {
-    ...(read === undefined
-      ? {}
-      : groupList(read, listScope(view.caller, record["archived"] === true, answer))),
-    ...answer,
-  };
+  const written = record["group"] as { id: string };
+  return treeGroupAnswer(
+    view,
+    {
+      action,
+      as_of: stored.as_of,
+      result: changed ? textOf(record["done"]) : "no_change",
+      id: written.id,
+      archived: record["archived"] === true,
+      ...replayed(stored),
+    },
+    stored,
+  );
 };
 
 /**
@@ -3709,7 +3585,7 @@ function nodeKeyOf(owner: PageOwner): string {
 /**
  * A `write_page` call that writes a source or a link, as the tree's own command: a link or an
  * unlink, a create with `source`, a move of a source, its removal and its way back. Undefined for
- * a page's write. On today's storage these never come here: its check refuses them by name.
+ * a page's write.
  */
 async function knownWrite(
   call: Call,
@@ -3753,9 +3629,7 @@ async function knownWrite(
   }
   const target = given("target");
   const trash = action === "trash" || action === "restore";
-  if ((action !== "move" && !trash) || target === undefined || !isTree(call.space)) {
-    return undefined;
-  }
+  if ((action !== "move" && !trash) || target === undefined) return undefined;
   const source = await sourceNamed(reader, space.refPrefix, target);
   if (source === undefined) return undefined;
   // A person removes a source and puts it back; an agent takes it off where it is held.
@@ -3975,7 +3849,7 @@ async function foundBeside(
   input: SearchInput,
   plan: SearchPlan,
 ): Promise<Record<string, unknown>> {
-  if (!isTree(call.space) || plan.kind !== "tasks") return {};
+  if (plan.kind !== "tasks") return {};
   const scope = input.scope ?? "active";
   if (scope !== "active" && scope !== "all") return {};
   const terms = termsOf(parseQuery(input.q ?? ""));
@@ -4044,7 +3918,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const reader = readerOf(call.space);
     if (!(await hasPageTable(reader))) throw noLibrary();
     const space = await readSpace(reader);
-    const target = await targetIn(call, reader, String(input["target"]), space.refPrefix, "target");
+    const target = await targetIn(call, String(input["target"]), space.refPrefix, "target");
     const cursor = typeof input["cursor"] === "string" ? input["cursor"] : undefined;
     if ("node" in target) {
       return cursor !== undefined && PART_CURSOR.test(cursor)
@@ -4065,9 +3939,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     // A page in the Trash is read only by its history and Restore. A source shares the pages'
     // references, so a reference that names no page may name one.
     if (row?.["shown"] !== 1 || row["deleted_at"] !== null) {
-      const source = isTree(call.space)
-        ? await readSource(reader, read.refPrefix, target.page)
-        : undefined;
+      const source = await readSource(reader, read.refPrefix, target.page);
       if (source === undefined) throw noPage("target");
       return {
         view: "source",
@@ -4122,7 +3994,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     let read: string | undefined;
     const target = async (): Promise<Target> => {
       const given = needs("target");
-      const found = await targetIn(call, reader, given, space.refPrefix, "target");
+      const found = await targetIn(call, given, space.refPrefix, "target");
       read = PLAIN_WORD.test(given)
         ? given
         : "page" in found
@@ -4234,7 +4106,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const reader = readerOf(call.space);
     if (!(await hasPageTable(reader))) throw noLibrary();
     const space = await readSpace(reader);
-    const target = await targetIn(call, reader, String(input["target"]), space.refPrefix, "target");
+    const target = await targetIn(call, String(input["target"]), space.refPrefix, "target");
     let of: { entity: "pages" | "node_texts"; id: string };
     if ("page" in target) {
       const { row } = await readPageRow(reader, target.page);
@@ -4265,7 +4137,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const reader = readerOf(call.space);
     if (!(await hasPageTable(reader))) throw noLibrary();
     const space = await readSpace(reader);
-    const target = await targetIn(call, reader, String(input["target"]), space.refPrefix, "target");
+    const target = await targetIn(call, String(input["target"]), space.refPrefix, "target");
     if (!("node" in target))
       throw invalid("target", "A text for agents is on the space, an area or a project.");
     const op: Operation = {
@@ -4326,7 +4198,6 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       const [space, read] = await Promise.all([
         readEffortLevels(reader).then((sizes) => ({
           sizes,
-          tree: isTree(call.space),
           commandLine: call.caller.surface,
         })),
         readSkills(call.host.skillsFolder, asked),
@@ -4421,7 +4292,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       task = await taskOf(call);
     }
     // A routine reads as what it is: its schedule, its open time and its last entries.
-    if (launch === undefined && isTree(call.space)) {
+    if (launch === undefined) {
       const routine = await readRoutine(reader, task);
       if (routine !== undefined) {
         const { asOf } = await readSpace(reader);
@@ -4452,7 +4323,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       : undefined;
     // A task in the Trash reads as it is, marked so: an agent that gets not_found would add it again.
     const readTask = () =>
-      taskReadOf(call)(reader, task, {
+      readTreeTask(reader, task, {
         machine,
         ...ranges,
         ...(named === undefined ? {} : { named }),
@@ -4466,10 +4337,10 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     // covers what it shows.
     const forPerson = call.principal.audience === "user";
     const trail = (on: WorkerConnection, space: SpaceFacts, row: Row) =>
-      isTree(call.space) ? treeTrail(on, space, row, forPerson) : trailOf(on, space, row);
+      treeTrail(on, space, row, forPerson);
     let read = await readTask();
     let listed = await trail(reader, read.space, read.row);
-    if (isTree(call.space) && (await readSpace(reader)).asOf !== read.space.asOf) {
+    if ((await readSpace(reader)).asOf !== read.space.asOf) {
       read = await readTask();
       listed = await trail(reader, read.space, read.row);
     }
@@ -4495,12 +4366,10 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     // A page is read only while what holds it is out of the Trash (page.read): a task in the Trash
     // lists none of its own.
     const library =
-      listed === undefined ||
-      read.row["deleted_at"] === null ||
-      read.row["deleted_at"] === undefined
+      read.row["deleted_at"] === null || read.row["deleted_at"] === undefined
         ? listed
         : { ...listed, pages: [], count: 0 };
-    const stepOf = listed?.stepOf === undefined ? {} : { step_of: listed.stepOf };
+    const stepOf = listed.stepOf === undefined ? {} : { step_of: listed.stepOf };
     if (sections.length === 0) {
       const digest = digestOf(read, call.today, await digestFolder(call, read.folder));
       const more = digest["more"] as Record<string, unknown>;
@@ -4509,16 +4378,13 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
         as_of: read.space.asOf,
         bound,
         ...(request === undefined ? {} : { request }),
-        task:
-          library === undefined
-            ? digest
-            : {
-                ...digest,
-                pages: library.pages,
-                more: { ...more, pages: library.count - library.pages.length },
-              },
+        task: {
+          ...digest,
+          pages: library.pages,
+          more: { ...more, pages: library.count - library.pages.length },
+        },
         ...stepOf,
-        ...(library === undefined ? {} : { trail: library.trail }),
+        trail: library.trail,
         ...notes,
         ...(removed.length === 0 ? {} : { removed_notes: removed }),
       };
@@ -4534,13 +4400,9 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
         sections: page.sections,
         ...(page.before === undefined ? {} : { before: page.before }),
         ...stepOf,
-        ...(library === undefined
-          ? {}
-          : {
-              pages: library.pages,
-              pages_more: library.count - library.pages.length,
-              trail: library.trail,
-            }),
+        pages: library.pages,
+        pages_more: library.count - library.pages.length,
+        trail: library.trail,
         ...notes,
       };
     }
@@ -4596,10 +4458,8 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const task = await taskOf(call);
     // A routine is filed by the tree's own move, into the project the call names alone.
     const filed = input["set"];
-    if (isTree(call.space) && filedOnly(filed)) {
-      if ((await readRoutine(readerOf(call.space), task)) !== undefined) {
-        return fileRoutine(call, filed);
-      }
+    if (filedOnly(filed) && (await readRoutine(readerOf(call.space), task)) !== undefined) {
+      return fileRoutine(call, filed);
     }
     const ops: Operation[] = [];
     /** The groups a new area or project name creates, before the task moves into them. */
@@ -4890,10 +4750,8 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       );
     }
     const task = await taskOf(call);
-    if (isTree(call.space)) {
-      const routine = await readRoutine(readerOf(call.space), task);
-      if (routine !== undefined) return finishTime(call, routine.row);
-    }
+    const routine = await readRoutine(readerOf(call.space), task);
+    if (routine !== undefined) return finishTime(call, routine.row);
     const learnings = Array.isArray(input["learnings"]) ? (input["learnings"] as string[]) : [];
     const dropped = input["status"] === "dropped";
     const unnamed = await checkLibrary(call, learnings);
@@ -5067,14 +4925,13 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     }
     const last = read.entries[read.entries.length - 1];
     const first = after === undefined && input["working"] !== true && input["tasks"] === undefined;
-    const routines =
-      first && isTree(call.space)
-        ? await trashedRoutines(readerOf(call.space), {
-            words,
-            ref: ref === null ? undefined : Number(ref[2]),
-            prefix: ref?.[1]?.toUpperCase(),
-          })
-        : [];
+    const routines = first
+      ? await trashedRoutines(readerOf(call.space), {
+          words,
+          ref: ref === null ? undefined : Number(ref[2]),
+          prefix: ref?.[1]?.toUpperCase(),
+        })
+      : [];
     return {
       ...(routines.length === 0 ? {} : { routines }),
       rows: read.entries.map((entry) => ({
@@ -5149,17 +5006,15 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       }
       try {
         const reader = readerOf(call.space);
-        const task = await taskReadOf(call)(reader, read.id, {
+        const task = await readTreeTask(reader, read.id, {
           machine: host.machine.id,
           instructions: { upto: null, limit: PACK_NOTES },
           notes: { upto: null, limit: 0 },
           log: { upto: null, limit: PACK_LOG },
         });
         // What get_task shows from above, read by its own reader.
-        const listed = isTree(call.space)
-          ? await treeTrail(reader, task.space, task.row)
-          : await trailOf(reader, task.space, task.row);
-        pack = packOf(task, listed?.trail ?? []);
+        const listed = await treeTrail(reader, task.space, task.row);
+        pack = packOf(task, listed.trail);
       } catch (error) {
         if (error instanceof AppError) throw error;
         throw storageFailure(error);
@@ -5256,7 +5111,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       const grouped = termsOf(query).some(
         (t) => t.type === "filter" && (t.key === "project" || t.key === "area"),
       );
-      const tree = isTree(call.space) && grouped ? await treeProjectsOf(call) : undefined;
+      const tree = grouped ? await treeProjectsOf(call) : undefined;
       return searchLibrary(reader, {
         query,
         limit: typeof call.input["limit"] === "number" ? call.input["limit"] : 15,
@@ -5341,28 +5196,10 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
         );
       }
       if (input["cursor"] !== undefined) throw invalid("cursor", "Only a list takes a cursor");
-      return isTree(call.space) ? treeGroupWrite(call, action) : groupWrite(call, action);
+      return treeGroupWrite(call, action);
     }
     if (input["folder"] !== undefined) throw invalid("folder", "A list takes no folder");
-    if (isTree(call.space)) return treeGroupListed(call);
-    const reader = readerOf(call.space);
-    let read;
-    let names: GroupNames | undefined;
-    try {
-      read = await readGroupsHere(call, reader);
-      if (typeof input["path"] === "string") names = await readGroupNames(reader);
-    } catch (error) {
-      throw storageFailure(error);
-    }
-    // `path` narrows the list to the group it names, archived or not: an area with its projects,
-    // or one project.
-    const only = names === undefined ? undefined : namedGroup(names, groupPath(input));
-    const cursor = input["cursor"];
-    return groupList(read, {
-      ...listScope(call.caller, input["archived"] === true),
-      ...(only === undefined ? {} : { only }),
-      ...(typeof cursor === "string" ? { after: placeOf(cursor, read.space.id) } : {}),
-    });
+    return treeGroupListed(call);
   },
 
   "folder.manage": async (call) => {
@@ -5477,11 +5314,11 @@ function projectNamed(names: GroupNames, given: string): { id: string; name: str
  * The project a folder is set on or cleared from. A tree space's project at the top reads as an
  * area under today's names, and takes a folder as every project does.
  */
-function folderProject(call: Call, names: GroupNames, given: string): string {
+function folderProject(names: GroupNames, given: string): string {
   try {
     return projectNamed(names, given).id;
   } catch (error) {
-    const top = isTree(call.space) ? areaNamed(names, given) : undefined;
+    const top = areaNamed(names, given);
     if (top !== undefined) return top;
     throw error;
   }
@@ -5568,7 +5405,7 @@ async function folderWrite(
   // set or clear, on a project or a task. The writer resolves a task's reference.
   const owner: { kind: "project" | "task"; id: string } =
     typeof input["project"] === "string"
-      ? { kind: "project", id: folderProject(call, names, input["project"]) }
+      ? { kind: "project", id: folderProject(names, input["project"]) }
       : { kind: "task", id: String(input["task"]) };
   let move = NO_MOVE;
   let also: readonly ProjectFolderRow[] = [];
@@ -5626,41 +5463,6 @@ const GROUP_DONE: Readonly<Record<string, string>> = {
   clear_folder: "folder_cleared",
 };
 
-/**
- * The group a call names by its path: `Area` or `Area/Project`, by name or ID, or a project's ID
- * alone, which names one without an area or with a slash in its name too.
- */
-type GroupPath =
-  | { readonly area: string; readonly project: string | undefined }
-  | { readonly area?: undefined; readonly project: string };
-
-function groupPath(input: Record<string, unknown>): GroupPath {
-  const whole = String(input["path"]).trim();
-  if (isId(whole, "p")) return { project: whole };
-  const parts = whole.split("/").map((part) => part.trim());
-  const [area = "", project, ...more] = parts;
-  if (area === "" || more.length > 0 || project === "") {
-    throw invalid("path", "Expected Area or Area/Project", "Name the area, or the area/project.");
-  }
-  return { area, project };
-}
-
-/**
- * The group a path names, archived or not: its area, and the project when it names one. It only
- * looks the group up (groups.ts), so an unknown one is not_found.
- */
-function namedGroup(
-  names: GroupNames,
-  path: GroupPath,
-): { readonly area: string | undefined; readonly project: string | undefined } {
-  const look = (kind: "area" | "project", name: string, area?: string) =>
-    resolveGroup(names, kind, name, "path", { lookup: true, area }) ?? "";
-  const area = path.area === undefined ? undefined : look("area", path.area);
-  if (path.project === undefined) return { area, project: undefined };
-  const project = look("project", path.project, area);
-  return { area: area ?? names.projects.find((p) => p.id === project)?.area ?? undefined, project };
-}
-
 /** The list a call reads: archived groups when it asks, and a page its face shows whole. */
 function listScope(
   caller: Caller,
@@ -5674,171 +5476,6 @@ function listScope(
       ? {}
       : { shows: (page: Record<string, unknown>) => shows("group.manage", { ...page, ...extra }) }),
   };
-}
-
-/** The group a write changed, as its record keeps it: its name and area are read when answered. */
-interface WrittenGroup {
-  readonly kind: "area" | "project";
-  readonly id: string;
-  readonly folder?: string;
-}
-
-/**
- * organize's writes (A3 3.4.10): create an area, or a project in an area (a new area too), with
- * its folder here; rename, move a project to another area, archive and unarchive; set and clear a
- * project's folder here. A name resolves as a draft's does (groups.ts): a name close to another is
- * refused with the close ones, a group that exists is `no_change` for create. The answer
- * (`groupAnswer`) lists the groups as they are when it is made.
- */
-async function groupWrite(call: Call, action: string): Promise<unknown> {
-  const { input } = call;
-  let path = groupPath(input);
-  /** What the answer is built from besides the writer's result. */
-  const record = (said: Record<string, unknown>) => ({
-    action,
-    ...said,
-    ...(input["archived"] === true ? { archived: true } : {}),
-  });
-  const to = typeof input["to"] === "string" ? input["to"].trim() : undefined;
-  if ((action === "rename" || action === "move") && (to === undefined || to === "")) {
-    throw invalid("to", `Required to ${action}`, action === "move" ? "Name the area." : undefined);
-  }
-  const given = folderGiven(input, action);
-  const folderAction = action === "set_folder" || action === "clear_folder";
-  if (folderAction && path.project === undefined) {
-    throw invalid("path", "Only a project has a folder", "Name it as Area/Project.");
-  }
-  const facts = given === undefined ? undefined : bindFacts(call);
-  const folder =
-    given === undefined || facts === undefined ? undefined : folderOf(call, given, "folder", facts);
-  // An area and a folder: a project in the area named after the folder, as add_project names one.
-  if (folder !== undefined && facts !== undefined && path.project === undefined) {
-    const named = folderName(folder.absolute, facts.platform);
-    if (named === undefined) {
-      throw invalid(
-        "path",
-        "A drive or a root has no name to give the project",
-        "Name it as Area/Project.",
-      );
-    }
-    path = { area: path.area, project: named };
-  }
-  let names: GroupNames;
-  try {
-    names = await readGroupNames(readerOf(call.space));
-  } catch (error) {
-    throw storageFailure(error);
-  }
-  const ops: Operation[] = [];
-  let group: WrittenGroup;
-  let done = GROUP_DONE[action] ?? "no_change";
-  let move = NO_MOVE;
-  let also: readonly ProjectFolderRow[] = [];
-  let cleared: Cleared | undefined;
-  if (action === "create") {
-    if (path.area === undefined) {
-      throw invalid(
-        "path",
-        "A new group takes a name, not an ID",
-        "This ID names a project that exists. To make another, give its name as Area/Project.",
-      );
-    }
-    // The group created is created as named; an area named only to hold it keeps the typo check.
-    let area = resolveGroup(names, "area", path.area, "path", {
-      create: path.project === undefined,
-      face: faceOf(call),
-    });
-    if (area === undefined) {
-      area = newId("a");
-      ops.push({ kind: "area.create", id: area as Id<"a">, title: path.area });
-    }
-    group = { kind: "area", id: area };
-    if (path.project !== undefined) {
-      const fresh = ops.length > 0;
-      let project = fresh
-        ? undefined
-        : resolveGroup(names, "project", path.project, "path", { area, create: true });
-      const exists = project !== undefined;
-      if (project === undefined) {
-        project = newId("p");
-        ops.push({ kind: "project.create", id: project as Id<"p">, title: path.project, area });
-        group = { kind: "project", id: project };
-      } else group = { kind: "project", id: project };
-      if (folder !== undefined && facts !== undefined) {
-        const read = await bindRead(call, "project", project);
-        const here = read.current;
-        if (
-          here !== undefined &&
-          folderKey(here.path, osOf(facts.platform)) ===
-            folderKey(folder.stored, osOf(facts.platform))
-        ) {
-          group = { ...group, folder: here.path };
-        } else if (here !== undefined) {
-          throw invalid(
-            "folder",
-            "The project has another folder here",
-            "Change it with action set_folder and base.",
-          );
-        } else {
-          also = await projectFolderChecked(facts, project, folder, read);
-          ops.push({ kind: "project.folder_set", project, path: folder.stored });
-          group = { ...group, folder: folder.stored };
-          if (exists) done = "folder_set";
-        }
-      }
-    }
-  } else {
-    const named = namedGroup(names, path);
-    const kind = named.project === undefined ? "area" : "project";
-    const id = named.project ?? named.area ?? "";
-    group = { kind, id };
-    if (action === "rename") {
-      const title = to ?? "";
-      ops.push(
-        kind === "area"
-          ? { kind: "area.patch", area: id, set: { title } }
-          : { kind: "project.patch", project: id, set: { title } },
-      );
-    } else if (action === "move") {
-      if (kind !== "project") {
-        throw invalid("path", "Only a project moves to another area", "Name it as Area/Project.");
-      }
-      let target = resolveGroup(names, "area", to ?? "", "to", { face: faceOf(call) });
-      if (target === undefined) {
-        target = newId("a");
-        ops.push({ kind: "area.create", id: target as Id<"a">, title: to ?? "" });
-      }
-      ops.push({ kind: "project.move", project: id, area: target });
-    } else if (action === "set_folder" && folder !== undefined && facts !== undefined) {
-      also = await projectFolderChecked(facts, id, folder, await bindRead(call, "project", id));
-      move = await folderMove(call, facts, { kind: "project", id }, folder);
-      ops.push({
-        kind: "project.folder_set",
-        project: id,
-        path: folder.stored,
-        ...carryOf(move),
-      });
-      group = { ...group, folder: folder.stored };
-    } else if (action === "clear_folder") {
-      cleared = await clearedOf(call, { kind: "project", id });
-      ops.push({ kind: "project.folder_clear", project: id });
-    } else {
-      const archive = action === "archive";
-      ops.push(
-        kind === "area"
-          ? { kind: archive ? "area.archive" : "area.unarchive", area: id }
-          : { kind: archive ? "project.archive" : "project.unarchive", project: id },
-      );
-    }
-  }
-  // A group that exists already changes nothing, and its receipt is kept all the same: a retry
-  // after an undo removed the group says so again, and brings nothing back.
-  const result = await submit(call, ops, {
-    answer: record({ done, group, ...stayedOf(move), ...alsoOf(also, move, folder?.stored) }),
-    hints: groupHints(faceOf(call)),
-  });
-  await markersAfter(call, ops, result, { cleared });
-  return answerOf(call, result);
 }
 
 /** organize's `folder` as given: only create and set_folder take one, and set_folder needs it. */
@@ -6215,53 +5852,6 @@ async function treeGroupAnswer(
   };
 }
 
-/** The space's areas and projects, and the projects' folders on this machine. */
-interface GroupsHere extends Awaited<ReturnType<typeof readGroups>> {
-  /** A project's folder here, and the name of the repository it holds, by the project's ID. */
-  readonly folders: ReadonlyMap<string, { readonly stored: string; readonly repo?: string }>;
-}
-
-/**
- * The groups as organize lists them, with the projects' folders here, in one snapshot (read.ts
- * readGroupsAt), and the repository in each folder.
- */
-async function readGroupsHere(view: View, reader: WorkerConnection): Promise<GroupsHere> {
-  const read = await readGroupsAt(reader, view.host.machine.id);
-  const { folders } = read;
-  const platform = view.host.platform ?? process.platform;
-  const repos = await Promise.all(
-    folders.map((f) => {
-      const open = openPath(f.stored, view.host.home, platform);
-      return open === undefined ? Promise.resolve(undefined) : repoName(open, platform);
-    }),
-  );
-  return {
-    ...read,
-    folders: new Map(
-      folders.map((f, k) => {
-        const repo = repos[k];
-        return [f.project, { stored: f.stored, ...(repo === undefined ? {} : { repo }) }];
-      }),
-    ),
-  };
-}
-
-/** A group row as the result names it, a project with its folder here and the repository in it. */
-function groupRow(
-  row: Row,
-  folders?: GroupsHere["folders"],
-): { id: string; slug: string; name: string; active: number; folder?: string; repo?: string } {
-  const folder = folders?.get(String(row["id"]));
-  return {
-    id: String(row["id"]),
-    slug: String(row["slug"]),
-    name: String(row["title"]),
-    active: Number(row["active"]),
-    ...(folder === undefined ? {} : { folder: folder.stored }),
-    ...(folder?.repo === undefined ? {} : { repo: folder.repo }),
-  };
-}
-
 /** Which groups an organize list holds, and where its page starts. */
 interface ListScope {
   /** Archived groups too. */
@@ -6282,219 +5872,6 @@ interface ListScope {
 interface Place {
   readonly area?: readonly [string, string];
   readonly project?: readonly [string, string];
-}
-
-const comparePair = (a: readonly [string, string], b: readonly [string, string]): number =>
-  a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0;
-
-function comparePlaces(a: Place, b: Place): number {
-  if (a.area === undefined || b.area === undefined) {
-    if (a.area !== b.area) return a.area === undefined ? 1 : -1;
-  } else {
-    const area = comparePair(a.area, b.area);
-    if (area !== 0) return area;
-  }
-  if (a.project === undefined || b.project === undefined) {
-    return a.project === b.project ? 0 : a.project === undefined ? -1 : 1;
-  }
-  return comparePair(a.project, b.project);
-}
-
-/**
- * A place in a space's list as a cursor: the space's ID, `<position>.<area ID>` or `~`, then
- * `.<position>.<project ID>`.
- */
-const cursorOf = (space: string, place: Place): string =>
-  [space, ...(place.area ?? ["~"]), ...(place.project ?? [])].join(".");
-
-/** The place a cursor names in the list of `space`, whose list gave it. */
-function placeOf(cursor: string, space: string): Place {
-  if (!GROUP_CURSOR.test(cursor)) {
-    throw invalid("cursor", "The cursor is damaged", "Start the list again without a cursor.");
-  }
-  const [from, ...parts] = cursor.split(".");
-  if (from !== space) {
-    throw invalid(
-      "cursor",
-      "The cursor is from another space's list",
-      "Start the list again without a cursor, or pass it with the space it came from.",
-    );
-  }
-  const loose = parts[0] === "~";
-  const area = loose ? undefined : ([parts[0] ?? "", parts[1] ?? ""] as const);
-  const project = parts.slice(loose ? 1 : 2);
-  return {
-    ...(area === undefined ? {} : { area }),
-    ...(project.length === 2 ? { project: [project[0] ?? "", project[1] ?? ""] as const } : {}),
-  };
-}
-
-/** A group in the list's order: an area, or a project under its area or under none. */
-interface Slot {
-  readonly kind: "area" | "project";
-  readonly row: Row;
-  readonly home?: Row;
-  readonly place: Place;
-}
-
-/**
- * The areas, each followed by its projects, then the projects without an area, in the space's
- * order and at most GROUP_PAGE groups a page (A3 3.4.10). A deleted group is never shown, an
- * archived one when the caller asks for archived groups or names it, and an area whenever it holds
- * a project shown. The cursor is the place of the page's last group, so the next page goes on from
- * there in the order as it is then: a group moved since is met at its new place or not again, and
- * none that stayed put is skipped.
- */
-function groupList(read: GroupsHere, scope: ListScope): Record<string, unknown> {
-  const pair = (row: Row) => [String(row["position"]), String(row["id"])] as const;
-  const areasById = new Map(read.areas.map((a) => [a["id"], a]));
-  const order: Slot[] = [
-    ...[...areasById.values()].map((row): Slot => ({
-      kind: "area",
-      row,
-      place: { area: pair(row) },
-    })),
-    ...read.projects.map((row): Slot => {
-      const home = areasById.get(row["area_id"]);
-      return home === undefined
-        ? { kind: "project", row, place: { project: pair(row) } }
-        : { kind: "project", row, home, place: { area: pair(home), project: pair(row) } };
-    }),
-  ].sort((a, b) => comparePlaces(a.place, b.place));
-  const { only } = scope;
-  const listed = (row: Row) =>
-    scope.archived ||
-    row["lifecycle"] === "active" ||
-    row["id"] === only?.area ||
-    row["id"] === only?.project;
-  const projectShown = (slot: Slot) =>
-    slot.kind === "project" &&
-    listed(slot.row) &&
-    (only === undefined ||
-      (only.project === undefined
-        ? slot.home?.["id"] === only.area
-        : slot.row["id"] === only.project));
-  const homes = new Set(order.filter(projectShown).map((slot) => slot.home?.["id"]));
-  const shown = (slot: Slot) =>
-    slot.kind === "project"
-      ? projectShown(slot)
-      : only === undefined
-        ? listed(slot.row) || homes.has(slot.row["id"])
-        : only.project === undefined
-          ? slot.row["id"] === only.area
-          : homes.has(slot.row["id"]);
-  const all = order.filter(shown);
-  const { after } = scope;
-  const rest = after === undefined ? all : all.filter((s) => comparePlaces(s.place, after) > 0);
-  const refOf = groupRefs(read, areasById);
-  const row = (group: Row, folders?: GroupsHere["folders"]) => {
-    const ref = refOf(group);
-    return {
-      ...groupRow(group, folders),
-      ...(group["lifecycle"] === "active" ? {} : { archived: true }),
-      ...(ref === undefined ? {} : { ref }),
-    };
-  };
-  const pageOf = (count: number): Record<string, unknown> => {
-    const page = rest.slice(0, count);
-    const areas: { id: string; projects: unknown[] }[] = [];
-    const projects: unknown[] = [];
-    for (const slot of page) {
-      if (slot.kind === "area") {
-        areas.push({ ...row(slot.row), projects: [] });
-      } else if (slot.home === undefined) {
-        projects.push(row(slot.row, read.folders));
-      } else {
-        // A page that starts inside an area shows that area above the rest of its projects.
-        if (areas.at(-1)?.id !== slot.home["id"]) areas.push({ ...row(slot.home), projects: [] });
-        areas.at(-1)?.projects.push(row(slot.row, read.folders));
-      }
-    }
-    const last = page.at(-1);
-    return {
-      action: "list",
-      as_of: read.space.asOf,
-      areas,
-      projects,
-      total_areas: all.filter((slot) => slot.kind === "area").length,
-      total_projects: all.filter((slot) => slot.kind === "project").length,
-      ...(rest.length > count && last !== undefined
-        ? { cursor: cursorOf(read.space.id, last.place) }
-        : {}),
-    };
-  };
-  // The most groups the caller's face shows whole: the next page starts at the first it would cut.
-  let count = Math.min(GROUP_PAGE, rest.length);
-  const { shows } = scope;
-  if (shows !== undefined && count > 1 && !shows(pageOf(count))) {
-    let low = 1;
-    let high = count - 1;
-    while (low < high) {
-      const mid = Math.ceil((low + high) / 2);
-      if (shows(pageOf(mid))) low = mid;
-      else high = mid - 1;
-    }
-    count = low;
-  }
-  return pageOf(count);
-}
-
-/**
- * The ID of each group whose name alone does not name it as a path would (groups.ts): its name
- * holds a slash, another group's name or slug is the same name and wins or ties with it, or it is a
- * project without an area, which no path names by name.
- */
-function groupRefs(
-  read: GroupsHere,
-  areasById: ReadonlyMap<unknown, Row>,
-): (row: Row) => string | undefined {
-  const named = (row: Row, area: string | null): GroupName => ({
-    id: String(row["id"]),
-    slug: String(row["slug"]),
-    title: String(row["title"]),
-    area,
-    ...(row["lifecycle"] === "active" ? {} : { archived: true }),
-  });
-  const areas = [...areasById.values()].map((row) => named(row, null));
-  const projects = read.projects.map((row) =>
-    named(row, areasById.has(row["area_id"]) ? String(row["area_id"]) : null),
-  );
-  // The groups of one kind, and of one area for projects, by each key a name matches them by:
-  // only groups under one key can tie.
-  const keyOf = (kind: string, area: string | null, key: string) =>
-    `${kind}\n${area ?? ""}\n${key}`;
-  const index = new Map<string, GroupName[]>();
-  const add = (kind: string, group: GroupName) => {
-    for (const key of new Set([fold(group.title), group.slug])) {
-      const at = keyOf(kind, group.area, key);
-      index.set(at, [...(index.get(at) ?? []), group]);
-    }
-  };
-  for (const group of areas) add("area", group);
-  for (const group of projects) add("project", group);
-  const kinds = new Map<string, "area" | "project">([
-    ...areas.map((g) => [g.id, "area"] as const),
-    ...projects.map((g) => [g.id, "project"] as const),
-  ]);
-  const byId = new Map([...areas, ...projects].map((group) => [group.id, group]));
-  return (row) => {
-    const id = String(row["id"]);
-    const group = byId.get(id);
-    const kind = kinds.get(id);
-    if (group === undefined || kind === undefined) return undefined;
-    if (group.title.includes("/") || (kind === "project" && group.area === null)) return id;
-    const rivals = index.get(keyOf(kind, group.area, fold(group.title))) ?? [];
-    if (rivals.length <= 1) return undefined;
-    const names = { areas: rivals, projects: rivals, aliases: [] };
-    try {
-      const area = group.area ?? undefined;
-      return resolveGroup(names, kind, group.title, "path", { lookup: true, area }) === id
-        ? undefined
-        : id;
-    } catch {
-      return id;
-    }
-  };
 }
 
 /**
