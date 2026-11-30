@@ -279,11 +279,23 @@ test.describe("[A2.3.10.5.copies.e2e-recorded] a restored copy shows a run its b
     // A run that works until it is stopped, in the space itself: under Working on the Agents page.
     world.codex(ref, ["hold"]);
     const row = await openTask(page, world, ref);
+    // The task may hold runs the sample made: this run is the one it does not have yet.
+    const runKeys = () =>
+      row
+        .locator('[data-entry="run"]')
+        .evaluateAll((entries) => entries.map((e) => e.getAttribute("data-entry-key") ?? ""));
+    const earlier = await runKeys();
     await row
       .getByRole("toolbar", { name: "Act on this task" })
       .getByRole("button", { name: `Run with ${CODEX_INSTANCE.label}` })
       .click();
-    const working = row.locator('[data-entry="run"]').first();
+    let key = "";
+    await expect
+      .poll(async () => (key = (await runKeys()).find((k) => !earlier.includes(k)) ?? ""), {
+        timeout: SLOW_MS,
+      })
+      .not.toBe("");
+    const working = row.locator(`[data-entry-key="${key}"]`);
     await expect(working.locator('[data-part="run-state"]')).toContainText("is working on it", {
       timeout: SLOW_MS,
     });
@@ -302,7 +314,7 @@ test.describe("[A2.3.10.5.copies.e2e-recorded] a restored copy shows a run its b
     await expect(page.locator('[data-part="read-only"]')).toContainText(
       `This is a copy of ${name} restored `,
     );
-    const recorded = copied.locator('[data-entry="run"]').first();
+    const recorded = copied.locator(`[data-entry-key="${key}"]`);
     await expect(recorded.locator('[data-part="run-state"]')).toHaveText(
       `${CODEX_INSTANCE.label} was working on it when this backup was made.`,
       { timeout: SLOW_MS },
