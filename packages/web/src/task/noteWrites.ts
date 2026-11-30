@@ -4,7 +4,7 @@
 import { useContext, useMemo } from "react";
 import type { Client } from "@ttasks/contracts/generated/client.ts";
 import { Session } from "../context.ts";
-import type { Edits, WriteReceipt } from "../edit/edits.ts";
+import type { Edits } from "../edit/edits.ts";
 import { useEdits } from "../edit/useEdits.ts";
 import type { Msg } from "../row/model.ts";
 import type { DetailNote } from "./detail.ts";
@@ -27,7 +27,7 @@ export function noteWrites(client: Client, edits: Pick<Edits, "write">): NoteWri
   const write = (input: RemoveInput, msg: Msg, base: string) =>
     edits.write(
       (request, sent) => client.note.remove({ ...input, base: sent ?? base, request_id: request }),
-      (result: RemoveResult | WriteReceipt) => (result.result === "no_change" ? undefined : msg),
+      (result: RemoveResult) => (result.result === "no_change" ? undefined : msg),
       { base, undo: true },
     );
   return {

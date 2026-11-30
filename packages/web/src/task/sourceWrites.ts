@@ -4,7 +4,7 @@
 import { useContext, useMemo } from "react";
 import type { Client } from "@ttasks/contracts/generated/client.ts";
 import { Session } from "../context.ts";
-import type { Edits, WriteReceipt } from "../edit/edits.ts";
+import type { Edits } from "../edit/edits.ts";
 import { useEdits } from "../edit/useEdits.ts";
 import type { Msg } from "../row/model.ts";
 import type { SourceOutput } from "./detail.ts";
@@ -32,7 +32,7 @@ export function sourceWrites(client: Client, edits: Pick<Edits, "write">): Sourc
           ...(sent === undefined ? {} : { base: sent }),
           request_id: request,
         }),
-      (result: UpdateResult | WriteReceipt) => (result.result === "no_change" ? undefined : msg),
+      (result: UpdateResult) => (result.result === "no_change" ? undefined : msg),
       { base },
     );
   return {

@@ -1,8 +1,8 @@
 // The tree's New project dialog and the card's place picker, held as today's tests hold today's:
 // a project from a folder with its facts and its Undo, by keyboard alone, a name already there, a
-// slow answer and a receipt that answers first, the picture's masks, a folder another project has,
-// a place archived meanwhile; in the picker a typo, the highlighted choice, and a filing made
-// elsewhere while a project is made. Made-up text only.
+// slow answer, the picture's masks, a folder another project has, a place archived meanwhile; in
+// the picker a typo, the highlighted choice, a slow answer, and a filing made elsewhere while a
+// project is made. Made-up text only.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
@@ -71,6 +71,40 @@ async function both(page: Page, name: string): Promise<void> {
     await picture(page, `${name}-${String(width)}.png`);
   }
   await page.setViewportSize({ width: 1440, height: 900 });
+}
+
+/**
+ * Holds every reply of group.manage until `release`: each request reaches the service and is
+ * decided, and only its answer is late, as on a slow disk. `release` returns once every request
+ * the hold took, also one taken after the gate opened, has its answer, and the hold is gone.
+ */
+async function holdReplies(
+  page: Page,
+): Promise<{ count: () => number; release: () => Promise<void> }> {
+  let open!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+  let taken = 0;
+  await page.route("**/api/v1/op/group.manage", async (route) => {
+    taken += 1;
+    try {
+      const response = await route.fetch();
+      await gate;
+      await route.fulfill({ response });
+    } catch (error) {
+      // A page that went away takes no answer; anything else is the test's to see.
+      if (!page.isClosed()) throw error;
+    }
+  });
+  return {
+    count: () => taken,
+    release: async () => {
+      open();
+      // Waits for the handlers still running, then lets every later request through.
+      await page.unrouteAll({ behavior: "wait" });
+    },
+  };
 }
 
 /** Opens a task's card on its own address. */
@@ -261,41 +295,29 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
     await expect(link(page, "Rain barrel")).toHaveCount(1);
   });
 
-  test("when the receipt answers before the reply, the dialog opens the project the create made", async ({
+  test("held past the page's own wait, a name already there still opens that project and says so", async ({
     page,
     tree: world,
   }) => {
     await page.clock.install();
     await open(page, world, "/today");
     await newProject(page).click();
-    await nameField(page).fill("Water butt");
-    // Every create reaches the service and is written, but its reply is held: only the receipt
-    // the page looks up after its wait can answer.
-    const url = "**/api/v1/op/group.manage";
-    let release!: () => void;
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    const held: Promise<void>[] = [];
-    await page.route(url, (route) => {
-      held.push(
-        route.fetch().then(async (response) => {
-          await gate;
-          await route.fulfill({ response }).catch(() => undefined);
-        }),
-      );
-    });
+    await nameField(page).fill("Writing");
+    // Every send reaches the service and is decided at once; its reply is held past the page's wait.
+    const held = await holdReplies(page);
     await dialog(page).getByRole("button", { name: "Add project" }).click();
-    await expect.poll(() => held.length).toBeGreaterThan(0);
+    await expect.poll(() => held.count()).toBeGreaterThan(0);
     await page.clock.runFor(30_000);
+    // The first send and the one sent again after the page's wait: neither has answered yet.
+    await expect.poll(() => held.count()).toBeGreaterThanOrEqual(2);
+    await held.release();
+    await page.clock.runFor(1_000);
     await page.clock.resume();
-    await expect(crumbs(page).getByRole("listitem")).toHaveText(["Water butt"], {
+    await expect(toast(page)).toHaveText("Writing is there already: here it is.", {
       timeout: SLOW_MS,
     });
-    await expect(link(page, "Water butt")).toHaveCount(1);
-    release();
-    await Promise.all(held);
-    await page.unroute(url);
+    await expect(crumbs(page).getByRole("listitem")).toHaveText(["Writing"]);
+    await expect(link(page, "Writing")).toHaveCount(1);
   });
 
   test("a picture of the open New project dialog has its folder field and list masked, and the rest shown", async ({
@@ -572,6 +594,34 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
       timeout: SLOW_MS,
     });
     expect(sent).toEqual([expect.objectContaining({ action: "create", path: garden })]);
+  });
+
+  test("held past the page's own wait, the card's picker still files the task into the project it made", async ({
+    page,
+    tree: world,
+  }) => {
+    const tree = treeOf(world);
+    await page.clock.install();
+    await open(page, world, "/today");
+    await cardOf(page, world, tree.insurance.ref);
+    await pill(page, tree.insurance.ref).click();
+    await expect(page.getByRole("searchbox", { name: "Find a project" })).toBeFocused();
+    await page.keyboard.type("Greenhouse");
+    await expect(places(page).first()).toHaveText("New project “Greenhouse”");
+    const held = await holdReplies(page);
+    await stopClock(page);
+    await page.keyboard.press("Enter");
+    await expect.poll(() => held.count()).toBeGreaterThan(0);
+    await page.clock.runFor(30_000);
+    // The first send and the one sent again after the page's wait: neither has answered yet.
+    await expect.poll(() => held.count()).toBeGreaterThanOrEqual(2);
+    await held.release();
+    await page.clock.runFor(1_000);
+    await page.clock.resume();
+    await expect(pill(page, tree.insurance.ref)).toHaveAccessibleName("Project, Greenhouse", {
+      timeout: SLOW_MS,
+    });
+    await expect(link(page, "Greenhouse")).toHaveCount(1);
   });
 
   test("a filing made elsewhere while the project is being made stays: the project is added, the task is not moved, and the toast says both", async ({
