@@ -14,6 +14,7 @@ import {
   RUN_EVIDENCE_FIELDS,
   RUN_EVIDENCE_ID,
   RUN_LIMIT_BOUNDS,
+  RUN_LIMITS,
   RUN_PERMISSIONS,
   RUN_REASONS,
   RUN_REQUEST_MAX_BYTES,
@@ -118,6 +119,70 @@ async function decidedOn(space: LaunchSpace | WorkerLaunchSpace): Promise<void> 
   expect(await store.decided("replay-request-0000002")).toBe(false);
   expect((await store.createIntent(input, "replay-request-0000001")).id).toBe(intent.id);
 }
+
+describe("[A4.5.execution-store.contract] a launch or a run the writer refused stays refused under its request ID", () => {
+  test("of a task in the Trash; the task restored; each request sent again: refused as decided, and a new ID decided now", async () => {
+    const backend = await spaceBackend();
+    const { space, store } = backend;
+    try {
+      const task = await space.task();
+      let sent = 0;
+      const send = (kind: "task.delete" | "task.restore", base?: string) =>
+        space.writer.submit({
+          space_id: space.spaceId,
+          request_id: `refusal-kept-${String((sent += 1)).padStart(8, "0")}`,
+          actor: space.credential,
+          ...(base === undefined ? {} : { base }),
+          ops: [{ kind, task }],
+        });
+      // Each is held to the space as the answer before it says it: the first, refused for want of a
+      // base, says the space as it is.
+      const unbased = send("task.delete");
+      expect(unbased.error?.code).toBe("BASE_REQUIRED");
+      let base = unbased.as_of;
+      const write = (kind: "task.delete" | "task.restore"): void => {
+        const result = send(kind, base);
+        expect(result.error ?? result.status).toBe("applied");
+        base = result.as_of;
+      };
+      const launch = {
+        task,
+        machine: space.machine,
+        instance: "codex-work",
+        route: "terminal" as const,
+        place: null,
+        taskVersion: 1,
+        briefHash: "0123456789abcdef".repeat(4),
+      };
+      const run = {
+        task,
+        machine: space.machine,
+        instance: "codex-work",
+        adapter: "codex" as const,
+        place: null,
+        request: "Check the export and fix the time zone.",
+        briefHash: "0123456789abcdef".repeat(4),
+        permission: "full-access" as const,
+        limits: RUN_LIMITS.task,
+      };
+      const code = (made: Promise<unknown>) =>
+        made.then(
+          () => "made",
+          (error: unknown) => (error as { code?: string }).code,
+        );
+      write("task.delete");
+      expect(await code(store.createIntent(launch, "refusal-kept-launch-01"))).toBe("not_found");
+      expect(await code(store.createRun(run, "refusal-kept-run-0001"))).toBe("not_found");
+      write("task.restore");
+      expect(await code(store.createIntent(launch, "refusal-kept-launch-01"))).toBe("not_found");
+      expect(await code(store.createRun(run, "refusal-kept-run-0001"))).toBe("not_found");
+      expect(await code(store.createIntent(launch, "refusal-kept-launch-02"))).toBe("made");
+      expect(await code(store.createRun(run, "refusal-kept-run-0002"))).toBe("made");
+    } finally {
+      await backend.close();
+    }
+  });
+});
 
 describe("[A4.5.execution-store.contract] the space database's store through a storage worker", () => {
   test("a click, a compare-and-set, a refusal and openWork across a restart of the writer", async () => {

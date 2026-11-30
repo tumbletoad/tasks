@@ -22,8 +22,11 @@ export interface TreePlanned {
    * request was first sent with, as a client resends it.
    */
   base: "none" | "fresh" | "stale" | { as_of: string };
-  /** One of the tree's own commands with its input, or today's operations as one request. */
-  send: { command: string; input: Record<string, unknown> } | { ops: Operation[] };
+  /**
+   * One of the tree's own commands with its input, as a test sends it or (`store`) as the
+   * service's stores send it; or today's operations as one request.
+   */
+  send: { command: string; input: Record<string, unknown>; store?: true } | { ops: Operation[] };
 }
 
 export interface TreePlan {
@@ -116,11 +119,20 @@ async function main(): Promise<void> {
             ops: planned.send.ops,
             ...(base === undefined ? {} : { base }),
           })
-        : fx.send(planned.send.command, planned.send.input, {
-            request_id: planned.request_id,
-            who,
-            base: base ?? null,
-          });
+        : planned.send.store === true
+          ? fx.writer.submitCommand({
+              space_id: fx.spaceId,
+              request_id: planned.request_id,
+              actor: who,
+              command: planned.send.command,
+              input: planned.send.input,
+              ...(base === undefined ? {} : { base }),
+            })
+          : fx.send(planned.send.command, planned.send.input, {
+              request_id: planned.request_id,
+              who,
+              base: base ?? null,
+            });
     seen.push(result.as_of);
     emit(reduce(planned.request_id, result));
   }

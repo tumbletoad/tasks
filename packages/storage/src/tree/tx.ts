@@ -72,6 +72,8 @@ export interface CheckedTreeRequest extends Envelope {
    * result, in its commit's record and on its change rows.
    */
   stands?: readonly string[];
+  /** What its receipt's fingerprint covers, where its command says (`Command.identity`). */
+  identity?: { readonly entry: string; readonly input: unknown };
 }
 
 /**
@@ -533,6 +535,11 @@ export interface Command {
    * is answered and recorded as. None when it stands for none. Its run says each slot on `tx.slots`.
    */
   stands?: (input: Record<string, unknown>) => readonly string[] | undefined;
+  /**
+   * What a request of it with no intent is known by, its fingerprint's entry and input: a request
+   * the service's stores sent before is the same request when it is sent again.
+   */
+  identity?: (input: Record<string, unknown>) => { entry: string; input: unknown };
 }
 
 /** What Undo and Redo ask the core for: the commit they answer, and what to run. */

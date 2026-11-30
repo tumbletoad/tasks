@@ -22,7 +22,8 @@ the behaviour it describes, and keep each one to a sentence or two.
   is dated by that change, so an edit based on that date still meets every change that came after.
   The names and lists in it are as they are now. The page and the agent tools resend that way by
   themselves. At the command line, repeat the command with the `--request-id` that the failed
-  command named. A change that was refused saved nothing: sent again, it is decided again.
+  command named. A change that was refused saved nothing: sent again, it is decided again, except
+  an Open or a Run, whose refusal is kept and answered again under the same request ID.
 - Every change keeps what changed and who made it: you, an agent, or a script.
 - Activity lists every change an agent or a routine made, and every background run that answered,
   asked you something or failed, newest first, and one that comes while it is open without a
