@@ -43,7 +43,7 @@ import {
 import { checkSpacePath } from "../space-path.ts";
 import { literalPath } from "../sqlite-uri.ts";
 import { CheckedDriver } from "../startup-check.ts";
-import { TREE_USER_VERSION } from "../tree/schema.ts";
+import { isTreeRevision } from "../tree/schema.ts";
 import { TreeSpaceWriter } from "../tree/space-writer.ts";
 import { checkMachine, SpaceWriter, type MachineInfo, type WriteSeams } from "../write/writer.ts";
 import {
@@ -204,7 +204,7 @@ const spaceInfo = (handle: number, opened: OpenedSpace): OpenedSpaceInfo => ({
   },
   lastSeq: opened.space.lastSeq,
   // A tree space, read or written: its reads name the tree's tables (`backend`).
-  ...(encodeRevision(opened.revision) === TREE_USER_VERSION ? { backend: "tree" as const } : {}),
+  ...(isTreeRevision(encodeRevision(opened.revision)) ? { backend: "tree" as const } : {}),
 });
 
 /**
@@ -394,10 +394,10 @@ export function serve(
             ready = { ...opened, revision: to, readOnlyReasons: [] };
           }
         }
-        if (encodeRevision(ready.revision) === TREE_USER_VERSION) {
+        if (isTreeRevision(encodeRevision(ready.revision))) {
           // A tree space keeps its index in every commit: nothing to repair on open.
           writers.set(handle, new TreeSpaceWriter(ready.conn, machine, clock));
-          return spaceInfo(handle, ready);
+          return { ...spaceInfo(handle, ready), ...(migration === undefined ? {} : { migration }) };
         }
         // A migration made the index just now. Otherwise the owner's open repairs or refreshes it
         // here, so search works without the person doing anything: the tasks are the truth.

@@ -112,8 +112,13 @@ export async function unpackBackup(
   seams: UnpackSeams = {},
 ): Promise<Unpacked> {
   const policy = seams.policy ?? BUNDLE_POLICY;
+  const steps = seams.steps ?? SCHEMA_STEPS;
   const held = holdBackup(backupFile, policy);
   try {
+    // An older build's backup is refused from its sidecar, before it costs an inflation.
+    if (stepPosition(steps, held.sidecar.user_version).state === "unknown") {
+      throw olderBackup("backup");
+    }
     await seams.held?.(backupFile);
     await inflateBackup(held, db, {
       policy,
@@ -121,7 +126,7 @@ export async function unpackBackup(
     });
     const { sidecar } = held;
     const facts = factsOf(checked, db, options, backupInvalid);
-    const step = acceptRestored(checked, facts, sidecar, seams.steps ?? SCHEMA_STEPS, {
+    const step = acceptRestored(checked, facts, sidecar, steps, {
       noun: "backup",
       record: "its sidecar",
       invalid: backupInvalid,

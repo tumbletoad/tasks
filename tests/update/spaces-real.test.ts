@@ -3,8 +3,8 @@
 // version B's migration fails. The end of the update names B's backup, the one that holds the
 // added task, in the service's own words, and never an older migration's; the rollback leaves the
 // space open for changes on A, with that task. The fixture versions differ only in the schema
-// steps their storage worker knows (stand-in-steps.ts): A's end at 0.5, B's add a 0.6 that fails
-// midway. Fixture spaces and text only, in temporary folders; no real service is touched.
+// steps their storage worker knows (stand-in-steps.ts): A's end at a made-up 1.1 after the tree's
+// step, B's add a 1.2 that fails. Fixture spaces and text only, in temporary folders; no real service is touched.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
@@ -27,9 +27,8 @@ import {
   stateOf,
 } from "../../packages/service/test/harness.ts";
 import { classSession } from "../../packages/service/test/ops-helpers.ts";
-import { listBackups } from "../../packages/storage/src/index.ts";
+import { createSpace, listBackups } from "../../packages/storage/src/index.ts";
 import { FIXTURE_MACHINE } from "../../packages/storage/test/fixture-requests.ts";
-import { createSpaceAt, STEPS_0_4 } from "../../packages/storage/test/revisions.ts";
 import { checkedDriver } from "../../packages/storage/test/space-helpers.ts";
 import type { StepSet } from "../../packages/storage/test/stand-in-steps.ts";
 import { workerWithSteps } from "../../packages/storage/test/worker-helpers.ts";
@@ -46,7 +45,7 @@ const os = process.platform;
 const LONG = 240_000;
 
 /** The schema steps each fixture version's storage worker knows. */
-const STEPS: Readonly<Record<string, StepSet>> = { "0.1.0": "0.5", "0.2.0": "midway" };
+const STEPS: Readonly<Record<string, StepSet>> = { "0.1.0": "1.1", "0.2.0": "failing-1.2" };
 
 const cleanups: (() => void | Promise<void>)[] = [];
 afterEach(async () => {
@@ -144,18 +143,17 @@ describe("[A2.3.12.6.update.spaces] an update whose migration fails names its ow
       );
       const folder = join(made.dir, "spaces", "work");
       mkdirSync(join(made.dir, "spaces"));
-      const created = createSpaceAt(
-        await checkedDriver(),
-        folder,
-        { name: "Work", ownerLabel: "Fixture Owner", machineId: FIXTURE_MACHINE.id },
-        STEPS_0_4,
-      );
+      const created = createSpace(await checkedDriver(), folder, {
+        name: "Work",
+        ownerLabel: "Fixture Owner",
+        machineId: FIXTURE_MACHINE.id,
+      });
       registerSpaces(home, [folder]);
       const backups = backupsOf(home, created.space.spaceId);
       const control = new HubControl(home, root);
       cleanups.push(() => control.stop());
 
-      // A opens the space and migrates it from 0.4 to 0.5 behind its barrier backup.
+      // A opens the space and migrates it from 1.0 to 1.1 behind its barrier backup.
       const first = await control.start("0.1.0");
       await first.spacesSettled;
       expect(control.hub?.status().spaces[0]).toMatchObject({ state: "open" });
@@ -177,7 +175,7 @@ describe("[A2.3.12.6.update.spaces] an update whose migration fails names its ow
       );
       user.close();
 
-      // B's migration to 0.6 fails midway, behind a barrier backup of its own.
+      // B's migration to 1.2 fails, behind a barrier backup of its own.
       const updated = await updateFromArchive(release.archive, {
         facts,
         keys,
@@ -202,7 +200,7 @@ describe("[A2.3.12.6.update.spaces] an update whose migration fails names its ow
       expect(said).not.toContain(fromA.name);
       expect(said).toContain("To go back to 0.1.0: ttasks update --rollback");
 
-      // The rollback: A opens the space for changes, at 0.5, with the added task.
+      // The rollback: A opens the space for changes, at 1.1, with the added task.
       const back = await rollbackUpdate({ facts, keys, control, selfTest: fakeSelfTest() });
       expect(back).toMatchObject({ outcome: "updated", from: "0.2.0", to: "0.1.0" });
       expect(back.spaces?.spaces.map((s) => [s.name, s.verdict])).toEqual([["Work", "usable"]]);

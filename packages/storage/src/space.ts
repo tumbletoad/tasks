@@ -386,7 +386,7 @@ export function createSpaceWith(
       );
       actor.run({ id: ids.human, kind: "human", label: ownerLabel, now });
       actor.run({ id: ids.system, kind: "system", label: SYSTEM_LABEL, now });
-      if (last === TREE_STEP) {
+      if (steps[0] === TREE_STEP) {
         seedTreeRoot(
           db,
           {

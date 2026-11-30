@@ -15,7 +15,7 @@ import type { SchemaStep } from "../schema.ts";
 import type { CheckedDriver } from "../startup-check.ts";
 import { ALL_OBJECTS, referenceSearch } from "../backup/snapshot.ts";
 import { rebuildTreeIndex } from "../tree/search.ts";
-import { TREE_USER_VERSION } from "../tree/schema.ts";
+import { isTreeRevision } from "../tree/schema.ts";
 import { rebuildSearchIndex, refreshSearchIndex } from "./documents.ts";
 import { hasSearchTables, isSearchObject, SEARCH_FTS } from "./tables.ts";
 
@@ -97,7 +97,7 @@ export function remakeSearchIndex(
   }
   dropSearchObjects(conn);
   for (const statement of statements) conn.exec(statement);
-  if (userVersion === TREE_USER_VERSION) return rebuildTreeIndex(conn);
+  if (typeof userVersion === "number" && isTreeRevision(userVersion)) return rebuildTreeIndex(conn);
   return hasSearchTables(conn) ? rebuildSearchIndex(conn) : 0;
 }
 

@@ -3,7 +3,7 @@
 // migration runner (runner.ts) both read the chain here, so they always agree on it.
 import { misuse } from "../errors.ts";
 import { encodeRevision, type SchemaStep } from "../schema.ts";
-import { TREE_STEP, TREE_USER_VERSION } from "../tree/schema.ts";
+import { isTreeRevision, TREE_STEP } from "../tree/schema.ts";
 
 const TREE_CHAIN: readonly SchemaStep[] = [TREE_STEP];
 
@@ -16,7 +16,7 @@ export const chainFor = (
   steps: readonly SchemaStep[],
   userVersion: number,
 ): readonly SchemaStep[] =>
-  userVersion === TREE_USER_VERSION && !steps.includes(TREE_STEP) ? TREE_CHAIN : steps;
+  isTreeRevision(userVersion) && !steps.includes(TREE_STEP) ? TREE_CHAIN : steps;
 
 /** Where a space's user_version stands against the registered steps. */
 export type StepPosition =
