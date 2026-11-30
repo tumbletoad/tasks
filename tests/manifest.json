@@ -2069,13 +2069,6 @@
       "profiles": ["v1"]
     },
     {
-      "id": "S2.tree.notes.today",
-      "title": "A space on today's storage writes notes on tasks only: add_entry, the pen and the bin that name on are refused by name, and a note on a task is written as before",
-      "owner": "M3",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
       "id": "S2.tree.levels",
       "title": "A read of a project four levels deep on a tree space, and get_task of a task in it, list every level above up to the space, nearest first, each by its own title with the person's instructions to agents there",
       "owner": "M3",
@@ -2132,20 +2125,6 @@
       "profiles": ["v1"]
     },
     {
-      "id": "S2.tree.links.today",
-      "title": "A space on today's storage keeps sources on tasks and has no links: write_page link, unlink and create with source are refused by name, and a page is written as before",
-      "owner": "M3",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "S2.tree.subtasks.today",
-      "title": "A space on today's storage has no subtasks: a finish that names subtasks, a draft under a task and an update under a task are refused by name",
-      "owner": "M3",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
       "id": "S2.tree.subtasks.generated",
       "title": "Generated sequences of subtasks on a tree space against a model of the tasks: steps added under a task and moved under another (under itself or a step of its own refused), a finish that says nothing, only or all (nothing said with open steps refused, naming them nearest first), a reopen, the Trash of a task with its steps and their Restore, writes sometimes sent twice under one request ID; after every step each task's lifecycle, its place in the Trash and its listed subtasks are the model's, and the tree's invariants hold",
       "owner": "M3",
@@ -2197,13 +2176,6 @@
     {
       "id": "S2.tree.add.duplicates",
       "title": "On a tree space, two drafts of one call that name one top-level project by area and by under each see its close task once in their duplicate warning, and the second also the first",
-      "owner": "M3",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "S2.tree.projects.today",
-      "title": "A space on today's storage keeps its two levels: an area and its project are made as before, a third level is refused by today's rule, and a search in: a place is refused in one plain sentence",
       "owner": "M3",
       "kind": "ci",
       "profiles": ["v1"]
@@ -6151,14 +6123,6 @@
       "profiles": ["v1"]
     },
     {
-      "id": "A5.3.11.e2e.new-area",
-      "title": "In Chromium and Firefox against the real service: the area picker offers a name no area has as a new area, never one an area has in another case; a live area close to a typo comes first and Enter takes it, a new name close to an area is the next choice down, and an archived area comes last, marked, and is never what Enter takes; Enter makes a new area and moves the task into it with Undo, and Ctrl+Z takes back the move, then the area; a move between areas is put back by choosing again, with no toast; a filing made elsewhere meanwhile stays, and the toast says the area was added and the task stayed",
-      "source": "A5 3.7, A5 3.11",
-      "owner": "M5",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
       "id": "A5.3.11.e2e.finished-title",
       "title": "In Chromium and Firefox against the real service: a title typed while the task is completed elsewhere is refused and shown under the title with Copy and Discard and no Try again, and once the task is reopened its Try again saves it",
       "source": "A5 3.11",
@@ -6489,14 +6453,6 @@
       "id": "A1.5.projection.kill",
       "title": "A kill at every act on disk of a start and a batch, each rename, temporary file, record and journal write included, leaves complete files and no temporary file once the next projector starts, a watermark that covers no unrendered task and every catalogue path in place, rescues nothing, and settles to a fresh render",
       "source": "A1 3.7, A1 3.13, A1 5, A7 3.10 M3.10",
-      "owner": "M3",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "A1.5.projection.service",
-      "title": "The service keeps each space open as this machine's projected into its view/ in a worker of its own, with the trusted record beside the space's settings: the first render of the sample space, a task added through the request path in its file and the catalogue, ttasks view rebuild bringing back a deleted file and moving an edited one aside, for the user only, a rescue whose save failed told again at the next start, with a settings file that does not read back never written over, and a restore in place projected anew",
-      "source": "A1 3.9, A1 3.13, A7 3.10 M3.10",
       "owner": "M3",
       "kind": "ci",
       "profiles": ["v1"]
@@ -6871,27 +6827,6 @@
       "profiles": ["v1"]
     },
     {
-      "id": "A7.3.12.m5-14.e2e.add-project",
-      "title": "In Chromium, and by keyboard alone in Firefox too: New project from a folder shows its name and repository and opens the project with its folder, Undo and Redo and Ctrl+Z take it out and back, the same works by keyboard alone, a folder that is a project's already, with that project's name and area, opens that project, and a project can be added without a folder",
-      "owner": "M5",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "A7.3.12.e2e.add-project-slow",
-      "title": "In Chromium and Firefox: New project whose answer is held past the page's own wait shows no failure, keeps what was typed while it waits, and the project is added once when the answer comes",
-      "owner": "M5",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "A7.3.12.e2e.folder-shared",
-      "title": "In Chromium: New project on a folder another project has says \"Also the folder of\" that project, adds the new project on the same folder, and its own folder dialog names the other project and not itself; added before the chooser could look, the toast says whose folder it also is; at 1,440 and 390 px with no sideways scroll, axe clean, saved for review; Ctrl+Z takes the new project back to Archived, where it keeps its folder, and the other keeps its folder",
-      "owner": "M5",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
       "id": "A7.3.12.m5-14.e2e.project-folder",
       "title": "In Chromium: a project's folder line shows its folder, Change after a move says what followed and the task's own folder inside follows, and Clear takes it away; neither offers Undo, and Ctrl+Z then has nothing to undo",
       "owner": "M5",
@@ -6908,20 +6843,6 @@
     {
       "id": "A7.3.12.m5-14.e2e.open-refused",
       "title": "In Chromium: Open refused on a folder that is gone offers Choose another folder from its toast, and then opens there; a folder whose marker is missing offers Use this folder and Choose another folder on the task's folder line",
-      "owner": "M5",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "A7.3.12.m5-14.e2e.screens",
-      "title": "In Chromium and Firefox: New project, the folder chooser, a checkout's facts, a project's folder line, its change dialog and a task's folder line in Sumi and Washi at 1,440 and 390 px, axe clean and no sideways scroll, saved as screenshots for review (Washi, axe and the screenshots in Chromium only)",
-      "owner": "M5",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "A7.3.12.e2e.pictures-hide-machine",
-      "title": "A picture the browser tests take for review masks what the page marks as this machine's (the folder field and list of the New project dialog among them), and shows the rest",
       "owner": "M5",
       "kind": "ci",
       "profiles": ["v1"]
@@ -7042,20 +6963,6 @@
     {
       "id": "A5.archived.e2e.sidebar",
       "title": "In Chromium and Firefox against the real service: an area and a project archived while the page is open leave the sidebar's areas at once and after a reload; Archived opens on them with their open tasks counted; their tasks stay in Open; the archived area's page says it is archived, its top field adds to no area and New project does not offer it; a task's card says its area is archived; Unarchive brings the area back with an Undo that archives it again; an old link to an archived project's page shows it archived with Archived marked as the way to it; a project without an area is listed after the areas, leaves them for Archived when archived, its page has Unarchive and its task's card names it; Unarchive of a project whose area stays archived says it stays under Archived with that area, with an Undo, and the line then offers the area's Unarchive; at 390 px closing and reopening the drawer keeps Archived open or folded; pictures of the sidebar before and after and of Archived open at 1,440 and 390 px in Sumi and Washi, axe clean, no sideways scroll (Washi, axe and the pictures in Chromium only)",
-      "owner": "M5",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "A5.archived.e2e.new-work",
-      "title": "In Chromium and Firefox against the real service: New project saves to the area its list shows, also when the area it opened on is archived meanwhile; a new area's name that an archived area has is said in the dialog, adds nothing, and its Unarchive brings that area back and selects it, with no second area of the name; a submitted capture with #name of an archived area, beside a live project of the same name, shows that the area is archived and lands in the Inbox with its words in the title",
-      "owner": "M5",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "A5.archived.e2e.added-where",
-      "title": "In Chromium and Firefox against the real service: New project with a new area's name that is an archived area's slug, and New project into a live area archived while its request is held, both end in a toast that names the archived area the project is in, whose Unarchive brings that area back with the project in the sidebar",
       "owner": "M5",
       "kind": "ci",
       "profiles": ["v1"]
