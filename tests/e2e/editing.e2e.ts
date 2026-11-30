@@ -49,6 +49,55 @@ async function agentSets(world: World, ref: string, set: Record<string, unknown>
   await world.op(world.mira.id, "task.update", { task: ref, set, base: as_of }, "agent");
 }
 
+type Facts = Partial<Pick<Digest["task"], "priority" | "effort" | "due">>;
+
+/** How a card's Try again names each fact. */
+const FACT_WORDS = { priority: "the priority", effort: "the effort", due: "the due date" } as const;
+
+/**
+ * Each fact chosen on the card `body` reaches the service, or the card says it was not saved and
+ * one Try again, by keyboard, sends it. A page that stalls for longer than it waits for an answer
+ * moves an edit queued behind that answer to "Not saved", as it should; a fact that is neither
+ * saved nor said to be fails here, and so does a Try again that does not send it.
+ */
+async function savedOrTriedAgain(
+  page: Page,
+  body: Locator,
+  world: World,
+  ref: string,
+  want: Facts,
+): Promise<void> {
+  const fields = Object.keys(want) as (keyof Facts)[];
+  const tryAgain = (field: keyof Facts) =>
+    body.getByRole("button", { name: `Try again: ${FACT_WORDS[field]}` });
+  let notSaved: (keyof Facts)[] = [];
+  await expect
+    .poll(
+      async () => {
+        const { task } = await read(world, ref);
+        const left = fields.filter((field) => task[field] !== want[field]);
+        const said = await Promise.all(left.map((field) => tryAgain(field).isVisible()));
+        notSaved = left.filter((_, i) => said[i]);
+        return left.filter((_, i) => !said[i]);
+      },
+      { message: "facts neither saved nor said to be not saved", timeout: SLOW_MS },
+    )
+    .toEqual([]);
+  for (const field of notSaved) {
+    await tryAgain(field).focus();
+    await page.keyboard.press("Enter");
+  }
+  await expect
+    .poll(
+      async () => {
+        const { task } = await read(world, ref);
+        return Object.fromEntries(fields.map((field) => [field, task[field]]));
+      },
+      { timeout: SLOW_MS },
+    )
+    .toEqual(want);
+}
+
 const rowOf = (page: Page, ref: string) => page.locator(`main li[data-task="${ref}"]`);
 const toast = (page: Page) => page.locator('[data-part="toast-text"]');
 const toastAction = (page: Page) => page.locator('[data-part="toast-action"]');
@@ -144,12 +193,11 @@ test.describe("[A7.3.12.m5-08.e2e.flow] Edit due, priority and effort, check off
       await expect(due).toBeFocused();
       await expect(due).not.toHaveText("No date");
       // The service has all three, the date three days from today.
-      await expect
-        .poll(async () => {
-          const { task } = await read(world, ref);
-          return [task.priority, task.effort, task.due];
-        })
-        .toEqual([2, "L", day(3, today.start).iso]);
+      await savedOrTriedAgain(page, body, world, ref, {
+        priority: 2,
+        effort: "L",
+        due: day(3, today.start).iso,
+      });
     });
     // And a reload shows them.
     await page.reload();

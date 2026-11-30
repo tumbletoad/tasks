@@ -247,14 +247,30 @@ export async function topProjects(world: Pick<World, "op" | "mira">): Promise<To
     }));
 }
 
-export async function startWorld(ui: string, options: WorldOptions = {}): Promise<World> {
-  const temp = tempRoot("e2e");
+/** The folder a world keeps its files in: its service's home is `worldHome` in it. */
+export type WorldFolder = ReturnType<typeof tempRoot>;
+
+export const worldFolder = (): WorldFolder => tempRoot("e2e");
+
+/** The service's TTASKS_HOME in a world's folder. */
+export const worldHome = (folder: WorldFolder): string => join(folder.root, "h");
+
+/**
+ * Starts a world in the folder `given`, or in one of its own. A caller that gives the folder keeps
+ * it when the start fails, to read the service's log, and removes it.
+ */
+export async function startWorld(
+  ui: string,
+  options: WorldOptions = {},
+  given?: WorldFolder,
+): Promise<World> {
+  const temp = given ?? worldFolder();
   const services = new Services();
   const terminal = new FakeTerminal();
   let json: ServiceJson | undefined;
   const sessions: RpcSession[] = [];
   try {
-    const home = join(temp.root, "h");
+    const home = worldHome(temp);
     const spacesRoot = join(temp.root, "spaces");
     mkdirSync(spacesRoot, { recursive: true });
     const seeded = await seedMira(spacesRoot, { tasks: 12, os: OS });
@@ -709,7 +725,7 @@ export async function startWorld(ui: string, options: WorldOptions = {}): Promis
     await terminal.close();
     await services.stopAll();
     removeRuntimeDir(json);
-    if (existsSync(temp.root)) temp.cleanup();
+    if (given === undefined && existsSync(temp.root)) temp.cleanup();
     throw error;
   }
 }

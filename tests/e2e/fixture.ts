@@ -2,12 +2,20 @@
 // built once per run (global-setup.ts). A world belongs to one test file: the file's tests share
 // it, and no test meets what another file's tests added, finished, trashed or archived.
 import { test as base, type TestInfo } from "@playwright/test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { diagnostics, readLog } from "../../packages/service/test/harness.ts";
 import { FakeT3 } from "../../packages/testkit/src/fake-t3.ts";
-import { startWorld, type World, type WorldOptions } from "./world.ts";
+import { PageTimeline } from "./timeline.ts";
+import {
+  startWorld,
+  worldFolder,
+  worldHome,
+  type World,
+  type WorldFolder,
+  type WorldOptions,
+} from "./world.ts";
 
 /** A world whose T3 Code instance has a fake T3 server, which the test steers. */
 export interface T3World {
@@ -27,30 +35,51 @@ export function built(): string {
   return ui;
 }
 
-/**
- * A failed test's report gets the service's log lines from `since` (an ISO time, as the log's `t`)
- * and the world's crash reports: its home is deleted when the world closes. The log holds no task
- * text, prompts or tokens (log.ts), so the report may carry it.
- */
-async function attachService(world: World, since: string, info: TestInfo): Promise<void> {
-  if (info.status === info.expectedStatus) return;
-  const files = [
-    {
-      name: "service.log",
-      text: readLog(world.home)
-        .filter((event) => String(event["t"]) >= since)
-        .map((event) => JSON.stringify(event))
-        .join("\n"),
-    },
-    ...diagnostics(world.home)
-      .filter((d) => d.file.startsWith("crash/"))
-      .map((d) => ({ name: d.file.replace("/", "-"), text: d.text })),
-  ];
+/** Saves each file in the test's results and attaches it to its report. */
+async function attachFiles(
+  files: readonly { name: string; text: string }[],
+  info: TestInfo,
+): Promise<void> {
   for (const { name, text } of files) {
     const path = info.outputPath(name);
     writeFileSync(path, text);
     await info.attach(name, { path, contentType: "text/plain" });
   }
+}
+
+/** The service's log lines of `home` from `since` (an ISO time, as the log's `t`), one per line. */
+const logSince = (home: string, since: string): string =>
+  readLog(home)
+    .filter((event) => String(event["t"]) >= since)
+    .map((event) => JSON.stringify(event))
+    .join("\n");
+
+/**
+ * A failed test's report gets the service's log lines from `since` and the world's crash reports:
+ * its home is deleted when the world closes. The log holds no task text, prompts or tokens
+ * (log.ts), so the report may carry it.
+ */
+async function attachService(world: World, since: string, info: TestInfo): Promise<void> {
+  if (info.status === info.expectedStatus) return;
+  await attachFiles(
+    [
+      { name: "service.log", text: logSince(world.home, since) },
+      ...diagnostics(world.home)
+        .filter((d) => d.file.startsWith("crash/"))
+        .map((d) => ({ name: d.file.replace("/", "-"), text: d.text })),
+    ],
+    info,
+  );
+}
+
+/** A world of the file, from the moment its start began. */
+interface Held {
+  readonly value: Promise<unknown>;
+  readonly close: () => Promise<void>;
+  readonly folder: WorldFolder;
+  /** When its start began, as the service log's `t`. */
+  readonly began: string;
+  start: "starting" | "started" | "failed";
 }
 
 /**
@@ -59,10 +88,7 @@ async function attachService(world: World, since: string, info: TestInfo): Promi
  */
 class FileWorlds {
   private file = "";
-  private readonly held = new Map<
-    string,
-    { value: Promise<unknown>; close: () => Promise<void> }
-  >();
+  private readonly held = new Map<string, Held>();
 
   async enter(file: string): Promise<void> {
     if (file === this.file) return;
@@ -70,20 +96,58 @@ class FileWorlds {
     await this.closeAll();
   }
 
-  get<T>(key: string, start: () => Promise<T>, close: (value: T) => Promise<void>): Promise<T> {
+  /** The world `key`, started in a folder of the file's own the first time it is asked for. */
+  get<T>(
+    key: string,
+    start: (folder: WorldFolder) => Promise<T>,
+    close: (value: T) => Promise<void>,
+  ): Promise<T> {
     let held = this.held.get(key);
     if (held === undefined) {
-      const value = start();
-      held = { value, close: async () => close(await value) };
-      this.held.set(key, held);
+      const folder = worldFolder();
+      const value = start(folder);
+      const entry: Held = {
+        value,
+        close: async () => close(await value),
+        folder,
+        began: new Date().toISOString(),
+        start: "starting",
+      };
+      this.held.set(key, entry);
+      held = entry;
+      value.then(
+        () => {
+          entry.start = "started";
+        },
+        () => {
+          entry.start = "failed";
+        },
+      );
     }
     return held.value as Promise<T>;
+  }
+
+  /**
+   * A failed test's report gets the service's log of each world that failed to start or had not
+   * started by the end; then a failed one's folder goes. A log with no line but its first means the
+   * time went before the service started: to the seeding.
+   */
+  async attachUnstarted(info: TestInfo): Promise<void> {
+    if (info.status === info.expectedStatus) return;
+    for (const [key, held] of this.held) {
+      if (held.start === "started" || !existsSync(held.folder.root)) continue;
+      const head = `the world "${key}" began to start at ${held.began}: ${held.start} by ${new Date().toISOString()}`;
+      const log = logSince(worldHome(held.folder), held.began);
+      await attachFiles([{ name: `service-${key}.log`, text: `${head}\n${log}` }], info);
+      if (held.start === "failed") held.folder.cleanup();
+    }
   }
 
   async closeAll(): Promise<void> {
     const held = [...this.held.values()];
     this.held.clear();
     const closed = await Promise.allSettled(held.map((h) => h.close()));
+    for (const h of held) if (h.start === "failed" && existsSync(h.folder.root)) h.folder.cleanup();
     const failed = closed.find((c) => c.status === "rejected");
     if (failed !== undefined) throw failed.reason;
   }
@@ -106,7 +170,7 @@ function fileWorld(
       const since = new Date().toISOString();
       const world = await ofFile.get(
         key,
-        () => startWorld(built(), options),
+        (folder) => startWorld(built(), options, folder),
         (w) => w.close(),
       );
       await use(world);
@@ -137,8 +201,13 @@ export const test = base.extend<
 >({
   // A test's routes end with the test. One that still passes a request on when its test ends (the
   // page asks again on a timer) is rejected then, and that failed whichever test ran next.
-  context: async ({ context }, use) => {
+  context: async ({ context }, use, info) => {
+    const timeline = await PageTimeline.watch(context);
     await use(context);
+    const text = timeline.text();
+    if (info.status !== info.expectedStatus && text !== "") {
+      await attachFiles([{ name: "page-timeline.txt", text }], info);
+    }
     for (const page of context.pages()) await page.unrouteAll({ behavior: "ignoreErrors" });
     await context.unrouteAll({ behavior: "ignoreErrors" });
   },
@@ -160,6 +229,7 @@ export const test = base.extend<
     async ({ worlds }, use, info) => {
       await worlds.enter(`${info.file}#${String(info.repeatEachIndex)}`);
       await use(worlds);
+      await worlds.attachUnstarted(info);
     },
     { auto: true, timeout: 240_000 },
   ],
@@ -189,13 +259,13 @@ export const test = base.extend<
       const since = new Date().toISOString();
       const t3 = await ofFile.get(
         "t3",
-        async () => {
+        async (worldIn) => {
           const folder = mkdtempSync(join(tmpdir(), "ttasks-e2e-t3-"));
           const fake = await FakeT3.start(join(folder, "t3home"));
           try {
             // The monitor too: the Agents page shows a task's T3 thread with its picture.
             return {
-              world: await startWorld(built(), { t3: fake.home, monitor: true }),
+              world: await startWorld(built(), { t3: fake.home, monitor: true }, worldIn),
               fake,
               folder,
             };
