@@ -19,9 +19,14 @@
 // path is no longer used. Edits are found at the start, before a file is replaced, and by a full
 // check (`rebuild`); a file that went missing is found by its folder's listing before every pass
 // and whenever the loop sweeps.
+//
+// **A project's folder** that a pass finds in another place than the record holds (a refresh of
+// the names, a move) is moved there whole before anything is written, so a person's own files in
+// it go along. A rename that fails stops the pass before it writes: the next pass tries again.
 import type { Connection } from "@ttasks/storage";
 import { sha256, type Hook } from "../tree.ts";
 import { Disk, foldersOf, newStem, newTag, Rescue, type Owned } from "./disk.ts";
+import { layoutOf, type Layout } from "./layout.ts";
 import { allowedOf, FilesRecord } from "./record.ts";
 import { renderTree } from "./render.ts";
 import { readSnapshot } from "./snapshot.ts";
@@ -72,6 +77,8 @@ export interface PassReport {
   /** The README now says the files show `seq`. */
   readonly stamped: boolean;
 }
+
+const depth = (folder: string): number => folder.split("/").length;
 
 const same = (a: Owned | undefined, b: Owned | undefined): boolean =>
   a !== undefined && b !== undefined && a.sha256 === b.sha256 && a.size === b.size;
@@ -165,6 +172,64 @@ export class FilesProjector {
     return gone.length;
   }
 
+  /** The record's paths at or below folder `from`, and its projects' folders, now below `to`. */
+  #moved(from: string, to: string): void {
+    const at = (path: string): string | undefined =>
+      path === from ? to : path.startsWith(`${from}/`) ? to + path.slice(from.length) : undefined;
+    for (const [path, entry] of [...this.#record.files]) {
+      const next = at(path);
+      if (next === undefined) continue;
+      this.#record.files.delete(path);
+      this.#record.files.set(next, entry);
+    }
+    for (const path of [...this.#suspect]) {
+      const next = at(path);
+      if (next === undefined) continue;
+      this.#suspect.delete(path);
+      this.#suspect.add(next);
+    }
+    for (const [id, folder] of this.#record.folders) {
+      this.#record.folders.set(id, at(folder) ?? folder);
+    }
+  }
+
+  /**
+   * Each project's folder moved to its place in `layout`, the shallowest first and again while a
+   * move frees a name another waits for. A folder that cannot move (gone, or its new name taken)
+   * stays, and the pass writes the project's files at the new place. Returns what a rename threw.
+   */
+  #moveFolders(layout: Layout): unknown {
+    const wanted = new Map<string, string>();
+    for (const [id, node] of layout.nodes) {
+      const place = layout.places.get(id);
+      if (node.kind === "project" && place !== undefined) wanted.set(id, place.folder);
+    }
+    const order = [...wanted].sort(([, a], [, b]) => depth(a) - depth(b) || (a < b ? -1 : 1));
+    for (let progress = true; progress; ) {
+      progress = false;
+      for (const [id, to] of order) {
+        const from = this.#record.folders.get(id);
+        if (from === undefined || from === to) continue;
+        try {
+          if (this.#disk.moveFolder(from, to) === "skipped") continue;
+        } catch (error) {
+          return error;
+        }
+        this.#moved(from, to);
+        this.#record.folders.set(id, to);
+        this.#save();
+        progress = true;
+      }
+    }
+    const known = this.#record.folders;
+    if (known.size !== wanted.size || [...wanted].some(([id, to]) => known.get(id) !== to)) {
+      known.clear();
+      for (const [id, to] of wanted) known.set(id, to);
+      this.#save();
+    }
+    return undefined;
+  }
+
   /** One pass, from the snapshot as it is now. */
   pass(): PassReport {
     const { conn, machine, timeZone } = this.#options;
@@ -173,8 +238,20 @@ export class FilesProjector {
       snapshot,
       timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
     );
-    this.missing();
     this.#disk.root();
+    const held = this.#moveFolders(layoutOf(snapshot));
+    if (held !== undefined) {
+      return {
+        seq: snapshot.seq,
+        written: 0,
+        removed: 0,
+        rescued: 0,
+        failed: 1,
+        code: codeOf(held),
+        stamped: false,
+      };
+    }
+    this.missing();
 
     const wanted = new Map<string, { content: string; own: Owned }>();
     for (const [path, content] of files) {

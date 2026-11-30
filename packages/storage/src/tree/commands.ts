@@ -61,6 +61,11 @@ const SQL = {
     "SELECT 1 FROM nodes WHERE parent_id = $parent AND kind = 'project' AND lower(title) = $title",
   lastPosition: "SELECT max(position) AS p FROM nodes WHERE parent_id = $parent AND kind = $kind",
   slugTaken: "SELECT 1 FROM nodes WHERE parent_id = $parent AND kind = 'project' AND slug = $slug",
+  slugHeld:
+    "SELECT 1 FROM nodes WHERE parent_id = $parent AND kind = 'project' AND slug = $slug AND id <> $id",
+  liveProjects:
+    "SELECT id, parent_id, title, slug FROM nodes WHERE kind = 'project' AND deleted_at IS NULL " +
+    "ORDER BY parent_id, position, id",
   task:
     "SELECT n.id, n.kind, n.parent_id, n.title, n.brief, n.description, n.deleted_at, n.fp AS node_fp, " +
     "n.created_seq AS node_seq, t.* FROM nodes n JOIN tasks t ON t.id = n.id WHERE n.id = $id",
@@ -863,6 +868,29 @@ const projectMove: Run = (tx, input) => {
   return { project: { id }, moved: true };
 };
 
+/**
+ * Every live project's slug made from its title as it is now, free among its siblings: the
+ * readable files then give each project's folder its current name. Siblings are taken in their
+ * order, so the first of two with one name keeps the plain slug. Each project renamed is a row.
+ */
+const projectsRefreshNames: Run = (tx) => {
+  let renamed = 0;
+  for (const project of tx.all(SQL.liveProjects, {})) {
+    const id = String(project["id"]);
+    const parent = String(project["parent_id"]);
+    const slug = freeSlug(
+      String(project["title"]),
+      "project",
+      (s) => tx.get(SQL.slugHeld, { parent, slug: s, id }) !== undefined,
+    );
+    if (slug === project["slug"]) continue;
+    tx.set("nodes", id, id, { slug });
+    tx.named.push({ entity: "node", id });
+    renamed += 1;
+  }
+  return { renamed };
+};
+
 const projectArchived =
   (archived: boolean): Run =>
   (tx, input) => {
@@ -1060,6 +1088,8 @@ const checkProjectMove: Check = (f) => {
   return read(f, { project: (k) => f.text(k, KEY), under: (k) => f.text(k, KEY) });
 };
 
+const checkNothing: Check = (f) => read(f, {});
+
 /** An undo or a redo: of the newest step, or of the one change it names. */
 export const checkHistory: Check = (f) => read(f, { commit: (k) => f.id(k, "op") });
 
@@ -1080,4 +1110,5 @@ export const TASK_COMMANDS: Readonly<Record<string, Command>> = {
   "project.move": { check: checkProjectMove, run: projectMove },
   "project.archive": { check: checkProject, run: projectArchived(true) },
   "project.unarchive": { check: checkProject, run: projectArchived(false) },
+  "projects.refresh_names": { check: checkNothing, run: projectsRefreshNames },
 };

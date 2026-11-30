@@ -11,6 +11,7 @@
 //   renames it over the path. Windows refuses a rename over a read-only file, so the attribute of
 //   a file proven ours is cleared through the descriptor that proved it. A path held by another
 //   program fails at once: the pass goes on with the others and is tried again.
+// - **A project's folder that moves** is renamed whole, never copied, when its new name is free.
 // - **Temporary files prove themselves**: `.<name>.<32 hex>.<8 hex>.tmp`, the start of the
 //   content's SHA-256 and the pass's tag. Clean-up removes one only when its content hashes to its
 //   name, or when it is empty (a kill between its creation and its write): a person's words in a
@@ -362,6 +363,25 @@ export class Disk {
     this.#act("unlink", path);
     unlinkSync(this.#abs(path));
     return "removed";
+  }
+
+  /**
+   * Moves the real folder `from` to `to` by one rename, never followed, so what a person put in it
+   * goes along. "skipped" when `from` is not a real folder, or `to` is taken, inside `from`, or not
+   * in a real folder: the pass then writes its files at `to` anew. Throws when the rename fails.
+   */
+  moveFolder(from: string, to: string): "moved" | "skipped" {
+    if (
+      to.startsWith(`${from}/`) ||
+      !this.#reachable(`${from}/_`) ||
+      !this.#reachable(to) ||
+      lstatSync(this.#abs(to), { throwIfNoEntry: false }) !== undefined
+    ) {
+      return "skipped";
+    }
+    this.#act("rename", from);
+    renameSync(this.#abs(from), this.#abs(to));
+    return "moved";
   }
 
   /** Removes each of `folders` that is an empty real folder, the deepest first; never the root. */

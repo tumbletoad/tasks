@@ -1,6 +1,8 @@
 // The record of the readable files: for each path, the bytes the projector placed there and, while
-// a pass acts, the bytes it means to place. It lives in the product's machine state, never in the
-// tree, so nothing a person or an agent can edit there makes a file ours.
+// a pass acts, the bytes it means to place; and each project's folder, so a pass that finds a
+// project's place changed moves the folder with what a person put in it. It lives in the
+// product's machine state, never in the tree, so nothing a person or an agent can edit there makes
+// a file ours.
 //
 // A pass writes its pending hashes before it acts and keeps only what it placed after, so a kill
 // leaves at most two hashes for a path, both the projector's. A record that is missing or does not
@@ -39,6 +41,8 @@ export const allowedOf = (entry: Entry | undefined): Owned[] =>
 
 export class FilesRecord {
   readonly files = new Map<string, Entry>();
+  /** Each project's folder as the files hold it, by the project's ID. */
+  readonly folders = new Map<string, string>();
 
   /** The record at `path`; an empty one when it is not there or does not read back whole. */
   static load(path: string): FilesRecord {
@@ -49,7 +53,7 @@ export class FilesRecord {
     } catch {
       return record;
     }
-    const value = parsed as { format?: unknown; files?: unknown };
+    const value = parsed as { format?: unknown; files?: unknown; folders?: unknown };
     if (value.format !== FORMAT || typeof value.files !== "object" || value.files === null) {
       return record;
     }
@@ -66,6 +70,13 @@ export class FilesRecord {
         ...(placed === undefined ? {} : { placed }),
         ...(pending === undefined ? {} : { pending }),
       });
+    }
+    if (value.folders !== undefined) {
+      if (typeof value.folders !== "object" || value.folders === null) return new FilesRecord();
+      for (const [id, folder] of Object.entries(value.folders as Record<string, unknown>)) {
+        if (typeof folder !== "string" || !isTreePath(folder)) return new FilesRecord();
+        record.folders.set(id, folder);
+      }
     }
     return record;
   }
