@@ -106,9 +106,9 @@ describe("[A5.3.9.web.session-entry] a launch's entry is a record: opened, then 
     expect(receiptText(confirmed({ session: "ended", ran_ms: 125_000 }), "Cx", t)).toBe(
       `${where} · ended after 2 min`,
     );
-    // An earlier build recorded the end by its exit code alone.
+    // A T3 thread that is gone ended without a length.
     expect(receiptText(confirmed({ session: "ended" }), "Cx", t)).toBe(`${where} · ended`);
-    // A launch recorded before the service followed sessions, or a shim gone without a word.
+    // A shim gone without a word.
     expect(receiptText(confirmed({}), "Cx", t)).toBe(where);
     expect(receiptText(receipt({ state: "confirmed", route: "t3-mcp" }), "T3 Code", t)).toBe(
       "Opened in T3 Code",

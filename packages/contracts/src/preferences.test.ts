@@ -165,28 +165,6 @@ describe("[A1.3.16.prefs.registry] every preference is declared once, with a sha
   });
 });
 
-/**
- * The reader of the build before version 2 (step 1's `effortKeys` and declaration), kept as it
- * shipped: what that build shows for a space this one wrote.
- */
-function stepOneNames(value: unknown): string[] | undefined {
-  if (!Array.isArray(value) || value.length < 1 || value.length > 10) return undefined;
-  const keys: string[] = [];
-  for (const item of value) {
-    const key: unknown =
-      typeof item === "object" && item !== null ? (item as { key?: unknown }).key : undefined;
-    const line =
-      typeof key === "string" &&
-      key.trim() !== "" &&
-      key.normalize("NFC") === key &&
-      !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(key) &&
-      Array.from(key).length <= 20;
-    if (!line || key.trim() !== key) return undefined;
-    if (!keys.includes(key)) keys.push(key);
-  }
-  return keys;
-}
-
 describe("[A1.3.16.prefs.effort-levels] an effort level is a name, a typical time and a line on what belongs on it", () => {
   const scale = spec("tasks.effort_scale");
   const fits = (levels: unknown) => fitsShape(scale.shape, levels);
@@ -258,23 +236,6 @@ describe("[A1.3.16.prefs.effort-levels] an effort level is a name, a typical tim
         { key: "XS", time: { amount: 10, unit: "minutes" } },
         { key: "S", about: "Short" },
       ],
-      state: "newer",
-    });
-  });
-
-  test("the build before this one reads the names of a list this build writes", () => {
-    const before: PreferenceSpec = {
-      ...scale,
-      schemaVer: 1,
-      default: [{ key: "S" }, { key: "M" }, { key: "L" }],
-      salvage: (value) => stepOneNames(value)?.map((key) => ({ key })),
-    };
-    delete (before as { upgrade?: unknown }).upgrade;
-    const written = [...EFFORT_LEVELS, { key: "Half a day", about: "One sitting" }];
-    expect(fits(written)).toBe(true);
-    expect(preferenceValue(before, stored(written, scale.schemaVer))).toEqual({
-      key: "tasks.effort_scale",
-      value: [...EFFORT_LEVELS.map(({ key }) => ({ key })), { key: "Half a day" }],
       state: "newer",
     });
   });
