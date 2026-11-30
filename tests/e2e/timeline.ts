@@ -104,10 +104,16 @@ export class PageTimeline {
       const at = Date.now();
       this.note(at, `#${String(sent.n)} ${sent.kind} ${how} after ${String(at - sent.at)} ms`);
     };
+    // Its answer may no longer be readable: the test closed the page or its context meanwhile.
     context.on("requestfinished", (request) => {
-      void request.response().then((response) => {
-        answered(request, `answered ${String(response?.status() ?? "without a status")}`);
-      });
+      request.response().then(
+        (response) => {
+          answered(request, `answered ${String(response?.status() ?? "without a status")}`);
+        },
+        () => {
+          answered(request, "answered, page closed");
+        },
+      );
     });
     context.on("requestfailed", (request) => {
       answered(request, `failed (${request.failure()?.errorText ?? "no reason"})`);
