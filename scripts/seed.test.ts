@@ -74,7 +74,9 @@ describe("[A7.3.3.seed.deterministic] pnpm seed", () => {
     const result = seed(["--out", out, "--seed", "fixed", "--tasks", String(MAX_TASKS)]);
     expect(result.status, result.stderr).toBe(0);
     expect(readdirSync(out)).toEqual(["mira"]);
-  });
+    // A bound only against a hang: the tree's sample replays the whole generated one, which takes
+    // minutes at this size.
+  }, 900_000);
 
   test("refuses bad options and an existing space, naming no path", () => {
     const out = temp();
