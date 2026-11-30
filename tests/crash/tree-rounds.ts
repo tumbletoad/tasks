@@ -16,7 +16,13 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { nodeSqliteDriver } from "../../packages/storage/src/node-sqlite.ts";
 import { CheckedDriver } from "../../packages/storage/src/startup-check.ts";
-import { openTree, treeHistoryProblems } from "../../packages/storage/test/tree-helpers.ts";
+import type { RandomSource } from "../../packages/storage/src/ids.ts";
+import { TEST_MACHINE } from "../../packages/storage/test/space-helpers.ts";
+import {
+  openTree,
+  TREE_FILE,
+  treeHistoryProblems,
+} from "../../packages/storage/test/tree-helpers.ts";
 import { Rng } from "../../packages/testkit/src/rng.ts";
 import type { TreeMessage, TreePlan, TreePlanned } from "./tree-child.ts";
 
@@ -296,10 +302,15 @@ export class TreeCrashSpace {
   #resend: TreePlanned | undefined;
   #previous: At | undefined;
 
-  constructor(checked: CheckedDriver, folder: string) {
+  /** `random`: what the space's own IDs are made from, for a space that is the same every run. */
+  constructor(checked: CheckedDriver, folder: string, random?: RandomSource) {
     this.#checked = checked;
     this.#folder = folder;
-    openTree(checked, folder, true).close();
+    openTree(checked, folder, true, undefined, {
+      file: TREE_FILE,
+      machine: TEST_MACHINE,
+      ...(random === undefined ? {} : { random }),
+    }).close();
   }
 
   /** Runs round `n` to `kill`, then checks the space as a restart finds it. */

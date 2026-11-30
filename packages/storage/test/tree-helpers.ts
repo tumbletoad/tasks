@@ -2,7 +2,7 @@
 // every row is exactly its history played back. Fixture text only.
 import { join } from "node:path";
 import type { Connection } from "../src/driver.ts";
-import { newId, type Id } from "../src/ids.ts";
+import { newId, type Id, type RandomSource } from "../src/ids.ts";
 import { openSpaceConnection } from "../src/open.ts";
 import type { CheckedDriver } from "../src/startup-check.ts";
 import { TreeWriter, type TreeActor, type TreeResult } from "../src/tree/core.ts";
@@ -59,20 +59,24 @@ export function openTree(
   folder: string,
   create: boolean,
   at?: ConstructorParameters<typeof TreeWriter>[1]["at"],
-  on: { readonly file: string; readonly machine: Id<"m"> } = {
+  on: { readonly file: string; readonly machine: Id<"m">; readonly random?: RandomSource } = {
     file: TREE_FILE,
     machine: TEST_MACHINE,
   },
 ): TreeFixture {
   const conn = openSpaceConnection(checked, join(folder, on.file), "writer", { create });
   if (create) {
-    createTreeSpace(conn, {
-      name: "Mira",
-      refPrefix: "M",
-      machineId: on.machine,
-      human: "user",
-      at: 1_794_000_000_000,
-    });
+    createTreeSpace(
+      conn,
+      {
+        name: "Mira",
+        refPrefix: "M",
+        machineId: on.machine,
+        human: "user",
+        at: 1_794_000_000_000,
+      },
+      on.random,
+    );
   }
   const spaceId = conn.prepare("SELECT space_id FROM space").get()?.["space_id"] as Id<"sp">;
   const writer = new TreeWriter(conn, {

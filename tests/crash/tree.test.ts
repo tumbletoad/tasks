@@ -12,6 +12,8 @@ import {
   TEST_MACHINE,
 } from "../../packages/storage/test/space-helpers.ts";
 import { openTree } from "../../packages/storage/test/tree-helpers.ts";
+import { decodeReceipt } from "../../packages/storage/src/write/receipts.ts";
+import { Normaliser, Transcript } from "../../packages/testkit/src/transcript.ts";
 import { run, TreeCrashSpace, type TreeKill } from "./tree-rounds.ts";
 
 const temp = tempFolders("tree-crash");
@@ -52,6 +54,51 @@ describe("[S2.tree.crash] the tree writer survives a kill at each write point an
       // Each round after a kill at a write point began with the request the kill left
       // unanswered: decided again after a kill before its COMMIT, answered as stored after one.
       expect(resent).toMatchObject({ fresh: 2, stored: 2 });
+    },
+  );
+
+  test(
+    "after rounds killed at write points, every receipt the space holds reopens as recorded",
+    { timeout: 300_000 },
+    async () => {
+      const checked = await checkedDriver();
+      const folder = temp.make();
+      // The space's own IDs from a count, so its ID, and with it every fingerprint, is the same.
+      let made = 0;
+      const space = new TreeCrashSpace(checked, folder, (bytes) => {
+        made += 1;
+        bytes.fill(made);
+      });
+      // Only kills at write points: what is decided, and in which round, is the same every run.
+      const kills: TreeKill[] = [
+        { point: "before-commit", request: 3 },
+        { point: "after-commit", request: 12 },
+        { point: "before-commit", request: 15 },
+        { point: "after-commit", request: 18 },
+        null,
+      ];
+      for (const [n, kill] of kills.entries()) {
+        expect((await space.round(n, kill)).problems).toEqual([]);
+      }
+      // The child's acknowledgement keeps a status and a seq; a receipt keeps the whole result.
+      const transcript = new Transcript(
+        join(import.meta.dirname, "transcripts", "receipts.jsonl"),
+        true,
+      );
+      const named = new Normaliser({ space: folder });
+      const fx = openTree(checked, folder, false);
+      try {
+        const rows = fx.conn
+          .prepare("SELECT * FROM receipts ORDER BY scope_id, request_id")
+          .all()
+          .map(decodeReceipt);
+        for (const { scope_id, request_id, fingerprint, status, seq, result } of rows) {
+          transcript.add(named.value({ scope_id, request_id, fingerprint, status, seq, result }));
+        }
+      } finally {
+        fx.close();
+      }
+      transcript.close();
     },
   );
 
