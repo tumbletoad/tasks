@@ -56,10 +56,18 @@ export const LAUNCH_ACTIONS: readonly string[] = [
 ];
 /**
  * The page's space switcher: this machine's spaces, Make default, and New space (a name's
- * proposal, then the space) and Open folder.
+ * proposal, then the space) and Open folder. Settings: a space's readable files and their refresh.
  */
 export const SPACE_PREFIX = "/api/v1/space/";
-export const SPACE_ACTIONS: readonly string[] = ["list", "default", "propose", "create", "open"];
+export const SPACE_ACTIONS: readonly string[] = [
+  "list",
+  "default",
+  "propose",
+  "create",
+  "open",
+  "files",
+  "refresh",
+];
 /**
  * This machine: the preferences the page sets, Open's terminal, the agent apps, the folder
  * chooser (the folders in a folder, a new folder, a project's folders), and the paired phones.

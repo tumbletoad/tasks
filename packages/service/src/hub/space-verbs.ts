@@ -22,8 +22,10 @@
 //                   `exchange/rescued/` (A1 3.2)
 //   space/claim     claim a read-only copy                    (SpaceManager.claim)
 //   space/recover   play a rollback journal back              (SpaceManager.recover)
-//   view/rebuild    the space's projection reconciled with every task queued (A1 3.13 rule 5;
-//                   SpaceManager.rebuildView): nothing it cannot prove it wrote is removed
+//   view/rebuild    the space's readable files refreshed: on a tree space each project's folder
+//                   gets its current name and every file is rendered again; today's projection is
+//                   reconciled with every task queued (SpaceManager.rebuildView). Nothing it
+//                   cannot prove it wrote is removed. Settings' Refresh is the same verb.
 //
 // A1 3.2: a space in a synced folder opens read-only until the person confirms the folder is
 // excluded from sync (`space/open` with `excluded`), and one on a network file system is never
@@ -56,7 +58,7 @@ import {
 import type { JsonObject } from "@ttasks/bridge/protocol";
 import type { ConnectionClass } from "../local/index.ts";
 import { ambiguousError, findSpace, isAmbiguity } from "../ops/copies.ts";
-import { isUserClass } from "../ops/index.ts";
+import { isUserClass, principalOf } from "../ops/index.ts";
 import { storageFailureBody } from "./space-errors.ts";
 import { AdminFailed, historyView, runAdmin, type AdminResult } from "./space-admin.ts";
 import {
@@ -94,6 +96,7 @@ export interface SpaceVerbsHost {
     | "checkFolder"
     | "confirmExcluded"
     | "rebuildView"
+    | "viewFiles"
     | "repairSearch"
     | "backedUp"
     | "incarnationOf"
@@ -730,12 +733,15 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
     "view/rebuild": async (params, cls) => {
       userOnly(cls);
       const view = find(required(params, "space"));
-      const running = view.state === "open" ? manager.rebuildView(view.entry) : undefined;
+      const principal = principalOf(cls, host.machine.id);
+      const by = { scope: principal.scope, origin: principal.origin, machine: host.machine.id };
+      const running = view.state === "open" ? manager.rebuildView(view.entry, by) : undefined;
       if (running === undefined) throw viewNotKept(view.state);
       try {
         const found = await running;
-        // A tree space's files answer in files; today's projection in files checked and tasks queued.
-        if ("rewritten" in found) return { checked: found.checked, rewritten: found.rewritten };
+        // A tree space's answer: folders renamed and files written; today's projection's: files
+        // checked and tasks queued.
+        if ("renamed" in found) return { renamed: found.renamed, written: found.written };
         return { checked: found.checked, queued: found.queued, forgotten: found.forgotten };
       } catch (error) {
         if (error instanceof StorageError || error instanceof AppError) throw failure(error);

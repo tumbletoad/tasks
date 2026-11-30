@@ -19,9 +19,17 @@
 // path is no longer used. Edits are found at the start, before a file is replaced, and by a full
 // check (`rebuild`); a file that went missing is found by its folder's listing before every pass
 // and whenever the loop sweeps.
+//
+// **A project's folder** that a pass finds in another place than the record holds (a refresh of
+// the names, a move) is moved there whole before anything is written, so a person's own files in
+// it go along. The move is recorded before the rename, so a stop between the two is finished at
+// the next start. A rename that fails stops the pass before it writes: the next pass tries again.
+// Where something already stands at the new place, the project keeps its folder and nothing of
+// it is written there; the pass says what is in the way, and moves it once the way is free.
 import type { Connection } from "@ttasks/storage";
 import { sha256, type Hook } from "../tree.ts";
 import { Disk, foldersOf, newStem, newTag, Rescue, type Owned } from "./disk.ts";
+import { layoutOf, type Layout } from "./layout.ts";
 import { allowedOf, FilesRecord } from "./record.ts";
 import { renderTree } from "./render.ts";
 import { readSnapshot } from "./snapshot.ts";
@@ -56,7 +64,7 @@ export interface StartReport {
   readonly suspect: number;
 }
 
-/** What one pass did. Counts and a code only: no path, no text. */
+/** What one pass did. Counts and a code only, and the folder in a project's way. */
 export interface PassReport {
   /** The snapshot's commit. */
   readonly seq: number;
@@ -71,6 +79,22 @@ export interface PassReport {
   readonly code?: string;
   /** The README now says the files show `seq`. */
   readonly stamped: boolean;
+  /**
+   * What stands where a project's folder must go, relative to the tree's root: for the person who
+   * asked for a refresh, never for the log.
+   */
+  readonly inTheWay?: string;
+}
+
+const depth = (folder: string): number => folder.split("/").length;
+
+/** A project that cannot be at its place yet. */
+interface Waiting {
+  /** Where the record holds its folder; none for a project not written yet. */
+  readonly from?: string;
+  readonly to: string;
+  /** Something not a project's is at its place; another project's folder is; its parent waits. */
+  readonly why: "taken" | "held" | "parent";
 }
 
 const same = (a: Owned | undefined, b: Owned | undefined): boolean =>
@@ -121,6 +145,7 @@ export class FilesProjector {
    */
   start(): StartReport {
     this.#record = FilesRecord.load(this.#options.record);
+    this.#settleMove();
     let recovered = 0;
     let changed = false;
     for (const [path, entry] of this.#record.files) {
@@ -165,6 +190,122 @@ export class FilesProjector {
     return gone.length;
   }
 
+  /** The record's paths at or below folder `from`, and its projects' folders, now below `to`. */
+  #moved(from: string, to: string): void {
+    const at = (path: string): string | undefined =>
+      path === from ? to : path.startsWith(`${from}/`) ? to + path.slice(from.length) : undefined;
+    for (const [path, entry] of [...this.#record.files]) {
+      const next = at(path);
+      if (next === undefined) continue;
+      this.#record.files.delete(path);
+      this.#record.files.set(next, entry);
+    }
+    for (const path of [...this.#suspect]) {
+      const next = at(path);
+      if (next === undefined) continue;
+      this.#suspect.delete(path);
+      this.#suspect.add(next);
+    }
+    for (const [id, folder] of this.#record.folders) {
+      this.#record.folders.set(id, at(folder) ?? folder);
+    }
+  }
+
+  /**
+   * The folder move a stop interrupted: done when its folder is at `to` and no longer at `from`,
+   * else not begun. Either way the record says where the folders are, and forgets the move.
+   */
+  #settleMove(): void {
+    const move = this.#record.moving;
+    if (move === undefined) return;
+    if (!this.#disk.isFolder(move.from) && this.#disk.isFolder(move.to)) {
+      this.#moved(move.from, move.to);
+    }
+    this.#record.moving = undefined;
+    this.#save();
+  }
+
+  /**
+   * Each project's folder brought to its place in `layout`, parents first: a project is settled
+   * when the record holds it at its place. One settles when its parent has, and its place is
+   * free: held by no other project in the record, and on disk nothing there (a new project, or one
+   * whose folder is gone, is written anew; another's folder is moved there). A project that cannot
+   * settle waits where the record holds it, with everything below it, and nothing of it is written
+   * at its place; it settles in a later round of the same pass when a move frees its place. One
+   * folder holds one project, and a folder moves at most once a pass. A rename that fails returns
+   * what it threw, the move recorded as begun.
+   */
+  #moveFolders(layout: Layout): { readonly waiting: Waiting[] } | { readonly error: unknown } {
+    this.#settleMove();
+    const folders = this.#record.folders;
+    const wanted = new Map<string, { readonly to: string; readonly parent: string | null }>();
+    for (const [id, node] of layout.nodes) {
+      const place = layout.places.get(id);
+      if (node.kind === "project" && place !== undefined) {
+        const parent = node.parent !== null && layout.nodes.get(node.parent)?.kind === "project";
+        wanted.set(id, { to: place.folder, parent: parent ? node.parent : null });
+      }
+    }
+    let changed = false;
+    for (const id of [...folders.keys()]) {
+      if (wanted.has(id)) continue;
+      folders.delete(id);
+      changed = true;
+    }
+    const order = [...wanted].sort(
+      ([, a], [, b]) => depth(a.to) - depth(b.to) || (a.to < b.to ? -1 : 1),
+    );
+    const settled = new Set<string>();
+    const why = new Map<string, Waiting["why"]>();
+    for (let progress = true; progress;) {
+      progress = false;
+      for (const [id, { to, parent }] of order) {
+        if (settled.has(id)) continue;
+        const from = folders.get(id);
+        if (parent !== null && !settled.has(parent)) {
+          why.set(id, "parent");
+          continue;
+        }
+        if (from !== to) {
+          if ([...folders].some(([other, at]) => other !== id && at === to)) {
+            why.set(id, "held");
+            continue;
+          }
+          const can = from === undefined ? "gone" : this.#disk.canMove(from, to);
+          if (can === "taken") {
+            why.set(id, "taken");
+            continue;
+          }
+          if (can === "yes" && from !== undefined) {
+            this.#record.moving = { from, to };
+            this.#save();
+            try {
+              this.#disk.moveFolder(from, to);
+            } catch (error) {
+              return { error };
+            }
+            this.#settleMove();
+          } else {
+            folders.set(id, to);
+            changed = true;
+          }
+        }
+        settled.add(id);
+        why.delete(id);
+        progress = true;
+      }
+    }
+    if (changed) this.#save();
+    const waiting: Waiting[] = [];
+    for (const [id, { to }] of order) {
+      const reason = why.get(id);
+      if (reason === undefined) continue;
+      const from = folders.get(id);
+      waiting.push({ to, why: reason, ...(from === undefined ? {} : { from }) });
+    }
+    return { waiting };
+  }
+
   /** One pass, from the snapshot as it is now. */
   pass(): PassReport {
     const { conn, machine, timeZone } = this.#options;
@@ -173,11 +314,31 @@ export class FilesProjector {
       snapshot,
       timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
     );
-    this.missing();
     this.#disk.root();
+    const moved = this.#moveFolders(layoutOf(snapshot));
+    if ("error" in moved) {
+      return {
+        seq: snapshot.seq,
+        written: 0,
+        removed: 0,
+        rescued: 0,
+        failed: 1,
+        code: codeOf(moved.error),
+        stamped: false,
+      };
+    }
+    const { waiting } = moved;
+    this.missing();
 
+    // A project that waits keeps its folder as it is, and nothing of it goes to its place.
+    const held = (path: string, side: "from" | "to"): boolean =>
+      waiting.some((w) => {
+        const folder = w[side];
+        return folder !== undefined && path.startsWith(`${folder}/`);
+      });
     const wanted = new Map<string, { content: string; own: Owned }>();
     for (const [path, content] of files) {
+      if (held(path, "to")) continue;
       wanted.set(path, {
         content,
         own: { sha256: sha256(content), size: Buffer.byteLength(content) },
@@ -189,12 +350,14 @@ export class FilesProjector {
       return this.#suspect.has(path) || entry?.pending !== undefined || !same(entry?.placed, own);
     };
     const writes = [...wanted.keys()].filter((path) => path !== README && due(path)).sort();
-    const retired = [...this.#record.files.keys()].filter((path) => !wanted.has(path)).sort();
+    const retired = [...this.#record.files.keys()]
+      .filter((path) => !wanted.has(path) && !held(path, "from"))
+      .sort();
 
     let written = 0;
     let removed = 0;
-    let failed = 0;
-    let code: string | undefined;
+    let failed = waiting.length === 0 ? 0 : 1;
+    let code: string | undefined = waiting.length === 0 ? undefined : "EEXIST";
     const fail = (error: unknown): void => {
       failed += 1;
       code ??= codeOf(error);
@@ -247,6 +410,7 @@ export class FilesProjector {
     const needed = new Set([...wanted.keys()].flatMap((path) => foldersOf(path)));
     this.#disk.prune(emptied.filter((folder) => !needed.has(folder)));
 
+    const inTheWay = waiting.find((w) => w.why === "taken");
     let stamped = false;
     let readme = false;
     if (failed === 0) {
@@ -271,6 +435,7 @@ export class FilesProjector {
       ...(rescue.folder === undefined ? {} : { rescueFolder: rescue.folder }),
       failed,
       ...(code === undefined ? {} : { code }),
+      ...(inTheWay === undefined ? {} : { inTheWay: inTheWay.to }),
       stamped,
     };
   }
