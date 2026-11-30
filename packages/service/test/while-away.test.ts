@@ -1,30 +1,21 @@
 // What the page's snapshot tells a person who comes back: the tasks agents changed in the last
 // seven days, newest first, with who changed each last and when, and on a task's row the
-// question an agent asked that still waits for the person. Against a real space in this thread,
+// question an agent asked that still waits for the person. Against a tree space in this thread,
 // with the writer's clock set per request. Fixture text only.
-import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { AppError } from "@ttasks/contracts";
-import {
-  newId,
-  type Credential,
-  type Id,
-  type Operation,
-  type ReceiptLookup,
-  type SpaceWriterHandle,
-  type WriteRequest,
-} from "@ttasks/storage";
-import { MACHINE, writeFixture, type Fixture } from "@ttasks/storage/write-helpers";
+import { newId, type Credential, type Id, type Operation } from "@ttasks/storage";
 import { readBatch, readSnapshot } from "../src/http/feed.ts";
 import type { Caller } from "../src/ops/caller.ts";
 import { opCall, type OpsHost } from "../src/ops/index.ts";
 import { readReplied } from "../src/ops/read.ts";
 import { runBrief, WORK_ON_IT } from "../src/runs/agent.ts";
-import { readerOf, tempRoot } from "./harness.ts";
+import { tempRoot } from "./harness.ts";
+import { treeFixture, type TreeFixture } from "./tree-host.ts";
 
 let temp: { root: string; cleanup: () => void };
-let fx: Fixture;
+let fx: TreeFixture;
 const DAY = 86_400_000;
 /** A week after the fixture's own writes: the writer's commit times only move forward. */
 const START = Date.now() + 7 * DAY;
@@ -32,10 +23,7 @@ let clock = START;
 
 beforeAll(async () => {
   temp = tempRoot("while-away");
-  const folder = join(temp.root, "space");
-  mkdirSync(folder);
-  fx = await writeFixture(folder, { flush: false });
-  fx.reopen({ now: () => clock });
+  fx = await treeFixture(join(temp.root, "space"), () => clock);
 }, 60_000);
 
 afterAll(() => {
@@ -43,27 +31,8 @@ afterAll(() => {
   temp.cleanup();
 });
 
-/** The service's request path over the fixture's writer, at the writer's clock. */
-const host = (): OpsHost => ({
-  machine: { id: MACHINE.id },
-  spaces: () => [
-    {
-      id: fx.spaceId,
-      name: "Mira",
-      state: "open",
-      writer: {
-        spaceId: fx.spaceId,
-        submit: (request: WriteRequest) => Promise.resolve(fx.writer.submit(request)),
-        receipt: (lookup: ReceiptLookup) => Promise.resolve(fx.writer.receipt(lookup)),
-        actor: (kind: "human" | "agent", label: string) =>
-          Promise.resolve(fx.writer.actor(kind, label)),
-      } as unknown as SpaceWriterHandle,
-      reader: readerOf(fx.reader),
-    },
-  ],
-  now: () => clock,
-  timeZone: () => "Europe/Lisbon",
-});
+/** The service's request path over the space's writer, at the writer's clock. */
+const host = (): OpsHost => fx.host({ now: () => clock, timeZone: () => "Europe/Lisbon" });
 const PERSON: Caller = { class: "cli-interactive", env: {} };
 let n = 0;
 const rid = () => `fixture-away-${String((n += 1)).padStart(6, "0")}`;
@@ -74,7 +43,7 @@ const call = (op: string, input: Record<string, unknown>) =>
 function submit(actor: Credential, ops: Operation[], at: number): void {
   clock = at;
   const undo = ops.some((op) => op.kind === "undo");
-  const result = fx.writer.submit(fx.request(actor, ops, undo ? {} : { base: fx.base() }));
+  const result = fx.tree.submit(fx.request(actor, ops, undo ? {} : { base: fx.base() }));
   if (result.status !== "applied") throw new Error(JSON.stringify(result.error));
 }
 
@@ -114,7 +83,7 @@ describe("[A5.while-away.service.recent] a snapshot holds the tasks agents chang
     submit(fx.human, [{ kind: "task.patch", task: logged, set: { priority: 1 } }], now - DAY);
     submit(fx.human, [{ kind: "task.patch", task: mine, set: { priority: 2 } }], now);
 
-    const snapshot = await readSnapshot(readerOf(fx.reader), undefined, now);
+    const snapshot = await readSnapshot(fx.reader, undefined, now);
     expect(snapshot.agent_changes.map(({ task, actor, at }) => ({ task, actor, at }))).toEqual([
       { task: finished, actor: "Claude Code · work", at: now - DAY },
       { task: logged, actor: "Codex · work", at: now - 3 * DAY },
@@ -123,9 +92,7 @@ describe("[A5.while-away.service.recent] a snapshot holds the tasks agents chang
     expect(snapshot.agent_changes[0]?.row).toMatchObject({ id: finished, lifecycle: "completed" });
     expect(snapshot.agent_changes[1]?.row).toBeUndefined();
     // Read a week later, nothing is that recent.
-    expect(
-      (await readSnapshot(readerOf(fx.reader), undefined, now + 8 * DAY)).agent_changes,
-    ).toEqual([]);
+    expect((await readSnapshot(fx.reader, undefined, now + 8 * DAY)).agent_changes).toEqual([]);
   });
 });
 
@@ -140,9 +107,7 @@ describe("[A5.while-away.service.question] the questions agents asked wait on th
       next(),
     );
     const row = async () =>
-      (await readSnapshot(readerOf(fx.reader), undefined, clock)).tasks.find(
-        (t) => t["id"] === task,
-      );
+      (await readSnapshot(fx.reader, undefined, clock)).tasks.find((t) => t["id"] === task);
     return {
       task,
       next,
@@ -161,7 +126,7 @@ describe("[A5.while-away.service.question] the questions agents asked wait on th
     submit(fx.codex, [{ kind: "log.add", task, body: "Fixture progress" }], next());
     expect(await row()).not.toHaveProperty("questions");
 
-    const head = (await readSnapshot(readerOf(fx.reader), undefined, clock)).cursor.seq;
+    const head = (await readSnapshot(fx.reader, undefined, clock)).cursor.seq;
     ask(fx.codex, "Fixture which one?");
     const asked = clock;
     ask(fx.claude, "Fixture and which day?");
@@ -170,7 +135,7 @@ describe("[A5.while-away.service.question] the questions agents asked wait on th
       { ref: "l3", by: "Codex · work", text: "Fixture which one?", at: asked },
     ]);
     // The batch of a question carries the task's row with it.
-    const { batch } = await readBatch(readerOf(fx.reader), head);
+    const { batch } = await readBatch(fx.reader, head);
     const carried = batch.events.at(-1)?.entities.find((e) => e.type === "task" && e.id === task);
     expect(carried?.row?.["questions"]).toHaveLength(2);
 
@@ -180,7 +145,8 @@ describe("[A5.while-away.service.question] the questions agents asked wait on th
     submit(fx.human, [{ kind: "note.add", task, body: "Fixture answer" }], next());
     expect(await row()).not.toHaveProperty("questions");
     ask(fx.codex, "Fixture and now?");
-    expect(await refs()).toEqual(["l5"]);
+    // A task's notes and log entries are numbered in one thread: the notes took their numbers.
+    expect(await refs()).toEqual(["l7"]);
   });
 
   test("[A3.note.retract.question] a note the person takes back answers nothing: the question waits again, and put back it is answered", async () => {
@@ -188,9 +154,10 @@ describe("[A5.while-away.service.question] the questions agents asked wait on th
     ask(fx.codex, "Fixture which one?");
     submit(fx.human, [{ kind: "note.add", task, body: "Fixture answer" }], next());
     expect(await refs()).toEqual([]);
-    submit(fx.human, [{ kind: "note.delete", task, ordinal: 1 }], next());
+    // The answer is the task's second entry, after the question.
+    submit(fx.human, [{ kind: "note.delete", task, ordinal: 2 }], next());
     expect(await refs()).toEqual(["l1"]);
-    submit(fx.human, [{ kind: "note.restore", task, ordinal: 1 }], next());
+    submit(fx.human, [{ kind: "note.restore", task, ordinal: 2 }], next());
     expect(await refs()).toEqual([]);
   });
 
@@ -294,7 +261,7 @@ describe("[A5.while-away.service.question] the questions agents asked wait on th
       submit(fx.human, [{ kind: end, task }], next());
       // A month on, long out of the recent changes.
       const shown = async () =>
-        (await readSnapshot(readerOf(fx.reader), undefined, clock + 30 * DAY)).asking.find(
+        (await readSnapshot(fx.reader, undefined, clock + 30 * DAY)).asking.find(
           (r) => r["id"] === task,
         );
       expect((await shown())?.["questions"]).toMatchObject([{ ref: "l1" }]);
@@ -335,7 +302,7 @@ describe("[A5.while-away.service.run-question] a run that ended asking keeps its
   /** A run of `task` queued now, its ID. */
   function queue(task: Id<"t">, request = "Fixture request"): Id<"ru"> {
     clock += 60_000;
-    const result = fx.writer.submit(
+    const result = fx.tree.submit(
       fx.request(ui(), [
         {
           kind: "run.create",
@@ -355,8 +322,8 @@ describe("[A5.while-away.service.run-question] a run that ended asking keeps its
   }
   function move(run: Id<"ru">, next: string, more: Record<string, unknown> = {}): void {
     clock += 60_000;
-    const record = fx.writer.run(run);
-    const result = fx.writer.submit(
+    const record = fx.tree.run(run);
+    const result = fx.tree.submit(
       fx.request(ui(), [
         {
           kind: "run.transition",
@@ -405,9 +372,7 @@ describe("[A5.while-away.service.run-question] a run that ended asking keeps its
     return {
       task: id,
       row: async () =>
-        (await readSnapshot(readerOf(fx.reader), undefined, clock)).tasks.find(
-          (t) => t["id"] === id,
-        ),
+        (await readSnapshot(fx.reader, undefined, clock)).tasks.find((t) => t["id"] === id),
     };
   }
 
@@ -449,9 +414,7 @@ describe("[A5.while-away.service.run-question] a run that ended asking keeps its
     asks(later);
     submit(fx.human, [{ kind: "task.complete", task: id }], (clock += 60_000));
     const asking = async () =>
-      (await readSnapshot(readerOf(fx.reader), undefined, clock)).asking.find(
-        (r) => r["id"] === id,
-      );
+      (await readSnapshot(fx.reader, undefined, clock)).asking.find((r) => r["id"] === id);
     expect(await asking()).toMatchObject({ questions: [{ ref: later }] });
     await expect(
       call("task.update", { task: id, set: { reviewed: later }, request_id: rid() }),
@@ -466,13 +429,13 @@ describe("[A5.while-away.service.run-question] a run that ended asking keeps its
 
   test("[A4.3.11.run.reply-brief] the run that carries the reply is given the question it answers, as the agent asked it, before the person's words", async () => {
     const { task: id } = task();
-    const reader = readerOf(fx.reader);
+    const reader = fx.reader;
     const before = queue(id);
     const first = queue(id);
     asks(first);
     // The brief the run starts with, as buildRun makes it from the run's record.
     const brief = async (run: Id<"ru">) => {
-      const record = fx.writer.run(run);
+      const record = fx.tree.run(run);
       return runBrief(
         "M-1",
         "Fixture runs",
@@ -526,7 +489,7 @@ describe("[A5.while-away.service.run-question] a run that ended asking keeps its
 
   test("[A4.3.11.run.reply-kept] a reply answers the questions that waited when it was queued, whatever changes before it starts", async () => {
     const { task: id } = task();
-    const replied = (run: Id<"ru">) => readReplied(readerOf(fx.reader), run);
+    const replied = (run: Id<"ru">) => readReplied(fx.reader, run);
     const [one, two] = ["Fixture one?", "Fixture two?"];
     // One stays one: the person's retracted note is put back after the reply was queued.
     asks(queue(id), one);
@@ -627,7 +590,7 @@ describe("[A5.while-away.service.reads] a waiting question breaks no read of tas
     submit(fx.human, [{ kind: "task.complete", task: done }], next());
     submit(fx.human, [{ kind: "task.archive", task: dropped }], next());
 
-    const snapshot = await readSnapshot(readerOf(fx.reader), undefined, clock);
+    const snapshot = await readSnapshot(fx.reader, undefined, clock);
     expect(snapshot.tasks.find((t) => t["id"] === active)?.["questions"]).toMatchObject([
       { text: "Fixture which way?" },
     ]);
@@ -689,7 +652,7 @@ describe("[A5.while-away.service.recent-limits] the recent read is what happened
       deleted.map((task): Operation => ({ kind: "task.delete", task })),
       (clock += 60_000),
     );
-    const listed = (await readSnapshot(readerOf(fx.reader), undefined, clock)).agent_changes;
+    const listed = (await readSnapshot(fx.reader, undefined, clock)).agent_changes;
     expect(new Set(listed.map((c) => c.task))).toEqual(new Set(kept));
   });
 
@@ -711,8 +674,7 @@ describe("[A5.while-away.service.recent-limits] the recent read is what happened
     for (let k = 0; k < 25_000; k += 1) {
       submit(fx.human, [{ kind: "task.patch", task: busy, set: { priority: (k % 4) + 1 } }], clock);
     }
-    const listed = (await readSnapshot(readerOf(fx.reader), undefined, asked + 6 * DAY))
-      .agent_changes;
+    const listed = (await readSnapshot(fx.reader, undefined, asked + 6 * DAY)).agent_changes;
     expect(listed.find((c) => c.task === task)).toMatchObject({ at: asked });
   }, 120_000);
 });

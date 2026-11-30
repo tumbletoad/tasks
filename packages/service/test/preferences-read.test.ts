@@ -1,41 +1,39 @@
 // The service's reads of preferences (A1 3.16, A5 3.15; A7 3.10 M3.11): status, the snapshot, the
-// feed and `readPreferences` take every stored value through the registry. A fixture space with
-// its writer in this thread, and its reader behind the service's reader interface.
-import { mkdirSync } from "node:fs";
+// feed and `readPreferences` take every stored value through the registry. A tree space with its
+// writer in this thread, and its reader as the service serves it.
 import { join } from "node:path";
 import { PREFERENCES } from "@ttasks/contracts";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import type { Operation, WriteResult } from "@ttasks/storage";
-import { writeFixture, type Fixture } from "@ttasks/storage/write-helpers";
+import type { WriteResult } from "@ttasks/storage";
 import { parseMachineConfig } from "../src/config/machine-toml.ts";
 import { readBatch, readHead, readSnapshot } from "../src/http/feed.ts";
 import { readPreferences } from "../src/ops/preferences.ts";
 import { readStatus } from "../src/ops/read.ts";
-import { readerOf, tempRoot } from "./harness.ts";
+import { tempRoot } from "./harness.ts";
+import { treeHost, type TreeHost } from "./tree-host.ts";
 
 let temp: { root: string; cleanup: () => void };
-let fx: Fixture;
+let space: TreeHost;
 
 beforeAll(async () => {
   temp = tempRoot("preferences-read");
-  const folder = join(temp.root, "space");
-  mkdirSync(folder);
-  fx = await writeFixture(folder);
+  space = await treeHost(join(temp.root, "space"));
 });
 
 afterAll(() => {
-  fx.close();
+  space.close();
   temp.cleanup();
 });
 
-function submit(ops: Operation[]): WriteResult {
-  const result = fx.writer.submit(fx.request(fx.human, ops, { base: fx.base() }));
+/** The person sets a preference, by the tree's own command. */
+function submit(key: string, value: unknown): WriteResult {
+  const result = space.send("pref.set", { key, value });
   expect(result.status, JSON.stringify(result.error)).toBe("applied");
   return result;
 }
 
 const status = () =>
-  readStatus(readerOf(fx.reader), {
+  readStatus(space.reader, {
     clock: { today: "2026-11-12", now: Date.UTC(2026, 10, 12, 9), timeZone: "Europe/Lisbon" },
     since: 0,
     include: [],
@@ -45,18 +43,18 @@ describe("[A1.3.16.prefs.read] the service reads preferences through the registr
   test("status follows the space's statuses, and their default after a reset", async () => {
     const before = await status();
     expect(before.statuses.map((s) => s.status)).toEqual(["open", "waiting", "review", "backlog"]);
-    submit([{ kind: "pref.set", key: "tasks.statuses", value: ["open", "doing"] }]);
+    submit("tasks.statuses", ["open", "doing"]);
     const set = await status();
     expect(set.statuses.map((s) => s.status)).toEqual(["open", "doing"]);
-    submit([{ kind: "pref.set", key: "tasks.statuses", value: null }]);
+    submit("tasks.statuses", null);
     const reset = await status();
     expect(reset.statuses.map((s) => s.status)).toEqual(["open", "waiting", "review", "backlog"]);
   });
 
   test("the snapshot carries every space preference; a batch names a changed one", async () => {
-    const start = (await readHead(readerOf(fx.reader))).cursor.seq;
-    const result = submit([{ kind: "pref.set", key: "tasks.dedupe_window_days", value: 7 }]);
-    const snapshot = await readSnapshot(readerOf(fx.reader));
+    const start = (await readHead(space.reader)).cursor.seq;
+    const result = submit("tasks.dedupe_window_days", 7);
+    const snapshot = await readSnapshot(space.reader);
     expect(snapshot.preferences.map((p) => p.key)).toEqual([
       "tasks.statuses",
       "tasks.effort_scale",
@@ -71,7 +69,7 @@ describe("[A1.3.16.prefs.read] the service reads preferences through the registr
     expect(snapshot.preferences.find((p) => p.key === "grouping.names")).toMatchObject({
       state: "default",
     });
-    const { batch } = await readBatch(readerOf(fx.reader), start);
+    const { batch } = await readBatch(space.reader, start);
     const event = batch.events.find((e) => e.seq === result.seq);
     expect(event?.entities).toEqual([
       {
@@ -86,8 +84,8 @@ describe("[A1.3.16.prefs.read] the service reads preferences through the registr
 
   test("readPreferences gives each declared key with its declaration, this machine's from machine.toml", async () => {
     const { config } = parseMachineConfig('[preferences]\n"ui.theme" = "washi"\n', "linux");
-    submit([{ kind: "pref.set", key: "tasks.dedupe_window_days", value: 9 }]);
-    const all = await readPreferences(readerOf(fx.reader), config);
+    submit("tasks.dedupe_window_days", 9);
+    const all = await readPreferences(space.reader, config);
     expect(all.find((p) => p.key === "ui.theme")).toEqual({
       key: "ui.theme",
       value: "washi",

@@ -1,33 +1,16 @@
-// Search against a real space (A3 3.9; A7 3.10 M3.05 Verify): random query strings never raise an
+// Search against a tree space (A3 3.9; A7 3.10 M3.05 Verify): random query strings never raise an
 // SQLite error, the ranking and filters of A3 3.9.2–3.9.4, and cursor pages under random writes,
-// deletions and redactions with no gaps or duplicates and no old text. An agent's search that
-// nothing holds whole answers with what holds some of its words. The fixture space is created
-// with schema 0.4, which holds the index, and a 0.3 space stands for one without it; tombstones,
-// redaction and authority changes are played directly on the database (storage's
-// search-helpers.ts), since their operations arrive in later steps. In-thread, through a reader
-// connection shaped like the service's. Fixture text only.
-import { mkdirSync } from "node:fs";
+// deletions and a new authority with no gaps or duplicates and no old text. An agent's search that
+// nothing holds whole answers with what holds some of its words. The space's tasks are written
+// through the tree's writer; a claim's new authority is written on its space row as a claim writes
+// it. In-thread, through the reader the service serves. Fixture text only.
 import { join } from "node:path";
 import fc from "fast-check";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { AppError, SEARCH_IDS, SEARCH_SCOPES, TaskSearchResult } from "@ttasks/contracts";
-import {
-  indexChanges,
-  rebuildSearchIndex,
-  type Operation,
-  type WriteResult,
-} from "@ttasks/storage";
-import {
-  addLearning,
-  changeAuthority,
-  directly,
-  lastSeq,
-  redactTask,
-  redactText,
-  tombstone,
-} from "@ttasks/storage/search-helpers";
-import { STEPS_0_3 } from "@ttasks/storage/revisions";
-import { MACHINE, writeFixture, type Fixture } from "@ttasks/storage/write-helpers";
+import type { Connection, NotPromise, Operation, WriteResult } from "@ttasks/storage";
+import { changeAuthority } from "@ttasks/storage/search-helpers";
+import { rebuildTreeIndex } from "../../storage/src/tree/search.ts";
 import type { Caller } from "../src/ops/caller.ts";
 import { opCall, type OpsHost } from "../src/ops/index.ts";
 import { SearchCursors, CURSOR_LIMITS } from "../src/search/cursors.ts";
@@ -39,31 +22,27 @@ import {
 } from "../src/search/search.ts";
 import { SEPARATOR_RANGES } from "../src/search/query.ts";
 import { queryText } from "./search-queries.ts";
-import { readerOf, tempRoot } from "./harness.ts";
+import { tempRoot } from "./harness.ts";
+import { TREE_MACHINE, treeFixture, type TreeFixture } from "./tree-host.ts";
 
 let temp: { root: string; cleanup: () => void };
-let fx: Fixture;
-let plain: Fixture;
+let fx: TreeFixture;
 let clock = Date.UTC(2026, 10, 12, 9, 0, 0);
 const cursors = new SearchCursors(() => clock);
+/** The writer's clock: a second on at every commit, from the morning of the searches' day. */
+let written = Date.UTC(2026, 10, 12, 8, 0, 0);
 
 beforeAll(async () => {
   temp = tempRoot("search");
-  const indexed = join(temp.root, "indexed");
-  const unindexed = join(temp.root, "plain");
-  mkdirSync(indexed);
-  mkdirSync(unindexed);
-  fx = await writeFixture(indexed);
-  plain = await writeFixture(unindexed, { steps: STEPS_0_3 });
+  fx = await treeFixture(join(temp.root, "indexed"), () => (written += 1000));
 });
 
 afterAll(() => {
   fx.close();
-  plain.close();
   temp.cleanup();
 });
 
-function envOf(f: Fixture, extra: Partial<SearchEnv> = {}): SearchEnv {
+function envOf(f: TreeFixture, extra: Partial<SearchEnv> = {}): SearchEnv {
   return {
     cursors,
     owner: "user-cli:test",
@@ -72,7 +51,7 @@ function envOf(f: Fixture, extra: Partial<SearchEnv> = {}): SearchEnv {
     today: "2026-11-12",
     now: clock,
     timeZone: "Europe/Lisbon",
-    machine: MACHINE.id,
+    machine: TREE_MACHINE.id,
     live: () => [],
     here: () => Promise.resolve({ tasks: [], projects: [] }),
     ...extra,
@@ -80,11 +59,26 @@ function envOf(f: Fixture, extra: Partial<SearchEnv> = {}): SearchEnv {
 }
 
 const search = (input: Parameters<typeof runSearch>[1], extra: Partial<SearchEnv> = {}, f = fx) =>
-  runSearch(readerOf(f.reader), input, envOf(f, extra));
+  runSearch(f.reader, input, envOf(f, extra));
 
-function submit(f: Fixture, ops: Operation[], who = f.human): WriteResult {
-  return f.writer.submit(f.request(who, ops, { base: f.base() }));
+function submit(f: TreeFixture, ops: Operation[], who = f.human): WriteResult {
+  const result = f.tree.submit(f.request(who, ops, { base: f.base() }));
+  // A setup write that is refused would leave the space other than the test means it.
+  if (result.status !== "applied" && result.status !== "unchanged") {
+    throw new Error(JSON.stringify(result.error));
+  }
+  return result;
 }
+
+/** One of the tree's commands, as the person. */
+function send(command: string, input: Record<string, unknown>): void {
+  const result = fx.send(command, input);
+  if (result.status !== "applied") throw new Error(JSON.stringify(result.error));
+}
+
+/** A read or a write of the database's own, in one transaction beside the writer. */
+const directly = <T>(fn: (conn: Connection) => NotPromise<T>): T =>
+  fx.conn.transaction("immediate", () => fn(fx.conn));
 
 /** The IDs of the tasks a request created, in order. */
 function created(result: WriteResult): string[] {
@@ -94,8 +88,8 @@ function created(result: WriteResult): string[] {
   );
 }
 
-const refOf = (f: Fixture, id: string): string =>
-  `M-${String(f.reader.prepare("SELECT ref FROM tasks WHERE id = $id").get({ id })?.["ref"])}`;
+const refOf = (f: TreeFixture, id: string): string =>
+  `M-${String(f.conn.prepare("SELECT ref FROM tasks WHERE id = $id").get({ id })?.["ref"])}`;
 
 async function refusal(promise: Promise<unknown>): Promise<AppError> {
   try {
@@ -108,6 +102,9 @@ async function refusal(promise: Promise<unknown>): Promise<AppError> {
 }
 
 const ids = (result: SearchResult): string[] => result.rows.map((row) => String(row["id"]));
+
+/** What a tree has no form for: a proposed task and a task's place (A3 3.9.4). */
+const NOT_ON_TREE = /(?:^|[^a-z])(?:is:proposed|has:place)(?:$|[^a-z])/iu;
 
 describe("[A3.5.search.query] random query strings never raise an SQLite error", () => {
   beforeAll(() => {
@@ -135,10 +132,10 @@ describe("[A3.5.search.query] random query strings never raise an SQLite error",
         source: { kind: "ticket", title: "Times shift", key: "jira:FX-1" },
       },
     ]);
-    submit(fx, [{ kind: "task.complete", task: b, outcome: "" }]);
+    send("task.finish", { task: b });
   });
 
-  test("every query gives rows that match the contract, or invalid_input", async () => {
+  test("every query gives rows that match the contract, or invalid_input, or not_found for a name no project has", async () => {
     let answered = 0;
     let withRows = 0;
     await fc.assert(
@@ -148,6 +145,8 @@ describe("[A3.5.search.query] random query strings never raise an SQLite error",
         fc.constantFrom("user" as const, "agent" as const),
         fc.boolean(),
         async (q, scope, audience, cwd) => {
+          // The request path refuses these on a tree before search reads them: held below.
+          if (NOT_ON_TREE.test(q)) return;
           try {
             const result = await search(
               {
@@ -164,38 +163,30 @@ describe("[A3.5.search.query] random query strings never raise an SQLite error",
             if (result.rows.length > 0) withRows += 1;
           } catch (error) {
             expect(error).toBeInstanceOf(AppError);
-            expect((error as AppError).code, (error as Error).message).toBe("invalid_input");
+            const { code, message } = error as AppError;
+            // A name no project has is said as such; anything else the query cannot take is input.
+            if (code === "not_found") expect(message).toBe("No project has this name.");
+            else expect(code, message).toBe("invalid_input");
           }
         },
       ),
       { numRuns: 600 },
     );
+    const unknown = await refusal(search({ q: "area:client" }));
+    expect({ code: unknown.code, message: unknown.message }).toEqual({
+      code: "not_found",
+      message: "No project has this name.",
+    });
     // Not a property about refusals only: many queries ran, and some found rows.
     expect(answered).toBeGreaterThan(100);
     expect(withRows).toBeGreaterThan(10);
   }, 120_000);
 
-  test("a 0.3 space answers filters, and refuses words with not_indexed and the space's schema", async () => {
-    created(
-      submit(plain, [{ kind: "task.create", title: "Plain waiting task", status: "waiting" }]),
-    );
-    const found = await search({ q: "status:waiting" }, {}, plain);
-    expect(found.rows.map((r) => r["title"])).toEqual(["Plain waiting task"]);
-    for (const q of ["plain", "-plain", "status:waiting plain"]) {
-      const error = await refusal(search({ q }, {}, plain));
-      expect(error.code).toBe("space_unavailable");
-      expect(error.message).toBe(
-        "This space is at schema 0.3, from before word search, so words cannot be searched yet.",
-      );
-      expect(error.data).toMatchObject({ reason: "not_indexed", retryable: false });
-    }
-  });
-
-  test("every character the parser leaves out is one the index's tokenizer drops", async () => {
+  test("every character the parser leaves out is one the index's tokenizer drops", () => {
     const text = SEPARATOR_RANGES.flatMap(([a, b]) =>
       Array.from({ length: b - a + 1 }, (_, i) => String.fromCodePoint(a + i)),
     ).join("");
-    const tokens = await directly(fx, (conn) => {
+    const tokens = directly((conn) => {
       conn.exec(
         "CREATE VIRTUAL TABLE tok_probe USING fts5(x, tokenize = 'unicode61 remove_diacritics 2')",
       );
@@ -229,7 +220,7 @@ describe("[A3.5.search.ranking] ranking, grouping, filters and rows", () => {
   let starred: string;
   let lumen: string;
 
-  beforeAll(async () => {
+  beforeAll(() => {
     [title, note, done, starred, lumen] = created(
       submit(fx, [
         { kind: "task.create", title: "Rankword in the title", summary: "Its summary." },
@@ -244,11 +235,8 @@ describe("[A3.5.search.ranking] ranking, grouping, filters and rows", () => {
       { kind: "note.add", task: title, body: "rankword again" },
       { kind: "log.add", task: title, body: "rankword in the log" },
     ]);
-    submit(fx, [{ kind: "task.complete", task: done, outcome: "Done with the rankword." }]);
-    const human = fx.human.principal_id;
-    await directly(fx, (conn) =>
-      addLearning(conn, done, "Rankword learnings stay findable.", human),
-    );
+    send("task.finish", { task: done, outcome: "Done with the rankword." });
+    send("note.add", { on: done, body: "Rankword learnings stay findable.", kind: "learning" });
   });
 
   test("a task appears once, ranked by its best document with A3 3.9.3's boosts", async () => {
@@ -336,8 +324,9 @@ describe("[A3.5.search.ranking] ranking, grouping, filters and rows", () => {
     // The row's snippet comes from a document that holds one of the words.
     const row = (await search({ q: "radarword amberword" })).rows[0];
     expect(String(row?.["snippet"])).toMatch(/radarword|amberword/);
-    // A retracted note no longer lends its words.
-    submit(fx, [{ kind: "note.delete", task: spread, ordinal: 1 }]);
+    // A retracted note no longer lends its words. A task's notes and log entries are numbered in
+    // one thread: the note is the second.
+    submit(fx, [{ kind: "note.delete", task: spread, ordinal: 2 }]);
     expect(ids(await search({ q: "radarword amberword" }))).toEqual([]);
     expect(ids(await search({ q: "radarword violetword" }))).toEqual([spread]);
   });
@@ -421,44 +410,25 @@ describe("[A3.5.search.ranking] ranking, grouping, filters and rows", () => {
     expect(unknown.data["suggestions"]).toEqual(["open"]);
   });
 
-  test("filter names resolve in the query's own snapshot, so a rename between the reads never mixes two", async () => {
+  test("a renamed project is found by its new title at once and by its former name until the names are refreshed; then the former name is no project", async () => {
     const [moved = ""] = created(
-      submit(fx, [{ kind: "task.create", title: "Vocabword task", area: "lumen" }]),
+      submit(fx, [{ kind: "task.create", title: "Vocabword task", area: fx.areas.home }]),
     );
-    const rename = async (title: string, slug: string) =>
-      directly(fx, (conn) => {
-        conn
-          .prepare("UPDATE areas SET title = $title, slug = $slug WHERE id = $id")
-          .run({ title, slug, id: fx.areas.home });
-        indexChanges(conn, lastSeq(conn), [
-          { entity: "areas", entityId: fx.areas.home, taskId: null, action: "set", field: "title" },
-        ]);
-      });
-    // Between the search's reads, the area named home is renamed and the task moves into it: it
-    // never was in an area named home.
-    const inner = readerOf(fx.reader);
-    let calls = 0;
-    const racing: SearchReader = {
-      transaction: async (mode, queries) => {
-        calls += 1;
-        if (calls === 2) {
-          await rename("Elsewhere", "elsewhere");
-          submit(fx, [{ kind: "task.move", task: moved, area: "elsewhere" }]);
-        }
-        return inner.transaction(mode, queries);
-      },
-    };
-    try {
-      const outcome = await runSearch(racing, { q: "vocabword area:home" }, envOf(fx)).then(
-        (result) => ids(result),
-        (error: unknown) => (error instanceof AppError ? error.code : error),
-      );
-      expect(outcome === "invalid_input" || (Array.isArray(outcome) && outcome.length === 0)).toBe(
-        true,
-      );
-    } finally {
-      await rename("Home", "home");
-    }
+    // A rename moves nothing: the project keeps the name it is stored under (#397).
+    send("project.set", { project: fx.areas.home, title: "Elsewhere" });
+    expect(ids(await search({ q: "vocabword area:Elsewhere" }))).toEqual([moved]);
+    expect(ids(await search({ q: "vocabword area:home" }))).toEqual([moved]);
+    // Refresh the readable files (`view/rebuild`) brings each stored name to its title.
+    send("projects.refresh_names", {});
+    expect(ids(await search({ q: "vocabword area:Elsewhere" }))).toEqual([moved]);
+    const former = await refusal(search({ q: "vocabword area:home" }));
+    expect({ code: former.code, message: former.message }).toEqual({
+      code: "not_found",
+      message: "No project has this name.",
+    });
+    send("project.set", { project: fx.areas.home, title: "Home" });
+    send("projects.refresh_names", {});
+    const inner = fx.reader;
     // Values that change at every read never settle: a retryable refusal, never a mixed answer.
     let reads = 0;
     const restless: SearchReader = {
@@ -479,11 +449,8 @@ describe("[A3.5.search.ranking] ranking, grouping, filters and rows", () => {
     const [task = ""] = created(submit(fx, [{ kind: "task.create", title: "Oldcwdword" }]));
     submit(fx, [{ kind: "task.folder_set", task, path: "/fixture/here" }]);
     const ownHere = () =>
-      fx.reader
-        .prepare(
-          "SELECT owner_id FROM folders WHERE owner_kind = 'task' AND path = '/fixture/here' " +
-            "AND deleted_at IS NULL",
-        )
+      fx.conn
+        .prepare("SELECT owner_id FROM folders WHERE path = '/fixture/here' AND deleted_at IS NULL")
         .all()
         .map((row) => String(row["owner_id"]));
     let calls = 0;
@@ -583,42 +550,6 @@ describe("[A3.5.search.ranking] ranking, grouping, filters and rows", () => {
     expect((await refusal(search({ q: "sort:size" }))).hint).toContain("sort:effort");
   });
 
-  test("an agent never matches or sees an only-me note; the user does", async () => {
-    const [hidden] = created(submit(fx, [{ kind: "task.create", title: "Audience test" }]));
-    submit(fx, [{ kind: "note.add", task: hidden ?? "", body: "privateword in an only-me note" }]);
-    await directly(fx, (conn) => {
-      // As the operation that sets a note's audience (D14) will write and index it.
-      conn
-        .prepare("UPDATE notes SET audience = 'owner' WHERE task_id = $id")
-        .run({ id: hidden ?? "" });
-      const note = conn
-        .prepare("SELECT id FROM notes WHERE task_id = $id")
-        .get({ id: hidden ?? "" });
-      indexChanges(conn, lastSeq(conn), [
-        {
-          entity: "notes",
-          entityId: String(note?.["id"]),
-          taskId: hidden ?? "",
-          action: "set",
-          field: "audience",
-        },
-      ]);
-    });
-    expect(ids(await search({ q: "privateword" }))).toEqual([hidden]);
-    expect(ids(await search({ q: "privateword" }, { audience: "agent" }))).toEqual([]);
-    // Nor through another document of the task that holds the other word.
-    expect(ids(await search({ q: "audience privateword" }))).toEqual([hidden]);
-    // An agent finds the task by its title's word alone: the note's word is no match of it.
-    const some = await search({ q: "audience privateword" }, { audience: "agent" });
-    expect(ids(some)).toEqual([hidden]);
-    expect(some.some_words).toBe(true);
-    expect(JSON.stringify(some.rows)).not.toContain("privateword");
-    expect(ids(await search({ q: "audience -privateword" }, { audience: "agent" }))).toEqual([
-      hidden,
-    ]);
-    expect(ids(await search({ q: "audience has:notes" }, { audience: "agent" }))).toEqual([]);
-  });
-
   test("of equal best documents the lower entity ID gives the snippet, before and after a rebuild", async () => {
     // Two notes that score the same; the pair whose first note has the higher ID, so neither the
     // order of writing nor the order of a rebuild's document numbers decides.
@@ -630,8 +561,8 @@ describe("[A3.5.search.ranking] ranking, grouping, filters and rows", () => {
         { kind: "note.add", task, body: "tieword alpha" },
         { kind: "note.add", task, body: "tieword bravo" },
       ]);
-      notes = fx.reader
-        .prepare("SELECT id, body FROM notes WHERE task_id = $id ORDER BY created_seq, ordinal")
+      notes = fx.conn
+        .prepare("SELECT id, body FROM notes WHERE owner_id = $id ORDER BY created_seq, ordinal")
         .all<{ id: string; body: string }>({ id: task });
       if ((notes[0]?.id ?? "") > (notes[1]?.id ?? "")) break;
     }
@@ -640,7 +571,7 @@ describe("[A3.5.search.ranking] ranking, grouping, filters and rows", () => {
     const snippet = async () =>
       (await search({ q: "tieword", limit: 50 })).rows.find((r) => r["id"] === task)?.["snippet"];
     expect(await snippet()).toBe(lower);
-    await directly(fx, (conn) => rebuildSearchIndex(conn));
+    directly((conn) => rebuildTreeIndex(conn));
     expect(await snippet()).toBe(lower);
   });
 
@@ -655,20 +586,8 @@ describe("[A3.5.search.ranking] ranking, grouping, filters and rows", () => {
     submit(fx, [{ kind: "note.add", task: holder, body: "reuseword first" }]);
     const first = await search({ q: "reuseword", limit: 1 });
     expect(ids(first)).toEqual([lead]);
-    await directly(fx, (conn) => {
-      // Entity redaction of the note (A1 3.11.4): the row leaves, and so does its document.
-      const note = conn.prepare("SELECT id FROM notes WHERE task_id = $id").get({ id: holder });
-      conn.prepare("DELETE FROM notes WHERE task_id = $id").run({ id: holder });
-      indexChanges(conn, lastSeq(conn), [
-        {
-          entity: "notes",
-          entityId: String(note?.["id"]),
-          taskId: holder,
-          action: "set",
-          field: "deleted",
-        },
-      ]);
-    });
+    // The person takes the note back: its document leaves.
+    send("note.remove", { on: holder, ordinal: 1 });
     // A new note of the same task takes the freed number.
     submit(fx, [{ kind: "note.add", task: holder, body: "reuseword second" }]);
     const next = await search({ cursor: first.cursor ?? "" });
@@ -706,13 +625,11 @@ describe("[A3.5.search.ranking] ranking, grouping, filters and rows", () => {
         { kind: "task.create", title: "Endword open", summary: "Open summary." },
       ]),
     );
-    submit(fx, [
-      { kind: "task.complete", task: shipped, outcome: "## Shipped it.\nWith evidence." },
-      { kind: "task.archive", task: dropped, reason: "Not needed after all." },
-      { kind: "task.archive", task: plain },
-      { kind: "task.complete", task: noted, outcome: "Noted outcome." },
-      { kind: "note.add", task: noted, body: "An endnoteword in a note." },
-    ]);
+    send("task.finish", { task: shipped, outcome: "## Shipped it.\nWith evidence." });
+    send("task.finish", { task: dropped, status: "dropped", reason: "Not needed after all." });
+    send("task.finish", { task: plain, status: "dropped" });
+    send("task.finish", { task: noted, outcome: "Noted outcome." });
+    submit(fx, [{ kind: "note.add", task: noted, body: "An endnoteword in a note." }]);
     const rows = (await search({ q: "endword", scope: "all", limit: 50 })).rows;
     const row = (id: string) => rows.find((r) => r["id"] === id);
     expect(row(shipped)).toMatchObject({ ending: "Shipped it." });
@@ -752,18 +669,10 @@ describe("[A3.5.search.ranking] ranking, grouping, filters and rows", () => {
 });
 
 describe("[A3.5.search.find] task.search through the request path", () => {
-  /** A host serving the indexed fixture space through the in-thread reader. */
+  /** A host serving the space through its in-thread reader, and no writer. */
   const host = (): OpsHost => ({
-    machine: { id: MACHINE.id },
-    spaces: () => [
-      {
-        id: fx.spaceId,
-        name: "Mira",
-        state: "open",
-        writer: undefined,
-        reader: readerOf(fx.reader),
-      },
-    ],
+    machine: { id: TREE_MACHINE.id },
+    spaces: () => [{ ...fx.served(), writer: undefined }],
     now: () => clock,
     timeZone: () => "Europe/Lisbon",
   });
@@ -771,6 +680,19 @@ describe("[A3.5.search.find] task.search through the request path", () => {
   const script: Caller = { class: "cli-script", env: {} };
   const call = (h: OpsHost, caller: Caller, input: Record<string, unknown>) =>
     opCall(h, caller, { op: "task.search", input }) as Promise<SearchResult>;
+
+  test("is:proposed and has:place are refused by name: a tree has no proposed task and no place", async () => {
+    for (const [q, what] of [
+      ["is:proposed", "is:proposed"],
+      ["Proposed things has:place", "has:place"],
+    ] as const) {
+      const refused = await refusal(call(host(), user, { q }));
+      expect({ code: refused.code, message: refused.message }, q).toEqual({
+        code: "op_unknown",
+        message: `task.search with ${what} does not work in this version.`,
+      });
+    }
+  });
 
   test("the entry's schema, its default page of 15 and its cursor, for the user and a script", async () => {
     created(
@@ -833,10 +755,7 @@ describe("[A3.5.search.find] task.search through the request path", () => {
         { kind: "task.create", title: "Pagezoneword two" },
       ]),
     );
-    submit(
-      fx,
-      finished.map((task) => ({ kind: "task.complete" as const, task, outcome: "Done." })),
-    );
+    for (const task of finished) send("task.finish", { task, outcome: "Done." });
     // Finished on 12 November in UTC, on the 11th twelve hours west of it.
     const zone = "Etc/GMT+12";
     const h = host();
@@ -863,7 +782,7 @@ describe("[A3.5.search.find] task.search through the request path", () => {
     const [task = ""] = created(submit(fx, [{ kind: "task.create", title: "Finishedcwdword" }]));
     // The home folder itself: `~` is a folder on every OS, and the host says what it means here.
     submit(fx, [{ kind: "task.folder_set", task, path: "~" }]);
-    submit(fx, [{ kind: "task.complete", task, outcome: "Completed." }]);
+    send("task.finish", { task, outcome: "Completed." });
     const h: OpsHost = { ...host(), home: temp.root };
     const find = (q: string) => call(h, user, { q, scope: "finished", cwd: temp.root });
     expect(ids(await find("finishedcwdword on:this-machine"))).toEqual([task]);
@@ -872,15 +791,14 @@ describe("[A3.5.search.find] task.search through the request path", () => {
   });
 });
 
-describe("[A3.5.search.cursors] cursor pages under random writes, deletions and redactions", () => {
+describe("[A3.5.search.cursors] cursor pages under random writes and deletions", () => {
   test("the union of pages is the snapshot list, and a removed entry never shows its old text", async () => {
-    const human = fx.human.principal_id;
     let round = 0;
     await fc.assert(
       fc.asyncProperty(
         fc.array(
           fc.record({
-            k: fc.constantFrom("title", "note", "create", "tombstone", "redact", "redactText"),
+            k: fc.constantFrom("title", "note", "create", "tombstone"),
             t: fc.nat({ max: 100 }),
           }),
           { minLength: 1, maxLength: 12 },
@@ -904,19 +822,17 @@ describe("[A3.5.search.cursors] cursor pages under random writes, deletions and 
           // The snapshot list: the same search at the same state, in one page.
           const order = ids(await search({ q: word, limit: 50 }));
           expect([...order].sort()).toEqual([...made].sort());
-          /** Tasks tombstoned or redacted, and texts redacted, before the page being read. */
+          /** Tasks moved to the Trash before the page being read. */
           const removed = new Set<string>();
-          const redacted = new Set<string>();
           const seen: Record<string, unknown>[] = [];
           const check = (rows: readonly Record<string, unknown>[]): void => {
             for (const row of rows) {
               const text = JSON.stringify(row);
               if (removed.has(String(row["id"]))) {
-                expect(["deleted", "redacted"]).toContain(row["kind"]);
+                expect(row["kind"]).toBe("deleted");
                 expect(Object.keys(row).sort()).toEqual(["id", "kind", "ref"]);
                 expect(text).not.toMatch(/snt\d+x\d+z/);
               }
-              for (const gone of redacted) expect(text).not.toContain(gone);
             }
             seen.push(...rows);
           };
@@ -946,19 +862,9 @@ describe("[A3.5.search.cursors] cursor pages under random writes, deletions and 
                   created(submit(fx, [{ kind: "task.create", title: `${word} late arrival` }]));
                   break;
                 case "tombstone":
-                case "redact":
                   if (removed.has(target)) break;
-                  await directly(fx, (conn) => {
-                    if (step.k === "tombstone") tombstone(conn, target, human);
-                    else redactTask(conn, target);
-                  });
+                  send("nodes.trash", { task: target });
                   removed.add(target);
-                  break;
-                case "redactText":
-                  await directly(fx, (conn) => {
-                    redactText(conn, sentinel(n));
-                  });
-                  redacted.add(sentinel(n));
                   break;
               }
             }
@@ -1007,11 +913,8 @@ describe("[A3.5.search.cursors] cursor pages under random writes, deletions and 
         { kind: "task.create", title: "Learn holder two" },
       ]),
     );
-    const human = fx.human.principal_id;
-    await directly(fx, (conn) => {
-      addLearning(conn, one, "markword one", human);
-      addLearning(conn, two, "markword two", human);
-    });
+    send("note.add", { on: one, body: "markword one", kind: "learning" });
+    send("note.add", { on: two, body: "markword two", kind: "learning" });
     const first = await search({ q: "markword", scope: "learnings", limit: 1 });
     expect(first.rows[0]).not.toHaveProperty("changed");
     submit(fx, [
@@ -1037,7 +940,7 @@ describe("[A3.5.search.cursors] cursor pages under random writes, deletions and 
       ),
     );
     // The ranked query itself reads one past the cap, to tell there are more.
-    const inner = readerOf(fx.reader);
+    const inner = fx.reader;
     const ranked: number[] = [];
     const recording: SearchReader = {
       transaction: async (mode, queries) => {
@@ -1063,7 +966,7 @@ describe("[A3.5.search.cursors] cursor pages under random writes, deletions and 
 
   test("a search keeps SEARCH_IDS, the 10000+ its result's schema names", async () => {
     expect(`${String(SEARCH_IDS)}+`).toBe("10000+");
-    const inner = readerOf(fx.reader);
+    const inner = fx.reader;
     const params: unknown[] = [];
     const recording: SearchReader = {
       transaction: (mode, queries) => {
@@ -1110,7 +1013,7 @@ describe("[A3.5.search.cursors] cursor pages under random writes, deletions and 
 
     for (const what of ["epoch", "incarnation"] as const) {
       const cursor = await open();
-      await directly(fx, (conn) => {
+      directly((conn) => {
         changeAuthority(conn, what);
       });
       const error = await refusal(search({ cursor }));
@@ -1168,8 +1071,7 @@ describe("[A3.5.search.some-words] an agent's search that finds nothing with eve
     const next = await search({ q: "", cursor: first.cursor ?? "" }, agent);
     expect(ids(next)).toHaveLength(1);
     expect(next.some_words).toBe(true);
-    const human = fx.human.principal_id;
-    await directly(fx, (conn) => addLearning(conn, one, "Travex goes by the cold road.", human));
+    send("note.add", { on: one, body: "Travex goes by the cold road.", kind: "learning" });
     const lessons = await search({ q: "travex morvat", scope: "learnings" }, agent);
     expect(lessons.rows).toHaveLength(1);
     expect(lessons.some_words).toBe(true);

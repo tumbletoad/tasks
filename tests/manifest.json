@@ -752,7 +752,7 @@
     },
     {
       "id": "A3.3.4.organize.write",
-      "title": "organize's writes through the request path: create a project in a new area, create of what exists answers no_change, create of a name close to another's or of a project another area has makes it while an area named to hold it keeps the typo check, rename keeping the ID with a retry that replays after the rename took the old name, move a project to another area, an area that moves nowhere, archive and unarchive with archive twice no change, and an unknown name not_found",
+      "title": "organize's writes on a tree space through the request path: create a project at any path, create of what exists answers no_change, create of a name close to another's or one another project has elsewhere makes it while a level above named with a typo is refused with its suggestions, rename keeping the ID with a retry that replays after the rename took the old name, move under another project, archive, archive again as no_change, unarchive, and a name no project has is not_found",
       "source": "A3 3.4.10",
       "owner": "M4",
       "kind": "ci",
@@ -3386,7 +3386,7 @@
     },
     {
       "id": "A3.5.search.query",
-      "title": "Random query strings, scopes, audiences and a cwd against a real index never raise an SQLite or FTS5 error: every query gives rows that match the contract or invalid_input, and many find rows; a space without the search tables answers filters and refuses words with space_unavailable not_indexed",
+      "title": "Random query strings, scopes, audiences and a cwd against a tree space's index never raise an SQLite or FTS5 error: every query gives rows that match the contract, invalid_input, or not_found in the words \"No project has this name.\" for a name no project has, and many find rows; is:proposed and has:place, which a tree has no form for, are refused by name through the request path",
       "source": "A3 3.9.2, A3 5, A1 3.12, A7 3.10 M3.05",
       "owner": "M3",
       "kind": "ci",
@@ -3418,7 +3418,7 @@
     },
     {
       "id": "A3.5.search.cursors",
-      "title": "Cursor pages under random writes, tombstones, entity and text redactions and new matches have no gaps or duplicates and keep the snapshot's order, and a removed entry is a placeholder without its old text; a retried cursor gives the same page with a changed row marked and the page's own as_of; more than 10,000 matches freeze the first 10,000; an epoch, incarnation, binding, idle time, eviction or restart ends a cursor with its reason",
+      "title": "Cursor pages on a tree space under random writes, moves to the Trash and new matches have no gaps or duplicates and keep the snapshot's order, and a removed entry is a placeholder without its old text; a retried cursor gives the same page with a changed row marked and the page's own as_of; more than 10,000 matches freeze the first 10,000; an epoch, incarnation, binding, idle time, eviction or restart ends a cursor with its reason",
       "source": "A3 3.9.5, A3 3.5, A3 5, A1 3.12, A7 3.10 M3.05",
       "owner": "M3",
       "kind": "ci",
@@ -4991,7 +4991,7 @@
     },
     {
       "id": "A5.3.5.service.finished",
-      "title": "The read of finished tasks against a real space: 2,500 tasks finished in one month all reachable once, newest first by finish time then ID, the checked-off list and the rest apart and together, the feed's compact row with the area's ID, version and creation time, a finished task an undone reopen puts back at the time it was finished, a deleted one left out, a task finished or reopened between pages neither repeating nor skipping a row, a foreign cursor refused, the feed's row of a finished task carrying its finish time, and each row's ending: the outcome's first line without its Markdown mark and cut to 300 characters, why a task was dropped, and none for an outcome a reopen left behind",
+      "title": "The read of finished tasks on a tree space: 2,500 tasks finished in one month all reachable once, newest first by finish time then ID, the checked-off list and the rest apart and together, the feed's compact row with its project's ID, version and creation time, a finished task an undone reopen puts back at the time it was finished, one in the Trash left out, a task finished or reopened between pages neither repeated nor skipped, a cursor this read did not give refused, and a row's ending from its outcome's first line or why it was dropped",
       "source": "A5 3.5, A5 3.15, A7 3.12 M5.05",
       "owner": "M5",
       "kind": "ci",
@@ -4999,7 +4999,7 @@
     },
     {
       "id": "A5.activity.service",
-      "title": "The read behind the Activity screen against a real space: one line per change of an agent or a routine, newest first, none of the person's own; each thing a change touched (a task, a project, an area) with what the change did to it; several fields set by one request with their values before and after; several tasks made by one request each with the place it was made in; a finish that makes a follow-up names both with their own operations; free text (a summary, who a task waits on) says that it changed and never carries its words; the Inbox flag reads as a flag both ways; a project's rename names the project; a note and the Trash name their task; pages by commit number reach every line once, and the lines after a commit come in order",
+      "title": "The read behind the Activity screen on a tree space: one line per change of an agent or a routine, newest first, none of the person's own; each thing a change touched (a task, a project) with what the change did to it; several fields set by one request with their values before and after; several tasks made by one request each with the place it was made in; a finish that makes a follow-up names both; free text said to have changed, never what it says; the Inbox flag both ways; a project's rename by the tree's own command; a note and the Trash on their task; a log entry by its kind; pages by commit number",
       "owner": "M5",
       "kind": "ci",
       "profiles": ["v1"]
@@ -6652,7 +6652,7 @@
     },
     {
       "id": "A3.3.4.add.names",
-      "title": "add_tasks, update_task and complete_task's follow-ups take areas and projects by name or slug ignoring case and by an old slug; a name within edit distance 2 of one is invalid_input with it in data.suggestions only, a new name waits for its step and writes nothing; an agent's task without a group goes to the Inbox; a similar title in the group it lands in is a warning that never blocks, replays the same and is dropped for a draft that matched by key",
+      "title": "add_tasks, update_task and complete_task's follow-ups on a tree space take projects by name or slug ignoring case; a project named alone is made at the top; a name within edit distance 2 of one is invalid_input with it in data.suggestions only, a project by its path; a new name makes its project once in the drafts' own commit and a retry makes nothing more; an agent's task without a project goes to the Inbox; a similar title where it lands is a warning that never blocks and replays; a long name a retry gave again replays",
       "source": "A3 3.4.5, A3 3.4.6, A3 3.4.8, A3 3.5, A3 3.8.1, A7 3.11 M4.01",
       "owner": "M4",
       "kind": "ci",
@@ -6660,7 +6660,7 @@
     },
     {
       "id": "A3.3.4.organize.list",
-      "title": "organize lists the active areas in order with their projects and active task counts, narrows to one area by name, ignores a request ID on a read and writes nothing, and refuses a write action without a request_id before the action's own step refusal",
+      "title": "organize on a tree space lists its projects by path in the tree's order, page after page and with archived ones when asked, narrows to one project by its path in any case, names a project by its exact name first, a live one first, else by its ID, keeps an agent's page within its text, ignores a request ID on a read and writes nothing, and refuses a write action without a request_id, a path or a base; a page after a move between pages lists every project that stayed put",
       "source": "A3 3.2.3, A3 3.4.10, A7 3.11 M4.01",
       "owner": "M4",
       "kind": "ci",
@@ -6724,7 +6724,7 @@
     },
     {
       "id": "A3.3.4.search.text",
-      "title": "search through the request path renders its rows inside the data block, and a space without the search index refuses words with not_indexed in words an agent can act on while filters still answer",
+      "title": "search through the request path renders its rows inside the data block",
       "source": "A3 3.4.3, A3 3.9.2, A3 3.9.4, A3 3.10, A7 3.11 M4.01",
       "owner": "M4",
       "kind": "ci",

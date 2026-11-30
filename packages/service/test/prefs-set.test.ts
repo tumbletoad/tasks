@@ -1,7 +1,7 @@
 // `prefs.manage set` through the request path: the person changes a scale and every reader of it
 // follows on the next call, a change that would leave active tasks with a key the scale no longer
-// has is refused naming them, and scripts and agents' shells are refused the change. Fixture text.
-import { mkdirSync } from "node:fs";
+// has is refused naming them, and scripts and agents' shells are refused the change. On a tree space
+// in this thread. Fixture text.
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import {
@@ -14,46 +14,26 @@ import {
   TaskAddResult,
   type ErrorBody,
 } from "@ttasks/contracts";
-import type { ReceiptLookup, SpaceWriterHandle, WriteRequest } from "@ttasks/storage";
-import { MACHINE, writeFixture, type Fixture } from "@ttasks/storage/write-helpers";
 import type { Caller } from "../src/ops/caller.ts";
 import { opCall, type OpsHost } from "../src/ops/index.ts";
-import { readerOf, tempRoot } from "./harness.ts";
+import { tempRoot } from "./harness.ts";
+import { treeHost, type TreeHost } from "./tree-host.ts";
 
 let temp: { root: string; cleanup: () => void };
-let fx: Fixture;
+let space: TreeHost;
 
 beforeEach(async () => {
   temp = tempRoot("prefs-set");
-  mkdirSync(join(temp.root, "fx"));
-  fx = await writeFixture(join(temp.root, "fx"));
+  space = await treeHost(join(temp.root, "space"));
 });
 
 afterEach(() => {
-  fx.close();
+  space.close();
   temp.cleanup();
 });
 
-const host = (): OpsHost => ({
-  machine: { id: MACHINE.id },
-  spaces: () => [
-    {
-      id: fx.spaceId,
-      name: "Mira",
-      state: "open",
-      writer: {
-        spaceId: fx.spaceId,
-        submit: (request: WriteRequest) => Promise.resolve(fx.writer.submit(request)),
-        receipt: (lookup: ReceiptLookup) => Promise.resolve(fx.writer.receipt(lookup)),
-        actor: (kind: "human" | "agent", label: string) =>
-          Promise.resolve(fx.writer.actor(kind, label)),
-      } as unknown as SpaceWriterHandle,
-      reader: readerOf(fx.reader),
-    },
-  ],
-  now: () => Date.UTC(2026, 10, 23, 9, 0, 0),
-  timeZone: () => "Europe/Lisbon",
-});
+const host = (): OpsHost =>
+  space.host({ now: () => Date.UTC(2026, 10, 23, 9, 0, 0), timeZone: () => "Europe/Lisbon" });
 
 const person: Caller = { class: "cli-interactive", env: {} };
 const script: Caller = { class: "cli-script", env: {} };
