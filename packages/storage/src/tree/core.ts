@@ -18,6 +18,7 @@ import { formatTaskRef } from "../refs.ts";
 import {
   checkBaseOf,
   checkEnvelope,
+  checkExecutionEnvelope,
   checkHistoryEnvelope,
   checkIntent,
   checkRequest,
@@ -923,6 +924,9 @@ export function checkTreeRequest(value: unknown): CheckedTreeRequest {
   };
   if (f.has("entry")) request.entry = f.text("entry", { chars: 64, line: true });
   if (f.has("intent")) request.intent = checkIntent(f.raw("intent"));
+  // A launch or a run is recorded as the operations' path records it: by a person or the system,
+  // with no text beside its own fields.
+  if (/^(launch|run)\./u.test(request.command)) checkExecutionEnvelope(f, request);
   // A preview decides preferences only, as today.
   if (envelope.dry_run === true && command !== "pref.set") {
     f.fail("VALIDATION_FAILED", "A dry run decides preferences only", "dry_run");

@@ -35,16 +35,24 @@ describe("[S2.tree.runs] what Open and Run record, and a node's folder, on the t
         tasks: { id: string }[];
       }
     ).tasks[0]?.id ?? "";
-  const launch = (taskId: string, extra: Record<string, unknown> = {}) =>
-    fx.send("launch.create", {
-      task: taskId,
-      instance: "codex-work",
-      route: "terminal",
-      folder: null,
-      task_version: 3,
-      brief_hash: HASH,
-      ...extra,
-    });
+  const launch = (
+    taskId: string,
+    extra: Record<string, unknown> = {},
+    more: Parameters<TreeFixture["send"]>[2] = {},
+  ) =>
+    fx.send(
+      "launch.create",
+      {
+        task: taskId,
+        instance: "codex-work",
+        route: "terminal",
+        folder: null,
+        task_version: 3,
+        brief_hash: HASH,
+        ...extra,
+      },
+      more,
+    );
   const row = (table: string, id: unknown) =>
     fx.conn.prepare(`SELECT * FROM ${table} WHERE id = $id`).get({ id: String(id) }) ?? {};
 
@@ -167,5 +175,25 @@ describe("[S2.tree.runs] what Open and Run record, and a node's folder, on the t
     const trashed = task();
     ok(fx.send("nodes.trash", { task: trashed }));
     expect(launch(trashed).error?.code).toBe("DELETED");
+  });
+  test("only a person or the system records a launch, and its request holds no text of its own", () => {
+    const id = task();
+    const launches = () =>
+      Number(fx.conn.prepare("SELECT count(*) AS n FROM launches").get()?.["n"]);
+    const agent = launch(id, {}, { who: fx.agent });
+    expect(agent.status).toBe("rejected");
+    expect(agent.error).toMatchObject({ code: "VALIDATION_FAILED", field: "actor.actor_kind" });
+    const text = "Sentinel composer text: rewrite the invoice export";
+    const reason = launch(id, {}, { extra: { reason: text } });
+    expect(reason.error).toMatchObject({ code: "VALIDATION_FAILED", field: "reason" });
+    expect(launches()).toBe(0);
+    // Nothing of the refused requests' text is kept anywhere in the space.
+    const stored = fx.conn.prepare("SELECT group_concat(ops, '') AS ops FROM commits").get()?.[
+      "ops"
+    ];
+    expect(String(stored)).not.toContain("Sentinel");
+    expect(
+      String(fx.conn.prepare("SELECT group_concat(result, '') AS r FROM receipts").get()?.["r"]),
+    ).not.toContain("Sentinel");
   });
 });
