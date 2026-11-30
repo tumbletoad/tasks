@@ -53,8 +53,7 @@ beforeAll(async () => {
   w = await contractWorld("taught");
   const user = await classSession(w.home, w.path, "cli-interactive");
   try {
-    space = (await ownSpace(user, w.home, { name: NAME, path: join(w.root, "s", "studio") })).space
-      .id;
+    space = (await ownSpace(user, { name: NAME, path: join(w.root, "s", "studio") })).space.id;
   } finally {
     user.close();
   }

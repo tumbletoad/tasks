@@ -108,7 +108,7 @@ export const entryAdd = defineEntry({
         text: "Reproduced with the 11-12 clinic export: times shift by one hour.",
         request_id: requestId(3),
       },
-      output: { result: "logged", task: "M-14", entry: "l3", kind: "evidence", as_of: AS_OF_NEXT },
+      output: { result: "logged", task: "M-14", entry: "l4", kind: "evidence", as_of: AS_OF_NEXT },
     },
     {
       title: "The user addresses a note to agents",
@@ -120,7 +120,7 @@ export const entryAdd = defineEntry({
         for_agents: true,
         request_id: requestId(4),
       },
-      output: { result: "logged", task: "M-14", entry: "n2", kind: "note", as_of: AS_OF_NEXT },
+      output: { result: "logged", task: "M-14", entry: "n5", kind: "note", as_of: AS_OF_NEXT },
     },
     {
       title: "Log a decision on a project",

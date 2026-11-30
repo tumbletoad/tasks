@@ -19,7 +19,7 @@ const CHAIN = [
 
 beforeAll(async () => {
   world = await treeWorld("tree-levels");
-  w = await world.space("tree", false, (send) => {
+  w = await world.space("tree", (send) => {
     let under: string | undefined;
     for (const [key, title] of CHAIN) {
       const made = send("project.create", { title, ...(under === undefined ? {} : { under }) });

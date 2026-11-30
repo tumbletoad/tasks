@@ -1,11 +1,11 @@
 // page.write: the library's one write, for agents and the person. A page is created, edited (these
-// old words become those new words), appended to, set whole (title, brief or body; Restore is a
-// set from an earlier version), moved, moved to the Trash and brought back. On the space, an area
-// or a project it sets the brief and the description whole. On a space on the new storage it also
-// makes a source (a mail, a ticket, a document) on a node, moves one, and links a project or the
-// space to a page or a source that lives elsewhere, so one page serves two projects without a
-// copy. Every write carries one line of what changed and why: agents must give it. A person may
-// make a page with a title only; an agent gives a brief on every page it makes.
+// old words become those new words), appended to, set whole (title, brief or body; Restore is a set
+// from an earlier version), moved, moved to the Trash and brought back. On the space, an area or a
+// project it sets the brief and the description whole. It also makes a source (a mail, a ticket, a
+// document) on a node, moves one, and links a project or the space to a page or a source that lives
+// elsewhere, so one page serves two projects without a copy. Every write carries one line of what
+// changed and why: agents must give it. A person may make a page with a title only; an agent gives
+// a brief on every page it makes.
 //
 // An edit applies while its old words stand in the body exactly once, whatever else changed, so two
 // agents editing different passages both succeed. Words that are gone or stand more than once
@@ -58,7 +58,7 @@ export const PageWriteInput = z.strictObject({
     .describe("create, set: what a reader finds in it; agents must give one on create")
     .optional(),
   body: safeText(user.body).describe("create, set: Markdown").optional(),
-  source: SourceInput.describe("create: a source on `on`, not a page; new storage").optional(),
+  source: SourceInput.describe("create: a source on `on`, not a page").optional(),
   description: safeText(user.body).describe("set on a node: its description, whole").optional(),
   old: safeText(agent.words)
     .describe("edit: the exact words in the page now, standing once")
@@ -180,8 +180,8 @@ export const pageWrite = defineEntry({
       description:
         "Library: create a page (on empty: the task's project, area, then task), edit (old " +
         "words become new), append, set, move, trash, restore; set a node's brief and " +
-        "description. New storage: create with source makes a source, not a page; link, unlink " +
-        "a page or source. why: one line.",
+        "description; create with source makes a source, not a page; link, unlink a page or " +
+        "source. why: one line.",
     },
   },
   budget: { typical: 150, max: 1_500 },

@@ -694,14 +694,8 @@ test.describe("[A5.routines.e2e.refresh] Refresh in the top bar: made by its fir
       });
     // A day on, where the file's other agent test leaves the writer's clock, which only goes on.
     world.clock(DAY_MS);
-    // A space on today's storage has no Refresh.
-    if (world.old === undefined) throw new Error("the world has no space on today's storage");
     await page.clock.install({ time: Date.now() + DAY_MS });
-    await signIn(page, world, `/s/${world.old.id}/today`);
-    await expect(page.getByRole("textbox", { name: "New task" })).toBeVisible({ timeout: SLOW_MS });
-    await expect(refresh(page)).toHaveCount(0);
-
-    await page.goto(`${world.origin}/s/${tree.id}/today`);
+    await signIn(page, world, `/s/${tree.id}/today`);
     await expect(refresh(page)).toHaveAttribute("data-state", "make", { timeout: SLOW_MS });
     await refresh(page).click();
     await expect(page).toHaveURL(new RegExp(`/s/${tree.id}/routines`));

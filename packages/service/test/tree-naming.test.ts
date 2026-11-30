@@ -18,7 +18,7 @@ let plates = "";
 
 beforeAll(async () => {
   world = await treeWorld("tree-naming");
-  w = await world.space("tree", false, (send) => {
+  w = await world.space("tree", (send) => {
     let under: string | undefined;
     for (const title of ["Workshop", "Maps", "Print", "Proofs"]) {
       const made = send("project.create", { title, ...(under === undefined ? {} : { under }) });

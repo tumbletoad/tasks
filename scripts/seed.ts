@@ -1,21 +1,14 @@
-// pnpm seed: builds the Mira sample space, fixture data only.
+// pnpm seed: builds the Mira sample as a tree space, fixture data only.
 //
 //   pnpm seed --out <folder> [--seed <text>] [--tasks <n>]
 //
 // The space goes to <folder>/mira, which must not exist yet; <folder> is made when it is not there.
-// The same seed and size give the same space on every machine: the script prints its content
-// digest, which tests compare.
+// The same seed and size give the same projects, tasks and texts on every machine; the IDs the
+// tree's writer draws are its own.
 import { isAbsolute, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { makeDir } from "../packages/files/src/index.ts";
-import {
-  checkedDriver,
-  DEFAULT_SEED,
-  DEFAULT_TASKS,
-  digestSpace,
-  MAX_TASKS,
-  seedMira,
-} from "../packages/testkit/src/index.ts";
+import { DEFAULT_SEED, DEFAULT_TASKS, MAX_TASKS, seedMira } from "../packages/testkit/src/index.ts";
 
 const USAGE = "Usage: pnpm seed --out <folder> [--seed <text>] [--tasks <n>]";
 
@@ -46,10 +39,8 @@ async function main(argv: string[]): Promise<number> {
   makeDir(out);
   const seed = values.seed ?? DEFAULT_SEED;
   const space = await seedMira(out, { seed, tasks });
-  const digest = digestSpace(await checkedDriver(), space.folder);
   console.log(`Mira sample space: ${space.folder}`);
   console.log(`seed: ${seed}, tasks: ${String(tasks)}`);
-  console.log(`digest: ${digest}`);
   return 0;
 }
 

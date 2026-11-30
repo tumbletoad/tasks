@@ -105,9 +105,9 @@ jobs:
   # OS (ssh-keygen and openssl on Linux, ssh-keygen and the Authenticode-checked node.exe on
   # Windows) and refuses the tampered downloads (a look-alike archive, a rewritten, re-signed or
   # edited SHA256SUMS, a missing signature) before anything from them runs. Then, on Linux, the
-  # installed acceptance and M3.01's migration drill against that install. Windows runners are
-  # elevated and the service refuses to run elevated (A2 3.3.1), so there both run on a real Windows machine
-  # instead, as for the build job. macOS: the ttasks-launchd wrapper's exit mapping runs in
+  # installed acceptance against that install. Windows runners are elevated and the service
+  # refuses to run elevated (A2 3.3.1), so there it runs on a real Windows machine instead, as for
+  # the build job. macOS: the ttasks-launchd wrapper's exit mapping runs in
   # check.yml.
   smoke:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
@@ -152,12 +152,3 @@ jobs:
       - name: The installed acceptance against that install
         if: matrix.accept
         run: pnpm accept m1 --installed "$HOME/ttasks-smoke/home"
-
-      # M3.01's installed-build migration failure and restore drill (A1 5, MIL-02; A7 3.18.4)
-      # against the same install: a populated 0.1 fixture space whose migration to the real 0.2
-      # fails in the installed service, served read-only with A1's message, a restore of its
-      # pre-migration backup with the fixture's counts and last_seq, then the upgrade. On Windows
-      # it runs on a real Windows machine, as the acceptance does. Not yet run here (A7 3.18.4).
-      - name: The migration failure and restore drill against that install
-        if: matrix.accept
-        run: pnpm accept m3 --part migration --installed "$HOME/ttasks-smoke/home"

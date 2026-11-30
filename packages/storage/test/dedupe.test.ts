@@ -8,8 +8,6 @@ import { afterAll, afterEach, beforeEach, describe, expect, test } from "vitest"
 import type { Connection, SqlValue } from "../src/driver.ts";
 import { newId, type Id } from "../src/ids.ts";
 import { openWriter } from "../src/open.ts";
-import { openSpace } from "../src/space.ts";
-import { StorageWorker } from "../src/worker/client.ts";
 import { CHILD_FIELDS, columnsValue, TASK_FIELDS } from "../src/write/fields.ts";
 import {
   DEDUPE_WINDOW_DAYS,
@@ -21,6 +19,8 @@ import {
   type WriteResult,
 } from "../src/write/request.ts";
 import { checkedDriver, createFixtureSpace, TEST_MACHINE, tempFolders } from "./space-helpers.ts";
+import { openSpaceAt, STEPS_0_6 } from "./revisions.ts";
+import { workerWithSteps } from "./worker-helpers.ts";
 import { ruled } from "./space-rules.ts";
 import {
   checkHistory,
@@ -1197,8 +1197,8 @@ describe("[A1.5.write.dedupe-sessions] overlapping keys from several sessions", 
   }, 600_000);
 
   test("requests sent at once through the storage worker leave one task per key", async () => {
-    const created = await createFixtureSpace(temp.make());
-    const worker = await StorageWorker.start({ driver: "node:sqlite" });
+    const created = await createFixtureSpace(temp.make(), "mira", {}, STEPS_0_6);
+    const worker = await workerWithSteps("0.6");
     try {
       const writer = await worker.openSpaceWriter(created.folder, {
         machine: MACHINE,
@@ -1232,7 +1232,12 @@ describe("[A1.5.write.dedupe-sessions] overlapping keys from several sessions", 
       const results = await Promise.all(requests.map((r) => writer.submit(r)));
       for (const result of results) expect(["applied", "unchanged"]).toContain(result.status);
       await writer.close();
-      const reader = openSpace(await checkedDriver(), created.folder, { role: "reader" }).conn;
+      const reader = openSpaceAt(
+        await checkedDriver(),
+        created.folder,
+        { role: "reader" },
+        STEPS_0_6,
+      ).conn;
       try {
         for (const key of KEYS.slice(0, 4)) expect(holders(reader, key), key).toHaveLength(1);
         const tasks = Number(reader.prepare("SELECT count(*) AS n FROM tasks").get()?.["n"]);

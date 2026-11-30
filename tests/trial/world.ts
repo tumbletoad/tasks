@@ -163,7 +163,6 @@ export async function makeWorld(
     refPrefix: MIRA.refPrefix,
     machineId: machine,
     ownerLabel: MIRA.owner,
-    tree: true,
   });
   const view = join(folder, "view");
   registerSpaces(home, [folder], options.instances(view));

@@ -116,7 +116,7 @@ describe("[S2.tree.subtasks.generated] random sequences of subtasks on a tree sp
             n += 1;
             const m = new Model();
             let home = "";
-            const s = await world.space(`gen-${String(n)}`, false, (send) => {
+            const s = await world.space(`gen-${String(n)}`, (send) => {
               home = String((send("project.create", { title: "Home" })["project"] as Json)["id"]);
               const made = send("tasks.add", {
                 tasks: ["Paint the hall", "Fix the gate"].map((title) => ({ title, under: home })),

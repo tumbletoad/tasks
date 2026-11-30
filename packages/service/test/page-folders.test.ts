@@ -533,7 +533,7 @@ describe("[A7.3.12.m5-14.folders-http] The page's folder calls over HTTP, on a t
   let token: string;
   let space: string;
   beforeAll(async () => {
-    w = await httpWorld("folders-http-tree", {}, { tree: true });
+    w = await httpWorld("folders-http-tree");
     token = (await signIn(w)).token;
     const listed = await post(w.port(), "/api/v1/space/list", {}, { token });
     space =

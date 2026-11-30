@@ -108,6 +108,8 @@ export const SPACE_REASONS = [
   "missing",
   "locked_elsewhere",
   "format_too_new",
+  /** A revision this build does not know: an older build made the space, and still opens it. */
+  "format_too_old",
   "network_filesystem",
   "not_authority",
   "open_failed",

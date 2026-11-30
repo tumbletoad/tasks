@@ -3,7 +3,7 @@
 // open tasks in sight, takes no new work, says so on its own page, and Unarchive there brings it
 // back with an Undo. Pictures of the sidebar before and after, and of Archived open, at 1,440 and
 // 390 px in both themes. The file's other tests share Mira, so the groups here are this test's.
-import { expect, type Locator, type Page, type Route } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
 import { axeFound, eachTheme, picture, showsSpace, signIn } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
@@ -78,11 +78,7 @@ async function archive(world: World, path: string): Promise<void> {
 }
 
 test.describe("[A5.archived.e2e.sidebar] an archived area or project is out of the way on the page, findable, and comes back", () => {
-  /**
-   * The flow on a space of either storage. `old`: on today's storage, where the task's card says
-   * Area and today's New project dialog is asked too.
-   */
-  const flow = async (page: Page, world: World, old: boolean): Promise<void> => {
+  const flow = async (page: Page, world: World): Promise<void> => {
     const tag = test.info().project.name;
     const attic = `Attic ${tag}`;
     const garage = `Garage ${tag}`;
@@ -146,20 +142,12 @@ test.describe("[A5.archived.e2e.sidebar] an archived area or project is out of t
     await adding(page).fill(`Fold the blankets #attic-${tag}`);
     await expect(capture(page).getByRole("listitem")).toHaveText([`${attic} is archived`]);
     await adding(page).fill("");
-    if (old) {
-      // Today's New project dialog does not offer it.
-      await sidebar(page).getByRole("button", { name: "New project", exact: true }).click();
-      const areaChoice = page.getByRole("dialog").getByLabel("Area", { exact: true });
-      expect(await areaChoice.inputValue()).not.toBe(await areaIdOf(world, attic));
-      expect(await areaChoice.locator("option").allTextContents()).not.toContain(attic);
-      await page.keyboard.press("Escape");
-    }
 
     // The task's card says its area is archived.
     const row = page.locator("main li[data-task]").filter({ hasText: sort });
     await row.locator('[data-part="title"]').click();
     await expect(row.locator('[data-part="area"]')).toHaveAccessibleName(
-      `${old ? "Area" : "Project"}, ${attic}, archived`,
+      `Project, ${attic}, archived`,
     );
     await shots(page, world, "page", "page");
 
@@ -174,9 +162,7 @@ test.describe("[A5.archived.e2e.sidebar] an archived area or project is out of t
 
     // An old link to the archived project's page shows it, archived, and Archived folded shows the
     // way to it.
-    const bikes = old
-      ? await projectIdOf(world, garage, "Bikes")
-      : await projectAt(world, `${garage}/Bikes`);
+    const bikes = await projectAt(world, `${garage}/Bikes`);
     await signIn(page, world, `/s/${world.mira.id}/project/${bikes}`);
     await showsSpace(page, world.mira.name);
     await expect(line).toContainText("Archived.");
@@ -187,29 +173,16 @@ test.describe("[A5.archived.e2e.sidebar] an archived area or project is out of t
     page,
     world,
   }) => {
-    await flow(page, world, false);
+    await flow(page, world);
   });
 
-  // Today's storage by name, with today's New project dialog: it goes with it.
-  test("the same on today's storage, where New project does not offer the archived area", async ({
-    page,
-    today,
-  }) => {
-    await flow(page, today, true);
-  });
-
-  /**
-   * A project at the top, and one brought back inside an archived one, on a space of either
-   * storage. `old`: on today's storage, where the one above is an area and the words say so.
-   */
-  const inside = async (page: Page, world: World, old: boolean): Promise<void> => {
+  /** A project at the top, and one brought back inside an archived one. */
+  const inside = async (page: Page, world: World): Promise<void> => {
     const tag = test.info().project.name;
     const kiln = `Kiln ${tag}`;
     const fire = `Fire the pots (${tag})`;
     await world.op(world.mira.id, "task.add", { tasks: [{ title: fire, project: kiln }] });
-    const kilnId = old
-      ? ((await listed(world)).projects.find((p) => p.name === kiln)?.id ?? "")
-      : await projectAt(world, kiln);
+    const kilnId = await projectAt(world, kiln);
     expect(kilnId).not.toBe("");
     const loft = `Loft ${tag}`;
     const trays = `Trays ${tag}`;
@@ -236,7 +209,7 @@ test.describe("[A5.archived.e2e.sidebar] an archived area or project is out of t
     const row = page.locator("main li[data-task]").filter({ hasText: fire });
     await row.locator('[data-part="title"]').click();
     await expect(row.locator('[data-part="area"]')).toHaveAccessibleName(
-      `${old ? "Area" : "Project"}, ${kiln}, archived`,
+      `Project, ${kiln}, archived`,
     );
     await line.getByRole("button", { name: "Unarchive" }).click();
     await expect(toast(page)).toHaveText(`${kiln} is back in the sidebar`);
@@ -245,7 +218,7 @@ test.describe("[A5.archived.e2e.sidebar] an archived area or project is out of t
 
     // A project brought back while the one above it stays archived stays under Archived, and says
     // so.
-    const above = old ? "its area" : "the project it is in";
+    const above = "the project it is in";
     await archive(world, `${loft}/${trays}`);
     await archive(world, loft);
     await archived.getByRole("link", { name: `${trays}, 1 task` }).click();
@@ -293,162 +266,7 @@ test.describe("[A5.archived.e2e.sidebar] an archived area or project is out of t
     page,
     world,
   }) => {
-    await inside(page, world, false);
-  });
-
-  // Today's storage by name, where the one above is an area: it goes with it.
-  test("the same on today's storage, for a project without an area and one inside an archived area", async ({
-    page,
-    today,
-  }) => {
-    await inside(page, today, true);
-  });
-});
-
-test.describe("[A5.archived.e2e.new-work] new work never lands in an archived group unless the screen says so", () => {
-  test("New project sends the area it shows, also after that area is archived meanwhile; a new area's name that an archived area has offers its Unarchive and adds nothing before; a submitted #name of an archived area files to the Inbox, not to a live project of that name", async ({
-    page,
-    today: world,
-  }) => {
-    const tag = test.info().project.name;
-    const loft = `Loft room ${tag}`;
-    await world.op(world.mira.id, "group.manage", { action: "create", path: loft });
-    await world.op(world.mira.id, "group.manage", { action: "create", path: `Workshop ${tag}` });
-    const loftId = await areaIdOf(world, loft);
-    await signIn(page, world, `/s/${world.mira.id}/project/${loftId}`);
-    await showsSpace(page, world.mira.name);
-
-    // Archived while the dialog is open: the list moves on, and the project goes where it shows.
-    const newProject = sidebar(page).getByRole("button", { name: "New project", exact: true });
-    await newProject.click();
-    const dialog = page.getByRole("dialog", { name: "New project" });
-    const areaChoice = dialog.getByLabel("Area", { exact: true });
-    await expect(areaChoice).toHaveValue(loftId, { timeout: SLOW_MS });
-    await archive(world, loft);
-    await expect(areaChoice).not.toHaveValue(loftId);
-    const shown = (await areaChoice.locator("option:checked").textContent()) ?? "";
-    const racks = `Racks ${tag}`;
-    await dialog.getByLabel("Name", { exact: true }).fill(racks);
-    await dialog.getByRole("button", { name: "Add project" }).click();
-    await expect(dialog).toHaveCount(0);
-    expect(await areaOfProject(world, racks)).toBe(shown);
-
-    // A new area named as the archived one: the dialog says so and adds nothing until it is back.
-    await newProject.click();
-    await areaChoice.selectOption({ label: "New area" });
-    await dialog.getByLabel("New area's name").fill(loft.toUpperCase());
-    const note = dialog.locator('[data-part="area-archived"]');
-    await expect(note).toContainText(`An archived area is named ${loft}.`);
-    await expect(dialog.getByRole("button", { name: "Add project" })).toBeDisabled();
-    // The area field and its note only.
-    await eachTheme(world, async (theme) => {
-      await expect(page.locator("html")).toHaveAttribute("data-theme", theme, { timeout: SLOW_MS });
-      for (const width of [1440, 390]) {
-        await page.setViewportSize({ width, height: 900 });
-        await settled(page);
-        await picture(note.locator(".."), `archived-new-area-${theme}-${String(width)}.png`);
-      }
-    });
-    await page.setViewportSize({ width: 1440, height: 900 });
-    const crates = `Crates ${tag}`;
-    await dialog.getByLabel("Name", { exact: true }).fill(crates);
-    await note.getByRole("button", { name: `Unarchive ${loft}` }).click();
-    await expect(areaChoice).toHaveValue(loftId);
-    await expect(note).toHaveCount(0);
-    await expect(linkTo(areasList(page), loft)).toBeVisible();
-    await dialog.getByRole("button", { name: "Add project" }).click();
-    await expect(dialog).toHaveCount(0);
-    expect(await areaOfProject(world, crates)).toBe(loft);
-    expect((await listed(world)).areas.filter((a) => a.name === loft)).toHaveLength(1);
-
-    // An archived area's name in the top field files nothing there, nor in a live project of the
-    // same name: the field says why, and Enter adds to the Inbox with the words in the title.
-    const garden = `Garden ${tag}`;
-    await world.op(world.mira.id, "group.manage", { action: "create", path: garden });
-    await world.op(world.mira.id, "group.manage", {
-      action: "create",
-      path: `House ${tag}/${garden}`,
-    });
-    await archive(world, garden);
-    await sidebar(page)
-      .getByRole("link", { name: /^Today/ })
-      .click();
-    const title = `Weed the beds #garden-${tag}`;
-    await adding(page).fill(title);
-    await expect(capture(page).getByRole("listitem")).toHaveText([`${garden} is archived`]);
-    await shots(page, world, "capture", "page");
-    await adding(page).press("Enter");
-    await expect(toast(page)).toHaveText("Added to Inbox");
-    const found = (await world.op(world.mira.id, "task.search", { q: "Weed", scope: "all" })) as {
-      rows: { ref: string; title: string }[];
-    };
-    const ref = found.rows.find((r) => r.title === title)?.ref ?? "";
-    const { task } = (await world.op(world.mira.id, "task.get", { task: ref })) as {
-      task: { inbox: boolean; area?: string; project?: string };
-    };
-    expect(task).toMatchObject({ inbox: true });
-    expect(task.area).toBeUndefined();
-    expect(task.project).toBeUndefined();
-  });
-});
-
-test.describe("[A5.archived.e2e.added-where] New project says where the project is, from the service's answer", () => {
-  test("a slug of an archived area, and an area archived between the press and the write: the toast names the archived area, and its Unarchive brings the area back with the project", async ({
-    page,
-    today: world,
-  }) => {
-    const tag = test.info().project.name;
-    const amber = `Amber Deck ${tag}`;
-    const bay = `Bay ${tag}`;
-    await world.op(world.mira.id, "group.manage", { action: "create", path: amber });
-    await world.op(world.mira.id, "group.manage", { action: "create", path: bay });
-    await archive(world, amber);
-    const bayId = await areaIdOf(world, bay);
-    await signIn(page, world, `/s/${world.mira.id}/project/${bayId}`);
-    await showsSpace(page, world.mira.name);
-    const areas = areasList(page);
-    const newProject = sidebar(page).getByRole("button", { name: "New project", exact: true });
-    const dialog = page.getByRole("dialog", { name: "New project" });
-    const areaChoice = dialog.getByLabel("Area", { exact: true });
-
-    // The archived area's slug: the service resolves it, and the toast says where the project is.
-    await newProject.click();
-    await areaChoice.selectOption({ label: "New area" });
-    await dialog.getByLabel("New area's name").fill(`amber-deck-${tag}`);
-    const planks = `Planks ${tag}`;
-    await dialog.getByLabel("Name", { exact: true }).fill(planks);
-    await dialog.getByRole("button", { name: "Add project" }).click();
-    await expect(dialog).toHaveCount(0);
-    await expect(toast(page)).toHaveText(`Project ${planks} added in ${amber}, which is archived`);
-    await expect(toastAction(page)).toHaveText(`Unarchive ${amber}`);
-    await shots(page, world, "added-in-archived", "page");
-    await toastAction(page).click();
-    await expect(linkTo(areas, amber)).toBeVisible();
-    await expect(linkTo(areas, planks)).toBeVisible();
-    expect(await areaOfProject(world, planks)).toBe(amber);
-
-    // Archived after the press, before the write: the answer says so all the same.
-    await newProject.click();
-    await areaChoice.selectOption({ label: bay });
-    const joists = `Joists ${tag}`;
-    await dialog.getByLabel("Name", { exact: true }).fill(joists);
-    const held = new Promise<Route>((resolve) => {
-      void page.route("**/api/v1/op/group.manage", async (route) => {
-        const body = route.request().postDataJSON() as { action?: string };
-        if (body.action === "create") resolve(route);
-        else await route.continue();
-      });
-    });
-    await dialog.getByRole("button", { name: "Add project" }).click();
-    const create = await held;
-    await archive(world, bay);
-    await create.continue();
-    await page.unroute("**/api/v1/op/group.manage");
-    await expect(toast(page)).toHaveText(`Project ${joists} added in ${bay}, which is archived`);
-    await toastAction(page).click();
-    await expect(linkTo(areas, bay)).toBeVisible();
-    await expect(linkTo(areas, joists)).toBeVisible();
-    expect(await areaOfProject(world, joists)).toBe(bay);
+    await inside(page, world);
   });
 });
 
@@ -551,24 +369,5 @@ async function projectAt(world: World, path: string): Promise<string> {
   })) as { projects: { id: string; path: string }[] };
   const found = projects.find((p) => p.path === path);
   if (found === undefined) throw new Error(`no project ${path}`);
-  return found.id;
-}
-
-async function areaIdOf(world: World, name: string): Promise<string> {
-  const area = (await listed(world)).areas.find((a) => a.name === name);
-  if (area === undefined) throw new Error(`no area ${name}`);
-  return area.id;
-}
-
-/** The name of the area that holds the project named `name`. */
-async function areaOfProject(world: World, name: string): Promise<string | undefined> {
-  return (await listed(world)).areas.find((a) => a.projects.some((p) => p.name === name))?.name;
-}
-
-async function projectIdOf(world: World, area: string, name: string): Promise<string> {
-  const found = (await listed(world)).areas
-    .find((a) => a.name === area)
-    ?.projects.find((p) => p.name === name);
-  if (found === undefined) throw new Error(`no project ${name}`);
   return found.id;
 }

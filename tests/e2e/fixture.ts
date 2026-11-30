@@ -194,7 +194,6 @@ export const test = base.extend<
     monitored: World;
     t3: T3World;
     tree: World;
-    today: World;
     routines: World;
     agentRoutines: World;
   },
@@ -250,12 +249,10 @@ export const test = base.extend<
   monitored: fileWorld("monitored", { monitor: true, runs: true }),
   // Mira's world with a space on the new storage, four levels of projects deep (tree.ts).
   tree: fileWorld("tree", { tree: true }),
-  // Mira on today's storage: today's New project dialog and area picker, which go with it.
-  today: fileWorld("today", { today: true }),
   // The tree space again, with the clock its routines are walked through the weeks by.
   routines: fileWorld("routines", { tree: true, clock: true }),
   // The same, with the fake Codex: a routine an agent does runs in it.
-  agentRoutines: fileWorld("agent-routines", { tree: true, clock: true, runs: true, old: true }),
+  agentRoutines: fileWorld("agent-routines", { tree: true, clock: true, runs: true }),
   // A T3 Code instance whose T3 is a fake server in this worker. Its T3 runs and is not paired.
   t3: [
     async ({ ofFile }, use, info) => {

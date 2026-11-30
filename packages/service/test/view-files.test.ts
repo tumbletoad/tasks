@@ -64,7 +64,6 @@ async function treeService(
     refPrefix: "M",
     machineId: machine,
     ownerLabel: "user",
-    tree: true,
   });
   registerSpaces(home, [folder]);
   const service = await startService({

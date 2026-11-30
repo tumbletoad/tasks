@@ -25,6 +25,7 @@ import {
   backend,
   foldersUnder,
   newSpaces,
+  todaysWorker,
   REPLAY_INSTANCES,
   worldSteps,
   type Outside,
@@ -38,7 +39,10 @@ let w: ContractWorld & { root: string };
 let outside: Outside;
 
 beforeAll(async () => {
-  w = await contractWorld("replay-prop", { instances: REPLAY_INSTANCES });
+  w = await contractWorld("replay-prop", {
+    instances: REPLAY_INSTANCES,
+    startWorker: todaysWorker,
+  });
   outside = worldSteps(w);
   foldersUnder(join(w.root, "work", "replay"));
 }, LONG);

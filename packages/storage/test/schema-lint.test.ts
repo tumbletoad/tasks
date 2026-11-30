@@ -1,6 +1,7 @@
 // The schema lint (A1 3.4, A1 5; A7 3.8 M1.03 Verify: "Schema lint (STRICT, forbidden column
-// names)"). It reads the real schema from a freshly created space: SQLite's own table list, column
-// lists, foreign keys and stored table definitions, never the SQL source text.
+// names)") of today's schema 0.6, which goes with today's writer. It reads the real schema from a
+// space freshly created with today's chain: SQLite's own table list, column lists, foreign keys and
+// stored table definitions, never the SQL source text.
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { step0001 } from "../migrations/0001-schema-0.1.ts";
 import { step0002, TABLES_0_2_NEW } from "../migrations/0002-schema-0.2.ts";
@@ -8,7 +9,6 @@ import { step0003, TABLES_0_3_NEW } from "../migrations/0003-schema-0.3.ts";
 import { step0004, TABLES_0_4_NEW } from "../migrations/0004-schema-0.4.ts";
 import { step0005, TABLES_0_5_NEW } from "../migrations/0005-schema-0.5.ts";
 import { step0006, TABLES_0_6_NEW } from "../migrations/0006-schema-0.6.ts";
-import { SCHEMA_STEPS } from "../migrations/index.ts";
 import type { Connection } from "../src/driver.ts";
 import { StorageError } from "../src/errors.ts";
 import {
@@ -21,7 +21,7 @@ import {
   VERSIONLESS_TABLES,
   WITHOUT_ROWID_TABLES,
 } from "../src/schema.ts";
-import { LATEST_REVISION, openSpace } from "../src/space.ts";
+import { openSpaceAt, STEPS_0_6 } from "./revisions.ts";
 import { checkedDriver, createFixtureSpace, tempFolders } from "./space-helpers.ts";
 
 interface TableInfo {
@@ -51,8 +51,8 @@ const columns = new Map<string, ColumnInfo[]>();
 const tableSql = new Map<string, string>();
 
 beforeAll(async () => {
-  const created = await createFixtureSpace(folders.make());
-  conn = openSpace(await checkedDriver(), created.folder, { role: "writer" }).conn;
+  const created = await createFixtureSpace(folders.make(), "mira", {}, STEPS_0_6);
+  conn = openSpaceAt(await checkedDriver(), created.folder, { role: "writer" }, STEPS_0_6).conn;
   tables = conn
     .prepare(
       "SELECT name, wr, strict FROM pragma_table_list " +
@@ -175,7 +175,7 @@ const jsonChecked = (sql: string): string[] =>
 
 describe("[A1.5.schema.lint] the schema of a freshly created space follows A1 3.4's rules", () => {
   test("the tables are schema 0.6's: 0.1's (M1.03's list, M1.05's receipts, M2.05's launches), M3.01's, M6.01's, the search index's, the folders and the pages", () => {
-    expect(SCHEMA_STEPS).toEqual([step0001, step0002, step0003, step0004, step0005, step0006]);
+    expect(STEPS_0_6).toEqual([step0001, step0002, step0003, step0004, step0005, step0006]);
     // The FTS5 table is a virtual table: its rows and shadow tables are FTS5's.
     expect(tables.map((t) => t.name)).toEqual(
       [...step0006.tables].filter((t) => t !== "search_fts").sort(),
@@ -445,9 +445,8 @@ describe("[A1.5.schema.lint] the schema of a freshly created space follows A1 3.
 
   test("the database format: application_id, user_version 0.6, incremental auto_vacuum, WAL", () => {
     expect(conn.pragma("application_id")).toBe(APP_ID);
-    expect(conn.pragma("user_version")).toBe(encodeRevision(LATEST_REVISION));
     expect(encodeRevision({ major: 0, minor: 1 })).toBe(1);
-    expect(LATEST_REVISION).toEqual({ major: 0, minor: 6 });
+    expect(STEPS_0_6.at(-1)?.revision).toEqual({ major: 0, minor: 6 });
     expect(conn.pragma("user_version")).toBe(6);
     expect(conn.pragma("auto_vacuum")).toBe(2);
     expect(conn.pragma("journal_mode")).toBe("wal");

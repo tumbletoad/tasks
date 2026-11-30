@@ -1,8 +1,8 @@
-// A service in this process with spaces on the new storage (trees) and one on today's, callers of
-// the person's and an agent's class, and the tree's invariants, checked after a step: every row is
-// its history played back, the search index equals a rebuild, the readable files kept by one
-// projector from step to step equal a fresh render, and the page's live store moved on by the feed
-// equals one loaded from a fresh snapshot. Fixture text only. Tests only.
+// A service in this process with tree spaces, callers of the person's and an agent's class, and the
+// tree's invariants, checked after a step: every row is its history played back, the search index
+// equals a rebuild, the readable files kept by one projector from step to step equal a fresh
+// render, and the page's live store moved on by the feed equals one loaded from a fresh snapshot.
+// Fixture text only. Tests only.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { AppError, findEntry } from "@ttasks/contracts";
@@ -59,8 +59,8 @@ export interface TreeWorld {
   readonly service: RunningService;
   /** The service's home: what `~` is in a folder. */
   readonly home: string;
-  /** A new space, on the new storage unless `today`, made first by `before` on a tree. */
-  space(name: string, today?: boolean, before?: (send: Before) => void): Promise<Space>;
+  /** A new space, made first by `before`. */
+  space(name: string, before?: (send: Before) => void): Promise<Space>;
   close(): Promise<void>;
 }
 
@@ -157,11 +157,7 @@ export async function treeWorld(name: string): Promise<TreeWorld> {
   /** The connections of the trees still open, which the world closes last. */
   const open = new Set<{ close(): void }>();
 
-  const space = async (
-    label: string,
-    today = false,
-    before?: (send: Before) => void,
-  ): Promise<Space> => {
+  const space = async (label: string, before?: (send: Before) => void): Promise<Space> => {
     const root = join(temp.root, "s", label);
     mkdirSync(root, { recursive: true });
     const folder = join(root, "space");
@@ -170,7 +166,6 @@ export async function treeWorld(name: string): Promise<TreeWorld> {
       refPrefix: "M",
       machineId: machine as `m_${string}`,
       ownerLabel: "user",
-      tree: !today,
     });
     if (before !== undefined) fill(checked, folder, machine, before);
     const person = await classSession(home, service.endpoint.path, "cli-interactive");
@@ -215,18 +210,6 @@ export async function treeWorld(name: string): Promise<TreeWorld> {
         closer.close();
       }
     };
-    if (today) {
-      const none = () => Promise.resolve([]);
-      return {
-        id,
-        call,
-        refused,
-        seen: () => seen,
-        problems: none,
-        row: () => undefined,
-        close: shut,
-      };
-    }
     const reader: WorkerConnection | undefined = service.ops
       .spaces()
       .find((s) => s.id === id)?.reader;

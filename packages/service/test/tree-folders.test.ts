@@ -19,7 +19,7 @@ const refs: Record<string, string> = {};
 
 beforeAll(async () => {
   world = await treeWorld("tree-folders");
-  w = await world.space("tree", false, (send) => {
+  w = await world.space("tree", (send) => {
     const project = (name: string, title: string, under?: string) => {
       ids[name] = String(
         (

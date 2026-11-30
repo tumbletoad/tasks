@@ -7,17 +7,16 @@
 // Fixture text only.
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { CheckedDriver, createSpace, loadDriver, DEFAULT_DRIVER } from "@ttasks/storage";
 import { both, type Sequence } from "../../storage/test/both-helpers.ts";
 import { openTree } from "../../storage/test/tree-helpers.ts";
 import { bridge, launchContext, Refused } from "./agents.ts";
 import { contractWorld, type ContractWorld } from "./contract/suite.ts";
-import { classSession } from "./ops-helpers.ts";
 import { readBatch, readSnapshot } from "../src/http/feed.ts";
 import {
   backend,
   foldersUnder,
   newSpaces,
+  todaysWorker,
   normal,
   REPLAY_INSTANCES,
   worldSteps,
@@ -29,30 +28,15 @@ import {
 
 const LONG = 180_000;
 let w: ContractWorld & { root: string };
+let today: string;
 let tree: string;
 let outside: Outside;
 
 beforeAll(async () => {
-  w = await contractWorld("replay", { instances: REPLAY_INSTANCES });
+  w = await contractWorld("replay", { instances: REPLAY_INSTANCES, startWorker: todaysWorker });
   outside = worldSteps(w);
   foldersUnder(join(w.root, "work", "replay"));
-  const checked = await CheckedDriver.check(await loadDriver(DEFAULT_DRIVER));
-  const folder = join(w.root, "s", "tree");
-  createSpace(checked, folder, {
-    name: "Mira",
-    // The prefix of the contract world's space: a status shows it.
-    refPrefix: "M",
-    machineId: w.service.ops.machine.id as `m_${string}`,
-    ownerLabel: "user",
-    tree: true,
-  });
-  const person = await classSession(w.home, w.path, "cli-interactive");
-  try {
-    const opened = (await person.call("space/open", { path: folder })) as { space: { id: string } };
-    tree = opened.space.id;
-  } finally {
-    person.close();
-  }
+  ({ today, tree } = await newSpaces(w, "replay"));
 }, LONG);
 afterAll(async () => {
   await w.close();
@@ -60,7 +44,7 @@ afterAll(async () => {
 
 const replay = (steps: Sequence<Step>) =>
   both(
-    { today: backend(w.service.ops, () => w.space), tree: backend(w.service.ops, () => tree) },
+    { today: backend(w.service.ops, () => today), tree: backend(w.service.ops, () => tree) },
     steps,
   );
 
@@ -429,7 +413,11 @@ const GROUPS: Sequence<Step> = [
     input: { tasks: [{ title: "By its slugs", area: "shared-area", project: "shared-project" }] },
     as: "byslug",
   },
-  { op: "task.add", input: { tasks: [{ title: "A typo", area: "Shared aera" }] } },
+  {
+    step: { op: "task.add", input: { tasks: [{ title: "A typo", area: "Shared aera" }] } },
+    field: ["answer.said.message", "answer.said.hint"],
+    differs: "a tree space says project where today's says area (#344)",
+  },
   {
     op: "task.add",
     input: {
@@ -835,9 +823,14 @@ const REVIEWED: Sequence<Step> = [
   { op: "note.remove", input: { task: "{f}", put_back: "{n}" }, base: true, user: true },
   // A filing from a stale read.
   {
-    op: "task.update",
-    input: { task: "{f}", set: { area: "Shed", project: "Bench" } },
-    baseFrom: 1,
+    step: {
+      op: "task.update",
+      input: { task: "{f}", set: { area: "Shed", project: "Bench" } },
+      baseFrom: 1,
+    },
+    field: ["answer.code", "answer.said"],
+    differs:
+      "from a stale base the tree says the filing changed meanwhile; today's first says the area holds no project of that name",
   },
   // Several tasks to the Trash in the order a person selected them, and its Undo.
   { op: "task.add", input: { tasks: [{ title: "Selected second" }] }, as: "z", user: true },
@@ -924,7 +917,11 @@ const SEARCH: Sequence<Step> = [
   search("photo", { scope: "all" }),
   search("is:completed"),
   // A task's words hold its area's and its project's names, and two words find it together.
-  search("Home"),
+  {
+    step: search("Home"),
+    field: "answer.said.projects",
+    differs: "a tree's search also lists the projects its words name (#391)",
+  },
   search("Home passport"),
   search("is:overdue"),
   search("photo", { scope: "learnings" }),

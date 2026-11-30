@@ -64,16 +64,16 @@ export const entryEdit = defineEntry({
   ],
   examples: [
     {
-      title: "Correct note n2 on M-14",
+      title: "Correct note n5 on M-14",
       actor: "user",
       input: {
         task: "M-14",
-        entry: "n2",
+        entry: "n5",
         text: "Keep the old export format until the clinic confirms the change.",
         base: AS_OF,
         request_id: requestId(82),
       },
-      output: { result: "edited", task: "M-14", entry: "n2", as_of: AS_OF_NEXT },
+      output: { result: "edited", task: "M-14", entry: "n5", as_of: AS_OF_NEXT },
     },
   ],
 });

@@ -6,11 +6,10 @@
 import { join } from "node:path";
 import type { RpcSession } from "@ttasks/bridge/protocol";
 import { SHIM_METHODS } from "@ttasks/launch";
-import { afterEach, describe, expect } from "vitest";
+import { afterEach, describe, expect, test } from "vitest";
 import { LaunchWriterGone } from "../src/launch/open.ts";
 import type { ServedSpace } from "../src/ops/index.ts";
 import { bridge, launchContext, shell } from "./agents.ts";
-import { eachBackend } from "../../storage/test/space-helpers.ts";
 import { contractWorld, type ContractWorld } from "./contract/suite.ts";
 import { classSession } from "./ops-helpers.ts";
 
@@ -27,9 +26,9 @@ afterEach(async () => {
 });
 
 /** A world with one task, M-1, and the person's session and Mira's folder. */
-async function world(label: string, tree: boolean) {
+async function world(label: string) {
   // The PID check runs only when a test asks.
-  const w = await contractWorld(label, { launch: { checkMs: DAY }, tree });
+  const w = await contractWorld(label, { launch: { checkMs: DAY } });
   worlds.push(w);
   const person = await classSession(w.home, w.path, "cli-interactive");
   sessions.push(person);
@@ -86,10 +85,10 @@ const note = (requestId: string) => ({
 });
 
 describe("[A2.3.10.5.copies.session] an agent's session writes only into the copy of the space it was launched in", () => {
-  eachBackend(
+  test(
     "a terminal session goes on over a close and an open of its unchanged folder; once a backup is claimed, a note from its bridge and one from its shell are refused as replaced, in words that say not to retry, and the claimed space holds no receipt of either",
-    async ({ tree }) => {
-      const { w, person, folder } = await world("session-copy", tree);
+    async () => {
+      const { w, person, folder } = await world("session-copy");
       const launch = await w.launch("M-1");
       const agent = await bridge(w, launchContext(w.space, launch));
       const terminal = await shell(w, { TTASKS_TICKET: launch.ticket });
@@ -131,10 +130,10 @@ describe("[A2.3.10.5.copies.session] an agent's session writes only into the cop
 });
 
 describe("[A2.3.10.5.copies.launch] a launch and its later reports stay with the copy its click was made in", () => {
-  eachBackend(
+  test(
     "a click checked against the writer of the original makes nothing once a backup is claimed, while the same click against the claimed copy's writer is made; the original's shim reporting its agent's end after the claim changes nothing in the claimed copy",
-    async ({ tree }) => {
-      const { w, person, folder } = await world("launch-copy", tree);
+    async () => {
+      const { w, person, folder } = await world("launch-copy");
       const launch = await w.launch("M-1");
       const writer = served(w).writer;
       if (writer === undefined) throw new Error("no writer");

@@ -3,8 +3,8 @@
 import { afterAll, afterEach, beforeEach, describe, expect, test } from "vitest";
 import { StorageError } from "../src/errors.ts";
 import { isId } from "../src/ids.ts";
-import { StorageWorker } from "../src/worker/client.ts";
 import { tempFolders } from "./space-helpers.ts";
+import { workerWithSteps } from "./worker-helpers.ts";
 import {
   checkHistory,
   MACHINE,
@@ -79,7 +79,7 @@ describe("[A3.3.7.actors.first-act] an agent actor joins a space on its first ac
 
   test("the worker's handle reaches the same writer", async () => {
     fx.close();
-    const worker = await StorageWorker.start({ driver: "node:sqlite" });
+    const worker = await workerWithSteps("0.6");
     try {
       const handle = await worker.openSpaceWriter(fx.folder, { machine: MACHINE });
       const id = await handle.actor("agent", "script");

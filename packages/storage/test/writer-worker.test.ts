@@ -61,6 +61,7 @@ function createRequest(
   };
 }
 
+/** The space's last seq: a new space's creation is its first commit. */
 const lastSeq = async (folder: string): Promise<unknown> => {
   const { conn } = openSpace(await checkedDriver(), folder, { role: "reader" });
   try {
@@ -179,7 +180,7 @@ describe("[A1.5.writer.worker] the writer worker", () => {
     const result = await writer.submit(createRequest(created.space.spaceId, created.actors.human));
     expect(result).toMatchObject({
       status: "applied",
-      seq: 2,
+      seq: 3,
       results: [{ ref: "M-1", status: "created" }],
     });
     // A refused request is a result, and a shape the worker cannot read is one too.
@@ -188,7 +189,7 @@ describe("[A1.5.writer.worker] the writer worker", () => {
     const again = await worker.openSpaceWriter(created.folder, { machine: MACHINE });
     expect(again.machineRegistered).toBe(false);
     await again.close();
-    expect(await lastSeq(created.folder)).toBe(2);
+    expect(await lastSeq(created.folder)).toBe(3);
   });
 
   test("a space's writer refuses SQL, and needs its machine", async () => {
@@ -230,7 +231,7 @@ describe("[A1.5.writer.worker] the writer worker", () => {
       spaceId: created.space.spaceId,
       readOnlyReasons: [],
     });
-    expect(await conn.get("SELECT last_seq FROM space")).toEqual({ last_seq: 1 });
+    expect(await conn.get("SELECT last_seq FROM space")).toEqual({ last_seq: 2 });
     expect((await rejection(conn.run("DELETE FROM tasks"))).code).toBe("STORAGE_READ_ONLY");
     await conn.close();
   });
@@ -273,7 +274,7 @@ describe("[A1.5.writer.worker] the writer worker", () => {
     expect(readFileSync(join(copy, "space.db"))).toEqual(bytes);
     expect(statSync(join(copy, "space.db-wal")).size).toBe(0);
     expect(statSync(join(copy, "space.db-shm")).size).toBe(32 * 1024);
-    expect(await lastSeq(copy)).toBe(0);
+    expect(await lastSeq(copy)).toBe(1);
     // A hard link to the database is the same file under another name, in another folder too.
     // A plain writer's claim refuses it; a space's writer is refused before its claim, for the
     // second name alone (M1.08: writer.lock guards a folder), and the space is left untouched.
@@ -352,15 +353,15 @@ describe("[A1.5.writer.worker] the writer worker", () => {
     await hold.release();
     // Closing the writer waits behind the request in the worker, so it was decided by then.
     await writer.close();
-    expect(await lastSeq(created.folder)).toBe(2);
+    expect(await lastSeq(created.folder)).toBe(3);
     // A retry with the same request ID never applies twice: it replays the receipt the worker
     // stored (A1 3.8), here through a new writer with the default time limit, as a retry from
     // another process would.
     const again = await worker.openSpaceWriter(created.folder, { machine: MACHINE });
     const retry = await again.submit(request);
-    expect(retry).toMatchObject({ status: "applied", seq: 2, replayed: true });
+    expect(retry).toMatchObject({ status: "applied", seq: 3, replayed: true });
     await again.close();
-    expect(await lastSeq(created.folder)).toBe(2);
+    expect(await lastSeq(created.folder)).toBe(3);
   });
 
   test("a full queue is STORAGE_OVERLOADED at once, and the waiting requests still apply", async () => {
@@ -381,7 +382,7 @@ describe("[A1.5.writer.worker] the writer worker", () => {
     await hold.release();
     expect((await first).status).toBe("applied");
     expect((await second).status).toBe("applied");
-    expect(await lastSeq(created.folder)).toBe(3);
+    expect(await lastSeq(created.folder)).toBe(4);
   });
 
   test("a request that timed out keeps its place in the queue until the worker answers it", async () => {
@@ -415,7 +416,7 @@ describe("[A1.5.writer.worker] the writer worker", () => {
     expect(next.code).toBe("STORAGE_TIMEOUT");
     await again.release();
     await writer.close();
-    expect(await lastSeq(created.folder)).toBe(3);
+    expect(await lastSeq(created.folder)).toBe(4);
   });
 
   test("a writer on another machine than the authority writes nothing", async () => {
@@ -426,7 +427,7 @@ describe("[A1.5.writer.worker] the writer worker", () => {
     expect(writer.machineRegistered).toBe(false);
     const result = await writer.submit(createRequest(created.space.spaceId, created.actors.human));
     expect(result.error?.code).toBe("SPACE_READ_ONLY");
-    expect(await lastSeq(created.folder)).toBe(0);
+    expect(await lastSeq(created.folder)).toBe(1);
   });
 });
 
@@ -534,7 +535,7 @@ describe("[A1.5.writer.named-space] a writer named for one space never opens ano
       machine: MACHINE,
       spaceId: b.space.spaceId,
     });
-    expect(writer.revision).toEqual({ major: 0, minor: 6 });
+    expect(writer.revision).toEqual({ major: 1, minor: 0 });
     await writer.close();
   });
 });

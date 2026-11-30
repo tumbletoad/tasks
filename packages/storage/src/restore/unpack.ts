@@ -15,7 +15,7 @@
 // not newer, the space's format is its
 // revision's, and its tables, indexes and views are exactly its revision's (backup/snapshot.ts
 // requireOwnSchema). A bundle's live attachment rows must each have their blob, with the row's size.
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { misuse, StorageError } from "../errors.ts";
 import { removeQuietly } from "../files.ts";
 import { DATABASE_FILE, MANIFEST_FILE } from "../manifest.ts";
@@ -27,7 +27,7 @@ import type { CheckedDriver } from "../startup-check.ts";
 import { SCHEMA_STEPS } from "../../migrations/index.ts";
 import { BUNDLE_POLICY, type BundlePolicy } from "../backup/policy.ts";
 import { holdBackup, inflateBackup } from "../backup/read.ts";
-import type { BackupSidecar } from "../backup/sidecar.ts";
+import { DATA_SUFFIX, readSidecar, SIDECAR_SUFFIX, type BackupSidecar } from "../backup/sidecar.ts";
 import { checkSnapshot, requireOwnSchema, type SnapshotFacts } from "../backup/snapshot.ts";
 import type { ExportManifest } from "../bundle/export-file.ts";
 import { bundleInvalid, readBundle } from "../bundle/read.ts";
@@ -274,12 +274,7 @@ export function acceptRestored(
       `The ${source.noun}'s schema is newer than this build writes`,
     );
   }
-  if (position.state === "unknown") {
-    throw new StorageError(
-      "SPACE_VERSION_UNKNOWN",
-      `The ${source.noun}'s schema revision is unknown`,
-    );
-  }
+  if (position.state === "unknown") throw olderBackup(source.noun);
   const { step } = position;
   if (space.format.major !== step.format.major || space.format.minor !== step.format.minor) {
     throw new StorageError("SPACE_INVALID", "The space format does not match its schema revision");
@@ -333,4 +328,30 @@ function checkAttachments(
 /** Removes an unpacked database file and the files SQLite keeps beside it. */
 export function removeDatabase(db: string): void {
   for (const path of [db, `${db}-wal`, `${db}-shm`, `${db}-journal`]) removeQuietly(path);
+}
+
+/** A backup or bundle of a revision no registered step made: an older build's. */
+const olderBackup = (noun: string): StorageError =>
+  new StorageError(
+    "SPACE_VERSION_UNKNOWN",
+    `An older build made this ${noun}, in a format this build does not restore: that build still restores it`,
+  );
+
+/**
+ * Refuses a backup whose own sidecar names a revision no registered step made, before a restore in
+ * place takes the destination's lock: an older build's backup is never restored, and its space's
+ * folder is not touched for it. A sidecar that does not read is left to the restore's own checks.
+ */
+export function refuseOlderBackup(backupFile: string, steps: readonly SchemaStep[]): void {
+  const name = basename(backupFile);
+  if (!name.endsWith(DATA_SUFFIX)) return;
+  const sidecar = join(
+    dirname(backupFile),
+    `${name.slice(0, -DATA_SUFFIX.length)}${SIDECAR_SUFFIX}`,
+  );
+  const read = readSidecar(sidecar, BUNDLE_POLICY.maxOtherFileBytes);
+  if (read.state !== "ok") return;
+  if (stepPosition(steps, read.sidecar.user_version).state === "unknown") {
+    throw olderBackup("backup");
+  }
 }

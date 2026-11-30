@@ -18,7 +18,7 @@ afterAll(temp.cleanup);
 
 describe("[S2.tree.space] a tree space in a folder, served by the storage worker", () => {
   test("a tree space opens as a space: its writer takes today's requests, its reader reads them", async () => {
-    const created = await createFixtureSpace(temp.make(), "mira", { tree: true });
+    const created = await createFixtureSpace(temp.make(), "mira");
     const worker = await StorageWorker.start({ driver: "node:sqlite" });
     workers.push(worker);
     const writer = await worker.openSpaceWriter(created.folder, { machine: MACHINE });

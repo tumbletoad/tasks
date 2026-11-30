@@ -12,8 +12,8 @@ import {
   rebased,
 } from "../src/write/folders.ts";
 import type { Credential, Operation, WriteRequest, WriteResult } from "../src/write/request.ts";
-import { openSpace } from "../src/space.ts";
 import { checkedDriver, tempFolders } from "./space-helpers.ts";
+import { openSpaceAt, STEPS_0_6 } from "./revisions.ts";
 import { checkHistory, expectStatus, type Fixture, fixtureCopies } from "./write-helpers.ts";
 
 const temp = tempFolders("folders");
@@ -426,7 +426,12 @@ describe("[A1.5.write.folders] a project's and a task's folder through the write
     // Outside the write path, as a space from before the rules may hold it.
     const deletedAt = async (at: number | null) => {
       fx.writer.close();
-      const conn = openSpace(await checkedDriver(), fx.folder, { role: "writer" }).conn;
+      const conn = openSpaceAt(
+        await checkedDriver(),
+        fx.folder,
+        { role: "writer" },
+        STEPS_0_6,
+      ).conn;
       try {
         conn
           .prepare("UPDATE projects SET deleted_at = $at WHERE id = $id")
@@ -465,7 +470,7 @@ describe("[A1.5.write.folders] a project's and a task's folder through the write
  */
 async function addMachine(id: Id<"m">, os: "linux" | "windows"): Promise<void> {
   fx.writer.close();
-  const conn = openSpace(await checkedDriver(), fx.folder, { role: "writer" }).conn;
+  const conn = openSpaceAt(await checkedDriver(), fx.folder, { role: "writer" }, STEPS_0_6).conn;
   try {
     conn.transaction("immediate", () => {
       const seq = Number(conn.prepare("SELECT last_seq AS seq FROM space").get()?.["seq"]);

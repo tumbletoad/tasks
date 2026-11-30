@@ -112,7 +112,7 @@ export const TaskSearchResult = z.strictObject({
       }),
     )
     .max(SEARCH_IDS)
-    .describe("First page, new storage: every routine matched (text: first 5); get_task one")
+    .describe("First page: every routine matched (text: first 5); get_task one")
     .optional(),
   projects: z
     .array(
@@ -124,12 +124,12 @@ export const TaskSearchResult = z.strictObject({
       }),
     )
     .max(SEARCH_IDS)
-    .describe("First page, new storage: every project words and in: match (text: first 5)")
+    .describe("First page: every project words and in: match (text: first 5)")
     .optional(),
   sources: z
     .array(SearchSourceRow)
     .max(SEARCH_SOURCES)
-    .describe("library on new storage: sources whose title holds every word, or id: or source:")
+    .describe("library: sources whose title holds every word, or id: or source:")
     .optional(),
   sources_more: z
     .int()

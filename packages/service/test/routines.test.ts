@@ -46,7 +46,6 @@ const on = (n: number): void => {
 let service: RunningService;
 let cleanup: () => void;
 let tree: string;
-let today: string;
 /** A tree space of its own, for what reads every routine of a space. */
 let quiet: string;
 let reader: WorkerConnection;
@@ -72,22 +71,20 @@ beforeAll(async () => {
   const checked = await CheckedDriver.check(await loadDriver(DEFAULT_DRIVER));
   const person = await classSession(home, service.endpoint.path, "cli-interactive");
   mkdirSync(join(temp.root, "s"), { recursive: true });
-  const open = async (name: string, isTree: boolean) => {
+  const open = async (name: string) => {
     const folder = join(temp.root, "s", name.toLowerCase());
     createSpace(checked, folder, {
       name,
       refPrefix: "M",
       machineId: service.ops.machine.id as `m_${string}`,
       ownerLabel: "user",
-      tree: isTree,
     });
     const opened = (await person.call("space/open", { path: folder })) as { space: { id: string } };
     return opened.space.id;
   };
   try {
-    tree = await open("Mira", true);
-    today = await open("Okafor", false);
-    quiet = await open("Lark", true);
+    tree = await open("Mira");
+    quiet = await open("Lark");
   } finally {
     person.close();
   }
@@ -517,18 +514,6 @@ describe("[S2.tree.routines.service] a routine a person does, through the reques
     expect(await repeat("every 2 weeks")).toBe("Every 2 weeks on Sunday");
   });
 
-  test("a space on today's storage refuses a routine's calls in one plain sentence", async () => {
-    for (const [op, input] of [
-      ["routine.manage", { action: "make", title: "Fixture a", rule: "FREQ=DAILY", tz: ZONE }],
-      ["task.add", { tasks: [{ title: "Fixture b", repeat: "every day" }] }],
-    ] as const) {
-      const error = await refused(op, input, USER, today);
-      expect(error.code).toBe("op_unknown");
-      expect(error.message).toBe(
-        "Routines work only on a space on the new storage, and this one is on today's.",
-      );
-    }
-  });
   test("what a person keeps with a routine: its brief and steps, a note corrected and taken back, an emptied brief, and the Trash with Undo", async () => {
     on(60);
     await feed.start();

@@ -35,7 +35,7 @@ beforeAll(async () => {
     say: () => undefined,
   });
   user = await classSession(home, service.endpoint.path, "cli-interactive");
-  await ownSpace(user, home, {
+  await ownSpace(user, {
     name: "Mira",
     path: join(temp.root, "spaces", "mira"),
     ref_prefix: "M",

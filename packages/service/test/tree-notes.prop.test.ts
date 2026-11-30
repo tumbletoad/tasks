@@ -101,7 +101,7 @@ describe("[S2.tree.notes.generated] random sequences of notes on a tree space", 
             n += 1;
             let project = "";
             let task = "";
-            const s = await world.space(`gen-${String(n)}`, false, (send) => {
+            const s = await world.space(`gen-${String(n)}`, (send) => {
               project = String(
                 (send("project.create", { title: "Home" })["project"] as Json)["id"],
               );

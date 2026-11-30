@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { RpcError, type RpcSession } from "../../packages/bridge/src/protocol/index.ts";
 import { findEntry, readsOnly, type ErrorBody } from "../../packages/contracts/src/index.ts";
 import { atomicWrite } from "../../packages/files/src/index.ts";
-import { createSpace, openSpace, type Id } from "../../packages/storage/src/index.ts";
+import { openSpace, type Id } from "../../packages/storage/src/index.ts";
 import {
   instanceToml,
   registerSpaces,
@@ -28,7 +28,7 @@ import { homeFolder, hostFacts } from "../../packages/service/src/hub/paths.ts";
 import { agentHomeOf } from "../../packages/service/src/setup/agents.ts";
 import { post } from "../../packages/service/test/http-client.ts";
 import { classSession } from "../../packages/service/test/ops-helpers.ts";
-import { checkedDriver, seedMira, seedTreeMira } from "../../packages/testkit/src/index.ts";
+import { checkedDriver, seedMira } from "../../packages/testkit/src/index.ts";
 import {
   addBulkTasks,
   addFinishedTasks,
@@ -76,8 +76,6 @@ export interface World {
   readonly quiet: SpaceInfo;
   /** The four-level tree space (tree.ts), in a world asked for one (`WorldOptions.tree`). */
   readonly tree: (TreeSpace & SpaceInfo) | undefined;
-  /** A space on today's storage beside the trees, in a world asked for one (`WorldOptions.old`). */
-  readonly old: SpaceInfo | undefined;
   /**
    * In a world asked for one (`WorldOptions.clock`): moves the tree spaces' clock on to `ms` after
    * this machine's time. It only goes forward: the writer never goes back.
@@ -207,17 +205,6 @@ export interface WorldOptions {
   /** A space on the new storage, four levels of projects deep (tree.ts), opened as `World.tree`. */
   readonly tree?: boolean;
   /**
-   * Mira on today's storage, for the tests of what the page shows of it alone: today's New project
-   * dialog and its area picker. They go with it. Such a world takes none of the options that write
-   * more into Mira.
-   */
-  readonly today?: boolean;
-  /**
-   * One more space, on today's storage by name (`World.old`): the control of a test of what a
-   * tree space alone shows. It goes with today's storage.
-   */
-  readonly old?: boolean;
-  /**
    * The service's tree spaces decide by a clock the test moves on (`World.clock`), with the page's
    * own clock moved alike.
    */
@@ -286,11 +273,7 @@ export async function startWorld(
     const home = worldHome(temp);
     const spacesRoot = join(temp.root, "spaces");
     mkdirSync(spacesRoot, { recursive: true });
-    const today = options.today === true;
-    if (today && [options.bulk, options.large, options.finished, options.scales].some(Boolean)) {
-      throw new Error("a world on today's storage has the sample alone");
-    }
-    const seeded = await (today ? seedMira : seedTreeMira)(spacesRoot, { tasks: 12, os: OS });
+    const seeded = await seedMira(spacesRoot, { tasks: 12, os: OS });
 
     // The service's machine is the seeded space's authority, so the space opens for writing.
     const opened = openSpace(await checkedDriver(), seeded.folder, { role: "reader" });
@@ -302,17 +285,13 @@ export async function startWorld(
       machine = opened.space.authority.machineId;
       const rows = opened.conn
         .prepare(
-          today
-            ? "SELECT t.id AS id, t.ref AS ref, t.title AS title, t.area_id AS area FROM tasks t " +
-                "JOIN areas a ON a.id = t.area_id WHERE t.lifecycle = 'active' " +
-                "AND t.deleted_at IS NULL ORDER BY a.position, t.position LIMIT 2"
-            : // The project at the top above each task: its own, or the one its project is in.
-              "SELECT t.id AS id, t.ref AS ref, n.title AS title, coalesce(g.id, p.id) AS area " +
-                "FROM tasks t JOIN nodes n ON n.id = t.id " +
-                "JOIN nodes p ON p.id = n.parent_id AND p.kind = 'project' " +
-                "LEFT JOIN nodes g ON g.id = p.parent_id AND g.kind = 'project' " +
-                "WHERE t.lifecycle = 'active' AND n.deleted_at IS NULL " +
-                "ORDER BY coalesce(g.position, p.position), n.position LIMIT 2",
+          // The project at the top above each task: its own, or the one its project is in.
+          "SELECT t.id AS id, t.ref AS ref, n.title AS title, coalesce(g.id, p.id) AS area " +
+            "FROM tasks t JOIN nodes n ON n.id = t.id " +
+            "JOIN nodes p ON p.id = n.parent_id AND p.kind = 'project' " +
+            "LEFT JOIN nodes g ON g.id = p.parent_id AND g.kind = 'project' " +
+            "WHERE t.lifecycle = 'active' AND n.deleted_at IS NULL " +
+            "ORDER BY coalesce(g.position, p.position), n.position LIMIT 2",
         )
         .all<{ id: string; ref: number; title: string; area: string }>();
       const [first, second] = rows.map((row) => ({
@@ -351,7 +330,7 @@ export async function startWorld(
     for (const [i, scales] of (options.scales ?? []).entries()) {
       const root = join(spacesRoot, `scaled-${String(i)}`);
       mkdirSync(root);
-      const copy = await seedTreeMira(root, {
+      const copy = await seedMira(root, {
         seed: `scaled-${String(i)}`,
         tasks: 1,
         os: OS,
@@ -461,24 +440,13 @@ export async function startWorld(
       await within(life.proc.exit, SLOW_MS, "the service did not stop");
     };
     const { user } = life;
-    /** A second space of the world: a tree space as Mira is, or on today's storage with her. */
-    const second = async (name: string, prefix: string): Promise<{ space: Described }> => {
-      const path = join(spacesRoot, name.toLowerCase());
-      if (!today) {
-        createSpace(await checkedDriver(), path, {
-          name,
-          refPrefix: prefix,
-          ownerLabel: "user",
-          machineId: machine,
-          tree: true,
-        });
-      }
-      return (await user.call(
-        today ? "space/create" : "space/open",
-        today ? { name, path, ref_prefix: prefix } : { path },
+    /** A second space of the world, made as a person makes one. */
+    const second = async (name: string, prefix: string): Promise<{ space: Described }> =>
+      (await user.call(
+        "space/create",
+        { name, path: join(spacesRoot, name.toLowerCase()), ref_prefix: prefix },
         { timeoutMs: SLOW_MS },
       )) as { space: Described };
-    };
     const created = await second("Studio", "S");
     await user.call(
       "op/call",
@@ -493,21 +461,6 @@ export async function startWorld(
       { timeoutMs: SLOW_MS },
     );
     const quiet = await second("Quiet", "Q");
-    let old: SpaceInfo | undefined;
-    if (options.old === true) {
-      const path = join(spacesRoot, "old");
-      createSpace(await checkedDriver(), path, {
-        name: "Old",
-        refPrefix: "O",
-        ownerLabel: "user",
-        machineId: machine,
-        tree: false,
-      });
-      const { space } = (await user.call("space/open", { path }, { timeoutMs: SLOW_MS })) as {
-        space: Described;
-      };
-      old = { id: space.id, name: space.name };
-    }
     const openTree = async (made: { folder: string; name: string }) => {
       const id = (
         (await user.call("space/open", { path: made.folder }, { timeoutMs: SLOW_MS })) as {
@@ -561,7 +514,6 @@ export async function startWorld(
       mira: { id: opened.space.spaceId, name: opened.space.name },
       studio: { id: created.space.id, name: created.space.name },
       quiet: { id: quiet.space.id, name: quiet.space.name },
-      old,
       tree,
       clock: (ms) => {
         if (options.clock !== true) throw new Error("the world has no clock to move");

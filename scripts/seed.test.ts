@@ -1,13 +1,13 @@
-// pnpm seed with a fixed seed gives the same space twice.
-// Runs the script itself, twice, into fresh folders, and compares the content digests
-// with each other and with the known sample's, which CI asserts on Windows and Ubuntu.
+// pnpm seed with a fixed seed gives the same space twice: runs the script itself, twice, into
+// fresh folders, and compares the projects and tasks each holds, by reference and title.
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, test } from "vitest";
+import { DATABASE_FILE, openSpaceConnection } from "../packages/storage/src/index.ts";
 import { FIXED_SAMPLE } from "../packages/testkit/src/known.ts";
-import { MAX_TASKS } from "../packages/testkit/src/mira.ts";
+import { checkedDriver, MAX_TASKS } from "../packages/testkit/src/mira.ts";
 import { repoRoot } from "./run.ts";
 
 const made: string[] = [];
@@ -28,19 +28,37 @@ const seed = (args: string[]) =>
     windowsHide: true,
   });
 
-const digestOf = (stdout: string): string | undefined =>
-  /^digest: ([0-9a-f]{64})$/m.exec(stdout)?.[1];
+/** The nodes of the sample at `<out>/mira`: each project and task by kind, reference and title. */
+async function held(out: string): Promise<unknown[]> {
+  const conn = openSpaceConnection(
+    await checkedDriver(),
+    join(out, "mira", DATABASE_FILE),
+    "reader",
+  );
+  try {
+    return conn
+      .prepare(
+        "SELECT n.kind, t.ref, n.title FROM nodes n LEFT JOIN tasks t ON t.id = n.id " +
+          "ORDER BY n.kind, t.ref, n.title",
+      )
+      .all();
+  } finally {
+    conn.close();
+  }
+}
 
 describe("[A7.3.3.seed.deterministic] pnpm seed", () => {
-  test("with a fixed seed it gives the same space twice", () => {
-    const { seed: fixed, tasks, digest } = FIXED_SAMPLE;
-    const digests = [temp(), temp()].map((out) => {
+  test("with a fixed seed it gives the same space twice", async () => {
+    const { seed: fixed, tasks } = FIXED_SAMPLE;
+    const spaces: unknown[][] = [];
+    for (const out of [temp(), temp()]) {
       const result = seed(["--out", out, "--seed", fixed, "--tasks", String(tasks)]);
       expect(result.status, result.stderr).toBe(0);
       expect(readdirSync(out)).toEqual(["mira"]);
-      return digestOf(result.stdout);
-    });
-    expect(digests).toEqual([digest, digest]);
+      spaces.push(await held(out));
+    }
+    expect(spaces[0]?.length).toBeGreaterThan(tasks);
+    expect(spaces[1]).toEqual(spaces[0]);
   });
 
   test("makes the --out folder when it is not there", () => {
@@ -55,8 +73,10 @@ describe("[A7.3.3.seed.deterministic] pnpm seed", () => {
     const out = temp();
     const result = seed(["--out", out, "--seed", "fixed", "--tasks", String(MAX_TASKS)]);
     expect(result.status, result.stderr).toBe(0);
-    expect(digestOf(result.stdout)).toMatch(/^[0-9a-f]{64}$/);
-  });
+    expect(readdirSync(out)).toEqual(["mira"]);
+    // A bound only against a hang: the tree's sample replays the whole generated one, which takes
+    // minutes at this size.
+  }, 900_000);
 
   test("refuses bad options and an existing space, naming no path", () => {
     const out = temp();

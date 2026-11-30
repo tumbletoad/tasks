@@ -93,7 +93,7 @@ describe("[S2.tree.links.generated] random sequences of sources and links on a t
             n += 1;
             const id: string[] = [];
             let task = "";
-            const s = await world.space(`gen-${String(n)}`, false, (send) => {
+            const s = await world.space(`gen-${String(n)}`, (send) => {
               for (const title of ["Alpha", "Beta"]) {
                 id.push(String((send("project.create", { title })["project"] as Json)["id"]));
               }
