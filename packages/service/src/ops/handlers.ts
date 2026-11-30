@@ -58,7 +58,9 @@ import { parseRepeat } from "@ttasks/contracts/repeat";
 import { formatRule, parseRule } from "@ttasks/contracts/schedule";
 import {
   byFolder,
+  checkOperation,
   commandStands,
+  RequestProblem,
   folderKey,
   formatEntryRef,
   formatTaskRef,
@@ -430,34 +432,97 @@ function commandAt(sent: TreeCommand | TreeCommands, at: number): TreeCommand | 
   return undefined;
 }
 
-/**
- * The tree's command that stands for each of today's operations of an update: its own name, or
- * one of the tool's where the tree has a raw command of that name.
- */
-const TOOL_NAMES: Readonly<Partial<Record<Operation["kind"], string>>> = {
-  "task.patch": "task.patch",
-  "task.context_append": "task.context_append",
-  "task.move": "task.file",
-  "project.create": "project.make",
-  "source.add": "source.link",
-  "source.unlink": "source.unlink",
-  "source.relink": "source.relink",
-  "task.folder_set": "task.folder_set",
-  "task.folder_clear": "task.folder_clear",
-};
+/** A task's fields as the tree names them: a summary is its brief, a context its description. */
+const TREE_FIELD: Readonly<Record<string, string>> = { summary: "brief", context: "description" };
 
-/** One of today's operations, sent as the tree's command that stands for it: a slot each. */
+/**
+ * One of today's operations of an update, as the tree's own command that stands for it: a slot
+ * each, answered as the operation is.
+ */
 function toolCommand(op: Operation): TreeCommand {
-  const command = TOOL_NAMES[op.kind];
-  if (command === undefined) {
-    throw new AppError({
-      code: "internal",
-      message: "The service built an operation an update does not send.",
-    });
+  const version = (v: number | undefined) => (v === undefined ? {} : { version: v });
+  switch (op.kind) {
+    case "project.create":
+      return {
+        command: "project.make",
+        input: {
+          ...(op.id === undefined ? {} : { id: op.id }),
+          title: op.title,
+          ...(typeof op.area === "string" ? { under: op.area } : {}),
+        },
+      };
+    case "task.patch": {
+      const set: Record<string, unknown> = {};
+      for (const [key, value] of Object.entries(op.set ?? {})) set[TREE_FIELD[key] ?? key] = value;
+      // A text cleared is empty; another field, none.
+      for (const key of op.unset ?? []) set[TREE_FIELD[key] ?? key] = key in TREE_FIELD ? "" : null;
+      return { command: "task.patch", input: { task: op.task, set } };
+    }
+    case "task.context_append":
+      return { command: "task.context_append", input: { task: op.task, text: op.text } };
+    case "task.move": {
+      const under = op.project ?? op.area;
+      return {
+        command: "task.file",
+        input: { task: op.task, ...(typeof under === "string" ? { under } : {}) },
+      };
+    }
+    case "source.add":
+      return {
+        command: "source.link",
+        input: { on: op.task, source: op.source, ...version(op.link_version) },
+      };
+    case "source.unlink":
+    case "source.relink":
+      return {
+        command: op.kind,
+        input: { on: op.task, source: op.source, ...version(op.link_version) },
+      };
+    case "task.folder_set":
+      return {
+        command: op.kind,
+        input: {
+          node: op.task,
+          path: op.path,
+          ...(op.carry === undefined ? {} : { carry: op.carry }),
+        },
+      };
+    case "task.folder_clear":
+      return { command: op.kind, input: { node: op.task } };
+    default:
+      throw new AppError({
+        code: "internal",
+        message: "The service built an operation an update does not send.",
+      });
   }
-  const input: Record<string, unknown> = { ...op };
-  delete input["kind"];
-  return { command, input };
+}
+
+/**
+ * Each of today's operations checked by its own rules, at its index in the request, as the writer
+ * checked a request of them: a refusal in its words, named by its index (`ops[i]`). The checked
+ * operation, normalised as the writer took it, goes on.
+ */
+function checkedOperations(call: Call, sent: readonly Operation[]): Operation[] {
+  return sent.map((op, i) => {
+    try {
+      return checkOperation(op, i);
+    } catch (error) {
+      if (!(error instanceof RequestProblem)) throw error;
+      const { code, message, field } = error.problem;
+      const refused: WriteResult = {
+        status: "rejected",
+        as_of: "",
+        epoch: 0,
+        incarnation: "" as Id<"ai">,
+        seq: 0,
+        results: [],
+        conflicts: [],
+        warnings: [],
+        error: { code, message, ...(field === undefined ? {} : { field }) },
+      };
+      throw resultFailure(refused, {}, undefined, faceOf(call));
+    }
+  });
 }
 
 /** The task a command writes on, as its input names it: a task, or the node its source or folder is on. */
@@ -1123,6 +1188,8 @@ async function submit(
     readonly inserted?: { readonly at: number; readonly count: number };
     /** The input path of the caller's own operation `i`, with the field a refusal names. */
     readonly pathOf?: PathOf;
+    /** Today's operations the tree's commands stand for, by slot: whose task a refusal is of. */
+    readonly operations?: readonly Operation[];
   } = {},
 ): Promise<WriteResult> {
   const writer = writerOf(call.space);
@@ -1222,9 +1289,11 @@ async function submit(
     const at = result.error?.op;
     const task = Array.isArray(sent)
       ? refusedTask(ops, result)
-      : at === undefined
-        ? undefined
-        : taskOfCommand(commandAt(sent, at));
+      : options.operations !== undefined
+        ? refusedTask(options.operations, result)
+        : at === undefined
+          ? undefined
+          : taskOfCommand(commandAt(sent, at));
     throw (await inTrash(call, task, result, failure)) ?? failure;
   }
   committed.set(call, result);
@@ -4690,15 +4759,19 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const dismissOnly = ops.every(
       (op) => op.kind === "task.patch" && Object.keys(op.set ?? {}).join() === "reviewed_at",
     );
+    // The request's shape held to today's rules first, by the names and indexes it has there: what
+    // the tree does not take yet, then each operation's own rules.
+    const sent = [...groups, ...ops];
+    checkPlan(call.entry, sent);
+    const checked = checkedOperations(call, sent);
     let submitted: WriteResult;
-    // What the tree does not take yet is refused by name, before anything is sent.
-    checkPlan(call.entry, [...groups, ...ops]);
     try {
       submitted = await submit(
         call,
-        { commands: [...groups, ...ops].map(toolCommand) },
+        { commands: checked.map(toolCommand) },
         {
           active: !anyLifecycle,
+          operations: checked,
           ...(readBase === undefined || !dismissOnly ? {} : { base: readBase }),
           inserted: { at: 0, count: groups.length },
           answer: {
