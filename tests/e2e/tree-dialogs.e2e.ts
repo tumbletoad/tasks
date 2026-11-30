@@ -75,31 +75,34 @@ async function both(page: Page, name: string): Promise<void> {
 
 /**
  * Holds every reply of group.manage until `release`: each request reaches the service and is
- * decided, and only its answer is late, as on a slow disk.
+ * decided, and only its answer is late, as on a slow disk. `release` returns once every request
+ * the hold took, also one taken after the gate opened, has its answer, and the hold is gone.
  */
 async function holdReplies(
   page: Page,
 ): Promise<{ count: () => number; release: () => Promise<void> }> {
-  const url = "**/api/v1/op/group.manage";
   let open!: () => void;
   const gate = new Promise<void>((resolve) => {
     open = resolve;
   });
-  const held: Promise<void>[] = [];
-  await page.route(url, (route) => {
-    held.push(
-      route.fetch().then(async (response) => {
-        await gate;
-        await route.fulfill({ response }).catch(() => undefined);
-      }),
-    );
+  let taken = 0;
+  await page.route("**/api/v1/op/group.manage", async (route) => {
+    taken += 1;
+    try {
+      const response = await route.fetch();
+      await gate;
+      await route.fulfill({ response });
+    } catch (error) {
+      // A page that went away takes no answer; anything else is the test's to see.
+      if (!page.isClosed()) throw error;
+    }
   });
   return {
-    count: () => held.length,
+    count: () => taken,
     release: async () => {
       open();
-      await Promise.all(held);
-      await page.unroute(url);
+      // Waits for the handlers still running, then lets every later request through.
+      await page.unrouteAll({ behavior: "wait" });
     },
   };
 }
@@ -305,6 +308,8 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
     await dialog(page).getByRole("button", { name: "Add project" }).click();
     await expect.poll(() => held.count()).toBeGreaterThan(0);
     await page.clock.runFor(30_000);
+    // The first send and the one sent again after the page's wait: neither has answered yet.
+    await expect.poll(() => held.count()).toBeGreaterThanOrEqual(2);
     await held.release();
     await page.clock.runFor(1_000);
     await page.clock.resume();
@@ -608,6 +613,8 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
     await page.keyboard.press("Enter");
     await expect.poll(() => held.count()).toBeGreaterThan(0);
     await page.clock.runFor(30_000);
+    // The first send and the one sent again after the page's wait: neither has answered yet.
+    await expect.poll(() => held.count()).toBeGreaterThanOrEqual(2);
     await held.release();
     await page.clock.runFor(1_000);
     await page.clock.resume();
