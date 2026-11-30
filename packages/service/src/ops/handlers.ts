@@ -410,6 +410,26 @@ interface TreeCommand {
   readonly input: Record<string, unknown>;
 }
 
+/** Several of the tree's commands, run in order in one commit, each one's slots after the last's. */
+interface TreeCommands {
+  readonly commands: readonly TreeCommand[];
+}
+
+/** The commands a request sends: one, or the list. */
+const commandsOf = (sent: TreeCommand | TreeCommands): readonly TreeCommand[] =>
+  "commands" in sent ? sent.commands : [sent];
+
+/** The command whose slots hold slot `at`, by what each stands for. */
+function commandAt(sent: TreeCommand | TreeCommands, at: number): TreeCommand | undefined {
+  let first = 0;
+  for (const one of commandsOf(sent)) {
+    const count = commandStands(one.command, one.input)?.length ?? 0;
+    if (at < first + count) return one;
+    first += count;
+  }
+  return undefined;
+}
+
 /** What a write's answer is built from besides the stored record: never the call's input. */
 type View = Pick<Call, "host" | "caller" | "principal" | "entry" | "space">;
 
@@ -1044,7 +1064,7 @@ function intentInput(input: Record<string, unknown>): Record<string, unknown> {
  */
 async function submit(
   call: Call,
-  sent: Operation[] | TreeCommand,
+  sent: Operation[] | TreeCommand | TreeCommands,
   options: {
     readonly active?: boolean;
     /** The base when the caller gave none: the handler's own read that decided a value. */
@@ -1073,7 +1093,10 @@ async function submit(
   const ops = Array.isArray(sent) ? sent : [];
   const kinds = Array.isArray(sent)
     ? sent.map((op) => op.kind)
-    : [sent.command, ...(commandStands(sent.command, sent.input) ?? [])];
+    : commandsOf(sent).flatMap((one) => [
+        one.command,
+        ...(commandStands(one.command, one.input) ?? []),
+      ]);
   // A handler sends only the operations its entry declares, so contracts' rules on an entry's
   // operations hold on this path: an entry an agent may call never declares one of R7's launches,
   // runs or routines (check.ts, A1 3.6), and a launch request carries no registry intent,
@@ -1127,7 +1150,9 @@ async function submit(
       },
       intent: { entry: call.entry.name, input: intentInput(input) },
     };
-    const request: WriteRequest | (typeof envelope & TreeCommand) = Array.isArray(sent)
+    const request: WriteRequest | (typeof envelope & (TreeCommand | TreeCommands)) = Array.isArray(
+      sent,
+    )
       ? { ...envelope, ops }
       : { ...envelope, ...sent };
     // The last step before the writer: no write is handed over after the revoke took effect. Only
@@ -1156,11 +1181,12 @@ async function submit(
     const failure = resultFailure(result, hints, options.wrapUp, faceOf(call), own, options.pathOf);
     // The task a refused operation names, as the request gave it: by an operation, or by a command
     // on a task, which answers as the operation it stands for.
+    const at = result.error?.op;
     const task = Array.isArray(sent)
       ? refusedTask(ops, result)
-      : result.error?.op === 0
-        ? keyText(sent.input["task"])
-        : undefined;
+      : at === undefined
+        ? undefined
+        : keyText(commandAt(sent, at)?.input["task"]);
     throw (await inTrash(call, task, result, failure)) ?? failure;
   }
   committed.set(call, result);
@@ -6081,12 +6107,12 @@ async function prefsSet(call: Call): Promise<unknown> {
   try {
     result = await submit(
       call,
-      changes.map(({ p, value, moves }): Operation => ({
-        kind: "pref.set",
-        key: p.key,
-        value,
-        ...(moves === undefined ? {} : { moves }),
-      })),
+      {
+        commands: changes.map(({ p, value, moves }) => ({
+          command: "pref.set",
+          input: { key: p.key, value, ...(moves === undefined ? {} : { moves }) },
+        })),
+      },
       {
         ...(call.input["dry_run"] === true ? { dryRun: true } : {}),
         answer: { changed: sets },

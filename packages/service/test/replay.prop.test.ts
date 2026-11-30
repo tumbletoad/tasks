@@ -1457,6 +1457,99 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
     { op: "page.history", input: { target: "space" }, user: true },
     { op: "activity.list", input: { limit: 50 }, user: true },
   ],
+  // Several settings in one call: previewed and previewed again, set and sent again, one refused
+  // for its second key, one from a read before another change, and an agent's, refused as the
+  // person's; the label of what a setting moved, in the task's history.
+  preferences: [
+    {
+      op: "task.add",
+      input: { tasks: [{ title: "Sort the mail", effort: "XL" }] },
+      as: "t0",
+      user: true,
+    },
+    {
+      op: "prefs.manage",
+      input: {
+        action: "set",
+        set: [
+          { key: "tasks.dedupe_window_days", value: 14 },
+          { key: "tasks.effort_scale", value: "XS, S, M, L", moves: [{ from: "XL", to: "L" }] },
+        ],
+        dry_run: true,
+      },
+      user: true,
+      base: true,
+      retry: true,
+    },
+    {
+      op: "prefs.manage",
+      input: {
+        action: "set",
+        set: [
+          { key: "tasks.dedupe_window_days", value: 14 },
+          { key: "tasks.effort_scale", value: "XS, S, M, L", moves: [{ from: "XL", to: "L" }] },
+        ],
+      },
+      user: true,
+      base: true,
+      retry: true,
+      mark: "set",
+    },
+    {
+      op: "prefs.manage",
+      input: {
+        action: "set",
+        set: [
+          { key: "tasks.dedupe_window_days", value: 7 },
+          { key: "tasks.effort_scale", value: "S, M" },
+        ],
+      },
+      user: true,
+      base: true,
+      retry: true,
+    },
+    {
+      op: "prefs.manage",
+      input: { action: "set", set: [{ key: "tasks.dedupe_window_days", value: 21 }] },
+      user: true,
+      base: true,
+    },
+    // The same key from the read before that change.
+    {
+      op: "prefs.manage",
+      input: {
+        action: "set",
+        set: [
+          { key: "tasks.effort_scale", reset: true },
+          { key: "tasks.dedupe_window_days", value: 30 },
+        ],
+      },
+      user: true,
+      baseOf: "set",
+    },
+    {
+      op: "prefs.manage",
+      input: { action: "set", set: [{ key: "tasks.dedupe_window_days", value: 10 }] },
+      base: true,
+      retry: true,
+    },
+    { op: "prefs.manage", input: { action: "get" }, user: true },
+    { op: "task.get", input: { task: "{t0}", sections: ["history"] }, user: true },
+    { op: "activity.list", input: { limit: 50 }, user: true },
+    // A move of the second setting with no size to move from: the refusal names that setting.
+    {
+      op: "prefs.manage",
+      input: {
+        action: "set",
+        set: [
+          { key: "tasks.dedupe_window_days", value: 12 },
+          { key: "tasks.effort_scale", value: "S, M", moves: [{ from: "", to: "S" }] },
+        ],
+      },
+      user: true,
+      base: true,
+    },
+  ],
 };
 
 describe("[S2.replay.recorded] named sequences of the write path, held to their transcript", () => {

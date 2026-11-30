@@ -33,9 +33,10 @@ import {
   type OpResult,
   type WriteProblem,
   type WriteResult,
+  WRITE_LIMITS,
 } from "../write/request.ts";
 import { runPlan } from "./plan.ts";
-import { namedConflicts, TASK_ORDER } from "./conflicts.ts";
+import { slotConflicts, TASK_ORDER } from "./conflicts.ts";
 import { namedResults, slotResults } from "./results.ts";
 import { checkHistory } from "./commands.ts";
 import { COMMANDS } from "./registry.ts";
@@ -47,6 +48,7 @@ import {
   Tx,
   type CheckedTreeRequest,
   type HistoryRun,
+  type Listed,
   type SpaceState,
   type TreeConflict,
 } from "./tx.ts";
@@ -102,7 +104,74 @@ const SQL = {
 export const commandStands = (
   command: string,
   input: Record<string, unknown>,
-): readonly string[] | undefined => COMMANDS[command]?.stands?.(input);
+): readonly string[] | undefined => {
+  if (command !== LIST) return COMMANDS[command]?.stands?.(input);
+  const all = listOf({ command, input }).flatMap(
+    (one) => COMMANDS[one.command]?.stands?.(one.input) ?? [],
+  );
+  return all.length === 0 ? undefined : all;
+};
+
+/** The preference each command of a preview sets, by slot: a preview sets preferences only. */
+const prefKeys = (request: CheckedTreeRequest): string[] =>
+  listOf(request).map((one) => String(one.input["key"]));
+
+/** The command a request of several of the tree's commands runs as, in order, in one commit. */
+const LIST = "commands";
+
+/** A request's commands in order: one, or the list it sent. */
+const listOf = (request: {
+  readonly command: string;
+  readonly input: Record<string, unknown>;
+}): readonly Listed[] =>
+  request.command === LIST
+    ? (request.input["commands"] as Listed[])
+    : [{ command: request.command, input: request.input }];
+
+const LISTED_RUN = { run: (tx: Tx) => runListed(tx, listOf(tx.request)) };
+
+/**
+ * Runs a request's commands in order on one Tx, each reading what those before it wrote. Of a
+ * tool's request, every slot's index is known from the input before anything runs: each command's
+ * slots follow those its predecessors stand for, whatever they said. A write, a conflict and a
+ * refusal are of the slot the command writes then (`tx.op`, its first unless it moves it); each
+ * slot's conflicts are named in its own order while the transaction's rows are there.
+ */
+function runListed(tx: Tx, list: readonly Listed[]): unknown {
+  const slotted = tx.request.stands !== undefined;
+  let said: unknown;
+  let first = 0;
+  for (const { command, input } of list) {
+    const named = COMMANDS[command];
+    if (named === undefined) throw new Error("A checked request names no command of the tree's");
+    const count = slotted ? (named.stands?.(input)?.length ?? 0) : 0;
+    const orders = named.orders?.(input);
+    const order = (slot: number) => orders?.[slot - first] ?? TASK_ORDER;
+    const clashes = tx.conflicts.length;
+    if (slotted) tx.op = first;
+    try {
+      said = named.run(tx, input);
+    } catch (error) {
+      if (slotted) {
+        if (error instanceof TreeProblem) error.op ??= tx.op ?? first;
+        slotConflicts(tx, clashes, first, order);
+      }
+      throw error;
+    }
+    if (!slotted) continue;
+    const held = tx.conflicts.length > clashes;
+    slotConflicts(tx, clashes, first, order);
+    // A conflict leaves the request nothing to answer but the conflict.
+    for (let slot = first; slot < first + count && !held; slot += 1) {
+      if (tx.slots[slot] === undefined)
+        throw new Error("A command did not say a slot it stands for");
+    }
+    if (tx.slots.length > first + count)
+      throw new Error("A command said a slot it does not stand for");
+    first += count;
+  }
+  return list.length === 1 ? said : undefined;
+}
 
 /** The command a request of today's operations runs as (plan.ts). */
 const PLAN = "plan";
@@ -468,7 +537,7 @@ export class TreeWriter {
       };
     }
     if (request.dry_run === true) {
-      const { versions, ...would } = this.#preview(request, [String(request.input["key"])]);
+      const { versions, ...would } = this.#preview(request, prefKeys(request));
       return { ...would, version: versions[0] ?? 0 };
     }
     return this.#submitted(request);
@@ -505,12 +574,7 @@ export class TreeWriter {
     if (checked.dry_run === true) {
       // As today's preview: each result says the version of the preference it would change.
       const keys = ops.map((op) => (op.kind === "pref.set" ? op.key : ""));
-      const { versions, ...would } = this.#preview(request, keys);
-      const said = written(
-        would,
-        this.#conn.transaction("deferred", () => this.#space()),
-      );
-      return { ...said, results: said.results.map((r) => ({ ...r, version: versions[r.i] ?? 0 })) };
+      return this.#previewed(request, keys);
     }
     // An Undo's or a Redo's refusal is of its one operation, as today's writer says it.
     const result = this.#submitted(request, (decided) => {
@@ -542,14 +606,29 @@ export class TreeWriter {
       tool && request.intent === undefined
         ? COMMANDS[request.command]?.identity?.(request.input)
         : undefined;
-    const result = this.#submitted({
+    const decided: CheckedTreeRequest = {
       ...request,
       plan: true,
       ...(tool ? { stands } : {}),
       ...(entry === undefined ? {} : { entry }),
       ...(identity === undefined ? {} : { identity }),
-    });
+    };
+    if (request.dry_run === true) return this.#previewed(decided, prefKeys(request));
+    const result = this.#submitted(decided);
     return this.#conn.transaction("deferred", () => this.#answer(result));
+  }
+
+  /**
+   * A preview in today's shape: each result says the version of the preference it would change,
+   * as it is, before the request ran.
+   */
+  #previewed(request: CheckedTreeRequest, keys: readonly string[]): WriteResult {
+    const { versions, ...would } = this.#preview(request, keys);
+    const said = written(
+      would,
+      this.#conn.transaction("deferred", () => this.#space()),
+    );
+    return { ...said, results: said.results.map((r) => ({ ...r, version: versions[r.i] ?? 0 })) };
   }
 
   /**
@@ -755,7 +834,9 @@ export class TreeWriter {
       ? undefined
       : request.command === PLAN
         ? PLAN_RUN
-        : COMMANDS[request.command];
+        : request.command === LIST || COMMANDS[request.command] !== undefined
+          ? LISTED_RUN
+          : undefined;
     if (!history && run === undefined) {
       return now("rejected", {
         error: { code: "VALIDATION_FAILED", message: "No command of that name", field: "command" },
@@ -812,9 +893,11 @@ export class TreeWriter {
         this.#conn.exec("RELEASE tree");
         return now("unchanged", { ...(said === undefined ? {} : { result: said }), ...rows });
       }
-      // A plan's rows in its operations' order, as today's writer writes them: a draft's log
-      // before its source, whichever the command made first.
-      if (request.command === PLAN) changes.sort((a, b) => (a.op ?? 0) - (b.op ?? 0));
+      // A plan's rows in its operations' order, as today's writer writes them, and a tool's in
+      // its slots': a draft's log before its source, whichever the command made first.
+      if (request.command === PLAN || request.stands !== undefined) {
+        changes.sort((a, b) => (a.op ?? 0) - (b.op ?? 0));
+      }
       const insert = this.#conn.prepare(SQL.insertChange);
       changes.forEach((c, i) => {
         insert.run({
@@ -861,8 +944,6 @@ export class TreeWriter {
       // was a conflict, and that is its answer, rolled back with everything else.
       if (tx.conflicts.length > 0) {
         const message = "A field changed after the base: read again";
-        // As the operation it stands for names them; a plan named its own as each operation ran.
-        if (request.stands !== undefined) namedConflicts(tx, 0, 0, TASK_ORDER);
         const conflicts = this.#attributed(tx.conflicts);
         return now("conflict", { error: { code: "VERSION_CONFLICT", message }, conflicts });
       }
@@ -956,16 +1037,7 @@ export class TreeWriter {
                 op: op.kind,
                 input: op,
               }))
-            : (tx.request.stands ?? [undefined]).map((stood, i) => {
-                // The operation each slot stands for: as its run found it, else as its input said.
-                const op = tx.slots[i]?.op ?? stood;
-                return {
-                  v: 1,
-                  ...(op === undefined ? {} : { op }),
-                  command: tx.request.command,
-                  input: tx.request.input,
-                };
-              }),
+            : listedRecord(tx),
       ),
       reason: tx.request.reason ?? null,
       undo_of: plan?.kind === "undo" ? plan.target : null,
@@ -975,37 +1047,93 @@ export class TreeWriter {
 }
 
 /**
+ * A request of the tree's commands as its commit records it: of a tool's, one label per slot, the
+ * operation it stands for (as its run found it, else as its input said), with its command's input
+ * once, on that command's first slot.
+ */
+function listedRecord(tx: Tx): Record<string, unknown>[] {
+  let slot = 0;
+  return listOf(tx.request).flatMap(({ command, input }): Record<string, unknown>[] => {
+    const stood = tx.request.stands === undefined ? [] : (COMMANDS[command]?.stands?.(input) ?? []);
+    if (stood.length === 0) return [{ v: 1, command, input }];
+    return stood.map((named, j) => {
+      const op = tx.slots[slot]?.op ?? named;
+      slot += 1;
+      return { v: 1, op, ...(j === 0 ? { command, input } : {}) };
+    });
+  });
+}
+
+/**
  * The checks a tree request meets before any transaction: today's writer's envelope, then the
  * command's own check of its input (commands.ts), text normalised by both. Throws RequestProblem.
  */
 export function checkTreeRequest(value: unknown): CheckedTreeRequest {
   const { envelope, fields: f } = checkEnvelope(value);
-  const command = f.raw("command");
+  const listed = f.has("commands");
+  const command = listed ? LIST : f.raw("command");
   const history = command === "undo" || command === "redo";
   const named = typeof command === "string" && !history ? COMMANDS[command] : undefined;
-  if (!history && named === undefined) {
+  if (!listed && !history && named === undefined) {
     return f.fail("VALIDATION_FAILED", "No command of that name", "command");
   }
-  // The input's fields are named as the command names them (`tasks.0.title`), as a refusal of its
-  // run names them too.
-  const input = new Fields(f.raw("input"), "");
+  const list = listed ? checkListed(f) : undefined;
+  // A list of one is that command: the same request, known and polled as one.
+  const one = list?.length === 1 ? list[0] : undefined;
   const request: CheckedTreeRequest = {
     ...envelope,
-    command: command as string,
-    input: history ? checkHistory(input) : (named?.check(input) ?? {}),
+    command: one?.command ?? (command as string),
+    input:
+      one?.input ??
+      (list !== undefined
+        ? { commands: list }
+        : history
+          ? checkHistory(inputOf(f))
+          : (named?.check(inputOf(f)) ?? {})),
   };
   if (f.has("entry")) request.entry = f.text("entry", { chars: 64, line: true });
   if (f.has("intent")) request.intent = checkIntent(f.raw("intent"));
+  const commands = listOf(request).map((one) => one.command);
   // A launch or a run is recorded as the operations' path records it: by a person or the system,
   // with no text beside its own fields.
-  if (/^(launch|run)\./u.test(request.command)) checkExecutionEnvelope(f, request);
+  if (commands.some((one) => /^(launch|run)\./u.test(one))) checkExecutionEnvelope(f, request);
   // A preview decides preferences only, as today.
-  if (envelope.dry_run === true && command !== "pref.set") {
+  if (envelope.dry_run === true && !commands.every((one) => one === "pref.set")) {
     f.fail("VALIDATION_FAILED", "A dry run decides preferences only", "dry_run");
   }
   if (history) checkHistoryEnvelope(f, envelope);
   f.done();
   return request;
+}
+
+/**
+ * A command's input, its fields named as the command names them (`tasks.0.title`), as a refusal of
+ * its run names them too.
+ */
+const inputOf = (f: Fields, slot?: number): Fields => new Fields(f.raw("input"), "", slot);
+
+/** A request's commands, each checked as a request of one is, in one commit. */
+function checkListed(f: Fields): Listed[] {
+  const raw = f.raw("commands");
+  if (!Array.isArray(raw) || raw.length === 0) {
+    return f.fail("VALIDATION_FAILED", "Expected a list of commands", "commands");
+  }
+  if (raw.length > WRITE_LIMITS.ops) {
+    f.fail("TOO_LARGE", `A request has at most ${String(WRITE_LIMITS.ops)} commands`, "commands");
+  }
+  // Each command's input is checked as of its first slot, which a refusal of it names.
+  let slot = 0;
+  return raw.map((item: unknown, k) => {
+    const one = new Fields(item, `commands.${String(k)}`);
+    const command = one.raw("command");
+    const named = typeof command === "string" ? COMMANDS[command] : undefined;
+    if (named === undefined)
+      return one.fail("VALIDATION_FAILED", "No command of that name", "command");
+    const input = named.check(inputOf(one, slot));
+    one.done();
+    slot += named.stands?.(input)?.length ?? 0;
+    return { command: command as string, input };
+  });
 }
 
 /** A refusal as a result carries it: the code, a fixed message, and the field. */

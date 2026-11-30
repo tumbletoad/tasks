@@ -332,7 +332,7 @@ const recorded = (
     };
     const entity = kind.startsWith("launch.") ? "launch" : "run";
     const id = String((said.launch ?? said.run)?.id);
-    tx.slots.push({
+    tx.say({
       id,
       row: { entity, id },
       ...(said.launch?.existing === true ? { status: "existing" as const } : {}),

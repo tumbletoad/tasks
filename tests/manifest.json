@@ -2086,6 +2086,13 @@
       "profiles": ["v1"]
     },
     {
+      "id": "S2.tree.commands",
+      "title": "A request of several of the tree's commands in one commit: every slot's index known from what each command stands for before anything runs, so a slot left unsaid moves no later one; each slot says what its own writes did and what it reads once the request ran; a conflict is its slot's, named in that slot's order; the commit records one label per slot and a command's input once; a command sent alone and as a list of one is the same request",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "S2.tree.actors",
       "title": "What joins a tree space by its own system commits: the machine registers once with its create row and another machine registers nothing; an agent joins by its label once with no change row, the person is the space's own, and a label is one line; the preferences a space always holds are stored where it holds none, once, and again after a reset",
       "owner": "M3",
