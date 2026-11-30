@@ -1,0 +1,354 @@
+{
+  "made_at": "b9441a88f",
+  "machine": {
+    "id": "m_0000000000000000000000000z",
+    "name": "Fixture machine"
+  },
+  "space": "sp_2swxvgt6ck255edgrhm803a4zt",
+  "sent": [
+    {
+      "caller": "agent",
+      "op": "task.add",
+      "input": {
+        "tasks": [
+          {
+            "title": "Fix the gate",
+            "area": "Garden",
+            "project": "Fence",
+            "log": "Found it broken",
+            "sources": [
+              {
+                "key": "fixture:gate-1",
+                "kind": "ticket",
+                "title": "Fixture ticket"
+              }
+            ]
+          },
+          {
+            "title": "Paint the shed",
+            "area": "Yard",
+            "log": "Green",
+            "sources": [
+              {
+                "key": "fixture:paint-1",
+                "kind": "ticket",
+                "title": "Fixture ticket"
+              },
+              {
+                "key": "fixture:paint-2",
+                "kind": "ticket",
+                "title": "Fixture ticket"
+              }
+            ]
+          }
+        ],
+        "request_id": "older-request-0001"
+      }
+    },
+    {
+      "caller": "agent",
+      "op": "task.add",
+      "input": {
+        "tasks": [
+          {
+            "title": "Fix the gate again",
+            "area": "Barn",
+            "log": "Again",
+            "sources": [
+              {
+                "key": "fixture:gate-1",
+                "kind": "ticket",
+                "title": "Fixture ticket"
+              }
+            ]
+          }
+        ],
+        "request_id": "older-request-0002"
+      }
+    },
+    {
+      "caller": "user",
+      "op": "task.add",
+      "input": {
+        "tasks": [
+          {
+            "title": "Call the bank"
+          }
+        ],
+        "request_id": "older-request-0003"
+      }
+    },
+    {
+      "caller": "user",
+      "op": "task.update",
+      "input": {
+        "task": "M-1",
+        "set": {
+          "title": "Fix the old gate",
+          "priority": 2
+        },
+        "request_id": "older-request-0004",
+        "base": "1.7.4fksxybt"
+      }
+    },
+    {
+      "caller": "user",
+      "op": "task.update",
+      "input": {
+        "task": "M-1",
+        "set": {
+          "area": "Yard"
+        },
+        "add_sources": [
+          {
+            "key": "fixture:gate-2",
+            "kind": "ticket",
+            "title": "Fixture ticket"
+          }
+        ],
+        "request_id": "older-request-0005",
+        "base": "1.8.4fksxybt"
+      }
+    },
+    {
+      "caller": "agent",
+      "op": "entry.add",
+      "input": {
+        "task": "M-1",
+        "kind": "note",
+        "text": "The latch is loose",
+        "request_id": "older-request-0006"
+      }
+    },
+    {
+      "caller": "agent",
+      "op": "entry.add",
+      "input": {
+        "task": "M-1",
+        "kind": "progress",
+        "text": "Bought a latch",
+        "request_id": "older-request-0007"
+      }
+    },
+    {
+      "caller": "agent",
+      "op": "entry.add",
+      "input": {
+        "on": "Garden/Fence",
+        "kind": "note",
+        "text": "Fence posts rot",
+        "request_id": "older-request-0008"
+      }
+    },
+    {
+      "caller": "agent",
+      "op": "entry.add",
+      "input": {
+        "on": "space",
+        "kind": "decision",
+        "text": "Wood, not metal",
+        "request_id": "older-request-0009"
+      }
+    },
+    {
+      "caller": "user",
+      "op": "entry.edit",
+      "input": {
+        "task": "M-1",
+        "entry": "n1",
+        "text": "The latch is very loose",
+        "request_id": "older-request-0010",
+        "base": "1.13.4fksxybt"
+      }
+    },
+    {
+      "caller": "user",
+      "op": "note.remove",
+      "input": {
+        "on": "Garden/Fence",
+        "remove": "n1",
+        "request_id": "older-request-0011",
+        "base": "1.13.4fksxybt"
+      }
+    },
+    {
+      "caller": "agent",
+      "op": "page.write",
+      "input": {
+        "action": "create",
+        "task": "M-1",
+        "title": "Gate notes",
+        "brief": "What it holds",
+        "body": "## Notes\n\nBring a photo.",
+        "why": "kept for later",
+        "request_id": "older-request-0012"
+      }
+    },
+    {
+      "caller": "user",
+      "op": "node.instruct",
+      "input": {
+        "target": "space",
+        "text": "Ask before buying",
+        "request_id": "older-request-0013",
+        "base": "1.15.4fksxybt"
+      }
+    },
+    {
+      "caller": "agent",
+      "op": "group.manage",
+      "input": {
+        "action": "create",
+        "path": "Home/Papers",
+        "request_id": "older-request-0014"
+      }
+    },
+    {
+      "caller": "user",
+      "op": "prefs.manage",
+      "input": {
+        "action": "set",
+        "set": [
+          {
+            "key": "tasks.dedupe_window_days",
+            "value": 21
+          }
+        ],
+        "request_id": "older-request-0015",
+        "base": "1.17.4fksxybt"
+      }
+    },
+    {
+      "caller": "agent",
+      "op": "task.finish",
+      "input": {
+        "task": "M-1",
+        "outcome": "Fixed with a new latch",
+        "follow_ups": [
+          {
+            "title": "Order wood",
+            "area": "Shed",
+            "project": "Wood",
+            "log": "For the fence",
+            "sources": [
+              {
+                "key": "fixture:wood-1",
+                "kind": "ticket",
+                "title": "Fixture ticket"
+              }
+            ]
+          }
+        ],
+        "request_id": "older-request-0016",
+        "base": "1.18.4fksxybt"
+      }
+    },
+    {
+      "caller": "user",
+      "op": "task.reopen",
+      "input": {
+        "task": "M-1",
+        "request_id": "older-request-0017",
+        "base": "1.19.4fksxybt"
+      }
+    },
+    {
+      "caller": "user",
+      "op": "launch.open",
+      "input": {
+        "task": "M-6",
+        "request_id": "older-request-0018"
+      }
+    },
+    {
+      "caller": "user",
+      "op": "task.update",
+      "input": {
+        "task": "M-6",
+        "set": {
+          "title": "Call the bank today"
+        },
+        "request_id": "older-request-0019",
+        "base": "1.20.4fksxybt"
+      }
+    },
+    {
+      "caller": "user",
+      "op": "history.undo",
+      "input": {
+        "request_id": "older-request-0020"
+      }
+    },
+    {
+      "caller": "user",
+      "op": "history.redo",
+      "input": {
+        "request_id": "older-request-0021"
+      }
+    },
+    {
+      "caller": "user",
+      "op": "task.delete",
+      "input": {
+        "tasks": ["M-6"],
+        "request_id": "older-request-0022",
+        "base": "1.26.4fksxybt"
+      }
+    },
+    {
+      "writer": {
+        "space_id": "sp_2swxvgt6ck255edgrhm803a4zt",
+        "request_id": "older-request-launch-refused",
+        "actor": {
+          "scope_id": "launch:m_0000000000000000000000000z",
+          "principal_id": "ac_67xf61szqncehwz82ed96m5f7w",
+          "actor_kind": "human",
+          "machine_id": "m_0000000000000000000000000z",
+          "origin": "ui"
+        },
+        "ops": [
+          {
+            "kind": "launch.create",
+            "task": "t_04jzs0a93v0r2x24vb70bpwjrc",
+            "instance": "clipboard",
+            "route": "clipboard",
+            "place": null,
+            "task_version": 1,
+            "brief_hash": "0a1b2c3d0a1b2c3d0a1b2c3d0a1b2c3d0a1b2c3d0a1b2c3d0a1b2c3d0a1b2c3d"
+          }
+        ]
+      },
+      "first": {
+        "status": "rejected",
+        "code": "DELETED"
+      }
+    },
+    {
+      "writer": {
+        "space_id": "sp_2swxvgt6ck255edgrhm803a4zt",
+        "request_id": "older-request-launch-applied",
+        "actor": {
+          "scope_id": "launch:m_0000000000000000000000000z",
+          "principal_id": "ac_67xf61szqncehwz82ed96m5f7w",
+          "actor_kind": "human",
+          "machine_id": "m_0000000000000000000000000z",
+          "origin": "ui"
+        },
+        "ops": [
+          {
+            "kind": "launch.create",
+            "task": "t_3wd4f8cmmgp5j86e4v1v2wyst1",
+            "instance": "clipboard",
+            "route": "clipboard",
+            "place": null,
+            "task_version": 1,
+            "brief_hash": "0a1b2c3d0a1b2c3d0a1b2c3d0a1b2c3d0a1b2c3d0a1b2c3d0a1b2c3d0a1b2c3d"
+          }
+        ]
+      },
+      "first": {
+        "status": "applied"
+      }
+    }
+  ]
+}
