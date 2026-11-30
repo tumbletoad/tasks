@@ -19,6 +19,7 @@ import { readBatch, readSnapshot } from "../src/http/feed.ts";
 import { LiveCore, messageOf, routineWait, type RoutineRow } from "@ttasks/client/store";
 import { opCall, type Caller } from "../src/ops/index.ts";
 import { renderResult } from "../src/mcp/index.ts";
+import { routinePeriod, runBrief } from "../src/runs/agent.ts";
 import { classSession } from "./ops-helpers.ts";
 import { removeRuntimeDir, serviceEnv, tempRoot } from "./harness.ts";
 
@@ -1052,5 +1053,180 @@ describe("[S2.tree.routines.agent-reads] an agent finds the routines you do in t
     const text = renderResult("task.search", found);
     expect(text).toContain("No task holds every word; these rows hold some of them.");
     expect(text).not.toContain("Nothing holds every word");
+  });
+});
+
+describe("[S2.tree.routines.run-start] an agent's routine: its run starts knowing its period, reads the routine whole and completes as the instructions say", () => {
+  const WORDS = "Fixture bring my tasks up to date with what came in since your last report.";
+  /** The person's Run of the routine, as the page starts it, moved on until its agent works. */
+  const started = async (id: string, owner: string): Promise<string> => {
+    const served = service.ops.spaces().find((s) => s.id === tree);
+    const submit = async (command: string, input: Json) => {
+      const result = (await served?.writer?.submit({
+        space_id: tree,
+        request_id: rid(),
+        actor: {
+          scope_id: "routines:fixture",
+          principal_id: owner,
+          actor_kind: "human",
+          machine_id: service.ops.machine.id,
+          origin: "ui",
+        },
+        command,
+        input,
+      })) as { result?: Json; error?: unknown };
+      expect(result.error).toBeUndefined();
+    };
+    await submit("run.create", {
+      task: id,
+      instance: "claude",
+      request: WORDS,
+      adapter: "claude-print",
+      folder: null,
+      brief_hash: "a1b2c3d4".repeat(8),
+      permission: "full-access",
+      limits: { max_turns: 150 },
+    });
+    const newest =
+      "SELECT id, version FROM runs WHERE task_id = $id ORDER BY queued_at DESC, id DESC LIMIT 1";
+    for (const [from, next] of [
+      ["queued", "starting"],
+      ["starting", "running"],
+    ] as const) {
+      const run = await reader.get(newest, { id });
+      await submit("run.transition", {
+        run: run?.["id"],
+        expect: from,
+        expect_version: Number(run?.["version"]),
+        next,
+      });
+    }
+    return String((await reader.get(newest, { id }))?.["id"]);
+  };
+  /** The agent of run `run`, as the run's bridge names it. */
+  const agentOf = (run: string): Caller => {
+    const session = newId("se");
+    return {
+      class: "cli-script",
+      env: {},
+      principal: {
+        audience: "agent",
+        actorKind: "agent",
+        label: `agent:claude:${session}`,
+        scope: `session:${session}`,
+        origin: "mcp",
+        session,
+        run,
+      },
+    };
+  };
+
+  test("a paused routine the person runs: its read, the first run's period, its done with nothing reusable, and the next run's period with that report", async () => {
+    now[0] = Date.parse("2027-03-01T10:00:00+01:00");
+    const made = await said("make", {
+      title: "Fixture bring the tasks up to date",
+      rule: "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYHOUR=7;BYMINUTE=0",
+      tz: ZONE,
+      agent: "claude",
+      words: WORDS,
+    });
+    const { id } = made as unknown as { id: string };
+    await call("task.get", { task: made.ref });
+    await said("pause", { routine: made.ref });
+    await call("entry.add", {
+      task: made.ref,
+      kind: "note",
+      for_agents: true,
+      text: "Fixture the tracker is the one at work.",
+    });
+    await call("entry.add", {
+      task: made.ref,
+      kind: "note",
+      text: "Fixture made on the first day.",
+    });
+    const owner = String(
+      (await reader.get("SELECT enabled_by FROM routines WHERE id = $id", { id }))?.["enabled_by"],
+    );
+
+    // The run's agent reads the routine: what each run is asked, the notes, and that none came before.
+    const run = await started(id, owner);
+    const agent = agentOf(run);
+    const read = await call("task.get", { task: made.ref }, agent);
+    expect(findEntry("task.get")?.output.safeParse(read).success).toBe(true);
+    const text = renderResult("task.get", read);
+    expect(text).toContain(`- request of each run: ${WORDS}`);
+    expect(text).toContain("Fixture the tracker is the one at work.");
+    expect(text).toContain("Fixture made on the first day.");
+    expect(text).toContain("Done or skipped: never yet.");
+    expect(text).toContain("it runs only when the person starts a run, until they press Resume.");
+    expect(text).not.toContain("Only the person resumes it");
+
+    // Its start names the period, with no report before it, and the skills to read first.
+    const first = runBrief(made.ref, "Fixture", WORDS, [], await routinePeriod(reader, id, now[0]));
+    expect(first).toContain("This is the routine's first run: no report came before it.");
+    expect(first).toContain("Look back 7 days, to 2027-02-22T09:00:00.000Z");
+    expect(first).toContain("read the skills working-a-task and writing-tasks: status with skills");
+
+    // Done as the instructions say, with library: "nothing reusable" is taken and adds nothing.
+    const report = "Fixture report: two tasks brought up to date.";
+    const done = await call(
+      "task.finish",
+      { task: made.ref, outcome: report, library: "nothing reusable", base: seen },
+      agent,
+    );
+    expect(done).toMatchObject({
+      result: "completed",
+      lifecycle: "active",
+      library: "nothing reusable",
+    });
+    const after = (await call("task.get", { task: made.ref })) as { history: Json[] };
+    expect(after.history[0]).toMatchObject({ state: "done", note: report });
+
+    // The next run starts from that report, quoted.
+    now[0] = Date.parse("2027-03-02T10:00:00+01:00");
+    const next = runBrief(made.ref, "Fixture", WORDS, [], await routinePeriod(reader, id, now[0]));
+    expect(next).toContain("This routine's last report was at 2027-03-01T09:00:00.000Z");
+    expect(next).toContain(`~~~\n${report}\n~~~`);
+    expect(next).not.toContain("first run");
+  });
+
+  test("a run that updated a page names it with its done, below the outcome, as a task's does", async () => {
+    now[0] = Date.parse("2027-03-03T10:00:00+01:00");
+    const made = await said("make", {
+      title: "Fixture tidy the notes",
+      rule: "FREQ=DAILY;BYHOUR=7;BYMINUTE=0",
+      tz: ZONE,
+      agent: "claude",
+      words: "Fixture tidy the notes.",
+    });
+    const { id } = made as unknown as { id: string };
+    const owner = String(
+      (await reader.get("SELECT enabled_by FROM routines WHERE id = $id", { id }))?.["enabled_by"],
+    );
+    const added = (await call("task.add", { tasks: [{ title: "Fixture notes" }] })) as {
+      tasks: { ref: string }[];
+    };
+    const page = String(
+      (
+        await call("page.write", {
+          action: "create",
+          task: added.tasks[0]?.ref,
+          title: "Fixture how the notes are kept",
+          brief: "Fixture where they go",
+          body: "Fixture one file a week.",
+          why: "Fixture what the routine found",
+        })
+      )["target"],
+    );
+    const agent = agentOf(await started(id, owner));
+    await call("task.get", { task: made.ref }, agent);
+    const done = await call(
+      "task.finish",
+      { task: made.ref, outcome: "Fixture tidied.", library: [page], base: seen },
+      agent,
+    );
+    expect(done).toMatchObject({ result: "completed", library: [page] });
+    const after = (await call("task.get", { task: made.ref })) as { history: Json[] };
+    expect(after.history[0]).toMatchObject({ note: `Fixture tidied.\n\nLibrary: ${page}` });
   });
 });

@@ -382,6 +382,10 @@ export const TaskGetResult = z.union([
     routine: Routine.extend({
       summary: z.string().describe("One line").optional(),
       context: z.string().describe("Markdown context").optional(),
+      words: z
+        .string()
+        .describe("An agent's routine: the person's request, which each run is given")
+        .optional(),
     }).describe("The routine"),
     history: z
       .array(RoutineEntry)

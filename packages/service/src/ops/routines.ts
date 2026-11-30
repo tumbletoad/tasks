@@ -57,6 +57,10 @@ const SQL = {
     "SELECT e.ordinal, e.kind, e.for_agents, e.body, e.created_at, a.kind AS by_kind, " +
     "a.label AS by_label FROM main.notes e JOIN actors a ON a.id = e.author_id " +
     "WHERE e.owner_id = $id AND e.deleted_at IS NULL ORDER BY e.ordinal DESC",
+  /** A routine's newest done: when its last run, or the person, said its work was done. */
+  report:
+    "SELECT o.at, o.note FROM occurrences o WHERE o.routine_id = $id AND o.deleted_at IS NULL " +
+    "AND o.state = 'done' ORDER BY o.created_seq DESC, o.id DESC LIMIT 1",
   entries:
     "SELECT o.due_date, o.due_at, o.state, o.at, o.why, o.note, a.kind AS by_kind, " +
     "a.label AS by_label FROM occurrences o JOIN actors a ON a.id = o.actor_id " +
@@ -164,6 +168,20 @@ export async function entriesOf(
   }));
 }
 
+/** When routine `id` was last done and the outcome it was done with; undefined before its first. */
+export async function lastReport(
+  reader: WorkerConnection,
+  id: string,
+): Promise<{ at: string; note?: string } | undefined> {
+  const row = await reader.get(SQL.report, { id });
+  if (row === undefined) return undefined;
+  const note = row["note"];
+  return {
+    at: iso(Number(row["at"])),
+    ...(typeof note === "string" && note.trim() !== "" ? { note } : {}),
+  };
+}
+
 /** Resuming a routine is the person's alone: the operation refuses everyone else. */
 export const RESUMED_BY_PERSON = "Only the person resumes it, with Resume in the app.";
 
@@ -187,22 +205,29 @@ export async function routineGet(
   const key = String(routine["by"]);
   const agents = key !== "you";
   const by = agents ? (labelOf(key) ?? key) : key;
+  const finish =
+    `${typeof face === "object" ? `Run ${String(way(face, "task.finish", ref))}` : "Call complete_task"} when its work is done, also when there was nothing to do; it ` +
+    "marks this time, never the routine. Only the person changes, pauses or finishes it.";
   const say =
     state === "finished"
       ? `A routine, finished for good: ${String(routine["repeat"])}, by ${by}.`
-      : state === "paused"
-        ? `A routine, paused: ${String(routine["repeat"])}, by ${by}. ${RESUMED_BY_PERSON}`
-        : agents
-          ? `A routine: ${String(routine["repeat"])}, by ${by}. This time is due ${when}. ` +
-            `${typeof face === "object" ? `Run ${String(way(face, "task.finish", ref))}` : "Call complete_task"} when its work is done, also when there was nothing to do; it ` +
-            "marks this time, never the routine. Only the person changes, pauses or finishes it."
-          : `A routine: ${String(routine["repeat"])}, by you. This time is due ${when}. ` +
-            "Checking it off is the person's, in the app; it never finishes the routine. " +
-            (typeof face === "object"
-              ? `${String(way(face, "task.update", `${ref} --repeat <rule>`))} changes its schedule, and ${String(way(face, "task.update", `${ref} --repeat=`))} pauses it.`
-              : 'update_task with repeat changes its schedule, and repeat "" pauses it.');
+      : state === "paused" && agents
+        ? // A paused agent's routine still runs when the person starts it: the space's Refresh
+          // is made so, and runs on its schedule only once the person resumes it.
+          `A routine, paused, by ${by}: it runs only when the person starts a run, until they press Resume. Its schedule then: ${String(routine["repeat"])}. ${finish}`
+        : state === "paused"
+          ? `A routine, paused: ${String(routine["repeat"])}, by ${by}. ${RESUMED_BY_PERSON}`
+          : agents
+            ? `A routine: ${String(routine["repeat"])}, by ${by}. This time is due ${when}. ${finish}`
+            : `A routine: ${String(routine["repeat"])}, by you. This time is due ${when}. ` +
+              "Checking it off is the person's, in the app; it never finishes the routine. " +
+              (typeof face === "object"
+                ? `${String(way(face, "task.update", `${ref} --repeat <rule>`))} changes its schedule, and ${String(way(face, "task.update", `${ref} --repeat=`))} pauses it.`
+                : 'update_task with repeat changes its schedule, and repeat "" pauses it.');
   const brief = String(row["brief"]);
   const description = String(row["description"]);
+  // A routine's notes are few and say how it is done: a read with no sections has them.
+  const asked = sections.length === 0 ? ["instructions", "notes"] : sections;
   return {
     view: "routine",
     as_of: asOf,
@@ -211,11 +236,10 @@ export async function routineGet(
       ...routine,
       ...(brief === "" ? {} : { summary: brief }),
       ...(description === "" ? {} : { context: description }),
+      ...(typeof row["instruction"] === "string" ? { words: row["instruction"] } : {}),
     },
     history: await entriesOf(reader, String(row["id"])),
-    ...(sections.length === 0
-      ? {}
-      : { sections: await sectionsOf(reader, String(row["id"]), description, sections) }),
+    sections: await sectionsOf(reader, String(row["id"]), description, asked),
   };
 }
 

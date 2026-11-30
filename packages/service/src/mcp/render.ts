@@ -1153,7 +1153,10 @@ function routineRendered(result: Extract<TaskGet, { view: "routine" }>, calls: C
       {
         fixed: true,
         title: (kept) => (kept === 0 ? undefined : `${FROM_THE_USER}:`),
-        units: mine.map((note) => entryLines(`- ${note.ref} ${day(note.at)} `, note.text)),
+        units: [
+          ...(r.words === undefined ? [] : [entryLines("- request of each run: ", r.words)]),
+          ...mine.map((note) => entryLines(`- ${note.ref} ${day(note.at)} `, note.text)),
+        ],
       },
       {
         data: true,
@@ -1163,8 +1166,9 @@ function routineRendered(result: Extract<TaskGet, { view: "routine" }>, calls: C
           ...(r.summary === undefined ? [] : [[`Summary: ${r.summary}`]]),
         ],
       },
+      ...(result.history.length === 0 ? [fixed("Done or skipped: never yet.")] : []),
       section(
-        "Entries, newest first:",
+        "Done or skipped, newest first, each with its outcome:",
         result.history.map((e) => [
           `- ${e.due === undefined ? "extra" : (e.due.at ?? e.due.date)} ${e.state} by ${e.by} at ${e.at}${e.note === undefined ? "" : `: ${e.note}`}`,
         ]),
