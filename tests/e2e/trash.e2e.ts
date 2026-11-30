@@ -817,6 +817,9 @@ test.describe("[A5.trash.e2e.key] Delete on a focused row", () => {
     await toast(page).hover();
     await toastAction(page).click();
     await expect(rowOf(page, second)).toBeVisible({ timeout: SLOW_MS });
+    // The Undo's own toast comes with its answer: it is waited for, so it cannot arrive after the
+    // next key's toast and stand in its place.
+    await expect(toast(page)).toHaveText(/^Restored /);
 
     // A held key moves one task: its repeats reach the next row and do nothing there.
     const next = await after(first);
