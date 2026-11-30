@@ -252,7 +252,7 @@
                   "type": "string"
                 },
                 "under": {
-                  "description": "New storage only: the task it is a step of (M-14), or its project by path or ID",
+                  "description": "The task it is a step of (M-14), or its project by path or ID",
                   "maxLength": 250,
                   "type": "string"
                 },
@@ -447,7 +447,7 @@
                   "type": "string"
                 },
                 "under": {
-                  "description": "New storage only: the task it is a step of (M-14), or its project by path or ID",
+                  "description": "The task it is a step of (M-14), or its project by path or ID",
                   "maxLength": 250,
                   "type": "string"
                 },
@@ -1178,7 +1178,7 @@
             "type": "string"
           },
           "under": {
-            "description": "New storage only, alone: the task it becomes a step of, or a project",
+            "description": "Alone: the task it becomes a step of, or a project",
             "maxLength": 250,
             "type": "string"
           }
@@ -1198,7 +1198,7 @@
         "openWorldHint": false,
         "readOnlyHint": false
       },
-      "description": "Library: create a page (on empty: the task's project, area, then task), edit (old words become new), append, set, move, trash, restore; set a node's brief and description. New storage: create with source makes a source, not a page; link, unlink a page or source. why: one line.",
+      "description": "Library: create a page (on empty: the task's project, area, then task), edit (old words become new), append, set, move, trash, restore; set a node's brief and description; create with source makes a source, not a page; link, unlink a page or source. why: one line.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -1260,7 +1260,7 @@
           },
           "source": {
             "additionalProperties": false,
-            "description": "create: a source on `on`, not a page; new storage",
+            "description": "create: a source on `on`, not a page",
             "properties": {
               "at": {
                 "description": "When it was sent: ISO date, or instant with its offset",

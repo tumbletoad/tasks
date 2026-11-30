@@ -235,7 +235,6 @@ import { readChangeTasks, readTrash } from "./trash.ts";
 import { readActivity } from "./activity.ts";
 import { digestFolderOf } from "./digest-folder.ts";
 import {
-  checkOnToday,
   checkOnTree,
   checkPlan,
   isTree,
@@ -557,7 +556,7 @@ async function callWith(
     if (space === undefined) throw unpicked;
     return space;
   };
-  if (space !== undefined) (isTree(space) ? checkOnTree : checkOnToday)(entry, input);
+  if (space !== undefined && isTree(space)) checkOnTree(entry, input);
   const requestId = input["request_id"];
   // A launch is the user's record of its own, which answers a repeated click itself.
   if (

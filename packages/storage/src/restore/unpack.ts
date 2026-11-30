@@ -277,7 +277,7 @@ export function acceptRestored(
   if (position.state === "unknown") {
     throw new StorageError(
       "SPACE_VERSION_UNKNOWN",
-      `The ${source.noun}'s schema revision is unknown`,
+      `An older build made this ${source.noun}, in a format this build does not restore: that build still restores it`,
     );
   }
   const { step } = position;

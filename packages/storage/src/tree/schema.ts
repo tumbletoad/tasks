@@ -1,8 +1,7 @@
 // The tree's schema: a space is one tree of nodes (the space, projects, tasks, routines), with what
-// only a task or a routine has in `tasks`, so launches and runs keep a task to point at. It stays
-// outside the migration chain until the switch: only test and trial spaces are trees. The `space`
-// row keeps today's shape, so whatever reads a space's identity, authority and lineage reads a tree
-// space's too.
+// only a task or a routine has in `tasks`, so launches and runs keep a task to point at. Its step
+// is the first and only of this build's chain (migrations/index.ts). The `space` row keeps today's
+// shape, so whatever reads a space's identity, authority and lineage reads a tree space's too.
 import type { Connection } from "../driver.ts";
 import { newId, osRandom, type Id, type RandomSource } from "../ids.ts";
 import { encodeRevision, type SchemaStep } from "../schema.ts";

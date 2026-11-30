@@ -230,7 +230,7 @@ Result:
 {
   "result": "logged",
   "task": "M-14",
-  "entry": "l3",
+  "entry": "l4",
   "kind": "evidence",
   "as_of": "1.1047.5n0w8k3q"
 }
@@ -256,7 +256,7 @@ Result:
 {
   "result": "logged",
   "task": "M-14",
-  "entry": "n2",
+  "entry": "n5",
   "kind": "note",
   "as_of": "1.1047.5n0w8k3q"
 }
@@ -326,14 +326,14 @@ Correct the words of a note or a log entry. The words before stay in the history
 
 ### Examples
 
-#### Correct note n2 on M-14
+#### Correct note n5 on M-14
 
 Called by the user.
 
 ```json
 {
   "task": "M-14",
-  "entry": "n2",
+  "entry": "n5",
   "text": "Keep the old export format until the clinic confirms the change.",
   "base": "1.1046.5n0w8k3q",
   "request_id": "7f3c2a10-5d4e-4b8a-9c61-2e0f3a7b0082"
@@ -346,7 +346,7 @@ Result:
 {
   "result": "edited",
   "task": "M-14",
-  "entry": "n2",
+  "entry": "n5",
   "as_of": "1.1047.5n0w8k3q"
 }
 ```
@@ -389,7 +389,7 @@ Give a project or a task its folder on this machine, or make a project for a fol
 | `owner.id` | string | yes | Its ID |
 | `owner.name` | string | no | A project's name |
 | `owner.ref` | string | no | Task reference |
-| `owner.area` | object | no | A project's area, on the new storage the project it sits in; absent: it has none |
+| `owner.area` | object | no | The project it sits in; absent: it has none |
 | `owner.area.id` | string | yes | Area ID |
 | `owner.area.name` | string | yes | Its name |
 | `owner.area.archived` | true | no | Archived, and the project with it |
@@ -500,9 +500,9 @@ MCP tool `organize`, "List or shape areas and projects": The user's areas and pr
 | `areas[].projects[].repo` | string, max 255 | no | The Git repository in its folder, by name |
 | `areas[].projects[].archived` | true | no | Archived |
 | `areas[].projects[].ref` | string | no | Its ID, for a path: its name alone does not name it |
-| `areas[].projects[].path` | string | no | On the new storage: its names from the top, as path takes them |
-| `areas[].projects[].archived_in` | string | no | On the new storage: the nearest level above it that is archived, by its path |
-| `projects` | object[] | no | Projects without an area after every area; a tree space's: all, in tree order |
+| `areas[].projects[].path` | string | no | Its names from the top, as path takes them |
+| `areas[].projects[].archived_in` | string | no | The nearest level above it that is archived, by its path |
+| `projects` | object[] | no | Every project, in tree order |
 | `projects[].id` | string | yes | Project ID |
 | `projects[].slug` | string | yes | Slug |
 | `projects[].name` | string | yes | Name |
@@ -511,8 +511,8 @@ MCP tool `organize`, "List or shape areas and projects": The user's areas and pr
 | `projects[].repo` | string, max 255 | no | The Git repository in its folder, by name |
 | `projects[].archived` | true | no | Archived |
 | `projects[].ref` | string | no | Its ID, for a path: its name alone does not name it |
-| `projects[].path` | string | no | On the new storage: its names from the top, as path takes them |
-| `projects[].archived_in` | string | no | On the new storage: the nearest level above it that is archived, by its path |
+| `projects[].path` | string | no | Its names from the top, as path takes them |
+| `projects[].archived_in` | string | no | The nearest level above it that is archived, by its path |
 | `total_areas` | integer, 0 to 1000000000 | no | Areas the whole list holds |
 | `total_projects` | integer, 0 to 1000000000 | no | Projects the whole list holds |
 | `cursor` | string, max 330 | no | Pass it for the next page |
@@ -522,7 +522,7 @@ MCP tool `organize`, "List or shape areas and projects": The user's areas and pr
 | `group.id` | string | yes | Its ID |
 | `group.name` | string | no | Its name now; absent when it is gone |
 | `group.folder` | string | no | Its folder on this machine, the home as ~ |
-| `group.area` | object | no | A project's area, on the new storage the project it sits in; absent: it has none |
+| `group.area` | object | no | The project it sits in; absent: it has none |
 | `group.area.id` | string | yes | Area ID |
 | `group.area.name` | string | yes | Its name |
 | `group.area.archived` | true | no | Archived, and the project with it |
@@ -982,14 +982,14 @@ Take back a note, or put a removed one back. Nothing is deleted for good.
 
 ### Examples
 
-#### Take back note n2 on M-14
+#### Take back note n5 on M-14
 
 Called by the user.
 
 ```json
 {
   "task": "M-14",
-  "remove": "2",
+  "remove": "5",
   "base": "1.1046.5n0w8k3q",
   "request_id": "7f3c2a10-5d4e-4b8a-9c61-2e0f3a7b0080"
 }
@@ -1001,7 +1001,7 @@ Result:
 {
   "result": "removed",
   "task": "M-14",
-  "note": "n2",
+  "note": "n5",
   "as_of": "1.1047.5n0w8k3q"
 }
 ```
@@ -1013,7 +1013,7 @@ Called by the user.
 ```json
 {
   "task": "M-14",
-  "put_back": "n2",
+  "put_back": "n5",
   "base": "1.1046.5n0w8k3q",
   "request_id": "7f3c2a10-5d4e-4b8a-9c61-2e0f3a7b0081"
 }
@@ -1025,7 +1025,7 @@ Result:
 {
   "result": "put_back",
   "task": "M-14",
-  "note": "n2",
+  "note": "n5",
   "as_of": "1.1047.5n0w8k3q"
 }
 ```
@@ -1639,7 +1639,7 @@ Result:
 
 Create, edit, append to, set, move, trash or restore a page, or set a node's texts.
 
-MCP tool `write_page`, "Write a page": Library: create a page (on empty: the task's project, area, then task), edit (old words become new), append, set, move, trash, restore; set a node's brief and description. New storage: create with source makes a source, not a page; link, unlink a page or source. why: one line.
+MCP tool `write_page`, "Write a page": Library: create a page (on empty: the task's project, area, then task), edit (old words become new), append, set, move, trash, restore; set a node's brief and description; create with source makes a source, not a page; link, unlink a page or source. why: one line.
 
 | Property | Value |
 |---|---|
@@ -1651,7 +1651,7 @@ MCP tool `write_page`, "Write a page": Library: create a page (on empty: the tas
 | A1 operations | `page.create`, `page.edit`, `page.append`, `page.set`, `page.move`, `page.trash`, `page.restore`, `source.add`, `source.move`, `source.remove`, `source.put_back`, `link.add`, `link.remove`, `node.set`, `area.patch`, `project.patch` |
 | Faces | MCP `write_page`, CLI `ttasks page`, UI |
 | Errors | `invalid_input`, `not_found`, `ambiguous`, `unbound`, `conflict`, `forbidden`, `too_large`, `request_id_conflict`, `applied_earlier` |
-| Definition, estimated tokens | 1484, reported |
+| Definition, estimated tokens | 1471, reported |
 | Result budget, estimated tokens | typical 150, max 1500 |
 
 ### Input
@@ -1665,7 +1665,7 @@ MCP tool `write_page`, "Write a page": Library: create a page (on empty: the tas
 | `title` | string, max 300; agents: string, max 200 | no | create, set: one line |
 | `brief` | string, max 400; agents: string, max 160 | no | create, set: what a reader finds in it; agents must give one on create |
 | `body` | string, max 65536; agents: string, max 8000 | no | create, set: Markdown |
-| `source` | object | no | create: a source on `on`, not a page; new storage |
+| `source` | object | no | create: a source on `on`, not a page |
 | `source.key` | string, max 512 | no | <namespace>:<id>, such as jira:LUM-212 |
 | `source.kind` | "email" \| "chat" \| "ticket" \| "pr" \| "issue" \| "doc" \| "calendar" \| "session" \| "web" | yes | Source kind |
 | `source.title` | string, max 300; agents: string, max 200 | yes | Subject, chat or ticket title |
@@ -2899,7 +2899,7 @@ MCP tool `add_tasks`, "Add tasks": Work left for later and items from email, cha
 | A1 operations | `task.create`, `log.add`, `source.add`, `task.folder_set`, `area.create`, `project.create`, `routine.set`, `tasks.add` |
 | Faces | MCP `add_tasks`, CLI `ttasks add`, UI |
 | Errors | `invalid_input`, `too_large`, `forbidden`, `request_id_conflict`, `applied_earlier` |
-| Definition, estimated tokens | 1779, reported |
+| Definition, estimated tokens | 1770, reported |
 | Result budget, estimated tokens | typical 80, max 2000 |
 
 ### Input
@@ -2911,7 +2911,7 @@ MCP tool `add_tasks`, "Add tasks": Work left for later and items from email, cha
 | `tasks[].summary` | string, max 400; agents: string, max 240 | no | One line: the next step |
 | `tasks[].area` | string, max 120 | no | Area name or slug |
 | `tasks[].project` | string, max 120 | no | Project name or slug |
-| `tasks[].under` | string, max 250 | no | New storage only: the task it is a step of (M-14), or its project by path or ID |
+| `tasks[].under` | string, max 250 | no | The task it is a step of (M-14), or its project by path or ID |
 | `tasks[].status` | string, max 40 | no | A status of the space; default open |
 | `tasks[].inbox` | boolean | no | Put it in the Inbox for the user |
 | `tasks[].priority` | integer, 1 to 4 | no | 1 highest, 4 none: read skill setting-priority first |
@@ -3162,7 +3162,7 @@ MCP tool `complete_task`, "Complete a task": Use when a task is done or dropped:
 | A1 operations | `task.complete`, `task.archive`, `task.wrap_up`, `task.create`, `log.add`, `source.add`, `task.folder_set`, `area.create`, `project.create`, `routine.done` |
 | Faces | MCP `complete_task`, CLI `ttasks done`, UI |
 | Errors | `invalid_input`, `not_found`, `unbound`, `conflict`, `forbidden`, `request_id_conflict`, `applied_earlier` |
-| Definition, estimated tokens | 2332, reported |
+| Definition, estimated tokens | 2323, reported |
 | Result budget, estimated tokens | typical 100, max 1500 |
 
 ### Input
@@ -3179,7 +3179,7 @@ MCP tool `complete_task`, "Complete a task": Use when a task is done or dropped:
 | `follow_ups[].summary` | string, max 400; agents: string, max 240 | no | One line: the next step |
 | `follow_ups[].area` | string, max 120 | no | Area name or slug |
 | `follow_ups[].project` | string, max 120 | no | Project name or slug |
-| `follow_ups[].under` | string, max 250 | no | New storage only: the task it is a step of (M-14), or its project by path or ID |
+| `follow_ups[].under` | string, max 250 | no | The task it is a step of (M-14), or its project by path or ID |
 | `follow_ups[].status` | string, max 40 | no | A status of the space; default open |
 | `follow_ups[].inbox` | boolean | no | Put it in the Inbox for the user |
 | `follow_ups[].priority` | integer, 1 to 4 | no | 1 highest, 4 none: read skill setting-priority first |
@@ -3347,7 +3347,7 @@ Finished tasks, newest first, a page at a time: the page's Completed view.
 | `rows[].owner` | string | no | Owner |
 | `rows[].waiting_on` | string | no | Who or what it waits on |
 | `rows[].parent` | string | yes | The node it sits under: a task, a project or the space |
-| `rows[].above` | string | no | New storage: the task it is a step of |
+| `rows[].above` | string | no | The task it is a step of |
 | `rows[].position` | string | yes | Order key within its group |
 | `rows[].wrap_state` | "pending" \| "wrapped" | no | Wrap-up state |
 | `rows[].completed_at` | integer, -8640000000000000 to 8640000000000000 | no | When it was completed |
@@ -3539,14 +3539,14 @@ When `view` is `"digest"`:
 | `task.folder` | object \| object | no | Where it opens on this machine; none: in the space's work folder |
 | `task.folder.path` | string | yes | The folder, the home written as ~ |
 | `task.folder.of` | "task" \| "project" | yes | The task's own folder or its project's |
-| `task.folder.level` | string | no | On a tree, the project above whose folder it is |
+| `task.folder.level` | string | no | The project above whose folder it is |
 | `task.folder.missing` | true | no | Not found on this machine now |
 | `task.folder.repo` | string, max 255 | no | The Git repository it holds, by name |
 | `task.folder.machine` | string | yes | The machine its folder is on: it opens there |
-| `task.other_folders` | object[], max 3 items | no | On a tree, the nearest other folders on this machine above it: hints |
+| `task.other_folders` | object[], max 3 items | no | The nearest other folders on this machine above it: hints |
 | `task.other_folders[].path` | string | yes | The folder, the home written as ~ |
 | `task.other_folders[].level` | string | yes | The project above whose folder it is |
-| `task.subtasks` | object[], max 10 items | no | New storage: its subtasks, the open ones first, then the finished |
+| `task.subtasks` | object[], max 10 items | no | Its subtasks, the open ones first, then the finished |
 | `task.subtasks[].ref` | string | yes | Task reference |
 | `task.subtasks[].title` | string | yes | Title |
 | `task.subtasks[].lifecycle` | "active" \| "completed" \| "archived" | yes | Lifecycle |
@@ -4131,7 +4131,7 @@ Result:
     ],
     "log": [
       {
-        "ref": "l2",
+        "ref": "l3",
         "kind": "evidence",
         "author": "agent:claude-code",
         "at": "2026-11-12T10:03:00Z",
@@ -4213,14 +4213,14 @@ Result:
     ],
     "log": [
       {
-        "ref": "l2",
+        "ref": "l3",
         "kind": "evidence",
         "author": "agent:claude-code",
         "at": "2026-11-12T10:03:00Z",
         "text": "Reproduced with the 11-12 clinic export: times shift by one hour."
       },
       {
-        "ref": "l1",
+        "ref": "l2",
         "kind": "progress",
         "author": "agent:codex-work",
         "at": "2026-11-11T16:40:00Z",
@@ -4231,7 +4231,7 @@ Result:
       {
         "seq": 1046,
         "actor": "agent:claude-code",
-        "what": "log.add l2"
+        "what": "log.add l3"
       },
       {
         "seq": 1040,
@@ -4240,7 +4240,7 @@ Result:
       }
     ]
   },
-  "before": "l1"
+  "before": "l2"
 }
 ```
 
@@ -4300,9 +4300,7 @@ Result:
     "outcome": {
       "outcome": "Reports convert from UTC with the clinic's zone ID. April matches.",
       "wrap_state": "wrapped",
-      "learnings": [
-        "Always store UTC plus the clinic's zone ID, never offsets."
-      ]
+      "learnings": []
     }
   }
 }
@@ -4460,18 +4458,18 @@ MCP tool `search`, "Search tasks and learnings": Use to find tasks before you ad
 | `rows[].ref` | string | yes | Task reference |
 | `cursor` | string | no | Pass it for the next page |
 | `some_words` | true | no | No row holds every word: these hold some of them, more of them first |
-| `routines` | object[], max 10000 items | no | First page, new storage: every routine matched (text: first 5); get_task one |
+| `routines` | object[], max 10000 items | no | First page: every routine matched (text: first 5); get_task one |
 | `routines[].ref` | string | yes | Task reference |
 | `routines[].title` | string | yes | Title |
 | `routines[].repeat` | string | yes | Its schedule in words |
 | `routines[].state` | "active" \| "paused" \| "finished" | yes | Whether it comes back |
 | `routines[].next` | string | yes | The day of its open time |
-| `projects` | object[], max 10000 items | no | First page, new storage: every project words and in: match (text: first 5) |
+| `projects` | object[], max 10000 items | no | First page: every project words and in: match (text: first 5) |
 | `projects[].id` | string | yes | Project ID |
 | `projects[].title` | string | yes | Its name |
 | `projects[].path` | string | yes | Its path from the top, such as Home/Garden |
 | `projects[].notes` | true | no | The words are in its notes |
-| `sources` | object[], max 5 items | no | library on new storage: sources whose title holds every word, or id: or source: |
+| `sources` | object[], max 5 items | no | library: sources whose title holds every word, or id: or source: |
 | `sources[].ref` | string, max 20 | yes | Page reference, such as M-180 |
 | `sources[].kind` | "email" \| "chat" \| "ticket" \| "pr" \| "issue" \| "doc" \| "calendar" \| "crash" \| "session" \| "book" \| "web" \| "other" | yes | What it is |
 | `sources[].title` | string | yes | Title |
@@ -4617,7 +4615,7 @@ What is in the Trash, newest change first, a page at a time.
 | `rows[].owner` | string | no | Owner |
 | `rows[].waiting_on` | string | no | Who or what it waits on |
 | `rows[].parent` | string | yes | The node it sits under: a task, a project or the space |
-| `rows[].above` | string | no | New storage: the task it is a step of |
+| `rows[].above` | string | no | The task it is a step of |
 | `rows[].position` | string | yes | Order key within its group |
 | `rows[].wrap_state` | "pending" \| "wrapped" | no | Wrap-up state |
 | `rows[].completed_at` | integer, -8640000000000000 to 8640000000000000 | no | When it was completed |
@@ -4670,7 +4668,7 @@ What is in the Trash, newest change first, a page at a time.
 | `rows[].removed.by` | string | yes | Who: user, import or the actor's label |
 | `rows[].removed.reason` | string | no | Why, when it was given |
 | `rows[].removed.count` | integer, 1 to 1000000 | yes | How many of its tasks are in the Trash now |
-| `routines` | object[] | no | On a tree space's first page: its routines in the Trash, newest change first |
+| `routines` | object[] | no | First page: its routines in the Trash, newest change first |
 | `routines[].id` | string | yes | Task ID |
 | `routines[].ref` | string | yes | Task reference |
 | `routines[].title` | string | yes | Title |
@@ -4740,7 +4738,7 @@ MCP tool `update_task`, "Update a task": Use to change a task's fields, summary,
 | A1 operations | `task.patch`, `task.context_append`, `task.move`, `source.add`, `source.unlink`, `source.relink`, `task.folder_set`, `task.folder_clear`, `area.create`, `project.create`, `routine.set`, `routine.pause` |
 | Faces | MCP `update_task`, CLI `ttasks set`, UI |
 | Errors | `invalid_input`, `not_found`, `unbound`, `conflict`, `forbidden`, `wrong_tool`, `request_id_conflict`, `applied_earlier`, `ambiguous` |
-| Definition, estimated tokens | 2056, reported |
+| Definition, estimated tokens | 2047, reported |
 | Result budget, estimated tokens | typical 80, max 400 |
 
 ### Input
@@ -4775,7 +4773,7 @@ MCP tool `update_task`, "Update a task": Use to change a task's fields, summary,
 | `add_sources[].at` | string, max 40 | no | When it was sent: ISO date, or instant with its offset |
 | `remove_sources` | (string, max 2048)[], max 10 items | no | Sources to detach (ID, key or URL): captures stop finding this task |
 | `put_back_sources` | (string, max 2048)[], max 10 items | no | Detached sources to link again; refused on an active task if another has the key |
-| `under` | string, max 250 | no | New storage only, alone: the task it becomes a step of, or a project |
+| `under` | string, max 250 | no | Alone: the task it becomes a step of, or a project |
 | `repeat` | string, max 120 | no | A routine you do: "every saturday" makes or changes one; "" pauses it |
 | `base` | string, max 40 | no | as_of: the get_task that showed the field, the add that made it, your set of it |
 | `reason` | string, max 200 | no | Why, shown in history |

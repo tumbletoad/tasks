@@ -2,9 +2,9 @@
 // this step on an empty database, and M1.06's migration runner takes it as revision 0.1 unchanged.
 //
 // FROZEN. Real spaces at 0.1 exist (M3.01), so this step never changes again: every change to the
-// schema is a new step (A1 3.17). The 0.1 fixture builder (storage's
-// test/revisions.ts, testkit's seedMira with its steps) creates 0.1 spaces with this file, and the
-// known 0.1 sample's digest (testkit FIXED_SAMPLE_0_1) pins what it produces.
+// schema is a new step (A1 3.17). The 0.1 fixture builder (storage's test/revisions.ts, testkit's
+// seedTodayMira with its steps) creates 0.1 spaces with this file, and the known 0.1 sample's
+// digest (testkit FIXED_SAMPLE_0_1) pins what it produces.
 //
 // Departures from A1 3.4's DDL:
 // - `space.hold` arrives with schema 0.2 (A7 3.8 M3.01 lists it there).

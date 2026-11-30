@@ -174,7 +174,7 @@ export const TaskDraft = z.strictObject({
   area: safeLine(120).describe("Area name or slug").optional(),
   project: safeLine(120).describe("Project name or slug").optional(),
   under: safeLine(250)
-    .describe("New storage only: the task it is a step of (M-14), or its project by path or ID")
+    .describe("The task it is a step of (M-14), or its project by path or ID")
     .optional(),
   status: safeLine(40).describe("A status of the space; default open").optional(),
   inbox: z.boolean().describe("Put it in the Inbox for the user").optional(),
@@ -201,7 +201,7 @@ export const TaskDraft = z.strictObject({
     .optional(),
 });
 
-/** A schedule in words (repeat.ts), for a routine you do on a space on the new storage. */
+/** A schedule in words (repeat.ts), for a routine you do. */
 export const RepeatWords = safeLine(120).describe(
   'A routine you do: "every saturday", "weekdays at 7", "the first monday of every month"',
 );
@@ -302,7 +302,7 @@ export const ProjectArea = z
     name: z.string().describe("Its name"),
     archived: z.literal(true).describe("Archived, and the project with it").optional(),
   })
-  .describe("A project's area, on the new storage the project it sits in; absent: it has none");
+  .describe("The project it sits in; absent: it has none");
 export const Warnings = z.array(z.string()).describe("Warnings, one sentence each");
 
 /** A folder inside one whose change a write made: one that moved along with it, or stayed. */
@@ -459,7 +459,7 @@ export const CompactTaskRow = z.strictObject({
   owner: z.string().describe("Owner").optional(),
   waiting_on: z.string().describe("Who or what it waits on").optional(),
   parent: z.string().describe("The node it sits under: a task, a project or the space"),
-  above: TaskId.describe("New storage: the task it is a step of").optional(),
+  above: TaskId.describe("The task it is a step of").optional(),
   position: z.string().describe("Order key within its group"),
   wrap_state: WrapState.optional(),
   completed_at: Millis.describe("When it was completed").optional(),

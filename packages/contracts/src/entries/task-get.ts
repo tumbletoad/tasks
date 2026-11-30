@@ -153,7 +153,7 @@ const DigestFolder = z.union([
   z.strictObject({
     path: z.string().describe("The folder, the home written as ~"),
     of: z.enum(["task", "project"]).describe("The task's own folder or its project's"),
-    level: z.string().describe("On a tree, the project above whose folder it is").optional(),
+    level: z.string().describe("The project above whose folder it is").optional(),
     missing: z.literal(true).describe("Not found on this machine now").optional(),
     repo: z.string().max(255).describe("The Git repository it holds, by name").optional(),
   }),
@@ -192,7 +192,7 @@ export const TaskDetail = TaskRow.extend({
       }),
     )
     .max(3)
-    .describe("On a tree, the nearest other folders on this machine above it: hints")
+    .describe("The nearest other folders on this machine above it: hints")
     .optional(),
   subtasks: z
     .array(
@@ -203,7 +203,7 @@ export const TaskDetail = TaskRow.extend({
       }),
     )
     .max(SUBTASKS)
-    .describe("New storage: its subtasks, the open ones first, then the finished")
+    .describe("Its subtasks, the open ones first, then the finished")
     .optional(),
   subtasks_more: z.int().min(1).max(1_000_000).describe("Its subtasks not listed").optional(),
   wrap_state: WrapState.optional(),
@@ -417,7 +417,7 @@ const noteForAgents = {
 const REQUEST_TEXT = "Check the 11-12 clinic export first,\nthen fix the offset.";
 
 const evidence = {
-  ref: "l2",
+  ref: "l3",
   kind: "evidence",
   author: "agent:claude-code",
   at: "2026-11-12T10:03:00Z",
@@ -515,7 +515,7 @@ export const taskGet = defineEntry({
           log: [
             evidence,
             {
-              ref: "l1",
+              ref: "l2",
               kind: "progress",
               author: "agent:codex-work",
               at: "2026-11-11T16:40:00Z",
@@ -523,11 +523,11 @@ export const taskGet = defineEntry({
             },
           ],
           history: [
-            { seq: 1046, actor: "agent:claude-code", what: "log.add l2" },
+            { seq: 1046, actor: "agent:claude-code", what: "log.add l3" },
             { seq: 1040, actor: "user", what: "task.patch summary" },
           ],
         },
-        before: "l1",
+        before: "l2",
       },
     },
     {
@@ -569,7 +569,7 @@ export const taskGet = defineEntry({
           outcome: {
             outcome: "Reports convert from UTC with the clinic's zone ID. April matches.",
             wrap_state: "wrapped",
-            learnings: ["Always store UTC plus the clinic's zone ID, never offsets."],
+            learnings: [],
           },
         },
       },

@@ -154,8 +154,6 @@ export interface CreateSpaceOptions {
   now?: () => number;
   /** The source of every ID the space starts with. Default: the OS. */
   random?: RandomSource;
-  /** A tree space (tree/schema.ts), which only tests and trial spaces are until the switch. */
-  tree?: boolean;
 }
 
 /** The actors every space starts with. Other actors join as they first act. */
@@ -306,7 +304,7 @@ export function createSpaceWith(
   const random = options.random ?? osRandom;
   // The steps the space is built with: this build's, or a test's chain (an older revision's, to
   // build the fixture of a released revision, or one with stand-in steps).
-  const steps = options.tree === true ? [TREE_STEP] : (seams.steps ?? SCHEMA_STEPS);
+  const steps = seams.steps ?? SCHEMA_STEPS;
   const last = steps.at(-1);
   if (last === undefined) throw misuse("No schema step is registered");
 
@@ -380,7 +378,7 @@ export function createSpaceWith(
       );
       actor.run({ id: ids.human, kind: "human", label: ownerLabel, now });
       actor.run({ id: ids.system, kind: "system", label: SYSTEM_LABEL, now });
-      if (options.tree === true) {
+      if (last === TREE_STEP) {
         seedTreeRoot(
           db,
           {
@@ -444,11 +442,15 @@ function inspectDatabase(conn: Connection, steps: readonly SchemaStep[]): Databa
     if (revision === undefined || typeof userVersion !== "number") {
       throw new StorageError("SPACE_VERSION_UNKNOWN", "The database has no schema revision");
     }
-    // A revision a registered step produced, newer than every step, or one this build never had.
-    // An older known revision opens for a reader, and for the migration runner's writer.
+    // A revision a registered step produced, newer than every step, or one this build never had:
+    // an older format, whose own build still opens it. An older known revision opens for a reader,
+    // and for the migration runner's writer.
     const position = stepPosition(steps, userVersion);
     if (position.state === "unknown") {
-      throw new StorageError("SPACE_VERSION_UNKNOWN", "The schema revision is unknown");
+      throw new StorageError(
+        "SPACE_VERSION_UNKNOWN",
+        "An older build made this space, in a format this build does not open: that build still opens it",
+      );
     }
     const step = position.state === "known" ? position.step : undefined;
     const pending = position.state === "known" ? position.pending : [];

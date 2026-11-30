@@ -20,6 +20,9 @@ const WAYS: Partial<Record<SpaceReason, string>> = {
     `Another program has this space open, such as a second ${PRODUCT_NAME} service. ` +
     `Close it there, then run: ${AGAIN}.`,
   format_too_new: `A newer version of ${PRODUCT_NAME} wrote this space. Update ${PRODUCT_NAME} to open it.`,
+  format_too_old:
+    `An older version of ${PRODUCT_NAME} made this space, in a format this version does not open. ` +
+    "That version still opens it. Nothing in the folder was changed.",
   linked_database:
     "The space's database file has a second name (a link), so it is not opened. " +
     `Restore its newest backup into a new folder: ${LATEST}.`,

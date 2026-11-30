@@ -778,7 +778,7 @@
             "properties": {
               "area": {
                 "additionalProperties": false,
-                "description": "A project's area, on the new storage the project it sits in; absent: it has none",
+                "description": "The project it sits in; absent: it has none",
                 "properties": {
                   "archived": {
                     "const": true,
@@ -1065,7 +1065,7 @@
                         "type": "boolean"
                       },
                       "archived_in": {
-                        "description": "On the new storage: the nearest level above it that is archived, by its path",
+                        "description": "The nearest level above it that is archived, by its path",
                         "type": "string"
                       },
                       "folder": {
@@ -1082,7 +1082,7 @@
                         "type": "string"
                       },
                       "path": {
-                        "description": "On the new storage: its names from the top, as path takes them",
+                        "description": "Its names from the top, as path takes them",
                         "type": "string"
                       },
                       "ref": {
@@ -1185,7 +1185,7 @@
             "properties": {
               "area": {
                 "additionalProperties": false,
-                "description": "A project's area, on the new storage the project it sits in; absent: it has none",
+                "description": "The project it sits in; absent: it has none",
                 "properties": {
                   "archived": {
                     "const": true,
@@ -1280,7 +1280,7 @@
             "type": "integer"
           },
           "projects": {
-            "description": "Projects without an area after every area; a tree space's: all, in tree order",
+            "description": "Every project, in tree order",
             "items": {
               "additionalProperties": false,
               "properties": {
@@ -1296,7 +1296,7 @@
                   "type": "boolean"
                 },
                 "archived_in": {
-                  "description": "On the new storage: the nearest level above it that is archived, by its path",
+                  "description": "The nearest level above it that is archived, by its path",
                   "type": "string"
                 },
                 "folder": {
@@ -1313,7 +1313,7 @@
                   "type": "string"
                 },
                 "path": {
-                  "description": "On the new storage: its names from the top, as path takes them",
+                  "description": "Its names from the top, as path takes them",
                   "type": "string"
                 },
                 "ref": {
@@ -4201,7 +4201,7 @@
           },
           "source": {
             "additionalProperties": false,
-            "description": "create: a source on `on`, not a page; new storage",
+            "description": "create: a source on `on`, not a page",
             "properties": {
               "at": {
                 "description": "When it was sent: ISO date, or instant with its offset",
@@ -6823,7 +6823,7 @@
                   "type": "string"
                 },
                 "under": {
-                  "description": "New storage only: the task it is a step of (M-14), or its project by path or ID",
+                  "description": "The task it is a step of (M-14), or its project by path or ID",
                   "maxLength": 250,
                   "type": "string"
                 },
@@ -7428,7 +7428,7 @@
                   "type": "string"
                 },
                 "under": {
-                  "description": "New storage only: the task it is a step of (M-14), or its project by path or ID",
+                  "description": "The task it is a step of (M-14), or its project by path or ID",
                   "maxLength": 250,
                   "type": "string"
                 },
@@ -7781,7 +7781,7 @@
               "additionalProperties": false,
               "properties": {
                 "above": {
-                  "description": "New storage: the task it is a step of",
+                  "description": "The task it is a step of",
                   "pattern": "^t_[0-9a-hjkmnp-tv-z]{26}$",
                   "type": "string"
                 },
@@ -8729,7 +8729,7 @@
                         "additionalProperties": false,
                         "properties": {
                           "level": {
-                            "description": "On a tree, the project above whose folder it is",
+                            "description": "The project above whose folder it is",
                             "type": "string"
                           },
                           "missing": {
@@ -9194,7 +9194,7 @@
                     "type": "array"
                   },
                   "other_folders": {
-                    "description": "On a tree, the nearest other folders on this machine above it: hints",
+                    "description": "The nearest other folders on this machine above it: hints",
                     "items": {
                       "additionalProperties": false,
                       "properties": {
@@ -9385,7 +9385,7 @@
                     "type": "string"
                   },
                   "subtasks": {
-                    "description": "New storage: its subtasks, the open ones first, then the finished",
+                    "description": "Its subtasks, the open ones first, then the finished",
                     "items": {
                       "additionalProperties": false,
                       "properties": {
@@ -12346,7 +12346,7 @@
             "type": "string"
           },
           "projects": {
-            "description": "First page, new storage: every project words and in: match (text: first 5)",
+            "description": "First page: every project words and in: match (text: first 5)",
             "items": {
               "additionalProperties": false,
               "properties": {
@@ -12380,7 +12380,7 @@
             "type": "array"
           },
           "routines": {
-            "description": "First page, new storage: every routine matched (text: first 5); get_task one",
+            "description": "First page: every routine matched (text: first 5); get_task one",
             "items": {
               "additionalProperties": false,
               "properties": {
@@ -12740,7 +12740,7 @@
             "type": "boolean"
           },
           "sources": {
-            "description": "library on new storage: sources whose title holds every word, or id: or source:",
+            "description": "library: sources whose title holds every word, or id: or source:",
             "items": {
               "additionalProperties": false,
               "properties": {
@@ -12903,7 +12903,7 @@
             "type": "string"
           },
           "routines": {
-            "description": "On a tree space's first page: its routines in the Trash, newest change first",
+            "description": "First page: its routines in the Trash, newest change first",
             "items": {
               "additionalProperties": false,
               "properties": {
@@ -12995,7 +12995,7 @@
               "additionalProperties": false,
               "properties": {
                 "above": {
-                  "description": "New storage: the task it is a step of",
+                  "description": "The task it is a step of",
                   "pattern": "^t_[0-9a-hjkmnp-tv-z]{26}$",
                   "type": "string"
                 },
@@ -13689,7 +13689,7 @@
             "type": "string"
           },
           "under": {
-            "description": "New storage only, alone: the task it becomes a step of, or a project",
+            "description": "Alone: the task it becomes a step of, or a project",
             "maxLength": 250,
             "type": "string"
           }

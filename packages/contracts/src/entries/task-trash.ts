@@ -69,7 +69,7 @@ export const TaskTrashResult = z.strictObject({
   rows: z.array(TrashRow).describe("Newest change first, then by task"),
   routines: z
     .array(TrashRoutine)
-    .describe("On a tree space's first page: its routines in the Trash, newest change first")
+    .describe("First page: its routines in the Trash, newest change first")
     .optional(),
   cursor: z.string().regex(TRASH_CURSOR).describe("Pass it for the next page").optional(),
 });

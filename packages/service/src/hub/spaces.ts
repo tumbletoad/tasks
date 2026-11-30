@@ -403,6 +403,8 @@ const reasonFor = (error: unknown): SpaceReason => {
       return "missing";
     case "SPACE_TOO_NEW":
       return "format_too_new";
+    case "SPACE_VERSION_UNKNOWN":
+      return "format_too_old";
     case "SPACE_LOCKED_ELSEWHERE":
     case "SPACE_WRITER_TAKEN":
       return "locked_elsewhere";
