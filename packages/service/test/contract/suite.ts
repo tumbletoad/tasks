@@ -241,7 +241,9 @@ export async function contractWorld(
       probe: {
         startTimes: (pids) => Promise.resolve(new Map(pids.map((pid) => [pid, WORLD_START]))),
       },
-      ...(now === undefined ? {} : { now: () => now[0] ?? Date.now() }),
+      // A clock the test moves is read by no pass of the service's own timing: the launch sweep
+      // runs when the test ticks it, at the step it chose.
+      ...(now === undefined ? {} : { now: () => now[0] ?? Date.now(), checkMs: 2_147_483_647 }),
       ...options.launch,
     },
     ...(clock === undefined
