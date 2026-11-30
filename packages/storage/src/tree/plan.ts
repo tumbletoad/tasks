@@ -21,17 +21,15 @@ import {
   type InsideFolder,
   type Operation,
   type OpResult,
-  type PageOwner,
   type TaskCreate,
   type TaskLifecycle,
-  type TextNode,
 } from "../write/request.ts";
 import { keysOf, matchOf, problem, refText } from "./commands.ts";
+import { namedConflicts, TASK_ORDER } from "./conflicts.ts";
 import { versionOf } from "./results.ts";
 import { TreeProblem } from "./fields.ts";
-import type { RowEntity, TreeConflict, Tx } from "./tx.ts";
+import type { RowEntity, Tx } from "./tx.ts";
 import { carriedTo, FOLDER_HELD, machineOs } from "../write/folders.ts";
-import { TASK_FIELDS as TODAY_TASK_FIELDS } from "../write/fields.ts";
 
 const SQL = {
   task:
@@ -46,7 +44,6 @@ const SQL = {
   newestLog:
     "SELECT id, ordinal FROM notes WHERE owner_id = $owner AND body = $body AND deleted_at IS NULL " +
     "ORDER BY ordinal DESC LIMIT 1",
-  linkEnds: "SELECT owner_id, target_id FROM links WHERE id = $id",
   page: "SELECT id, ref, owner_id, version FROM pages WHERE id = $id",
   /** An owner's folder on a machine: its default one. */
   folder:
@@ -83,17 +80,6 @@ const OPS: ReadonlySet<Operation["kind"]> = new Set([
   "log.add",
   "area.create",
   "project.create",
-  "area.patch",
-  "project.patch",
-  "node.set",
-  "node.instruct",
-  "page.create",
-  "page.edit",
-  "page.append",
-  "page.set",
-  "page.move",
-  "page.trash",
-  "page.restore",
   "undo",
   "redo",
   "task.folder_set",
@@ -182,10 +168,6 @@ export function planGap(op: Operation): string | undefined {
     case "area.create":
     case "project.create":
       return given(op, ["slug", "brief", "color"]);
-    // A group's brief is the page's to set; its name, colour and slug are organize's.
-    case "area.patch":
-    case "project.patch":
-      return Object.keys(op.set).find((key) => key !== "brief");
     // A launch or a run names a place only in a space with places; the tree has folders.
     case "launch.create":
     case "run.create":
@@ -215,9 +197,6 @@ const GUARDED: readonly (readonly ["nodes" | "tasks", string])[] = [
   ["tasks", "wrap"],
   ["nodes", "deleted"],
 ];
-
-/** A task node's fields today's task row does not have: a conflict on one is not today's. */
-const NODE_ONLY: ReadonlySet<string> = new Set(["for_agents", "color", "archived"]);
 
 /** What an operation did, before its status and version are known. */
 type Done = Omit<OpResult, "i" | "status" | "version"> & {
@@ -316,9 +295,9 @@ export function runPlan(tx: Tx, ops: readonly Operation[]): OpResult[] {
         throw new TreeProblem(refusal.code, refusal.message, refusal.field);
       }
       runs.push({ i, from, to: tx.mark, done });
-      todayConflicts(tx, clashes, i, fieldOrder(op));
+      namedConflicts(tx, clashes, i, fieldOrder(op));
     } catch (error) {
-      todayConflicts(tx, clashes, i, fieldOrder(op));
+      namedConflicts(tx, clashes, i, fieldOrder(op));
       if (error instanceof TreeProblem && error.op === undefined) error.op = i;
       throw error;
     }
@@ -339,80 +318,11 @@ export function runPlan(tx: Tx, ops: readonly Operation[]): OpResult[] {
   });
 }
 
-/** The conflicts operation `i` met from `from` on, as today's writer names them. */
 /** The order today's writer names a task's conflicts in: an update's own, else its row's. */
 function fieldOrder(op: Operation): readonly string[] {
   return op.kind === "task.patch"
     ? [...Object.keys(op.set ?? {}), ...(op.unset ?? [])]
     : TASK_ORDER;
-}
-
-function todayConflicts(tx: Tx, from: number, i: number, order: readonly string[]): void {
-  const mine = tx.conflicts.splice(from);
-  const kept: TreeConflict[] = [];
-  for (const c of mine) {
-    const task = c.entity === "nodes" && tx.get(SQL.node, { id: c.id })?.["kind"] === "task";
-    if (task && NODE_ONLY.has(c.field)) continue;
-    asToday(tx, c, i);
-    kept.push(c);
-  }
-  // A task's fields in today's order; each row's place among the others as it came.
-  const rank = (c: TreeConflict) => {
-    const at = order.indexOf(TODAY_NAME[c.field] ?? c.field);
-    return c.task === undefined || at < 0 ? order.length : at;
-  };
-  const rows = [...new Set(kept.map((c) => `${c.entity}|${c.id}`))];
-  kept.sort(
-    (a, b) =>
-      rows.indexOf(`${a.entity}|${a.id}`) - rows.indexOf(`${b.entity}|${b.id}`) ||
-      rank(a) - rank(b),
-  );
-  tx.conflicts.push(...kept);
-}
-
-/** Today's task fields in order, and today's name of a tree's node field. */
-const TASK_ORDER: readonly string[] = Object.keys(TODAY_TASK_FIELDS);
-const TODAY_NAME: Readonly<Record<string, string>> = { brief: "summary", description: "context" };
-
-/**
- * A conflict as today's writer names it: of operation `i`, and a task's place in the tree as its
- * area and project (`grouping`).
- */
-function asToday(tx: Tx, c: TreeConflict, i: number): void {
-  c.op = i;
-  // A page's conflict names no task, as today's does.
-  if (c.entity === "pages") delete c.task;
-  // A task's link to a source is today's row of the two.
-  if (c.entity === "links") {
-    const link = tx.get(SQL.linkEnds, { id: c.id });
-    c.entity = "task_sources";
-    c.id = `${String(link?.["owner_id"])}|${String(link?.["target_id"])}`;
-  }
-  if (c.entity !== "nodes") return;
-  const at = tx.get(SQL.node, { id: c.id });
-  if (at?.["kind"] !== "task") {
-    // A node's texts are today's own row; the rest of a project is an area's or a project's.
-    const texts =
-      ["description", "for_agents"].includes(c.field) ||
-      (at?.["kind"] === "space" && c.field === "brief");
-    const above = texts ? undefined : tx.get(SQL.node, { id: String(at?.["parent_id"]) });
-    c.entity = texts ? "node_texts" : above?.["kind"] === "space" ? "areas" : "projects";
-    return;
-  }
-  if (c.field !== "place") return;
-  const was = (c.value ?? {}) as { parent_id?: unknown; position?: unknown };
-  const parent = typeof was.parent_id === "string" ? was.parent_id : "";
-  const node = tx.get(SQL.node, { id: parent });
-  const above =
-    node === undefined ? undefined : tx.get(SQL.node, { id: String(node["parent_id"]) });
-  const groups =
-    node?.["kind"] !== "project"
-      ? { area_id: null, project_id: null }
-      : above?.["kind"] === "project"
-        ? { area_id: String(above["id"]), project_id: parent }
-        : { area_id: parent, project_id: null };
-  c.field = "grouping";
-  c.value = { ...groups, position: was.position ?? null };
 }
 
 /** A task by today's key (an ID or `M-14`), refused as today's writer refuses one. */
@@ -516,32 +426,6 @@ function groupsOf(tx: Tx, id: string): { area: string | null; project: string | 
   return at["above"] === "project"
     ? { area: String(at["grand"]), project: String(at["parent"]) }
     : { area: String(at["parent"]), project: null };
-}
-
-/** What a page's owner or a node's texts are on, by today's kinds. */
-function ownerOf(tx: Tx, id: string): { kind: PageOwner["kind"]; id: string } {
-  const node = tx.get(SQL.node, { id });
-  if (node?.["kind"] === "space") return { kind: "space", id };
-  if (node?.["kind"] === "task") return { kind: "task", id };
-  const parent = tx.get(SQL.node, { id: String(node?.["parent_id"]) });
-  return { kind: parent?.["kind"] === "space" ? "area" : "project", id };
-}
-
-/** The tree's key for today's node or page owner. */
-function nodeKey(plan: Plan, node: PageOwner | TextNode, field = "node"): string {
-  switch (node.kind) {
-    case "space":
-      return "space";
-    case "area":
-      return madeGroup(plan, node.area, "area");
-    case "project":
-      return madeGroup(plan, node.project, "project");
-    case "task": {
-      const task = taskRow(plan, node.task, `${field}.id`);
-      if (task["deleted_at"] !== null) problem("DELETED", "The task is deleted", `${field}.id`);
-      return String(task["id"]);
-    }
-  }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -717,32 +601,6 @@ function runOne(plan: Plan, i: number): Done {
         after: () => ({ status: group.made ? "created" : "unchanged" }),
       };
     }
-    case "area.patch":
-    case "project.patch": {
-      const id =
-        op.kind === "area.patch"
-          ? madeGroup(plan, op.area, "area")
-          : madeGroup(plan, op.project, "project");
-      call(tx, "node.set", { node: id, brief: op.set.brief });
-      return { id, row: { entity: "node", id } };
-    }
-    case "node.set":
-    case "node.instruct": {
-      const node = nodeKey(plan, op.node);
-      call(
-        tx,
-        op.kind,
-        op.kind === "node.set"
-          ? {
-              node,
-              ...(op.brief === undefined ? {} : { brief: op.brief }),
-              ...(op.description === undefined ? {} : { description: op.description }),
-            }
-          : { node, text: op.text },
-      );
-      const id = node === "space" ? tx.space.spaceId : node;
-      return { id, row: { entity: "node", id } };
-    }
     case "task.folder_set":
     case "project.folder_set":
       return folderSet(plan, op);
@@ -798,34 +656,6 @@ function runOne(plan: Plan, i: number): Done {
       return op.kind === "launch.transition"
         ? { id: op.launch, row: { entity: "launch", id: op.launch } }
         : { id: op.run, row: { entity: "run", id: op.run } };
-    }
-    case "page.create": {
-      const said = call(tx, "page.create", {
-        on: nodeKey(plan, op.owner, "owner"),
-        title: op.title,
-        brief: op.brief,
-        body: op.body,
-      }) as { page: { id: string } };
-      return pageDone(tx, said);
-    }
-    case "page.edit":
-    case "page.append":
-    case "page.set":
-    case "page.move":
-    case "page.trash":
-    case "page.restore": {
-      const { kind, page, ...rest } = op;
-      const input: Record<string, unknown> =
-        op.kind === "page.move"
-          ? { page, on: nodeKey(plan, op.owner, "owner") }
-          : { page, ...rest };
-      delete input["owner"];
-      const said = call(tx, kind, input) as {
-        page: { id: string };
-        found?: number;
-        excerpt?: string;
-      };
-      return pageDone(tx, said);
     }
     default:
       throw new TreeProblem("VALIDATION_FAILED", "The tree does not take this operation yet");
@@ -908,21 +738,6 @@ function folderSet(plan: Plan, op: FolderSet): Done {
       ? { inside: { moved: along.length, along, stayed: left.length, left } }
       : {}),
     row: { entity: "folder", id },
-  };
-}
-
-/** A page's result: what holds it now, and of an edit that wrote nothing, what stands there. */
-function pageDone(tx: Tx, said: { page: { id: string }; found?: number; excerpt?: string }): Done {
-  const page = tx.get(SQL.page, { id: said.page.id }) as Row;
-  const found = said.found === 1 ? undefined : said.found;
-  const edited = found !== undefined;
-  return {
-    id: said.page.id,
-    ref: refText(tx, page["ref"]),
-    // An edit that wrote nothing names what stands there, not what holds the page.
-    ...(found !== undefined ? { found } : { owner: ownerOf(tx, String(page["owner_id"])) }),
-    ...(edited && said.excerpt !== undefined ? { excerpt: said.excerpt } : {}),
-    row: { entity: "page", id: said.page.id },
   };
 }
 

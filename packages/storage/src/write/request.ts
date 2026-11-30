@@ -684,85 +684,12 @@ export type LinkRole = (typeof LINK_ROLES)[number];
 const PLACE_KINDS = ["folder", "file"] as const;
 export type PlaceKind = (typeof PLACE_KINDS)[number];
 
-/**
- * What holds a page, and whose texts a node row holds: the space, an area or a project by ID or
- * slug, or a task by reference. A node's texts are on the space, an area or a project only.
- */
+/** What holds a page: the space, an area or a project by ID or slug, or a task by reference. */
 export type PageOwner =
   | { kind: "space" }
   | { kind: "area"; area: string }
   | { kind: "project"; project: string }
   | { kind: "task"; task: string };
-export type TextNode = Exclude<PageOwner, { kind: "task" }>;
-
-/** `page.create`: a new page, numbered from the space's counter as a task is. */
-export interface PageCreate {
-  kind: "page.create";
-  owner: PageOwner;
-  title: string;
-  /** Empty when a person gave none; an agent's entry always gives one. */
-  brief: string;
-  body: string;
-}
-
-/**
- * `page.edit`, the one named command of its request: these old words, standing once in the body
- * as it is now, become those new ones. Words gone or standing more than once write nothing.
- */
-export interface PageEdit {
-  kind: "page.edit";
-  page: string;
-  old: string;
-  new: string;
-}
-
-/** `page.append`: Markdown added at the end of the body, after a blank line. */
-export interface PageAppend {
-  kind: "page.append";
-  page: string;
-  text: string;
-}
-
-/**
- * `page.set`: a title, a brief or the body whole, against a base. `from_seq` writes back the body
- * as that change left it (Restore), which the writer reads from the change log.
- */
-export interface PageSet {
-  kind: "page.set";
-  page: string;
-  title?: string;
-  brief?: string;
-  body?: string;
-  from_seq?: number;
-}
-
-/** `page.move`: the page goes to another holder. */
-export interface PageMove {
-  kind: "page.move";
-  page: string;
-  owner: PageOwner;
-}
-
-/** `page.trash` and `page.restore`: into the Trash and back, with every version. */
-export interface PageTrash {
-  kind: "page.trash" | "page.restore";
-  page: string;
-}
-
-/** `node.set`: a node's description, or the space's brief, whole, against a base. */
-export interface NodeSet {
-  kind: "node.set";
-  node: TextNode;
-  brief?: string;
-  description?: string;
-}
-
-/** `node.instruct`: the person's text for agents on a node, whole. A person's alone. */
-export interface NodeInstruct {
-  kind: "node.instruct";
-  node: TextNode;
-  text: string;
-}
 
 /** `log.add` (A1 3.6): a new log entry. Its session and run come from the credential. */
 export interface LogAdd {
@@ -1102,18 +1029,6 @@ export interface ProjectCreate extends GroupValues {
   area?: string | null;
 }
 
-export interface AreaPatch {
-  kind: "area.patch";
-  area: string;
-  set: GroupValues;
-}
-
-export interface ProjectPatch {
-  kind: "project.patch";
-  project: string;
-  set: GroupValues;
-}
-
 /** `project.move`: another area, or none. The project's tasks are in its area, so they move too. */
 export interface ProjectMove {
   kind: "project.move";
@@ -1167,8 +1082,6 @@ export interface FolderClear {
 export type Operation =
   | AreaCreate
   | ProjectCreate
-  | AreaPatch
-  | ProjectPatch
   | ProjectMove
   | GroupArchive
   | ProjectDelete
@@ -1195,14 +1108,6 @@ export type Operation =
   | RunCreate
   | RunTransition
   | PrefSet
-  | PageCreate
-  | PageEdit
-  | PageAppend
-  | PageSet
-  | PageMove
-  | PageTrash
-  | NodeSet
-  | NodeInstruct
   | Undo
   | Redo;
 export type OperationKind = Operation["kind"];
@@ -1232,11 +1137,9 @@ const OPERATION_KINDS = [
   "undo",
   "redo",
   "area.create",
-  "area.patch",
   "area.archive",
   "area.unarchive",
   "project.create",
-  "project.patch",
   "project.move",
   "project.archive",
   "project.unarchive",
@@ -1246,32 +1149,7 @@ const OPERATION_KINDS = [
   "project.folder_clear",
   "task.folder_set",
   "task.folder_clear",
-  "page.create",
-  "page.edit",
-  "page.append",
-  "page.set",
-  "page.move",
-  "page.trash",
-  "page.restore",
-  "node.set",
-  "node.instruct",
 ] as const satisfies readonly OperationKind[];
-
-/**
- * The operations of pages and a node's texts. Each is a request of its own: what it reads is the
- * space as it stands, never what an earlier operation of the request would leave.
- */
-export const PAGE_OPERATIONS: ReadonlySet<OperationKind> = new Set([
-  "page.create",
-  "page.edit",
-  "page.append",
-  "page.set",
-  "page.move",
-  "page.trash",
-  "page.restore",
-  "node.set",
-  "node.instruct",
-]);
 
 /** The operations that invert history (A1 3.10). */
 export type HistoryOperation = Undo | Redo;
@@ -2000,59 +1878,6 @@ function checkOperation(value: unknown, i: number): Operation {
       }
       break;
     }
-    case "page.create":
-      op = { kind, ...pageCreateFields(f, (g) => pageOwner(g, "owner")) };
-      break;
-    case "page.edit":
-      op = { kind, ...pageEditFields(f, pageRef) };
-      break;
-    case "page.append":
-      op = { kind, ...pageAppendFields(f, pageRef) };
-      break;
-    case "page.set":
-      op = { kind, ...pageSetFields(f, pageRef) };
-      break;
-    case "page.move": {
-      op = { kind, page: f.reference("page"), owner: pageOwner(f, "owner") };
-      break;
-    }
-    case "page.trash":
-    case "page.restore": {
-      op = { kind, page: f.reference("page") };
-      break;
-    }
-    case "node.set":
-      op = {
-        kind,
-        ...nodeSetFields(
-          f,
-          (g) => textNode(g, "node"),
-          (node) => node.kind === "space",
-        ),
-      };
-      break;
-    case "node.instruct":
-      op = { kind, ...nodeInstructFields(f, (g) => textNode(g, "node")) };
-      break;
-    case "area.patch":
-    case "project.patch": {
-      const owner = kind === "area.patch" ? "area" : "project";
-      const ref = requiredGroup(f, owner);
-      const set = f.sub("set");
-      const values = groupValues(set);
-      if (set.has("title")) {
-        values.title = set.text("title", { chars: WRITE_LIMITS.title, line: true });
-      }
-      set.done();
-      if (Object.keys(values).length === 0) {
-        f.fail("VALIDATION_FAILED", "A patch sets at least one field", "set");
-      }
-      op =
-        kind === "area.patch"
-          ? { kind, area: ref, set: values }
-          : { kind, project: ref, set: values };
-      break;
-    }
     case "project.move": {
       if (!f.has("area")) f.fail("VALIDATION_FAILED", "A move names the area, or null", "area");
       op = { kind, project: requiredGroup(f, "project"), area: f.group("area") };
@@ -2112,27 +1937,6 @@ function requiredGroup(f: Fields, key: "area" | "project"): string {
   const group = f.group(key);
   if (group === null) return f.fail("VALIDATION_FAILED", "Expected an ID or a slug", key);
   return group;
-}
-
-/** What holds a page: `{kind: "space"}`, `{kind: "area", area}`, `{kind: "project", project}` or `{kind: "task", task}`. */
-function pageOwner(f: Fields, key: string): PageOwner {
-  const o = f.sub(key);
-  const kind = o.oneOf("kind", ["space", "area", "project", "task"] as const);
-  let owner: PageOwner;
-  if (kind === "space") owner = { kind };
-  else if (kind === "task") owner = { kind, task: o.reference("task") };
-  else if (kind === "area") owner = { kind, area: requiredGroup(o, "area") };
-  else owner = { kind, project: requiredGroup(o, "project") };
-  o.done();
-  return owner;
-}
-
-/** Whose texts a node row holds: the space, an area or a project. */
-function textNode(f: Fields, key: string): TextNode {
-  const node = pageOwner(f, key);
-  if (node.kind === "task")
-    return f.fail("VALIDATION_FAILED", "A task's texts are its own fields", key);
-  return node;
 }
 
 /** A colour of an area or a project: `#rrggbb` in lower case. */
@@ -2583,9 +2387,6 @@ export function checkRequest(value: unknown): CheckedRequest {
     ...envelope,
     ops: list.map((op, i) => checkOperation(op, i)),
   };
-  if (request.ops.length > 1 && request.ops.some((op) => PAGE_OPERATIONS.has(op.kind))) {
-    fail("VALIDATION_FAILED", "A page's or a node's write is a request of its own", "ops");
-  }
   if (f.has("intent")) request.intent = checkIntent(f.raw("intent"));
   if (request.ops.some(isExecutionOp)) checkExecutionRequest(f, request);
   if (request.ops.some(isHistoryOperation)) checkHistoryRequest(f, request);
@@ -2874,8 +2675,6 @@ export function runTransitionFields(f: Fields): Omit<RunTransition, "kind"> {
   return transition;
 }
 
-const pageRef = (f: Fields): string => f.reference("page");
-
 /**
  * The page operations' and the node texts' fields, as both writers read them; the page, the holder
  * and the node are each schema's own, read by the function given. The keys keep their order: a
@@ -2884,7 +2683,7 @@ const pageRef = (f: Fields): string => f.reference("page");
 export function pageCreateFields<O>(
   f: Fields,
   owner: (f: Fields) => O,
-): Omit<PageCreate, "kind" | "owner"> & { owner: O } {
+): { owner: O; title: string; brief: string; body: string } {
   return {
     owner: owner(f),
     title: f.text("title", { chars: WRITE_LIMITS.title, line: true }),
@@ -2896,7 +2695,7 @@ export function pageCreateFields<O>(
 export function pageEditFields<K>(
   f: Fields,
   page: (f: Fields) => K,
-): Omit<PageEdit, "kind" | "page"> & { page: K } {
+): { page: K; old: string; new: string } {
   return {
     page: page(f),
     old: f.text("old", { bytes: WRITE_LIMITS.note }),
@@ -2904,18 +2703,21 @@ export function pageEditFields<K>(
   };
 }
 
-export function pageAppendFields<K>(
-  f: Fields,
-  page: (f: Fields) => K,
-): Omit<PageAppend, "kind" | "page"> & { page: K } {
+export function pageAppendFields<K>(f: Fields, page: (f: Fields) => K): { page: K; text: string } {
   return { page: page(f), text: f.text("text", { bytes: WRITE_LIMITS.note }) };
 }
 
-export function pageSetFields<K>(
-  f: Fields,
-  page: (f: Fields) => K,
-): Omit<PageSet, "kind" | "page"> & { page: K } {
-  const set: Omit<PageSet, "kind" | "page"> & { page: K } = { page: page(f) };
+/** A page's title, brief or body, or the version its body comes back from (`from_seq`). */
+interface PageSetFields<K> {
+  page: K;
+  title?: string;
+  brief?: string;
+  body?: string;
+  from_seq?: number;
+}
+
+export function pageSetFields<K>(f: Fields, page: (f: Fields) => K): PageSetFields<K> {
+  const set: PageSetFields<K> = { page: page(f) };
   if (f.has("title")) set.title = f.text("title", { chars: WRITE_LIMITS.title, line: true });
   if (f.has("brief")) set.brief = f.text("brief", BRIEF);
   if (f.has("body")) set.body = f.text("body", BODY);
@@ -2934,8 +2736,8 @@ export function nodeSetFields<N>(
   f: Fields,
   node: (f: Fields) => N,
   briefOn: (node: N) => boolean,
-): Omit<NodeSet, "kind" | "node"> & { node: N } {
-  const set: Omit<NodeSet, "kind" | "node"> & { node: N } = { node: node(f) };
+): { node: N; brief?: string; description?: string } {
+  const set: { node: N; brief?: string; description?: string } = { node: node(f) };
   if (f.has("brief")) set.brief = f.text("brief", BRIEF);
   if (f.has("description")) set.description = f.text("description", BODY);
   if (set.brief === undefined && set.description === undefined) {
@@ -2950,6 +2752,6 @@ export function nodeSetFields<N>(
 export function nodeInstructFields<N>(
   f: Fields,
   node: (f: Fields) => N,
-): Omit<NodeInstruct, "kind" | "node"> & { node: N } {
+): { node: N; text: string } {
   return { node: node(f), text: f.text("text", BODY) };
 }

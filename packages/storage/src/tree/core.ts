@@ -35,6 +35,7 @@ import {
   type WriteResult,
 } from "../write/request.ts";
 import { runPlan } from "./plan.ts";
+import { namedConflicts, TASK_ORDER } from "./conflicts.ts";
 import { namedResults, slotResults } from "./results.ts";
 import { checkHistory } from "./commands.ts";
 import { COMMANDS } from "./registry.ts";
@@ -530,12 +531,16 @@ export class TreeWriter {
     } catch (error) {
       return this.#refused(error);
     }
-    // One that stands for a tool's operation is decided as that tool's plan is: its refusal keeps
-    // no receipt, so the same request ID can carry the corrected request.
-    const entry = request.stands === undefined ? undefined : request.intent?.entry;
+    // A tool's request is answered as the operations its command stands for. It is decided as
+    // that tool's plan is: its refusal keeps no receipt, so the same request ID can carry the
+    // corrected request.
+    const stands = commandStands(request.command, request.input);
+    const tool = stands !== undefined && stands.length > 0;
+    const entry = tool ? request.intent?.entry : undefined;
     const result = this.#submitted({
       ...request,
       plan: true,
+      ...(tool ? { stands } : {}),
       ...(entry === undefined ? {} : { entry }),
     });
     return this.#conn.transaction("deferred", () => this.#answer(result));
@@ -766,7 +771,8 @@ export class TreeWriter {
       if (history) {
         plan = planHistory(tx, request.command as "undo" | "redo", request.input);
       }
-      this.#insertCommit(tx, commit, plan);
+      // An Undo's record is its opposites, known before they run; another's, once it ran.
+      if (plan !== undefined) this.#insertCommit(tx, commit, plan);
       if (plan !== undefined) {
         // Each opposite's writes are its own operation's, as a plan's are.
         plan.calls.forEach((call, k) => {
@@ -776,17 +782,17 @@ export class TreeWriter {
         tx.op = null;
         said = stepFacts(this.#conn, plan.target, space.refPrefix);
       } else said = run?.run(tx, request.input);
+      if (plan === undefined) this.#insertCommit(tx, commit, plan);
       if (tx.conflicts.length > 0) {
         const message = "A field changed after the base: read again";
         throw new TreeProblem("VERSION_CONFLICT", message, undefined, tx.conflicts);
       }
-      const slots = request.stands === undefined ? undefined : COMMANDS[request.command]?.slots;
       const own =
         plan !== undefined || request.command === PLAN
           ? []
-          : slots === undefined
+          : request.stands === undefined
             ? namedResults(tx)
-            : slotResults(tx, slots(said, request.stands ?? []));
+            : slotResults(tx, tx.slots);
       const rows = own.length === 0 ? {} : { rows: own };
       const changes = tx.finish();
       if (changes.length === 0) {
@@ -849,6 +855,8 @@ export class TreeWriter {
       // was a conflict, and that is its answer, rolled back with everything else.
       if (tx.conflicts.length > 0) {
         const message = "A field changed after the base: read again";
+        // As the operation it stands for names them; a plan named its own as each operation ran.
+        if (request.stands !== undefined) namedConflicts(tx, 0, 0, TASK_ORDER);
         const conflicts = this.#attributed(tx.conflicts);
         return now("conflict", { error: { code: "VERSION_CONFLICT", message }, conflicts });
       }
@@ -942,12 +950,16 @@ export class TreeWriter {
                 op: op.kind,
                 input: op,
               }))
-            : (tx.request.stands ?? [undefined]).map((op) => ({
-                v: 1,
-                ...(op === undefined ? {} : { op }),
-                command: tx.request.command,
-                input: tx.request.input,
-              })),
+            : (tx.request.stands ?? [undefined]).map((stood, i) => {
+                // The operation each slot stands for: as its run found it, else as its input said.
+                const op = tx.slots[i]?.op ?? stood;
+                return {
+                  v: 1,
+                  ...(op === undefined ? {} : { op }),
+                  command: tx.request.command,
+                  input: tx.request.input,
+                };
+              }),
       ),
       reason: tx.request.reason ?? null,
       undo_of: plan?.kind === "undo" ? plan.target : null,
@@ -978,8 +990,6 @@ export function checkTreeRequest(value: unknown): CheckedTreeRequest {
   };
   if (f.has("entry")) request.entry = f.text("entry", { chars: 64, line: true });
   if (f.has("intent")) request.intent = checkIntent(f.raw("intent"));
-  const stands = named?.stands?.(request.input);
-  if (stands !== undefined && stands.length > 0) request.stands = stands;
   // A launch or a run is recorded as the operations' path records it: by a person or the system,
   // with no text beside its own fields.
   if (/^(launch|run)\./u.test(request.command)) checkExecutionEnvelope(f, request);
