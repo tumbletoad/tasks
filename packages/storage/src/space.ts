@@ -55,7 +55,15 @@
 //   -wal and -shm. Or it does nothing. Open cannot close these windows. One writer per space
 //   (M1.04's worker, A2's service lock) and no outside replacement of a live space do.
 // Measured with node:sqlite (SQLite 3.54.1) on Windows, and by the tests on the Ubuntu CI runner.
-import { existsSync, lstatSync, renameSync, statSync } from "node:fs";
+import {
+  closeSync,
+  existsSync,
+  lstatSync,
+  openSync,
+  readSync,
+  renameSync,
+  statSync,
+} from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { SCHEMA_STEPS } from "../migrations/index.ts";
 import { seedTreeRoot, TREE_STEP } from "./tree/schema.ts";
@@ -561,27 +569,14 @@ const olderBuilds = (): StorageError =>
     "An older build made this space, in a format this build does not open: that build still opens it",
   );
 
-/**
- * The refusals space.json decides alone, before SQLite opens the database (A1 3.1, 3.17). An older
- * build's format is one of them: SQLite's read-only open would leave a -wal and a -shm in a folder
- * this build never uses. A step's format is its revision. Without a readable space.json the
- * database's own revision decides.
- */
-function manifestRefusal(
-  read: ManifestRead,
-  appVersion: string,
-  steps: readonly SchemaStep[],
-): StorageError | undefined {
+/** The refusals space.json decides alone, before SQLite opens the database (A1 3.1, 3.17). */
+function manifestRefusal(read: ManifestRead, appVersion: string): StorageError | undefined {
   if (read.state === "newer") {
     return new StorageError("SPACE_TOO_NEW", "space.json has a newer format than this build reads");
   }
   const minReader = read.state === "present" ? read.safety.min_reader : undefined;
   if (minReader !== undefined && compareAppVersions(appVersion, minReader) < 0) {
     return new StorageError("SPACE_TOO_NEW", "This space needs a newer app version to read it");
-  }
-  const format = read.state === "present" && !read.damaged ? read.safety.format : undefined;
-  if (format !== undefined && stepPosition(steps, encodeRevision(format)).state === "unknown") {
-    return olderBuilds();
   }
   return undefined;
 }
@@ -614,9 +609,10 @@ export function judgeAsWriter(
 ): WriterVerdict {
   const appVersion = checkAppVersion(options.appVersion);
   const allow = checkAllow(options.allow);
-  const early = manifestRefusal(read, appVersion, options.steps ?? SCHEMA_STEPS);
+  const early = manifestRefusal(read, appVersion);
   if (early !== undefined) throw early;
   checkFilesBeforeSqlite(dbPath);
+  refuseOlderFile(dbPath, options.steps ?? SCHEMA_STEPS);
   const timeout =
     options.busyTimeoutMs === undefined ? {} : { busyTimeoutMs: options.busyTimeoutMs };
   const probe = openReader(checked, dbPath, timeout);
@@ -659,6 +655,34 @@ function checkFilesBeforeSqlite(dbPath: string): void {
   const db = fsCall(() => statSync(dbPath, { throwIfNoEntry: false }));
   if (db === undefined) throw notFound("the folder has no database");
   if (db.size === 0) throw new StorageError("SPACE_INVALID", "The database file is empty");
+}
+
+/** SQLite's file header: its magic string, and where it keeps user_version (the revision). */
+const SQLITE_MAGIC = "SQLite format 3\0";
+const USER_VERSION_AT = 60;
+
+/**
+ * Refuses an older build's database by the revision in its file header, read as bytes before SQLite
+ * opens it: SQLite's read-only open would leave a -wal and a -shm in a folder this build never
+ * uses. With a -wal beside it the header may be behind the log, so SQLite's own read decides.
+ */
+function refuseOlderFile(dbPath: string, steps: readonly SchemaStep[]): void {
+  if (fsCall(() => lstatSync(`${dbPath}-wal`, { throwIfNoEntry: false })) !== undefined) return;
+  const header = Buffer.alloc(100);
+  let read: number;
+  const fd = fsCall(() => openSync(dbPath, "r"));
+  try {
+    read = fsCall(() => readSync(fd, header, 0, header.length, 0));
+  } finally {
+    fsCall(() => {
+      closeSync(fd);
+    });
+  }
+  if (read < header.length || header.toString("latin1", 0, 16) !== SQLITE_MAGIC) return;
+  const userVersion = header.readUInt32BE(USER_VERSION_AT);
+  if (userVersion !== 0 && stepPosition(steps, userVersion).state === "unknown") {
+    throw olderBuilds();
+  }
 }
 
 /** Opens a space folder as its writer or as a reader. The caller closes `conn`. */
@@ -771,9 +795,10 @@ function inspectSpace(
   // Phase 1, inspection. space.json first: a newer format is refused before SQLite opens the file
   // (A1 3.1, 3.17), and so is a valid min_reader above this build, whatever else the file holds.
   const read = readManifest(dir, io);
-  const early = manifestRefusal(read, appVersion, steps);
+  const early = manifestRefusal(read, appVersion);
   if (early !== undefined) throw early;
   checkFilesBeforeSqlite(dbPath);
+  refuseOlderFile(dbPath, steps);
   const probe = openReader(checked, dbPath, timeout);
   try {
     const facts = inspectDatabase(probe, steps);
