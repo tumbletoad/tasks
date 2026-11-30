@@ -37,16 +37,24 @@ describe("[S2.tree.runs] what Open and Run record, and a node's folder, on the t
         tasks: { id: string }[];
       }
     ).tasks[0]?.id ?? "";
-  const launch = (taskId: string, extra: Record<string, unknown> = {}) =>
-    fx.send("launch.create", {
-      task: taskId,
-      instance: "codex-work",
-      route: "terminal",
-      folder: null,
-      task_version: 3,
-      brief_hash: HASH,
-      ...extra,
-    });
+  const launch = (
+    taskId: string,
+    extra: Record<string, unknown> = {},
+    more: Parameters<TreeFixture["send"]>[2] = {},
+  ) =>
+    fx.send(
+      "launch.create",
+      {
+        task: taskId,
+        instance: "codex-work",
+        route: "terminal",
+        folder: null,
+        task_version: 3,
+        brief_hash: HASH,
+        ...extra,
+      },
+      more,
+    );
   const row = (table: string, id: unknown) =>
     fx.conn.prepare(`SELECT * FROM ${table} WHERE id = $id`).get({ id: String(id) }) ?? {};
 
@@ -205,7 +213,9 @@ describe("[S2.tree.runs] what Open and Run record, and a node's folder, on the t
     expect(count()).toBe(0);
     const kept = fx.conn.prepare("SELECT group_concat(ops, '') AS o FROM commits").get()?.["o"];
     expect(String(kept)).not.toContain("Sentinel");
-    expect(String(kept)).not.toContain("Fix the export");
+    expect(
+      String(fx.conn.prepare("SELECT group_concat(result, '') AS r FROM receipts").get()?.["r"]),
+    ).not.toContain("Sentinel");
   });
   test("a machine's open launches and runs, oldest first: ended ones left out, a stop that awaits its confirmation kept", () => {
     const space = new TreeSpaceWriter(fx.conn, { id: TEST_MACHINE, name: "test", os: "windows" });
