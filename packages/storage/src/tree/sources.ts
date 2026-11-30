@@ -8,7 +8,7 @@
 // (commands.ts, `tasks.add`); a link made by hand (`link.add`) is only a link and never matches.
 // Detached, a node's link is removed and captures stop finding it; put back, it holds again.
 import type { Row } from "../driver.ts";
-import { isId, type Id } from "../ids.ts";
+import { isId } from "../ids.ts";
 import { alreadyThere } from "../write/pages.ts";
 import { positionBetween } from "../write/positions.ts";
 import { sourceDiffers } from "../write/dedupe.ts";
@@ -25,7 +25,6 @@ import {
   refText,
   required,
   str,
-  taskByKey,
   type Check,
   type Input,
 } from "./commands.ts";
@@ -394,50 +393,8 @@ const checkLink: Check = (f) => {
   return read(f, { on: (k) => f.text(k, KEY), target: (k) => f.text(k, KEY) });
 };
 
-/** What a command on a task's source says: the source, and the link it made or moved. */
-interface Linked {
-  readonly source: { readonly id: string };
-  readonly link?: { readonly id: string };
-  readonly differs?: string[];
-  readonly shared_with?: string[];
-  readonly held_by?: string;
-}
-
-/**
- * A command on a task's source as a tool sends it, standing for today's operation `op`: its slot
- * names the source, with what the input gives otherwise, and the link's version.
- */
-function onTaskSource(op: string, run: Run): Pick<Command, "run" | "stands" | "task"> {
-  return {
-    run: (tx, input) => {
-      const said = run(tx, input) as Linked;
-      if (!tx.tool) return said;
-      const on = taskByKey(tx, input["on"], "on");
-      const task = String(on["id"]) as Id<"t">;
-      const { id } = said.source;
-      tx.say({
-        id,
-        ...(said.differs === undefined ? {} : { differs: said.differs }),
-        ...(said.held_by === undefined ? {} : { held_by: said.held_by }),
-        ...(said.shared_with === undefined ? {} : { shared_with: said.shared_with }),
-        row:
-          said.link === undefined ? { entity: "source", id } : { entity: "link", id: said.link.id },
-        task,
-        ref: refText(tx, on["ref"]),
-      });
-      return said;
-    },
-    stands: () => [op],
-    task: (input) => (typeof input["on"] === "string" ? input["on"] : undefined),
-  };
-}
-
 export const SOURCES: Readonly<Record<string, Command>> = {
   "source.add": { check: checkAdd, run: sourceAdd },
-  // A tool's request of today's operations on a task's source, a slot each.
-  "source.link": { check: checkAdd, ...onTaskSource("source.add", sourceAdd) },
-  "source.unlink": { check: checkHeld, ...onTaskSource("source.unlink", sourceHeld(false)) },
-  "source.relink": { check: checkHeld, ...onTaskSource("source.relink", sourceHeld(true)) },
   "source.move": { check: checkMove, run: sourceMove },
   "source.remove": { check: checkRemove, run: sourceGone(true) },
   "source.put_back": { check: oneSource, run: sourceGone(false) },

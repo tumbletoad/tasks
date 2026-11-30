@@ -1380,6 +1380,12 @@ export class Fields {
     return this.#op;
   }
 
+  /** Every field, each read. */
+  whole(): Record<string, unknown> {
+    for (const key of Object.keys(this.#value)) this.#seen.add(key);
+    return { ...this.#value };
+  }
+
   fail(code: WriteErrorCode, message: string, key: string): never {
     return fail(code, message, this.#at(key), this.#op);
   }
@@ -1612,7 +1618,7 @@ const BRIEF = { chars: WRITE_LIMITS.summary, line: true, empty: true } as const;
 /** A page's body, a description, a text for agents: Markdown, which may be empty. */
 const BODY = { bytes: WRITE_LIMITS.note, empty: true } as const;
 
-function checkOperation(value: unknown, i: number): Operation {
+export function checkOperation(value: unknown, i: number): Operation {
   const f = fields(value, `ops[${String(i)}]`, i);
   const kind = f.oneOf("kind", OPERATION_KINDS);
   let op: Operation;

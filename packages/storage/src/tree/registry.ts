@@ -6,6 +6,7 @@ import { PREFS } from "./prefs.ts";
 import { ROUTINES } from "./routines.ts";
 import { RUNS } from "./runs.ts";
 import { SOURCES } from "./sources.ts";
+import { TOOLS } from "./tools.ts";
 import type { Command } from "./tx.ts";
 
 export const COMMANDS: Readonly<Record<string, Command>> = {
@@ -15,4 +16,5 @@ export const COMMANDS: Readonly<Record<string, Command>> = {
   ...PREFS,
   ...RUNS,
   ...ROUTINES,
+  ...TOOLS,
 };

@@ -430,69 +430,34 @@ function commandAt(sent: TreeCommand | TreeCommands, at: number): TreeCommand | 
   return undefined;
 }
 
-/** A task's fields as the tree names them: a summary is its brief, a context its description. */
-const TREE_FIELD: Readonly<Record<string, string>> = { summary: "brief", context: "description" };
-
 /**
- * One of today's operations of an update, as the tree's own command that stands for it: a slot
- * each, answered as the operation is.
+ * The tree's command that stands for each of today's operations of an update: its own name, or
+ * one of the tool's where the tree has a raw command of that name.
  */
+const TOOL_NAMES: Readonly<Partial<Record<Operation["kind"], string>>> = {
+  "task.patch": "task.patch",
+  "task.context_append": "task.context_append",
+  "task.move": "task.file",
+  "project.create": "project.make",
+  "source.add": "source.link",
+  "source.unlink": "source.unlink",
+  "source.relink": "source.relink",
+  "task.folder_set": "task.folder_set",
+  "task.folder_clear": "task.folder_clear",
+};
+
+/** One of today's operations, sent as the tree's command that stands for it: a slot each. */
 function toolCommand(op: Operation): TreeCommand {
-  const version = (v: number | undefined) => (v === undefined ? {} : { version: v });
-  switch (op.kind) {
-    case "project.create":
-      return {
-        command: "project.make",
-        input: {
-          ...(op.id === undefined ? {} : { id: op.id }),
-          title: op.title,
-          ...(typeof op.area === "string" ? { under: op.area } : {}),
-        },
-      };
-    case "task.patch": {
-      const set: Record<string, unknown> = {};
-      for (const [key, value] of Object.entries(op.set ?? {})) set[TREE_FIELD[key] ?? key] = value;
-      // A text cleared is empty; another field, none.
-      for (const key of op.unset ?? []) set[TREE_FIELD[key] ?? key] = key in TREE_FIELD ? "" : null;
-      return { command: "task.patch", input: { task: op.task, set } };
-    }
-    case "task.context_append":
-      return { command: "task.context_append", input: { task: op.task, text: op.text } };
-    case "task.move": {
-      const under = op.project ?? op.area;
-      return {
-        command: "task.file",
-        input: { task: op.task, ...(typeof under === "string" ? { under } : {}) },
-      };
-    }
-    case "source.add":
-      return {
-        command: "source.link",
-        input: { on: op.task, source: op.source, ...version(op.link_version) },
-      };
-    case "source.unlink":
-    case "source.relink":
-      return {
-        command: op.kind,
-        input: { on: op.task, source: op.source, ...version(op.link_version) },
-      };
-    case "task.folder_set":
-      return {
-        command: op.kind,
-        input: {
-          node: op.task,
-          path: op.path,
-          ...(op.carry === undefined ? {} : { carry: op.carry }),
-        },
-      };
-    case "task.folder_clear":
-      return { command: op.kind, input: { node: op.task } };
-    default:
-      throw new AppError({
-        code: "internal",
-        message: "The service built an operation an update does not send.",
-      });
+  const command = TOOL_NAMES[op.kind];
+  if (command === undefined) {
+    throw new AppError({
+      code: "internal",
+      message: "The service built an operation an update does not send.",
+    });
   }
+  const input: Record<string, unknown> = { ...op };
+  delete input["kind"];
+  return { command, input };
 }
 
 /** The task a command writes on, as its input names it: a task, or the node its source or folder is on. */
@@ -4726,6 +4691,8 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       (op) => op.kind === "task.patch" && Object.keys(op.set ?? {}).join() === "reviewed_at",
     );
     let submitted: WriteResult;
+    // What the tree does not take yet is refused by name, before anything is sent.
+    checkPlan(call.entry, [...groups, ...ops]);
     try {
       submitted = await submit(
         call,
