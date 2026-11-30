@@ -503,6 +503,24 @@ describe("[A1.5.migration.stand-in-steps] the runner from the tree's 1.0 to a ma
     },
   );
 
+  test("two steps in one migration are one transaction: a 1.2 that fails takes the 1.1 back with it", async () => {
+    const checked = await checkedDriver();
+    const folder = await treeSpace(2);
+    const before = await state(folder);
+    const outcome = failed(
+      await migrateSpaceWith(
+        checked,
+        folder,
+        { backupDir: backupsBeside(folder) },
+        { steps: STEP_SETS["failing-1.2"] },
+      ),
+    );
+    expect(outcome.stage).toBe("migration");
+    expect(outcome.error.message).toMatch(/^Migration to 1\.2 failed \(STORAGE_SQL\)\. .* 1\.0\./u);
+    expect(await state(folder)).toEqual(before);
+    expect((await readFacts(folder)).counts["test_labels"]).toBeUndefined();
+  });
+
   test("a crash inside the transaction leaves 1.0; after COMMIT, 1.1 with space.json repaired", async () => {
     const checked = await checkedDriver();
     const folder = await treeSpace(2);
