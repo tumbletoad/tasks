@@ -116,6 +116,11 @@ export interface ContractWorld {
   launch(task: string, options?: LaunchAsks): Promise<WorldLaunch>;
   /** A second space, Life (prefix L), made the first time it is asked for. */
   other(): Promise<string>;
+  /**
+   * Hosts `space`'s launches, as a click does, and waits for their recovery, which then goes on in
+   * the background: a test with a clock it moves waits for it before the next step.
+   */
+  recovered(space: string): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -263,6 +268,31 @@ export async function contractWorld(
       ? {}
       : { http: { ports: [0], persist: false, ...options.http } }),
   });
+  // Each space's recovery, as the service logs it ending; a failed one ends it too.
+  const recoveries = new Map<string, { ended: () => void; ending: Promise<void> }>();
+  const recoveryOf = (id: string) => {
+    let found = recoveries.get(id);
+    if (found === undefined) {
+      let ended = (): void => undefined;
+      const ending = new Promise<void>((resolve) => {
+        ended = resolve;
+      });
+      found = { ended, ending };
+      recoveries.set(id, found);
+    }
+    return found;
+  };
+  const log = service.log;
+  const written = log.log.bind(log);
+  log.log = (event, fields) => {
+    const said = (fields ?? {}) as Record<string, unknown>;
+    const at = said["space"];
+    if (event === "launch.recovered" && typeof at === "string") recoveryOf(at).ended();
+    if (event === "launch.failed" && said["stage"] === "recover") {
+      for (const one of recoveries.values()) one.ended();
+    }
+    written(event, fields);
+  };
   const user = await classSession(home, service.endpoint.path, "cli-interactive");
   let created: { space?: { id?: string }; id?: string };
   try {
@@ -409,6 +439,10 @@ export async function contractWorld(
     aside,
     launch,
     other,
+    recovered: async (id) => {
+      await service.launches.machine(id);
+      await recoveryOf(id).ending;
+    },
     close: async () => {
       if (setupSession !== undefined) (await setupSession).close();
       await service.stop();
