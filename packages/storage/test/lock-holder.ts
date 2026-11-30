@@ -11,7 +11,7 @@ import { createInterface } from "node:readline";
 import { DEFAULT_DRIVER, loadDriver } from "../src/drivers.ts";
 import { StorageError } from "../src/errors.ts";
 import { StorageWorker, type SpaceWriterHandle } from "../src/worker/client.ts";
-import type { MachineInfo } from "../src/write/writer.ts";
+import type { MachineInfo } from "../src/tree/space-writer.ts";
 import { SpaceLockedElsewhere, takeFileLock, type FileLock } from "../src/writer-lock.ts";
 
 /** What the child's writer.json says of it besides its machine. writer-lock.test.ts expects it. */

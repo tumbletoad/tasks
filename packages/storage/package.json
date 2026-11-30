@@ -7,9 +7,7 @@
     ".": "./src/index.ts",
     "./driver-contract": "./test/driver-contract.ts",
     "./older-format": "./test/older-format.ts",
-    "./revisions": "./test/revisions.ts",
-    "./search-helpers": "./test/search-helpers.ts",
-    "./write-helpers": "./test/write-helpers.ts"
+    "./search-helpers": "./test/search-helpers.ts"
   },
   "dependencies": {
     "@ttasks/contracts": "workspace:*",

@@ -13,7 +13,7 @@ import { CLI_NAME, PRODUCT_NAME } from "@ttasks/brand";
 import { FROM_THE_USER } from "@ttasks/contracts";
 import { localDate } from "@ttasks/contracts/day";
 import { formatTaskRef } from "@ttasks/storage";
-import { block, heading, item, mdLine, section, yamlValue } from "../text.ts";
+import { block, heading, item, linkText, mdLine, section, yamlValue } from "../text.ts";
 import { layoutOf, relativePath, type Layout } from "./layout.ts";
 import type {
   Snapshot,
@@ -189,7 +189,7 @@ function containerFile(ctx: Context, node: SnapshotNode): string {
     .map((k) => {
       const file = ctx.layout.places.get(k.id)?.file ?? "";
       const archived = k.archivedAt === null ? "" : `${sep}archived`;
-      return `- [${mdLine(k.title)}](${relativePath(from, file)})${k.brief.trim() === "" ? "" : `: ${mdLine(k.brief)}`}${archived}`;
+      return `- [${linkText(k.title)}](${relativePath(from, file)})${k.brief.trim() === "" ? "" : `: ${mdLine(k.brief)}`}${archived}`;
     });
   const tasks = kids.filter((k) => k.task !== null);
   const here = tasks

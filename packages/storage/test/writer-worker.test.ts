@@ -26,7 +26,7 @@ import type { Credential, WriteRequest } from "../src/write/request.ts";
 import { WRITER_LOCK_FILE } from "../src/writer-lock.ts";
 import { checkedDriver, createFixtureSpace, tempFolders, TEST_MACHINE } from "./space-helpers.ts";
 import { blocked, rejection, sent, workerWithSteps } from "./worker-helpers.ts";
-import { MACHINE } from "./write-helpers.ts";
+import { FIXTURE_MACHINE as MACHINE } from "./fixture-requests.ts";
 
 const temp = tempFolders("writer-worker");
 const workers: StorageWorker[] = [];

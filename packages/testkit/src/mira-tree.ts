@@ -52,7 +52,7 @@ import { Rng } from "./rng.ts";
  */
 export async function seedMira(
   spacesRoot: string,
-  options: Omit<MiraOptions, "steps"> = {},
+  options: MiraOptions = {},
 ): Promise<SeededSpace> {
   const seed = options.seed ?? DEFAULT_SEED;
   const taskCount = options.tasks ?? DEFAULT_TASKS;

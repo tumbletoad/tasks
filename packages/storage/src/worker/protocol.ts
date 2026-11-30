@@ -32,11 +32,10 @@ import type { Revision } from "../schema.ts";
 import type { ReadOnlyReason } from "../space.ts";
 import type { DriverReport } from "../startup-check.ts";
 import type { LaunchRecord } from "../write/launches.ts";
-import type { ProjectedBatch } from "../write/outbox.ts";
 import type { RunRow } from "../write/runs.ts";
 import type { Receipt, ReceiptLookup } from "../write/receipts.ts";
 import type { WriteResult } from "../write/request.ts";
-import type { MachineInfo } from "../write/writer.ts";
+import type { MachineInfo } from "../tree/space-writer.ts";
 import type { HolderFacts } from "../writer-lock.ts";
 
 /** workerData of a storage worker. */
@@ -68,15 +67,8 @@ export interface OpenedSpaceInfo {
   manifestRebuilt: boolean;
   /** The migration the writer's open ran before it attached the write path (A1 3.17). */
   migration?: MigrationReport;
-  /**
-   * The writer made the search index again from the tasks, damaged or filled by an earlier build
-   * (`remade`), or could not (`damaged`). Absent when it was sound and current.
-   */
-  searchIndex?: "remade" | "damaged";
   /** A claim's result. The worker closed the connection after the claim. */
   claim?: Claim;
-  /** A tree space, opened to read or to write: its reads name the tree's tables. */
-  backend?: "tree";
   /** The space's authority (A1 3.1, A6 3.5): only this machine's writer writes. */
   authority: { machineId: Id<"m">; epoch: number; incarnation: Id<"ai"> };
   /**
@@ -193,9 +185,9 @@ export interface Calls {
   };
   /** Writes this machine's record on the space's first open on it. Whether it wrote one. */
   registerMachine: { args: { handle: number }; result: boolean };
-  /** Stores the preferences a space always holds where it has none (`SpaceWriter.storeDefaults`). */
+  /** Stores the preferences a space always holds where it has none (`TreeSpaceWriter.storeDefaults`). */
   storeDefaults: { args: { handle: number }; result: boolean };
-  /** The actor a connection writes as, added on its first act (`SpaceWriter.actor`). */
+  /** The actor a connection writes as, added on its first act (`TreeSpaceWriter.actor`). */
   actor: {
     args: { handle: number; actorKind: "human" | "agent"; label: string };
     result: Id<"ac">;
@@ -208,10 +200,6 @@ export interface Calls {
   launch: { args: { handle: number; launch: string }; result: LaunchRecord | null };
   /** A machine's launches that are not final: the execution store's `openWork`. */
   openLaunches: { args: { handle: number; machine: string }; result: LaunchRecord[] };
-  /** The projection rendered a batch (A1 3.13): its outbox rows, and the watermark back. */
-  projected: { args: { handle: number; batch: ProjectedBatch }; result: number };
-  /** Tasks queued for the projection: every one (a full rebuild), or `keys`. The tasks queued. */
-  queueProjection: { args: { handle: number; keys?: string[] }; result: number };
   /** Checks a writer's search index and makes it again when it is damaged (search/remake.ts). */
   repairSearchIndex: { args: { handle: number }; result: "sound" | "remade" | "damaged" };
   /** A run record (A4 3.16.1), or null. */

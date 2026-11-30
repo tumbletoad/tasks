@@ -16,7 +16,6 @@ import {
   PREFERENCE_KEY_MAX,
   PREFERENCE_VALUE_BYTES,
   preferenceSpec,
-  readPreference,
   type PrefValue,
 } from "@ttasks/contracts/preferences";
 import { isTimeZone } from "@ttasks/contracts/day";
@@ -538,12 +537,8 @@ export interface Placement {
  * - `new`: a new task whatever the keys match (A3's `create_new`). A key an active task holds is
  *   linked to the new task without the key, so it keeps its one active holder.
  */
-export const DEDUPE_MODES = ["source_key", "new"] as const;
+const DEDUPE_MODES = ["source_key", "new"] as const;
 export type DedupeMode = (typeof DEDUPE_MODES)[number];
-
-/** Days a finished task still matches a draft's key: `tasks.dedupe_window_days`'s default. */
-export const DEDUPE_WINDOW_DAYS = readPreference("tasks.dedupe_window_days", undefined)
-  .value as number;
 
 export interface TaskCreate extends TaskValues, Placement {
   kind: "task.create";
@@ -666,7 +661,7 @@ export interface TaskRestore {
 }
 
 /** Who a note is for (A1 3.4): the user, or the user's agents. */
-export const ADDRESSEES = ["self", "agents"] as const;
+const ADDRESSEES = ["self", "agents"] as const;
 export type Addressee = (typeof ADDRESSEES)[number];
 
 /** A1 3.4's log kinds. */
@@ -685,10 +680,10 @@ export const SOURCE_KINDS = OPEN_SETS["sources.kind"];
 export type SourceKind = (typeof SOURCE_KINDS)[number];
 
 /** What a source is to a task (A1 3.4). */
-export const LINK_ROLES = ["origin", "related", "evidence"] as const;
+const LINK_ROLES = ["origin", "related", "evidence"] as const;
 export type LinkRole = (typeof LINK_ROLES)[number];
 
-export const PLACE_KINDS = ["folder", "file"] as const;
+const PLACE_KINDS = ["folder", "file"] as const;
 export type PlaceKind = (typeof PLACE_KINDS)[number];
 
 /** `note.add` (A1 3.6): a new note on a task, with the task's next ordinal. */
@@ -1259,7 +1254,7 @@ export type Operation =
   | Redo;
 export type OperationKind = Operation["kind"];
 
-export const OPERATION_KINDS = [
+const OPERATION_KINDS = [
   "task.create",
   "task.patch",
   "task.context_append",
@@ -1328,14 +1323,6 @@ export const PAGE_OPERATIONS: ReadonlySet<OperationKind> = new Set([
   "page.restore",
   "node.set",
   "node.instruct",
-]);
-
-/** The operations that write a folder row. Their paths are stored exactly as sent. */
-export const FOLDER_OPERATIONS: ReadonlySet<OperationKind> = new Set([
-  "project.folder_set",
-  "project.folder_clear",
-  "task.folder_set",
-  "task.folder_clear",
 ]);
 
 /** The operations that invert history (A1 3.10). */
@@ -1502,7 +1489,7 @@ const DRIVE = /^[A-Za-z]:/;
  * own normalisation: a caller checks the text as sent with `PATH_FORBIDDEN` first, so the
  * normalisation never drops a control from a path.
  */
-export function isRelPath(path: string): boolean {
+function isRelPath(path: string): boolean {
   if (path === "") return true;
   if (codePoints(path) > WRITE_LIMITS.path || PATH_FORBIDDEN.test(path)) return false;
   if (DRIVE.test(path)) return false;
@@ -1531,7 +1518,7 @@ export function isDate(text: unknown): text is string {
 }
 
 /** Parses the wire form of an `as_of`, `<epoch>.<seq>.<tag>` (A1 3.5), or returns undefined. */
-export function parseAsOf(text: unknown): Base | undefined {
+function parseAsOf(text: unknown): Base | undefined {
   if (typeof text !== "string") return undefined;
   const match = AS_OF.exec(text);
   if (match === null) return undefined;
@@ -2693,7 +2680,6 @@ export function checkRequest(value: unknown): CheckedRequest {
   if (prefs > 0 && prefs < request.ops.length) {
     f.fail("VALIDATION_FAILED", "A preference request holds pref.set operations only", "ops");
   }
-  // Its answer gives each row's version as it is (writer.ts), which a preference's key names.
   if (request.dry_run === true && prefs === 0) {
     f.fail("VALIDATION_FAILED", "A dry run decides preferences only", "dry_run");
   }
@@ -2901,7 +2887,7 @@ const reasonOf = (f: Fields): string => {
 type In<T, P> = Omit<T, "kind" | "place"> & { place: P };
 
 /**
- * A launch as today's writer and the tree's read one (A4 3.9), with the place it opens in read by
+ * A launch as the tree reads one (A4 3.9), with the place it opens in read by
  * `where`. The keys keep their order: a commit stores the operation as read. The caller refuses
  * keys left unread.
  */

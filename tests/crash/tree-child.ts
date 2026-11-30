@@ -6,7 +6,7 @@
 import "../../packages/bridge/src/safe-exit.ts";
 import { nodeSqliteDriver } from "../../packages/storage/src/node-sqlite.ts";
 import { CheckedDriver } from "../../packages/storage/src/startup-check.ts";
-import type { TreeResult } from "../../packages/storage/src/tree/core.ts";
+import type { TreeResult, WritePoint } from "../../packages/storage/src/tree/core.ts";
 import type { Operation, WriteResult } from "../../packages/storage/src/write/request.ts";
 import { FilesProjector } from "../../packages/projection/src/index.ts";
 import { TEST_MACHINE } from "../../packages/storage/test/space-helpers.ts";
@@ -77,7 +77,7 @@ async function main(): Promise<void> {
   const plan = JSON.parse(Buffer.concat(chunks).toString("utf8")) as TreePlan;
   let current = "";
   const counts = new Map<string, number>();
-  const at = (point: "before-commit" | "after-commit", result: WriteResult): void => {
+  const at = (point: WritePoint, { result }: { result: WriteResult }): void => {
     const nth = (counts.get(point) ?? 0) + 1;
     counts.set(point, nth);
     if (plan.arm?.point !== point || plan.arm.nth !== nth) return;

@@ -54,12 +54,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # pnpm verify gives the projection model its random runs when the projection changed
-          # since the base (scripts/verify-base.ts). Depth 2 holds HEAD and its parents: on a pull
-          # request the merge commit's first parent is the base branch tip. On a push the base is
-          # the commit the ref pointed at before, from the event: after a merged pull request that
-          # is HEAD's first parent. A base that is missing here makes verify run them anyway.
-          fetch-depth: 2
 
       # pnpm comes from packageManager in package.json. pnpm install then downloads Node 26.13.1
       # from devEngines.runtime, checked against the lockfile, and every pnpm script runs on it.

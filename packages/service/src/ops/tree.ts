@@ -318,12 +318,10 @@ const views = new WeakMap<WorkerConnection, WorkerConnection>();
 const TABLES = Symbol("tree tables");
 
 /**
- * A space's reader as the request path reads it: a tree space's with its tables under today's
- * names, the same connection for each call; today's as it is. It reads; a write goes through the
- * writer.
+ * A space's reader as the request path reads it: the tree's tables under today's names, the same
+ * connection for each call. It reads; a write goes through the writer.
  */
 export function servedReader(reader: WorkerConnection): WorkerConnection {
-  if (reader.backend !== "tree") return reader;
   const known = views.get(reader);
   if (known !== undefined) return known;
   const named = (q: Query): Query => ({ ...q, sql: treeSql(q.sql) });

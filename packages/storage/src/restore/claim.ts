@@ -18,8 +18,7 @@
 //
 // The claim commit is the first of the new incarnation: its seq is `last_seq + 1`, and
 // `authority_since` is that seq. It is a system commit of kind `ops` with one `space.claim`
-// operation, written by the writer's own writeSystemCommit (write/writer.ts), in the one
-// `commits.ops` format.
+// operation, written by writeSystemCommit (tree/system.ts).
 import type { Connection } from "../driver.ts";
 import { misuse, StorageError } from "../errors.ts";
 import { isId, newId, type Id, type RandomSource } from "../ids.ts";
@@ -28,7 +27,7 @@ import { stepPosition } from "../migrate/steps.ts";
 import { decodeSpaceRow, inRange, RANGES, type LineageEntry, type SpaceRow } from "../rows.ts";
 import { encodeRevision, type SchemaStep } from "../schema.ts";
 import type { OpenedSpace } from "../space.ts";
-import { writeSystemCommit } from "../write/writer.ts";
+import { writeSystemCommit } from "../tree/system.ts";
 
 export interface ClaimOptions {
   kind: "claim" | "restore_claim";

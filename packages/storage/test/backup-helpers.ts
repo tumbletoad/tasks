@@ -12,13 +12,10 @@ import { openReader, openWriter } from "../src/open.ts";
 import { decodeSpaceRow, type SpaceRow } from "../src/rows.ts";
 import { makeDurableFolder } from "../src/backup/backup.ts";
 import { tableCounts } from "../src/backup/snapshot.ts";
-import { openSpace } from "../src/space.ts";
-import { encodeRevision, type SchemaStep } from "../src/schema.ts";
-import { isTreeRevision } from "../src/tree/schema.ts";
+import { openSpace, openSpaceWith } from "../src/space.ts";
+import type { SchemaStep } from "../src/schema.ts";
 import { TreeSpaceWriter } from "../src/tree/space-writer.ts";
-import { SpaceWriter } from "../src/write/writer.ts";
 import { createRequest, FIXTURE_MACHINE, ownerCredential } from "./fixture-requests.ts";
-import { openSpaceAt } from "./revisions.ts";
 import { checkedDriver } from "./space-helpers.ts";
 
 /**
@@ -33,7 +30,7 @@ export async function rawWriter(folder: string): Promise<Connection> {
  * Brings the space at `folder` `count` commits further through the write path (M1.04), as the
  * testkit builds its sample: this machine's `machine.register` when the writer opens the space for
  * the first time, then one `task.create` per commit. Returns the space's last seq. `steps` opens
- * it as a build with that chain would (revisions.ts: STEPS_0_1 for a space at 0.1).
+ * it as a build with that chain would (stand-in-steps.ts).
  */
 export async function writeCommits(
   folder: string,
@@ -45,38 +42,23 @@ export async function writeCommits(
   const opened =
     steps === undefined
       ? openSpace(checked, folder, { role: "writer" })
-      : openSpaceAt(checked, folder, { role: "writer" }, steps);
+      : openSpaceWith(checked, folder, { role: "writer" }, { steps });
   const owner = opened.conn.prepare("SELECT id FROM actors WHERE kind = 'human'").get()?.["id"];
   if (!isId(owner, "ac")) throw new Error("the fixture space has no owner");
-  if (isTreeRevision(encodeRevision(opened.revision))) {
-    const tree = new TreeSpaceWriter(opened.conn, FIXTURE_MACHINE);
-    try {
-      let written = count > 0 && tree.registerMachine() ? 1 : 0;
-      for (; written < count; written += 1) {
-        const title = `Task ${tag}${String(written)}`;
-        const result = tree.submit({
-          ...createRequest(opened.space.spaceId, ownerCredential(owner), title),
-          intent: { entry: "task.add", input: { tasks: [{ title }] } },
-        });
-        expect(result.status, JSON.stringify(result.error)).toBe("applied");
-      }
-      return Number(opened.conn.prepare("SELECT last_seq FROM space").get()?.["last_seq"]);
-    } finally {
-      tree.close();
-    }
-  }
-  const writer = SpaceWriter.attach(opened, { machine: FIXTURE_MACHINE });
+  const tree = new TreeSpaceWriter(opened.conn, FIXTURE_MACHINE);
   try {
-    let written = count > 0 && writer.registerMachine() ? 1 : 0;
+    let written = count > 0 && tree.registerMachine() ? 1 : 0;
     for (; written < count; written += 1) {
-      const result = writer.submit(
-        createRequest(writer.spaceId, ownerCredential(owner), `Task ${tag}${String(written)}`),
-      );
+      const title = `Task ${tag}${String(written)}`;
+      const result = tree.submit({
+        ...createRequest(opened.space.spaceId, ownerCredential(owner), title),
+        intent: { entry: "task.add", input: { tasks: [{ title }] } },
+      });
       expect(result.status, JSON.stringify(result.error)).toBe("applied");
     }
-    return writer.asOf().seq;
+    return Number(opened.conn.prepare("SELECT last_seq FROM space").get()?.["last_seq"]);
   } finally {
-    writer.close();
+    tree.close();
   }
 }
 

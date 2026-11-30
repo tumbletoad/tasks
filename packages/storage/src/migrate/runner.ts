@@ -54,11 +54,8 @@ import {
 } from "../schema.ts";
 import { openSpaceWith, SOURCE_APP_VERSION, type OpenedSpace } from "../space.ts";
 import type { CheckedDriver } from "../startup-check.ts";
-import { rebuildSearchIndex } from "../search/documents.ts";
-import { hasSearchTables } from "../search/tables.ts";
 import { rebuildTreeIndex } from "../tree/search.ts";
-import { isTreeRevision } from "../tree/schema.ts";
-import { writeSystemCommit } from "../write/writer.ts";
+import { writeSystemCommit } from "../tree/system.ts";
 import { stepPosition } from "./steps.ts";
 
 export interface MigrateOptions {
@@ -129,21 +126,6 @@ const AWAY =
 
 const causeOf = (error: unknown): string =>
   error instanceof StorageError ? error.code : "an unexpected error";
-
-/**
- * Moves the space at `folder` to the build's latest schema revision, behind a verified barrier
- * backup, on a writer it opens in this thread (for tests and tools: the service migrates through
- * the storage worker's openSpaceWriter). Refusals of the open itself (a missing folder, a damaged
- * space.json, a newer space, a read-only copy) are thrown as open throws them. A failure of the
- * backup or of a step is the outcome `failed`.
- */
-export async function migrateSpace(
-  checked: CheckedDriver,
-  folder: string,
-  options: MigrateOptions = {},
-): Promise<MigrationOutcome> {
-  return migrateSpaceWith(checked, folder, options, {});
-}
 
 /** migrateSpace with test seams. */
 export async function migrateSpaceWith(
@@ -366,8 +348,7 @@ function runSteps(conn: Connection, pending: readonly SchemaStep[], run: StepRun
       // The search index is derived from the tasks, so it is filled here, once the schema is this
       // build's, by this build's documents, and never by a step: a frozen step cannot know what a
       // later build's documents hold, and a later step may change what they read.
-      if (isTreeRevision(current)) rebuildTreeIndex(conn);
-      else if (hasSearchTables(conn)) rebuildSearchIndex(conn);
+      rebuildTreeIndex(conn);
       checkAfter(conn, pending, seqs);
       run.at?.("checked");
       return seqs;

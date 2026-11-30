@@ -16,10 +16,6 @@ const ENTRY_REF = /^([nl])([1-9][0-9]{0,5})$/;
 export type EntryKind = "note" | "log";
 
 const ENTRY_LETTER: Record<EntryKind, "n" | "l"> = { note: "n", log: "l" };
-const ENTRY_TABLE: Record<EntryKind, "notes" | "log_entries"> = {
-  note: "notes",
-  log: "log_entries",
-};
 
 export const isRefPrefix = (value: unknown): value is string =>
   typeof value === "string" && REF_PREFIX.test(value);
@@ -123,26 +119,4 @@ export function takeTaskRef(conn: Connection): number {
   }
   conn.prepare("UPDATE space SET next_ref = $next WHERE one = 1").run({ next: ref + 1 });
   return ref;
-}
-
-/**
- * The next ordinal for a note or log entry of one task, inside the caller's write transaction:
- * one more than the highest the task has. Tombstoned entries keep their rows, so an ordinal is
- * never given twice. (Redaction, M3, removes rows and must keep this rule.)
- */
-export function nextEntryOrdinal(conn: Connection, kind: EntryKind, taskId: string): number {
-  requireWrite(conn);
-  const table = (ENTRY_TABLE as Partial<Record<string, string>>)[kind];
-  if (table === undefined) throw misuse("An entry is a note or a log entry");
-  const row = conn
-    .prepare(`SELECT coalesce(max(ordinal), 0) AS last FROM ${table} WHERE task_id = $task`)
-    .get({ task: taskId });
-  const last = row?.["last"];
-  if (typeof last !== "number" || !Number.isSafeInteger(last) || last < 0) {
-    throw invalidValue(table, "ordinal");
-  }
-  if (last >= RANGES.ordinal.max) {
-    throw new StorageError("STORAGE_CONSTRAINT", "The task has used every entry ordinal");
-  }
-  return last + 1;
 }

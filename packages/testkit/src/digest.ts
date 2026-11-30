@@ -16,12 +16,8 @@ import {
 
 const IDENTIFIER = /^[a-z_][a-z0-9_]*$/;
 
+/** The search documents: each on the node that holds it. */
 const SEARCH_DOCUMENTS =
-  "SELECT d.entity_id, d.kind, d.task_id, d.lifecycle, d.audience, f.title, f.body, f.extra " +
-  "FROM search_docs d LEFT JOIN search_fts f ON f.rowid = d.doc ORDER BY d.entity_id";
-
-/** A tree's documents: each on the node that holds it. */
-const TREE_SEARCH_DOCUMENTS =
   "SELECT d.entity_id, d.kind, d.node_id, f.title, f.body, f.extra " +
   "FROM search_docs d LEFT JOIN search_fts f ON f.rowid = d.doc ORDER BY d.entity_id";
 
@@ -53,12 +49,7 @@ export function digestDatabase(conn: Connection): string {
   // anew: what it holds is each document's facts and text, by entity.
   if (hasSearchTables(conn)) {
     line({ search: "documents" });
-    const tree =
-      conn
-        .prepare("SELECT 1 FROM pragma_table_info('search_docs') WHERE name = 'node_id'")
-        .get() !== undefined;
-    const documents = tree ? TREE_SEARCH_DOCUMENTS : SEARCH_DOCUMENTS;
-    for (const row of conn.prepare(documents).iterate()) line(Object.values(row));
+    for (const row of conn.prepare(SEARCH_DOCUMENTS).iterate()) line(Object.values(row));
   }
   for (const table of tables) {
     if (!IDENTIFIER.test(table)) throw new Error("A table name is not a plain identifier");
@@ -78,26 +69,6 @@ export function digestDatabase(conn: Connection): string {
     for (const row of conn.prepare(`SELECT * FROM ${table} ORDER BY ${order}`).iterate()) {
       line(names.map((n) => value(row[n])));
     }
-  }
-  return hash.digest("hex");
-}
-
-/**
- * The digest of the schema behind `conn`: every table, index and trigger with the SQL SQLite keeps
- * for it, in type and name order. digestDatabase sees tables and columns only, so this is what
- * pins an index, a CHECK or a foreign key. A virtual table's shadow tables are left out: their
- * text is the module's, not the steps'.
- */
-export function digestSchema(conn: Connection): string {
-  const hash = createHash("sha256");
-  for (const row of conn
-    .prepare(
-      "SELECT type, name, tbl_name, sql FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' " +
-        "AND name NOT IN (SELECT name FROM pragma_table_list WHERE schema = 'main' " +
-        "AND type = 'shadow') ORDER BY type, name",
-    )
-    .iterate()) {
-    hash.update(`${JSON.stringify([row["type"], row["name"], row["tbl_name"], row["sql"]])}\n`);
   }
   return hash.digest("hex");
 }

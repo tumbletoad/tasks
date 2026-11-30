@@ -308,12 +308,3 @@ export function readRun(conn: Connection, id: string): RunRow | undefined {
   const row = conn.prepare(RUN_SQL.run).get({ id });
   return row === undefined ? undefined : decodeRun(row);
 }
-
-/**
- * Every run of `machine` that is not final, and every `unknown` one whose stop timed out, which a
- * later exit still settles: oldest first (A4 3.11.9, 3.16.1 `openWork`).
- */
-export function readOpenRuns(conn: Connection, machine: string): RunRow[] {
-  if (!isId(machine, "m")) return [];
-  return conn.prepare(RUN_SQL.open).all({ machine }).map(decodeRun);
-}

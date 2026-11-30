@@ -15,9 +15,7 @@ import type { SchemaStep } from "../schema.ts";
 import type { CheckedDriver } from "../startup-check.ts";
 import { ALL_OBJECTS, referenceSearch } from "../backup/snapshot.ts";
 import { rebuildTreeIndex } from "../tree/search.ts";
-import { isTreeRevision } from "../tree/schema.ts";
-import { rebuildSearchIndex, refreshSearchIndex } from "./documents.ts";
-import { hasSearchTables, isSearchObject, SEARCH_FTS } from "./tables.ts";
+import { isSearchObject, SEARCH_FTS } from "./tables.ts";
 
 interface ObjectRow {
   type: unknown;
@@ -97,30 +95,21 @@ export function remakeSearchIndex(
   }
   dropSearchObjects(conn);
   for (const statement of statements) conn.exec(statement);
-  if (typeof userVersion === "number" && isTreeRevision(userVersion)) return rebuildTreeIndex(conn);
-  return hasSearchTables(conn) ? rebuildSearchIndex(conn) : 0;
+  return rebuildTreeIndex(conn);
 }
 
 /**
- * Checks the search index of a space on its writer's connection. A sound index gets the documents
- * this build defines where they differ (refreshSearchIndex); a damaged one is made again. Each in
- * a transaction of its own. The tasks are not touched either way, and a remake that fails leaves
- * the space as it was: `damaged`, with search failing until the next try.
+ * Checks the search index of a space on its writer's connection and makes it again, in a
+ * transaction of its own, when it does not hold together or is not there. The tasks are not
+ * touched either way, and a remake that fails leaves the space as it was: `damaged`, with search
+ * failing until the next try.
  */
 export function repairSearchIndex(
   checked: CheckedDriver,
   conn: Connection,
   steps: readonly SchemaStep[],
 ): "sound" | "remade" | "damaged" {
-  if (!hasSearchTables(conn)) return "sound";
-  if (searchIndexSound(conn)) {
-    try {
-      const written = conn.transaction("immediate", () => refreshSearchIndex(conn));
-      return written === 0 ? "sound" : "remade";
-    } catch {
-      // An index that takes no writes is no longer one to trust: it is made again.
-    }
-  }
+  if (searchIndexSound(conn)) return "sound";
   try {
     conn.transaction("immediate", () => {
       remakeSearchIndex(checked, conn, steps);

@@ -5,13 +5,9 @@
 // barrier backup, so a kill inside the migration shows whether it is all or nothing. A restore of
 // a barrier backup brings 1.0 back.
 import { encodeRevision, type SchemaStep } from "../../packages/storage/src/schema.ts";
-import { TREE_STEP } from "../../packages/storage/src/tree/schema.ts";
 import { STEPS_1_1 } from "../../packages/storage/test/stand-in-steps.ts";
 
 export const HARNESS_STEPS: readonly SchemaStep[] = STEPS_1_1;
-
-/** The chain a new space is created with: this build's. */
-export const CREATE_STEPS: readonly SchemaStep[] = [TREE_STEP];
 
 export const REVISION_1_0 = encodeRevision({ major: 1, minor: 0 });
 export const REVISION_1_1 = encodeRevision({ major: 1, minor: 1 });

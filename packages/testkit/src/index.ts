@@ -1,7 +1,6 @@
 // @ttasks/testkit: fixture generators and the sample space. Private, and imported only by
 // tests and scripts (the dependency rules). Fixture text only.
-export { digestDatabase, digestSchema, digestSpace } from "./digest.ts";
-export { FIXED_SAMPLE, FIXED_SAMPLE_0_1, RELEASED_SCHEMAS } from "./known.ts";
+export { digestSpace } from "./digest.ts";
 export { CAN_HOLD_FILES, holdFile } from "./hold.ts";
 export { testEnv } from "./env.ts";
 export { NO_MONITOR } from "./no-monitor.ts";
@@ -12,7 +11,6 @@ export {
   DEFAULT_TASKS,
   MAX_TASKS,
   MIRA,
-  seedTodayMira,
   type MiraOptions,
   type SeededSpace,
 } from "./mira.ts";

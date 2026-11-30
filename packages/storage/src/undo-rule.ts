@@ -1,4 +1,4 @@
-// Undo's one rule, for today's writer and the tree's alike: which of a person's commits are steps
+// Undo's one rule: which of a person's commits are steps
 // on their stack, and which step Undo and Redo take. A commit is a step when it changed something
 // and every row it changed is of one of the kinds below; each schema says, kind by kind, how its
 // change rows show that kind, so a kind added to one writer cannot be forgotten in the other.

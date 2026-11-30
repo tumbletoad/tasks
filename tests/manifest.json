@@ -70,7 +70,7 @@
     },
     {
       "id": "A7.3.3.verify.base",
-      "title": "pnpm verify's base for a change: the merge base locally, the pull request's base or the push's previous commit in CI, TTASKS_VERIFY_BASE outside CI only, and its arguments",
+      "title": "pnpm verify's arguments, and the paths a change touched since a commit: committed, staged, unstaged and untracked",
       "source": "A7 3.3",
       "owner": "M0",
       "kind": "ci",
@@ -155,14 +155,6 @@
       "title": "The registry check rejects every other schema, metadata, operation, naming, budget, CLI and example rule on a failing fixture entry",
       "source": "A3 3.2.1, 3.2.3, 3.2.4, 3.2.5, 3.4.1, A1 3.6, A6 3.3, R7",
       "owner": "M1",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "A1.5.pages.write",
-      "title": "A page takes the space's next reference; two edits of different passages both stand, and words gone or standing twice write nothing; a set and a Restore meet newer words as a conflict; a page leaves with its task unwritten; only a person writes a node's text for agents",
-      "source": "Step 1 design, pull request 228",
-      "owner": "M4",
       "kind": "ci",
       "profiles": ["v1"]
     },
@@ -631,46 +623,6 @@
       "profiles": ["v1"]
     },
     {
-      "id": "A1.5.write.groups",
-      "title": "Areas and projects through the write path: create with a slug from the title, numbered when taken, in one request with a task filed into the new project; rename and other fields with a base, keeping the ID, slug and tasks; a project moved to another area with all its tasks; archive and unarchive, idempotent, keeping the group's tasks as they are; delete refused while a project holds tasks, delete and restore of an empty one; an undo of a create archives the group with what is in it, and its redo and an unarchive's undo",
-      "source": "A1 3.6, A1 3.10",
-      "owner": "M4",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "A1.5.write.folders",
-      "title": "Folders through the write path: a project created with its folder in one commit whose undo archives it and keeps its folder, the path stored exactly as sent; a moved folder, with a base, carrying every folder inside it, other projects' and their tasks' too, in one change, a task's moved folder carrying a project's inside it, and a change without carry changing the owner's folder alone; any number of live projects on one folder, a move landing a project on another's folder and one sharing the moved folder moving with it; a project's delete removing its folders on every machine and its restore from the Trash bringing them back beside a project that took one meanwhile; a folder changed to one inside or around the old one moves no task folder, a deleted task's moves with a real move; a stale base meets a folder the move would carry or a folder cleared since as a conflict; a deleted project never holds a live folder or task, through a task's restore or several operations of one request; one request changes an owner's folder once; a task's folder set, changed and cleared; paths the request's machine cannot name refused",
-      "source": "A1 3.6, A1 3.10, A1 3.15",
-      "owner": "M4",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "A1.5.write.folders-model",
-      "title": "Property tests over random folder sets and clears, task moves, deletes and restores, project moves, deletes and restores, undos and redos between them on a Linux and a Windows machine, with an agent's changes between: one live folder per owner and machine, any number of projects on one folder, a deleted project holds no live folder or task and a task is in its project's area, a project's or a task's moved folder carries exactly every other folder inside the old one on that machine, and a change without carry the owner's folder alone, by an oracle of the test's own, and the history invariants hold",
-      "source": "A1 3.10, A1 3.15",
-      "owner": "M4",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "A1.3.15.folders.form",
-      "title": "A folder's form on each OS (a ~ path, an absolute path, a drive or a share, no empty, . or .. segment, no trailing separator, at most 4,096 characters, no control character or lone surrogate), the case rule (Windows and macOS without case, Linux with) and where a folder lands when its parent moves, by whole segments",
-      "source": "A1 3.15",
-      "owner": "M4",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "A1.3.15.folders.launch",
-      "title": "The folder a launch uses on a machine: the task's own folder there, else its project's folder there, else the machine where the task's or its project's folder is, else none",
-      "source": "A1 3.15",
-      "owner": "M4",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
       "id": "A1.3.15.folders.stored-form",
       "title": "A folder's stored form on Linux, macOS and Windows: the home written as ~ by whole segments with the OS's case rule, separators made plain, an upper-case drive, a share, the Unicode form kept, and a relative, drive-relative or .. path refused",
       "source": "A1 3.15",
@@ -755,22 +707,6 @@
       "title": "organize's writes on a tree space through the request path: create a project at any path, create of what exists answers no_change, create of a name close to another's or one another project has elsewhere makes it while a level above named with a typo is refused with its suggestions, rename keeping the ID with a retry that replays after the rename took the old name, move under another project, archive, archive again as no_change, unarchive, and a name no project has is not_found",
       "source": "A3 3.4.10",
       "owner": "M4",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "A1.5.search.index",
-      "title": "The search tables are written in the commit: each document holds A1 3.12's fields, a commit that changes no indexed text leaves its documents and seqs alone, a tombstone removes a task's documents and its children's and a restore brings them back, an undo and a redo write the documents they reach, a space without the tables writes as before, and under random writes, tombstones, restores, entity and text redactions, learnings and area renames the index equals a fresh rebuild with no stray text and passes the FTS integrity check",
-      "source": "A1 3.12, A1 5, A7 3.10 M3.05",
-      "owner": "M3",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "A1.5.search.rows-by-ids",
-      "title": "Pages by frozen IDs return one entry per ID, in order: the current row, a tombstoned task or deleted learning as a deleted placeholder with its reference, an ID without a row as a redacted placeholder, neither with content, and a result that lost an entry is refused",
-      "source": "A1 3.12, A7 3.10 M3.05",
-      "owner": "M3",
       "kind": "ci",
       "profiles": ["v1"]
     },
@@ -975,49 +911,9 @@
       "profiles": ["v1"]
     },
     {
-      "id": "A1.5.write.lost-update",
-      "title": "Property test against a reference model with three actors reading and writing the same tasks with their own bases: every write applies, conflicts or is refused as the model predicts, nothing is lost, every fv equals its latest change row, and with receipts on a retried request never applies twice and never changes the model",
-      "source": "A1 3.5, A1 3.7, A1 3.8, A1 5, A7 3.8 M1.04, A7 3.8 M1.05",
-      "owner": "M1",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "A1.5.write.coalesce",
-      "title": "A request that writes one field twice records one change row with the first before-value and the final after-value, a field that ends where it started gets no row and keeps its versions, and sets on a new row fold into its create row",
-      "source": "A1 3.7, A1 5, A7 3.8 M1.04",
-      "owner": "M1",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "A1.5.write.read-your-writes",
-      "title": "An operation never fails against an earlier write of its own request: the base is checked once against the start state, and each operation sees the writes before it",
-      "source": "A1 3.5, A1 3.7 (X11), A1 5, A7 3.8 M1.04",
-      "owner": "M1",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "A1.5.write.operations",
-      "title": "task.create, task.patch, task.move, task.complete and task.reopen: valid input, limits, each error code, base pass and fail per logical field, references, positions, the commit row, change rows, outbox rows and machine.register on first open",
-      "source": "A1 3.3, A1 3.5 to 3.7, A1 5",
-      "owner": "M1",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
       "id": "A1.5.write.positions",
       "title": "Positions are a fractional index: a new position sorts strictly between its neighbours as SQLite compares text, appends stay short, and invalid or unordered neighbours are refused",
       "source": "A1 3.4, A7 3.8 M1.04",
-      "owner": "M1",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "A1.5.write.children",
-      "title": "note.add, log.add, source.add and place.set: ordinals, sources found by key and linked once, a live link unchanged, a revival only with its link version or a base, a place per owner and machine whose change needs a base, their checks, change rows, touched marks and results",
-      "source": "A1 3.4, A1 3.5, A1 3.6, A1 3.15, A7 3.8 M1.05",
       "owner": "M1",
       "kind": "ci",
       "profiles": ["v1"]
@@ -1050,14 +946,6 @@
       "id": "A3.3.5.error-retry-words",
       "title": "An error that asks a person to try again is retryable, and one that is not retryable never asks it: the storage failures' sentences, a space the service does not serve now, a read-only space and a view rebuild of a space not open, and every error the service's own code writes out",
       "source": "A3 3.5",
-      "owner": "M1",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "A1.5.write.receipts",
-      "title": "A repeated request ID returns the stored result for applied results and no-ops, a different intent returns REQUEST_ID_REUSED, a no-op retried after the state changed replays the no-op; every decided outcome has one receipt in its request's transaction, keyed by writer scope, and undecided requests store none",
-      "source": "A1 3.7, A1 3.8 (X12), A3 3.2.3, A3 3.7.9, A7 3.8 M1.05",
       "owner": "M1",
       "kind": "ci",
       "profiles": ["v1"]
@@ -2009,38 +1897,6 @@
       "profiles": ["v1"]
     },
     {
-      "id": "A1.5.write.launches",
-      "title": "launch.create and launch.transition through the write path: a Prepared record with a reference, create and state changes that carry no task and queue no projection, receipts and replay, the 5-second focus on the wall clock, compare-and-set on the state and the version, evidence of A4's keys and kinds that only grows, A4's edges and each state's reasons, R7 and no undo, IDs and codes only, task, place and machine checks, and openLaunches",
-      "source": "A1 3.4, A1 3.6, A4 3.9, A4 3.16, A7 3.9 M2.05",
-      "owner": "M2",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "A1.5.write.runs",
-      "title": "run.create and run.transition through the write path: a queued record with its spec and normalised request text, create and state changes that carry no task and queue no projection, receipts and replay, a task or a routine, compare-and-set on the state and the version, both required, evidence of A4's keys and kinds that only grows, a result once and only entering a final state, A4's edges and each state's reasons, R7 and no undo, the request's own texts only, place and machine checks, and openRuns through its partial index with the unknown runs that await their exit",
-      "source": "A1 3.4, A1 3.6, A4 3.11.2, A4 3.16, A7 3.13 M6.01",
-      "owner": "M6",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "A1.5.write.clear-append",
-      "title": "place.clear and task.context_append through the write path: a clear tombstones the owner's place on the request's machine with one change row and needs a base, a place bound after the base conflicts, nothing bound is unchanged, a place is never bound and cleared in one request; an append needs no base, two appends both land after a blank line, a stale replace conflicts with them, and the total stays within 64 KiB",
-      "source": "A1 3.5, A1 3.6, A1 3.15, A7 3.9 M2.03",
-      "owner": "M2",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "A1.5.history.undo-redo",
-      "title": "Undo and redo through the write path: a check-off and a reopen (its undo keeps the completion time and the outcome, a dropped task's too, and a wrap-up with a learning alone), the Trash and a restore of a whole change (its undo trashes only what it restored), a removed note, a title, a note's and a log entry's words, out of the Inbox with its status, a first filing, a filing into an area the person's change right before made, a dismissal of questions, a new area and an unarchive are each undone and redone by the ordinary operation that writes back what the commit changed; a priority, an ordinary move, a wrap-up of a finished task, a mixed request and an agent's change are no step, and a step an earlier version stored of such a kind is passed over; a field changed again since, by the person too (a filing moved on, a title changed with a priority), keeps the step, as does someone else's newer work, and a step whose task an agent moved to the Trash is kept with why and who; a kept step leaves the stack, names who, replays on a resend, and the next undo reaches the step below; an outcome an agent wrote since a drop or a check-off keeps the finish; a new project walks back to archived and forth; a check-off is not redone over an agent's log entry, nor a note's removal over words edited since; a named commit that is not the newest leaves the stack alone",
-      "source": "A1 3.5, A1 3.10, A1 3.10.1, A1 3.10.4, A1 5, A7 3.10 M3.02",
-      "owner": "M3",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
       "id": "S2.tree.core",
       "title": "The tree writer's commands in a disposable tree space: a task added under a project path is read with its trail and finished with a follow-up in one commit and one receipt; a follow-up that cannot be made leaves nothing; a resend replays the stored answer and the same ID with another intent is refused; a base is checked against each field's version before the request, so another field and a field written twice in one request do not conflict; a task with open subtasks asks which is meant, keeps an open child's trail under a finished parent, and finishes all on asking; the Trash takes a subtree and Restore brings back what it took; no task goes under itself; every row is its history played back, and a row written outside the commands is caught",
       "owner": "M3",
@@ -2202,20 +2058,6 @@
       "profiles": ["v1"]
     },
     {
-      "id": "S2.undo.walk",
-      "title": "One walk of Undo's kinds against today's writer and the tree's: for a check-off, a drop, a reopen, the Trash, a restore, a removed note, a note put back, a title and a note's words edited twice, out of the Inbox and a dismissal, the action, its opposite by hand, two Undos and two Redos walk the state back and forth exactly; a first filing, and a filing into a project made just before, walk back and forth; a page's body, its title and brief, the Trash and out of it, and the space's description, brief and text for agents walk back and forth exactly",
-      "owner": "M3",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "S2.pages.both",
-      "title": "A page's and a node's texts by the same rules on today's writer and the tree's, the same sequences compared: a move, the Trash, a restore and a first text need no base, and a restore of a live page changes nothing; a save on a stale read is a conflict, also for the field whose words match; a restore gives the body or the version it comes from, not both; someone else's newer note keeps the Undo that would put it out of sight again, and on the tree a page's newer comment keeps it too",
-      "owner": "M3",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
       "id": "S2.tree.reader",
       "title": "A tree space's reader takes today's statements under today's names, and the reads written for the tree find its own tables, also through a wrapper that passes the reader's properties on",
       "owner": "M3",
@@ -2351,41 +2193,6 @@
       "profiles": ["v1"]
     },
     {
-      "id": "S2.sources.both",
-      "title": "Sources and the capture by source, the same ordinary sequences on today's writer and the tree's, answers and what a reader sees compared: a source added, moved to another task, removed and put back twice, and linked to a second task; a mail captured again while open with the same log, after an archive and after a backdated completion",
-      "owner": "M3",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "S2.prefs.both",
-      "title": "A space's preferences, the same ordinary sequences on both writers: an effort level renamed, two renames in one request that move each task once by the size it held, one dropped with tasks on it, with the tasks each move moved; a stale save of a renamed size refused by both; a preference set for the first time, again on a stale read, and without a base",
-      "owner": "M3",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "S2.actors.both",
-      "title": "Who joins a space, the same on both writers: the machine registered twice, an agent joining twice by its label as one actor, and another machine than the space's authority refused",
-      "owner": "M3",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "S2.runs.both",
-      "title": "Launches, runs and a task's folder, the same on both writers: a launch and a second click, its moves; a run queued, started and ended, one stopped; a folder set, changed, removed twice, and a clear refused while its task is in the Trash, the folder there after the restore",
-      "owner": "M3",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "S2.search.both",
-      "title": "The search index, the same on both writers: a word of a title, a note, a page and a source found after each step, after the Trash and back, with a source linked to a second task, and after Undo",
-      "owner": "M3",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
       "id": "S2.tree.space",
       "title": "A tree space in a folder, opened as every space is: made with its manifest and the tree's step, recognised on open, its writer in the storage worker taking the tree's named commands and replaying a resend from its receipt, its reader reading what they wrote, and what only today's writer does refused on it",
       "owner": "M3",
@@ -2505,13 +2312,6 @@
       "profiles": ["v1"]
     },
     {
-      "id": "A1.source.detach",
-      "title": "A source detached from a task, by the writer: the link is removed and the source and every other link stay, so a capture of its key makes new work; put back brings back the same pair with its role and position; an unkeyed, a duplicate-URL and a title-only source by their ID; a stale link version or base is a conflict and a repeat is unchanged; a finished task takes a detach or put back alone and a mixed request is refused whole; put back while another active task holds the key links the source as plain context and leaves the capture there; an agent detaches; neither is a step of Undo",
-      "owner": "M3",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
       "id": "A3.note.retract",
       "title": "A note taken back through real requests: by its number, as 3 or n3; the digest, a sections read, a read by reference and search skip it from then on, and the person's read lists it with who took it back; put back, it is read and found again with its number and author; a note to agents taken back is no instruction and an agent's read lists nothing taken back; a repeat is no change, a stale base a conflict, a missing number not found and the task untouched; an agent's shell and a script are refused in words",
       "owner": "M5",
@@ -2535,13 +2335,6 @@
     {
       "id": "A3.note.retract.question",
       "title": "A note the person takes back answers no question: the agent's question waits again, and put back it is answered",
-      "owner": "M5",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "A1.note.retract.files",
-      "title": "A note taken back leaves its task's readable file, which equals a fresh render, and put back it returns",
       "owner": "M5",
       "kind": "ci",
       "profiles": ["v1"]
@@ -2612,27 +2405,6 @@
     {
       "id": "A3.entry.correct",
       "title": "The person corrects an agent's note and log entry through real requests: every read, the agent's too, gives the corrected words marked as corrected by the person, with the agent still the author; Undo puts the words before back without the mark; the same words are no change, a stale base is a conflict and a removed note is not found; an agent's shell is refused in words",
-      "owner": "M5",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "A1.entry.correct",
-      "title": "The person corrects a note's or a log entry's words, by the writer: an agent's note and log entry take them and keep their number, author and time, and the words before stay in history; the same words are unchanged; a correction needs a base and is a conflict after a change of that entry, not of another; a removed note and a number with no entry are not found; undo and redo move between the two texts; a task in the Trash takes none; the search index follows",
-      "owner": "M5",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "A1.note.retract",
-      "title": "A note retracted from a task, by the writer: the row stays with its number, author and audience and put back brings back the same note; the task and its other notes are untouched; an agent's note too; a repeat is unchanged; a base is needed and a stale one is a conflict; a number the task has no note under is not found and leaves the task as it was; undo and redo take a retraction and a put back back and forth; a task in the Trash takes none; the search index drops and regains the note",
-      "owner": "M5",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "A1.trash.write",
-      "title": "A task moved to the Trash and restored, by the writer: a second delete and a restore of a live task are no change and name the task; a delete with a base from before a restore is a conflict and nothing moves; a restore of one change brings back only the tasks whose tombstone it still holds, and a change the space does not have restores nothing; a delete undone and redone is in the Trash as the Redo's change; a task whose creation an earlier version undid is neither restored nor removed; a key another active task took meanwhile stays with it and the restored task's link stays removed, also for two restores in one request and in two, while a finished task keeps its link; a task whose project or area is gone comes back in the area or the Inbox",
       "owner": "M5",
       "kind": "ci",
       "profiles": ["v1"]
@@ -3617,14 +3389,6 @@
       "profiles": ["v1"]
     },
     {
-      "id": "A3.3.7.actors.first-act",
-      "title": "The space's human is the user's actor, and an agent actor such as script or agent:unknown joins a space on its first act in a system commit of its own, once",
-      "source": "A3 3.7.4, A1 3.6, A7 3.8 M1.10",
-      "owner": "M1",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
       "id": "A2.3.6.ops.request-path",
       "title": "op/call and op/list: each M1 entry parsed with its contract for the caller's audience, expanded into operations, sent to the space's writer with the connection's writer scope and the intent, reads through a reader; every outcome and error becomes the contract's result or error body; user-only methods refuse script and agent classes",
       "source": "A2 3.6.4, A2 3.6.5, A3 3.4.1, A3 3.5, A3 3.7.9, A7 3.8 M1.10",
@@ -4602,14 +4366,6 @@
       "profiles": ["v1"]
     },
     {
-      "id": "A1.3.16.prefs.set",
-      "title": "pref.set through the write path: a first set needs no base, a change does, null resets the key to its default with the row kept, history and undo-ready change rows are written, an agent is refused a key that does not list it with its receipt, a value outside its shape, an unknown key and a machine key are refused, and a newer build's value stays read-only",
-      "source": "A1 3.16, A1 3.5, A1 3.7, A3 3.8.3, A7 3.10 M3.11",
-      "owner": "M3",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
       "id": "A1.3.16.prefs.read",
       "title": "The writer, dedupe, status, search and the snapshot read preferences through the registry: a set value applies, an invalid or reset one gives the default, and the snapshot carries every space preference and flag",
       "source": "A1 3.16, A5 3.15, A7 3.10 M3.11",
@@ -4626,42 +4382,10 @@
       "profiles": ["v1"]
     },
     {
-      "id": "A1.3.16.prefs.effort-moves",
-      "title": "A change of the effort levels moves every task on a moved size, finished and in the Trash too, in one commit through the field path: a chain and a swap move each task once, a move to none takes the size off, the same list without a move is no step, and a stale write of the size conflicts",
-      "source": "A1 3.16",
-      "owner": "M3",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "A1.3.16.prefs.effort-moves-refused",
-      "title": "A change of the effort levels that drops a size tasks hold without a move is refused with the holders' counts, as are a move from an unknown size, to a size off the new list or twice, moves on another preference, and a stale base before its moves are checked",
-      "source": "A1 3.16",
-      "owner": "M3",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
       "id": "A5.3.12.web.undo-levels",
       "title": "Beside a change of the effort levels, which is no step of Undo: a checked row's box undoes the check-off that checked it, and a size kept unsent or by an earlier build is chosen again",
       "source": "A5 3.12",
       "owner": "M5",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "A1.3.16.prefs.effort-moves-same",
-      "title": "A move of a size to the same name moves no task: alone it is no step, and the answer counts none moved",
-      "source": "A1 3.16",
-      "owner": "M3",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "A1.3.16.prefs.effort-dry-run",
-      "title": "A dry run of a change of levels is the write decided whole and rolled back: it answers as the write, a stale base included, and leaves no commit, task change or receipt",
-      "source": "A1 3.16",
-      "owner": "M3",
       "kind": "ci",
       "profiles": ["v1"]
     },
@@ -6412,89 +6136,9 @@
       "profiles": ["v1"]
     },
     {
-      "id": "A1.5.projection.outbox",
-      "title": "The projection's outbox bookkeeping: a reported key is done only through the snapshot it was rendered at, a row changed after it waits from T + 1, a full rebuild queues every task from commit 1, a reconciliation queues only the tasks it names (one without a task row too), a batch and a queue are checked, and under interleaved commits and reports the watermark never covers a commit a task still waits for and never moves back",
-      "source": "A1 3.7, A1 3.13, A7 3.10 M3.10",
-      "owner": "M3",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "A1.5.projection.render",
-      "title": "A task's file: `<ref>-<slug>.md` under open/, completed/<year>/ or archived/<year>/ with an ASCII slug of at most 48 characters, front matter with generated first and A1's fixed keys that read back as strings, seq the task's last change, what it waits on and the folder Open uses on each machine (its own, else its project's, followed when the project's changes), the sections in A1's order (why it was dropped, Outcome and Learnings first, the rest under Record, for a finished task), an outcome that is not this finish's said as earlier (after the context of a reopened task), the catalogue's header and line order, index.md's groups with a due time's local day, and README.md's text from the brand",
-      "source": "A1 3.13, A3 3.9.8, A7 3.10 M3.10",
-      "owner": "M3",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "A1.5.projection.fresh",
-      "title": "After quiescence the projection equals a fresh render, files included that moved across batch boundaries (600 dirty tasks, renames, completions and reopenings during the batches); at every batch the watermark never covers an unrendered task and every catalogue path exists; every task is in the catalogue and every file read-only; a commit that touches no task still moves the watermark to last_seq",
-      "source": "A1 3.13, A1 3.20, A1 5, A7 3.10 M3.10",
-      "owner": "M3",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "A1.5.projection.rescue",
-      "title": "What is not the projection's is never written through, overwritten, deleted or changed in mode: an edited file, a person's file at a task's path, a link where a folder goes and a hard link to a file outside are moved by one rename to a folder made for that rescue under exchange/rescued/, keeping their mode; an edit that keeps the file's size, in place or by an editor's save through a temporary file, is rescued when its task changes and left in place when its task goes; files with temporary-looking names and text where the old control files were are kept; a rescue that cannot happen leaves the person's file in place and the task queued; a task whose file cannot be placed holds the watermark below it and never stops the tasks after it, a full batch of them included: each waits a pause of its own, doubling up to 30 s",
-      "source": "A1 3.13, A1 3.1, A7 3.10 M3.10",
-      "owner": "M3",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "A1.5.projection.kill",
-      "title": "A kill at every act on disk of a start and a batch, each rename, temporary file, record and journal write included, leaves complete files and no temporary file once the next projector starts, a watermark that covers no unrendered task and every catalogue path in place, rescues nothing, and settles to a fresh render",
-      "source": "A1 3.7, A1 3.13, A1 5, A7 3.10 M3.10",
-      "owner": "M3",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "A1.5.projection.latency",
-      "title": "One new task's file shows in the folder within 1 s of its commit; a batch waits 500 ms after the last change and at most 5 s while changes keep coming, a backlog runs at once, and a failing batch pauses longer each time",
-      "source": "A1 3.13, A1 3.20, A7 3.10 M3.10",
-      "owner": "M3",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "A1.5.projection.recovery",
-      "title": "The projection's trusted state lives in machine state: a record that could not be written fails its batch, keeps the journal and is written before the next batch, so a kill after it loses nothing; a record missing or unreadable reconciles from scratch, keeps files that hold what would be written and deletes nothing on its word; one of another incarnation in the same folder keeps its files, proved by their bytes, and queues every task; one an earlier renderer made renders every task again at the first start, each file replaced in place as the projection's own and none moved aside; a journal that is there and does not read back (cut short, of another format) rebuilds every task, so a task its batch found gone leaves the catalogue, also after a short write and a full volume; a temporary file a kill left that a person typed into is kept; a batch's rescues are told from their folders, also when the batch failed or was killed, and again at the next batch and the next start while the receiver cannot save them, never again once saved; a retired file that could not be removed is a failure and is tried again, after a restart too, until it goes",
-      "source": "A1 3.13, A7 3.10 M3.10",
-      "owner": "M3",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "A1.5.projection.folders",
-      "title": "A folder of the projection's tree that went missing or became a link (a junction on Windows) is never followed: a look or a removal through it touches nothing behind it, the link is moved aside as it is, and what the record had below it is rendered again, also when the folder is removed while nothing changes, when it becomes a link while a batch waits on the writer, and when the tree's own folder is replaced by a link",
-      "source": "A1 3.13, A7 3.10 M3.10",
-      "owner": "M3",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
       "id": "A1.5.projection.escape",
       "title": "Task text in the projection's Markdown is shown, never run: a one-line text has HTML, links, entity references, block markers and a heading's closing run escaped, a text of more lines is verbatim in a fence none of its lines closes, what may still render is A1's list and nothing else (emphasis, strikethrough, code spans, autolinks), index.md escapes task, area and project titles, the catalogue keeps the exact text, and front-matter values YAML 1.2 reads as numbers are quoted",
       "source": "A1 3.13, A3 3.9.8, A7 3.10 M3.10",
-      "owner": "M3",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "A1.5.projection.model",
-      "title": "Random sequences of commits, a person's acts in the tree (edits in place and by an editor's save through a temporary file, some keeping the file's size, files at generated paths and elsewhere, deleted files, folders replaced by files or links, hard links to files outside, text where control files were, temporary-looking names, swapped rescue folders, during a batch too, and on Windows a file held open without sharing), kills at every act, and faults in the trusted state's writes (a short write, a full volume) and in saving a rescue notice, each followed by a restart: no byte a person put there is lost or changed in mode, nothing outside the tree and the new rescue folders changes, the watermark covers only tasks whose files are on disk, the projection never moves its own files aside, at rest the running projection has every catalogued file there (but for tasks waiting their pause), and after a restart the tree is a fresh render and every rescue folder was told",
-      "source": "A1 3.13, A1 5, A7 3.10 M3.10",
-      "owner": "M3",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "A1.5.projection.reconcile",
-      "title": "Reconciliation file by file: a generated file deleted or edited while the projection runs is rendered again at the next start, after a batch that failed, and on ttasks view rebuild; a rebuild asked for while a failing batch runs stays a full one; a rebuild of an intact tree writes and removes nothing; a root file deleted is placed again; a catalogued file taken from the folder comes back while the projection runs, at its next batch or within seconds while nothing changes, before any watermark covers it; a file the record does not hold is left alone",
-      "source": "A1 3.13, A7 3.10 M3.10",
       "owner": "M3",
       "kind": "ci",
       "profiles": ["v1"]
@@ -6563,57 +6207,9 @@
       "profiles": ["v1"]
     },
     {
-      "id": "A1.5.write.dedupe",
-      "title": "task.create upserts by the keys of its draft's sources: an active match returns existing with matched_by and takes only the draft's entries, link_sources links its sources, several active matches are ambiguous, a task finished within tasks.dedupe_window_days returns existing with its lifecycle and an older one does not, dedupe new always creates and leaves a key an active task holds with that task, a removed link or a deleted task never matches, the request's own links and lifecycle changes count, a change to a matched draft's fields is left out, and a request that returned existing, retried after the window, replays existing",
-      "source": "A1 3.6, A1 3.8, A1 5, A3 3.4.5, A3 3.11.1, A7 3.10 M3.06",
-      "owner": "M3",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "A1.5.write.dedupe-sessions",
-      "title": "Property test against a reference model: drafts with overlapping source keys from three sessions, interleaved with completions, reopens, retries and clock jumps past the window, leave at most one task per key and return what the model predicts, and a retry after the window replays its first answer; requests sent at once through the storage worker leave one task per key",
-      "source": "A1 3.6, A1 3.8, A1 5, A7 3.10 M3.06",
-      "owner": "M3",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
       "id": "A3.3.4.add.upsert",
       "title": "task.add's upsert through the request path: exists with matched_by and lifecycle, the draft's log added to an active match, on_existing add_sources and create_new, an ambiguous match listed without a task, a follow-up of task.finish, and the existing results in the receipt and its replay",
       "source": "A3 3.4.5, A3 3.4.8, A3 3.11.1, A7 3.10 M3.06",
-      "owner": "M3",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "A1.5.write.lifecycle",
-      "title": "The lifecycle through the write path: archive takes an active task to archived with its reason and no wrap-up waiting, if_active leaves a finished task as it is without touching it, wrap-up writes the outcome, adds and tombstones learnings within 20 of 1 KiB, clears the planning scalars on request and refuses an active task, once is no change on a wrapped task it would not change and a conflict on wrap otherwise, and delete and restore set and clear the tombstone, which later operations of the same request see; in a space with the search tables each of them leaves the index equal to a fresh rebuild",
-      "source": "A1 3.6, A1 3.11.1, A1 3.11.2, A1 3.11.3, A1 3.11.4, A3 3.4.8, A7 3.10 M3.04",
-      "owner": "M3",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "A1.5.write.wrap-up-additive",
-      "title": "Property test: random wrap-ups across completions, archives and reopens never change the context, the other task fields, notes, log entries, sources, links, places or attachments, and leave the outcome, the learnings, the mark and the planning scalars as a model predicts",
-      "source": "A1 3.11.2, A1 5, A7 3.10 M3.04",
-      "owner": "M3",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "A1.5.write.tombstone",
-      "title": "Property test: after a random history, a deleted task keeps its row, every row under it and its history, and restore brings it back as it was with two tombstone changes added, taking changes again",
-      "source": "A1 3.11.4, A1 5, A7 3.10 M3.04",
-      "owner": "M3",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "A1.5.write.dedupe-lifecycle",
-      "title": "Dedupe sees the request's own archive, wrap-up, delete and restore: an archived task within the window matches with lifecycle archived, finished at the instant of the commit that archived it; a task the request archives or wraps up is no match for a later draft; one it deletes holds no key and one it restores holds its keys again",
-      "source": "A1 3.6, A1 3.11.3, A1 3.11.4, A7 3.10 M3.04",
       "owner": "M3",
       "kind": "ci",
       "profiles": ["v1"]

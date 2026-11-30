@@ -1,6 +1,6 @@
 // One of the writers for the backup test of A7 M1.06's Verify line ("a backup taken under 10
 // writers"). It runs in its own worker thread with its own connection and the real write path
-// (M1.04's SpaceWriter, or a tree space's writer, opened in-thread as the testkit does), and
+// (a space's tree writer, opened in-thread as the testkit does), and
 // creates one task per request until the test sets the stop flag. Ten of them commit through ten
 // connections at once, so their transactions interleave in SQLite while the backup copies its
 // snapshot. Each request writes one commit and one task with its create changes, and moves
@@ -9,12 +9,9 @@ import { parentPort, workerData } from "node:worker_threads";
 import { StorageError } from "../src/errors.ts";
 import { isId } from "../src/ids.ts";
 import { nodeSqliteDriver } from "../src/node-sqlite.ts";
-import { encodeRevision } from "../src/schema.ts";
 import { openSpace } from "../src/space.ts";
 import { CheckedDriver } from "../src/startup-check.ts";
-import { isTreeRevision } from "../src/tree/schema.ts";
 import { TreeSpaceWriter } from "../src/tree/space-writer.ts";
-import { SpaceWriter } from "../src/write/writer.ts";
 import { createRequest, FIXTURE_MACHINE, ownerCredential } from "./fixture-requests.ts";
 
 export interface ConcurrentWriterData {
@@ -58,10 +55,6 @@ const { writer, owner, spaceId } = retrying(() => {
   } catch (error) {
     opened.conn.close();
     throw error;
-  }
-  if (!isTreeRevision(encodeRevision(opened.revision))) {
-    const today = SpaceWriter.open(opened, { machine: FIXTURE_MACHINE });
-    return { writer: today, owner, spaceId: today.spaceId };
   }
   const tree = new TreeSpaceWriter(opened.conn, FIXTURE_MACHINE);
   try {

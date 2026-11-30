@@ -96,7 +96,6 @@ export async function treeHost(
   });
   const human = credential("human", "user", "cli:fixture");
   const writer = {
-    backend: "tree",
     spaceId,
     submit: (request: WriteRequest) => Promise.resolve(tree.submit(request)),
     receipt: (lookup: ReceiptLookup) => Promise.resolve(tree.receipt(lookup)),
@@ -108,7 +107,7 @@ export async function treeHost(
     openRuns: (machine: string) => Promise.resolve(tree.openRuns(machine)),
   } as unknown as SpaceWriterHandle;
   // As the service serves it: its reads under the names the handlers use (ops/tree.ts).
-  const reader = servedReader(Object.assign(readerOf(readConn), { backend: "tree" as const }));
+  const reader = servedReader(readerOf(readConn));
   const asOf = (): string => {
     const row =
       conn

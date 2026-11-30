@@ -71,7 +71,6 @@ export {
   formatEntryRef,
   formatTaskRef,
   isRefPrefix,
-  nextEntryOrdinal,
   parseEntryRef,
   parseTaskRef,
   takeTaskRef,
@@ -96,14 +95,11 @@ export {
 } from "./rows.ts";
 export {
   APP_ID,
-  CLOSED_ENUMS,
   decodeRevision,
   encodeRevision,
   FORBIDDEN_COLUMN_WORDS,
   formatRevision,
-  JSON_COLUMNS,
   OPEN_SETS,
-  WITHOUT_ROWID_TABLES,
   type Revision,
   type SchemaStep,
 } from "./schema.ts";
@@ -120,17 +116,6 @@ export {
   type SpaceActors,
 } from "./space.ts";
 export { checkSpacePath, isSpaceSlug, SLUG_MAX, slugFromName } from "./space-path.ts";
-// The search index: its tables, which schema 0.4 adds and the writer keeps current, the rebuild,
-// and the pages by frozen IDs that search cursors read.
-export {
-  expectedDocuments,
-  indexChanges,
-  rebuildSearchIndex,
-  storedDocuments,
-  type IndexedChange,
-  type SearchDocument,
-  type StoredDocument,
-} from "./search/documents.ts";
 export {
   decodeRowsByIds,
   FINISHED_AT_SQL,
@@ -269,7 +254,6 @@ export { findSecret, SECRET_KINDS, type SecretKind } from "./secrets.ts";
 export type { Claim } from "./restore/claim.ts";
 export type { OpenedSpaceInfo } from "./worker/protocol.ts";
 export {
-  fieldValue,
   PATCHABLE_FIELDS,
   TASK_FIELDS,
   type PatchableField,
@@ -288,41 +272,30 @@ export {
   folderView,
   foldersOf,
   isFolderForm,
-  launchFolder,
   rebased,
   segmentsOf,
   separatorOf,
   type FolderOs,
   type FolderView,
-  type LaunchFolder,
 } from "./write/folders.ts";
 export { PAGE_SHOWN } from "./write/pages.ts";
 export {
-  ADDRESSEES,
   checkRequest,
-  DEDUPE_MODES,
-  DEDUPE_WINDOW_DAYS,
   formatAsOf,
   incarnationTag,
-  isRelPath,
   LAUNCH_EVIDENCE_FIELDS,
   LAUNCH_EVIDENCE_ID,
   LAUNCH_FAIL_REASONS,
   LAUNCH_STATES,
   LAUNCH_UNKNOWN_REASONS,
-  LINK_ROLES,
   LOG_KINDS,
   normaliseSourceKey,
   normaliseStored,
-  OPERATION_KINDS,
-  parseAsOf,
-  PLACE_KINDS,
   SOURCE_KINDS,
   WRITE_ERROR_CODES,
   WRITE_LIMITS,
   byFolder,
   insideKept,
-  FOLDER_OPERATIONS,
   type ActorKind,
   type Addressee,
   type AreaCreate,
@@ -385,14 +358,6 @@ export {
 export { canonicalJson, isJsonData } from "./write/canonical.ts";
 export { readSpacePreference, readSpacePreferences, storedPreference } from "./preferences.ts";
 export {
-  markProjected,
-  PROJECTION_ALL,
-  PROJECTION_BATCH,
-  PROJECTION_QUEUE_KEYS,
-  queueProjection,
-  type ProjectedBatch,
-} from "./write/outbox.ts";
-export {
   isLaunchRef,
   LAUNCH_EDGES,
   launchRefCheck,
@@ -436,20 +401,10 @@ export {
   type Receipt,
   type ReceiptLookup,
 } from "./write/receipts.ts";
-export {
-  MACHINE_OS,
-  readAsOf,
-  SpaceWriter,
-  SYSTEM_SCOPE,
-  type MachineInfo,
-  type MachineOs,
-  type WriterOptions,
-  type WriteSeams,
-} from "./write/writer.ts";
 export { provenBackup } from "./backup/barrier.ts";
 // The tree: only test and trial spaces are trees until the switch (piece v).
 export type { TreeConflict, TreeRequest } from "./tree/tx.ts";
 export type { TreeResult } from "./tree/core.ts";
 export { planGap } from "./tree/plan.ts";
-export { TreeSpaceWriter } from "./tree/space-writer.ts";
+export { TreeSpaceWriter, type MachineInfo, type MachineOs } from "./tree/space-writer.ts";
 export { claimRequestId } from "./tree/routines.ts";

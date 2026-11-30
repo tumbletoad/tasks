@@ -1,19 +1,53 @@
-// A tree space's writer as the storage worker hosts it, beside today's SpaceWriter: the calls the
-// service makes of a space's writer, answered by the tree's commands. Only test and trial spaces
-// are trees until the switch; what a later family of commands brings is refused until it comes.
+// A space's writer as the storage worker hosts it: the calls the service makes of a space's
+// writer, answered by the tree's commands.
 import type { Connection, Row, SqlValue } from "../driver.ts";
-import { StorageError } from "../errors.ts";
+import { misuse } from "../errors.ts";
 import { isId, type Id } from "../ids.ts";
+import { isSpaceName } from "../rows.ts";
+import type { SchemaStep } from "../schema.ts";
+import { repairSearchIndex } from "../search/remake.ts";
+import type { CheckedDriver } from "../startup-check.ts";
 import { decodeLaunch, LAUNCH_SQL, type LaunchRecord } from "../write/launches.ts";
 import { readReceipt, type Receipt, type ReceiptLookup } from "../write/receipts.ts";
-import type { WriteResult } from "../write/request.ts";
+import { normaliseStored, type WriteResult } from "../write/request.ts";
 import { decodeRun, RUN_SQL, type RunRow } from "../write/runs.ts";
-import type { MachineInfo, WriteDecision, WriteSeams } from "../write/writer.ts";
-import { TreeWriter } from "./core.ts";
+import { TreeWriter, type TreeWriterOptions } from "./core.ts";
 import { asToday } from "./runs.ts";
 
+const MACHINE_OS = ["linux", "windows", "macos"] as const;
+export type MachineOs = (typeof MACHINE_OS)[number];
+
+/** This machine, from machine.json (A6 3.4). Its record is written on the space's first open. */
+export interface MachineInfo {
+  id: Id<"m">;
+  name: string;
+  os: MachineOs;
+}
+
+/**
+ * This machine's record as the writer stores it, or STORAGE_MISUSE: an m_ ID, a one-line name of
+ * 1 to 100 characters and its OS. The name is text the writer stores, so it gets the same
+ * normalisation as a request's text before it is checked. The record can come from another
+ * thread, so every field is checked at run time.
+ */
+export function checkMachine(machine: unknown): MachineInfo {
+  if (typeof machine !== "object" || machine === null) {
+    throw misuse("A space's writer needs this machine's record");
+  }
+  const { id, name: given, os } = machine as Record<string, unknown>;
+  const name = typeof given === "string" ? normaliseStored(given) : given;
+  if (!isId(id, "m") || !isSpaceName(name) || !MACHINE_OS.includes(os as MachineOs)) {
+    throw misuse("A machine has an m_ ID, a one-line name and linux, windows or macos");
+  }
+  return { id, name, os: os as MachineOs };
+}
+
+/** What the crash harness injects. Not part of the package's interface, and off unless passed. */
+export interface WriteSeams {
+  at?: TreeWriterOptions["at"];
+}
+
 export class TreeSpaceWriter {
-  readonly backend = "tree";
   readonly #conn: Connection;
   readonly #writer: TreeWriter;
   readonly #machine: MachineInfo;
@@ -31,14 +65,7 @@ export class TreeSpaceWriter {
     this.#writer = new TreeWriter(conn, {
       machineId: machine.id,
       ...(clock === undefined ? {} : { clock }),
-      // The harness reads a decision's key and its result as a receipt holds it.
-      ...(at === undefined
-        ? {}
-        : {
-            at: (point, result, request) => {
-              at(point, { request, result } as unknown as WriteDecision);
-            },
-          }),
+      ...(at === undefined ? {} : { at }),
     });
   }
 
@@ -98,8 +125,15 @@ export class TreeSpaceWriter {
   }
 
   /** What the projector and today's index ask of a space: a tree has its own. */
-  notYet(): never {
-    throw new StorageError("STORAGE_UNSUPPORTED", "A tree space does not do this yet");
+  /**
+   * Makes the search index again where it does not hold together: a backup found it damaged. The
+   * tasks are the truth, so nothing else changes.
+   */
+  repairSearchIndex(
+    checked: CheckedDriver,
+    steps: readonly SchemaStep[],
+  ): "sound" | "remade" | "damaged" {
+    return repairSearchIndex(checked, this.#conn, steps);
   }
 
   close(): void {

@@ -581,7 +581,7 @@ describe("[A1.5.restore.claim] restore in place claims the copy", () => {
     expect(opened.manifestRebuilt).toBe(false);
     const commit =
       opened.conn.prepare("SELECT * FROM commits WHERE seq = $seq").get({ seq: seq + 1 }) ?? {};
-    // The writer's own system commit (write/writer.ts writeSystemCommit), in the one ops format.
+    // A system commit (tree/system.ts writeSystemCommit).
     expect(commit).toMatchObject({
       kind: "ops",
       origin: "system",

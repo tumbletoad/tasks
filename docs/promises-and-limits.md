@@ -649,6 +649,8 @@ the behaviour it describes, and keep each one to a sentence or two.
 - A phone listens to no one but the computer it paired with, but this computer's listener for
   phones is open on your private network while a phone is paired or a code waits, and shows its
   certificate to anyone who connects. It closes with the last phone removed.
+- A backup does not notice a search table that is missing altogether: it verifies, and a search
+  with words on the space answers that its index is damaged while filters still work.
 - A program that runs as you, or an administrator of the machine, can read and change your
   spaces. TTasks guards against mistakes and against agents that are misled, not against software
   on your own machine that works against it on purpose.

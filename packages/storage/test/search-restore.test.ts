@@ -10,7 +10,11 @@ import type { Connection } from "../src/driver.ts";
 import { DATABASE_FILE } from "../src/manifest.ts";
 import { restoreBackup } from "../src/restore/restore.ts";
 import { openSpace } from "../src/space.ts";
+import { searchTree } from "../src/tree/search.ts";
+import { TreeSpaceWriter } from "../src/tree/space-writer.ts";
+import { SCHEMA_STEPS } from "../migrations/index.ts";
 import { backupsBeside, rawWriter, writeCommits } from "./backup-helpers.ts";
+import { FIXTURE_MACHINE } from "./fixture-requests.ts";
 import { treeHistoryProblems } from "./tree-helpers.ts";
 import { checkedDriver, createFixtureSpace, tempFolders } from "./space-helpers.ts";
 
@@ -123,5 +127,32 @@ describe("[A1.5.search.repair] a damaged search index is made again and never co
     await read(copy.folder, (restored) => {
       expect(treeHistoryProblems(restored)).toEqual([]);
     });
+  });
+
+  test("the damage a backup found is repaired on the space's writer, and the space's own search finds its tasks again", async () => {
+    const checked = await checkedDriver();
+    const folder = await indexedSpace("broken");
+    damageIndex(folder);
+    expect(await indexProblems(folder)).not.toEqual([]);
+    const backup = await backupSpace(checked, folder, {
+      backupDir: backupsBeside(folder),
+      kind: "manual",
+    });
+    expect(backup.searchIndexRemade).toBe(true);
+    const { conn } = openSpace(checked, folder, { role: "writer" });
+    const writer = new TreeSpaceWriter(conn, FIXTURE_MACHINE);
+    try {
+      expect(writer.repairSearchIndex(checked, SCHEMA_STEPS)).toBe("remade");
+      expect(writer.repairSearchIndex(checked, SCHEMA_STEPS)).toBe("sound");
+    } finally {
+      writer.close();
+    }
+    expect(await indexProblems(folder)).toEqual([]);
+    const titles = await read(folder, (live) =>
+      ["broken0", "broken1", "broken2", "broken3"].flatMap((word) =>
+        searchTree(live, word).map((hit) => hit.entityId),
+      ),
+    );
+    expect(titles).toHaveLength(3);
   });
 });

@@ -55,11 +55,10 @@ import type { ReadOnlyReason } from "../space.ts";
 import { destinationExists, destinationNotCreated, literalPath } from "../sqlite-uri.ts";
 import type { DriverReport } from "../startup-check.ts";
 import type { LaunchRecord } from "../write/launches.ts";
-import type { ProjectedBatch } from "../write/outbox.ts";
 import type { RunRow } from "../write/runs.ts";
 import type { Receipt, ReceiptLookup } from "../write/receipts.ts";
 import type { WriteResult } from "../write/request.ts";
-import type { MachineInfo } from "../write/writer.ts";
+import type { MachineInfo } from "../tree/space-writer.ts";
 import {
   readWriterHolder,
   refuseLinkedDatabase,
@@ -714,7 +713,7 @@ export class StorageWorker {
   ): Promise<{ conn: WorkerConnection; info: OpenedSpaceInfo }> {
     const info = await this.call("openSpace", { folder, ...options });
     return {
-      conn: new WorkerConnection(this, info.handle, undefined, info.backend ?? "today"),
+      conn: new WorkerConnection(this, info.handle),
       info,
     };
   }
@@ -745,16 +744,7 @@ export class WorkerConnection {
   readonly #onClose: (() => void) | undefined;
   readonly handle: number;
 
-  /** A space's reader of a tree space reads the tree's tables (`OpenedSpaceInfo.backend`). */
-  readonly backend: "today" | "tree";
-
-  constructor(
-    worker: StorageWorker,
-    handle: number,
-    onClose?: () => void,
-    backend: "today" | "tree" = "today",
-  ) {
-    this.backend = backend;
+  constructor(worker: StorageWorker, handle: number, onClose?: () => void) {
     this.#worker = worker;
     this.handle = handle;
     this.#onClose = onClose;
@@ -841,16 +831,12 @@ export class SpaceWriterHandle {
   readonly handle: number;
   readonly spaceId: Id<"sp">;
   readonly revision: Revision;
-  /** Which writer the space has: today's, or a tree's that runs today's requests as its commands. */
-  readonly backend: "today" | "tree";
   readonly manifestRebuilt: boolean;
   readonly readOnlyReasons: readonly ReadOnlyReason[];
   /** Whether this open wrote the machine's record. */
   readonly machineRegistered: boolean;
   /** The migration this open ran before the write path attached, if the space needed one. */
   readonly migration: MigrationReport | undefined;
-  /** The open found the search index damaged and made it again, or could not. */
-  readonly searchIndex: OpenedSpaceInfo["searchIndex"];
   /**
    * The space's authority. A writer on another machine refuses every request (SPACE_READ_ONLY,
    * `not_authority`), so an opener can report the space as read-only.
@@ -873,12 +859,10 @@ export class SpaceWriterHandle {
     this.handle = info.handle;
     this.spaceId = info.spaceId;
     this.revision = info.revision;
-    this.backend = info.backend ?? "today";
     this.manifestRebuilt = info.manifestRebuilt;
     this.readOnlyReasons = info.readOnlyReasons;
     this.machineRegistered = machineRegistered;
     this.migration = info.migration;
-    this.searchIndex = info.searchIndex;
     this.authority = info.authority;
     this.lock = lock;
     this.#timeoutMs = options.timeoutMs ?? REQUEST_TIMEOUT_MS;
@@ -917,7 +901,7 @@ export class SpaceWriterHandle {
 
   /**
    * Stores the default of each preference a space always holds where it has none, as the space's
-   * own act (`SpaceWriter.storeDefaults`). Whether it wrote. Waits in the writer's queue.
+   * own act (`TreeSpaceWriter.storeDefaults`). Whether it wrote. Waits in the writer's queue.
    */
   storeDefaults(): Promise<boolean> {
     return this.#queued(() => this.#worker.call("storeDefaults", { handle: this.handle }));
@@ -947,28 +931,6 @@ export class SpaceWriterHandle {
   /** Every launch of `machine` that is not final, oldest first: `openWork` (A4 3.16.1). */
   openLaunches(machine: string): Promise<LaunchRecord[]> {
     return this.#queued(() => this.#worker.call("openLaunches", { handle: this.handle, machine }));
-  }
-
-  /**
-   * The projection rendered a batch (A1 3.13 step 5): marks its outbox rows and returns the
-   * watermark (write/outbox.ts). Waits in the writer's queue like a request.
-   */
-  projected(batch: ProjectedBatch): Promise<number> {
-    return this.#queued(() => this.#worker.call("projected", { handle: this.handle, batch }));
-  }
-
-  /**
-   * Queues tasks for the projection: every task, a full rebuild, or only `keys` (at most
-   * PROJECTION_QUEUE_KEYS), the tasks a reconciliation found missing or different. Returns the
-   * tasks queued.
-   */
-  queueProjection(keys?: readonly string[]): Promise<number> {
-    return this.#queued(() =>
-      this.#worker.call("queueProjection", {
-        handle: this.handle,
-        ...(keys === undefined ? {} : { keys: [...keys] }),
-      }),
-    );
   }
 
   /**

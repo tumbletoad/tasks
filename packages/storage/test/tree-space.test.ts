@@ -1,13 +1,12 @@
 // A tree space in a folder, opened as every space is: made with its manifest and the tree's step,
 // recognised on open, its writer in the storage worker taking today's requests and keeping today's
-// receipts, and its reader reading what they wrote. What only today's writer does is refused on
-// it, as is what the tree does not take yet. Fixture text only.
+// receipts, and its reader reading what they wrote. What the tree does not take yet is refused.
+// Fixture text only.
 import { afterAll, afterEach, describe, expect, test } from "vitest";
 import { newId } from "../src/ids.ts";
 import { StorageWorker } from "../src/worker/client.ts";
 import { createFixtureSpace, tempFolders, TEST_MACHINE } from "./space-helpers.ts";
-import { rejection } from "./worker-helpers.ts";
-import { MACHINE } from "./write-helpers.ts";
+import { FIXTURE_MACHINE as MACHINE } from "./fixture-requests.ts";
 
 const temp = tempFolders("tree-space");
 const workers: StorageWorker[] = [];
@@ -22,7 +21,6 @@ describe("[S2.tree.space] a tree space in a folder, served by the storage worker
     const worker = await StorageWorker.start({ driver: "node:sqlite" });
     workers.push(worker);
     const writer = await worker.openSpaceWriter(created.folder, { machine: MACHINE });
-    expect(writer.backend).toBe("tree");
     expect(writer.revision).toEqual({ major: 1, minor: 0 });
     const human = await writer.actor("human", "user");
     const request = {
@@ -111,15 +109,12 @@ describe("[S2.tree.space] a tree space in a folder, served by the storage worker
       { i: 0, status: "unchanged", id: task?.id, version: task?.version },
     ]);
     const { conn } = await worker.openSpaceReader(created.folder);
-    // A reader alone says it reads a tree, so a space served read-only reads the tree's tables.
-    expect(conn.backend).toBe("tree");
     expect(await conn.get("SELECT title FROM nodes WHERE kind = 'task'")).toEqual({
       title: "Fix the export",
     });
-    // Open and Run read their records of a tree space; today's projector's queue is not a tree's.
+    // Open and Run read their records of a tree space.
     expect(await writer.openLaunches(TEST_MACHINE)).toEqual([]);
     expect(await writer.openRuns(TEST_MACHINE)).toEqual([]);
-    expect((await rejection(writer.queueProjection())).code).toBe("STORAGE_UNSUPPORTED");
     await conn.close();
     await writer.close();
   });

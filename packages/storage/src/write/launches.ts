@@ -207,12 +207,6 @@ export function readLaunch(conn: Connection, id: string): LaunchRecord | undefin
   return row === undefined ? undefined : decodeLaunch(row);
 }
 
-/** Every launch of `machine` that is not final, oldest first (A4 3.9.3, 3.16.1 `openWork`). */
-export function readOpenLaunches(conn: Connection, machine: string): LaunchRecord[] {
-  if (!isId(machine, "m")) return [];
-  return conn.prepare(LAUNCH_SQL.open).all({ machine }).map(decodeLaunch);
-}
-
 /**
  * The agent conversation a launch continues (`evidence.resumes`), or null: a second click gets the
  * launch still opening for its task and instance that continues the same one, or neither does.

@@ -238,8 +238,8 @@ export interface SpaceSeams {
    * Read-only reasons that do not refuse this writer, because the opener resolves them before
    * anything else writes: `older_revision` for the migration runner (migrate/runner.ts), and
    * `read_only_copy` too for a claim (restore/claim.ts). Every other refusal stands. The writer's
-   * OpenedSpace lists the allowed reasons it found, so the write path refuses to attach to it until
-   * the opener resolved them (write/writer.ts).
+   * OpenedSpace lists the allowed reasons it found, and the opener resolves them before its writer
+   * attaches (worker/host.ts).
    */
   allow?: readonly ReadOnlyReason[];
 }
