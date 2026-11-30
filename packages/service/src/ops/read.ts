@@ -44,6 +44,7 @@ import {
 } from "@ttasks/contracts";
 import { sessionRecord } from "@ttasks/launch";
 import { byOf, FIND_TASK } from "./errors.ts";
+import { COUNTED, TASK_OF } from "./tree-changes.ts";
 import type { FoldersHere } from "./here.ts";
 
 /** One statement of a read. Only the parameters the statement names are bound. */
@@ -1333,15 +1334,18 @@ export async function readStatus(
 // What a commit changed
 
 /** A1 3.4: a task's references come from its row; the first 50 a commit changed, in its order. */
+/** The changes of a commit that belong to a task, as `c`, its task as `task_id`. */
+const TASK_CHANGES =
+  `(SELECT c.*, ${TASK_OF} AS task_id FROM main.changes c WHERE ${COUNTED} ` +
+  `AND ${TASK_OF} IS NOT NULL)`;
 const COMMIT_TASKS: Statement = {
   sql:
-    "SELECT t.ref AS ref FROM (SELECT task_id, min(n) AS first FROM changes WHERE seq = $seq " +
-    "AND task_id IS NOT NULL GROUP BY task_id) c JOIN tasks t ON t.id = c.task_id " +
-    "ORDER BY c.first LIMIT 50",
+    `SELECT t.ref AS ref FROM (SELECT task_id, min(n) AS first FROM ${TASK_CHANGES} WHERE ` +
+    "seq = $seq GROUP BY task_id) c JOIN tasks t ON t.id = c.task_id ORDER BY c.first LIMIT 50",
   mode: "all",
 };
 const COMMIT_TASK_COUNT: Statement = {
-  sql: "SELECT count(DISTINCT task_id) AS n FROM changes WHERE seq = $seq AND task_id IS NOT NULL",
+  sql: `SELECT count(DISTINCT task_id) AS n FROM ${TASK_CHANGES} WHERE seq = $seq`,
   mode: "get",
 };
 
@@ -1370,7 +1374,7 @@ async function readCommitTasks(
 const UNDO_TARGET: Statement = {
   sql:
     "SELECT u.id AS id, u.seq AS seq, (SELECT json_extract(k.ops, '$[' || c.op || '].op') " +
-    "FROM commits k JOIN changes c ON c.seq = k.seq WHERE k.seq = u.seq AND c.task_id IS NOT NULL " +
+    `FROM commits k JOIN ${TASK_CHANGES} c ON c.seq = k.seq WHERE k.seq = u.seq ` +
     `ORDER BY c.n LIMIT 1) AS change FROM (${UNDO_TARGET_SQL}) u`,
   mode: "get",
 };
@@ -1404,7 +1408,7 @@ export async function readUndoTarget(
 const SCRIPT_CHANGE: Statement = {
   sql:
     "SELECT k.at AS at, t.ref AS ref, json_extract(k.ops, '$[' || c.op || '].op') AS change " +
-    "FROM commits k JOIN changes c ON c.seq = k.seq AND c.task_id IS NOT NULL " +
+    `FROM commits k JOIN ${TASK_CHANGES} c ON c.seq = k.seq ` +
     "JOIN tasks t ON t.id = c.task_id WHERE k.scope_id = $scope AND k.seq < $seq " +
     `AND k.seq > ${appliedSql("(SELECT seq FROM commits WHERE id = $undone)", "$seq")} ` +
     "ORDER BY k.seq DESC, c.n LIMIT 1",

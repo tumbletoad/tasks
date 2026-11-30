@@ -22,7 +22,7 @@ import {
 } from "@ttasks/launch";
 import type { RunRecord } from "@ttasks/contracts";
 import { decodeReceipt } from "@ttasks/storage";
-import { readBatch } from "../src/http/feed.ts";
+import { readBatch, readSnapshot } from "../src/http/feed.ts";
 import { opCall, type Caller, type OpsHost } from "../src/ops/index.ts";
 import { Normaliser, Transcript } from "../../testkit/src/transcript.ts";
 import { contractWorld, type ContractWorld } from "./contract/suite.ts";
@@ -191,6 +191,11 @@ describe("[S2.older-tree.receipts] a tree space made by an earlier build answers
       transcript.add(named.value({ read: op, input, answer: await said(user, op, input) }));
     }
     transcript.add(named.value({ feed: await readBatch(reader, 0, { limit: 1_000_000 }) }));
+    // The tasks agents changed lately, as the Agents page's Recent lists them.
+    const recent = (await readSnapshot(reader, undefined, now[0])).agent_changes;
+    transcript.add(
+      named.value({ recent: recent.map(({ task, actor, at }) => ({ task, actor, at })) }),
+    );
     // The stores' other requests on this build: a click that moves on, then a move from a state it
     // has left; a run queued, then cancelled.
     const stores = store(applied.store.credential);

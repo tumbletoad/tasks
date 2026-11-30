@@ -19,10 +19,10 @@
 // Fixture text only.
 import { join } from "node:path";
 import fc from "fast-check";
-import { afterAll, beforeAll, describe, onTestFailed, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, onTestFailed, test } from "vitest";
 import { AppError } from "@ttasks/contracts";
 import { decodeReceipt } from "@ttasks/storage";
-import { readBatch } from "../src/http/feed.ts";
+import { AGENT_CHANGE_TASKS, readBatch, readSnapshot } from "../src/http/feed.ts";
 import { opCall, type OpsHost } from "../src/ops/index.ts";
 import { contractWorld, type ContractWorld } from "./contract/suite.ts";
 import {
@@ -1550,6 +1550,76 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
       base: true,
     },
   ],
+  // Each kind of change a feed batch names, the Activity list says and a task's history shows: a
+  // task's fields, its context replaced and appended, fields cleared, a log entry and a note
+  // removed, a project renamed, moved to the top, archived and back, a task finished and
+  // reopened; most of them an agent's.
+  "change-kinds": [
+    { op: "group.manage", input: { action: "create", path: "Home/Garden" }, user: true },
+    {
+      op: "task.add",
+      input: { tasks: [{ title: "Mend the fence", area: "Home", project: "Garden" }] },
+      as: "t0",
+    },
+    {
+      op: "task.update",
+      input: {
+        task: "{t0}",
+        set: {
+          summary: "Buy two posts",
+          status: "waiting",
+          inbox: false,
+          priority: 2,
+          effort: "S",
+          due: "2026-12-10",
+          waiting_on: "Neighbour",
+        },
+      },
+      base: true,
+    },
+    {
+      op: "task.update",
+      input: { task: "{t0}", context: { mode: "replace", text: "The east side leans" } },
+      base: true,
+    },
+    { op: "task.update", input: { task: "{t0}", context: { mode: "append", text: "Posts: 2" } } },
+    {
+      op: "task.update",
+      input: { task: "{t0}", clear: ["summary", "waiting_on", "due"] },
+      base: true,
+    },
+    { op: "entry.add", input: { task: "{t0}", kind: "progress", text: "Measured" }, entry: "e0" },
+    {
+      op: "entry.add",
+      input: { task: "{t0}", kind: "note", text: "Ask about paint" },
+      user: true,
+      entry: "e1",
+    },
+    {
+      op: "note.remove",
+      input: { task: "{t0}", remove: "{e1}" },
+      user: true,
+      base: true,
+    },
+    {
+      op: "group.manage",
+      input: { action: "rename", path: "Home/Garden", to: "Yard" },
+      user: true,
+      base: true,
+    },
+    {
+      op: "group.manage",
+      input: { action: "move", path: "Home/Yard", to: "space" },
+      user: true,
+      base: true,
+    },
+    { op: "group.manage", input: { action: "archive", path: "Yard" }, user: true, base: true },
+    { op: "group.manage", input: { action: "unarchive", path: "Yard" }, user: true, base: true },
+    { op: "task.finish", input: { task: "{t0}", outcome: "Two new posts" }, base: true },
+    { op: "task.reopen", input: { task: "{t0}" }, user: true, base: true },
+    { op: "task.get", input: { task: "{t0}", sections: ["history"] }, user: true },
+    { op: "activity.list", input: { limit: 50 }, user: true },
+  ],
   // What an update of a task sends: every part in one request (new groups, fields, an append,
   // a move, a source); conflicts of a set field and a cleared one, the set one first, although
   // the task's row holds them the other way; a move from a read
@@ -1666,4 +1736,42 @@ describe("[S2.replay.recorded] named sequences of the write path, held to their 
     },
     LONG,
   );
+});
+
+describe("[S2.replay.recorded] the tasks agents changed lately, as Recent lists them", () => {
+  test("newest commit first, a commit's tasks by ID, the highest first, also where the limit falls among them", async () => {
+    const name = "recent-limit";
+    now[0] = START;
+    const space = await newSpace(w, name, undefined, { now: () => START, random: seeded(name) });
+    try {
+      // The oldest commit's three tasks under 98 newer ones: the limit takes two of the three.
+      const sizes = [3, 25, 25, 25, 23];
+      const steps = sizes.map((n, k): Step => ({
+        op: "task.add",
+        input: {
+          tasks: Array.from({ length: n }, (_, i) => ({
+            title: `Batch ${String(k)} ${String(i)}`,
+          })),
+        },
+      }));
+      const played = await play(w, space, steps, outside, {
+        ops: pinned,
+        beforeStep: (i) => {
+          now[0] = START + (i + 1) * 60_000;
+        },
+      });
+      const made = played.map(({ answer }) =>
+        (answer.said as { tasks: { id: string }[] }).tasks.map((t) => t.id),
+      );
+      const reader = w.service.ops.spaces().find((s) => s.id === space.id)?.reader;
+      if (reader === undefined) throw new Error("The space has no reader");
+      const recent = (await readSnapshot(reader, undefined, now[0])).agent_changes;
+      const highestFirst = (ids: string[]) => [...ids].sort().reverse();
+      expect(recent.map((c) => c.task)).toEqual(
+        made.reverse().flatMap(highestFirst).slice(0, AGENT_CHANGE_TASKS),
+      );
+    } finally {
+      await space.close();
+    }
+  }, 120_000);
 });
