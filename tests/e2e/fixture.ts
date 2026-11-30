@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { diagnostics, readLog } from "../../packages/service/test/harness.ts";
 import { FakeT3 } from "../../packages/testkit/src/fake-t3.ts";
+import { PageTimeline } from "./timeline.ts";
 import {
   startWorld,
   worldFolder,
@@ -201,8 +202,13 @@ export const test = base.extend<
 >({
   // A test's routes end with the test. One that still passes a request on when its test ends (the
   // page asks again on a timer) is rejected then, and that failed whichever test ran next.
-  context: async ({ context }, use) => {
+  context: async ({ context }, use, info) => {
+    const timeline = await PageTimeline.watch(context);
     await use(context);
+    const text = timeline.text();
+    if (info.status !== info.expectedStatus && text !== "") {
+      await attachFiles([{ name: "page-timeline.txt", text }], info);
+    }
     for (const page of context.pages()) await page.unrouteAll({ behavior: "ignoreErrors" });
     await context.unrouteAll({ behavior: "ignoreErrors" });
   },
