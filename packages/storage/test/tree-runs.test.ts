@@ -168,4 +168,37 @@ describe("[S2.tree.runs] what Open and Run record, and a node's folder, on the t
     ok(fx.send("nodes.trash", { task: trashed }));
     expect(launch(trashed).error?.code).toBe("DELETED");
   });
+  test("only a person or the system makes a launch, and it holds IDs and codes only", () => {
+    const id = task();
+    const count = () => Number(fx.conn.prepare("SELECT count(*) AS n FROM launches").get()?.["n"]);
+    expect(launch(id, {}).status).toBe("applied");
+    const before = count();
+    expect(
+      fx.send(
+        "launch.create",
+        {
+          task: id,
+          instance: "codex-work",
+          route: "terminal",
+          folder: null,
+          task_version: 3,
+          brief_hash: HASH,
+        },
+        { who: fx.agent },
+      ).status,
+    ).not.toBe("applied");
+    for (const extra of [
+      { route: "carrier-pigeon" },
+      { brief_hash: "not a hash" },
+      { instance: "Codex · work" },
+      { evidence: { title: "Fix the export" } },
+      { evidence: { "Fix the export": 1 } },
+      { evidence: { thread: "has spaces in it" } },
+    ]) {
+      const refused = launch(id, extra);
+      expect(refused.error?.code, JSON.stringify(extra)).toBe("VALIDATION_FAILED");
+      expect(JSON.stringify(refused.error)).not.toContain("Fix the export");
+    }
+    expect(count()).toBe(before);
+  });
 });

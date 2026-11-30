@@ -180,6 +180,19 @@ describe("[S2.tree.sources] sources, links and the capture by source on the tree
       tasks: [{ title: "A", sources: [{ ...source, kind: "rumour" }] }],
     });
     expect(kind.error?.field).toBe("tasks.0.sources.0.kind");
+    const refused = (extra: Record<string, unknown>) =>
+      fx.send("tasks.add", { tasks: [{ title: "A", sources: [{ ...source, ...extra }] }] }).error;
+    expect(refused({ title: "" })).toMatchObject({ field: "tasks.0.sources.0.title" });
+    expect(refused({ title: "x".repeat(301) })).toMatchObject({
+      code: "TOO_LARGE",
+      field: "tasks.0.sources.0.title",
+    });
+    expect(refused({ url: "x".repeat(2049) })).toMatchObject({
+      code: "TOO_LARGE",
+      field: "tasks.0.sources.0.url",
+    });
+    expect(refused({ at: -1 })).toMatchObject({ field: "tasks.0.sources.0.at" });
+    expect(refused({ body: "the whole message" })?.code).toBe("VALIDATION_FAILED");
   });
 
   test("a capture by two keys is found by either; a known key with a new one is new work; a match takes the draft's sources when it says so; a new task whatever matches", () => {
@@ -350,5 +363,32 @@ describe("[S2.tree.sources] sources, links and the capture by source on the tree
     );
     ok(fx.send("nodes.restore", { task: ref }));
     ok(fx.send("source.move", { source: sourceRef, on: "space" }));
+  });
+
+  test("a dropped task in the window is found with how it ended; one in the Trash holds its key until it is back", () => {
+    const capture = (title: string, key: string) =>
+      (
+        fx.send("tasks.add", {
+          tasks: [{ title, sources: [{ kind: "ticket", title: key, key: `jira:${key}` }] }],
+        }).result as { tasks: Record<string, unknown>[] }
+      ).tasks[0];
+    expect(capture("Fix the export", "LUM-1")).toMatchObject({ status: "created", ref: "M-1" });
+    ok(fx.send("task.finish", { task: "M-1", status: "dropped", reason: "Not needed" }));
+    expect(capture("Fix the export again", "LUM-1")).toMatchObject({
+      status: "exists",
+      ref: "M-1",
+      lifecycle: "archived",
+    });
+    expect(capture("Check the import", "LUM-2")).toMatchObject({ status: "created" });
+    const held = String(fx.conn.prepare("SELECT ref FROM tasks ORDER BY ref DESC").get()?.["ref"]);
+    ok(fx.send("nodes.trash", { task: `M-${held}` }));
+    const fresh = capture("Check the import again", "LUM-2");
+    expect(fresh).toMatchObject({ status: "created" });
+    ok(fx.send("nodes.trash", { task: String(fresh?.["ref"]) }));
+    ok(fx.send("nodes.restore", { task: `M-${held}` }));
+    expect(capture("Check the import once more", "LUM-2")).toMatchObject({
+      status: "exists",
+      ref: `M-${held}`,
+    });
   });
 });

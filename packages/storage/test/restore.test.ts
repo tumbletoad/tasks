@@ -38,7 +38,7 @@ import {
 } from "./backup-helpers.ts";
 import { createRequest, FIXTURE_MACHINE, ownerCredential } from "./fixture-requests.ts";
 import { checkedDriver, createFixtureSpace, TEST_MACHINE, tempFolders } from "./space-helpers.ts";
-import { STEPS_0_6 } from "./revisions.ts";
+import { markOlderBackup } from "./older-format.ts";
 import { encodeRevision } from "../src/schema.ts";
 import { standIn0101, STEPS_1_1 } from "./stand-in-steps.ts";
 import { blocked, rejection, sent } from "./worker-helpers.ts";
@@ -126,15 +126,14 @@ describe("[A1.5.restore.new-folder] restore into a new folder", () => {
     opened.conn.close();
   });
 
-  test("a backup of a space on today's storage is refused as an older build's before it is inflated, and leaves nothing", async () => {
+  test("a backup an older build made is refused from its sidecar before it is inflated, and leaves nothing", async () => {
     const checked = await checkedDriver();
-    const { folder } = await createFixtureSpace(folders.make(), "mira", {}, STEPS_0_6);
-    const backup = await backupSpaceWith(
-      checked,
-      folder,
-      { backupDir: backupsBeside(folder), kind: "manual" },
-      { steps: STEPS_0_6 },
-    );
+    const { folder } = await createFixtureSpace(folders.make(), "mira");
+    const backup = await backupSpace(checked, folder, {
+      backupDir: backupsBeside(folder),
+      kind: "manual",
+    });
+    markOlderBackup(backup.file);
     const target = join(folders.make(), "mira-copy");
     let inflated = false;
     const refused = await expectCode(

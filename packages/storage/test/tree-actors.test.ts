@@ -66,4 +66,13 @@ describe("[S2.tree.actors] a tree space's machine, agents and default preference
     const made = fx.send("tasks.add", { tasks: [{ title: "Hi" }] }, { who: fx.agent });
     expect(made.status).toBe("applied");
   });
+
+  test("an agent's label is one line of 1 to 100 characters, stored as given", () => {
+    for (const label of ["", "x".repeat(101), "two\nlines", " padded "]) {
+      expect(() => fx.writer.actor("agent", label), JSON.stringify(label)).toThrow(
+        "An actor label is one line of 1 to 100 characters",
+      );
+    }
+    expect(fx.writer.actor("agent", "x".repeat(100))).toMatch(/^ac_/u);
+  });
 });

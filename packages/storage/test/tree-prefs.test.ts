@@ -147,4 +147,14 @@ describe("[S2.tree.prefs] a space's preferences on the tree", () => {
     const after = ok(fx.send("tasks.add", { tasks: [{ title: "Again", sources: [source] }] }));
     expect(after.result).toMatchObject({ tasks: [{ status: "created" }] });
   });
+  test("a preference change is no step: Undo passes over it to the person's change before", () => {
+    ok(fx.send("tasks.add", { tasks: [{ title: "Fixture" }] }));
+    ok(fx.send("task.update", { task: "M-1", set: { title: "Fixture renamed" } }));
+    ok(fx.send("pref.set", { key: "tasks.dedupe_window_days", value: 9 }));
+    ok(fx.send("undo", {}));
+    expect(fx.conn.prepare("SELECT title FROM nodes WHERE kind = 'task'").get()?.["title"]).toBe(
+      "Fixture",
+    );
+    expect(value("tasks.dedupe_window_days")).toBe("9");
+  });
 });

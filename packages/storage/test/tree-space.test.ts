@@ -123,4 +123,43 @@ describe("[S2.tree.space] a tree space in a folder, served by the storage worker
     await conn.close();
     await writer.close();
   });
+  test("captures of one source sent at once through the worker leave one task that holds it", async () => {
+    const created = await createFixtureSpace(temp.make(), "mira");
+    const worker = await StorageWorker.start({ driver: "node:sqlite" });
+    workers.push(worker);
+    const writer = await worker.openSpaceWriter(created.folder, { machine: MACHINE });
+    const human = await writer.actor("human", "user");
+    const capture = (n: number) => {
+      const draft = {
+        title: `Fixture capture ${String(n)}`,
+        sources: [{ kind: "ticket", title: "LUM-212", key: "jira:LUM-212" }],
+      };
+      return writer.submit({
+        space_id: writer.spaceId,
+        request_id: newId("op").slice(3),
+        actor: {
+          scope_id: "cli:fixture",
+          principal_id: human,
+          actor_kind: "human",
+          machine_id: TEST_MACHINE,
+          origin: "cli",
+        },
+        command: "tasks.add",
+        input: { tasks: [draft] },
+      });
+    };
+    const results = await Promise.all([1, 2, 3, 4, 5, 6].map(capture));
+    expect(results.map((r) => r.status).sort()).toEqual(
+      ["applied", "unchanged", "unchanged", "unchanged", "unchanged", "unchanged"].sort(),
+    );
+    expect(results.map((r) => r.results[0]?.status).sort()).toEqual([
+      "created",
+      "existing",
+      "existing",
+      "existing",
+      "existing",
+      "existing",
+    ]);
+    expect(new Set(results.map((r) => r.results[0]?.id)).size).toBe(1);
+  });
 });

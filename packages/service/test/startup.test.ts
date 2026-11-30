@@ -26,7 +26,7 @@ import {
   type Id,
   type LockedFile,
 } from "@ttasks/storage";
-import { createSpaceAt, STEPS_0_1 } from "@ttasks/storage/revisions";
+import { markOlder } from "@ttasks/storage/older-format";
 import { checkedDriver } from "@ttasks/testkit";
 import { backupsBeside } from "../../storage/test/backup-helpers.ts";
 import { afterEach, describe, expect, test } from "vitest";
@@ -85,14 +85,11 @@ async function fixtureSpace(folder: string, machine: Id<"m">) {
   });
 }
 
-/** A space as a released 0.1 build created it, which this build migrates when it opens it. */
-async function fixtureSpaceAt01(folder: string, machine: Id<"m">) {
-  return createSpaceAt(
-    await checkedDriver(),
-    folder,
-    { name: "Work", ownerLabel: "Mira Okafor", machineId: machine },
-    STEPS_0_1,
-  );
+/** A space as an older build left it: the refusal reads its header's revision. */
+async function olderSpace(folder: string, machine: Id<"m">) {
+  const made = await fixtureSpace(folder, machine);
+  markOlder(made.folder);
+  return made;
 }
 
 async function start(
@@ -129,7 +126,7 @@ describe("[A2.3.1.hub.startup] the start-up sequence for spaces (A2 3.1)", () =>
   test("a registered space an older version made is unavailable(format_too_old) at start, and not a byte of its folder changes, while the tree beside it opens", async () => {
     const machine = newId("m");
     const { home, spaces } = setUp("older", machine);
-    const older = await fixtureSpaceAt01(join(spaces, "older"), machine);
+    const older = await olderSpace(join(spaces, "older"), machine);
     const tree = await fixtureSpace(join(spaces, "tree"), machine);
     const files = (folder: string) =>
       Object.fromEntries(
