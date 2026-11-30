@@ -137,6 +137,13 @@ export interface TerminalView {
   readonly installed: readonly string[];
 }
 
+/** A space's readable files as Settings shows them: their folder, with `~`, and when last written. */
+export interface ViewFiles {
+  readonly folder: string;
+  /** Milliseconds since 1970; null while the service has not written them since it started. */
+  readonly renderedAt: number | null;
+}
+
 /** The service refused the token: it expired or was revoked. */
 export class SignedOut extends Error {}
 /** The service runs another build than the one that served this page. */
@@ -459,6 +466,29 @@ export class Api {
   /** Open folder: a space folder on this machine, served from now on. */
   async openSpace(folder: string): Promise<MadeSpace> {
     return madeSpace(await this.#result("/api/v1/space/open", { folder }));
+  }
+
+  /** The space's readable files; null when the space keeps none on this machine. */
+  async viewFiles(space: string): Promise<ViewFiles | null> {
+    const reply = await this.#result<{
+      files?: { folder?: unknown; rendered_at?: unknown } | null;
+    }>("/api/v1/space/files", { space });
+    const files = reply.files;
+    if (files === undefined || files === null || typeof files.folder !== "string") return null;
+    const at = typeof files.rendered_at === "string" ? Date.parse(files.rendered_at) : NaN;
+    return { folder: files.folder, renderedAt: Number.isNaN(at) ? null : at };
+  }
+
+  /** The readable files refreshed: folders given their projects' names now, and files written. */
+  async refreshFiles(space: string): Promise<{ renamed: number; written: number }> {
+    const reply = await this.#result<{ renamed?: unknown; written?: unknown }>(
+      "/api/v1/space/refresh",
+      { space },
+    );
+    return {
+      renamed: typeof reply.renamed === "number" ? reply.renamed : 0,
+      written: typeof reply.written === "number" ? reply.written : 0,
+    };
   }
 
   /** This machine's agent apps, for `space`: what a new entry names. */
