@@ -1455,6 +1455,76 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
     { op: "page.history", input: { target: "space" }, user: true },
     { op: "activity.list", input: { limit: 50 }, user: true },
   ],
+  // Each kind of change a feed batch names, the Activity list says and a task's history shows: a
+  // task's fields, its context replaced and appended, fields cleared, a log entry and a note
+  // removed, a project renamed, moved to the top, archived and back, a task finished and
+  // reopened; most of them an agent's.
+  "change-kinds": [
+    { op: "group.manage", input: { action: "create", path: "Home/Garden" }, user: true },
+    {
+      op: "task.add",
+      input: { tasks: [{ title: "Mend the fence", area: "Home", project: "Garden" }] },
+      as: "t0",
+    },
+    {
+      op: "task.update",
+      input: {
+        task: "{t0}",
+        set: {
+          summary: "Buy two posts",
+          status: "waiting",
+          inbox: false,
+          priority: 2,
+          effort: "S",
+          due: "2026-12-10",
+          waiting_on: "Neighbour",
+        },
+      },
+      base: true,
+    },
+    {
+      op: "task.update",
+      input: { task: "{t0}", context: { mode: "replace", text: "The east side leans" } },
+      base: true,
+    },
+    { op: "task.update", input: { task: "{t0}", context: { mode: "append", text: "Posts: 2" } } },
+    {
+      op: "task.update",
+      input: { task: "{t0}", clear: ["summary", "waiting_on", "due"] },
+      base: true,
+    },
+    { op: "entry.add", input: { task: "{t0}", kind: "progress", text: "Measured" }, entry: "e0" },
+    {
+      op: "entry.add",
+      input: { task: "{t0}", kind: "note", text: "Ask about paint" },
+      user: true,
+      entry: "e1",
+    },
+    {
+      op: "note.remove",
+      input: { task: "{t0}", remove: "{e1}" },
+      user: true,
+      base: true,
+    },
+    {
+      op: "group.manage",
+      input: { action: "rename", path: "Home/Garden", to: "Yard" },
+      user: true,
+      base: true,
+    },
+    {
+      op: "group.manage",
+      input: { action: "move", path: "Home/Yard", to: "space" },
+      user: true,
+      base: true,
+    },
+    { op: "group.manage", input: { action: "archive", path: "Yard" }, user: true, base: true },
+    { op: "group.manage", input: { action: "unarchive", path: "Yard" }, user: true, base: true },
+    { op: "task.finish", input: { task: "{t0}", outcome: "Two new posts" }, base: true },
+    { op: "task.reopen", input: { task: "{t0}" }, user: true, base: true },
+    { op: "task.get", input: { task: "{t0}", sections: ["history"] }, user: true },
+    { op: "activity.list", input: { limit: 50 }, user: true },
+  ],
 };
 
 describe("[S2.replay.recorded] named sequences of the write path, held to their transcript", () => {
