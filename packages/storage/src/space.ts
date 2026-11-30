@@ -664,10 +664,11 @@ const USER_VERSION_AT = 60;
 /**
  * Refuses an older build's database by the revision in its file header, read as bytes before SQLite
  * opens it: SQLite's read-only open would leave a -wal and a -shm in a folder this build never
- * uses. With a -wal beside it the header may be behind the log, so SQLite's own read decides.
+ * uses, or change those its build left. A -wal beside it holds only what that older build
+ * committed, which never makes the database one of this build's revisions. Every other header is
+ * left to SQLite's own read, which sees the log.
  */
 function refuseOlderFile(dbPath: string, steps: readonly SchemaStep[]): void {
-  if (fsCall(() => lstatSync(`${dbPath}-wal`, { throwIfNoEntry: false })) !== undefined) return;
   const header = Buffer.alloc(100);
   let read: number;
   const fd = fsCall(() => openSync(dbPath, "r"));

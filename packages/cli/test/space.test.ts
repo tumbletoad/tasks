@@ -3,6 +3,7 @@
 // spaces; the script and agent classes are refused the user-only verbs; a space read-only for its
 // synced or network folder names the ways out. Fixture text only.
 import {
+  cpSync,
   existsSync,
   linkSync,
   mkdirSync,
@@ -13,6 +14,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { createHash } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { CLI_NAME } from "@ttasks/brand";
 import { backupsOf, configOf } from "@ttasks/service/test/harness";
@@ -839,6 +841,25 @@ async function olderSpace(name: string): Promise<string> {
   return (await seedTodayMira(parent, { tasks: 3 })).folder;
 }
 
+/**
+ * An older space as its build left it with commits still in its log: a copy taken while a
+ * connection held them, its space.db-wal and space.db-shm beside the database.
+ */
+async function olderWithLog(name: string): Promise<string> {
+  const source = await olderSpace(`${name}-source`);
+  const conn = new DatabaseSync(join(source, "space.db"));
+  const folder = join(world.root, "s", name, "mira");
+  try {
+    conn.exec("PRAGMA wal_autocheckpoint = 0");
+    conn.exec("UPDATE space SET name = name WHERE one = 1");
+    mkdirSync(join(world.root, "s", name), { recursive: true });
+    cpSync(source, folder, { recursive: true });
+  } finally {
+    conn.close();
+  }
+  return folder;
+}
+
 /** An older space, and a backup of it where this machine keeps the space's backups. */
 async function olderBackedUp(name: string) {
   const folder = await olderSpace(name);
@@ -857,22 +878,30 @@ async function olderBackedUp(name: string) {
 }
 
 describe("[A2.3.10.cli.space.older] a space an older version made is not opened or restored, and nothing in it changes", () => {
-  test("ttasks space open of a folder on today's storage: unavailable, in the older version's words; the folder byte for byte as it was", async () => {
-    const folder = await olderSpace("older-open");
-    const before = filesOf(folder);
-    expect(Object.keys(before).sort()).toEqual(["space.db", "space.json"]);
-    const opened = await user(["space", "open", folder]);
-    expect(opened.stdout + opened.stderr).toContain(OLDER);
-    expect(opened.stdout + opened.stderr).toContain("Nothing in the folder was changed.");
-    const rows = parsed((await user(["space", "list", "--json"])).stdout)["spaces"] as Row[];
-    expect(rows.find((r) => r.folder === folder)).toMatchObject({
-      state: "unavailable",
-      reason: "format_too_old",
-    });
-    // No -wal, no -shm, no lock: not a byte of the folder changed.
-    expect(filesOf(folder)).toEqual(before);
-    expect((await user(["space", "forget", folder])).code).toBe(0);
-  }, 240_000);
+  test.for([
+    ["clean", ["space.db", "space.json"]],
+    ["with its log left beside it", ["space.db", "space.db-shm", "space.db-wal", "space.json"]],
+  ] as const)(
+    "ttasks space open of a folder on today's storage, %s: unavailable, in the older version's words; the folder byte for byte as it was",
+    { timeout: 240_000 },
+    async ([kind, files]) => {
+      const folder =
+        kind === "clean" ? await olderSpace("older-open") : await olderWithLog("older-open-log");
+      const before = filesOf(folder);
+      expect(Object.keys(before).sort()).toEqual([...files]);
+      const opened = await user(["space", "open", folder]);
+      expect(opened.stdout + opened.stderr).toContain(OLDER);
+      expect(opened.stdout + opened.stderr).toContain("Nothing in the folder was changed.");
+      const rows = parsed((await user(["space", "list", "--json"])).stdout)["spaces"] as Row[];
+      expect(rows.find((r) => r.folder === folder)).toMatchObject({
+        state: "unavailable",
+        reason: "format_too_old",
+      });
+      // No -wal or -shm made or changed, no lock: not a byte of the folder changed.
+      expect(filesOf(folder)).toEqual(before);
+      expect((await user(["space", "forget", folder])).code).toBe(0);
+    },
+  );
 
   test("its backup restored by name, in place over it and as the latest: refused in the same words, with nothing made and nothing taken", async () => {
     const { folder, backup } = await olderBackedUp("older-restore");
