@@ -746,7 +746,7 @@ export function TopBar({
         <Button
           className={styles.button}
           data-part="top-new"
-          data-primary={!searching || undefined}
+          data-primary={(!searching && live) || undefined}
           aria-label={searching ? t("top.toAdd") : t("top.newTask")}
           isDisabled={!live}
           onPress={() => {
