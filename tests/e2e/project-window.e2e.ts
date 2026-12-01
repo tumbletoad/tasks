@@ -109,4 +109,18 @@ test.describe("[A7.3.12.project-window.e2e] A project opens in a small window fr
       }
     });
   });
+
+  test("an address naming a project the space does not have opens no window and leaves the address, so the new task's window opens", async ({
+    page,
+    tree: world,
+  }) => {
+    const tree = treeOf(world);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await signIn(page, world, `/s/${tree.id}/today`);
+    await page.goto(`${world.origin}/s/${tree.id}/today?project=p_nosuchproject`);
+    await expect(page).toHaveURL(new RegExp(`/s/${tree.id}/today$`, "u"), { timeout: SLOW_MS });
+    await expect(page.locator('[data-part="window-dialog"]')).toHaveCount(0);
+    await page.locator('[data-part="top-new"]').click();
+    await expect(page.locator('[data-part="window-dialog"][data-ref="new"]')).toBeVisible();
+  });
 });

@@ -4,6 +4,7 @@
 // Archive or Unarchive, each the project screen's own piece; "Open the project" goes to its screen,
 // where its tasks, library, notes, Open and Run are. The side menu's tree goes to the screen.
 import { Link } from "@tanstack/react-router";
+import { useEffect } from "react";
 import { trail, type NodeRow } from "@ttasks/client/store";
 import { ProjectFolder } from "../folder/ProjectFolder.tsx";
 import { useT } from "../i18n/intl.tsx";
@@ -20,10 +21,21 @@ import { useProjectWindow } from "./project-link.tsx";
 
 const task = classes(taskCss, ["facts", "strip", "button"]);
 
-/** The project's window from its address: nothing for a project the space does not have. */
+/**
+ * The project's window from its address. An address naming a project the space does not have (an
+ * old link, or one that left the space while it showed) closes once the space is read, so it never
+ * stands in the way of another window.
+ */
 export function ProjectAt({ id }: { readonly id: string }) {
-  const node = useLive().nodes.get(id);
-  return node?.kind === "project" ? <ProjectWindow key={node.id} node={node} /> : null;
+  const state = useLive();
+  const found = state.nodes.get(id);
+  const node = found?.kind === "project" ? found : undefined;
+  const windows = useProjectWindow();
+  const gone = state.space !== undefined && node === undefined;
+  useEffect(() => {
+    if (gone) windows.close();
+  }, [gone, windows]);
+  return node === undefined ? null : <ProjectWindow key={node.id} node={node} />;
 }
 
 function ProjectWindow({ node }: { readonly node: NodeRow }) {
