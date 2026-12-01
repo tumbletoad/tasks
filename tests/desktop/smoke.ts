@@ -116,18 +116,23 @@ async function pictures(page: WindowPage, electron: ElectronApplication): Promis
     mkdirSync(PICTURES, { recursive: true });
     await page.getByRole("link", { name: /^Today/ }).click();
     await page.waitForURL(/\/today/, { timeout: 30_000 });
-    for (const theme of ["sumi", "washi"] as const) {
-      if (theme === "washi") {
-        await page.getByRole("link", { name: "Settings" }).click();
-        await page
-          .getByRole("radiogroup", { name: "Theme" })
-          .locator("label", { hasText: "Washi" })
-          .click();
-        await page.keyboard.press("Escape");
-      }
+    for (const theme of ["Sumi", "Washi"] as const) {
+      await page.getByRole("link", { name: "Settings" }).click();
+      await page
+        .getByRole("radiogroup", { name: "Theme" })
+        .locator("label", { hasText: theme })
+        .click();
+      await page.keyboard.press("Escape");
+      // No focus ring or tip left from Settings, and the pointer on no row.
+      await page.evaluate(() => {
+        (
+          globalThis as unknown as { document: { activeElement: { blur?: () => void } | null } }
+        ).document.activeElement?.blur?.();
+      });
+      await page.mouse.move(700, 600);
       await page.locator("main").waitFor({ state: "visible", timeout: 30_000 });
       await page.waitForTimeout(1_000);
-      await page.screenshot({ path: join(PICTURES, `linux-${theme}.png`) });
+      await page.screenshot({ path: join(PICTURES, `linux-${theme.toLowerCase()}.png`) });
     }
     const title = await electron.evaluate(({ BrowserWindow }) =>
       BrowserWindow.getAllWindows().map((w) => w.getTitle()),
