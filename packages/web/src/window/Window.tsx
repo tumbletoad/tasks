@@ -31,6 +31,7 @@ const styles = classes(css, [
   "dialog",
   "fit",
   "frame",
+  "form",
   "head",
   "path",
   "tools",
@@ -283,6 +284,9 @@ export function WindowFrame({
 
 /** A tool button for the header, such as the menu's. */
 export const toolClass = styles.tool;
+
+/** A form around a whole frame, its parts still the frame's own. */
+export const formClass = styles.form;
 
 /** What the person used last: the heading's ring shows only after a key. */
 let input: "key" | "pointer" = "pointer";

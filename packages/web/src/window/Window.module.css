@@ -53,6 +53,10 @@
   max-height: min(880px, calc(100dvh - 48px));
 }
 
+.form {
+  display: contents;
+}
+
 .frame {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 336px;

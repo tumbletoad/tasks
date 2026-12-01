@@ -24,7 +24,7 @@ import { Link, useParams } from "@tanstack/react-router";
 import { useId, useMemo, useState, type FocusEvent, type PointerEvent } from "react";
 import { Button } from "react-aria-components";
 import { useIntl } from "react-intl";
-import { NewProjectIn } from "../folder/NewProjectIn.tsx";
+import { NewProjectWindow } from "../folder/NewProjectWindow.tsx";
 import {
   groupCounts,
   sidebarEntries,
@@ -400,7 +400,7 @@ export function Sidebar({
       </div>
       {adding ? (
         // The foot's project goes at the top unless the person chooses a place.
-        <NewProjectIn
+        <NewProjectWindow
           space={space}
           parent={undefined}
           onClose={() => {

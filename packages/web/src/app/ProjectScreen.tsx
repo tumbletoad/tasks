@@ -15,7 +15,7 @@ import { subtreeGroups, underFilter, type Clock, type GroupTasks } from "@ttasks
 import type { EffortLevel } from "@ttasks/contracts/preferences";
 import { projectStatus, type StatusPart } from "@ttasks/contracts/project-status";
 import { Session } from "../context.ts";
-import { NewProjectIn } from "../folder/NewProjectIn.tsx";
+import { NewProjectWindow } from "../folder/NewProjectWindow.tsx";
 import { ProjectFolder } from "../folder/ProjectFolder.tsx";
 import { useT, type Translate } from "../i18n/intl.tsx";
 import { LibraryLink, NodeLibrary } from "../library/Library.tsx";
@@ -523,7 +523,7 @@ export function ProjectScreen({
         {holds ? <NodeRuns on={row.id} /> : null}
       </div>
       {adding ? (
-        <NewProjectIn
+        <NewProjectWindow
           space={state.space?.id ?? ""}
           parent={row.id}
           onClose={() => {

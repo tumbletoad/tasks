@@ -7699,7 +7699,7 @@
     },
     {
       "id": "S2.tree.web.organize",
-      "title": "A tree space organised from the page, at 1,440 and 390 px: a project made at the top and inside any project from one dialog with its place, a capture into a project at any depth by its name with its suggestion, and a project the card's picker makes with the task filed in it; no word area in sight",
+      "title": "A tree space organised from the page, at 1,440 and 390 px: a project made at the top and inside any project from one window with its place, a capture into a project at any depth by its name with its suggestion, and a project the card's picker makes with the task filed in it; no word area in sight",
       "owner": "M2",
       "kind": "ci",
       "profiles": ["v1"]
@@ -7713,7 +7713,7 @@
     },
     {
       "id": "S2.tree.web.dialogs",
-      "title": "The tree's New project dialog and place picker hold what today's tests hold of today's: a project from a folder with its facts, Undo and Redo, its folder on its screen at the top and deep, by keyboard alone, a name already there opening that project, a slow answer kept and added once, a receipt that answers first, the picture's masks, a folder another project has, a place archived meanwhile with its Unarchive; in the picker a typo, the highlighted choice, and a filing made elsewhere while a project is made",
+      "title": "The tree's New project window and place picker hold what today's tests hold of today's: a project from a folder with its facts, Undo and Redo, its folder on its screen at the top and deep, by keyboard alone, a name already there opening that project, a slow answer kept and added once, a receipt that answers first, the picture's masks, a folder another project has, a place archived meanwhile with its Unarchive; in the picker a typo, the highlighted choice, and a filing made elsewhere while a project is made",
       "owner": "M2",
       "kind": "ci",
       "profiles": ["v1"]
