@@ -76,12 +76,12 @@ function ProjectWindow({ node }: { readonly node: NodeRow }) {
         }
         side={
           <dl className={task.facts} aria-label={t("fact.label")} data-editable="">
-            <Fact label={t("project.in")}>
-              <span dir="auto" data-part="project-where">
-                {where}
-              </span>
-              {holds ? <MoveTo node={node} /> : null}
-            </Fact>
+            {/* Where it sits is the header's path: here only the way to move it. */}
+            {holds ? (
+              <Fact label={t("project.place")}>
+                <MoveTo node={node} />
+              </Fact>
+            ) : null}
             <Fact label={t("folder.label")}>
               <ProjectFolder project={node.id} />
             </Fact>

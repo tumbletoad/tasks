@@ -38,7 +38,7 @@ test.describe("[A7.3.12.project-window.e2e] A project opens in a small window fr
     await expect(task).toHaveCount(0);
     await expect(page).toHaveURL(new RegExp(`\\?project=${tree.essays.id}$`, "u"));
     await expect(opened.locator('[data-part="window-heading"]')).toContainText(tree.essays.title);
-    await expect(opened.locator('[data-part="project-where"]')).toHaveText(tree.writing.title);
+    await expect(opened.locator('[data-part="window-path"]')).toHaveText(tree.writing.title);
     await expect(opened.locator('[data-part="project-status"]')).toBeVisible();
 
     // Escape, and the task's window is back with the focus on the link it came from; Forward, and
