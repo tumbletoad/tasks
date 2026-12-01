@@ -1,4 +1,4 @@
-// The person's corrections of a task's text: its summary and its context through task.update (an
+// The person's corrections of a task's text: its brief and its description through task.update (an
 // emptied one taken away), a note's or a log entry's words through entry.edit. Each goes as the
 // person, in turn with the page's other edits, from the base the editor opened at, and its toast's
 // Undo or Ctrl+Z puts the words before back: words are a nuisance to type again.
@@ -18,8 +18,8 @@ interface Task {
 type TextWrite = (task: Task, words: string, base: string | undefined) => Promise<unknown>;
 
 export interface TextWrites {
-  readonly summary: TextWrite;
-  readonly context: TextWrite;
+  readonly brief: TextWrite;
+  readonly description: TextWrite;
   /** A note's or a log entry's words, by its reference (n3, l4). */
   readonly entry: (task: Task, entry: string, words: string, base: string) => Promise<unknown>;
 }
@@ -31,7 +31,7 @@ export function textWrites(client: Client, edits: Pick<Edits, "write">): TextWri
     base: string | undefined,
   ) => edits.write(send, () => msg, { base, undo: true, kept: true });
   return {
-    summary: (task, words, base) =>
+    brief: (task, words, base) =>
       write(
         (request, sent) =>
           client.task.update({
@@ -40,10 +40,10 @@ export function textWrites(client: Client, edits: Pick<Edits, "write">): TextWri
             ...(sent === undefined ? {} : { base: sent }),
             request_id: request,
           }),
-        { id: "toast.summary", values: { thing: task.title } },
+        { id: "toast.taskBrief", values: { thing: task.title } },
         base,
       ),
-    context: (task, words, base) =>
+    description: (task, words, base) =>
       write(
         (request, sent) =>
           client.task.update({
@@ -52,7 +52,7 @@ export function textWrites(client: Client, edits: Pick<Edits, "write">): TextWri
             ...(sent === undefined ? {} : { base: sent }),
             request_id: request,
           }),
-        { id: "toast.context", values: { thing: task.title } },
+        { id: "toast.taskDescription", values: { thing: task.title } },
         base,
       ),
     entry: (task, entry, words, base) =>

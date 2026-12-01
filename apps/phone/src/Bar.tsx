@@ -18,6 +18,8 @@ const PLUS = 56;
 export const CLEAR_OF_PLUS = PLUS + 24;
 
 export function Bar(props: {
+  /** Under a sheet: its controls go, its space stays, so a list at its end does not move. */
+  hidden: boolean;
   tab: Tab;
   /** Today's day of the month, on Today's icon. */
   day: number;
@@ -25,26 +27,31 @@ export function Bar(props: {
   onTab: (tab: Tab) => void;
   onPlus: () => void;
 }) {
-  const { tab, day, colors, onTab, onPlus } = props;
+  const { hidden, tab, day, colors, onTab, onPlus } = props;
   const insets = useSafeAreaInsets();
   return (
     <>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={WORDS.newTask}
-        onPress={onPlus}
-        style={({ pressed }) => [
-          styles.plus,
-          { bottom: BAR + insets.bottom + 16, backgroundColor: colors.accent },
-          pressed ? styles.pressed : null,
-        ]}
-      >
-        <View style={[styles.plusBar, { backgroundColor: colors.onAccent }]} />
-        <View style={[styles.plusBar, styles.upright, { backgroundColor: colors.onAccent }]} />
-      </Pressable>
+      {hidden ? null : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={WORDS.newTask}
+          onPress={onPlus}
+          style={({ pressed }) => [
+            styles.plus,
+            { bottom: BAR + insets.bottom + 16, backgroundColor: colors.accent },
+            pressed ? styles.pressed : null,
+          ]}
+        >
+          <View style={[styles.plusBar, { backgroundColor: colors.onAccent }]} />
+          <View style={[styles.plusBar, styles.upright, { backgroundColor: colors.onAccent }]} />
+        </Pressable>
+      )}
       <View
         accessibilityRole="tablist"
+        pointerEvents={hidden ? "none" : "auto"}
+        importantForAccessibility={hidden ? "no-hide-descendants" : "auto"}
         style={[
+          hidden ? styles.gone : null,
           styles.bar,
           {
             paddingBottom: insets.bottom,
@@ -148,4 +155,5 @@ const styles = StyleSheet.create({
   plusBar: { position: "absolute", width: 22, height: 2.5, borderRadius: 1.25 },
   upright: { transform: [{ rotate: "90deg" }] },
   pressed: { opacity: 0.7 },
+  gone: { opacity: 0 },
 });

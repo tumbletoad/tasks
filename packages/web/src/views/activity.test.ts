@@ -95,7 +95,8 @@ describe("[A5.activity.web] the Activity screen's words and lines", () => {
     expect(words([{ op: "task.move", field: "grouping", from: "Home", to: "Portal" }])).toBe(
       "moved to Portal",
     );
-    expect(words([{ op: "task.patch", field: "summary" }])).toBe("brief changed");
+    expect(words([{ op: "task.patch", field: "brief" }])).toBe("brief changed");
+    expect(words([{ op: "task.patch", field: "description" }])).toBe("description changed");
     expect(words([{ op: "task.patch", field: "waiting_on" }])).toBe("waiting details changed");
     expect(
       words([

@@ -587,7 +587,7 @@ export function TopBar({
               return;
             }
             // More than a title: its first line is the title, and the rest is kept for the task's
-            // context, where a person looks for it, and said so under the field.
+            // description, where a person looks for it, and said so under the field.
             const split = splitPaste(input.value, start, end, pasted, FIELD_MAX);
             if (split === undefined) return;
             event.preventDefault();

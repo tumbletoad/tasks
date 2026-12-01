@@ -11,7 +11,7 @@ import { afterEach, describe, expect, test } from "vitest";
 import { SPACE_HEADER } from "../src/http/app.ts";
 import { PHONE_CALLS, phoneError } from "../src/link/allowed.ts";
 import { opCall } from "../src/ops/index.ts";
-import { LINK_PATH } from "@ttasks/contracts/link";
+import { LINK_PATH, LINK_PROTOCOL } from "@ttasks/contracts/link";
 import { PAIRING_MS } from "../src/link/service.ts";
 import { post } from "./http-client.ts";
 import { httpWorld, signIn, type HttpWorld } from "./http-world.ts";
@@ -260,6 +260,47 @@ describe("[S5.link.unpaired] a peer that is not paired sees the port and the cer
         pair: { code: pairing.code },
       });
       expect(right.kind).toBe("served");
+    },
+  );
+});
+
+describe("[S5.link.version] a paired phone on another version of the link is told this one, and Settings says which side to update", () => {
+  test(
+    "an older and a newer paired phone get the protocol and Settings names the side; an unknown key and a removed phone get nothing; the same phone on this protocol is served and the line goes",
+    SLOW,
+    async () => {
+      const p = await page("link-version");
+      const phone = await paired(p);
+      phone.link.ws.close();
+      const phoneOf = async () =>
+        ((await p.machine("phones", {})).result["phones"] as Record<string, unknown>[])[0];
+      const open = (protocol: number, key: PhoneKey = phone.key) =>
+        openLink(addrOf(phone.pairing), phone.pairing.pin, key, {
+          space: phone.pairing.space.id,
+          protocol,
+        });
+
+      expect(await open(LINK_PROTOCOL - 1)).toEqual({ kind: "update", protocol: LINK_PROTOCOL });
+      expect((await phoneOf())?.["update"]).toBe("phone");
+      expect(await open(LINK_PROTOCOL + 1)).toEqual({ kind: "update", protocol: LINK_PROTOCOL });
+      expect((await phoneOf())?.["update"]).toBe("computer");
+
+      // A key that is not paired learns nothing from another protocol: the same silence as any.
+      expect((await open(LINK_PROTOCOL - 1, phoneKey())).kind).toBe("refused");
+
+      const served = await openLink(addrOf(phone.pairing), phone.pairing.pin, phone.key, {
+        space: phone.pairing.space.id,
+      });
+      expect(served.kind).toBe("served");
+      if (served.kind === "served") served.link.ws.close();
+      expect((await phoneOf())?.["update"]).toBeNull();
+
+      // A removed phone on another protocol is not told the protocol either.
+      const other = await paired(p);
+      other.link.ws.close();
+      const id = (other.hello["link"] as { phone: string }).phone;
+      expect((await p.machine("phone_remove", { phone: id })).status).toBe(200);
+      expect((await open(LINK_PROTOCOL - 1, other.key)).kind).toBe("refused");
     },
   );
 });

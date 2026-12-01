@@ -6,7 +6,7 @@ import type { TaskRow } from "@ttasks/client/store";
 import type { RowMove } from "./model.ts";
 
 /** The agent-only fields a click asks an agent to change. */
-export type AskField = "summary" | "context" | "sources" | "outcome" | "learnings";
+export type AskField = "brief" | "description" | "sources" | "outcome" | "learnings";
 
 /** What an Open carries besides its task and instance. */
 export interface OpenWith {

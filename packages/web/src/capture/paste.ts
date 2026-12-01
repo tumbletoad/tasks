@@ -1,6 +1,6 @@
 // A paste into the top field that is more than a title: a paragraph from a mail, a ticket's text.
 // Its first line goes in the field, cut at a word when it does not fit; everything after it is
-// kept for the new task's context, so no word of it is lost.
+// kept for the new task's description, so no word of it is lost.
 
 export interface Pasted {
   /** The field's text with the paste's first line in it. */

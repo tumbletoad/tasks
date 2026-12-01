@@ -9,10 +9,11 @@
 // above the field, with Send again, Copy and Discard. Near its limit the strip says how much more
 // fits.
 //
-// Open and Run each are one button that names its agent, with a menu beside it of every agent that
-// can do it, grouped by app: the agent the task last used for it, else the one the space last used
-// here, else the first in Settings' order. One picked in the menu does it, and once the service took
-// it, it is the button's.
+// Open and Run each are one button with a menu beside it of every agent that can do it, grouped by
+// app. Open names its agent on its face; Run says "Run" and names its agent in its name and tip, so
+// it reads at every width. Each is the agent the task last used for it, else the one the space last
+// used here, else the first in Settings' order. One picked in the menu does it, and once the
+// service took it, it is the button's.
 // Run starts an agent that works on the task in the background, without a window, with the text
 // as its request (without text it works on the task). Its words clear once the service queued the
 // run, which holds them; a refusal keeps them. A finished task runs nothing: Reopen stands where
@@ -103,8 +104,8 @@ const noteLine = classes(keptCss, ["line", "why", "act", "value"]);
 const LIMIT_SHOWN = DRAFT_MAX - 2_000;
 
 const STUBS: Readonly<Record<AskField, MessageId>> = {
-  summary: "ask.summary",
-  context: "ask.context",
+  brief: "ask.brief",
+  description: "ask.description",
   sources: "ask.sources",
   outcome: "ask.outcome",
   learnings: "ask.learnings",
@@ -855,8 +856,10 @@ export function Composer({ task, busy, instances, last, cannot, actions }: Compo
               }}
             >
               <RunIcon />
-              <span className={`${styles.label} ${styles.wide}`} aria-hidden="true">
-                <span>{t("composer.run", { label: runner.label })}</span>
+              {/* "Run" alone, readable at every width: its agent is in its name, its tip and the
+                  menu beside it, as Open's is on Open. */}
+              <span className={styles.wide} aria-hidden="true">
+                {t("composer.runShort")}
               </span>
             </button>
             <AgentMenu

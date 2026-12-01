@@ -158,7 +158,8 @@ export type HttpEvent =
   | { readonly ev: "http.link_listen"; readonly outcome: "listening" | "stopped" | "failed" }
   | {
       readonly ev: "http.link_refused";
-      readonly reason: "peer" | "request" | "certificate" | "code" | "removed" | "not_paired";
+      readonly reason:
+        "peer" | "request" | "certificate" | "code" | "removed" | "not_paired" | "protocol";
     }
   | { readonly ev: "http.link_paired" };
 

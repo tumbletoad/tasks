@@ -206,6 +206,8 @@ export interface ThreadProps {
   readonly onStop?: (run: Run) => void;
   /** The person's Continue of a run, in its instance: offered while this machine has it. */
   readonly onContinue?: (run: Run, instance: Instance) => void;
+  /** The answer's field under the run whose question waits, given its agent and Continue. */
+  readonly reply?: (run: Run, label: string, more: ReactNode) => ReactNode;
   /** How the person corrects an entry's words: none in a card that only reads. */
   readonly edit?: EntryEdit | undefined;
 }
@@ -247,6 +249,7 @@ export function Thread({
   runsFailed = false,
   onStop,
   onContinue,
+  reply,
   edit,
 }: ThreadProps) {
   const t = useT();
@@ -507,6 +510,11 @@ export function Thread({
             edit={edit}
             onStop={onStop}
             onContinue={continueIn(item.run)}
+            reply={
+              reply === undefined || item.run === undefined
+                ? undefined
+                : (more) => (item.run === undefined ? more : reply(item.run, item.who, more))
+            }
             acts={
               <>
                 {item.kind === "log" ? (
@@ -574,6 +582,7 @@ function EntryLine({
   edit,
   onStop,
   onContinue,
+  reply,
   acts,
 }: {
   readonly item: Item;
@@ -582,6 +591,7 @@ function EntryLine({
   readonly edit: EntryEdit | undefined;
   readonly onStop: ((run: Run) => void) | undefined;
   readonly onContinue: ((run: Run) => void) | undefined;
+  readonly reply: ((more: ReactNode) => ReactNode) | undefined;
   /** Its other actions, before the pen. */
   readonly acts: ReactNode;
 }) {
@@ -592,7 +602,7 @@ function EntryLine({
   const [editing, setEditing] = useEditing(
     edit?.space ?? "",
     edit?.task ?? "",
-    words?.ref ?? "summary",
+    words?.ref ?? "brief",
     item.text,
     words !== undefined && words.partial === undefined,
   );
@@ -637,6 +647,7 @@ function EntryLine({
             label={item.who}
             {...(onStop === undefined ? {} : { onStop })}
             {...(onContinue === undefined ? {} : { onContinue })}
+            reply={reply}
           />
         ) : editing && edit !== undefined && words !== undefined ? (
           <div className={styles.text}>
