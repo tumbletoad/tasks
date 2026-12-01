@@ -177,46 +177,41 @@ export const APP_EXE = `${APP_BINARY}.exe`;
 /** The sizes of the executable's icon: what Explorer, the taskbar and Alt+Tab ask for. */
 const EXE_ICON_SIZES = [16, 24, 32, 48, 64, 128, 256] as const;
 
-/** An ICO file of PNG images, one per size (Windows Vista and later read PNG entries). */
-export function icoOf(pngs: readonly { readonly size: number; readonly data: Buffer }[]): Buffer {
-  const header = Buffer.alloc(6);
-  header.writeUInt16LE(1, 2);
-  header.writeUInt16LE(pngs.length, 4);
-  const entries: Buffer[] = [];
-  let offset = 6 + 16 * pngs.length;
-  for (const { size, data } of pngs) {
-    const entry = Buffer.alloc(16);
-    // 0 stands for 256.
-    entry.writeUInt8(size >= 256 ? 0 : size, 0);
-    entry.writeUInt8(size >= 256 ? 0 : size, 1);
-    entry.writeUInt16LE(1, 4);
-    entry.writeUInt16LE(32, 6);
-    entry.writeUInt32LE(data.length, 8);
-    entry.writeUInt32LE(offset, 12);
-    entries.push(entry);
-    offset += data.length;
-  }
-  return Buffer.concat([header, ...entries, ...pngs.map((png) => png.data)]);
-}
-
 /**
  * `electron.exe` as TTasks's window: our icon in place of Electron's first icon group, and the
  * version resource naming the product, its publisher, this version and the file's own name, so
  * Explorer, the taskbar and Task Manager show TTasks. Any signature Electron's file carried is
  * dropped: editing resources voids it.
  */
+/**
+ * TTasks's icon as the first icon group of an executable's resources: Electron's own is replaced, and
+ * a launcher that has none gets group 1. PNG images, which Windows Vista and later read.
+ */
+function setIcon(resources: ResEdit.NtExecutableResource): void {
+  const group = ResEdit.Resource.IconGroupEntry.fromEntries(resources.entries)[0];
+  ResEdit.Resource.IconGroupEntry.replaceIconsForResource(
+    resources.entries,
+    group?.id ?? 1,
+    group?.lang ?? 1033,
+    EXE_ICON_SIZES.map((size) =>
+      ResEdit.Data.RawIconItem.from(readFileSync(iconPng(size)), size, size, 32),
+    ),
+  );
+}
+
+/** An executable with TTasks's icon: the Windows launchers, whose icon the Start menu shows. */
+export function withIcon(data: Buffer): Buffer {
+  const exe = ResEdit.NtExecutable.from(data, { ignoreCert: true });
+  const resources = ResEdit.NtExecutableResource.from(exe);
+  setIcon(resources);
+  resources.outputResource(exe);
+  return Buffer.from(exe.generate());
+}
+
 export function windowsExecutable(data: Buffer, own: Build): Buffer {
   const exe = ResEdit.NtExecutable.from(data, { ignoreCert: true });
   const resources = ResEdit.NtExecutableResource.from(exe);
-  const group = ResEdit.Resource.IconGroupEntry.fromEntries(resources.entries)[0];
-  if (group === undefined) throw new Error("Electron's executable holds no icon group");
-  const ico = icoOf(EXE_ICON_SIZES.map((size) => ({ size, data: readFileSync(iconPng(size)) })));
-  ResEdit.Resource.IconGroupEntry.replaceIconsForResource(
-    resources.entries,
-    group.id,
-    group.lang,
-    ResEdit.Data.IconFile.from(ico).icons.map((icon) => icon.data),
-  );
+  setIcon(resources);
   const info = ResEdit.Resource.VersionInfo.fromEntries(resources.entries)[0];
   if (info === undefined) throw new Error("Electron's executable holds no version resource");
   const numeric = own.version.split(/[.+-]/).slice(0, 3).map(Number);

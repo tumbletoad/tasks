@@ -36,7 +36,6 @@ import {
   type NotesAsk,
 } from "./node-notes.ts";
 import { knownFrom, knownQueries, SOURCE_HOLDER, sourceFacts, sourceOwner } from "./node-links.ts";
-import { treeTables } from "./tree.ts";
 import { lookupProject, type TreeProject } from "./tree-groups.ts";
 import { AREA_ID, GROUP_TITLES, PROJECT_ID, TASK_LEVELS, TASKS } from "./tree-task.ts";
 import { spaceFacts, type SpaceFacts } from "./read.ts";
@@ -1160,12 +1159,11 @@ const TREE_LEVELS = {
  * address too, for the person, whose page opens them; an agent reads the level for them.
  */
 export async function treeLevelsAbove(
-  served: WorkerConnection,
+  reader: WorkerConnection,
   space: SpaceFacts,
   id: string,
   addresses = false,
 ): Promise<Record<string, unknown>[]> {
-  const reader = treeTables(served);
   const [levels] = await reader.transaction("deferred", [
     { sql: TREE_LEVELS.above, mode: "all", params: { id } },
   ]);
@@ -1210,7 +1208,7 @@ export async function treeLevelsAbove(
         ...(held.linkTotal > held.links.length
           ? { links_more: held.linkTotal - held.links.length }
           : {}),
-        ...(await levelNotes(served, levelId)),
+        ...(await levelNotes(reader, levelId)),
       };
     }),
   );
@@ -1250,7 +1248,7 @@ export async function treeTrail(
   addresses = false,
 ): Promise<Trail> {
   const id = text(task["id"]);
-  const [pages, count, above] = await treeTables(served).transaction("deferred", [
+  const [pages, count, above] = await served.transaction("deferred", [
     { sql: TREE_LEVELS.pages, mode: "all", params: { id, limit: LIST } },
     { sql: TREE_LEVELS.count, mode: "get", params: { id } },
     { sql: TREE_LEVELS.stepOf, mode: "all", params: { id, limit: TRAIL_LEVELS } },

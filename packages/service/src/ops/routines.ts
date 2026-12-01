@@ -1,5 +1,5 @@
 // A routine as the service reads and answers it, on a tree space: one task that comes back on a
-// schedule, its open time and its entries. Each is read from the tree's own tables (`treeTables`).
+// schedule, its open time and its entries, read from the tree's own tables.
 // An agent reads its schedule in English words (contracts' repeat.ts); the page says it in its own.
 import { AppError } from "@ttasks/contracts";
 import { byOf as changedBy, way, type Face } from "./errors.ts";

@@ -6,7 +6,6 @@
 import { MAP_PAGES, MAP_ROWS, MAP_TIERS, type OutputOf, TREE_PAGE } from "@ttasks/contracts";
 import { FINISHED_AT_SQL, formatTaskRef, type Row, type WorkerConnection } from "@ttasks/storage";
 import { spaceFacts, text, type SpaceFacts } from "./read.ts";
-import { treeTables } from "./tree.ts";
 
 type TreeMap = NonNullable<Extract<OutputOf<"task.get">, { view: "digest" }>["map"]>;
 type MapRow = TreeMap["rows"][number];
@@ -105,7 +104,7 @@ export async function readTree(
   rootId: string | undefined,
   root: string,
 ): Promise<TreeRead> {
-  const [space, rows, above] = await treeTables(served).transaction("deferred", [
+  const [space, rows, above] = await served.transaction("deferred", [
     { sql: SPACE_ROW, mode: "get", params: {} },
     { sql: SUBTREE, mode: "all", params: { root: rootId ?? null } },
     { sql: HIDDEN, mode: "get", params: { root: rootId ?? null } },
@@ -262,7 +261,7 @@ async function describe(
   prefix: string,
 ): Promise<void> {
   const ids = JSON.stringify(kept.filter((node) => node.own).map((node) => node.id));
-  const [descriptions, pages] = await treeTables(served).transaction("deferred", [
+  const [descriptions, pages] = await served.transaction("deferred", [
     { sql: DESCRIPTIONS, mode: "all", params: { ids } },
     { sql: PAGES, mode: "all", params: { ids } },
   ]);
@@ -307,7 +306,7 @@ export async function taskRoot(
   given: { readonly id?: string; readonly ref?: number },
   prefix: string,
 ): Promise<TreeRoot | undefined> {
-  const row = await treeTables(served).get(ROOT_TASK, {
+  const row = await served.get(ROOT_TASK, {
     id: given.id ?? null,
     ref: given.ref ?? null,
   });
@@ -325,7 +324,7 @@ export async function nodeRoot(
   served: WorkerConnection,
   id: string | undefined,
 ): Promise<TreeRoot> {
-  const row = await treeTables(served).get(
+  const row = await served.get(
     id === undefined ? "SELECT id, kind, title FROM main.nodes WHERE kind = 'space'" : ROOT_NODE,
     id === undefined ? {} : { id },
   );

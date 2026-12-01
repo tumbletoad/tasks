@@ -43,8 +43,7 @@ const DAY_MS = 86_400_000;
 
 /**
  * What dedupe reads of a space: the live source of a key, a source's key, the tasks that hold each
- * of some sources, a task as dedupe compares it, and the keys a task has. Today's tables here; the
- * tree gives its own (tree/commands.ts), so both writers decide a draft by the same rules.
+ * of some sources, a task as dedupe compares it, and the keys a task has (tree/commands.ts).
  */
 export interface DedupeReads {
   readonly sourceByKey: string;
@@ -54,19 +53,8 @@ export interface DedupeReads {
   readonly keysOf: string;
 }
 
-const SQL: DedupeReads & { readonly commitAt: string } = {
-  sourceByKey: "SELECT id FROM sources WHERE source_key = $key AND deleted_at IS NULL",
-  keyOf: "SELECT source_key FROM sources WHERE id = $id AND deleted_at IS NULL",
-  holders:
-    "SELECT source_id, task_id FROM task_sources WHERE removed_at IS NULL " +
-    "AND source_id IN (SELECT value FROM json_each($sources))",
-  task: "SELECT ref, lifecycle, deleted_at, created_seq, fp FROM tasks WHERE id = $id",
-  commitAt: "SELECT at FROM commits WHERE seq = $seq",
-  keysOf:
-    "SELECT coalesce(s.source_key, s.ref) AS k FROM task_sources l " +
-    "JOIN sources s ON s.id = l.source_id WHERE l.task_id = $task AND l.removed_at IS NULL " +
-    "AND s.deleted_at IS NULL AND coalesce(s.source_key, s.ref) IS NOT NULL",
-} as const;
+/** When the commit `$seq` was made. */
+const COMMIT_AT = "SELECT at FROM commits WHERE seq = $seq";
 
 /** What a draft's keys matched (A1 3.6). */
 export interface Match {
@@ -126,7 +114,7 @@ function lifecycleSeq(r: RowReader): number {
 
 /** The instant of a commit. */
 function commitAt(conn: Connection, seq: number): number {
-  const commit = conn.prepare(SQL.commitAt).get({ seq });
+  const commit = conn.prepare(COMMIT_AT).get({ seq });
   if (commit === undefined) throw invalidValue("tasks", "fv");
   return new RowReader("commits", commit).int("at", "instant");
 }
@@ -193,7 +181,7 @@ export class Dedupe {
     ops: readonly Operation[],
     at: number,
     restored: Iterable<string> = [],
-    sql: DedupeReads = SQL,
+    sql: DedupeReads,
   ) {
     this.#conn = conn;
     this.#sql = sql;

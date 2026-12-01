@@ -2081,13 +2081,6 @@
       "profiles": ["v1"]
     },
     {
-      "id": "S2.tree.reader",
-      "title": "A tree space's reader takes today's statements under today's names, and the reads written for the tree find its own tables, also through a wrapper that passes the reader's properties on",
-      "owner": "M3",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
       "id": "S2.tree.pages",
       "title": "Notes, pages and a node's texts on the tree writer: notes on a task, a project, the space and a page, one thread per owner of any kind, a page's comments belonging to its node; a page takes the space's next reference on any node, and edits of different passages from one read both stand; old words gone or standing twice write nothing and the answer holds the page's start; an append, a set and a Restore that meets newer words as a conflict; a page under a task in the Trash is not found and comes back unwritten; a node's brief and description, and a text for agents that only a person writes and never on a task; text stored as today's writer stores it; a page's change rows belong to the node that holds it; a page larger than a page may be is refused, also when an append or an edit would make it so",
       "owner": "M3",
@@ -2266,7 +2259,7 @@
     },
     {
       "id": "S2.replay.generated",
-      "title": "Random ordinary sequences of the tree's families, each on a new tree space: writes sent twice under one request ID, sent again later and from a stale base, Undo and Redo with and without the script check, notes, groups, the Trash, dates, pages, folders moved on disk, settings and levels, Copy, Open and a background run; every answer held to its entry's contract, a retry to its first answer and its replay flag, a refusal to changing nothing a reader sees, an edited title to reading back and a Redo to giving back what the Undo took; composed sequences with their outcomes: a competing title edit from one read a conflict and another field's edit taken, a title after Undo and after Redo, a lost write sent again after a change answered as decided, an agent's Undo forbidden, the key's holder after a restore and a capture; after every step the tree's history played back and its search index against a rebuild, the readable files after one pass each and against a fresh render once the sequence is done; every answer, refusal (whole, also on a retry and a read) and read, and each sequence's feed batch with its head, task histories, activity list and stored receipts, held by pinned clocks to the transcript the repository keeps; a failure prints its seed",
+      "title": "Random ordinary sequences of the tree's families, each on a new tree space: writes sent twice under one request ID, sent again later and from a stale base, Undo and Redo with and without the script check, notes, groups, the Trash, dates, pages, folders moved on disk, settings and levels, Copy, Open and a background run; every answer held to its entry's contract, a retry to its first answer and its replay flag, a refusal to changing nothing a reader sees, an edited title to reading back and a Redo to giving back what the Undo took; composed sequences with their outcomes: a competing title edit from one read a conflict and another field's edit taken, a title after Undo and after Redo, a lost write sent again after a change answered as decided, an agent's Undo forbidden, the key's holder after a restore and a capture; after every step the tree's history played back and its search index against a rebuild, the readable files after one pass each and against a fresh render once the sequence is done; each sequence's feed batch, task histories, activity list and stored receipts read once it is done; a failure prints its seed",
       "owner": "M3",
       "kind": "ci",
       "profiles": ["v1"]
@@ -2294,7 +2287,7 @@
     },
     {
       "id": "S2.replay.reads-launch-runs",
-      "title": "What the launch path reads on a tree space, held to the transcript the repository keeps: a task's T3 Code threads, the newest confirmed one per task and instance, of one task and of the space, with one the service found lost, one of a routine and one of a task in the Trash; and the questions a background run replies to, in their order",
+      "title": "What the launch path reads on a tree space, held to the transcript the repository keeps: a task's T3 Code threads, the newest confirmed one per task and instance, of one task and of the space, with one the service found lost, one of a routine and one of a task in the Trash; and the questions a background run replies to, in their order; the feed's batch after a launch on a project; and a finished task a run's question waits on among the snapshot's asking rows",
       "owner": "M3",
       "kind": "ci",
       "profiles": ["v1"]
@@ -4788,15 +4781,29 @@
       "profiles": ["v1"]
     },
     {
+      "id": "A2.install.windows-uninstall",
+      "title": "The per-user Windows install's uninstall: a stable launcher that is a copy with the current version's bytes goes, one that changed stays and is named; a file a running program holds is moved aside to go once it ended, and a space, a backup and an unrelated file in the command's folder stay",
+      "owner": "M2",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "A2.install.windows-entries",
+      "title": "The per-user Windows install's entries: the Start menu shortcut runs ttasksw.exe open with that launcher's icon; PATH gains the command's folder once, at its end, keeping its type, every other entry and its variables, and Explorer is told; Settings > Apps names the product, its publisher and a quoted absolute uninstall command; a second finish changes nothing; a failed write puts back only what that run changed, so a reinstall that fails leaves the working install's entries; the uninstall takes back only what the install record says this install added: the shortcut, the PATH entry only when the install added it and no other program is in that folder, and only the Apps key that names this install; a separate install takes back none; the processes the uninstall does not end itself are told apart from the window and the supervisor's",
+      "owner": "M2",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "A2.install.daily-uninstall",
-      "title": "The daily install's stable command goes to ~/.local/bin as a link to current, recorded by its absolute path; its uninstall names and removes the versions, current, the command, the entry and install.json, and keeps the data folder, the backups, a file in the root and another tool's command, and the folders that hold them",
+      "title": "The daily install's stable command goes to ~/.local/bin as a link to current, recorded by its absolute path; its uninstall names and removes the versions, current, the command, the entry and install.json, and keeps the data folder, the backups, a file in the root and another tool's command, and the folders that hold them; a version folder goes only when its manifest proves every file in it, and one with a file saved in it or a changed file stays, named with why",
       "owner": "M2",
       "kind": "ci",
       "profiles": ["v1"]
     },
     {
       "id": "A2.cli.uninstall",
-      "title": "ttasks uninstall names everything it removes and keeps before it changes anything, changes nothing without a yes, takes the agent apps' entries back before the window, the service and the files, changes nothing else when that fails, keeps the person's files and data, and refuses a script",
+      "title": "ttasks uninstall names everything it removes and keeps before it changes anything, changes nothing without a yes, takes the agent apps' entries back before the window, the service and the files, changes nothing else when that fails, keeps the person's files and data, and refuses a script; on Windows a process of the program it would not end itself stops it before anything changes; from Settings > Apps it does not ask again and its window stays until Enter",
       "owner": "M2",
       "kind": "ci",
       "profiles": ["v1"]
@@ -4817,7 +4824,7 @@
     },
     {
       "id": "A2.desktop.windows-exe",
-      "title": "The Windows window's executable: the icon is an ICO of PNG images at the sizes Windows asks for, and Electron's executable is rewritten to carry it in place of its first icon group, with a version resource naming the product, its publisher, the version and the file's own name; the same input gives the same bytes",
+      "title": "The Windows executables: Electron's is rewritten to carry TTasks's icon at the sizes Windows asks for in place of its first icon group, with a version resource naming the product, its publisher, the version and the file's own name; a launcher gets the same icon and keeps the rest; the same input gives the same bytes",
       "owner": "M2",
       "kind": "ci",
       "profiles": ["v1"]

@@ -9,11 +9,14 @@
 #
 #   -Source    the release files, in one local folder: @@PRODUCT@@-@@VERSION@@-win-x64.zip, SHA256SUMS,
 #              SHA256SUMS.sig and SHA256SUMS.sshsig.
-#   -Root      the install root, a full path on a local disk whose parent folder exists. Default:
-#              $env:@@HOME_VAR@@. The whole install lives in it (a separate
-#              install): versions\, current, bin\@@PRODUCT@@.exe and @@PRODUCT@@w.exe, config\, state\,
-#              cache\ and home.marker. This installer makes separate installs only. It writes
-#              nothing outside the root: no Path entry, no shortcut, no registry value.
+#   -Root      the root of a separate install, a full path on a local disk whose parent folder
+#              exists. Default: $env:@@HOME_VAR@@. The whole install lives in it: versions\, current,
+#              bin\@@PRODUCT@@.exe and @@PRODUCT@@w.exe, config\, state\, cache\ and home.marker; nothing is
+#              written outside it: no Path entry, no shortcut, no registry value.
+#              Without either, this account's daily install: the program in
+#              %USERPROFILE%\.local\share\@@PRODUCT@@, the command in %USERPROFILE%\.local\bin, the data in
+#              %USERPROFILE%\.@@PRODUCT@@; the new version then adds its Start menu entry, one entry on
+#              this user's Path and an entry in Settings > Apps, which `@@PRODUCT@@ uninstall` takes back.
 #   -Verifier  the tool that checks the signature: ssh-keygen, the OpenSSH that is part of Windows
 #              (System32\OpenSSH), or node, the archive's own runtime\node.exe once Windows has
 #              confirmed it is the OpenJS Foundation's signed binary, running a verifier that is
@@ -349,8 +352,12 @@ try {
   if (-not [Environment]::Is64BitOperatingSystem) { throw 'This installer is for 64-bit Windows.' }
 
   # ---- The install root ------------------------------------------------------------------------
-  if ([string]::IsNullOrEmpty($Root)) {
-    throw "Set `$env:@@HOME_VAR@@ or pass -Root <folder>. This installer makes separate installs only, into a folder you name."
+  # Without -Root and @@HOME_VAR@@: this account's daily install, under its profile folder.
+  $Daily = [string]::IsNullOrEmpty($Root)
+  if ($Daily) {
+    $profileFolder = [Environment]::GetFolderPath('UserProfile')
+    if ([string]::IsNullOrEmpty($profileFolder)) { throw 'Windows names no profile folder for this account.' }
+    $Root = Join-Path $profileFolder ".local\share\$Product"
   }
   $Root = $Root.TrimEnd('\')
   if ($Root -cnotmatch '^[A-Za-z]:\\.') { throw 'The install root must be a full path on a local disk, such as C:\Users\you\ttasks-test.' }
@@ -362,7 +369,8 @@ try {
   }
   $parent = [System.IO.Path]::GetDirectoryName($Root)
   if (-not (Test-Path -LiteralPath $Root)) {
-    if (-not [System.IO.Directory]::Exists($parent)) { throw "The install root's parent folder $parent does not exist. Create it first." }
+    # The daily install's .local\share is made with it, as on Linux.
+    if (-not $Daily -and -not [System.IO.Directory]::Exists($parent)) { throw "The install root's parent folder $parent does not exist. Create it first." }
     [void][System.IO.Directory]::CreateDirectory($Root)
     $rootMade = $Root
   }
@@ -544,9 +552,9 @@ process.exitCode = verified ? 0 : 1;
   Remove-Tree $work
   $work = $null
 
-  # ---- 6. home.marker: the launchers set @@HOME_VAR@@ to the root ------------------------------
+  # ---- 6. home.marker: the launchers set @@HOME_VAR@@ to the root (a separate install only) -----
   $marker = Join-Path $Root 'home.marker'
-  if (-not [System.IO.File]::Exists($marker)) {
+  if (-not $Daily -and -not [System.IO.File]::Exists($marker)) {
     [System.IO.File]::WriteAllBytes($marker, [byte[]]@())
     $markerNew = $marker
   }

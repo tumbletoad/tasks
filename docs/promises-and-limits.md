@@ -609,9 +609,15 @@ the behaviour it describes, and keep each one to a sentence or two.
 - TTasks installs for your account without administrator rights. On Linux the one line from the
   release page runs nothing from the download until the archive's signature by a pinned release
   key checks out.
+- On Windows the installer, run without a folder, installs for your account in your profile and
+  adds a Start menu entry, one entry on your Path and an entry in Settings > Apps; it keeps every
+  other Path entry as you wrote it.
 - `ttasks uninstall` names everything it removes before it removes anything, and removes only
   what the installer placed: your data, the backups of your spaces, and any file you put in its
-  folders stay.
+  folders stay; a version folder with a file you saved in it stays whole, and it says which and
+  why. On Windows it takes back only the Start menu, Path and Settings > Apps entries this install
+  added, keeps the Path entry while another program is in that folder, and changes nothing while
+  a TTasks command runs elsewhere (another terminal, an agent app), and says which.
 - Agent setup shows what it will change, changes only its own entry, and removes only what it
   wrote. What it gives you to add or take out by hand is the file and the entry, never a command,
   which would act on whatever account the shell you paste it into selects.
@@ -680,6 +686,13 @@ the behaviour it describes, and keep each one to a sentence or two.
 
 ## Where the protection stops
 
+- On Windows the uninstall takes back the Start menu entry `TTasks.lnk` by its name, so one you
+  made there yourself goes with it; the program's last files go once the uninstall's own window,
+  and any TTasks program still running, have ended, and stay in TTasks's state folder (`tmp`) if
+  the computer restarts before that.
+- A Path too long for a command line of `reg.exe` (near 32,000 characters) makes the Windows install
+  fail and change nothing; another installer that changes your Path in the same moment can lose
+  its change or TTasks's.
 - An update's trial does not cover changes you make after its copy was taken, a space that opens
   after it, or a disk that fills during the real upgrade; it does not show that the new service
   starts. The first update into a version with the trial runs none. A trial that is cut off can

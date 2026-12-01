@@ -237,7 +237,7 @@ import { readFinished } from "./task-rows.ts";
 import { readChangeTasks, readTrash } from "./trash.ts";
 import { readActivity } from "./activity.ts";
 import { digestFolderOf } from "./digest-folder.ts";
-import { checkInput, checkPlan, treeTables } from "./tree.ts";
+import { checkInput, checkPlan } from "./tree.ts";
 import { mapOf, nodeRoot, readTree, taskRoot, treePage, type TreeRoot } from "./tree-map.ts";
 import {
   noRoutine,
@@ -3042,7 +3042,7 @@ async function routinePlace(
 
 /** The references and titles of tasks by ID, as they are now, in the order given. */
 async function tasksNow(view: View, ids: readonly string[]): Promise<Record<string, unknown>[]> {
-  const reader = treeTables(readerOf(view.space));
+  const reader = readerOf(view.space);
   const [space, rows] = await reader.transaction("deferred", [
     { sql: "SELECT ref_prefix FROM space WHERE one = 1", mode: "get" },
     {
@@ -3524,7 +3524,7 @@ const heldOn = (stored: WriteResult): string | undefined =>
 async function madeEntry(view: View, stored: WriteResult): Promise<string> {
   const owner = String(stored.answer?.["owner"]);
   const row = await now(view, async (reader) => {
-    const [made] = await treeTables(reader).transaction("deferred", [
+    const [made] = await reader.transaction("deferred", [
       {
         sql: "SELECT ordinal, kind FROM notes WHERE owner_id = $owner AND created_seq = $seq",
         mode: "get",
@@ -4196,7 +4196,7 @@ async function foundBeside(
   const terms = termsOf(parseQuery(input.q ?? ""));
   const kinds = (["routine", "project"] as const).filter((kind) => searches(kind, terms));
   if (kinds.length === 0) return {};
-  const reader = treeTables(readerOf(call.space));
+  const reader = readerOf(call.space);
   const found = await reader.transaction(
     "deferred",
     kinds.map((kind) => ({ sql: presented(plan.sql, kind), params: plan.params, mode: "all" })),

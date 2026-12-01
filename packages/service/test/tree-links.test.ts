@@ -7,7 +7,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { PageReadResult, PageWriteResult, TaskGetResult } from "@ttasks/contracts";
 import { renderResult } from "../src/mcp/render.ts";
-import { treeTables } from "../src/ops/tree.ts";
 import { AGENT, treeWorld, USER, type Json, type Space, type TreeWorld } from "./tree-world.ts";
 
 let world: TreeWorld;
@@ -319,7 +318,7 @@ describe("[S2.tree.links.service] sources on any node and links across the tree"
   test("a read's as_of covers the links it shows: one made after the read took its snapshot is not shown", async () => {
     const served = world.service.ops.spaces().find((s) => s.id === w.id)?.reader;
     if (served === undefined) throw new Error("the space is not served");
-    const reader = treeTables(served);
+    const reader = served;
     const original = reader.transaction.bind(reader);
     const shed = await w.call("group.manage", { action: "create", path: "Home/Shed" });
     const id = (shed["group"] as { id: string }).id;
@@ -354,7 +353,7 @@ describe("[S2.tree.links.service] sources on any node and links across the tree"
   test("a trail read while a source lands is read again: the answer's as_of covers the source it shows", async () => {
     const served = world.service.ops.spaces().find((s) => s.id === w.id)?.reader;
     if (served === undefined) throw new Error("the space is not served");
-    const reader = treeTables(served);
+    const reader = served;
     const original = reader.transaction.bind(reader);
     let made: Json | undefined;
     const held: typeof reader.transaction = async (mode, queries) => {

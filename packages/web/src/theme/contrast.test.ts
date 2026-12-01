@@ -6,7 +6,6 @@ import {
   contrastFailures,
   DECORATIVE_PAIRS,
   NON_TEXT_MIN,
-  SURFACES,
   TEXT_MIN,
   themeCss,
   TOKENS,
@@ -17,10 +16,6 @@ import {
 
 const THEMES: readonly Theme[] = [SUMI, WASHI];
 const ratio = (theme: Theme, fg: Token, bg: Token) => contrast(theme.tokens[fg], theme.tokens[bg]);
-const range = (theme: Theme, fg: Token) => {
-  const all = SURFACES.map((bg) => ratio(theme, fg, bg));
-  return [Math.min(...all), Math.max(...all)];
-};
 
 describe("[A5.3.19.web.contrast] every allowed token pair meets its contrast threshold", () => {
   test.each(THEMES.map((t) => [t.name, t] as const))(
@@ -30,21 +25,21 @@ describe("[A5.3.19.web.contrast] every allowed token pair meets its contrast thr
         ({ pair, ratio: r }) => `${pair.fg} on ${pair.bg}: ${r.toFixed(2)} < ${String(pair.min)}`,
       );
       expect(failures).toEqual([]);
-      // Text needs 4.5:1, marks and controls 3:1, and every allowed pair is checked: 16
-      // foregrounds and 3 marks on the five surfaces, and the nine named pairs.
-      expect(ALLOWED_PAIRS).toHaveLength(16 * 5 + 3 * 5 + 9);
+      // Text needs 4.5:1, marks and controls 3:1, and every allowed pair is checked: 17
+      // foregrounds and 3 marks on the five surfaces, and the ten named pairs.
+      expect(ALLOWED_PAIRS).toHaveLength(17 * 5 + 3 * 5 + 10);
       expect(new Set(ALLOWED_PAIRS.map((p) => p.min))).toEqual(new Set([TEXT_MIN, NON_TEXT_MIN]));
     },
   );
 
-  test("the formula gives A5's computed values", () => {
+  test("the formula gives WCAG's values", () => {
     const two = (n: number) => Math.round(n * 100) / 100;
-    expect(range(SUMI, "text").map(two)).toEqual([11.98, 14.5]);
-    expect(range(WASHI, "muted").map(two)).toEqual([4.97, 5.73]);
-    expect(range(WASHI, "star").map(two)).toEqual([3.6, 4.14]);
-    expect(two(ratio(SUMI, "accent-ink", "accent"))).toBe(7.28);
-    expect(two(ratio(WASHI, "late", "late-soft"))).toBe(5.14);
-    expect(two(ratio(SUMI, "control", "accent-soft"))).toBe(3.42);
+    expect(contrast("#000000", "#ffffff")).toBe(21);
+    expect(contrast("#ffffff", "#000000")).toBe(21);
+    expect(contrast("#777777", "#777777")).toBe(1);
+    // WCAG's own example: the grey that just passes 4.5:1 on white.
+    expect(two(contrast("#767676", "#ffffff"))).toBe(4.54);
+    expect(two(contrast("#949494", "#ffffff"))).toBe(3.03);
   });
 
   test("the decorative pairs are not allowed pairs and could not carry meaning", () => {
