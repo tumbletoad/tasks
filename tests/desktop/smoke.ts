@@ -22,7 +22,9 @@
 //   5. With the AppArmor profile the page's notice gives an administrator: the window shows again.
 //   6. `ttasks uninstall --yes` at a terminal: the entry, the command and the program go; the data
 //      folder stays.
-// It stops at its first failed step.
+// It stops at its first failed step. As an extra for the owner's eyes, never an assertion, it takes
+// pictures of the window on the space's Today in both themes (pictures(), into
+// $RUNNER_TEMP/window-pictures): a picture that fails is said in the log and fails nothing.
 //
 // The job's log is public: nothing this prints holds a sign-in code. A URL is shown by its origin
 // and path, and every detail and error is scrubbed of `#k=…` before it is printed.
@@ -30,7 +32,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, userInfo } from "node:os";
 import { join, resolve } from "node:path";
-import { _electron } from "@playwright/test";
+import { _electron, type ElectronApplication, type Page as WindowPage } from "@playwright/test";
 import { DESKTOP_APP_ID } from "../../packages/brand/src/index.ts";
 import { readServiceJson } from "../../packages/service/test/harness.ts";
 import { classSession, ownSpace } from "../../packages/service/test/ops-helpers.ts";
@@ -97,6 +99,50 @@ function shown(url: string): string {
     return `${origin}${pathname}`;
   } catch {
     return "(not a URL)";
+  }
+}
+
+/** Where the window's pictures go: the job uploads the folder as an artifact. */
+const PICTURES = join(process.env["RUNNER_TEMP"] ?? home, "window-pictures");
+
+/**
+ * The window on the space's Today, in Sumi and then Washi, as the window shows its page. It moves
+ * as a person does, by the side menu and Settings: loading an address again would drop the
+ * window's sign-in, which it keeps only in memory. An extra: whatever fails here is said and fails
+ * nothing. Under Xvfb no window manager runs, so there is no frame, title bar or panel to picture.
+ */
+async function pictures(page: WindowPage, electron: ElectronApplication): Promise<void> {
+  try {
+    mkdirSync(PICTURES, { recursive: true });
+    await page.getByRole("link", { name: /^Today/ }).click();
+    await page.waitForURL(/\/today/, { timeout: 30_000 });
+    for (const theme of ["Sumi", "Washi"] as const) {
+      await page.getByRole("link", { name: "Settings" }).click();
+      await page
+        .getByRole("radiogroup", { name: "Theme" })
+        .locator("label", { hasText: theme })
+        .click();
+      await page.keyboard.press("Escape");
+      // Settings gives the focus back to its button once it has closed: only then is it taken away.
+      await page.getByRole("dialog", { name: "Settings" }).waitFor({ state: "hidden" });
+      await page.waitForTimeout(500);
+      // No focus ring or tip left from Settings, and the pointer on no row.
+      await page.evaluate(() => {
+        (
+          globalThis as unknown as { document: { activeElement: { blur?: () => void } | null } }
+        ).document.activeElement?.blur?.();
+      });
+      await page.mouse.move(700, 600);
+      await page.locator("main").waitFor({ state: "visible", timeout: 30_000 });
+      await page.waitForTimeout(1_000);
+      await page.screenshot({ path: join(PICTURES, `linux-${theme.toLowerCase()}.png`) });
+    }
+    const title = await electron.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows().map((w) => w.getTitle()),
+    );
+    console.log(`pictures: taken (the window's title: ${title.join(", ")})`);
+  } catch (error) {
+    console.log(`pictures: not all taken (${error instanceof Error ? error.message : "an error"})`);
   }
 }
 
@@ -193,6 +239,11 @@ try {
     user.close();
   }
   check("a space", true);
+  // A few tasks for Today in the pictures: an extra, whatever they answer.
+  for (const title of ["Water the garden", "Answer the clinic about sync delays"]) {
+    ttasks("add", title, "--focus");
+  }
+  ttasks("add", "Prepare the sprint demo", "--due", "today");
 
   // 2. The window itself.
   const electron = await _electron.launch({ executablePath: app(), env, timeout: 60_000 });
@@ -227,6 +278,7 @@ try {
       landed,
       `it shows ${shown(page.url())} ${said}`,
     );
+    if (landed) await pictures(page, electron);
     const origin = new URL(page.url()).origin;
     const keys = await page.evaluate(() => Object.keys(localStorage));
     check("no token in the window's localStorage", !keys.includes("ttasks.token"), keys.join());
