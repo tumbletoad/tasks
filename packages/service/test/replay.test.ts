@@ -203,7 +203,7 @@ describe("[S2.replay.search] search by words and the filters a person and an age
             tasks: [
               {
                 title: "Renew the passport",
-                summary: "Bring a photo",
+                brief: "Bring a photo",
                 area: "Home",
                 project: "Papers",
               },

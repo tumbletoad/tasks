@@ -7,7 +7,7 @@ export interface Pasted {
   readonly text: string;
   /** Where the caret goes: after what was put in. */
   readonly caret: number;
-  /** What did not go in the field, for the task's context; empty when all of it did. */
+  /** What did not go in the field, for the task's description; empty when all of it did. */
   readonly rest: string;
 }
 
@@ -45,6 +45,6 @@ export function splitPaste(
   };
 }
 
-/** Joins what an earlier paste kept for the context with what this one keeps. */
+/** Joins what an earlier paste kept for the description with what this one keeps. */
 export const joinRest = (kept: string, more: string): string =>
   [kept, more].filter((part) => part !== "").join("\n\n");

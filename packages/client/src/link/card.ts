@@ -105,7 +105,7 @@ export function cardOf(body: unknown): Part<CardDetail> | undefined {
   merged.sort(newestFirst);
   const next = typeof result["before"] === "string" ? result["before"] : undefined;
   const value: CardDetail = {
-    description: text(sections["context"]),
+    description: text(sections["description"]),
     entries: merged,
     pages: pageLinks(result["pages"]),
     above: list(result["trail"])
@@ -158,7 +158,7 @@ export const CARD_READ = {
   path: "/api/v1/op/task.get",
   body: (task: string, before?: string) => ({
     task,
-    sections: ["context", "notes", "log"],
+    sections: ["description", "notes", "log"],
     log_limit: 50,
     ...(before === undefined ? {} : { before }),
   }),

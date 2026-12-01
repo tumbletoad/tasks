@@ -21,8 +21,8 @@ export { USER_LIMITS };
  */
 export const AGENT_LIMITS = {
   title: 200,
-  summary: 240,
-  context: 8_000,
+  brief: 240,
+  description: 8_000,
   /** A log entry or note through `add_entry`, and a draft's log entry. */
   entry: 2_000,
   outcome: 600,
@@ -100,11 +100,11 @@ export const Priority = z.int().min(1).max(4);
 /** A one-line title: A1's 300 characters for the user. Entries give agents A3's 200. */
 export const TitleInput = safeLine(USER_LIMITS.title);
 
-/** A one-line summary: A1's 400 characters for the user. Entries give agents A3's 240. */
-export const SummaryInput = safeLine(USER_LIMITS.summary);
+/** A one-line brief: A1's 400 characters for the user. Entries give agents A3's 240. */
+export const BriefInput = safeLine(USER_LIMITS.brief);
 
-/** Markdown context: A1's 64 KiB for the user. Entries give agents A3's 8,000 characters. */
-export const ContextInput = safeText(USER_LIMITS.context);
+/** A Markdown description: A1's 64 KiB for the user. Entries give agents A3's 8,000 characters. */
+export const DescriptionInput = safeText(USER_LIMITS.description);
 
 /** A log entry: A1's 16 KiB for the user. Entries give agents A3's 2,000 characters. */
 export const LogInput = safeText(USER_LIMITS.log);
@@ -154,7 +154,7 @@ export const PastInput = z.string().max(40);
 /** One task to create. */
 export const TaskDraft = z.strictObject({
   title: TitleInput.describe("Title"),
-  summary: SummaryInput.describe("One line: the next step").optional(),
+  brief: BriefInput.describe("One line: the next step").optional(),
   area: safeLine(120).describe("Area name or slug").optional(),
   project: safeLine(120).describe("Project name or slug").optional(),
   under: safeLine(250)
@@ -177,7 +177,7 @@ export const TaskDraft = z.strictObject({
   ).optional(),
   folder: FolderInput.describe('Its folder: "cwd", an absolute folder or one under ~').optional(),
   sources: z.array(SourceInput).max(10).describe("Where it came from").optional(),
-  context: ContextInput.describe("Markdown context").optional(),
+  description: DescriptionInput.describe("Markdown").optional(),
   log: LogInput.describe("Log entry; also added to a matched task that lacks it").optional(),
   on_existing: z
     .enum(["return", "add_sources", "create_new"])
@@ -196,8 +196,8 @@ export const SOURCE_AGENT_MAX: Pairs<number> = [["title", AGENT_LIMITS.sourceTit
 /** The agent limits of a task draft's fields, for an entry's `agent.max` through `under()`. */
 export const DRAFT_AGENT_MAX: Pairs<number> = [
   ["title", AGENT_LIMITS.title],
-  ["summary", AGENT_LIMITS.summary],
-  ["context", AGENT_LIMITS.context],
+  ["brief", AGENT_LIMITS.brief],
+  ["description", AGENT_LIMITS.description],
   ["log", AGENT_LIMITS.entry],
   ...under("sources[]", SOURCE_AGENT_MAX),
 ];
@@ -435,7 +435,7 @@ const WaitingQuestions = z
 
 /**
  * A task's compact row: the change feed's form, which the page's lists draw. A column that is null
- * in the space is left out. It carries no long text (context, outcome, notes), only what a row
+ * in the space is left out. It carries no long text (description, outcome, notes), only what a row
  * shows of its children: its first three sources, how many more, where it opens here, its
  * newest background run while it works or needs the person, how that run ended once it did, and
  * the questions that wait.
@@ -444,7 +444,7 @@ export const CompactTaskRow = z.strictObject({
   id: TaskId,
   ref: TaskRef,
   title: z.string().describe("Title"),
-  summary: z.string().describe("One line: the next step").optional(),
+  brief: z.string().describe("One line: the next step").optional(),
   lifecycle: Lifecycle,
   status: z.string().describe("Status key"),
   inbox: z.boolean().describe("In the Inbox"),

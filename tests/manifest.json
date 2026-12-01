@@ -41,6 +41,14 @@
       "profiles": ["v1"]
     },
     {
+      "id": "A7.3.3.lint.known-keys",
+      "title": "Lint refuses a key TypeScript does not check: a key of an object literal spread into a typed literal that is not a key of its type, and a key a request to the service sends through the generated client that its entry does not take, also in an object built beside the call",
+      "source": "A7 3.3",
+      "owner": "M0",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "A7.3.3.check.selection",
       "title": "pnpm check selects the tests that import, spawn or read a changed file, by its name, its folder or a name built at run time, every test for a change to the shared setup or one it cannot connect to a test, and leaves the slow files to CI unless they are the change's own",
       "owner": "M0",
@@ -2267,6 +2275,13 @@
     {
       "id": "S2.older-tree.receipts",
       "title": "A tree space an earlier build made, with the receipts of one decided request of each write entry (one a refusal the writer kept, one ID sent again with other input) and of the launch store's own requests (one applied, one the writer refused), opened by this build: written on, then each request sent again under its request ID (the launch store's through its createIntent), one of them with other input, then the space read, every answer, refusal and the feed's batch held to the transcript the repository keeps",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "S2.older-words.receipts",
+      "title": "A space an earlier build made when a task's brief and description were sent as summary and context: each of its writes sent again under its request ID changes nothing and is answered from its receipt, and a new request under the older names is refused",
       "owner": "M3",
       "kind": "ci",
       "profiles": ["v1"]

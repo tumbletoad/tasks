@@ -428,12 +428,12 @@ describe("[A3.cli.service-text] a write's answer is the tool's, its next steps a
       const { as_of: base } = await shellWorld.aside("task.get", { task: "M-1" }, "person");
       await person(shellWorld, "task.update", {
         task: "M-1",
-        set: { summary: "Fixture new" },
+        set: { brief: "Fixture new" },
         base,
       });
       const ran = await shell(
         ["set", "--input", "-"],
-        JSON.stringify({ task: "M-1", set: { summary: "Fixture old" }, base }),
+        JSON.stringify({ task: "M-1", set: { brief: "Fixture old" }, base }),
       );
       expect(ran.code).toBe(4);
       expect(ran.stderr).toContain("run the command again with that read's as_of as its base");
@@ -449,7 +449,7 @@ describe("[A3.cli.service-text] a write's answer is the tool's, its next steps a
       const fresh = /· as_of (\S+)/u.exec(shown.stdout)?.[1] ?? "";
       const again = await shell(
         ["set", "--input", "-"],
-        JSON.stringify({ task: "M-1", set: { summary: "Fixture old" }, base: fresh }),
+        JSON.stringify({ task: "M-1", set: { brief: "Fixture old" }, base: fresh }),
       );
       expect(again.code, again.stderr).toBe(0);
     },
@@ -544,36 +544,31 @@ describe("[A3.cli.service-text] a write's answer is the tool's, its next steps a
   test(
     "an agent's set in a shell takes the base of its read: a person's edit since is never replaced unseen",
     async () => {
-      const added = await shell([
-        "add",
-        "Fixture empty rack",
-        "--summary",
-        "Fixture rack is empty.",
-      ]);
+      const added = await shell(["add", "Fixture empty rack", "--brief", "Fixture rack is empty."]);
       const ref = /^added (M-\d+)/u.exec(added.stdout)?.[1] ?? "";
       const read = await shell(["show", ref]);
       const base = /· as_of (\S+)/u.exec(read.stdout)?.[1] ?? "";
       expect(read.stdout).toContain("Fixture rack is empty.");
-      // The person rewrites the summary after the agent's read.
+      // The person rewrites the brief after the agent's read.
       const { as_of: now } = await shellWorld.aside("task.get", { task: ref }, "person");
       await person(shellWorld, "task.update", {
         task: ref,
-        set: { summary: "Fixture person moved the swatches." },
+        set: { brief: "Fixture person moved the swatches." },
         base: now,
       });
       // Without a base the shell is refused in the tools' words, and told the read that gives one.
-      const plain = await shell(["set", ref, "summary=Fixture try the dry rack."]);
+      const plain = await shell(["set", ref, "brief=Fixture try the dry rack."]);
       expect(plain.code, plain.stdout).toBe(4);
       const toolText = await tool("update_task", {
         task: "M-1",
-        set: { summary: "Fixture try the dry rack." },
+        set: { brief: "Fixture try the dry rack." },
         request_id: id(),
       });
       const said = (text: string) => /^error conflict: [^.]*\./u.exec(text)?.[0];
       expect(said(plain.stderr)).toBe(said(toolText));
       expect(plain.stderr).toContain(`Read it: ttasks show ${ref} --space ${shellWorld.space}.`);
       // With the base of the earlier read: refused, the person's words shown.
-      const stale = await shell(["set", ref, "summary=Fixture try the dry rack.", "--base", base]);
+      const stale = await shell(["set", ref, "brief=Fixture try the dry rack.", "--base", base]);
       expect(stale.code).toBe(4);
       expect(stale.stderr).toContain("Fixture person moved the swatches.");
       expect(stale.stderr).toContain(
@@ -582,17 +577,11 @@ describe("[A3.cli.service-text] a write's answer is the tool's, its next steps a
       // With the base of a fresh read: changed.
       const again = await shell(["show", ref]);
       const fresh = /· as_of (\S+)/u.exec(again.stdout)?.[1] ?? "";
-      const changed = await shell([
-        "set",
-        ref,
-        "summary=Fixture try the dry rack.",
-        "--base",
-        fresh,
-      ]);
+      const changed = await shell(["set", ref, "brief=Fixture try the dry rack.", "--base", fresh]);
       expect(changed.code, changed.stderr).toBe(0);
       // A person's terminal reads the base itself: there the person decides.
       const own = await runMain(
-        ["set", ref, "summary=Fixture the person's own.", "--space", shellWorld.space],
+        ["set", ref, "brief=Fixture the person's own.", "--space", shellWorld.space],
         {
           home: shellWorld.home,
           tty: true,
@@ -612,7 +601,7 @@ describe("[A3.cli.service-text] a write's answer is the tool's, its next steps a
       const toolSkill = await tool("status", { skills: ["working-a-task"] });
       const shellSkill = await said(["status", "--skill", "working-a-task"]);
       for (const text of [toolSkill, shellSkill]) {
-        expect(text).toMatch(/that showed the (?:field|summary), of the .+ that created the task/u);
+        expect(text).toMatch(/that showed the (?:field|brief), of the .+ that created the task/u);
         expect(text).not.toContain("last change of it");
         // After a conflict the person's newer value stands where it contradicts the change.
         expect(text).toContain(
@@ -701,19 +690,19 @@ describe("[A3.cli.service-text] a write's answer is the tool's, its next steps a
     expect(own.stdout).toMatch(/^created M-\d+ on task M-1 · as_of /u);
   });
 
-  test("a task's context is replaced, cleared and added to as the writing skill teaches", async () => {
+  test("a task's description is replaced, cleared and added to as the writing skill teaches", async () => {
     const skill = (await shell(["status", "--skill", "writing-tasks"])).stdout;
-    expect(skill).toContain('{"context": {"mode": "replace", "text": "<text>"}}');
-    expect(skill).toContain("empties one of summary, priority, effort, due, waiting_on");
+    expect(skill).toContain('{"description": {"mode": "replace", "text": "<text>"}}');
+    expect(skill).toContain("empties one of brief, priority, effort, due, waiting_on");
     const context = async () => {
-      const read = await shell(["show", "M-1", "--section", "context", "--json"]);
-      const got = JSON.parse(read.stdout) as { as_of: string; sections: { context?: string } };
-      return { base: got.as_of, text: got.sections.context ?? "" };
+      const read = await shell(["show", "M-1", "--section", "description", "--json"]);
+      const got = JSON.parse(read.stdout) as { as_of: string; sections: { description?: string } };
+      return { base: got.as_of, text: got.sections.description ?? "" };
     };
     const send = async (mode: string, text: string, base?: string) => {
       const ran = await shell(
         ["set", "M-1", "--input", "-", ...(base === undefined ? [] : ["--base", base])],
-        JSON.stringify({ context: { mode, text } }),
+        JSON.stringify({ description: { mode, text } }),
       );
       expect(ran.code, ran.stderr).toBe(0);
     };

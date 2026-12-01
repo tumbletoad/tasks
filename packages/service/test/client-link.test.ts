@@ -2,7 +2,7 @@
 // real service, over a Node socket that does what the native link does: TLS 1.3 with the phone's
 // own key, the computer trusted by its pin alone, and nothing written to a computer with another
 // key. The native link itself is tried on an emulator (tests/phone/emulator.ts). Fixture data only.
-import { parsePairing, type Pairing } from "@ttasks/contracts/link";
+import { LINK_PROTOCOL, parsePairing, type Pairing } from "@ttasks/contracts/link";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { randomUUID } from "node:crypto";
 import { createServer, type Socket } from "node:net";
@@ -201,7 +201,7 @@ describe(
       expect(p.opens).toEqual([
         {
           type: "open",
-          protocol: 1,
+          protocol: LINK_PROTOCOL,
           space: qr.space.id,
           pair: { code: qr.code, name: "Pixel", platform: "android" },
         },
@@ -211,7 +211,7 @@ describe(
       const again = await openLink(p.connect, paired.saved).done;
       expect(again.kind).toBe("served");
       if (again.kind === "served") again.socket.close();
-      expect(p.opens.at(-1)).toEqual({ type: "open", protocol: 1, space: qr.space.id });
+      expect(p.opens.at(-1)).toEqual({ type: "open", protocol: LINK_PROTOCOL, space: qr.space.id });
     });
 
     test("an answer lost after the computer saved the phone: one more open, without the code, and one phone", async () => {

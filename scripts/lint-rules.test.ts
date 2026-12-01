@@ -390,3 +390,33 @@ describe("[A5.3.23.lint.ui-prose] lint finds words kept outside JSX in the page"
     expect(await proseReports(prose, "packages/sample/src/probe.js")).toBe(0);
   });
 });
+
+describe("[A7.3.3.lint.known-keys] lint finds a key no type checks", () => {
+  // Linted as a file of the page, so the rule has the page's types.
+  const AT = "packages/web/src/views/search.ts";
+  const known = async (code: string): Promise<string[]> =>
+    (await messages(code, AT)).filter((m) => m.startsWith("ttasks/known-spread-keys"));
+  const ROW =
+    'import type { TaskRow } from "@ttasks/client/store";\n' +
+    "export const row = (s: string): TaskRow => ({ id: 't', ref: 'M-1', title: 'x', status: 'open', inbox: false, lifecycle: 'active', priority: 4, parent: 'a', position: '', created_at: 0, version: 1, ";
+  const SEND =
+    'import type { Client } from "@ttasks/contracts/generated/client.ts";\n' +
+    "type Draft = Parameters<Client['task']['add']>[0]['tasks'][number];\n" +
+    "export const send = (api: Client, title: Draft, rest: string) => { ";
+
+  test("a key spread into a typed literal that is not the type's is refused; the type's own passes", async () => {
+    expect(await known(`${ROW}...(s === '' ? {} : { summary: s }) });\n`)).toEqual([
+      expect.stringMatching(/summary is not a key of TaskRow/),
+    ]);
+    expect(await known(`${ROW}...(s === '' ? {} : { brief: s }) });\n`)).toEqual([]);
+  });
+
+  test("a request to the service with a key its entry does not take is refused, also when built beside the call", async () => {
+    const built = `const draft = rest === '' ? title : { ...title, context: rest }; return api.task.add({ tasks: [draft] }); };\n`;
+    expect(await known(SEND + built)).toEqual([
+      expect.stringMatching(/tasks\[\]\.context is not in the entry's input/),
+    ]);
+    const kept = `const draft = rest === '' ? title : { ...title, description: rest }; return api.task.add({ tasks: [draft] }); };\n`;
+    expect(await known(SEND + kept)).toEqual([]);
+  });
+});

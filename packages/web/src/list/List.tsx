@@ -111,7 +111,7 @@ const estimate = (item: Item | undefined): number => {
   if (item.kind === "group") return item.first ? 32 : 48;
   if (item.kind === "section") return 34;
   // 9 + 20 (title) + 9, at least 52; a summary line adds 1 + 18.
-  return item.task.summary !== undefined && item.task.summary !== "" ? 57 : 52;
+  return item.task.brief !== undefined && item.task.brief !== "" ? 57 : 52;
 };
 
 /**

@@ -90,7 +90,7 @@ describe("[A3.3.2.5.mcp.result-budget] every tool's text fits its result budget"
   test("A3's example results: the write results read as A3 shows them", () => {
     expect(renderResult("entry.add", example("entry.add", 0))).toBe("logged l4 on M-14 (evidence)");
     expect(renderResult("task.update", example("task.update", 0))).toBe(
-      "updated M-14: summary, context · as_of 1.1047.5n0w8k3q",
+      "updated M-14: brief, description · as_of 1.1047.5n0w8k3q",
     );
     // A follow-up by its input path: its title is the caller's own and is not echoed (A3 3.2.5).
     expect(renderResult("task.finish", example("task.finish", 0))).toBe(
@@ -143,8 +143,8 @@ describe("[A3.3.2.5.mcp.result-budget] every tool's text fits its result budget"
     const digest = example("task.get", 0);
     const task = digest["task"] as Json;
     task["title"] = cjk(200);
-    task["summary"] = cjk(400);
-    task["context"] = long(800, "context line\n");
+    task["brief"] = cjk(400);
+    task["description"] = long(800, "context line\n");
     task["instructions"] = Array.from({ length: 5 }, (_, n) => ({
       ref: `n${String(n + 1)}`,
       author: "user",
@@ -179,7 +179,7 @@ describe("[A3.3.2.5.mcp.result-budget] every tool's text fits its result budget"
     task["learnings"] = Array.from({ length: 3 }, () => cjk(300));
     task["outcome"] = long(600);
     task["more"] = { instructions: 2, notes: 7, log: 47, sources: 5, learnings: 17 };
-    task["cut"] = { title: 100, context: 64_736, outcome: 3_496 };
+    task["cut"] = { title: 100, description: 64_736, outcome: 3_496 };
     // get_task with every section.
     const sections = example("task.get", 1);
     sections["sections"] = {
@@ -190,7 +190,7 @@ describe("[A3.3.2.5.mcp.result-budget] every tool's text fits its result budget"
         at,
         text: cjk(1_000),
       })),
-      context: long(65_536, "a line of context\n"),
+      description: long(65_536, "a line of context\n"),
       notes: Array.from({ length: 10 }, (_, n) => ({
         ref: `n${String(n + 20)}`,
         author: "agent:codex-work",
@@ -222,7 +222,7 @@ describe("[A3.3.2.5.mcp.result-budget] every tool's text fits its result budget"
       history: Array.from({ length: 20 }, (_, n) => ({
         seq: 1_000 + n,
         actor: "agent:claude-code",
-        what: "task.patch summary, context",
+        what: "task.patch brief, description",
       })),
     };
     sections["before"] = "l30";
@@ -239,7 +239,7 @@ describe("[A3.3.2.5.mcp.result-budget] every tool's text fits its result budget"
     const update = example("task.update", 0);
     update["fields"] = [
       "title",
-      "summary",
+      "brief",
       "status",
       "inbox",
       "priority",
@@ -250,7 +250,7 @@ describe("[A3.3.2.5.mcp.result-budget] every tool's text fits its result budget"
       "project",
       "folder",
       "focus",
-      "context",
+      "description",
     ];
     update["warnings"] = Array.from(
       { length: 10 },
@@ -384,11 +384,11 @@ describe("[A3.3.2.5.mcp.result-budget] every tool's text fits its result budget"
   test("sections are read in full: no line is clipped below the budget, and a longer one says what was cut", () => {
     const sections = example("task.get", 1);
     delete sections["before"];
-    sections["sections"] = { context: `${long(3_000, "C")} CONTEXT_TAIL` };
+    sections["sections"] = { description: `${long(3_000, "C")} CONTEXT_TAIL` };
     const whole = renderResult("task.get", sections);
     expect(whole).toContain("CONTEXT_TAIL");
     expect(whole).not.toMatch(/chars\)/);
-    sections["sections"] = { context: `${long(20_000, "C")} CONTEXT_TAIL` };
+    sections["sections"] = { description: `${long(20_000, "C")} CONTEXT_TAIL` };
     const cut = renderResult("task.get", sections);
     expect(resultTokens(cut)).toBeLessThanOrEqual(max("task.get"));
     expect(split(cut).inside.join("\n")).toMatch(/C{1000,}\.\.\. \(\+\d+ chars\)/);
@@ -406,7 +406,7 @@ describe("[A3.3.2.5.mcp.result-budget] every tool's text fits its result budget"
         at,
         text: `${"x\n".repeat(8_191)}x`,
       })),
-      context: "y\n".repeat(32_767),
+      description: "y\n".repeat(32_767),
     };
     expect(entry("task.get").output.safeParse(sections).success).toBe(true);
     const text = renderResult("task.get", sections);
@@ -468,8 +468,8 @@ describe("[A3.3.2.5.mcp.result-budget] every tool's text fits its result budget"
       notes: [],
       log: [],
       sources: [],
-      summary: "",
-      context: "",
+      brief: "",
+      description: "",
     });
     expect(entry("task.get").output.safeParse(digest).success).toBe(true);
     const text = renderResult("task.get", digest);
@@ -536,7 +536,7 @@ describe("[A3.3.2.5.mcp.result-budget] every tool's text fits its result budget"
         as_of: "1.1050.5n0w8k3q",
         conflicts: Array.from({ length: 3 }, (_, n) => ({
           task: "M-14",
-          field: "context",
+          field: "description",
           value: long(8_000, `v${String(n)}`),
           version: 1049,
           by: "user",
@@ -552,7 +552,7 @@ describe("[A3.3.2.5.mcp.result-budget] every tool's text fits its result budget"
     // No as_of: a conflict is no base; the agent reads the task again.
     expect(conflict).not.toContain("as_of");
     expect(split(conflict).outside).toContain(
-      "Changed since your base: M-14 context (v1049), M-14 context (v1049), M-14 context (v1049)",
+      "Changed since your base: M-14 description (v1049), M-14 description (v1049), M-14 description (v1049)",
     );
     expect(conflict).toMatch(/\+\d+ more lines? not shown\. Read the task again for the rest\.$/);
     // A wrap-up held whatever the base (A3 3.4.8) is not called a change since the base; another
@@ -582,14 +582,14 @@ describe("[A3.3.2.5.mcp.result-budget] every tool's text fits its result budget"
       data: {
         as_of: "1.1050.5n0w8k3q",
         conflicts: [
-          { task: "M-14", field: "summary", value: long(240, "s"), version: 1049, by: "user", at },
+          { task: "M-14", field: "brief", value: long(240, "s"), version: 1049, by: "user", at },
         ],
       },
     });
     expect(resultTokens(one)).toBeLessThanOrEqual(ERROR_TOKENS);
     expect(split(one).inside).toEqual([
       "Current values (1 of 1)",
-      `- M-14 summary = "${"s".repeat(60)}... (+180 chars)" by user`,
+      `- M-14 brief = "${"s".repeat(60)}... (+180 chars)" by user`,
     ]);
     const unavailable = renderError({
       code: "space_unavailable",
@@ -639,8 +639,8 @@ describe("[A3.3.10.mcp.framing] stored text and editable names appear only insid
     const task = digest["task"] as Json;
     Object.assign(task, {
       title: INJECTION,
-      summary: INJECTION,
-      context: INJECTION,
+      brief: INJECTION,
+      description: INJECTION,
       status: INJECTION,
       effort: INJECTION,
       area: INJECTION,
@@ -673,7 +673,7 @@ describe("[A3.3.10.mcp.framing] stored text and editable names appear only insid
       status: INJECTION,
     };
     sections["sections"] = {
-      context: INJECTION,
+      description: INJECTION,
       notes: task["notes"],
       log: task["log"],
       sources: task["sources"],
@@ -750,8 +750,8 @@ describe("[A3.3.10.mcp.framing] stored text and editable names appear only insid
         state: "active",
         next: { date: "2026-11-29" },
         entries: 1,
-        summary: INJECTION,
-        context: INJECTION,
+        brief: INJECTION,
+        description: INJECTION,
       },
       history: [
         {
@@ -850,7 +850,7 @@ describe("[A3.cli.service-text] a next call in the words of the surface that ask
     const digest = example("task.get", 0);
     const text = renderResult("task.get", digest, cli("linux", "Second space"));
     const ref = String((digest["task"] as Json)["ref"]);
-    expect(text).toContain(`More: ttasks show ${ref} --section context`);
+    expect(text).toContain(`More: ttasks show ${ref} --section description`);
     expect(text).toContain("--space 'Second space'");
     expect(text).not.toContain("get_task");
   });

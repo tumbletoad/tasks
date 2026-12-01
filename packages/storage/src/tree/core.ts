@@ -204,12 +204,6 @@ function preflight(tx: Tx, list: readonly Listed[]): (string | undefined)[] {
   });
 }
 
-/** Today's names of the tree's task fields that a conflict names. */
-const TODAY_FIELD: Readonly<Record<string, string>> = {
-  brief: "summary",
-  description: "context",
-};
-
 /**
  * A result as today's writer gives it: one result per slot of a tool's command, or the rows a
  * command of the tree's own named; the conflicts on a task named as a task's fields, and the
@@ -255,7 +249,7 @@ function written(result: TreeResult, space: SpaceState): WriteResult {
           ...c,
           op: c.op ?? 0,
           entity: c.entity === "nodes" ? "tasks" : (c.entity as FieldConflict["entity"]),
-          field: TODAY_FIELD[c.field] ?? c.field,
+          field: c.field,
           ...(task === undefined ? {} : { task }),
         }) as FieldConflict,
     ),
@@ -266,9 +260,7 @@ function written(result: TreeResult, space: SpaceState): WriteResult {
             code: error.code as WriteProblem["code"],
             message: error.message,
             ...(error.op === undefined ? {} : { op: error.op }),
-            ...(error.field === undefined
-              ? {}
-              : { field: TODAY_FIELD[error.field] ?? error.field }),
+            ...(error.field === undefined ? {} : { field: error.field }),
             ...(error.at === undefined ? {} : { at: error.at }),
             ...holdersOf(error.data),
             ...subtasksOf(error.data),

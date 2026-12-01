@@ -54,7 +54,7 @@ describe("[A3.3.2.3.history] undo and redo through the request path", () => {
     "the user undoes and redoes; an agent is refused as for every user-only entry",
     async () => {
       const task = await add("Fixture task to undo");
-      await set(task, { summary: "Fixture summary" });
+      await set(task, { brief: "Fixture summary" });
       expect(await refusal("history.undo", { request_id: rid() }, SCRIPT)).toMatchObject({
         code: "forbidden",
         data: { rule: "user_only" },
@@ -67,7 +67,7 @@ describe("[A3.3.2.3.history] undo and redo through the request path", () => {
         task_count: 1,
       });
       expect(undone["commit"]).toMatch(/^op_[0-9a-hjkmnp-tv-z]{26}$/);
-      expect((await show(task))["summary"]).toBe("");
+      expect((await show(task))["brief"]).toBe("");
       // A retry replays: it never undoes a second change.
       expect(await call("history.undo", { request_id })).toEqual({ ...undone, replayed: true });
       const redone = await call("history.redo", { request_id: rid() });
@@ -77,15 +77,15 @@ describe("[A3.3.2.3.history] undo and redo through the request path", () => {
         tasks: [task],
         task_count: 1,
       });
-      expect((await show(task))["summary"]).toBe("Fixture summary");
+      expect((await show(task))["brief"]).toBe("Fixture summary");
       // A priority is no step: it neither ends the redo nor is undone.
       await call("history.undo", { request_id: rid() });
       await set(task, { priority: 2 });
       await call("history.redo", { request_id: rid() });
-      expect(await show(task)).toMatchObject({ summary: "Fixture summary", priority: 2 });
+      expect(await show(task)).toMatchObject({ brief: "Fixture summary", priority: 2 });
       // A new step of the user's ends the redo.
       await call("history.undo", { request_id: rid() });
-      await set(task, { summary: "Fixture other summary" });
+      await set(task, { brief: "Fixture other summary" });
       expect(await refusal("history.redo", { request_id: rid() })).toMatchObject({
         code: "not_found",
         data: { cause: "NOTHING_TO_REDO", op: 0 },
@@ -99,8 +99,8 @@ describe("[A3.3.2.3.history] undo and redo through the request path", () => {
     async () => {
       const task = await add("Fixture task with a summary");
       await set(task, { title: "Fixture task, renamed" });
-      await set(task, { summary: "Fixture next step" });
-      await set(task, { summary: "Fixture script's step" }, SCRIPT);
+      await set(task, { brief: "Fixture next step" });
+      await set(task, { brief: "Fixture script's step" }, SCRIPT);
       const request_id = rid();
       const kept = await call("history.undo", { request_id });
       expect(kept).toMatchObject({
@@ -108,7 +108,7 @@ describe("[A3.3.2.3.history] undo and redo through the request path", () => {
         tasks: [task],
         newer_work: [{ task, by: "script" }],
       });
-      expect((await show(task))["summary"]).toBe("Fixture script's step");
+      expect((await show(task))["brief"]).toBe("Fixture script's step");
       expect(await call("history.undo", { request_id })).toEqual({ ...kept, replayed: true });
       expect(await call("receipt.get", { request: request_id })).toMatchObject({
         found: true,
@@ -126,10 +126,10 @@ describe("[A3.3.2.3.history] undo and redo through the request path", () => {
     "a malformed commit is refused before the writer; another one than the newest is a conflict",
     async () => {
       const task = await add("Fixture task for the named commit");
-      await set(task, { summary: "Fixture first" });
+      await set(task, { brief: "Fixture first" });
       const named = await call("history.undo", { request_id: rid() });
       await call("history.redo", { request_id: rid() });
-      await set(task, { summary: "Fixture second" });
+      await set(task, { brief: "Fixture second" });
       expect(await refusal("history.undo", { commit: "M-1", request_id: rid() })).toMatchObject({
         code: "invalid_input",
         data: { issues: [{ path: "commit" }] },
@@ -140,7 +140,7 @@ describe("[A3.3.2.3.history] undo and redo through the request path", () => {
         code: "conflict",
         data: { cause: "INVALID_TRANSITION", field: "commit" },
       });
-      expect((await show(task))["summary"]).toBe("Fixture second");
+      expect((await show(task))["brief"]).toBe("Fixture second");
     },
     LONG,
   );
@@ -184,11 +184,11 @@ describe("[A3.3.2.3.history] undo and redo through the request path", () => {
     async () => {
       const a = await add("Fixture task removed first");
       const b = await add("Fixture task edited after");
-      await set(b, { summary: "Fixture summary after" });
+      await set(b, { brief: "Fixture summary after" });
       await call("task.delete", { tasks: [a], base: await asOf(), request_id: rid() });
       await call("history.undo", { request_id: rid() });
       await call("history.undo", { request_id: rid() });
-      await set(b, { summary: "Fixture script's summary" }, SCRIPT);
+      await set(b, { brief: "Fixture script's summary" }, SCRIPT);
       expect(await call("history.redo", { request_id: rid() })).toMatchObject({
         result: "kept",
         tasks: [b],
@@ -197,7 +197,7 @@ describe("[A3.3.2.3.history] undo and redo through the request path", () => {
         result: "redone",
         tasks: [a],
       });
-      expect((await show(b))["summary"]).toBe("Fixture script's summary");
+      expect((await show(b))["brief"]).toBe("Fixture script's summary");
     },
     LONG,
   );

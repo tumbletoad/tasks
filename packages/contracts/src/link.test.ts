@@ -22,7 +22,7 @@ describe("[S5.link.qr] the phone reads a pairing code and refuses anything else"
     ["no prefix", JSON.stringify(good)],
     ["a URL", `https://example.invalid/?${PAIRING_PREFIX}`],
     ["not JSON", `${PAIRING_PREFIX}{`],
-    ["another version", text({ ...good, v: 2 })],
+    ["another version", text({ ...good, v: LINK_PROTOCOL + 1 })],
     ["no address", text({ ...good, addrs: [] })],
     ["an address without a port", text({ ...good, addrs: ["192.168.1.20"] })],
     ["a short pin", text({ ...good, pin: "A".repeat(42) })],

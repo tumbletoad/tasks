@@ -709,14 +709,14 @@ const MAP_STEPS: readonly Step[] = [
   },
   {
     op: "task.add",
-    input: { tasks: [{ title: "Paint the fence", area: "Garden", summary: "Two coats" }] },
+    input: { tasks: [{ title: "Paint the fence", area: "Garden", brief: "Two coats" }] },
     as: "t0",
     user: true,
   },
   {
     op: "task.add",
     input: {
-      tasks: [{ title: "Build the shelf", area: "Garden", context: "Along the north wall." }],
+      tasks: [{ title: "Build the shelf", area: "Garden", description: "Along the north wall." }],
     },
     as: "p0",
     user: true,
@@ -727,8 +727,8 @@ const MAP_STEPS: readonly Step[] = [
     user: true,
   },
   step("s0", "p0", "Measure the wall", {
-    summary: "Borrow the laser first",
-    context: "The north wall only; the door frame counts as wall.",
+    brief: "Borrow the laser first",
+    description: "The north wall only; the door frame counts as wall.",
   }),
   step("s1", "p0", "Order the boards"),
   step("s2", "p0", "Cut the boards"),
@@ -902,7 +902,7 @@ const NODE_STEPS: readonly Step[] = [
   },
   {
     op: "task.add",
-    input: { tasks: [{ title: "Write the launch mail", area: "Shop", summary: "Draft ready" }] },
+    input: { tasks: [{ title: "Write the launch mail", area: "Shop", brief: "Draft ready" }] },
     as: "t0",
     user: true,
   },
@@ -936,7 +936,7 @@ const NODE_STEPS: readonly Step[] = [
         ["entry.add", { kind: "progress", text: "Sorted the open work" }],
         ["tree.list", {}],
         ["task.finish", { outcome: "Done", base: NO_BASE }],
-        ["task.update", { set: { summary: "Next: the photos" }, base: NO_BASE }],
+        ["task.update", { set: { brief: "Next: the photos" }, base: NO_BASE }],
         ["entry.add", { task: "{t0}", kind: "progress", text: "Mail drafted" }],
       ],
     },

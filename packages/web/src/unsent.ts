@@ -19,9 +19,9 @@ import { browserKept, onKept, onKeptUnder, tabKept } from "./kept.ts";
 export const DRAFT_MAX = 20_000;
 // A task's fields take what the service takes: a longer text would only be refused.
 export const TITLE_MAX = USER_LIMITS.title;
-export const SUMMARY_MAX = USER_LIMITS.summary;
+export const SUMMARY_MAX = USER_LIMITS.brief;
 /** A note's or a context's, the longest text a person corrects. */
-export const TEXT_MAX = Math.min(USER_LIMITS.context, USER_LIMITS.note);
+export const TEXT_MAX = Math.min(USER_LIMITS.description, USER_LIMITS.note);
 
 const draftName = (space: string, task: string) => `draft.${space}.${task}`;
 /** Each note on its way is kept under its own request ID. */
@@ -403,7 +403,7 @@ export const pageLeaving = (): boolean => unloading;
 
 const FIELDS: ReadonlySet<string> = new Set<Field>([
   "title",
-  "summary",
+  "brief",
   "status",
   "inbox",
   "priority",

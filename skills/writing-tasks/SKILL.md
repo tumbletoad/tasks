@@ -1,6 +1,6 @@
 ---
 name: writing-tasks
-description: Use before you add a task or change its title, summary or context.
+description: Use before you add a task or change its title, brief or description.
 ---
 
 # Writing tasks
@@ -9,9 +9,9 @@ description: Use before you add a task or change its title, summary or context.
   "Lease". It names the thing and the person or place it concerns, so it makes sense alone in a
   list a week later.
 - Keep the user's own words where they gave them, in the language they wrote in.
-- The summary is the one line the user scans: where the work stands and the next step. Leave it
+- The brief is the one line the user scans: where the work stands and the next step. Leave it
   empty when the title already says it.
-- Context holds what someone needs to start without asking: why it matters, what is known, what
+- The description holds what someone needs to start without asking: why it matters, what is known, what
   done looks like. A few lines are usually enough. Leave out what the source already holds.
 - One task per piece of work someone can finish. When a request holds several, add several tasks
   rather than a list inside one.
