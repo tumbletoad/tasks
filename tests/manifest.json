@@ -2294,7 +2294,7 @@
     },
     {
       "id": "S2.replay.reads-launch-runs",
-      "title": "What the launch path reads on a tree space, held to the transcript the repository keeps: a task's T3 Code threads, the newest confirmed one per task and instance, of one task and of the space, with one the service found lost, one of a routine and one of a task in the Trash; and the questions a background run replies to, in their order",
+      "title": "What the launch path reads on a tree space, held to the transcript the repository keeps: a task's T3 Code threads, the newest confirmed one per task and instance, of one task and of the space, with one the service found lost, one of a routine and one of a task in the Trash; and the questions a background run replies to, in their order; the feed's batch after a launch on a project; and a finished task a run's question waits on among the snapshot's asking rows",
       "owner": "M3",
       "kind": "ci",
       "profiles": ["v1"]
