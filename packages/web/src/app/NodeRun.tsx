@@ -17,7 +17,7 @@ import { Latest } from "../latest.ts";
 import { useLive } from "../store/hooks.ts";
 import { AgentMenu } from "../task/Composer.tsx";
 import { RunBody } from "../task/RunBody.tsx";
-import { mergeRuns, runners, runRefusal, runView } from "../task/runs.ts";
+import { mergeRuns, runners, runRefusal, runView, withStops } from "../task/runs.ts";
 import { runName, unansweredRuns } from "../views/unanswered.ts";
 import css from "./ProjectScreen.module.css";
 import { classes } from "./css.ts";
@@ -56,7 +56,11 @@ function useStartRun(on: string): (instance: Instance, text?: string) => Promise
               ? t("run.unanswered")
               : readOnly !== undefined
                 ? t("run.readOnly", { why: sayMsg(t, readOnlyWhy(readOnly)) })
-                : t("run.refused", { ...runRefusal(error).words, label: instance.label }),
+                : t("run.refused", {
+                    ...runRefusal(error).words,
+                    label: instance.label,
+                    on: on === "space" ? "space" : "project",
+                  }),
           );
           return undefined;
         },
@@ -115,8 +119,9 @@ export function NodeRunButton({
 }
 
 /**
- * The newest run on `on` as the service has it, read again when the feed says a run of it
- * changed: none until there is one.
+ * The runs on `on` as the service has them, read again when the feed says a run of it changed:
+ * every one that may still work, each with its Stop, newest first, and the newest whatever it is.
+ * None until there is one.
  */
 export function NodeRuns({ on }: { readonly on: string }) {
   const t = useT();
@@ -127,6 +132,7 @@ export function NodeRuns({ on }: { readonly on: string }) {
   const answers = useOpenAnswer();
   const [runs, setRuns] = useState<readonly Run[]>([]);
   const [failed, setFailed] = useState(false);
+  const [stops, setStops] = useState<ReadonlyMap<string, { readonly version: number }>>(new Map());
   const [words, setWords] = useState("");
   // Only the newest read applies, joined with what the page holds, as a task's window reads them.
   const reads = useRef(new Latest());
@@ -163,19 +169,40 @@ export function NodeRuns({ on }: { readonly on: string }) {
       }),
     [live, on, read],
   );
-  const run = runs.at(-1);
+  const shown = withStops(runs, stops);
+  const run = shown.at(-1);
   if (run === undefined) return null;
-  const instance = instances.find((i) => i.key === run.instance);
-  const label = instance?.label ?? run.instance;
+  const instanceOf = (of: Run) => instances.find((i) => i.key === of.instance);
+  const labelOf = (of: Run) => instanceOf(of)?.label ?? of.instance;
+  const instance = instanceOf(run);
+  const label = labelOf(run);
   const asks = runView(run, label).said?.kind === "question";
+  // A Stop shows the run as stopping until the service answers, as on a task.
   const stop = (of: Run): void => {
-    api.stopRun(of.id).then(read, (error: unknown) => {
-      if (!live.failed(error)) say(t(refusedBy(error) ? "run.stopFailed" : "run.stopUnanswered"));
-      read();
-    });
+    setStops((known) => new Map(known).set(of.id, { version: of.version }));
+    const answered = () => {
+      setStops((known) => {
+        const next = new Map(known);
+        next.delete(of.id);
+        return next;
+      });
+    };
+    api.stopRun(of.id).then(
+      (after) => {
+        answered();
+        setRuns((known) => mergeRuns(known, [after]));
+        read();
+      },
+      (error: unknown) => {
+        answered();
+        if (!live.failed(error)) say(t(refusedBy(error) ? "run.stopFailed" : "run.stopUnanswered"));
+        read();
+      },
+    );
   };
   // Continue: the run's own conversation in its app, as a task's run continues.
   const resume = (of: Run): void => {
+    const instance = instanceOf(of);
     if (instance === undefined) return;
     api.openLaunch(undefined, of.instance, requestId(), { on, run: of.id }).then(
       async (opened) => {
@@ -201,7 +228,19 @@ export function NodeRuns({ on }: { readonly on: string }) {
           {t("thread.runsFailed")}
         </p>
       ) : null}
-      <RunBody run={run} label={label} onStop={stop} onContinue={resume} node />
+      {[...shown]
+        .reverse()
+        .filter((of) => of === run || runView(of, "").stoppable)
+        .map((of) => (
+          <RunBody
+            key={of.id}
+            run={of}
+            label={labelOf(of)}
+            onStop={stop}
+            onContinue={resume}
+            on={on === "space" ? "space" : "project"}
+          />
+        ))}
       {asks && instance !== undefined ? (
         <form
           className={styles.reply}

@@ -11,7 +11,7 @@ import { useT } from "../i18n/intl.tsx";
 import { sayMsg } from "../row/say.ts";
 import css from "./Task.module.css";
 import { Markdown } from "./markdown.tsx";
-import { runView } from "./runs.ts";
+import { runView, type RunOn } from "./runs.ts";
 
 const styles = classes(css, [
   "asked",
@@ -33,8 +33,8 @@ export interface RunBodyProps {
   readonly onStop?: (run: Run) => void;
   /** Continue: the agent app opens the run's own conversation, the run stopped first. */
   readonly onContinue?: (run: Run) => void;
-  /** It runs on a project or the space, not on a task. */
-  readonly node?: boolean;
+  /** What it works on: a task, unless it says a project or the space. */
+  readonly on?: RunOn;
 }
 
 /** `text`, drawn by `children`, clamped at ten lines with More when it is longer. */
@@ -127,14 +127,14 @@ function useTick(on: boolean): void {
   }, [on]);
 }
 
-export function RunBody({ run, label, onStop, onContinue, node = false }: RunBodyProps) {
+export function RunBody({ run, label, onStop, onContinue, on = "task" }: RunBodyProps) {
   const t = useT();
   useTick(run.quiet_since !== undefined);
-  const view = runView(run, label);
+  const view = runView(run, label, Date.now(), on);
   const said = view.said;
   return (
     <div data-part="run" data-tone={view.tone}>
-      <Asked words={run.asked} part="run-asked" node={node} />
+      <Asked words={run.asked} part="run-asked" node={on !== "task"} />
       <p className={styles.runState} data-part="run-state" aria-live="polite">
         {view.status.map((m) => (
           <span key={m.id}>{sayMsg(t, m)}</span>
