@@ -419,19 +419,6 @@ export function insideKept(list: readonly InsideFolder[]): InsideFolder[] {
   return [...list].sort(byFolder((a, b) => byText(a.owner, b.owner))).slice(0, INSIDE_KEPT);
 }
 
-/** An operation's result as a receipt keeps it: of a move's folders, those `insideKept` names. */
-export const keptResult = (op: OpResult): OpResult =>
-  op.inside === undefined
-    ? op
-    : {
-        ...op,
-        inside: {
-          ...op.inside,
-          along: insideKept(op.inside.along),
-          left: insideKept(op.inside.left),
-        },
-      };
-
 /** A task's lifecycle (A1 3.11). */
 export type TaskLifecycle = "active" | "completed" | "archived";
 
@@ -682,9 +669,6 @@ export type SourceKind = (typeof SOURCE_KINDS)[number];
 const LINK_ROLES = ["origin", "related", "evidence"] as const;
 export type LinkRole = (typeof LINK_ROLES)[number];
 
-const PLACE_KINDS = ["folder", "file"] as const;
-export type PlaceKind = (typeof PLACE_KINDS)[number];
-
 /** What holds a page: the space, an area or a project by ID or slug, or a task by reference. */
 export type PageOwner =
   | { kind: "space" }
@@ -752,37 +736,6 @@ export interface SourceRelink {
   task: string;
   source: Id<"s">;
   link_version?: number;
-}
-
-/**
- * `place.set` (A1 3.6, 3.15): binds the owner's folder on the request's machine, as a root ID and
- * a relative path. The owner is one task, project or area. Changing an existing place needs a
- * base. A2's handler turns an absolute path into these and reads the Git remote (M2.07).
- */
-export interface PlaceSet {
-  kind: "place.set";
-  task?: string;
-  project?: string;
-  area?: string;
-  root: string;
-  /** `/`-separated, relative. `""` is the root itself. */
-  path: string;
-  /** Default `folder`. */
-  place_kind?: PlaceKind;
-  /** The repository's remote at bind time, stored in `identity`. */
-  git_remote?: string;
-}
-
-/**
- * `place.clear` (A1 3.6, 3.15): unbinds the owner's folder on the request's machine. The place
- * row stays, tombstoned (its `deleted` field), so history keeps the folder it held. Clearing an
- * existing place needs a base, as changing it does; an owner without a place here is unchanged.
- */
-export interface PlaceClear {
-  kind: "place.clear";
-  task?: string;
-  project?: string;
-  area?: string;
 }
 
 /** A launch's states (A4 3.9.1). */
@@ -1010,34 +963,6 @@ export interface ProjectCreate extends GroupValues {
   area?: string | null;
 }
 
-/** `project.move`: another area, or none. The project's tasks are in its area, so they move too. */
-export interface ProjectMove {
-  kind: "project.move";
-  project: string;
-  area: string | null;
-}
-
-/**
- * Archiving takes a group out of the lists people file work into. Its tasks keep their state and
- * their place, and an archived project keeps its folders. Both directions are idempotent.
- */
-export interface GroupArchive {
-  kind: "area.archive" | "area.unarchive" | "project.archive" | "project.unarchive";
-  area?: string;
-  project?: string;
-}
-
-/**
- * `project.delete` tombstones the project and its folders on every machine; `project.restore`
- * clears its tombstone and brings back the folders the delete removed, except one whose folder
- * another live project holds by then on that machine, which stays removed and is a conflict of
- * the applied result. A project that still holds tasks that are not deleted is not deleted.
- */
-export interface ProjectDelete {
-  kind: "project.delete" | "project.restore";
-  project: string;
-}
-
 /**
  * `project.folder_set` and `task.folder_set`: the owner's folder on the request's machine, as that
  * machine spells it, the home written as `~`. The path is stored exactly as sent. `carry` names
@@ -1063,9 +988,6 @@ export interface FolderClear {
 export type Operation =
   | AreaCreate
   | ProjectCreate
-  | ProjectMove
-  | GroupArchive
-  | ProjectDelete
   | FolderSet
   | FolderClear
   | TaskCreate
@@ -1081,10 +1003,7 @@ export type Operation =
   | LogAdd
   | SourceAdd
   | SourceUnlink
-  | SourceRelink
-  | PlaceSet
-  | PlaceClear
-  | PrefSet;
+  | SourceRelink;
 export type OperationKind = Operation["kind"];
 
 const OPERATION_KINDS = [
@@ -1102,18 +1021,8 @@ const OPERATION_KINDS = [
   "source.add",
   "source.unlink",
   "source.relink",
-  "place.set",
-  "place.clear",
-  "pref.set",
   "area.create",
-  "area.archive",
-  "area.unarchive",
   "project.create",
-  "project.move",
-  "project.archive",
-  "project.unarchive",
-  "project.delete",
-  "project.restore",
   "project.folder_set",
   "project.folder_clear",
   "task.folder_set",
@@ -1168,20 +1077,10 @@ export interface WriteRequest {
    * never task text; not part of the intent's fingerprint.
    */
   answer?: Record<string, unknown>;
-  /**
-   * The operations. A registry entry's request may hold none: the caller found that it changes
-   * nothing, and the request is decided `unchanged` so that its receipt keeps its answer.
-   */
-  ops: Operation[];
 }
 
 // ---------------------------------------------------------------------------------------------
 // Validation
-
-/** A request that passed validation: text normalised, base parsed. */
-export interface CheckedRequest extends Omit<WriteRequest, "base"> {
-  base?: Base;
-}
 
 /** A decided refusal on its way to the result. It never leaves the write path as an error. */
 export class RequestProblem extends Error {
@@ -1233,22 +1132,7 @@ const utf8Bytes = (text: string): number => Buffer.byteLength(text, "utf8");
 export const REQUEST_ID = /^[A-Za-z0-9_-]{16,64}$/;
 const KEY = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/;
 const ENTRY_NAME = /^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+$/;
-/** A root's ID: a key of the machine's `machine.toml` (A1 3.15). */
-const ROOT_ID = /^[a-z0-9][a-z0-9_-]{0,31}$/;
 const SOURCE_NAMESPACE = /^[a-z0-9.-]+$/;
-// Characters a place path never holds (A1 3.15): controls, bidirectional controls and zero-width
-// characters, and the backslash, which Windows reads as a separator, so "a\..\b" would climb.
-// The pattern is built from escapes, so the source holds no invisible character.
-const PATH_FORBIDDEN = new RegExp(
-  "[" +
-    "\\u0000-\\u001f\\u007f-\\u009f" + // C0 controls, DEL and the C1 controls
-    "\\u061c\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069" + // bidirectional controls
-    "\\u200b-\\u200d\\u2060\\ufeff" + // zero-width characters
-    "\\\\" + // the backslash
-    "]",
-  "u",
-);
-
 /** The writer scope of the writer's own system commits, which no request may use. */
 export const SYSTEM_SCOPE = "system";
 
@@ -1265,24 +1149,6 @@ export function normaliseSourceKey(text: string): string | undefined {
   if (!SOURCE_NAMESPACE.test(namespace)) return undefined;
   const result = `${namespace}${key.slice(cut)}`;
   return codePoints(result) <= WRITE_LIMITS.sourceKey ? result : undefined;
-}
-
-/** A segment that starts with a drive letter and a colon, which Windows reads as a drive. */
-const DRIVE = /^[A-Za-z]:/;
-
-/**
- * Whether `path` is a place's relative path (A1 3.15): `""` for the root itself, else segments
- * joined by `/`, none empty, `.` or `..`, no control, bidirectional or zero-width character and no
- * backslash, at most 1,024 characters, and no drive letter in front (`C:/x` and `C:x` leave the
- * root on Windows; structured place fields never take an absolute path, A6 3.3). It is already its
- * own normalisation: a caller checks the text as sent with `PATH_FORBIDDEN` first, so the
- * normalisation never drops a control from a path.
- */
-function isRelPath(path: string): boolean {
-  if (path === "") return true;
-  if (codePoints(path) > WRITE_LIMITS.path || PATH_FORBIDDEN.test(path)) return false;
-  if (DRIVE.test(path)) return false;
-  return path.split("/").every((part) => part !== "" && part !== "." && part !== "..");
 }
 
 const isScope = (scope: unknown): scope is string =>
@@ -1770,58 +1636,6 @@ export function checkOperation(value: unknown, i: number): Operation {
       op = link;
       break;
     }
-    case "place.set": {
-      const owners = (["task", "project", "area"] as const).filter((key) => f.has(key));
-      if (owners.length !== 1) {
-        f.fail("VALIDATION_FAILED", "A place has one owner: a task, a project or an area", "task");
-      }
-      const root = f.raw("root");
-      if (typeof root !== "string" || !ROOT_ID.test(root)) {
-        f.fail("VALIDATION_FAILED", "Expected a root ID of a-z, 0-9, _ and -", "root");
-      }
-      // The path as sent holds no character a path refuses, before the text normalisation, which
-      // would drop a control rather than refuse it (A1 3.15). Then the normalised path is checked.
-      const sent = f.raw("path");
-      if (typeof sent === "string" && PATH_FORBIDDEN.test(sent)) {
-        f.fail("VALIDATION_FAILED", "Expected a relative path inside the root", "path");
-      }
-      const path = f.text("path", { empty: true });
-      if (!isRelPath(path)) {
-        f.fail("VALIDATION_FAILED", "Expected a relative path inside the root", "path");
-      }
-      const place: PlaceSet = { kind, root: root as string, path };
-      const owner = owners[0];
-      if (owner === "task") place.task = f.reference("task");
-      else if (owner !== undefined) {
-        const group = f.group(owner);
-        if (group === null) return f.fail("VALIDATION_FAILED", "Expected an ID or a slug", owner);
-        place[owner] = group;
-      }
-      if (f.has("place_kind")) place.place_kind = f.oneOf("place_kind", PLACE_KINDS);
-      const remote = f.optText("git_remote", { chars: WRITE_LIMITS.url, line: true });
-      if (remote !== undefined) place.git_remote = remote;
-      op = place;
-      break;
-    }
-    case "place.clear": {
-      const owners = (["task", "project", "area"] as const).filter((key) => f.has(key));
-      if (owners.length !== 1) {
-        f.fail("VALIDATION_FAILED", "A place has one owner: a task, a project or an area", "task");
-      }
-      const clear: PlaceClear = { kind };
-      const owner = owners[0];
-      if (owner === "task") clear.task = f.reference("task");
-      else if (owner !== undefined) {
-        const group = f.group(owner);
-        if (group === null) return f.fail("VALIDATION_FAILED", "Expected an ID or a slug", owner);
-        clear[owner] = group;
-      }
-      op = clear;
-      break;
-    }
-    case "pref.set":
-      op = prefSet(f, i);
-      break;
     case "area.create":
     case "project.create": {
       const values = groupValues(f);
@@ -1856,23 +1670,6 @@ export function checkOperation(value: unknown, i: number): Operation {
       }
       break;
     }
-    case "project.move": {
-      if (!f.has("area")) f.fail("VALIDATION_FAILED", "A move names the area, or null", "area");
-      op = { kind, project: requiredGroup(f, "project"), area: f.group("area") };
-      break;
-    }
-    case "area.archive":
-    case "area.unarchive":
-      op = { kind, area: requiredGroup(f, "area") };
-      break;
-    case "project.archive":
-    case "project.unarchive":
-      op = { kind, project: requiredGroup(f, "project") };
-      break;
-    case "project.delete":
-    case "project.restore":
-      op = { kind, project: requiredGroup(f, "project") };
-      break;
     case "project.folder_set":
     case "task.folder_set": {
       // Stored exactly as sent: a text normalisation could make it name another folder.
@@ -2274,7 +2071,7 @@ export function checkIntent(value: unknown): Intent {
 }
 
 /** What every writer's request holds the same way, whatever schema it writes. */
-export type Envelope = Omit<CheckedRequest, "ops" | "intent">;
+export type Envelope = Omit<WriteRequest, "base" | "intent"> & { base?: Base };
 
 /**
  * Checks what every writer's request holds the same way, before any transaction (A1 3.7, 3.8): its
@@ -2348,31 +2145,6 @@ export function checkHistoryEnvelope(f: Fields, envelope: Envelope): void {
 }
 
 /**
- * Checks a request's shape and limits, before any transaction (A1 3.7). Returns the request with
- * its text normalised, or throws RequestProblem. Nothing is stored for such a request.
- */
-export function checkRequest(value: unknown): CheckedRequest {
-  const { envelope, fields: f } = checkEnvelope(value);
-  const ops: unknown = f.raw("ops");
-  if (!Array.isArray(ops) || (ops.length === 0 && !f.has("intent"))) {
-    return fail("VALIDATION_FAILED", "A request has at least one operation", "ops");
-  }
-  const request: CheckedRequest = { ...envelope, ops: checkOperations(ops) };
-  if (f.has("intent")) request.intent = checkIntent(f.raw("intent"));
-  // A1 3.16: the writer reads the space's preferences (statuses, efforts, dedupe's window) once,
-  // as the request starts, so no other operation may share a request with a change of them.
-  const prefs = request.ops.filter((op) => op.kind === "pref.set").length;
-  if (prefs > 0 && prefs < request.ops.length) {
-    f.fail("VALIDATION_FAILED", "A preference request holds pref.set operations only", "ops");
-  }
-  if (request.dry_run === true && prefs === 0) {
-    f.fail("VALIDATION_FAILED", "A dry run decides preferences only", "dry_run");
-  }
-  f.done();
-  return request;
-}
-
-/**
  * A request's operations: at most `WRITE_LIMITS.ops` of them, each by its own rules, and a draft
  * that may match a task by source key named only where a match can take it.
  */
@@ -2393,7 +2165,6 @@ const MATCHABLE_DRAFT_OPS: ReadonlySet<Operation["kind"]> = new Set([
   "log.add",
   "task.context_append",
   "source.add",
-  "place.set",
   "task.folder_set",
 ]);
 

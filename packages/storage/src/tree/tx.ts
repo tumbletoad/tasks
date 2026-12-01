@@ -68,9 +68,9 @@ export interface CheckedTreeRequest extends Envelope {
   command: string;
   /** The tool entry the request comes from: its refusals store no receipt. */
   entry?: string;
-  /** A plan's: the caller's intent, whose fingerprint its receipt keeps. */
+  /** The caller's intent, whose fingerprint its receipt keeps. */
   intent?: Intent;
-  /** Answered, and kept in its receipt, in today's shape: today's request (plan.ts), or the service's. */
+  /** Answered, and kept in its receipt, in today's shape: the service's request. */
   plan?: true;
   input: Record<string, unknown>;
   /**
@@ -87,7 +87,7 @@ export interface CheckedTreeRequest extends Envelope {
  * value now, its version, and who changed it and when. A receipt keeps all but the value.
  */
 export interface TreeConflict {
-  /** The row's table; a plan's names a node's as today's row (plan.ts). */
+  /** The row's table, or a node's as today's row names it. */
   entity: Entity | "areas" | "projects" | "node_texts" | "task_sources";
   id: string;
   task?: string;
@@ -123,7 +123,7 @@ export interface SpaceState {
   machine: string;
 }
 
-/** What a row of today's result is, for its version (plan.ts versionOf). */
+/** What a row of today's result is, for its version. */
 export type RowEntity =
   | "task"
   | "note"
@@ -155,9 +155,9 @@ export class Tx {
   /** The request's base, none, or `history`: an Undo or Redo, guarded by newer work instead. */
   readonly #base: number | "history" | undefined;
   readonly #rows = new Map<string, Written>();
-  /** The operation of today's request that writes now (plan.ts), or none. */
+  /** The slot of a tool's request that writes now, or none. */
   op: number | null = null;
-  /** Each write in order, a row's creation with no field: what one of today's operations did. */
+  /** Each write in order, a row's creation with no field: what one slot did. */
   readonly #log: { key: string; field: string | null; op: number | null }[] = [];
   readonly conflicts: TreeConflict[] = [];
   /**
@@ -555,7 +555,7 @@ export interface ChangeRow {
   after: string;
   beforeVer: number | null;
   beforeProv: number | null;
-  /** The operation of today's request that wrote it first, for a plan's commit. */
+  /** The slot of a tool's request that wrote it first, for its commit's record. */
   op: number | null;
 }
 

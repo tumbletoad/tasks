@@ -1,6 +1,5 @@
 // A task finished, wrapped up, reopened, moved to the Trash or brought back, as today's operations
-// do it: each returns what its slot says, which a tool's command says (`TASK_LIFE`) and the older
-// path's plan returns (plan.ts).
+// do it: each returns what its slot says, which a tool's command says (`TASK_LIFE`).
 import type { Row, SqlValue } from "../driver.ts";
 import type { Id } from "../ids.ts";
 import { NOT_NOW, type OpResult } from "../write/request.ts";
@@ -74,7 +73,7 @@ function finished(tx: Tx, id: string, reopened: boolean): Said {
  * A task completed, or archived when `dropped`. Held to the base first: a finish from a stale
  * read is a conflict. A task finished already is left as it is with `if_active`.
  */
-export function finishTask(tx: Tx, op: Input, dropped: boolean): Said {
+function finishTask(tx: Tx, op: Input, dropped: boolean): Said {
   const task = taskByKey(tx, op["task"]);
   const id = String(task["id"]);
   const fields = dropped ? ["lifecycle"] : ["lifecycle", "wrap"];
@@ -98,7 +97,7 @@ export function finishTask(tx: Tx, op: Input, dropped: boolean): Said {
  * already is left as it is when the outcome is the same, and a conflict on its wrap-up otherwise,
  * whatever the base.
  */
-export function wrapUpTask(tx: Tx, op: Input): Said {
+function wrapUpTask(tx: Tx, op: Input): Said {
   const task = taskByKey(tx, op["task"]);
   const id = String(task["id"]);
   const outcome = typeof op["outcome"] === "string" ? op["outcome"] : undefined;
@@ -126,7 +125,7 @@ export function wrapUpTask(tx: Tx, op: Input): Said {
 }
 
 /** A finished task open again, held to the base. */
-export function reopenTask(tx: Tx, op: Input): Said {
+function reopenTask(tx: Tx, op: Input): Said {
   const task = taskByKey(tx, op["task"]);
   const id = String(task["id"]);
   if (tx.held("tasks", id, id, ["lifecycle", "wrap"])) return finished(tx, id, true);
@@ -159,7 +158,7 @@ function backOf(tx: Tx, id: string): NonNullable<OpResult["back"]> {
  * change took below it and above it: each of those is back by this request, whichever of them an
  * operation named.
  */
-export function trashTask(tx: Tx, op: Input, restore: boolean): Said {
+function trashTask(tx: Tx, op: Input, restore: boolean): Said {
   const task = taskByKey(tx, op["task"], "task", true);
   const id = String(task["id"]);
   if (!restore && task["deleted_at"] === null) {

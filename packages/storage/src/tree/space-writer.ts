@@ -82,16 +82,9 @@ export class TreeSpaceWriter {
     return this.#writer.actor(kind, label);
   }
 
-  /**
-   * Today's request, its operations run as the tree's commands (plan.ts), or a request that names
-   * one of the tree's own commands, for what has no form in today's operations (routines).
-   */
+  /** A request of the tree's own commands. */
   submit(request: unknown): WriteResult {
-    const own =
-      typeof request === "object" &&
-      request !== null &&
-      ("command" in request || "commands" in request);
-    return own ? this.#writer.submitCommand(request) : this.#writer.submitPlan(request);
+    return this.#writer.submitCommand(request);
   }
 
   /** A request's receipt, as today's writer keeps one; undefined when none was decided. */

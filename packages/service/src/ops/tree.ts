@@ -1,9 +1,8 @@
-// A tree space, served by the handlers written for today's storage: its writer takes today's
-// requests (storage's tree/plan.ts), and its reader shows the tree's tables under today's names.
-// A field or an operation the tree does not take is refused by name.
+// A tree space, served by the handlers written for today's storage: its writer takes the tree's
+// commands, and its reader shows the tree's tables under today's names. A field the tree does not
+// take is refused by name.
 import { AppError, type AnyEntry } from "@ttasks/contracts";
 import type { Operation, Query, WorkerConnection } from "@ttasks/storage";
-import { planGap } from "@ttasks/storage";
 import { parseQuery, termsOf } from "../search/query.ts";
 import { invalid } from "./errors.ts";
 
@@ -46,11 +45,15 @@ export function checkInput(entry: AnyEntry, input: Record<string, unknown>): voi
   if (gap !== undefined) throw notOnTreeYet(`${entry.name} with ${gap}`);
 }
 
-/** Refuses a plan with an operation, or a field of one, that the tree does not take yet. */
+/**
+ * Refuses what of a call's operations the tree does not take: a task's priority cleared, which
+ * the tree keeps as a level, none being 4.
+ */
 export function checkPlan(entry: AnyEntry, ops: readonly Operation[]): void {
   for (const op of ops) {
-    const gap = planGap(op);
-    if (gap !== undefined) throw notOnTreeYet(`${entry.name} with ${gap}`);
+    if (op.kind === "task.patch" && op.unset?.includes("priority") === true) {
+      throw notOnTreeYet(`${entry.name} with priority`);
+    }
   }
 }
 

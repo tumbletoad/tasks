@@ -283,7 +283,6 @@ export { PAGE_SHOWN } from "./write/pages.ts";
 export {
   checkOperations,
   RequestProblem,
-  checkRequest,
   formatAsOf,
   incarnationTag,
   LAUNCH_EVIDENCE_FIELDS,
@@ -303,11 +302,8 @@ export {
   type AreaCreate,
   type FolderClear,
   type FolderSet,
-  type GroupArchive,
   type GroupValues,
   type ProjectCreate,
-  type ProjectDelete,
-  type ProjectMove,
   type AsOf,
   type Base,
   type ConflictEntity,
@@ -329,9 +325,6 @@ export {
   type OperationKind,
   type OpResult,
   type Origin,
-  type PlaceClear,
-  type PlaceKind,
-  type PlaceSet,
   type Placement,
   type PrefSet,
   type RunCreate,
@@ -395,7 +388,6 @@ export {
   intentFingerprint,
   readReceipt,
   RECEIPT_SQL,
-  requestFingerprint,
   type IntentParts,
   type Receipt,
   type ReceiptLookup,
@@ -404,6 +396,5 @@ export { provenBackup } from "./backup/barrier.ts";
 // The tree: only test and trial spaces are trees until the switch (piece v).
 export type { TreeConflict, TreeRequest } from "./tree/tx.ts";
 export { commandStands, type TreeResult } from "./tree/core.ts";
-export { planGap } from "./tree/plan.ts";
 export { TreeSpaceWriter, type MachineInfo, type MachineOs } from "./tree/space-writer.ts";
 export { claimRequestId } from "./tree/routines.ts";

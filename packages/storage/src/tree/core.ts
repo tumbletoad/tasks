@@ -21,22 +21,17 @@ import {
   checkExecutionEnvelope,
   checkHistoryEnvelope,
   checkIntent,
-  checkRequest,
   Fields,
   formatAsOf,
-  keptResult,
   notActive,
   RequestProblem,
-  type CheckedRequest,
   type FieldConflict,
   type NewerWork,
-  type Operation,
   type OpResult,
   type WriteProblem,
   type WriteResult,
   WRITE_LIMITS,
 } from "../write/request.ts";
-import { runPlan } from "./plan.ts";
 import { slotConflicts, TASK_ORDER } from "./conflicts.ts";
 import { namedResults, slotResults } from "./results.ts";
 import { checkHistory, taskByKey } from "./commands.ts";
@@ -208,13 +203,6 @@ function preflight(tx: Tx, list: readonly Listed[]): (string | undefined)[] {
   });
 }
 
-/** The command a request of today's operations runs as (plan.ts). */
-const PLAN = "plan";
-const PLAN_RUN = {
-  check: (f: Fields) => f.raw("ops") as Record<string, unknown>,
-  run: (tx: Tx, input: Record<string, unknown>) => runPlan(tx, input["ops"] as Operation[]),
-};
-
 /** Today's names of the tree's task fields that a conflict names. */
 const TODAY_FIELD: Readonly<Record<string, string>> = {
   brief: "summary",
@@ -222,9 +210,9 @@ const TODAY_FIELD: Readonly<Record<string, string>> = {
 };
 
 /**
- * A plan's result as today's writer gives it: one result per operation, the conflicts on a task
- * named as a task's fields, and the space's authority. A result already in today's shape (from a
- * receipt) is returned as it is. Of one of the tree's own commands, the rows it named.
+ * A result as today's writer gives it: one result per slot of a tool's command, or the rows a
+ * command of the tree's own named; the conflicts on a task named as a task's fields, and the
+ * space's authority.
  */
 function written(result: TreeResult, space: SpaceState): WriteResult {
   const error = result.error;
@@ -237,9 +225,8 @@ function written(result: TreeResult, space: SpaceState): WriteResult {
     incarnation: space.incarnation,
     seq: result.seq,
     ...(result.commit === undefined ? {} : { commit: result.commit }),
-    results: Array.isArray(result.result)
-      ? (result.result as OpResult[])
-      : history === undefined
+    results:
+      history === undefined
         ? (result.rows ?? [])
         : [
             {
@@ -579,38 +566,8 @@ export class TreeWriter {
   }
 
   /**
-   * Decides a request of today's operations (plan.ts), with today's checks of it, and answers with
-   * today's result. Its receipt keeps that result under the fingerprint of the caller's intent, as
-   * today's writer keeps it, so the service answers a retry the same way on both.
-   */
-  submitPlan(input: unknown): WriteResult {
-    let checked: CheckedRequest;
-    try {
-      checked = checkRequest(input);
-    } catch (error) {
-      return this.#refused(error);
-    }
-    const { ops, intent, ...envelope } = checked;
-    const request: CheckedTreeRequest = {
-      ...envelope,
-      command: PLAN,
-      input: { ops },
-      plan: true,
-      ...(intent === undefined ? {} : { entry: intent.entry, intent }),
-    };
-    if (checked.dry_run === true) {
-      // As today's preview: each result says the version of the preference it would change.
-      const keys = ops.map((op) => (op.kind === "pref.set" ? op.key : ""));
-      return this.#previewed(request, keys);
-    }
-    const result = this.#submitted(request);
-    return this.#conn.transaction("deferred", () => this.#answer(result));
-  }
-
-  /**
-   * Decides a request of one of the tree's own commands, for what today's operations have no form
-   * of, and answers it, and keeps its receipt, as `submitPlan` does: in today's shape, under the
-   * fingerprint of the caller's intent when it names one.
+   * Decides a request of the tree's own commands, answers it and keeps its receipt: in today's
+   * shape, under the fingerprint of the caller's intent when it names one.
    */
   submitCommand(input: unknown): WriteResult {
     let request: CheckedTreeRequest;
@@ -783,7 +740,7 @@ export class TreeWriter {
     }
     // Retries are kept apart by writer scope: the scope is part of the receipt's key.
     const lookup = { scope: request.actor.scope_id, request: request.request_id };
-    // A plan's is the caller's intent, as today's writer's is (receipts.ts requestFingerprint).
+    // The caller's intent, when it names one: the same request whichever path decided it.
     const fingerprint = intentFingerprint({
       space_id: request.space_id,
       entry: request.identity?.entry ?? request.intent?.entry ?? request.entry ?? request.command,
@@ -860,11 +817,9 @@ export class TreeWriter {
     const history = request.command === "undo" || request.command === "redo";
     const run = history
       ? undefined
-      : request.command === PLAN
-        ? PLAN_RUN
-        : request.command === LIST || COMMANDS[request.command] !== undefined
-          ? LISTED_RUN
-          : undefined;
+      : request.command === LIST || COMMANDS[request.command] !== undefined
+        ? LISTED_RUN
+        : undefined;
     if (!history && run === undefined) {
       return now("rejected", {
         error: { code: "VALIDATION_FAILED", message: "No command of that name", field: "command" },
@@ -889,21 +844,21 @@ export class TreeWriter {
       // An Undo's record is its opposites, known before they run; another's, once it ran.
       if (plan !== undefined) this.#insertCommit(tx, commit, plan);
       if (plan !== undefined) {
-        // Each opposite's writes are its own operation's, as a plan's are.
+        // Each opposite's writes are its own slot's.
         plan.calls.forEach((call, k) => {
           tx.op = k;
           tx.call(call.command, call.input);
         });
         tx.op = null;
         said = stepFacts(this.#conn, plan.target, space.refPrefix);
-      } else said = run?.run(tx, request.input);
+      } else said = run?.run(tx);
       if (plan === undefined) this.#insertCommit(tx, commit, plan);
       if (tx.conflicts.length > 0) {
         const message = "A field changed after the base: read again";
         throw new TreeProblem("VERSION_CONFLICT", message, undefined, tx.conflicts);
       }
       const own =
-        plan !== undefined || request.command === PLAN
+        plan !== undefined
           ? []
           : request.stands === undefined
             ? namedResults(tx)
@@ -921,9 +876,9 @@ export class TreeWriter {
         this.#conn.exec("RELEASE tree");
         return now("unchanged", { ...(said === undefined ? {} : { result: said }), ...rows });
       }
-      // A plan's rows in its operations' order, as today's writer writes them, and a tool's in
-      // its slots': a draft's log before its source, whichever the command made first.
-      if (request.command === PLAN || request.stands !== undefined) {
+      // A tool's rows in its slots' order: a draft's log before its source, whichever the
+      // command made first.
+      if (request.stands !== undefined) {
         changes.sort((a, b) => (a.op ?? 0) - (b.op ?? 0));
       }
       const insert = this.#conn.prepare(SQL.insertChange);
@@ -1051,21 +1006,13 @@ export class TreeWriter {
       run: actor.run_id ?? null,
       origin: actor.origin,
       request: tx.request.request_id,
-      // Today's request keeps today's record: each operation by its kind, as a change names it.
-      kind:
-        plan?.kind ??
-        (tx.request.command === PLAN || tx.request.stands !== undefined ? "ops" : "command"),
+      // A tool's request keeps today's record: each slot by its operation, as a change names it.
+      kind: plan?.kind ?? (tx.request.stands !== undefined ? "ops" : "command"),
       // An Undo's or a Redo's record is its opposites, each under the name a history says it by.
       ops: JSON.stringify(
         plan !== undefined
           ? plan.calls.map((call) => ({ v: 1, ...oppositeName(this.#conn, call), ...call }))
-          : tx.request.command === PLAN
-            ? (tx.request.input["ops"] as Operation[]).map((op) => ({
-                v: 1,
-                op: op.kind,
-                input: op,
-              }))
-            : listedRecord(tx),
+          : listedRecord(tx),
       ),
       reason: tx.request.reason ?? null,
       undo_of: plan?.kind === "undo" ? plan.target : null,
@@ -1176,15 +1123,11 @@ function problemOf(problem: WriteProblem): NonNullable<TreeResult["error"]> {
 
 /** The result as a receipt stores it: a conflict's values left out, its attribution kept. */
 function storedResult(result: TreeResult): TreeResult {
-  // A plan's results, with of a move's folders those today's receipt keeps.
-  const said = Array.isArray(result.result)
-    ? { result: (result.result as OpResult[]).map(keptResult) }
-    : {};
-  if (result.conflicts === undefined) return { ...result, ...said };
+  if (result.conflicts === undefined) return result;
   const conflicts = result.conflicts.map((c) => {
     const kept = { ...c };
     delete kept.value;
     return kept;
   });
-  return { ...result, ...said, conflicts };
+  return { ...result, conflicts };
 }
