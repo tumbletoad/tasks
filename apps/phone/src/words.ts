@@ -2,8 +2,6 @@
 // same thing.
 import { PRODUCT_NAME } from "@ttasks/brand";
 import type { CountedView, TodaySection } from "@ttasks/client/today";
-import type { Tab } from "./Bar.tsx";
-import type { BrowseView } from "./Browse.tsx";
 
 export const WORDS = {
   notPaired: "Not paired with a computer.",
@@ -43,13 +41,13 @@ export const WORDS = {
     `Not saved: “${words}”. ${why ?? "The computer refused it."}`,
   dismiss: "Dismiss",
 
-  tab: { today: "Today", inbox: "Inbox", browse: "Browse" } satisfies Record<Tab, string>,
+  tab: { today: "Today", inbox: "Inbox", browse: "Browse" },
   view: {
     open: "Open",
     waiting: "Waiting",
     review: "Review",
     backlog: "Backlog",
-  } satisfies Record<BrowseView, string>,
+  },
   empty: {
     inbox: "Inbox is empty.",
     open: "Nothing open.",

@@ -10,8 +10,8 @@ import { Button, shared, type Colors } from "./ui.tsx";
 import { WORDS } from "./words.ts";
 
 /** The views Browse lists: the status views, whose tasks are all in the phone's feed. */
-export const BROWSE_VIEWS = ["open", "waiting", "review", "backlog"] as const;
-export type BrowseView = (typeof BROWSE_VIEWS)[number];
+export type BrowseView = keyof typeof WORDS.view;
+export const BROWSE_VIEWS: readonly BrowseView[] = ["open", "waiting", "review", "backlog"];
 
 export function Browse(props: {
   tasks: ReadonlyMap<string, TaskRow>;

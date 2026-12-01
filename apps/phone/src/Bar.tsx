@@ -6,8 +6,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Colors } from "./ui.tsx";
 import { WORDS } from "./words.ts";
 
-export const TABS = ["today", "inbox", "browse"] as const;
-export type Tab = (typeof TABS)[number];
+export type Tab = keyof typeof WORDS.tab;
+export const TABS: readonly Tab[] = ["today", "inbox", "browse"];
 
 /** The bar's height above the system's own bar. */
 const BAR = 60;

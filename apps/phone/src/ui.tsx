@@ -1,8 +1,7 @@
 // The app's few building blocks: its colours, light and dark, and its buttons. The colours are the
 // page's own (Sumi in the dark, Washi in the light), so one hue means the same thing in both apps.
 import { Pressable, StyleSheet, Text, useColorScheme } from "react-native";
-import sumi from "../../../packages/web/src/theme/sumi.json";
-import washi from "../../../packages/web/src/theme/washi.json";
+import { SUMI, WASHI, type Token } from "./colors.ts";
 
 export interface Colors {
   readonly background: string;
@@ -23,7 +22,7 @@ export interface Colors {
   readonly slots: readonly string[];
 }
 
-const colorsOf = (t: typeof sumi.tokens): Colors => ({
+const colorsOf = (t: Readonly<Record<Token, string>>): Colors => ({
   background: t.bg,
   raised: t.raised,
   sunken: t.sunken,
@@ -38,10 +37,19 @@ const colorsOf = (t: typeof sumi.tokens): Colors => ({
     [t.due, t["due-soft"]],
     [t.waiting, t["waiting-soft"]],
   ],
-  slots: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => t[`slot-${String(n)}` as keyof typeof t]),
+  slots: [
+    t["slot-1"],
+    t["slot-2"],
+    t["slot-3"],
+    t["slot-4"],
+    t["slot-5"],
+    t["slot-6"],
+    t["slot-7"],
+    t["slot-8"],
+  ],
 });
-const DARK = colorsOf(sumi.tokens);
-const LIGHT = colorsOf(washi.tokens);
+const DARK = colorsOf(SUMI);
+const LIGHT = colorsOf(WASHI);
 
 /** The phone's own light or dark setting. */
 export function useColors(): Colors {
