@@ -32,6 +32,7 @@ const organize = toolOf("group.manage");
 const preferences = toolOf("prefs.manage");
 const deleteTasks = toolOf("task.delete");
 const read = toolOf("page.read");
+const listTree = toolOf("tree.list");
 const writePage = toolOf("page.write");
 
 /** The first lines: the trigger and the start rule, within START_RULE_CHARS. */
@@ -59,7 +60,7 @@ export const INSTRUCTIONS = [
   "",
   "Rules:",
   `- Keep calls small: ${search} rows first, then ${getTask} with only the sections you need.`,
-  `- Areas and projects: ${organize}. Settings: ${preferences}. Duplicates: ${deleteTasks}.`,
+  `- Areas and projects: ${organize}. Below one: ${listTree}. Settings: ${preferences}. Duplicates: ${deleteTasks}.`,
   `- The user's skills (${status} lists them): read those that apply with ${status} skills first.`,
   `- ${DATA_RULE}`,
   `- Every write needs a request_id: new for each change, the same only to retry that call.`,
