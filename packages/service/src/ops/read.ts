@@ -574,8 +574,9 @@ export async function readLaunch(
 /** A note the space's human wrote on a task, not imported and not removed, by its ordinal. */
 const PERSONS_NOTE: Statement = {
   sql:
-    "SELECT n.body FROM main.notes n JOIN actors x ON x.id = n.author_id WHERE n.owner_id = $task " +
-    "AND n.kind = 'note' AND n.ordinal = $ordinal AND n.deleted_at IS NULL AND x.kind = 'human' " +
+    "SELECT n.body FROM main.notes n JOIN main.nodes h ON h.id = n.owner_id AND h.kind = 'task' " +
+    "JOIN actors x ON x.id = n.author_id WHERE n.owner_id = $task AND n.kind = 'note' " +
+    "AND n.ordinal = $ordinal AND n.deleted_at IS NULL AND x.kind = 'human' " +
     `AND NOT ${imported("n")}`,
   mode: "get",
 };
