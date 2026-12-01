@@ -538,6 +538,13 @@ describe("[A5.entry.correct.web.thread] the pen on a note and a log entry correc
     type("Drafted the");
     press("Escape");
     expect(entries()[0]?.textContent).toContain("Drafted teh reply");
+    // Escape kept the words as the box's draft; typed back as they were, there is none.
+    act(() => {
+      pens()[0]?.click();
+    });
+    expect(box()?.value).toBe("Drafted the");
+    type("Drafted teh reply");
+    press("Escape");
     // The words change under an open, untouched box: leaving it saves nothing over them.
     act(() => {
       pens()[0]?.click();
