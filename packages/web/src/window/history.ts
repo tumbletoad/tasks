@@ -55,12 +55,10 @@ export function standWindowsOnTheirViews(router: {
       to: at.pathname,
       search: withoutTask(at.search as Search),
     } as never);
-    router.history.replace(view.href, state);
-    // The history writes the browser's entry in a microtask, and a push queued in the same task
-    // would take the replaced entry's place.
-    queueMicrotask(() => {
-      router.history.push(at.href, { ...state, window: 1 });
-    });
+    // The entry becomes the view's behind the router's back, so the window never closes between
+    // the two writes: no flicker, and no words typed into it are lost.
+    window.history.replaceState(window.history.state, "", view.href);
+    router.history.push(at.href, { ...state, window: 1 });
   });
 }
 
