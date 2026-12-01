@@ -832,6 +832,15 @@ test.describe("[M6.page.e2e.run-node] Run on a project: its newest run under the
       { timeout: SLOW_MS },
     );
     await expect(newest.locator('[data-part="run-said"]')).toContainText(FAKE_QUESTION);
+    await expect(newest.locator('[data-part="run-asked"]')).toHaveText(
+      "You asked it to work through what is under it.",
+    );
+    await runPictures(page, "run-node-asks", () => newest.scrollIntoViewIfNeeded());
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      ),
+    ).toBe(0);
 
     // The reply is a run of its own: its brief quotes the question, and its words are the request.
     await newest
@@ -842,6 +851,7 @@ test.describe("[M6.page.e2e.run-node] Run on a project: its newest run under the
       timeout: SLOW_MS,
     });
     await expect(newest.locator('[data-part="node-reply"]')).toHaveCount(0);
+    await runPictures(page, "run-node-answered", () => newest.scrollIntoViewIfNeeded());
     expect(world.codexLeft(project)).toEqual([]);
     expect(await axeFound(page, ['[data-part="node-runs"]'])).toEqual([]);
     expect(await violations(page)).toEqual([]);

@@ -546,6 +546,7 @@
 
   "run.asked": "You asked: {words}",
   "run.askedTask": "You asked it to work on the task.",
+  "run.askedNode": "You asked it to work through what is under it.",
   "run.waiting": "Waiting to start: {why, select, machine_limit {as many runs as this machine allows are working} instance_limit {{label} is already working on as many tasks as it may} task_limit {this task's other run ends first} update {{product} is waiting to update} other {it starts in a moment}}.",
   "run.working": "{label} is working on it in the background. It goes on if you close this page.",
   "run.quiet": "It has said nothing for {minutes, plural, one {# minute} other {# minutes}}. Stop it if it should have finished.",

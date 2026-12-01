@@ -168,7 +168,7 @@ export function NodeRuns({ on }: { readonly on: string }) {
   };
   return (
     <div className={styles.runs} data-part="node-runs">
-      <RunBody run={run} label={label} onStop={stop} onContinue={resume} />
+      <RunBody run={run} label={label} onStop={stop} onContinue={resume} node />
       {asks && instance !== undefined ? (
         <form
           className={styles.reply}

@@ -33,6 +33,8 @@ export interface RunBodyProps {
   readonly onStop?: (run: Run) => void;
   /** Continue: the agent app opens the run's own conversation, the run stopped first. */
   readonly onContinue?: (run: Run) => void;
+  /** It runs on a project or the space, not on a task. */
+  readonly node?: boolean;
 }
 
 /** `text`, drawn by `children`, clamped at ten lines with More when it is longer. */
@@ -88,15 +90,24 @@ function Folded({
 
 /**
  * What the person asked an agent: a run's words, or a launch's request (the note it names), drawn
- * the same in both entries of the thread. Null: the run works on the task. A long request folds,
- * so the state and its actions below it stay in reach.
+ * the same in both entries of the thread. Null: the run works on the task, or on a project or the
+ * space (`node`) through what is under it. A long request folds, so the state and its actions
+ * below it stay in reach.
  */
-export function Asked({ words, part }: { readonly words: string | null; readonly part: string }) {
+export function Asked({
+  words,
+  part,
+  node = false,
+}: {
+  readonly words: string | null;
+  readonly part: string;
+  readonly node?: boolean;
+}) {
   const t = useT();
   return (
     <Folded text={words ?? ""} className={styles.askedBox} part={part}>
       <p className={styles.asked} dir="auto">
-        {words === null ? t("run.askedTask") : t("run.asked", { words })}
+        {words === null ? t(node ? "run.askedNode" : "run.askedTask") : t("run.asked", { words })}
       </p>
     </Folded>
   );
@@ -116,14 +127,14 @@ function useTick(on: boolean): void {
   }, [on]);
 }
 
-export function RunBody({ run, label, onStop, onContinue }: RunBodyProps) {
+export function RunBody({ run, label, onStop, onContinue, node = false }: RunBodyProps) {
   const t = useT();
   useTick(run.quiet_since !== undefined);
   const view = runView(run, label);
   const said = view.said;
   return (
     <div data-part="run" data-tone={view.tone}>
-      <Asked words={run.asked} part="run-asked" />
+      <Asked words={run.asked} part="run-asked" node={node} />
       <p className={styles.runState} data-part="run-state" aria-live="polite">
         {view.status.map((m) => (
           <span key={m.id}>{sayMsg(t, m)}</span>
