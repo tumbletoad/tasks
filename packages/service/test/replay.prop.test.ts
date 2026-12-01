@@ -1071,6 +1071,12 @@ const ticket = (key: string) => ({
 });
 
 const DEDUPE = "tasks.dedupe_window_days";
+/** A project made for a folder in a new area, then found with it. */
+const SHED = { action: "add_project", project: "Shed", area: "Yard", folder: "{dir:b}" };
+/** An area found, as one made with a project's folder. */
+const BARN = { action: "create", path: "Barn" };
+/** An area made, then sent again after its Undo. */
+const SILO = { action: "create", path: "Silo" };
 
 /**
  * 25 drafts with a log and ten sources each, 300 operations, the first under `levels` new projects
@@ -2708,6 +2714,192 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
     { op: "history.undo", input: {}, user: true },
     { op: "history.redo", input: {}, user: true },
     { op: "task.get", input: { task: "{t1}", sections: ["history"] }, user: true },
+  ],
+  // A script writes between the person's step and its Undo: a routine's time done, then a
+  // project's source moved to the Trash. The writer's rule counts both steps; the script check
+  // does not, so the two tell apart here.
+  "undo-after-script": [
+    { op: "task.add", input: { tasks: [{ title: "Sweep the yard" }] }, as: "t0", user: true },
+    {
+      op: "routine.manage",
+      input: { action: "make", title: "Feed the hens", rule: "FREQ=DAILY", tz: "UTC" },
+      as: "r0",
+      user: true,
+    },
+    { op: "routine.manage", input: { action: "done", routine: "{r0}" }, user: true, base: true },
+    {
+      op: "task.update",
+      input: { task: "{t0}", set: { title: "Sweep the whole yard" } },
+      base: true,
+    },
+    { op: "history.undo", input: { check_script: true }, user: true },
+    { op: "history.undo", input: {}, user: true },
+    { op: "history.redo", input: {}, user: true },
+    { op: "group.manage", input: { action: "create", path: "Coop" }, user: true },
+    {
+      op: "page.write",
+      input: { action: "create", on: "Coop", source: ticket("coop") },
+      user: true,
+      page: "s0",
+    },
+    {
+      op: "page.write",
+      input: { action: "trash", target: "{s0}", on: "Coop", why: "gone" },
+      user: true,
+      base: true,
+    },
+    { op: "entry.add", input: { task: "{t0}", kind: "progress", text: "Swept half" } },
+    { op: "history.undo", input: { check_script: true }, user: true },
+    { op: "history.undo", input: {}, user: true },
+    { op: "history.redo", input: {}, user: true },
+  ],
+  // The folder writes of folder.manage and group.manage, and each of their refusals: a project made
+  // for a folder (named by it, in a new area, in an existing one), one found with the folder already
+  // and sent again after an Undo, a folder set and cleared on a project and a task, and what each
+  // entry refuses before and in the writer.
+  folders: [
+    { op: "task.add", input: { tasks: [{ title: "Mend the fence" }] }, as: "t0", user: true },
+    { op: "task.add", input: { tasks: [{ title: "Old shed" }] }, as: "t1", user: true },
+    { op: "task.delete", input: { tasks: ["{t1}"] }, user: true, base: true },
+    { op: "folder.manage", input: { action: "add_project", folder: "{dir:a}" }, user: true },
+    { op: "folder.manage", input: SHED, user: true, sent: "made" },
+    { op: "folder.manage", input: SHED, user: true, sent: "found" },
+    {
+      op: "folder.manage",
+      input: { action: "add_project", project: "Loft", area: "Yard", folder: "{dir:c}" },
+      user: true,
+    },
+    { op: "history.undo", input: {}, user: true },
+    { op: "folder.manage", input: SHED, user: true, again: "found" },
+    { op: "folder.manage", input: SHED, user: true, again: "made" },
+    {
+      op: "folder.manage",
+      input: { action: "set", project: "Yard/Shed", folder: "{dir:c}" },
+      user: true,
+      base: true,
+    },
+    {
+      op: "folder.manage",
+      input: { action: "set", task: "{t0}", folder: "{dir:a}" },
+      user: true,
+      base: true,
+    },
+    { op: "folder.manage", input: { action: "clear", task: "{t0}" }, user: true, base: true },
+    { op: "folder.manage", input: { action: "clear", task: "{t0}" }, user: true, base: true },
+    {
+      op: "folder.manage",
+      input: { action: "clear", project: "Yard/Shed" },
+      user: true,
+      base: true,
+    },
+    // What folder.manage refuses.
+    { op: "folder.manage", input: { action: "set", task: "{t1}", folder: "{dir:a}" }, user: true },
+    { op: "folder.manage", input: { action: "set", task: "M-999", folder: "{dir:a}" }, user: true },
+    { op: "folder.manage", input: { action: "clear", task: "M-999" }, user: true },
+    {
+      op: "folder.manage",
+      input: { action: "set", project: "Nowhere", folder: "{dir:a}" },
+      user: true,
+    },
+    {
+      op: "folder.manage",
+      input: { action: "add_project", task: "{t0}", folder: "{dir:a}" },
+      user: true,
+    },
+    { op: "folder.manage", input: { action: "set", folder: "{dir:a}" }, user: true },
+    {
+      op: "folder.manage",
+      input: { action: "set", task: "{t0}", area: "Yard", folder: "{dir:a}" },
+      user: true,
+    },
+    {
+      op: "folder.manage",
+      input: { action: "clear", task: "{t0}", folder: "{dir:a}" },
+      user: true,
+    },
+    { op: "folder.manage", input: { action: "set", task: "{t0}" }, user: true },
+    {
+      op: "folder.manage",
+      input: { action: "set", task: "{t0}", folder: "relative/path" },
+      user: true,
+    },
+    // A root has no name to give a project; a folder that is not there, a file, and the space's own
+    // folder are no task's.
+    { op: "folder.manage", input: { action: "add_project", folder: "{root}" }, user: true },
+    ...["{gone:shed}", "{file:shed-note}", "{space}"].map((folder): Step => ({
+      op: "folder.manage",
+      input: { action: "set", task: "{t0}", folder },
+      user: true,
+      base: true,
+    })),
+    // group.manage's folder writes: a project made with its folder (its area too), found with it,
+    // refused another one, given another, and cleared; a project found without a folder, again
+    // after an Undo.
+    {
+      op: "group.manage",
+      input: { action: "create", path: "Barn/Stall", folder: "{dir:b}" },
+      user: true,
+    },
+    {
+      op: "group.manage",
+      input: { action: "create", path: "Barn/Stall", folder: "{dir:b}" },
+      user: true,
+    },
+    {
+      op: "group.manage",
+      input: { action: "create", path: "Barn/Stall", folder: "{dir:c}" },
+      user: true,
+    },
+    {
+      op: "group.manage",
+      input: { action: "set_folder", path: "Barn/Stall", folder: "{dir:a}" },
+      user: true,
+      base: true,
+    },
+    {
+      op: "group.manage",
+      input: { action: "clear_folder", path: "Barn/Stall" },
+      user: true,
+      base: true,
+    },
+    {
+      op: "group.manage",
+      input: { action: "clear_folder", path: "Barn/Stall" },
+      user: true,
+      base: true,
+    },
+    { op: "group.manage", input: BARN, user: true, sent: "barn" },
+    { op: "history.undo", input: {}, user: true },
+    { op: "group.manage", input: BARN, user: true, again: "barn" },
+    { op: "group.manage", input: SILO, user: true, sent: "silo" },
+    { op: "history.undo", input: {}, user: true },
+    { op: "group.manage", input: SILO, user: true, again: "silo" },
+    {
+      op: "group.manage",
+      input: { action: "set_folder", path: "Barn/Nowhere", folder: "{dir:a}" },
+      user: true,
+      base: true,
+    },
+    {
+      op: "group.manage",
+      input: { action: "set_folder", path: "Barn/Stall" },
+      user: true,
+      base: true,
+    },
+    ...["{gone:stall}", "{file:stall-note}", "{space}"].map((folder): Step => ({
+      op: "group.manage",
+      input: { action: "set_folder", path: "Barn/Stall", folder },
+      user: true,
+      base: true,
+    })),
+    { op: "group.manage", input: { action: "clear_folder", path: "Barn/Stall" }, user: true },
+    {
+      op: "group.manage",
+      input: { action: "archive", path: "Barn/Stall", folder: "{dir:a}" },
+      user: true,
+      base: true,
+    },
+    { op: "group.manage", input: { action: "list" }, user: true },
   ],
 };
 

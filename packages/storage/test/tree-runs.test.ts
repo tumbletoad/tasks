@@ -153,6 +153,38 @@ describe("[S2.tree.runs] what Open and Run record, and a node's folder, on the t
     expect(gone.error?.code).toBe("DELETED");
   });
 
+  test("a folder moved takes along every folder inside it, however many, each path kept exactly as given", () => {
+    const project = (
+      ok(fx.send("project.create", { title: "Shed" })) as { project: { id: string } }
+    ).project.id;
+    ok(fx.send("folder.set", { node: project, path: "C:\\Work\\Shed" }));
+    const inside: string[] = [];
+    while (inside.length < 1001) {
+      const drafts = Array.from({ length: 25 }, (_, i) => ({
+        title: `Crate ${String(inside.length + i)}`,
+      }));
+      const made = ok(fx.send("tasks.add", { tasks: drafts })) as { tasks: { id: string }[] };
+      inside.push(...made.tasks.map((t) => t.id));
+    }
+    inside.length = 1001;
+    for (const [i, id] of inside.entries()) {
+      ok(fx.send("folder.set", { node: id, path: `C:\\Work\\Shed\\${String(i)}` }));
+    }
+    // "Café", its accent stored as its own code point: another directory than its composed form.
+    const cafe = "C:\\Work\\Cafe\u0301";
+    ok(fx.send("project.folder_set", { node: project, path: cafe, carry: inside }));
+    const paths = new Map(
+      fx.conn
+        .prepare("SELECT owner_id, path FROM folders WHERE deleted_at IS NULL")
+        .all()
+        .map((row) => [String(row["owner_id"]), String(row["path"])]),
+    );
+    expect(paths.get(project)).toBe(cafe);
+    for (const [i, id] of inside.entries()) {
+      expect(paths.get(id)).toBe(`${cafe}\\${String(i)}`);
+    }
+  });
+
   test("a folder's change is held to its path and its removal as the caller saw them", () => {
     const id = task();
     const first = "C:\\Work\\export";

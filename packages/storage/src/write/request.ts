@@ -1418,6 +1418,22 @@ export class Fields {
     return value;
   }
 
+  /**
+   * A folder's path, exactly as given. It names a place on the person's disk, where a name stored
+   * decomposed is another directory than its composed form, so it is never normalised, unlike a
+   * key that names a row (`name`). It is refused for what text is: not one line, empty, too long.
+   */
+  folder(key: string, chars: number): string {
+    const value = this.raw(key);
+    if (typeof value !== "string" || !value.isWellFormed()) {
+      return this.fail("VALIDATION_FAILED", "Expected text", key);
+    }
+    if (/[\r\n]/u.test(value)) this.fail("VALIDATION_FAILED", "Expected one line of text", key);
+    if (value.trim() === "") this.fail("VALIDATION_FAILED", "Expected text that is not empty", key);
+    if (codePoints(value) > chars) this.fail("TOO_LARGE", "The text is longer than its limit", key);
+    return value;
+  }
+
   optText(key: string, limits: Parameters<Fields["text"]>[1]): string | undefined {
     return this.has(key) ? this.text(key, limits) : undefined;
   }

@@ -489,6 +489,22 @@ function toolCommand(op: Operation): TreeCommand {
       };
     case "task.folder_clear":
       return { command: op.kind, input: { node: op.task } };
+    case "project.folder_set":
+      return {
+        command: op.kind,
+        input: {
+          node: op.project,
+          path: op.path,
+          ...(op.carry === undefined ? {} : { carry: op.carry }),
+        },
+      };
+    case "project.folder_clear":
+      return { command: op.kind, input: { node: op.project } };
+    case "area.create":
+      return {
+        command: "area.create",
+        input: { ...(op.id === undefined ? {} : { id: op.id }), title: op.title },
+      };
     case "task.complete":
     case "task.archive":
     case "task.wrap_up":
@@ -5614,7 +5630,7 @@ async function folderWrite(
     );
     if (same !== undefined) {
       const exists = { id: same.project, folder: same.stored };
-      return answerOf(call, await submit(call, [], { answer: { action, exists } }));
+      return answerOf(call, await submitOperations(call, [], { answer: { action, exists } }));
     }
     ops.push(
       {
@@ -5625,7 +5641,7 @@ async function folderWrite(
       },
       { kind: "project.folder_set", project: projectId, path: folder.stored },
     );
-    const result = await submit(call, ops, {
+    const result = await submitOperations(call, ops, {
       answer: { action, folder: folder.stored, ...alsoOf(also) },
     });
     await markersAfter(call, ops, result);
@@ -5664,7 +5680,7 @@ async function folderWrite(
         ? { kind: "project.folder_clear", project: owner.id }
         : { kind: "task.folder_clear", task: owner.id };
   const cleared = action === "clear" ? await clearedOf(call, owner) : undefined;
-  const result = await submit(call, [op], {
+  const result = await submitOperations(call, [op], {
     answer: {
       action,
       owner,
@@ -5788,7 +5804,7 @@ async function treeGroupWrite(call: Call, action: string): Promise<unknown> {
     if ("exists" in made) {
       // Nothing is written, and the request keeps its receipt, so a retry after an Undo makes
       // nothing again.
-      const found = await submit(call, [], {
+      const found = await submitOperations(call, [], {
         answer: {
           action,
           done: "no_change",
@@ -5943,7 +5959,7 @@ async function treeFolderWrite(
       });
     }
   }
-  const result = await submit(call, ops, {
+  const result = await submitOperations(call, ops, {
     answer: {
       action,
       done,
