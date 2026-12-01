@@ -1,6 +1,6 @@
 // Fixture tasks in bulk for the list's end-to-end tests (the design scale is 5,000 open
 // tasks): written straight through the tree space's writer, before the service opens the space,
-// in requests of 50 creates. Deterministic: task n is the same on every run, and its dates are set
+// in requests of 50 creates, each as the tree's own commands. Deterministic: task n is the same on every run, and its dates are set
 // relative to the day the test runs, so the rows show late, soon and later dues,
 // stars, every status chip, long titles and summaries. Fixture text only. Tests only.
 import {
@@ -10,7 +10,6 @@ import {
   TreeSpaceWriter,
   type Credential,
   type Id,
-  type Operation,
 } from "../../packages/storage/src/index.ts";
 import { checkedDriver } from "../../packages/testkit/src/index.ts";
 import {
@@ -48,8 +47,39 @@ const PEOPLE = ["Tom Haas", "Aiko Tanaka", "Ana Reyes"];
 /** Mira's projects and areas, by slug (packages/testkit's seed). Undefined: the Inbox. */
 const PLACES = ["lumen-portal", "clinic-sync", "garden", undefined, "lumen-portal", "garden"];
 
-/** Task n's create operation. */
-export function bulkTask(n: number): Operation {
+/** One of the tree's commands, as a request names it. */
+interface Command {
+  readonly command: string;
+  readonly input: Record<string, unknown>;
+}
+
+/** A task's draft, in the tree's names; `project` is a project's slug, `under` its ID. */
+type Draft = Record<string, unknown> & { project?: string };
+
+/** Drafts as the tree's block of drafts takes them, each a create with nothing more. */
+const drafted = (drafts: readonly Record<string, unknown>[]): Command => ({
+  command: "tasks.draft",
+  input: { groups: [], drafts: drafts.map((draft) => ({ draft, sources: [] })), folders: [] },
+});
+
+/** The space's projects by slug, at any depth: where a draft's `project` puts it. */
+const projectsBySlug = (read: (sql: string) => Row[]): Map<string, string> =>
+  new Map(
+    read("SELECT id, slug FROM nodes WHERE kind = 'project' AND deleted_at IS NULL").map((row) => [
+      String(row["slug"]),
+      String(row["id"]),
+    ]),
+  );
+
+/** `draft` under the project its slug names. */
+const placed = (
+  { project, ...draft }: Draft,
+  slugs: Map<string, string>,
+): Record<string, unknown> =>
+  project === undefined ? draft : { ...draft, under: slugs.get(project) ?? project };
+
+/** Task n's draft. */
+export function bulkTask(n: number): Draft {
   const status = ["open", "open", "open", "waiting", "review", "open", "backlog"][n % 7] ?? "open";
   const project = PLACES[n % PLACES.length];
   // Mixed so that no column follows another: each uses another part of n.
@@ -58,9 +88,8 @@ export function bulkTask(n: number): Operation {
   const title =
     n % 13 === 0 ? `${LONG} (${String(n)})` : `${TITLES[n % TITLES.length] ?? ""} ${String(n)}`;
   return {
-    kind: "task.create",
     title,
-    summary: SUMMARIES[n % SUMMARIES.length] ?? "",
+    brief: SUMMARIES[n % SUMMARIES.length] ?? "",
     status,
     inbox: project === undefined,
     priority,
@@ -77,8 +106,8 @@ type Machine = {
   readonly os: "linux" | "macos" | "windows";
 };
 
-/** A request's operations, or how to make them from what the space holds when it is sent. */
-type Request = readonly Operation[] | ((read: (sql: string) => Row[]) => Operation[]);
+/** A request's commands, or how to make them from what the space holds when it is sent. */
+type Request = readonly Command[] | ((read: (sql: string) => Row[]) => Command[]);
 type Row = Record<string, unknown>;
 
 /**
@@ -127,8 +156,8 @@ async function writeRequests(
     };
     const read = (sql: string): Row[] => opened.conn.prepare(sql).all();
     for (const given of requests) {
-      const ops = typeof given === "function" ? given(read) : [...given];
-      if (ops.length === 0) {
+      const commands = typeof given === "function" ? given(read) : [...given];
+      if (commands.length === 0) {
         request += 1;
         continue;
       }
@@ -137,7 +166,7 @@ async function writeRequests(
         request_id: newId("op").slice(3),
         actor,
         base: asOf(),
-        ops,
+        commands,
       });
       request += 1;
       if (result.status !== "applied") {
@@ -153,11 +182,14 @@ async function writeRequests(
 
 /** Adds `count` tasks to the space at `folder`, in requests of 50 creates. */
 export async function addBulkTasks(folder: string, machine: Machine, count: number): Promise<void> {
-  const requests: Operation[][] = [];
+  const requests: Request[] = [];
   for (let from = 0; from < count; from += 50) {
-    const ops: Operation[] = [];
-    for (let n = from; n < Math.min(count, from + 50); n += 1) ops.push(bulkTask(n));
-    requests.push(ops);
+    const drafts: Draft[] = [];
+    for (let n = from; n < Math.min(count, from + 50); n += 1) drafts.push(bulkTask(n));
+    requests.push((read) => {
+      const slugs = projectsBySlug(read);
+      return [drafted(drafts.map((draft) => placed(draft, slugs)))];
+    });
   }
   // Spread over the last ten days, so the rows' ages differ.
   const start = Date.now() - 10 * 86_400_000;
@@ -211,33 +243,37 @@ const LARGE: readonly { readonly area: string; readonly projects: readonly strin
  * and, with the sample's own, about a hundred open tasks spread over them in every status.
  */
 export async function addLargeSpace(folder: string, machine: Machine): Promise<void> {
-  const groups: Operation[] = [];
+  const groups: Command[] = [];
   const projects: string[] = [];
   for (const { area, projects: titles } of LARGE) {
+    // The sample's own areas by their slugs, at the top; a new one by the key it is made with.
     let areaRef = area;
     if (area !== "lumen" && area !== "home") {
       const id = newId("a");
-      groups.push({ kind: "area.create", id, title: area });
+      groups.push({ command: "area.create", input: { id, title: area } });
       areaRef = id;
     }
     for (const title of titles) {
       const id = newId("p");
-      groups.push({ kind: "project.create", id, title, area: areaRef });
+      groups.push({ command: "project.make", input: { id, title, under: areaRef } });
       projects.push(id);
     }
   }
-  const tasks: Operation[] = [];
+  const tasks: Record<string, unknown>[] = [];
   for (let n = 0; n < 84; n += 1) {
     const inbox = n % 12 === 5;
     const project = inbox ? undefined : projects[(n * 7) % projects.length];
     // The sample's project, if any, gives way to one of the grown space's.
-    const made = { ...bulkTask(n), inbox } as Operation & { project?: string };
+    const made: Draft = { ...bulkTask(n), inbox };
     delete made.project;
-    tasks.push({ ...made, ...(project === undefined ? {} : { project }) });
+    tasks.push({ ...made, ...(project === undefined ? {} : { under: project }) });
   }
   const start = Date.now() - 10 * 86_400_000;
-  await writeRequests(folder, machine, [groups, tasks.slice(0, 42), tasks.slice(42)], (request) =>
-    Math.floor(start + request * 86_400_000),
+  await writeRequests(
+    folder,
+    machine,
+    [groups, [drafted(tasks.slice(0, 42))], [drafted(tasks.slice(42))]],
+    (request) => Math.floor(start + request * 86_400_000),
   );
 }
 
@@ -282,10 +318,10 @@ export async function setScales(folder: string, machine: Machine, scales: Scales
         read(
           "SELECT t.id, t.status FROM tasks t JOIN nodes n ON n.id = t.id " +
             "WHERE t.lifecycle = 'active' AND n.deleted_at IS NULL",
-        ).flatMap((task): Operation[] =>
+        ).flatMap((task): Command[] =>
           scales.statuses.includes(String(task["status"]))
             ? []
-            : [{ kind: "task.patch", task: String(task["id"]), set: { status } }],
+            : [{ command: "task.patch", input: { task: String(task["id"]), set: { status } } }],
         ),
       (read) => {
         const [row] = read(
@@ -298,10 +334,15 @@ export async function setScales(folder: string, machine: Machine, scales: Scales
         const now = effortKeys(readPreference("tasks.effort_scale", stored).value) ?? [];
         const moves = now.filter((key) => !names.includes(key)).map((from) => ({ from, to: null }));
         return [
-          { kind: "pref.set", key: "tasks.statuses", value: [...scales.statuses] },
+          { command: "pref.set", input: { key: "tasks.statuses", value: [...scales.statuses] } },
           ...(earlier
             ? []
-            : [{ kind: "pref.set" as const, key: "tasks.effort_scale", value: levels, moves }]),
+            : [
+                {
+                  command: "pref.set",
+                  input: { key: "tasks.effort_scale", value: levels, moves },
+                },
+              ]),
         ];
       },
     ],
@@ -341,42 +382,55 @@ const OUTCOMES = [
 const REASONS = ["The neighbours share theirs now.", "Too late in the season.", undefined];
 
 /**
- * Adds finished tasks to the space at `folder`, each made and finished in one request, 25 a
- * request, a millisecond apart in the order they are made, all in this month: no month's end falls
- * among them. Each has a summary, which a row shows when the task has no ending.
+ * Adds finished tasks to the space at `folder`, 25 a request, each made by one request and finished
+ * by the next (a request finds every task it names before it writes), a millisecond apart in the
+ * order they are made, all in this month: no month's end falls among them. Each has a summary,
+ * which a row shows when the task has no ending.
  */
 export async function addFinishedTasks(
   folder: string,
   machine: Machine,
   counts: FinishedCounts,
 ): Promise<void> {
-  const requests: Operation[][] = [];
+  const requests: Request[] = [];
   const add = (count: number, how: keyof FinishedCounts, title: string) => {
     for (let from = 0; from < count; from += 25) {
       const ids = Array.from({ length: Math.min(25, count - from) }, () => newId("t"));
-      requests.push([
-        ...ids.map((id, i): Operation => ({
-          kind: "task.create",
-          id,
-          title: `${title} ${String(from + i + 1)}`,
-          summary: "Check the beds after the frost",
-          project: "garden",
-        })),
-        ...ids.flatMap((task, i): Operation[] => {
+      requests.push((read) => {
+        const slugs = projectsBySlug(read);
+        return [
+          drafted(
+            ids.map((id, i) =>
+              placed(
+                {
+                  id,
+                  title: `${title} ${String(from + i + 1)}`,
+                  brief: "Check the beds after the frost",
+                  project: "garden",
+                },
+                slugs,
+              ),
+            ),
+          ),
+        ];
+      });
+      requests.push(
+        ids.flatMap((task, i): Command[] => {
           const turn = (from + i) % 3;
           const reason = REASONS[turn];
           if (how === "dropped") {
-            return [{ kind: "task.archive", task, ...(reason === undefined ? {} : { reason }) }];
+            const input = { task, ...(reason === undefined ? {} : { reason }) };
+            return [{ command: "task.archive", input }];
           }
           // A finish as the service sends it: done, and wrapped up with what came of it.
           return how === "pending"
-            ? [{ kind: "task.complete", task }]
+            ? [{ command: "task.complete", input: { task } }]
             : [
-                { kind: "task.complete", task },
-                { kind: "task.wrap_up", task, outcome: OUTCOMES[turn] ?? "" },
+                { command: "task.complete", input: { task } },
+                { command: "task.wrap_up", input: { task, outcome: OUTCOMES[turn] ?? "" } },
               ];
         }),
-      ]);
+      );
     }
   };
   add(counts.done, "done", "Finished fixture task");

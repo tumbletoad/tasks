@@ -204,7 +204,8 @@ describe("[A1.3.16.prefs.effort-stored] a space holds its levels, so every build
         origin: "system",
       },
       base: await w.base(),
-      ops: [{ kind: "pref.set", key: "tasks.effort_scale", value: EFFORT_LEVELS }],
+      command: "pref.set",
+      input: { key: "tasks.effort_scale", value: EFFORT_LEVELS },
     });
     expect(result.error).toMatchObject({ code: "PREFERENCE_FORBIDDEN" });
   });

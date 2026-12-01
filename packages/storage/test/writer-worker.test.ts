@@ -22,11 +22,12 @@ import { newId } from "../src/ids.ts";
 import { MANIFEST_FILE } from "../src/manifest.ts";
 import { openSpace } from "../src/space.ts";
 import { StorageWorker, type SlowCall } from "../src/worker/client.ts";
-import type { Credential, WriteRequest } from "../src/write/request.ts";
+import type { TreeRequest } from "../src/tree/tx.ts";
+import type { Credential } from "../src/write/request.ts";
 import { WRITER_LOCK_FILE } from "../src/writer-lock.ts";
 import { checkedDriver, createFixtureSpace, tempFolders, TEST_MACHINE } from "./space-helpers.ts";
 import { blocked, heldReplyWorker, rejection, sent, workerWithSteps } from "./worker-helpers.ts";
-import { FIXTURE_MACHINE as MACHINE } from "./fixture-requests.ts";
+import { draftCommand, FIXTURE_MACHINE as MACHINE } from "./fixture-requests.ts";
 
 const temp = tempFolders("writer-worker");
 const workers: StorageWorker[] = [];
@@ -43,9 +44,9 @@ async function startWorker(): Promise<StorageWorker> {
 
 let counter = 0;
 function createRequest(
-  spaceId: WriteRequest["space_id"],
+  spaceId: TreeRequest["space_id"],
   human: Credential["principal_id"],
-): WriteRequest {
+): TreeRequest {
   counter += 1;
   return {
     space_id: spaceId,
@@ -57,7 +58,7 @@ function createRequest(
       machine_id: TEST_MACHINE,
       origin: "cli",
     },
-    ops: [{ kind: "task.create", title: "Fix the export" }],
+    ...draftCommand("Fix the export"),
   };
 }
 
@@ -335,7 +336,7 @@ describe("[A1.5.writer.worker] the writer worker", () => {
   test("a reply held long after its commit is still the applied answer, and is reported slow once", async () => {
     const created = await createFixtureSpace(temp.make());
     const slow: SlowCall[] = [];
-    const held = await heldReplyWorker({ dir: temp.make(), kind: "task.create" }, (call) => {
+    const held = await heldReplyWorker({ dir: temp.make(), kind: "tasks.draft" }, (call) => {
       slow.push(call);
     });
     workers.push(held.worker);

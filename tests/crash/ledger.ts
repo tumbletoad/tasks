@@ -8,13 +8,13 @@
 // expectation with what the restored backup holds: the results acknowledged before that backup
 // started. Its old expectation moves to the replaced folder, which must keep it.
 import { basename, dirname } from "node:path";
-import type { Operation } from "../../packages/storage/src/write/request.ts";
 import {
   differingParts,
   sameResult,
   type Acked,
   type BackupFacts,
   type ChildMessage,
+  type Command,
   type PlannedRequest,
 } from "./protocol.ts";
 
@@ -66,8 +66,8 @@ export class Ledger {
   readonly inflight = new Map<string, PlannedRequest>();
   /** Task IDs the plan created or meant to. */
   readonly tasks: string[] = [];
-  /** The operations of recent single patches and source links, which the plan sends again. */
-  readonly recent: Operation[][] = [];
+  /** The commands of recent single patches and source links, which the plan sends again. */
+  readonly recent: Command[][] = [];
   readonly backups = new Map<string, BackupEntry>();
   /**
    * The migrations that reached `backed-up`: each published its verified pre-migration backup,

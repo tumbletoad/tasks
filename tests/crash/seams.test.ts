@@ -11,7 +11,7 @@ import { newId, osRandom } from "../../packages/storage/src/ids.ts";
 import { claimSpace } from "../../packages/storage/src/restore/claim.ts";
 import { createSpace, openSpace } from "../../packages/storage/src/space.ts";
 import { TreeSpaceWriter } from "../../packages/storage/src/tree/space-writer.ts";
-import type { WriteRequest, WriteResult } from "../../packages/storage/src/write/request.ts";
+import type { WriteResult } from "../../packages/storage/src/write/request.ts";
 import type { WritePoint } from "../../packages/storage/src/tree/core.ts";
 import { FIXTURE_MACHINE } from "../../packages/storage/test/fixture-requests.ts";
 import { checkedDriver } from "../../packages/storage/test/space-helpers.ts";
@@ -58,7 +58,7 @@ describe(
       });
       try {
         const start = lastSeq(reader);
-        const request = (n: number): WriteRequest => ({
+        const request = (n: number) => ({
           space_id: created.space.spaceId,
           request_id: `seams-request-${String(n).padStart(4, "0")}`,
           actor: {
@@ -68,7 +68,12 @@ describe(
             machine_id: FIXTURE_MACHINE.id,
             origin: "cli",
           },
-          ops: [{ kind: "task.create", id: newId("t"), title: `Crash task ${String(n)}` }],
+          command: "tasks.draft",
+          input: {
+            groups: [],
+            drafts: [{ draft: { id: newId("t"), title: `Crash task ${String(n)}` }, sources: [] }],
+            folders: [],
+          },
         });
         const first = request(1);
         const result = writer.submit(first);
@@ -107,7 +112,8 @@ describe(
         fail = undefined;
         const refused = {
           ...request(4),
-          ops: [{ kind: "task.complete" as const, task: newId("t") }],
+          command: "task.complete",
+          input: { task: newId("t") },
         };
         const no = writer.submit(refused);
         expect(no.status).toBe("rejected");

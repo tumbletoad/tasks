@@ -169,7 +169,8 @@ async function trashAfterRestore(title: string): Promise<void> {
       machine_id: w.service.ops.machine.id,
       origin: "ui",
     },
-    ops: [{ kind: "task.delete", task: task.id }],
+    command: "task.delete",
+    input: { task: task.id },
     base: got.as_of,
   });
   if (result.status !== "applied") throw new Error(JSON.stringify(result));

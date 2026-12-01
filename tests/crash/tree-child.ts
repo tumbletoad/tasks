@@ -7,7 +7,7 @@ import "../../packages/bridge/src/safe-exit.ts";
 import { nodeSqliteDriver } from "../../packages/storage/src/node-sqlite.ts";
 import { CheckedDriver } from "../../packages/storage/src/startup-check.ts";
 import type { TreeResult, WritePoint } from "../../packages/storage/src/tree/core.ts";
-import type { Operation, WriteResult } from "../../packages/storage/src/write/request.ts";
+import type { WriteResult } from "../../packages/storage/src/write/request.ts";
 import { FilesProjector } from "../../packages/projection/src/index.ts";
 import { TEST_MACHINE } from "../../packages/storage/test/space-helpers.ts";
 import { openTree, TREE_FILE } from "../../packages/storage/test/tree-helpers.ts";
@@ -24,9 +24,11 @@ export interface TreePlanned {
   base: "none" | "fresh" | "stale" | { as_of: string };
   /**
    * One of the tree's own commands with its input, as a test sends it or (`store`) as the
-   * service's stores send it; or today's operations as one request.
+   * service's stores send it; or a list of a tool's commands, as the service sends a request.
    */
-  send: { command: string; input: Record<string, unknown>; store?: true } | { ops: Operation[] };
+  send:
+    | { command: string; input: Record<string, unknown>; store?: true }
+    | { commands: { command: string; input: Record<string, unknown> }[] };
 }
 
 export interface TreePlan {
@@ -111,12 +113,12 @@ async function main(): Promise<void> {
     emit({ t: "send", request_id: planned.request_id, ...(base === undefined ? {} : { base }) });
     const who = planned.agent ? fx.agent : fx.human;
     const result =
-      "ops" in planned.send
-        ? fx.writer.submitPlan({
+      "commands" in planned.send
+        ? fx.writer.submitCommand({
             space_id: fx.spaceId,
             request_id: planned.request_id,
             actor: who,
-            ops: planned.send.ops,
+            commands: planned.send.commands,
             ...(base === undefined ? {} : { base }),
           })
         : planned.send.store === true

@@ -1,5 +1,5 @@
 // A storage worker entry that holds the reply to one write after its COMMIT, as a slow disk or a
-// thread not scheduled would: the first request that names the operation kind in HELD_REPLY's
+// thread not scheduled would: the first request that names the command in HELD_REPLY's
 // setting commits, then the worker writes `held` in the setting's folder and answers only once
 // the test writes `release` there. Every other request is served as the product's entry serves it.
 import { existsSync, writeFileSync } from "node:fs";
@@ -12,7 +12,7 @@ import type { WorkerConfig } from "../src/worker/protocol.ts";
 /** The environment variable that holds the setting, which a worker thread copies at its start. */
 export const HELD_REPLY = "TTASKS_TEST_HELD_REPLY";
 
-/** The folder the worker signals in and is released through, and the operation kind it holds. */
+/** The folder the worker signals in and is released through, and the command it holds. */
 export interface HeldReply {
   dir: string;
   kind: string;

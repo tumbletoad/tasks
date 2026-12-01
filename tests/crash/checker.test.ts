@@ -29,18 +29,32 @@ import { DATABASE_FILE, manifestFor, writeManifest } from "../../packages/storag
 import { openWriter } from "../../packages/storage/src/open.ts";
 import { createSpace, openSpace, SOURCE_APP_VERSION } from "../../packages/storage/src/space.ts";
 import type { CheckedDriver } from "../../packages/storage/src/startup-check.ts";
-import { formatAsOf, type WriteRequest } from "../../packages/storage/src/write/request.ts";
+import { formatAsOf } from "../../packages/storage/src/write/request.ts";
 import { TreeSpaceWriter } from "../../packages/storage/src/tree/space-writer.ts";
 import { FIXTURE_MACHINE } from "../../packages/storage/test/fixture-requests.ts";
 import { checkedDriver } from "../../packages/storage/test/space-helpers.ts";
 import { checkFolders, checkSpace } from "./checker.ts";
 import { Ledger, type Violation } from "./ledger.ts";
-import type { PlannedRequest } from "./protocol.ts";
+import type { Command } from "./protocol.ts";
 
 /** A log entry on a task as the service sends one: the tree's note command. */
-const logOn = (task: string, body: string): NonNullable<PlannedRequest["command"]> => ({
+const logOn = (task: string, body: string): Command => ({
   command: "note.add",
   input: { task, body, kind: "progress" },
+});
+
+/** One draft as the service sends a task's creation: its create, its log and each source a slot. */
+const draft = (
+  fields: Record<string, unknown>,
+  log?: string,
+  sources: Record<string, unknown>[] = [],
+): Command => ({
+  command: "tasks.draft",
+  input: {
+    groups: [],
+    drafts: [{ draft: fields, ...(log === undefined ? {} : { log }), sources }],
+    folders: [],
+  },
 });
 import { backupsBeside, reduce, type Acked, type BackupFacts } from "./protocol.ts";
 import { HARNESS_STEPS, REVISION_1_0, REVISION_1_1 } from "./steps.ts";
@@ -96,10 +110,11 @@ async function build(): Promise<Built> {
   const other = newId("t");
   let n = 0;
   const send = (
-    ops: WriteRequest["ops"] | NonNullable<PlannedRequest["command"]>,
+    sent: Command[] | Command,
     base?: string,
     agent?: { label: string; id: Id<"ac"> },
   ): Acked => {
+    const commands = Array.isArray(sent) ? sent : [sent];
     n += 1;
     const request_id = `checker-request-${String(n).padStart(4, "0")}`;
     const scope_id = agent === undefined ? "cli:crash-1" : "cli:crash-9";
@@ -110,8 +125,7 @@ async function build(): Promise<Built> {
       request_id,
       scope_id,
       base: base === undefined ? "none" : "fresh",
-      ops: Array.isArray(ops) ? ops : [],
-      ...(Array.isArray(ops) ? {} : { command: ops }),
+      commands,
       ...(agent === undefined ? {} : { agent: agent.label }),
     });
     const result = reduce(
@@ -125,38 +139,41 @@ async function build(): Promise<Built> {
           machine_id: FIXTURE_MACHINE.id,
           origin: "cli",
         },
-        ...(Array.isArray(ops) ? { ops } : ops),
+        commands,
         ...(base === undefined ? {} : { base }),
       }),
     );
     ledger.take({ t: "ack", key, result });
     return result;
   };
-  const first = send([
-    { kind: "task.create", id: task, title: "Crash task 1" },
-    { kind: "log.add", task, body: "Log first" },
-    { kind: "source.add", task, source: { kind: "ticket", title: "Source 1", key: "crash:k1" } },
-  ]);
-  send([{ kind: "task.create", id: other, title: "Crash task 2" }]);
+  const first = send(
+    draft({ id: task, title: "Crash task 1" }, "Log first", [
+      { kind: "ticket", title: "Source 1", key: "crash:k1" },
+    ]),
+  );
+  send(draft({ id: other, title: "Crash task 2" }));
   // An agent actor joins on its first act (actor.register, a system commit), then writes.
   const script = { label: "script", id: writer.actor("agent", "script") };
-  send([{ kind: "task.create", id: newId("t"), title: "Crash task 3" }], undefined, script);
+  send(draft({ id: newId("t"), title: "Crash task 3" }), undefined, script);
   send(logOn(other, "Log 0"), undefined, script);
   const stale = first.as_of;
-  const latest = send([{ kind: "task.patch", task, set: { summary: "Summary 1" } }], stale);
+  const latest = send(
+    { command: "task.patch", input: { task, set: { brief: "Summary 1" } } },
+    stale,
+  );
   send(
     [
-      { kind: "task.patch", task: other, set: { summary: "First" } },
-      { kind: "task.patch", task: other, set: { summary: "Second" } },
+      { command: "task.patch", input: { task: other, set: { brief: "First" } } },
+      { command: "task.patch", input: { task: other, set: { brief: "Second" } } },
     ],
     latest.as_of,
   );
   send(logOn(other, "Log 1"));
-  send([{ kind: "task.patch", task, set: { summary: "Late" } }], stale);
-  send([{ kind: "task.complete", task: newId("t") }]);
+  send({ command: "task.patch", input: { task, set: { brief: "Late" } } }, stale);
+  send({ command: "task.complete", input: { task: newId("t") } });
   // A no-op: the task already holds this summary.
-  send([{ kind: "task.patch", task, set: { summary: "Summary 1" } }], latest.as_of);
-  send([{ kind: "task.complete", task: other }], formatAsOf(asOf()));
+  send({ command: "task.patch", input: { task, set: { brief: "Summary 1" } } }, latest.as_of);
+  send({ command: "task.complete", input: { task: other } }, formatAsOf(asOf()));
   const space = asOf();
   conn.close();
   ledger.base = formatAsOf(space);
@@ -279,7 +296,12 @@ describe(
         request_id,
         scope_id: "cli:crash-1",
         base: "none",
-        ops: [{ kind: "task.patch", task: built.task, set: { priority: 1, summary: "Kept?" } }],
+        commands: [
+          {
+            command: "task.patch",
+            input: { task: built.task, set: { priority: 1, brief: "Kept?" } },
+          },
+        ],
       });
       const result = writer.submit({
         space_id: built.ledger.spaceId,
@@ -292,7 +314,7 @@ describe(
           origin: "cli",
         },
         base: built.ledger.base,
-        ops: [{ kind: "task.patch", task: built.task, set: { priority: 1 } }],
+        commands: [{ command: "task.patch", input: { task: built.task, set: { priority: 1 } } }],
       });
       conn.close();
       expect(result.status).toBe("applied");
@@ -461,7 +483,7 @@ describe(
         request_id: "checker-lost-0001",
         scope_id: "cli:crash-2",
         base: "none",
-        ops: [],
+        commands: [],
       });
       expect(
         built.ledger.take({
@@ -620,8 +642,7 @@ describe(
         request_id,
         scope_id: "cli:crash-1",
         base: "none",
-        ops: [],
-        command,
+        commands: [command],
       });
       const result = writer.submit({
         space_id: built.ledger.spaceId,
@@ -633,7 +654,7 @@ describe(
           machine_id: FIXTURE_MACHINE.id,
           origin: "cli",
         },
-        ...command,
+        commands: [command],
       });
       conn.close();
       built.ledger.take({ t: "ack", key, result: reduce(result) });

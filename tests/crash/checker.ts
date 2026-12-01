@@ -190,7 +190,7 @@ export async function checkSpace(
 /** A task field a request sets, as the tree keeps it: its table and its column. */
 const TREE_FIELDS: Readonly<Record<string, readonly [string, string]>> = {
   title: ["nodes", "title"],
-  summary: ["nodes", "brief"],
+  brief: ["nodes", "brief"],
   priority: ["tasks", "priority"],
   status: ["tasks", "status"],
 };
@@ -242,34 +242,31 @@ function checkValues(conn: Connection, ledger: Ledger, found: Found): void {
     const seq = d.status === "applied" ? d.commit_seq : d.judged;
     if (planned === undefined || seq === null) continue;
     const want = new Map<string, { entity: string; id: string; field: string; value: unknown }>();
-    // A note or a log entry by the tree's command: its words are in the commit, as an operation's.
-    const said = planned.command?.command === "note.add" ? planned.command.input : undefined;
-    if (said !== undefined && d.status === "applied") {
-      const words = { seq, task: String(said["task"]), body: String(said["body"]) };
-      if (entry.get<{ n: number }>(words)?.n === 0) {
+    /** The fields a request set on a task, the last one it set of each. */
+    const setOn = (id: unknown, set: unknown): void => {
+      if (typeof id !== "string" || typeof set !== "object" || set === null) return;
+      for (const [name, value] of Object.entries(set)) {
+        const column = TREE_FIELDS[name];
+        if (column === undefined) continue;
+        const [entity, field] = column;
+        want.set(`${entity} ${field} ${id}`, { entity, id, field, value });
+      }
+    };
+    /** An entry a request added: its words are in the commit. */
+    const wrote = (task: unknown, body: unknown): void => {
+      if (d.status !== "applied" || typeof body !== "string") return;
+      if (entry.get<{ n: number }>({ seq, task: String(task), body })?.n === 0) {
         found.add("request-whole", `the commit at seq ${String(seq)} lost the words of an entry`);
       }
-    }
-    for (const op of planned.ops) {
-      const fields =
-        op.kind === "task.create"
-          ? { id: op.id, set: op as unknown as Record<string, unknown> }
-          : op.kind === "task.patch"
-            ? { id: op.task, set: op.set as Record<string, unknown> }
-            : undefined;
-      if (fields?.id !== undefined) {
-        for (const [name, value] of Object.entries(fields.set)) {
-          const column = TREE_FIELDS[name];
-          if (column === undefined) continue;
-          const [entity, field] = column;
-          want.set(`${entity} ${field} ${fields.id}`, { entity, id: fields.id, field, value });
+    };
+    for (const { command, input } of planned.commands) {
+      if (command === "tasks.draft") {
+        for (const one of input["drafts"] as { draft: Record<string, unknown>; log?: string }[]) {
+          setOn(one.draft["id"], one.draft);
+          wrote(one.draft["id"], one.log);
         }
-      }
-      if (op.kind === "log.add" && d.status === "applied") {
-        if (entry.get<{ n: number }>({ seq, task: op.task, body: op.body })?.n === 0) {
-          found.add("request-whole", `the commit at seq ${String(seq)} lost the words of an entry`);
-        }
-      }
+      } else if (command === "task.patch") setOn(input["task"], input["set"]);
+      else if (command === "note.add") wrote(input["task"], input["body"]);
     }
     for (const w of want.values()) {
       if (valueAt(w.entity, w.id, w.field, seq) !== JSON.stringify(w.value)) {

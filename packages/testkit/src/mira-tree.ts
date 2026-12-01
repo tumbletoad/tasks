@@ -19,7 +19,6 @@ import {
   type Id,
   type IdPrefix,
   type LaunchState,
-  type Operation,
   type RunResultRow,
   type RunState,
   type WriteResult,
@@ -45,6 +44,12 @@ import {
   type SeededSpace,
 } from "./mira.ts";
 import { Rng } from "./rng.ts";
+
+/** One of the tree's commands, as a request names it. */
+interface Command {
+  readonly command: string;
+  readonly input: Record<string, unknown>;
+}
 
 /**
  * Builds the Mira sample as a tree space at `<spacesRoot>/mira`. The folder must not exist yet.
@@ -114,10 +119,10 @@ export async function seedMira(
     });
     /** The as_of of the last answer: what a request with a base saw. */
     let seen: string | undefined;
-    /** Operations as one request, or one of the tree's commands as the page's stores send it. */
+    /** One of the tree's commands, or several as one request, as the service or the page sends them. */
     const send = (
       actor: Credential,
-      sent: Operation[] | { command: string; input: Record<string, unknown> },
+      sent: Command | { commands: Command[] },
       base = false,
     ): WriteResult => {
       now += rng.range(1, 90) * 60_000;
@@ -125,7 +130,7 @@ export async function seedMira(
         space_id: space,
         request_id: id("op").slice(3),
         actor,
-        ...(Array.isArray(sent) ? { ops: sent } : sent),
+        ...sent,
         ...(base && seen !== undefined ? { base: seen } : {}),
       });
       // A random patch can set the values a task already has: then nothing changes.
@@ -168,15 +173,15 @@ export async function seedMira(
       { id: id("p"), area: 0, title: "Clinic sync" },
       { id: id("p"), area: 1, title: "Garden" },
     ];
-    send(human, [
-      ...areas.map((a): Operation => ({ kind: "area.create", id: a.id, title: a.title })),
-      ...projects.map((p): Operation => ({
-        kind: "project.create",
-        id: p.id,
-        title: p.title,
-        area: areas[p.area]?.id ?? null,
-      })),
-    ]);
+    send(human, {
+      commands: [
+        ...areas.map((a) => ({ command: "area.create", input: { id: a.id, title: a.title } })),
+        ...projects.map((p) => ({
+          command: "project.make",
+          input: { id: p.id, title: p.title, under: areas[p.area]?.id },
+        })),
+      ],
+    });
     const portal = projects[0];
     if (portal === undefined) throw new Error("no project");
 
@@ -206,37 +211,35 @@ export async function seedMira(
       const sent = start - rng.range(1, 48) * 3_600_000;
       const addressee = rng.pick(["self", "agents"] as const);
       const body = rng.pick(NOTES);
-      send(creator, [
-        {
-          kind: "task.create",
-          id: taskId,
-          title,
-          summary: rng.pick(SUMMARIES),
-          context: rng.pick(CONTEXTS),
-          status: rng.pick(STATUSES),
-          inbox: project === undefined,
-          priority: rng.range(1, 4),
-          ...(effort === null ? {} : { effort }),
-          ...(due === null ? {} : { due: { date: due } }),
-          ...(project === undefined ? {} : { project: project.id }),
-        },
-        ...(withSource
-          ? [
-              {
-                kind: "source.add" as const,
-                task: taskId,
-                source: {
-                  kind,
-                  title: `Re: ${title}`,
-                  key: source.key,
-                  who: source.who,
-                  url: `https://lumen.example/${kind}/${String(n)}`,
-                  at: sent,
-                },
-              },
-            ]
-          : []),
-      ]);
+      // Drawn in the order the sample always drew them: the task's fields, then its source's.
+      const draft = {
+        id: taskId,
+        title,
+        brief: rng.pick(SUMMARIES),
+        description: rng.pick(CONTEXTS),
+        status: rng.pick(STATUSES),
+        inbox: project === undefined,
+        priority: rng.range(1, 4),
+        ...(effort === null ? {} : { effort }),
+        ...(due === null ? {} : { due: { date: due } }),
+        ...(project === undefined ? {} : { under: project.id }),
+      };
+      const sources = withSource
+        ? [
+            {
+              kind,
+              title: `Re: ${title}`,
+              key: source.key,
+              who: source.who,
+              url: `https://lumen.example/${kind}/${String(n)}`,
+              at: sent,
+            },
+          ]
+        : [];
+      send(creator, {
+        command: "tasks.draft",
+        input: { groups: [], drafts: [{ draft, sources }], folders: [] },
+      });
       if (withNote) {
         // Its request ID is its task's, so the seed draws what it drew when the note came with
         // the task's own request.
@@ -263,18 +266,26 @@ export async function seedMira(
       if (i === 0 || rng.chance(0.25)) {
         send(
           human,
-          [
-            { kind: "task.patch", task: taskId, set: { summary: rng.pick(SUMMARIES.slice(2)) } },
-            { kind: "task.patch", task: taskId, set: { priority: rng.range(1, 3) } },
-          ],
+          {
+            commands: [
+              {
+                command: "task.patch",
+                input: { task: taskId, set: { brief: rng.pick(SUMMARIES.slice(2)) } },
+              },
+              {
+                command: "task.patch",
+                input: { task: taskId, set: { priority: rng.range(1, 3) } },
+              },
+            ],
+          },
           true,
         );
       }
       if (i === 0 || rng.chance(0.2)) {
         const outcome = rng.chance(0.5) ? rng.pick(OUTCOMES) : undefined;
-        send(human, [{ kind: "task.complete", task: taskId }], true);
+        send(human, { command: "task.complete", input: { task: taskId } }, true);
         if (outcome !== undefined) {
-          send(human, [{ kind: "task.wrap_up", task: taskId, outcome }], true);
+          send(human, { command: "task.wrap_up", input: { task: taskId, outcome } }, true);
         }
         wrapped.set(taskId, outcome !== undefined);
       }
@@ -403,23 +414,26 @@ export async function seedMira(
     if (first === undefined) throw new Error("no task");
     const outcome = OUTCOMES[0];
     if (wrapped.get(first) === false && outcome !== undefined) {
-      send(human, [{ kind: "task.wrap_up", task: first, outcome }], true);
+      send(human, { command: "task.wrap_up", input: { task: first, outcome } }, true);
     }
     const sep = os === "windows" ? "\\" : "/";
     send(
       human,
-      [
-        {
-          kind: "project.folder_set",
-          project: portal.id,
-          path: ["~", "work", "lumen", "portal"].join(sep),
-        },
-        {
-          kind: "task.folder_set",
-          task: first,
-          path: ["~", "work", "lumen", "portal", "appointments"].join(sep),
-        },
-      ],
+      {
+        commands: [
+          {
+            command: "project.folder_set",
+            input: { node: portal.id, path: ["~", "work", "lumen", "portal"].join(sep) },
+          },
+          {
+            command: "task.folder_set",
+            input: {
+              node: first,
+              path: ["~", "work", "lumen", "portal", "appointments"].join(sep),
+            },
+          },
+        ],
+      },
       true,
     );
 

@@ -11,10 +11,10 @@ import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import type { StorageErrorCode } from "../src/errors.ts";
 import { openReader } from "../src/open.ts";
 import { StorageWorker, type WorkerConnection } from "../src/worker/client.ts";
-import type { WriteRequest } from "../src/write/request.ts";
+import type { TreeRequest } from "../src/tree/tx.ts";
 import { checkedDriver, createFixtureSpace, tempFolders, TEST_MACHINE } from "./space-helpers.ts";
 import { blocked, rejection, sent } from "./worker-helpers.ts";
-import { FIXTURE_MACHINE as MACHINE } from "./fixture-requests.ts";
+import { draftCommand, FIXTURE_MACHINE as MACHINE } from "./fixture-requests.ts";
 
 const WINDOWS = process.platform === "win32";
 
@@ -342,7 +342,7 @@ describe("[A1.5.writer.file-names] SQLite acts on exactly the file the claim nam
     const created = await createFixtureSpace(parent);
     const [w1, w2] = [await startWorker(), await startWorker()];
     const writer = await w1.openSpaceWriter(created.folder, { machine: MACHINE });
-    const request: WriteRequest = {
+    const request: TreeRequest = {
       space_id: created.space.spaceId,
       request_id: "file-names-request-000001",
       actor: {
@@ -352,7 +352,7 @@ describe("[A1.5.writer.file-names] SQLite acts on exactly the file the claim nam
         machine_id: TEST_MACHINE,
         origin: "cli",
       },
-      ops: [{ kind: "task.create", title: "Fix the export" }],
+      ...draftCommand("Fix the export"),
     };
     expect((await writer.submit(request)).status).toBe("applied");
     const db = join(created.folder, "space.db");

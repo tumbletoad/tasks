@@ -22,11 +22,7 @@ import { nodeSqliteDriver } from "../../packages/storage/src/node-sqlite.ts";
 import { finishInterruptedRestore } from "../../packages/storage/src/restore/folders.ts";
 import { CheckedDriver } from "../../packages/storage/src/startup-check.ts";
 import { StorageWorker, type SpaceWriterHandle } from "../../packages/storage/src/worker/client.ts";
-import {
-  formatAsOf,
-  type Credential,
-  type WriteRequest,
-} from "../../packages/storage/src/write/request.ts";
+import { formatAsOf, type Credential } from "../../packages/storage/src/write/request.ts";
 import { FIXTURE_MACHINE } from "../../packages/storage/test/fixture-requests.ts";
 import {
   armFromEnvironment,
@@ -157,12 +153,11 @@ async function main(): Promise<void> {
         : planned.base === "stale"
           ? (seen[Math.max(0, seen.length - 6)] ?? newest)
           : undefined;
-    // A request of today's operations, or of one of the tree's own commands.
-    const request: Omit<WriteRequest, "ops"> & Partial<Pick<WriteRequest, "ops">> = {
+    const request = {
       space_id: plan.spaceId as Id<"sp">,
       request_id: planned.request_id,
       actor: await credential(planned),
-      ...(planned.command === undefined ? { ops: planned.ops } : planned.command),
+      commands: planned.commands,
       ...(base === undefined ? {} : { base }),
     };
     emit({ t: "send", key: planned.key });
