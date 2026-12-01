@@ -687,6 +687,40 @@ describe("[A5.3.11.web.edits] one path for a person's edit: base, overlay, refus
     expect(kept.at(-1)).toEqual([]);
   });
 
+  test("a kept edit whose value the task has by the next page, in its snapshot or from the feed after it, is done: it is not offered again", async () => {
+    const kept: (readonly Unsaved[])[] = [];
+    const w = new World([task(1)], {
+      load: () => [],
+      save: (unsaved) => {
+        kept.push([...new Set(unsaved.values())]);
+      },
+    });
+    w.answer("task.update", () => {
+      throw new Error("network");
+    });
+    w.edits.edit(task(1), titleChange("Oil the hinges"));
+    await failed();
+    const held = kept.at(-1) ?? [];
+    expect(held.map((u) => [u.field, u.reason])).toEqual([["title", "failed"]]);
+    // Its answer came after the page went: the next page's snapshot already has the title.
+    const landed = new World([task(1, { title: "Oil the hinges" })], {
+      load: () => [...held],
+      save: () => undefined,
+    });
+    expect(landed.edits.unsaved("t_00001", "title")).toBeUndefined();
+    // It lands only after the next page read the task: the feed's change settles it.
+    const later = new World([task(1)], { load: () => [...held], save: () => undefined });
+    expect(later.edits.unsaved("t_00001", "title")).toMatchObject({ reason: "failed" });
+    later.feed([task(1, { title: "Oil the hinges", version: 2 })], "rq-elsewhere", ["title"]);
+    await flush();
+    expect(later.edits.unsaved("t_00001", "title")).toBeUndefined();
+    // Another value meanwhile leaves it to the person.
+    const other = new World([task(1)], { load: () => [...held], save: () => undefined });
+    other.feed([task(1, { title: "Grease the hinges", version: 2 })], "rq-elsewhere", ["title"]);
+    await flush();
+    expect(other.edits.unsaved("t_00001", "title")).toMatchObject({ reason: "failed" });
+  });
+
   test("an edit the keeper says was let go elsewhere leaves this page too, and `settled` follows the refusal that keeps it, never comes before it", async () => {
     let gone: (unsaved: Unsaved) => void = () => undefined;
     let held: readonly Unsaved[] = [];
@@ -930,7 +964,7 @@ describe("[A5.3.11.web.edits] one path for a person's edit: base, overlay, refus
     expect(old.calls).toEqual([]);
   });
 
-  test("Try again on a value that is already there is saved: the conflict that names the person's own value shows no line and no toast", async () => {
+  test("a kept value that is already there is saved: it shows no line and no toast, and nothing is sent again", async () => {
     const kept: Unsaved = {
       id: crypto.randomUUID(),
       task: "t_00001",
@@ -945,25 +979,10 @@ describe("[A5.3.11.web.edits] one path for a person's edit: base, overlay, refus
       load: () => [kept],
       save: () => undefined,
     });
-    w.answer("task.update", () => {
-      throw appError("conflict", {
-        cause: "VERSION_CONFLICT",
-        conflicts: [
-          {
-            task: "M-1",
-            field: "priority",
-            value: 1,
-            version: 11,
-            by: "user",
-            at: "2026-11-12T09:40:00.000Z",
-          },
-        ],
-      });
-    });
+    expect(w.edits.unsaved("t_00001", "priority")).toBeUndefined();
     w.edits.apply("t_00001", "priority");
     await flush();
-    expect(w.edits.unsaved("t_00001", "priority")).toBeUndefined();
-    expect(w.toasts.some((t) => t?.text.id === "toast.changedBy")).toBe(false);
+    expect(w.calls).toEqual([]);
     expect(w.lastToast()).toBeUndefined();
     // A conflict on another value is still the person's choice.
     w.answer("task.update", () => {

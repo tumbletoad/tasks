@@ -601,7 +601,25 @@ export class Edits {
     });
     deps.onChanges(({ changes }) => {
       this.#heard(changes);
+      this.#inPlace();
     });
+    this.#inPlace();
+  }
+
+  /**
+   * A kept edit whose value the task already has is done: its answer came after the page that sent
+   * it went (a slow answer, then a reload), or someone set the same value. It is never offered again.
+   */
+  #inPlace(): void {
+    for (const line of new Set(this.#state.unsaved.values())) {
+      const row = this.#deps.rowOf(line.ref) as unknown as Record<string, unknown> | undefined;
+      if (row === undefined || this.sendingKept(line.id)) continue;
+      const there = line.change.fields.every((field) => {
+        const now = changeTo(field, row[field]);
+        return now !== undefined && effectOf(now) === effectOf(line.change);
+      });
+      if (there) this.#forget(line.task, line.field);
+    }
   }
 
   readonly subscribe = (listener: () => void): (() => void) => {
