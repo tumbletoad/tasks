@@ -266,6 +266,19 @@
 }
 
 /* The questions agents asked that wait for the person, above the task's agents. */
+/* A task's questions under Needs you, on the tint Today gives them: an agent is asking. */
+.asking {
+  margin: 4px 0 6px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--k-review-soft);
+  box-shadow: inset 3px 0 0 var(--k-review);
+}
+
+[dir="rtl"] .asking {
+  box-shadow: inset -3px 0 0 var(--k-review);
+}
+
 .question {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
