@@ -221,8 +221,8 @@ export interface RowModel {
   };
   /** Absent in Completed, whose row shows the completion date instead. */
   readonly age?: { readonly text: Msg; readonly tip: Msg };
-  /** Drawn on the check circle, and said in its name. */
-  readonly priority?: { readonly level: 1 | 2 | 3 };
+  /** Drawn on the check circle, and said in its name and its tip. */
+  readonly priority?: Priority;
   /** The effort estimate's key, as the space's scale names it. */
   readonly effort?: { readonly key: string; readonly tip: Msg };
   /** The view's own move out of it, as a visible button. */
@@ -521,6 +521,33 @@ const LAUNCH_TIP: Readonly<Record<string, MessageId>> = {
 };
 
 /** The row of one task in one view. Pure: the same row and context give the same model. */
+/** A priority the check circle shows: 1, 2 or 3. None set (4, or nothing) is the plain circle. */
+export type Priority = 1 | 2 | 3;
+
+export function priorityOf(value: number | undefined): Priority | undefined {
+  return value === 1 || value === 2 || value === 3 ? value : undefined;
+}
+
+/**
+ * A task's check's name, the one place it is made: every caller says the task's priority, or that
+ * it has none, so a name never lacks what the circle shows.
+ */
+export function checkName(title: string, priority: Priority | undefined, dropped: boolean): Msg {
+  return dropped
+    ? msg("row.dropped", { title })
+    : msg("row.done", { title, priority: priority ?? "none" });
+}
+
+/** A routine's check's name, with its priority as a task's. */
+export function routineCheckName(title: string, priority: Priority | undefined): Msg {
+  return msg("routine.done", { title, priority: priority ?? "none" });
+}
+
+/** What the circle's tip says of its priority. */
+export function priorityTip(priority: Priority | undefined): Msg | undefined {
+  return priority === undefined ? undefined : msg("row.priorityTip", { level: priority });
+}
+
 export function renderRow(row: RowInput, ctx: RowContext): RowModel {
   const { task } = row;
   const description: Msg[] = [];
@@ -558,10 +585,9 @@ export function renderRow(row: RowInput, ctx: RowContext): RowModel {
       : dueOf(task, ctx);
   if (due !== undefined) description.push(due.describe);
 
-  const level = task.priority;
-  const priority: RowModel["priority"] =
-    !finished && (level === 1 || level === 2 || level === 3) ? { level } : undefined;
-  if (priority !== undefined) description.push(msg("row.desc.priority", { level: priority.level }));
+  const level = priorityOf(task.priority);
+  const priority = finished ? undefined : level;
+  if (priority !== undefined) description.push(msg("row.desc.priority", { level: priority }));
 
   const sized = finished ? undefined : effortLevelOf(task.effort, ctx.efforts);
   const effort: RowModel["effort"] =
@@ -628,10 +654,7 @@ export function renderRow(row: RowInput, ctx: RowContext): RowModel {
     id: task.id,
     ref: task.ref,
     title: task.title,
-    done: msg(task.lifecycle === "archived" ? "row.dropped" : "row.done", {
-      title: task.title,
-      priority: priority?.level ?? "none",
-    }),
+    done: checkName(task.title, priority, task.lifecycle === "archived"),
     ...(marker === undefined ? {} : { marker }),
     ...(chip === undefined ? {} : { chip }),
     ...(prefix === undefined ? {} : { prefix }),

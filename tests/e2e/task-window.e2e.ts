@@ -155,6 +155,10 @@ test.describe("[A7.3.12.m5-06.e2e.expanded] The task's window: each fact once, u
     const body = taskWindow(page, ref);
     await expect(page.getByRole("dialog", { name: title })).toBeVisible();
     await expect(body.locator('[data-part="window-heading"]')).toBeFocused();
+    // Its circle's name says what the rows' circles say: the task, and its priority.
+    await expect(body.locator('[data-part="check"]')).toHaveAccessibleName(
+      `Done: ${title}, priority 1`,
+    );
     // The header: the path to the task, each part a link, then the task's reference.
     await expect(body.locator('[data-part="window-path"]')).toContainText("Lumen");
     await expect(body.locator('[data-part="window-path"]')).toContainText(ref);

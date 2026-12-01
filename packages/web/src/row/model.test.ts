@@ -97,7 +97,7 @@ function read(model: RowModel) {
     due: say(model.due?.text),
     tone: model.due?.tone,
     age: say(model.age?.text),
-    priority: model.priority?.level,
+    priority: model.priority,
     starred: model.starred,
     tile: model.launch.state,
     glyph: model.launch.instance?.glyph,
@@ -457,7 +457,7 @@ describe("[A5.3.6.web.row-columns] renderRow's columns", () => {
       renderRow(
         row(task({ title: "t", ...(priority === undefined ? {} : { priority }) })),
         ctx("open", "area"),
-      ).priority?.level;
+      ).priority;
     expect([1, 2, 3, 4, undefined].map(level)).toEqual([1, 2, 3, undefined, undefined]);
   });
 
