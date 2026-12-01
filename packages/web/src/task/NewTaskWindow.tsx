@@ -3,7 +3,14 @@
 // the task (window/history.ts). What is typed is kept for the tab (newDraft.ts), so closing the
 // window, Back and a reload lose none of it; Discard lets it go. The top field stays the quick way.
 import { effortOptions, trail } from "@ttasks/client/store";
-import { useContext, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import {
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
 import { requestId } from "../api.ts";
 import { classes } from "../app/css.ts";
 import { useToast } from "../app/frame.ts";
