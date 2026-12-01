@@ -826,6 +826,7 @@ function TitleEditor({
   label,
   brought,
   onDone,
+  onGone,
 }: {
   readonly task: TaskRow;
   readonly label: string;
@@ -833,6 +834,8 @@ function TitleEditor({
   readonly brought: TitleDraft | undefined;
   /** The editor is done; `refocus`: Enter or Escape, focus goes back to the title. */
   readonly onDone: (refocus: boolean) => void;
+  /** The editor went away under the person's focus (the task was finished or moved meanwhile). */
+  readonly onGone: () => void;
 }) {
   const t = useT();
   const edits = useEdits();
@@ -879,6 +882,16 @@ function TitleEditor({
     if (opened.typed === undefined) input?.select();
     else input?.setSelectionRange(input.value.length, input.value.length);
   }, [opened]);
+  // Focus that was in the field when it goes away goes to the title, not to the window's first
+  // control, where the next key would act. Asked before the field leaves the page.
+  const gone = useRef(onGone);
+  gone.current = onGone;
+  useLayoutEffect(() => {
+    const input = field.current;
+    return () => {
+      if (input !== null && document.activeElement === input) gone.current();
+    };
+  }, []);
   /** Sends what was typed; the kept words go once the service holds them or the edit keeps them. */
   const save = (row: TaskRow, value: string) => {
     edits.edit(row, titleChange(value.trim()), {
@@ -1173,6 +1186,11 @@ export function TaskWindow({
         label={t("task.title")}
         brought={editing.brought}
         onDone={titleDone}
+        onGone={() => {
+          queueMicrotask(() => {
+            titleButton.current?.focus({ preventScroll: true });
+          });
+        }}
       />
     ) : (
       <button
