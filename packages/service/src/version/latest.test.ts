@@ -65,7 +65,9 @@ async function serve(
   const seen: Served["seen"] = [];
   const server: Server = createServer((req: IncomingMessage, res) => {
     const path = req.url ?? "";
-    const { host: _host, ...headers } = req.headers;
+    // The host names the test's own port.
+    const headers: Record<string, unknown> = { ...req.headers };
+    delete headers["host"];
     seen.push({ path, headers });
     if (path === "/api/latest") {
       res.writeHead(latest.status, { "content-type": "application/json" });
