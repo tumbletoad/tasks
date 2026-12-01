@@ -1397,10 +1397,7 @@ async function tryCandidate(
   const entries: TrialEntry[] = writable.map((note) => ({ entry: note.entry, id: note.id }));
   const count = entries.length;
   const tell = setTimeout(() => {
-    say(
-      options,
-      `Trying ${to} with your ${count === 1 ? "space" : `${String(count)} spaces`} …`,
-    );
+    say(options, `Trying ${to} with your ${count === 1 ? "space" : `${String(count)} spaces`} …`);
   }, TRIAL_TELL_MS);
   let run;
   try {

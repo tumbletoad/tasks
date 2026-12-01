@@ -93,10 +93,7 @@ export function readTrialInput(text: string): TrialInput | undefined {
 }
 
 /** The trial of this build, in this process, for the entries the updater sent. */
-export async function runTrial(
-  input: TrialInput,
-  facts: HostFacts,
-): Promise<TrialAnswer> {
+export async function runTrial(input: TrialInput, facts: HostFacts): Promise<TrialAnswer> {
   const layout = resolveLayout(facts);
   const { config } = loadMachineConfig(layout.config, facts.platform);
   const machine = readMachine(layout.state, facts.platform);
