@@ -466,7 +466,11 @@ export async function taskRows(
       found =
         here === undefined
           ? Promise.resolve("missing")
-          : folderState(stored, here.home, here.platform).catch(() => "missing" as const);
+          : folderState(stored, here.home, here.platform).then(
+              // A folder whose look did not answer yet is not shown as missing.
+              (state) => (state === "missing" ? "missing" : "here"),
+              () => "missing" as const,
+            );
       states.set(stored, found);
     }
     return found;

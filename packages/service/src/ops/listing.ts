@@ -13,6 +13,7 @@ import { folderKey, type FolderOs } from "@ttasks/storage";
 import {
   bounded,
   folderName,
+  GLANCE_MS,
   LOOK_MS,
   osOf,
   storedForm,
@@ -234,13 +235,15 @@ export async function startOf(facts: ListFacts): Promise<Listing> {
   }
   let roots: string[] = ["/"];
   if (platform === "win32") {
+    // The first screen only glances at each drive letter: a mapped drive that is gone holds
+    // nothing up, and is left out until it answers.
     const letters = "CDEFGHIJKLMNOPQRSTUVWXYZ".split("");
     const found = await Promise.all(
       letters.map(async (letter) => {
         const root = `${letter}:\\`;
         const here = await bounded(
           () => facts.fs.isFolder(root).catch(() => false),
-          facts.ms ?? LOOK_MS,
+          facts.ms ?? GLANCE_MS,
         );
         return here === true ? root : undefined;
       }),
