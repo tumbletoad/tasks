@@ -113,6 +113,7 @@ export const ALLOWED_PAIRS: readonly Pair[] = [
   { fg: "text-2", bg: "review-soft", min: TEXT_MIN },
   { fg: "muted", bg: "review-soft", min: TEXT_MIN },
   { fg: "control", bg: "review-soft", min: NON_TEXT_MIN },
+  { fg: "focus", bg: "review-soft", min: NON_TEXT_MIN },
   { fg: "running", bg: "running-soft", min: TEXT_MIN },
   { fg: "text", bg: "accent-soft", min: TEXT_MIN },
   { fg: "accent", bg: "accent-soft", min: TEXT_MIN },
