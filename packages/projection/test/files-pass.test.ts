@@ -58,7 +58,7 @@ describe("[S3.files.pass] a pass writes what differs from a fresh render, and ke
     p.start();
     p.pass();
     const before = w.fresh();
-    w.ok("task.update", { task: t.menu, set: { status: "waiting" } });
+    w.ok("task.patch", { task: t.menu, set: { status: "waiting" } });
     const after = w.fresh();
     const changed = [...after].filter(([path, text]) => before.get(path) !== text).length;
     expect(p.pass()).toMatchObject({ written: changed, removed: 0, failed: 0 });
@@ -91,7 +91,7 @@ describe("[S3.files.pass] a pass writes what differs from a fresh render, and ke
     edit(w, path, "my own words");
     chmodSync(join(w.view, ...path.split("/")), 0o640);
     const mode = statSync(join(w.view, ...path.split("/"))).mode;
-    w.ok("task.update", { task: t.menu, set: { priority: 1 } });
+    w.ok("task.patch", { task: t.menu, set: { priority: 1 } });
     const report = p.pass();
     expect(report.rescued).toBe(1);
     const box = report.rescueFolder ?? "";
@@ -150,7 +150,7 @@ describe("[S3.files.pass] a pass writes what differs from a fresh render, and ke
     const old = `${SITE}/${t.menu}-fix-the-menu.md`;
     edit(w, old, "notes on the old title");
     writeFileSync(join(w.view, "client-work", "my-notes.txt"), "mine");
-    w.ok("task.update", { task: t.menu, set: { title: "Fix the menu bar" } });
+    w.ok("task.patch", { task: t.menu, set: { title: "Fix the menu bar" } });
     const report = p.pass();
     expect(report.rescued).toBe(0);
     expect(readFileSync(join(w.view, ...old.split("/")), "utf8")).toBe("notes on the old title");
@@ -207,7 +207,7 @@ describe("[S3.files.pass] a pass writes what differs from a fresh render, and ke
     const outside = join(w.space, "outside.md");
     const was = readFileSync(path, "utf8");
     linkSync(path, outside);
-    w.ok("task.update", { task: t.menu, set: { priority: 1 } });
+    w.ok("task.patch", { task: t.menu, set: { priority: 1 } });
     p.pass();
     expect(readFileSync(outside, "utf8")).toBe(was);
     expectConverged(w);

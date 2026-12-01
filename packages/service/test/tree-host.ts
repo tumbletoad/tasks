@@ -349,7 +349,7 @@ function toolCommand(op: FixtureOp): TreeCommand {
     case "task.restore":
       return { command: op.kind, input: inputOf(op) };
     case "task.reopen":
-      return { command: "task.unfinish", input: inputOf(op) };
+      return { command: "task.reopen", input: inputOf(op) };
     default:
       throw new Error(`No tree command for ${op.kind}`);
   }

@@ -23,6 +23,7 @@ import {
   checkIntent,
   Fields,
   formatAsOf,
+  insideKept,
   notActive,
   RequestProblem,
   type FieldConflict,
@@ -1121,13 +1122,31 @@ function problemOf(problem: WriteProblem): NonNullable<TreeResult["error"]> {
   };
 }
 
-/** The result as a receipt stores it: a conflict's values left out, its attribution kept. */
+/**
+ * The result as a receipt stores it: a conflict's values left out, its attribution kept; of a
+ * folder's move, the folders an answer names (`insideKept`) with the counts of all of them.
+ */
 function storedResult(result: TreeResult): TreeResult {
-  if (result.conflicts === undefined) return result;
-  const conflicts = result.conflicts.map((c) => {
+  const conflicts = result.conflicts?.map((c) => {
     const kept = { ...c };
     delete kept.value;
     return kept;
   });
-  return { ...result, conflicts };
+  const rows = result.rows?.map((row) =>
+    row.inside === undefined
+      ? row
+      : {
+          ...row,
+          inside: {
+            ...row.inside,
+            along: insideKept(row.inside.along),
+            left: insideKept(row.inside.left),
+          },
+        },
+  );
+  return {
+    ...result,
+    ...(conflicts === undefined ? {} : { conflicts }),
+    ...(rows === undefined ? {} : { rows }),
+  };
 }

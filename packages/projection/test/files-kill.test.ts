@@ -21,7 +21,7 @@ afterAll(temp.cleanup);
 
 /** Changes that write, move and remove files. */
 function change(w: FilesWorld, t: ReturnType<typeof smallTree>): void {
-  w.ok("task.update", { task: t.menu, set: { title: "Fix the menu bar" } });
+  w.ok("task.patch", { task: t.menu, set: { title: "Fix the menu bar" } });
   w.ok("task.move", { task: t.widths, under: "studio" });
   w.ok("task.reopen", { task: t.dns });
   w.add({ under: t.site, title: "Write the copy" });
@@ -64,7 +64,7 @@ async function killEverywhere(changes: boolean): Promise<number> {
     }
     // A commit before the restart: a file that holds what the killed pass meant to place must still
     // be known as ours, though the render now wants other bytes there.
-    w.ok("task.update", { task: t.menu, set: { priority: 1 } });
+    w.ok("task.patch", { task: t.menu, set: { priority: 1 } });
     w.ok("node.set", { node: "space", brief: "After the kill" });
     const again = w.projector();
     again.start();

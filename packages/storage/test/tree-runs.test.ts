@@ -5,6 +5,7 @@
 // the machine, as that machine spells it. Fixture text only.
 import { afterAll, afterEach, beforeEach, describe, expect, test } from "vitest";
 import { newId } from "../src/ids.ts";
+import { INSIDE_KEPT, insideKept, type WriteResult } from "../src/write/request.ts";
 import type { TreeResult } from "../src/tree/core.ts";
 import { TreeSpaceWriter } from "../src/tree/space-writer.ts";
 import { checkedDriver, tempFolders, TEST_MACHINE } from "./space-helpers.ts";
@@ -138,17 +139,19 @@ describe("[S2.tree.runs] what Open and Run record, and a node's folder, on the t
 
   test("a node's folder on this machine: set as the machine spells a path, changed, cleared", () => {
     const id = task();
-    expect(fx.send("folder.set", { node: id, path: "relative\\path" }).error?.field).toBe("path");
-    const set = ok(fx.send("folder.set", { node: id, path: "C:\\Work\\export" })) as {
+    expect(fx.send("task.folder_set", { node: id, path: "relative\\path" }).error?.field).toBe(
+      "path",
+    );
+    const set = ok(fx.send("task.folder_set", { node: id, path: "C:\\Work\\export" })) as {
       folder: { id: string };
     };
-    ok(fx.send("folder.set", { node: id, path: "C:\\Work\\export-2" }));
+    ok(fx.send("task.folder_set", { node: id, path: "C:\\Work\\export-2" }));
     expect(row("folders", set.folder.id)).toMatchObject({
       path: "C:\\Work\\export-2",
       is_default: 1,
     });
     ok(launch(id, { folder: set.folder.id }));
-    ok(fx.send("folder.clear", { node: id }));
+    ok(fx.send("task.folder_clear", { node: id }));
     const gone = launch(task(), { folder: set.folder.id });
     expect(gone.error?.code).toBe("DELETED");
   });
@@ -157,7 +160,7 @@ describe("[S2.tree.runs] what Open and Run record, and a node's folder, on the t
     const project = (
       ok(fx.send("project.create", { title: "Shed" })) as { project: { id: string } }
     ).project.id;
-    ok(fx.send("folder.set", { node: project, path: "C:\\Work\\Shed" }));
+    ok(fx.send("project.folder_set", { node: project, path: "C:\\Work\\Shed" }));
     const inside: string[] = [];
     while (inside.length < 1001) {
       const drafts = Array.from({ length: 25 }, (_, i) => ({
@@ -168,11 +171,36 @@ describe("[S2.tree.runs] what Open and Run record, and a node's folder, on the t
     }
     inside.length = 1001;
     for (const [i, id] of inside.entries()) {
-      ok(fx.send("folder.set", { node: id, path: `C:\\Work\\Shed\\${String(i)}` }));
+      ok(fx.send("task.folder_set", { node: id, path: `C:\\Work\\Shed\\${String(i)}` }));
     }
     // "Café", its accent stored as its own code point: another directory than its composed form.
     const cafe = "C:\\Work\\Cafe\u0301";
-    ok(fx.send("project.folder_set", { node: project, path: cafe, carry: inside }));
+    // As a tool sends it: its answer names every folder that moved along, its receipt the first
+    // ones an answer names, with the count of all of them.
+    const tool = new TreeSpaceWriter(fx.conn, { id: TEST_MACHINE, name: "test", os: "windows" });
+    const moved = tool.submit({
+      space_id: fx.spaceId,
+      request_id: newId("op").slice(3),
+      actor: fx.human,
+      command: "project.folder_set",
+      input: { node: project, path: cafe, carry: inside },
+      base: fx.asOf(),
+    });
+    expect(moved.status).toBe("applied");
+    const [slot] = moved.results;
+    expect(slot?.inside).toMatchObject({ moved: 1001, stayed: 0, left: [] });
+    expect(slot?.inside?.along).toHaveLength(1001);
+    const receipt = fx.conn
+      .prepare("SELECT result FROM receipts WHERE seq = $seq")
+      .get({ seq: moved.seq });
+    const kept = (JSON.parse(String(receipt?.["result"])) as WriteResult).results[0];
+    expect(kept?.inside).toEqual({
+      moved: 1001,
+      along: insideKept(slot?.inside?.along ?? []),
+      stayed: 0,
+      left: [],
+    });
+    expect(kept?.inside?.along).toHaveLength(INSIDE_KEPT);
     const paths = new Map(
       fx.conn
         .prepare("SELECT owner_id, path FROM folders WHERE deleted_at IS NULL")
@@ -189,16 +217,16 @@ describe("[S2.tree.runs] what Open and Run record, and a node's folder, on the t
     const id = task();
     const first = "C:\\Work\\export";
     const other = "C:\\Work\\other";
-    ok(fx.send("folder.set", { node: id, path: first }, { base: null }));
-    expect(fx.send("folder.set", { node: id, path: first }, { base: null }).error?.code).toBe(
+    ok(fx.send("task.folder_set", { node: id, path: first }, { base: null }));
+    expect(fx.send("task.folder_set", { node: id, path: first }, { base: null }).error?.code).toBe(
       "BASE_REQUIRED",
     );
     const seen = fx.asOf();
-    ok(fx.send("folder.clear", { node: id }));
+    ok(fx.send("task.folder_clear", { node: id }));
     // Cleared since the caller's read: setting one again is a change it has not seen.
-    const late = fx.send("folder.set", { node: id, path: other }, { base: seen });
+    const late = fx.send("task.folder_set", { node: id, path: other }, { base: seen });
     expect(late.status).toBe("conflict");
-    ok(fx.send("folder.set", { node: id, path: other }));
+    ok(fx.send("task.folder_set", { node: id, path: other }));
   });
 
   test("a launch of a task in the Trash is refused, and one may name a note of its task as its request", () => {
@@ -207,7 +235,7 @@ describe("[S2.tree.runs] what Open and Run record, and a node's folder, on the t
     ok(fx.send("note.add", { on: id, body: "Please fix the export" }));
     ok(launch(id, { evidence: { request: "n1" } }));
     const trashed = task();
-    ok(fx.send("nodes.trash", { task: trashed }));
+    ok(fx.send("task.delete", { task: trashed }));
     expect(launch(trashed).error?.code).toBe("DELETED");
   });
   test("only a person or the system makes a launch, and it holds IDs and codes only", () => {

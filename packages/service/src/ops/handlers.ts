@@ -514,10 +514,8 @@ function toolCommand(op: Operation): TreeCommand {
     case "task.wrap_up":
     case "task.delete":
     case "task.restore":
-      return { command: op.kind, input: inputOf(op) };
-    // The tree's own `task.reopen` answers its other callers by rows.
     case "task.reopen":
-      return { command: "task.unfinish", input: inputOf(op) };
+      return { command: op.kind, input: inputOf(op) };
     default:
       throw new AppError({
         code: "internal",
