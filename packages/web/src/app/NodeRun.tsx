@@ -2,7 +2,7 @@
 // on it. Run uses the agent the space last ran with here, else the first that runs, and its menu
 // offers the others, as a task's does. The newest run shows below the heading as a task's run
 // shows (RunBody): its state with Stop, its answer, and Continue; one that ended asking takes the
-// person's reply, a run of its own that quotes the question.
+// person's answer under its question (Reply), a run of its own that quotes the question.
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Button } from "react-aria-components";
 import type { Instance, LastUsed } from "@ttasks/contracts/runs";
@@ -16,15 +16,15 @@ import { refusedBy, useOpenAnswer } from "../row/useOpenAnswer.ts";
 import { Latest } from "../latest.ts";
 import { useLive } from "../store/hooks.ts";
 import { AgentMenu } from "../task/Composer.tsx";
+import { Reply } from "../task/Reply.tsx";
 import { RunBody } from "../task/RunBody.tsx";
 import { mergeRuns, runners, runRefusal, runView, withStops } from "../task/runs.ts";
-import { keepDraft, letGo, onDraft, readDraft } from "../unsent.ts";
 import { runName, unansweredRuns } from "../views/unanswered.ts";
 import css from "./ProjectScreen.module.css";
 import { classes } from "./css.ts";
 import { useToast } from "./frame.ts";
 
-const styles = classes(css, ["add", "runs", "reply"]);
+const styles = classes(css, ["add", "runs"]);
 
 /** How often the runs are read again while one may still work, or a read failed. */
 const RUNS_REREAD_MS = 60_000;
@@ -176,9 +176,17 @@ export function useNodeRunList(on: string): {
 
 /**
  * The runs on `on` under its heading: every one that may still work, each with its Stop, newest
- * first, and the newest whatever it is. None until there is one.
+ * first, and the newest whatever it is; with `question`, only the run whose question waits, with
+ * its answer's field, and once answered here the reply's own run, so the person sees the answer
+ * went and how it goes (a project's small window). None until there is one.
  */
-export function NodeRuns({ on }: { readonly on: string }) {
+export function NodeRuns({
+  on,
+  question = false,
+}: {
+  readonly on: string;
+  readonly question?: boolean;
+}) {
   const t = useT();
   const say = useToast();
   const { api, live } = useContext(Session);
@@ -187,11 +195,9 @@ export function NodeRuns({ on }: { readonly on: string }) {
   const answers = useOpenAnswer();
   const { runs, failed, read, hold } = useNodeRunList(on);
   const [stops, setStops] = useState<ReadonlyMap<string, { readonly version: number }>>(new Map());
-  // The reply's words are kept in the browser until the service took them, as a task's draft is.
+  /** The run the person's reply started here. */
+  const [replied, setReplied] = useState<string>();
   const space = live.spaceId ?? "";
-  const key = on === "space" ? space : on;
-  const [words, setWords] = useState(() => readDraft(space, key));
-  useEffect(() => onDraft(space, key, setWords), [space, key]);
   const shown = withStops(runs, stops);
   const run = shown.at(-1);
   if (run === undefined) return null;
@@ -200,7 +206,8 @@ export function NodeRuns({ on }: { readonly on: string }) {
   // The run whose question waits, as the service decides: the reply is its, whatever ran since.
   const asking = [...shown].reverse().find((of) => of.waits === true);
   const instance = asking === undefined ? undefined : instanceOf(asking);
-  const label = asking === undefined ? "" : labelOf(asking);
+  const answered = shown.find((of) => of.id === replied);
+  if (question && asking === undefined && answered === undefined) return null;
   // A Stop shows the run as stopping until the service answers, as on a task.
   const stop = (of: Run): void => {
     setStops((known) => new Map(known).set(of.id, { version: of.version }));
@@ -238,18 +245,17 @@ export function NodeRuns({ on }: { readonly on: string }) {
       },
     );
   };
-  // Only what was sent goes once the service took it: words typed meanwhile stay.
-  const reply = (): void => {
-    const sent = words;
-    if (instance === undefined || sent.trim() === "") return;
-    void start(instance, sent).then((queued) => {
-      if (queued !== undefined) {
-        letGo(space, { kind: "draft", task: key, text: sent });
-        setWords((now) => (now === sent ? "" : now));
-      }
-      read();
-    });
-  };
+  const reply = (words: string): Promise<boolean> =>
+    instance === undefined
+      ? Promise.resolve(false)
+      : start(instance, words).then((queued) => {
+          if (queued !== undefined) {
+            hold(queued);
+            setReplied(queued.id);
+          }
+          read();
+          return queued !== undefined;
+        });
   return (
     <div className={styles.runs} data-part="node-runs">
       {failed ? (
@@ -259,7 +265,11 @@ export function NodeRuns({ on }: { readonly on: string }) {
       ) : null}
       {[...shown]
         .reverse()
-        .filter((of) => of === run || of === asking || runView(of, "").stoppable)
+        .filter((of) =>
+          question
+            ? of === asking || of === answered
+            : of === run || of === asking || runView(of, "").stoppable,
+        )
         .map((of) => (
           <RunBody
             key={of.id}
@@ -268,31 +278,23 @@ export function NodeRuns({ on }: { readonly on: string }) {
             onStop={stop}
             onContinue={resume}
             on={on === "space" ? "space" : "project"}
+            {...(of === asking && instance !== undefined
+              ? {
+                  reply: (more) => (
+                    <Reply
+                      space={space}
+                      owner={on === "space" ? space : on}
+                      run={of.id}
+                      label={labelOf(of)}
+                      onSend={reply}
+                    >
+                      {more}
+                    </Reply>
+                  ),
+                }
+              : {})}
           />
         ))}
-      {instance !== undefined ? (
-        <form
-          className={styles.reply}
-          data-part="node-reply"
-          onSubmit={(event) => {
-            event.preventDefault();
-            reply();
-          }}
-        >
-          <textarea
-            aria-label={t("node.reply", { label })}
-            dir="auto"
-            value={words}
-            onChange={(event) => {
-              setWords(event.target.value);
-              keepDraft(space, key, event.target.value);
-            }}
-          />
-          <button type="submit" className={styles.add} disabled={words.trim() === ""}>
-            {t("node.replySend", { label })}
-          </button>
-        </form>
-      ) : null}
     </div>
   );
 }

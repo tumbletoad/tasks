@@ -132,6 +132,7 @@
   box-shadow: inset -3px 0 0 var(--k-review);
 }
 
+/* A task's, a project's and the space's name look alike: each opens where its question is answered. */
 .askingTask {
   padding: 0;
   border: 0;
@@ -140,17 +141,13 @@
   font-weight: 600;
   line-height: 1.375rem;
   color: var(--k-text);
+  text-decoration: none;
   text-align: start;
   cursor: pointer;
 }
 
 .askingTask:hover {
   text-decoration: underline;
-}
-
-/* The space's or a project's name is a link: moss, as every link. A task's opens its window. */
-a.askingTask {
-  color: var(--k-accent);
 }
 
 /* The way to every question, when Today shows only the first. */

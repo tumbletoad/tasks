@@ -60,14 +60,26 @@ const markerOf = (page: Page, ref: string) =>
   rowOf(page, ref).locator("[data-row-line] > span").first();
 const toast = (page: Page) => page.locator('[data-part="toast-text"]');
 
-/** Pictures of the page at 1,440 and 390 px, `at` bringing the part into view at each width. */
-async function runPictures(page: Page, name: string, at: () => Promise<void>): Promise<void> {
-  for (const width of [1440, 390]) {
-    await page.setViewportSize({ width, height: 900 });
-    await at();
-    await picture(page, `${name}-${String(width)}.png`);
-  }
-  await page.setViewportSize({ width: 1440, height: 900 });
+/**
+ * Pictures of the page at 1,440 and 390 px, `at` bringing the part into view at each width; in
+ * each theme when `world` is given.
+ */
+async function runPictures(
+  page: Page,
+  name: string,
+  at: () => Promise<void>,
+  world?: World,
+): Promise<void> {
+  const take = async (theme: string) => {
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await at();
+      await picture(page, `${name}${theme}-${String(width)}.png`);
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+  };
+  if (world === undefined) await take("");
+  else await eachTheme(world, (theme) => take(`-${theme}`));
 }
 
 test.describe("[M6.page.e2e.run] Run from the page, with and without words, and read the answer", () => {
@@ -82,6 +94,13 @@ test.describe("[M6.page.e2e.run] Run from the page, with and without words, and 
 
     // The task has no folder: Run says it works in the space's work folder, as Open does.
     const run = runButton(page, ref);
+    // Its face says Run, whole, in the window at 1,440 px: its agent is in its name and its tip.
+    await expect(run).toHaveText("Run");
+    expect(
+      await run.evaluate((button) =>
+        [...button.querySelectorAll("span")].every((span) => span.scrollWidth <= span.clientWidth),
+      ),
+    ).toBe(true);
     await expect(run).toHaveAttribute("aria-description", /work folder/u);
     await expect(run).toHaveAttribute("aria-keyshortcuts", "Control+Shift+Enter");
     await run.click();
@@ -372,7 +391,7 @@ test.describe("[M6.page.e2e.stop] A run while it works: the row, a reload, a sec
 });
 
 test.describe("[M6.page.e2e.needs] A run that needs the person, and one that failed", () => {
-  test("the agent's question is shown and findable from the row and Agents; a signed-out agent's failure is said in its own words @one-browser", async ({
+  test("the agent's question is shown with the field its answer is typed in, findable from the row and Agents; Reply answers it with a run of its own; a signed-out agent's failure is said in its own words @one-browser", async ({
     page,
     runs: world,
   }) => {
@@ -387,6 +406,25 @@ test.describe("[M6.page.e2e.needs] A run that needs the person, and one that fai
     );
     await expect(asked.locator('[data-part="run-said"]')).toContainText(FAKE_QUESTION);
     await expect(markerOf(page, ref)).toHaveAttribute("data-kind", "needs_input");
+    // From Needs you on Today, the task's line opens its window with the focus in that field.
+    await signIn(page, world, `/s/${world.mira.id}/today`);
+    await showsSpace(page, world.mira.name);
+    await page
+      .locator('[data-part="today-questions"]')
+      .getByRole("button", { name: /^Prepare the monthly export/u })
+      .click();
+    await expect(taskWindow(page, ref).locator('[data-part="reply-words"]')).toBeFocused({
+      timeout: SLOW_MS,
+    });
+    // Under the question, where the answer is typed, and Reply beside Continue.
+    const reply = asked.locator('[data-part="reply"]');
+    await expect(
+      reply.getByRole("textbox", { name: `Your answer to ${CODEX_INSTANCE.label}` }),
+    ).toBeVisible();
+    await expect(reply.getByRole("button")).toHaveText([
+      "Reply",
+      `Continue in ${CODEX_INSTANCE.label}`,
+    ]);
 
     // Agents lists it under Needs you, without opening the task.
     await signIn(page, world, `/s/${world.mira.id}/agents`);
@@ -396,9 +434,20 @@ test.describe("[M6.page.e2e.needs] A run that needs the person, and one that fai
     await expect(rowOf(page, ref)).toBeVisible();
     await expect(markerOf(page, ref)).toHaveAttribute("data-kind", "needs_input");
 
+    // Reply is a run of its own with the answer as its words: the question no longer waits.
     await openTask(page, world, ref);
-    await runButton(page, ref).click();
+    await taskWindow(page, ref)
+      .locator('[data-part="reply"]')
+      .getByRole("textbox")
+      .fill("November");
+    await taskWindow(page, ref)
+      .getByRole("button", { name: `Reply to ${CODEX_INSTANCE.label}` })
+      .click();
     const failed = runsOf(page, ref).nth(1);
+    await expect(failed.locator('[data-part="run-asked"]')).toContainText("November", {
+      timeout: SLOW_MS,
+    });
+    await expect(taskWindow(page, ref).locator('[data-part="reply"]')).toHaveCount(0);
     await expect(stateOf(failed)).toContainText(`${CODEX_INSTANCE.label} ended with an error.`, {
       timeout: SLOW_MS,
     });
@@ -497,6 +546,9 @@ test.describe("[M6.page.e2e.earlier-asks] An earlier run's question stays in sig
     });
     await expect(stateOf(second)).toContainText("is working on it", { timeout: SLOW_MS });
     await expect(markerOf(page, ref)).toHaveAttribute("data-kind", "needs_input");
+    // The field its answer is typed in stands under the run that asks, not the one that works.
+    await expect(first.locator('[data-part="reply"]')).toBeVisible();
+    await expect(second.locator('[data-part="reply"]')).toHaveCount(0);
 
     await signIn(page, world, `/s/${world.mira.id}/agents`);
     await showsSpace(page, world.mira.name);
@@ -707,6 +759,11 @@ test.describe("[M6.page.e2e.screens] A run's states in both themes: screenshots 
           await row.scrollIntoViewIfNeeded();
           const name = ref === working ? "working" : "ended";
           await picture(row, `run-${name}-${theme}-1440.png`);
+          if (ref === ended) {
+            // The question that waits, with the field its answer is typed in.
+            await row.locator('[data-part="reply"]').scrollIntoViewIfNeeded();
+            await picture(row, `run-asks-${theme}-1440.png`);
+          }
           expect(await axeFound(shot, ['[data-part="window-dialog"]']), `axe in ${theme}`).toEqual(
             [],
           );
@@ -747,7 +804,7 @@ test.describe("[M6.page.e2e.screens] A run's states in both themes: screenshots 
           .last()
           .getByRole("button", { name: /^Continue/u });
         await continued.scrollIntoViewIfNeeded();
-        await expect(continued).toHaveText("Continue");
+        await expect(continued).toHaveText(`Continue in ${CODEX_INSTANCE.label}`);
         await picture(shot, `run-agents-continue-${theme}-390.png`);
         await shot.setViewportSize({ width: 1440, height: 1000 });
         await continued.scrollIntoViewIfNeeded();
@@ -839,7 +896,7 @@ test.describe("[M6.page.e2e.run-node] Run on a project: its newest run under the
     await expect(newest.locator('[data-part="run-asked"]')).toHaveText(
       "You asked it to work through what is under it.",
     );
-    await runPictures(page, "run-node-asks", () => newest.scrollIntoViewIfNeeded());
+    await runPictures(page, "run-node-asks", () => newest.scrollIntoViewIfNeeded(), world);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -847,20 +904,49 @@ test.describe("[M6.page.e2e.run-node] Run on a project: its newest run under the
     ).toBe(0);
 
     // The reply is a run of its own: its brief quotes the question, and its words are the request.
-    const field = newest.getByRole("textbox", { name: `Your reply to ${CODEX_INSTANCE.label}` });
+    const field = newest.getByRole("textbox", { name: `Your answer to ${CODEX_INSTANCE.label}` });
     await field.fill("June");
     // What is typed is kept until the service took it: a reload brings it back.
     await page.reload();
     await expect(field).toHaveValue("June", { timeout: SLOW_MS });
-    await newest.getByRole("button", { name: `Reply with ${CODEX_INSTANCE.label}` }).click();
+    await newest.getByRole("button", { name: `Reply to ${CODEX_INSTANCE.label}` }).click();
     await expect(newest.locator('[data-part="run-said"]')).toContainText("Asked: June", {
       timeout: SLOW_MS,
     });
-    await expect(newest.locator('[data-part="node-reply"]')).toHaveCount(0);
+    await expect(newest.locator('[data-part="reply"]')).toHaveCount(0);
     await runPictures(page, "run-node-answered", () => newest.scrollIntoViewIfNeeded());
     expect(world.codexLeft(project)).toEqual([]);
     expect(await axeFound(page, ['[data-part="node-runs"]'])).toEqual([]);
     expect(await violations(page)).toEqual([]);
+  });
+});
+
+test.describe("[M6.page.e2e.run-node] An answer typed for one question stays with it", () => {
+  test("words typed under a project's question never stand under the next question there @one-browser", async ({
+    page,
+    runs: world,
+  }) => {
+    const made = (await world.op(world.mira.id, "group.manage", {
+      action: "create",
+      path: `Fixture barn (${test.info().project.name})`,
+    })) as { group: { id: string } };
+    const project = made.group.id;
+    world.codex(project, ["ask", "ask"]);
+    await signIn(page, world, `/s/${world.mira.id}/project/${project}`);
+    await showsSpace(page, world.mira.name);
+    const runsHere = page.locator('[data-part="node-runs"]');
+    const field = runsHere.getByRole("textbox", { name: `Your answer to ${CODEX_INSTANCE.label}` });
+    await page.locator('[data-part="node-run"]').click();
+    await expect(field).toBeVisible({ timeout: SLOW_MS });
+    await field.fill("Kept for the first question");
+    // Another run there answers the first question, and asks one of its own.
+    await page.locator('[data-part="node-run"]').click();
+    await expect.poll(() => world.codexLeft(project), { timeout: SLOW_MS }).toEqual([]);
+    await expect(runsHere.locator('[data-part="reply"]')).toHaveCount(1, { timeout: SLOW_MS });
+    await expect(field).toHaveValue("", { timeout: SLOW_MS });
+    await page.reload();
+    await expect(field).toBeVisible({ timeout: SLOW_MS });
+    await expect(field).toHaveValue("");
   });
 });
 
@@ -895,7 +981,7 @@ test.describe("[M6.page.e2e.run-node] Two runs on a project: each that may still
 });
 
 test.describe("[M6.page.e2e.needs-nodes] A project's and the space's question under Needs you", () => {
-  test("each is listed on Today without Dismiss, its line opens the project, and the runs make no page read the whole snapshot again @one-browser", async ({
+  test("each is listed on Today without Dismiss, a project's line looks as a task's and opens its window with the question and its reply, and the runs make no page read the whole snapshot again @one-browser", async ({
     page,
     runs: world,
   }) => {
@@ -905,8 +991,16 @@ test.describe("[M6.page.e2e.needs-nodes] A project's and the space's question un
       path: title,
     })) as { group: { id: string } };
     const project = made.group.id;
-    world.codex(project, ["ask"]);
+    world.codex(project, ["ask", "answer"]);
     world.codex("space", ["ask"]);
+    // A task's question beside them, an agent's entry.
+    const task = await addTask(world, "Fixture porch light");
+    await world.op(
+      world.mira.id,
+      "entry.add",
+      { task, kind: "question", text: "Which bulb?" },
+      "agent",
+    );
     // Snapshots the feed sends this page: one at the start, and none for a run's steps.
     let snapshots = 0;
     page.on("websocket", (ws) => {
@@ -919,6 +1013,25 @@ test.describe("[M6.page.e2e.needs-nodes] A project's and the space's question un
     await showsSpace(page, world.mira.name);
     await page.locator('[data-part="space-open"] [data-part="node-run"]').click();
     await expect(asks).toContainText(FAKE_QUESTION, { timeout: SLOW_MS });
+    // The space's page heads as a project's screen does: its name, then Open, Run and Copy
+    // together, then its run with the reply; the run never pushes the name down.
+    const heading = page.getByRole("heading", { level: 1, name: `${world.mira.name} · Library` });
+    const acts = page.locator('[data-part="space-open"]');
+    const top = async (part: Locator) => (await part.boundingBox())?.y ?? Number.NaN;
+    const bottom = async (part: Locator) => {
+      const box = await part.boundingBox();
+      return box === null ? Number.NaN : box.y + box.height;
+    };
+    expect(await bottom(heading)).toBeLessThanOrEqual(await top(acts));
+    expect(await bottom(acts)).toBeLessThanOrEqual(
+      await top(page.locator('[data-part="node-runs"]')),
+    );
+    const gaps = await acts.evaluate((row) => {
+      const boxes = [...row.children].map((child) => child.getBoundingClientRect());
+      return boxes.slice(1).map((box, at) => box.left - (boxes[at]?.right ?? box.left));
+    });
+    expect(Math.max(...gaps)).toBeLessThanOrEqual(12);
+    await runPictures(page, "space-run-asks", () => heading.scrollIntoViewIfNeeded(), world);
     await page.getByRole("navigation").getByRole("link", { name: title }).click();
     await page.locator('[data-part="node-run"]').click();
     await expect(asks).toContainText(FAKE_QUESTION, { timeout: SLOW_MS });
@@ -933,9 +1046,48 @@ test.describe("[M6.page.e2e.needs-nodes] A project's and the space's question un
       await expect(line.locator('[data-part="dismiss-question"]')).toHaveCount(0);
     }
     expect(snapshots).toBe(1);
-    await runPictures(page, "needs-nodes", () => needs.scrollIntoViewIfNeeded());
-    // A project's line opens its window over Today.
+    await runPictures(page, "needs-nodes", () => needs.scrollIntoViewIfNeeded(), world);
+    // A project's line looks as a task's: the same name, not a link's colour or line.
+    const look = (name: Locator) =>
+      name.evaluate((element) => {
+        const style = getComputedStyle(element);
+        return `${style.color} ${style.fontWeight} ${style.textDecorationLine}`;
+      });
+    const taskLine = needs.getByRole("button", { name: /^Fixture porch light/u });
+    await expect(taskLine).toBeVisible();
+    expect(await look(needs.getByRole("link", { name: title }))).toBe(await look(taskLine));
+    // It opens its window over Today, with the question and the field its answer is typed in.
     await needs.getByRole("link", { name: title }).click();
-    await expect(page.locator(`[data-part="window-dialog"][data-ref="${project}"]`)).toBeVisible();
+    const opened = page.locator(`[data-part="window-dialog"][data-ref="${project}"]`);
+    await expect(opened).toBeVisible();
+    await expect(opened.locator('[data-part="run-said"]')).toContainText(FAKE_QUESTION, {
+      timeout: SLOW_MS,
+    });
+    await expect(
+      opened.getByRole("textbox", { name: `Your answer to ${CODEX_INSTANCE.label}` }),
+    ).toBeVisible();
+    await runPictures(
+      page,
+      "needs-project-window",
+      () => opened.locator('[data-part="reply"]').scrollIntoViewIfNeeded(),
+      world,
+    );
+    // Reply there: the question goes, and the reply's own run says it went and how it goes.
+    await opened
+      .getByRole("textbox", { name: `Your answer to ${CODEX_INSTANCE.label}` })
+      .fill("June");
+    await opened.getByRole("button", { name: `Reply to ${CODEX_INSTANCE.label}` }).click();
+    await expect(opened.locator('[data-part="run-asked"]')).toHaveText("You asked: June", {
+      timeout: SLOW_MS,
+    });
+    await expect(opened.locator('[data-part="reply"]')).toHaveCount(0);
+    await expect(opened.locator('[data-part="run-state"]')).toBeVisible();
+    await expect.poll(() => world.codexLeft(project), { timeout: SLOW_MS }).toEqual([]);
+    await runPictures(
+      page,
+      "needs-project-replied",
+      () => opened.locator('[data-part="run"]').scrollIntoViewIfNeeded(),
+      world,
+    );
   });
 });
