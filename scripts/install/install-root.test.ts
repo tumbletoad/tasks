@@ -16,7 +16,7 @@ import {
 import { spawnSync } from "node:child_process";
 import { join, sep } from "node:path";
 import { describe, expect, test } from "vitest";
-import { ENV_PREFIX, PRODUCT_ID, PRODUCT_NAME } from "../../packages/brand/src/index.ts";
+import { PRODUCT_ID, PRODUCT_NAME } from "../../packages/brand/src/index.ts";
 import { throwawayAccountOrSkip } from "../../packages/testkit/src/account.ts";
 import { TEMPLATES } from "./render.ts";
 import {
@@ -48,13 +48,8 @@ import {
 useInstallFolder("root");
 
 describe("[A2.3.12.4.install.root] the install root: named, absolute, at most 168 long, and changed by no one else", () => {
-  test("a relative root, one with . or .., or a missing parent installs nothing; install.ps1 needs a root", () => {
+  test("a relative root, one with . or .., or a missing parent installs nothing", () => {
     const before = listing(homes);
-    if (windows) {
-      const none = install({ env: { [HOME_VAR]: undefined } });
-      expect(none.status).not.toBe(0);
-      expect(none.stderr).toMatch(new RegExp(`Set \\$env:${ENV_PREFIX}HOME or pass -Root`));
-    }
     const relative = install({ root: "ttasks-relative" });
     expect(relative.status).not.toBe(0);
     expect(relative.stderr).toMatch(/full path|absolute path/);

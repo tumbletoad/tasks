@@ -21,6 +21,56 @@ export const TASK_ARG = "--ttasks-task=";
 /** The argument of a start that only closes the open window (`ttasks uninstall`). */
 export const QUIT_ARG = "--ttasks-quit";
 
+/**
+ * The argument of a start that only writes the Start menu shortcut and exits (Windows, `ttasks
+ * install --finish`): Node cannot write a shortcut's AppUserModelID, Electron can. Its value is
+ * the shortcut as JSON, base64url-encoded so no quoting of the command line can change it.
+ */
+export const SHORTCUT_ARG = "--ttasks-shortcut=";
+
+/** The Start menu shortcut a start asks for: where, what it runs, and the icon. */
+export interface ShortcutAsked {
+  readonly path: string;
+  readonly target: string;
+  readonly args: string;
+  readonly icon: string;
+}
+
+const WINDOWS_ABSOLUTE = /^[A-Za-z]:\\[^"<>|?*\0]+$/;
+
+/** The shortcut a start asks for, or undefined when it asks for none or not a valid one. */
+export function shortcutOf(argv: readonly string[]): ShortcutAsked | undefined {
+  const arg = argv.find((a) => a.startsWith(SHORTCUT_ARG));
+  if (arg === undefined) return undefined;
+  let value: unknown;
+  try {
+    value = JSON.parse(Buffer.from(arg.slice(SHORTCUT_ARG.length), "base64url").toString("utf8"));
+  } catch {
+    return undefined;
+  }
+  if (typeof value !== "object" || value === null) return undefined;
+  const { path, target, args, icon } = value as Record<string, unknown>;
+  if (
+    typeof path !== "string" ||
+    typeof target !== "string" ||
+    typeof args !== "string" ||
+    typeof icon !== "string" ||
+    !WINDOWS_ABSOLUTE.test(path) ||
+    !path.toLowerCase().endsWith(".lnk") ||
+    !WINDOWS_ABSOLUTE.test(target) ||
+    !target.toLowerCase().endsWith(".exe") ||
+    !WINDOWS_ABSOLUTE.test(icon) ||
+    !/^[A-Za-z0-9 _-]{0,64}$/.test(args)
+  ) {
+    return undefined;
+  }
+  return { path, target, args, icon };
+}
+
+/** The argument that asks for `shortcut`. */
+export const shortcutArg = (shortcut: ShortcutAsked): string =>
+  `${SHORTCUT_ARG}${Buffer.from(JSON.stringify(shortcut), "utf8").toString("base64url")}`;
+
 /** Whether a second start's hand-over asks the window to quit. */
 export function asksToQuit(data: unknown): boolean {
   return typeof data === "object" && data !== null && (data as { quit?: unknown }).quit === true;

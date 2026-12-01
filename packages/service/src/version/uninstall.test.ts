@@ -1,11 +1,15 @@
 // The daily install's stable command and its uninstall, on a fixture of an install in a home of
 // the test's own: what is provably the install's goes, by the proofs retirement uses, and the
 // person's data, backups and files stay, also in the install's own folders.
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import {
   chmodSync,
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   renameSync,
@@ -54,6 +58,10 @@ function installed(layout: Layout, extraCreated: readonly string[] = []): void {
   const folder = join(root, "versions", VERSION);
   mkdirSync(join(folder, "bin"), { recursive: true });
   writeFileSync(join(folder, "bin", "launcher"), "launcher");
+  // Windows: the version's own launchers, which the stable ones are copies of, are in its manifest.
+  for (const step of stablePlan(root, folder, platform)) {
+    if (step.copyOf !== undefined) writeFileSync(step.copyOf, `launcher ${step.copyOf.slice(-6)}`);
+  }
   writeVersionManifest(folder, {
     version: VERSION,
     build: "fixture",
@@ -68,7 +76,8 @@ function installed(layout: Layout, extraCreated: readonly string[] = []): void {
   const created = [".", "versions", `versions/${VERSION}`, "current", recordedPath(root, bin)];
   for (const step of stablePlan(root, folder, platform)) {
     if (step.link !== undefined) symlinkSync(step.link, step.path);
-    else writeFileSync(step.path, "launcher");
+    // Windows: the stable launcher is a copy of the version's own.
+    else if (step.copyOf !== undefined) writeFileSync(step.path, readFileSync(step.copyOf));
     created.push(recordedPath(root, step.path));
   }
   created.push(...placeDesktopEntry(root, stablePlan(root, folder, platform)[0]?.path ?? ""));
@@ -76,6 +85,19 @@ function installed(layout: Layout, extraCreated: readonly string[] = []): void {
   writeInstallRecord(layout.state, root, platform, {
     installed: VERSION,
     created: [...created, ...extraCreated],
+  });
+}
+
+/** A version folder's manifest written again, over the files it holds now, as a build lists them. */
+function remanifest(folder: string): void {
+  rmSync(join(folder, "manifest.json"));
+  writeVersionManifest(folder, {
+    version: VERSION,
+    build: "fixture",
+    platform: windows ? "win-x64" : "linux-x64",
+    node: "26.13.1",
+    sqlite: "3.54.1",
+    protocol: { min: 1, max: 1 },
   });
 }
 
@@ -145,7 +167,7 @@ describe("[A2.install.daily-uninstall] the daily install's command and its unins
       join(versions, "3.0.0"),
       ...(windows ? [] : [join(versions, ".retiring-1.0.0-0123456789abcdef")]),
     ];
-    expect([...plan.unproven].sort()).toEqual([...theirs].sort());
+    expect(plan.unproven.map((kept) => kept.path).sort()).toEqual([...theirs].sort());
     for (const theirs of [
       join(versions, "notes.txt"),
       join(versions, ".mine"),
@@ -190,8 +212,9 @@ describe("[A2.install.daily-uninstall] the daily install's command and its unins
     const done = applyUninstall(planUninstall(layout, platform));
     expect(done.failed).toEqual([]);
     expect(existsSync(layout.root)).toBe(false);
-    // Windows' stable copies are no link the uninstall can prove its own: they and bin stay.
-    expect(existsSync(layout.bin)).toBe(windows);
+    // The stable command went (a link, or on Windows copies with the version's bytes), and so did
+    // the command folder the install made.
+    expect(existsSync(layout.bin)).toBe(false);
     expect(() => planUninstall(layout, platform)).toThrow(/nothing to uninstall/);
   });
 
@@ -245,6 +268,106 @@ describe("[A2.install.daily-uninstall] the daily install's command and its unins
       } finally {
         chmodSync(versions, 0o700);
       }
+    },
+  );
+
+  test("a file saved in a version folder after the plan was shown keeps that folder: it is checked again as it goes", () => {
+    const layout = dailyLayout();
+    installed(layout);
+    const folder = join(layout.root, "versions", VERSION);
+    const plan = planUninstall(layout, platform);
+    expect(plan.removals).toContainEqual({ path: folder, kind: "version" });
+    // While the question stands, the person saves a file there.
+    writeFileSync(join(folder, "bin", "late-notes.txt"), "mine");
+    const done = applyUninstall(plan);
+    expect(done.failed).toEqual([]);
+    expect(done.kept).toContain(folder);
+    expect(done.removed).not.toContain(folder);
+    expect(readFileSync(join(folder, "bin", "late-notes.txt"), "utf8")).toBe("mine");
+    expect(existsSync(join(layout.root, "current"))).toBe(false);
+  });
+
+  test("a version folder goes only when its manifest proves every file: a file saved in it, or one of it that changed, keeps the whole folder, and it says which and why", () => {
+    const layout = dailyLayout();
+    installed(layout);
+    const folder = join(layout.root, "versions", VERSION);
+    writeFileSync(join(folder, "bin", "my-notes.txt"), "mine");
+    const saved = planUninstall(layout, platform);
+    expect(saved.removals.map((r) => r.path)).not.toContain(folder);
+    expect(saved.unproven).toEqual([
+      { path: folder, why: "not in manifest.json: bin/my-notes.txt" },
+    ]);
+    rmSync(join(folder, "bin", "my-notes.txt"));
+    writeFileSync(join(folder, "bin", "launcher"), "changed by the person");
+    expect(planUninstall(layout, platform).unproven).toEqual([
+      { path: folder, why: "changed: bin/launcher" },
+    ]);
+
+    writeFileSync(join(folder, "bin", "my-notes.txt"), "mine");
+    const done = applyUninstall(planUninstall(layout, platform));
+    expect(done.failed).toEqual([]);
+    expect(readFileSync(join(folder, "bin", "my-notes.txt"), "utf8")).toBe("mine");
+    expect(readFileSync(join(folder, "bin", "launcher"), "utf8")).toBe("changed by the person");
+    expect(existsSync(join(layout.root, "current"))).toBe(false);
+  });
+});
+
+describe("[A2.install.windows-uninstall] the per-user Windows install's uninstall", () => {
+  test.runIf(windows)(
+    "a launcher copy with the version's bytes goes; one that changed stays and is named",
+    () => {
+      const layout = dailyLayout();
+      installed(layout);
+      const plan = planUninstall(layout, platform);
+      const launchers = [`${PRODUCT_ID}.exe`, `${PRODUCT_ID}w.exe`].map((exe) =>
+        join(layout.bin, exe),
+      );
+      for (const path of launchers) {
+        expect(plan.removals).toContainEqual({ path, kind: "file" });
+      }
+      writeFileSync(launchers[1] ?? "", "someone else's");
+      const changed = planUninstall(layout, platform);
+      expect(changed.removals).not.toContainEqual({ path: launchers[1], kind: "file" });
+      applyUninstall(changed);
+      expect(existsSync(launchers[1] ?? "")).toBe(true);
+    },
+  );
+
+  test.runIf(windows)(
+    "a running program's file is moved aside to go once it ended; a space, a backup and an unrelated file stay",
+    async () => {
+      const layout = dailyLayout();
+      installed(layout);
+      mkdirSync(join(layout.spaces, "mine"), { recursive: true });
+      writeFileSync(join(layout.spaces, "mine", "space.db"), "tasks");
+      mkdirSync(layout.backups, { recursive: true });
+      writeFileSync(join(layout.backups, "backup.db"), "backup");
+      writeFileSync(join(layout.bin, "other-tool.exe"), "theirs");
+      // The running uninstall's own node.exe, in the version folder it removes.
+      const runtime = join(layout.root, "versions", VERSION, "runtime");
+      mkdirSync(runtime, { recursive: true });
+      const node = join(runtime, "node.exe");
+      copyFileSync(process.execPath, node);
+      remanifest(join(layout.root, "versions", VERSION));
+      const running = spawn(node, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" });
+      await once(running, "spawn");
+      const holding = join(layout.data, "..", "holding");
+      work.push(holding);
+      try {
+        const done = applyUninstall(planUninstall(layout, platform), holding);
+        expect(done.failed).toEqual([]);
+        expect(done.aside).toEqual([node]);
+        expect(readdirSync(holding)).toEqual(["0-node.exe"]);
+        expect(existsSync(join(layout.root, "versions"))).toBe(false);
+      } finally {
+        running.kill();
+        await once(running, "exit");
+      }
+      expect(readFileSync(join(layout.spaces, "mine", "space.db"), "utf8")).toBe("tasks");
+      expect(readFileSync(join(layout.backups, "backup.db"), "utf8")).toBe("backup");
+      expect(readFileSync(join(layout.bin, "other-tool.exe"), "utf8")).toBe("theirs");
+      rmSync(holding, { recursive: true, force: true });
+      expect(existsSync(holding)).toBe(false);
     },
   );
 });

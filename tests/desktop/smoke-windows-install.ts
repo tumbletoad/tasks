@@ -1,0 +1,254 @@
+// `pnpm windows-install-smoke <dist>`: the per-user Windows install of a test-signed build on a
+// GitHub Windows runner (a throwaway machine, so its own profile, Start menu and registry are
+// used), read back, and taken away again:
+//   1. install-<v>-test.ps1 -Source <dist> with neither -Root nor TTASKS_HOME: the daily install.
+//   2. Read back: the program and the command, the Start menu shortcut's target, arguments, icon
+//      and AppUserModelID (Shell.Application, as Explorer reads it), the one PATH entry and the
+//      Settings > Apps entry from the registry.
+//   3. The uninstall's own steps (packages/service/src/version/uninstall.ts), as `ttasks uninstall`
+//      runs them: nothing of the program runs that would stop it; the entries this install added
+//      go, but the PATH entry stays while another program's file is in the command's folder, and
+//      goes once it is not; the program's files go. `ttasks uninstall` itself needs a person at a
+//      terminal, which a runner has not: its order and words are packages/cli/test/uninstall.test.ts.
+//   4. What stays: a space, a backup, a file of someone else's in the command's folder, and a
+//      version folder with a file saved in it, that file and all.
+// The runner's account is elevated, so the service refuses to run: nothing here starts it, and
+// sign-in is not part of this.
+import { spawnSync } from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from "node:fs";
+import { join, resolve } from "node:path";
+import { hostFacts, resolveLayout } from "../../packages/service/src/hub/paths.ts";
+import { APPS_KEY } from "../../packages/service/src/install/windows-entries.ts";
+import {
+  applyUninstall,
+  blockingUninstall,
+  planUninstall,
+  removeOwnWindowsEntries,
+  stillRunning,
+} from "../../packages/service/src/version/uninstall.ts";
+
+if (process.platform !== "win32" || process.env["GITHUB_ACTIONS"] !== "true") {
+  throw new Error(
+    "the Windows install smoke writes the Start menu, PATH and the registry: GitHub Actions on Windows only",
+  );
+}
+
+const dist = resolve(process.argv[2] ?? "");
+const failures: string[] = [];
+function check(what: string, ok: boolean, detail = ""): void {
+  console.log(`${ok ? "ok" : "FAILED"}: ${what}`);
+  if (detail !== "") console.log(detail);
+  if (!ok) failures.push(what);
+}
+
+/** PowerShell's answer, the script's lines given through the environment. */
+function powershell(script: string, env: Record<string, string> = {}): string {
+  const ran = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], {
+    encoding: "utf8",
+    env: { ...process.env, ...env },
+  });
+  return `${ran.stdout}${ran.stderr}`.trim();
+}
+
+const env: Record<string, string> = {};
+for (const [name, value] of Object.entries(process.env)) {
+  if (value !== undefined && name !== "TTASKS_HOME") env[name] = value;
+}
+const layout = resolveLayout(hostFacts(env, "win32"));
+const bin = join(layout.bin);
+const installer = readdirSync(dist).find((name) => /^install-.*-test\.ps1$/.test(name));
+if (installer === undefined) throw new Error(`no test installer in ${dist}`);
+
+// 1. The daily install.
+const installed = spawnSync(
+  "powershell.exe",
+  ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", join(dist, installer), "-Source", dist],
+  { encoding: "utf8", env },
+);
+check(
+  "the installer makes this account's daily install",
+  installed.status === 0,
+  `${installed.stdout}\n${installed.stderr}`,
+);
+
+// 2. Read back.
+check("the program is in .local\\share\\ttasks", existsSync(join(layout.root, "current")));
+check(
+  "the command is in .local\\bin",
+  existsSync(join(bin, "ttasks.exe")) && existsSync(join(bin, "ttasksw.exe")),
+);
+const shortcut = powershell(
+  "$dir = [Environment]::GetFolderPath('Programs'); $lnk = Join-Path $dir 'TTasks.lnk'; if (Test-Path -LiteralPath $lnk) { $s = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk); $id = (New-Object -ComObject Shell.Application).Namespace($dir).ParseName('TTasks.lnk').ExtendedProperty('System.AppUserModel.ID'); '{0}|{1}|{2}|{3}' -f $s.TargetPath, $s.Arguments, $s.IconLocation, $id } else { 'missing' }",
+);
+const [target = "", args = "", icon = "", appId = ""] = shortcut.split("|");
+const supervisor = join(bin, "ttasksw.exe");
+check(
+  "the Start menu shortcut runs the stable ttasksw.exe",
+  target.toLowerCase() === supervisor.toLowerCase(),
+  shortcut,
+);
+check("with the argument open", args === "open", shortcut);
+check(
+  "showing that launcher's icon",
+  icon.toLowerCase() === `${supervisor.toLowerCase()},0`,
+  shortcut,
+);
+check("with the window's identity", appId === "com.tumbletoad.ttasks", shortcut);
+const path = powershell(
+  "(Get-Item -LiteralPath 'HKCU:\\Environment').GetValue('Path', '', 'DoNotExpandEnvironmentNames')",
+);
+const entries = path
+  .split(";")
+  .filter((entry) => entry.toLowerCase().replace(/\\+$/, "") === bin.toLowerCase());
+check("PATH holds the command's folder once", entries.length === 1, path);
+const apps = powershell(
+  "$k = Get-Item -LiteralPath $env:TTASKS_APPS; '{0}|{1}' -f $k.GetValue('DisplayName'), $k.GetValue('UninstallString')",
+  { TTASKS_APPS: `HKCU:\\${APPS_KEY.slice("HKCU\\".length)}` },
+);
+check(
+  "Settings > Apps names TTasks and its quoted uninstall command",
+  apps === `TTasks|"${join(bin, "ttasks.exe")}" uninstall --from-settings`,
+  apps,
+);
+
+// The launcher path as a person starts it, without elevation: `runas /trustlevel:0x20000` runs
+// `ttasks.exe open` with a standard user's token, which the service accepts. It has no pipe, so
+// cmd writes what open says to a file. Twice: the window says ready, then a second start is handed
+// to it. Reported, not required: a runner may refuse the reduced token.
+async function openedAsStandardUser(label: string): Promise<string> {
+  const out = join(process.env["RUNNER_TEMP"] ?? dist, `open-${label}.txt`);
+  const command = `cmd /c ""${join(bin, "ttasks.exe")}" open > "${out}" 2>&1"`;
+  const runas = spawnSync("runas", ["/trustlevel:0x20000", command], {
+    encoding: "utf8",
+    windowsVerbatimArguments: true,
+  });
+  // What runas itself said, so a run that gives no answer shows whether it started anything.
+  const said = `runas exit ${String(runas.status)}: ${`${runas.stdout}${runas.stderr}`.trim() || "(nothing said)"}`;
+  const session = powershell("(Get-Process -Id $PID).SessionId");
+  console.log(`${label}: ${said}; this job runs in session ${session}`);
+  const end = Date.now() + 120_000;
+  while (Date.now() < end) {
+    if (existsSync(out)) {
+      const text = readFileSync(out, "utf8");
+      if (text.trim() !== "") return text.trim();
+    }
+    await new Promise((done) => setTimeout(done, 500));
+  }
+  return "(no answer)";
+}
+const first = await openedAsStandardUser("first");
+const second = await openedAsStandardUser("second");
+const proven = first.includes("in its window") && second.includes("in its window");
+console.log(
+  `${proven ? "ok" : "NOT PROVEN"}: ttasks open as a standard user opens the window, and a second start is handed to it\n${first}\n${second}`,
+);
+// What that started ends before the uninstall, as `ttasks service uninstall` and the window's
+// quit end them for a person.
+for (const pid of powershell(
+  "Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and ($_.ExecutablePath.StartsWith($env:TTASKS_ROOT + [char]92, [StringComparison]::OrdinalIgnoreCase) -or $_.ExecutablePath.StartsWith($env:TTASKS_BIN + [char]92, [StringComparison]::OrdinalIgnoreCase)) } | ForEach-Object { $_.ProcessId }",
+  { TTASKS_ROOT: layout.root, TTASKS_BIN: bin },
+)
+  .split(/\r?\n/)
+  .filter((line) => /^\d+$/.test(line))) {
+  spawnSync("taskkill", ["/PID", pid, "/T", "/F"], { stdio: "ignore" });
+}
+
+// 4. What is not the install's.
+mkdirSync(join(layout.spaces, "mine"), { recursive: true });
+writeFileSync(join(layout.spaces, "mine", "space.db"), "tasks");
+mkdirSync(layout.backups, { recursive: true });
+writeFileSync(join(layout.backups, "backup.db"), "backup");
+writeFileSync(join(bin, "other-tool.exe"), "theirs");
+const version = readdirSync(join(layout.root, "versions"))[0] ?? "";
+const versionFolder = join(layout.root, "versions", version);
+writeFileSync(join(versionFolder, "my-notes.txt"), "mine");
+
+// 3. The uninstall's own steps.
+const blocking = await blockingUninstall(layout);
+check(
+  "nothing of the program runs that would stop the uninstall",
+  blocking.length === 0,
+  blocking.join("\n"),
+);
+const running = await stillRunning(layout, 5_000);
+check("nothing runs from the program", running.length === 0, running.join("\n"));
+const plan = planUninstall(layout, "win32");
+check(
+  "the version folder with a file saved in it is kept, and why is named",
+  plan.unproven.some((u) => u.path === versionFolder && u.why.includes("my-notes.txt")) &&
+    !plan.removals.some((r) => r.path === versionFolder),
+  JSON.stringify(plan.unproven),
+);
+const gone = await removeOwnWindowsEntries(layout, plan.created);
+check(
+  "the shortcut and the Apps entry are taken back; the PATH entry stays while another program is in its folder",
+  gone.removed.length === 2 &&
+    gone.kept.length === 1 &&
+    gone.kept[0]?.includes("other-tool.exe") === true &&
+    powershell(
+      "(Get-Item -LiteralPath 'HKCU:\\Environment').GetValue('Path', '', 'DoNotExpandEnvironmentNames')",
+    ) === path,
+  JSON.stringify(gone),
+);
+// The other program leaves the folder: then the entry the install added goes.
+// Beside the command's folder, on its drive, so it moves without a copy.
+const away = join(bin, "..", "other-tool.exe");
+renameSync(join(bin, "other-tool.exe"), away);
+const again = await removeOwnWindowsEntries(layout, plan.created);
+check(
+  "then the PATH entry goes",
+  again.removed.length === 1 && again.kept.length === 0,
+  JSON.stringify(again),
+);
+renameSync(away, join(bin, "other-tool.exe"));
+const done = applyUninstall(plan);
+check(
+  "the program's files go",
+  done.failed.length === 0 && !existsSync(join(layout.root, "current")),
+  JSON.stringify(done),
+);
+check(
+  "the version folder with the saved file stays, that file and all",
+  readFileSync(join(versionFolder, "my-notes.txt"), "utf8") === "mine" &&
+    existsSync(join(versionFolder, "manifest.json")),
+);
+check("the launchers go", !existsSync(join(bin, "ttasks.exe")) && !existsSync(supervisor));
+check(
+  "the shortcut is gone",
+  powershell(
+    "Test-Path -LiteralPath (Join-Path ([Environment]::GetFolderPath('Programs')) 'TTasks.lnk')",
+  ) === "False",
+);
+const after = powershell(
+  "(Get-Item -LiteralPath 'HKCU:\\Environment').GetValue('Path', '', 'DoNotExpandEnvironmentNames')",
+);
+check(
+  "PATH lost only that entry",
+  !after.toLowerCase().includes(bin.toLowerCase()) &&
+    after ===
+      path
+        .split(";")
+        .filter((e) => !entries.includes(e))
+        .join(";"),
+  after,
+);
+check(
+  "the Apps entry is gone",
+  powershell("Test-Path -LiteralPath $env:TTASKS_APPS", {
+    TTASKS_APPS: `HKCU:\\${APPS_KEY.slice("HKCU\\".length)}`,
+  }) === "False",
+);
+check("the space stays", readFileSync(join(layout.spaces, "mine", "space.db"), "utf8") === "tasks");
+check("the backup stays", readFileSync(join(layout.backups, "backup.db"), "utf8") === "backup");
+check(
+  "someone else's file in the command's folder stays",
+  readFileSync(join(bin, "other-tool.exe"), "utf8") === "theirs",
+);
+process.exitCode = failures.length > 0 ? 1 : 0;

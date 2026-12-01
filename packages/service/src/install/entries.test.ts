@@ -973,7 +973,7 @@ describe("[A2.3.3.5.service-install.commands] ttasks service install, uninstall,
     expect(accepted).toEqual([]);
   });
 
-  test("the registry is reached only under HKCU\\Software, and the flags parse strictly", async () => {
+  test("the registry is reached only under HKCU\\Software and at HKCU\\Environment itself, and the flags parse strictly", async () => {
     const calls: string[] = [];
     const reg = new RegExe({
       regExe: "reg.exe",
@@ -985,15 +985,20 @@ describe("[A2.3.3.5.service-install.commands] ttasks service install, uninstall,
     });
     for (const key of [
       "HKLM\\Software\\X",
-      "HKCU\\Environment",
+      "HKCU\\Environment\\X",
       "HKCU\\Software\\",
       "HKCU\\Software\\\\X",
     ]) {
       await expect(reg.setString(key, "x", "y")).rejects.toThrow(RegistryError);
+      await expect(reg.setValue(key, "x", "REG_EXPAND_SZ", "y")).rejects.toThrow(RegistryError);
       await expect(reg.remove(key, "x")).rejects.toThrow(RegistryError);
       await expect(reg.tree(key)).rejects.toThrow(RegistryError);
     }
     expect(calls).toEqual([]);
+    // This user's environment itself, where PATH is: the one key outside HKCU\Software.
+    await reg.setValue("HKCU\\Environment", "Path", "REG_EXPAND_SZ", "C:\\x");
+    expect(calls).toEqual(["reg.exe add HKCU\\Environment /v Path /t REG_EXPAND_SZ /d C:\\x /f"]);
+    calls.length = 0;
 
     expect(parseServiceArgs(["install", "--yes", "--json"])).toEqual({
       verb: "install",
