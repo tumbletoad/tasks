@@ -30,7 +30,6 @@ import {
   DESCRIPTION,
   endOf,
   findNode,
-  KEY,
   parentFor,
   problem,
   read,
@@ -624,10 +623,10 @@ const checkSet: Check = (f) => {
   const fromTask = f.has("task");
   if (making) for (const k of fromTask ? ["rule", "tz"] : ["title", "rule", "tz"]) required(f, k);
   const out = read(f, {
-    routine: (k) => f.text(k, KEY),
-    task: (k) => f.text(k, KEY),
+    routine: (k) => f.name(k),
+    task: (k) => f.name(k),
     id: (k) => f.id(k, "t"),
-    under: (k) => f.text(k, KEY),
+    under: (k) => f.name(k),
     title: (k) => f.text(k, TITLE),
     brief: (k) => f.text(k, BRIEF),
     description: (k) => f.text(k, DESCRIPTION),
@@ -678,13 +677,13 @@ const checkSet: Check = (f) => {
 
 const oneRoutine: Check = (f) => {
   required(f, "routine");
-  return read(f, { routine: (k) => f.text(k, KEY) });
+  return read(f, { routine: (k) => f.name(k) });
 };
 
 const checkDone: Check = (f) => {
   required(f, "routine");
   const out = read(f, {
-    routine: (k) => f.text(k, KEY),
+    routine: (k) => f.name(k),
     run: (k) => f.id(k, "ru"),
     due: (k) => f.instantOrNull(k),
     note: (k) => f.text(k, { bytes: WRITE_LIMITS.outcome }),
@@ -704,7 +703,7 @@ const checkEntry: Check = (f) => {
   required(f, "removed");
   const out = read(f, {
     entry: (k) => {
-      const id = f.text(k, KEY);
+      const id = f.name(k);
       return isId(id, "oc") ? id : f.fail("VALIDATION_FAILED", "Expected an ID", k);
     },
     removed: (k) => f.boolean(k),
@@ -724,7 +723,7 @@ const checkClaim: Check = (f) => {
   required(f, "routine");
   required(f, "run");
   return read(f, {
-    routine: (k) => f.text(k, KEY),
+    routine: (k) => f.name(k),
     // The run's own fields are checked as run.create checks them, inside the claim.
     run: (k) => {
       f.sub(k);

@@ -42,7 +42,6 @@ import { decodeRun, runDetailText, sortedJson } from "../write/runs.ts";
 import { TREE_REPLIED_SQL } from "../questions.ts";
 import {
   findNode,
-  KEY,
   problem,
   read,
   refText,
@@ -327,7 +326,7 @@ const checkFolderSet: Check = (f) => {
   required(f, "node");
   required(f, "path");
   return read(f, {
-    node: (k) => f.text(k, KEY),
+    node: (k) => f.name(k),
     path: (k) => f.text(k, { chars: 4096, line: true }),
     // The owners whose folders inside the old one move along with it.
     carry: (k) => {
@@ -336,14 +335,14 @@ const checkFolderSet: Check = (f) => {
         return f.fail("VALIDATION_FAILED", "Expected a list of owners", k);
       }
       const owners = new Fields(Object.fromEntries(list.map((v, i) => [String(i), v])), k);
-      return list.map((_, i) => owners.text(String(i), KEY));
+      return list.map((_, i) => owners.name(String(i)));
     },
   });
 };
 
 const checkFolderClear: Check = (f) => {
   required(f, "node");
-  return read(f, { node: (k) => f.text(k, KEY) });
+  return read(f, { node: (k) => f.name(k) });
 };
 
 /**

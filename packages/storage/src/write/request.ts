@@ -1430,6 +1430,23 @@ export class Fields {
     return text;
   }
 
+  /**
+   * A row named by its key exactly as given: an ID, a reference or a path, never cleaned. A pasted
+   * control character or line break stays in it, so a key that differs from every stored one
+   * names no row, and never the row its cleaned form would name.
+   */
+  name(key: string, chars = 250): string {
+    const value = this.raw(key);
+    if (typeof value !== "string") return this.fail("VALIDATION_FAILED", "Expected text", key);
+    if (value.trim() === "") {
+      return this.fail("VALIDATION_FAILED", "Expected text that is not empty", key);
+    }
+    if (codePoints(value) > chars) {
+      this.fail("TOO_LARGE", "The text is longer than its limit", key);
+    }
+    return value;
+  }
+
   optText(key: string, limits: Parameters<Fields["text"]>[1]): string | undefined {
     return this.has(key) ? this.text(key, limits) : undefined;
   }

@@ -4,16 +4,7 @@
 import type { Row, SqlValue } from "../driver.ts";
 import type { Id } from "../ids.ts";
 import { NOT_NOW, type OpResult } from "../write/request.ts";
-import {
-  problem,
-  read,
-  refText,
-  required,
-  taskByKey,
-  KEY,
-  type Check,
-  type Input,
-} from "./commands.ts";
+import { problem, read, refText, required, taskByKey, type Check, type Input } from "./commands.ts";
 import type { Command, RowEntity, Tx } from "./tx.ts";
 
 /** What an operation's slot says, before its status and version are known. */
@@ -226,7 +217,7 @@ const TEXT = { chars: 60_000 } as const;
 const checkFinish: Check = (f) => {
   required(f, "task");
   return read(f, {
-    task: (k) => f.text(k, KEY),
+    task: (k) => f.name(k),
     at: (k) => f.instant(k),
     reason: (k) => f.text(k, TEXT),
     subtasks: (k) => f.oneOf(k, ["only", "all"]),
@@ -237,7 +228,7 @@ const checkFinish: Check = (f) => {
 const checkWrapUp: Check = (f) => {
   required(f, "task");
   return read(f, {
-    task: (k) => f.text(k, KEY),
+    task: (k) => f.name(k),
     outcome: (k) => f.text(k, { bytes: 65_536 }),
     once: (k) => f.boolean(k),
   });
@@ -246,7 +237,7 @@ const checkWrapUp: Check = (f) => {
 const checkTask: Check = (f) => {
   required(f, "task");
   return read(f, {
-    task: (k) => f.text(k, KEY),
+    task: (k) => f.name(k),
     reason: (k) => f.text(k, TEXT),
     change: (k) => f.id(k, "op"),
   });
