@@ -18,8 +18,7 @@ const SCALES: readonly Scales[] = [
   { statuses: STATUSES, efforts: EFFORT_LEVELS, newer: true },
 ];
 
-const section = (page: Page) =>
-  page.locator("section", { has: page.getByRole("heading", { name: "Effort levels" }) });
+const section = (page: Page) => page.locator('[data-part="settings-levels"]');
 const names = (page: Page) => section(page).locator('[data-part="level-name"]');
 const nameAt = (page: Page, at: number) => names(page).nth(at);
 /** The levels' names as the grid shows them, smallest first. */
@@ -58,14 +57,14 @@ async function shots(page: Page, world: World, name: string, target?: Locator): 
 /** Settings of `space` at `width`: opened wide, where the page names its space, then narrowed. */
 async function opened(page: Page, world: World, space: SpaceInfo, width: number): Promise<void> {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto(`${world.origin}/s/${space.id}/settings`);
+  await page.goto(`${world.origin}/s/${space.id}/settings/levels`);
   await showsSpace(page, space.name);
   await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
 }
 
 /** The page is whole at this width: axe finds nothing in it, and nothing scrolls sideways. */
 async function whole(page: Page): Promise<void> {
-  expect(await axeFound(page, ["main"])).toEqual([]);
+  expect(await axeFound(page, ['[data-part="window-dialog"]'])).toEqual([]);
   expect(await sideways(page)).toBeLessThanOrEqual(0);
 }
 
@@ -105,7 +104,7 @@ test.describe("[A5.3.7.e2e.levels-grid] a space's effort levels changed in Setti
 
       await test.step("by keyboard at 1,440 px", async () => {
         await page.setViewportSize({ width: 1440, height: 1000 });
-        await signIn(page, world, `/s/${keyboard.id}/settings`);
+        await signIn(page, world, `/s/${keyboard.id}/settings/levels`);
         await showsSpace(page, keyboard.name);
         await expect(names(page)).toHaveCount(5, { timeout: SLOW_MS });
         await expect(section(page)).toContainText(
@@ -187,7 +186,7 @@ test.describe("[A5.3.7.e2e.levels-grid] a space's effort levels changed in Setti
         await expect(names(page)).toHaveCount(5, { timeout: SLOW_MS });
         await whole(page);
         await shots(page, world, "levels-390");
-        const heading = section(page).getByRole("heading", { name: "Effort levels" });
+        const heading = page.getByRole("heading", { name: "Effort levels" });
 
         await section(page).locator('[data-part="level-add"]').click();
         await nameAt(page, 5).fill("XXL");

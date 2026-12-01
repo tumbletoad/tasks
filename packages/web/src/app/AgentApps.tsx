@@ -107,7 +107,7 @@ export function AgentApps({
   onDone,
   onOpenChanged,
   headingLevel = 2,
-  headingClass,
+  titled = true,
 }: {
   /** The space a new entry names. */
   readonly space: string;
@@ -117,8 +117,8 @@ export function AgentApps({
   /** What Open offers changed: the tab takes a fresh snapshot for its tiles. */
   readonly onOpenChanged?: () => void;
   readonly headingLevel?: 1 | 2;
-  /** The heading's look where the page around it has its own (Settings). */
-  readonly headingClass?: string;
+  /** Has a heading of its own: Settings' window names it. */
+  readonly titled?: boolean;
 }) {
   const t = useT();
   const api = useMachineApi();
@@ -156,11 +156,11 @@ export function AgentApps({
     };
   }, [api, space, firstStart, signedOut]);
 
-  const heading = (
-    <Heading level={headingLevel} className={headingClass ?? styles.title}>
+  const heading = titled ? (
+    <Heading level={headingLevel} className={styles.title}>
       {t("apps.title")}
     </Heading>
-  );
+  ) : null;
   if (view === undefined) {
     return (
       <section className={styles.apps} aria-busy="true">

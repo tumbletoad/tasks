@@ -5,7 +5,9 @@
 // `WindowOverlay` is the overlay; `WindowFrame` the layout inside it, which a task fills today and a
 // routine and a project later: a header with the path, a menu and Close, a heading under it, the
 // main column, and the properties in one narrow column beside it (behind Details on a phone), with a
-// foot fixed under the main column. The frame does not know it sits in an overlay.
+// foot fixed under the main column. A window with parts of its own (Settings) has a navigation
+// column on the left instead of the properties; on a phone it shows either that column or the main
+// one. The frame does not know it sits in an overlay.
 import {
   useCallback,
   useEffect,
@@ -34,6 +36,7 @@ const styles = classes(css, [
   "title",
   "details",
   "main",
+  "nav",
   "side",
   "foot",
 ]);
@@ -61,9 +64,9 @@ export function WindowOverlay({
   children,
 }: {
   readonly label: string;
-  /** What the window shows: its ID and its reference, as the list's rows name it. */
-  readonly id: string;
-  readonly name: string;
+  /** What the window shows: its ID and its reference, as the list's rows name it, for a task. */
+  readonly id?: string;
+  readonly name?: string;
   readonly onClose: () => void;
   readonly children: ReactNode;
 }) {
@@ -139,7 +142,11 @@ export interface WindowFrameProps {
   readonly id: string;
   readonly main: ReactNode;
   /** The properties, one under the other. */
-  readonly side: ReactNode;
+  readonly side?: ReactNode;
+  /** The window's parts, one column on the left; one shows in the main column. */
+  readonly nav?: ReactNode;
+  /** On a phone, the navigation shows in place of the main column. */
+  readonly listing?: boolean;
   /** Fixed under the main column: a composer. */
   readonly foot?: ReactNode;
 }
@@ -155,6 +162,8 @@ export function WindowFrame({
   id,
   main,
   side,
+  nav,
+  listing = false,
   foot,
 }: WindowFrameProps) {
   const t = useT();
@@ -172,6 +181,11 @@ export function WindowFrame({
   }, [id]);
   return (
     <>
+      {nav === undefined ? null : (
+        <div className={styles.nav} data-listing={listing || undefined}>
+          {nav}
+        </div>
+      )}
       <header className={styles.head}>
         {back === undefined ? null : (
           <button type="button" className={styles.back} data-part="window-back" onClick={back.go}>
@@ -202,30 +216,34 @@ export function WindowFrame({
           {heading}
         </h2>
         {title}
-        <button
-          type="button"
-          className={styles.details}
-          data-part="window-details"
-          aria-expanded={details}
-          aria-controls={sideId}
-          onClick={() => {
-            setDetails(!details);
-          }}
-        >
-          {t(details ? "window.hideDetails" : "window.details")}
-        </button>
+        {side === undefined ? null : (
+          <button
+            type="button"
+            className={styles.details}
+            data-part="window-details"
+            aria-expanded={details}
+            aria-controls={sideId}
+            onClick={() => {
+              setDetails(!details);
+            }}
+          >
+            {t(details ? "window.hideDetails" : "window.details")}
+          </button>
+        )}
       </div>
       <div className={styles.main} data-part="window-main">
         {main}
       </div>
-      <aside
-        id={sideId}
-        className={styles.side}
-        data-open={details || undefined}
-        aria-label={t("window.properties")}
-      >
-        {side}
-      </aside>
+      {side === undefined ? null : (
+        <aside
+          id={sideId}
+          className={styles.side}
+          data-open={details || undefined}
+          aria-label={t("window.properties")}
+        >
+          {side}
+        </aside>
+      )}
       {foot === undefined ? null : (
         <div ref={footing} className={styles.foot}>
           {foot}

@@ -36,6 +36,7 @@ import { ChevronIcon, PlusIcon, SettingsIcon, ViewIcon } from "./Icons.tsx";
 import { useLive } from "../store/hooks.ts";
 import css from "./Sidebar.module.css";
 import { SpaceSwitcher } from "./SpaceSwitcher.tsx";
+import { SettingsLink } from "./settings-address.tsx";
 import { useMovedByOthers } from "../views/Trash.tsx";
 import { useFolds } from "./folds.ts";
 import { classes } from "./css.ts";
@@ -356,16 +357,13 @@ export function Sidebar({
         />
       )}
       <div className={styles.foot}>
-        <Link
-          to="/s/$space/settings"
-          params={{ space }}
+        <SettingsLink
           className={styles.gear}
-          activeProps={{ "aria-current": "page" }}
           aria-label={t("nav.settings")}
           data-tip={t("nav.settings")}
         >
           <SettingsIcon />
-        </Link>
+        </SettingsLink>
         <Button
           className={styles.gear}
           aria-label={t("project.new")}

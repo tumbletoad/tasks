@@ -258,8 +258,7 @@ button.item {
 }
 
 .gear:hover,
-.gear[data-focus-visible],
-.gear[aria-current="page"] {
+.gear[data-focus-visible] {
   background: var(--k-hover);
   color: var(--k-text);
 }

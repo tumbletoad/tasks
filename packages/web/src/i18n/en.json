@@ -629,7 +629,7 @@
   "settings.singleKeys": "Single-letter keys",
   "settings.singleKeysNote": "n for a new task, / to search, ? for every key, j and k to move. On by default. Turn them off if you use a screen reader or voice control: {search} still searches.",
   "settings.showKeys": "Show every key",
-  "settings.open": "Open",
+  "settings.open": "Open a task in",
   "settings.terminal": "Terminal",
   "settings.terminalDefault": "This machine's default",
   "settings.terminalName": "{terminal, select, wt {Windows Terminal} console {Console window} ghostty {Ghostty} gnome_terminal {GNOME Terminal} kitty {kitty} wezterm {WezTerm} konsole {Konsole} x_terminal_emulator {x-terminal-emulator} custom {Your own command} other {A terminal}}",

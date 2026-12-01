@@ -5538,8 +5538,16 @@
       "profiles": ["v1"]
     },
     {
+      "id": "A7.3.12.m5-11.e2e.window",
+      "title": "In Chromium and Firefox against the real service: Settings opens from the gear in a window over the view, which stays under it; a section is chosen from the list on the left and is in the address; a change saves at once and is there after closing; Back closes it, Forward opens it again and a reload shows it; a link to a section, also the older /settings address, opens that section over a view and Back lands on the view; the list is one stop for Tab with the arrows moving in it, Escape closes a menu inside first and then the window, and focus returns to the gear; at 390 px it starts at the list, a section has the way back to it",
+      "source": "A7 3.12 M5.11",
+      "owner": "M5",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "A7.3.12.m5-11.e2e.screens",
-      "title": "In Chromium and Firefox: Settings and the shortcut sheet in Sumi and Washi at 1,440 and 390 px, axe clean and no sideways scroll, saved as screenshots for review (Washi, axe and the screenshots in Chromium only)",
+      "title": "In Chromium and Firefox: each section of the Settings window, the list of sections at 390 px and the shortcut sheet in Sumi and Washi at 1,440 and 390 px, axe clean and no sideways scroll, saved as screenshots for review (Washi, axe and the screenshots in Chromium only)",
       "source": "A7 3.12 M5.11",
       "owner": "M5",
       "kind": "ci",

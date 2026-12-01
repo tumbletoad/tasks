@@ -10,15 +10,12 @@ import { axeFound, eachTheme, picture, showsSpace, signIn } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
 async function open(page: Page, world: World): Promise<void> {
-  await signIn(page, world, `/s/${world.mira.id}/settings`);
+  await signIn(page, world, `/s/${world.mira.id}/settings/phones`);
   await showsSpace(page, world.mira.name);
 }
 
-/** Settings > Phones: the section its heading opens, like every other section of Settings. */
-const phones = (page: Page) =>
-  page
-    .locator("section")
-    .filter({ has: page.getByRole("heading", { name: "Phones", level: 2, exact: true }) });
+/** Settings > Phones, in the Settings window. */
+const phones = (page: Page) => page.locator('[data-part="settings-phones"]');
 const dialog = (page: Page) => page.getByRole("dialog", { name: "Pair a phone" });
 
 /** Opens Pair a phone, and pairs a phone with the code the dialog shows. */
@@ -135,7 +132,9 @@ test.describe("[S5.phones.e2e] Settings > Phones pairs a phone with its QR code,
           await phones(page).getByRole("button", { name: "Switch Run off again" }).click();
           await expect(phones(page)).not.toContainText("was not saved");
           await expect(run).not.toBeChecked();
-          expect(await axeFound(page, ["main"]), "axe on Settings").toEqual([]);
+          expect(await axeFound(page, ['[data-part="window-dialog"]']), "axe on Settings").toEqual(
+            [],
+          );
           const made = page.waitForResponse((r) => r.url().endsWith("/api/v1/machine/phone_pair"));
           await phones(page).getByRole("button", { name: "Pair a phone" }).click();
           await made;
