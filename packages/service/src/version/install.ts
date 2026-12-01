@@ -12,8 +12,9 @@
 //   4. points `current` at the version (switch.ts),
 //   5. puts the stable command in place, in the command folder (folder.ts commandFolder): the
 //      `ttasks` link (Linux, macOS), or copies of the version's `ttasks.exe` and `ttasksw.exe`
-//      (Windows); for the daily Linux install of a build with the window, also its launcher entry
-//      (install/desktop.ts),
+//      (Windows); for the daily install of a build with the window, also its launcher entry on
+//      Linux (install/desktop.ts), and on Windows its Start menu entry, PATH entry and Apps entry
+//      (install/windows-entries.ts),
 //   6. writes `<state>/install.json` (A2 3.2.3): the method, the root, the install ID, the versions
 //      installed, the version current named before, and what the installer created, so an
 //      uninstall can remove exactly that; then the journal goes, and old versions (retire.ts).
@@ -21,11 +22,21 @@
 // holds home.marker, with nothing written outside it; and the account's daily install, rooted at
 // `~/.local/share/ttasks`, with its command in `~/.local/bin` and its data in `~/.ttasks`.
 import { existsSync, lstatSync, realpathSync, rmdirSync, rmSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, win32 } from "node:path";
 import { PRODUCT_ID, PRODUCT_NAME } from "@ttasks/brand";
 import { ensurePrivateDir, judgePath } from "../hub/files.ts";
 import { acquireLock, LockBusy } from "../hub/lock.ts";
 import { placeDesktopEntry } from "../install/desktop.ts";
+import { runProcess } from "../install/process.ts";
+import { RegExe } from "../install/registry.ts";
+import {
+  appWritesShortcut,
+  placeWindowsEntries,
+  removeWindowsEntries,
+  windowsPlaces,
+  type WindowsEntryOptions,
+} from "../install/windows-entries.ts";
+import { system32 } from "../hub/identity.ts";
 import { unsafeMessage, type UnsafeThing } from "../hub/permissions.ts";
 import { readUmask, umaskRefusal, type UmaskRead } from "../hub/umask.ts";
 import {
@@ -205,6 +216,11 @@ export interface FinishOptions {
    */
   readonly afterSwitch?: () => void | Promise<void>;
   /**
+   * The per-user Windows install's entries (install/windows-entries.ts): their places and the
+   * registry, the runner and the shortcut writer. Default: this user's own; tests pass their own.
+   */
+  readonly windows?: Omit<WindowsEntryOptions, "bin" | "root" | "env">;
+  /**
    * Tests only: runs after each launcher of the stable command is put in place and after each step
    * of an undo, as a stable launcher started at that moment would (its sibling repair, launcher.c).
    */
@@ -229,6 +245,21 @@ export interface Finished {
  * switch puts current and the stable command back as they were before it throws; only a crash can
  * leave current switched, and the install scripts then keep the version folder that current names.
  */
+/** This user's Start menu, registry and runner, and the window's executable as shortcut writer. */
+async function realWindows(
+  app: string,
+  scratch: string,
+): Promise<Omit<WindowsEntryOptions, "bin" | "root" | "env">> {
+  const folder = system32();
+  if (folder === undefined) throw new Error("Windows' System32 folder was not found");
+  return {
+    places: await windowsPlaces(runProcess),
+    registry: new RegExe({ regExe: win32.join(folder, "reg.exe"), scratch, run: runProcess }),
+    run: runProcess,
+    writeShortcut: appWritesShortcut(app),
+  };
+}
+
 export async function finishInstall(options: FinishOptions): Promise<Finished> {
   const { facts } = options;
   const platform = facts.platform;
@@ -343,6 +374,26 @@ export async function finishInstall(options: FinishOptions): Promise<Finished> {
         existsSync(join(options.versionFolder, "app"))
           ? placeDesktopEntry(target.root, command)
           : [];
+      // The per-user Windows install of a build with the window: its Start menu entry, PATH entry
+      // and Apps entry. One that fails takes back what it placed, and the install undoes the rest.
+      const app = join(options.versionFolder, "app", `${PRODUCT_ID}-app.exe`);
+      if (platform === "win32" && target.layout.home === undefined && existsSync(app)) {
+        const windows = {
+          ...(options.windows ?? (await realWindows(app, target.layout.tmp))),
+          bin: commandFolder(target.root),
+          root: target.root,
+          env: facts.env,
+        };
+        try {
+          await placeWindowsEntries(windows);
+        } catch (error) {
+          await removeWindowsEntries(windows).catch(() => undefined);
+          throw new InstallError(
+            `The Start menu entry, the PATH entry or the Apps entry could not be written (${(error as Error).message}). Nothing was installed.`,
+            1,
+          );
+        }
+      }
       for (const path of [...entry].reverse()) {
         // The entry, then the applications folder when this finish made it and it is empty again.
         undo.push({
