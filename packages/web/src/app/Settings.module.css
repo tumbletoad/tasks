@@ -1,15 +1,50 @@
 .settings {
-  display: flex;
-  flex-direction: column;
-  gap: 28px;
-  max-width: 880px;
-  padding-block: 16px 32px;
+  max-width: 640px;
 }
 
-/* Where the settings are kept: said once, quietly. */
-.where {
-  max-width: 560px;
+/* The sections, as the side menu lists its views. */
+.sections {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sections a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  color: var(--k-text-2);
+  text-decoration: none;
+}
+
+.sections a svg {
+  flex: none;
+  color: var(--k-muted);
+}
+
+.sections a:hover {
+  background: var(--k-hover);
+  color: var(--k-text);
+}
+
+.sections a[aria-current="page"] {
+  background: var(--k-raised);
+  color: var(--k-text);
+}
+
+.sections a[aria-current="page"] svg {
+  color: var(--k-accent);
+}
+
+/* Where a section's settings are kept, quietly, above them. */
+.where {
+  margin: 0 0 16px;
   color: var(--k-muted);
   font-size: 0.8125rem;
   line-height: 1.25rem;
@@ -23,12 +58,10 @@
   gap: 10px;
 }
 
-.heading {
-  margin: 0;
-  color: var(--k-text);
-  font-size: 0.9375rem;
-  font-weight: 600;
-  line-height: 1.5rem;
+@media (forced-colors: active) {
+  .sections a[aria-current="page"] {
+    outline: 1px solid CanvasText;
+  }
 }
 
 .group {

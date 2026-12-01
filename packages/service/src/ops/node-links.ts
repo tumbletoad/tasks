@@ -13,7 +13,6 @@ import {
   type Row,
   type WorkerConnection,
 } from "@ttasks/storage";
-import { treeTables } from "./tree.ts";
 
 /** Where a row with home `h` lives, by name: the space's name, a project's title, a task's ref. */
 const HOME =
@@ -63,7 +62,7 @@ export async function sourceNamed(
   key: string,
 ): Promise<string | undefined> {
   const ref = parseTaskRef(key);
-  const row = await treeTables(reader).get(SOURCE_BY_KEY, {
+  const row = await reader.get(SOURCE_BY_KEY, {
     id: key,
     ref: ref !== undefined && ref.prefix === prefix ? ref.ref : -1,
   });
@@ -79,11 +78,10 @@ export async function knownTarget(
   prefix: string,
   id: string,
 ): Promise<{ ref: string; on: string } | undefined> {
-  const tables = treeTables(reader);
   const target = id.startsWith("lk_")
-    ? (await tables.get("SELECT target_id FROM main.links WHERE id = $id", { id }))?.["target_id"]
+    ? (await reader.get("SELECT target_id FROM main.links WHERE id = $id", { id }))?.["target_id"]
     : id;
-  const row = await tables.get(TARGET, { target: String(target) });
+  const row = await reader.get(TARGET, { target: String(target) });
   if (row === undefined) return undefined;
   return { ref: formatTaskRef(prefix, Number(row["ref"])), on: String(row["home_name"]) };
 }
@@ -124,7 +122,7 @@ export async function readSource(
 ): Promise<Row | undefined> {
   const parsed = parseTaskRef(ref);
   if (parsed === undefined || parsed.prefix !== prefix) return undefined;
-  return treeTables(reader).get(SOURCE_READ, { ref: parsed.ref });
+  return reader.get(SOURCE_READ, { ref: parsed.ref });
 }
 
 /** A source's own fields as a read and a search give them: its key and address when it has them. */

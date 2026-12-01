@@ -3,6 +3,7 @@
 // decorative: the control that holds it has its name from the message catalogue.
 import type { ReactNode } from "react";
 import type { View } from "@ttasks/client/today";
+import type { Section } from "./settings-address.tsx";
 
 export function Icon({ children }: { readonly children: ReactNode }) {
   return (
@@ -103,6 +104,59 @@ const VIEW_SHAPES: Readonly<Record<View, ReactNode>> = {
 };
 
 export const ViewIcon = ({ view }: { readonly view: View }) => <Icon>{VIEW_SHAPES[view]}</Icon>;
+
+const SECTION_SHAPES: Readonly<Record<Section, ReactNode>> = {
+  // A disc, half of it drawn: light and dark.
+  appearance: (
+    <>
+      <circle cx="12" cy="12" r="8" />
+      <path d="M12 4a8 8 0 0 1 0 16Z" />
+    </>
+  ),
+  // A key board: a frame, a row of keys and a space bar.
+  keyboard: (
+    <>
+      <rect x="3" y="6" width="18" height="12" rx="2" />
+      <path d="M7 10h.01M11 10h.01M15 10h.01M8 14h8" />
+    </>
+  ),
+  // Four tiles.
+  apps: (
+    <>
+      <rect x="4" y="4" width="6.5" height="6.5" rx="1.5" />
+      <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" />
+      <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" />
+      <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" />
+    </>
+  ),
+  // A prompt in a window.
+  terminal: (
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="m7 10 2.5 2L7 14M12 15h4" />
+    </>
+  ),
+  // A phone.
+  phones: (
+    <>
+      <rect x="7" y="3" width="10" height="18" rx="2" />
+      <path d="M11 17.5h2" />
+    </>
+  ),
+  // Three bars, smallest first.
+  levels: <path d="M6 19v-4M12 19v-8M18 19V5" />,
+  // A page with a folded corner.
+  files: (
+    <>
+      <path d="M14 3H7a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V7Z" />
+      <path d="M14 3v4h4M9 12h6M9 16h4" />
+    </>
+  ),
+};
+
+export const SectionIcon = ({ section }: { readonly section: Section }) => (
+  <Icon>{SECTION_SHAPES[section]}</Icon>
+);
 
 /** Sliders: Settings. */
 export const SettingsIcon = () => (

@@ -3,7 +3,8 @@
 // follow it; Open's terminal is chosen among those found and goes back to the default; the keys
 // work where they should and never where a person types; the sheet lists what works; the
 // single-letter setting takes the single keys away; the tooltip shows on hover and on keyboard
-// focus. The service's detection sees the same two terminals on every OS (serve-entry.ts).
+// focus; Settings is a window over the view with an address of its own. The service's detection
+// sees the same two terminals on every OS (serve-entry.ts).
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
 import {
@@ -24,7 +25,11 @@ async function open(page: Page, world: World, path: string): Promise<void> {
 
 const html = (page: Page) => page.locator("html");
 const theme = (page: Page) => page.getByRole("radiogroup", { name: "Theme" });
-const terminal = (page: Page) => page.getByRole("radiogroup", { name: "Terminal" });
+const terminal = (page: Page) => page.getByRole("radiogroup", { name: "Open a task in" });
+const settings = (page: Page) => page.getByRole("dialog", { name: "Settings" });
+const sections = (page: Page) =>
+  settings(page).getByRole("navigation", { name: "Settings" }).getByRole("link");
+const heading = (page: Page) => settings(page).locator('[data-part="window-heading"]');
 const keysSwitch = (page: Page) => page.getByRole("switch", { name: "Single-letter keys" });
 const sheet = (page: Page) => page.getByRole("dialog", { name: "Keyboard shortcuts" });
 const addField = (page: Page) => page.getByRole("textbox", { name: "New task" });
@@ -90,7 +95,7 @@ test.describe("[A7.3.12.m5-11.e2e.terminal] Open's terminal: which one and why, 
     page,
     world,
   }) => {
-    await open(page, world, "/settings");
+    await open(page, world, "/settings/terminal");
     const group = terminal(page);
     await expect(group.getByRole("radio")).toHaveCount(3);
     await expect(group.getByRole("radio", { name: "This machine's default" })).toBeChecked();
@@ -113,7 +118,7 @@ test.describe("[A7.3.12.m5-11.e2e.terminal] Open's terminal: which one and why, 
     page,
     world,
   }) => {
-    await open(page, world, "/settings");
+    await open(page, world, "/settings/terminal");
     const group = terminal(page);
     await expect(group.getByRole("radio", { name: "This machine's default" })).toBeChecked();
     // The next read reaches the service before the choice, and its answer comes after it.
@@ -231,7 +236,7 @@ test.describe("[A7.3.12.m5-11.e2e.keys] The keys: each where it works, never whe
   }) => {
     const mod = process.platform === "darwin" ? "Meta" : "Control";
     try {
-      await open(page, world, "/settings");
+      await open(page, world, "/settings/keyboard");
       await expect(keysSwitch(page)).toBeChecked();
       await page.locator("label", { hasText: "Single-letter keys" }).click();
       await expect(keysSwitch(page)).not.toBeChecked();
@@ -252,7 +257,7 @@ test.describe("[A7.3.12.m5-11.e2e.keys] The keys: each where it works, never whe
       await page.keyboard.press("Escape");
 
       // The sheet, from Settings: no single key on it, and where to turn them on.
-      await page.goto(`${world.origin}/s/${world.mira.id}/settings`);
+      await page.goto(`${world.origin}/s/${world.mira.id}/settings/keyboard`);
       await showsSpace(page, world.mira.name);
       await page.getByRole("button", { name: "Show every key" }).click();
       await expect(sheet(page)).toContainText("Single-letter keys are off.");
@@ -261,8 +266,11 @@ test.describe("[A7.3.12.m5-11.e2e.keys] The keys: each where it works, never whe
       await picture(page, "sheet-keys-off-1440.png");
       await sheet(page).getByRole("link", { name: "Turn them on in Settings" }).click();
       await expect(sheet(page)).toHaveCount(0);
+      await expect(heading(page)).toHaveText("Keyboard");
       await page.locator("label", { hasText: "Single-letter keys" }).click();
       await expect(keysSwitch(page)).toBeChecked();
+      await page.keyboard.press("Escape");
+      await expect(settings(page)).toHaveCount(0);
       await rest(page);
       await page.keyboard.press("n");
       await expect(addField(page)).toBeFocused();
@@ -305,7 +313,7 @@ test.describe("[A7.3.12.m5-11.e2e.keys] The keys: each where it works, never whe
 });
 
 test.describe("[A7.3.12.m5-11.e2e.screens] Settings and the sheet in both themes, wide and narrow", () => {
-  test("Settings and the shortcut sheet in Sumi and Washi at 1,440 and 390 px, axe clean, no sideways scroll", async ({
+  test("each section of Settings and the shortcut sheet in Sumi and Washi at 1,440 and 390 px, axe clean, no sideways scroll", async ({
     browser,
     world,
   }) => {
@@ -317,13 +325,35 @@ test.describe("[A7.3.12.m5-11.e2e.screens] Settings and the sheet in both themes
       });
       try {
         const page = await context.newPage();
-        await open(page, world, "/settings");
-        await expect(terminal(page)).toContainText("Open uses");
+        await open(page, world, "/inbox");
         for (const width of [1440, 390]) {
-          await page.setViewportSize({ width, height: 900 });
-          expect(await sideScroll(page), `sideways scroll at ${String(width)} px`).toBe(0);
-          expect(await axeFound(page, ["main"]), `axe on Settings in ${name}`).toEqual([]);
-          await picture(page, `settings-${name}-${String(width)}.png`, { fullPage: true });
+          await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+          await page.goto(`${world.origin}/s/${world.mira.id}/inbox?settings=`);
+          await expect(settings(page)).toBeVisible({ timeout: SLOW_MS });
+          if (width === 390) {
+            // A phone's Settings starts at the list.
+            await expect(heading(page)).toBeHidden();
+            await picture(page, `settings-list-${name}-390.png`);
+          }
+          for (const section of await sections(page).all()) {
+            const label = (await section.textContent()) ?? "";
+            await section.click();
+            await expect(heading(page)).toHaveText(label);
+            await expect(settings(page).locator('[data-part^="settings-"]')).toBeVisible();
+            await expect(settings(page).locator('[aria-busy="true"]')).toHaveCount(0, {
+              timeout: SLOW_MS,
+            });
+            expect(await sideScroll(page), `sideways scroll at ${String(width)} px`).toBe(0);
+            expect(
+              await axeFound(page, ['[data-part="window-dialog"]']),
+              `axe on ${label} in ${name}`,
+            ).toEqual([]);
+            const file = label.toLowerCase().replaceAll(" ", "-");
+            await picture(page, `settings-${file}-${name}-${String(width)}.png`);
+            if (width === 390)
+              await settings(page).getByRole("button", { name: "Settings" }).click();
+          }
+          await page.goto(`${world.origin}/s/${world.mira.id}/inbox?settings=keyboard`);
           await page.getByRole("button", { name: "Show every key" }).click();
           await expect(sheet(page)).toBeVisible();
           await picture(page, `sheet-${name}-${String(width)}.png`);
@@ -343,3 +373,211 @@ async function sideScroll(page: Page): Promise<number> {
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
 }
+
+test.describe("[A7.3.12.m5-11.e2e.window] Settings is a window over the view, with an address of its own", () => {
+  test("from the gear over the view, a section by the list, saved at once, Back, Forward and a reload, and a link to a section", async ({
+    page,
+    world,
+  }) => {
+    try {
+      await watchViolations(page);
+      await open(page, world, "/inbox");
+      const gear = page.getByRole("link", { name: "Settings" });
+      await gear.click();
+      await expect(settings(page)).toBeVisible();
+      await expect(page).toHaveURL(/\/inbox\?settings=$/u);
+      await expect(heading(page)).toHaveText("Appearance");
+      // The view stays under it.
+      await expect(page.locator("main")).toBeAttached();
+
+      await sections(page).filter({ hasText: "Keyboard" }).click();
+      await expect(page).toHaveURL(/\/inbox\?settings=keyboard$/u);
+      await expect(heading(page)).toHaveText("Keyboard");
+      await page.locator("label", { hasText: "Single-letter keys" }).click();
+      await expect(keysSwitch(page)).not.toBeChecked();
+
+      // Back closes it; Forward opens it again at the section; a reload shows it.
+      await page.goBack();
+      await expect(settings(page)).toHaveCount(0);
+      await expect(page).toHaveURL(/\/inbox$/u);
+      await page.goForward();
+      await expect(heading(page)).toHaveText("Keyboard");
+      await page.reload();
+      await showsSpace(page, world.mira.name);
+      await expect(heading(page)).toHaveText("Keyboard");
+      // The change was saved: it is there after closing and opening again.
+      await expect(keysSwitch(page)).not.toBeChecked();
+      await settings(page).getByRole("button", { name: "Close" }).click();
+      await expect(settings(page)).toHaveCount(0);
+      await expect(page).toHaveURL(/\/inbox$/u);
+      await gear.click();
+      await sections(page).filter({ hasText: "Keyboard" }).click();
+      await expect(keysSwitch(page)).not.toBeChecked();
+
+      // A link to a section, and the older address, open it over a view; Back lands on the view.
+      await page.goto(`${world.origin}/s/${world.mira.id}/settings/phones`);
+      await expect(heading(page)).toHaveText("Phones", { timeout: SLOW_MS });
+      await expect(page).toHaveURL(/\/today\?settings=phones$/u);
+      await page.goBack();
+      await expect(settings(page)).toHaveCount(0);
+      await expect(page).toHaveURL(/\/today$/u);
+      await page.goto(`${world.origin}/s/${world.mira.id}/waiting?settings=levels`);
+      await expect(heading(page)).toHaveText("Effort levels", { timeout: SLOW_MS });
+      await settings(page).getByRole("button", { name: "Close" }).click();
+      await expect(page).toHaveURL(/\/waiting$/u);
+      expect(await violations(page)).toEqual([]);
+    } finally {
+      await world.machine("ui.single_keys", null);
+    }
+  });
+
+  test("by keyboard: the list is one stop with the arrows in it, Escape closes a menu first, then the window, and focus returns to the gear", async ({
+    page,
+    world,
+  }) => {
+    await open(page, world, "/inbox");
+    const gear = page.getByRole("link", { name: "Settings" });
+    await gear.focus();
+    await page.keyboard.press("Enter");
+    await expect(heading(page)).toBeFocused();
+
+    const current = sections(page).and(page.locator('[aria-current="page"]'));
+    await current.focus();
+    await expect(current).toHaveText("Appearance");
+    await page.keyboard.press("ArrowDown");
+    await expect(sections(page).filter({ hasText: "Keyboard" })).toBeFocused();
+    await page.keyboard.press("End");
+    await expect(sections(page).filter({ hasText: "Readable files" })).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await expect(sections(page).filter({ hasText: "Effort levels" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(heading(page)).toHaveText("Effort levels");
+    await expect(page).toHaveURL(/\?settings=levels$/u);
+    // One stop: Tab from the list goes on to the header's Close.
+    await current.focus();
+    await page.keyboard.press("Tab");
+    await expect(settings(page).getByRole("button", { name: "Close" })).toBeFocused();
+
+    // Escape closes what is open over it first: the sheet of keys, from Keyboard.
+    await sections(page).filter({ hasText: "Keyboard" }).click();
+    await page.getByRole("button", { name: "Show every key" }).click();
+    await expect(sheet(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(sheet(page)).toHaveCount(0);
+    await expect(settings(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(settings(page)).toHaveCount(0);
+    await expect(page).toHaveURL(/\/inbox$/u);
+    await expect(gear).toBeFocused();
+  });
+
+  test("one window at a time: Settings takes the place of a task's window, and a new task's words survive it", async ({
+    page,
+    world,
+  }) => {
+    const windows = page.locator('[data-part="window-dialog"]');
+    const ref = world.task.ref;
+    // A link that names a task and Settings shows Settings alone; closing it shows the task's window.
+    await open(page, world, "/today");
+    await page.goto(`${world.origin}/s/${world.mira.id}/today?task=${ref}&settings=keyboard`);
+    await expect(heading(page)).toHaveText("Keyboard", { timeout: SLOW_MS });
+    await expect(windows).toHaveCount(1);
+    await settings(page).getByRole("button", { name: "Close" }).click();
+    await expect(page.locator(`[data-part="window-dialog"][data-ref="${ref}"]`)).toBeVisible();
+    await expect(settings(page)).toHaveCount(0);
+
+    // A new task being written: its words are there again after Settings opened and closed.
+    await open(page, world, "/inbox");
+    await page.locator('[data-part="top-new"]').click();
+    const title = page.locator('[data-window][data-ref="new"] [data-part="new-title"]');
+    const words = `Words kept through Settings (${test.info().project.name})`;
+    await title.fill(words);
+    await page.goto(`${world.origin}/s/${world.mira.id}/inbox?settings=appearance`);
+    await expect(heading(page)).toHaveText("Appearance", { timeout: SLOW_MS });
+    await expect(windows).toHaveCount(1);
+    await settings(page).getByRole("button", { name: "Close" }).click();
+    await expect(settings(page)).toHaveCount(0);
+    await page.locator('[data-part="top-new"]').click();
+    await expect(title).toHaveValue(words);
+  });
+
+  test("a description typed in Effort levels is kept when Back closes Settings with the field still focused", async ({
+    page,
+    world,
+  }) => {
+    // Each browser edits a level of its own: the two may run at once against the one world.
+    const at = test.info().project.name === "chromium" ? 0 : 1;
+    const about = () => settings(page).locator('[data-part="level-about"]').nth(at);
+    await open(page, world, "/inbox");
+    await page.getByRole("link", { name: "Settings" }).click();
+    await sections(page).filter({ hasText: "Effort levels" }).click();
+    await expect(about()).toBeVisible({ timeout: SLOW_MS });
+    const before = await about().inputValue();
+    try {
+      const words = `Kept through Back (${test.info().project.name})`;
+      await about().fill(words);
+      await expect(about()).toBeFocused();
+      await page.goBack();
+      await expect(settings(page)).toHaveCount(0);
+      await page.goForward();
+      await expect(about()).toHaveValue(words, { timeout: SLOW_MS });
+    } finally {
+      await about().fill(before);
+      await about().press("Enter");
+      await expect(about()).toHaveValue(before);
+    }
+  });
+
+  test("the view under Settings keeps its scroll, and a click outside closes it after a choice", async ({
+    page,
+    world,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 320 });
+    await open(page, world, "/today");
+    await page.evaluate(() => {
+      window.scrollTo(0, document.documentElement.scrollHeight);
+    });
+    const scrolled = await page.evaluate(() => window.scrollY);
+    expect(scrolled).toBeGreaterThan(0);
+    await page.getByRole("link", { name: "Settings" }).click();
+    await expect(heading(page)).toHaveText("Appearance");
+    expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
+    await sections(page).filter({ hasText: "Keyboard" }).click();
+    await expect(heading(page)).toHaveText("Keyboard");
+    expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
+
+    // A choice made, the first click on the dimmed view closes Settings.
+    await sections(page).filter({ hasText: "Appearance" }).click();
+    await choose(theme(page), "Sumi");
+    await page.mouse.click(100, 200);
+    await expect(settings(page)).toHaveCount(0);
+    expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
+  });
+
+  test("at 390 px it fills the screen and starts at the list; a section has the way back to it", async ({
+    page,
+    world,
+  }) => {
+    await open(page, world, "/inbox");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole("button", { name: "Menu" }).click();
+    await page
+      .getByRole("dialog", { name: "Views and projects" })
+      .getByRole("link", { name: "Settings" })
+      .click();
+    await expect(settings(page)).toBeVisible();
+    const box = await settings(page).boundingBox();
+    expect(box?.width).toBe(390);
+    await expect(sections(page)).toHaveCount(7);
+    await expect(heading(page)).toBeHidden();
+    await sections(page).filter({ hasText: "Terminal" }).click();
+    await expect(terminal(page)).toBeVisible();
+    await expect(sections(page).first()).toBeHidden();
+    await settings(page).getByRole("button", { name: "Settings" }).click();
+    await expect(sections(page).first()).toBeVisible();
+    await expect(terminal(page)).toHaveCount(0);
+    await settings(page).getByRole("button", { name: "Close" }).click();
+    await expect(settings(page)).toHaveCount(0);
+    await expect(page).toHaveURL(/\/inbox$/u);
+  });
+});

@@ -232,7 +232,7 @@ describe("[A4.3.11.run.door-claude] ttasks run with a Claude Code instance: the 
       const served = service?.ops.spaces().find((s) => s.id === spaceId);
       const rows = (await served?.reader?.transaction("deferred", [
         {
-          sql: "SELECT run_id FROM log_entries WHERE body = $body",
+          sql: "SELECT run_id FROM main.notes WHERE body = $body",
           mode: "all",
           params: { body: LOG_MARK },
         },

@@ -12,7 +12,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import { Button, Heading, Menu, MenuItem, MenuTrigger, Popover } from "react-aria-components";
+import { Button, Menu, MenuItem, MenuTrigger, Popover } from "react-aria-components";
 import type { Client } from "@ttasks/contracts/generated/client.ts";
 import {
   checkEffortMoves,
@@ -158,7 +158,7 @@ function useHeld(
   return [held, read];
 }
 
-export function EffortLevels({ headingClass }: { readonly headingClass: string }) {
+export function EffortLevels() {
   const t = useT();
   const say = useToast();
   const { api, live } = useContext(Session);
@@ -297,9 +297,6 @@ export function EffortLevels({ headingClass }: { readonly headingClass: string }
 
   return (
     <section className={styles.levels}>
-      <Heading level={2} className={headingClass}>
-        {t("levels.heading")}
-      </Heading>
       <p className={styles.lead}>{t("levels.lead", { space: state.space?.name ?? "" })}</p>
       {fixed !== undefined ? (
         <p className={styles.fixed} data-part="levels-fixed">
@@ -713,6 +710,15 @@ function Cell(props: CellProps) {
     });
     return true;
   };
+  // A field that goes away with words in it (Back, Close, another section) saves what is valid.
+  const leave = useRef(settle);
+  leave.current = settle;
+  useEffect(
+    () => () => {
+      leave.current();
+    },
+    [],
+  );
 
   const line =
     problem ??

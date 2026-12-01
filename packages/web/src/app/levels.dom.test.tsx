@@ -99,7 +99,7 @@ beforeEach(async () => {
     root.render(
       <I18n>
         <Session.Provider value={{ api, live }}>
-          <EffortLevels headingClass="" />
+          <EffortLevels />
         </Session.Provider>
       </I18n>,
     );

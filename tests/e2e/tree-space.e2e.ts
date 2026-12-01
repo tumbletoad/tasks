@@ -264,7 +264,7 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
       timeout: SLOW_MS,
     });
     // Its effort levels are its own to change: one more is offered, with how many it has.
-    await page.goto(`${world.origin}/s/${tree.id}/settings`);
+    await page.goto(`${world.origin}/s/${tree.id}/settings/levels`);
     await expect(page.locator('[data-part="level-add"]')).toBeEnabled({ timeout: SLOW_MS });
     await expect(page.locator('[data-part="level-count"]')).toContainText("5");
     await expect(page.locator('[data-part="levels-fixed"]')).toHaveCount(0);
@@ -573,8 +573,8 @@ test.describe("[S3.files.settings] Settings refreshes a tree space's readable fi
         try {
           const page = await context.newPage();
           const name = (what: string) => `files-${what}-${theme}-${String(width)}.png`;
-          await signIn(page, world, `/s/${tree.id}/settings`);
-          await expect(files(page).getByRole("heading", { name: "Readable files" })).toBeVisible({
+          await signIn(page, world, `/s/${tree.id}/settings/files`);
+          await expect(page.getByRole("heading", { name: "Readable files" })).toBeVisible({
             timeout: SLOW_MS,
           });
           await expect(files(page)).toContainText("view");

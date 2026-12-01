@@ -37,7 +37,6 @@ const styles = classes(css, [
 ]);
 const settings = classes(settingsCss, [
   "section",
-  "heading",
   "description",
   "button",
   "switch",
@@ -122,9 +121,6 @@ export function Phones({ space }: { readonly space: string }) {
 
   return (
     <section className={settings.section}>
-      <Heading level={2} className={settings.heading}>
-        {t("phones.title")}
-      </Heading>
       <p className={settings.description}>{t("phones.lead")}</p>
       {failed ? <p className={settings.description}>{t("phones.failed")}</p> : null}
       {phones !== undefined && phones.length > 0 ? (

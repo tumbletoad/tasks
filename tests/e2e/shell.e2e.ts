@@ -150,7 +150,7 @@ test.describe("[A7.3.12.m5-01.e2e.strict-csp] The shell under the strict CSP", (
     await expect(spaces(page)).toBeVisible();
     await page.keyboard.press("Escape");
     await page.getByRole("link", { name: "Settings" }).click();
-    await expect(page).toHaveURL(`${world.origin}/s/${world.mira.id}/settings`);
+    await expect(page).toHaveURL(`${world.origin}/s/${world.mira.id}/today?settings=`);
     const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
     expect(await background()).toBe("rgb(23, 22, 20)");
     await choose(page, "Washi");
@@ -178,6 +178,10 @@ test.describe("[A7.3.12.m5-01.e2e.strict-csp] The shell under the strict CSP", (
     await sumi;
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "sumi");
+    await page
+      .getByRole("dialog", { name: "Settings" })
+      .getByRole("button", { name: "Close" })
+      .click();
 
     // The narrow layout's drawer is a React Aria modal too.
     await page.setViewportSize({ width: 390, height: 844 });

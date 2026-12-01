@@ -3,8 +3,9 @@
  * main column on the left with the foot fixed under it, the properties in one 336 px column on the
  * right. Only the main column and the properties scroll, each in itself, so nothing that grows
  * moves what is being read. Below 720 px: the whole screen, one scrolling column, the header stuck
- * to the top and the foot to the bottom, the properties behind Details under the heading. Tokens
- * only.
+ * to the top and the foot to the bottom, the properties behind Details under the heading. A window
+ * with a navigation column has it on the left instead of the properties, and on a phone shows either
+ * it or the main column, with Back to the list in the header. Tokens only.
  */
 
 .overlay {
@@ -62,6 +63,39 @@
     "main side"
     "foot side";
   height: 100%;
+}
+
+.frame:has(> .nav) {
+  grid-template-columns: 232px minmax(0, 1fr);
+  grid-template-areas:
+    "nav head"
+    "nav title"
+    "nav main"
+    "nav foot";
+}
+
+.nav {
+  grid-area: nav;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px 10px;
+  border-inline-end: 1px solid var(--k-line);
+  background: var(--k-sunken);
+}
+
+/* No check box before the heading: the heading and the main column start where the path does. */
+.frame:has(> .nav) .title > h2 {
+  grid-column: 1 / -1;
+}
+
+.frame:has(> .nav) .main {
+  padding-inline-start: 20px;
+}
+
+/* The way back to the list is a phone's. */
+.frame:has(> .nav) .back {
+  display: none;
 }
 
 .head {
@@ -313,6 +347,42 @@
 
   .side[data-open] {
     display: block;
+  }
+
+  .frame:has(> .nav) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto 1fr auto;
+    grid-template-areas:
+      "head"
+      "nav"
+      "title"
+      "main"
+      "foot";
+  }
+
+  .nav {
+    overflow: visible;
+    border: 0;
+    background: none;
+  }
+
+  .frame:has(> .nav) .main {
+    padding-inline-start: 16px;
+  }
+
+  /* Back names the list: the path would say it again. */
+  .frame:has(> .nav) .back {
+    display: inline-flex;
+    margin-inline-end: auto;
+  }
+
+  .frame:has(> .nav:not([data-listing])) .path {
+    display: none;
+  }
+
+  .frame:has(> .nav:not([data-listing])) .nav,
+  .frame:has(> .nav[data-listing]) :is(.title, .main, .foot, .back) {
+    display: none;
   }
 
   .main {

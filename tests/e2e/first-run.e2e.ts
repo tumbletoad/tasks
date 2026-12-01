@@ -42,8 +42,12 @@ test.describe.configure({ mode: "serial" });
 const nameField = (page: Page) => page.getByRole("textbox", { name: "Name" });
 const appsHeading = (page: Page) => page.getByRole("heading", { name: "Agent apps" });
 /** What the agent apps' section says of its last Apply: its own status line, never another's. */
-const appsStatus = (page: Page) =>
-  page.locator("section", { has: appsHeading(page) }).getByRole("status");
+/** The agent apps: at the first start a section with its heading, in Settings the window's. */
+const apps = (page: Page) =>
+  page
+    .locator('[data-part="settings-apps"]')
+    .or(page.locator('section:not([role="dialog"])', { has: appsHeading(page) }));
+const appsStatus = (page: Page) => apps(page).getByRole("status");
 const toggle = (page: Page, name: string) => page.getByRole("switch", { name, exact: true });
 const changes = (page: Page) => page.locator('[data-part="changes"]');
 const openIn = (app: string) => `Open tasks in ${app}`;
@@ -58,10 +62,9 @@ async function flip(page: Page, name: string, on: boolean): Promise<void> {
 
 /** The agent apps as they are, at 1,440 and at 390 px. */
 async function widths(page: Page, name: string): Promise<void> {
-  const apps = page.locator("section", { has: appsHeading(page) });
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
-    await picture(apps, `${name}-${String(width)}.png`);
+    await picture(apps(page), `${name}-${String(width)}.png`);
   }
   await page.setViewportSize({ width: 1440, height: 900 });
 }
@@ -173,7 +176,7 @@ test.describe("[A7.3.12.m5-12.e2e.settings] A second visit in Settings: removing
     await signIn(page, fresh, "/");
     await showsSpace(page, "Studio");
     const space = spaceOf(page);
-    await page.goto(`${fresh.origin}/s/${space}/settings`);
+    await page.goto(`${fresh.origin}/s/${space}/settings/apps`);
     await expect(appsHeading(page)).toBeVisible();
     await expect(toggle(page, openIn("Claude Code"))).toBeChecked();
     await expect(toggle(page, toolsFor("Claude Code"))).toBeChecked();
@@ -351,6 +354,8 @@ test.describe("[A7.3.12.m5-12.e2e.settings] A second visit in Settings: removing
     expect(fresh.codexConfig()).not.toContain("[mcp_servers.ttasks]");
     expect(fresh.machineToml()).not.toContain('id = "claude"');
     // Open no longer offers it in this tab: the apply took a fresh snapshot.
+    await page.keyboard.press("Escape");
+    await expect(appsHeading(page)).toHaveCount(0);
     await page
       .getByRole("link", { name: /^Inbox/u })
       .first()
@@ -430,10 +435,12 @@ test.describe("[A7.3.12.m5-12.e2e.screens] The first start and the agent apps in
         await shoot(page, `start-apps-${theme}`, "main");
         await page.getByRole("button", { name: "Skip for now" }).click();
         await showsSpace(page, space);
-        await page.goto(`${fresh.origin}/s/${spaceOf(page)}/settings`);
+        await page.goto(`${fresh.origin}/s/${spaceOf(page)}/settings/apps`);
         await expect(appsHeading(page)).toBeVisible();
         await flip(page, toolsFor("Codex"), true);
-        await shoot(page, `settings-apps-${theme}`, "main");
+        await shoot(page, `settings-apps-${theme}`, '[data-part="window-dialog"]');
+        await page.keyboard.press("Escape");
+        await expect(appsHeading(page)).toHaveCount(0);
         await spaceSwitcher(page, space).click();
         await page.getByRole("button", { name: "New space" }).click();
         await expect(page.getByRole("dialog", { name: "Make a space" })).toBeVisible();
@@ -479,7 +486,7 @@ test.describe("[A7.3.12.m5-12.e2e.two-files] Claude Code's two settings files: o
 
       // Mended by the person: the tools are on, and the entry is offered there beside the switch.
       fresh.insideClaude('{"theme": "dark"}\n');
-      await page.goto(`${fresh.origin}/s/${spaceOf(page)}/settings`);
+      await page.goto(`${fresh.origin}/s/${spaceOf(page)}/settings/apps`);
       await expect(appsHeading(page)).toBeVisible();
       await expect(toggle(page, toolsFor("Claude Code"))).toBeChecked();
       await expect(claude.locator('[data-part="file"]')).toHaveCount(1);

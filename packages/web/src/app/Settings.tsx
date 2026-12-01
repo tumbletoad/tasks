@@ -1,13 +1,21 @@
-// Settings: how TTasks behaves for the person on this machine, one short page. Every control
-// changes something at once and can go back to its default; the page says once that all of it is
-// kept for this machine, the same in every space and browser here. Only what works is here. The
-// agent apps are the one exception: switches that change other apps' settings wait for Apply. The
-// effort levels and the readable files belong to the space, and their sections say so.
+// Settings: how TTasks behaves for the person on this machine, in a window over the view, its
+// sections listed on the left and one shown at a time. Every control changes something at once and
+// can go back to its default; the list says once that all of it is kept for this machine, the same
+// in every space and browser here. Only what works is here. The agent apps are the one exception:
+// switches that change other apps' settings wait for Apply. Each section says where what it holds
+// lives: this machine's file, or the space.
 import { useParams } from "@tanstack/react-router";
-import { useCallback, useContext, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import {
   Button,
-  Heading,
   Label,
   RadioButton,
   RadioField,
@@ -22,14 +30,17 @@ import { useT, type MessageId, type Translate } from "../i18n/intl.tsx";
 import { useSheet } from "../keys/Sheet.tsx";
 import { useKeyLabel } from "../keys/labels.ts";
 import { isThemeChoice, THEME_CHOICES, type ThemeChoice } from "../theme/preference.ts";
+import { WindowFrame, WindowOverlay } from "../window/Window.tsx";
 import { AgentApps } from "./AgentApps.tsx";
 import { EffortLevels } from "./EffortLevels.tsx";
-import { useTitle, useToast } from "./frame.ts";
+import { useToast } from "./frame.ts";
+import { SectionIcon } from "./Icons.tsx";
 import { useMachine } from "./machine.ts";
 import { Turns } from "./turns.ts";
 import { Phones } from "./Phones.tsx";
 import css from "./Settings.module.css";
 import { classes } from "./css.ts";
+import { SECTIONS, SettingsLink, useSettings, type Section } from "./settings-address.tsx";
 
 const styles = classes(css, [
   "button",
@@ -37,13 +48,13 @@ const styles = classes(css, [
   "dot",
   "folder",
   "group",
-  "heading",
   "label",
   "name",
   "note",
   "option",
   "options",
   "section",
+  "sections",
   "settings",
   "status",
   "switch",
@@ -70,20 +81,102 @@ const failure = (error: unknown): MessageId =>
     ? "settings.fileProblem"
     : "settings.failed";
 
-export function SettingsPage() {
+const NAMES: Readonly<Record<Section, MessageId>> = {
+  appearance: "settings.appearance",
+  keyboard: "settings.keyboard",
+  apps: "apps.title",
+  terminal: "settings.terminal",
+  phones: "phones.title",
+  levels: "levels.heading",
+  files: "files.heading",
+};
+
+const VIEWS: Readonly<Record<Section, () => ReactNode>> = {
+  appearance: () => <Appearance />,
+  keyboard: () => <Keyboard />,
+  apps: () => <Apps />,
+  terminal: () => <Terminal />,
+  phones: () => <PhonesHere />,
+  levels: () => <EffortLevels />,
+  files: () => <FilesHere />,
+};
+
+/** The sections kept in this machine's file alone; the others say whose they are themselves. */
+const MACHINE: ReadonlySet<Section> = new Set(["appearance", "keyboard", "terminal"]);
+
+/** Settings over the view, at `section`; none shows the first, and on a phone the list. */
+export function SettingsWindow({ section }: { readonly section: Section | "" }) {
   const t = useT();
-  useTitle(t("nav.settings"));
+  const settings = useSettings();
+  const shown = section === "" ? SECTIONS[0] : section;
   return (
-    <div className={styles.settings}>
-      <p className={styles.where}>{t("settings.where")}</p>
-      <Appearance />
-      <Keyboard />
-      <Terminal />
-      <Apps />
-      <PhonesHere />
-      <EffortLevels headingClass={styles.heading} />
-      <FilesHere />
-    </div>
+    <WindowOverlay label={t("nav.settings")} onClose={settings.close}>
+      <WindowFrame
+        path={<span>{t("nav.settings")}</span>}
+        back={{
+          label: t("nav.settings"),
+          go: () => {
+            settings.open("");
+          },
+        }}
+        onClose={settings.close}
+        heading={t(NAMES[shown])}
+        title={null}
+        id={shown}
+        nav={<Sections shown={shown} />}
+        listing={section === ""}
+        main={
+          <div className={styles.settings} data-part={`settings-${shown}`}>
+            {MACHINE.has(shown) ? <p className={styles.where}>{t("settings.where")}</p> : null}
+            {VIEWS[shown]()}
+          </div>
+        }
+      />
+    </WindowOverlay>
+  );
+}
+
+/**
+ * The sections, each a link to its address: one stop for Tab, the arrows, Home and End move in it,
+ * and Enter opens the section.
+ */
+function Sections({ shown }: { readonly shown: Section }) {
+  const t = useT();
+  const move = (event: KeyboardEvent<HTMLUListElement>) => {
+    const links = [...event.currentTarget.querySelectorAll("a")];
+    const at = links.findIndex((link) => link === document.activeElement);
+    const to =
+      event.key === "ArrowDown"
+        ? at + 1
+        : event.key === "ArrowUp"
+          ? at - 1
+          : event.key === "Home"
+            ? 0
+            : event.key === "End"
+              ? links.length - 1
+              : undefined;
+    if (to === undefined || at < 0) return;
+    event.preventDefault();
+    links[(to + links.length) % links.length]?.focus();
+  };
+  return (
+    <nav aria-label={t("nav.settings")}>
+      <ul className={styles.sections} onKeyDown={move}>
+        {SECTIONS.map((section) => (
+          <li key={section}>
+            <SettingsLink
+              section={section}
+              aria-current={section === shown ? "page" : undefined}
+              tabIndex={section === shown ? 0 : -1}
+              data-section={section}
+            >
+              <SectionIcon section={section} />
+              <span>{t(NAMES[section])}</span>
+            </SettingsLink>
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }
 
@@ -101,7 +194,7 @@ function Apps() {
       onOpenChanged={() => {
         live.refresh();
       }}
-      headingClass={styles.heading}
+      titled={false}
     />
   );
 }
@@ -166,9 +259,6 @@ function ReadableFiles({ space }: { readonly space: string }) {
         : "";
   return (
     <section className={styles.section} data-part="readable-files">
-      <Heading level={2} className={styles.heading}>
-        {t("files.heading")}
-      </Heading>
       <p className={styles.description}>{t("files.lead")}</p>
       <p className={styles.folder} data-machine="" dir="ltr">
         {files.folder}
@@ -192,9 +282,6 @@ function Appearance() {
   const machine = useMachine();
   return (
     <section className={styles.section}>
-      <Heading level={2} className={styles.heading}>
-        {t("settings.appearance")}
-      </Heading>
       <RadioGroup
         className={styles.group}
         value={machine.theme}
@@ -234,9 +321,6 @@ function Keyboard() {
   const label = useKeyLabel();
   return (
     <section className={styles.section}>
-      <Heading level={2} className={styles.heading}>
-        {t("settings.keyboard")}
-      </Heading>
       <SwitchField
         isSelected={machine.singleKeys}
         aria-describedby="settings-single-keys"
@@ -311,9 +395,6 @@ function Terminal() {
   if (!options.includes(view.chosen)) options.push(view.chosen);
   return (
     <section className={styles.section}>
-      <Heading level={2} className={styles.heading}>
-        {t("settings.open")}
-      </Heading>
       <RadioGroup
         className={styles.group}
         value={choosing ?? view.chosen}
@@ -339,7 +420,7 @@ function Terminal() {
             });
         }}
       >
-        <Label className={styles.label}>{t("settings.terminal")}</Label>
+        <Label className={styles.label}>{t("settings.open")}</Label>
         <div className={styles.options}>
           {options.map((app) => (
             <RadioField key={app} value={app}>
