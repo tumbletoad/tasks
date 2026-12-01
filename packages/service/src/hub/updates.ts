@@ -287,8 +287,9 @@ export class Updates {
 
 /**
  * The hand-over of the operating system: under systemd a transient user unit, which outlives the
- * service's own stop and whose output stays out of the journal; systemd-run returns once the unit
- * has started. Otherwise a detached process, which a stop of the service does not reach.
+ * service's own stop and whose output stays out of the journal; systemd-run returns once the
+ * updater has been executed (Type=exec), so a program that cannot start is a failed hand-over.
+ * Otherwise a detached process, which a stop of the service does not reach.
  */
 export function osHandOver(manager: Manager, id: string): HandOver {
   return (command, args) =>
@@ -302,8 +303,10 @@ export function osHandOver(manager: Manager, id: string): HandOver {
               "--collect",
               "--quiet",
               `--unit=${PRODUCT_ID}-update-${id}`,
+              "--property=Type=exec",
               "--property=StandardOutput=null",
               "--property=StandardError=null",
+              "--",
               command,
               ...args,
             ],
