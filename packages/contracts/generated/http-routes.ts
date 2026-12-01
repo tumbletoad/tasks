@@ -30,6 +30,7 @@ export const httpRoutes = [
   { entry: "task.search", method: "POST", path: "/api/v1/op/task.search" },
   { entry: "task.trash", method: "POST", path: "/api/v1/op/task.trash" },
   { entry: "task.update", method: "POST", path: "/api/v1/op/task.update" },
+  { entry: "tree.list", method: "POST", path: "/api/v1/op/tree.list" },
 ] as const;
 
 export type HttpRoute = (typeof httpRoutes)[number];

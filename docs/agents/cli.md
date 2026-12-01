@@ -35,6 +35,7 @@ context append needs none.
 | `ttasks show` | `task.get` | Load a task as a bounded digest, or selected sections in full, by task or launch reference. |
 | `ttasks status` | `space.status` | Orientation: date, autonomy, whether this is a task's session, a folder's tasks, counts. |
 | `ttasks trash` | `task.trash` | What is in the Trash, newest change first, a page at a time. |
+| `ttasks tree` | `tree.list` | What is under a project, a task or the space: rows with their state, a page at a time. |
 | `ttasks undo` | `history.undo` | Undo your newest check-off, Trash, removed note, text edit or filing, unless someone changed it since. |
 
 ## `ttasks add`
@@ -366,6 +367,18 @@ Usage: `ttasks trash [<q>] [flags]`
 | `<q>` | `q` | string | Words of a title, or a reference such as M-14 |
 | `--limit` | `limit` | integer | Rows per page; default 50 |
 | `--cursor` | `cursor` | string | Next page: the last page's cursor |
+
+## `ttasks tree`
+
+What is under a project, a task or the space: rows with their state, a page at a time.
+
+Usage: `ttasks tree [<root>] [flags]`
+
+| Argument | Field | Type | Description |
+|---|---|---|---|
+| `<root>` | `root` | string | "space", a project's ID or path, or a task's reference; default: your task |
+| `--depth` | `depth` | integer | Levels below the root; default all |
+| `--cursor` | `cursor` | string | The last page's cursor |
 
 ## `ttasks undo`
 

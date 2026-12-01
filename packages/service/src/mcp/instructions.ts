@@ -32,6 +32,7 @@ const organize = toolOf("group.manage");
 const preferences = toolOf("prefs.manage");
 const deleteTasks = toolOf("task.delete");
 const read = toolOf("page.read");
+const listTree = toolOf("tree.list");
 const writePage = toolOf("page.write");
 
 /** The first lines: the trigger and the start rule, within START_RULE_CHARS. */
@@ -51,6 +52,7 @@ export const INSTRUCTIONS = [
   "While you work on a task:",
   `- ${INSTRUCTIONS_RULE}`,
   `- ${getTask} lists the pages known above the task. Read those that bear on the work with ${read}; ${search} scope "library" finds more.`,
+  `- A task with steps: ${getTask}'s map shows what is under it; ${listTree} lists a branch it left out.`,
   `- After each real milestone (finding, decision, fix, blocker), call ${addEntry} with one or two sentences.`,
   `- Keep the summary current with ${updateTask}: the next step.`,
   `- What a later task should know goes in a page: ${writePage}, as skill keeping-the-library says.`,

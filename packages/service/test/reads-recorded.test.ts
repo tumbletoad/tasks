@@ -710,6 +710,15 @@ const MAP_STEPS: readonly Step[] = [
   { op: "task.get", input: { launch: "{shelf}" } },
   { op: "task.get", input: { task: "{s3}" } },
   { op: "task.get", input: { task: "{s5}" } },
+  // What list_tree lists: an archived project and a step in the Trash are counted, not listed.
+  { op: "group.manage", input: { action: "create", path: "Garden/Old" }, user: true },
+  { op: "group.manage", input: { action: "archive", path: "Garden/Old" }, user: true, base: true },
+  step("s6", "p0", "Sweep the floor"),
+  { op: "task.delete", input: { tasks: ["{s6}"] }, user: true, base: true },
+  { op: "tree.list", input: { root: "Garden" } },
+  { op: "tree.list", input: { root: "space", depth: 1 } },
+  { op: "tree.list", input: { root: "{p0}" } },
+  { op: "task.get", input: { task: "{p0}" } },
 ];
 
 describe("[S2.replay.reads] what an agent reads of a task with steps, and what Copy and Open say of it", () => {
@@ -758,10 +767,10 @@ describe("[S2.replay.reads] what an agent reads of a task with steps, and what C
         });
         for (const [i, { step: done, answer }] of played.entries()) {
           record(`step ${String(i + 1)}`, { op: done.op, input: done.input, answer });
-          if (done.op === "task.get" && answer.status === "ok") {
+          if ((done.op === "task.get" || done.op === "tree.list") && answer.status === "ok") {
             record(
               `step ${String(i + 1)} as an agent reads it`,
-              renderResult("task.get", answer.said),
+              renderResult(done.op, answer.said),
             );
           }
         }

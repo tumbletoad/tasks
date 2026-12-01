@@ -52,6 +52,8 @@ interface Say {
   readonly load: string;
   readonly moreInstructions: string;
   readonly readMore: string;
+  /** What is under a task with steps, and the read that goes deeper. */
+  readonly steps: string;
   readonly addEntry: string;
   readonly question: string;
   readonly updateTask: string;
@@ -110,6 +112,7 @@ const tools = (): Say => {
     load: `${getTask} (task, or launch from the Brief)`,
     moreInstructions: `${getTask} task and sections ["instructions"]`,
     readMore: `Read more with ${getTask} sections, only those you need. A long section comes in pages: pass a page's before token to read on.`,
+    steps: `A task with steps: ${getTask}'s map shows what is under it; ${tool("tree.list")} with root lists a branch the map left out.`,
     addEntry: tool("entry.add"),
     question: "kind question",
     updateTask,
@@ -177,6 +180,7 @@ const commands = (surface: CliSurface, list?: Taught[]): Say => {
     load: cli("show <task>"),
     moreInstructions: cli("show <task> --section instructions"),
     readMore: `Read more with ${cli("show <task> --section <name>")}, only the ones you need. A long section comes a page at a time: run the command it ends with to read on.`,
+    steps: `A task with steps: ${cli("show <task>")} maps what is under it; ${cli("tree <task>")} lists a branch the map left out.`,
     addEntry: cli("log <task> <text>"),
     question: cli("log <task> <text> --kind question"),
     updateTask: cli("set <task> <field>=<value>"),
@@ -229,6 +233,7 @@ const done = (s: Say) =>
 const working = (s: Say, finish: string): string[] => [
   `- Load the task with ${s.load}. ${FROM_THE_USER_RULE} When the digest says more exist, read them with ${s.moreInstructions}.`,
   `- ${s.readMore}`,
+  `- ${s.steps}`,
   `- Pages above the task come with ${s.getTask}: read those you need with ${s.read}; ${s.librarySearch} finds more.`,
   `- A milestone: ${s.addEntry} with one or two sentences; ${s.question} when the user must answer.`,
   `- The summary: ${s.changeTask("summary")}`,

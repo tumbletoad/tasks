@@ -24,6 +24,7 @@ import {
   FINISHED_CURSOR,
   fitsShape,
   TRASH_CURSOR,
+  TREE_DEPTH,
   GROUP_CURSOR,
   isKeyList,
   effortKeys,
@@ -204,6 +205,8 @@ import {
   readTaskProject,
   readTaskRef,
   readTitles,
+  notFound,
+  taskKey,
   logOf,
   noteOf,
   sourceOf,
@@ -234,6 +237,7 @@ import { readChangeTasks, readTrash } from "./trash.ts";
 import { readActivity } from "./activity.ts";
 import { digestFolderOf } from "./digest-folder.ts";
 import { checkInput, checkPlan, presentedSql, treeTables, type Presented } from "./tree.ts";
+import { mapOf, nodeRoot, readTree, taskRoot, treePage, type TreeRoot } from "./tree-map.ts";
 import {
   noRoutine,
   readRoutine,
@@ -1836,6 +1840,30 @@ async function targetIn(
   const read = await treeProjectsOf(call);
   const project = lookupProject(read.projects, read.space.id, given, field, faceOf(call));
   return { node: { kind: project.parent === read.space.id ? "area" : "project", id: project.id } };
+}
+
+/**
+ * What list_tree lists: the task or routine a reference or an ID names, else the project or the
+ * space as every tool finds one; without a root, the session's task, else the space.
+ */
+async function treeRootOf(call: Call, reader: WorkerConnection, given: unknown): Promise<TreeRoot> {
+  const named = typeof given === "string" ? given.trim() : sessionIn(call)?.task;
+  if (named === undefined) return nodeRoot(reader, undefined);
+  const space = await readSpace(reader);
+  const key = taskKey(named);
+  if (key.id !== null || (key.ref !== null && key.prefix === space.refPrefix)) {
+    const ref = key.ref ?? undefined;
+    const task = await taskRoot(
+      reader,
+      { ...(key.id === null ? {} : { id: key.id }), ...(ref === undefined ? {} : { ref }) },
+      space.refPrefix,
+    );
+    if (task === undefined) throw notFound();
+    return task;
+  }
+  const target = await targetIn(call, named, space.refPrefix, "root");
+  if ("page" in target) throw notFound();
+  return nodeRoot(reader, target.node.kind === "space" ? undefined : target.node.id);
 }
 
 /** A launch as its reference finds it in the call's space. */
@@ -4372,6 +4400,30 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     });
   },
 
+  "tree.list": async (call) => {
+    const { input } = call;
+    const reader = readerOf(call.space);
+    const root = await treeRootOf(call, reader, input["root"]);
+    const tree = await readTree(reader, root.id, root.key);
+    const cursor = input["cursor"];
+    const page = treePage(
+      tree,
+      typeof input["depth"] === "number" ? input["depth"] : TREE_DEPTH,
+      typeof cursor === "string" ? Number(cursor.slice(1)) : 0,
+    );
+    return {
+      as_of: tree.space.asOf,
+      root: {
+        key: root.key,
+        kind: root.kind,
+        title: root.kind === "space" ? tree.space.name : root.title,
+      },
+      counts: tree.counts,
+      rows: page.rows,
+      ...(page.next === undefined ? {} : { cursor: `r${String(page.next)}` }),
+    };
+  },
+
   "page.trashed": async (call) => {
     const { input } = call;
     const reader = readerOf(call.space);
@@ -4586,12 +4638,24 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const forPerson = call.principal.audience === "user";
     const trail = (on: WorkerConnection, space: SpaceFacts, row: Row) =>
       treeTrail(on, space, row, forPerson);
+    // A digest of a task with steps maps what is under it.
+    const steps = (of: TaskRead) =>
+      sections.length === 0 && (of.subtasks?.total ?? 0) > 0
+        ? readTree(
+            reader,
+            String(of.row["id"]),
+            formatTaskRef(of.space.refPrefix, Number(of.row["ref"])),
+          )
+        : Promise.resolve(undefined);
     let read = await readTask();
     let listed = await trail(reader, read.space, read.row);
+    let tree = await steps(read);
     if ((await readSpace(reader)).asOf !== read.space.asOf) {
       read = await readTask();
       listed = await trail(reader, read.space, read.row);
+      tree = await steps(read);
     }
+    const map = tree === undefined ? {} : { map: await mapOf(reader, tree) };
     const notes = named === undefined ? {} : { notes: read.named.map(noteOf) };
     const removed = read.removedNotes.map(noteOf);
     // The connection is this task's session: its later calls need no task.
@@ -4632,6 +4696,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
           more: { ...more, pages: library.count - library.pages.length },
         },
         ...stepOf,
+        ...map,
         trail: library.trail,
         ...notes,
         ...(removed.length === 0 ? {} : { removed_notes: removed }),

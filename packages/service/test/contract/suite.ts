@@ -472,6 +472,11 @@ const LATER: Readonly<Record<string, Later>> = {
     why: "every task of the world was made after the example's since, so all of them changed",
     now: { result: "schema" },
   },
+  "tree.list 0": {
+    owner: "a world whose M-14 has the steps M-30 and M-31",
+    why: "the world's M-14 has no steps, so nothing is under it",
+    now: { result: "schema" },
+  },
   "launch.open 0": {
     owner: "the step that makes Open use folders",
     why: "the brief's folder line names the task's place, and the world's tasks have folders",
@@ -1107,6 +1112,7 @@ const GRANT_CALLS: readonly [string, (n: number) => Record<string, unknown>][] =
   ["task.search", () => ({ q: "status:open" })],
   ["task.get", () => ({ task: "M-1" })],
   ["page.read", () => ({ target: "space" })],
+  ["tree.list", () => ({ root: "space" })],
   [
     "page.write",
     (n) => ({
