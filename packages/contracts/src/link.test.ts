@@ -1,7 +1,7 @@
 // The QR code's text as the phone reads it: what the service makes parses, anything else is refused
 // before the phone connects anywhere.
 import { describe, expect, test } from "vitest";
-import { LINK_PROTOCOL, PAIRING_PREFIX, parsePairing } from "./link.ts";
+import { LINK_PROTOCOL, PAIRING_PREFIX, pairingVersion, parsePairing } from "./link.ts";
 
 const PIN = "A".repeat(43);
 const good = {
@@ -14,6 +14,20 @@ const good = {
 const text = (value: unknown) => `${PAIRING_PREFIX}${JSON.stringify(value)}`;
 
 describe("[S5.link.qr] the phone reads a pairing code and refuses anything else", () => {
+  test("a code of another version of the link names that version, so the phone can say which side to update", () => {
+    const older = `${PAIRING_PREFIX}${JSON.stringify({ v: LINK_PROTOCOL - 1 })}`;
+    expect(parsePairing(older)).toBeUndefined();
+    expect(pairingVersion(older)).toBe(LINK_PROTOCOL - 1);
+    expect(pairingVersion(`${PAIRING_PREFIX}${JSON.stringify({ v: LINK_PROTOCOL + 1 })}`)).toBe(
+      LINK_PROTOCOL + 1,
+    );
+    expect(
+      pairingVersion(`${PAIRING_PREFIX}${JSON.stringify({ v: LINK_PROTOCOL })}`),
+    ).toBeUndefined();
+    expect(pairingVersion("https://example.com")).toBeUndefined();
+    expect(pairingVersion(`${PAIRING_PREFIX}not json`)).toBeUndefined();
+  });
+
   test("a code as the service makes it reads back whole", () => {
     expect(parsePairing(text(good))).toEqual(good);
   });

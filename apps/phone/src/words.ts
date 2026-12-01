@@ -28,6 +28,10 @@ export const WORDS = {
   connecting: "Connecting…",
   connected: "Connected",
   away: "Can't reach the computer.",
+  // The link's two sides on different versions: the side to update, in words a person acts on.
+  updatePhone: `${PRODUCT_NAME} on this phone is older than on the computer. Update it on this phone.`,
+  updateComputer: `${PRODUCT_NAME} on the computer is older than on this phone. Update it on the computer.`,
+  refused: `The computer would not open the link. If ${PRODUCT_NAME} there is older than on this phone, update it there; otherwise pair this phone again.`,
   otherKey: "The computer at its address has another key. Scan a new code if it was set up again.",
   tryNow: "Try now",
   updated: (ago: string) => `Shown as of ${ago}.`,
@@ -82,16 +86,28 @@ export const WORDS = {
 
   open: (title: string) => `Open: ${title}`,
   back: "Back",
+  close: "Close",
   brief: "Brief",
   description: "Description",
   thread: "Notes and log",
   knowledge: "Knowledge",
   fromAbove: "From above",
   question: (by: string) => `Question from ${by}`,
-  planned: (day: string) => `Planned for ${day}`,
-  priority: (n: number) => `Priority ${String(n)}`,
-  effort: (effort: string) => `Effort: ${effort}`,
-  waitingOn: (who: string) => `Waiting on ${who}`,
+  // A task's properties in its sheet, as the page's window names them.
+  fact: {
+    status: "Status",
+    due: "Due",
+    planned: "Planned",
+    priority: "Priority",
+    effort: "Effort",
+    waitingOn: "Waiting on",
+    created: "Created",
+  },
+  sources: "Sources",
+  moreSources: (n: number) =>
+    n === 1 ? "1 more on the computer" : `${String(n)} more on the computer`,
+  /** A priority of 1, 2 or 3; none (4) shows nothing. */
+  level: (n: number) => `P${String(n)}`,
   who: (by: string) =>
     by === "user" ? "You" : by === "import" ? "Imported" : by === "agent" ? "An agent" : by,
   notLoaded: "Not loaded yet. It loads when the computer can be reached.",

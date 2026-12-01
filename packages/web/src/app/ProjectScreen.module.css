@@ -217,40 +217,17 @@
   font-weight: 600;
 }
 
-/* The space's Open and Copy, at the top of its own page. */
-.open {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin: 0 0 8px;
+/* The space's name heads its own page, as a project's heads its screen. */
+.spaceName {
+  margin: 0 0 4px;
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.75rem;
+  color: var(--k-text);
 }
 
-/* The newest run on a project or the space, under its heading: a task's run entry, and a reply. */
+/* The newest run on a project or the space, under its heading: a task's run entry, and its reply. */
 .runs {
   max-width: 72ch;
   margin: 8px 0;
-}
-
-.reply {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: flex-end;
-  margin-top: 8px;
-}
-
-.reply textarea {
-  flex: 1 1 16em;
-  min-height: 4.5em;
-  padding: 6px 8px;
-  border: 1px solid var(--k-line-strong);
-  border-radius: 6px;
-  background: transparent;
-  color: var(--k-text);
-  font: inherit;
-}
-
-.reply textarea:focus-visible {
-  outline: 2px solid var(--k-focus);
-  outline-offset: 1px;
 }

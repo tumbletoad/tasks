@@ -27,6 +27,21 @@ const ADDR = /^[^\s:]+:\d{1,5}$/u;
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
+/**
+ * The link's version a pairing code of another version names, so the phone can say which side to
+ * update; undefined for this version's code and for anything that is not a pairing code.
+ */
+export function pairingVersion(text: string): number | undefined {
+  if (!text.startsWith(PAIRING_PREFIX)) return undefined;
+  try {
+    const value = JSON.parse(text.slice(PAIRING_PREFIX.length)) as unknown;
+    const v = isRecord(value) ? value["v"] : undefined;
+    return typeof v === "number" && Number.isInteger(v) && v !== LINK_PROTOCOL ? v : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** The pairing a QR code's text holds, or undefined when it is not one this version reads. */
 export function parsePairing(text: string): Pairing | undefined {
   if (!text.startsWith(PAIRING_PREFIX)) return undefined;

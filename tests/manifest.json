@@ -3194,21 +3194,21 @@
     },
     {
       "id": "M6.page.e2e.run-node",
-      "title": "In the browser: Run on a project works through it in the background; its question shows under the project's heading, and a reply there is a run of its own whose answer shows in its place",
+      "title": "In the browser: Run on a project works through it in the background; its question shows under the project's heading, and a reply there is a run of its own whose answer shows in its place; words typed for one question never stand under the next",
       "owner": "M6",
       "kind": "ci",
       "profiles": ["v1"]
     },
     {
       "id": "M6.page.e2e.needs-nodes",
-      "title": "In the browser: a run on a project and one on the space that ended asking are listed under Needs you on Today without Dismiss, the project's line opens the project, and the runs make no page read the whole snapshot again",
+      "title": "In the browser: a run on a project and one on the space that ended asking are listed under Needs you on Today without Dismiss; the project's line looks as a task's and opens its small window with the question and the field its answer is typed in, where a reply shows its own run; the space's page heads as a project's screen does, its Open, Run and Copy together under its name and its run under them; and the runs make no page read the whole snapshot again",
       "owner": "M6",
       "kind": "ci",
       "profiles": ["v1"]
     },
     {
       "id": "M6.page.e2e.needs",
-      "title": "In the browser: a run that needs the person shows its question and is findable from the row and Agents; a signed-out agent's failure is said in its own words",
+      "title": "In the browser: a run that needs the person shows its question with the field its answer is typed in, Reply and Continue, and is findable from the row and Agents, Needs you opening it with the focus in that field; Reply is a run of its own with the answer as its words, after which the question no longer waits; a signed-out agent's failure is said in its own words",
       "owner": "M6",
       "kind": "ci",
       "profiles": ["v1"]
@@ -3229,7 +3229,7 @@
     },
     {
       "id": "M6.page.e2e.earlier-asks",
-      "title": "In Chromium and Firefox: a run queued before an earlier run asked works while that question waits on the row's marker and under Needs you with its words and its agent's label; stopped, the question stays; a reply run that gets to work answers it; at 1,440 and 390 px (Chromium)",
+      "title": "In Chromium and Firefox: a run queued before an earlier run asked works while that question waits on the row's marker and under Needs you with its words and its agent's label, the field its answer is typed in under the run that asks, not the one that works; stopped, the question stays; a reply run that gets to work answers it; at 1,440 and 390 px (Chromium)",
       "owner": "M6",
       "kind": "ci",
       "profiles": ["v1"]
@@ -7534,6 +7534,13 @@
       "profiles": ["v1"]
     },
     {
+      "id": "S5.link.version",
+      "title": "A paired phone whose open names another protocol is told this one and closed, and Settings > Phones says whether the phone or the computer is older; a key that is not paired and a removed phone learn nothing; the phone on this protocol is served and the line goes",
+      "owner": "M6",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "S5.link.rights",
       "title": "A paired phone calls only the entries its screens use, whatever their remote class, and the list is exactly those; it watches a task's runs, gets Run and Stop only once switched on for it, reaches no machine, space or sign-in route, and can neither open nor subscribe to another space",
       "owner": "M6",
@@ -7683,6 +7690,13 @@
     {
       "id": "S5.phone.search",
       "title": "Search on the phone finds the open tasks whose title or project's name holds every word typed, own titles first, and the live projects by name, whatever the case or accents; no words find nothing",
+      "owner": "M6",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "S5.phone.version",
+      "title": "The phone reads a computer's answer of another version of the link as which side to update, a close without a word after its open as refused, and no answer as away",
       "owner": "M6",
       "kind": "ci",
       "profiles": ["v1"]
