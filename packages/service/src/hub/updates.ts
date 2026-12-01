@@ -30,8 +30,12 @@ import type { Logger, Manager } from "./log.ts";
 export const FIRST_CHECK_MS = 60_000;
 export const CHECK_EVERY_MS = 6 * 60 * 60_000;
 
-/** How long a started update counts as starting before its updater has written its record. */
-const STARTING_MS = 60_000;
+/**
+ * How long a started update counts as starting before its updater has written its record. The
+ * record is the confirmation: systemd-run can exit 0 without having started anything (no user bus),
+ * so an updater that never wrote one shows as an update that did not start.
+ */
+export const STARTING_MS = 60_000;
 
 /** What Settings > Updates and the side menu's foot show. */
 export interface UpdateStatus {
@@ -148,6 +152,10 @@ export class Updates {
     return (this.#o.now?.() ?? new Date()).toISOString();
   }
 
+  #clock(): number {
+    return (this.#o.now?.() ?? new Date()).getTime();
+  }
+
   /** The status the page shows, with the attempt record read now. */
   status(): UpdateStatus {
     const current = currentVersion(this.#o.root, this.#o.platform) ?? null;
@@ -163,8 +171,15 @@ export class Updates {
           });
     const starting = this.#starting;
     if (starting !== undefined) {
-      if (attempt?.id === starting.id || Date.now() - starting.at > STARTING_MS) {
+      if (attempt?.id === starting.id) {
         this.#starting = undefined;
+      } else if (this.#clock() - starting.at > STARTING_MS) {
+        attempt = {
+          state: "failed",
+          id: starting.id,
+          to: starting.to,
+          message: `The update to ${starting.to} did not start. To update: ${PRODUCT_ID} update`,
+        };
       } else {
         attempt = { state: "downloading", id: starting.id, to: starting.to };
       }
@@ -233,11 +248,7 @@ export class Updates {
       });
     }
     const status = this.status().attempt;
-    if (
-      this.#starting !== undefined ||
-      status?.state === "downloading" ||
-      status?.state === "updating"
-    ) {
+    if (status?.state === "downloading" || status?.state === "updating") {
       throw new AppError({ code: "conflict", message: "An update is already under way." });
     }
     if (wait !== true) {
@@ -260,7 +271,7 @@ export class Updates {
         data: { reason: "update_not_started", retryable: true },
       });
     }
-    this.#starting = { id, to: newer.version, at: Date.now() };
+    this.#starting = { id, to: newer.version, at: this.#clock() };
     this.#o.log.log("update.handed_over", {
       how: this.#o.manager === "systemd" ? "systemd" : "detached",
     });

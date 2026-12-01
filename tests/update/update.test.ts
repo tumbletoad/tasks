@@ -7,8 +7,6 @@
 // installed*.test.ts.
 import { fork } from "node:child_process";
 import { createHash } from "node:crypto";
-import { once } from "node:events";
-import { createServer } from "node:http";
 import {
   cpSync,
   existsSync,
@@ -44,7 +42,7 @@ import {
   type TrialRun,
 } from "../../packages/service/src/version/trial.ts";
 import type { ReleaseSource } from "../../packages/service/src/version/latest.ts";
-import { releaseAssets } from "../../packages/service/src/version/release.ts";
+import { readAttempt } from "../../packages/service/src/version/attempt.ts";
 import {
   checkLatest,
   repairUpdate,
@@ -69,6 +67,7 @@ import {
   fixtureRelease,
   keyLine,
   scratch,
+  serveRelease as serveOver,
   throwawayKey,
   tree,
   windows,
@@ -1656,39 +1655,11 @@ describe("[A2.3.12.6.update.trial] before its switch an update tries the new ver
 });
 
 describe("[A2.3.12.6.update.latest] ttasks update without an archive installs the newest stable release, downloaded and verified with the installed keys", () => {
-  /** The release in `dist` served as GitHub serves one: the API's document and the files by tag. */
+  /** The release in `dist` served over local HTTP, closed after the test. */
   async function serveRelease(dist: string, version: string): Promise<ReleaseSource> {
-    const server = createServer((req, res) => {
-      const path = req.url ?? "";
-      if (path === "/api/latest") {
-        res.writeHead(200, { "content-type": "application/json" });
-        res.end(
-          JSON.stringify({
-            tag_name: `v${version}`,
-            draft: false,
-            prerelease: false,
-            assets: releaseAssets(version).map((name) => ({ name })),
-          }),
-        );
-        return;
-      }
-      const name = path.slice(`/dl/v${version}/`.length);
-      if (!path.startsWith(`/dl/v${version}/`) || !existsSync(join(dist, name))) {
-        res.writeHead(404);
-        res.end();
-        return;
-      }
-      res.writeHead(200);
-      res.end(readFileSync(join(dist, name)));
-    });
-    server.listen(0, "127.0.0.1");
-    await once(server, "listening");
-    cleanups.push(() => {
-      server.close();
-    });
-    const address = server.address();
-    const base = `http://127.0.0.1:${String(typeof address === "object" && address !== null ? address.port : 0)}`;
-    return { latest: `${base}/api/latest`, downloads: `${base}/dl` };
+    const served = await serveOver(dist, version);
+    cleanups.push(served.close);
+    return served.source;
   }
 
   test("a newer release is downloaded, installed as from an archive, and its download goes; then it is up to date", async () => {
@@ -1705,6 +1676,14 @@ describe("[A2.3.12.6.update.latest] ttasks update without an archive installs th
       to: "0.2.0",
     });
     expect(w.said).toContain("Downloading TTasks 0.2.0 …");
+    // The attempt is recorded for the page, done and updated, with no space to look at.
+    expect(readAttempt(w.state)).toMatchObject({
+      from: "0.1.0",
+      to: "0.2.0",
+      phase: "done",
+      outcome: "updated",
+      attention: 0,
+    });
     expect(currentOf(w.root, os)).toBe("0.2.0");
     expect(existsSync(join(w.state, "downloads"))).toBe(false);
     expect((await checkLatest({ facts: w.options.facts }, source)).newer).toBeUndefined();
@@ -1771,7 +1750,17 @@ describe("[A2.3.12.6.update.latest] ttasks update without an archive installs th
     );
     expect(failed.exitCode).toBe(5);
     expect(currentOf(w.root, os)).toBe("0.1.0");
-    expect(installTree(w.root)).toEqual(before);
+    // Nothing changed but the attempt's own record, which says why in the updater's words.
+    expect(
+      installTree(w.root).filter((line) => !line.startsWith("state/update-attempt.json")),
+    ).toEqual(before);
+    expect(readAttempt(w.state)).toMatchObject({
+      from: "0.1.0",
+      to: "0.2.0",
+      phase: "done",
+      outcome: "failed",
+      message: failed.message,
+    });
     expect(existsSync(join(w.state, "downloads", "0.2.0"))).toBe(false);
 
     const old = fixtureRelease(join(w.dir, "r0"), "0.0.9", os, key, { launcher: "zero" });

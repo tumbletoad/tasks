@@ -15,13 +15,20 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { once } from "node:events";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PRODUCT_ID } from "../../packages/brand/src/index.ts";
 import type { HostFacts } from "../../packages/service/src/hub/paths.ts";
 import { writeVersionManifest } from "../../packages/service/src/version/folder.ts";
 import { finishInstall } from "../../packages/service/src/version/install.ts";
-import { archiveName, type Platform } from "../../packages/service/src/version/release.ts";
+import type { ReleaseSource } from "../../packages/service/src/version/latest.ts";
+import {
+  archiveName,
+  releaseAssets,
+  type Platform,
+} from "../../packages/service/src/version/release.ts";
 import { currentVersion } from "../../packages/service/src/version/switch.ts";
 import type { HeldRun, RunsHold } from "../../packages/service/src/install/context.ts";
 import type {
@@ -328,4 +335,50 @@ export function tree(dir: string, skip: (path: string) => boolean = () => false)
   };
   if (existsSync(dir)) walk("");
   return out.sort();
+}
+
+/**
+ * The release in `dist` served on 127.0.0.1 as GitHub serves one: the releases API's document
+ * for `version` and its files by tag. `asked` counts the requests; `close` stops the server.
+ */
+export async function serveRelease(
+  dist: string,
+  version: string,
+): Promise<{ source: ReleaseSource; asked: () => number; close: () => void }> {
+  let asked = 0;
+  const server = createServer((req, res) => {
+    asked += 1;
+    const path = req.url ?? "";
+    if (path === "/api/latest") {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(
+        JSON.stringify({
+          tag_name: `v${version}`,
+          draft: false,
+          prerelease: false,
+          assets: releaseAssets(version).map((name) => ({ name })),
+        }),
+      );
+      return;
+    }
+    const name = path.slice(`/dl/v${version}/`.length);
+    if (!path.startsWith(`/dl/v${version}/`) || !existsSync(join(dist, name))) {
+      res.writeHead(404);
+      res.end();
+      return;
+    }
+    res.writeHead(200);
+    res.end(readFileSync(join(dist, name)));
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  const base = `http://127.0.0.1:${String(typeof address === "object" && address !== null ? address.port : 0)}`;
+  return {
+    source: { latest: `${base}/api/latest`, downloads: `${base}/dl` },
+    asked: () => asked,
+    close: () => {
+      server.close();
+    },
+  };
 }

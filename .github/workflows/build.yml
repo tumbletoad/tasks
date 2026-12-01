@@ -107,6 +107,17 @@ jobs:
         if: matrix.platform == 'win-x64'
         run: pnpm desktop-smoke-windows dist
 
+      # The update's hand-over as a systemd user unit, with its output kept out of the journal
+      # (tests/update/updates-hand-over.test.ts). The runner's account has no user manager until
+      # lingering starts one; the test then must not skip.
+      - name: The update's hand-over runs as a systemd user unit
+        if: startsWith(matrix.platform, 'linux')
+        run: |
+          sudo loginctl enable-linger "$USER"
+          export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+          for _ in $(seq 1 100); do [ -S "$XDG_RUNTIME_DIR/bus" ] && break; sleep 0.2; done
+          TTASKS_REQUIRE_SYSTEMD_USER=1 pnpm exec vitest run tests/update/updates-hand-over.test.ts
+
       # SHA256SUMS alone would satisfy the upload's own check.
       - name: The build gave its archive
         run: ls dist/ttasks-*-${{ matrix.platform }}.*
