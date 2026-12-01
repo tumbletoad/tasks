@@ -383,11 +383,9 @@ test.describe("[A7.3.12.m5-11.e2e.theme-cards] Appearance offers System, Washi a
         await expect(heading(page)).toHaveText("Appearance", { timeout: SLOW_MS });
         const radios = theme(page).getByRole("radio");
         await expect(radios).toHaveCount(3);
-        expect(await radios.evaluateAll((all) => all.map((r) => r.getAttribute("value")))).toEqual([
-          "system",
-          "washi",
-          "sumi",
-        ]);
+        for (const [at, value] of ["system", "washi", "sumi"].entries()) {
+          await expect(radios.nth(at)).toHaveAttribute("value", value);
+        }
         await expect(theme(page).getByRole("radio", { name: /^System/u })).toBeChecked();
         expect(await sideScroll(page)).toBe(0);
         expect(await axeFound(page, ['[data-part="window-dialog"]'])).toEqual([]);

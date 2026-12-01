@@ -146,7 +146,10 @@ describe("[A1.3.16.prefs.registry] every preference is declared once, with a sha
     });
     expect(preferenceValue(theme, stored("washi"))).toMatchObject({ value: "washi", state: "set" });
     // null resets the key: the row stays, with null, and the default applies.
-    expect(preferenceValue(theme, stored(null))).toMatchObject({ value: "system", state: "default" });
+    expect(preferenceValue(theme, stored(null))).toMatchObject({
+      value: "system",
+      state: "default",
+    });
     expect(preferenceValue(theme, stored("purple"))).toMatchObject({
       value: "system",
       state: "invalid",
