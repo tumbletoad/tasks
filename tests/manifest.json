@@ -2256,6 +2256,13 @@
       "profiles": ["v1"]
     },
     {
+      "id": "S2.replay.reads",
+      "title": "What the page and an agent read of the Mira sample with what a person and agents add, held by pinned clocks to the transcript the repository keeps: the opening snapshot with every list and Recent at its limit, a feed batch filtered by what its reader may see and a reconnect read in pages, Completed in pages across tied finish times, the instance Open picks, an agent routine's claims with a paused routine's due date, a search over tasks, routines and projects with each filter, and the task rows whose columns join the most",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "S2.replay.recorded",
       "title": "Named sequences of the write path held by pinned clocks to the transcript the repository keeps, every answer, refusal and read with each sequence's feed batch, task histories and activity list: notes written, edited, removed and put back on a project and the space; drafts with their log and sources, one matching an existing task by its key with its log, sources and new groups left out, and a finish's follow-up in new groups; a launch refused for a task in the Trash and sent again once it is back; a routine made, done, skipped and paused, and an agent's check-off refused; a page edited, appended to and renamed; Undo held back by a script's log and by its change, then taken anyway and redone; and every receipt each sequence's space keeps, its results by their slots",
       "owner": "M3",
