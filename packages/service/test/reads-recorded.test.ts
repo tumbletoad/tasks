@@ -590,6 +590,50 @@ describe("[S2.replay.reads] an agent's work on a task, as the person and the age
         });
         record("sessions held", held);
 
+        // The launches and the run as the space keeps them, their history, and the task's history
+        // that names them: what a change of their tables must carry over.
+        // A run's process and the home a launch opened in are this machine's: left out.
+        const kept = w.service.ops.spaces().find((s) => s.id === space.id)?.reader;
+        const steady = (row: Record<string, unknown>): Record<string, unknown> => {
+          const { detail: _detail, result: _result, ...rest } = row;
+          return rest;
+        };
+        const rows = async (sql: string) => ((await kept?.all(sql)) ?? []).map(steady);
+        record("launch rows", await rows("SELECT * FROM main.launches ORDER BY created_seq, id"));
+        record("run rows", await rows("SELECT * FROM main.runs ORDER BY created_seq, id"));
+        record(
+          "their changes",
+          (
+            await rows(
+              "SELECT seq, n, entity, entity_id, node_id, action, field, before, after FROM " +
+                "main.changes WHERE entity IN ('launches', 'runs') ORDER BY seq, n",
+            )
+          ).map((change) => ({
+            ...change,
+            ...Object.fromEntries(
+              (["before", "after"] as const).flatMap((side) => {
+                const value = change[side];
+                return typeof value === "string" && value.startsWith("{")
+                  ? [[side, steady(JSON.parse(value) as Record<string, unknown>)]]
+                  : [];
+              }),
+            ),
+            ...(change["field"] === "detail" || change["field"] === "result"
+              ? { before: "<this machine's>", after: "<this machine's>" }
+              : {}),
+          })),
+        );
+        const ref = (played[0]?.answer.said as { tasks?: { ref?: string }[] } | undefined)
+          ?.tasks?.[0]?.ref;
+        record(
+          "the task's history",
+          await opCall(pinned, USER, {
+            op: "task.get",
+            input: { task: ref, sections: ["history"] },
+            space: space.id,
+          }),
+        );
+
         // The page's look at a project's folders, on this machine and elsewhere.
         const barn = played.find(({ step }) => step.input["path"] === "Barn")?.answer.said as
           { group?: { id?: string } } | undefined;
