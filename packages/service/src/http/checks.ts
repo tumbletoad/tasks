@@ -70,7 +70,8 @@ export const SPACE_ACTIONS: readonly string[] = [
 ];
 /**
  * This machine: the preferences the page sets, Open's terminal, the agent apps, the folder
- * chooser (the folders in a folder, a new folder, a project's folders), and the paired phones.
+ * chooser (the folders in a folder, a new folder, a project's folders), the paired phones, and
+ * the update from inside the app (its status, Check again, the switch, Update).
  */
 export const MACHINE_PREFIX = "/api/v1/machine/";
 export const MACHINE_ACTIONS: readonly string[] = [
@@ -85,6 +86,10 @@ export const MACHINE_ACTIONS: readonly string[] = [
   "phone_pair",
   "phone_rights",
   "phone_remove",
+  "updates",
+  "updates_check",
+  "updates_switch",
+  "update",
 ];
 export const HEALTHZ_PATH = "/healthz";
 export const WELL_KNOWN_PATH = "/.well-known/ttasks";

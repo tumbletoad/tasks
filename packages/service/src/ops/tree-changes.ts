@@ -9,6 +9,13 @@ export const CHANGE_JOINS =
   "LEFT JOIN main.nodes pk ON pk.id = nk.parent_id " +
   "LEFT JOIN main.notes nt ON c.entity = 'notes' AND nt.id = c.entity_id";
 
+/**
+ * A commit's kind as answers name it: an Undo, a Redo, or else operations, whatever command or
+ * system step wrote it.
+ */
+export const COMMIT_KIND = (c: string): string =>
+  `CASE WHEN ${c}.kind IN ('undo', 'redo') THEN ${c}.kind ELSE 'ops' END`;
+
 /** The task a change belongs to: the node it is written under, when that is a task's. */
 export const TASK_OF = "CASE WHEN substr(c.node_id, 1, 2) = 't_' THEN c.node_id END";
 

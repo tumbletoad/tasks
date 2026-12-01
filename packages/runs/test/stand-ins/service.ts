@@ -30,7 +30,7 @@ function runtimeDir(): string {
 }
 
 /** The environment for systemctl and systemd-run to reach the user manager. */
-function managerEnv(): NodeJS.ProcessEnv {
+export function managerEnv(): NodeJS.ProcessEnv {
   return {
     ...process.env,
     XDG_RUNTIME_DIR: runtimeDir(),

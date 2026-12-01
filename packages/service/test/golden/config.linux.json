@@ -10,9 +10,7 @@
       "openMode": "tab"
     },
     "updates": {
-      "channel": "stable",
-      "check": true,
-      "auto": false
+      "check": true
     },
     "log": {
       "level": "debug"
