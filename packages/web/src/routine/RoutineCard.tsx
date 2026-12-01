@@ -374,17 +374,19 @@ export function RoutineCard({
               </span>
               {/* Its open time due, it can be skipped here as on its row. */}
               {active && !routine.paused && routine.due_date <= clock.today ? (
-                <button
-                  type="button"
-                  className={card.move}
-                  data-part="routine-skip"
-                  aria-label={t("routine.skipThis", { title: routine.title })}
-                  onClick={() => {
-                    actions.skip(routine);
-                  }}
-                >
-                  {t("routine.skip")}
-                </button>
+                <div>
+                  <button
+                    type="button"
+                    className={card.move}
+                    data-part="routine-skip"
+                    aria-label={t("routine.skipThis", { title: routine.title })}
+                    onClick={() => {
+                      actions.skip(routine);
+                    }}
+                  >
+                    {t("routine.skip")}
+                  </button>
+                </div>
               ) : null}
             </Fact>
             {active && routine.by !== "you" ? (
