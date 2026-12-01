@@ -6,7 +6,7 @@
 // while the names fit. Screenshots go to the results folder for review. Fixture data only.
 import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { eachTheme, picture, showsSpace, signIn } from "./page.ts";
+import { eachTheme, picture, showsSpace, signIn, taskOn } from "./page.ts";
 import { SLOW_MS, startWorld, topProjects, type World } from "./world.ts";
 
 const WIDTHS = [1280, 1440, 1920, 390] as const;
@@ -158,14 +158,10 @@ test.describe("[A5.3.3.e2e.owner-screens] a space the size of one in use, at eve
           if (at === 0) await signIn(page, world, to);
           else await page.goto(`${world.origin}${to}`);
           await showsSpace(page, space.name);
-          const row = page.locator(`main li[data-task="${ref}"]`);
-          await expect(row.locator('[data-part="title"]')).toHaveAttribute(
-            "aria-expanded",
-            "true",
-            {
-              timeout: SLOW_MS,
-            },
-          );
+          const row = taskOn(page, ref);
+          await expect(row.locator('[data-part="window-title"]')).toBeVisible({
+            timeout: SLOW_MS,
+          });
           const facts = row.locator("dl");
           const statuses = facts.getByRole("radiogroup", { name: "Status" });
           const priority = facts.getByRole("radiogroup", { name: "Priority" });

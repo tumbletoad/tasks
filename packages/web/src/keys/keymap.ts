@@ -162,10 +162,20 @@ export function inField(target: EventTarget | null | undefined): boolean {
   return target.closest(OWN_KEYS) !== null;
 }
 
-/** Whether focus is in a modal dialog (the sheet, the narrow layout's menu): the page waits. */
+/**
+ * Whether focus is in a modal dialog (the sheet, the narrow layout's menu): the page waits. A
+ * window that shows a task (`data-window`) is where the person works: the page's keys stay theirs.
+ */
 function inModal(target: EventTarget | null | undefined): boolean {
   if (typeof Element === "undefined" || !(target instanceof Element)) return false;
-  return target.closest('[aria-modal="true"], [role="dialog"], [role="alertdialog"]') !== null;
+  const dialog = target.closest('[aria-modal="true"], [role="dialog"], [role="alertdialog"]');
+  return dialog !== null && !dialog.hasAttribute("data-window");
+}
+
+/** Whether focus is in a window over the page (window/Window.tsx). */
+export function inWindow(target: EventTarget | null | undefined): boolean {
+  if (typeof Element === "undefined" || !(target instanceof Element)) return false;
+  return target.closest("[data-window]") !== null;
 }
 
 /**

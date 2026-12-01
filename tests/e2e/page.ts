@@ -128,6 +128,16 @@ export async function openRow(page: Page, ref: string): Promise<Locator> {
   return window;
 }
 
+/**
+ * A task as the person meets it: its row in the view, and its window while that is open. A part of
+ * either is found in it: the row's title, star and tile, the window's facts, composer and thread.
+ */
+export function taskOn(page: Page, ref: string): Locator {
+  return page.locator(
+    `main li[data-task="${ref}"], [data-part="window-dialog"][data-ref="${ref}"]`,
+  );
+}
+
 /** Moves the task of an open window to the Trash, through the window's menu. */
 export async function trashFrom(window: Locator): Promise<void> {
   await window.locator('[data-part="window-menu"]').click();

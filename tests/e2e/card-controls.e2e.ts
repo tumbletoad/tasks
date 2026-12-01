@@ -6,7 +6,7 @@
 // Screenshots go to the results folder for review.
 import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { picture, showsSpace, signIn, violations, watchViolations } from "./page.ts";
+import { picture, showsSpace, signIn, violations, watchViolations, taskOn } from "./page.ts";
 import { SLOW_MS } from "./world.ts";
 
 /** How many lines the options of a segmented control take. */
@@ -63,7 +63,7 @@ test.describe("[A5.3.7.e2e.card-controls] the row's title column expands it; the
     await watchViolations(page);
     await signIn(page, world, `/s/${space}/inbox`);
     await showsSpace(page, world.mira.name);
-    const row = page.locator(`main li[data-task="${ref}"]`);
+    const row = taskOn(page, ref);
     const title = row.locator('[data-part="title"]');
     const tooltip = page.getByRole("tooltip", { includeHidden: true });
 
@@ -98,7 +98,7 @@ test.describe("[A5.3.7.e2e.card-controls] the row's title column expands it; the
       await expect(title).toHaveAttribute("aria-expanded", "true");
       await expect(title).toBeFocused();
       await page.mouse.move(0, 0);
-      const body = row.locator('[data-part="expanded"]');
+      const body = row.locator('[data-part="window-dialog"]');
 
       // A note's Remove is a bin, in sight without the pointer on it.
       const note = body.locator('[data-entry="note"]');

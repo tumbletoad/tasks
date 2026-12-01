@@ -200,7 +200,7 @@ test.describe("[A5.routines.e2e] a routine a person does, through three weeks on
     await page.goto(
       `${world.origin}/s/${tree.id}/project/${tree.kitchen.id}?task=${tree.handles.ref}`,
     );
-    const body = main(page).locator('[data-part="expanded"]');
+    const body = main(page).locator('[data-part="window-dialog"]');
     await body.locator('[data-part="due"]').click({ timeout: SLOW_MS });
     await page.locator('[data-part="due-repeat"]').click();
     const field = page.locator('[data-part="due-field"]');

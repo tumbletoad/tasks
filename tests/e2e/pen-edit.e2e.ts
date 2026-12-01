@@ -14,6 +14,7 @@ import {
   signIn,
   violations,
   watchViolations,
+  taskOn,
 } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
@@ -64,8 +65,8 @@ test.describe("[A5.entry.correct.e2e] The person corrects an agent's words behin
     await watchViolations(page);
     await signIn(page, world, `/s/${world.mira.id}/task/${ref}`);
     await showsSpace(page, world.mira.name);
-    const row = page.locator(`li[data-task="${ref}"]`);
-    const body = row.locator('[data-part="expanded"]');
+    const row = taskOn(page, ref);
+    const body = row.locator('[data-part="window-dialog"]');
     const box = row.locator('[data-part="text-edit"]');
     const note = body.locator('[data-entry="note"]').filter({ hasText: "Ana." });
     await expect(note).toHaveCount(1, { timeout: SLOW_MS });
@@ -157,7 +158,7 @@ test.describe("[A5.text.add.e2e] A task without a brief or a description is give
     await watchViolations(page);
     await signIn(page, world, `/s/${world.mira.id}/task/${ref}`);
     await showsSpace(page, world.mira.name);
-    const row = page.locator(`li[data-task="${ref}"]`);
+    const row = taskOn(page, ref);
     const box = row.locator('[data-part="text-edit"]');
     const addBrief = row.getByRole("button", { name: "Add a brief" });
     const addDescription = row.getByRole("button", { name: "Add a description" });
@@ -250,7 +251,7 @@ test.describe("[A5.entry.correct.e2e.screens] The pens and the box, in both them
         const shot = await context.newPage();
         await signIn(shot, world, `/s/${space}/task/${ref}`);
         await showsSpace(shot, world.mira.name);
-        const row = shot.locator(`li[data-task="${ref}"]`);
+        const row = taskOn(shot, ref);
         const entry = row.locator('[data-entry="log"]');
         await expect(entry.locator('[data-part="edited"]')).toHaveText("edited by you", {
           timeout: SLOW_MS,

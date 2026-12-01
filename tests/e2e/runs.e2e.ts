@@ -47,7 +47,8 @@ async function addTask(world: World, title: string): Promise<string> {
 }
 
 const rowOf = (page: Page, ref: string) => page.locator(`main li[data-task="${ref}"]`);
-const composerOf = (page: Page, ref: string) => taskWindow(page, ref).locator('[data-part="composer"]');
+const composerOf = (page: Page, ref: string) =>
+  taskWindow(page, ref).locator('[data-part="composer"]');
 const stripOf = (page: Page, ref: string) =>
   taskWindow(page, ref).getByRole("toolbar", { name: "Act on this task" });
 const runButton = (page: Page, ref: string) =>
@@ -637,7 +638,9 @@ test.describe("[M6.page.e2e.screens] A run's states in both themes: screenshots 
         const row = taskWindow(page, ref);
         await row.scrollIntoViewIfNeeded();
         await picture(row, `run-unknown-${theme}-1440.png`);
-        expect(await axeFound(page, ['[data-part="window-dialog"]']), `axe in ${theme}`).toEqual([]);
+        expect(await axeFound(page, ['[data-part="window-dialog"]']), `axe in ${theme}`).toEqual(
+          [],
+        );
         await page.setViewportSize({ width: 390, height: 900 });
         await entry.scrollIntoViewIfNeeded();
         const scroll = await page.evaluate(
@@ -700,7 +703,9 @@ test.describe("[M6.page.e2e.screens] A run's states in both themes: screenshots 
           await row.scrollIntoViewIfNeeded();
           const name = ref === working ? "working" : "ended";
           await picture(row, `run-${name}-${theme}-1440.png`);
-          expect(await axeFound(shot, ['[data-part="window-dialog"]']), `axe in ${theme}`).toEqual([]);
+          expect(await axeFound(shot, ['[data-part="window-dialog"]']), `axe in ${theme}`).toEqual(
+            [],
+          );
           await shot.setViewportSize({ width: 390, height: 900 });
           await runsOf(shot, ref).last().scrollIntoViewIfNeeded();
           const scroll = await shot.evaluate(
@@ -786,7 +791,9 @@ test.describe("[M6.page.e2e.run-finished] A finished task offers Reopen where Ru
         await expect(runButton(shot, ref)).toHaveCount(0);
         await taskWindow(shot, ref).locator('[data-part="strip"]').scrollIntoViewIfNeeded();
         await picture(shot, `run-finished-${theme}-1440.png`);
-        expect(await axeFound(shot, ['[data-part="window-dialog"]']), `axe in ${theme}`).toEqual([]);
+        expect(await axeFound(shot, ['[data-part="window-dialog"]']), `axe in ${theme}`).toEqual(
+          [],
+        );
         await shot.setViewportSize({ width: 390, height: 900 });
         await taskWindow(shot, ref).locator('[data-part="strip"]').scrollIntoViewIfNeeded();
         await picture(shot, `run-finished-${theme}-390.png`);

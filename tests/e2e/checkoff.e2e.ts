@@ -98,7 +98,7 @@ test.describe("[A5.3.12.e2e.checkoff-pending] A task checked off in its card or 
     await signIn(page, world, `/s/${world.mira.id}/task/${card}`);
     await showsSpace(page, world.mira.name);
     const cardRow = rowOf(page, card);
-    await expect(cardRow.locator('[data-part="title"]')).toHaveAttribute("aria-expanded", "true", {
+    await expect(cardRow.locator('[data-part="window-title"]')).toBeVisible({
       timeout: SLOW_MS,
     });
     let release = await hold(page, "task.finish");

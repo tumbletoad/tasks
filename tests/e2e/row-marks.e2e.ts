@@ -2,7 +2,7 @@
 // fixture data, at 1,440 and 390 px.
 import { expect, type Browser, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { eachTheme, picture, showsSpace, signIn } from "./page.ts";
+import { eachTheme, picture, showsSpace, signIn, taskOn } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
 interface Added {
@@ -43,7 +43,7 @@ test.describe("[A5.3.6.e2e.draft-mark] A row says when its composer holds unsent
     await eachTheme(world, async (theme) => {
       const { page, close } = await themed(browser, world, "/inbox");
       try {
-        const row = page.locator(`main li[data-task="${ref}"]`);
+        const row = taskOn(page, ref);
         const title = row.locator('[data-part="title"]');
         const mark = row.locator('[data-kind="draft"]');
         await row.scrollIntoViewIfNeeded();

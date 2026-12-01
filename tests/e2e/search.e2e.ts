@@ -7,7 +7,7 @@
 import { expect, type Page } from "@playwright/test";
 import { beforeMidnight, day, onOneDay } from "./days.ts";
 import { test } from "./fixture.ts";
-import { axeFound, eachTheme, picture, showsSpace, signIn, stopClock } from "./page.ts";
+import { eachTheme, taskWindow, axeFound, picture, showsSpace, signIn, stopClock } from "./page.ts";
 import { SLOW_MS, topProjects, type World } from "./world.ts";
 
 const adding = (page: Page) => page.getByRole("textbox", { name: "New task" });
@@ -190,12 +190,13 @@ test.describe("[A7.3.12.m5-10.e2e.search] Search results are a list like any oth
     await expect(titles(page, "To do")).toHaveCount(2);
     await expect(page).toHaveURL(new RegExp(`/s/${world.mira.id}/search$`));
 
-    // Expanding a result puts it in the URL, as in any view.
+    // Opening a result puts it in the URL, as in any view.
     const row = page.locator(`main li[data-task="${first ?? ""}"]`);
     await row.locator('[data-part="title"]').click();
-    await expect(row.locator('[data-part="title"]')).toHaveAttribute("aria-expanded", "true");
+    await expect(taskWindow(page, first ?? "")).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`/search\\?task=${first ?? ""}$`));
-    await row.locator('[data-part="title"]').click();
+    await page.keyboard.press("Escape");
+    await expect(taskWindow(page, first ?? "")).toBeHidden();
 
     // Check-off through the one edit path: the toast's Undo; the row stays, checked, after its hold.
     await row.locator('[data-part="check"]').click();
@@ -533,11 +534,11 @@ test.describe("[A5.3.13.e2e.search-address] What the person types in the top fie
     await page.clock.resume();
     await expect(page.getByRole("button", { name: `Add “${query}” as a task` })).toBeVisible();
     await expect(page).toHaveURL(address);
-    await expect(title).toHaveAttribute("aria-expanded", "true");
+    await expect(taskWindow(page, ref ?? "")).toBeVisible();
     await picture(page, "search-opened-during-typing.png");
   });
 
-  test("a draft switched to search, the search typed on and its expanded result: the address holds none of the words; a reload, Back and Forward bring the search back", async ({
+  test("a draft switched to search, the search typed on and a result's window: the address holds none of the words; a reload, Back and Forward bring the search back", async ({
     page,
     world,
   }) => {
@@ -565,20 +566,21 @@ test.describe("[A5.3.13.e2e.search-address] What the person types in the top fie
     await expect(page).toHaveURL(address);
     expect(await page.evaluate(() => history.length)).toBe(entries);
 
-    // An expanded result is in the address, as in any view; the words still are not.
-    const title = page.locator(`main li[data-task="${first ?? ""}"] [data-part="title"]`);
-    await title.click();
-    await expect(title).toHaveAttribute("aria-expanded", "true");
-    await expect(page).toHaveURL(new RegExp(`/s/${world.mira.id}/search\\?task=${first ?? ""}$`));
-    expect(page.url()).not.toContain(word);
-
     // The skip link takes the keyboard to the list without leaving the search's entry.
     const skip = page.getByRole("link", { name: "Skip to the list" });
     await skip.focus();
     await page.keyboard.press("Enter");
     await expect(page.locator("main#main")).toBeFocused();
-    await expect(page).toHaveURL(new RegExp(`/s/${world.mira.id}/search\\?task=${first ?? ""}$`));
+    await expect(page).toHaveURL(address);
     expect(await page.evaluate(() => history.length)).toBe(entries);
+
+    // A result's window is in the address, as in any view; the words still are not.
+    const title = page.locator(`main li[data-task="${first ?? ""}"] [data-part="title"]`);
+    const shown = taskWindow(page, first ?? "");
+    await title.click();
+    await expect(shown).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/s/${world.mira.id}/search\\?task=${first ?? ""}$`));
+    expect(page.url()).not.toContain(word);
     // An entry with a fragment (an older build's skip link) keeps its search on reload too.
     await page.evaluate(() => {
       history.replaceState(history.state, "", `${location.pathname}${location.search}#main`);
@@ -588,8 +590,13 @@ test.describe("[A5.3.13.e2e.search-address] What the person types in the top fie
     await showsSpace(page, world.mira.name);
     await expect(searching(page)).toHaveValue(word);
     await expect(titles(page, "To do")).toHaveCount(2);
-    await expect(title).toHaveAttribute("aria-expanded", "true");
+    await expect(shown).toBeVisible();
 
+    // Back closes the window over the search, and Back again leaves the search.
+    await page.goBack();
+    await expect(page).toHaveURL(address);
+    await expect(shown).toBeHidden();
+    await expect(searching(page)).toHaveValue(word);
     await page.goBack();
     await expect(page).toHaveURL(new RegExp(`/s/${world.mira.id}/today$`));
     await expect(adding(page)).toBeVisible();
@@ -686,9 +693,10 @@ test.describe("[A7.3.12.m5-10.e2e.keyboard] Both modes by keyboard alone", () =>
     await page.keyboard.press("ArrowDown");
     await expect(shown.nth(1)).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(shown.nth(1)).toHaveAttribute("aria-expanded", "true");
+    const opened = page.locator('[data-part="window-dialog"]');
+    await expect(opened).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(shown.nth(1)).toHaveAttribute("aria-expanded", "false");
+    await expect(opened).toBeHidden();
     await expect(shown.nth(1)).toBeFocused();
     await page.keyboard.press("/");
     await expect(searching(page)).toBeFocused();

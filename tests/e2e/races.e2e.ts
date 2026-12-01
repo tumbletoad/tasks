@@ -5,7 +5,7 @@
 import { expect, type Route } from "@playwright/test";
 import { FAKE_INSTANCE } from "./fake-terminal.ts";
 import { test } from "./fixture.ts";
-import { signIn } from "./page.ts";
+import { signIn, taskOn } from "./page.ts";
 import { SLOW_MS } from "./world.ts";
 
 /**
@@ -45,7 +45,7 @@ test.describe("[A7.3.9.m2-13.e2e.races] Late answers and repeated clicks", () =>
     await signIn(page, world, `/s/${world.mira.id}/project/${world.spare.area}`);
     // Its own task: the open test launches `world.task`, and a file's tests share the world.
     world.hold(world.spare.ref);
-    const row = page.locator(`li[data-task="${world.spare.ref}"]`);
+    const row = taskOn(page, world.spare.ref);
     const main = row.locator('[data-part="title"]');
     const tile = row.locator('[data-part="tile"]');
     // The row's one tile is the effective instance's. An expanded row hides it:

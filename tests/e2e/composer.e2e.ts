@@ -42,7 +42,8 @@ const read = async (world: World, ref: string): Promise<Digest> =>
   (await world.op(world.mira.id, "task.get", { task: ref })) as Digest;
 
 const rowOf = (page: Page, ref: string) => page.locator(`main li[data-task="${ref}"]`);
-const composerOf = (page: Page, ref: string) => taskWindow(page, ref).locator('[data-part="composer"]');
+const composerOf = (page: Page, ref: string) =>
+  taskWindow(page, ref).locator('[data-part="composer"]');
 const stripOf = (page: Page, ref: string) =>
   taskWindow(page, ref).getByRole("toolbar", { name: "Act on this task" });
 /** A session that opened: it runs, it ended, or the service cannot tell which. */
@@ -264,7 +265,7 @@ test.describe("[A7.3.12.m5-07.e2e.strip] The composer's strip: Note, Open and Co
       await signIn(page, world, `/s/${world.mira.id}/task/${ref}`);
       await expect(row).toBeVisible({
         timeout: SLOW_MS,
-        });
+      });
       const copied = await catchClipboard(page);
       await pressWhileReading(release, copied);
       await page.unrouteAll({ behavior: "wait" });
@@ -651,7 +652,9 @@ test.describe("[A7.3.12.request.e2e.screens] The thread's request line in both t
         await expect(entry.locator('[data-part="asked"]')).toBeVisible({ timeout: SLOW_MS });
         await entry.scrollIntoViewIfNeeded();
         await picture(entry, `request-${theme}-1440.png`);
-        expect(await axeFound(page, ['[data-part="window-dialog"]']), `axe in ${theme}`).toEqual([]);
+        expect(await axeFound(page, ['[data-part="window-dialog"]']), `axe in ${theme}`).toEqual(
+          [],
+        );
         await page.setViewportSize({ width: 390, height: 900 });
         await entry.scrollIntoViewIfNeeded();
         const scroll = await page.evaluate(
@@ -1102,7 +1105,7 @@ test.describe("[A7.3.12.m5-07.e2e.reload] Nothing typed is lost by a reload", ()
     await page.reload();
     await expect(row).toBeVisible({
       timeout: SLOW_MS,
-      });
+    });
     await expect(
       row.getByRole("radiogroup", { name: "Priority" }).getByRole("radio", { name: "P1" }),
     ).toBeChecked();
@@ -1155,9 +1158,12 @@ test.describe("[A7.3.12.m5-07.e2e.reload] Nothing typed is lost by a reload", ()
     }
     // The other tab's words are discarded here: they go there too, and this tab's stay.
     await line(other).locator('[data-part="keep-theirs"]').click();
-    await expect(taskWindow(second, ref).locator('[data-part="unsaved-value"]')).toHaveText([first], {
-      timeout: SLOW_MS,
-    });
+    await expect(taskWindow(second, ref).locator('[data-part="unsaved-value"]')).toHaveText(
+      [first],
+      {
+        timeout: SLOW_MS,
+      },
+    );
     await line(first).locator('[data-part="apply-mine"]').click();
     await expect.poll(async () => (await read(world, ref)).task.title).toBe(first);
     await expect(lines).toHaveCount(0, { timeout: SLOW_MS });
@@ -1232,7 +1238,9 @@ test.describe("[A7.3.12.m5-07.e2e.screens] The composer's strip in both themes: 
         await stripOf(page, ref).locator('[data-part="note"]').focus();
         await picture(row, `strip-${theme}-1440-text.png`);
 
-        expect(await axeFound(page, ['[data-part="window-dialog"]']), `axe in ${theme}`).toEqual([]);
+        expect(await axeFound(page, ['[data-part="window-dialog"]']), `axe in ${theme}`).toEqual(
+          [],
+        );
 
         await page.setViewportSize({ width: 390, height: 900 });
         await stripOf(page, ref).scrollIntoViewIfNeeded();

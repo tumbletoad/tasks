@@ -7,7 +7,16 @@
 // 1,440 and 390 px. Fixture data only.
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { openTask, picture, showsSpace, signIn, spaceSwitcher, threadDrawn } from "./page.ts";
+import {
+  openTask,
+  picture,
+  showsSpace,
+  signIn,
+  spaceSwitcher,
+  taskWindow,
+  threadDrawn,
+  trashFrom,
+} from "./page.ts";
 import { CODEX_INSTANCE, SLOW_MS } from "./world.ts";
 
 const toast = (page: Page) => page.locator('[data-part="toast-text"]');
@@ -123,9 +132,9 @@ test.describe("[A2.3.10.5.copies.e2e] a person looks inside a backup on the page
     const ref = world.task.ref;
     await signIn(page, world, `/s/${id}/task/${ref}`);
     await showsSpace(page, name);
-    const row = page.locator(`main li[data-task="${ref}"]`);
-    const title = row.locator('[data-part="title"]');
-    await expect(title).toHaveAttribute("aria-expanded", "true", { timeout: SLOW_MS });
+    const row = taskWindow(page, ref);
+    await expect(row).toBeVisible({ timeout: SLOW_MS });
+    const title = row.locator('[data-part="window-title"]');
     const words = `${world.task.title} (typed in the copy)`;
     await title.focus();
     await page.keyboard.press("F2");
@@ -153,7 +162,7 @@ test.describe("[A2.3.10.5.copies.e2e] a person looks inside a backup on the page
     // each say why, and nothing moves.
     const refused = "Not saved: this is a restored copy";
     await threadDrawn(row);
-    await row.locator('[data-part="move-to-trash"]').click();
+    await trashFrom(row);
     await expect(toast(page)).toHaveText(refused, { timeout: SLOW_MS });
     await expect(row.locator('[data-part="in-trash"]')).toHaveCount(0);
     await page.goto(`${world.origin}/s/${id}/trash`);

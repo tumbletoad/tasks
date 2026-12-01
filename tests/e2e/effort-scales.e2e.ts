@@ -13,7 +13,7 @@ import {
 } from "../../packages/contracts/src/preferences.ts";
 import { levelsOf, levelTip, type Scales } from "./bulk.ts";
 import { test } from "./fixture.ts";
-import { picture, showsSpace, signIn } from "./page.ts";
+import { picture, showsSpace, signIn, taskOn } from "./page.ts";
 import { SLOW_MS, startWorld } from "./world.ts";
 
 const STATUSES = ["open", "waiting", "review", "backlog"];
@@ -104,12 +104,8 @@ test.describe("[A5.3.7.e2e.effort-scales] one level, ten levels and the longest 
           if (at === 0) await signIn(page, world, to);
           else await page.goto(`${world.origin}${to}`);
           await showsSpace(page, space.name);
-          const row = page.locator(`main li[data-task="${ref}"]`);
-          await expect(row.locator('[data-part="title"]')).toHaveAttribute(
-            "aria-expanded",
-            "true",
-            { timeout: SLOW_MS },
-          );
+          const row = taskOn(page, ref);
+          await expect(row.locator('[data-part="window-title"]')).toBeVisible({ timeout: SLOW_MS });
           const facts = row.locator("dl");
           const effort = facts.getByRole("radiogroup", { name: "Effort" });
           await expect(effort.getByRole("radio")).toHaveCount(sizes.length, { timeout: SLOW_MS });

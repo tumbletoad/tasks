@@ -186,9 +186,9 @@ test.describe("[A7.3.12.m5-06.e2e.expanded] The task's window: each fact once, u
     await expect(context.locator("li")).toHaveCount(2);
     await expect(context.locator('a[href="https://docs.example/runbook"]')).toBeVisible();
     await expect(page.locator('a[href^="javascript:" i]')).toHaveCount(0);
-    await expect(page.locator("[data-part='window-dialog'] img, [data-part='window-dialog'] script")).toHaveCount(
-      0,
-    );
+    await expect(
+      page.locator("[data-part='window-dialog'] img, [data-part='window-dialog'] script"),
+    ).toHaveCount(0);
 
     // The thread: the last six entries, then Earlier shows the rest. A note to agents says so.
     const entries = body.locator("[data-entry]");
@@ -455,7 +455,9 @@ test.describe("[A7.3.12.m5-06.e2e.screens] The task's window in both themes: scr
         await expect(dialog.locator("[data-entry]").first()).toBeVisible({ timeout: SLOW_MS });
         await picture(page, `window-${theme}-1440.png`);
 
-        expect(await axeFound(page, ['[data-part="window-dialog"]']), `axe in ${theme}`).toEqual([]);
+        expect(await axeFound(page, ['[data-part="window-dialog"]']), `axe in ${theme}`).toEqual(
+          [],
+        );
 
         await page.setViewportSize({ width: 390, height: 844 });
         const sideways = await page.evaluate(() => {

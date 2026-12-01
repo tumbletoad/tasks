@@ -10,7 +10,7 @@ import { expect, type Request } from "@playwright/test";
 import { CLI_NAME, PRODUCT_ID, PRODUCT_NAME } from "../../packages/brand/src/index.ts";
 import { FAKE_INSTANCE } from "./fake-terminal.ts";
 import { test } from "./fixture.ts";
-import { picture, showsSpace, signIn, violations, watchViolations } from "./page.ts";
+import { picture, showsSpace, signIn, violations, watchViolations, taskOn } from "./page.ts";
 import { SLOW_MS } from "./world.ts";
 
 const TOKEN_KEY = `${PRODUCT_ID}.token`;
@@ -29,7 +29,7 @@ test.describe("[A7.3.9.m2-13.e2e.open] Open from the skeleton page", () => {
     await page.goto(`${world.origin}/s/${world.mira.id}/project/${world.task.area}`);
     await showsSpace(page, world.mira.name);
 
-    const row = page.locator(`li[data-task="${world.task.ref}"]`);
+    const row = taskOn(page, world.task.ref);
     await expect(row.locator('[data-part="title"]')).toHaveText(world.task.title);
     // The row's one tile is the effective instance's.
     const tile = row.locator('[data-part="tile"]');
@@ -38,7 +38,7 @@ test.describe("[A7.3.9.m2-13.e2e.open] Open from the skeleton page", () => {
     // which runs until the test lets it end.
     world.hold(world.task.ref);
     await row.locator('[data-part="title"]').click();
-    await expect(row.locator('[data-part="title"]')).toHaveAttribute("aria-expanded", "true");
+    await expect(row.locator('[data-part="window-title"]')).toBeVisible();
     await row
       .getByRole("toolbar")
       .getByRole("button", { name: `Open in ${FAKE_INSTANCE.label}` })
@@ -104,7 +104,7 @@ test.describe("[A4.5.e2e.open-folder] Open uses the task's folder, and says why 
       await signIn(page, world, `/s/${world.mira.id}/inbox`);
       await showsSpace(page, world.mira.name);
       // A task with no folder, in no project: it opens in the space's work folder.
-      const other = page.locator(`li[data-task="${plain}"]`);
+      const other = taskOn(page, plain);
       await other.locator('[data-part="title"]').click();
       await expect(other.locator('[data-part="place"]')).toHaveAttribute(
         "data-state",
@@ -112,9 +112,9 @@ test.describe("[A4.5.e2e.open-folder] Open uses the task's folder, and says why 
         { timeout: SLOW_MS },
       );
       await expect(other.locator('[data-part="place"]')).toContainText("TTasks work folder");
-      const row = page.locator(`li[data-task="${ref}"]`);
+      const row = taskOn(page, ref);
       await row.locator('[data-part="title"]').click();
-      await expect(row.locator('[data-part="title"]')).toHaveAttribute("aria-expanded", "true");
+      await expect(row.locator('[data-part="window-title"]')).toBeVisible();
       const line = row.locator('[data-part="place"]');
       await expect(line).toHaveAttribute("data-state", "here", { timeout: SLOW_MS });
       await expect(line).toContainText(set.folder);
@@ -155,7 +155,7 @@ test.describe("[M6.page.e2e.open-other-space] Open with an agent registered for 
       const before = world.terminal().length;
       await signIn(page, world, `/s/${world.mira.id}/project/${world.task.area}`);
       await showsSpace(page, world.mira.name);
-      const row = page.locator(`li[data-task="${world.task.ref}"]`);
+      const row = taskOn(page, world.task.ref);
       await row.locator('[data-part="tile"]').click();
       const label = FAKE_INSTANCE.label;
       const said = page.getByRole("status").filter({
@@ -193,7 +193,7 @@ test.describe("[A5.3.7.e2e.show-folder] the folder button opens the task's folde
 
       await signIn(page, world, `/s/${world.mira.id}/inbox`);
       await showsSpace(page, world.mira.name);
-      const row = page.locator(`li[data-task="${ref}"]`);
+      const row = taskOn(page, ref);
       const button = row.locator('[data-part="folder"]');
       await expect(button).toHaveAccessibleName("Open folder", { timeout: SLOW_MS });
       const before = world.folders().length;
@@ -257,7 +257,7 @@ test.describe("[A4.5.e2e.open-marker] Open asks before it opens a folder that ma
 
       await signIn(page, world, `/s/${world.mira.id}/inbox`);
       await showsSpace(page, world.mira.name);
-      const row = page.locator(`li[data-task="${ref}"]`);
+      const row = taskOn(page, ref);
       await row.locator('[data-part="title"]').click();
       const line = row.locator('[data-part="place"]');
       await expect(line).toHaveAttribute("data-state", "here", { timeout: SLOW_MS });
@@ -338,10 +338,10 @@ test.describe("[A7.3.9.m2-10.e2e.copy] Copy puts the pointer brief on the clipbo
         return Promise.resolve();
       };
     });
-    const row = page.locator(`li[data-task="${world.spare.ref}"]`);
+    const row = taskOn(page, world.spare.ref);
     // Copy sits in the expanded task's strip: expand the row, then copy.
     await row.locator('[data-part="title"]').click();
-    await expect(row.locator('[data-part="title"]')).toHaveAttribute("aria-expanded", "true");
+    await expect(row.locator('[data-part="window-title"]')).toBeVisible();
     const copy = row
       .getByRole("toolbar")
       .getByRole("button", { name: `Copy ${world.spare.title}` });
@@ -388,9 +388,9 @@ test.describe("[A7.3.14.m6-11.e2e.pack] Shift+Copy puts the context pack on the 
         return Promise.resolve();
       };
     });
-    const row = page.locator(`li[data-task="${world.spare.ref}"]`);
+    const row = taskOn(page, world.spare.ref);
     await row.locator('[data-part="title"]').click();
-    await expect(row.locator('[data-part="title"]')).toHaveAttribute("aria-expanded", "true");
+    await expect(row.locator('[data-part="window-title"]')).toBeVisible();
     const copy = row
       .getByRole("toolbar")
       .getByRole("button", { name: `Copy ${world.spare.title}` });

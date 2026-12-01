@@ -255,14 +255,15 @@ test.describe("[A7.3.12.m5-03.e2e.rows] The rows as a person sees them", () => {
     const launched = page.locator(`[data-list] li[data-key="${launchedKey}"]`);
     bulk.hold((await launched.getAttribute("data-task")) ?? "");
     await launched.locator('[data-part="title"]').click();
-    await launched
+    const opened = page.locator('[data-part="window-dialog"]');
+    await opened
       .getByRole("toolbar")
       .getByRole("button", { name: `Open in ${FAKE_INSTANCE.label}` })
       .click();
     const tile = launched.locator('[data-part="tile"]');
     await expect(tile).toHaveAttribute("data-state", "running", { timeout: SLOW_MS });
-    await launched.locator('[data-part="title"]').click();
-    await expect(launched.locator('[data-part="title"]')).toHaveAttribute("aria-expanded", "false");
+    await page.keyboard.press("Escape");
+    await expect(opened).toBeHidden();
 
     // The star shows at once and holds after a reload: the feed confirmed it.
     const row = rows.nth(2);
@@ -272,20 +273,18 @@ test.describe("[A7.3.12.m5-03.e2e.rows] The rows as a person sees them", () => {
     await star.click();
     const now = was === "true" ? "false" : "true";
     await expect(star).toHaveAttribute("aria-pressed", now);
-    // A control is its own target: the row did not expand.
-    await expect(row.locator('[data-part="title"]')).toHaveAttribute("aria-expanded", "false");
+    // A control is its own target: no window opened.
+    await expect(opened).toHaveCount(0);
     await page.reload();
     await expect(
       page.locator(`[data-list] li[data-key="${key}"] [data-part="star"]`),
     ).toHaveAttribute("aria-pressed", now, { timeout: SLOW_MS });
-    // A click on the summary expands like the title.
+    // A click on the summary opens the task like the title.
     const summary = page.locator("[data-list] li[data-key] [data-part='summary']").first();
     await summary.click();
-    await expect(
-      page.locator("[data-list] li[data-expanded='true'] [data-part='title']"),
-    ).toHaveAttribute("aria-expanded", "true");
+    await expect(opened).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(page.locator("[data-list] li[data-expanded='true']")).toHaveCount(0);
+    await expect(opened).toHaveCount(0);
 
     // Every chip the fixture has, and the columns, are on the first screens.
     for (const kind of ["waiting", "review", "backlog"]) {
