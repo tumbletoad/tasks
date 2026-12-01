@@ -344,7 +344,7 @@ try {
   await pull("project.png", "14-project");
   check(
     await instrument("searches"),
-    "Search says what it searches, finds a task and a project as words are typed, opens the card, and Back returns to the results, then to Today",
+    "Search says what it searches and finds a task and a project as words are typed; Back closes the keyboard and keeps the results, a result opens the card, and Back returns to the results, then to Today",
   );
   await pull("search-none.png", "15-search-none");
   await pull("search.png", "16-search");
