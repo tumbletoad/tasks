@@ -166,7 +166,7 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
 
     // A move to the fourth level, from the card's place.
     await page.goto(`${world.origin}/s/${tree.id}/task/${tree.handles.ref}`);
-    const card = row(page, tree.handles.title);
+    const card = taskWindow(page, tree.handles.ref);
     const pill = card.getByRole("button", { name: "Project, Home › Renovation › Kitchen" });
     await pill.click();
     await page.keyboard.type("Worktop");
@@ -177,6 +177,8 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
     await expect(
       card.getByRole("button", { name: "Project, Home › Renovation › Kitchen › Worktop" }),
     ).toBeVisible();
+    await card.locator('[data-part="window-close"]').click();
+    await expect(card).toHaveCount(0);
     await expect(entry(page, "Worktop")).toHaveAccessibleName("Worktop, 3 tasks", {
       timeout: SLOW_MS,
     });
