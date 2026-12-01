@@ -25,7 +25,7 @@ import { misuse } from "../errors.ts";
 import type { Id } from "../ids.ts";
 import { invalidValue, RowReader } from "../rows.ts";
 import { canonicalJson } from "./canonical.ts";
-import { type CheckedRequest, type WriteResult, type WriteStatus } from "./request.ts";
+import { type WriteResult, type WriteStatus } from "./request.ts";
 
 /** A stored receipt. */
 export interface Receipt {
@@ -82,8 +82,8 @@ const ENVELOPE = new Set(["request_id", "base"]);
 
 /**
  * The intent's input without its envelope fields. Its strings are hashed as sent: the registry
- * has normalised the entry's text fields (SafeText, A3 3.10) and checkRequest the operations,
- * and what is left, such as `cwd` or a path, is opaque. `café` in NFC and in NFD, or a name with
+ * has normalised the entry's text fields (SafeText, A3 3.10), and what is left, such as `cwd` or
+ * a path, is opaque. `café` in NFC and in NFD, or a name with
  * and without a control, can be two folders on disk, so folding them would replay one intent
  * for another. Two encodings of one text that reach the writer are another intent: the caller
  * gets REQUEST_ID_REUSED and reviews, which never applies a change twice.
@@ -102,16 +102,6 @@ export function intentFingerprint(parts: IntentParts): string {
     reason: parts.reason,
   };
   return createHash("sha256").update(canonicalJson(intent), "utf8").digest("hex");
-}
-
-/** The fingerprint of a checked request: its intent, or its operations without one. */
-export function requestFingerprint(request: CheckedRequest): string {
-  return intentFingerprint({
-    space_id: request.space_id,
-    entry: request.intent?.entry ?? null,
-    input: request.intent === undefined ? { ops: request.ops } : request.intent.input,
-    reason: request.reason ?? null,
-  });
 }
 
 /** The SQL of one receipt by writer scope and request ID, for a reader connection's lookup. */

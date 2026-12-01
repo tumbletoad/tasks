@@ -1266,19 +1266,18 @@ function intentInput(input: Record<string, unknown>): Record<string, unknown> {
 }
 
 /**
- * Sends one request to the space's writer: the operations, the credential from the connection,
- * the base and reason the caller gave, and the intent, whose fingerprint the receipt keeps
- * (A1 3.8). A conflict or refusal becomes its error body. `warnings` and `answer` are what the
- * handler decided before the writer (a place bound without a remote check, the group a create
+ * Sends one request to the space's writer: the tree's commands, the credential from the
+ * connection, the base and reason the caller gave, and the intent, whose fingerprint the receipt
+ * keeps (A1 3.8). A conflict or refusal becomes its error body. `warnings` and `answer` are what
+ * the handler decided before the writer (a place bound without a remote check, the group a create
  * found, where each operation came from in the input): the writer keeps them with an accepted
  * result, so they come back in `result.warnings` and `result.answer` and the answer is built from
- * them (ANSWERS). With no operation, the request changes nothing and its receipt is kept all the
- * same, with its record. On a tree space, a command of the tree's own (`TreeCommand`) goes in place
- * of the operations, for what today's operations have no form of.
+ * them (ANSWERS). With no command, the request changes nothing and its receipt is kept all the
+ * same, with its record.
  */
 async function submit(
   call: Call,
-  sent: Operation[] | TreeCommand | TreeCommands,
+  sent: TreeCommand | TreeCommands,
   options: {
     readonly active?: boolean;
     /** The base when the caller gave none: the handler's own read that decided a value. */
@@ -1306,14 +1305,11 @@ async function submit(
 ): Promise<WriteResult> {
   const writer = writerOf(call.space);
   const { principal, input } = call;
-  const ops = Array.isArray(sent) ? sent : [];
   // A command is declared by the operations it stands for, else by its own name.
-  const kinds = Array.isArray(sent)
-    ? sent.map((op) => op.kind)
-    : commandsOf(sent).flatMap((one) => {
-        const stood = commandStands(one.command, one.input) ?? [];
-        return stood.length > 0 ? stood : [one.command];
-      });
+  const kinds = commandsOf(sent).flatMap((one) => {
+    const stood = commandStands(one.command, one.input) ?? [];
+    return stood.length > 0 ? stood : [one.command];
+  });
   // A handler sends only the operations its entry declares, so contracts' rules on an entry's
   // operations hold on this path: an entry an agent may call never declares one of R7's launches,
   // runs or routines (check.ts, A1 3.6), and a launch request carries no registry intent,
@@ -1324,7 +1320,6 @@ async function submit(
       message: "The service built an operation its entry does not declare.",
     });
   }
-  checkPlan(call.entry, ops);
   let result: WriteResult;
   try {
     // The grant again before anything reaches the space (A3 3.7.8): a row revoked while this call
@@ -1332,7 +1327,7 @@ async function submit(
     // writer gets the request.
     checkGrant(call.host, call.caller, call.space.id);
     const principalId = await actorOf(writer, principal);
-    const envelope: Omit<WriteRequest, "ops"> = {
+    const envelope: WriteRequest = {
       space_id: writer.spaceId,
       request_id: String(input["request_id"]),
       actor: {
@@ -1367,11 +1362,7 @@ async function submit(
       },
       intent: { entry: call.entry.name, input: intentInput(input) },
     };
-    const request: WriteRequest | (typeof envelope & (TreeCommand | TreeCommands)) = Array.isArray(
-      sent,
-    )
-      ? { ...envelope, ops }
-      : { ...envelope, ...sent };
+    const request = { ...envelope, ...sent };
     // The last step before the writer: no write is handed over after the revoke took effect. Only
     // a request the writer holds already can still commit.
     checkGrant(call.host, call.caller, call.space.id);
@@ -1399,9 +1390,8 @@ async function submit(
     // The task a refused operation names, as the request gave it: by an operation, or by a command
     // on a task, which answers as the operation it stands for.
     const at = result.error?.op;
-    const task = Array.isArray(sent)
-      ? refusedTask(ops, result)
-      : options.operations !== undefined
+    const task =
+      options.operations !== undefined
         ? refusedTask(options.operations, result)
         : at === undefined
           ? undefined

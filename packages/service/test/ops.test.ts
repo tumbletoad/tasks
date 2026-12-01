@@ -683,8 +683,7 @@ describe("[A3.3.4.add.upsert] task.add upserts by source key (A3 3.4.5, A1 3.6)"
 
 /** The requests the spaces' writers receive through the request path, recorded as sent. */
 /**
- * The operations a request sends: its own, or those each of the tree's commands it sends stands
- * for, else that command's name.
+ * The operations a request's commands stand for, each command's own name when it stands for none.
  */
 const sentKinds = (
   request: WriteRequest & {
@@ -698,7 +697,7 @@ const sentKinds = (
     (request.command === undefined
       ? undefined
       : [{ command: request.command, input: request.input }]);
-  if (listed === undefined) return request.ops.map((o) => o.kind);
+  if (listed === undefined) return [];
   return listed.flatMap(({ command, input }) => {
     const stood = commandStands(command, input ?? {}) ?? [];
     return stood.length > 0 ? stood : [command];

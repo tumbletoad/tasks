@@ -1,8 +1,8 @@
 // New tasks from drafts, as today's `task.create` with its own log and sources made them: a draft
 // that finds a task by its sources' keys takes nothing but what that rule allows, and the groups it
-// would go in are made only for a draft that is added. `createDraft` is one draft, which the
-// older path's plan (plan.ts) and the tree's command for a block of drafts (`tasks.draft`) both
-// run; the block reserves every slot from its input before anything runs.
+// would go in are made only for a draft that is added. `createDraft` is one draft of the tree's
+// command for a block of drafts (`tasks.draft`), which reserves every slot from its input before
+// anything runs.
 import type { Row } from "../driver.ts";
 import type { Id } from "../ids.ts";
 import { formatEntryRef } from "../refs.ts";
@@ -41,7 +41,7 @@ interface Added {
 }
 
 /** A draft: its own fields in the tree's names, with its log entry and its sources. */
-export interface Draft {
+interface Draft {
   /** The draft for `tasks.add`: an ID, a title, `under` its group, its fields, `on_existing`. */
   readonly draft: Input;
   readonly log?: string;
@@ -49,14 +49,14 @@ export interface Draft {
 }
 
 /** The slots one draft's parts answer in: its create, its log, each source. */
-export interface DraftSlots {
+interface DraftSlots {
   readonly create: number;
   readonly log?: number;
   readonly sources: readonly number[];
 }
 
 /** What one draft says in its slots, and the task it found when it matched one. */
-export interface DraftSaid {
+interface DraftSaid {
   readonly create: Said;
   readonly log?: Said;
   readonly sources: readonly Said[];
@@ -75,7 +75,7 @@ const named = (tx: Tx, task: Row): Said => ({
  * same, and its sources when the draft says so; each part is its own slot's change. A refusal
  * names the draft's field, without the list it came in.
  */
-export function createDraft(
+function createDraft(
   tx: Tx,
   { draft, log, sources }: Draft,
   slots: DraftSlots,

@@ -159,7 +159,7 @@ export class TreeProblem extends Error {
   readonly code: string;
   readonly field: string | undefined;
   readonly data: unknown;
-  /** The operation of today's plan that met it (plan.ts). */
+  /** The slot of a tool's request that met it. */
   op: number | undefined;
   constructor(code: string, message: string, field?: string, data?: unknown) {
     super(message);

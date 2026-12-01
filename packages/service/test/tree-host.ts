@@ -342,8 +342,6 @@ function toolCommand(op: FixtureOp): TreeCommand {
       return { command: op.kind, input: { node: op.project, path: op.path, ...carry(op.carry) } };
     case "project.folder_clear":
       return { command: op.kind, input: { node: op.project } };
-    case "pref.set":
-      return { command: "pref.set", input: { key: op.key, value: op.value } };
     case "task.complete":
     case "task.archive":
     case "task.wrap_up":

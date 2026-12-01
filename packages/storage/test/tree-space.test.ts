@@ -49,19 +49,18 @@ describe("[S2.tree.space] a tree space in a folder, served by the storage worker
     // Another intent under the same ID is refused, as today's writer refuses it.
     const other = { ...request, intent: { entry: "task.add", input: { tasks: [{ title: "x" }] } } };
     expect((await writer.submit(other)).error?.code).toBe("REQUEST_ID_REUSED");
-    // What the tree does not take yet is refused by name, never left out without a word.
+    // A field the tree does not take is refused, never left out without a word.
     const finish = {
       space_id: request.space_id,
       actor: request.actor,
       request_id: newId("op").slice(3),
       intent: { entry: "task.finish", input: { task: "M-1", outcome: "Sent" } },
-      ops: [{ kind: "task.complete", task: "M-1", outcome: "Sent" }],
+      commands: [{ command: "task.complete", input: { task: "M-1", outcome: "Sent" } }],
       base: result.as_of,
     };
     expect((await writer.submit(finish)).error).toMatchObject({
       code: "VALIDATION_FAILED",
-      op: 0,
-      field: "outcome",
+      message: "The object has a field it does not take",
     });
     // A request of the tree's own command names the rows it made or acted on, in its receipt too,
     // each with what it did and its own version.
