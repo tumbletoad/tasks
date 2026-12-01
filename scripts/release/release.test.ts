@@ -17,7 +17,7 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { writeTarGz, writeZip } from "../build/archive.ts";
-import { archiveName, type Platform } from "../build/platforms.ts";
+import { archiveName, RELEASE_PLATFORMS, type Platform } from "../build/platforms.ts";
 import {
   opensshPublicKey,
   parseOpensshPublicKey,
@@ -32,9 +32,13 @@ import {
   RELEASE_KEY_PLACEHOLDER,
   RELEASE_PUBLIC_KEYS,
 } from "../../packages/service/src/version/release-keys.ts";
-import { ReleaseError, verifyRelease } from "../../packages/service/src/version/release.ts";
+import {
+  ReleaseError,
+  releaseAssets,
+  verifyRelease,
+} from "../../packages/service/src/version/release.ts";
 import { repoRoot } from "../run.ts";
-import { gatherArchives, RELEASE_PLATFORMS } from "./gather.ts";
+import { gatherArchives } from "./gather.ts";
 import {
   checkReleaseFolder,
   GhError,
@@ -1255,12 +1259,31 @@ describe("[A2.3.12.8.build.release-files] the signing job signs exactly the arch
     expect(existsSync(join(work, "gathered-2"))).toBe(false);
   });
 
-  test("a signed release folder verifies before publishing; a changed archive or an extra file does not", () => {
+  test("a signed release folder holds exactly the release's files and verifies before publishing; a changed archive, a missing or an extra file does not", () => {
     const folder = folderOf("publish", "0.2.0", [...RELEASE_PLATFORMS]);
     ciSign(folder);
+    // Signing writes exactly what a release holds, by the names an updater looks for.
+    expect(readdirSync(folder).sort()).toEqual(releaseAssets("0.2.0"));
+    expect(releaseAssets("0.2.0")).toEqual([
+      "SHA256SUMS",
+      "SHA256SUMS.sig",
+      "SHA256SUMS.sshsig",
+      "install-0.2.0.ps1",
+      "install-0.2.0.sh",
+      "install.sh",
+      "ttasks-0.2.0-linux-arm64.tar.gz",
+      "ttasks-0.2.0-linux-x64.tar.gz",
+      "ttasks-0.2.0-win-x64.zip",
+    ]);
     expect(() => {
       checkReleaseFolder(folder, "0.2.0", [pinned]);
     }).not.toThrow();
+    const bootstrapText = readFileSync(join(folder, "install.sh"));
+    rmSync(join(folder, "install.sh"));
+    expect(() => {
+      checkReleaseFolder(folder, "0.2.0", [pinned]);
+    }).toThrow(/lacks install.sh/);
+    writeFileSync(join(folder, "install.sh"), bootstrapText);
     const other = opensshPublicKey(generateKeyPairSync("ed25519").publicKey);
     expect(() => {
       checkReleaseFolder(folder, "0.2.0", [other]);

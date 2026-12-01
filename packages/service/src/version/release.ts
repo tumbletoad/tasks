@@ -52,6 +52,36 @@ export const SUMS_FILE = "SHA256SUMS";
 export const RAW_SIGNATURE = `${SUMS_FILE}.sig`;
 export const SSH_SIGNATURE = `${SUMS_FILE}.sshsig`;
 
+// ---------------------------------------------------------------------------------------------
+// What a release holds: the release workflow publishes exactly these files, and an updater that
+// looks at the release page finds them by these names.
+
+/** The platforms each release has an archive for. macOS is built but not released yet. */
+export const RELEASE_PLATFORMS: readonly Platform[] = ["linux-x64", "linux-arm64", "win-x64"];
+
+/**
+ * The one line's bootstrap (`curl -fsSL …/releases/latest/download/install.sh | sh`): the only
+ * name without a version, so the newest release's is always at the same address.
+ */
+export const BOOTSTRAP_FILE = "install.sh";
+
+/** A release's installer for Linux (`sh`) or Windows (`ps1`), named after its version. */
+export const installerFile = (kind: "sh" | "ps1", version: string): string =>
+  `install-${version}.${kind}`;
+
+/** Every file of the release of `version`, sorted by name. */
+export function releaseAssets(version: string): string[] {
+  return [
+    ...RELEASE_PLATFORMS.map((platform) => archiveName(version, platform)),
+    SUMS_FILE,
+    RAW_SIGNATURE,
+    SSH_SIGNATURE,
+    installerFile("sh", version),
+    installerFile("ps1", version),
+    BOOTSTRAP_FILE,
+  ].sort();
+}
+
 /** Reads RFC 4251 wire data: uint32 lengths and the strings they announce. */
 export class SshReader {
   #at = 0;

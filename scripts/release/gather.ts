@@ -5,13 +5,10 @@
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { ARCHIVE_NAME, archiveName, type Platform } from "../build/platforms.ts";
+import { ARCHIVE_NAME, archiveName, RELEASE_PLATFORMS, type Platform } from "../build/platforms.ts";
 import { SUMS_FILE } from "../build/signing.ts";
 import { sumsDigest } from "../../packages/service/src/version/release.ts";
 import { Refusal } from "./release.ts";
-
-/** The platforms a release ships. macOS is built by build.yml but not released yet. */
-export const RELEASE_PLATFORMS: readonly Platform[] = ["linux-x64", "linux-arm64", "win-x64"];
 
 /**
  * Copies the archives of `version` from the artifact folders in `from` whose names start with
