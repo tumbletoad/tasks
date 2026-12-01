@@ -25,7 +25,12 @@ import {
   verifyRawSignature,
   verifySshSignature,
 } from "../build/signing.ts";
-import { INSTALLER_KINDS, installerName } from "../install/render.ts";
+import {
+  bootstrapName,
+  INSTALLER_KINDS,
+  installerName,
+  renderBootstrap,
+} from "../install/render.ts";
 import { repoRoot } from "../run.ts";
 import { RELEASE_PLATFORMS } from "./gather.ts";
 import { isOnMain, keysAt } from "./plan.ts";
@@ -342,7 +347,7 @@ export function checkReleaseFolder(
     if (archive !== null)
       return !(archive[1] === version && RELEASE_PLATFORMS.includes(archive[2] as Platform));
     return (
-      ![SUMS_FILE, RAW_SIGNATURE, SSH_SIGNATURE].includes(name) &&
+      ![SUMS_FILE, RAW_SIGNATURE, SSH_SIGNATURE, bootstrapName("release")].includes(name) &&
       !INSTALLER_KINDS.some((kind) => name === installerName(kind, version, "release"))
     );
   });
@@ -368,6 +373,16 @@ export function checkReleaseFolder(
         `${name} is not this release's install script: it must be the one for ${version} that pins exactly the release keys.`,
       );
     }
+  }
+  // The one line's bootstrap must take exactly this release's Linux installer.
+  const bootstrap = bootstrapName("release");
+  const installer = join(dist, installerName("sh", version, "release"));
+  if (
+    !existsSync(join(dist, bootstrap)) ||
+    readFileSync(join(dist, bootstrap), "utf8") !==
+      renderBootstrap(version, readFileSync(installer, "utf8"), "release")
+  ) {
+    throw new Refusal(`${bootstrap} is not the bootstrap of this release's installer.`);
   }
 }
 

@@ -81,7 +81,13 @@ import {
 } from "../install/context.ts";
 import { ServiceCommandError } from "../install/errors.ts";
 import { checkEntries, readTarGz, readZip, type ReadEntry } from "./archive.ts";
-import { checkVersionFolder, isVersionName, MANIFEST_FILE, readVersionManifest } from "./folder.ts";
+import {
+  checkVersionFolder,
+  commandFolder,
+  isVersionName,
+  MANIFEST_FILE,
+  readVersionManifest,
+} from "./folder.ts";
 import {
   readJournal,
   removeJournal,
@@ -1153,7 +1159,7 @@ async function switchTo(run: Switch): Promise<UpdateResult> {
     run.journal = journal;
     writeJournal(state, journal);
   };
-  const bin = (name: string) => join(root, "bin", name);
+  const bin = (name: string) => join(commandFolder(root), name);
   const seam = (name: string) => (point: LauncherPoint) => {
     options.seams?.launcher?.(point, name);
   };

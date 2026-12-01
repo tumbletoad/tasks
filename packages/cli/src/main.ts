@@ -23,6 +23,7 @@ import { helpText, localCommand, shortHelp } from "./help.ts";
 import type { Io } from "./io.ts";
 import { isBridge, runBridge } from "./mcp.ts";
 import { openCommand, servicePortCommand, type OpenOptions } from "./open.ts";
+import type { UninstallSteps } from "./uninstall.ts";
 import { bodyOf, printError, printUsage } from "./output.ts";
 import { runCommand } from "./runs.ts";
 import { refusedArgument, refusedGlobal, serviceCommand, serviceUsage } from "./service.ts";
@@ -36,6 +37,8 @@ import { viewCommand } from "./view.ts";
 export type { Io } from "./io.ts";
 
 export interface MainOptions extends DoctorOptions, OpenOptions, SetupOptions, BriefOptions {
+  /** Tests stand in for uninstall's steps that reach the agent apps, the window and the service. */
+  readonly uninstallSteps?: Partial<UninstallSteps>;
   /** Runs `ttasks serve`. The default loads the hub's entry (`@ttasks/service/hub`). */
   readonly serve?: () => Promise<number>;
   /**
@@ -153,6 +156,8 @@ export async function main(io: Io, options: MainOptions = {}): Promise<number> {
         ).updateCommand(io, globals, args, options.versionFolder);
       case "open":
         return await openCommand(io, globals, args, options);
+      case "uninstall":
+        return await (await import("./uninstall.ts")).uninstallCommand(io, globals, args, options);
       case "mcp":
         // Only with a CLI option before it: `ttasks mcp …` itself was routed above.
         return printUsage(io, globals.json, MCP_USAGE);
