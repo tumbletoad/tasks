@@ -1071,6 +1071,25 @@ const ticket = (key: string) => ({
 });
 
 /**
+ * 25 drafts with a log and ten sources each, 300 operations, the first under `levels` new projects
+ * one in the other (50 named by its area): one more operation for each.
+ */
+const wideDrafts = (levels: number) =>
+  Array.from({ length: 25 }, (_, d) => ({
+    title: `Crate ${String(d)}`,
+    log: "Counted",
+    sources: Array.from({ length: 10 }, (_, k) => ticket(`wide-${String(d)}-${String(k)}`)),
+    ...(d === 0
+      ? {
+          area: Array<string>(50).fill("L").join("/"),
+          project: Array<string>(levels - 50)
+            .fill("L")
+            .join("/"),
+        }
+      : {}),
+  }));
+
+/**
  * Sequences a change of the write path must answer as before, each named: notes on what is not a
  * task, drafts of a task with its log and sources (a match leaving parts out), a launch refused
  * and sent again, and Undo held back by a script's change.
@@ -2203,6 +2222,270 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
       base: true,
     },
   ],
+  // What a call of drafts sends: a draft that finds its task by a source's key, its log and
+  // sources left out or added; a bad size on the second draft; missing groups two drafts share,
+  // made once; a folder each; a finish whose two follow-ups are in new groups.
+  "task-add": [
+    {
+      op: "task.add",
+      input: { tasks: [{ title: "Fix the gate", sources: [ticket("gate-1")], log: "Reported" }] },
+      as: "t0",
+      user: true,
+    },
+    {
+      op: "task.add",
+      input: { tasks: [{ title: "Gate again", sources: [ticket("gate-1")], log: "Seen again" }] },
+      retry: true,
+    },
+    {
+      op: "task.add",
+      input: {
+        tasks: [
+          {
+            title: "Gate once more",
+            sources: [ticket("gate-1"), ticket("gate-2")],
+            on_existing: "add_sources",
+            log: "More",
+          },
+        ],
+      },
+    },
+    {
+      op: "task.add",
+      input: {
+        tasks: [{ title: "Gate as new", sources: [ticket("gate-1")], on_existing: "create_new" }],
+      },
+    },
+    {
+      op: "task.add",
+      input: {
+        tasks: [
+          { title: "Sand the fence", effort: "S" },
+          { title: "Stain the fence", effort: "ZZ" },
+        ],
+      },
+      user: true,
+    },
+    {
+      op: "task.add",
+      input: {
+        tasks: [
+          { title: "Sand the fence", area: "Farm", project: "Barn" },
+          {
+            title: "Stain the fence",
+            area: "Farm",
+            project: "Barn",
+            log: "Two coats",
+            sources: [ticket("fence-1")],
+          },
+        ],
+      },
+      retry: true,
+    },
+    {
+      op: "task.add",
+      input: {
+        tasks: [
+          { title: "Clear the shed", folder: "{dir:a}" },
+          { title: "Clear the loft", folder: "{dir:b}" },
+        ],
+      },
+      user: true,
+    },
+    {
+      op: "task.finish",
+      input: {
+        task: "{t0}",
+        outcome: "Fixed",
+        follow_ups: [
+          { title: "Paint the gate", area: "Yard", project: "Front" },
+          { title: "Paint the post", area: "Yard", project: "Front", sources: [ticket("post-1")] },
+        ],
+      },
+      base: true,
+      retry: true,
+    },
+    {
+      op: "task.get",
+      input: { task: "{t0}", sections: ["log", "sources", "history"] },
+      user: true,
+    },
+    { op: "task.add", input: { tasks: [{ title: "Oil the hinge", under: "{t0}" }] }, user: true },
+  ],
+  // Every refusal of drafts the older parser and the handler make, each named as main names it:
+  // its code, words, field and the draft and part it is of.
+  "task-add-refusals": [
+    { op: "task.add", input: { tasks: [{ title: "Fix the gate" }] }, as: "t1", user: true },
+    { op: "task.add", input: { tasks: [{ title: "Plant the bulbs" }] }, as: "t2", user: true },
+    { op: "task.finish", input: { task: "{t2}", outcome: "Planted" }, user: true, base: true },
+    { op: "task.add", input: { tasks: [{ title: "Old plan" }] }, as: "t3", user: true },
+    { op: "task.delete", input: { tasks: ["{t3}"] }, user: true, base: true },
+    { op: "task.add", input: { tasks: [{ title: "" }] }, user: true },
+    { op: "task.add", input: { tasks: [{ title: "x".repeat(5000) }] }, user: true },
+    { op: "task.add", input: { tasks: [{ title: "Two\nlines" }] }, user: true },
+    { op: "task.add", input: { tasks: [{ title: "A" }, { title: "" }] }, user: true },
+    { op: "task.add", input: { tasks: [{ title: "A", summary: "x".repeat(500) }] }, user: true },
+    { op: "task.add", input: { tasks: [{ title: "A", summary: "Two\nlines" }] }, user: true },
+    { op: "task.add", input: { tasks: [{ title: "A", status: "In!" }] }, user: true },
+    { op: "task.add", input: { tasks: [{ title: "A", status: "someday" }] }, user: true },
+    { op: "task.add", input: { tasks: [{ title: "A", priority: 7 }] }, user: true },
+    { op: "task.add", input: { tasks: [{ title: "A", inbox: "yes" }] }, user: true },
+    { op: "task.add", input: { tasks: [{ title: "A", effort: "S!" }] }, user: true },
+    {
+      op: "task.add",
+      input: { tasks: [{ title: "A" }, { title: "B", effort: "ZZ" }] },
+      user: true,
+    },
+    { op: "task.add", input: { tasks: [{ title: "A", due: "not a date" }] }, user: true },
+    { op: "task.add", input: { tasks: [{ title: "A", waiting_on: "   " }] }, user: true },
+    { op: "task.add", input: { tasks: [{ title: "A", waiting_on: "x".repeat(400) }] }, user: true },
+    { op: "task.add", input: { tasks: [{ title: "A", created: "2099-01-01" }] }, user: true },
+    { op: "task.add", input: { tasks: [{ title: "A", created: "not a date" }] }, user: true },
+    { op: "task.add", input: { tasks: [{ title: "A", folder: "relative/path" }] }, user: true },
+    { op: "task.add", input: { tasks: [{ title: "A", folder: "~/a\u0007b" }] }, user: true },
+    { op: "task.add", input: { tasks: [{ title: "A", folder: "~/not-there" }] }, user: true },
+    {
+      op: "task.add",
+      input: { tasks: [{ title: "A", sources: [{ key: "nocolon", kind: "ticket", title: "T" }] }] },
+      user: true,
+    },
+    {
+      op: "task.add",
+      input: {
+        tasks: [
+          { title: "A" },
+          { title: "B", sources: [{ key: "fixture:x", kind: "tweet", title: "T" }] },
+        ],
+      },
+      user: true,
+    },
+    {
+      op: "task.add",
+      input: { tasks: [{ title: "A", sources: [{ key: "fixture:x", kind: "ticket" }] }] },
+      user: true,
+    },
+    {
+      op: "task.add",
+      input: {
+        tasks: [
+          { title: "A", sources: [{ key: "fixture:x", kind: "ticket", title: "x".repeat(600) }] },
+        ],
+      },
+      user: true,
+    },
+    {
+      op: "task.add",
+      input: {
+        tasks: [
+          {
+            title: "A",
+            sources: [{ key: "fixture:x", kind: "ticket", title: "T", url: "x".repeat(3000) }],
+          },
+        ],
+      },
+      user: true,
+    },
+    {
+      op: "task.add",
+      input: {
+        tasks: [
+          {
+            title: "A",
+            sources: Array.from({ length: 11 }, (_, i) => ({
+              key: `fixture:m-${String(i)}`,
+              kind: "ticket",
+              title: "T",
+            })),
+          },
+        ],
+      },
+      user: true,
+    },
+    {
+      op: "task.add",
+      input: {
+        tasks: [
+          {
+            title: "A",
+            sources: [{ ...ticket("x"), url: "https://example.com/a\nb" }],
+          },
+        ],
+      },
+      user: true,
+    },
+    // A request of 401 operations is refused and writes nothing; one of 400 makes every draft.
+    { op: "task.add", input: { tasks: wideDrafts(101) }, user: true },
+    { op: "task.add", input: { tasks: wideDrafts(100) }, user: true },
+    {
+      op: "task.add",
+      input: {
+        tasks: [
+          { title: "A", sources: [ticket("dup-1")] },
+          { title: "B", sources: [ticket("dup-1")] },
+        ],
+      },
+      user: true,
+    },
+    {
+      op: "task.add",
+      input: { tasks: [{ title: "A", context: "\u20ac".repeat(22_000) }] },
+      user: true,
+    },
+    { op: "task.add", input: { tasks: [{ title: "A", context: "x".repeat(70_000) }] }, user: true },
+    { op: "task.add", input: { tasks: [{ title: "A", log: "" }] }, user: true },
+    { op: "task.add", input: { tasks: [{ title: "A", log: "   " }] }, user: true },
+    { op: "task.add", input: { tasks: [{ title: "A", log: "x".repeat(20_000) }] }, user: true },
+    { op: "task.add", input: { tasks: [{ title: "A", on_existing: "merge" }] }, user: true },
+    { op: "task.add", input: { tasks: [{ title: "A", on_existing: "add_sources" }] }, user: true },
+    { op: "task.add", input: { tasks: [] }, user: true },
+    {
+      op: "task.add",
+      input: { tasks: Array.from({ length: 26 }, (_, i) => ({ title: `Task ${String(i)}` })) },
+      user: true,
+    },
+    { op: "task.add", input: { tasks: [{ title: "A", area: "" }] }, user: true },
+    { op: "task.add", input: { tasks: [{ title: "A", area: "Farm//Barn" }] }, user: true },
+    { op: "task.add", input: { tasks: [{ title: "A", project: "x".repeat(200) }] }, user: true },
+    { op: "task.add", input: { tasks: [{ title: "A", under: "M-999" }] }, user: true },
+    { op: "task.add", input: { tasks: [{ title: "A", under: "Z-1" }] }, user: true },
+    { op: "task.add", input: { tasks: [{ title: "A", under: "{t2}" }] }, user: true },
+    { op: "task.add", input: { tasks: [{ title: "A", under: "{t3}" }] }, user: true },
+    { op: "task.add", input: { tasks: [{ title: "A", under: "{t1}", area: "Farm" }] }, user: true },
+    {
+      op: "task.add",
+      input: { tasks: [{ title: "A", under: "{t1}", folder: "{dir:c}" }] },
+      user: true,
+    },
+    { op: "task.add", input: { tasks: [{ title: "A", focus: "yes" }] }, user: true },
+    {
+      op: "task.finish",
+      input: { task: "{t1}", outcome: "Done", follow_ups: [{ title: "Next", under: "{t1}" }] },
+      user: true,
+      base: true,
+    },
+    {
+      op: "task.finish",
+      input: {
+        task: "{t1}",
+        outcome: "Done",
+        follow_ups: [{ title: "Next" }, { title: "Then", effort: "ZZ" }],
+      },
+      user: true,
+      base: true,
+    },
+    {
+      op: "task.finish",
+      input: {
+        task: "{t1}",
+        outcome: "Done",
+        follow_ups: [{ title: "Next", folder: "relative/path" }],
+      },
+      user: true,
+      base: true,
+    },
+    { op: "task.add", input: { tasks: [{ title: "A" }] } },
+    { op: "task.add", input: { tasks: [{ title: "A", focus: true }] } },
+  ],
   // Undo and Redo as main answers them: each refusal, and an Undo then a Redo of each kind of
   // change a person makes; and where the writer's rule and the service's script check differ.
   "undo-redo": [
@@ -2428,6 +2711,27 @@ describe("[S2.replay.recorded] named sequences of the write path, held to their 
     },
     LONG,
   );
+});
+
+describe("[S2.replay.recorded] a refusal writes nothing", () => {
+  test("a script's first call, refused, leaves the feed where it was", async () => {
+    const name = "script-first-refused";
+    now[0] = START;
+    const space = await newSpace(w, name, undefined, { now: () => START, random: seeded(name) });
+    try {
+      const reader = w.service.ops.spaces().find((s) => s.id === space.id)?.reader;
+      if (reader === undefined) throw new Error("The space has no reader");
+      const feed = () => readBatch(reader, 0, { limit: 1_000_000 });
+      const before = await feed();
+      const source = { ...ticket("x"), url: "https://example.com/a\nb" };
+      const step: Step = { op: "task.add", input: { tasks: [{ title: "A", sources: [source] }] } };
+      const [played] = await play(w, space, [step], outside, { ops: pinned });
+      expect(played?.answer.status).toBe("error");
+      expect(await feed()).toEqual(before);
+    } finally {
+      await space.close();
+    }
+  });
 });
 
 describe("[S2.replay.recorded] the tasks agents changed lately, as Recent lists them", () => {

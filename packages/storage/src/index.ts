@@ -281,7 +281,7 @@ export {
 } from "./write/folders.ts";
 export { PAGE_SHOWN } from "./write/pages.ts";
 export {
-  checkOperation,
+  checkOperations,
   RequestProblem,
   checkRequest,
   formatAsOf,

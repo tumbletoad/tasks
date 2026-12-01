@@ -23,13 +23,7 @@ import { basename, dirname, join } from "node:path";
 import { ENV_PREFIX } from "@ttasks/brand";
 import { startHelper, type Helper } from "@ttasks/launch/helpers";
 import { openRpc } from "@ttasks/bridge/protocol";
-import {
-  DEFAULT_DRIVER,
-  newId,
-  StorageWorker,
-  type MachineInfo,
-  type WriteRequest,
-} from "@ttasks/storage";
+import { DEFAULT_DRIVER, newId, StorageWorker, type MachineInfo } from "@ttasks/storage";
 import { ensurePrivateDir, isPrivateDir, makeDir } from "../hub/files.ts";
 import {
   canonicalStatePath,
@@ -158,7 +152,8 @@ export async function spaceCheck(options: CandidateOptions): Promise<CandidateCh
       let seq: number;
       try {
         const human = await writer.actor("human", "candidate");
-        const request: WriteRequest = {
+        // A task made by the tree's own command, as a space of this version makes one.
+        const request = {
           space_id: created.spaceId,
           request_id: `candidate-${randomBytes(8).toString("hex")}`,
           actor: {
@@ -168,7 +163,8 @@ export async function spaceCheck(options: CandidateOptions): Promise<CandidateCh
             machine_id: machine.id,
             origin: "cli",
           },
-          ops: [{ kind: "task.create", title: "Candidate check" }],
+          command: "tasks.add",
+          input: { tasks: [{ title: "Candidate check" }] },
         };
         const result = await writer.submit(request);
         if (result.status !== "applied") {

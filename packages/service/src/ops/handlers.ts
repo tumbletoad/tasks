@@ -58,7 +58,7 @@ import { parseRepeat } from "@ttasks/contracts/repeat";
 import { formatRule, parseRule } from "@ttasks/contracts/schedule";
 import {
   byFolder,
-  checkOperation,
+  checkOperations,
   commandStands,
   RequestProblem,
   folderKey,
@@ -516,7 +516,7 @@ function inputOf(op: Operation): Record<string, unknown> {
 /**
  * Sends today's operations as the tree's commands that stand for them. The request's shape is
  * held to today's rules first, by the names and indexes it has there: what the tree does not take
- * yet, then each operation's own rules. A refusal's task is found from the operations.
+ * yet, then the operations' own rules. A refusal's task is found from the operations.
  */
 function submitOperations(
   call: Call,
@@ -525,35 +525,100 @@ function submitOperations(
 ): Promise<WriteResult> {
   checkPlan(call.entry, [...sent]);
   const checked = checkedOperations(call, sent);
-  return submit(call, { commands: checked.map(toolCommand) }, { ...options, operations: checked });
+  return submit(call, { commands: commandsFor(checked) }, { ...options, operations: checked });
 }
 
 /**
- * Each of today's operations checked by its own rules, at its index in the request, as the writer
- * checked a request of them: a refusal in its words, named by its index (`ops[i]`). The checked
- * operation, normalised as the writer took it, goes on.
+ * The tree's commands for a request's operations: each its own, but a block of drafts (their new
+ * groups, each draft's create, log and sources, then their folders), which is one command whose
+ * slots are the block's operations in their order.
+ */
+function commandsFor(ops: readonly Operation[]): TreeCommand[] {
+  const at = ops.findIndex((op) => op.kind === "task.create");
+  if (at < 0) return ops.map(toolCommand);
+  const first = ops.findIndex((op) => op.kind === "project.create" || op.kind === "task.create");
+  return [...ops.slice(0, first).map(toolCommand), draftBlock(ops.slice(first))];
+}
+
+/** A block of drafts as the tree's `tasks.draft`, in the tree's names. */
+function draftBlock(ops: readonly Operation[]): TreeCommand {
+  const groups: Record<string, unknown>[] = [];
+  const drafts: { draft: Record<string, unknown>; log?: string; sources: unknown[] }[] = [];
+  const folders: Record<string, unknown>[] = [];
+  for (const op of ops) {
+    const current = drafts[drafts.length - 1];
+    switch (op.kind) {
+      case "project.create":
+        groups.push({
+          id: op.id,
+          title: op.title,
+          ...(typeof op.area === "string" ? { under: op.area } : {}),
+        });
+        break;
+      case "task.create": {
+        const draft: Record<string, unknown> = { title: op.title };
+        if (op.id !== undefined) draft["id"] = op.id;
+        const under = op.project ?? op.area;
+        if (typeof under === "string") draft["under"] = under;
+        for (const [key, value] of Object.entries(op)) {
+          if (["kind", "id", "title", "dedupe", "link_sources", "area", "project"].includes(key)) {
+            continue;
+          }
+          draft[TREE_FIELD[key] ?? key] = value;
+        }
+        if (op.dedupe === "new") draft["on_existing"] = "create_new";
+        else if (op.link_sources === true) draft["on_existing"] = "add_sources";
+        drafts.push({ draft, sources: [] });
+        break;
+      }
+      case "log.add":
+        if (current !== undefined) current.log = op.body;
+        break;
+      case "source.add":
+        current?.sources.push(op.source);
+        break;
+      case "task.folder_set":
+        folders.push({
+          task: op.task,
+          path: op.path,
+          ...(op.carry === undefined ? {} : { carry: op.carry }),
+        });
+        break;
+      default:
+        throw new AppError({
+          code: "internal",
+          message: "The service built an operation a block of drafts does not send.",
+        });
+    }
+  }
+  return { command: "tasks.draft", input: { groups, drafts, folders } };
+}
+
+/**
+ * A request's operations held to today's rules, as the writer held a request of them: how many,
+ * each by its own rules at its index, and a draft that may match by source key. A refusal is in
+ * its words and names its field (`ops`, `ops[i]...`); the checked operations, normalised as the
+ * writer took them, go on.
  */
 function checkedOperations(call: Call, sent: readonly Operation[]): Operation[] {
-  return sent.map((op, i) => {
-    try {
-      return checkOperation(op, i);
-    } catch (error) {
-      if (!(error instanceof RequestProblem)) throw error;
-      const { code, message, field } = error.problem;
-      const refused: WriteResult = {
-        status: "rejected",
-        as_of: "",
-        epoch: 0,
-        incarnation: "" as Id<"ai">,
-        seq: 0,
-        results: [],
-        conflicts: [],
-        warnings: [],
-        error: { code, message, ...(field === undefined ? {} : { field }) },
-      };
-      throw resultFailure(refused, {}, undefined, faceOf(call));
-    }
-  });
+  try {
+    return checkOperations(sent);
+  } catch (error) {
+    if (!(error instanceof RequestProblem)) throw error;
+    const { code, message, field } = error.problem;
+    const refused: WriteResult = {
+      status: "rejected",
+      as_of: "",
+      epoch: 0,
+      incarnation: "" as Id<"ai">,
+      seq: 0,
+      results: [],
+      conflicts: [],
+      warnings: [],
+      error: { code, message, ...(field === undefined ? {} : { field }) },
+    };
+    throw resultFailure(refused, {}, undefined, faceOf(call));
+  }
 }
 
 /** The task a command writes on, as its input names it: a task, or the node its source or folder is on. */
@@ -4618,7 +4683,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     // them with the result. New groups first, so the drafts can name them; the drafts' results
     // are read without them.
     const pathOf = draftPathOf(ops, ids, at, sourcePaths);
-    const submitted = await submit(call, [...named.groups, ...ops], {
+    const submitted = await submitOperations(call, [...named.groups, ...ops], {
       warnings: [...archived, ...duplicates, ...folders.warnings],
       answer: { made: named.made, paths: pathsOf(ops, pathOf), shared: folders.shared },
       inserted: { at: 0, count: named.groups.length },
@@ -4970,9 +5035,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const groups = named.groups;
     const sent = [...ops.slice(0, own), ...groups, ...ops.slice(own)];
     const pathOf = draftPathOf(ops, ids, at, sourcePaths);
-    // A finish with follow-ups makes drafts, which are written by today's operations still.
-    const send = sent.length === own ? submitOperations : submit;
-    const submitted = await send(call, sent, {
+    const submitted = await submitOperations(call, sent, {
       ...(own > 1 ? { wrapUp: 1 } : {}),
       inserted: { at: own, count: groups.length },
       warnings: [...folders.warnings, ...unnamed],
