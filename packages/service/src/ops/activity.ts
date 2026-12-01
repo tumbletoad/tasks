@@ -30,7 +30,7 @@ const RUN_ENDS =
   "json_extract(r.result, '$.text_final') AS answered FROM main.runs r " +
   "WHERE r.state IN ('succeeded', 'failed', 'timed_out')";
 /** A task's fields of free text: a line says that they changed, not what they say. */
-const TASK_TEXT = "('title', 'summary', 'context', 'wrap', 'owner', 'waiting_on')";
+const TASK_TEXT = "('title', 'brief', 'description', 'wrap', 'owner', 'waiting_on')";
 /** Stored as 0 or 1, read as a flag. */
 const FLAGS: ReadonlySet<string> = new Set(["inbox"]);
 /** The targets a line holds at most; `count` says how many there were. */

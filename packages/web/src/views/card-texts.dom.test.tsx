@@ -6,6 +6,7 @@
 // client answers `task.update` as each test says. Fixture text only.
 import { areaNode, nodesOf } from "@ttasks/client/test/nodes";
 import type { BatchMessage, SnapshotMessage, TaskRow } from "@ttasks/client/store";
+import { PRODUCT_ID } from "@ttasks/brand";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -27,8 +28,8 @@ const AS_OF = "1.10.01234567";
 const WROTE = "1.11.01234567";
 
 interface Texts {
-  readonly summary?: string;
-  readonly context?: string;
+  readonly brief?: string;
+  readonly description?: string;
   readonly lifecycle?: TaskRow["lifecycle"];
 }
 
@@ -57,7 +58,7 @@ function row(): TaskRow {
     position: "p00001",
     created_at: Date.UTC(2026, 10, 1),
     version: 1,
-    ...(texts.summary === undefined ? {} : { summary: texts.summary }),
+    ...(texts.brief === undefined ? {} : { brief: texts.brief }),
   };
 }
 
@@ -107,12 +108,12 @@ function feed(request: unknown, after: TaskRow, fields: readonly string[]) {
 }
 
 function read(input: { sections?: unknown }): Promise<unknown> {
-  const context = texts.context ?? "";
+  const context = texts.description ?? "";
   if (input.sections !== undefined) {
     return Promise.resolve({
       view: "sections",
       as_of: AS_OF,
-      sections: { context, notes: [], log: [], sources: [] },
+      sections: { description: context, notes: [], log: [], sources: [] },
     });
   }
   return Promise.resolve({
@@ -120,11 +121,11 @@ function read(input: { sections?: unknown }): Promise<unknown> {
     as_of: AS_OF,
     task: {
       ...row(),
-      summary: texts.summary ?? "",
+      brief: texts.brief ?? "",
       priority: 4,
       focus: false,
       area: "Lumen",
-      context,
+      description: context,
       learnings: [],
       instructions: [],
       notes: [],
@@ -278,7 +279,7 @@ const toastText = (toast: Toast | undefined) => toast?.text;
 
 describe("[A5.text.add.web.card] a task's brief and description in its card", () => {
   test("the two texts are named Brief and Description, by their pens and their boxes", async () => {
-    await card({ summary: "Bring the old card", context: "At the **Main Street** branch." });
+    await card({ brief: "Bring the old card", description: "At the **Main Street** branch." });
     expect($('[data-part="summary"]')?.textContent).toContain("Bring the old card");
     expect($('[data-part="context"] strong')?.textContent).toBe("Main Street");
     expect(button("Add a brief")).toBeUndefined();
@@ -309,7 +310,7 @@ describe("[A5.text.add.web.card] a task's brief and description in its card", ()
     type("Bring the old card");
     press(box(), "Enter");
     await settle();
-    expect(updates[0]).toMatchObject({ task: "M-1", set: { summary: "Bring the old card" } });
+    expect(updates[0]).toMatchObject({ task: "M-1", set: { brief: "Bring the old card" } });
     expect(toastText(toasts.at(-1))).toEqual({ id: "toast.summary", values: { ref: "M-1" } });
     expect($('[data-part="summary"]')?.textContent).toContain("Bring the old card");
     expect(button("Add a brief")).toBeUndefined();
@@ -324,23 +325,23 @@ describe("[A5.text.add.web.card] a task's brief and description in its card", ()
     await settle();
     expect(updates[1]).toMatchObject({
       task: "M-1",
-      context: { mode: "replace", text: "At the branch\n- open until 6" },
+      description: { mode: "replace", text: "At the branch\n- open until 6" },
     });
     expect($('[data-part="context"] li')?.textContent).toBe("open until 6");
     expect(button("Add a description")).toBeUndefined();
   });
 
   test("emptying a text takes it away, the brief cleared, and the toast's Undo takes that back", async () => {
-    await card({ summary: "Bring the old card", context: "At the branch." });
+    await card({ brief: "Bring the old card", description: "At the branch." });
     click(button("Edit the brief"));
     type("   ");
     press(box(), "Enter");
     await settle();
-    expect(updates[0]).toMatchObject({ task: "M-1", clear: ["summary"] });
+    expect(updates[0]).toMatchObject({ task: "M-1", clear: ["brief"] });
     expect(updates[0]).not.toHaveProperty("set");
     expect(button("Add a brief")).toBeDefined();
-    texts = { context: "At the branch." };
-    feed(updates[0]?.["request_id"], { ...row(), version: 2 }, ["summary"]);
+    texts = { description: "At the branch." };
+    feed(updates[0]?.["request_id"], { ...row(), version: 2 }, ["brief"]);
     expect(button("Add a brief")).toBeDefined();
     const toast = toasts.at(-1);
     expect(toastText(toast)).toEqual({ id: "toast.summary", values: { ref: "M-1" } });
@@ -354,14 +355,14 @@ describe("[A5.text.add.web.card] a task's brief and description in its card", ()
     type("");
     press(box(), "Enter", { ctrlKey: true });
     await settle();
-    expect(updates[1]).toMatchObject({ context: { mode: "replace", text: "" } });
+    expect(updates[1]).toMatchObject({ description: { mode: "replace", text: "" } });
     expect($('[data-part="context"]')).toBeNull();
     expect(button("Add a description")).toBeDefined();
     expect(toasts.at(-1)?.action).toBeDefined();
   });
 
   test("Preview shows the typed words as Markdown in the box's place; Ctrl+Enter there saves, and back to the words keeps them", async () => {
-    await card({ summary: "Bring the old card", context: "At the branch." });
+    await card({ brief: "Bring the old card", description: "At the branch." });
     click(button("Edit the description"));
     type("At the **Main Street** branch.");
     const preview = button("Preview");
@@ -380,14 +381,14 @@ describe("[A5.text.add.web.card] a task's brief and description in its card", ()
     await settle();
     expect(updates).toEqual([
       expect.objectContaining({
-        context: { mode: "replace", text: "At the **Main Street** branch." },
+        description: { mode: "replace", text: "At the **Main Street** branch." },
       }),
     ]);
     expect(box()).toBeNull();
   });
 
-  test("Escape in the Preview lets the words go and sends nothing", async () => {
-    await card({ context: "At the branch." });
+  test("Escape in the Preview sends nothing", async () => {
+    await card({ description: "At the branch." });
     click(button("Edit the description"));
     type("At the other branch.");
     const preview = button("Preview");
@@ -425,42 +426,86 @@ describe("[A5.text.add.web.card] a task's brief and description in its card", ()
     expect(updates).toHaveLength(1);
   });
 
-  test("Escape closes the box on words the person typed without a write, and the toast's Undo opens it again with them; on untouched words it says nothing", async () => {
-    await card({ context: "At the branch." });
+  test("Escape keeps the words typed in the description as its draft, which the pen opens again; in the one-line brief it lets them go; neither writes or says anything", async () => {
+    await card({ description: "At the branch." });
     click(button("Add a brief"));
     type("Bring the old card");
     press(box(), "Escape");
     expect(box()).toBeNull();
-    expect(said.map((toast) => toast.text)).toEqual(["Closed without saving"]);
-    act(() => {
-      said[0]?.action?.run();
-    });
-    expect(box()?.getAttribute("aria-label")).toBe("Brief");
-    expect(box()?.value).toBe("Bring the old card");
-    press(box(), "Enter");
-    await settle();
-    expect(updates).toEqual([
-      expect.objectContaining({ task: "M-1", set: { summary: "Bring the old card" } }),
-    ]);
+    click(button("Add a brief"));
+    expect(box()?.value).toBe("");
+    press(box(), "Escape");
 
-    // A correction alike, from the Preview too.
     click(button("Edit the description"));
     type("At the other branch.");
+    press(box(), "Escape");
+    expect(box()).toBeNull();
+    expect($('[data-part="context"]')?.textContent).toContain("At the branch.");
+    // The focus is back on the pen that opened the box.
+    await settle();
+    expect(document.activeElement).toBe(button("Edit the description"));
+    expect($('[data-part="draft-kept-value"]')?.textContent).toBe("At the other branch.");
+    click(button("Edit the description"));
+    expect(box()?.value).toBe("At the other branch.");
+    // From the Preview alike.
+    type("At the third branch.");
     click(button("Preview"));
     press(button("Preview"), "Escape");
     expect(box()).toBeNull();
-    act(() => {
-      said.at(-1)?.action?.run();
-    });
-    expect(box()?.value).toBe("At the other branch.");
-    press(box(), "Escape");
-    expect(said).toHaveLength(2 + 1);
-
-    // Opened and left as it was: nothing to bring back.
     click(button("Edit the description"));
+    expect(box()?.value).toBe("At the third branch.");
+    expect(said).toEqual([]);
+    expect(updates).toEqual([]);
+    press(box(), "Enter", { ctrlKey: true });
+    await settle();
+    expect(updates).toEqual([
+      expect.objectContaining({
+        task: "M-1",
+        description: { mode: "replace", text: "At the third branch." },
+      }),
+    ]);
+  });
+
+  test("a kept draft says so with its words under the text, and Discard lets them go: the pen opens on the text as saved", async () => {
+    await card({ description: "At the branch." });
+    click(button("Edit the description"));
+    type("At the other branch.");
     press(box(), "Escape");
-    expect(said).toHaveLength(3);
-    expect(updates).toHaveLength(1);
+    expect($('[data-part="draft-kept-value"]')?.textContent).toBe("At the other branch.");
+    click($('[data-part="discard-draft"]'));
+    expect($('[data-part="draft-kept"]')).toBeNull();
+    click(button("Edit the description"));
+    expect(box()?.value).toBe("At the branch.");
+    expect(updates).toEqual([]);
+  });
+
+  test("a draft a closed tab kept shows in this tab as Draft kept, with its words and Discard", async () => {
+    localStorage.setItem(
+      `${PRODUCT_ID}.text.${SPACE.id}.t_00001.context.closedtab1`,
+      JSON.stringify({ typed: "At the third branch.", before: "At the branch." }),
+    );
+    await card({ description: "At the branch." });
+    expect($('[data-part="draft-kept-value"]')?.textContent).toBe("At the third branch.");
+    click($('[data-part="discard-draft"]'));
+    expect($('[data-part="draft-kept"]')).toBeNull();
+    expect(localStorage.length).toBe(0);
+  });
+
+  test("a first description saved by a key gives the focus to the pen that took Add's place", async () => {
+    await card({});
+    click(button("Add a description"));
+    type("At the branch.");
+    press(box(), "Enter", { ctrlKey: true });
+    await settle();
+    await act(
+      () =>
+        new Promise<void>((done) =>
+          requestAnimationFrame(() => {
+            done();
+          }),
+        ),
+    );
+    expect(document.activeElement).toBe(button("Edit the description"));
   });
 
   test("spaces alone typed where there is no text write nothing and leave no text", async () => {
@@ -479,7 +524,7 @@ describe("[A5.text.add.web.card] a task's brief and description in its card", ()
   });
 
   test("a finished task's card shows its texts with no pen and no Add: the service refuses their change", async () => {
-    await card({ lifecycle: "completed", context: "At the **Main Street** branch." });
+    await card({ lifecycle: "completed", description: "At the **Main Street** branch." });
     expect($('[data-part="context"] strong')?.textContent).toBe("Main Street");
     expect(button("Edit the description")).toBeUndefined();
     expect(button("Edit the brief")).toBeUndefined();

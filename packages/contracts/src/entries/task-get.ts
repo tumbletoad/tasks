@@ -42,7 +42,7 @@ import { AS_OF, M14, M3 } from "./fixture.ts";
  */
 const SECTIONS = [
   "instructions",
-  "context",
+  "description",
   "notes",
   "log",
   "sources",
@@ -175,8 +175,8 @@ const Learnings = z.array(z.string()).describe("Learnings");
  * counted (`more`, `cut`), so every face gets the same bounded digest.
  */
 export const TaskDetail = TaskRow.extend({
-  summary: z.string().describe("One line: the next step, whole"),
-  context: z.string().describe("Markdown context: the first 800 characters"),
+  brief: z.string().describe("One line: the next step, whole"),
+  description: z.string().describe("Markdown: the first 800 characters"),
   waiting_on: z.string().describe("Who or what it waits on").optional(),
   focus: z.boolean().describe("Starred: in Today's Focus until the star is cleared"),
   created: z.string().regex(patterns.instant).describe("When it was created").optional(),
@@ -234,7 +234,7 @@ export const TaskDetail = TaskRow.extend({
   cut: z
     .strictObject({
       title: Cut.optional(),
-      context: Cut.optional(),
+      description: Cut.optional(),
       outcome: Cut.optional(),
     })
     .describe("Characters left out of the task's own texts")
@@ -252,8 +252,8 @@ export const TaskSections = z.strictObject({
     .array(NoteOutput)
     .describe("Notes from the user to agents, newest first, each whole")
     .optional(),
-  context: z.string().describe("Markdown context").optional(),
-  context_slice: Slice.optional(),
+  description: z.string().describe("Markdown").optional(),
+  description_slice: Slice.optional(),
   notes: z.array(NoteOutput).describe("Other notes, newest first").optional(),
   log: z.array(LogOutput).describe("Log entries, newest first, up to log_limit").optional(),
   sources: z.array(SourceOutput).describe("Linked sources").optional(),
@@ -420,8 +420,8 @@ export const TaskGetResult = z.union([
     as_of: AsOf,
     say: z.string().describe("What it is, and what you may do with it"),
     routine: Routine.extend({
-      summary: z.string().describe("One line").optional(),
-      context: z.string().describe("Markdown context").optional(),
+      brief: z.string().describe("One line").optional(),
+      description: z.string().describe("Markdown").optional(),
       words: z
         .string()
         .describe("An agent's routine: the person's request, which each run is given")
@@ -517,8 +517,8 @@ export const taskGet = defineEntry({
         request: { note: "n2", text: REQUEST_TEXT },
         task: {
           ...m14Row,
-          summary: "Store UTC plus the clinic's zone ID, then convert once",
-          context: "Appointment times are stored without a zone and converted twice.",
+          brief: "Store UTC plus the clinic's zone ID, then convert once",
+          description: "Appointment times are stored without a zone and converted twice.",
           focus: true,
           folder: { path: "~/work/lumen/portal", of: "project" },
           learnings: [],
@@ -568,7 +568,7 @@ export const taskGet = defineEntry({
           ],
           history: [
             { seq: 1046, actor: "agent:claude-code", what: "log.add l3" },
-            { seq: 1040, actor: "user", what: "task.patch summary" },
+            { seq: 1040, actor: "user", what: "task.patch brief" },
           ],
         },
         before: "l2",
@@ -576,7 +576,7 @@ export const taskGet = defineEntry({
     },
     {
       title: "Read what the completed M-3 left behind",
-      input: { task: "M-3", sections: ["context", "notes", "sources", "outcome"] },
+      input: { task: "M-3", sections: ["description", "notes", "sources", "outcome"] },
       output: {
         view: "sections",
         as_of: AS_OF,
@@ -592,7 +592,7 @@ export const taskGet = defineEntry({
           project: "Lumen Health",
         },
         sections: {
-          context: "Report times drift by one hour across the DST change.",
+          description: "Report times drift by one hour across the DST change.",
           notes: [
             {
               ref: "n1",

@@ -30,7 +30,7 @@ import { invalid } from "./errors.ts";
 
 export const SECTION_ORDER = [
   "instructions",
-  "context",
+  "description",
   "notes",
   "log",
   "sources",
@@ -53,7 +53,7 @@ const MIN_PART_BYTES = 256;
 
 const LETTERS: Readonly<Record<Section, string>> = {
   instructions: "i",
-  context: "c",
+  description: "c",
   notes: "n",
   log: "l",
   sources: "s",
@@ -66,10 +66,10 @@ const SECTIONS_BY_LETTER = new Map(
 );
 
 /**
- * Sections whose item 0 is a text: the context, which is nothing else, and the outcome, whose
+ * Sections whose item 0 is a text: the description, which is nothing else, and the outcome, whose
  * learnings follow its text. The other sections are lists keyed from 1.
  */
-const TEXT_FIRST: ReadonlySet<Section> = new Set(["context", "outcome"]);
+const TEXT_FIRST: ReadonlySet<Section> = new Set(["description", "outcome"]);
 
 /** Where a page starts. `after` and `at` are ordinals or 1-based rows; `offset` code points. */
 export type Token =
@@ -98,9 +98,9 @@ export function parseToken(text: string): Token {
     if (!TEXT_FIRST.has(section)) throw bad();
     return { section, kind: "at", item: 0, offset };
   }
-  // The context has no items after its text; the outcome's learnings are never split; a list's
+  // The description has no items after its text; the outcome's learnings are never split; a list's
   // items are keyed from 1.
-  if (section === "context") throw bad();
+  if (section === "description") throw bad();
   if (section === "outcome") {
     if (offset !== undefined) throw bad();
     return { section, kind: "after", item };

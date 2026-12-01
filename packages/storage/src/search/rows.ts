@@ -32,7 +32,7 @@ export const FINISHED_AT_SQL =
  * project it is in, and the project inside one that holds it.
  */
 const TASK_COLUMNS =
-  "t.id, t.ref, n.title, n.brief AS summary, t.lifecycle, t.status, t.inbox, t.priority, " +
+  "t.id, t.ref, n.title, n.brief, t.lifecycle, t.status, t.inbox, t.priority, " +
   "t.effort, t.due_date, t.due_at, t.due_tz, t.focus_on, t.completed_at, t.outcome, " +
   "t.archived_reason, t.wrap_state, n.touched, max(n.version, t.version) AS version, " +
   "n.deleted_at, CASE WHEN t.lifecycle <> 'active' THEN " +

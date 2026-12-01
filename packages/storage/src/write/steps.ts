@@ -12,15 +12,12 @@ const kindOf = (a: string): string => `(SELECT kind FROM main.nodes WHERE id = $
 /** The task change row `c` belongs to. */
 const TASK_OF = "CASE WHEN substr(c.node_id, 1, 2) = 't_' THEN c.node_id END";
 
-/** A task node's field by the name a task's change goes by: its brief, place and archive. */
+/** A task node's field by the name a task's change goes by: its place and its archive. */
 const NODE_FIELD: Readonly<Record<string, string | undefined>> = {
-  summary: "brief",
   grouping: "place",
   lifecycle: "archived",
-  brief: undefined,
   place: undefined,
   archived: undefined,
-  context: undefined,
   description: undefined,
   for_agents: undefined,
 };
@@ -84,7 +81,7 @@ const KINDS: KindRows = {
     `AND ${sameTask("deleted")})`,
   note: `${note("note")} AND c.field = 'deleted'`,
   words:
-    `${taskField("c", "title")} OR ${taskField("c", "summary")} ` +
+    `${taskField("c", "title")} OR ${taskField("c", "brief")} ` +
     `OR (${note("entry")} AND c.field = 'body') ` +
     // A page's words; a node's texts, the words alone.
     `OR (c.entity = 'pages' AND c.field IN ('title', 'brief', 'body')) OR ${TEXTS}`,

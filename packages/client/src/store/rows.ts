@@ -17,7 +17,7 @@ export interface TaskRow {
   readonly id: string;
   readonly ref: string;
   readonly title: string;
-  readonly summary?: string;
+  readonly brief?: string;
   readonly status: string;
   readonly inbox: boolean;
   readonly lifecycle: string;
@@ -152,8 +152,8 @@ export type RowPlace =
  */
 export const TASK_FIELD_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   title: ["title"],
-  summary: ["summary"],
-  context: ["context"],
+  brief: ["brief"],
+  description: ["description"],
   status: ["status"],
   inbox: ["inbox"],
   priority: ["priority"],
@@ -619,7 +619,7 @@ export interface RoutineRow {
   readonly ref: string;
   readonly kind: "routine";
   readonly title: string;
-  readonly summary?: string;
+  readonly brief?: string;
   readonly parent: string;
   readonly position: string;
   readonly priority: number;

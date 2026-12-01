@@ -6,8 +6,8 @@
 /** Every logical field of a task row, with its columns in a fixed order. */
 export const TASK_FIELDS = {
   title: ["title"],
-  summary: ["summary"],
-  context: ["context"],
+  brief: ["brief"],
+  description: ["description"],
   status: ["status"],
   inbox: ["inbox"],
   priority: ["priority"],
@@ -30,8 +30,8 @@ export type TaskField = keyof typeof TASK_FIELDS;
 /** The fields `task.patch` sets and unsets. Lifecycle, wrap and grouping are not patchable. */
 export const PATCHABLE_FIELDS = [
   "title",
-  "summary",
-  "context",
+  "brief",
+  "description",
   "status",
   "inbox",
   "priority",

@@ -109,7 +109,7 @@ describe("[A3.3.4.prefs.set] the person changes a space's settings, and everythi
     expect(await effortOf(long ?? "")).toBe("Two weeks");
     const wrong = await refusal(add([{ title: "Fixture huge", effort: "XXL" }]));
     expect(wrong.hint).toBe(
-      "Use one of the space's efforts: S, XS, M, L, XL, Two weeks. Put another estimate in context.",
+      "Use one of the space's efforts: S, XS, M, L, XL, Two weeks. Put another estimate in the description.",
     );
     // Search's effort: filter.
     const found = (await call(script, "task.search", { q: 'effort:"Two weeks"' }))[

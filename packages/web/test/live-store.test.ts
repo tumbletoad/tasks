@@ -90,7 +90,7 @@ function operations(user: RpcSession) {
     async () =>
       call("task.update", {
         task: "M-1",
-        set: { title: "Water the ferns", summary: "Twice a week" },
+        set: { title: "Water the ferns", brief: "Twice a week" },
         base: await base("M-1"),
       }),
     () => call("entry.add", { task: "M-2", kind: "progress", text: "Left a message." }),
@@ -99,7 +99,7 @@ function operations(user: RpcSession) {
       call("task.update", {
         task: "M-2",
         set: { priority: 2 },
-        clear: ["summary"],
+        clear: ["brief"],
         base: await base("M-2"),
       }),
     async () =>

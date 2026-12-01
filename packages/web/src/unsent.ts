@@ -19,9 +19,9 @@ import { browserKept, onKept, onKeptUnder, tabKept } from "./kept.ts";
 export const DRAFT_MAX = 20_000;
 // A task's fields take what the service takes: a longer text would only be refused.
 export const TITLE_MAX = USER_LIMITS.title;
-export const SUMMARY_MAX = USER_LIMITS.summary;
+export const SUMMARY_MAX = USER_LIMITS.brief;
 /** A note's or a context's, the longest text a person corrects. */
-export const TEXT_MAX = Math.min(USER_LIMITS.context, USER_LIMITS.note);
+export const TEXT_MAX = Math.min(USER_LIMITS.description, USER_LIMITS.note);
 
 const draftName = (space: string, task: string) => `draft.${space}.${task}`;
 /** Each note on its way is kept under its own request ID. */
@@ -349,20 +349,31 @@ function keptTexts(space: string, owner: string): KeptText[] {
     });
 }
 
-/** The refused words kept for `part` of `owner`, of every tab, as they come and go. */
-export function useRefusedTexts(
-  space: string,
-  owner: string,
-  part: TextPart,
-): readonly { readonly tab: string; readonly typed: string }[] {
+/** Words kept for `part` of `owner` outside an open editor: what the service refused, and drafts. */
+export interface KeptWords {
+  readonly tab: string;
+  readonly typed: string;
+  /** The service refused them: not saved. Else a draft, kept by Escape or by a tab that went. */
+  readonly refused: boolean;
+  /** This tab's own draft, which its pen opens on. */
+  readonly mine: boolean;
+}
+
+/** The words kept for `part` of `owner`, of every tab, refused or a draft, as they come and go. */
+export function useKeptTexts(space: string, owner: string, part: TextPart): readonly KeptWords[] {
   const kept = useSyncExternalStore(onUnsent, () =>
     JSON.stringify(
       keptTexts(space, owner)
-        .filter((text) => text.refused && text.part === part)
-        .map(({ tab, draft }) => ({ tab, typed: draft.typed })),
+        .filter((text) => text.part === part)
+        .map(({ tab, draft, refused }) => ({
+          tab,
+          typed: draft.typed,
+          refused,
+          mine: !refused && tab === TAB,
+        })),
     ),
   );
-  return useMemo(() => JSON.parse(kept) as { tab: string; typed: string }[], [kept]);
+  return useMemo(() => JSON.parse(kept) as KeptWords[], [kept]);
 }
 
 /**
@@ -394,7 +405,7 @@ export const pageLeaving = (): boolean => unloading;
 
 const FIELDS: ReadonlySet<string> = new Set<Field>([
   "title",
-  "summary",
+  "brief",
   "status",
   "inbox",
   "priority",

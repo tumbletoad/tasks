@@ -1,4 +1,4 @@
-// task.update: change an active task's fields, summary, context, group and sources.
+// task.update: change an active task's fields, brief, description, group and sources.
 import { z } from "zod";
 import { defineEntry, under } from "../define.ts";
 import { EFFORT_KEY_MAX } from "../preferences.ts";
@@ -7,7 +7,7 @@ import {
   AGENT_LIMITS,
   WriteAsOf,
   Base,
-  ContextInput,
+  DescriptionInput,
   Cwd,
   FolderInput,
   InsideFolders,
@@ -19,7 +19,7 @@ import {
   RequestId,
   SOURCE_AGENT_MAX,
   SourceInput,
-  SummaryInput,
+  BriefInput,
   TaskRef,
   SessionTask,
   TitleInput,
@@ -30,7 +30,7 @@ import { AS_OF, AS_OF_NEXT, requestId } from "./fixture.ts";
 
 /** The fields a task change can clear. */
 export const CLEARABLE = [
-  "summary",
+  "brief",
   "priority",
   "effort",
   "due",
@@ -44,7 +44,7 @@ export const TaskUpdateInput = z.strictObject({
   set: z
     .strictObject({
       title: TitleInput.describe("Title: read skill writing-tasks first").optional(),
-      summary: SummaryInput.describe("One line: the next step").optional(),
+      brief: BriefInput.describe("One line: the next step").optional(),
       status: safeLine(40).describe("A status of the space").optional(),
       inbox: z.boolean().describe("In the Inbox").optional(),
       priority: Priority.describe("1 highest, 4 none").optional(),
@@ -70,12 +70,12 @@ export const TaskUpdateInput = z.strictObject({
     .describe("Fields to change")
     .optional(),
   clear: z.array(z.enum(CLEARABLE)).max(7).describe("Fields to clear").optional(),
-  context: z
+  description: z
     .strictObject({
       mode: z.enum(["append", "replace"]).describe("append needs no base"),
-      text: ContextInput.describe("Markdown"),
+      text: DescriptionInput.describe("Markdown"),
     })
-    .describe("Change the context")
+    .describe("Change the description")
     .optional(),
   add_sources: z.array(SourceInput).max(10).describe("Sources to link").optional(),
   remove_sources: z
@@ -105,7 +105,10 @@ export const TaskUpdateResult = z.strictObject({
     .describe("updated, or nothing changed"),
   task: TaskRef,
   fields: z.array(z.string()).describe("The fields the call changed"),
-  context: z.enum(["appended", "replaced"]).describe("How it changed the context").optional(),
+  description: z
+    .enum(["appended", "replaced"])
+    .describe("How it changed the description")
+    .optional(),
   as_of: WriteAsOf,
   proposal: ProposalId.optional(),
   ...InsideFolders,
@@ -116,7 +119,7 @@ export const TaskUpdateResult = z.strictObject({
 export const taskUpdate = defineEntry({
   name: "task.update",
   summary:
-    "Change a task's fields, summary, context, group or sources; a finished one's sources only.",
+    "Change a task's fields, brief, description, group or sources; a finished one's sources only.",
   kind: "write",
   actors: "agent",
   scope: "space:write",
@@ -142,8 +145,8 @@ export const taskUpdate = defineEntry({
     hidden: ["set.reviewed"],
     max: [
       ["set.title", AGENT_LIMITS.title],
-      ["set.summary", AGENT_LIMITS.summary],
-      ["context.text", AGENT_LIMITS.context],
+      ["set.brief", AGENT_LIMITS.brief],
+      ["description.text", AGENT_LIMITS.description],
       ...under("add_sources[]", SOURCE_AGENT_MAX),
     ],
   },
@@ -161,8 +164,8 @@ export const taskUpdate = defineEntry({
       tool: "update_task",
       title: "Update a task",
       description:
-        "Use to change a task's fields, summary, context, group or sources. Pass base: the " +
-        "as_of of your last get_task that showed those fields, the add_tasks that made it, or " +
+        "Use to change a task's fields, brief, description, group or sources. Pass base: the " +
+        "as_of of your last get_task that showed those fields, the add_tasks that made it or " +
         "your update_task that set them; an append needs none, nor is one. Set focus or " +
         "priority only when the user asks.",
     },
@@ -181,11 +184,11 @@ export const taskUpdate = defineEntry({
   ],
   examples: [
     {
-      title: "Update the summary and append to the context of M-14",
+      title: "Update the brief and append to the description of M-14",
       input: {
         task: "M-14",
-        set: { summary: "Store UTC plus the clinic's zone ID, then convert once" },
-        context: {
+        set: { brief: "Store UTC plus the clinic's zone ID, then convert once" },
+        description: {
           mode: "append",
           text: "The export converts twice: once in the API and once in the report.",
         },
@@ -195,7 +198,7 @@ export const taskUpdate = defineEntry({
       output: {
         result: "updated",
         task: "M-14",
-        fields: ["summary", "context"],
+        fields: ["brief", "description"],
         as_of: AS_OF_NEXT,
         warnings: [],
       },

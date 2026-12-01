@@ -586,8 +586,8 @@ export type Presented = "routine" | "project";
 /** A row's field versions or provenance: its node's under a task's names, with its task row's. */
 const FIELD_SEQS = (map: "fp" | "fv") =>
   `json_patch(t.${map}, json_object('title', json_extract(n.${map}, '$.title'), ` +
-  `'summary', json_extract(n.${map}, '$.brief'), ` +
-  `'context', json_extract(n.${map}, '$.description'), ` +
+  `'brief', json_extract(n.${map}, '$.brief'), ` +
+  `'description', json_extract(n.${map}, '$.description'), ` +
   `'grouping', json_extract(n.${map}, '$.place'), ` +
   `'deleted', json_extract(n.${map}, '$.deleted')))`;
 
@@ -617,7 +617,7 @@ const ROUTINE_DUE =
 
 /** The nodes of `kind` as task rows, with what a task's row holds where it has one. */
 const shownRows = (kind: "task" | Presented): string =>
-  "SELECT n.id, t.ref, n.title, n.brief AS summary, n.description AS context, " +
+  "SELECT n.id, t.ref, n.title, n.brief, n.description, " +
   `${lifecycleOf(kind, "n", "t")} AS lifecycle, ` +
   "t.status, t.inbox, t.priority, t.effort, " +
   `${kind === "routine" ? ROUTINE_DUE : "t.due_date, t.due_at, t.due_tz"}, ` +

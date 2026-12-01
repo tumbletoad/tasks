@@ -43,17 +43,17 @@ describe("[A3.5.registry.json-schema] generated JSON Schema and registry metadat
     // sessions and proposals wait for the steps that define their records.
     expect(offered).toEqual([
       "instructions",
-      "context",
+      "description",
       "notes",
       "log",
       "sources",
       "outcome",
       "history",
     ]);
-    // A section's payload, and for the context the part a page holds of it (`context_slice`).
-    const payloads = Object.keys(TaskSections.shape).filter((key) => key !== "context_slice");
+    // A section's payload, and for the context the part a page holds of it (`description_slice`).
+    const payloads = Object.keys(TaskSections.shape).filter((key) => key !== "description_slice");
     expect(payloads.sort()).toEqual([...offered].sort());
-    expect(TaskSections.shape.context_slice).toBeDefined();
+    expect(TaskSections.shape.description_slice).toBeDefined();
     const shown = new Set<string>();
     const views = new Set<string>();
     for (const example of taskGet.examples) {

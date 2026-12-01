@@ -268,7 +268,7 @@ export function cliMd(entries: readonly AnyEntry[], names: DocNames): string {
     "`--base` it reads first, except in an agent's shell for a change that replaces what a person",
     `may have rewritten: ${AGENT_BASE_WORDS.map((words) => code(`${names.cli} ${words}`)).join(", ")}.`,
     "There the agent gives `--base`, the as_of of its read that showed what it changes; a",
-    "context append needs none.",
+    "description append needs none.",
     "",
     "| Verb | Entry | Summary |",
     "|---|---|---|",

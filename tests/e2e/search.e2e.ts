@@ -223,9 +223,9 @@ test.describe("[A7.3.12.m5-10.e2e.search] Search results are a list like any oth
   }) => {
     const word = "sorrel";
     const [done, , dropped] = await addTasks(world, [
-      { title: `Sow ${word} seeds`, area: "home", summary: "In trays first." },
+      { title: `Sow ${word} seeds`, area: "home", brief: "In trays first." },
       { title: `Cut ${word} for soup`, area: "home" },
-      { title: `Dry ${word} leaves`, area: "home", summary: "On the rack." },
+      { title: `Dry ${word} leaves`, area: "home", brief: "On the rack." },
     ]);
     await world.op(world.mira.id, "task.finish", {
       task: done,
@@ -573,11 +573,11 @@ test.describe("[A5.3.13.e2e.search-address] What the person types in the top fie
     await expect(page).toHaveURL(address);
     expect(await page.evaluate(() => history.length)).toBe(entries);
 
-    // The skip link takes the keyboard to the list without leaving the search's entry.
+    // The skip link takes the keyboard to the list's first row without leaving the search's entry.
     const skip = page.getByRole("link", { name: "Skip to the list" });
     await skip.focus();
     await page.keyboard.press("Enter");
-    await expect(page.locator("main#main")).toBeFocused();
+    await expect(page.locator('main [data-row-line] [data-part="title"]').first()).toBeFocused();
     await expect(page).toHaveURL(address);
     expect(await page.evaluate(() => history.length)).toBe(entries);
 
@@ -764,7 +764,7 @@ test.describe("[A7.3.12.m5-10.e2e.screens] The capture and the search in both th
     ]);
     // A finished match, so the results show the Completed group and how its task ended.
     const [picked] = await addTasks(world, [
-      { title: `Pick the ${word} crop`, area: "home", summary: "Before the first frost." },
+      { title: `Pick the ${word} crop`, area: "home", brief: "Before the first frost." },
     ]);
     await world.op(world.mira.id, "task.finish", {
       task: picked,

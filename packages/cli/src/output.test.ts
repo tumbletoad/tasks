@@ -228,7 +228,7 @@ describe("[A2.3.10.cli.exit-codes] exit codes and output", () => {
 
       // A field of --input that is not the object or list an argument needs.
       for (const [argv, input] of [
-        [["set", "M-1", "summary=Fixture"], { set: "bad" }],
+        [["set", "M-1", "brief=Fixture"], { set: "bad" }],
         [["add", "Fixture"], { tasks: "bad" }],
         [["add", "Fixture"], { tasks: ["bad"] }],
         [["set", "M-1", "--clear", "due"], { clear: "bad" }],

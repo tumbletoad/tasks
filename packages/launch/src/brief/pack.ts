@@ -2,7 +2,7 @@
 // the one place where task text leaves TTasks as plain text, and only by the person's action. It is
 // a fixed function of the task's text, so the same task gives the same pack.
 //
-// What it holds, in order: the task line, the summary, the context, the notes the user
+// What it holds, in order: the task line, the brief, the description, the notes the user
 // addressed to agents on the task, then the user's instructions on each level above it, nearest
 // first, as get_task reads them, the sources with their titles and keys, the folder, the related
 // learnings, the last five log entries, the return instruction. Text that anyone or anything may have written
@@ -12,16 +12,16 @@
 // from the text's hash and drawn again while the text holds it, so no text can close a block.
 //
 // The budget (8,000 UTF-16 code units, a guideline). Over it, this trimming order: older
-// log entries (down to the newest), sources beyond ten, learnings beyond one, context paragraphs
+// log entries (down to the newest), sources beyond ten, learnings beyond one, description paragraphs
 // from the end. Then, beyond that order, what is left of the log, the sources and the learnings,
-// and the summary is cut inside. A note the user addressed to agents is never cut: when the notes
+// and the brief is cut inside. A note the user addressed to agents is never cut: when the notes
 // alone are over the budget the pack is longer than its budget and its last line says so. The last
 // line lists everything left out to fit, so nothing is cut silently.
 //
 // The ceiling (PACK_CEILING) is what `launch.open` can return. A note is never cut inside, but
 // when the notes and the composer text would pass the ceiling, the oldest notes are left out whole
 // and counted, as the notes beyond the 200 read are. The trim takes each step's units by a
-// bisection, because a pack's length falls with every unit a step removes: a context of thousands
+// bisection, because a pack's length falls with every unit a step removes: a description of thousands
 // of short paragraphs costs a few dozen renders, never one per paragraph.
 //
 // The pack's hash identifies the pack as copied: its text with the reference as a slot and the
@@ -108,8 +108,8 @@ export interface PackInput {
   readonly project?: string | undefined;
   /** As the task line shows it: a day, or a time with its zone. */
   readonly due?: string | undefined;
-  readonly summary?: string | undefined;
-  readonly context?: string | undefined;
+  readonly brief?: string | undefined;
+  readonly description?: string | undefined;
   /** The notes the user addressed to agents, oldest first. All of them: none is ever cut. */
   readonly instructions: readonly PackNote[];
   /** How many such notes the task has, when more than were read: the pack says how many more. */
@@ -136,8 +136,8 @@ export interface PackLeftOut {
   readonly sources: number;
   readonly learnings: number;
   readonly paragraphs: number;
-  /** Characters of the summary cut from its end. */
-  readonly summaryChars: number;
+  /** Characters of the brief cut from its end. */
+  readonly briefChars: number;
   /** The oldest notes from the user left out whole at the ceiling (PACK_CEILING). */
   readonly notes: number;
 }
@@ -208,12 +208,12 @@ const item = (first: string, rest: readonly string[]): string[] => [
   ...rest.map((l) => `  ${l}`),
 ];
 
-/** The context's paragraphs: runs of lines between blank lines. */
-function paragraphsOf(context: string | undefined): string[][] {
-  if (context === undefined) return [];
+/** The description's paragraphs: runs of lines between blank lines. */
+function paragraphsOf(description: string | undefined): string[][] {
+  if (description === undefined) return [];
   const out: string[][] = [];
   let current: string[] = [];
-  for (const l of lines(context)) {
+  for (const l of lines(description)) {
     if (l.trim() === "") {
       if (current.length > 0) out.push(current);
       current = [];
@@ -229,8 +229,8 @@ interface Keep {
   sources: number;
   learnings: number;
   paragraphs: number;
-  /** The summary's length in code points, or undefined for all of it. */
-  summary: number | undefined;
+  /** The brief's length in code points, or undefined for all of it. */
+  brief: number | undefined;
   /** How many of the oldest notes from the user are left out whole, at the ceiling only. */
   dropped: number;
 }
@@ -251,10 +251,10 @@ export function renderContextPack(input: PackInput): Pack {
   if (!Number.isSafeInteger(budget) || budget <= 0) throw new Error("Not a budget");
 
   const title = sanitiseTitle(input.title);
-  const summary =
-    input.summary === undefined || line(input.summary) === "" ? undefined : line(input.summary);
-  const summaryPoints = summary === undefined ? [] : Array.from(summary);
-  const paragraphs = paragraphsOf(input.context);
+  const brief =
+    input.brief === undefined || line(input.brief) === "" ? undefined : line(input.brief);
+  const briefPoints = brief === undefined ? [] : Array.from(brief);
+  const paragraphs = paragraphsOf(input.description);
   const noteItem = (n: PackNote): string[] => {
     const [first = "", ...rest] = lines(n.text);
     return item(`${line(n.day)} ${first}`, rest);
@@ -320,7 +320,7 @@ export function renderContextPack(input: PackInput): Pack {
   // for every trim; the composer text only rules out a marker it holds.
   const payload = [
     taskLine,
-    summary ?? "",
+    brief ?? "",
     ...paragraphs.flat(),
     ...notes.flat(),
     ...above,
@@ -339,12 +339,12 @@ export function renderContextPack(input: PackInput): Pack {
   ): string => {
     const shownNotes = notes.slice(keep.dropped);
     const unread = unreadBefore + keep.dropped;
-    const shownSummary =
-      summary === undefined
+    const shownBrief =
+      brief === undefined
         ? undefined
-        : keep.summary === undefined || keep.summary >= summaryPoints.length
-          ? summary
-          : `${summaryPoints.slice(0, keep.summary).join("")}... (+${String(summaryPoints.length - keep.summary)} chars)`;
+        : keep.brief === undefined || keep.brief >= briefPoints.length
+          ? brief
+          : `${briefPoints.slice(0, keep.brief).join("")}... (+${String(briefPoints.length - keep.brief)} chars)`;
     const out: string[] = [
       `${PRODUCT_NAME} context pack for task ${input.task} (launch ${reference}), ` +
         `copied by the user for an app without the ${PRODUCT_NAME} tools.`,
@@ -353,10 +353,10 @@ export function renderContextPack(input: PackInput): Pack {
       open(marker),
       taskLine,
     ];
-    if (shownSummary !== undefined) out.push(`Summary: ${shownSummary}`);
+    if (shownBrief !== undefined) out.push(`Brief: ${shownBrief}`);
     const kept = paragraphs.slice(0, keep.paragraphs);
     if (kept.length > 0) {
-      out.push("Context:");
+      out.push("Description:");
       kept.forEach((p, i) => {
         if (i > 0) out.push("");
         out.push(...p);
@@ -396,7 +396,7 @@ export function renderContextPack(input: PackInput): Pack {
       `launch: ${reference}`,
       "log:",
       '  - "What you found or did, one line each"',
-      'summary: "Optional new one-line summary"',
+      'brief: "Optional new one-line brief"',
       "status: review",
       "follow_ups:",
       '  - title: "Optional new task"',
@@ -412,7 +412,7 @@ export function renderContextPack(input: PackInput): Pack {
     sources: sources.length - keep.sources,
     learnings: learnings.length - keep.learnings,
     paragraphs: paragraphs.length - keep.paragraphs,
-    summaryChars: keep.summary === undefined ? 0 : Math.max(0, summaryPoints.length - keep.summary),
+    briefChars: keep.brief === undefined ? 0 : Math.max(0, briefPoints.length - keep.brief),
     notes: keep.dropped,
   });
   const leftLine = (keep: Keep, isOver: boolean): string | undefined => {
@@ -422,10 +422,10 @@ export function renderContextPack(input: PackInput): Pack {
       ...(left.sources > 0 ? [plural(left.sources, "source", "sources")] : []),
       ...(left.learnings > 0 ? [plural(left.learnings, "learning", "learnings")] : []),
       ...(left.paragraphs > 0
-        ? [plural(left.paragraphs, "context paragraph", "context paragraphs")]
+        ? [plural(left.paragraphs, "description paragraph", "description paragraphs")]
         : []),
-      ...(left.summaryChars > 0
-        ? [`${plural(left.summaryChars, "character", "characters")} of the summary`]
+      ...(left.briefChars > 0
+        ? [`${plural(left.briefChars, "character", "characters")} of the brief`]
         : []),
       ...(left.notes > 0
         ? [
@@ -461,7 +461,7 @@ export function renderContextPack(input: PackInput): Pack {
     sources: sources.length,
     learnings: learnings.length,
     paragraphs: paragraphs.length,
-    summary: undefined,
+    brief: undefined,
     dropped: 0,
   };
   const fits = (): boolean => composeFits(keep);
@@ -471,7 +471,7 @@ export function renderContextPack(input: PackInput): Pack {
     ["sources", PACK_SOURCES],
     ["learnings", 1],
     ["paragraphs", 0],
-    // Beyond that order: the rest of the log, the sources and the learnings, then the summary.
+    // Beyond that order: the rest of the log, the sources and the learnings, then the brief.
     ["log", 0],
     ["sources", 0],
     ["learnings", 0],
@@ -481,10 +481,10 @@ export function renderContextPack(input: PackInput): Pack {
     if (now <= least || fits()) continue;
     keep[part] = largestFitting(least, now - 1, (value) => composeFits({ ...keep, [part]: value }));
   }
-  if (!fits() && summaryPoints.length > 0) {
-    // The summary is cut at the largest length that fits, or to nothing.
-    keep.summary = largestFitting(0, summaryPoints.length, (value) =>
-      composeFits({ ...keep, summary: value }),
+  if (!fits() && briefPoints.length > 0) {
+    // The brief is cut at the largest length that fits, or to nothing.
+    keep.brief = largestFitting(0, briefPoints.length, (value) =>
+      composeFits({ ...keep, brief: value }),
     );
   }
   // Still over: only the notes from the user, which are never cut, can make it so. The last line

@@ -120,8 +120,8 @@
           ]
         },
         {
-          "field": "tasks[].summary",
-          "flag": "--summary",
+          "field": "tasks[].brief",
+          "flag": "--brief",
           "help": "One line: the next step",
           "repeat": false,
           "required": false,
@@ -225,9 +225,9 @@
           "type": "string"
         },
         {
-          "field": "tasks[].context",
-          "flag": "--context",
-          "help": "Markdown context",
+          "field": "tasks[].description",
+          "flag": "--description",
+          "help": "Markdown",
           "repeat": false,
           "required": false,
           "type": "string"
@@ -1245,7 +1245,7 @@
           "required": false,
           "type": "string",
           "values": [
-            "summary",
+            "brief",
             "priority",
             "effort",
             "due",
@@ -1289,7 +1289,7 @@
         {
           "field": "base",
           "flag": "--base",
-          "help": "The as_of of the read that showed what this changes, or of your own write that set it. An agent's shell must give it (a context append needs none); elsewhere the command reads one",
+          "help": "The as_of of the read that showed what this changes, or of your own write that set it. An agent's shell must give it (a description append needs none); elsewhere the command reads one",
           "repeat": false,
           "required": false,
           "type": "string"
@@ -1315,7 +1315,7 @@
         }
       ],
       "inputOnly": [
-        "context",
+        "description",
         "add_sources"
       ],
       "keyValue": {
@@ -1328,9 +1328,9 @@
             "type": "string"
           },
           {
-            "field": "set.summary",
+            "field": "set.brief",
             "help": "One line: the next step",
-            "key": "summary",
+            "key": "brief",
             "type": "string"
           },
           {
@@ -1411,7 +1411,7 @@
           "type": "string"
         }
       ],
-      "summary": "Change a task's fields, summary, context, group or sources; a finished one's sources only.",
+      "summary": "Change a task's fields, brief, description, group or sources; a finished one's sources only.",
       "verb": "set"
     },
     {
@@ -1438,7 +1438,7 @@
           "type": "string",
           "values": [
             "instructions",
-            "context",
+            "description",
             "notes",
             "log",
             "sources",

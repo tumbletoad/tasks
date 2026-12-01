@@ -31,7 +31,7 @@ test.describe("[A5.top.e2e.paste] a paste that is more than a title loses no wor
     "only Chromium makes a paste event that carries text",
   );
 
-  test("the first line is the title, the rest is said under the field, kept across a reload, and becomes the task's context", async ({
+  test("the first line is the title, the rest is said under the field, kept across a reload, and becomes the task's description", async ({
     page,
     world,
   }) => {
