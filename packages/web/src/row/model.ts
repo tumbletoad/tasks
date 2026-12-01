@@ -361,34 +361,35 @@ function dueDay(
 }
 
 /**
- * The age column: "today", "1d"–"6d", "1w"–"8w", then months, then years. In Waiting it is
- * the time spent waiting, when the wait's start is known.
+ * The age column: none on the day the task was made (beside a due date of today it read as a second
+ * date), then "1d"–"6d", "1w"–"8w", months and years. In Waiting it is the time spent waiting, when
+ * the wait's start is known. A screen reader hears the date in every case.
  */
 function ageOf(
   row: RowInput,
   ctx: RowContext,
-): { model: NonNullable<RowModel["age"]>; describe: Msg } {
+): { model?: NonNullable<RowModel["age"]>; describe: Msg } {
   const { clock } = ctx;
   const waiting =
     ctx.view === "waiting" && row.task.status === "waiting" ? row.waitingSince : undefined;
   const since = localDate(waiting ?? row.task.created_at, clock.timeZone);
   const days = Math.max(0, (dayNumber(clock.today) ?? 0) - (dayNumber(since) ?? 0));
+  const full = fullDate(since, clock);
+  const describe =
+    waiting === undefined
+      ? msg("row.desc.created", { date: full })
+      : msg("row.desc.waitingSince", { date: full });
+  if (days === 0) return { describe };
   let text: Msg;
-  if (days === 0) text = msg("row.ageToday");
-  else if (days < 7) text = msg("row.ageDays", { n: days });
+  if (days < 7) text = msg("row.ageDays", { n: days });
   else if (days < 63) text = msg("row.ageWeeks", { n: Math.floor(days / 7) });
   else if (days < 365) text = msg("row.ageMonths", { n: Math.max(2, Math.floor(days / 30.4375)) });
   else text = msg("row.ageYears", { n: Math.max(1, Math.floor(days / 365.25)) });
-  const full = fullDate(since, clock);
-  return waiting === undefined
-    ? {
-        model: { text, tip: msg("row.createdTip", { date: full }) },
-        describe: msg("row.desc.created", { date: full }),
-      }
-    : {
-        model: { text, tip: msg("row.waitingTip", { date: full }) },
-        describe: msg("row.desc.waitingSince", { date: full }),
-      };
+  const tip =
+    waiting === undefined
+      ? msg("row.createdTip", { date: full })
+      : msg("row.waitingTip", { date: full });
+  return { model: { text, tip }, describe };
 }
 
 /**
@@ -666,7 +667,7 @@ export function renderRow(row: RowInput, ctx: RowContext): RowModel {
     ...(summary === undefined ? {} : { summary }),
     ...(ending === undefined ? {} : { ending }),
     ...(due === undefined ? {} : { due: due.model }),
-    ...(age === undefined ? {} : { age: age.model }),
+    ...(age?.model === undefined ? {} : { age: age.model }),
     ...(priority === undefined ? {} : { priority }),
     ...(effort === undefined ? {} : { effort }),
     ...(move === undefined ? {} : { move }),

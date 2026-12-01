@@ -297,7 +297,6 @@
   "row.lateYears": "{years}y late",
   "row.dueTip": "Due {date}",
   "row.dueAtTip": "Due {date}, {time}",
-  "row.ageToday": "today",
   "row.ageDays": "{n}d",
   "row.ageWeeks": "{n}w",
   "row.ageMonths": "{n}mo",
