@@ -37,7 +37,7 @@ import { isBuiltin } from "node:module";
 import { join, posix, relative } from "node:path";
 import * as esbuild from "esbuild";
 import ts from "typescript";
-import { PRODUCT_ID } from "../../packages/brand/src/index.ts";
+import { ENV_PREFIX, PRODUCT_ID } from "../../packages/brand/src/index.ts";
 
 export interface BuildIdentity {
   readonly version: string;
@@ -147,6 +147,39 @@ export function trustEdit(keys: readonly string[]): SourceEdit {
     find: UPDATE_KEYS_LINE,
     replace: `export const UPDATE_KEYS: readonly string[] = ${JSON.stringify(keys)};`,
   };
+}
+
+/** The variable that points a test build at a test's own releases: unset, it changes nothing. */
+export const TEST_RELEASES_VARIABLE = `${ENV_PREFIX}TEST_RELEASES`;
+
+/**
+ * The edits that let a test build stand in for a release, only while TEST_RELEASES_VARIABLE names
+ * a test's release server (tests/update/fixture.ts serveRelease): it asks that server for the
+ * newest release instead of GitHub, and counts the keys it trusts as its release keys, so its
+ * service looks for updates as a release's does. Unset, the build keeps the placeholder and
+ * GitHub's address, and its service never looks. Only the test kit asks for these, with trustEdit.
+ */
+export function testReleaseEdits(keys: readonly string[]): SourceEdit[] {
+  const named = `process.env[${literal(TEST_RELEASES_VARIABLE)}]`;
+  return [
+    {
+      file: UPDATE_KEYS_SOURCE,
+      // Whatever is pinned stays as the other branch.
+      find: "export const RELEASE_PUBLIC_KEYS: readonly string[] = ",
+      replace: `export const RELEASE_PUBLIC_KEYS: readonly string[] = ${named} !== undefined ? ${JSON.stringify(keys)} : `,
+    },
+    {
+      file: "packages/service/src/version/latest.ts",
+      find: "export const GITHUB: ReleaseSource = {",
+      // The original object stays as the other branch.
+      replace: [
+        `const TEST_RELEASES: string | undefined = ${named};`,
+        "export const GITHUB: ReleaseSource = TEST_RELEASES !== undefined",
+        '  ? { latest: TEST_RELEASES + "/api/latest", downloads: TEST_RELEASES + "/dl" }',
+        "  : {",
+      ].join("\n"),
+    },
+  ];
 }
 
 /** The edits of the split build (lib/chunks/): the build identity and the worker entries. */
@@ -685,7 +718,9 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
     },
     [
       ...chunkEdits(identity),
-      ...(options.trustKeys === undefined ? [] : [trustEdit(options.trustKeys)]),
+      ...(options.trustKeys === undefined
+        ? []
+        : [trustEdit(options.trustKeys), ...testReleaseEdits(options.trustKeys)]),
     ],
   );
   const bridge = await run(
