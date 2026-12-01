@@ -2,8 +2,8 @@
 // the system's day and night, a monochrome layer for themed icons, and the whole gate inside the
 // circle a launcher may cut the icon to.
 import { describe, expect, it } from "vitest";
-import { GATE_COLORS } from "@ttasks/brand/gate";
-import { ICON_RESOURCE, iconResources } from "./icon.ts";
+import { GATE_COLORS } from "../../../packages/brand/src/gate.ts";
+import { ICON_RESOURCE, iconResources } from "./icon-resources.ts";
 
 const files = iconResources();
 
