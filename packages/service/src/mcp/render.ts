@@ -1311,7 +1311,9 @@ function digestRendered(result: Digest, calls: Calls, map?: readonly Part[]): Re
       data: true,
       title: (_kept, total) => (total === 0 ? undefined : "Description"),
       units:
-        task.description === "" ? [] : [textLines(withCut(task.description, cut.description), "  ")],
+        task.description === ""
+          ? []
+          : [textLines(withCut(task.description, cut.description), "  ")],
     },
     ...trailParts(task.pages ?? [], task.more.pages ?? 0, result.trail ?? [], calls),
     {
@@ -1455,8 +1457,7 @@ function sectionsRendered(result: Extract<TaskGet, { view: "sections" }>, calls:
       data: true,
       clip: true,
       title: () => `Description ${rangeOf(sections.description_slice)}`.trimEnd() + ":",
-      units:
-        sections.description === "" ? [["  (none)"]] : [textLines(sections.description, "  ")],
+      units: sections.description === "" ? [["  (none)"]] : [textLines(sections.description, "  ")],
     });
   }
   if (sections.notes !== undefined) parts.push(section("Notes:", sections.notes.map(noteLines)));

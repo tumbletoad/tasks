@@ -1593,7 +1593,10 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
       input: { task: "{t0}", description: { mode: "replace", text: "The east side leans" } },
       base: true,
     },
-    { op: "task.update", input: { task: "{t0}", description: { mode: "append", text: "Posts: 2" } } },
+    {
+      op: "task.update",
+      input: { task: "{t0}", description: { mode: "append", text: "Posts: 2" } },
+    },
     {
       op: "task.update",
       input: { task: "{t0}", clear: ["brief", "waiting_on", "due"] },
@@ -1791,7 +1794,11 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
     },
     {
       op: "task.update",
-      input: { task: "{t0}", set: { title: "Mend it" }, description: { mode: "append", text: "   " } },
+      input: {
+        task: "{t0}",
+        set: { title: "Mend it" },
+        description: { mode: "append", text: "   " },
+      },
       user: true,
       base: true,
     },
@@ -2423,7 +2430,11 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
       input: { tasks: [{ title: "A", description: "\u20ac".repeat(22_000) }] },
       user: true,
     },
-    { op: "task.add", input: { tasks: [{ title: "A", description: "x".repeat(70_000) }] }, user: true },
+    {
+      op: "task.add",
+      input: { tasks: [{ title: "A", description: "x".repeat(70_000) }] },
+      user: true,
+    },
     { op: "task.add", input: { tasks: [{ title: "A", log: "" }] }, user: true },
     { op: "task.add", input: { tasks: [{ title: "A", log: "   " }] }, user: true },
     { op: "task.add", input: { tasks: [{ title: "A", log: "x".repeat(20_000) }] }, user: true },

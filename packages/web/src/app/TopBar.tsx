@@ -84,7 +84,7 @@ const styles = classes(css, [
 
 /** The field's limit: more than any title, so the shortcuts have room. */
 const FIELD_MAX = 500;
-/** What a paste may keep for the new task's context: a context's own limit. */
+/** What a paste may keep for the new task's description: a description's own limit. */
 const REST_MAX = 65_536;
 
 /**
@@ -99,7 +99,7 @@ interface Draft {
    * reload, carries it, so the service gives back the task it made instead of a second.
    */
   readonly request?: string;
-  /** What a paste brought beyond the title: the new task's context. */
+  /** What a paste brought beyond the title: the new task's description. */
   readonly rest?: string;
 }
 
@@ -248,7 +248,7 @@ export function TopBar({
   const routeQuery = searching ? searchQueryOf(location) : "";
 
   const [text, setText] = useState(() => readTop(space)?.text ?? "");
-  /** What pastes brought beyond the title, for the new task's context. */
+  /** What pastes brought beyond the title, for the new task's description. */
   const [rest, setRest] = useState(() => readTop(space)?.rest ?? "");
   const [query, setQuery] = useState(routeQuery);
   /** The keys of shortcuts the person kept as text, for as long as the draft lasts. */
@@ -454,8 +454,8 @@ export function TopBar({
     const title = capture.draft;
     // Shortcuts alone: the panel says a title is missing.
     if (title === undefined) return;
-    const context = rest;
-    const draft = context === "" ? title : { ...title, context };
+    const description = rest;
+    const draft = description === "" ? title : { ...title, description };
     if (!live || sending.current.has(submitted)) return;
     sending.current.add(submitted);
     const area = capture.chips.find((chip) => chip.kind === "area");
@@ -473,7 +473,7 @@ export function TopBar({
     const sent = feed.write(
       (request_id) => api.client.task.add({ tasks: [draft], request_id }),
       undefined,
-      requestFor(space, submitted, kept, context),
+      requestFor(space, submitted, kept, description),
     );
     void sent.settled.then((settled) => {
       sending.current.delete(submitted);
@@ -482,7 +482,7 @@ export function TopBar({
       forget(space, submitted);
       if (mounted.current) say(t("top.added", { where }));
       setText((current) => (current === submitted ? "" : current));
-      setRest((current) => (current === context ? "" : current));
+      setRest((current) => (current === description ? "" : current));
     });
     sent.answer.then(
       () => {

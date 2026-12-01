@@ -891,7 +891,11 @@ describe("[A3.3.4.tools.five] update_task, add_entry and complete_task", () => {
     const read = await asOf();
     for (const text of ["First finding.", "Second finding."]) {
       expect(
-        await call("task.update", { task, description: { mode: "append", text }, request_id: rid() }),
+        await call("task.update", {
+          task,
+          description: { mode: "append", text },
+          request_id: rid(),
+        }),
       ).toMatchObject({ result: "updated", fields: ["description"] });
     }
     const sections = await call("task.get", { task, sections: ["description"] });
@@ -906,7 +910,11 @@ describe("[A3.3.4.tools.five] update_task, add_entry and complete_task", () => {
     ).toMatchObject({ code: "conflict" });
     // The same request ID with another intent is refused, never applied twice.
     const id = rid();
-    await call("task.update", { task, description: { mode: "append", text: "Once." }, request_id: id });
+    await call("task.update", {
+      task,
+      description: { mode: "append", text: "Once." },
+      request_id: id,
+    });
     expect(
       await refusal("task.update", {
         task,

@@ -200,7 +200,9 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule named 
             <RoutineCard
               routine={r}
               read={
-                entries === undefined ? undefined : { entries, description: context, notes: [], base: undefined }
+                entries === undefined
+                  ? undefined
+                  : { entries, description: context, notes: [], base: undefined }
               }
               failed={false}
               clock={CLOCK}

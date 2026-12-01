@@ -544,12 +544,7 @@ describe("[A3.cli.service-text] a write's answer is the tool's, its next steps a
   test(
     "an agent's set in a shell takes the base of its read: a person's edit since is never replaced unseen",
     async () => {
-      const added = await shell([
-        "add",
-        "Fixture empty rack",
-        "--brief",
-        "Fixture rack is empty.",
-      ]);
+      const added = await shell(["add", "Fixture empty rack", "--brief", "Fixture rack is empty."]);
       const ref = /^added (M-\d+)/u.exec(added.stdout)?.[1] ?? "";
       const read = await shell(["show", ref]);
       const base = /· as_of (\S+)/u.exec(read.stdout)?.[1] ?? "";
@@ -582,13 +577,7 @@ describe("[A3.cli.service-text] a write's answer is the tool's, its next steps a
       // With the base of a fresh read: changed.
       const again = await shell(["show", ref]);
       const fresh = /· as_of (\S+)/u.exec(again.stdout)?.[1] ?? "";
-      const changed = await shell([
-        "set",
-        ref,
-        "brief=Fixture try the dry rack.",
-        "--base",
-        fresh,
-      ]);
+      const changed = await shell(["set", ref, "brief=Fixture try the dry rack.", "--base", fresh]);
       expect(changed.code, changed.stderr).toBe(0);
       // A person's terminal reads the base itself: there the person decides.
       const own = await runMain(

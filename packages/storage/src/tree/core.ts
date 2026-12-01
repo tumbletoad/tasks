@@ -260,9 +260,7 @@ function written(result: TreeResult, space: SpaceState): WriteResult {
             code: error.code as WriteProblem["code"],
             message: error.message,
             ...(error.op === undefined ? {} : { op: error.op }),
-            ...(error.field === undefined
-              ? {}
-              : { field: error.field }),
+            ...(error.field === undefined ? {} : { field: error.field }),
             ...(error.at === undefined ? {} : { at: error.at }),
             ...holdersOf(error.data),
             ...subtasksOf(error.data),

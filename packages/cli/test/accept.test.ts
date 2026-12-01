@@ -190,13 +190,13 @@ describe("[A2.3.10.cli.accept] the M1 acceptance of the CLI", () => {
 
   test("a stale base exits 4", async () => {
     const before = TaskGetResult.parse(json((await world.tasks(["show", "M-1", "--json"])).stdout));
-    const first = await world.tasks(["set", "M-1", "brief=Fixture summary one"]);
+    const first = await world.tasks(["set", "M-1", "brief=Fixture brief one"]);
     expect(first.code, first.stderr).toBe(0);
-    expect(first.stdout).toMatch(/^updated M-1: summary · as_of /u);
+    expect(first.stdout).toMatch(/^updated M-1: brief · as_of /u);
     const stale = await world.tasks(["set", "--input", "-", "--json"], {
       stdin: JSON.stringify({
         task: "M-1",
-        set: { brief: "Fixture summary two" },
+        set: { brief: "Fixture brief two" },
         base: before.as_of,
       }),
     });
@@ -206,7 +206,7 @@ describe("[A2.3.10.cli.accept] the M1 acceptance of the CLI", () => {
 
   test("a lost reply, then the same command with the same --request-id in a new process after another write, replays", async () => {
     const id = "fixture-lost-reply-0001";
-    const args = ["set", "M-2", "brief=Fixture summary three", "--request-id", id, "--json"];
+    const args = ["set", "M-2", "brief=Fixture brief three", "--request-id", id, "--json"];
     // The service applies the change, and its reply is lost on the way back: exit 6, and the
     // command says how to retry.
     const lost = await world.tasks(args, {
@@ -223,7 +223,7 @@ describe("[A2.3.10.cli.accept] the M1 acceptance of the CLI", () => {
     const applied = TaskGetResult.parse(
       json((await world.tasks(["show", "M-2", "--json"])).stdout),
     );
-    expect(applied).toMatchObject({ task: { brief: "Fixture summary three" } });
+    expect(applied).toMatchObject({ task: { brief: "Fixture brief three" } });
 
     const other = await world.tasks(["log", "M-2", "Fixture entry", "--json"]);
     expect(other.code, other.stderr).toBe(0);
@@ -255,7 +255,7 @@ describe("[A2.3.10.cli.accept] the M1 acceptance of the CLI", () => {
       as_of: applied.as_of,
     });
     // The same command with a new request ID is a new change, on a fresh base.
-    const again = await world.tasks(["set", "M-2", "brief=Fixture summary four", "--json"]);
+    const again = await world.tasks(["set", "M-2", "brief=Fixture brief four", "--json"]);
     expect(again.code, again.stderr).toBe(0);
     expect(TaskUpdateResult.parse(json(again.stdout)).as_of).not.toBe(between.as_of);
   }, 180_000);

@@ -3137,7 +3137,14 @@ async function addRoutine(call: Call): Promise<Record<string, unknown>> {
 /** update_task with `repeat`: the task becomes a routine, or the routine's schedule changes. */
 async function updateRepeat(call: Call): Promise<Record<string, unknown>> {
   const { input } = call;
-  const other = ["set", "clear", "description", "add_sources", "remove_sources", "put_back_sources"];
+  const other = [
+    "set",
+    "clear",
+    "description",
+    "add_sources",
+    "remove_sources",
+    "put_back_sources",
+  ];
   const named = other.find((k) => input[k] !== undefined);
   if (named !== undefined) {
     throw invalid(named, "repeat goes in a call of its own", "Send the other changes apart.");

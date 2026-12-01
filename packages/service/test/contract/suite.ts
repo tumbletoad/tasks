@@ -1430,7 +1430,10 @@ async function buildWorld(t: ContractTransport): Promise<{ asOf(): Promise<strin
     "task.update",
     {
       task: "M-3",
-      description: { mode: "replace", text: "Report times drift by one hour across the DST change." },
+      description: {
+        mode: "replace",
+        text: "Report times drift by one hour across the DST change.",
+      },
       add_sources: [{ key: "jira:LUM-187", kind: "ticket", title: "Report times wrong after DST" }],
       base: await asOf(),
       request_id: rid(),

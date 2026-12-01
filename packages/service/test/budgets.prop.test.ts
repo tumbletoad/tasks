@@ -498,7 +498,9 @@ async function runCorpus(size: number, pool: readonly string[], heavyCount: numb
       [...task.notes].reverse().map(stored),
     );
     expect(byOrder("l"), `${task.ref}: the log`).toEqual([...task.log].reverse().map(stored));
-    expect(parts.get("description") ?? "", `${task.ref}: the description`).toBe(stored(task.context));
+    expect(parts.get("description") ?? "", `${task.ref}: the description`).toBe(
+      stored(task.context),
+    );
     if (task.outcome !== undefined) {
       expect(parts.get("outcome"), `${task.ref}: the outcome`).toBe(stored(task.outcome));
     }

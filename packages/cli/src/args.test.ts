@@ -138,15 +138,10 @@ describe("[A2.3.10.cli.parse] arguments from cli-spec.json", () => {
   });
 
   test("--input's JSON is the base, and arguments set fields over it", async () => {
-    const { input } = await parseVerb(
-      verb("set"),
-      ["brief=Override"],
-      () => Promise.resolve(""),
-      {
-        task: "M-1",
-        set: { brief: "Base", priority: 3 },
-      },
-    );
+    const { input } = await parseVerb(verb("set"), ["brief=Override"], () => Promise.resolve(""), {
+      task: "M-1",
+      set: { brief: "Base", priority: 3 },
+    });
     expect(input).toEqual({ task: "M-1", set: { brief: "Override", priority: 3 } });
   });
 

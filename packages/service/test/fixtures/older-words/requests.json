@@ -51,9 +51,7 @@
       "first": {
         "result": "updated",
         "task": "M-1",
-        "fields": [
-          "summary"
-        ],
+        "fields": ["summary"],
         "as_of": "1.6.34g9v4f6",
         "warnings": []
       }
@@ -72,9 +70,7 @@
       "first": {
         "result": "updated",
         "task": "M-1",
-        "fields": [
-          "context"
-        ],
+        "fields": ["context"],
         "context": "appended",
         "as_of": "1.7.34g9v4f6",
         "warnings": []
@@ -89,19 +85,14 @@
           "mode": "replace",
           "text": "Sand it first, then oil."
         },
-        "clear": [
-          "summary"
-        ],
+        "clear": ["summary"],
         "base": "1.7.34g9v4f6",
         "request_id": "older-words-0004"
       },
       "first": {
         "result": "updated",
         "task": "M-1",
-        "fields": [
-          "summary",
-          "context"
-        ],
+        "fields": ["summary", "context"],
         "context": "replaced",
         "as_of": "1.8.34g9v4f6",
         "warnings": []

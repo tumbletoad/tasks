@@ -1200,12 +1200,7 @@ const update: Run = (tx, input) => {
   const said = taskUpdate(tx, input) as { task: { id: string; ref: string }; fields: string[] };
   if (tx.tool) {
     const { id } = said.task;
-    taskSlot(
-      tx,
-      id,
-      tx.get(SQL.task, { id })?.["ref"],
-      said.fields,
-    );
+    taskSlot(tx, id, tx.get(SQL.task, { id })?.["ref"], said.fields);
   }
   return said;
 };

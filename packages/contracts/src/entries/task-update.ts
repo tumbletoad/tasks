@@ -105,7 +105,10 @@ export const TaskUpdateResult = z.strictObject({
     .describe("updated, or nothing changed"),
   task: TaskRef,
   fields: z.array(z.string()).describe("The fields the call changed"),
-  description: z.enum(["appended", "replaced"]).describe("How it changed the description").optional(),
+  description: z
+    .enum(["appended", "replaced"])
+    .describe("How it changed the description")
+    .optional(),
   as_of: WriteAsOf,
   proposal: ProposalId.optional(),
   ...InsideFolders,
