@@ -40,6 +40,7 @@ const clock = new SharedArrayBuffer(8);
 const now = new Float64Array(clock);
 const START = Date.parse("2026-12-02T10:00:00Z");
 let pinned: OpsHost;
+const HOME = (): string => join(w.root, "home");
 
 /** A second instance on the machine, so a task can be opened in another agent. */
 const CODEX = instanceToml({
@@ -52,7 +53,15 @@ const CODEX = instanceToml({
 beforeAll(async () => {
   now[0] = START;
   w = await contractWorld("reads", { instances: REPLAY_INSTANCES + CODEX, clock });
-  pinned = { ...w.service.ops, now: () => now[0] ?? START, timeZone: () => "UTC" };
+  // The person's home is one of the world's own, so a folder under `~` is the same on every
+  // machine, and none is looked for or made in the home of the account that runs the test.
+  pinned = {
+    ...w.service.ops,
+    home: HOME(),
+    now: () => now[0] ?? START,
+    timeZone: () => "UTC",
+  };
+  mkdirSync(join(HOME(), "work", "lumen", "portal"), { recursive: true });
   outside = worldSteps(w);
   foldersUnder(join(w.root, "work", "replay"));
 }, LONG);
@@ -201,7 +210,9 @@ describe("[S2.replay.reads] what the page and an agent read of a space, held to 
         ),
         true,
       );
-      const named = new Normaliser({ root: w.root }, ["sent"]);
+      // The sample's folders are under its person's home, `~/work`, written with that machine's
+      // separator: named, so the recording reads the same on every OS.
+      const named = new Normaliser({ root: w.root, work: join("~", "work") }, ["sent"]);
       // A search's cursor is a token of the service's own, drawn anew each run.
       const record = (read: string, value: unknown): void => {
         transcript.add(
@@ -257,7 +268,7 @@ describe("[S2.replay.reads] what the page and an agent read of a space, held to 
         });
       const here: FeedHere = {
         machine: w.service.ops.machine.id,
-        home: w.service.ops.home,
+        home: HOME(),
         platform: process.platform,
       };
 
@@ -266,7 +277,19 @@ describe("[S2.replay.reads] what the page and an agent read of a space, held to 
         beforeStep: (i) => {
           now[0] = timeOf(i);
         },
-        afterStep: (step) => (step.op === "launch.open" ? w.recovered(id) : Promise.resolve()),
+        // A click's launch is dispatched after its answer: the next step waits for it, so the
+        // dispatch's commits come at the click's instant on every machine.
+        afterStep: async (step) => {
+          if (step.op !== "launch.open") return;
+          await w.recovered(id);
+          for (;;) {
+            const newest = await reader().get(
+              "SELECT state FROM main.launches ORDER BY created_seq DESC LIMIT 1",
+            );
+            if (newest?.["state"] !== "prepared" && newest?.["state"] !== "dispatching") break;
+            await new Promise((settle) => setTimeout(settle, 10));
+          }
+        },
       });
       for (const [i, { step, answer }] of played.entries()) {
         record(`step ${String(i + 1)}`, { op: step.op, input: step.input, answer });
@@ -364,7 +387,7 @@ describe("[S2.replay.reads] what the page and an agent read of a space, held to 
       // never claimed.
       const agents = {
         platform: process.platform,
-        home: w.service.ops.home,
+        home: HOME(),
         version: "0.0.0",
         instances: () => [
           {
@@ -391,6 +414,20 @@ describe("[S2.replay.reads] what the page and an agent read of a space, held to 
           runs: await call("task.get", { task: refOf(played, "r1") }),
         });
       }
+
+      // The status an agent reads first: every section, Today and the week, and the tasks whose
+      // folder is the one it works in.
+      record(
+        "status",
+        await call("space.status", {
+          include: ["today", "week", "review", "waiting", "inbox", "changes"],
+          since: "7d",
+        }),
+      );
+      record(
+        "status here",
+        await call("space.status", { cwd: join(HOME(), "work", "lumen", "portal") }),
+      );
 
       // One search over the space's tasks, routines and projects, by each filter, then in pages.
       record(`search folder:cwd`, await call("task.search", { q: "folder:cwd", cwd: w.portal }));
