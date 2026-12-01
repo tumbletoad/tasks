@@ -720,7 +720,7 @@
     },
     {
       "id": "A1.5.restore.older-backup",
-      "title": "A backup an earlier build made, restored into a new folder, is brought to this build's schema before it is shown: the service serves the read-only copy's feed and its tasks",
+      "title": "A backup an earlier build made, restored into a new folder, is brought to this build's schema before it is shown: the service serves the read-only copy's feed and its tasks; one without its search index restores with the index made again; one a step cannot bring forward is said as intact, and restore latest stops at it, never taking an older one",
       "source": "A1 3.18",
       "owner": "M1",
       "kind": "ci",

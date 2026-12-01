@@ -78,6 +78,12 @@ export const STORAGE_ERROR_CODES = [
   "BACKUP_FAILED",
   /** A backup file or its sidecar does not verify: it is not restored (A1 3.18). */
   "BACKUP_INVALID",
+  /**
+   * A sound backup of an older schema that this build's steps could not bring to its own, so it
+   * does not restore into a new folder here. The backup is intact: it restores in place, or with
+   * the build that made it. Never a reason to take an older backup instead.
+   */
+  "BACKUP_NOT_BROUGHT_FORWARD",
   /** An archive passed a limit of the shared BundlePolicy (A1 3.18). The message names it. */
   "BUNDLE_LIMIT_EXCEEDED",
   /**
@@ -148,6 +154,7 @@ export interface SerializedStorageError {
   message: string;
   sqliteCode?: number;
   attempt?: MigrationAttempt;
+  backup?: string;
 }
 
 export class StorageError extends Error {
@@ -157,17 +164,24 @@ export class StorageError extends Error {
   readonly sqliteCode: number | undefined;
   /** A failed migration's: the state it was tried on. */
   readonly attempt: MigrationAttempt | undefined;
+  /** BACKUP_NOT_BROUGHT_FORWARD's: the backup's file name, never its path. */
+  readonly backup: string | undefined;
 
   constructor(
     code: StorageErrorCode,
     message: string,
-    options: { sqliteCode?: number | undefined; attempt?: MigrationAttempt | undefined } = {},
+    options: {
+      sqliteCode?: number | undefined;
+      attempt?: MigrationAttempt | undefined;
+      backup?: string | undefined;
+    } = {},
   ) {
     // Never a cause: a binding's error can carry data, and a cause prints with the error.
     super(message);
     this.code = code;
     this.sqliteCode = options.sqliteCode;
     this.attempt = options.attempt;
+    this.backup = options.backup;
   }
 
   /** Whether the same request may be retried unchanged (A1 3.9). */
@@ -185,6 +199,7 @@ export class StorageError extends Error {
       message: this.message,
       ...(this.sqliteCode === undefined ? {} : { sqliteCode: this.sqliteCode }),
       ...(this.attempt === undefined ? {} : { attempt: { ...this.attempt } }),
+      ...(this.backup === undefined ? {} : { backup: this.backup }),
     };
   }
 
@@ -192,6 +207,7 @@ export class StorageError extends Error {
     return new StorageError(value.code, value.message, {
       sqliteCode: value.sqliteCode,
       attempt: value.attempt,
+      backup: value.backup,
     });
   }
 }
