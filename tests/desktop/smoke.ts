@@ -106,25 +106,28 @@ function shown(url: string): string {
 const PICTURES = join(process.env["RUNNER_TEMP"] ?? home, "window-pictures");
 
 /**
- * The window on the space's Today, in Sumi and then Washi: the page as the window shows it, and the
- * whole virtual screen. An extra: whatever fails here is said and fails nothing. Under Xvfb no
- * window manager runs, so the screen shows the window without a frame, title bar or panel.
+ * The window on the space's Today, in Sumi and then Washi, as the window shows its page. It moves
+ * as a person does, by the side menu and Settings: loading an address again would drop the
+ * window's sign-in, which it keeps only in memory. An extra: whatever fails here is said and fails
+ * nothing. Under Xvfb no window manager runs, so there is no frame, title bar or panel to picture.
  */
 async function pictures(page: WindowPage, electron: ElectronApplication): Promise<void> {
   try {
     mkdirSync(PICTURES, { recursive: true });
-    const space = /\/s\/(sp_[0-9a-z]{26})\//.exec(page.url())?.[1] ?? "";
-    const today = `${new URL(page.url()).origin}/s/${space}/today`;
+    await page.getByRole("link", { name: /^Today/ }).click();
+    await page.waitForURL(/\/today/, { timeout: 30_000 });
     for (const theme of ["sumi", "washi"] as const) {
       if (theme === "washi") {
-        await page.goto(`${today}?settings=appearance`);
-        await page.locator("label", { hasText: "Washi" }).click();
+        await page.getByRole("link", { name: "Settings" }).click();
+        await page
+          .getByRole("radiogroup", { name: "Theme" })
+          .locator("label", { hasText: "Washi" })
+          .click();
+        await page.keyboard.press("Escape");
       }
-      await page.goto(today);
       await page.locator("main").waitFor({ state: "visible", timeout: 30_000 });
       await page.waitForTimeout(1_000);
-      await page.screenshot({ path: join(PICTURES, `linux-${theme}-page.png`) });
-      run("import", ["-window", "root", join(PICTURES, `linux-${theme}-screen.png`)]);
+      await page.screenshot({ path: join(PICTURES, `linux-${theme}.png`) });
     }
     const title = await electron.evaluate(({ BrowserWindow }) =>
       BrowserWindow.getAllWindows().map((w) => w.getTitle()),
