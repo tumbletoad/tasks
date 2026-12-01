@@ -3,7 +3,7 @@
 import type { Row, SqlValue } from "../driver.ts";
 import type { Id } from "../ids.ts";
 import { formatTaskRef } from "../refs.ts";
-import { PROJECT_PATH } from "../search/rows.ts";
+import { UNDER_PATH } from "../search/rows.ts";
 import { NOT_NOW, type OpResult } from "../write/request.ts";
 import {
   nodesRestore,
@@ -33,7 +33,7 @@ const SQL = {
   /** Where a task is: the task it is a step of, by its reference, or its project's path. */
   under:
     "SELECT (SELECT pt.ref FROM tasks pt WHERE pt.id = n.parent_id) AS step_of, " +
-    `s.ref_prefix AS prefix, ${PROJECT_PATH("n.parent_id")} AS path FROM nodes n, space s ` +
+    `s.ref_prefix AS prefix, ${UNDER_PATH("n.parent_id")} AS path FROM nodes n, space s ` +
     "WHERE n.id = $id",
 } as const;
 

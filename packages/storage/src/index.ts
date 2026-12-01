@@ -119,7 +119,7 @@ export { checkSpacePath, isSpaceSlug, SLUG_MAX, slugFromName } from "./space-pat
 export {
   decodeRowsByIds,
   FINISHED_AT_SQL,
-  PROJECT_PATH,
+  UNDER_PATH,
   ROWS_BY_IDS_SQL,
   TASK_NODE,
   UNDER,

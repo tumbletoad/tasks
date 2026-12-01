@@ -89,6 +89,7 @@ import {
   type WriteRequest,
   type WriteResult,
 } from "@ttasks/storage";
+import { UNDER, underOf } from "./tree-task.ts";
 import {
   checkExposure,
   checkHiddenFields,
@@ -2872,11 +2873,19 @@ async function routineCommand(call: Call): Promise<{ id: string; sent: TreeComma
     }
     if (input["title"] === undefined) throw invalid("title", "make takes a title");
     const id = newId("t");
+    const under = await routinePlace(call, input, "under");
     return {
       id,
       sent: {
         command: "routine.set",
-        input: { id, ...words, ...who, ...given("under"), ...given("role"), ...made },
+        input: {
+          id,
+          ...words,
+          ...who,
+          ...(under === undefined ? {} : { under }),
+          ...given("role"),
+          ...made,
+        },
       },
     };
   }
@@ -2974,6 +2983,17 @@ async function moveUnder(call: Call, place: unknown): Promise<Record<string, unk
   return answerOf(call, await submit(call, sent, { answer: { under, task } }));
 }
 
+/** What a request that is only a move holds besides its `set`. */
+const MOVE_KEYS: ReadonlySet<string> = new Set([
+  "task",
+  "set",
+  "base",
+  "request_id",
+  "reason",
+  "mode",
+  "cwd",
+]);
+
 /** A `set` that names where the task goes and nothing else. */
 const filedOnly = (set: unknown): set is Record<string, unknown> =>
   isRecord(set) && Object.keys(set).length === 1 && set["under"] !== undefined;
@@ -2985,12 +3005,12 @@ const filedOnly = (set: unknown): set is Record<string, unknown> =>
 async function routinePlace(
   call: Call,
   named: Record<string, unknown>,
-  at: string,
+  field: string,
 ): Promise<string | undefined> {
   const under = named["under"];
   if (typeof under !== "string" || under.trim().toLowerCase() === "space") return undefined;
   const read = await treeProjectsOf(call);
-  return lookupProject(read.projects, read.space.id, under, `${at}.under`, faceOf(call)).id;
+  return lookupProject(read.projects, read.space.id, under, field, faceOf(call)).id;
 }
 
 /** The references and titles of tasks by ID, as they are now, in the order given. */
@@ -3000,7 +3020,7 @@ async function tasksNow(view: View, ids: readonly string[]): Promise<Record<stri
     { sql: "SELECT ref_prefix FROM space WHERE one = 1", mode: "get" },
     {
       sql:
-        "SELECT t.id, t.ref, n.title FROM tasks t JOIN nodes n ON n.id = t.id " +
+        `SELECT t.id, t.ref, n.title, ${UNDER} FROM tasks t JOIN nodes n ON n.id = t.id ` +
         "WHERE t.id IN (SELECT value FROM json_each($ids))",
       mode: "all",
       params: { ids: JSON.stringify(ids) },
@@ -3014,6 +3034,7 @@ async function tasksNow(view: View, ids: readonly string[]): Promise<Record<stri
       id,
       ...(row === undefined ? {} : { ref: formatTaskRef(prefix, Number(row["ref"])) }),
       ...(row === undefined ? {} : { title: textOf(row["title"]) }),
+      ...(row === undefined ? {} : underOf(row, prefix)),
     };
   });
 }
@@ -3066,7 +3087,7 @@ async function addRoutine(call: Call): Promise<Record<string, unknown>> {
   }
   const zone = zoneOf(call);
   const rule = repeatRule(call, draft["repeat"], "tasks.0.repeat", zone);
-  const under = await routinePlace(call, draft, "tasks.0");
+  const under = await routinePlace(call, draft, "tasks.0.under");
   const id = newId("t");
   const sent = {
     command: "routine.set",
@@ -3250,6 +3271,7 @@ const routineAnswer: Answer = async (view, stored) => {
 async function routineAdded(view: View, stored: WriteResult): Promise<Record<string, unknown>> {
   const { reader, row, prefix } = await routineNow(view, stored);
   const said = await routineView(reader, row, prefix);
+  const [placed] = await tasksNow(view, [String(said["id"])]);
   return {
     as_of: stored.as_of,
     tasks: [
@@ -3258,6 +3280,7 @@ async function routineAdded(view: View, stored: WriteResult): Promise<Record<str
         id: said["id"],
         ref: said["ref"],
         title: said["title"],
+        ...(placed?.["under"] === undefined ? {} : { under: placed["under"] }),
         lifecycle: "active",
         log_added: false,
         repeats: said["repeat"],
@@ -3472,7 +3495,7 @@ const updateAnswer: Answer = async (view, stored) => {
       : {}),
     as_of: result.as_of,
     ...movedOf(result, names === undefined ? undefined : projectNames(names)),
-    warnings: [...madeOf(stored, 0), ...sourceWarnings(result, sources), ...result.warnings],
+    warnings: [...sourceWarnings(result, sources), ...result.warnings],
     ...replayed(stored),
   };
 };
@@ -4790,27 +4813,17 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const { input, today } = call;
     if (input["repeat"] !== undefined) return updateRepeat(call);
     const filed = input["set"];
-    // Under a task or at the top: the tree's own move, alone, as a routine's filing is.
-    if (isRecord(filed) && filed["under"] !== undefined && !namesProject(filed["under"])) {
-      return moveUnder(call, filed["under"]);
-    }
-    // Into a project that exists, alone: the tree's own move, which a finished task takes too.
-    if (filedOnly(filed) && namesProject(filed["under"])) {
-      const read = await treeProjectsOf(call);
-      const to = projectToCreate(read.projects, read.space.id, filed["under"], faceOf(call), {
-        field: "set.under",
-        create: false,
-      });
-      if ("exists" in to) return moveUnder(call, to.exists.id);
+    // Under a task or at the top: the tree's own move, alone. A request that is only a move, into
+    // a project too: the tree's own move as well, which a finished task and a routine take.
+    const moveOnly = filedOnly(filed) && Object.keys(input).every((key) => MOVE_KEYS.has(key));
+    if (
+      moveOnly ||
+      (isRecord(filed) && filed["under"] !== undefined && !namesProject(filed["under"]))
+    ) {
+      return moveUnder(call, isRecord(filed) ? filed["under"] : undefined);
     }
     const task = await taskOf(call);
-    if (filedOnly(filed) && (await readRoutine(readerOf(call.space), task)) !== undefined) {
-      return moveUnder(call, filed["under"]);
-    }
     const ops: Operation[] = [];
-    /** The groups a new area or project name creates, before the task moves into them. */
-    const groups: Operation[] = [];
-    const made: Made[] = [];
     const fields: string[] = [];
     const set = isRecord(input["set"]) ? input["set"] : {};
     // A3 3.4.6: a finished task is not a status. The input alone decides it, so no receipt.
@@ -4873,16 +4886,19 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       ops.push({ kind: "task.context_append", task, text: appended });
     }
     if (namesProject(set["under"])) {
-      // A path as add_tasks takes it, and a level it names that none has is made.
-      const resolved = await resolvedDrafts(call, [set], () => "set");
-      const [group = set] = resolved.list;
-      groups.push(...resolved.groups);
-      made.push(...resolved.made);
+      // Moving makes no project, adding does: a level none has is refused with the nearest paths.
+      const read = await treeProjectsOf(call);
+      const into = lookupProject(
+        read.projects,
+        read.space.id,
+        set["under"],
+        "set.under",
+        faceOf(call),
+      );
       ops.push({
         kind: "task.move",
         task,
-        ...(typeof group["area"] === "string" ? { area: group["area"] } : {}),
-        ...(typeof group["project"] === "string" ? { project: group["project"] } : {}),
+        ...(into.parent === read.space.id ? { area: into.id } : { project: into.id }),
       });
     }
     const added = Array.isArray(input["add_sources"])
@@ -4961,13 +4977,11 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     );
     let submitted: WriteResult;
     try {
-      submitted = await submitOperations(call, [...groups, ...ops], {
+      submitted = await submitOperations(call, ops, {
         active: !anyLifecycle,
         ...(readBase === undefined || !dismissOnly ? {} : { base: readBase }),
-        inserted: { at: 0, count: groups.length },
         answer: {
           ...stayedOf(move),
-          made,
           fields: [...new Set(fields)],
           paths: ops.map((op, i) => updatePath(op, sourcePaths.get(i))),
         },
@@ -5683,11 +5697,19 @@ async function folderWrite(
     const also = await projectFolderChecked(facts, projectId, folder, read);
     const ops: Operation[] = [];
     let area: string | undefined;
-    if (typeof input["under"] === "string") {
+    const parent = typeof input["under"] === "string" ? input["under"].trim() : undefined;
+    if (parent !== undefined && (parseTaskRef(parent) !== undefined || isId(parent, "t"))) {
+      throw invalid(
+        "under",
+        "A project goes in a project or at the top",
+        'Name a project, or "space".',
+      );
+    }
+    if (parent !== undefined && parent.toLowerCase() !== "space") {
       // As the project's area was: one name at the top that none has is made there; a deeper
       // path is found, never made.
       const tree = await treeProjectsOf(call);
-      const to = projectToCreate(tree.projects, tree.space.id, input["under"], faceOf(call), {
+      const to = projectToCreate(tree.projects, tree.space.id, parent, faceOf(call), {
         field: "under",
         create: false,
       });
@@ -5696,7 +5718,7 @@ async function folderWrite(
         area = newId("p");
         ops.push({ kind: "project.create", id: area as Id<"p">, title: to.title });
       } else {
-        lookupProject(tree.projects, tree.space.id, input["under"], "under", faceOf(call));
+        lookupProject(tree.projects, tree.space.id, parent, "under", faceOf(call));
       }
     }
     // A project of this name under this one that has the folder already is the one asked for. The

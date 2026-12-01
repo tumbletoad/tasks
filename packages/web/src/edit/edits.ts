@@ -49,7 +49,9 @@ import {
   type Overlay,
   questionsWaiting,
   type TaskRow,
+  type Nodes,
 } from "@ttasks/client/store";
+import { placeMsg } from "../task/place.ts";
 import type { Changes, Sent } from "../store/store.ts";
 import {
   allOf,
@@ -182,6 +184,8 @@ export interface EditDeps {
   readonly space: () => string | undefined;
   /** The instances this machine has: a toast names an agent by its instance's label. */
   readonly instances: () => readonly Instance[];
+  /** The space's tree: a toast names a place as the page does. */
+  readonly nodes?: () => Nodes;
   /** The effort levels the screen shows, keyed as a kept size remembers them (levelsKey). */
   readonly levels?: () => string;
   readonly newRequest: () => string;
@@ -409,7 +413,7 @@ const STATUS_LIST: Readonly<Record<string, Msg["id"]>> = {
  * Where a restored task is back, as its toast says it: the list, its area and project, and why it
  * moved there or which task kept one of its sources.
  */
-function backIn(task: Restored): Msg {
+function backIn(task: Restored, nodes: Nodes): Msg {
   const place: Msg = {
     id:
       task.lifecycle !== "active"
@@ -423,11 +427,11 @@ function backIn(task: Restored): Msg {
     return { id: "toast.restoredHeld", values: { ref: task.ref, place, holder } };
   }
   if (task.regrouped === "inbox") return { id: "toast.restoredInbox", values: { ref: task.ref } };
-  const group = task.under ?? "";
-  if (task.regrouped === "above") {
+  const group = placeMsg(nodes, task.under);
+  if (group !== undefined && task.regrouped === "above") {
     return { id: "toast.restoredArea", values: { ref: task.ref, place, group } };
   }
-  return group === ""
+  return group === undefined
     ? { id: "toast.restoredIn", values: { ref: task.ref, place } }
     : { id: "toast.restoredInGroup", values: { ref: task.ref, place, group } };
 }
@@ -1017,7 +1021,7 @@ export class Edits {
             text:
               back === undefined
                 ? { id: "toast.restoredTask", values: { ref: task.ref } }
-                : backIn(back),
+                : backIn(back, this.#deps.nodes?.() ?? new Map()),
             action: undo,
           });
           return;

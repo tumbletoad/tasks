@@ -215,7 +215,8 @@ const FIELDS_OF: Readonly<Record<string, readonly string[]>> = {
   effort: ["effort"],
   sort: ["effort"],
   due: ["due"],
-  project: ["grouping"],
+  // A project renamed, moved or trashed may change what a filter by its name matches.
+  project: ["project", "grouping"],
   is: ["inbox", "focus", "due", "wrap"],
   on: ["grouping"],
   updated: ["*"],

@@ -3,7 +3,7 @@
 // are its node's brief and description; its area is the top-level project it is in, its project
 // the project inside one that holds it.
 import { formatTaskRef, TASK_NODE } from "@ttasks/storage";
-export { PROJECT_PATH, UNDER } from "@ttasks/storage";
+export { UNDER_PATH, UNDER } from "@ttasks/storage";
 
 /** A task's field versions or provenance: its task row's, with its node's under the task's names. */
 const fieldsOf = (map: "fp" | "fv"): string =>

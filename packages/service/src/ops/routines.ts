@@ -2,7 +2,7 @@
 // schedule, its open time and its entries, read from the tree's own tables.
 // An agent reads its schedule in English words (contracts' repeat.ts); the page says it in its own.
 import { AppError } from "@ttasks/contracts";
-import { PROJECT_PATH } from "@ttasks/storage";
+import { UNDER_PATH } from "@ttasks/storage";
 import { byOf as changedBy, way, type Face } from "./errors.ts";
 import { repeatWords } from "@ttasks/contracts/repeat";
 import { OPEN_RUN_STATES } from "@ttasks/contracts/runs";
@@ -371,7 +371,7 @@ export function compactRoutine(
  */
 const TRASHED =
   "SELECT n.id, t.ref, n.title, r.rule, max(n.version, t.version, r.version) AS version, " +
-  `${PROJECT_PATH("n.parent_id")} AS under, ` +
+  `${UNDER_PATH("n.parent_id")} AS under, ` +
   "c.id AS change, c.at, c.reason, c.origin, x.kind AS by_kind, x.label AS by_label, " +
   "count(*) OVER (PARTITION BY c.seq) AS count FROM nodes n JOIN main.tasks t ON t.id = n.id " +
   "JOIN routines r ON r.id = n.id JOIN main.commits c ON c.seq = json_extract(n.fp, '$.deleted') " +

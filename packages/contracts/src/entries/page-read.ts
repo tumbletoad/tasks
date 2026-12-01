@@ -78,7 +78,7 @@ export const NodeReadView = z.strictObject({
     .int()
     .min(0)
     .max(1_000_000)
-    .describe("Open tasks in it at any depth: search with in: and its ID lists them")
+    .describe("Open tasks in it at any depth: search with project: and its ID lists them")
     .optional(),
   description: z
     .string()

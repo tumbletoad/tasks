@@ -120,7 +120,7 @@ export const TaskSearchResult = z.strictObject({
       }),
     )
     .max(SEARCH_IDS)
-    .describe("First page: every project words and in: match (text: first 5)")
+    .describe("First page: every project words and project: match (text: first 5)")
     .optional(),
   sources: z
     .array(SearchSourceRow)

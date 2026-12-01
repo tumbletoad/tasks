@@ -135,9 +135,6 @@ export const taskUpdate = defineEntry({
     "source.relink",
     "task.folder_set",
     "task.folder_clear",
-    // A new area or project name creates it, in the same commit as the move into it.
-    "area.create",
-    "project.create",
     "routine.set",
     "routine.pause",
   ],

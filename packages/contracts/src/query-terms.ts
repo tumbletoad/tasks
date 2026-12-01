@@ -24,6 +24,12 @@ export type QueryKey = (typeof QUERY_KEYS)[number];
 
 export type QueryOp = ":" | "<" | "<=" | ">" | ">=";
 
+/**
+ * Keys whose filter another key now is: `project:` finds a project and all below it at any depth.
+ * A query that says one is refused with the key to write, not read as words that find nothing.
+ */
+const NAMED_NOW: Readonly<Record<string, QueryKey>> = { in: "project", area: "project" };
+
 /** Words people write for a key, read as the key they mean. */
 export const QUERY_KEY_ALIASES: Readonly<Record<string, QueryKey>> = {
   prio: "p",
@@ -85,6 +91,8 @@ export function filterOf(word: string): QueryFilter | MistypedFilter | undefined
       : undefined;
   if (key !== undefined) return { key, op: op === "=" ? ":" : (op as QueryOp), length };
   if (op === "=" || rest === "") return undefined;
+  const now = NAMED_NOW[written];
+  if (now !== undefined) return { suggestions: [now], length };
   const suggestions = QUERY_KEYS.filter((k) => misspelt(written, k));
   return suggestions.length === 0 ? undefined : { suggestions, length };
 }

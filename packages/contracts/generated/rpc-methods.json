@@ -3260,7 +3260,7 @@
                 "type": "string"
               },
               "open_tasks": {
-                "description": "Open tasks in it at any depth: search with in: and its ID lists them",
+                "description": "Open tasks in it at any depth: search with project: and its ID lists them",
                 "maximum": 1000000,
                 "minimum": 0,
                 "type": "integer"
@@ -12658,7 +12658,7 @@
                     "type": "string"
                   },
                   "open_tasks": {
-                    "description": "Open tasks in it at any depth: search with in: and its ID lists them",
+                    "description": "Open tasks in it at any depth: search with project: and its ID lists them",
                     "maximum": 1000000,
                     "minimum": 0,
                     "type": "integer"
@@ -13992,7 +13992,7 @@
             "type": "string"
           },
           "projects": {
-            "description": "First page: every project words and in: match (text: first 5)",
+            "description": "First page: every project words and project: match (text: first 5)",
             "items": {
               "additionalProperties": false,
               "properties": {
@@ -15330,8 +15330,6 @@
         "source.relink",
         "task.folder_set",
         "task.folder_clear",
-        "area.create",
-        "project.create",
         "routine.set",
         "routine.pause"
       ],

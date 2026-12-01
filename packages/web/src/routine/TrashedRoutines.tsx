@@ -2,6 +2,8 @@
 // and who moved it there, and its own Restore, which brings it back paused so it never runs by
 // surprise. They come with the Trash's first page (`task.trash`), read again whenever the feed
 // moves a routine or a snapshot replaces what the page knew; one the live store holds is back.
+import { placeTitles } from "../task/place.ts";
+import { pathText } from "../task/PlacePath.tsx";
 import { useContext, useEffect, useState } from "react";
 import type { OutputOf } from "@ttasks/contracts";
 import { formatWhen } from "@ttasks/client/today";
@@ -35,7 +37,7 @@ export function TrashedRoutines({
   const say = useToast();
   const { api, live } = useContext(Session);
   const edits = useEdits();
-  const { instances, routines } = useLive();
+  const { instances, routines, nodes } = useLive();
   const clock = useClock(true);
   const [rows, setRows] = useState<readonly TrashedRoutine[]>([]);
   const [answered, setAnswered] = useState(false);
@@ -101,7 +103,7 @@ export function TrashedRoutines({
       </h2>
       <ul>
         {shown.map((row) => {
-          const where = row.under ?? "";
+          const where = pathText(placeTitles(nodes, row.under), 0, t);
           const values = {
             schedule: row.repeat,
             on: where === "" ? t("nav.routines") : where,

@@ -12,7 +12,7 @@ import {
 } from "@ttasks/storage";
 import { byOf } from "./errors.ts";
 import { taskColumns, taskRows, type CompactRow, type FeedHere } from "./task-rows.ts";
-import { PROJECT_PATH, TASK_LEVELS, underOf } from "./tree-task.ts";
+import { UNDER_PATH, TASK_LEVELS, underOf } from "./tree-task.ts";
 
 /** What a page of the Trash asks for. */
 export interface TrashRequest {
@@ -100,7 +100,7 @@ function trashSql(request: TrashRequest): string {
     `page AS (SELECT k.id, k.seq, t.ref FROM k JOIN main.tasks t ON t.id = k.id ${TASK_NODE} ` +
     `${where.length === 0 ? "" : `WHERE ${where.join(" AND ")}`} ` +
     "ORDER BY k.seq DESC, t.ref LIMIT $limit) " +
-    `SELECT ${taskColumns()}, page.seq AS x_seq, cn.n AS x_count, ${PROJECT_PATH("n.parent_id")} AS x_under_path, ` +
+    `SELECT ${taskColumns()}, page.seq AS x_seq, cn.n AS x_count, ${UNDER_PATH("n.parent_id")} AS x_under_path, ` +
     "(SELECT pr.ref FROM main.tasks pr WHERE pr.id = n.parent_id) AS x_under_ref, " +
     "c.id AS x_change, c.at AS x_at, c.reason AS x_why, " +
     `(SELECT count(*) FROM (${HELD_TERMINALS("t")})) AS x_terminals, ` +

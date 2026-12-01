@@ -1213,7 +1213,7 @@ When `view` is `"node"`:
 | `instructions_more` | integer, 1 to 1000000 | no | The user's older notes to agents on it, not here |
 | `archived` | true | no | It is archived: tasks in it stay open, are found, and may be filed there |
 | `archived_in` | string, 1 to 40 | no | The ID of the archived level above it: tasks in it stay open and found |
-| `open_tasks` | integer, 0 to 1000000 | no | Open tasks in it at any depth: search with in: and its ID lists them |
+| `open_tasks` | integer, 0 to 1000000 | no | Open tasks in it at any depth: search with project: and its ID lists them |
 | `description` | string | yes | Markdown, or its first part: cursor b and slice.to read on; none on later pages |
 | `slice` | object | no | Only this part of the text is on this page |
 | `slice.from` | integer, 0 to 9007199254740991 | yes | First character here, counted from 0 |
@@ -3990,7 +3990,7 @@ When `view` is `"overview"`:
 | `node.instructions_more` | integer, 1 to 1000000 | no | The user's older notes to agents on it, not here |
 | `node.archived` | true | no | It is archived: tasks in it stay open, are found, and may be filed there |
 | `node.archived_in` | string, 1 to 40 | no | The ID of the archived level above it: tasks in it stay open and found |
-| `node.open_tasks` | integer, 0 to 1000000 | no | Open tasks in it at any depth: search with in: and its ID lists them |
+| `node.open_tasks` | integer, 0 to 1000000 | no | Open tasks in it at any depth: search with project: and its ID lists them |
 | `node.description` | string | yes | Markdown, or its first part: cursor b and slice.to read on; none on later pages |
 | `node.slice` | object | no | Only this part of the text is on this page |
 | `node.slice.from` | integer, 0 to 9007199254740991 | yes | First character here, counted from 0 |
@@ -4670,7 +4670,7 @@ MCP tool `search`, "Search tasks and learnings": Use to find tasks before you ad
 | `routines[].repeat` | string | yes | Its schedule in words |
 | `routines[].state` | "active" \| "paused" \| "finished" | yes | Whether it comes back |
 | `routines[].next` | string | yes | The day of its open time |
-| `projects` | object[], max 10000 items | no | First page: every project words and in: match (text: first 5) |
+| `projects` | object[], max 10000 items | no | First page: every project words and project: match (text: first 5) |
 | `projects[].id` | string | yes | Project ID |
 | `projects[].title` | string | yes | Its name |
 | `projects[].path` | string | yes | Its path from the top, such as Home/Garden |
@@ -4937,7 +4937,7 @@ MCP tool `update_task`, "Update a task": Use to change a task's fields, brief, d
 | Scope | `space:write` |
 | Remote class | write |
 | Audience filter | caller |
-| A1 operations | `task.patch`, `task.context_append`, `task.move`, `source.add`, `source.unlink`, `source.relink`, `task.folder_set`, `task.folder_clear`, `area.create`, `project.create`, `routine.set`, `routine.pause` |
+| A1 operations | `task.patch`, `task.context_append`, `task.move`, `source.add`, `source.unlink`, `source.relink`, `task.folder_set`, `task.folder_clear`, `routine.set`, `routine.pause` |
 | Faces | MCP `update_task`, CLI `ttasks set`, UI |
 | Errors | `invalid_input`, `not_found`, `unbound`, `conflict`, `forbidden`, `wrong_tool`, `request_id_conflict`, `applied_earlier`, `ambiguous` |
 | Definition, estimated tokens | 1981, reported |

@@ -2,7 +2,7 @@
 // where work is filed on today's operations, and a node found by the names a read gives.
 import { describe, expect, test } from "vitest";
 import { areaNode, projectNode, TEST_SPACE, treeOf } from "../../test/nodes.ts";
-import { childrenOf, isUnder, nodeAt, placeOf, topLevel, trail } from "./tree.ts";
+import { childrenOf, isUnder, nodeAt, nodeFor, placeOf, topLevel, trail } from "./tree.ts";
 
 const lumen = areaNode({ id: "a_lumen", title: "Lumen", position: "a1" });
 const home = areaNode({ id: "a_home", title: "Home", position: "a0" });
@@ -61,6 +61,11 @@ describe("[A5.tree.client.tree] the space's tree in the store", () => {
     expect(nodeAt(nodes, "Lumen")).toBe("a_lumen");
     expect(nodeAt(nodes, "Lumen/Gone")).toBe("a_lumen");
     expect(nodeAt(nodes, "Shed")).toBe("p_shed");
+    // A read names a project by its ID where its path would name another, or several.
+    expect(nodeAt(nodes, "p_portal")).toBe("p_portal");
+    expect(nodeFor(nodes, "p_portal")).toBe("p_portal");
+    expect(nodeFor(nodes, "Lumen/Gone")).toBeUndefined();
+    expect(nodeFor(nodes, "M-1")).toBeUndefined();
     expect(nodeAt(nodes, "Gone")).toBe(TEST_SPACE);
     expect(nodeAt(nodes)).toBe(TEST_SPACE);
   });

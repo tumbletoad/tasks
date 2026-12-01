@@ -56,12 +56,27 @@ export function topLevel(nodes: Nodes): NodeRow[] {
 }
 
 /**
- * The node a read names by `under`: the project its path names from the top, as far as the path
- * is found; else the space. A step's `under` names a task, which is no node: the space.
+ * The project a read's `under` names, wholly: by its ID, or by its path from the top; none when
+ * the tree here does not hold it (a step's `under` names a task, a deleted project is gone).
+ */
+export function nodeFor(nodes: Nodes, under?: string): string | undefined {
+  if (under === undefined || under === "") return undefined;
+  if (nodes.get(under)?.kind === "project") return under;
+  let at = [...nodes.values()].find((n) => n.kind === "space")?.id;
+  for (const name of under.split("/")) {
+    if (at === undefined) return undefined;
+    at = childrenOf(nodes, at).find((p) => p.kind === "project" && p.title === name)?.id;
+  }
+  return at;
+}
+
+/**
+ * The node a read's `under` puts a row in: its project by ID, else as far as its path is found
+ * from the top, else the space.
  */
 export function nodeAt(nodes: Nodes, under?: string): string {
-  const space = [...nodes.values()].find((n) => n.kind === "space")?.id ?? "";
-  let at = space;
+  if (under !== undefined && nodes.get(under)?.kind === "project") return under;
+  let at = [...nodes.values()].find((n) => n.kind === "space")?.id ?? "";
   for (const name of under?.split("/") ?? []) {
     const next = childrenOf(nodes, at).find((p) => p.kind === "project" && p.title === name);
     if (next === undefined) break;

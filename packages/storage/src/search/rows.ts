@@ -19,19 +19,25 @@ import { inRange } from "../rows.ts";
 export const TASK_NODE = "JOIN main.nodes n ON n.id = t.id AND n.kind = 'task'";
 
 /**
- * The path of project `p` (an SQL expression): its title and the titles above it, from the top,
- * joined by `/`; none for a node that is not a project.
+ * Where project `p` (an SQL expression) is, as a caller can send it back: its title and the titles
+ * above it, from the top, joined by `/`; its ID where that path would not name it alone (a level's
+ * title holds a slash, a sibling has the same title, or one name at the top reads as "space" or as
+ * a task's reference). None for a node that is not a project.
  */
-export const PROJECT_PATH = (p: string): string =>
+export const UNDER_PATH = (p: string): string =>
   "(WITH RECURSIVE up(id, parent_id, title, d) AS (SELECT id, parent_id, title, 0 FROM " +
   `main.nodes WHERE id = ${p} AND kind = 'project' UNION ALL SELECT x.id, x.parent_id, x.title, ` +
   "up.d + 1 FROM main.nodes x JOIN up ON x.id = up.parent_id WHERE x.kind = 'project') " +
-  "SELECT group_concat(title, '/' ORDER BY d DESC) FROM up)";
+  "SELECT CASE WHEN EXISTS (SELECT 1 FROM up WHERE instr(up.title, '/') > 0 OR EXISTS (" +
+  "SELECT 1 FROM main.nodes s WHERE s.parent_id = up.parent_id AND s.kind = 'project' " +
+  "AND s.id <> up.id AND s.deleted_at IS NULL AND s.title = up.title)) OR (count(*) = 1 AND " +
+  "(lower(max(title)) = 'space' OR max(title) GLOB '[A-Z]*-[1-9]*')) " +
+  "THEN (SELECT id FROM up WHERE d = 0) ELSE group_concat(title, '/' ORDER BY d DESC) END FROM up)";
 
 /** Where the task `n` is: the reference of the task it is a step of, or its project's path. */
 export const UNDER =
   "(SELECT pr.ref FROM main.tasks pr WHERE pr.id = n.parent_id) AS under_ref, " +
-  `${PROJECT_PATH("n.parent_id")} AS under_path`;
+  `${UNDER_PATH("n.parent_id")} AS under_path`;
 
 /**
  * When a finished task (row `t`, node `n`) was finished: its completion, or for a dropped task,
