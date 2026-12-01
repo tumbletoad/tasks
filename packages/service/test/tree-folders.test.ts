@@ -43,7 +43,7 @@ beforeAll(async () => {
     task("boiler", "Book the boiler service", "home");
     task("essay", "Draft the essay on rivers", "essays");
     // Writing's folder is set on another machine only.
-    send("folder.set", { node: ids["writing"], path: "~/work/writing" }, "laptop");
+    send("project.folder_set", { node: ids["writing"], path: "~/work/writing" }, "laptop");
   });
 }, 120_000);
 afterAll(async () => {

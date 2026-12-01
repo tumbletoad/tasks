@@ -553,7 +553,7 @@ describe("[A3.3.4.organize.list] organize: the list, one project, and writes tha
     );
     const under = listed.projects.filter((p) => p.path !== "Long");
     for (const [k, p] of under.entries()) {
-      const set = long.send("folder.set", {
+      const set = long.send("project.folder_set", {
         node: p.id,
         path: k === 12 ? huge : `~/${"f".repeat(180)}/${String(k)}`,
       });
