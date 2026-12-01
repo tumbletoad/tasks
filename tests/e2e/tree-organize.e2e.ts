@@ -133,6 +133,8 @@ test.describe("[S2.tree.web.organize] a tree space organised from the page, with
           });
           expect(await axeFound(page)).toEqual([]);
           await picture(page, name("new-project"));
+          // On a phone the place is behind Details; the path above the name says it.
+          if (width === 390) await dialog(page).locator('[data-part="window-details"]').click();
           await dialog(page)
             .getByRole("button", { name: "In, Home › Renovation › Kitchen" })
             .click();
@@ -140,7 +142,7 @@ test.describe("[S2.tree.web.organize] a tree space organised from the page, with
           await picture(page, name("new-project-in"));
           await page.keyboard.press("Escape");
           await expect(page.getByRole("listbox", { name: "Project" })).toHaveCount(0);
-          await dialog(page).getByRole("button", { name: "Cancel" }).click();
+          await dialog(page).locator('[data-part="window-close"]').click();
           await expect(dialog(page)).toHaveCount(0);
 
           await page.goto(`${world.origin}/s/${tree.id}/task/${tree.handles.ref}`);

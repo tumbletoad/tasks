@@ -1092,6 +1092,7 @@
   "node.replySend": "Reply with {label}",
   "project.newIn": "New project in {area}",
   "project.name": "Name",
+  "project.namePlaceholder": "Project name",
   "project.add": "Add project",
   "project.needsName": "A project without a folder needs a name.",
   "project.notAdded": "The project was not added. Try again.",
