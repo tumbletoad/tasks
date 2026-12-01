@@ -481,7 +481,7 @@ describe("[A5.text.add.web.card] a task's brief and description in its card", ()
 
   test("a draft a closed tab kept shows in this tab as Draft kept, with its words and Discard", async () => {
     localStorage.setItem(
-      `${PRODUCT_ID}.text.${SPACE.id}.t_00001.context.closedtab1`,
+      `${PRODUCT_ID}.text.${SPACE.id}.t_00001.description.closedtab1`,
       JSON.stringify({ typed: "At the third branch.", before: "At the branch." }),
     );
     await card({ description: "At the branch." });

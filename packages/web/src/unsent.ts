@@ -294,20 +294,8 @@ function textOf(value: unknown): TextDraft | undefined {
 
 const REFUSED = "refused";
 
-/**
- * A task's brief and description are kept under the names their drafts had before they were
- * renamed, `summary` and `context`, so words a person typed before an update are found after it.
- */
-const STORED: Readonly<Record<string, string>> = { brief: "summary", description: "context" };
-const READ: Readonly<Record<string, string>> = { summary: "brief", context: "description" };
-const ofTask = (owner: string) => owner.startsWith("t_");
-const storedPart = (owner: string, part: TextPart): string =>
-  ofTask(owner) ? (STORED[part] ?? part) : part;
-const partRead = (owner: string, stored: string): string =>
-  ofTask(owner) ? (READ[stored] ?? stored) : stored;
-
 const textName = (space: string, owner: string, part: TextPart, tab = TAB, refused = false) =>
-  `${textPrefix(space, owner)}${storedPart(owner, part)}.${tab}${refused ? `.${REFUSED}` : ""}`;
+  `${textPrefix(space, owner)}${part}.${tab}${refused ? `.${REFUSED}` : ""}`;
 
 /** What this tab typed in place of the text `part` of `owner`, if it kept any. */
 export function readTextDraft(space: string, owner: string, part: TextPart): TextDraft | undefined {
@@ -349,8 +337,7 @@ function keptTexts(space: string, owner: string): KeptText[] {
     .names(prefix)
     .sort()
     .flatMap((name) => {
-      const [stored = "", tab = "", flag, ...rest] = name.slice(prefix.length).split(".");
-      const part = partRead(owner, stored);
+      const [part = "", tab = "", flag, ...rest] = name.slice(prefix.length).split(".");
       if (rest.length > 0 || !isTextPart(part) || !TAB_NAME.test(tab)) return [];
       if (flag !== undefined && flag !== REFUSED) return [];
       const draft = textOf(browserKept.json(name));

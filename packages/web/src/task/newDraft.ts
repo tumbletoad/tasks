@@ -35,15 +35,9 @@ export const emptyDraft = (place: string | undefined): NewDraft => ({
   place,
 });
 
-/**
- * The draft as written down: what it holds, without what holds nothing. Its brief and description
- * are kept as `summary` and `context`, the names drafts had before they were renamed, so a new
- * task typed before an update is still there after it.
- */
-const written = ({ brief, description, ...rest }: NewDraft): string =>
-  JSON.stringify({ ...rest, summary: brief, context: description }, (_, value: unknown) =>
-    value === "" ? undefined : value,
-  );
+/** The draft as written down: what it holds, without what holds nothing. */
+const written = (draft: NewDraft): string =>
+  JSON.stringify(draft, (_, value: unknown) => (value === "" ? undefined : value));
 
 /** Nothing typed or chosen: the draft the window would open with from `place`. */
 export const empty = (draft: NewDraft, place: string | undefined): boolean =>
@@ -60,8 +54,8 @@ export function readDraft(space: string, kept: Kept = tabKept): NewDraft | undef
   const text = (key: string) => (typeof o[key] === "string" ? o[key] : "");
   const draft: Record<string, unknown> = {
     title: text("title"),
-    brief: text("summary"),
-    description: text("context"),
+    brief: text("brief"),
+    description: text("description"),
   };
   for (const key of LINES) if (typeof o[key] === "string") draft[key] = o[key];
   if (typeof o["priority"] === "number") draft["priority"] = o["priority"];
