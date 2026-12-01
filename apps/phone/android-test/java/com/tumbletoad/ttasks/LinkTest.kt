@@ -147,6 +147,7 @@ class LinkTest {
     val device = launch()
     shown(device, "Read the card").click()
     expand(device)
+    readOn(device)
     shown(device, "First note on the card")
     marker?.writeText("")
     shown(device, "A note while the card is open")
@@ -194,6 +195,38 @@ class LinkTest {
     device.pressBack()
     holds(device, "Back did not close the sheet") { bar(device) == -1 }
     shown(device, "Focus")
+    place(device, "Browse")
+  }
+
+  /**
+   * A page in the task's sheet: the card, scrolled to its sources, opens its page; Back returns to
+   * the card where it was. A drag down and a tap above the sheet close it, a page in it too.
+   */
+  @Test
+  fun pageInSheet() {
+    val device = launch()
+    val height = device.displayHeight
+    val middle = device.displayWidth / 2
+    shown(device, "Read the card").click()
+    expand(device)
+    readOn(device)
+    shown(device, "Sources")
+    picture(device, "sheet-sources.png")
+    shown(device, "The card's page").click()
+    shown(device, "The page's text.")
+    device.pressBack()
+    if (!device.wait(Until.gone(By.text("The page's text.")), WAIT_MS)) failed(device, "Back left the page up")
+    holds(device, "Back from the page did not return to the card at the full screen") { bar(device) in 0 until height / 6 }
+    shown(device, "Sources")
+
+    shown(device, "The card's page").click()
+    shown(device, "The page's text.")
+    drag(device, height * 45 / 100, "Back")
+    holds(device, "a drag down did not bring the page's sheet to two thirds") {
+      bar(device, "Back") in (height / 4)..(height / 2)
+    }
+    device.click(middle, height / 8)
+    holds(device, "a tap above the page's sheet did not close it") { bar(device, "Back") == -1 && bar(device) == -1 }
     place(device, "Browse")
   }
 
@@ -330,14 +363,18 @@ class LinkTest {
   private fun place(device: UiDevice, name: String): UiObject2 =
     device.wait(Until.findObject(By.desc(name)), WAIT_MS) ?: throw AssertionError("no place \"$name\" in the bar")
 
-  /** The top of the task's sheet's bar (its Close, the only one on the screen), or -1 while none is up. */
-  private fun bar(device: UiDevice): Int = device.findObject(By.text("Close"))?.visibleBounds?.top ?: -1
+  /**
+   * The top of the sheet's bar, by its one button: the card's Close or a page's Back, the only one
+   * on the screen. -1 while it is not shown.
+   */
+  private fun bar(device: UiDevice, button: String = "Close"): Int =
+    device.findObject(By.text(button))?.visibleBounds?.top ?: -1
 
-  /** Drags from the top of the sheet's bar, above its Close and inside the sheet, to `y`, as a finger does. */
-  private fun drag(device: UiDevice, y: Int) {
+  /** Drags from the top of the sheet's bar, above its button and inside the sheet, to `y`, as a finger does. */
+  private fun drag(device: UiDevice, y: Int, button: String = "Close") {
     val density = instrumentation.targetContext.resources.displayMetrics.density
     val middle = device.displayWidth / 2
-    device.swipe(middle, bar(device) - (8 * density).toInt(), middle, y, 40)
+    device.swipe(middle, bar(device, button) - (8 * density).toInt(), middle, y, 40)
   }
 
   /** Drags the sheet up to the whole screen, as a person does to read the rest of a card. */
@@ -345,6 +382,12 @@ class LinkTest {
     shown(device, "Close")
     drag(device, device.displayHeight / 20)
     holds(device, "a drag up did not fill the screen") { bar(device) in 0 until device.displayHeight / 6 }
+  }
+
+  /** Scrolls a full sheet's card on, as a finger moves it, to what lies below its first screen. */
+  private fun readOn(device: UiDevice) {
+    val middle = device.displayWidth / 2
+    device.swipe(middle, device.displayHeight * 8 / 10, middle, device.displayHeight * 3 / 10, 40)
   }
 
   /** Waits for what the screen shows to make `check` true, looking again once the app is idle. */
