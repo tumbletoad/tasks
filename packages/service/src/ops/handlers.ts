@@ -2699,11 +2699,9 @@ const underTask = (draft: Record<string, unknown>): boolean => {
 
 /** A draft under "space" goes at the top: filed in no project. */
 const atTop = (list: readonly Record<string, unknown>[]): Record<string, unknown>[] =>
-  list.map((draft) => {
-    if (draft["under"] === undefined) return draft;
-    const { under: _top, ...rest } = draft;
-    return rest;
-  });
+  list.map((draft) =>
+    Object.fromEntries(Object.entries(draft).filter(([key]) => key !== "under")),
+  );
 
 /**
  * On a tree, a warning for each draft filed in an archived project or below one, by its ID: the

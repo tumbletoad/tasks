@@ -471,7 +471,7 @@ describe("[S2.replay.projects] a write's receipt", () => {
         ]);
       const group = (answer: Answer | undefined) => said(answer)["project"] as { id: string };
       // The level a create made above its project: a new project's ID too.
-      const above = expect.stringMatching(/^p_/u);
+      const above: unknown = expect.stringMatching(/^p_/u);
       expect(said(got[1])["status"]).toBe("applied");
       expect(rows(got[1])).toEqual([
         ["created", above],
