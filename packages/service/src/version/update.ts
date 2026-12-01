@@ -18,6 +18,9 @@
 //   5. The candidate's self-test runs through its own version-local launcher
 //      (`versions/<v>/bin/ttasks doctor --self-test --json`): integrity, the runtime gate and the
 //      candidate's checks. Authenticity was settled in step 2; this is the functional half.
+//      Then its trial (trial.ts): the candidate judges each space the running service holds
+//      writable now, and rehearses its migration on a snapshot, changing nothing. A failure ends
+//      the update here as a failed self-test does.
 //   6. The journal records each stable launcher the switch changes, with its old and new SHA-256
 //      (phase `staged`), and on Windows each one is staged as `bin\<name>.new` (checked, flushed).
 //   7. Right before `current` changes, the restart is decided on what is so then: a service that
@@ -45,7 +48,7 @@
 // Then old version folders go (retire.ts), which never removes the way back. It never touches a
 // person's data: spaces, `<config>` and `<state>` beyond its own files (update.lock, update.json,
 // install.json, and the self-test's folders in `<state>/tmp/`). A migration, if the new version needs one, runs later, when the new
-// version opens a space, behind its verified backup.
+// version opens a space, behind its verified backup; its trial ran on a snapshot before the switch.
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import {
