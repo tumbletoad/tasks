@@ -28,7 +28,7 @@ export function PlacePicker({
   name,
   children,
 }: {
-  /** What the place is for, which the pill's name begins with ("In"). */
+  /** What the place is for, which the pill's name begins with ("Place"). */
   readonly label: string;
   /** The project it names; none: the top level. */
   readonly value: string | undefined;

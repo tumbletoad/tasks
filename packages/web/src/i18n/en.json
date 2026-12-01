@@ -981,7 +981,6 @@
   "place.none": "No project",
   "place.addedNotMoved": "Project {name} added, and the task stayed where it was. {why}",
   "place.top": "Top level",
-  "place.in": "In",
   "place.exists": "{project} is there already: here it is.",
   "place.suggestions": "Projects",
   "field.project": "the project",
