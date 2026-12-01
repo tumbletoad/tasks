@@ -21,7 +21,12 @@ const config: ExpoConfig = {
     allowBackup: false,
   },
   // The camera only scans the pairing code: no microphone.
-  plugins: ["./plugins/android.ts", ["expo-camera", { recordAudioAndroid: false }]],
+  // The icon is the gate of @ttasks/brand, as an adaptive icon (plugins/icon.ts).
+  plugins: [
+    "./plugins/android.ts",
+    "./plugins/icon.ts",
+    ["expo-camera", { recordAudioAndroid: false }],
+  ],
 };
 
 export default config;

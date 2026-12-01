@@ -59,6 +59,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Bar, CLEAR_OF_PLUS, type Tab } from "./Bar.tsx";
 import { Browse, Entry, type BrowseView } from "./Browse.tsx";
 import { Card, PageView } from "./Card.tsx";
+import { NewTask } from "./NewTask.tsx";
 import { connectSocket, keep, native } from "./link/socket.ts";
 import { Button, Check, shared, type Colors } from "./ui.tsx";
 import { ago } from "./time.ts";
@@ -145,15 +146,14 @@ export function Space(props: {
   const [chosen, setPlace] = useState<Place>(TODAY);
   /** Search's words: kept while Search is open, gone once it is left. */
   const [query, setQuery] = useState("");
-  /** The capture field is open at the foot, in the bar's place. */
   /** Unsent words, kept from the first key so they outlast Android closing the app. */
   const [text, setText] = useState(() => keptDraft(keep, saved));
   const write = (next: string) => {
     setText(next);
     keepDraft(keep, saved, next);
   };
-  // Words that were kept show at once, in the field they were typed in.
-  const [capturing, setCapturing] = useState(text !== "");
+  // The new task's sheet is up. Words that were kept show at once, in the field they were typed in.
+  const [adding, setAdding] = useState(text !== "");
   const [view, setView] = useState<SpaceView | undefined>(undefined);
   const [space, setSpace] = useState(saved.space.name);
   const [held, setHeld] = useState<ReadonlyMap<string, Held>>(new Map());
@@ -238,7 +238,7 @@ export function Space(props: {
     const back = BackHandler.addEventListener("hardwareBackPress", () => {
       if (reading !== undefined && open !== undefined) setReading(undefined);
       else if (reading !== undefined || open !== undefined) close();
-      else if (capturing) setCapturing(false);
+      else if (adding) setAdding(false);
       else {
         const to = backOf(place, nodes ?? new Map());
         if (to === undefined) return false;
@@ -249,7 +249,7 @@ export function Space(props: {
     return () => {
       back.remove();
     };
-  }, [open, reading, capturing, place, nodes]);
+  }, [open, reading, adding, place, nodes]);
 
   /** The open tasks, and those checked off here while they keep their place with Undo. */
   const shown = useMemo(() => {
@@ -351,10 +351,14 @@ export function Space(props: {
     });
   };
 
+  /** What the typed words say, read again as they change: the sheet shows it before Add. */
+  const capture = useMemo(
+    () => phoneCapture(text, clock.today, nodes ?? new Map()),
+    [text, clock.today, nodes],
+  );
   const add = () => {
     const live = session.current;
     if (live === undefined || text.trim() === "") return;
-    const capture = phoneCapture(text, clock.today, nodes ?? new Map());
     if (capture.draft === undefined) {
       setNote(WORDS.noTitle);
       return;
@@ -550,7 +554,6 @@ export function Space(props: {
   const go = (next: Place) => {
     setPlace(next);
     setQuery("");
-    setCapturing(false);
   };
   const openTask = (task: TaskRow) => {
     Keyboard.dismiss();
@@ -652,13 +655,7 @@ export function Space(props: {
         </View>
         {place.kind === "search" ? listOf(place, found) : null}
         {lastHold === undefined ? null : (
-          <View
-            style={[
-              styles.toast,
-              { backgroundColor: colors.text },
-              capturing ? null : styles.besidePlus,
-            ]}
-          >
+          <View style={[styles.toast, { backgroundColor: colors.text }, styles.besidePlus]}>
             <Text
               style={[shared.small, styles.grow, { color: colors.background }]}
               numberOfLines={1}
@@ -676,38 +673,9 @@ export function Space(props: {
             </Pressable>
           </View>
         )}
-        {capturing ? (
-          <View
-            style={[
-              styles.capture,
-              {
-                borderColor: colors.line,
-                backgroundColor: colors.sunken,
-                paddingBottom: (cover > 0 ? 0 : insets.bottom) + 16,
-              },
-            ]}
-          >
-            {(note ?? captured) ? (
-              <Text style={[shared.small, { color: colors.muted }]}>{note ?? captured}</Text>
-            ) : null}
-            <TextInput
-              autoFocus
-              style={[shared.input, { color: colors.text, borderColor: colors.accent }]}
-              value={text}
-              onChangeText={(next) => {
-                write(next);
-                setNote(undefined);
-              }}
-              onSubmitEditing={add}
-              submitBehavior="submit"
-              returnKeyType="done"
-              placeholder={WORDS.addTask}
-              placeholderTextColor={colors.muted}
-            />
-          </View>
-        ) : keyboard ? null : (
+        {keyboard ? null : (
           <Bar
-            hidden={sheetShown}
+            hidden={sheetShown || adding}
             tab={tab}
             day={Number(clock.today.slice(8, 10))}
             colors={colors}
@@ -716,12 +684,29 @@ export function Space(props: {
               else if (place.kind !== "search") go({ kind: "search", from: place });
             }}
             onPlus={() => {
-              setCapturing(true);
+              setAdding(true);
               setMine(undefined);
             }}
           />
         )}
       </View>
+      <NewTask
+        shown={adding}
+        text={text}
+        capture={capture}
+        where={capture.draft === undefined ? undefined : whereOf(capture.draft, nodes ?? new Map())}
+        note={note ?? captured}
+        clock={clock}
+        colors={colors}
+        onText={(next) => {
+          write(next);
+          setNote(undefined);
+        }}
+        onAdd={add}
+        onClosed={() => {
+          setAdding(false);
+        }}
+      />
       {/* A task's card, or a page, in a sheet from the foot: the list stays where it was under it. */}
       <TrueSheet
         ref={sheet}
@@ -889,7 +874,6 @@ const styles = StyleSheet.create({
   // Clear of the plus, which floats at the right above the bar.
   besidePlus: { marginRight: 88 },
   undo: { fontSize: 15, fontWeight: "700" },
-  capture: { paddingHorizontal: 16, paddingTop: 12, gap: 6, borderTopWidth: 1 },
   pages: { gap: 8 },
   sectionLabel: { fontSize: 13, fontWeight: "600" },
   needs: { fontSize: 13, fontWeight: "700" },
