@@ -514,7 +514,7 @@ test.describe("[A5.3.13.e2e.search-now] A search result changes the task as it s
 });
 
 test.describe("[A5.3.13.e2e.search-address] What the person types in the top field stays out of the address", () => {
-  test("a result opened while typing stays expanded when the refined query lands", async ({
+  test("a result opened while typing stays open when the refined query lands, and its address in a fresh tab opens the task over its own view", async ({
     page,
     world,
   }) => {
@@ -536,6 +536,13 @@ test.describe("[A5.3.13.e2e.search-address] What the person types in the top fie
     await expect(page).toHaveURL(address);
     await expect(taskWindow(page, ref ?? "")).toBeVisible();
     await picture(page, "search-opened-during-typing.png");
+
+    // The address copied into a fresh tab holds no words: it opens the task over its own view.
+    const fresh = await page.context().newPage();
+    await fresh.goto(address);
+    await expect(taskWindow(fresh, ref ?? "")).toBeVisible({ timeout: SLOW_MS });
+    await expect(fresh).not.toHaveURL(/\/search/u);
+    await fresh.close();
   });
 
   test("a draft switched to search, the search typed on and a result's window: the address holds none of the words; a reload, Back and Forward bring the search back", async ({

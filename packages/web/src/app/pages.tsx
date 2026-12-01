@@ -200,5 +200,8 @@ export function SearchPage({
   readonly task?: string | undefined;
 }) {
   const onExpand = useTaskWindow();
+  // The words live in the tab's history entry, so an address copied from here names only the
+  // task: in another tab it opens as a task link does.
+  if (task !== undefined && (q ?? "").trim() === "") return <TaskPage task={task} />;
   return <SearchResults q={q ?? ""} task={task} onExpand={onExpand} />;
 }
