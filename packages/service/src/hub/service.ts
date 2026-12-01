@@ -1084,6 +1084,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
       configDir: layout.config,
       platform,
       eligible: checksForUpdates(facts),
+      running: BUILD.version,
       check: config.updates.check,
       manager,
       log,
