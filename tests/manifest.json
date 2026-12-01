@@ -7324,7 +7324,7 @@
     },
     {
       "id": "A5.routines.e2e.window",
-      "title": "A routine on a tree space against the real service opens from its row in a window over the page at its own address: a reload, Back, Forward and a fresh tab keep it, the list under it stays where it was, and Escape or a click outside closes it unless a field holds the keys",
+      "title": "A routine on a tree space against the real service opens from its row in a window over the page at its own address: a reload, Back, Forward and a fresh tab keep it, the list under it stays where it was, and Escape or a click outside closes it unless a field holds the keys; what is typed in its title and schedule is back after a reload before it was left; paused, its When says Paused; opened from a link, Back closes it to its page; an address with a task and a routine shows one window",
       "source": "A5 3.7, A7 3.12",
       "owner": "M6",
       "kind": "ci",

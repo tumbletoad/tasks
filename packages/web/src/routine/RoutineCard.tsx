@@ -36,7 +36,7 @@ import { useRoutineWindow } from "./address.ts";
 import { LoopIcon, type RoutineActions } from "./Routine.tsx";
 import { pathText, PlacePath } from "../task/PlacePath.tsx";
 import { runners } from "../task/runs.ts";
-import { whenOf, whoOf } from "./model.ts";
+import { runOf, whenOf, whoOf } from "./model.ts";
 import { AreaPicker } from "../task/AreaPicker.tsx";
 import { NoteComposer } from "../task/Composer.tsx";
 import type { DetailNote } from "../task/detail.ts";
@@ -45,7 +45,7 @@ import { Context } from "../task/TaskWindow.tsx";
 import { useNoteWrites } from "../task/noteWrites.ts";
 import { useTextWrites } from "../task/textWrites.ts";
 import { Thread } from "../task/Thread.tsx";
-import { SUMMARY_MAX, TITLE_MAX } from "../unsent.ts";
+import { keepTextDraft, pageLeaving, readTextDraft, SUMMARY_MAX, TITLE_MAX } from "../unsent.ts";
 import { toolClass, WindowFrame, WindowOverlay } from "../window/Window.tsx";
 /** An agent's words: as many as a run's request holds. */
 const WORDS_MAX = 16_000;
@@ -120,7 +120,13 @@ export function RoutineWindow({ routine }: { readonly routine: RoutineRow }) {
   const windows = useRoutineWindow();
   const actions = useRoutineActions();
   return (
-    <WindowOverlay label={routine.title} id={routine.id} name={routine.ref} onClose={windows.close}>
+    <WindowOverlay
+      label={routine.title}
+      id={routine.id}
+      name={routine.ref}
+      onClose={windows.close}
+      fit
+    >
       <ReadRoutine routine={routine} actions={actions} onClose={windows.close} />
     </WindowOverlay>
   );
@@ -181,6 +187,12 @@ export function RoutineCard({
   const base = read?.base;
   const path = trail(state.nodes, routine.parent).map((node) => node.title);
   const when = whenOf(routine, clock);
+  const run = runOf(routine, clock);
+  const list = useList();
+  const scheduleOf = (r: RoutineRow) => {
+    const rule = parseRule(r.rule);
+    return rule === undefined ? r.rule : scheduleWords(rule, { t, list, locale: clock.locale });
+  };
   return (
     <>
       <WindowFrame
@@ -196,7 +208,6 @@ export function RoutineCard({
             }}
             onTrash={() => {
               actions.trash(routine);
-              onClose();
             }}
           />
         }
@@ -322,11 +333,26 @@ export function RoutineCard({
         }
         side={
           <dl className={card.facts} aria-label={t("fact.label")} data-editable="">
-            {active ? <Schedule routine={routine} clock={clock} actions={actions} /> : null}
+            {active ? (
+              <Schedule routine={routine} clock={clock} actions={actions} />
+            ) : (
+              <Fact label={t("routine.schedule")}>
+                <span data-part="routine-schedule-words">{scheduleOf(routine)}</span>
+              </Fact>
+            )}
             <Fact label={t("routine.when")}>
-              <span data-part="routine-when">{t(when.id, when.values)}</span>
+              {/* A paused routine comes back only once resumed: it has no day. */}
+              <span data-part="routine-when">
+                {active && routine.paused ? t("routine.whenPaused") : t(when.id, when.values)}
+              </span>
             </Fact>
-            {active && routine.by !== "you" ? <Who routine={routine} actions={actions} /> : null}
+            {active && routine.by !== "you" ? (
+              <Who routine={routine} actions={actions} />
+            ) : (
+              <Fact label={t("routine.who")}>
+                <span data-part="routine-who-words">{whoOf(routine, state.instances, t)}</span>
+              </Fact>
+            )}
             <Fact label={t("fact.project")}>
               <Where routine={routine} />
             </Fact>
@@ -356,6 +382,11 @@ export function RoutineCard({
                     >
                       {t("routine.run")}
                     </button>
+                    {run === undefined ? null : (
+                      <span className={styles.preview} data-part="routine-run">
+                        {t(run.id, run.values)}
+                      </span>
+                    )}
                   </div>
                 )}
               </Fact>
@@ -406,12 +437,24 @@ export function RoutineCard({
   );
 }
 
-/** The routine's window from its address: nothing for a routine the space does not have. */
+/**
+ * The routine's window from its address: nothing for a routine the space does not have. One that
+ * leaves the space while it shows (its Move to Trash was taken) takes its window with it.
+ */
 export function RoutineAt({ routineRef }: { readonly routineRef: string }) {
   const state = useLive();
+  const windows = useRoutineWindow();
   const routine = [...state.routines.values()].find(
     (r) => (r.ref === routineRef || r.id === routineRef) && r.deleted_at === undefined,
   );
+  const shown = useRef(false);
+  useEffect(() => {
+    if (routine !== undefined) shown.current = true;
+    else if (shown.current) {
+      shown.current = false;
+      windows.close();
+    }
+  }, [routine, windows]);
   return routine === undefined ? null : <RoutineWindow key={routine.id} routine={routine} />;
 }
 
@@ -532,7 +575,12 @@ function Title({
 }) {
   const t = useT();
   const save = useSave(routine, actions);
-  const [title, setTitle, titled] = useTyped(routine.title);
+  const [title, setTitle, titled] = useKept(
+    routine,
+    "title",
+    routine.title,
+    (typed) => typed.trim() === routine.title,
+  );
   const saveTitle = () => {
     const next = title.trim();
     if (titled && next !== "" && next !== routine.title) save({ title: next });
@@ -549,7 +597,10 @@ function Title({
         onChange={(event) => {
           setTitle(event.target.value);
         }}
-        onBlur={saveTitle}
+        onBlur={() => {
+          // Focus a reload takes is no leaving: the words stay kept for the next page.
+          if (!pageLeaving()) saveTitle();
+        }}
         onKeyDown={(event) => {
           if (event.key === "Enter" && !event.nativeEvent.isComposing) saveTitle();
         }}
@@ -574,8 +625,14 @@ function Schedule({
   const save = useSave(routine, actions);
   const wording = { t, list, locale: clock.locale };
   const rule = parseRule(routine.rule);
-  const [words, setWords, worded] = useTyped(
+  const [words, setWords, worded] = useKept(
+    routine,
+    "schedule",
     rule === undefined ? routine.rule : scheduleWords(rule, wording),
+    (typed) => {
+      const read = parseRepeat(typed, clock.today);
+      return read !== undefined && formatRule(read) === routine.rule;
+    },
   );
   const read = parseRepeat(words, clock.today);
   const saveRule = () => {
@@ -600,7 +657,9 @@ function Schedule({
         onChange={(event) => {
           setWords(event.target.value);
         }}
-        onBlur={saveRule}
+        onBlur={() => {
+          if (!pageLeaving()) saveRule();
+        }}
         onKeyDown={(event) => {
           if (event.key === "Enter" && !event.nativeEvent.isComposing) saveRule();
         }}
@@ -618,29 +677,34 @@ function Schedule({
 }
 
 /**
- * A field's words: the row's until the person types, then theirs until the row changes, so an
- * untouched field follows a change made elsewhere and a saved one shows what was saved. True once
- * the person typed.
+ * A field's words, kept for the tab from the first key until the routine has them (unsent.ts), so a
+ * reload, a refused save or a closed window loses nothing typed. Untouched, the field follows the
+ * routine; words the routine already has (`there`) are done. True once the person typed.
  */
-function useTyped(shown: string): readonly [string, (typed: string) => void, boolean] {
-  const [typed, setTyped] = useState<{ readonly over: string; readonly words: string }>();
-  if (typed !== undefined && typed.over !== shown) setTyped(undefined);
-  const touched = typed !== undefined && typed.over === shown;
+function useKept(
+  routine: RoutineRow,
+  part: "title" | "schedule",
+  shown: string,
+  there: (typed: string) => boolean,
+): readonly [string, (typed: string) => void, boolean] {
+  const { live } = useContext(Session);
+  const space = live.spaceId ?? "";
+  const [typed, setTyped] = useState(() => readTextDraft(space, routine.id, part)?.typed);
+  const done = typed !== undefined && there(typed);
+  useEffect(() => {
+    if (done) keepTextDraft(space, routine.id, part, undefined);
+  }, [done, space, routine.id, part]);
+  const touched = typed !== undefined && !done;
   return [
-    touched ? typed.words : shown,
+    touched ? typed : shown,
     (words) => {
-      setTyped({ over: shown, words });
+      setTyped(words);
+      keepTextDraft(space, routine.id, part, { typed: words, before: shown });
     },
     touched,
   ];
 }
 
-/**
- * The routine's title, brief and schedule, each with its word above it. The title and the
- * schedule are corrected in place and saved with Enter or on leaving the field, and only once the
- * person changed them; the schedule is in the words the row shows, read back as the person types,
- * and words that are no schedule say so and save nothing. A refused save keeps what was typed.
- */
 /** The brief, one line under the title, written and corrected behind its pen as a task's is. */
 function Brief({
   routine,

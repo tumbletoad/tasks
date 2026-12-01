@@ -67,4 +67,57 @@ test.describe("[A5.routines.e2e.window] A routine opens in a window over the pag
     await page.keyboard.press("Escape");
     await expect(opened).toHaveCount(0);
   });
+
+  test("what is typed in its title and schedule is back after a reload before it was left; paused, it says so; a link opened directly closes to its page with Back; an address with a task and a routine shows one window", async ({
+    page,
+    tree: world,
+  }) => {
+    const tree = treeOf(world);
+    const tag = test.info().project.name;
+    const added = (await world.op(tree.id, "task.add", {
+      tasks: [{ title: `Rake the leaves (${tag})`, repeat: "every sunday" }],
+    })) as { tasks: { ref: string }[] };
+    const ref = added.tasks[0]?.ref ?? "";
+    const task = (
+      (await world.op(tree.id, "task.add", { tasks: [{ title: `Buy a rake (${tag})` }] })) as {
+        tasks: { ref: string }[];
+      }
+    ).tasks[0]?.ref;
+    await page.setViewportSize({ width: 1440, height: 900 });
+    // Opened from a link: its page stands beneath it, and Back closes it to the list.
+    await signIn(page, world, `/s/${tree.id}/routines`);
+    await page.goto(`${world.origin}/s/${tree.id}/routines?routine=${ref}`);
+    const opened = routineWindow(page);
+    await expect(opened).toHaveAttribute("data-ref", ref, { timeout: SLOW_MS });
+    await page.goBack();
+    await expect(opened).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp(`/s/${tree.id}/routines$`, "u"));
+    await expect(page.getByRole("main").locator('[data-part="routines-coming"]')).toBeVisible();
+    await page.goForward();
+    await expect(opened).toHaveAttribute("data-ref", ref, { timeout: SLOW_MS });
+
+    // Typed and not yet left, then a reload: the words are back in their fields.
+    const title = opened.locator('[data-part="routine-title"]');
+    await title.fill(`Rake the leaves (${tag}) by the shed`);
+    const schedule = opened.locator('[data-part="routine-schedule"]');
+    await schedule.fill("every monday");
+    await page.reload();
+    await expect(title).toHaveValue(`Rake the leaves (${tag}) by the shed`, { timeout: SLOW_MS });
+    await expect(schedule).toHaveValue("every monday");
+    await schedule.press("Enter");
+    await expect(opened.locator('[data-part="routine-when"]')).not.toContainText("Sun", {
+      timeout: SLOW_MS,
+    });
+
+    // Paused, it has no day.
+    await opened.locator('[data-part="routine-pause"]').click();
+    await expect(opened.locator('[data-part="routine-when"]')).toHaveText("Paused", {
+      timeout: SLOW_MS,
+    });
+
+    // An address that names a task and a routine shows one window: the routine's.
+    await page.goto(`${world.origin}/s/${tree.id}/today?task=${task ?? ""}&routine=${ref}`);
+    await expect(opened).toHaveAttribute("data-ref", ref, { timeout: SLOW_MS });
+    await expect(page.locator('[data-part="window-dialog"]')).toHaveCount(1);
+  });
 });
