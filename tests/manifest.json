@@ -3101,7 +3101,7 @@
     },
     {
       "id": "M6.e2e.open-choice",
-      "title": "In Chromium and Firefox against the real service at 1,440 and 390 px: the strip's Open opens with its agent, the menu opens with another from the keyboard, and after a reload the button names the one just used; axe finds nothing and nothing scrolls sideways",
+      "title": "In Chromium and Firefox against the real service at 1,440 and 390 px: the strip's Open opens with its agent, the menu opens with another from the keyboard, and after a reload the button names the one just used; the space's Open picks and offers its agents as a task's does; axe finds nothing and nothing scrolls sideways",
       "owner": "M6",
       "kind": "ci",
       "profiles": ["v1"]

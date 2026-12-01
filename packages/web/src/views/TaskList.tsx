@@ -19,7 +19,7 @@ import {
 } from "react";
 import { Refused, requestId, type Receipt, type Run } from "../api.ts";
 import type { Instance, LastUsed } from "@ttasks/contracts/runs";
-import { useToast, type ToastAction } from "../app/frame.ts";
+import { useToast } from "../app/frame.ts";
 import { classes } from "../app/css.ts";
 import { Session } from "../context.ts";
 import { starChange, statusChange, triageChange } from "../edit/change.ts";
@@ -39,12 +39,7 @@ import { List, type Place } from "../list/List.tsx";
 import {
   busyByTask,
   folderRefusal,
-  homeRefusal,
-  continueRefusal,
-  instanceRefusal,
   MARKER_REASONS,
-  markerWords,
-  t3Refusal,
   type BusyOf,
   type Cannot,
   type FolderRefusal,
@@ -55,6 +50,7 @@ import { sayMsg } from "../row/say.ts";
 import type { OpenWith, RowActions } from "../row/actions.ts";
 import { focusAfter, Row } from "../row/Row.tsx";
 import { useClock } from "../row/useClock.ts";
+import { refusedBy, useOpenAnswer } from "../row/useOpenAnswer.ts";
 import { useLive, useServes } from "../store/hooks.ts";
 import { openBelow, type TaskRow } from "@ttasks/client/store";
 import { FinishDialog } from "../task/FinishDialog.tsx";
@@ -68,12 +64,6 @@ const styles = classes(css, ["line", "announce"]);
 const NO_RECEIPTS: readonly Receipt[] = [];
 const NO_RUNS: readonly Run[] = [];
 const NO_INSTANCES: readonly Instance[] = [];
-/** What the page says of an Open its instance cannot do here (instanceRefusal). */
-const REFUSED_WORDS = {
-  not_for_space: "row.openNotForSpace",
-  no_terminal: "row.openNoTerminal",
-  own_home: "row.openOwnHome",
-} as const;
 /** How long a row an agent added keeps its accent. */
 const FRESH_MS = 1_200;
 /** Agents' changes are announced once the burst has been quiet this long. */
@@ -97,20 +87,10 @@ const t3Open = (receipt: Receipt): boolean =>
 /** The waits before a failed read of busy is tried again, the last one repeating. */
 const BUSY_RETRY_MS = [1_000, 2_000, 5_000, 15_000] as const;
 
-/**
- * The service answered with a refusal (the page's `Refused`, or the generated client's error, both
- * with a code): nothing was done. A lost reply, or the service's own failure, may follow a change.
- */
 function without(set: ReadonlySet<string>, item: string): ReadonlySet<string> {
   const next = new Set(set);
   next.delete(item);
   return next;
-}
-
-function refusedBy(error: unknown): boolean {
-  if (!(error instanceof Error)) return false;
-  const code = (error as Error & { code?: unknown }).code;
-  return typeof code === "string" && code !== "internal";
 }
 
 /** The expanded task as the list last showed it: its group and its place in that group's list. */
@@ -859,66 +839,13 @@ export function TaskList({
     });
   }, []);
 
-  /**
-   * Puts a brief on the clipboard, in the person's click. True once it is there. `then`
-   * is said after the copy's outcome, in the same toast when the copy failed, so neither hides it.
-   */
-  const toClipboard = useCallback(
-    (text: string, pack = false, then?: string): Promise<boolean> =>
-      navigator.clipboard.writeText(text).then(
-        () => {
-          say(t(pack ? "row.packCopied" : "row.promptCopied"));
-          if (then !== undefined) say(then);
-          return true;
-        },
-        () => {
-          say(then === undefined ? t("row.copyFailed") : `${t("row.copyFailed")} ${then}`);
-          return false;
-        },
-      ),
-    [say, t],
-  );
+  const answers = useOpenAnswer(refusedIn);
+  const { toClipboard } = answers;
 
   // The row actions read the latest state through a ref: one object for every row, for good.
   latest.current = { expanded, unresolved: unresolved?.id, today: clock.today };
   const actions = useMemo<RowActions>(() => {
-    // A T3 launch's thread, brought up in T3 Code: its brief too when that never came up.
-    const openInT3 = (launch: string): void => {
-      api.t3("open", launch).then(
-        ({ opened }) => {
-          if (opened !== true) say(t("row.t3NotUp"));
-        },
-        (error: unknown) => {
-          if (!live.failed(error)) say(t("row.t3NotUp"));
-        },
-      );
-    };
-    // What T3 Code's refusal offers: Start when it does not run (Pair needs its server), Pair when
-    // TTasks is not paired, or the pairing ended or allows too little.
-    const t3Next = (why: string, instance: string): ToastAction | undefined => {
-      const act =
-        why === "not_running"
-          ? "start"
-          : why === "not_paired" || why === "reconnect" || why === "pairing_denied"
-            ? "pair"
-            : undefined;
-      if (act === undefined) return undefined;
-      const answer = act === "start" ? "row.t3Starting" : "row.t3Pairing";
-      return {
-        label: { id: act === "start" ? "row.t3Start" : "row.t3Pair" },
-        run: () => {
-          refusedIn(instance, undefined);
-          api.t3(act).then(
-            ({ opened }) => {
-              say(t(answer, { opened: opened === true ? "yes" : String(opened) }));
-            },
-            (error: unknown) => {
-              if (!live.failed(error)) say(t(answer, { opened: "no" }));
-            },
-          );
-        },
-      };
-    };
+    const { openInT3 } = answers;
     return {
       toggle: (task) => {
         if (latest.current.expanded === task.id) {
@@ -967,64 +894,16 @@ export function TaskList({
               ...(run === undefined ? {} : { run }),
             })
             .then(async (opened) => {
-              const { receipt, copy } = opened;
+              const { receipt } = opened;
               unansweredOpens.answered(name, id);
               refuse(task.id, undefined);
               shown(task, receipt);
-              refusedIn(
-                instance.key,
-                receipt.state === "failed" ? (receipt.reason ?? "") : undefined,
-              );
               loadBusy();
               const space = live.spaceId;
               if (text !== undefined && space !== undefined && opened.note !== undefined) {
                 savedWords(space, task.id, draft ?? text);
               }
-              // What this way of opening could not carry is said before the person sends anything.
-              // A second click while the first was opening got that launch: its words are a note.
-              const said = [
-                ...(opened.briefSent === true
-                  ? [t("row.briefSent", { label: instance.label })]
-                  : []),
-                ...(opened.leftOut.length > 0
-                  ? [
-                      t("row.openedWithout", {
-                        label: instance.label,
-                        what: list(opened.leftOut.map((code) => t("row.leftOut", { what: code }))),
-                      }),
-                    ]
-                  : []),
-                ...(opened.text === "note"
-                  ? [t("row.openedEarlier", { label: instance.label })]
-                  : []),
-              ];
-              const then = said.length === 0 ? undefined : said.join(" ");
-              // T3 Code refused before making a thread: why, and what to do.
-              if (
-                receipt.state === "failed" &&
-                (receipt.reason === "model_unavailable" ||
-                  receipt.reason === "no_default_model" ||
-                  receipt.reason === "pairing_denied")
-              ) {
-                say(
-                  t("row.openT3", { why: receipt.reason, label: instance.label }),
-                  t3Next(receipt.reason, instance.key),
-                );
-              }
-              // T3 Code made the thread and did not come forward: the same thread, brought up.
-              if (opened.linkOpened === false) {
-                say(t("row.t3NotUp"), {
-                  label: { id: "row.openInT3" },
-                  run: () => {
-                    openInT3(receipt.id);
-                  },
-                });
-              }
-              // The app takes the brief by paste: it opens without it when the copy failed.
-              if (copy !== undefined)
-                return (await toClipboard(copy, false, then)) ? receipt : undefined;
-              if (then !== undefined) say(then);
-              return receipt;
+              return (await answers.opened(opened, instance)) ? receipt : undefined;
             })
             .catch((error: unknown) => {
               const answered = refusedBy(error);
@@ -1035,58 +914,9 @@ export function TaskList({
                 loadReceipts(task.id);
                 return undefined;
               }
-              // A space that takes no change: why, and no Try again, which could not work.
-              const readOnly = readOnlyReason(error);
-              if (readOnly !== undefined) {
-                refuse(task.id, undefined);
-                say(t("row.openReadOnly", { why: sayMsg(t, readOnlyWhy(readOnly)) }));
-                return undefined;
-              }
-              // Its agent could not use the tools in this space: Settings is where that changes.
-              const home = homeRefusal(error);
-              if (home !== undefined) {
-                refuse(task.id, undefined);
-                say(
-                  t("row.openOtherSpace", {
-                    label: instance.label,
-                    space: home.works ?? t("apps.otherSpace"),
-                  }),
-                );
-                return undefined;
-              }
-              // T3 Code cannot open it now: why, and Start or Pair where they help.
-              const t3Why = t3Refusal(error);
-              if (t3Why !== undefined) {
-                refuse(task.id, undefined);
-                refusedIn(instance.key, t3Why);
-                say(
-                  t("row.openT3", { why: t3Why, label: instance.label }),
-                  t3Next(t3Why, instance.key),
-                );
-                return undefined;
-              }
-              // A Continue that could not open says why: nothing was stopped unless it says so.
-              const notContinued = continueRefusal(error);
-              if (notContinued !== undefined) {
-                refuse(task.id, undefined);
-                say(t("run.continueRefused", { why: notContinued }));
-                return undefined;
-              }
-              const cannot = instanceRefusal(error);
-              if (cannot !== undefined) {
-                refuse(task.id, undefined);
-                refusedIn(instance.key, cannot);
-                say(
-                  t(REFUSED_WORDS[cannot], {
-                    label: instance.label,
-                  }),
-                );
-                return undefined;
-              }
-              const found = folderRefusal(error);
+              const found = answers.refused(error, instance);
               if (found === undefined) {
                 refuse(task.id, undefined);
-                say(t("row.openFailed"));
                 return undefined;
               }
               // The expanded task's folder line says what was found and offers the ways on: use
@@ -1112,23 +942,13 @@ export function TaskList({
                   }
                 },
               };
-              if (marker) {
-                say(t("row.openMarker", markerWords(refused)), {
-                  label: { id: "row.openAnyway" },
-                  run: () => {
-                    void launch(true);
-                  },
-                });
-              } else if (refused.reason === "other_machine") {
-                say(t("row.openElsewhere"), chooseAnother);
-              } else if (refused.folder === undefined) {
-                say(t("row.openWorkFolder"));
-              } else {
-                say(
-                  t("row.openFolder", { reason: refused.reason, folder: refused.folder }),
-                  chooseAnother,
-                );
-              }
+              answers.folderSaid(
+                refused,
+                () => {
+                  void launch(true);
+                },
+                chooseAnother,
+              );
               return undefined;
             });
         };
@@ -1154,14 +974,7 @@ export function TaskList({
             return copy === undefined ? false : toClipboard(copy, pack);
           })
           .catch((error: unknown) => {
-            // The service made no brief: nothing reached the clipboard to be refused there.
-            if (live.failed(error)) return false;
-            const readOnly = readOnlyReason(error);
-            say(
-              readOnly === undefined
-                ? t("row.copyNotMade")
-                : t("row.copyReadOnly", { why: sayMsg(t, readOnlyWhy(readOnly)) }),
-            );
+            answers.copyRefused(error);
             return false;
           });
       },
@@ -1323,6 +1136,7 @@ export function TaskList({
     t,
     list,
     toClipboard,
+    answers,
   ]);
 
   const onCurrent = useCallback((key: string) => {

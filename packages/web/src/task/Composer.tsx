@@ -127,7 +127,7 @@ export interface ComposerProps {
  * button's own checked. A pick does it with that agent; one that is held says why and is off, and
  * one that refused its last try says why and tries again, where the answer offers Start or Pair.
  */
-function AgentMenu({
+export function AgentMenu({
   part,
   main = false,
   label,
