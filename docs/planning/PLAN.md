@@ -224,8 +224,11 @@ that. A person who wants no server to read their work stays local.
 
 ## The app
 
-- **Stays as it is:** Today, quick capture, the status views with their fixed places, the task row
-  and the expanded card with its thread and composer, Agents, Completed, Trash, the themes.
+- **Stays as it is:** Today, quick capture, the status views with their fixed places, the task
+  row, a task's thread and composer, Agents, Completed, Trash, the themes.
+- **Windows over the view.** A task, a new task, a routine, a project and Settings each open in a
+  window over the view a person is in, all in one frame, each with an address. Nothing expands
+  in the list, so the page under a window stays where it was.
 - **The sidebar becomes the tree.** The fixed views stay on top. Below them the projects, nested
   and foldable, each with its open count.
 - **A project screen**, and the same screen for the space: breadcrumbs, the brief, the derived
@@ -234,7 +237,7 @@ that. A person who wants no server to read their work stays local.
   for agents pinned on top).
 - **A page screen:** title, brief, the rendered body, a pen that edits the Markdown with a
   preview, "changed by …" with History and Restore, and the page's notes below.
-- **The expanded task changes least.** Summary and Context become Brief and Description.
+- **The task's window changes least.** Summary and Context become Brief and Description.
   Breadcrumbs show the trail, a Knowledge row lists the task's pages and sources, and subtasks are
   a short list with a box each.
 - **Activity:** one screen for the space, one line per change an agent or a routine made, newest
@@ -371,6 +374,25 @@ Each step ships and is useful on its own. The order follows what each step needs
 - **A person gets:** the difference between two versions of a page, and of a project's or a
   task's description, opened from the list of earlier versions.
 - **Needs:** step 1's History. Built last on purpose: reading and finding pages comes first.
+
+### Installed like an app, beside the steps
+
+Linux first, then Windows, then macOS.
+
+- **Install and launch.** One line installs TTasks for the person's own account, without
+  administrator rights, with a launcher entry and its icon. `ttasks uninstall` removes what the
+  install placed and leaves the person's data.
+- **TTasks's own window.** A desktop window that is a client of the same background service. The
+  service serves agents, runs, routines and the phone whether a window is open or not, and the
+  page stays reachable in a browser.
+- **Releases and updates.** The owner's version tag starts the release: CI builds, signs and
+  publishes it, and the product holds the one list of what a release contains. The service looks
+  for a newer release by itself and downloads nothing until the person asks. Before an update
+  switches builds, the new build tries every open space and rehearses a needed migration on a
+  copy; a failure changes nothing.
+- **Sessions from any level.** Open, Copy and Run work on a project and on the space as on a
+  task. The agent gets a map of what is under the node, sized so that a large project does not
+  fill its context.
 
 ### Before 1.0, beside the steps
 
