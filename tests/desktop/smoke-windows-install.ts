@@ -198,7 +198,8 @@ check(
   JSON.stringify(gone),
 );
 // The other program leaves the folder: then the entry the install added goes.
-const away = join(process.env["RUNNER_TEMP"] ?? dist, "other-tool.exe");
+// Beside the command's folder, on its drive, so it moves without a copy.
+const away = join(bin, "..", "other-tool.exe");
 renameSync(join(bin, "other-tool.exe"), away);
 const again = await removeOwnWindowsEntries(layout, plan.created);
 check(
