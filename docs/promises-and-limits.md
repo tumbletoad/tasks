@@ -278,7 +278,11 @@ the behaviour it describes, and keep each one to a sentence or two.
   settings for what agents may do.
 - An agent that loads a task is shown what is known above it: the pages of its project, its area
   and the space, with who changed each and when, and your texts for agents there, which are the
-  only words of the library it takes as instructions. Pages and descriptions are read as data.
+  only words of the library it takes as instructions. Pages and descriptions are read as data. A
+  step is also given your notes to agents on the tasks it is a step of.
+- An agent that loads a task with steps is shown every step under it that fits in about 8,000
+  bytes, open work first and due work before the rest, and is told how many were left out under
+  which step, with the call that lists them. Limit: the map is the state when the agent read it.
 - An agent that TTasks opened in a terminal, and a background run, works on its task without naming
   it. What it changes through its tools and through `ttasks` in its shell is that task's session,
   also across a restart of TTasks.

@@ -226,6 +226,7 @@ describe("[A3.5.registry.agent-projection] agent projection and the MCP tool lis
       "complete_task",
       "delete_tasks",
       "get_task",
+      "list_tree",
       "organize",
       "preferences",
       "read",
@@ -384,7 +385,9 @@ describe("[A3.5.registry.agent-projection] agent projection and the MCP tool lis
     for (const tool of mcpTools(registry).tools) {
       // A tool with write actions is no read, even when most calls of it only read (organize). One
       // whose write actions are all a later step's only reads now (preferences).
-      const read = ["status", "get_task", "search", "preferences", "read"].includes(tool.name);
+      const read = ["status", "get_task", "search", "preferences", "read", "list_tree"].includes(
+        tool.name,
+      );
       expect(tool.annotations, tool.name).toEqual({
         readOnlyHint: read,
         destructiveHint: false,

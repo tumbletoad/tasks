@@ -1005,9 +1005,9 @@ describe("[A3.3.6.mcp.skills] what a tree space's skills tell an agent is so", (
           await write("task.add", { tasks: [{ title: "Find the form", under: ref }] });
           await write("task.add", { tasks: [{ title: "Sign it", under: ref }] });
           const read = await agent.call("task.get", { task: ref });
-          expect(read).toContain("Subtasks (2 of 2)");
-          expect(read).toMatch(/M-\d+ open: Find the form/u);
-          expect(read).toMatch(/M-\d+ open: Sign it/u);
+          expect(read).toMatch(/Under M-\d+: 2 steps \(2 open, 0 finished\)/u);
+          expect(read).toMatch(/- M-\d+ · open · Find the form/u);
+          expect(read).toMatch(/- M-\d+ · open · Sign it/u);
           const finish = { task: ref, outcome: "Filed", library: "nothing reusable" };
           expect(await refused("task.finish", { ...finish, base: asOf(read) })).toContain(
             'subtasks: "all" only if this work finished its open subtasks',

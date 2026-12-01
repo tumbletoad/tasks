@@ -55,7 +55,6 @@ export const treeList = defineEntry({
   input: TreeListInput,
   output: TreeListResult,
   faces: {
-    ui: true,
     cli: { verb: "tree", positional: ["root"] },
     mcp: {
       tool: "list_tree",

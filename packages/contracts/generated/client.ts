@@ -91,10 +91,6 @@ export function createClient(transport: ClientTransport) {
       /** Change a task's fields, summary, context, group or sources; a finished one's sources only. */
       update: (input: InputOf<"task.update">): Promise<OutputOf<"task.update">> => call("task.update", input),
     },
-    tree: {
-      /** What is under a project, a task or the space: rows with their state, a page at a time. */
-      list: (input: InputOf<"tree.list">): Promise<OutputOf<"tree.list">> => call("tree.list", input),
-    },
   };
 }
 
