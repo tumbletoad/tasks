@@ -8,5 +8,6 @@ export {
   isPlatform,
   osOf,
   PLATFORMS,
+  RELEASE_PLATFORMS,
   type Platform,
 } from "../../packages/service/src/version/release.ts";

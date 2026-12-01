@@ -2,7 +2,7 @@
 // build it upgrades from. The workflow's later jobs take everything from here, so the tag and
 // version rules are applied once, before anything is built.
 import { spawnSync } from "node:child_process";
-import { RELEASE_PLATFORMS } from "./gather.ts";
+import { RELEASE_PLATFORMS } from "../build/platforms.ts";
 import { keyLinesIn, Refusal } from "./release.ts";
 import { rehearsalVersion, releaseTag, releaseVersionProblem } from "./version.ts";
 
