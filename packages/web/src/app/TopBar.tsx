@@ -419,6 +419,13 @@ export function TopBar({
   };
   const typed = searching ? undefined : groupTyped(text, caret);
   const suggestions = typed === undefined ? [] : groupSuggestions(typed.typed, areas, projects, 5);
+  // The suggestion Enter and Tab take, unless the `#word` already names a project as it stands: a
+  // `#word` is never added as part of a title beside a project it begins.
+  const marked = capture.chips.some(
+    (chip) => chip.kind === "area" && chip.text.toLowerCase() === typed?.typed.toLowerCase(),
+  )
+    ? undefined
+    : suggestions[0];
 
   const take = (insert: string) => {
     if (typed === undefined) return;
@@ -605,9 +612,9 @@ export function TopBar({
               }
               return;
             }
-            if (action === "suggestion" && suggestions[0] !== undefined) {
+            if ((action === "suggestion" || action === "add") && marked !== undefined) {
               event.preventDefault();
-              take(suggestions[0].insert);
+              take(marked.insert);
             } else if (action === "add") {
               event.preventDefault();
               add();
@@ -631,6 +638,7 @@ export function TopBar({
                     key={s.insert}
                     type="button"
                     className={styles.suggestion}
+                    data-marked={s === marked || undefined}
                     onMouseDown={(event) => {
                       event.preventDefault();
                     }}
