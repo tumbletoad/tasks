@@ -85,16 +85,19 @@ jobs:
         if: matrix.accept
         run: pnpm accept m2 --part build --installed dist/${{ matrix.platform }}
 
-      # The desktop window of the Linux build, under a virtual display: it signs in by itself and
-      # stays on the service's page; `ttasks open` shows it, hands a second start to it, opens the
-      # browser with the page's notice when the kernel refuses Chromium's sandbox (as stock Ubuntu
-      # 24.04 does for an app in a home folder), and shows it again once the AppArmor profile the
-      # notice gives an administrator is loaded (tests/desktop/smoke.ts).
-      - name: The desktop window under a virtual display, with and without the sandbox allowed
+      # The Linux build installed as a person installs it, under a virtual display: the one line's
+      # bootstrap makes the runner account's daily install (command, launcher entry, login service)
+      # and opens the window with the class the entry names; the window signs in by itself and stays
+      # on the service's page; `ttasks open` shows it, hands a second start to it, opens the browser
+      # with the page's notice when the kernel refuses Chromium's sandbox (as stock Ubuntu 24.04 does
+      # for an app in a home folder), and shows it again once the AppArmor profile the notice gives an
+      # administrator is loaded; `ttasks uninstall` removes the program and keeps the data
+      # (tests/desktop/smoke.ts).
+      - name: Install, the window with and without the sandbox allowed, and uninstall
         if: startsWith(matrix.platform, 'linux')
         run: |
-          command -v xvfb-run > /dev/null || { sudo apt-get update && sudo apt-get install -y xvfb; }
-          xvfb-run -a pnpm desktop-smoke dist/${{ matrix.platform }}
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb x11-utils libnss-wrapper
+          xvfb-run -a pnpm desktop-smoke dist
 
       # SHA256SUMS alone would satisfy the upload's own check.
       - name: The build gave its archive

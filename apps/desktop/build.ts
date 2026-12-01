@@ -16,7 +16,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as esbuild from "esbuild";
 import { PRODUCT_ID, PRODUCT_NAME } from "@ttasks/brand";
-import { iconPng } from "@ttasks/brand/icons";
+import { ICON_SVG, iconPng } from "@ttasks/brand/icons";
 import { readZip } from "../../packages/service/src/version/archive.ts";
 import type { Build } from "./src/rules.ts";
 
@@ -123,6 +123,8 @@ export async function appResources(own: Build): Promise<Map<string, Buffer>> {
   files.set("package.json", Buffer.from(`${JSON.stringify(pkg, null, 2)}\n`));
   files.set("status.html", readFileSync(join(DESKTOP_DIR, "src", "status.html")));
   files.set("icon.png", readFileSync(iconPng(512)));
+  // The launcher entry's icon (packages/service/src/install/desktop.ts), scalable.
+  files.set("icon.svg", readFileSync(ICON_SVG));
   return files;
 }
 

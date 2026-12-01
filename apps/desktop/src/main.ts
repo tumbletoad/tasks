@@ -31,6 +31,8 @@ import {
   isWebLink,
   MIN_SIZE,
   onOrigin,
+  asksToQuit,
+  QUIT_ARG,
   readPlace,
   readSignIn,
   routeOf,
@@ -318,11 +320,20 @@ app.setPath("userData", profile);
 Menu.setApplicationMenu(null);
 
 const target = targetOf(process.argv);
-if (!app.requestSingleInstanceLock(target)) {
+// `ttasks uninstall` closes the window: a start with QUIT_ARG hands it over and the open window
+// quits; with none open there is nothing to close.
+const quitting = process.argv.includes(QUIT_ARG);
+if (!app.requestSingleInstanceLock(quitting ? { quit: true } : target)) {
   announce("handed");
+  app.quit();
+} else if (quitting) {
   app.quit();
 } else {
   app.on("second-instance", (_event, _argv, _cwd, data) => {
+    if (asksToQuit(data)) {
+      app.quit();
+      return;
+    }
     if (win === undefined) return;
     if (win.isMinimized()) win.restore();
     win.show();

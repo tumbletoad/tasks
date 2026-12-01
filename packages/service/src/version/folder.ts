@@ -270,6 +270,19 @@ const isDailyRoot = (root: string): boolean =>
   basename(root).toLowerCase() === PRODUCT_ID && basename(dirname(root)).toLowerCase() === "share";
 
 /**
+ * The folder of an install's stable command, one rule for the install, the updater, the repair,
+ * doctor and the launchers: `<root>/bin` of a TTASKS_HOME install (its root holds home.marker), the
+ * `bin` beside `share` for the daily install (`~/.local/bin` for `~/.local/share/ttasks`), and
+ * `<root>/bin` for any other root.
+ */
+export function commandFolder(root: string): string {
+  if (!existsSync(join(root, HOME_MARKER)) && isDailyRoot(root)) {
+    return join(dirname(dirname(root)), "bin");
+  }
+  return join(root, "bin");
+}
+
+/**
  * The install around a version folder, checked as doctor's integrity row asks (A2 3.13): when the
  * folder sits in `<root>/versions/`, `current` (if there is one) must name an installed version,
  * and on Windows, once the command folder exists, both stable launchers must be in it: `<root>\bin`
@@ -312,11 +325,8 @@ export function checkInstallAround(
   // The command folder, by the Windows launchers' rule: <root>\bin of a TTASKS_HOME install, else
   // the bin beside share when the root is share\ttasks (~\.local\bin for ~\.local\share\ttasks). Any
   // other root has none: no stable launcher dispatches into it.
-  const bin = existsSync(join(root, HOME_MARKER))
-    ? join(root, "bin")
-    : isDailyRoot(root)
-      ? join(dirname(dirname(root)), "bin")
-      : undefined;
+  const bin =
+    existsSync(join(root, HOME_MARKER)) || isDailyRoot(root) ? commandFolder(root) : undefined;
   if (options.launchers !== false && platform === "win32" && bin !== undefined && existsSync(bin)) {
     for (const launcher of [`${PRODUCT_ID}.exe`, `${PRODUCT_ID}w.exe`]) {
       if (!existsSync(join(bin, launcher))) {

@@ -7,18 +7,20 @@
 #
 #   --source <folder>  the release files, in one local folder: @@PRODUCT@@-@@VERSION@@-<platform>.tar.gz,
 #                      SHA256SUMS, SHA256SUMS.sig and SHA256SUMS.sshsig.
-#   --root <folder>    the install root, an absolute path whose parent folder exists. Default:
-#                      $@@HOME_VAR@@. The whole install lives in it (a separate
-#                      install): versions/, current, bin/@@PRODUCT@@, config/, state/, cache/ and
-#                      home.marker. This installer makes separate installs only. It writes nothing
-#                      outside the root: no PATH entry, no shell profile, no desktop entry.
+#   --root <folder>    a separate install's root, an absolute path whose parent folder exists.
+#                      Default: $@@HOME_VAR@@. The whole install lives in it: versions/, current,
+#                      bin/@@PRODUCT@@, config/, state/, cache/ and home.marker, and nothing outside.
+#                      Without either, the daily install for this account: the program in
+#                      ~/.local/share/@@PRODUCT@@ (versions/ and current), the command in ~/.local/bin,
+#                      the data in ~/.@@PRODUCT@@; the version's own `install --finish` adds the
+#                      app's desktop entry and the login service. No PATH entry, no shell profile.
 #   --verifier <tool>  ssh-keygen or openssl: the tool that checks the signature. Default:
 #                      ssh-keygen (OpenSSH 8.1 or later) when it is there, else openssl (3.0 or
 #                      later). Each accepts only a signature by a key pinned below.
 #
 # What it needs, all part of a usual Linux: a POSIX sh, uname, getconf, id, mkdir, mktemp, cp, mv
 # (GNU, for -T), rm, rmdir, cat, wc, cut, tail, tr, sed, awk, grep, find (GNU, for -printf), sort,
-# timeout, cmp, readlink, flock
+# timeout, cmp, readlink, getent, flock
 # (util-linux), sha256sum, base64, gzip and tar; and ssh-keygen or openssl. Each is checked first, with a message naming what is
 # missing.
 #
@@ -37,7 +39,7 @@
 # loader variable may change what GNU tar, gzip, grep or OpenSSL read and write, or what cd prints.
 unset -f printf command cd pwd read test [ echo umask readlink uname getconf id mkdir mktemp cp \
   mv rm rmdir cat wc cut tail tr sed awk grep find sort timeout cmp flock sha256sum base64 gzip tar ssh \
-  ssh-keygen openssl 2> /dev/null || true
+  ssh-keygen openssl getent 2> /dev/null || true
 unset TAR_OPTIONS GZIP GREP_OPTIONS GREP_COLOR GREP_COLORS POSIXLY_CORRECT CDPATH ENV BASH_ENV \
   OPENSSL_CONF OPENSSL_CONF_INCLUDE OPENSSL_MODULES OPENSSL_ENGINES 2> /dev/null || true
 set -eu
@@ -182,7 +184,7 @@ IFS=$saved_ifs
 
 # ---- The machine -------------------------------------------------------------------------------
 need uname getconf id mkdir mktemp cp mv rm rmdir cat wc cut tail tr sed awk grep find sort timeout cmp \
-  readlink flock sha256sum base64 gzip tar
+  readlink flock sha256sum base64 gzip tar getent
 [ "$(uname -s)" = Linux ] || fail 'This installer is for Linux.'
 case $(uname -m) in
   x86_64 | amd64) PLATFORM=linux-x64 ;;
@@ -197,7 +199,20 @@ esac
 ARCHIVE="$PRODUCT-$VERSION-$PLATFORM.tar.gz"
 
 # ---- The install root --------------------------------------------------------------------------
-[ -n "$root" ] || fail "Set @@HOME_VAR@@ or pass --root <folder>. This installer makes separate installs only, into a folder you name."
+# No root named: the daily install, in this account's ~/.local/share. The home is the account's in
+# the user database, as @@PRODUCT_NAME@@ itself reads it, not $HOME. Its folders above the root are
+# made when missing (a new account has no ~/.local yet), as the person's own.
+daily=''
+if [ -z "$root" ]; then
+  account_home=$(getent passwd "$(id -u)" | cut -d : -f 6) || account_home=''
+  case $account_home in
+    /*) ;;
+    *) fail 'This account has no home folder in the user database, so there is no ~/.local/share to install into.' ;;
+  esac
+  daily=1
+  root="$account_home/.local/share/$PRODUCT"
+  mkdir -p -- "$account_home/.local/share" || fail "Cannot create $account_home/.local/share."
+fi
 case $root in
   /*) ;;
   *) fail 'The install root must be an absolute path.' ;;
@@ -562,8 +577,8 @@ staging=''
 rm -rf -- "$work"
 work=''
 
-# ---- 6. home.marker: the launchers set @@HOME_VAR@@ to the root --------------------------------
-if [ ! -e "$root/home.marker" ]; then
+# ---- 6. home.marker: the launchers set @@HOME_VAR@@ to a separate install's root ----------------
+if [ -z "$daily" ] && [ ! -e "$root/home.marker" ]; then
   : > "$root/home.marker" || fail "Cannot write $root/home.marker."
   marker_new="$root/home.marker"
 fi

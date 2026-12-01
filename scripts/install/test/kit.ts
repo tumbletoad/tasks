@@ -6,6 +6,7 @@
 // Safety: every install goes into a root below a temporary folder of the caller's own
 // (runInstaller refuses any other), the scripts have no default root, and nothing here writes the
 // real install root, PATH, a shell profile, a start-up entry or the registry.
+import { accountHomeIn } from "../../../packages/testkit/src/account.ts";
 import { spawn, spawnSync, type SpawnSyncReturns } from "node:child_process";
 import {
   createHash,
@@ -602,13 +603,38 @@ function withoutModulePath(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   );
 }
 
+/**
+ * Refuses, before anything runs, an install that could reach a real account: a root must lie in
+ * `within`, and without one (the daily install of "this account", Linux) the run needs a throwaway
+ * account whose home lies in `within` (packages/testkit/src/account.ts). install.ps1 makes separate
+ * installs only and refuses to run without a root, so on Windows a run without one may go ahead.
+ * Every test and script that starts an installer, the bootstrap or an uninstall goes through this.
+ */
+export function refuseRealAccount(
+  within: string,
+  root: string | undefined,
+  env: Readonly<Record<string, string | undefined>> | undefined,
+): void {
+  if (root !== undefined) {
+    // A relative root would be taken against the script's working folder, which is `within`.
+    if (!isInside(resolve(within, root), within)) {
+      throw new Error(`refusing to install outside ${within}: ${root}`);
+    }
+    return;
+  }
+  if (windows) return;
+  // The account the installer will see, asked as it asks (getent), in the run's own environment.
+  const home = env === undefined ? undefined : accountHomeIn(env);
+  if (home === undefined || home !== env?.["HOME"] || !isInside(home, within)) {
+    throw new Error(
+      `refusing to install for the real account: give the run a root in ${within}, or a throwaway account there (testkit throwawayAccount)`,
+    );
+  }
+}
+
 /** Runs this system's install script the way a person runs it, and waits for it. */
 export function runInstaller(release: Release, options: RunOptions): Ran {
-  const root = options.root ?? options.env?.[HOME_VAR];
-  // A relative root would be taken against the script's working folder, which is `within`.
-  if (root !== undefined && !isInside(resolve(options.within, root), options.within)) {
-    throw new Error(`refusing to install outside ${options.within}: ${root}`);
-  }
+  refuseRealAccount(options.within, options.root ?? options.env?.[HOME_VAR], options.env);
   const installer = options.installer ?? release.installer;
   const source = options.source ?? release.dist;
   const env = testEnv(options.env);

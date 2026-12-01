@@ -2277,6 +2277,20 @@
       "profiles": ["v1"]
     },
     {
+      "id": "S2.replay.reads-launch-runs",
+      "title": "What the launch path reads on a tree space, held to the transcript the repository keeps: a task's T3 Code threads, the newest confirmed one per task and instance, of one task and of the space, with one the service found lost, one of a routine and one of a task in the Trash; and the questions a background run replies to, in their order",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "S2.replay.reads-folders",
+      "title": "What the reads of groups and folders give on a tree space, held to the transcript the repository keeps: where a task or a routine opens, in its own folder or the nearest level's above it, here and on another machine, with a cleared folder and a task in the Trash; a task's and a project's folder as a move and a bind read them; the folders and tasks here compares; and the groups with their open tasks, a project inside a project and an archived one included",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "S2.replay.recorded",
       "title": "Named sequences of the write path held by pinned clocks to the transcript the repository keeps, every answer, refusal and read with each sequence's feed batch, task histories and activity list: notes written, edited, removed and put back on a project and the space; drafts with their log and sources, one matching an existing task by its key with its log, sources and new groups left out, and a finish's follow-up in new groups; a launch refused for a task in the Trash and sent again once it is back; a routine made, done, skipped and paused, and an agent's check-off refused; a page edited, appended to and renamed; Undo held back by a script's log and by its change, then taken anyway and redone; and every receipt each sequence's space keeps, its results by their slots",
       "owner": "M3",
@@ -4739,6 +4753,34 @@
     {
       "id": "A5.web.desktop-token",
       "title": "In the desktop window the page keeps its sign-in in a store in memory only: nothing reaches localStorage, and another page load starts signed out",
+      "owner": "M2",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "A2.install.desktop-entry",
+      "title": "The daily Linux install's launcher entry runs the stable command's open, names the window's class and the icon through current, quotes and escapes a path as the Desktop Entry Specification asks, is placed 0644 beside the program, and is removed only while it is still its own text",
+      "owner": "M2",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "A2.install.daily-uninstall",
+      "title": "The daily install's stable command goes to ~/.local/bin as a link to current, recorded by its absolute path; its uninstall names and removes the versions, current, the command, the entry and install.json, and keeps the data folder, the backups, a file in the root and another tool's command, and the folders that hold them",
+      "owner": "M2",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "A2.cli.uninstall",
+      "title": "ttasks uninstall names everything it removes and keeps before it changes anything, changes nothing without a yes, takes the agent apps' entries back before the window, the service and the files, changes nothing else when that fails, keeps the person's files and data, and refuses a script",
+      "owner": "M2",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "A2.install.bootstrap",
+      "title": "The one line's bootstrap installs from a folder and through curl by the release's exact tag (every address it fetches is on the release page of that tag), runs only the installer whose SHA-256 it pins, and installs nothing when the installer differs or a release file is missing",
       "owner": "M2",
       "kind": "ci",
       "profiles": ["v1"]
