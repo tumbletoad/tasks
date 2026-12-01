@@ -93,6 +93,18 @@ export async function uninstallCommand(
   if (args.some((a) => a !== "--yes" && a !== "-y")) {
     return printUsage(io, globals.json, UNINSTALL_USAGE);
   }
+  // Linux only: on Windows the running program cannot remove itself, and the Windows installer
+  // brings its own uninstall; macOS has no installer yet, so nothing there is an installer's.
+  if (io.platform !== "linux") {
+    io.stderr(
+      io.platform === "win32"
+        ? `On Windows, ${PRODUCT_NAME}'s installer will bring its own uninstall; this command removes nothing here.
+`
+        : `${PRODUCT_NAME}'s installer is for Linux so far, so on this system there is nothing of an installer's for this command to remove.
+`,
+    );
+    return 2;
+  }
   if (!personAtTerminal(io)) {
     io.stderr(
       `Only a person at a terminal uninstalls ${PRODUCT_NAME}: run ${CLI_NAME} uninstall there.\n`,
@@ -154,9 +166,16 @@ export async function uninstallCommand(
   for (const path of done.removed) io.stdout(`Removed ${path}\n`);
   for (const path of done.kept)
     io.stdout(`Kept ${path}: it holds files the install did not place.\n`);
-  for (const path of done.failed) io.stderr(`Could not remove ${path}\n`);
+  if (done.failed.length > 0) {
+    // The receipt stays, so a second run finds what is left.
+    for (const path of done.failed) io.stderr(`Left ${path}\n`);
+    io.stderr(
+      `\n${PRODUCT_NAME}'s program is not fully uninstalled: the paths above are left. Fix what keeps them, then run ${CLI_NAME} uninstall again.\n`,
+    );
+    return 1;
+  }
   io.stdout(
     `\n${PRODUCT_NAME}'s program is uninstalled. Your data is still in ${plan.kept[0] ?? ""}, and the backups in ${plan.kept[1] ?? ""}: delete those folders yourself if you want them gone.\n`,
   );
-  return done.failed.length === 0 ? 0 : 1;
+  return 0;
 }

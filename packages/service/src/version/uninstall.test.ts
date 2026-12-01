@@ -1,11 +1,14 @@
 // The daily install's stable command and its uninstall, on a fixture of an install in a home of
-// the test's own: what the install placed goes, and the person's data, backups and files stay.
+// the test's own: what is provably the install's goes, by the proofs retirement uses, and the
+// person's data, backups and files stay, also in the install's own folders.
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
+  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -16,15 +19,24 @@ import { afterEach, describe, expect, test } from "vitest";
 import { PRODUCT_ID } from "@ttasks/brand";
 import { desktopEntryPath, placeDesktopEntry } from "../install/desktop.ts";
 import { resolveLayout, type Layout } from "../hub/paths.ts";
-import { commandFolder } from "./folder.ts";
-import { recordedPath, stablePlan, writeCurrent, currentFor } from "./switch.ts";
+import { commandFolder, writeVersionManifest } from "./folder.ts";
+import {
+  currentFor,
+  recordedPath,
+  stablePlan,
+  writeCurrent,
+  writeInstallRecord,
+} from "./switch.ts";
 import { applyUninstall, planUninstall } from "./uninstall.ts";
 
 const platform = process.platform;
 const windows = platform === "win32";
 const work: string[] = [];
 afterEach(() => {
-  for (const dir of work.splice(0)) rmSync(dir, { recursive: true, force: true });
+  for (const dir of work.splice(0)) {
+    if (!windows) chmodSync(dir, 0o700);
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 /** The daily layout of a home of the test's own: `<home>/.local/share/ttasks` and the rest. */
@@ -34,35 +46,44 @@ function dailyLayout(): Layout {
   return resolveLayout({ platform, env: {}, accountHome: home, uid: undefined });
 }
 
+const VERSION = "1.0.0";
+
 /** An install as the installer leaves it, with its install.json. */
-function installed(layout: Layout): string[] {
+function installed(layout: Layout, extraCreated: readonly string[] = []): void {
   const { root } = layout;
-  const version = "1.0.0";
-  mkdirSync(join(root, "versions", version, "bin"), { recursive: true });
-  writeFileSync(join(root, "versions", version, "manifest.json"), "{}\n");
-  writeCurrent(root, currentFor(version, platform), platform);
+  const folder = join(root, "versions", VERSION);
+  mkdirSync(join(folder, "bin"), { recursive: true });
+  writeFileSync(join(folder, "bin", "launcher"), "launcher");
+  writeVersionManifest(folder, {
+    version: VERSION,
+    build: "fixture",
+    platform: windows ? "win-x64" : "linux-x64",
+    node: "26.13.1",
+    sqlite: "3.54.1",
+    protocol: { min: 1, max: 1 },
+  });
+  writeCurrent(root, currentFor(VERSION, platform), platform);
   const bin = commandFolder(root);
   mkdirSync(bin, { recursive: true });
-  const created = [".", "versions", `versions/${version}`, "current", recordedPath(root, bin)];
-  for (const step of stablePlan(root, join(root, "versions", version), platform)) {
+  const created = [".", "versions", `versions/${VERSION}`, "current", recordedPath(root, bin)];
+  for (const step of stablePlan(root, folder, platform)) {
     if (step.link !== undefined) symlinkSync(step.link, step.path);
     else writeFileSync(step.path, "launcher");
     created.push(recordedPath(root, step.path));
   }
-  if (platform === "linux") created.push(...placeDesktopEntry(root, join(bin, PRODUCT_ID)));
+  created.push(...placeDesktopEntry(root, stablePlan(root, folder, platform)[0]?.path ?? ""));
   mkdirSync(layout.state, { recursive: true });
-  writeFileSync(
-    join(layout.state, "install.json"),
-    `${JSON.stringify({ format: 1, method: "script", root, created, versions: [version] })}\n`,
-  );
-  return created;
+  writeInstallRecord(layout.state, root, platform, {
+    installed: VERSION,
+    created: [...created, ...extraCreated],
+  });
 }
 
 describe("[A2.install.daily-uninstall] the daily install's command and its uninstall", () => {
   test("the stable command goes to ~/.local/bin, recorded by its absolute path", () => {
     const layout = dailyLayout();
     expect(commandFolder(layout.root)).toBe(layout.bin);
-    const [step] = stablePlan(layout.root, join(layout.root, "versions", "1.0.0"), "linux");
+    const [step] = stablePlan(layout.root, join(layout.root, "versions", VERSION), "linux");
     expect(step?.link).toBe(`../share/${PRODUCT_ID}/current/bin/${PRODUCT_ID}`);
     expect(recordedPath(layout.root, join(layout.bin, PRODUCT_ID))).toBe(
       join(layout.bin, PRODUCT_ID),
@@ -71,51 +92,125 @@ describe("[A2.install.daily-uninstall] the daily install's command and its unins
     expect(recordedPath(layout.root, layout.root)).toBe(".");
   });
 
-  test("it names what it removes, removes it, and leaves data, backups and files it did not place", () => {
+  test("it names what it removes, removes it, and keeps data, backups and files it did not place, also in versions/", () => {
     const layout = dailyLayout();
     installed(layout);
-    // The person's: a space, a backup, a file in the root and another tool's command.
+    // The person's: a space, a backup, a file in the root, another tool's command, and in
+    // versions/ a file with a version-like name, a dot folder and a version name with no manifest.
     mkdirSync(join(layout.spaces, "mine"), { recursive: true });
     writeFileSync(join(layout.spaces, "mine", "space.db"), "tasks");
     mkdirSync(layout.backups, { recursive: true });
     writeFileSync(join(layout.backups, "backup.db"), "backup");
     writeFileSync(join(layout.root, "notes.txt"), "mine");
     writeFileSync(join(layout.bin, "other-tool"), "theirs");
+    const versions = join(layout.root, "versions");
+    writeFileSync(join(versions, "notes.txt"), "mine");
+    mkdirSync(join(versions, ".mine"));
+    writeFileSync(join(versions, ".mine", "keep.txt"), "mine");
+    mkdirSync(join(versions, "2.0.0"));
+    writeFileSync(join(versions, "2.0.0", "keep.txt"), "mine");
 
     const plan = planUninstall(layout, platform);
     const named = plan.removals.map((r) => r.path);
     expect(new Set(named).size, "each path is named once").toBe(named.length);
-    expect(named).toContain(join(layout.root, "versions", "1.0.0"));
+    expect(named).toContain(join(versions, VERSION));
     expect(named).toContain(join(layout.root, "current"));
-    expect(named).toContain(join(layout.bin, windows ? `${PRODUCT_ID}.exe` : PRODUCT_ID));
-    expect(named).toContain(join(layout.state, "install.json"));
-    if (platform === "linux") expect(named).toContain(desktopEntryPath(layout.root));
+    if (!windows) expect(named).toContain(join(layout.bin, PRODUCT_ID));
+    expect(named).toContain(desktopEntryPath(layout.root));
+    expect(plan.receipt).toBe(join(layout.state, "install.json"));
+    for (const theirs of [
+      join(versions, "notes.txt"),
+      join(versions, ".mine"),
+      join(versions, "2.0.0"),
+    ]) {
+      expect(named).not.toContain(theirs);
+    }
     expect(named.some((path) => path.startsWith(layout.spaces))).toBe(false);
     expect(named.some((path) => path.startsWith(layout.backups))).toBe(false);
     expect(plan.kept).toEqual([layout.data, layout.backups]);
 
     const done = applyUninstall(plan);
     expect(done.failed).toEqual([]);
-    expect(existsSync(join(layout.root, "versions"))).toBe(false);
+    expect(existsSync(join(versions, VERSION))).toBe(false);
     expect(existsSync(join(layout.root, "current"))).toBe(false);
-    expect(existsSync(join(layout.bin, PRODUCT_ID))).toBe(false);
+    if (!windows) expect(existsSync(join(layout.bin, PRODUCT_ID))).toBe(false);
     expect(existsSync(join(layout.state, "install.json"))).toBe(false);
-    if (platform === "linux") expect(existsSync(desktopEntryPath(layout.root))).toBe(false);
-    // What the install did not place stays, and so do the folders that hold it.
-    expect(readFileSync(join(layout.root, "notes.txt"), "utf8")).toBe("mine");
-    expect(readFileSync(join(layout.bin, "other-tool"), "utf8")).toBe("theirs");
-    expect(readFileSync(join(layout.spaces, "mine", "space.db"), "utf8")).toBe("tasks");
-    expect(readFileSync(join(layout.backups, "backup.db"), "utf8")).toBe("backup");
-    expect(done.kept).toEqual(expect.arrayContaining([layout.root, layout.bin]));
+    expect(existsSync(desktopEntryPath(layout.root))).toBe(false);
+    for (const [path, text] of [
+      [join(layout.root, "notes.txt"), "mine"],
+      [join(layout.bin, "other-tool"), "theirs"],
+      [join(versions, "notes.txt"), "mine"],
+      [join(versions, ".mine", "keep.txt"), "mine"],
+      [join(versions, "2.0.0", "keep.txt"), "mine"],
+      [join(layout.spaces, "mine", "space.db"), "tasks"],
+      [join(layout.backups, "backup.db"), "backup"],
+    ] as const) {
+      expect(readFileSync(path, "utf8"), path).toBe(text);
+    }
+    expect(done.kept).toEqual(expect.arrayContaining([versions, layout.root, layout.bin]));
   });
 
-  test("an empty root and command folder the install made go too; no install, nothing to plan", () => {
+  test("an empty root and command folder the install made go; then there is nothing to uninstall", () => {
     const layout = dailyLayout();
     installed(layout);
     const done = applyUninstall(planUninstall(layout, platform));
     expect(done.failed).toEqual([]);
     expect(existsSync(layout.root)).toBe(false);
-    expect(existsSync(layout.bin)).toBe(false);
+    // Windows' stable copies are no link the uninstall can prove its own: they and bin stay.
+    expect(existsSync(layout.bin)).toBe(windows);
     expect(() => planUninstall(layout, platform)).toThrow(/nothing to uninstall/);
   });
+
+  test("a receipt of another root, a versions link or a cut-off update removes nothing; a recorded path elsewhere is never touched", () => {
+    const layout = dailyLayout();
+    const elsewhere = join(layout.data, "..", "elsewhere");
+    mkdirSync(elsewhere, { recursive: true });
+    installed(layout, [elsewhere]);
+    const plan = planUninstall(layout, platform);
+    expect(plan.removals.map((r) => r.path)).not.toContain(elsewhere);
+    applyUninstall(plan);
+    expect(existsSync(elsewhere)).toBe(true);
+
+    const other = dailyLayout();
+    installed(other);
+    const record = JSON.parse(readFileSync(join(other.state, "install.json"), "utf8")) as Record<
+      string,
+      unknown
+    >;
+    writeFileSync(
+      join(other.state, "install.json"),
+      JSON.stringify({ ...record, root: join(other.root, "..", "another") }),
+    );
+    expect(() => planUninstall(other, platform)).toThrow(/nothing was removed/);
+    writeFileSync(join(other.state, "install.json"), JSON.stringify(record));
+    writeFileSync(join(other.state, "update.json"), "{}");
+    expect(() => planUninstall(other, platform)).toThrow(/an update was cut off/);
+    rmSync(join(other.state, "update.json"));
+    if (!windows) {
+      // versions/ as a link to a folder elsewhere.
+      const versions = join(other.root, "versions");
+      const moved = join(other.data, "versions-elsewhere");
+      renameSync(versions, moved);
+      symlinkSync(moved, versions);
+      expect(() => planUninstall(other, platform)).toThrow(/nothing was removed/);
+      expect(existsSync(join(moved, VERSION))).toBe(true);
+    }
+  });
+
+  test.runIf(!windows && process.getuid?.() !== 0)(
+    "a removal that fails leaves install.json, so a second run finds what is left",
+    () => {
+      const layout = dailyLayout();
+      installed(layout);
+      const versions = join(layout.root, "versions");
+      chmodSync(versions, 0o500);
+      try {
+        const done = applyUninstall(planUninstall(layout, platform));
+        expect(done.failed.join("\n")).toContain(join(versions, VERSION));
+        expect(existsSync(join(layout.state, "install.json"))).toBe(true);
+      } finally {
+        chmodSync(versions, 0o700);
+      }
+    },
+  );
 });
