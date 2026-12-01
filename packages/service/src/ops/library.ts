@@ -19,6 +19,7 @@ import {
   normaliseSourceKey,
   PAGE_SHOWN,
   SOURCE_KINDS,
+  TASK_NODE,
   type Query as Sql,
   type Row,
   type WorkerConnection,
@@ -37,6 +38,7 @@ import {
 import { knownFrom, knownQueries, SOURCE_HOLDER, sourceFacts, sourceOwner } from "./node-links.ts";
 import { treeTables } from "./tree.ts";
 import { lookupProject, type TreeProject } from "./tree-groups.ts";
+import { AREA_ID, GROUP_TITLES, PROJECT_ID, TASK_LEVELS, TASKS } from "./tree-task.ts";
 import { spaceFacts, type SpaceFacts } from "./read.ts";
 import { anyWordsMatch, negativeMatch, wordsMatch } from "../search/plan.ts";
 import { queryProblem, type FilterTerm, type Query, type TextTerm } from "../search/query.ts";
@@ -59,33 +61,77 @@ export type Target = { readonly page: string } | { readonly node: Node };
 const WHO =
   "k.at AS at, k.reason AS why, a.kind AS actor_kind, a.label AS label, k.origin AS origin";
 const BY_SEQ = (seq: string) =>
-  `JOIN commits k ON k.seq = ${seq} JOIN actors a ON a.id = k.author_id`;
+  `JOIN main.commits k ON k.seq = ${seq} JOIN actors a ON a.id = k.author_id`;
+
+/**
+ * A page `p` with the node `n` that holds it, the level `pa` above that, and the holder's task row
+ * `t` with the projects above it (`TASK_LEVELS`) when the holder is a task.
+ */
+const PAGES =
+  "main.pages p JOIN main.nodes n ON n.id = p.owner_id " +
+  "LEFT JOIN main.nodes pa ON pa.id = n.parent_id " +
+  `LEFT JOIN main.tasks t ON n.kind = 'task' AND t.id = n.id ${TASK_LEVELS}`;
+/** What holds page `p` (`PAGES`), as answers name it: a project at the top of the space is an area. */
+const OWNER_KIND =
+  "CASE n.kind WHEN 'project' THEN CASE pa.kind WHEN 'space' THEN 'area' ELSE 'project' END " +
+  "ELSE n.kind END";
+
+/** The commit that last wrote field `f` of node `n`, 0 for one never written. */
+const WRITTEN = (f: string) => `coalesce(json_extract(n.fv, '$.${f}'), 0)`;
+/**
+ * A node's texts `x`, once they were written: the space's brief, and the space's or a project's
+ * description and text for agents. Their version is that of the texts alone.
+ */
+const NODE_TEXTS =
+  "(SELECT n.id AS owner_id, CASE n.kind WHEN 'project' THEN CASE pa.kind WHEN 'space' THEN " +
+  "'area' ELSE 'project' END ELSE n.kind END AS owner_kind, " +
+  "CASE n.kind WHEN 'space' THEN n.brief ELSE '' END AS brief, n.description, n.for_agents, " +
+  `n.created_seq, max(${WRITTEN("description")}, ${WRITTEN("for_agents")}, ` +
+  `CASE n.kind WHEN 'space' THEN ${WRITTEN("brief")} ELSE 0 END) AS version, n.fv, n.fp ` +
+  "FROM main.nodes n LEFT JOIN main.nodes pa ON pa.id = n.parent_id " +
+  "WHERE (n.kind = 'space' AND json_type(n.fv, '$.brief') IS NOT NULL) " +
+  "OR (n.kind IN ('space', 'project') AND (json_type(n.fv, '$.description') IS NOT NULL " +
+  "OR json_type(n.fv, '$.for_agents') IS NOT NULL))) x";
+
+/** The areas `g`: the projects at the top of the space. */
+const AREA = "main.nodes g JOIN main.nodes s ON s.id = g.parent_id AND s.kind = 'space'";
+/** The projects `g` inside another, which they name as their area. */
+const PROJECT = "main.nodes g JOIN main.nodes s ON s.id = g.parent_id AND s.kind = 'project'";
+
+/** The pages `p` of tasks `t` (`TASK_NODE`, `TASK_LEVELS`). */
+const TASK_PAGES = `main.pages p JOIN main.tasks t ON t.id = p.owner_id ${TASK_NODE} ${TASK_LEVELS}`;
+/** The live pages of live tasks in project or area `$id` (`TASK_PAGES`). */
+const IN_GROUP =
+  "p.deleted_at IS NULL AND n.deleted_at IS NULL " +
+  `AND (${PROJECT_ID} = $id OR ${AREA_ID} = $id)`;
 
 const SQL = {
   space: "SELECT * FROM space WHERE one = 1",
-  pageByRef: `SELECT p.*, ${PAGE_SHOWN} AS shown, ${WHO} FROM pages p ${BY_SEQ("p.version")} WHERE p.ref = $ref`,
-  pageById: `SELECT p.*, ${PAGE_SHOWN} AS shown, ${WHO} FROM pages p ${BY_SEQ("p.version")} WHERE p.id = $id`,
+  pageByRef: `SELECT p.*, ${OWNER_KIND} AS owner_kind, ${PAGE_SHOWN} AS shown, ${WHO} FROM ${PAGES} ${BY_SEQ("p.version")} WHERE p.ref = $ref`,
+  pageById: `SELECT p.*, ${OWNER_KIND} AS owner_kind, ${PAGE_SHOWN} AS shown, ${WHO} FROM ${PAGES} ${BY_SEQ("p.version")} WHERE p.id = $id`,
   texts:
     `SELECT x.*, coalesce(json_extract(x.fp, '$.for_agents'), x.created_seq) AS instructed, ` +
-    "(SELECT at FROM commits WHERE seq = coalesce(json_extract(x.fp, '$.for_agents'), " +
-    "x.created_seq)) AS instructed_at FROM node_texts x WHERE x.owner_id = $id",
-  textsWho: `SELECT ${WHO} FROM node_texts x ${BY_SEQ("x.version")} WHERE x.owner_id = $id`,
-  area: "SELECT id, title, brief, deleted_at FROM areas WHERE id = $id",
-  project: "SELECT id, title, brief, area_id, deleted_at FROM projects WHERE id = $id",
-  task: "SELECT id, ref, title, area_id, project_id, deleted_at FROM tasks WHERE id = $id",
+    "(SELECT at FROM main.commits WHERE seq = coalesce(json_extract(x.fp, '$.for_agents'), " +
+    `x.created_seq)) AS instructed_at FROM ${NODE_TEXTS} WHERE x.owner_id = $id`,
+  textsWho: `SELECT ${WHO} FROM ${NODE_TEXTS} ${BY_SEQ("x.version")} WHERE x.owner_id = $id`,
+  area:
+    "SELECT g.id, g.title, g.brief, g.deleted_at FROM " +
+    `${AREA} WHERE g.kind = 'project' AND g.id = $id`,
+  project:
+    "SELECT g.id, g.title, g.brief, g.parent_id AS area_id, g.deleted_at FROM " +
+    `${PROJECT} WHERE g.kind = 'project' AND g.id = $id`,
+  task:
+    `SELECT t.id, t.ref, n.title, ${AREA_ID} AS area_id, ${PROJECT_ID} AS project_id, ` +
+    `n.deleted_at FROM ${TASKS} WHERE t.id = $id`,
   ownPages:
-    `SELECT p.ref, p.title, p.brief, ${WHO} FROM pages p ${BY_SEQ("p.version")} ` +
+    `SELECT p.ref, p.title, p.brief, ${WHO} FROM main.pages p ${BY_SEQ("p.version")} ` +
     "WHERE p.owner_id = $id AND p.deleted_at IS NULL ORDER BY p.title, p.ref " +
     "LIMIT $limit OFFSET $offset",
-  ownCount: "SELECT count(*) AS n FROM pages WHERE owner_id = $id AND deleted_at IS NULL",
+  ownCount: "SELECT count(*) AS n FROM main.pages WHERE owner_id = $id AND deleted_at IS NULL",
   taskPages:
-    `SELECT p.ref, p.title, p.brief, t.ref AS task_ref, ${WHO} FROM pages p ` +
-    `JOIN tasks t ON t.id = p.owner_id ${BY_SEQ("p.version")} ` +
-    "WHERE p.owner_kind = 'task' AND p.deleted_at IS NULL AND t.deleted_at IS NULL " +
-    "AND (t.project_id = $id OR t.area_id = $id) ORDER BY p.title, p.ref LIMIT $limit OFFSET $offset",
-  taskCount:
-    "SELECT count(*) AS n FROM pages p JOIN tasks t ON t.id = p.owner_id WHERE p.owner_kind = " +
-    "'task' AND p.deleted_at IS NULL AND t.deleted_at IS NULL AND (t.project_id = $id OR t.area_id = $id)",
+    `SELECT p.ref, p.title, p.brief, t.ref AS task_ref, ${WHO} FROM ${TASK_PAGES} ` +
+    `${BY_SEQ("p.version")} WHERE ${IN_GROUP} ORDER BY p.title, p.ref LIMIT $limit OFFSET $offset`,
+  taskCount: `SELECT count(*) AS n FROM ${TASK_PAGES} WHERE ${IN_GROUP}`,
   versions:
     `SELECT c.seq, ${WHO}, json_extract(k.ops, '$[0].input.from_seq') AS restored_from, ` +
     "length(CASE c.action WHEN 'create' THEN json_extract(c.after, $path) " +
@@ -629,25 +675,22 @@ export async function readHistory(
   };
 }
 
-/** The node a task `t` sits under, from the served columns: its project, else its area, else the space. */
-const PARENT_OF_TASK =
-  "COALESCE(t.project_id, t.area_id, (SELECT space_id FROM space WHERE one = 1))";
+/** The node a task `t` sits under (`PAGES`): its project, else its area, else the space. */
+const PARENT_OF_TASK = `COALESCE(${PROJECT_ID}, ${AREA_ID}, (SELECT space_id FROM space WHERE one = 1))`;
 
 /**
  * The feed's and the Trash's page row: everything but the body, with what holds it, and who made
- * the change `seq` names (an SQL expression).
+ * the change `seq` names (an SQL expression). A routine's page names no holder.
  */
 const compactSql = (seq: string, extra = ""): string =>
-  "SELECT p.id, p.ref, p.title, p.brief, p.owner_kind, p.owner_id, p.version, p.deleted_at AS own_deleted, " +
-  `${PAGE_SHOWN} AS shown, t.ref AS task_ref, t.title AS task_title, t.lifecycle AS task_lifecycle, ` +
-  "coalesce(t.deleted_at, r.deleted_at, ar.deleted_at) AS owner_deleted, " +
-  `CASE p.owner_kind WHEN 'task' THEN ${PARENT_OF_TASK} WHEN 'space' THEN ` +
+  `SELECT p.id, p.ref, p.title, p.brief, ${OWNER_KIND} AS owner_kind, p.owner_id, p.version, ` +
+  `p.deleted_at AS own_deleted, ${PAGE_SHOWN} AS shown, t.ref AS task_ref, ` +
+  "CASE WHEN t.id IS NOT NULL THEN n.title END AS task_title, t.lifecycle AS task_lifecycle, " +
+  "CASE WHEN t.id IS NOT NULL THEN n.deleted_at END AS owner_deleted, " +
+  `CASE n.kind WHEN 'task' THEN ${PARENT_OF_TASK} WHEN 'space' THEN ` +
   "(SELECT space_id FROM space WHERE one = 1) ELSE p.owner_id END AS under, " +
-  "coalesce(t.title, r.title, ar.title) AS owner_title, " +
-  `${WHO}${extra} FROM pages p LEFT JOIN tasks t ON p.owner_kind = 'task' AND t.id = p.owner_id ` +
-  "LEFT JOIN projects r ON p.owner_kind = 'project' AND r.id = p.owner_id " +
-  "LEFT JOIN areas ar ON p.owner_kind = 'area' AND ar.id = p.owner_id " +
-  BY_SEQ(seq);
+  "CASE WHEN n.kind IN ('task', 'project') THEN n.title END AS owner_title, " +
+  `${WHO}${extra} FROM ${PAGES} ${BY_SEQ(seq)}`;
 export const COMPACT_PAGE = compactSql("p.version");
 
 /** A compact page row (contracts' CompactPage) from a COMPACT_PAGE row. */
@@ -680,11 +723,6 @@ export function compactPage(prefix: string, row: Row): Record<string, unknown> {
 
 /** Every page the snapshot carries: those shown, without their bodies. */
 export const LIVE_PAGES = `${COMPACT_PAGE} WHERE p.deleted_at IS NULL AND ${PAGE_SHOWN} ORDER BY p.ref`;
-
-/** The pages a batch's commits touched, or whose holder they touched, as they stand. */
-export const TOUCHED_PAGES =
-  `${COMPACT_PAGE} WHERE p.id IN (SELECT value FROM json_each($pages)) ` +
-  "OR p.owner_id IN (SELECT value FROM json_each($owners)) ORDER BY p.ref";
 
 /** `page.trashed`: the pages someone moved to the Trash, newest first, each with its change. */
 export async function readPageTrash(
@@ -742,7 +780,9 @@ export async function taskGroups(
   const ref = /^[A-Z]{1,6}-([1-9][0-9]{0,9})$/u.exec(given)?.[1];
   const [row] = await reader.transaction("deferred", [
     {
-      sql: "SELECT id, project_id, area_id FROM tasks WHERE (id = $id OR ref = $ref) AND deleted_at IS NULL",
+      sql:
+        `SELECT t.id, ${PROJECT_ID} AS project_id, ${AREA_ID} AS area_id FROM ${TASKS} ` +
+        "WHERE (t.id = $id OR t.ref = $ref) AND n.deleted_at IS NULL",
       mode: "get",
       params: { id: given, ref: ref === undefined ? 0 : Number(ref) },
     },
@@ -779,26 +819,18 @@ export function textNode(
 export const noPage = (field: string): AppError => notFound(field, "page");
 
 /**
- * The library's documents with where they stand: pages, and the lessons of tasks finished before
- * pages existed. A page on a task stands in that task's project and area.
+ * The library's documents with what holds them: pages, and the lessons of tasks finished before
+ * pages existed, with the project of a lesson's task, which the bound task's trail matches.
  */
 const LIBRARY_ROWS =
   "SELECT 'page' AS kind, p.id AS entity_id, p.id AS id, p.ref AS ref, " +
-  "p.owner_kind AS owner_kind, p.owner_id AS owner_id, " +
-  "CASE p.owner_kind WHEN 'project' THEN p.owner_id WHEN 'task' THEN tk.project_id END " +
-  "AS project_id, CASE p.owner_kind WHEN 'area' THEN p.owner_id WHEN 'project' THEN pr.area_id " +
-  "WHEN 'task' THEN coalesce(tk.area_id, tp.area_id) END AS area_id, " +
-  "p.version AS seq, 'all' AS audience, NULL AS source_kind, NULL AS source_key FROM pages p " +
-  "LEFT JOIN tasks tk ON p.owner_kind = 'task' AND tk.id = p.owner_id " +
-  "LEFT JOIN projects tp ON tp.id = tk.project_id " +
-  "LEFT JOIN projects pr ON p.owner_kind = 'project' AND pr.id = p.owner_id " +
+  `${OWNER_KIND} AS owner_kind, p.owner_id AS owner_id, NULL AS project_id, ` +
+  `p.version AS seq, 'all' AS audience, NULL AS source_kind, NULL AS source_key FROM ${PAGES} ` +
   `WHERE p.deleted_at IS NULL AND ${PAGE_SHOWN} ` +
-  "UNION ALL SELECT 'learning', l.id, t.id, t.ref, 'task', t.id, t.project_id, " +
-  "coalesce(t.area_id, lp.area_id), l.created_seq, coalesce(ld.audience, 'all'), NULL, NULL " +
-  "FROM learnings l JOIN tasks t ON t.id = l.task_id " +
-  "LEFT JOIN projects lp ON lp.id = t.project_id " +
-  "LEFT JOIN search_docs ld ON ld.entity_id = l.id " +
-  "WHERE l.deleted_at IS NULL AND t.deleted_at IS NULL";
+  `UNION ALL SELECT 'learning', l.id, t.id, t.ref, 'task', t.id, ${PROJECT_ID}, ` +
+  `l.created_seq, 'all', NULL, NULL FROM main.notes l JOIN main.tasks t ON t.id = l.owner_id ` +
+  `${TASK_NODE} ${TASK_LEVELS} WHERE l.kind = 'learning' AND l.deleted_at IS NULL ` +
+  "AND n.deleted_at IS NULL";
 /**
  * A tree space's sources as the library's rows, with what holds each as a page's holder stands:
  * shown only while that holder is out of the Trash. The index holds no source, so a source is found
@@ -806,29 +838,24 @@ const LIBRARY_ROWS =
  */
 const SOURCE_ROWS =
   "SELECT 'source' AS kind, s.id AS entity_id, s.id AS id, s.ref AS ref, s.title AS title, " +
-  `s.url AS url, s.owner_id AS owner_id, ${SOURCE_HOLDER}, ` +
-  "CASE WHEN h.kind = 'project' AND a.kind <> 'space' THEN h.id WHEN h.kind = 'task' " +
-  "THEN tk.project_id END AS project_id, CASE WHEN h.kind = 'project' AND a.kind = 'space' " +
-  "THEN h.id WHEN h.kind = 'project' THEN pr.area_id WHEN h.kind = 'task' " +
-  "THEN coalesce(tk.area_id, tp.area_id) END AS area_id, s.created_seq AS seq, " +
+  `s.url AS url, s.owner_id AS owner_id, ${SOURCE_HOLDER}, s.created_seq AS seq, ` +
   "'all' AS audience, s.kind AS source_kind, s.source_key AS source_key " +
   "FROM main.sources s JOIN main.nodes h ON h.id = s.owner_id " +
-  "LEFT JOIN main.nodes a ON a.id = h.parent_id LEFT JOIN tasks tk ON tk.id = h.id " +
-  "LEFT JOIN projects tp ON tp.id = tk.project_id LEFT JOIN projects pr ON pr.id = h.id " +
+  "LEFT JOIN main.nodes a ON a.id = h.parent_id " +
   "WHERE s.deleted_at IS NULL AND h.deleted_at IS NULL";
 /** A document on the bound task's trail: its own, its project's, its area's or the space's. */
 const ON_TRAIL =
   "($task IS NOT NULL AND ((lib.kind = 'page' AND (lib.owner_kind = 'space' " +
   "OR lib.owner_id IN ($task, $project, $area))) " +
   "OR (lib.kind = 'learning' AND lib.project_id = $project)))";
-const BOUND =
-  "SELECT t.project_id AS project, coalesce(t.area_id, p.area_id) AS area FROM tasks t " +
-  "LEFT JOIN projects p ON p.id = t.project_id WHERE t.id = $task";
-const LIBRARY_PAGE = `SELECT p.*, ${WHO} FROM pages p ${BY_SEQ("p.version")} WHERE p.id = $id`;
+const BOUND = `SELECT ${PROJECT_ID} AS project, ${AREA_ID} AS area FROM ${TASKS} WHERE t.id = $task`;
+const LIBRARY_PAGE =
+  `SELECT p.*, ${OWNER_KIND} AS owner_kind, ${WHO} FROM ${PAGES} ${BY_SEQ("p.version")} ` +
+  "WHERE p.id = $id";
 const LIBRARY_LEARNING =
-  "SELECT l.id, l.body, l.created_at, t.ref, t.title, a.title AS area_title, r.title AS project_title " +
-  "FROM learnings l JOIN tasks t ON t.id = l.task_id LEFT JOIN areas a ON a.id = t.area_id " +
-  "LEFT JOIN projects r ON r.id = t.project_id WHERE l.id = $id";
+  `SELECT l.id, l.body, l.created_at, t.ref, n.title, ${GROUP_TITLES} FROM main.notes l ` +
+  `JOIN main.tasks t ON t.id = l.owner_id ${TASK_NODE} ${TASK_LEVELS} ` +
+  "WHERE l.kind = 'learning' AND l.id = $id";
 
 /** A tree space's projects, which its `project:` and `area:` name as every tool does. */
 interface LibraryTree {
@@ -1001,7 +1028,7 @@ export async function searchLibrary(
     ...(without === null
       ? []
       : [
-          "lib.entity_id NOT IN (SELECT nd.entity_id FROM search_fts JOIN search_docs nd " +
+          "lib.entity_id NOT IN (SELECT nd.entity_id FROM search_fts JOIN main.search_docs nd " +
             "ON nd.doc = search_fts.rowid WHERE search_fts MATCH $without)",
         ]),
     ...filters,
@@ -1012,7 +1039,7 @@ export async function searchLibrary(
         `WHERE ${where} ORDER BY ${ON_TRAIL} DESC, lib.seq DESC LIMIT $limit`
       : "SELECT lib.kind, lib.entity_id, snippet(search_fts, 1, '', '', '...', 12) AS snippet, " +
         `${holdsEvery} AS every FROM (${LIBRARY_ROWS}) lib ` +
-        "JOIN search_docs d ON d.entity_id = lib.entity_id " +
+        "JOIN main.search_docs d ON d.entity_id = lib.entity_id " +
         `JOIN search_fts ON search_fts.rowid = d.doc WHERE ${where} ` +
         `ORDER BY every DESC, ${ON_TRAIL} DESC, bm25(search_fts, 10.0, 3.0, 2.0) LIMIT $limit`;
   // How many match beyond the limit: those that hold every word, and those that hold any.
@@ -1021,7 +1048,7 @@ export async function searchLibrary(
       ? `SELECT count(*) AS n, count(*) AS every FROM (${LIBRARY_ROWS}) lib WHERE ${where}`
       : "SELECT count(DISTINCT lib.entity_id) AS n, " +
         `count(DISTINCT CASE WHEN ${holdsEvery} THEN lib.entity_id END) AS every ` +
-        `FROM (${LIBRARY_ROWS}) lib JOIN search_docs d ON d.entity_id = lib.entity_id ` +
+        `FROM (${LIBRARY_ROWS}) lib JOIN main.search_docs d ON d.entity_id = lib.entity_id ` +
         `JOIN search_fts ON search_fts.rowid = d.doc WHERE ${where}`;
   const counted = Object.fromEntries(
     Object.entries(params).filter(([key]) => !["limit", "task", "project", "area"].includes(key)),
@@ -1096,7 +1123,6 @@ export async function searchLibrary(
   };
 }
 
-/** A tree space's own tables, as `treeTables` reads them. */
 /** The commit that moved node `n` to the Trash, as the writer's restore reads it. */
 const TRASHED_BY = (n: string) => `coalesce(json_extract(${n}.fp, '$.deleted'), ${n}.created_seq)`;
 
@@ -1109,22 +1135,22 @@ const TREE_LEVELS = {
     "n.for_agents, n.fp, n.created_seq FROM up JOIN nodes n ON n.id = up.id ORDER BY up.depth",
   pages:
     "SELECT p.ref, p.title, p.brief, k.at AS at, k.reason AS why, a.kind AS actor_kind, " +
-    "a.label AS label, k.origin AS origin FROM pages p JOIN commits k ON k.seq = p.version " +
+    "a.label AS label, k.origin AS origin FROM main.pages p JOIN main.commits k ON k.seq = p.version " +
     "JOIN actors a ON a.id = k.author_id WHERE p.owner_id = $id AND p.deleted_at IS NULL " +
     "ORDER BY p.title, p.ref LIMIT $limit",
-  count: "SELECT count(*) AS n FROM pages WHERE owner_id = $id AND deleted_at IS NULL",
+  count: "SELECT count(*) AS n FROM main.pages WHERE owner_id = $id AND deleted_at IS NULL",
   /** The tasks `$id` is a step of, nearest first, each with how many pages it holds. */
   stepOf:
     "WITH RECURSIVE up(id, depth) AS (SELECT parent_id, 1 FROM nodes WHERE id = $id " +
     "UNION ALL SELECT n.parent_id, depth + 1 FROM nodes n JOIN up ON n.id = up.id " +
     "WHERE n.kind = 'task' AND n.parent_id IS NOT NULL) SELECT n.id, t.ref, n.title, " +
-    "(SELECT count(*) FROM pages p WHERE p.owner_id = n.id AND p.deleted_at IS NULL) AS pages, " +
+    "(SELECT count(*) FROM main.pages p WHERE p.owner_id = n.id AND p.deleted_at IS NULL) AS pages, " +
     `CASE WHEN n.deleted_at IS NULL THEN NULL WHEN ${TRASHED_BY("n")} = (SELECT ` +
     `${TRASHED_BY("s")} FROM nodes s WHERE s.id = $id) THEN 'together' ELSE 'apart' END AS trash ` +
-    "FROM up JOIN nodes n ON n.id = up.id JOIN tasks t ON t.id = n.id ORDER BY up.depth " +
+    "FROM up JOIN nodes n ON n.id = up.id JOIN main.tasks t ON t.id = n.id ORDER BY up.depth " +
     "LIMIT $limit",
   instructedAt:
-    "SELECT at FROM commits WHERE seq = coalesce(json_extract($fp, '$.for_agents'), $seq)",
+    "SELECT at FROM main.commits WHERE seq = coalesce(json_extract($fp, '$.for_agents'), $seq)",
 } as const;
 
 /**

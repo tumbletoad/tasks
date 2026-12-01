@@ -194,8 +194,16 @@ function hereWhere(here: HereSets, ctx: PlanContext, b: Binder): string {
 
 /** Whether the task has a folder of its own on machine `machine` (a bound parameter). */
 const ownHere = (machine: string): string =>
-  "EXISTS (SELECT 1 FROM folders g WHERE g.owner_kind = 'task' AND g.owner_id = t.id " +
-  `AND g.machine_id = ${machine} AND g.deleted_at IS NULL)`;
+  `EXISTS (SELECT 1 FROM main.folders g WHERE ${OWN("g")} AND g.machine_id = ${machine} ` +
+  "AND g.deleted_at IS NULL)";
+
+/**
+ * Folder `f` (an alias) is the row's own: a task's default folder. A routine or a project shown
+ * as a row opens in no folder of its own.
+ */
+const OWN = (f: string): string =>
+  `(${f}.owner_id = t.id AND ${f}.is_default = 1 AND EXISTS (SELECT 1 FROM main.nodes fo ` +
+  `WHERE fo.id = ${f}.owner_id AND fo.kind = 'task'))`;
 
 /**
  * `column` of the nearest folder on machine `machine` (a bound parameter) of the
@@ -211,7 +219,7 @@ const ABOVE_TASK = `f.id IN (SELECT a.id FROM ${foldersAbove("t.id")} a)`;
 /** A task's due day for sorting and `due:none`: its date, or the UTC day of a timed due. */
 const DUE = "coalesce(t.due_date, date(t.due_at / 1000, 'unixepoch'))";
 /** When a task last changed: the instant of the commit that last touched it. */
-const UPDATED = "(SELECT k.at FROM commits k WHERE k.seq = t.touched)";
+const UPDATED = "(SELECT k.at FROM main.commits k WHERE k.seq = t.touched)";
 const SQL_OP: Readonly<Record<string, string>> = { "<": "<", "<=": "<=", ">": ">", ">=": ">=" };
 
 const HOUR = 3_600_000;
@@ -348,6 +356,12 @@ function dueCondition(term: FilterTerm, ctx: PlanContext, b: Binder): string {
 
 const LIVE_NOTE = "n.deleted_at IS NULL";
 
+/**
+ * The entries `e` (an alias) of the row's thread: `FROM ${THREAD("e")}`. Only a task's row is
+ * searched by its thread (a routine or a project takes no such filter).
+ */
+const THREAD = (e: string): string => `main.notes ${e} WHERE ${e}.owner_id = t.id`;
+
 /** ASCII letters in lower case: what SQLite's lower() folds, so both sides fold alike. */
 const asciiLower = (text: string): string => text.replace(/[A-Z]/gu, (c) => c.toLowerCase());
 
@@ -376,8 +390,8 @@ function folderCondition(term: FilterTerm, ctx: PlanContext, b: Binder): string 
   // Its own folder here, else the one it opens in: the nearest above.
   const opensIn = `f.id = ${nearestHere("id", machine)}`;
   return (
-    `EXISTS (SELECT 1 FROM folders f WHERE f.machine_id = ${machine} AND f.deleted_at IS NULL ` +
-    `AND ((f.owner_kind = 'task' AND f.owner_id = t.id) OR (${opensIn} AND NOT ${ownHere(machine)})) ` +
+    `EXISTS (SELECT 1 FROM main.folders f WHERE f.machine_id = ${machine} AND f.deleted_at IS NULL ` +
+    `AND (${OWN("f")} OR (${opensIn} AND NOT ${ownHere(machine)})) ` +
     `AND (${column} = ${b.bind(path)} ` +
     `OR substr(${column}, 1, ${b.bind(Array.from(prefix).length)}) = ${b.bind(prefix)}))`
   );
@@ -446,8 +460,8 @@ function filterCondition(term: FilterTerm, ctx: PlanContext, b: Binder): string 
         case "folder":
           // Its own folder or one of a level above it (its project's), on any machine.
           return (
-            "(EXISTS (SELECT 1 FROM folders f WHERE f.owner_kind = 'task' AND f.owner_id = t.id " +
-            "AND f.deleted_at IS NULL) OR EXISTS (SELECT 1 FROM folders f WHERE " +
+            `(EXISTS (SELECT 1 FROM main.folders f WHERE ${OWN("f")} ` +
+            "AND f.deleted_at IS NULL) OR EXISTS (SELECT 1 FROM main.folders f WHERE " +
             `${ABOVE_TASK} AND f.deleted_at IS NULL))`
           );
         case "place":
@@ -457,28 +471,22 @@ function filterCondition(term: FilterTerm, ctx: PlanContext, b: Binder): string 
           );
         case "sources":
           return (
-            "EXISTS (SELECT 1 FROM task_sources ts JOIN sources s ON s.id = ts.source_id " +
-            "WHERE ts.task_id = t.id AND ts.removed_at IS NULL AND s.deleted_at IS NULL)"
+            "EXISTS (SELECT 1 FROM main.links ts JOIN main.sources s ON s.id = ts.target_id " +
+            "WHERE ts.owner_id = t.id AND ts.removed_at IS NULL AND s.deleted_at IS NULL)"
           );
         case "learnings":
-          return "EXISTS (SELECT 1 FROM learnings lr WHERE lr.task_id = t.id AND lr.deleted_at IS NULL)";
+          return `EXISTS (SELECT 1 FROM ${THREAD("lr")} AND lr.kind = 'learning' AND lr.deleted_at IS NULL)`;
         case "notes":
-          return (
-            `EXISTS (SELECT 1 FROM notes n WHERE n.task_id = t.id AND ${LIVE_NOTE}` +
-            `${ctx.audience === "agent" ? " AND n.audience = 'all'" : ""})`
-          );
+          return `EXISTS (SELECT 1 FROM ${THREAD("n")} AND n.kind = 'note' AND ${LIVE_NOTE})`;
         case "questions":
-          return (
-            "EXISTS (SELECT 1 FROM log_entries le WHERE le.task_id = t.id " +
-            "AND le.kind = 'question' AND le.deleted_at IS NULL)"
-          );
+          return `EXISTS (SELECT 1 FROM ${THREAD("le")} AND le.kind = 'question' AND le.deleted_at IS NULL)`;
         default:
           throw queryProblem("Unknown has: value");
       }
     case "source": {
       const linked =
-        "EXISTS (SELECT 1 FROM task_sources ts JOIN sources s ON s.id = ts.source_id " +
-        "WHERE ts.task_id = t.id AND ts.removed_at IS NULL AND s.deleted_at IS NULL AND ";
+        "EXISTS (SELECT 1 FROM main.links ts JOIN main.sources s ON s.id = ts.target_id " +
+        "WHERE ts.owner_id = t.id AND ts.removed_at IS NULL AND s.deleted_at IS NULL AND ";
       if ((SOURCE_KINDS as readonly string[]).includes(value)) {
         return `${linked}s.kind = ${b.bind(value)})`;
       }
@@ -512,8 +520,8 @@ function filterCondition(term: FilterTerm, ctx: PlanContext, b: Binder): string 
       }
       // A task works on a machine where it or a level above it has a folder.
       const placed = (machines: string): string =>
-        `EXISTS (SELECT 1 FROM folders f WHERE f.deleted_at IS NULL AND f.machine_id IN ${machines} ` +
-        `AND ((f.owner_kind = 'task' AND f.owner_id = t.id) OR ${ABOVE_TASK}))`;
+        `EXISTS (SELECT 1 FROM main.folders f WHERE f.deleted_at IS NULL AND f.machine_id IN ${machines} ` +
+        `AND (${OWN("f")} OR ${ABOVE_TASK}))`;
       if (value === "this-machine") return placed(b.list([ctx.machine]));
       const machines = v.machines.filter((m) => lowerOf(m.name) === value).map((m) => m.id);
       if (machines.length === 0) {
@@ -536,12 +544,8 @@ function filterCondition(term: FilterTerm, ctx: PlanContext, b: Binder): string 
     case "id": {
       if (term.value.startsWith("t_")) return `t.id = ${b.bind(term.value)}`;
       const [prefix = "", number = "0"] = term.value.toUpperCase().split("-");
-      // Another space's prefix is never a task here (A1 3.3); an old prefix of this one is.
-      return (
-        `t.ref = ${b.bind(Number(number))} AND (${b.bind(prefix)} = ${b.bind(v.refPrefix)} ` +
-        "OR EXISTS (SELECT 1 FROM aliases al WHERE al.namespace = 'ref_prefix' " +
-        `AND al.alias = ${b.bind(prefix)}))`
-      );
+      // Another space's prefix is never a task here (A1 3.3).
+      return `t.ref = ${b.bind(Number(number))} AND ${b.bind(prefix)} = ${b.bind(v.refPrefix)}`;
     }
   }
 }
@@ -569,6 +573,90 @@ function effortOrder(query: Query, ctx: PlanContext, b: Binder): string {
   if (sort === undefined) return "";
   const rank = `(SELECT e.key FROM json_each(${b.bind(JSON.stringify(ctx.vocabulary.efforts))}) e WHERE e.value = t.effort)`;
   return `${rank} IS NULL, ${rank}${sort === "-effort" ? " DESC" : ""}, `;
+}
+
+// ---------------------------------------------------------------------------------------------
+// What a search finds: a tree's tasks, or in their place its routines or its projects, as rows of
+// one shape (`shown t`), each with its documents in the index (`shown_docs`), so one statement
+// finds each by the same words and filters.
+
+/** What a search presents as tasks besides the tasks: a tree's routines, or its projects. */
+export type Presented = "routine" | "project";
+
+/** A row's field versions or provenance: its node's under a task's names, with its task row's. */
+const FIELD_SEQS = (map: "fp" | "fv") =>
+  `json_patch(t.${map}, json_object('title', json_extract(n.${map}, '$.title'), ` +
+  `'summary', json_extract(n.${map}, '$.brief'), ` +
+  `'context', json_extract(n.${map}, '$.description'), ` +
+  `'grouping', json_extract(n.${map}, '$.place'), ` +
+  `'deleted', json_extract(n.${map}, '$.deleted')))`;
+
+/** Whether node `n` or a project above it is archived: an archive stamps only the project itself. */
+const ARCHIVED_HERE_OR_ABOVE = (n: string) =>
+  `EXISTS (WITH RECURSIVE above(id) AS (SELECT ${n}.id UNION ALL SELECT x.parent_id ` +
+  "FROM main.nodes x JOIN above ON x.id = above.id WHERE x.parent_id IS NOT NULL) " +
+  "SELECT 1 FROM above JOIN main.nodes a ON a.id = above.id WHERE a.archived_at IS NOT NULL)";
+
+/**
+ * A node's lifecycle as a task's, from node `n` and its task row `t`: a routine or a project under
+ * an archived project is archived with it, and an active search leaves it out.
+ */
+const lifecycleOf = (kind: "task" | Presented, n: string, t: string): string =>
+  kind === "task"
+    ? `${t}.lifecycle`
+    : `CASE WHEN ${ARCHIVED_HERE_OR_ABOVE(n)} THEN 'archived' ELSE ` +
+      `${kind === "project" ? "'active'" : `${t}.lifecycle`} END`;
+
+/**
+ * A routine is due at its open time only while the person does it: an agent's routine and a paused
+ * one wait on nobody.
+ */
+const ROUTINE_DUE =
+  "CASE WHEN r.instance IS NULL AND r.paused = 0 AND r.due_at IS NULL THEN r.due_date END AS due_date, " +
+  "CASE WHEN r.instance IS NULL AND r.paused = 0 THEN r.due_at END AS due_at, r.tz AS due_tz";
+
+/** The nodes of `kind` as task rows, with what a task's row holds where it has one. */
+export const shownRows = (kind: "task" | Presented): string =>
+  "SELECT n.id, t.ref, n.title, n.brief AS summary, n.description AS context, " +
+  `${lifecycleOf(kind, "n", "t")} AS lifecycle, ` +
+  "t.status, t.inbox, t.priority, t.effort, " +
+  `${kind === "routine" ? ROUTINE_DUE : "t.due_date, t.due_at, t.due_tz"}, ` +
+  "t.planned_for, NULL AS owner, t.focus_on, t.waiting_on, t.source_at, t.completed_at, t.completed_by, t.outcome, t.archived_reason, " +
+  `t.wrap_state, t.reviewed_at, n.touched, ${kind === "project" ? "n.version" : "max(n.version, t.version)"} AS version, ` +
+  "n.deleted_at, n.deleted_by, n.created_at, n.created_by, " +
+  `${kind === "project" ? "n" : "t"}.created_seq, ${FIELD_SEQS("fp")} AS fp, ` +
+  `${FIELD_SEQS("fv")} AS fv, n.position, ` +
+  "CASE WHEN p.kind = 'project' THEN coalesce(g.id, p.id) END AS area_id, " +
+  "CASE WHEN p.kind = 'project' AND g.id IS NOT NULL THEN p.id END AS project_id " +
+  (kind === "project"
+    ? "FROM main.nodes n LEFT JOIN main.tasks t ON t.id = n.id "
+    : "FROM main.tasks t JOIN main.nodes n ON n.id = t.id ") +
+  (kind === "routine" ? "JOIN main.routines r ON r.id = t.id " : "") +
+  "LEFT JOIN main.nodes p ON p.id = n.parent_id " +
+  `LEFT JOIN main.nodes g ON g.id = p.parent_id AND g.kind = 'project' WHERE n.kind = '${kind}'`;
+
+/**
+ * The index's documents with the row of `kind` that holds each. A project's own document counts as
+ * a task's, so the search that finds tasks finds a project by its name and brief too.
+ */
+export const shownDocs = (kind: "task" | Presented): string =>
+  "SELECT d.doc, " +
+  (kind === "project"
+    ? "CASE d.kind WHEN 'project' THEN 'task' ELSE d.kind END AS kind"
+    : "d.kind") +
+  ", d.entity_id, d.seq, " +
+  `CASE WHEN h.kind = '${kind}' THEN d.node_id END AS task_id, ` +
+  `CASE WHEN h.kind = '${kind}' THEN ${lifecycleOf(kind, "h", "ht")} END AS lifecycle, ` +
+  "'all' AS audience FROM main.search_docs d JOIN main.nodes h ON h.id = d.node_id " +
+  "LEFT JOIN main.tasks ht ON ht.id = h.id";
+
+/** A plan's statement as it runs over the rows of `kind`: its tasks, routines or projects. */
+export function presented(sql: string, kind: "task" | Presented): string {
+  const rows = `shown AS (${shownRows(kind)}), shown_docs AS (${shownDocs(kind)})`;
+  const own = /^\s*WITH(\s+RECURSIVE)?\s/iu.exec(sql);
+  return own === null
+    ? `WITH ${rows} ${sql}`
+    : `WITH${own[1] ?? ""} ${rows}, ${sql.slice(own[0].length)}`;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -608,19 +696,20 @@ export function planSearch(query: Query, ctx: PlanContext): SearchPlan {
     where.push("l.deleted_at IS NULL");
     if (negative !== null) {
       where.push(
-        "l.id NOT IN (SELECT d.entity_id FROM search_fts JOIN search_docs d " +
+        "l.id NOT IN (SELECT d.entity_id FROM search_fts JOIN shown_docs d " +
           `ON d.doc = search_fts.rowid WHERE search_fts MATCH ${b.bind(negative)} ` +
           `AND d.kind = 'learning'${audience})`,
       );
     }
     const sql =
       match === null
-        ? "SELECT l.id AS id, t.ref AS ref, NULL AS doc, NULL AS entity FROM learnings l " +
-          `JOIN tasks t ON t.id = l.task_id WHERE ${where.join(" AND ")} ` +
+        ? "SELECT l.id AS id, t.ref AS ref, NULL AS doc, NULL AS entity FROM main.notes l " +
+          `JOIN shown t ON t.id = l.owner_id WHERE l.kind = 'learning' AND ${where.join(" AND ")} ` +
           `ORDER BY ${order}l.created_at DESC, l.id LIMIT ${limit}`
         : `SELECT l.id AS id, t.ref AS ref, d.doc AS doc, d.entity_id AS entity, ${BM25} AS score ` +
-          "FROM search_fts JOIN search_docs d ON d.doc = search_fts.rowid " +
-          "JOIN learnings l ON l.id = d.entity_id JOIN tasks t ON t.id = l.task_id " +
+          "FROM search_fts JOIN shown_docs d ON d.doc = search_fts.rowid " +
+          "JOIN main.notes l ON l.id = d.entity_id AND l.kind = 'learning' " +
+          "JOIN shown t ON t.id = l.owner_id " +
           `WHERE search_fts MATCH ${b.bind(match)} AND d.kind = 'learning'${audience} AND ` +
           `${where.join(" AND ")} ORDER BY ${order}${held((g) => `d.doc IN (SELECT rowid FROM search_fts WHERE search_fts MATCH ${g})`)}` +
           `score DESC, l.created_at DESC, l.id LIMIT ${limit}`;
@@ -630,7 +719,7 @@ export function planSearch(query: Query, ctx: PlanContext): SearchPlan {
   if (negative !== null) {
     where.push(
       // A document no task holds has no task: a null in a NOT IN would leave out every row.
-      "t.id NOT IN (SELECT d.task_id FROM search_fts JOIN search_docs d " +
+      "t.id NOT IN (SELECT d.task_id FROM search_fts JOIN shown_docs d " +
         `ON d.doc = search_fts.rowid WHERE search_fts MATCH ${b.bind(negative)} ` +
         `AND d.task_id IS NOT NULL AND d.kind IN ${TASK_TEXT}${audience})`,
     );
@@ -638,7 +727,7 @@ export function planSearch(query: Query, ctx: PlanContext): SearchPlan {
   if (groups.length === 0) {
     if (lifecycles !== null) where.push(`t.lifecycle IN ${lifecycles}`);
     const sql =
-      "SELECT t.id AS id, t.ref AS ref, NULL AS doc, NULL AS entity FROM tasks t " +
+      "SELECT t.id AS id, t.ref AS ref, NULL AS doc, NULL AS entity FROM shown t " +
       `WHERE ${where.join(" AND ")} ` +
       // Tasks one commit touched stay in the order they were made, not by their random IDs.
       `ORDER BY ${order}${DUE} IS NULL, ${DUE}, t.priority, t.touched DESC, t.ref LIMIT ${limit}`;
@@ -650,7 +739,7 @@ export function planSearch(query: Query, ctx: PlanContext): SearchPlan {
   const boosts = [
     "CASE WHEN t.lifecycle = 'active' THEN 1.5 ELSE 1.0 END",
     `CASE WHEN t.focus_on IS NOT NULL AND t.focus_on <= ${b.bind(ctx.today)} THEN 1.2 ELSE 1.0 END`,
-    "CASE WHEN t.touched > coalesce((SELECT k.seq FROM commits k WHERE k.at < " +
+    "CASE WHEN t.touched > coalesce((SELECT k.seq FROM main.commits k WHERE k.at < " +
       `${b.bind(ctx.now - 7 * 24 * HOUR)} ORDER BY k.seq DESC LIMIT 1), 0) THEN 1.1 ELSE 1.0 END`,
   ];
   if (ctx.here !== undefined && (ctx.here.tasks.length > 0 || ctx.here.projects.length > 0)) {
@@ -658,7 +747,7 @@ export function planSearch(query: Query, ctx: PlanContext): SearchPlan {
   }
   if (ctx.boundTask !== undefined) {
     boosts.push(
-      "CASE WHEN t.area_id IS NOT NULL AND t.area_id IS (SELECT bt.area_id FROM tasks bt " +
+      "CASE WHEN t.area_id IS NOT NULL AND t.area_id IS (SELECT bt.area_id FROM shown bt " +
         `WHERE bt.id = ${b.bind(ctx.boundTask)}) THEN 1.2 ELSE 1.0 END`,
     );
   }
@@ -671,7 +760,7 @@ export function planSearch(query: Query, ctx: PlanContext): SearchPlan {
       : groups
           .map(
             (group) =>
-              " AND d.task_id IN (SELECT g.task_id FROM search_fts JOIN search_docs g " +
+              " AND d.task_id IN (SELECT g.task_id FROM search_fts JOIN shown_docs g " +
               `ON g.doc = search_fts.rowid WHERE search_fts MATCH ${b.bind(group)} ` +
               `AND g.kind IN ${TASK_TEXT}${ctx.audience === "agent" ? " AND g.audience = 'all'" : ""})`,
           )
@@ -683,17 +772,17 @@ export function planSearch(query: Query, ctx: PlanContext): SearchPlan {
   const sql =
     "WITH scored AS MATERIALIZED (SELECT d.task_id AS task_id, d.doc AS doc, " +
     `d.entity_id AS entity, ${BM25} * CASE WHEN d.kind = 'task' THEN 1.2 ELSE 1.0 END AS score ` +
-    "FROM search_fts JOIN search_docs d ON d.doc = search_fts.rowid " +
+    "FROM search_fts JOIN shown_docs d ON d.doc = search_fts.rowid " +
     `WHERE search_fts MATCH ${b.bind(match)} AND d.kind IN ${TASK_TEXT}${audience}${scoped}${everyGroup}), ` +
     "ranked AS (SELECT task_id, doc, entity, score, row_number() OVER " +
     "(PARTITION BY task_id ORDER BY score DESC, entity) AS n FROM scored), " +
     "hit AS (SELECT task_id, doc, entity, score FROM ranked WHERE n = 1) " +
     "SELECT t.id AS id, t.ref AS ref, hit.doc AS doc, hit.entity AS entity, " +
     `hit.score * ${boosts.join(" * ")} AS score ` +
-    `FROM hit JOIN tasks t ON t.id = hit.task_id WHERE ${where.join(" AND ")} ` +
+    `FROM hit JOIN shown t ON t.id = hit.task_id WHERE ${where.join(" AND ")} ` +
     `ORDER BY ${order}${held(
       (g) =>
-        "t.id IN (SELECT g.task_id FROM search_fts JOIN search_docs g ON g.doc = search_fts.rowid " +
+        "t.id IN (SELECT g.task_id FROM search_fts JOIN shown_docs g ON g.doc = search_fts.rowid " +
         `WHERE search_fts MATCH ${g} AND g.kind IN ${TASK_TEXT}${ctx.audience === "agent" ? " AND g.audience = 'all'" : ""})`,
     )}score DESC, t.touched DESC, t.ref LIMIT ${limit}`;
   return { kind: "tasks", sql, params: b.params, match };
