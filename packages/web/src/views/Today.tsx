@@ -28,7 +28,7 @@ import { Session } from "../context.ts";
 import type { Group } from "../list/items.ts";
 import { useT, type MessageId } from "../i18n/intl.tsx";
 import { affects } from "../store/queries.ts";
-import { questionsWaiting, type RowQuestion, type TaskRow } from "@ttasks/client/store";
+import { questionsWaiting, trail, type RowQuestion, type TaskRow } from "@ttasks/client/store";
 import { useClock } from "../row/useClock.ts";
 import { useLive } from "../store/hooks.ts";
 import { useEdits } from "../edit/useEdits.ts";
@@ -168,7 +168,13 @@ function TodayQuestions({
     () =>
       [
         ...[...asking.values(), ...[...tasks.values()].filter((row) => questionsWaiting(row) > 0)],
-        ...[...nodes.values()].filter((n) => n.deleted_at === undefined && n.questions?.length),
+        // An archived project takes no new work: its question shows again once it is restored.
+        ...[...nodes.values()].filter(
+          (n) =>
+            n.deleted_at === undefined &&
+            n.questions?.length &&
+            trail(nodes, n.id).every((level) => level.state === "active"),
+        ),
         ...(spaceAsks === undefined || space === undefined
           ? []
           : [{ id: space.id, kind: "space" as const, title: space.name, questions: [spaceAsks] }]),
