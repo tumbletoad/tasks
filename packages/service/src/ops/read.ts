@@ -20,6 +20,7 @@ import {
   RECEIPT_SQL,
   removalSeqSql,
   runAsked,
+  TASK_NODE,
   UNDO_TARGET_SQL,
   storedPreference,
   type FolderView,
@@ -45,6 +46,7 @@ import {
 import { sessionRecord } from "@ttasks/launch";
 import { byOf, FIND_TASK } from "./errors.ts";
 import { COUNTED, TASK_OF } from "./tree-changes.ts";
+import { GROUP_TITLES, TASK_ROW, TASKS, taskRefOf } from "./tree-task.ts";
 import type { FoldersHere } from "./here.ts";
 
 /** One statement of a read. Only the parameters the statement names are bound. */
@@ -130,10 +132,10 @@ export function taskKey(text: string): TaskKey {
   return { id: null, ref: null, prefix: null, alias: text };
 }
 
-/** The ID of the live task a key names, as a subquery. */
+/** The ID of the task a key names, as a subquery. A tree space keeps no aliases. */
 const MATCH =
-  "(SELECT id FROM tasks WHERE id = $id OR ref = $ref OR id = (SELECT entity_id FROM aliases " +
-  "WHERE namespace = 'planning' AND alias = $alias AND entity_kind = 'task') LIMIT 1)";
+  "(SELECT mt.id FROM main.tasks mt JOIN main.nodes mn ON mn.id = mt.id AND mn.kind = 'task' " +
+  "WHERE mt.id = $id OR mt.ref = $ref LIMIT 1)";
 
 /** A deleted task's removal: the change that moved it to the Trash. */
 export interface Removal {
@@ -172,16 +174,11 @@ export function removalOf(row: Row): Removal | undefined {
 
 const TASK: Statement = {
   sql:
-    "SELECT t.*, a.title AS area_title, p.title AS project_title, c.id AS x_removed_change, " +
-    `c.at AS x_removed_at, ${inTrashSql("t", "t")} AS x_in_trash, c.origin AS x_removed_origin, ` +
-    "x.kind AS x_removed_kind, x.label AS x_removed_label FROM tasks t " +
-    "LEFT JOIN areas a ON a.id = t.area_id LEFT JOIN projects p ON p.id = t.project_id " +
-    `LEFT JOIN commits c ON t.deleted_at IS NOT NULL AND c.seq = ${removalSeqSql("t", "t")} ` +
+    `SELECT ${TASK_ROW}, ${GROUP_TITLES}, c.id AS x_removed_change, c.at AS x_removed_at, ` +
+    `${inTrashSql("n", "t")} AS x_in_trash, c.origin AS x_removed_origin, ` +
+    `x.kind AS x_removed_kind, x.label AS x_removed_label FROM ${TASKS} ` +
+    `LEFT JOIN main.commits c ON n.deleted_at IS NOT NULL AND c.seq = ${removalSeqSql("n", "t")} ` +
     `LEFT JOIN actors x ON x.id = c.author_id WHERE t.id = ${MATCH}`,
-  mode: "get",
-};
-const PREFIX_ALIAS: Statement = {
-  sql: "SELECT entity_kind FROM aliases WHERE namespace = 'ref_prefix' AND alias = $prefix",
   mode: "get",
 };
 /**
@@ -190,13 +187,13 @@ const PREFIX_ALIAS: Statement = {
  * user applied it"). Commit rows always stay (A1 3.11.5).
  */
 const imported = (e: string): string =>
-  `EXISTS (SELECT 1 FROM commits k WHERE k.seq = ${e}.created_seq AND k.origin = 'import')`;
+  `EXISTS (SELECT 1 FROM main.commits k WHERE k.seq = ${e}.created_seq AND k.origin = 'import')`;
 /**
  * A note the user addressed to agents: the only stored text presented as instructions (A3 3.10).
  * Written by the space's human directly, never through an import; a note for agents by anyone
  * else, or imported, is a note like the others.
  */
-const INSTRUCTION = `(n.addressee = 'agents' AND x.kind = 'human' AND NOT ${imported("n")})`;
+const INSTRUCTION = `(n.for_agents = 1 AND x.kind = 'human' AND NOT ${imported("n")})`;
 /**
  * Where captures of a source's item go when this link does not decide it: for a source linked as
  * plain context (its key kept as its reference) and for a detached keyed link, every active task a
@@ -206,18 +203,20 @@ const INSTRUCTION = `(n.addressee = 'agents' AND x.kind = 'human' AND NOT ${impo
  */
 const CAPTURES_TO =
   "CASE WHEN ts.removed_at IS NOT NULL OR s.source_key IS NULL THEN (SELECT json_group_array(r) " +
-  "FROM (SELECT (SELECT ref_prefix FROM space WHERE one = 1) || '-' || h.ref AS r FROM sources k " +
-  "JOIN task_sources hl ON hl.source_id = k.id JOIN tasks h ON h.id = hl.task_id " +
-  "WHERE k.source_key = coalesce(s.source_key, s.ref) AND k.deleted_at IS NULL " +
-  "AND hl.removed_at IS NULL AND h.deleted_at IS NULL AND h.lifecycle = 'active' " +
+  "FROM (SELECT (SELECT ref_prefix FROM space WHERE one = 1) || '-' || h.ref AS r " +
+  "FROM main.sources k JOIN main.links hl ON hl.target_id = k.id " +
+  "JOIN main.tasks h ON h.id = hl.owner_id JOIN main.nodes hn ON hn.id = h.id AND hn.kind = 'task' " +
+  "WHERE k.source_key = coalesce(s.source_key, s.outside_ref) AND k.deleted_at IS NULL " +
+  "AND hl.removed_at IS NULL AND hn.deleted_at IS NULL AND h.lifecycle = 'active' " +
   "ORDER BY h.ref)) END";
+/** A task's link `ts` to a source `s`, as its read lists it. */
 const SOURCE_COLUMNS =
-  "s.id, s.source_key, s.kind, s.title, s.who, s.url, s.at, s.ref, ts.task_id, ts.version, " +
-  `ts.removed_at, ${CAPTURES_TO} AS captures_to`;
+  "s.id, s.source_key, s.kind, s.title, s.who, s.url, s.at, s.outside_ref AS ref, " +
+  `ts.owner_id AS task_id, ts.version, ts.removed_at, ${CAPTURES_TO} AS captures_to`;
 const SOURCES: Statement = {
   sql:
-    `SELECT ${SOURCE_COLUMNS} FROM task_sources ts ` +
-    `JOIN sources s ON s.id = ts.source_id WHERE ts.task_id = ${MATCH} ` +
+    `SELECT ${SOURCE_COLUMNS} FROM main.links ts ` +
+    `JOIN main.sources s ON s.id = ts.target_id WHERE ts.owner_id = ${MATCH} ` +
     "AND ts.removed_at IS NULL AND s.deleted_at IS NULL ORDER BY ts.position",
   mode: "all",
 };
@@ -229,9 +228,9 @@ const REMOVED_SOURCES: Statement = {
   sql:
     `SELECT ${SOURCE_COLUMNS}, ` +
     "CASE WHEN c.origin = 'import' THEN 'import' WHEN x.kind = 'human' THEN 'user' " +
-    "ELSE x.label END AS removed_by FROM task_sources ts JOIN sources s ON s.id = ts.source_id " +
-    "JOIN commits c ON c.seq = json_extract(ts.fp, '$.removed') " +
-    `JOIN actors x ON x.id = c.author_id WHERE ts.task_id = ${MATCH} ` +
+    "ELSE x.label END AS removed_by FROM main.links ts JOIN main.sources s ON s.id = ts.target_id " +
+    "JOIN main.commits c ON c.seq = json_extract(ts.fp, '$.removed') " +
+    `JOIN actors x ON x.id = c.author_id WHERE ts.owner_id = ${MATCH} ` +
     "AND ts.removed_at IS NOT NULL AND s.deleted_at IS NULL AND c.undo_of IS NOT ts.created_seq " +
     "ORDER BY ts.removed_at DESC, s.id",
   mode: "all",
@@ -468,16 +467,16 @@ export async function readTaskLinks(reader: WorkerConnection, ref: string): Prom
  */
 const QUESTION_ARRIVAL: Statement = (() => {
   const asked =
-    "SELECT l.task_id AS task, 'l' || l.ordinal AS ref, l.created_seq AS seq FROM log_entries l " +
+    "SELECT l.owner_id AS task, 'l' || l.ordinal AS ref, l.created_seq AS seq FROM main.notes l " +
     "WHERE l.kind = 'question' AND l.deleted_at IS NULL" +
-    ` UNION ALL SELECT r.task_id, r.id, ${runAsked("r")} FROM runs r WHERE r.state = 'failed' ` +
+    ` UNION ALL SELECT r.task_id, r.id, ${runAsked("r")} FROM main.runs r WHERE r.state = 'failed' ` +
     "AND r.reason = 'needs_input' AND r.task_id IS NOT NULL";
   return {
     sql:
       `WITH asked AS (${asked}) SELECT k.at AS at, t.reviewed_at AS reviewed, EXISTS (SELECT 1 ` +
-      "FROM asked l JOIN commits c ON c.seq = l.seq WHERE l.task = q.task AND l.seq > q.seq AND " +
-      "c.at = k.at) AS tied FROM asked q JOIN commits k ON k.seq = q.seq JOIN tasks t ON t.id = " +
-      `q.task WHERE q.task = ${MATCH} AND q.ref = $question`,
+      "FROM asked l JOIN main.commits c ON c.seq = l.seq WHERE l.task = q.task AND l.seq > q.seq " +
+      "AND c.at = k.at) AS tied FROM asked q JOIN main.commits k ON k.seq = q.seq " +
+      `JOIN main.tasks t ON t.id = q.task WHERE q.task = ${MATCH} AND q.ref = $question`,
     mode: "get",
   };
 })();
@@ -516,7 +515,7 @@ export async function readReviewedMark(
 const LAUNCH_BY_REF: Statement = {
   sql:
     "SELECT l.id, l.reference, l.task_id, l.state, l.route, l.machine_id, l.created_at, " +
-    "l.detail, t.ref AS task_ref FROM launches l LEFT JOIN tasks t ON t.id = l.task_id " +
+    `l.detail, ${taskRefOf("l.task_id")} AS task_ref FROM launches l ` +
     "WHERE l.reference = $reference ORDER BY l.created_at DESC, l.id DESC LIMIT 1",
   mode: "get",
 };
@@ -575,8 +574,9 @@ export async function readLaunch(
 /** A note the space's human wrote on a task, not imported and not removed, by its ordinal. */
 const PERSONS_NOTE: Statement = {
   sql:
-    "SELECT n.body FROM notes n JOIN actors x ON x.id = n.author_id WHERE n.task_id = $task " +
-    `AND n.ordinal = $ordinal AND n.deleted_at IS NULL AND x.kind = 'human' AND NOT ${imported("n")}`,
+    "SELECT n.body FROM main.notes n JOIN actors x ON x.id = n.author_id WHERE n.owner_id = $task " +
+    "AND n.kind = 'note' AND n.ordinal = $ordinal AND n.deleted_at IS NULL AND x.kind = 'human' " +
+    `AND NOT ${imported("n")}`,
   mode: "get",
 };
 
@@ -598,17 +598,16 @@ export async function readPersonsNote(
 /** The bound task's reference and how many notes the user addressed to agents it has. */
 const BOUND: Statement = {
   sql:
-    "SELECT t.ref, (SELECT count(*) FROM notes n JOIN actors x ON x.id = n.author_id " +
-    `WHERE n.task_id = t.id AND n.deleted_at IS NULL AND ${INSTRUCTION}) AS instructions ` +
-    "FROM tasks t WHERE t.id = $bound",
+    "SELECT t.ref, (SELECT count(*) FROM main.notes n JOIN actors x ON x.id = n.author_id " +
+    "WHERE n.owner_id = t.id AND n.kind = 'note' AND n.deleted_at IS NULL " +
+    `AND ${INSTRUCTION}) AS instructions FROM main.tasks t ${TASK_NODE} WHERE t.id = $bound`,
   mode: "get",
 };
 
 const TITLES: Statement = {
   sql:
-    "SELECT t.id, t.title, p.title AS project FROM tasks t LEFT JOIN projects p " +
-    "ON p.id = t.project_id AND p.deleted_at IS NULL " +
-    "WHERE t.id IN (SELECT value FROM json_each($ids))",
+    "SELECT t.id, n.title, CASE WHEN tg.id IS NOT NULL THEN tp.title END AS project " +
+    `FROM ${TASKS} WHERE t.id IN (SELECT value FROM json_each($ids))`,
   mode: "all",
 };
 
@@ -641,7 +640,7 @@ export async function readTaskRef(
 
 // A tree space's project at the top reads as an area: a task right under it is in that project.
 const TASK_PROJECT: Statement = {
-  sql: "SELECT coalesce(project_id, area_id) AS project_id FROM tasks WHERE id = $id",
+  sql: `SELECT tp.id AS project_id FROM ${TASKS} WHERE t.id = $id`,
   mode: "get",
 };
 
@@ -667,7 +666,7 @@ export async function readTaskProject(
 const AGENT_LAUNCHES: Statement = {
   sql:
     "SELECT l.id, l.task_id, l.detail, t.ref AS task_ref FROM launches l " +
-    "JOIN tasks t ON t.id = l.task_id " +
+    `JOIN main.tasks t ON t.id = l.task_id ${TASK_NODE} ` +
     "JOIN space s ON s.one = 1 AND l.created_seq >= s.authority_since " +
     "WHERE l.machine_id = $machine AND l.route = 'terminal' " +
     "AND (l.updated_at >= $since OR l.id IN (SELECT value FROM json_each($running)))",
@@ -675,8 +674,8 @@ const AGENT_LAUNCHES: Statement = {
 };
 const AGENT_RUNS: Statement = {
   sql:
-    "SELECT r.id, r.task_id, r.adapter, r.detail, r.ended_at, t.ref AS task_ref FROM runs r " +
-    "JOIN tasks t ON t.id = r.task_id " +
+    "SELECT r.id, r.task_id, r.adapter, r.detail, r.ended_at, t.ref AS task_ref FROM main.runs r " +
+    `JOIN main.tasks t ON t.id = r.task_id ${TASK_NODE} ` +
     "JOIN space s ON s.one = 1 AND r.created_seq >= s.authority_since " +
     "WHERE r.machine_id = $machine AND r.started_at IS NOT NULL " +
     "AND (r.ended_at IS NULL OR r.ended_at >= $since)",
@@ -774,7 +773,7 @@ const T3_LOOKED_AT = 20;
 
 const T3_LAUNCHES =
   "SELECT l.id, l.task_id, l.instance_id, l.detail, t.ref AS task_ref FROM launches l " +
-  "JOIN tasks t ON t.id = l.task_id " +
+  `JOIN main.tasks t ON t.id = l.task_id ${TASK_NODE} ` +
   "JOIN space s ON s.one = 1 AND l.created_seq >= s.authority_since " +
   "WHERE l.machine_id = $machine AND l.route = 't3-mcp' AND l.state = 'confirmed' " +
   "AND json_extract(l.detail, '$.evidence.lost_at') IS NULL ";
@@ -840,19 +839,19 @@ export const RUNS_LISTED = 50;
 
 const RUNS_ALL: Statement = {
   sql:
-    "SELECT r.*, t.ref AS task_ref FROM runs r LEFT JOIN tasks t ON t.id = r.task_id " +
+    `SELECT r.*, ${taskRefOf("r.task_id")} AS task_ref FROM main.runs r ` +
     `ORDER BY r.queued_at DESC, r.id DESC LIMIT ${String(RUNS_LISTED)}`,
   mode: "all",
 };
 const RUNS_OF_TASK: Statement = {
   sql:
-    "SELECT r.*, t.ref AS task_ref FROM runs r LEFT JOIN tasks t ON t.id = r.task_id " +
-    `WHERE r.task_id = $task ORDER BY r.queued_at DESC, r.id DESC LIMIT ${String(RUNS_LISTED)}`,
+    `SELECT r.*, ${taskRefOf("r.task_id")} AS task_ref FROM main.runs r WHERE r.task_id = $task ` +
+    `ORDER BY r.queued_at DESC, r.id DESC LIMIT ${String(RUNS_LISTED)}`,
   mode: "all",
 };
 
 const RUN_BY_ID: Statement = {
-  sql: "SELECT r.*, t.ref AS task_ref FROM runs r LEFT JOIN tasks t ON t.id = r.task_id WHERE r.id = $run",
+  sql: `SELECT r.*, ${taskRefOf("r.task_id")} AS task_ref FROM main.runs r WHERE r.id = $run`,
   mode: "get",
 };
 
@@ -897,7 +896,7 @@ export async function readRunRows(
  */
 const RUNS_RESTORED: Statement = {
   sql:
-    "SELECT r.id FROM runs r, space s WHERE s.one = 1 " +
+    "SELECT r.id FROM main.runs r, space s WHERE s.one = 1 " +
     "AND r.created_seq < s.authority_since AND (r.state IN ('queued','starting','running'," +
     "'waiting_for_input','cancelling','reconciling') " +
     "OR (r.state = 'unknown' AND r.reason = 'stop_timed_out'))",
@@ -946,18 +945,17 @@ const STATUS_ORDER: Statement = {
 /** A task counts once, as on the page: in the Inbox by its flag, else under its status (day.ts). */
 const COUNTS: Statement = {
   sql:
-    "SELECT status, count(*) AS n FROM tasks WHERE lifecycle = 'active' AND deleted_at IS NULL " +
-    "AND inbox = 0 GROUP BY status",
+    `SELECT t.status, count(*) AS n FROM main.tasks t ${TASK_NODE} WHERE t.lifecycle = 'active' ` +
+    "AND n.deleted_at IS NULL AND t.inbox = 0 GROUP BY t.status",
   mode: "all",
 };
 const INBOX: Statement = {
-  sql: "SELECT count(*) AS n FROM tasks WHERE lifecycle = 'active' AND deleted_at IS NULL AND inbox = 1",
+  sql:
+    `SELECT count(*) AS n FROM main.tasks t ${TASK_NODE} WHERE t.lifecycle = 'active' ` +
+    "AND n.deleted_at IS NULL AND t.inbox = 1",
   mode: "get",
 };
-const ROW_SQL =
-  "SELECT t.*, a.title AS area_title, p.title AS project_title FROM tasks t " +
-  "LEFT JOIN areas a ON a.id = t.area_id LEFT JOIN projects p ON p.id = t.project_id " +
-  "WHERE t.deleted_at IS NULL AND ";
+const ROW_SQL = `SELECT ${TASK_ROW}, ${GROUP_TITLES} FROM ${TASKS} WHERE n.deleted_at IS NULL AND `;
 
 /** Rows per section (A3 3.4.2). */
 const SECTION_ROWS = 8;
@@ -975,14 +973,14 @@ const SECTION_SQL: Readonly<Record<string, Statement>> = {
     sql:
       ROW_SQL +
       "((t.lifecycle = 'active' AND t.status = 'review') OR t.wrap_state = 'pending') " +
-      `ORDER BY t.touched DESC ${SECTION_LIMIT}`,
+      `ORDER BY n.touched DESC ${SECTION_LIMIT}`,
     mode: "all",
   },
   waiting: {
     sql:
       ROW_SQL +
       "t.lifecycle = 'active' AND (t.status = 'waiting' OR t.waiting_on IS NOT NULL) " +
-      `ORDER BY t.touched DESC ${SECTION_LIMIT}`,
+      `ORDER BY n.touched DESC ${SECTION_LIMIT}`,
     mode: "all",
   },
   inbox: {
@@ -992,8 +990,8 @@ const SECTION_SQL: Readonly<Record<string, Statement>> = {
   changes: {
     sql:
       ROW_SQL +
-      "t.touched IN (SELECT seq FROM commits WHERE at >= $since) " +
-      `ORDER BY t.touched DESC ${SECTION_LIMIT}`,
+      "n.touched IN (SELECT seq FROM main.commits WHERE at >= $since) " +
+      `ORDER BY n.touched DESC ${SECTION_LIMIT}`,
     mode: "all",
   },
 };
@@ -1341,7 +1339,8 @@ const TASK_CHANGES =
 const COMMIT_TASKS: Statement = {
   sql:
     `SELECT t.ref AS ref FROM (SELECT task_id, min(n) AS first FROM ${TASK_CHANGES} WHERE ` +
-    "seq = $seq GROUP BY task_id) c JOIN tasks t ON t.id = c.task_id ORDER BY c.first LIMIT 50",
+    `seq = $seq GROUP BY task_id) c JOIN main.tasks t ON t.id = c.task_id ${TASK_NODE} ` +
+    "ORDER BY c.first LIMIT 50",
   mode: "all",
 };
 const COMMIT_TASK_COUNT: Statement = {
@@ -1374,7 +1373,7 @@ async function readCommitTasks(
 const UNDO_TARGET: Statement = {
   sql:
     "SELECT u.id AS id, u.seq AS seq, (SELECT json_extract(k.ops, '$[' || c.op || '].op') " +
-    `FROM commits k JOIN ${TASK_CHANGES} c ON c.seq = k.seq WHERE k.seq = u.seq ` +
+    `FROM main.commits k JOIN ${TASK_CHANGES} c ON c.seq = k.seq WHERE k.seq = u.seq ` +
     `ORDER BY c.n LIMIT 1) AS change FROM (${UNDO_TARGET_SQL}) u`,
   mode: "get",
 };
@@ -1408,9 +1407,9 @@ export async function readUndoTarget(
 const SCRIPT_CHANGE: Statement = {
   sql:
     "SELECT k.at AS at, t.ref AS ref, json_extract(k.ops, '$[' || c.op || '].op') AS change " +
-    `FROM commits k JOIN ${TASK_CHANGES} c ON c.seq = k.seq ` +
-    "JOIN tasks t ON t.id = c.task_id WHERE k.scope_id = $scope AND k.seq < $seq " +
-    `AND k.seq > ${appliedSql("(SELECT seq FROM commits WHERE id = $undone)", "$seq")} ` +
+    `FROM main.commits k JOIN ${TASK_CHANGES} c ON c.seq = k.seq ` +
+    `JOIN main.tasks t ON t.id = c.task_id ${TASK_NODE} WHERE k.scope_id = $scope AND k.seq < $seq ` +
+    `AND k.seq > ${appliedSql("(SELECT seq FROM main.commits WHERE id = $undone)", "$seq")} ` +
     "ORDER BY k.seq DESC, c.n LIMIT 1",
   mode: "get",
 };
@@ -1541,8 +1540,8 @@ export async function readReplied(reader: WorkerConnection, run: string): Promis
     [
       {
         sql:
-          "SELECT COALESCE(json_extract(r.result, '$.text'), '') AS text FROM runs x, " +
-          "json_each(x.spec, '$.replies') j JOIN runs r ON r.id = j.value WHERE x.id = $run " +
+          "SELECT COALESCE(json_extract(r.result, '$.text'), '') AS text FROM main.runs x, " +
+          "json_each(x.spec, '$.replies') j JOIN main.runs r ON r.id = j.value WHERE x.id = $run " +
           "ORDER BY j.key",
         mode: "all",
       },
@@ -1565,19 +1564,13 @@ export async function readLaunchTask(
 ): Promise<LaunchTaskRead> {
   const key = taskKey(ref);
   const params = { id: key.id, ref: key.ref, alias: key.alias, prefix: key.prefix, machine };
-  const [space, alias, row, own, project] = await snapshot(
+  const [space, row, own, project] = await snapshot(
     reader,
-    [SPACE, PREFIX_ALIAS, TASK, OWN_FOLDERS_OF_MATCH, FOLDERS_ABOVE_MATCH],
+    [SPACE, TASK, OWN_FOLDERS_OF_MATCH, FOLDERS_ABOVE_MATCH],
     params,
   );
   const facts = spaceFacts(space);
-  if (
-    key.prefix !== null &&
-    key.prefix !== facts.refPrefix &&
-    (alias as Row | null)?.["entity_kind"] !== "space"
-  ) {
-    throw notFound();
-  }
+  if (key.prefix !== null && key.prefix !== facts.refPrefix) throw notFound();
   const task = row as Row | null;
   if (task === null) return routineLaunch(reader, facts, params, machine);
   const removal = removalOf(task);
