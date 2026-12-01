@@ -21,13 +21,7 @@ import { desktopEntryPath, isOwnDesktopEntry } from "../install/desktop.ts";
 import type { Layout } from "../hub/paths.ts";
 import { commandFolder } from "./folder.ts";
 import { isVersionFolder, owned } from "./retire.ts";
-import {
-  createdPath,
-  INSTALL_FILE,
-  InstallError,
-  stablePlan,
-  strings,
-} from "./switch.ts";
+import { createdPath, INSTALL_FILE, InstallError, stablePlan, strings } from "./switch.ts";
 
 /** One removal: a file or link, a whole folder of the program's, or a folder only when empty. */
 export interface Removal {

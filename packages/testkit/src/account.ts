@@ -39,7 +39,10 @@ export interface ThrowawayAccount {
  * A throwaway account in `dir` (made if missing), whose home is `home` when given (it must be
  * inside a folder this user may write) or `<dir>/home`. Undefined without nss_wrapper.
  */
-export function throwawayAccount(dir: string, home = join(dir, "home")): ThrowawayAccount | undefined {
+export function throwawayAccount(
+  dir: string,
+  home = join(dir, "home"),
+): ThrowawayAccount | undefined {
   const library = nssWrapper();
   const uid = process.getuid?.();
   const gid = process.getgid?.();

@@ -49,7 +49,10 @@ const dist = resolve(process.argv[2] ?? "");
 // The throwaway account's home, made by root and given to the runner's user.
 const home = "/home/ttasks-smoke";
 spawnSync("sudo", ["install", "-d", "-o", userInfo().username, "-m", "700", home]);
-const account = throwawayAccount(join(process.env["RUNNER_TEMP"] ?? "/tmp", "ttasks-smoke-account"), home);
+const account = throwawayAccount(
+  join(process.env["RUNNER_TEMP"] ?? "/tmp", "ttasks-smoke-account"),
+  home,
+);
 if (account === undefined || account.home === homedir()) {
   throw new Error("the smoke needs a throwaway account (nss_wrapper), never the runner's own home");
 }
@@ -158,7 +161,8 @@ try {
   );
   check(
     "the install asked the user service manager for the login service",
-    existsSync(account.systemctlLog) && readFileSync(account.systemctlLog, "utf8").includes("--user"),
+    existsSync(account.systemctlLog) &&
+      readFileSync(account.systemctlLog, "utf8").includes("--user"),
   );
   check("the bootstrap opened the window", windows() !== "");
   const tree = run("xwininfo", ["-root", "-tree"]).stdout;
