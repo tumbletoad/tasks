@@ -98,27 +98,58 @@ export async function showsSpace(page: Page, name: string): Promise<void> {
   });
 }
 
+/** A task's window over the view, by the task's reference: there is one at a time. */
+export function taskWindow(page: Page, ref: string): Locator {
+  return page.locator(`[data-part="window-dialog"][data-ref="${ref}"]`);
+}
+
 /**
- * Opens a task's card through its link, signed in, and waits for its thread: its notes, sessions
- * and runs are drawn. Returns the task's row.
+ * Opens a task's window through its link, signed in, and waits for its thread: its notes,
+ * sessions and runs are drawn. Returns the window.
  */
 export async function openTask(page: Page, world: World, ref: string): Promise<Locator> {
   await signIn(page, world, `/s/${world.mira.id}/task/${ref}`);
   await showsSpace(page, world.mira.name);
-  const row = page.locator(`main li[data-task="${ref}"]`);
-  await expect(row.locator('[data-part="title"]')).toHaveAttribute("aria-expanded", "true", {
-    timeout: SLOW_MS,
-  });
-  await threadDrawn(row);
-  return row;
+  const window = taskWindow(page, ref);
+  await expect(window).toBeVisible({ timeout: SLOW_MS });
+  await threadDrawn(window);
+  return window;
 }
 
-/** Waits for an open card's thread: its notes, sessions and runs are drawn. */
-export async function threadDrawn(row: Locator): Promise<void> {
+/**
+ * Opens a task's window from its row in the view on screen, as a click on its title does, and
+ * waits for its thread. Returns the window.
+ */
+export async function openRow(page: Page, ref: string): Promise<Locator> {
+  await page.locator(`main li[data-task="${ref}"] [data-part="title"]`).click();
+  const window = taskWindow(page, ref);
+  await expect(window).toBeVisible({ timeout: SLOW_MS });
+  await threadDrawn(window);
+  return window;
+}
+
+/**
+ * A task as the person meets it: its row in the view, and its window while that is open. A part of
+ * either is found in it: the row's title, star and tile, the window's facts, composer and thread.
+ */
+export function taskOn(page: Page, ref: string): Locator {
+  return page.locator(
+    `main li[data-task="${ref}"], [data-part="window-dialog"][data-ref="${ref}"]`,
+  );
+}
+
+/** Moves the task of an open window to the Trash, through the window's menu. */
+export async function trashFrom(window: Locator): Promise<void> {
+  await window.locator('[data-part="window-menu"]').click();
+  await window.page().getByRole("menuitem", { name: "Move to Trash" }).click();
+}
+
+/** Waits for an open window's thread: its notes, sessions and runs are drawn. */
+export async function threadDrawn(window: Locator): Promise<void> {
   await expect(
-    row
+    window
       .getByRole("list", { name: "Notes, log, sessions and runs" })
-      .or(row.getByText("Nothing logged yet.")),
+      .or(window.getByText("Nothing logged yet.")),
   ).toBeVisible({ timeout: SLOW_MS });
 }
 
@@ -253,9 +284,27 @@ export async function picture(
   if (!pictures()) return;
   const path = test.info().outputPath(name);
   const page = "goto" in target ? target : target.page();
-  const mask = [page.locator("[data-machine]"), page.getByText(HOME)];
-  if ("goto" in target) await target.screenshot({ path, mask, ...options });
-  else await target.screenshot({ path, mask });
+  // A mask is drawn over everything, so one of the page under an open window would lie across the
+  // window: what a window hides is hidden in the picture instead, and only what shows is masked.
+  // Through the CSSOM, which the page's CSP allows where a style sheet would be refused.
+  const under = '[inert] [data-machine], [aria-hidden="true"] [data-machine]';
+  const hide = (shown: boolean) =>
+    page.evaluate(
+      ([selector, visibility]) => {
+        for (const element of document.querySelectorAll<HTMLElement>(selector)) {
+          element.style.visibility = visibility;
+        }
+      },
+      [under, shown ? "" : "hidden"] as const,
+    );
+  const mask = [page.locator(`[data-machine]:not(${under})`), page.getByText(HOME)];
+  await hide(false);
+  try {
+    if ("goto" in target) await target.screenshot({ path, mask, ...options });
+    else await target.screenshot({ path, mask });
+  } finally {
+    await hide(true);
+  }
 }
 
 const AXE = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");

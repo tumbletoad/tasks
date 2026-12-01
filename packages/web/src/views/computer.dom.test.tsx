@@ -207,22 +207,22 @@ const show = (view: Omit<AgentsView, "threads"> & Partial<Pick<AgentsView, "thre
 };
 
 const text = (part: string) =>
-  container.querySelector<HTMLElement>(`[data-part="${part}"]`)?.textContent ?? undefined;
+  document.querySelector<HTMLElement>(`[data-part="${part}"]`)?.textContent ?? undefined;
 
 /** The facts of an element, each a span after a middle dot. */
 const facts = (element: Element | null | undefined) =>
   [...(element?.children ?? [])].map((child) => child.textContent);
 
-const headings = () => [...container.querySelectorAll("h2")].map((h) => h.textContent);
+const headings = () => [...document.querySelectorAll("h2")].map((h) => h.textContent);
 
 /** Whether each part of the monitor shows as not current. */
 const stale = () =>
-  [...container.querySelectorAll<HTMLElement>('[data-part="computer"], [data-part="usage"]')].map(
+  [...document.querySelectorAll<HTMLElement>('[data-part="computer"], [data-part="usage"]')].map(
     (part) => part.dataset["stale"],
   );
 
 const sessions = () =>
-  [...container.querySelectorAll<HTMLElement>('[data-part="session"]')].map((li) => [
+  [...document.querySelectorAll<HTMLElement>('[data-part="session"]')].map((li) => [
     li.querySelector("span")?.textContent,
     li.querySelector("[data-state]:not(li)")?.textContent,
   ]);
@@ -396,7 +396,7 @@ describe("[A5.agents.web-page] the Agents page shows the monitor's every state i
       ]),
       trouble: null,
     });
-    const [first, second] = container.querySelectorAll<HTMLElement>('[data-part="session"]');
+    const [first, second] = document.querySelectorAll<HTMLElement>('[data-part="session"]');
     expect(facts(first?.querySelector('[class*="meta"]'))).toEqual([
       "Claude Code",
       "work",
@@ -472,7 +472,7 @@ describe("[A5.agents.web-page] the Agents page shows the monitor's every state i
       ),
       trouble: null,
     });
-    const accounts = [...container.querySelectorAll<HTMLElement>('[data-part="account"]')];
+    const accounts = [...document.querySelectorAll<HTMLElement>('[data-part="account"]')];
     expect(accounts.map((a) => facts(a.querySelector("span")))).toEqual([
       ["Claude Code", "work", "Max"],
       ["Codex", "spare"],
@@ -519,7 +519,7 @@ describe("[A5.agents.web-page] the Agents page shows the monitor's every state i
       ),
       trouble: null,
     });
-    const figures = [...container.querySelectorAll('[data-part="window"]')].map(
+    const figures = [...document.querySelectorAll('[data-part="window"]')].map(
       (w) => w.lastElementChild?.textContent,
     );
     expect(figures).toEqual([
@@ -580,7 +580,7 @@ const layout = () =>
 
 /** The states the agents beneath the task `ref` say, in order. */
 const statesOf = (ref: string) =>
-  [...container.querySelectorAll(`li[data-task="${ref}"] [data-part="agent"]`)].map(
+  [...document.querySelectorAll(`li[data-task="${ref}"] [data-part="agent"]`)].map(
     (li) => li.querySelector("[data-state]:not(li)")?.textContent,
   );
 
@@ -654,7 +654,7 @@ describe("[A5.agents.web-merge] an agent working on a task of this space is show
     );
     show({ picture: picture([]), trouble: null });
     expect(
-      [...container.querySelectorAll('li[data-task="M-2"] [data-part="question"] li')].map(
+      [...document.querySelectorAll('li[data-task="M-2"] [data-part="question"] li')].map(
         (li) => li.querySelector("p")?.textContent,
       ),
     ).toEqual(["Codex · work asks", "Agent asks"]);
@@ -707,7 +707,7 @@ describe("[A5.agents.web-merge] an agent working on a task of this space is show
       "M-2",
     ]);
     const beneath = (ref: string) =>
-      [...container.querySelectorAll(`li[data-task="${ref}"] [data-part="agent"]`)].map((li) => [
+      [...document.querySelectorAll(`li[data-task="${ref}"] [data-part="agent"]`)].map((li) => [
         li.querySelector("span")?.textContent,
         li.querySelector("[data-state]:not(li)")?.textContent,
       ]);
@@ -722,9 +722,9 @@ describe("[A5.agents.web-merge] an agent working on a task of this space is show
       ["Three suspended", "Suspended"],
     ]);
     // No agent the monitor reports is on neither list, and none is on both.
-    const listed = container.querySelectorAll('[data-part="agent"], [data-part="session"]');
+    const listed = document.querySelectorAll('[data-part="agent"], [data-part="session"]');
     expect(listed).toHaveLength(reported.length);
-    expect(container.querySelectorAll('[data-part="nested"]')).toHaveLength(3);
+    expect(document.querySelectorAll('[data-part="nested"]')).toHaveLength(3);
     expect(sessions().map(([title]) => title)).toEqual(["Agent of no task"]);
   });
 
@@ -743,7 +743,7 @@ describe("[A5.agents.web-merge] an agent working on a task of this space is show
     });
     expect(layout()).toEqual(["H2:Needs you", "M-1", "H2:With an agent", "M-2"]);
     const states = (ref: string) =>
-      [...container.querySelectorAll(`li[data-task="${ref}"] [data-part="agent"]`)].map(
+      [...document.querySelectorAll(`li[data-task="${ref}"] [data-part="agent"]`)].map(
         (li) => li.textContent,
       );
     expect(states("M-1")[0]).toBe("Background runNeeds you");
@@ -759,7 +759,7 @@ describe("[A5.agents.web-merge] an agent working on a task of this space is show
       title: "Earlier conversation",
     });
     const agents = () =>
-      [...container.querySelectorAll('li[data-task="M-1"] [data-part="agent"]')].map((li) => [
+      [...document.querySelectorAll('li[data-task="M-1"] [data-part="agent"]')].map((li) => [
         li.querySelector("span")?.textContent,
         li.querySelector("[data-state]:not(li)")?.textContent,
       ]);
@@ -810,7 +810,7 @@ describe("[A5.agents.web-merge] an agent working on a task of this space is show
     expect(layout()).toEqual(["H2:Working", "M-1", "M-2", "M-4", "H2:With an agent", "M-3"]);
   });
 
-  test("an expanded task stays once, at its place, whatever the next picture says; its lines say what is true now", async () => {
+  test("a task's window holds no row: the list under it follows the picture, its rows' lines say what is true now", async () => {
     const [idle, shell, other] = [2, 3, 4].map((n) => task(n));
     if (!idle || !shell || !other) throw new Error("no rows");
     await mount([idle, shell, other]);
@@ -829,26 +829,16 @@ describe("[A5.agents.web-merge] an agent working on a task of this space is show
     const before = ["H2:With an agent", "M-2", "M-3", "M-4"];
     expect(layout()).toEqual(before);
     await act(async () => {
-      container.querySelector<HTMLElement>('li[data-task="M-3"] [data-part="title"]')?.click();
+      document.querySelector<HTMLElement>('li[data-task="M-3"] [data-part="title"]')?.click();
       await Promise.resolve();
     });
-    expect(container.querySelector('li[data-task="M-3"]')?.getAttribute("data-expanded")).toBe(
-      "true",
-    );
+    expect(document.querySelector('[data-part="window-dialog"][data-ref="M-3"]')).not.toBeNull();
     // The same picture again: nothing moves.
     show(at("shell", "idle"));
     show(at("shell", "idle"));
     expect(layout()).toEqual(before);
-    // Its agent now works and another task's waits: the expanded task stays where it is, once,
-    // and its line says it works; the other moves.
+    // Its agent now works and another task's waits: the rows go where their agents put them.
     show(at("working", "waiting"));
-    expect(layout()).toEqual(["H2:Needs you", "M-4", "H2:With an agent", "M-2", "M-3"]);
-    expect(statesOf("M-3")).toEqual(["Working"]);
-    // Collapsed, it goes where its agent puts it.
-    await act(async () => {
-      container.querySelector<HTMLElement>('li[data-task="M-3"] [data-part="title"]')?.click();
-      await Promise.resolve();
-    });
     expect(layout()).toEqual([
       "H2:Needs you",
       "M-4",
@@ -857,30 +847,7 @@ describe("[A5.agents.web-merge] an agent working on a task of this space is show
       "H2:With an agent",
       "M-2",
     ]);
-  });
-
-  test("an expanded task whose agent was not seen stays at its place when the monitor's word is withdrawn", async () => {
-    const gone = task(2);
-    await mount([working, gone]);
-    show({ picture: picture([], [], { unseen: [linkTo(gone)] }), trouble: null });
-    expect(layout()).toEqual(["H2:Working", "M-1", "H2:With an agent", "M-2"]);
-    await act(async () => {
-      container.querySelector<HTMLElement>('li[data-task="M-2"] [data-part="title"]')?.click();
-      await Promise.resolve();
-    });
-    expect(statesOf("M-2")).toEqual(["Not seen by TTAM"]);
-    // Its home is gone, or the monitor cannot look there: nothing says it is unseen any more.
-    show({ picture: picture([], []), trouble: null });
-    expect(layout()).toEqual(["H2:Working", "M-1", "H2:With an agent", "M-2"]);
-    expect(statesOf("M-2")).toEqual([]);
-    expect(container.textContent).not.toContain("Not seen by TTAM");
-    // The monitor sees it again: its line says what it does.
-    show({
-      picture: picture([session(1, { task: linkTo(gone), activity: "idle" })], []),
-      trouble: null,
-    });
-    expect(layout()).toEqual(["H2:Working", "M-1", "H2:With an agent", "M-2"]);
-    expect(statesOf("M-2")).toEqual(["Idle"]);
+    expect(statesOf("M-3")).toEqual(["Working"]);
   });
 
   test("a background run's row keeps TTasks' own state, and its agent is that row", async () => {
@@ -912,7 +879,7 @@ describe("[A5.agents.web-merge] an agent working on a task of this space is show
       ]),
       trouble: null,
     });
-    const link = container.querySelector<HTMLAnchorElement>('[data-part="session-task"]');
+    const link = document.querySelector<HTMLAnchorElement>('[data-part="session-task"]');
     expect(link?.textContent).toBe("Task S-4 in Studio");
     expect(link?.getAttribute("href")).toBe("/s/sp_9876543210abcdefghjkmnpqrs/agents?task=S-4");
   });
@@ -930,7 +897,7 @@ describe("[A5.agents.web-merge] an agent working on a task of this space is show
     });
     expect(layout()).toEqual(before);
     const muted = (ref: string) =>
-      container.querySelector(`li[data-task="${ref}"]`)?.hasAttribute("data-muted");
+      document.querySelector(`li[data-task="${ref}"]`)?.hasAttribute("data-muted");
     expect(muted("M-2")).toBe(true);
     expect(muted("M-1")).toBe(false);
   });
@@ -945,7 +912,7 @@ describe("[A5.agents.web-merge] an agent working on a task of this space is show
       ]),
       trouble: null,
     });
-    const folders = [...container.querySelectorAll('[data-part="session"] [title]')].map(
+    const folders = [...document.querySelectorAll('[data-part="session"] [title]')].map(
       (e) => e.textContent,
     );
     expect(folders.sort()).toEqual(["api", "…/play/portal", "…/work/portal"]);
@@ -960,7 +927,7 @@ describe("[A5.agents.web-merge] an agent working on a task of this space is show
       picture: picture([session(1, { folder: a }), session(2, { folder: b })]),
       trouble: null,
     });
-    const shown = [...container.querySelectorAll<HTMLElement>('[data-part="session"] [title]')];
+    const shown = [...document.querySelectorAll<HTMLElement>('[data-part="session"] [title]')];
     expect(shown.map((e) => e.title).sort()).toEqual([a, b]);
     for (const label of shown.map((e) => e.textContent)) {
       expect(label.length).toBeLessThanOrEqual(40);

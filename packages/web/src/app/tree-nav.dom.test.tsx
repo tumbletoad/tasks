@@ -196,8 +196,8 @@ async function mount(at: string) {
 }
 
 const at = (project: string, tab = "") => `/s/${SPACE.id}/project/${project}${tab}`;
-const menu = () => container.querySelector<HTMLElement>('nav[aria-label="menu"]');
-const main = () => container.querySelector<HTMLElement>("main");
+const menu = () => document.querySelector<HTMLElement>('nav[aria-label="menu"]');
+const main = () => document.querySelector<HTMLElement>("main");
 /** The side menu's projects as a person meets them: each line's name, and its depth. */
 const lines = () =>
   [...(menu()?.querySelectorAll<HTMLElement>("li[data-node]") ?? [])].map((li) => [
@@ -349,13 +349,16 @@ describe("[S2.nav.screen] the side menu and a project's screen, four levels deep
     expect(main()?.textContent).not.toContain("No open tasks");
   });
 
-  test("a heading counts the live open tasks: a task finished while its card is open leaves the count, and the card stays", async () => {
+  test("a heading counts the live open tasks: a task finished while its window is open leaves the count, and the window stays", async () => {
     const login = tasks[4];
     expect(login?.title).toBe("Login page copy");
     await mount(`${at(LUMEN)}?task=${login?.ref ?? ""}`);
     const portal = () => main()?.querySelector<HTMLElement>('h2[data-kind="project"]');
-    const row = () => main()?.querySelector<HTMLElement>(`li[data-task="${login?.ref ?? ""}"]`);
-    expect(row()?.dataset["expanded"]).toBe("true");
+    const card = () =>
+      document.querySelector<HTMLElement>(
+        `[data-part="window-dialog"][data-ref="${login?.ref ?? ""}"]`,
+      );
+    expect(card()).not.toBeNull();
     expect(portal()?.querySelector('[data-part="group-status"]')?.textContent).toBe(
       "2 open · next due Wed 9 Dec 2099",
     );
@@ -391,7 +394,7 @@ describe("[S2.nav.screen] the side menu and a project's screen, four levels deep
     });
     expect(part("project-status")?.textContent).toContain("4 open");
     expect(portal()?.querySelector('[data-part="group-status"]')?.textContent).toBe("1 open");
-    expect(row()?.dataset["expanded"]).toBe("true");
+    expect(card()).not.toBeNull();
   });
 
   test("a project's screen offers Archive beside Move to…, and under its tasks the way to what was completed in it", async () => {

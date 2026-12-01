@@ -6,6 +6,7 @@
 import { afterEach, describe, expect, test } from "vitest";
 import {
   actionOf,
+  inWindow,
   actionsIn,
   ariaKeys,
   isSingle,
@@ -164,6 +165,12 @@ describe("[A7.3.12.m5-11.keymap] one keymap: no key does two things, and single 
     document.body.innerHTML = '<div role="dialog" aria-modal="true"><button>x</button></div>';
     const inside = document.body.querySelector("button");
     expect(actionOf(press({ key: "k", mod: true }, inside), "page", true)).toBeUndefined();
+    // In a task's window, where the person works, Undo and Redo are the page's.
+    document.body.innerHTML =
+      '<div role="dialog" aria-modal="true" data-window=""><button>x</button></div>';
+    const working = document.body.querySelector("button");
+    expect(actionOf(press({ key: "z", mod: true }, working), "page", true)).toBe("undo");
+    expect(inWindow(working)).toBe(true);
   });
 
   test("in a task's composer: Enter saves a note, Shift+Enter is a new line, Ctrl+Enter opens, Ctrl+Shift+Enter runs, and a composition keeps its Enter", () => {

@@ -13,8 +13,9 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { beforeMidnight, day, onOneDay } from "./days.ts";
 import { test } from "./fixture.ts";
 import {
-  axeFound,
   eachTheme,
+  taskWindow,
+  axeFound,
   picture,
   showsSpace,
   signIn,
@@ -108,7 +109,7 @@ async function addTask(world: World, draft: Record<string, unknown>): Promise<st
 }
 
 test.describe("[A5.3.4.e2e.new-day] A page left open into the next day shows that day without a reload", () => {
-  test("over midnight, after a sleep no timer saw, and when shown again: the date and the sections move on, and the draft, its focus and the open card stay", async ({
+  test("over midnight, after a sleep no timer saw, and when shown again: the date and the sections move on, and the open window, its draft and its focus stay", async ({
     page,
     world,
   }) => {
@@ -127,8 +128,9 @@ test.describe("[A5.3.4.e2e.new-day] A page left open into the next day shows tha
     await expect(inSection("This week", water)).toHaveCount(1, { timeout: SLOW_MS });
     const title = inSection("This week", gutters).locator('[data-part="title"]');
     await title.click();
-    await expect(title).toHaveAttribute("aria-expanded", "true");
-    const field = page.getByRole("textbox", { name: "New task" });
+    const card = taskWindow(page, gutters);
+    await expect(card).toBeVisible();
+    const field = card.locator('[data-part="composer"]');
     await field.fill(`Half a thought (${tag})`);
 
     // Midnight passes while the page is open.
@@ -149,14 +151,14 @@ test.describe("[A5.3.4.e2e.new-day] A page left open into the next day shows tha
     await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
     await expect(dateOf(page)).toHaveText(on(3).full);
 
-    await expect(title).toHaveAttribute("aria-expanded", "true");
+    await expect(card).toBeVisible();
     await expect(field).toHaveValue(`Half a thought (${tag})`);
     await expect(field).toBeFocused();
   });
 });
 
 test.describe("[A7.3.12.m5-04.e2e.today] Today: its date, its numbers and its sections", () => {
-  test("no task in two sections, the date once, the numbers live and linked, the expanded task held, Changes", async ({
+  test("no task in two sections, the date once, the numbers live and linked, a task's window kept through an update, Changes", async ({
     page,
     world,
   }) => {
@@ -225,15 +227,12 @@ test.describe("[A7.3.12.m5-04.e2e.today] Today: its date, its numbers and its se
       set: { due: later.iso },
       base: await asOf(world, tasks.dentist),
     });
-    // The update reached the page: the card shows the new date, and the task has not moved.
-    await expect(dentist).toContainText(later.short, { timeout: SLOW_MS });
-    await expect(
-      section(page, "This week").locator(`li[data-task="${tasks.dentist}"]`),
-    ).toHaveCount(1);
-    await expect(dentist.locator('[data-part="title"]')).toHaveAttribute("aria-expanded", "true");
+    // The update reached the page: the window shows the new date and stays open.
+    const card = taskWindow(page, tasks.dentist);
+    await expect(card).toContainText(later.short, { timeout: SLOW_MS });
     await expect(page).toHaveURL(new RegExp(`/today\\?task=${tasks.dentist}$`));
-    // Collapsed, and once focus leaves it, it goes where Today puts it now: not This week.
-    await dentist.locator('[data-part="collapse"]').click();
+    // Closed, and once focus leaves its row, the task is where Today puts it now: not This week.
+    await card.locator('[data-part="window-close"]').click();
     await expect(page).toHaveURL(/\/today$/);
     await page.evaluate(() => {
       (document.activeElement as HTMLElement | null)?.blur();
@@ -314,15 +313,17 @@ test.describe("[A7.3.12.m5-04.e2e.today] Today: its date, its numbers and its se
         await openToday(page, world);
         await expect(row(page, tasks.star)).toBeVisible({ timeout: SLOW_MS });
         await picture(page, `today-${theme}-1440.png`, { fullPage: true });
-        // The mockup's moment: a Focus task expanded in place.
-        await row(page, tasks.star).locator('[data-part="title"]').click();
-        await expect(row(page, tasks.star).locator('[data-part="collapse"]')).toBeVisible({
-          timeout: SLOW_MS,
-        });
-        await expect(row(page, tasks.star).locator("dl")).toBeVisible({ timeout: SLOW_MS });
-        await picture(page, `today-${theme}-1440-expanded.png`, { fullPage: true });
-
         expect(await axeFound(page, ["main"]), `axe in ${theme}`).toEqual([]);
+        // A Focus task in its window over Today.
+        await row(page, tasks.star).locator('[data-part="title"]').click();
+        const opened = taskWindow(page, tasks.star);
+        await expect(opened.locator("dl")).toBeVisible({ timeout: SLOW_MS });
+        await picture(page, `today-${theme}-1440-window.png`);
+        expect(await axeFound(page, ['[data-part="window-dialog"]']), `axe in ${theme}`).toEqual(
+          [],
+        );
+        await page.keyboard.press("Escape");
+        await expect(opened).toBeHidden();
 
         await page.setViewportSize({ width: 390, height: 900 });
         await page.evaluate(() => {

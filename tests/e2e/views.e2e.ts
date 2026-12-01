@@ -207,12 +207,14 @@ test.describe("[A7.3.12.m5-05.e2e.views] the status views, the area view, Comple
     await expect(row(page, lease)).toContainText("Today");
     await picture(page, "views-flow.png", { fullPage: true });
 
-    // Reopen from the expanded finished task: an undo toast, and the task is open again.
+    // Reopen from the finished task's window: an undo toast, and the task is open again.
     await row(page, lease).locator('[data-part="title"]').click();
     await page.locator('[data-part="reopen"]').click();
     await expect(page.getByRole("status").filter({ hasText: "Reopened" })).toBeVisible({
       timeout: SLOW_MS,
     });
+    await page.locator('[data-part="window-close"]').click();
+    await expect(page.locator('[data-part="window-dialog"]')).toHaveCount(0);
     await sidebar(page).locator('a[data-view="open"]').click();
     await expect(row(page, lease)).toBeVisible({ timeout: SLOW_MS });
     await expect(row(page, lease).locator('[data-part="check"]')).not.toBeChecked();
@@ -248,6 +250,8 @@ test.describe("[A7.3.12.m5-05.e2e.views] the status views, the area view, Comple
       timeout: SLOW_MS,
     });
     await picture(page, "views-reopened.png", { fullPage: true });
+    await page.locator('[data-part="window-close"]').click();
+    await expect(page.locator('[data-part="window-dialog"]')).toHaveCount(0);
     await sidebar(page).locator('a[data-view="open"]').click();
     await expect(row(page, report)).toBeVisible({ timeout: SLOW_MS });
     await world.op(world.mira.id, "task.finish", { task: report, base: await asOf(world, report) });

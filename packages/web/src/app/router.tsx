@@ -14,12 +14,12 @@
 //                                           in the history entry (`from`), never the address
 //   /s/:space/search                        search results of the top field (`?task=` too); the
 //                                           query is in the history entry (route.ts)
-//   /s/:space/task/:id                      a task link: resolved to its host view (host.ts)
+//   /s/:space/task/:id                      a task link: resolved to its host view (host.ts),
+//                                           which shows it in a window
 //   /s/:space/settings                    Settings (an older `settings/:section` link lands there)
 //
-// A view or a project with `?task=<ref>` holds that task expanded: expanding a
-// row writes it there, so a reload, Back and Forward keep the expansion, and the link stays a
-// link to the task.
+// A view or a project with `?task=<ref>` shows that task in a window over it (window/history.ts):
+// a reload shows it again, Back closes it, and the link stays a link to the task.
 //
 // A path of another shape lands on `/`. Route parameters come from the URL, so each is checked by
 // its shape before it is used.
@@ -38,11 +38,12 @@ import { PageScreen } from "../library/PageScreen.tsx";
 import { SearchPage, TaskPage, ViewPage } from "./pages.tsx";
 import { ProjectScreen } from "./ProjectScreen.tsx";
 import { SettingsPage } from "./Settings.tsx";
+import { standWindowsOnTheirViews } from "../window/history.ts";
 import { SpaceSession } from "./session.tsx";
 import { Shell } from "./Shell.tsx";
 import { isView, LANDING } from "@ttasks/client/today";
 
-/** A view's search: the task it holds expanded, a reference or an ID, checked by its shape. */
+/** A view's search: the task its window shows, a reference or an ID, checked by its shape. */
 export function taskSearch(search: Record<string, unknown>): { task?: string } {
   const task = search["task"];
   return typeof task === "string" && SEGMENT.test(task) ? { task } : {};
@@ -144,7 +145,7 @@ const pageRoute = createRoute({
   },
 });
 
-/** A link's search text (at most what the field takes) and its expanded result. */
+/** A link's search text (at most what the field takes) and the result its window shows. */
 export function searchSearch(search: Record<string, unknown>): { q?: string; task?: string } {
   const q = search["q"];
   return { ...(typeof q === "string" && q.length <= 500 ? { q } : {}), ...taskSearch(search) };
@@ -212,7 +213,10 @@ const routeTree = rootRoute.addChildren([
   ]),
 ]);
 
-export const router = createRouter({ routeTree, defaultPreload: false });
+// Back and Forward bring a view back where it was scrolled to, so closing a task's window with
+// Back leaves its list where it was.
+export const router = createRouter({ routeTree, defaultPreload: false, scrollRestoration: true });
+standWindowsOnTheirViews(router);
 
 declare module "@tanstack/react-router" {
   interface Register {
@@ -225,5 +229,9 @@ declare module "@tanstack/react-router" {
     from?: { readonly path: string; readonly label: string };
     /** A page the person just made: its body's pen is open. */
     pen?: "body";
+    /** How many task windows stand on the view's own entry, this one included (window/history.ts). */
+    window?: number;
+    /** The task a window followed from, by its reference: its way back. */
+    behind?: string;
   }
 }

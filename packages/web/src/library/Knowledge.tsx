@@ -1,10 +1,10 @@
-// A task card's Knowledge: the task's own pages, "+ page" for a new one on it, and, folded, what is
+// A task's Knowledge, in its window: the task's own pages, "+ page" for a new one on it, and, folded, what is
 // known above it (its project, its area, the space), each level's pages under its name, then what
-// it links to and its sources. The pages are the live store's, so they stand with the card's first
+// it links to and its sources. The pages are the live store's, so they stand with the window's first
 // frame; a page an agent writes meanwhile joins them. A level's newest link and source, and how
-// many more it holds, come with the card's read of the task (its trail), as an agent gets them:
+// many more it holds, come with the window's read of the task (its trail), as an agent gets them:
 // the rest are in that level's Library. A page opened from here goes back to the same list with
-// the task expanded: the way back is this address, `?task=` included.
+// the task's window open: the way back is this address, `?task=` included.
 import { Link } from "@tanstack/react-router";
 import { useContext, useMemo, useRef, useState } from "react";
 import { ViewIcon } from "../app/Icons.tsx";

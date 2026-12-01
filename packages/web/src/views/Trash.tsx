@@ -66,7 +66,7 @@ const FIND_MS = 250;
 export interface TrashProps {
   /** The task the URL holds expanded. */
   readonly task?: string | undefined;
-  readonly onExpand: (task: TaskRow | undefined, gone?: boolean) => void;
+  readonly onExpand: (task: Pick<TaskRow, "ref"> | undefined, gone?: boolean) => void;
 }
 
 export function TrashPage({ task, onExpand }: TrashProps) {
@@ -231,10 +231,7 @@ function TrashList({
     }),
     [clock, t, restoreChange, instances],
   );
-  const groups = useCallback<GroupsOf>(
-    (_tasks, held) => trashGroups(state.rows, face, held),
-    [state.rows, face],
-  );
+  const groups = useCallback<GroupsOf>(() => trashGroups(state.rows, face), [state.rows, face]);
   const beneath = useCallback(
     (row: TaskRow) =>
       row.deleted_at === undefined ? undefined : (

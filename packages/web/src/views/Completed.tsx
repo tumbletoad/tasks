@@ -27,7 +27,7 @@ const AHEAD = "0px 0px 100% 0px";
 export interface CompletedProps {
   /** The task the URL holds expanded. */
   readonly task?: string | undefined;
-  readonly onExpand: (task: TaskRow | undefined, gone?: boolean) => void;
+  readonly onExpand: (task: Pick<TaskRow, "ref"> | undefined, gone?: boolean) => void;
 }
 
 export function CompletedPage({ task, onExpand }: CompletedProps) {
@@ -38,7 +38,7 @@ export function CompletedPage({ task, onExpand }: CompletedProps) {
   const { state, query } = usePagedQuery(QUERY, source);
   const anyFinished = [...useLive().routines.values()].some((r) => r.lifecycle !== "active");
   const groups = useCallback<GroupsOf>(
-    (_tasks, held) => completedGroups(state.rows, clock, held),
+    () => completedGroups(state.rows, clock),
     [state.rows, clock],
   );
   const more = useRef<HTMLButtonElement>(null);

@@ -31,7 +31,7 @@ import { whoOf } from "./model.ts";
 import { AreaPicker } from "../task/AreaPicker.tsx";
 import { NoteComposer } from "../task/Composer.tsx";
 import type { DetailNote } from "../task/detail.ts";
-import { Context } from "../task/Expanded.tsx";
+import { Context } from "../task/TaskWindow.tsx";
 import { useNoteWrites } from "../task/noteWrites.ts";
 import { useTextWrites } from "../task/textWrites.ts";
 import { Thread } from "../task/Thread.tsx";
@@ -40,7 +40,7 @@ import { SUMMARY_MAX } from "../unsent.ts";
 const WORDS_MAX = 16_000;
 
 import setupCss from "../app/Setup.module.css";
-import cardCss from "../task/Expanded.module.css";
+import cardCss from "../task/Task.module.css";
 import css from "./Routine.module.css";
 
 const styles = classes(css, [

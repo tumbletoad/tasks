@@ -10,6 +10,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Button, Dialog, DialogTrigger, Popover } from "react-aria-components";
 import { classes } from "../app/css.ts";
+import { useFocusOnOpen } from "../app/focus.ts";
 import { dueChange } from "../edit/change.ts";
 import { addDays, addMonths, quickPicks, readDue, weekdayOf } from "@ttasks/client/capture";
 import { whoWords } from "../actor.ts";
@@ -166,7 +167,9 @@ function DueBody({
   const t = useT();
   const list = useList();
   const { instances } = useLive();
-  const field = useRef<HTMLInputElement>(null);
+  // The popover's first stop, so the person types at once: focused once it is on screen, as a
+  // field in a window's focus trap must be.
+  const field = useFocusOnOpen<HTMLInputElement>();
   const [text, setText] = useState("");
   // One save of a routine at a time: Enter again while it is on its way does nothing.
   const [saving, setSaving] = useState(false);
@@ -213,8 +216,6 @@ function DueBody({
         ref={field}
         aria-invalid={reading.kind === "invalid" && repeat === undefined}
         placeholder={t("due.placeholder")}
-        // The popover's first stop: the person types at once.
-        autoFocus
         value={text}
         dir="auto"
         onChange={(event) => {

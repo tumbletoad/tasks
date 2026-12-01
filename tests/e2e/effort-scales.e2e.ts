@@ -13,7 +13,7 @@ import {
 } from "../../packages/contracts/src/preferences.ts";
 import { levelsOf, levelTip, type Scales } from "./bulk.ts";
 import { test } from "./fixture.ts";
-import { picture, showsSpace, signIn } from "./page.ts";
+import { picture, showsSpace, signIn, taskOn } from "./page.ts";
 import { SLOW_MS, startWorld } from "./world.ts";
 
 const STATUSES = ["open", "waiting", "review", "backlog"];
@@ -104,12 +104,8 @@ test.describe("[A5.3.7.e2e.effort-scales] one level, ten levels and the longest 
           if (at === 0) await signIn(page, world, to);
           else await page.goto(`${world.origin}${to}`);
           await showsSpace(page, space.name);
-          const row = page.locator(`main li[data-task="${ref}"]`);
-          await expect(row.locator('[data-part="title"]')).toHaveAttribute(
-            "aria-expanded",
-            "true",
-            { timeout: SLOW_MS },
-          );
+          const row = taskOn(page, ref);
+          await expect(row.locator('[data-part="window-title"]')).toBeVisible({ timeout: SLOW_MS });
           const facts = row.locator("dl");
           const effort = facts.getByRole("radiogroup", { name: "Effort" });
           await expect(effort.getByRole("radio")).toHaveCount(sizes.length, { timeout: SLOW_MS });
@@ -150,6 +146,8 @@ test.describe("[A5.3.7.e2e.effort-scales] one level, ten levels and the longest 
           for (const width of [1440, 390]) {
             await page.setViewportSize({ width, height: 1000 });
             await page.reload();
+            // At 390 px the properties are behind Details, opened by keyboard as the tip below is.
+            if (width === 390) await row.locator('[data-part="window-details"]').press("Enter");
             const chosen = effort.getByRole("radio", { name: largest, exact: true });
             await expect(chosen).toHaveAttribute("aria-checked", "true", { timeout: SLOW_MS });
             expect(await sideways(page), `sideways at ${String(width)} px`).toBeLessThanOrEqual(0);
@@ -167,12 +165,11 @@ test.describe("[A5.3.7.e2e.effort-scales] one level, ten levels and the longest 
             await expect(first).toBeFocused();
             await expect(tooltip).toHaveText(tipOf(sizes[0] ?? "", scale));
             await picture(page, `effort-card-tip-${String(at)}-${String(width)}-focus.png`);
-            // Collapsed, the row marks the level, whole and with its time and line in the tip;
-            // none where narrow.
+            // Closed, the row marks the level, whole and with its time and line in the tip; none
+            // where narrow.
             const title = row.locator('[data-part="title"]');
-            await title.focus();
-            await page.keyboard.press("Escape");
-            await expect(title).toHaveAttribute("aria-expanded", "false");
+            await row.locator('[data-part="window-close"]').click();
+            await expect(row.locator('[data-part="window-title"]')).toHaveCount(0);
             const mark = row.locator('[data-part="row-effort"]');
             if (width === 390) await expect(mark).toBeHidden();
             else {
@@ -188,7 +185,7 @@ test.describe("[A5.3.7.e2e.effort-scales] one level, ten levels and the longest 
             await picture(page, `effort-row-${String(at)}-${String(width)}.png`);
             await title.focus();
             await page.keyboard.press("Enter");
-            await expect(title).toHaveAttribute("aria-expanded", "true");
+            await expect(row.locator('[data-part="window-title"]')).toBeVisible();
           }
 
           // A level with a time and a line, chosen and collapsed: the row's tip says them.
@@ -197,8 +194,7 @@ test.describe("[A5.3.7.e2e.effort-scales] one level, ten levels and the longest 
             await page.setViewportSize({ width: 1440, height: 1000 });
             await effort.getByRole("radio", { name: timed, exact: true }).click();
             const title = row.locator('[data-part="title"]');
-            await title.focus();
-            await page.keyboard.press("Escape");
+            await row.locator('[data-part="window-close"]').click();
             const mark = row.locator('[data-part="row-effort"]');
             await expect(mark).toHaveText(timed);
             await mark.hover();
@@ -220,13 +216,15 @@ test.describe("[A5.3.7.e2e.effort-scales] one level, ten levels and the longest 
             await page.goto(`${world.origin}${to}`);
             const done = facts.locator('[data-part="effort"]');
             await expect(done).toHaveText(timed, { timeout: SLOW_MS });
-            await title.focus();
+            const heading = row.locator('[data-part="window-heading"]');
+            await heading.focus();
             await tabTo(page, done);
             await expect(tooltip).toHaveText(tipOf(timed, scale));
             await expect(done).toHaveAccessibleDescription(tipOf(timed, scale));
             await picture(page, `effort-card-finished-tip-${String(at)}-1440-focus.png`);
             await page.setViewportSize({ width: 390, height: 1000 });
-            await title.focus();
+            await row.locator('[data-part="window-details"]').click();
+            await heading.focus();
             await tabTo(page, done);
             await expect(tooltip).toHaveText(tipOf(timed, scale));
             await picture(page, `effort-card-finished-tip-${String(at)}-390-focus.png`);
