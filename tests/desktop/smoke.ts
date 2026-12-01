@@ -81,10 +81,16 @@ function shown(url: string): string {
   }
 }
 
+/** The end of the run at its first failed step: what follows would only wait on what is broken. */
+class Stopped extends Error {}
+
 function check(what: string, ok: boolean, detail = ""): void {
   console.log(`${ok ? "ok" : "FAILED"}: ${what}`);
   if (detail !== "") console.log(scrub(detail));
-  if (!ok) process.exitCode = 1;
+  if (!ok) {
+    process.exitCode = 1;
+    throw new Stopped(what);
+  }
 }
 
 /** A session of the person's class over the service's socket, as a terminal's would be. */
@@ -122,33 +128,53 @@ try {
   const electron = await _electron.launch({ executablePath: app, env, timeout: 60_000 });
   try {
     const page = await electron.firstWindow();
-    const landed = await page
-      .waitForURL(/^http:\/\/127\.0\.0\.1:\d+\/s\/sp_[0-9a-z]{26}\//, { timeout: 120_000 })
-      .then(
-        () => true,
-        () => false,
-      );
-    check("the window signs in and lands on the space", landed, `it shows ${shown(page.url())}`);
-    if (landed) {
-      const origin = new URL(page.url()).origin;
-      const keys = await page.evaluate(() => Object.keys(localStorage));
-      check("no token in the window's localStorage", !keys.includes("ttasks.token"), keys.join());
-      // The page's own globals, typed for this Node file.
-      type Page = { open(url: string): unknown; location: { href: string } };
-      const popup = await page.evaluate(
-        () => (globalThis as unknown as Page).open("https://example.com/") === null,
-      );
-      check("a popup is refused", popup && electron.windows().length === 1);
-      await page.evaluate(() => {
-        (globalThis as unknown as Page).location.href = "https://example.com/";
-      });
-      await page.waitForLoadState();
-      check(
-        "a navigation away stays on the service",
-        new URL(page.url()).origin === origin,
-        `it shows ${shown(page.url())}`,
-      );
-    }
+    // The space's route, or the window's own status page with its Try again (a failed sign-in),
+    // whichever comes first: a failure ends the wait at once.
+    const landed = await Promise.race([
+      page
+        .waitForURL(/^http:\/\/127\.0\.0\.1:\d+\/s\/sp_[0-9a-z]{26}\//, { timeout: 120_000 })
+        .then(
+          () => true,
+          () => false,
+        ),
+      page
+        .locator("#again")
+        .waitFor({ state: "visible", timeout: 120_000 })
+        .then(
+          () => false,
+          () => false,
+        ),
+    ]);
+    const said = landed
+      ? ""
+      : await page
+          .locator("main")
+          .first()
+          .innerText({ timeout: 1_000 })
+          .catch(() => "");
+    check(
+      "the window signs in and lands on the space",
+      landed,
+      `it shows ${shown(page.url())} ${said}`,
+    );
+    const origin = new URL(page.url()).origin;
+    const keys = await page.evaluate(() => Object.keys(localStorage));
+    check("no token in the window's localStorage", !keys.includes("ttasks.token"), keys.join());
+    // The page's own globals, typed for this Node file.
+    type Page = { open(url: string): unknown; location: { href: string } };
+    const popup = await page.evaluate(
+      () => (globalThis as unknown as Page).open("https://example.com/") === null,
+    );
+    check("a popup is refused", popup && electron.windows().length === 1);
+    await page.evaluate(() => {
+      (globalThis as unknown as Page).location.href = "https://example.com/";
+    });
+    await page.waitForLoadState();
+    check(
+      "a navigation away stays on the service",
+      new URL(page.url()).origin === origin,
+      `it shows ${shown(page.url())}`,
+    );
   } finally {
     await electron.close();
   }
@@ -181,8 +207,12 @@ try {
   check("the window shows with its sandbox", allowed.stdout === IN_WINDOW, allowed.stderr);
   closeWindows();
 } catch (error) {
-  const text = error instanceof Error ? (error.stack ?? error.message) : String(error);
-  check("the smoke ran to its end", false, text);
+  if (!(error instanceof Stopped)) {
+    const text = error instanceof Error ? (error.stack ?? error.message) : String(error);
+    console.log("FAILED: the smoke ran to its end");
+    console.log(scrub(text));
+    process.exitCode = 1;
+  }
 } finally {
   closeWindows();
   run("sudo", [
