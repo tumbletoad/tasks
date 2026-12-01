@@ -132,8 +132,10 @@ class LinkTest {
     code.text = "TTASKS1:nothing"
     shown(device, "Pair").click()
     shown(device, "This is not a TTasks pairing code.")
+    // Cancel returns to the paired space, which opens on Today.
     shown(device, "Cancel").click()
-    shown(device, "Scan a new code")
+    shown(device, "Connected")
+    place(device, "Today")
   }
 
   /** Today: the task the computer added is checked off on the phone, and Undo shows for a moment. */
