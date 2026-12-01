@@ -9,6 +9,7 @@ import { CLI_NAME, PRODUCT_NAME, PRODUCT_ID } from "../../packages/brand/src/ind
 import { FAKE_INSTANCE } from "./fake-terminal.ts";
 import { test } from "./fixture.ts";
 import {
+  answerOf,
   axeFound,
   eachTheme,
   openTask,
@@ -453,7 +454,7 @@ test.describe("[A7.3.12.launch.e2e.left-out] An Open that could not carry what i
     // The service's answer as a route that cannot carry the permission gives it: the launch is
     // the real one, its receipt names what was left out.
     await page.route("**/api/v1/op/launch.open", async (route) => {
-      const response = await route.fetch();
+      const response = await answerOf(route);
       const body = (await response.json()) as Record<string, unknown>;
       const answer = ("launch" in body ? body : body["result"]) as {
         launch: Record<string, unknown>;
@@ -501,7 +502,7 @@ test.describe("[A7.3.12.request.e2e.thread] What a person types before Open is o
     const before = world.terminal().length;
     // The service saves the words and opens the agent, but its answer never reaches the page.
     await page.route("**/api/v1/op/launch.open", async (route) => {
-      await route.fetch();
+      await answerOf(route);
       await route.abort();
     });
     const words = `The bills first (${tag})`;
@@ -820,7 +821,7 @@ test.describe("[A7.3.12.m5-07.e2e.reload] Nothing typed is lost by a reload", ()
     const added = calls(page, "entry.add");
     // The service saves the note, but its answer never reaches the page.
     await page.route("**/api/v1/op/entry.add", async (route) => {
-      await route.fetch();
+      await answerOf(route);
       await route.abort();
     });
     await composer.fill(`Buy a new latch (${tag})`);
@@ -864,7 +865,7 @@ test.describe("[A7.3.12.m5-07.e2e.reload] Nothing typed is lost by a reload", ()
     let answered = 0;
     await page.route("**/api/v1/op/task.add", async (route) => {
       await new Promise((resolve) => setTimeout(resolve, 1_500));
-      const response = await route.fetch();
+      const response = await answerOf(route);
       answered += 1;
       await route.fulfill({ response }).catch(() => undefined);
     });
@@ -906,7 +907,7 @@ test.describe("[A7.3.12.m5-07.e2e.reload] Nothing typed is lost by a reload", ()
     });
     await page.route("**/api/v1/op/task.update", async (route) => {
       await answered;
-      const response = await route.fetch();
+      const response = await answerOf(route);
       await route.fulfill({ response }).catch(() => undefined);
     });
     const title = row.locator('[data-part="window-title"]');
@@ -1078,7 +1079,7 @@ test.describe("[A7.3.12.m5-07.e2e.reload] Nothing typed is lost by a reload", ()
       reached = resolve;
     });
     await page.route("**/api/v1/op/task.update", async (route) => {
-      const response = await route.fetch();
+      const response = await answerOf(route);
       reached();
       await answered;
       await route.fulfill({ response });
