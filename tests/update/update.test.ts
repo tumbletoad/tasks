@@ -1708,6 +1708,55 @@ describe("[A2.3.12.6.update.latest] ttasks update without an archive installs th
     expect(currentOf(w.root, os)).toBe("0.2.0");
     expect(existsSync(join(w.state, "downloads"))).toBe(false);
     expect((await checkLatest({ facts: w.options.facts }, source)).newer).toBeUndefined();
+
+    // An update cut off after its switch: nothing newer, but it is finished before "up to date".
+    const journal: Journal = {
+      format: 1,
+      kind: "update",
+      from: "0.1.0",
+      to: "0.2.0",
+      phase: "switched",
+      pid: 1,
+      started_at: new Date(0).toISOString(),
+      staging: null,
+      service: false,
+      tested: true,
+      launchers: windows
+        ? [`${PRODUCT_ID}.exe`, `${PRODUCT_ID}w.exe`].map((name) => ({
+            name,
+            old: sha(join(w.root, "versions", "0.1.0", "bin", name)),
+            new: sha(join(w.root, "versions", "0.2.0", "bin", name)),
+          }))
+        : [],
+    };
+    writeJournal(w.state, journal);
+    const looked = await checkLatest({ facts: w.options.facts }, source);
+    expect(looked).toMatchObject({ installed: "0.2.0", newer: undefined, interrupted: true });
+    // --check only reads: the journal is still there.
+    expect(existsSync(join(w.state, UPDATE_JOURNAL))).toBe(true);
+    expect(await updateToLatest(w.options, looked.latest, source)).toMatchObject({
+      outcome: "current",
+      version: "0.2.0",
+    });
+    expect(existsSync(join(w.state, UPDATE_JOURNAL))).toBe(false);
+    expect(w.said.at(-1)).toBe("TTasks 0.2.0 is up to date.");
+  });
+
+  test("two updates at once: one installs, the other waits for it and finds it current; a download of another version goes", async () => {
+    const w = await world("latest-twice");
+    const r2 = fixtureRelease(join(w.dir, "r2"), "0.2.0", os, key, { launcher: "two" });
+    const source = await serveRelease(r2.dist, "0.2.0");
+    // What an earlier try at another version left.
+    mkdirSync(join(w.state, "downloads", "0.1.5"), { recursive: true });
+    writeFileSync(join(w.state, "downloads", "0.1.5", "SHA256SUMS"), "old");
+    const latest = { version: "0.2.0", page: undefined };
+    const results = await Promise.all([
+      updateToLatest(w.options, latest, source),
+      updateToLatest(w.options, latest, source),
+    ]);
+    expect(results.map((r) => r.outcome).sort()).toEqual(["current", "updated"]);
+    expect(currentOf(w.root, os)).toBe("0.2.0");
+    expect(existsSync(join(w.state, "downloads"))).toBe(false);
   });
 
   test("a download that does not verify changes nothing and is not kept; an older release is not taken", async () => {
@@ -1728,14 +1777,18 @@ describe("[A2.3.12.6.update.latest] ttasks update without an archive installs th
     const old = fixtureRelease(join(w.dir, "r0"), "0.0.9", os, key, { launcher: "zero" });
     const older = await serveRelease(old.dist, "0.0.9");
     expect((await checkLatest({ facts: w.options.facts }, older)).newer).toBeUndefined();
+    // Looked at again under the lock: nothing older is downloaded or installed.
+    expect(
+      await updateToLatest(w.options, { version: "0.0.9", page: undefined }, older),
+    ).toMatchObject({ outcome: "current", version: "0.1.0" });
+    expect(currentOf(w.root, os)).toBe("0.1.0");
+    expect(existsSync(join(w.state, "downloads"))).toBe(false);
+    // An archive of an older version given to the online path is refused under the lock too.
     const refused = await refusal(
-      updateToLatest(w.options, { version: "0.0.9", page: undefined }, older),
+      updateFromArchive(old.archive, { ...w.options, newerOnly: true }),
     );
     expect(refused.message).toMatch(
       /0\.1\.0 is installed, newer than 0\.0\.9\. Nothing was changed/,
     );
-    expect(currentOf(w.root, os)).toBe("0.1.0");
-    // A download that verified but was not taken stays for a later try.
-    expect(existsSync(join(w.state, "downloads", "0.0.9"))).toBe(true);
   });
 });

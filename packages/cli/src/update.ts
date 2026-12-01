@@ -91,7 +91,9 @@ export async function updateCommand(
     io.stderr(`${message}\n`);
     return code;
   };
-  // The newest release is asked for first: with nothing newer, there is nothing to agree to.
+  // The newest release is asked for first: with nothing newer and no update cut off, there is
+  // nothing to agree to. An update that was cut off is repaired under the lock before anything is
+  // said about being up to date. --check only reads.
   let latest: Awaited<ReturnType<typeof update.checkLatest>> | undefined;
   if (parsed.verb === "check" || parsed.verb === "latest") {
     setGlobalProxyFromEnv(io.env);
@@ -102,11 +104,15 @@ export async function updateCommand(
       throw error;
     }
     const newer = latest.newer;
-    if (parsed.verb === "check" || newer === undefined) {
+    if (parsed.verb === "check" || (newer === undefined && !latest.interrupted)) {
       if (globals.json) {
         const found =
           newer === undefined ? null : { version: newer.version, page: newer.page ?? null };
-        io.stdout(`${JSON.stringify({ ok: true, installed: latest.installed, newer: found })}\n`);
+        io.stdout(
+          `${JSON.stringify({ ok: true, installed: latest.installed, newer: found, interrupted: latest.interrupted })}\n`,
+        );
+      } else if (latest.interrupted) {
+        io.stdout(`An update was cut off. To finish it: ${CLI_NAME} update\n`);
       } else if (newer === undefined) {
         io.stdout(`${PRODUCT_NAME} ${latest.installed} is up to date.\n`);
       } else {
@@ -188,8 +194,8 @@ export async function updateCommand(
     result =
       parsed.verb === "from"
         ? await update.updateFromArchive(resolve(io.cwd, parsed.archive), options)
-        : parsed.verb === "latest" && latest?.newer !== undefined
-          ? await update.updateToLatest(options, latest.newer)
+        : parsed.verb === "latest" && latest !== undefined
+          ? await update.updateToLatest(options, latest.newer ?? latest.latest)
           : parsed.verb === "rollback"
             ? await update.rollbackUpdate(options)
             : await update.repairUpdate(options);
