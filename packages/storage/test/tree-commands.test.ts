@@ -165,4 +165,53 @@ describe("[S2.tree.commands] a request of several of the tree's commands", () =>
     const again = sent({ commands: [one] });
     expect(again).toMatchObject({ status: "applied", replayed: true, seq: first.seq });
   });
+
+  test("a caller's intent with nothing to write keeps its receipt and writes nothing; no commands and no intent is refused", () => {
+    const request_id = newId("op").slice(3);
+    const sent = (intent: boolean): WriteResult =>
+      fx.writer.submitCommand({
+        space_id: fx.spaceId,
+        request_id,
+        actor: fx.human,
+        commands: [],
+        ...(intent ? { intent: { entry: "group.manage", input: { path: "Barn" } } } : {}),
+      });
+    expect(sent(false).error?.field).toBe("commands");
+    const seq = fx.asOf();
+    const first = sent(true);
+    expect(first.results).toEqual([]);
+    expect(first.commit).toBeUndefined();
+    expect(fx.asOf()).toBe(seq);
+    expect(sent(true)).toMatchObject({ status: first.status, replayed: true });
+  });
+
+  test("an area made by the key its caller gave it is found by that key later in the request, and its slot names it so", () => {
+    const area = newId("a");
+    const project = newId("p");
+    const done = send([
+      { command: "area.create", input: { id: area, title: "Yard" } },
+      { command: "project.make", input: { id: project, title: "Shed", under: area } },
+    ]);
+    expect(done.status).toBe("applied");
+    expect(done.results.map((r) => [r.i, r.id, r.status])).toEqual([
+      [0, area, "created"],
+      [1, project, "created"],
+    ]);
+    const node = fx.conn
+      .prepare(
+        "SELECT p.id, p.kind, p.title, a.title AS area FROM nodes p JOIN nodes a ON a.id = p.parent_id WHERE p.id = $id",
+      )
+      .get({ id: project });
+    expect(node).toMatchObject({ kind: "project", title: "Shed", area: "Yard" });
+    // The area's node has an ID of the tree's own; the caller's key names nothing stored.
+    expect(
+      fx.conn.prepare("SELECT id FROM nodes WHERE id = $id").get({ id: area }),
+    ).toBeUndefined();
+    const labels = JSON.parse(
+      String(
+        fx.conn.prepare("SELECT ops FROM commits WHERE seq = $seq").get({ seq: done.seq })?.["ops"],
+      ),
+    ) as { op?: string }[];
+    expect(labels.map((r) => r.op)).toEqual(["area.create", "project.create"]);
+  });
 });

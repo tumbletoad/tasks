@@ -1143,7 +1143,8 @@ const inputOf = (f: Fields, slot?: number): Fields => new Fields(f.raw("input"),
 /** A request's commands, each checked as a request of one is, in one commit. */
 function checkListed(f: Fields): Listed[] {
   const raw = f.raw("commands");
-  if (!Array.isArray(raw) || raw.length === 0) {
+  // A caller's intent may need nothing written: its request keeps its receipt all the same.
+  if (!Array.isArray(raw) || (raw.length === 0 && !f.has("intent"))) {
     return f.fail("VALIDATION_FAILED", "Expected a list of commands", "commands");
   }
   if (raw.length > WRITE_LIMITS.ops) {
