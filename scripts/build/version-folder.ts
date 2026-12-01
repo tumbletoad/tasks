@@ -56,9 +56,11 @@ export function plannedFiles(platform: Platform): string[] {
     "lib/mcp-offline.json",
     "lib/shim.mjs",
     "ui/index.html",
-    // The web app manifest and its icons, at the page's root.
+    // The web app manifest and its icons, and the tab's icons, at the page's root.
     "ui/manifest.webmanifest",
     "ui/icon.svg",
+    "ui/favicon.svg",
+    "ui/icon-32.png",
     "ui/icon-192.png",
     "ui/icon-512.png",
     "licenses/node.txt",

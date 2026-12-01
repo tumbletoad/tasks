@@ -50,7 +50,9 @@ describe("[A2.3.12.2.build.version-folder] the version folder, its checks and it
       "lib/mcp-offline.json",
       "lib/shim.mjs",
       "licenses/node.txt",
+      "ui/favicon.svg",
       "ui/icon-192.png",
+      "ui/icon-32.png",
       "ui/icon-512.png",
       "ui/icon.svg",
       "ui/index.html",
@@ -98,7 +100,14 @@ describe("[A2.3.12.2.build.version-folder] the version folder, its checks and it
     mkdirSync(join(uiOut, "assets"), { recursive: true });
     writeFileSync(join(uiOut, "index.html"), "<!doctype html>\n");
     writeFileSync(join(uiOut, "assets", "index-abc123.js"), "// stand-in page\n");
-    const uiRoot = ["icon-192.png", "icon-512.png", "icon.svg", "manifest.webmanifest"];
+    const uiRoot = [
+      "favicon.svg",
+      "icon-32.png",
+      "icon-192.png",
+      "icon-512.png",
+      "icon.svg",
+      "manifest.webmanifest",
+    ];
     for (const file of uiRoot) writeFileSync(join(uiOut, file), `stand-in ${file}\n`);
     const assemble = (platform: "darwin-arm64" | "linux-arm64") => {
       const folder = join(work, `fake-${platform}`, "0.1.0");
