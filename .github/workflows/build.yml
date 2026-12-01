@@ -96,8 +96,7 @@ jobs:
       - name: Install, the window with and without the sandbox allowed, and uninstall
         if: startsWith(matrix.platform, 'linux')
         run: |
-          command -v xvfb-run > /dev/null && command -v xwininfo > /dev/null ||
-            { sudo apt-get update && sudo apt-get install -y xvfb x11-utils; }
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb x11-utils libnss-wrapper
           xvfb-run -a pnpm desktop-smoke dist
 
       # SHA256SUMS alone would satisfy the upload's own check.

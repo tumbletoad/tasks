@@ -1,13 +1,16 @@
 // `pnpm desktop-smoke <dist>`: the Linux build installed as a person installs it, on a GitHub
-// runner, under a virtual display (`xvfb-run -a`). It installs into the runner account's own
-// ~/.local and changes the runner's kernel setting and AppArmor with sudo, so it refuses to run
-// anywhere but in GitHub Actions on Linux. `<dist>` is a test-signed build's folder: the archive,
-// SHA256SUMS with both signatures, the test installer and the one line's bootstrap.
+// runner, under a virtual display (`xvfb-run -a`). The install is the daily one of a throwaway
+// account (packages/testkit/src/account.ts) whose home is `/home/ttasks-smoke`, never the runner
+// account's own: under /home, where the AppArmor profile the page gives an administrator looks. It
+// makes that folder and changes the runner's kernel setting and AppArmor with sudo, so it refuses to
+// run anywhere but in GitHub Actions on Linux. `<dist>` is a test-signed build's folder: the
+// archive, SHA256SUMS with both signatures, the test installer and the one line's bootstrap.
 //
 //   1. The bootstrap with `--source <dist>`: the daily install. Then the command in ~/.local/bin,
-//      the launcher entry in ~/.local/share/applications, the login service where the runner has a
-//      user service manager, and the window the bootstrap opened, with the window class the
-//      entry names (what a dock matches). One space, made over a session of the person's class.
+//      the launcher entry in ~/.local/share/applications, the service install asked of systemctl
+//      (the account's stand-in: no real user manager reads a throwaway home), and the window the
+//      bootstrap opened, with the window class the entry names (what a dock matches). One space,
+//      made over a session of the person's class.
 //   2. The window, driven by Playwright: it signs in by itself (the page reaches the space's route,
 //      which it does only after the service accepted its token), keeps no token in localStorage,
 //      stays on the service's origin when the page navigates away, and opens no popup.
@@ -24,17 +27,18 @@
 // and path, and every detail and error is scrubbed of `#k=…` before it is printed.
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { homedir, userInfo } from "node:os";
 import { join, resolve } from "node:path";
 import { _electron } from "@playwright/test";
 import { DESKTOP_APP_ID } from "../../packages/brand/src/index.ts";
 import { readServiceJson } from "../../packages/service/test/harness.ts";
 import { classSession, ownSpace } from "../../packages/service/test/ops-helpers.ts";
+import { throwawayAccount } from "../../packages/testkit/src/account.ts";
 import { APPARMOR_COMMANDS } from "../../packages/web/src/apparmor.ts";
 
 if (process.platform !== "linux" || process.env["GITHUB_ACTIONS"] !== "true") {
   throw new Error(
-    "the desktop smoke installs into the runner's account and changes kernel and AppArmor settings: GitHub Actions on Linux only",
+    "the desktop smoke makes a folder in /home and changes kernel and AppArmor settings: GitHub Actions on Linux only",
   );
 }
 const NL = "\n";
@@ -42,7 +46,13 @@ const IN_WINDOW = `Opened TTasks in its window.${NL}`;
 const IN_BROWSER = `Opened TTasks in the browser.${NL}`;
 
 const dist = resolve(process.argv[2] ?? "");
-const home = homedir();
+// The throwaway account's home, made by root and given to the runner's user.
+const home = "/home/ttasks-smoke";
+spawnSync("sudo", ["install", "-d", "-o", userInfo().username, "-m", "700", home]);
+const account = throwawayAccount(join(process.env["RUNNER_TEMP"] ?? "/tmp", "ttasks-smoke-account"), home);
+if (account === undefined || account.home === homedir()) {
+  throw new Error("the smoke needs a throwaway account (nss_wrapper), never the runner's own home");
+}
 const root = join(home, ".local", "share", "ttasks");
 const data = join(home, ".ttasks");
 const command = join(home, ".local", "bin", "ttasks");
@@ -55,12 +65,13 @@ for (const name of ["gio", "xdg-open"]) {
     mode: 0o755,
   });
 }
-// The runner's environment without TTASKS_HOME: the account's daily install.
+// The runner's environment without TTASKS_HOME, as the throwaway account: its daily install.
 const env: Record<string, string> = {};
 for (const [name, value] of Object.entries(process.env)) {
   if (value !== undefined && name !== "TTASKS_HOME") env[name] = value;
 }
-env["PATH"] = `${openers}:${process.env["PATH"] ?? ""}`;
+Object.assign(env, account.env);
+env["PATH"] = `${openers}:${account.env["PATH"] ?? ""}`;
 
 function run(
   file: string,
@@ -145,13 +156,10 @@ try {
       text.includes(`StartupWMClass=${DESKTOP_APP_ID}\n`),
     text,
   );
-  const manager = run("systemctl", ["--user", "show-environment"]).status === 0;
-  if (manager) {
-    const enabled = run("systemctl", ["--user", "is-enabled", "ttasks.service"]).stdout.trim();
-    check("the login service is installed and enabled", enabled === "enabled", enabled);
-  } else {
-    console.log("note: this runner has no user service manager; the login service was not checked");
-  }
+  check(
+    "the install asked the user service manager for the login service",
+    existsSync(account.systemctlLog) && readFileSync(account.systemctlLog, "utf8").includes("--user"),
+  );
   check("the bootstrap opened the window", windows() !== "");
   const tree = run("xwininfo", ["-root", "-tree"]).stdout;
   check(
