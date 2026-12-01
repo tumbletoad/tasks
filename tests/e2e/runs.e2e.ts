@@ -1083,5 +1083,11 @@ test.describe("[M6.page.e2e.needs-nodes] A project's and the space's question un
     await expect(opened.locator('[data-part="reply"]')).toHaveCount(0);
     await expect(opened.locator('[data-part="run-state"]')).toBeVisible();
     await expect.poll(() => world.codexLeft(project), { timeout: SLOW_MS }).toEqual([]);
+    await runPictures(
+      page,
+      "needs-project-replied",
+      () => opened.locator('[data-part="run"]').scrollIntoViewIfNeeded(),
+      world,
+    );
   });
 });
