@@ -65,17 +65,10 @@ import {
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { PRODUCT_ID, PRODUCT_NAME } from "@ttasks/brand";
-import { compareAppVersions, isAppVersion } from "@ttasks/storage";
 import { createFile, ensurePrivateDir, judgePath, makeDir } from "../hub/files.ts";
 import { acquireLock, LockBusy, type HeldLock } from "../hub/lock.ts";
 import { unsafeMessage } from "../hub/permissions.ts";
-import {
-  canonicalStatePath,
-  LayoutError,
-  resolveLayout,
-  type HostFacts,
-  type Layout,
-} from "../hub/paths.ts";
+import { canonicalStatePath, type HostFacts } from "../hub/paths.ts";
 import { startService, stopService } from "../install/commands.ts";
 import {
   holdRuns,
@@ -104,9 +97,9 @@ import {
   type UpdateJournal,
 } from "./journal.ts";
 import { writeAttempt } from "./attempt.ts";
+import { currentInstalled, isNewer, openInstall, type Install } from "./installed.ts";
 import {
   downloadRelease,
-  findLatest,
   GITHUB,
   LatestError,
   type LatestRelease,
@@ -114,11 +107,9 @@ import {
 } from "./latest.ts";
 import { retireLocked } from "./retire.ts";
 import { TRIAL_FORMAT, TRIAL_TELL_MS, type Trial } from "./trial.ts";
-import { RELEASE_PUBLIC_KEYS, UPDATE_KEYS } from "./release-keys.ts";
 import {
   hostPlatform,
   ReleaseError,
-  trustedKeys,
   verifyRelease,
   type Platform,
   type VerifiedRelease,
@@ -209,6 +200,7 @@ export interface UpdateSeams extends Partial<RepairSeams> {
 }
 
 export { InstallError as UpdateError } from "./switch.ts";
+export { checkLatest } from "./installed.ts";
 
 // ---------------------------------------------------------------------------------------------
 // The service, through the OS
@@ -524,56 +516,6 @@ export type UpdateResult =
       readonly spaces?: SpacesReport;
     };
 
-interface Install {
-  readonly layout: Layout;
-  readonly root: string;
-  readonly state: string;
-  readonly platform: NodeJS.Platform;
-}
-
-/**
- * Whether this install looks for newer releases by itself: one the installer made, from a build
- * whose updater trusts the pinned release keys. A run from source has no install record, and a
- * test install's build trusts a throwaway key: neither could take a release.
- */
-export function checksForUpdates(facts: HostFacts, keys: readonly string[] = UPDATE_KEYS): boolean {
-  if (keys.join("\n") !== RELEASE_PUBLIC_KEYS.join("\n") || trustedKeys(keys).length === 0) {
-    return false;
-  }
-  try {
-    openInstall(facts);
-    return true;
-  } catch (error) {
-    if (error instanceof InstallError) return false;
-    throw error;
-  }
-}
-
-function openInstall(facts: HostFacts): Install {
-  let layout: Layout;
-  try {
-    layout = resolveLayout(facts);
-  } catch (error) {
-    if (!(error instanceof LayoutError)) throw error;
-    throw new InstallError(`${error.message}.`, 2);
-  }
-  const record = readInstallRecord(layout.state);
-  if (record === undefined || !exists(join(layout.root, VERSIONS))) {
-    throw new InstallError(
-      `${PRODUCT_NAME} is not installed here by its install script, so there is nothing to update.`,
-      3,
-    );
-  }
-  if (record["method"] !== "script") {
-    // A2 3.12.5: another channel's updater owns the install.
-    throw new InstallError(
-      `This install came through ${String(record["method"])}: update it there, so two updaters never fight.`,
-      5,
-    );
-  }
-  return { layout, root: layout.root, state: layout.state, platform: facts.platform };
-}
-
 const say = (options: UpdateOptions, line: string) => {
   options.say?.(line);
 };
@@ -799,17 +741,6 @@ async function heldForRepair(
 }
 
 /** The version current names, which must be installed. */
-function currentInstalled(install: Install): string {
-  const from = currentVersion(install.root, install.platform);
-  if (from === undefined || !isInstalled(install.root, from)) {
-    throw new InstallError(
-      "current names no installed version: install again with the install script.",
-      1,
-    );
-  }
-  return from;
-}
-
 /**
  * The updater must run from the version current names (`from`): an installed version vouches for
  * its successor, never another one. A second update that waited for the first runs the version
@@ -1468,46 +1399,6 @@ async function tryCandidate(
     ].join("\n"),
     1,
   );
-}
-
-/** Whether app version `a` is newer than `b`; a name that is no app version is never newer. */
-const isNewer = (a: string, b: string): boolean =>
-  isAppVersion(a) && isAppVersion(b) && compareAppVersions(a, b) > 0;
-
-/**
- * What `ttasks update --check` finds, writing nothing: the installed version, the newest release,
- * the same when it is newer, and whether an update was cut off and waits for its repair.
- */
-export async function checkLatest(
-  options: Pick<UpdateOptions, "facts">,
-  source: ReleaseSource = GITHUB,
-): Promise<{
-  readonly installed: string;
-  readonly latest: LatestRelease;
-  readonly newer: LatestRelease | undefined;
-  readonly interrupted: boolean;
-}> {
-  const install = openInstall(options.facts);
-  const installed = currentInstalled(install);
-  const latest = await askLatest(source);
-  return {
-    installed,
-    latest,
-    newer: isNewer(latest.version, installed) ? latest : undefined,
-    interrupted: readJournal(install.state).kind !== "none",
-  };
-}
-
-async function askLatest(source: ReleaseSource): Promise<LatestRelease> {
-  try {
-    return await findLatest(source);
-  } catch (error) {
-    if (!(error instanceof LatestError)) throw error;
-    throw new InstallError(
-      `${error.message} Nothing was changed. With a release's files at hand: ${PRODUCT_ID} update --from <archive>`,
-      1,
-    );
-  }
 }
 
 /**

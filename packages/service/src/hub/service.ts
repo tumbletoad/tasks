@@ -129,7 +129,7 @@ import {
   supervisorReplaced,
   type RepairOutcome,
 } from "../version/repair.ts";
-import { checksForUpdates } from "../version/update.ts";
+import { checksForUpdates } from "../version/installed.ts";
 import { retireWhenIdle } from "../version/retire.ts";
 import { journalPresent } from "../version/journal.ts";
 import { currentVersion } from "../version/switch.ts";

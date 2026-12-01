@@ -22,7 +22,7 @@ import { commandFolder } from "../version/folder.ts";
 import { readJournal } from "../version/journal.ts";
 import type { LatestRelease, ReleaseSource } from "../version/latest.ts";
 import { currentVersion } from "../version/switch.ts";
-import { checkLatest } from "../version/update.ts";
+import { checkLatest } from "../version/installed.ts";
 import type { HostFacts } from "./paths.ts";
 import type { Logger, Manager } from "./log.ts";
 
