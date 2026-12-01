@@ -1071,6 +1071,23 @@ const ticket = (key: string) => ({
 });
 
 /**
+ * 25 drafts with a log and ten sources each, 300 operations, the first under `levels` new projects
+ * one in the other (50 named by its area): one more operation for each.
+ */
+const wideDrafts = (levels: number) =>
+  Array.from({ length: 25 }, (_, d) => ({
+    title: `Crate ${String(d)}`,
+    log: "Counted",
+    sources: Array.from({ length: 10 }, (_, k) => ticket(`wide-${String(d)}-${String(k)}`)),
+    ...(d === 0
+      ? {
+          area: Array<string>(50).fill("L").join("/"),
+          project: Array<string>(levels - 50).fill("L").join("/"),
+        }
+      : {}),
+  }));
+
+/**
  * Sequences a change of the write path must answer as before, each named: notes on what is not a
  * task, drafts of a task with its log and sources (a match leaving parts out), a launch refused
  * and sent again, and Undo held back by a script's change.
@@ -2382,6 +2399,21 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
       },
       user: true,
     },
+    {
+      op: "task.add",
+      input: {
+        tasks: [
+          {
+            title: "A",
+            sources: [{ ...ticket("x"), url: "https://example.com/a\nb" }],
+          },
+        ],
+      },
+      user: true,
+    },
+    // A request of 401 operations is refused and writes nothing; one of 400 makes every draft.
+    { op: "task.add", input: { tasks: wideDrafts(101) }, user: true },
+    { op: "task.add", input: { tasks: wideDrafts(100) }, user: true },
     {
       op: "task.add",
       input: {
