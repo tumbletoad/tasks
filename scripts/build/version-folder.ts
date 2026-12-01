@@ -12,8 +12,9 @@
 //   lib/mcp-offline.json          its offline answers, stamped with this build
 //   ui/index.html, ui/assets/*    the page (packages/web), which the service serves
 //   ui/manifest.webmanifest, ui/icon*  its web app manifest and icons
-//   app/                          Linux: the desktop window, Electron with our resources/app
-//                                 (apps/desktop/build.ts), its binary app/ttasks-app
+//   app/                          Linux and Windows: the desktop window, Electron with our
+//                                 resources/app (apps/desktop/build.ts), its binary
+//                                 app/ttasks-app (app/ttasks-app.exe on Windows)
 //   licenses/node.txt             Node's licence, from its archive
 //   LICENSE, NOTICE               TTasks's
 //   THIRD_PARTY.txt               the npm packages in lib/ and ui/, with their licences
@@ -106,7 +107,7 @@ export interface FolderInput {
   readonly ui: { readonly out: string; readonly files: readonly string[] };
   readonly thirdParty: string;
   readonly repoRoot: string;
-  /** The desktop window's files, relative to `app/` (Linux builds; apps/desktop/build.ts). */
+  /** The desktop window's files, relative to `app/` (Linux and Windows; apps/desktop/build.ts). */
   readonly app?: ReadonlyMap<string, Buffer>;
 }
 

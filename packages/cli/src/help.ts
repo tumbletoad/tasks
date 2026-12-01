@@ -69,12 +69,17 @@ the window, the service, the launcher entry, the command and the program. It nam
 asks once; --yes does not ask. Your data and the backups of your spaces stay.
 `;
 
-const UPDATE_HELP = `Usage: ${CLI_NAME} update --from <archive> [--yes] [--stop-runs]
+const UPDATE_HELP = `Usage: ${CLI_NAME} update [--yes] [--stop-runs]
+       ${CLI_NAME} update --check
+       ${CLI_NAME} update --from <archive> [--yes] [--stop-runs]
        ${CLI_NAME} update --rollback [--yes] [--stop-runs]
        ${CLI_NAME} update --repair [--yes] [--stop-runs]
 
-Updates this install from a signed release archive, goes back to the version before the last
-update, or finishes an update that was cut off. It restarts the service, and asks once in a
+Updates this install to the newest stable release, or from a signed release archive, goes back to
+the version before the last update, or finishes an update that was cut off. Without an archive it
+asks GitHub for the newest release (nothing about you or your spaces is sent), downloads it and
+checks its signature with this install's keys before anything of it runs. --check only says whether
+a newer release is out. It restarts the service, and asks once in a
 terminal before anything is stopped, also about a service that started while it ran. A repair
 that is not agreed leaves the service running: the new version takes effect at its next start.
 The restart ends background runs, so new runs wait meanwhile and the update waits up to 15
@@ -84,7 +89,8 @@ At the end it waits up to 2 minutes for the spaces to open, and names each one t
 usable now, in the service's words, and how to go back. Then it exits 8. With the service not
 running, it says the spaces were not checked and what to run once it runs.
 
-  --from <archive>  The release archive to update from
+  --check           Say whether a newer release is out, and change nothing
+  --from <archive>  The release archive to update from, for a machine without a network
   --rollback        Go back to the version before the last update
   --repair          Finish an update that was cut off
   --yes             Restart the service without asking (for a script)

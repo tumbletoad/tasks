@@ -4808,6 +4808,13 @@
       "profiles": ["v1"]
     },
     {
+      "id": "A2.desktop.windows-exe",
+      "title": "The Windows window's executable: the icon is an ICO of PNG images at the sizes Windows asks for, and Electron's executable is rewritten to carry it in place of its first icon group, with a version resource naming the product, its publisher, the version and the file's own name; the same input gives the same bytes",
+      "owner": "M2",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "A2.3.9.cli.open-window",
       "title": "ttasks open with the desktop window against a real service: the window gets the space's ID and the task and never a code; a start the window refused opens the browser with the reason in the fragment; --browser and --print-url never start it; an agent's shell starts no window; --no-sandbox is kept until --sandbox and refused without a window; a changed choice handed to an open window says that window keeps its mode until it is opened again; --print-url --json names the service's version and build; Linux needs a display; the refusal's reason comes from the AppArmor switch",
       "owner": "M2",
@@ -5665,6 +5672,14 @@
       "id": "A2.3.12.6.update.trial",
       "title": "Before its switch an update tries the new version with every space the running service holds writable now: a space that does not pass stops the update with nothing changed, no version folder left and the old version current, and names the space and why; a space that is not writable now is not tried; a version without the trial goes on as before; after 5 s the person is told the trial runs; the trial itself checks identity, authority and revision with the new build's code and rehearses a migration, and finds a space that moved or another machine's",
       "source": "A2 3.12.6, A1 3.17",
+      "owner": "M6",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "A2.3.12.6.update.latest",
+      "title": "ttasks update without an archive asks for the newest stable release with one request whose every header is named, refuses an incomplete release, a draft, a pre-release, a tag that is no version and GitHub's limit in words, downloads this platform's archive, SHA256SUMS and its signature by the exact tag owner-only with only the product's name, keeps no part of a broken transfer and says a full disk or a folder it may not write as that while complete files stay, and under the update lock finishes an update that was cut off before it says up to date, lets a second update wait and find the first's result, drops other versions' downloads, installs a newer release as from an archive and removes its download, changes nothing and keeps no download that does not verify, and never takes an older release",
+      "source": "A2 3.12.6",
       "owner": "M6",
       "kind": "ci",
       "profiles": ["v1"]
