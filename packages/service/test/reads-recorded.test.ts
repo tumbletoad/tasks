@@ -6,6 +6,8 @@
 // claims, a search over tasks, routines and projects with each filter it offers, and the task rows
 // a list shows. TTASKS_RECORD=1 writes the transcript again. Fixture text only.
 import { mkdirSync } from "node:fs";
+import { CheckedDriver, DEFAULT_DRIVER, loadDriver, openSpace } from "@ttasks/storage";
+import { claimSpace } from "../../storage/src/restore/claim.ts";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { AppError } from "@ttasks/contracts";
@@ -17,13 +19,18 @@ import { opCall, type OpsHost, type ServedSpace } from "../src/ops/index.ts";
 import type { FeedHere } from "../src/ops/task-rows.ts";
 import type { RunAgents } from "../src/runs/agent.ts";
 import { claimRoutines } from "../src/runs/routines.ts";
+import { runView } from "../src/runs/verbs.ts";
+import { heldSessions } from "../src/monitor/index.ts";
+import { pageFolderVerbs } from "../src/hub/page-folders.ts";
 import { contractWorld, type ContractWorld } from "./contract/suite.ts";
 import { instanceToml } from "./harness.ts";
 import { classSession } from "./ops-helpers.ts";
 import {
   foldersUnder,
+  newSpace,
   play,
   REPLAY_INSTANCES,
+  seeded,
   USER,
   worldSteps,
   type Outside,
@@ -445,6 +452,191 @@ describe("[S2.replay.reads] what the page and an agent read of a space, held to 
       }
 
       transcript.close();
+    },
+    LONG,
+  );
+});
+
+/**
+ * An agent's work on a task, as the person and the agents read it: a question it asked and the
+ * person's mark that it is read, a launch by its reference with the note of the person's it was
+ * asked with, an agent's status in the session its launch bound, a background run listed for its
+ * task and for the space and read by its ID, and the sessions this machine holds.
+ */
+const AGENT_STEPS: readonly Step[] = [
+  { op: "task.add", input: { tasks: [{ title: "Tidy the export" }] }, as: "t0", user: true },
+  {
+    op: "entry.add",
+    input: { task: "{t0}", kind: "note", text: "Start with the dates" },
+    user: true,
+    entry: "e0",
+  },
+  {
+    op: "entry.add",
+    input: { task: "{t0}", kind: "question", text: "Which time zone?" },
+    entry: "e1",
+  },
+  { op: "task.update", input: { task: "{t0}", set: { reviewed: "{e1}" } }, user: true, base: true },
+  {
+    op: "launch.open",
+    input: { task: "{t0}", instance: "codex-work", request: "{e0}" },
+    user: true,
+    launch: "asked",
+  },
+  { op: "task.get", input: { launch: "{asked}" }, user: true },
+  { op: "world.launch", input: { task: "{t0}" }, launch: "terminal" },
+  { op: "task.get", input: { launch: "{terminal}" } },
+  {
+    op: "world.agent",
+    input: {
+      launch: "{terminal}",
+      calls: [
+        ["space.status", {}],
+        ["task.get", {}],
+      ],
+    },
+  },
+  { op: "world.run", input: { task: "{t0}" } },
+  { op: "world.runs", input: { task: "{t0}" } },
+  // Two projects share a folder: the agent's capture there goes where its own task is.
+  {
+    op: "group.manage",
+    input: { action: "create", path: "Barn", folder: "{dir:shared}" },
+    user: true,
+  },
+  {
+    op: "group.manage",
+    input: { action: "create", path: "Silo", folder: "{dir:shared}" },
+    user: true,
+  },
+  {
+    op: "world.agent",
+    input: {
+      launch: "{terminal}",
+      calls: [["task.add", { tasks: [{ title: "Sweep the floor", folder: "{dir:shared}" }] }]],
+    },
+  },
+];
+
+describe("[S2.replay.reads] an agent's work on a task, as the person and the agents read it", () => {
+  test(
+    "a question marked read, a launch by its reference with the person's note, a bound agent's status, a task's runs and the space's, a run by its ID, and the sessions held",
+    async () => {
+      const transcript = new Transcript(
+        join(
+          process.env["TTASKS_TRANSCRIPTS"] ?? join(import.meta.dirname, "transcripts", "replay"),
+          "reads-agents.jsonl",
+        ),
+        true,
+      );
+      const named = new Normaliser({ root: w.root }, ["sent"]);
+      // An agent reads its status through its bridge, by the machine's own clock and time zone, and
+      // each answer's data blocks are fenced by a word drawn anew for that answer.
+      const DAY = /\d{4}-\d{2}-\d{2} \([A-Z][a-z]{2}\) · [^·\n]+ ·/gu;
+      const FENCE = /ttasks-data [0-9A-Z]{4,8}\b/gu;
+      const record = (read: string, value: unknown): void => {
+        const text = JSON.stringify(value, (_, v: unknown) =>
+          typeof v === "string"
+            ? v.replace(DAY, "<unpinned> ·").replace(FENCE, "ttasks-data <fence>")
+            : v,
+        );
+        transcript.add(named.value({ read, value: JSON.parse(text) as unknown }));
+      };
+      now[0] = START;
+      const space = await newSpace(w, "reads-agents", undefined, {
+        now: () => START,
+        random: seeded("reads-agents"),
+      });
+      try {
+        const played = await play(w, space, AGENT_STEPS, outside, {
+          ops: pinned,
+          beforeStep: (i) => {
+            now[0] = START + (i + 1) * 60_000;
+          },
+          // A click's launch is dispatched after its answer: the next step waits for it.
+          afterStep: async (step) => {
+            if (step.op !== "launch.open" && step.op !== "world.launch") return;
+            await w.recovered(space.id);
+            const reader = w.service.ops.spaces().find((s) => s.id === space.id)?.reader;
+            for (;;) {
+              const newest = await reader?.get(
+                "SELECT state FROM main.launches ORDER BY created_seq DESC LIMIT 1",
+              );
+              const state = newest?.["state"];
+              if (state !== "prepared" && state !== "dispatching") break;
+              await new Promise((settle) => setTimeout(settle, 10));
+            }
+          },
+        });
+        for (const [i, { step, answer }] of played.entries()) {
+          record(`step ${String(i + 1)}`, { op: step.op, input: step.input, answer });
+        }
+        const runs = w.service.runs;
+        const all = await runs.list(space.id);
+        record(
+          "runs of the space",
+          all.map(({ run, task }) => runView(run, task)),
+        );
+        const [first] = all;
+        if (first === undefined) throw new Error("no run");
+        const shown = await runs.show(space.id, first.run.id);
+        record("run by its ID", shown === undefined ? null : runView(shown.run, shown.task));
+        const held = await heldSessions({
+          spaces: () => w.service.ops.spaces().filter((s) => s.id === space.id),
+          machine: w.service.ops.machine.id,
+          running: () => [],
+          now: () => now[0] ?? START,
+        });
+        record("sessions held", held);
+
+        // The page's look at a project's folders, on this machine and elsewhere.
+        const barn = played.find(({ step }) => step.input["path"] === "Barn")?.answer.said as
+          { group?: { id?: string } } | undefined;
+        const verbs = pageFolderVerbs({ ops: pinned });
+        record(
+          "a project's folders",
+          await verbs.project({ project: barn?.group?.id }, "ui", space.id),
+        );
+
+        // A backup restored in place: the space is claimed again, and as it opens, the runs and the
+        // launches it holds open from before the claim end, which no machine goes on with.
+        const task = (played[0]?.answer.said as { tasks?: { id?: string }[] } | undefined)
+          ?.tasks?.[0]?.id;
+        if (task === undefined) throw new Error("no task");
+        await space.close();
+        const checked = await CheckedDriver.check(await loadDriver(DEFAULT_DRIVER));
+        const { conn } = openSpace(checked, space.folder, { role: "writer" });
+        try {
+          claimSpace(conn, {
+            kind: "restore_claim",
+            machineId: w.service.ops.machine.id as `m_${string}`,
+            now: now[0],
+            random: seeded("reads-agents-claim"),
+          });
+        } finally {
+          conn.close();
+        }
+        const person = await classSession(w.home, w.path, "cli-interactive");
+        try {
+          await person.call("space/open", { path: space.folder });
+        } finally {
+          person.close();
+        }
+        record(
+          "runs of the restored space",
+          (await runs.list(space.id)).map(({ run, task: of }) => runView(run, of)),
+        );
+        const launches = new UiLaunches({
+          host: pinned,
+          port: undefined,
+          log: () => undefined,
+          changed: () => undefined,
+        });
+        record("launches of the restored space", await launches.list(space.id, { task }));
+      } finally {
+        await space.close();
+        transcript.close();
+      }
     },
     LONG,
   );

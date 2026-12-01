@@ -669,3 +669,16 @@ export async function play(
     conn.close();
   }
 }
+
+/** IDs from `name` and a count: the same for one name every run, others for another name. */
+export function seeded(name: string): (bytes: Uint8Array) => void {
+  let state = 7;
+  for (let i = 0; i < name.length; i += 1)
+    state = (Math.imul(state, 31) + name.charCodeAt(i)) >>> 0;
+  return (bytes) => {
+    for (let i = 0; i < bytes.length; i += 1) {
+      state = (Math.imul(state, 1_103_515_245) + 12_345) >>> 0;
+      bytes[i] = state >>> 24;
+    }
+  };
+}
