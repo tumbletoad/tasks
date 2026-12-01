@@ -5,6 +5,7 @@
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
 import {
+  answerOf,
   axeFound,
   eachTheme,
   picture,
@@ -292,7 +293,7 @@ test.describe("[A5.activity.e2e] the Activity screen", () => {
 
           // A space where no agent has changed anything yet: the read answers no line.
           await page.route("**/api/v1/op/activity.list", async (route) => {
-            const response = await route.fetch();
+            const response = await answerOf(route);
             const body = (await response.json()) as Record<string, unknown>;
             const answer = ("lines" in body ? body : body["result"]) as Record<string, unknown>;
             answer["lines"] = [];

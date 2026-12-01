@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { picture, pictures, signIn, stopClock, taskWindow } from "./page.ts";
+import { answerOf, picture, pictures, signIn, stopClock, taskWindow } from "./page.ts";
 import type { TreeSpace } from "./tree.ts";
 import { SLOW_MS, type SpaceInfo, type World } from "./world.ts";
 
@@ -89,7 +89,7 @@ async function holdReplies(
   await page.route("**/api/v1/op/group.manage", async (route) => {
     taken += 1;
     try {
-      const response = await route.fetch();
+      const response = await answerOf(route);
       await gate;
       await route.fulfill({ response });
     } catch (error) {

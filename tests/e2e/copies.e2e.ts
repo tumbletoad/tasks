@@ -8,6 +8,7 @@
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
 import {
+  answerOf,
   openTask,
   picture,
   showsSpace,
@@ -251,7 +252,7 @@ test.describe("[A2.3.10.5.copies.e2e-first-load] a tab sent to the folder the pe
     // The person opens the copy's folder; before this tab loads it, another window closes the copy
     // and opens the space's own folder again.
     await page.route("**/api/v1/space/open", async (route) => {
-      const response = await route.fetch();
+      const response = await answerOf(route);
       await world.space("close", { space: copyFolder });
       await world.space("open", { path: spaceFolder });
       await route.fulfill({ response });
