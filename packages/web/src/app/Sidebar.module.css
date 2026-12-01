@@ -289,6 +289,11 @@ button.item {
   overflow-wrap: anywhere;
 }
 
+.offerAction {
+  color: var(--k-accent);
+  font-weight: 600;
+}
+
 .offer:hover,
 .offer:focus-visible {
   background: var(--k-raised);
