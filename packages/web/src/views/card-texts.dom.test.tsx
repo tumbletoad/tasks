@@ -386,7 +386,7 @@ describe("[A5.text.add.web.card] a task's brief and description in its card", ()
     expect(box()).toBeNull();
   });
 
-  test("Escape in the Preview lets the words go and sends nothing", async () => {
+  test("Escape in the Preview sends nothing", async () => {
     await card({ context: "At the branch." });
     click(button("Edit the description"));
     type("At the other branch.");
@@ -425,42 +425,43 @@ describe("[A5.text.add.web.card] a task's brief and description in its card", ()
     expect(updates).toHaveLength(1);
   });
 
-  test("Escape closes the box on words the person typed without a write, and the toast's Undo opens it again with them; on untouched words it says nothing", async () => {
+  test("Escape keeps the words typed in the description as its draft, which the pen opens again; in the one-line brief it lets them go; neither writes or says anything", async () => {
     await card({ context: "At the branch." });
     click(button("Add a brief"));
     type("Bring the old card");
     press(box(), "Escape");
     expect(box()).toBeNull();
-    expect(said.map((toast) => toast.text)).toEqual(["Closed without saving"]);
-    act(() => {
-      said[0]?.action?.run();
-    });
-    expect(box()?.getAttribute("aria-label")).toBe("Brief");
-    expect(box()?.value).toBe("Bring the old card");
-    press(box(), "Enter");
-    await settle();
-    expect(updates).toEqual([
-      expect.objectContaining({ task: "M-1", set: { summary: "Bring the old card" } }),
-    ]);
+    click(button("Add a brief"));
+    expect(box()?.value).toBe("");
+    press(box(), "Escape");
 
-    // A correction alike, from the Preview too.
     click(button("Edit the description"));
     type("At the other branch.");
+    press(box(), "Escape");
+    expect(box()).toBeNull();
+    expect($('[data-part="context"]')?.textContent).toContain("At the branch.");
+    // The focus is back on the pen that opened the box.
+    await settle();
+    expect(document.activeElement).toBe(button("Edit the description"));
+    click(button("Edit the description"));
+    expect(box()?.value).toBe("At the other branch.");
+    // From the Preview alike.
+    type("At the third branch.");
     click(button("Preview"));
     press(button("Preview"), "Escape");
     expect(box()).toBeNull();
-    act(() => {
-      said.at(-1)?.action?.run();
-    });
-    expect(box()?.value).toBe("At the other branch.");
-    press(box(), "Escape");
-    expect(said).toHaveLength(2 + 1);
-
-    // Opened and left as it was: nothing to bring back.
     click(button("Edit the description"));
-    press(box(), "Escape");
-    expect(said).toHaveLength(3);
-    expect(updates).toHaveLength(1);
+    expect(box()?.value).toBe("At the third branch.");
+    expect(said).toEqual([]);
+    expect(updates).toEqual([]);
+    press(box(), "Enter", { ctrlKey: true });
+    await settle();
+    expect(updates).toEqual([
+      expect.objectContaining({
+        task: "M-1",
+        context: { mode: "replace", text: "At the third branch." },
+      }),
+    ]);
   });
 
   test("spaces alone typed where there is no text write nothing and leave no text", async () => {

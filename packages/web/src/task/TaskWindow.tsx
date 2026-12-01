@@ -755,9 +755,6 @@ export function Context({
             saved(words);
             setEditing(false);
           }}
-          reopen={() => {
-            setEditing(true);
-          }}
         />
         {notSaved}
       </div>
@@ -1236,9 +1233,6 @@ export function TaskWindow({
       onDone={(words) => {
         setSummed(words);
         setSumming(false);
-      }}
-      reopen={() => {
-        setSumming(true);
       }}
     />
   ) : brief === undefined && !texts ? null : (

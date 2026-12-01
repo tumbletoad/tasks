@@ -1,9 +1,9 @@
 // The person's correction of a text in place: a task's summary, its context, the words of any
 // note or log entry, whoever wrote them, and the library's pages and texts. A pen opens the whole text as an editable box where it
 // stands; a text the card holds only in part has no box to save from. Enter saves the words as
-// typed (Shift+Enter is a new line), Escape lets go (with Undo, which opens the box again on the
-// words), and leaving the box saves, as the title's
-// editor does; in a page's body, which is written in paragraphs, Enter is a new line and
+// typed (Shift+Enter is a new line), Escape lets go of a one-line text and keeps a longer one's
+// words as its draft for the pen to open again, and leaving the box saves, as the title's editor
+// does; in a page's body, which is written in paragraphs, Enter is a new line and
 // Ctrl+Enter saves. A box of Markdown has a Preview beside it, where the pen stood, that shows the
 // words as they will read. A box whose words the person did not change writes nothing. What is
 // typed is kept in this browser (unsent.ts) until the service holds it: after a reload the box
@@ -42,6 +42,12 @@ import css from "./TextEditor.module.css";
 const styles = classes(css, ["pen", "add", "box", "row", "field", "preview"]);
 const line = classes(unsaved, ["line", "why", "act", "value"]);
 
+/**
+ * The pen or Add that opened the box last, by what tells it from the others: a box closed by a key
+ * gives the focus back to it, drawn again where the box stood, and not to the window's first link.
+ */
+let opener: { readonly label: string } | { readonly part: string } | undefined;
+
 /** A log entry's own limit, the writer's: shorter than a note's or a context's. */
 export const LOG_MAX = 16_384;
 
@@ -71,7 +77,9 @@ export function Pen({
       onClick={(event) => {
         // The text around it asks an agent on a click: the pen only edits.
         event.stopPropagation();
-        if (why === undefined) onPress();
+        if (why !== undefined) return;
+        opener = { label };
+        onPress();
       }}
     >
       <PencilIcon />
@@ -96,6 +104,7 @@ export function Add({
       data-part={part}
       onClick={(event) => {
         event.stopPropagation();
+        opener = { part };
         onPress();
       }}
     >
@@ -221,8 +230,6 @@ export interface TextEditorProps {
   readonly save: (words: string, base: string | undefined) => Promise<unknown>;
   /** The box closes: with the words saved, or with none. */
   readonly onDone: (saved: string | undefined) => void;
-  /** Opens the box again: it takes the words kept for it. */
-  readonly reopen: () => void;
 }
 
 export function TextEditor({
@@ -239,7 +246,6 @@ export function TextEditor({
   base,
   save,
   onDone,
-  reopen,
 }: TextEditorProps) {
   const t = useT();
   const say = useToast();
@@ -264,6 +270,24 @@ export function TextEditor({
         ...(base === undefined ? {} : { base }),
       },
   );
+  const [from] = useState(() => opener);
+  /**
+   * Closes the box. When the focus was in it, as after a key, it goes back to the pen or Add that
+   * opened it once that is drawn again; a click elsewhere keeps the focus where it went.
+   */
+  const close = (saved: string | undefined) => {
+    const inBox = box.current?.contains(document.activeElement) ?? false;
+    const scope: ParentNode = box.current?.closest('[role="dialog"]') ?? document;
+    onDone(saved);
+    if (!inBox || from === undefined) return;
+    requestAnimationFrame(() => {
+      const target =
+        "label" in from
+          ? scope.querySelector(`[aria-label="${CSS.escape(from.label)}"]`)
+          : scope.querySelector(`[data-part="${CSS.escape(from.part)}"]`);
+      if (target instanceof HTMLElement) target.focus({ preventScroll: true });
+    });
+  };
   /** A save on its way: the box takes no other. */
   const sending = useRef(false);
   const [saving, setSaving] = useState(false);
@@ -301,18 +325,10 @@ export function TextEditor({
     // Nothing the person changed, or nothing at all, is never sent: an emptied text is taken back
     // with its own control, and a box opened over words that changed since writes nothing.
     if (!send || words === opened.before || (words === "" && !clears)) {
-      release();
-      onDone(undefined);
-      // Escape is one key from losing what was typed: Undo brings the words back in the box.
-      if (!send && words !== opened.before) {
-        say(t("text.closed"), {
-          label: { id: "toast.undo" },
-          run: () => {
-            keepTextDraft(space, owner, part, draft(typed));
-            reopen();
-          },
-        });
-      }
+      // Escape in a text of more lines than one keeps what was typed as its draft, as Back does:
+      // the pen opens the box on it again. In a one-line text Escape lets go, as in the title.
+      if (send || single) release();
+      close(undefined);
       return;
     }
     sending.current = true;
@@ -321,7 +337,7 @@ export function TextEditor({
     save(words, opened.base).then(
       () => {
         letGo(space, { kind: "text", task: owner, part, text: typed });
-        onDone(words);
+        close(words);
       },
       (error: unknown) => {
         if (error instanceof Unanswered || error instanceof NotSent) {
@@ -334,7 +350,7 @@ export function TextEditor({
         keepRefusedText(space, owner, part, draft(typed));
         release();
         say(refusalText(error, t("text.notSaved")));
-        onDone(undefined);
+        close(undefined);
       },
     );
   };
