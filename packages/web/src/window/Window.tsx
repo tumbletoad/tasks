@@ -6,7 +6,15 @@
 // routine and a project later: a header with the path, a menu and Close, a heading under it, the
 // main column, and the properties in one narrow column beside it (behind Details on a phone), with a
 // foot fixed under the main column. The frame does not know it sits in an overlay.
-import { useCallback, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { Dialog, Modal, ModalOverlay } from "react-aria-components";
 import { classes } from "../app/css.ts";
 import { CrossIcon, ChevronIcon } from "../app/Icons.tsx";
@@ -41,8 +49,9 @@ function typing(): boolean {
 
 /**
  * The overlay: Escape closes it unless something inside took the key first (a picker, an editor),
- * and a click on the dimmed view closes it unless words are being typed. A click on another layer
- * of the page (a toast and its Undo) is not a click on the view.
+ * and a click on the dimmed view closes it unless words were being typed when it was pressed: by
+ * the time the overlay asks, the press has already taken the focus from the field. A click on
+ * another layer of the page (a toast and its Undo) is not a click on the view.
  */
 export function WindowOverlay({
   label,
@@ -58,6 +67,17 @@ export function WindowOverlay({
   readonly onClose: () => void;
   readonly children: ReactNode;
 }) {
+  const typedAtPress = useRef(false);
+  // On the window and in its capture phase, so it runs before the overlay's own listeners.
+  useEffect(() => {
+    const press = () => {
+      typedAtPress.current = typing();
+    };
+    window.addEventListener("pointerdown", press, true);
+    return () => {
+      window.removeEventListener("pointerdown", press, true);
+    };
+  }, []);
   return (
     <ModalOverlay
       className={styles.overlay}
@@ -65,7 +85,7 @@ export function WindowOverlay({
       isDismissable
       isKeyboardDismissDisabled
       shouldCloseOnInteractOutside={(element) =>
-        element.classList.contains(styles.overlay) && !typing()
+        element.classList.contains(styles.overlay) && !typedAtPress.current
       }
       onOpenChange={(open) => {
         if (!open) onClose();

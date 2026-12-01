@@ -576,3 +576,51 @@ test.describe("[A7.3.12.m5-06.e2e.settled] A task's window stays put when its de
     await expect(dialog.locator('[data-part="in-trash"]')).toBeVisible({ timeout: SLOW_MS });
   });
 });
+
+test.describe("[A7.3.12.m5-06.e2e.outside] A click on the dimmed view while words are typed keeps the window", () => {
+  test("a subtask's title, a rename and the composer each keep the window and their words; a click with nothing typed closes it", async ({
+    page,
+    world,
+  }) => {
+    const tag = test.info().project.name;
+    const ref = await addTask(world, { title: `Paint the fence (${tag})`, area: "home" });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await signIn(page, world, `/s/${world.mira.id}/task/${ref}`);
+    await showsSpace(page, world.mira.name);
+    const dialog = taskWindow(page, ref);
+    await expect(dialog).toBeVisible({ timeout: SLOW_MS });
+    // Left of the window, over the dimmed side menu.
+    const outside = () => page.mouse.click(80, 700);
+
+    await dialog.locator('[data-part="step-add"]').click();
+    const step = dialog.getByRole("textbox", { name: `New subtask of Paint the fence (${tag})` });
+    await step.fill("Buy the brushes");
+    await outside();
+    await expect(dialog).toBeVisible();
+    await expect(step).toHaveValue("Buy the brushes");
+    await step.press("Escape");
+
+    await dialog.locator('[data-part="window-title"]').click();
+    const rename = dialog.getByRole("textbox", { name: "Title" });
+    await rename.press("End");
+    await rename.pressSequentially(", twice");
+    // Leaving the title's field saves it, as anywhere else.
+    await outside();
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator('[data-part="window-title"]')).toHaveText(
+      `Paint the fence (${tag}), twice`,
+    );
+
+    const composer = dialog.locator('textarea[data-part="composer"]:not([readonly])');
+    await composer.fill("Ask about the weather first");
+    await outside();
+    await expect(dialog).toBeVisible();
+    await expect(composer).toHaveValue("Ask about the weather first");
+    await composer.fill("");
+
+    // With no field holding the keys, the same click closes the window.
+    await dialog.locator('[data-part="window-heading"]').focus();
+    await outside();
+    await expect(dialog).toHaveCount(0);
+  });
+});
