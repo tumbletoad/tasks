@@ -185,7 +185,8 @@ export interface RowInput {
   readonly waitingSince?: number;
 }
 
-export type DueTone = "late" | "soon" | "later" | "done";
+/** Late, due today, within the week, later; finished in Completed. */
+export type DueTone = "late" | "today" | "soon" | "later" | "done";
 
 /**
  * A visible button on the row that moves the task out of the view: "Move to Waiting" in the
@@ -197,7 +198,7 @@ export interface RowModel {
   readonly id: string;
   readonly ref: string;
   readonly title: string;
-  /** The checkbox's name: "Done: <title>", or "Dropped: <title>" for a dropped task. */
+  /** The checkbox's name: "Done: <title>" and its priority, or "Dropped: <title>" for a dropped task. */
   readonly done: Msg;
   /** At most one: a run's or an agent's state first, then the person's own unsent words. */
   readonly marker?: { readonly kind: MarkerFact["kind"] | "draft"; readonly tip: Msg };
@@ -220,7 +221,8 @@ export interface RowModel {
   };
   /** Absent in Completed, whose row shows the completion date instead. */
   readonly age?: { readonly text: Msg; readonly tip: Msg };
-  readonly priority?: { readonly level: 1 | 2 | 3; readonly text: Msg };
+  /** Drawn on the check circle, and said in its name. */
+  readonly priority?: { readonly level: 1 | 2 | 3 };
   /** The effort estimate's key, as the space's scale names it. */
   readonly effort?: { readonly key: string; readonly tip: Msg };
   /** The view's own move out of it, as a visible button. */
@@ -311,7 +313,7 @@ function dueOf(task: TaskRow, ctx: RowContext): { model: DueModel; describe: Msg
     if (days === 0) {
       const late = task.due_at < clock.now;
       return {
-        model: { text: msg("row.time", { time }), tone: late ? "late" : "soon", tip },
+        model: { text: msg("row.time", { time }), tone: late ? "late" : "today", tip },
         describe: msg(late ? "row.desc.lateToday" : "row.desc.dueAt", { date: full, time }),
       };
     }
@@ -349,7 +351,11 @@ function dueDay(
     };
   }
   return {
-    model: { text: compactDay(date, clock).text, tone: days <= 6 ? "soon" : "later", tip },
+    model: {
+      text: compactDay(date, clock).text,
+      tone: days === 0 ? "today" : days <= 6 ? "soon" : "later",
+      tip,
+    },
     describe: msg("row.desc.due", { date: full }),
   };
 }
@@ -554,9 +560,7 @@ export function renderRow(row: RowInput, ctx: RowContext): RowModel {
 
   const level = task.priority;
   const priority: RowModel["priority"] =
-    !finished && (level === 1 || level === 2 || level === 3)
-      ? { level, text: msg("row.priority", { level }) }
-      : undefined;
+    !finished && (level === 1 || level === 2 || level === 3) ? { level } : undefined;
   if (priority !== undefined) description.push(msg("row.desc.priority", { level: priority.level }));
 
   const sized = finished ? undefined : effortLevelOf(task.effort, ctx.efforts);
@@ -624,7 +628,10 @@ export function renderRow(row: RowInput, ctx: RowContext): RowModel {
     id: task.id,
     ref: task.ref,
     title: task.title,
-    done: msg(task.lifecycle === "archived" ? "row.dropped" : "row.done", { title: task.title }),
+    done: msg(task.lifecycle === "archived" ? "row.dropped" : "row.done", {
+      title: task.title,
+      priority: priority?.level ?? "none",
+    }),
     ...(marker === undefined ? {} : { marker }),
     ...(chip === undefined ? {} : { chip }),
     ...(prefix === undefined ? {} : { prefix }),

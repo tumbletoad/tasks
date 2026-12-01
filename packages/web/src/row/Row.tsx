@@ -65,7 +65,6 @@ const styles = classes(css, [
   "slots",
   "due",
   "age",
-  "prio",
   "effort",
   "sources",
   "source",
@@ -152,9 +151,6 @@ function Slots({
         data-tip={model.age === undefined ? undefined : say(model.age.tip)}
       >
         {model.age === undefined ? null : say(model.age.text)}
-      </span>
-      <span className={styles.prio} data-level={model.priority?.level}>
-        {model.priority === undefined ? null : say(model.priority.text)}
       </span>
       {/* Focusable, so the keyboard brings up what the level means as the mouse does. */}
       <span
@@ -451,6 +447,7 @@ function RowView({
               className={styles.box}
               data-part="check"
               data-dropped={(leaving === undefined && task.lifecycle === "archived") || undefined}
+              data-priority={model.priority?.level}
               aria-label={sayMsg(t, model.done)}
               checked={checked}
               disabled={!checkable}
