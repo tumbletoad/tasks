@@ -19,7 +19,9 @@ test.describe("[A5.web.window-notice] the tab says why the window did not start"
       const notice = page.locator('[data-part="window-notice"]');
       await expect(notice).toContainText("does not let its window use Chromium's sandbox");
       await expect(notice).toContainText("ttasks open --no-sandbox");
-      await expect(notice.locator("pre")).toContainText("apparmor_parser -r /etc/apparmor.d/ttasks");
+      await expect(notice.locator("pre")).toContainText(
+        "apparmor_parser -r /etc/apparmor.d/ttasks",
+      );
       // The fragment is gone from the address at once: the reason is in no link or history entry.
       expect(page.url()).not.toContain("w=");
       await picture(page, `window-notice-${String(width)}.png`);
