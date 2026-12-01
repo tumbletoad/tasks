@@ -1,7 +1,7 @@
 // Open and Copy on a project or the space: an agent started there reads its overview, the person's
 // notes for agents and what is under it, and logs on it. Open uses the agent app the space last
 // opened in here, else the first in Settings' order, and its menu offers the others, as a task's
-// does; the answer is told as a task's is (useOpenAnswer). A task's own composer stays the place
+// does; the answer is told as a task's is (useOpenAnswer). A task's own window stays the place
 // for a task.
 import { useCallback, useContext, useEffect, useState } from "react";
 import { Button } from "react-aria-components";

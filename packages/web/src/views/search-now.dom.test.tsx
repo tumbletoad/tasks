@@ -236,10 +236,18 @@ async function mount(tasks: readonly TaskRow[]) {
   await settle();
 }
 
-const row = (n: number) => container.querySelector<HTMLElement>(`li[data-key="${id(n)}"]`);
-/** A part of the row the person sees: one in a hidden card's body is not there for them. */
+const row = (n: number) => document.querySelector<HTMLElement>(`li[data-key="${id(n)}"]`);
+const card = (n: number) =>
+  document.querySelector<HTMLElement>(`[data-part="window-dialog"][data-key="${id(n)}"]`);
+/**
+ * A part the person sees, on the task's row or else in its window: one in a hidden part of the
+ * window is not there for them.
+ */
 function part(n: number, name: string): HTMLElement | null {
-  const found = row(n)?.querySelector<HTMLElement>(`[data-part="${name}"]`) ?? null;
+  const found =
+    row(n)?.querySelector<HTMLElement>(`[data-part="${name}"]`) ??
+    card(n)?.querySelector<HTMLElement>(`[data-part="${name}"]`) ??
+    null;
   return found?.closest("[hidden]") === null ? found : null;
 }
 
@@ -291,7 +299,7 @@ describe("[A5.3.13.web.search-now] a search result's controls change the task as
     expect(writes.map((w) => [w.name, w.input["base"]])).toEqual([["task.reopen", at(18)]]);
   });
 
-  test("the result keeps what the read said once its card closes", async () => {
+  test("the result keeps what the read said once its window closes", async () => {
     results.finished = [found(1, { lifecycle: "completed", completed: "2026-11-10" })];
     await mount([live1(2)]);
     await expand(1);
@@ -299,8 +307,11 @@ describe("[A5.3.13.web.search-now] a search result's controls change the task as
       Promise.resolve(digest(1, { lifecycle: "archived", completed: "2026-11-20", version: 18 }));
     apply(snapshot([live1(2)], 20));
     await settle();
-    await expand(1);
-    expect(row(1)?.getAttribute("data-expanded")).toBe("false");
+    act(() => {
+      card(1)?.querySelector<HTMLElement>('[data-part="window-close"]')?.click();
+    });
+    await settle();
+    expect(card(1)).toBeNull();
     expect(part(1, "check")?.getAttribute("data-dropped")).toBe("true");
     // Still under Completed, where the person found it.
     expect(container.textContent).toContain("Task 1");
@@ -318,7 +329,7 @@ describe("[A5.3.13.web.search-now] a search result's controls change the task as
     expect(part(1, "star")?.getAttribute("aria-disabled")).toBe("true");
     expect(part(1, "reopen")).not.toBeNull();
     expect(
-      [...container.querySelectorAll("li[data-key]")].map((li) => li.getAttribute("data-key")),
+      [...document.querySelectorAll("li[data-key]")].map((li) => li.getAttribute("data-key")),
     ).toEqual([id(1), id(3)]);
   });
 });

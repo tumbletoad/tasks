@@ -3,8 +3,9 @@
 // account (packages/testkit/src/account.ts) whose home is `/home/mira`, never the runner
 // account's own: under /home, where the AppArmor profile the page gives an administrator looks. It
 // makes that folder and changes the runner's kernel setting and AppArmor with sudo, so it refuses to
-// run anywhere but in GitHub Actions on Linux. `<dist>` is a test-signed build's folder: the
-// archive, SHA256SUMS with both signatures, the test installer and the one line's bootstrap.
+// run anywhere but in GitHub Actions on Linux. `<dist>` is a signed folder: a test-signed build's
+// or a rehearsal's (the bootstrap install-test.sh), or a release's (install.sh, the one line a
+// person runs), with the archives, SHA256SUMS and both signatures, and the installer.
 //
 //   1. The bootstrap with `--source <dist>`: the daily install. Then the command in ~/.local/bin,
 //      the launcher entry in ~/.local/share/applications, the service install asked of systemctl
@@ -145,7 +146,8 @@ try {
   rmSync(root, { recursive: true, force: true });
 
   // 1. The one line's bootstrap, from the build's folder: the daily install, then the window.
-  const installed = run("sh", [join(dist, "install-test.sh"), "--source", dist]);
+  const bootstrap = ["install.sh", "install-test.sh"].find((name) => existsSync(join(dist, name)));
+  const installed = run("sh", [join(dist, bootstrap ?? "install.sh"), "--source", dist]);
   check(
     "the bootstrap installs",
     installed.status === 0,

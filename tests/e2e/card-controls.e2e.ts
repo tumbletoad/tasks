@@ -6,7 +6,15 @@
 // Screenshots go to the results folder for review.
 import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { picture, showsSpace, signIn, violations, watchViolations } from "./page.ts";
+import {
+  picture,
+  showsSpace,
+  signIn,
+  taskOn,
+  taskWindow,
+  violations,
+  watchViolations,
+} from "./page.ts";
 import { SLOW_MS } from "./world.ts";
 
 /** How many lines the options of a segmented control take. */
@@ -39,7 +47,7 @@ async function select(page: Page, target: Locator): Promise<void> {
   await page.mouse.up();
 }
 
-test.describe("[A5.3.7.e2e.card-controls] the row's title column expands it; the card's bin, folder icon, one-line effort and Trash icon", () => {
+test.describe("[A5.3.7.e2e.card-controls] the row's title column opens the task's window; the window's bin, folder icon, one-line effort and Trash in its menu", () => {
   test("at 1,440 and 390 px, by mouse and by keyboard", async ({ page, world }) => {
     const space = world.mira.id;
     const added = (await world.op(space, "task.add", {
@@ -63,13 +71,15 @@ test.describe("[A5.3.7.e2e.card-controls] the row's title column expands it; the
     await watchViolations(page);
     await signIn(page, world, `/s/${space}/inbox`);
     await showsSpace(page, world.mira.name);
-    const row = page.locator(`main li[data-task="${ref}"]`);
+    const row = taskOn(page, ref);
     const title = row.locator('[data-part="title"]');
+    const body = taskWindow(page, ref);
     const tooltip = page.getByRole("tooltip", { includeHidden: true });
 
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 1000 });
-      await expect(title).toHaveAttribute("aria-expanded", "false", { timeout: SLOW_MS });
+      await expect(title).toBeVisible({ timeout: SLOW_MS });
+      await expect(body).toHaveCount(0);
 
       // The star does only its own thing.
       const star = row.locator('[data-part="star"]');
@@ -80,10 +90,10 @@ test.describe("[A5.3.7.e2e.card-controls] the row's title column expands it; the
       // Selecting the summary's words selects them.
       await select(page, row.locator('[data-part="summary"]'));
       expect(await page.evaluate(() => window.getSelection()?.toString() ?? "")).not.toBe("");
-      await expect(title).toHaveAttribute("aria-expanded", "false");
+      await expect(body).toHaveCount(0);
       await page.evaluate(() => window.getSelection()?.removeAllRanges());
 
-      // The empty space right of the short title expands the row, and the row becomes current.
+      // The empty space right of the short title opens the task, as the title does.
       const column = title.locator("xpath=../..");
       const room = await column.boundingBox();
       const words = await title.boundingBox();
@@ -95,10 +105,11 @@ test.describe("[A5.3.7.e2e.card-controls] the row's title column expands it; the
       await picture(page, `row-empty-space-${String(width)}.png`);
       await page.mouse.down();
       await page.mouse.up();
-      await expect(title).toHaveAttribute("aria-expanded", "true");
-      await expect(title).toBeFocused();
+      await expect(body).toBeVisible();
+      await expect(body.locator('[data-part="window-heading"]')).toBeFocused();
       await page.mouse.move(0, 0);
-      const body = row.locator('[data-part="expanded"]');
+      // At 390 px the properties are behind Details.
+      if (width === 390) await body.locator('[data-part="window-details"]').click();
 
       // A note's Remove is a bin, in sight without the pointer on it.
       const note = body.locator('[data-entry="note"]');
@@ -134,33 +145,22 @@ test.describe("[A5.3.7.e2e.card-controls] the row's title column expands it; the
       await expect(effort.getByRole("radio")).toHaveCount(5);
       expect(await linesOf(effort), `effort lines at ${String(width)} px`).toBe(1);
 
-      // Move to Trash: an icon, the last control on the Created line.
-      const trash = facts.getByRole("button", { name: "Move to Trash" });
-      await expect(trash).toHaveText("");
-      const line = trash.locator("xpath=ancestor::dd");
-      expect(await line.evaluate((dd) => dd.previousElementSibling?.textContent)).toBe("Created");
-      expect(
-        await line.evaluate((dd) => {
-          const last = [...dd.querySelectorAll("button")].at(-1);
-          if (last === undefined) return { last: undefined, after: 0 };
-          const end = last.getBoundingClientRect().right;
-          // What else the line shows: neither inside the button nor holding it.
-          const others = [...dd.querySelectorAll("*")].filter(
-            (e) => !last.contains(e) && !e.contains(last),
-          );
-          return {
-            last: last.getAttribute("aria-label"),
-            after: others.filter((e) => e.getBoundingClientRect().right > end + 1).length,
-          };
-        }),
-      ).toEqual({ last: "Move to Trash", after: 0 });
-      await trash.hover();
-      await expect(tooltip).toHaveText("Move to Trash");
       await picture(facts, `facts-${String(width)}.png`);
       await picture(page, `card-${String(width)}.png`);
 
-      await title.focus();
+      // Move to Trash is in the window's menu, beside Copy link.
+      await body.locator('[data-part="window-menu"]').click();
+      await page.mouse.move(0, 0);
+      await expect(page.getByRole("menuitem", { name: "Move to Trash" })).toBeVisible();
+      await expect(page.getByRole("menuitem", { name: "Copy link" })).toBeVisible();
+      await picture(page, `window-menu-${String(width)}.png`);
       await page.keyboard.press("Escape");
+      await expect(page.getByRole("menu")).toHaveCount(0);
+      // The next Escape is the window's once the menu has handed focus back to its button.
+      await expect(body.locator('[data-part="window-menu"]')).toBeFocused();
+
+      await page.keyboard.press("Escape");
+      await expect(body).toHaveCount(0);
     }
     expect(await violations(page)).toEqual([]);
   });

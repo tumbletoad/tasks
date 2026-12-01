@@ -223,7 +223,7 @@ beforeEach(async () => {
     live.store.flush();
   });
   act(() => {
-    container.querySelector<HTMLElement>(`li[data-key="${TASK.id}"] [data-part="title"]`)?.click();
+    document.querySelector<HTMLElement>(`li[data-key="${TASK.id}"] [data-part="title"]`)?.click();
   });
   await settle();
 });
@@ -255,9 +255,13 @@ const settle = () =>
   });
 
 const composer = () =>
-  container.querySelector<HTMLTextAreaElement>(`li[data-key="${TASK.id}"] [data-part="composer"]`);
+  document.querySelector<HTMLTextAreaElement>(
+    `[data-part="window-dialog"][data-key="${TASK.id}"] [data-part="composer"]`,
+  );
 const runButton = () =>
-  container.querySelector<HTMLButtonElement>(`li[data-key="${TASK.id}"] button[data-part="run"]`);
+  document.querySelector<HTMLButtonElement>(
+    `[data-part="window-dialog"][data-key="${TASK.id}"] button[data-part="run"]`,
+  );
 
 const type = (value: string) => {
   act(() => {
@@ -312,7 +316,9 @@ describe("[M6.page.run-once] one press is one run, and a Run without an answer i
     await settle();
     expect(runButton()).not.toBeNull();
     expect(
-      container.querySelector(`li[data-key="${TASK.id}"] button[data-part="open"]`),
+      document.querySelector(
+        `[data-part="window-dialog"][data-key="${TASK.id}"] button[data-part="open"]`,
+      ),
     ).toBeNull();
   });
 
@@ -427,7 +433,7 @@ describe("[M6.page.run-once] one press is one run, and a Run without an answer i
     await settle();
     // The task collapsed and expanded: its runs are read, and none is there yet.
     const title = () =>
-      container.querySelector<HTMLElement>(`li[data-key="${TASK.id}"] [data-part="title"]`);
+      document.querySelector<HTMLElement>(`li[data-key="${TASK.id}"] [data-part="title"]`);
     act(() => {
       title()?.click();
     });
@@ -478,8 +484,8 @@ describe("[M6.page.run-once] one press is one run, and a Run without an answer i
 
 describe("[A5.3.8.web.open-once] an Open that got no answer is the same Open when pressed again", () => {
   const openButton = () =>
-    container.querySelector<HTMLButtonElement>(
-      `li[data-key="${TASK.id}"] button[data-part="open"]`,
+    document.querySelector<HTMLButtonElement>(
+      `[data-part="window-dialog"][data-key="${TASK.id}"] button[data-part="open"]`,
     );
   const open = async () => {
     act(() => {
@@ -489,7 +495,7 @@ describe("[A5.3.8.web.open-once] an Open that got no answer is the same Open whe
   };
 
   const title = () =>
-    container.querySelector<HTMLElement>(`li[data-key="${TASK.id}"] [data-part="title"]`);
+    document.querySelector<HTMLElement>(`li[data-key="${TASK.id}"] [data-part="title"]`);
   /** Collapse the task and expand it again: the composer is a new one, with the kept draft. */
   const reopen = async () => {
     act(() => {
@@ -732,8 +738,8 @@ describe("[M6.page.run-follow] a Stop that did not reach the service", () => {
     click(1);
     await settle();
     const stop = () =>
-      container.querySelector<HTMLButtonElement>(
-        `li[data-key="${TASK.id}"] [data-entry="run"] [data-part="run-stop"]`,
+      document.querySelector<HTMLButtonElement>(
+        `[data-part="window-dialog"][data-key="${TASK.id}"] [data-entry="run"] [data-part="run-stop"]`,
       );
     expect(stop()).not.toBeNull();
     let fail: (error: unknown) => void = () => undefined;
@@ -754,7 +760,9 @@ describe("[M6.page.run-follow] a Stop that did not reach the service", () => {
 
 describe("[M6.page.run-follow] a Stop on its way, and what the service said of it", () => {
   const entry = () =>
-    container.querySelector<HTMLElement>(`li[data-key="${TASK.id}"] [data-entry="run"]`);
+    document.querySelector<HTMLElement>(
+      `[data-part="window-dialog"][data-key="${TASK.id}"] [data-entry="run"]`,
+    );
   const stop = () => entry()?.querySelector<HTMLButtonElement>('[data-part="run-stop"]');
   const state = () => entry()?.querySelector('[data-part="run-state"]')?.textContent ?? "";
   let answer: { ok: (run: Run) => void; fail: (error: unknown) => void };
@@ -816,7 +824,9 @@ describe("[M6.page.run-follow] a read that left before a Stop says nothing of it
     click(1);
     await settle();
     const entry = () =>
-      container.querySelector<HTMLElement>(`li[data-key="${TASK.id}"] [data-entry="run"]`);
+      document.querySelector<HTMLElement>(
+        `[data-part="window-dialog"][data-key="${TASK.id}"] [data-entry="run"]`,
+      );
     let release: () => void = () => undefined;
     runsHeld = new Promise((resolve) => {
       release = resolve;
@@ -838,7 +848,8 @@ describe("[M6.page.run-follow] a read that left before a Stop says nothing of it
 });
 
 describe("[M6.page.run-follow] a read of the runs that failed says so and is read again", () => {
-  const thread = () => container.querySelector<HTMLElement>(`li[data-key="${TASK.id}"]`);
+  const thread = () =>
+    document.querySelector<HTMLElement>(`[data-part="window-dialog"][data-key="${TASK.id}"]`);
   const failedLine = () => thread()?.querySelector('[data-part="runs-failed"]');
   const entry = () => thread()?.querySelector<HTMLElement>('[data-entry="run"]');
 
@@ -893,15 +904,17 @@ describe("[M6.page.run-follow] a failed read of the runs is tried again while it
         live.store.flush();
       });
       await settle();
-      const title = () =>
-        container.querySelector<HTMLElement>(`li[data-key="${TASK.id}"] [data-part="title"]`);
+      const close = () =>
+        document.querySelector<HTMLElement>(
+          `[data-part="window-dialog"][data-key="${TASK.id}"] [data-part="window-close"]`,
+        );
       act(() => {
         vi.advanceTimersByTime(60_000);
       });
       await settle();
       const open = reads;
       act(() => {
-        title()?.click();
+        close()?.click();
       });
       await settle();
       act(() => {
@@ -921,8 +934,8 @@ describe("[M6.page.run-follow] a tab whose copy of the space is gone offers no S
     click(1);
     await settle();
     const stop = () =>
-      container.querySelector(
-        `li[data-key="${TASK.id}"] [data-entry="run"] [data-part="run-stop"]`,
+      document.querySelector(
+        `[data-part="window-dialog"][data-key="${TASK.id}"] [data-entry="run"] [data-part="run-stop"]`,
       );
     expect(stop()).not.toBeNull();
     act(() => {
@@ -960,8 +973,8 @@ describe("[M6.page.run-follow] how long a working run has said nothing stays tru
 
 describe("[M6.page.run-finished] a finished task offers Reopen where Run would stand", () => {
   const reopenButton = () =>
-    container.querySelector<HTMLButtonElement>(
-      `li[data-key="${TASK.id}"] button[data-part="reopen-run"]`,
+    document.querySelector<HTMLButtonElement>(
+      `[data-part="window-dialog"][data-key="${TASK.id}"] button[data-part="reopen-run"]`,
     );
   const push = (tasks: TaskRow[], seq: number) => {
     act(() => {

@@ -3,7 +3,8 @@
 
 .toast {
   position: fixed;
-  inset-block-end: 24px;
+  /* --k-foot: the room an open window's foot takes at the bottom of the screen. */
+  inset-block-end: calc(var(--k-foot, 0px) + 24px);
   inset-inline-start: calc(var(--k-sidebar) + var(--k-gutter));
   z-index: 30;
   display: flex;

@@ -57,7 +57,7 @@ test.describe("[A5.top.e2e.paste] a paste that is more than a title loses no wor
     await expect(rest).toHaveCount(0);
     const row = page.locator("main li[data-task]", { hasText: "clinic's export shifts" });
     await row.locator('[data-part="title"]').click();
-    await expect(row.locator('[data-part="context"]')).toContainText(
+    await expect(page.locator('[data-part="window-dialog"] [data-part="context"]')).toContainText(
       "Fixture second paragraph that must not be lost.",
       { timeout: SLOW_MS },
     );

@@ -1,6 +1,8 @@
 // The schema steps applied on a writer's connection (A1 3.17), in one transaction, with the checks
-// after them: what a space's writer runs behind its barrier backup (runner.ts), and what a restore
-// runs on its copy in a staging folder (migrateCopy), whose barrier is the backup it came from.
+// after them, in one place (applySteps): what a space's writer runs behind its barrier backup
+// (runner.ts), what an update rehearses on a snapshot and takes back (rehearse.ts), and what a
+// restore runs on its copy in a staging folder (migrateCopy), whose barrier is the backup it came
+// from.
 import type { Connection } from "../driver.ts";
 import { misuse, StorageError } from "../errors.ts";
 import type { RandomSource } from "../ids.ts";
@@ -10,16 +12,20 @@ import { rebuildTreeIndex } from "../tree/search.ts";
 import { writeSystemCommit } from "../tree/system.ts";
 import { stepPosition } from "./steps.ts";
 
-export interface StepRun {
+/** What the steps' system commits are written with. */
+export interface StepCommits {
+  now: number;
+  random: RandomSource;
+  machine: SpaceRow["authority"]["machineId"];
+  at?: ((point: "step-applied" | "checked", step?: SchemaStep) => void) | undefined;
+}
+
+export interface StepRun extends StepCommits {
   /**
    * Inside the transaction, before the first step: throws when the space is not the state the
    * caller holds a barrier for.
    */
   check?: (conn: Connection, start: SpaceRow) => void;
-  now: number;
-  random: RandomSource;
-  machine: SpaceRow["authority"]["machineId"];
-  at?: ((point: "step-applied" | "checked", step?: SchemaStep) => void) | undefined;
 }
 
 /** Runs the pending steps in one transaction (A1 3.17). Returns each commit's seq. */
@@ -30,57 +36,8 @@ export function runSteps(conn: Connection, pending: readonly SchemaStep[], run: 
       throw new StorageError("STORAGE_UNSUPPORTED", "PRAGMA foreign_keys did not turn off");
     }
     return conn.transaction("immediate", () => {
-      const start = decodeSpaceRow(conn.prepare("SELECT * FROM space WHERE one = 1").get());
-      run.check?.(conn, start);
-      const seqs: number[] = [];
-      let current = Number(conn.pragma("user_version"));
-      for (const step of pending) {
-        if (step.from !== current) throw misuse("The schema steps do not form a chain");
-        step.up(conn);
-        step.verify(conn);
-        const next = encodeRevision(step.revision);
-        const { seq } = writeSystemCommit(conn, {
-          kind: "migration",
-          origin: "migration",
-          // One migration to a revision per incarnation: a lower revision comes back only through a
-          // restore, and a restore is claimed (a new incarnation) before anything writes to it.
-          request: `migrate-${String(next)}-${start.authority.incarnation.slice(3)}`,
-          ops: [
-            {
-              v: 1,
-              op: "schema.migrate",
-              target: start.spaceId,
-              input: {
-                step: step.id,
-                from: formatRevision(decodeRevision(current) ?? { major: 0, minor: 0 }),
-                to: formatRevision(step.revision),
-              },
-            },
-          ],
-          epoch: start.authority.epoch,
-          incarnation: start.authority.incarnation,
-          machine: run.machine,
-          now: run.now,
-          random: run.random,
-        });
-        conn
-          .prepare("UPDATE space SET format_major = $major, format_minor = $minor WHERE one = 1")
-          .run({ major: step.format.major, minor: step.format.minor });
-        if (step.undoFloor) {
-          conn.prepare("UPDATE space SET undo_floor_seq = $seq WHERE one = 1").run({ seq });
-        }
-        current = next;
-        conn.pragma("user_version", current);
-        seqs.push(seq);
-        run.at?.("step-applied", step);
-      }
-      // The search index is derived from the tasks, so it is filled here, once the schema is this
-      // build's, by this build's documents, and never by a step: a frozen step cannot know what a
-      // later build's documents hold, and a later step may change what they read.
-      rebuildTreeIndex(conn);
-      checkAfter(conn, pending, seqs);
-      run.at?.("checked");
-      return seqs;
+      run.check?.(conn, decodeSpaceRow(conn.prepare("SELECT * FROM space WHERE one = 1").get()));
+      return applySteps(conn, pending, run);
     });
   } catch (error) {
     // Rolled back: the connection goes back to how the writer configured it.
@@ -92,6 +49,67 @@ export function runSteps(conn: Connection, pending: readonly SchemaStep[], run: 
     }
     throw error;
   }
+}
+
+/**
+ * The pending steps, the search index and the checks after them (A1 3.17), inside a transaction
+ * the caller holds with foreign keys off. Returns each step's commit seq.
+ */
+export function applySteps(
+  conn: Connection,
+  pending: readonly SchemaStep[],
+  run: StepCommits,
+): number[] {
+  const start = decodeSpaceRow(conn.prepare("SELECT * FROM space WHERE one = 1").get());
+  const seqs: number[] = [];
+  let current = Number(conn.pragma("user_version"));
+  for (const step of pending) {
+    if (step.from !== current) throw misuse("The schema steps do not form a chain");
+    step.up(conn);
+    step.verify(conn);
+    const next = encodeRevision(step.revision);
+    const { seq } = writeSystemCommit(conn, {
+      kind: "migration",
+      origin: "migration",
+      // One migration to a revision per incarnation: a lower revision comes back only through a
+      // restore, and a restore is claimed (a new incarnation) before anything writes to it.
+      request: `migrate-${String(next)}-${start.authority.incarnation.slice(3)}`,
+      ops: [
+        {
+          v: 1,
+          op: "schema.migrate",
+          target: start.spaceId,
+          input: {
+            step: step.id,
+            from: formatRevision(decodeRevision(current) ?? { major: 0, minor: 0 }),
+            to: formatRevision(step.revision),
+          },
+        },
+      ],
+      epoch: start.authority.epoch,
+      incarnation: start.authority.incarnation,
+      machine: run.machine,
+      now: run.now,
+      random: run.random,
+    });
+    conn
+      .prepare("UPDATE space SET format_major = $major, format_minor = $minor WHERE one = 1")
+      .run({ major: step.format.major, minor: step.format.minor });
+    if (step.undoFloor) {
+      conn.prepare("UPDATE space SET undo_floor_seq = $seq WHERE one = 1").run({ seq });
+    }
+    current = next;
+    conn.pragma("user_version", current);
+    seqs.push(seq);
+    run.at?.("step-applied", step);
+  }
+  // The search index is derived from the tasks, so it is filled here, once the schema is this
+  // build's, by this build's documents, and never by a step: a frozen step cannot know what a
+  // later build's documents hold, and a later step may change what they read.
+  rebuildTreeIndex(conn);
+  checkAfter(conn, pending, seqs);
+  run.at?.("checked");
+  return seqs;
 }
 
 /** Foreign keys back on after COMMIT, before the writer takes requests on the connection. */

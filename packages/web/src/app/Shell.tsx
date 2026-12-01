@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Button, Dialog, Modal, ModalOverlay } from "react-aria-components";
 import { useEdits } from "../edit/useEdits.ts";
 import { useT } from "../i18n/intl.tsx";
-import { actionOf } from "../keys/keymap.ts";
+import { actionOf, inWindow } from "../keys/keymap.ts";
 import { Sheet, SheetContext } from "../keys/Sheet.tsx";
 import { askField } from "./field.ts";
 import { ToastContext, type ToastAction } from "./frame.ts";
@@ -108,6 +108,8 @@ export function Shell({ space }: { readonly space: string }) {
         return;
       }
       if (endedNow.current && action !== "sheet") return;
+      // The top field is behind a window: it waits until the window closes.
+      if ((action === "new" || action === "search") && inWindow(event.target)) return;
       if (action === "undo") void edits.undo();
       else if (action === "redo") void edits.redo();
       else if (action === "new") askField({ kind: "new" });

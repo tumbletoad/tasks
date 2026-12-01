@@ -615,6 +615,14 @@
       "profiles": ["v1"]
     },
     {
+      "id": "A1.5.migration.rehearsal",
+      "title": "A migration rehearsed on a snapshot while the older build's writer holds the space open and writes changes nothing in or beside the space but what a reader may leave (an empty -wal and the -shm): every write of the writer's stays, no migration commit lands, and the snapshot and SQLite's files beside it are gone; a step that fails on the copy is reported with the space as it was; a space at this build's revision gets no copy",
+      "source": "A1 3.17",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "A1.5.migration.stand-in-steps",
       "title": "The migration runner from 0.1 through the real 0.2 and 0.3 and a stand-in 0.4: one system commit per step, user_version, format, undo floor and space.json; a step that fails midway, in its verify or on a foreign key leaves the space at its revision, and it still opens",
       "source": "A1 3.17, A1 5, A7 3.8 M1.06, A7 3.10 M3.01",
@@ -2287,6 +2295,20 @@
     {
       "id": "S2.replay.reads-launch-runs",
       "title": "What the launch path reads on a tree space, held to the transcript the repository keeps: a task's T3 Code threads, the newest confirmed one per task and instance, of one task and of the space, with one the service found lost, one of a routine and one of a task in the Trash; and the questions a background run replies to, in their order",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "S2.replay.reads-library",
+      "title": "What the library reads give for pages and sources at each level, held to the transcript the repository keeps: a page on the space, an area, a project in it, a task in that project and a task right in the area, each read with what holds it; the library's search by area and by project, finding the pages and the sources there; the pages the feed's snapshot carries; and the page Trash",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "S2.replay.reads-folders",
+      "title": "What the reads of groups and folders give on a tree space, held to the transcript the repository keeps: where a task or a routine opens, in its own folder or the nearest level's above it, here and on another machine, with a cleared folder and a task in the Trash; a task's and a project's folder as a move and a bind read them; the folders and tasks here compares; and the groups with their open tasks, a project inside a project and an archived one included",
       "owner": "M3",
       "kind": "ci",
       "profiles": ["v1"]
@@ -5303,7 +5325,7 @@
     },
     {
       "id": "A5.3.7.e2e.card-controls",
-      "title": "In Chromium and Firefox against the real service, at 1,440 and 390 px: a click on the empty space of a row's title column expands it and makes it current, while its star and a mouse selection of its summary do not; in the card, a note's Remove is a bin in sight without hover, the folder line's icon opens the folder chooser by mouse and by keyboard with its tip, the default five effort levels sit on one line, and Move to Trash is an icon with its tip, the last control on the Created line; the page meets no content-security-policy violation",
+      "title": "In Chromium and Firefox against the real service, at 1,440 and 390 px: a click on the empty space of a row's title column opens the task's window with focus on its heading, while its star and a mouse selection of its summary do not; in the window, a note's Remove is a bin in sight without hover, the folder line's icon opens the folder chooser by mouse and by keyboard with its tip, the default five effort levels sit on one line, and Move to Trash and Copy link are in the window's menu; the page meets no content-security-policy violation",
       "source": "A5 3.6, A5 3.7",
       "owner": "M5",
       "kind": "ci",
@@ -5438,7 +5460,7 @@
     },
     {
       "id": "A5.3.13.e2e.search-address",
-      "title": "In Chromium and Firefox against the real service: a capture draft switched to search, the search typed on and its expanded result leave the address free of the words, typing adds no history entry per keystroke, and a reload, Back and Forward bring the search back",
+      "title": "In Chromium and Firefox against the real service: a capture draft switched to search, the search typed on and its expanded result leave the address free of the words, typing adds no history entry per keystroke, a reload, Back and Forward bring the search back, and the address in a fresh tab opens the task's window over its own view",
       "source": "A5 3.3, A5 3.13",
       "owner": "M5",
       "kind": "ci",
@@ -5643,6 +5665,14 @@
       "id": "A2.3.12.6.update.spaces",
       "title": "Every update, a retry, a rollback and a repair too, ends by asking the service of the current version, up to its stated bound, how each space opened, and names each that is not usable now in the service's own words, with the backup the service names for a failed migration and the rollback, and exits 8; the note taken right before the switch only leaves out a space that was so already; a space with two folders is judged by the one that serves it; a service that stops answering, also before its first answer once the update saw it run, leaves the spaces not checked and exits 8; a service that is not running is named, with what to run once it runs, and flags nothing; the others get one summary line",
       "source": "A2 3.12.6",
+      "owner": "M6",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "A2.3.12.6.update.trial",
+      "title": "Before its switch an update tries the new version with every space the running service holds writable now: a space that does not pass stops the update with nothing changed, no version folder left and the old version current, and names the space and why; a space that is not writable now is not tried; a version without the trial goes on as before; after 5 s the person is told the trial runs; the trial itself checks identity, authority and revision with the new build's code and rehearses a migration, and finds a space that moved or another machine's",
+      "source": "A2 3.12.6, A1 3.17",
       "owner": "M6",
       "kind": "ci",
       "profiles": ["v1"]
@@ -5889,7 +5919,7 @@
     },
     {
       "id": "A7.3.12.m5-06.e2e.expanded",
-      "title": "In Chromium and Firefox against the real service: a task link lands on the area view with the task expanded; sources show their own text with the key first and the person after, a blocked scheme as text; the project's folder line; the context as Markdown whose markup stays text and runs nothing; the last six thread entries then Earlier; the facts with short labels; no fact string twice; a new agent entry appears live; no CSP report",
+      "title": "In Chromium and Firefox against the real service: a task link lands on its project's screen with the task's window over it, focus on its heading and its path in the header; sources show their own text with the key first and the person after, a blocked scheme as text; the project's folder line; the context as Markdown whose markup stays text and runs nothing; the last six thread entries then Earlier; the properties with short labels; no fact string twice; the row under it does not grow; a new agent entry appears live; no CSP report",
       "source": "A5 3.7, A5 3.3, A5 3.26, A7 3.12 M5.06",
       "owner": "M5",
       "kind": "ci",
@@ -5897,7 +5927,7 @@
     },
     {
       "id": "A7.3.12.m5-06.e2e.task-links",
-      "title": "In Chromium and Firefox against the real service: a link to an Inbox task, a waiting task without an area, an area task and a completed task (with its outcome) each opens on its host view expanded, with its sidebar item current; a reload keeps it, collapsing pushes the view so Back reopens it, and an unknown task lands on the landing view with a toast",
+      "title": "In Chromium and Firefox against the real service: a link to an Inbox task, a waiting task without an area, an area task and a completed task (with its outcome) each opens its window over its host view, with its sidebar item current; a reload shows it again, Back closes it to the view, Forward opens it again, Close returns to the view, and an unknown task lands on the landing view with a toast",
       "source": "A5 3.3, A7 3.12 M5.06",
       "owner": "M5",
       "kind": "ci",
@@ -5905,7 +5935,7 @@
     },
     {
       "id": "A7.3.12.m5-06.e2e.keyboard",
-      "title": "In Chromium and Firefox against the real service, by keyboard alone: Enter expands and puts the task in the URL, Tab reaches the star, the collapse button, a source link and the strip, Escape collapses to the title, Back reopens, F2 renames with Enter (kept after a reload) and Escape cancels, typed letters stay in the field, and the list keys move on from the card's title",
+      "title": "In Chromium and Firefox against the real service, by keyboard alone: Enter on a row opens its window and puts the task in the URL with focus on the heading, Tab reaches the title, the Adds, a source link, the composer and the strip and never leaves the window, Escape closes it with focus back on the row, Forward reopens it, F2 on the row opens it renaming with Enter (kept after a reload), Escape in the editor keeps the window, and the list keys move on from the row's title",
       "source": "A5 3.7, A5 3.21, A5 3.22, A7 3.12 M5.06",
       "owner": "M5",
       "kind": "ci",
@@ -5913,7 +5943,7 @@
     },
     {
       "id": "A7.3.12.m5-06.e2e.screens",
-      "title": "In Chromium and Firefox against the real service: screenshots of the expanded task in Sumi and Washi at 1,440 px and 390 px, axe-core finds no violation in the expanded task in either theme, and nothing scrolls horizontally at 390 px (Washi, axe and the screenshots in Chromium only)",
+      "title": "In Chromium and Firefox against the real service: screenshots of a task's window in Sumi and Washi at 1,440 px and 390 px (its properties behind Details at 390 px), axe-core finds no violation in the window in either theme, and nothing scrolls horizontally at 390 px (Washi, axe and the screenshots in Chromium only)",
       "source": "A5 3.7, A5 3.19, A5 3.22, A7 3.12 M5.06",
       "owner": "M5",
       "kind": "ci",
@@ -5921,8 +5951,16 @@
     },
     {
       "id": "A7.3.12.m5-06.e2e.settled",
-      "title": "In Chromium and Firefox against the real service: while an expanded card's detail is held, after a reload and after a click on its row, at 1,440 px and 390 px with the list's end in view, no link or button the card drew meanwhile has moved once the detail arrives, nor the page's scroll, and Move to Trash then lands",
+      "title": "In Chromium and Firefox against the real service: while a task window's detail is held, after a reload and after a click on its row, at 1,440 px and 390 px with the list's end in view, no link or button the window drew meanwhile has moved once the detail arrives; opening by a click and closing by Escape keep the page's scroll and the row's place, with focus back on the row; Move to Trash from the window's menu then lands in the window",
       "source": "A5 3.7, A5 3.15, A7 3.12 M5.06",
+      "owner": "M5",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "A7.3.12.m5-06.e2e.outside",
+      "title": "In Chromium and Firefox against the real service: a click on the dimmed view while a subtask's title, a rename or the composer holds typed words keeps the window and the words; the same click with no field holding the keys closes it",
+      "source": "A5 3.7, A7 3.12 M5.06",
       "owner": "M5",
       "kind": "ci",
       "profiles": ["v1"]

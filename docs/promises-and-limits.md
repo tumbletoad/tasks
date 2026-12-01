@@ -89,7 +89,7 @@ the behaviour it describes, and keep each one to a sentence or two.
   neither Undo nor Redo puts a task back in the Trash when someone else added to it or changed it
   since.
 - A task in the Trash changes only by Restore, and by a change of the effort levels that moves its
-  size: its card is for reading, and what you typed for it stays as you typed it. A task whose
+  size: its window is for reading, and what you typed for it stays as you typed it. A task whose
   creation an earlier version undid is not in the Trash.
 - A restored task never takes a source back from a task that took it meanwhile: captures go on
   there, and the restored task lists the source as removed, saying where captures go.
@@ -128,7 +128,7 @@ the behaviour it describes, and keep each one to a sentence or two.
   it when it moves, is not shown while it is in the Trash, and shows again when it comes back.
   Removing a link deletes nothing. You remove a source from a project or the space only while it
   still lies where you saw it and nothing else holds it, and Undo brings it back; a source on a task
-  is taken off on its card. A removed source is not kept in the Trash, and Activity does not list
+  is taken off in its window. A removed source is not kept in the Trash, and Activity does not list
   its removal or its putting back. Agents take a source off where it is held, never remove it.
 
 ## Backups, restore and export
@@ -522,11 +522,14 @@ the behaviour it describes, and keep each one to a sentence or two.
 - A check-off, a reopen, a move to or from the Trash, an Undo or a Redo still waiting behind your
   previous edit when the page closed is shown on its task when the page next opens in this browser,
   with Try again and Discard. Nothing is sent until you choose, and Try again applies it once.
-- A button on a task's row or card (the box, the star, a move, a status, the area, Move to Trash),
+- A button on a task's row or window (the box, the star, a move, a status, the area, Move to Trash),
   a search result's included, changes the task as that row shows it. If someone changed it since,
   also while the row stayed under your focus, nothing is overwritten: the page says who changed it.
-  An open card whose task the page cannot tell after it was away says so and offers nothing until
-  it can.
+  An open window whose task the page cannot tell after it was away says so and offers nothing
+  until it can.
+- A task opens in a window over its view, and the view stays as it was: opening and closing it
+  move neither the list nor its scroll, and closing it puts focus back on the task's row. Back
+  closes it, and a reload or a link shows it again.
 - A field sends only what you typed in it. Going in and out of a field without typing sends
   nothing, and it then shows what is saved, also a change someone made while you were in it.
 - Pressing Note or Run again after its answer was lost, also after a reload, makes one note or
@@ -541,7 +544,7 @@ the behaviour it describes, and keep each one to a sentence or two.
   the words go.
 - A page left open moves on to a new day by itself: at midnight, within a minute of the computer
   waking, and when the tab is shown again, its views, a search and its dates follow the new day,
-  and what you are typing, an open card and your place stay. The page counts days on the
+  and what you are typing, an open window and your place stay. The page counts days on the
   browser's calendar, its searches included; the command line and agents count them on the
   service machine's.
 - Today's Changes and the Agents page list the tasks agents changed in the last seven days, read
@@ -634,6 +637,10 @@ the behaviour it describes, and keep each one to a sentence or two.
 - Applying writes what you were shown: when a settings file, `machine.toml` or an app's access
   changed since, nothing is written there and you see how it stands now.
 - An update is checked before it runs. A failed update returns to the version before it.
+- Before it switches, an update tries the new version with each space the service has open for
+  changes, while you keep working: the new version checks that it would open the space, and
+  upgrades a copy of it when it needs to. When one does not pass, nothing is changed, you stay on
+  your version, and the update names the space and why.
 - An install or an update that was cut off is finished or undone by the next one, or by the
   service. However often it is run again, and whatever is installed over it, `ttasks update
   --rollback` still goes back to the version that was current before it, passing over any
@@ -662,6 +669,11 @@ the behaviour it describes, and keep each one to a sentence or two.
   after a rollback to such a version, that half-removed folder stays until you delete it.
 
 ## Where the protection stops
+
+- An update's trial does not cover changes you make after its copy was taken, a space that opens
+  after it, or a disk that fills during the real upgrade; it does not show that the new service
+  starts. The first update into a version with the trial runs none. A trial that is cut off can
+  leave one copy of a space's database in that space's backups folder until its next trial.
 
 - The one line trusts the release page for the script it pipes into `sh`: that script pins the
   installer it runs, and the installer the release keys.

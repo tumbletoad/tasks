@@ -2,13 +2,14 @@
 // the read-only copy is at this build's schema, so the service reads it as it reads any space. A
 // backup the build cannot bring forward is said as that, and a restore of the latest stops at it.
 // Fixture text only.
-import { cpSync, existsSync, mkdirSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { basename, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import {
   backupSpace,
   openSpace,
+  rehearseMigration,
   restoreBackup,
   restoreLatest,
   SCHEMA_STEPS,
@@ -94,6 +95,23 @@ async function expectNotBroughtForward(work: Promise<unknown>, backup: string): 
   expect((error as StorageError).backup).toBe(backup);
   expect((error as StorageError).message).toContain("The backup is intact");
 }
+
+describe("[A1.5.migration.rehearsal] an update's trial of this build's own step on a space an earlier build made", () => {
+  test("the real 1.1 rehearses on a copy, and the space stays at 1.0", async () => {
+    const checked = await checkedDriver();
+    const older = olderCopy("older-rehearsed");
+    const scratch = join(w.root, "backups-rehearsed");
+    mkdirSync(scratch);
+    const outcome = await rehearseMigration(checked, older, { scratch: () => scratch });
+    expect(outcome).toMatchObject({
+      state: "rehearsed",
+      from: { major: 1, minor: 0 },
+      to: { major: 1, minor: 1 },
+    });
+    const header = readFileSync(join(older, "space.db")).readUInt32BE(60);
+    expect(header).toBe(1000);
+  });
+});
 
 describe("[A1.5.restore.older-backup] an older backup restored into a new folder by storage", () => {
   test("a backup without its search index restores, with the index made from its own tasks", async () => {

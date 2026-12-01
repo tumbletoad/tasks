@@ -121,10 +121,6 @@ export function resolveGroup(
   const { area } = options;
   const groups = kind === "area" ? names.areas : names.projects;
   let found = groups.filter((group) => exact(group, name));
-  if (found.length === 0) {
-    const old = names.aliases.filter((a) => a.kind === kind && a.alias === fold(name));
-    found = groups.filter((group) => old.some((a) => a.id === group.id));
-  }
   if (found.length > 0 && area !== undefined) {
     // The writer files a task under its project's own area, whatever area the call named (A1
     // 3.6), so a project only elsewhere would move the task out of the area asked for.

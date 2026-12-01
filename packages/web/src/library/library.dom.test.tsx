@@ -224,12 +224,12 @@ const settle = () =>
     for (let i = 0; i < 10; i += 1) await Promise.resolve();
   });
 
-const part = (name: string) => container.querySelector<HTMLElement>(`[data-part="${name}"]`);
+const part = (name: string) => document.querySelector<HTMLElement>(`[data-part="${name}"]`);
 const parts = (name: string) => [
-  ...container.querySelectorAll<HTMLElement>(`[data-part="${name}"]`),
+  ...document.querySelectorAll<HTMLElement>(`[data-part="${name}"]`),
 ];
 const named = (name: string) =>
-  [...container.querySelectorAll<HTMLElement>("button, a")].find(
+  [...document.querySelectorAll<HTMLElement>("button, a")].find(
     (element) => (element.getAttribute("aria-label") ?? element.textContent) === name,
   );
 const click = async (element: Element | null | undefined) => {
@@ -380,7 +380,7 @@ describe("[A5.pages.web.library] where the person is, and the pages first", () =
   test("the space's Library says whose it is; texts not written yet wait behind Details, which opens them with their pens", async () => {
     nodeRead = () => ({ ...nodeExample, brief: "", description: "", for_agents: undefined });
     await mount(<NodeLibrary node={{ kind: "space" }} />);
-    expect(container.querySelector("h1")?.textContent).toBe("Mira · Library");
+    expect(document.querySelector("h1")?.textContent).toBe("Mira · Library");
     for (const name of ["node-brief", "for-agents", "description"]) expect(part(name)).toBeNull();
     const details = part("details");
     expect(details?.getAttribute("aria-expanded")).toBe("false");
@@ -410,7 +410,7 @@ describe("[A5.pages.web.library] where the person is, and the pages first", () =
     nodeRead = () => ({ ...nodeExample, description: "" });
     await mount(<NodeLibrary node={{ kind: "project", id: PROJECT }} />);
     // A project's name heads its screen, not its Library.
-    expect(container.querySelector("h1")).toBeNull();
+    expect(document.querySelector("h1")).toBeNull();
     expect(part("for-agents")?.textContent).toContain(nodeExample.for_agents.text);
     expect(part("description")).toBeNull();
     expect(part("details")?.textContent).toBe("DetailsDescription");
@@ -822,7 +822,7 @@ describe("[A5.pages.web.card-known] a task's From above holds what its levels li
       ["M-302", "https://example.com/"],
     ]);
     expect(sources[0]?.getAttribute("target")).toBe("_blank");
-    const more = [...container.querySelectorAll("a")].find((a) => a.textContent === "2 more");
+    const more = [...document.querySelectorAll("a")].find((a) => a.textContent === "2 more");
     expect(more?.getAttribute("href")).toBe(`/s/${SPACE_ID}/project/${PROJECT}/library`);
   });
 });
@@ -839,7 +839,7 @@ describe("[A5.pages.web.add-known] the person adds a source and links a page in 
     </ToastContext.Provider>
   );
   const fill = (name: string, value: string) => {
-    const field = container.querySelector<HTMLInputElement>(`input[name="${name}"]`);
+    const field = document.querySelector<HTMLInputElement>(`input[name="${name}"]`);
     act(() => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(field, value);
     });
@@ -866,7 +866,7 @@ describe("[A5.pages.web.add-known] the person adds a source and links a page in 
       snapshot,
     );
     await click(part("add-source"));
-    const field = (name: string) => container.querySelector(`input[name="${name}"]`);
+    const field = (name: string) => document.querySelector(`input[name="${name}"]`);
     expect(document.activeElement).toBe(field("title"));
     // An update of the Library while the person types leaves the focus where they put it.
     act(() => {
@@ -915,7 +915,7 @@ describe("[A5.pages.web.add-known] the person adds a source and links a page in 
         }),
       );
     await submit();
-    expect(container.querySelector<HTMLInputElement>('input[name="key"]')?.value).toBe("not a key");
+    expect(document.querySelector<HTMLInputElement>('input[name="key"]')?.value).toBe("not a key");
     expect(toasts.map((toast) => toast.text)).toEqual([
       "Quote was not added. A source key is <namespace>:<id> of at most 512",
     ]);

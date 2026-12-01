@@ -39,7 +39,7 @@ import { useProjectWrites } from "./projectWrites.ts";
 import { PlusIcon } from "./Icons.tsx";
 import { classes } from "./css.ts";
 import { useTitle } from "./frame.ts";
-import { useExpandInUrl } from "./pages.tsx";
+import { useTaskWindow } from "../window/history.ts";
 import css from "./ProjectScreen.module.css";
 
 const styles = classes(css, [
@@ -411,7 +411,7 @@ export function ProjectScreen({
 }) {
   const t = useT();
   const state = useLive();
-  const onExpand = useExpandInUrl();
+  const onExpand = useTaskWindow();
   const path = useMemo(() => trail(state.nodes, project), [state.nodes, project]);
   const row = path.at(-1);
   useTitle(row?.title ?? "");

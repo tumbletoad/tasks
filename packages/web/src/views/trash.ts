@@ -7,7 +7,6 @@ import type { Group } from "../list/items.ts";
 import { browserKept, type Kept } from "../kept.ts";
 import { taskRow, type TaskRow } from "@ttasks/client/store";
 import type { Page, PageSource } from "../store/queries.ts";
-import type { HeldRow } from "./TaskList.tsx";
 
 type Trash = Client["task"]["trash"];
 
@@ -66,67 +65,22 @@ export interface ChangeFace {
 /**
  * The Trash's groups: one per change, newest first, headed by who moved how many tasks there and
  * when, with "Restore these" when it moved more than one. A task restored since leaves its group.
- * `held` is the expanded task: it stays where it was shown until it is collapsed, also restored;
- * one the rows do not hold (a link named it) heads the list.
  */
-export function trashGroups(
-  rows: readonly TrashedRow[],
-  face: ChangeFace,
-  held?: HeldRow,
-): Group[] {
-  const groups = new Map<string, { removal?: Removal; tasks: TaskRow[] }>();
-  const add = (key: string, removal: Removal | undefined, row: TaskRow, at?: number) => {
-    const group = groups.get(key) ?? { ...(removal === undefined ? {} : { removal }), tasks: [] };
-    group.tasks.splice(at === undefined ? group.tasks.length : at, 0, row);
-    groups.set(key, group);
-  };
+export function trashGroups(rows: readonly TrashedRow[], face: ChangeFace): Group[] {
+  const groups = new Map<string, { removal: Removal; tasks: TaskRow[] }>();
   for (const row of rows) {
-    if (row.removed === undefined) continue;
-    // The expanded task's group keeps its place in the order; the task joins it below.
-    if (row.id === held?.task.id) {
-      if (!groups.has(row.removed.id))
-        groups.set(row.removed.id, { removal: row.removed, tasks: [] });
-      continue;
-    }
-    if (row.deleted_at === undefined) continue;
-    add(row.removed.id, row.removed, row);
+    if (row.removed === undefined || row.deleted_at === undefined) continue;
+    const group = groups.get(row.removed.id) ?? { removal: row.removed, tasks: [] };
+    group.tasks.push(row);
+    groups.set(row.removed.id, group);
   }
-  const out: Group[] = [];
-  if (held !== undefined) {
-    // Still in the Trash, its newest row is the page's; restored while expanded, the live one.
-    const page = rows.find((row) => row.id === held.task.id);
-    const row = held.task.deleted_at === undefined ? held.task : (page ?? held.task);
-    const removal = page?.removed ?? (held.task as TrashedRow).removed;
-    const shown =
-      held.group?.startsWith(PREFIX) === true && held.group.length > PREFIX.length
-        ? held.group.slice(PREFIX.length)
-        : undefined;
-    const key = shown ?? removal?.id;
-    if (key === undefined) {
-      out.push({ key: PREFIX, kind: "flat", sections: [{ key: PREFIX, tasks: [row] }] });
-    } else {
-      add(
-        key,
-        removal,
-        row,
-        shown === undefined
-          ? undefined
-          : Math.min(held.index ?? 0, groups.get(key)?.tasks.length ?? 0),
-      );
-    }
-  }
-  for (const [key, { removal, tasks }] of groups) {
-    if (tasks.length === 0) continue;
-    const many = removal !== undefined && removal.count > 1;
-    out.push({
-      key: `${PREFIX}${key}`,
-      kind: "label",
-      title: removal === undefined ? "" : face.title(removal),
-      ...(many ? { action: face.restore(removal) } : {}),
-      sections: [{ key: `${PREFIX}${key}`, tasks }],
-    });
-  }
-  return out;
+  return [...groups].map(([key, { removal, tasks }]): Group => ({
+    key: `${PREFIX}${key}`,
+    kind: "label",
+    title: face.title(removal),
+    ...(removal.count > 1 ? { action: face.restore(removal) } : {}),
+    sections: [{ key: `${PREFIX}${key}`, tasks }],
+  }));
 }
 
 /**

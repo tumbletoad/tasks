@@ -12,6 +12,8 @@ import {
   picture,
   showsSpace,
   signIn,
+  taskOn,
+  taskWindow,
   violations,
   watchViolations,
 } from "./page.ts";
@@ -64,8 +66,8 @@ test.describe("[A5.entry.correct.e2e] The person corrects an agent's words behin
     await watchViolations(page);
     await signIn(page, world, `/s/${world.mira.id}/task/${ref}`);
     await showsSpace(page, world.mira.name);
-    const row = page.locator(`li[data-task="${ref}"]`);
-    const body = row.locator('[data-part="expanded"]');
+    const row = taskOn(page, ref);
+    const body = taskWindow(page, ref);
     const box = row.locator('[data-part="text-edit"]');
     const note = body.locator('[data-entry="note"]').filter({ hasText: "Ana." });
     await expect(note).toHaveCount(1, { timeout: SLOW_MS });
@@ -122,7 +124,7 @@ test.describe("[A5.entry.correct.e2e] The person corrects an agent's words behin
     await expect(context).toContainText("from January");
 
     // The brief: Escape lets the words go and keeps the card open.
-    const summary = row.locator('[data-part="summary"]');
+    const summary = taskWindow(page, ref).locator('[data-part="summary"]');
     await summary.getByRole("button", { name: "Edit the brief" }).click();
     await expect(box).toHaveValue("Confirm the new hours with Ana");
     await box.fill("Confirm the hours");
@@ -157,14 +159,14 @@ test.describe("[A5.text.add.e2e] A task without a brief or a description is give
     await watchViolations(page);
     await signIn(page, world, `/s/${world.mira.id}/task/${ref}`);
     await showsSpace(page, world.mira.name);
-    const row = page.locator(`li[data-task="${ref}"]`);
+    const row = taskOn(page, ref);
     const box = row.locator('[data-part="text-edit"]');
     const addBrief = row.getByRole("button", { name: "Add a brief" });
     const addDescription = row.getByRole("button", { name: "Add a description" });
     await expect(addDescription).toBeVisible({ timeout: SLOW_MS });
 
     // From the title, the next stop is Add a brief; Enter opens the box, Enter saves.
-    await row.locator('[data-part="title"]').focus();
+    await row.locator('[data-part="window-title"]').focus();
     await page.keyboard.press("Tab");
     await expect(addBrief).toBeFocused();
     await page.keyboard.press("Enter");
@@ -174,7 +176,7 @@ test.describe("[A5.text.add.e2e] A task without a brief or a description is give
     await expect(toast(page)).toHaveText(`Brief of ${ref} changed`);
     await page.reload();
     await showsSpace(page, world.mira.name);
-    const summary = row.locator('[data-part="summary"]');
+    const summary = taskWindow(page, ref).locator('[data-part="summary"]');
     await expect(summary).toContainText("Bring the old card and a photo", { timeout: SLOW_MS });
     await expect(addBrief).toHaveCount(0);
 
@@ -250,21 +252,25 @@ test.describe("[A5.entry.correct.e2e.screens] The pens and the box, in both them
         const shot = await context.newPage();
         await signIn(shot, world, `/s/${space}/task/${ref}`);
         await showsSpace(shot, world.mira.name);
-        const row = shot.locator(`li[data-task="${ref}"]`);
+        const row = taskOn(shot, ref);
         const entry = row.locator('[data-entry="log"]');
         await expect(entry.locator('[data-part="edited"]')).toHaveText("edited by you", {
           timeout: SLOW_MS,
         });
         const shoot = async (name: string) => {
           await picture(shot, `${name}-${theme}-1440.png`);
-          expect(await axeFound(shot, ["main"]), `axe in ${theme}`).toEqual([]);
+          expect(await axeFound(shot, ['[data-part="window-dialog"]']), `axe in ${theme}`).toEqual(
+            [],
+          );
           await shot.setViewportSize({ width: 390, height: 900 });
           const scroll = await shot.evaluate(
             () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
           );
           expect(scroll, "horizontal scroll at 390 px").toBeLessThanOrEqual(0);
           await picture(shot, `${name}-${theme}-390.png`);
-          expect(await axeFound(shot, ["main"]), `axe in ${theme}`).toEqual([]);
+          expect(await axeFound(shot, ['[data-part="window-dialog"]']), `axe in ${theme}`).toEqual(
+            [],
+          );
           await shot.setViewportSize({ width: 1440, height: 1000 });
         };
         await shoot("pens");
@@ -288,7 +294,7 @@ test.describe("[A5.entry.correct.e2e.screens] The pens and the box, in both them
         await signIn(shot, world, `/s/${space}/task/${bare ?? ""}`);
         await showsSpace(shot, world.mira.name);
         await expect(
-          shot.locator(`li[data-task="${bare ?? ""}"]`).getByRole("button", {
+          taskWindow(shot, bare ?? "").getByRole("button", {
             name: "Add a description",
           }),
         ).toBeVisible({ timeout: SLOW_MS });

@@ -202,9 +202,10 @@ const settle = () =>
   });
 
 const row = `li[data-key="${TASK.id}"]`;
-const tile = () => container.querySelector<HTMLButtonElement>(`${row} button[data-part="tile"]`);
+const card = `[data-part="window-dialog"][data-key="${TASK.id}"]`;
+const tile = () => document.querySelector<HTMLButtonElement>(`${row} button[data-part="tile"]`);
 const openButton = () =>
-  container.querySelector<HTMLButtonElement>(`${row} button[data-part="open"]`);
+  document.querySelector<HTMLButtonElement>(`${card} button[data-part="open"]`);
 
 /** The tab goes offline and is live again: it reads what busies the apps again. */
 const reconnect = async () => {
@@ -219,7 +220,7 @@ const reconnect = async () => {
 
 const expand = async () => {
   act(() => {
-    container.querySelector<HTMLElement>(`${row} [data-part="title"]`)?.click();
+    document.querySelector<HTMLElement>(`${row} [data-part="title"]`)?.click();
   });
   await settle();
 };
@@ -232,7 +233,7 @@ const click = (button: HTMLButtonElement | null, detail: number) => {
 
 const openKeys = (repeat: boolean) => {
   act(() => {
-    container.querySelector(`${row} [data-part="composer"]`)?.dispatchEvent(
+    document.querySelector(`${card} [data-part="composer"]`)?.dispatchEvent(
       new KeyboardEvent("keydown", {
         key: "Enter",
         ctrlKey: true,
@@ -371,7 +372,7 @@ describe("[M6.page.open-folder-question] a folder question stays while its task 
     click(openButton(), 1);
     await settle();
     const useThis = () =>
-      [...container.querySelectorAll(`${row} button`)].filter(
+      [...document.querySelectorAll(`${card} button`)].filter(
         (b) => b.textContent === "Use this folder",
       );
     expect(useThis()).toHaveLength(1);
@@ -390,11 +391,14 @@ describe("[M6.page.open-folder-question] a folder question stays while its task 
     });
     await settle();
     expect(useThis()).toHaveLength(0);
-    // Collapsed and expanded again, the task does not ask about the old folder again.
+    // Closed and opened again, the task does not ask about the old folder again.
+    act(() => {
+      document.querySelector<HTMLElement>(`${card} [data-part="window-close"]`)?.click();
+    });
+    await settle();
+    expect(document.querySelector(card)).toBeNull();
     await expand();
-    expect(container.querySelector(`${row} [data-part="expanded"]`)).toBeNull();
-    await expand();
-    expect(container.querySelector(`${row} [data-part="expanded"]`)).not.toBeNull();
+    expect(document.querySelector(card)).not.toBeNull();
     expect(useThis()).toHaveLength(0);
   });
 });

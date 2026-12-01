@@ -225,17 +225,6 @@ describe("[A5.3.13.web.search] search results read in pages, frozen, in two grou
     expect(refs).toEqual([["M-1", "M-2"], ["M-3"]]);
   });
 
-  test("the expanded task stays at its place when a refresh no longer finds it", () => {
-    const open = [1, 2, 3].map((n) => rowOf(taskRow(n), "open") as FoundRow);
-    const gone = open[1] as FoundRow;
-    const groups = searchGroups([open[0] as FoundRow, open[2] as FoundRow], [], new Map(), {
-      task: gone,
-      group: "s:open",
-      index: 1,
-    });
-    expect(groups[0]?.sections[0]?.tasks.map((t) => t.ref)).toEqual(["M-1", "M-2", "M-3"]);
-  });
-
   test("a query has words besides its filters, a phrase among them", () => {
     expect(hasWords("fence status:open")).toBe(true);
     expect(hasWords('"time zone"')).toBe(true);
@@ -275,7 +264,7 @@ describe("[A5.3.13.web.search] search results read in pages, frozen, in two grou
     const live = new Map<string, TaskRow>([
       [open[0]?.id ?? "", { ...(open[0] as TaskRow), effort: "L", version: 2 }],
     ]);
-    const groups = searchGroups(open, done as FoundRow[], live, undefined, true);
+    const groups = searchGroups(open, done as FoundRow[], live, true);
     // Each row stays in the group it was found in, and each effort is one group.
     expect(groups.map((g) => [g.label, g.labelValues])).toEqual([
       ["search.effort", { effort: "S" }],
@@ -294,15 +283,6 @@ describe("[A5.3.13.web.search] search results read in pages, frozen, in two grou
     expect(new Set(groups.map((g) => g.key)).size).toBe(groups.length);
     // The edits show on the rows.
     expect(groups[0]?.sections[0]?.tasks.map((t) => t.effort)).toEqual(["L", "L"]);
-    // The expanded task a refresh no longer finds stays in its effort's group.
-    const kept = searchGroups(
-      [open[0], open[2], open[3]] as FoundRow[],
-      [],
-      new Map(),
-      { task: open[1] as TaskRow, group: groups[0]?.key ?? "", index: 1 },
-      true,
-    );
-    expect(kept[0]?.sections[0]?.tasks.map((t) => t.ref)).toEqual(["M-1", "M-2"]);
     expect(searchFields("fence sort:effort")).toEqual(["effort"]);
   });
 

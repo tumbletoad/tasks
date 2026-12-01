@@ -46,7 +46,7 @@ import {
 import { sessionRecord } from "@ttasks/launch";
 import { byOf, FIND_TASK } from "./errors.ts";
 import { COUNTED, TASK_OF } from "./tree-changes.ts";
-import { GROUP_TITLES, TASK_ROW, TASKS, taskRefOf } from "./tree-task.ts";
+import { AREA_ID, GROUP_TITLES, PROJECT_ID, TASK_ROW, TASKS, taskRefOf } from "./tree-task.ts";
 import type { FoldersHere } from "./here.ts";
 
 /** One statement of a read. Only the parameters the statement names are bound. */
@@ -1108,25 +1108,33 @@ function daySections(rows: readonly Row[], clock: DayClock): Record<"today" | "w
   return { today: day.today.map((t) => t.row), week: day.week.map((t) => t.row) };
 }
 
-/** Every project, a tree space's at the top too, which it lists among the areas. */
-const ALL_PROJECTS =
-  "(SELECT id, title, lifecycle, deleted_at FROM projects UNION ALL " +
-  "SELECT id, title, lifecycle, deleted_at FROM areas)";
+/** Each node's folder `f` on a machine, its default one, with the node `o` that owns it. */
+const FOLDERS = "main.folders f JOIN main.nodes o ON o.id = f.owner_id AND f.is_default = 1";
 
-/** The live folders on `$machine` of live projects: `here`'s project folders. */
+/** Whose a folder is, as a folder row names it: a task's, or else a project's. */
+const OWNER_KIND = "CASE o.kind WHEN 'task' THEN 'task' ELSE 'project' END";
+
+/** A folder's row (`FOLDERS`) as storage's `folderView` reads it. */
+const FOLDER_ROW =
+  `f.id, ${OWNER_KIND} AS owner_kind, f.owner_id, f.machine_id, f.path, f.created_at, ` +
+  "f.deleted_at, f.created_seq, f.version, f.fv, f.fp";
+
+/** A project's lifecycle: archived when it is archived itself. */
+const LIFECYCLE = (project: string): string =>
+  `CASE WHEN ${project}.archived_at IS NULL THEN 'active' ELSE 'archived' END AS lifecycle`;
+
+/** The live folders on `$machine` of projects: `here`'s project folders. */
 const PROJECT_FOLDERS_ON: Statement = {
   sql:
-    `SELECT f.owner_id AS project, f.path AS path FROM folders f JOIN ${ALL_PROJECTS} p ` +
-    "ON p.id = f.owner_id WHERE f.machine_id = $machine AND f.owner_kind = 'project' " +
-    "AND f.deleted_at IS NULL AND p.deleted_at IS NULL",
+    `SELECT f.owner_id AS project, f.path AS path FROM ${FOLDERS} AND o.kind = 'project' ` +
+    "WHERE f.machine_id = $machine AND f.deleted_at IS NULL",
   mode: "all",
 };
 /** The live folders on `$machine` of tasks that are not deleted. */
 const TASK_FOLDERS_ON: Statement = {
   sql:
-    "SELECT f.owner_id AS task, f.path AS path FROM folders f JOIN tasks t ON t.id = f.owner_id " +
-    "WHERE f.machine_id = $machine AND f.owner_kind = 'task' AND f.deleted_at IS NULL " +
-    "AND t.deleted_at IS NULL",
+    `SELECT f.owner_id AS task, f.path AS path FROM ${FOLDERS} AND o.kind = 'task' ` +
+    "WHERE f.machine_id = $machine AND f.deleted_at IS NULL AND o.deleted_at IS NULL",
   mode: "all",
 };
 
@@ -1141,9 +1149,9 @@ export async function readFoldersHere(
   return { projects: projects as Row[], tasks: tasks as Row[] };
 }
 
-/** A task's own live folder on `$machine`: such a task works there, never in its project's. */
-export const OWN_FOLDER_HERE =
-  "EXISTS (SELECT 1 FROM folders f WHERE f.owner_kind = 'task' AND f.owner_id = t.id " +
+/** Task `t`'s own live folder on `$machine`: such a task works there, never in its project's. */
+const OWN_FOLDER_HERE =
+  "EXISTS (SELECT 1 FROM main.folders f WHERE f.owner_id = t.id AND f.is_default = 1 " +
   "AND f.machine_id = $machine AND f.deleted_at IS NULL)";
 
 /**
@@ -1152,11 +1160,10 @@ export const OWN_FOLDER_HERE =
  */
 const HERE_TASKS: Statement = {
   sql:
-    "SELECT t.*, a.title AS area_title, p.title AS project_title, " +
-    `CASE WHEN ${OWN_FOLDER_HERE} THEN 1 END AS x_own_here FROM tasks t ` +
-    "LEFT JOIN areas a ON a.id = t.area_id LEFT JOIN projects p ON p.id = t.project_id " +
-    "WHERE t.deleted_at IS NULL AND t.lifecycle = 'active' AND (t.id IN " +
-    "(SELECT value FROM json_each($tasks)) OR t.project_id IN (SELECT value FROM " +
+    `SELECT ${TASK_ROW}, ${GROUP_TITLES}, ` +
+    `CASE WHEN ${OWN_FOLDER_HERE} THEN 1 END AS x_own_here FROM ${TASKS} ` +
+    "WHERE n.deleted_at IS NULL AND t.lifecycle = 'active' AND (t.id IN " +
+    `(SELECT value FROM json_each($tasks)) OR ${PROJECT_ID} IN (SELECT value FROM ` +
     `json_each($projects)))`,
   mode: "all",
 };
@@ -1463,9 +1470,9 @@ export async function readScriptChange(
 /** The task's own live folders, newest first: the task named as `MATCH` names it. */
 const OWN_FOLDERS_OF_MATCH: Statement = {
   sql:
-    "SELECT f.*, m.name AS machine_name FROM folders f JOIN machines m ON m.id = f.machine_id " +
-    `WHERE f.owner_kind = 'task' AND f.deleted_at IS NULL AND f.owner_id = ${MATCH} ` +
-    "ORDER BY f.created_seq DESC, f.id",
+    `SELECT ${FOLDER_ROW}, m.name AS machine_name FROM ${FOLDERS} AND o.kind = 'task' ` +
+    "JOIN main.machines m ON m.id = f.machine_id " +
+    `WHERE f.deleted_at IS NULL AND f.owner_id = ${MATCH} ORDER BY f.created_seq DESC, f.id`,
   mode: "all",
 };
 /**
@@ -1486,14 +1493,11 @@ export const levelsAbove = (task: string): string =>
 /** On a tree, the live folders of the levels above the task `MATCH` names, nearest first. */
 const FOLDERS_ABOVE_MATCH: Statement = {
   sql:
-    "SELECT f.*, m.name AS machine_name FROM " +
-    `${foldersAbove(MATCH)} a JOIN folders f ON f.id = a.id ` +
-    "JOIN machines m ON m.id = f.machine_id ORDER BY a.depth, f.created_seq DESC, f.id",
+    `SELECT ${FOLDER_ROW}, m.name AS machine_name FROM ${foldersAbove(MATCH)} a ` +
+    "JOIN main.folders f ON f.id = a.id JOIN main.nodes o ON o.id = f.owner_id " +
+    "JOIN main.machines m ON m.id = f.machine_id ORDER BY a.depth, f.created_seq DESC, f.id",
   mode: "all",
 };
-
-/** A folder's owner as the folder reader names it: a task, or a project (the space has none). */
-const OWNER_KIND = "CASE o.kind WHEN 'task' THEN 'task' ELSE 'project' END AS owner_kind";
 
 /** A project or the space as a launch reads it, with its folders and those of the levels above. */
 const NODE_LAUNCH = {
@@ -1501,11 +1505,11 @@ const NODE_LAUNCH = {
     "SELECT n.id, n.kind, n.title, n.version, n.archived_at FROM main.nodes n " +
     "WHERE n.id = coalesce($id, (SELECT s.id FROM main.nodes s WHERE s.kind = 'space'))",
   own:
-    `SELECT f.*, ${OWNER_KIND}, m.name AS machine_name FROM main.folders f ` +
-    "JOIN main.nodes o ON o.id = f.owner_id JOIN main.machines m ON m.id = f.machine_id " +
-    "WHERE f.owner_id = $node AND f.is_default = 1 AND f.deleted_at IS NULL ORDER BY f.created_seq DESC, f.id",
+    `SELECT ${FOLDER_ROW}, m.name AS machine_name FROM ${FOLDERS} ` +
+    "JOIN main.machines m ON m.id = f.machine_id WHERE f.owner_id = $node " +
+    "AND f.deleted_at IS NULL ORDER BY f.created_seq DESC, f.id",
   above:
-    `SELECT f.*, ${OWNER_KIND}, m.name AS machine_name FROM ${foldersAbove("$node")} a ` +
+    `SELECT ${FOLDER_ROW}, m.name AS machine_name FROM ${foldersAbove("$node")} a ` +
     "JOIN main.folders f ON f.id = a.id JOIN main.nodes o ON o.id = f.owner_id " +
     "JOIN main.machines m ON m.id = f.machine_id ORDER BY a.depth, f.created_seq DESC, f.id",
 } as const;
@@ -1669,8 +1673,9 @@ const ROUTINE_LAUNCH = {
     "JOIN main.nodes p ON p.id = n.parent_id WHERE n.kind = 'routine' AND n.deleted_at IS NULL " +
     "AND (t.id = $id OR t.ref = $ref)",
   folders:
-    "SELECT f.*, m.name AS machine_name FROM folders f JOIN machines m ON m.id = f.machine_id " +
-    "WHERE f.owner_id = $owner AND f.deleted_at IS NULL ORDER BY f.created_seq DESC, f.id",
+    `SELECT ${FOLDER_ROW}, m.name AS machine_name FROM ${FOLDERS} ` +
+    "JOIN main.machines m ON m.id = f.machine_id WHERE f.owner_id = $owner " +
+    "AND f.deleted_at IS NULL ORDER BY f.created_seq DESC, f.id",
 } as const;
 
 /** A routine's launch read: its own folder, else its project's, as a task's. */
@@ -1705,22 +1710,33 @@ async function routineLaunch(
 // ---------------------------------------------------------------------------------------------
 // Areas and projects (A3 3.4.5, 3.4.10)
 
-/** Active tasks of a group, its projects' included for an area. Tombstoned tasks never count. */
-const ACTIVE_IN = (column: string, owner: string): string =>
-  `(SELECT count(*) FROM tasks t WHERE t.${column} = ${owner}.id AND t.lifecycle = 'active' ` +
-  "AND t.deleted_at IS NULL)";
+/**
+ * Active tasks of a group, its projects' included for an area: those whose area or project
+ * (`AREA_ID`, `PROJECT_ID`) is `owner`. Tombstoned tasks never count.
+ */
+const ACTIVE_IN = (group: string, owner: string): string =>
+  `(SELECT count(*) FROM ${TASKS} WHERE ${group} = ${owner}.id AND t.lifecycle = 'active' ` +
+  "AND n.deleted_at IS NULL)";
 
-const GROUP_COLUMNS = "id, slug, title, lifecycle, position";
+/** The areas `a`: the projects at the top of the space. */
+const AREAS =
+  "main.nodes a JOIN main.nodes s ON s.id = a.parent_id AND s.kind = 'space' " +
+  "WHERE a.kind = 'project'";
+/** The projects `p` inside another project, which they name as their area. */
+const PROJECTS =
+  "main.nodes p JOIN main.nodes up ON up.id = p.parent_id AND up.kind = 'project' " +
+  "WHERE p.kind = 'project'";
+
 const AREA_LIST: Statement = {
   sql:
-    `SELECT ${GROUP_COLUMNS}, ${ACTIVE_IN("area_id", "a")} AS active FROM areas a ` +
-    "WHERE a.deleted_at IS NULL ORDER BY a.position, a.id",
+    `SELECT a.id, a.slug, a.title, ${LIFECYCLE("a")}, a.position, ` +
+    `${ACTIVE_IN(AREA_ID, "a")} AS active FROM ${AREAS} ORDER BY a.position, a.id`,
   mode: "all",
 };
 const PROJECT_LIST: Statement = {
   sql:
-    `SELECT ${GROUP_COLUMNS}, area_id, ${ACTIVE_IN("project_id", "p")} AS active ` +
-    "FROM projects p WHERE p.deleted_at IS NULL ORDER BY p.position, p.id",
+    `SELECT p.id, p.slug, p.title, ${LIFECYCLE("p")}, p.position, p.parent_id AS area_id, ` +
+    `${ACTIVE_IN(PROJECT_ID, "p")} AS active FROM ${PROJECTS} ORDER BY p.position, p.id`,
   mode: "all",
 };
 
@@ -1742,32 +1758,20 @@ export interface GroupName {
   readonly archived?: boolean;
 }
 
-/** Every area and project that is not deleted, and their old slugs (A1 3.3 aliases). */
+/** Every area and project. */
 export interface GroupNames {
   readonly areas: readonly GroupName[];
   readonly projects: readonly GroupName[];
-  /** An old slug and the area or project it names now. */
-  readonly aliases: readonly {
-    readonly alias: string;
-    readonly kind: string;
-    readonly id: string;
-  }[];
 }
 
 const AREA_NAMES: Statement = {
-  sql: "SELECT id, slug, title, lifecycle FROM areas WHERE deleted_at IS NULL ORDER BY position, id",
+  sql: `SELECT a.id, a.slug, a.title, ${LIFECYCLE("a")} FROM ${AREAS} ORDER BY a.position, a.id`,
   mode: "all",
 };
 const PROJECT_NAMES: Statement = {
   sql:
-    "SELECT id, area_id, slug, title, lifecycle FROM projects WHERE deleted_at IS NULL " +
-    "ORDER BY position, id",
-  mode: "all",
-};
-const GROUP_ALIASES: Statement = {
-  sql:
-    "SELECT alias, entity_kind, entity_id FROM aliases WHERE namespace = 'slug' " +
-    "AND entity_kind IN ('area', 'project')",
+    `SELECT p.id, p.parent_id AS area_id, p.slug, p.title, ${LIFECYCLE("p")} FROM ${PROJECTS} ` +
+    "ORDER BY p.position, p.id",
   mode: "all",
 };
 
@@ -1781,51 +1785,22 @@ const nameOf = (row: Row): GroupName => ({
 
 /** The names a draft's area and project resolve against (A3 3.4.5), in one snapshot. */
 export async function readGroupNames(reader: WorkerConnection): Promise<GroupNames> {
-  const [areas, projects, aliases] = await snapshot(reader, [
-    AREA_NAMES,
-    PROJECT_NAMES,
-    GROUP_ALIASES,
-  ]);
-  return {
-    areas: (areas as Row[]).map(nameOf),
-    projects: (projects as Row[]).map(nameOf),
-    aliases: (aliases as Row[]).map((row) => ({
-      alias: text(row["alias"]),
-      kind: text(row["entity_kind"]),
-      id: text(row["entity_id"]),
-    })),
-  };
+  const [areas, projects] = await snapshot(reader, [AREA_NAMES, PROJECT_NAMES]);
+  return { areas: (areas as Row[]).map(nameOf), projects: (projects as Row[]).map(nameOf) };
 }
 
 // ---------------------------------------------------------------------------------------------
 // Folders (schema 0.5)
 
 /** A live folder of an owner, with the name of the machine it is on. */
-export interface OwnerFolder extends FolderView {
+interface OwnerFolder extends FolderView {
   readonly machineName: string;
 }
 
-const OWNER_FOLDERS: Statement = {
-  sql:
-    "SELECT f.*, m.name AS machine_name FROM folders f JOIN machines m ON m.id = f.machine_id " +
-    "WHERE f.owner_kind = $kind AND f.owner_id = $owner AND f.deleted_at IS NULL " +
-    "ORDER BY f.created_seq DESC, f.id",
-  mode: "all",
-};
 const ownerFolder = (row: Row): OwnerFolder => ({
   ...folderView(row),
   machineName: text(row["machine_name"]),
 });
-
-/** A project's or a task's live folders, one per machine, newest first. */
-export async function readFolders(
-  reader: WorkerConnection,
-  kind: "project" | "task",
-  owner: string,
-): Promise<OwnerFolder[]> {
-  const [rows] = await snapshot(reader, [OWNER_FOLDERS], { kind, owner });
-  return (rows as Row[]).map(ownerFolder);
-}
 
 /** A live project's live folder on one machine. */
 export interface ProjectFolderRow {
@@ -1848,24 +1823,23 @@ export interface BindRead {
 
 const FOLDER_HERE: Statement = {
   sql:
-    "SELECT * FROM folders WHERE owner_kind = $kind AND owner_id = $owner " +
-    "AND machine_id = $machine AND deleted_at IS NULL",
+    `SELECT ${FOLDER_ROW} FROM ${FOLDERS} WHERE ${OWNER_KIND} = $kind AND f.owner_id = $owner ` +
+    "AND f.machine_id = $machine AND f.deleted_at IS NULL",
   mode: "get",
 };
 const PROJECT_FOLDERS_HERE: Statement = {
   sql:
-    "SELECT f.owner_id AS project, p.title AS name, f.path AS path, p.lifecycle AS lifecycle " +
-    `FROM folders f JOIN ${ALL_PROJECTS} p ON p.id = f.owner_id ` +
-    "WHERE f.machine_id = $machine " +
-    "AND f.owner_kind = 'project' AND f.deleted_at IS NULL AND p.deleted_at IS NULL " +
-    "ORDER BY f.created_seq, f.id",
+    `SELECT f.owner_id AS project, o.title AS name, f.path AS path, ${LIFECYCLE("o")} ` +
+    `FROM ${FOLDERS} AND o.kind = 'project' WHERE f.machine_id = $machine ` +
+    "AND f.deleted_at IS NULL ORDER BY f.created_seq, f.id",
   mode: "all",
 };
+/** The folders here of the tasks in project `$owner`, those in the Trash too. */
 const TASK_FOLDERS_HERE: Statement = {
   sql:
-    "SELECT t.id AS id, t.ref AS ref, f.path AS path FROM folders f JOIN tasks t " +
-    "ON t.id = f.owner_id WHERE f.machine_id = $machine AND f.owner_kind = 'task' " +
-    "AND f.deleted_at IS NULL AND t.project_id = $owner ORDER BY t.ref",
+    `SELECT t.id AS id, t.ref AS ref, f.path AS path FROM ${TASKS} JOIN main.folders f ` +
+    "ON f.owner_id = t.id AND f.is_default = 1 WHERE f.machine_id = $machine " +
+    `AND f.deleted_at IS NULL AND ${PROJECT_ID} = $owner ORDER BY t.ref`,
   mode: "all",
 };
 
@@ -1887,10 +1861,9 @@ export async function readProjectFolders(
 
 const PROJECT_FOLDERS_ALL: Statement = {
   sql:
-    "SELECT f.machine_id AS machine, m.name AS machine_name, f.path AS path FROM folders f " +
-    `JOIN machines m ON m.id = f.machine_id JOIN ${ALL_PROJECTS} p ON p.id = f.owner_id ` +
-    "WHERE f.owner_kind = 'project' AND f.owner_id = $project AND f.deleted_at IS NULL " +
-    "AND p.deleted_at IS NULL ORDER BY m.name, f.id",
+    "SELECT f.machine_id AS machine, m.name AS machine_name, f.path AS path " +
+    `FROM ${FOLDERS} AND o.kind = 'project' JOIN main.machines m ON m.id = f.machine_id ` +
+    "WHERE f.owner_id = $project AND f.deleted_at IS NULL ORDER BY m.name, f.id",
   mode: "all",
 };
 
@@ -1953,23 +1926,22 @@ export interface MoveRead {
 
 const FOLDERS_ON: Statement = {
   sql:
-    "SELECT f.owner_kind AS kind, f.owner_id AS owner, f.path AS path, p.title AS name, " +
-    "t.ref AS ref FROM folders f " +
-    `LEFT JOIN ${ALL_PROJECTS} p ON f.owner_kind = 'project' AND p.id = f.owner_id ` +
-    "LEFT JOIN tasks t ON f.owner_kind = 'task' AND t.id = f.owner_id " +
+    `SELECT ${OWNER_KIND} AS kind, f.owner_id AS owner, f.path AS path, ` +
+    "CASE o.kind WHEN 'project' THEN o.title END AS name, t.ref AS ref " +
+    `FROM ${FOLDERS} LEFT JOIN main.tasks t ON o.kind = 'task' AND t.id = f.owner_id ` +
     "WHERE f.machine_id = $machine AND f.deleted_at IS NULL ORDER BY f.id",
   mode: "all",
 };
 const TASK_FOLDER_HERE_OF_MATCH: Statement = {
   sql:
-    "SELECT owner_id, path FROM folders WHERE owner_kind = 'task' AND machine_id = $machine " +
-    `AND deleted_at IS NULL AND owner_id = ${MATCH}`,
+    `SELECT f.owner_id, f.path FROM ${FOLDERS} AND o.kind = 'task' ` +
+    `WHERE f.machine_id = $machine AND f.deleted_at IS NULL AND f.owner_id = ${MATCH}`,
   mode: "get",
 };
 const PROJECT_FOLDER_HERE: Statement = {
   sql:
-    "SELECT owner_id, path FROM folders WHERE owner_kind = 'project' AND owner_id = $owner " +
-    "AND machine_id = $machine AND deleted_at IS NULL",
+    `SELECT f.owner_id, f.path FROM ${FOLDERS} AND o.kind <> 'task' ` +
+    "WHERE f.owner_id = $owner AND f.machine_id = $machine AND f.deleted_at IS NULL",
   mode: "get",
 };
 

@@ -217,10 +217,15 @@ const settle = () =>
   });
 
 const titleOf = (id: string) =>
-  container.querySelector<HTMLElement>(`li[data-key="${id}"] [data-part="title"]`);
-const expandedOf = (id: string) => titleOf(id)?.getAttribute("aria-expanded");
+  document.querySelector<HTMLElement>(`li[data-key="${id}"] [data-part="title"]`);
+const windowOf = (id: string) =>
+  document.querySelector<HTMLElement>(`[data-part="window-dialog"][data-key="${id}"]`);
+const windowTitleOf = (id: string) =>
+  windowOf(id)?.querySelector<HTMLElement>('[data-part="window-title"]') ?? null;
+/** "true" while the task's window is open. */
+const expandedOf = (id: string) => (windowOf(id) === null ? "false" : "true");
 const keys = () =>
-  [...container.querySelectorAll<HTMLElement>("li[data-key]")].map((li) => li.dataset["key"]);
+  [...document.querySelectorAll<HTMLElement>("li[data-key]")].map((li) => li.dataset["key"]);
 
 const press = (target: Element | null | undefined, key: string) => {
   act(() => {
@@ -239,7 +244,7 @@ describe("[A5.3.15.web.expanded-state] the expanded task's state holds against t
             fail = reject;
           })
         : Promise.resolve({ view: "sections", as_of: "1.10.01234567", sections: {} });
-    const onExpand = vi.fn<(task: TaskRow | undefined, gone?: boolean) => void>();
+    const onExpand = vi.fn<(task: Pick<TaskRow, "ref"> | undefined, gone?: boolean) => void>();
     const tasks = [task(1), task(2)];
     mount(<TaskList view="open" filter={OPEN} empty="" expand="M-999" onExpand={onExpand} />);
     apply(snapshot(tasks));
@@ -260,7 +265,7 @@ describe("[A5.3.15.web.expanded-state] the expanded task's state holds against t
     expect(expandedOf(tasks[0]?.id ?? "")).toBe("true");
   });
 
-  test("the injected row of a task the view does not hold leaves when another task expands", async () => {
+  test("a task the view does not hold opens in the window without joining the list, and another task takes its place there", async () => {
     answer = (input) =>
       input.sections === undefined
         ? Promise.resolve(digest(50))
@@ -270,16 +275,17 @@ describe("[A5.3.15.web.expanded-state] the expanded task's state holds against t
     apply(snapshot(tasks));
     await settle();
     const injected = "t_00050";
-    expect(keys()).toContain(injected);
+    expect(keys()).toEqual(["t_00001", "t_00002"]);
     expect(expandedOf(injected)).toBe("true");
     act(() => {
       titleOf(tasks[1]?.id ?? "")?.click();
     });
     expect(expandedOf(tasks[1]?.id ?? "")).toBe("true");
-    expect(keys()).not.toContain(injected);
+    expect(expandedOf(injected)).toBe("false");
+    expect(keys()).toEqual(["t_00001", "t_00002"]);
   });
 
-  test("the injected row's title shows that the digest cut it", async () => {
+  test("the window's title shows that the digest cut it", async () => {
     const long = "Long title ".repeat(30).trim();
     answer = (input) =>
       input.sections === undefined
@@ -288,7 +294,9 @@ describe("[A5.3.15.web.expanded-state] the expanded task's state holds against t
     mount(<TaskList view="open" filter={OPEN} empty="" expand="M-51" onExpand={() => undefined} />);
     apply(snapshot([task(1)]));
     await settle();
-    expect(titleOf("t_00051")?.textContent).toBe(`${long.slice(0, 200)}…`);
+    expect(windowOf("t_00051")?.querySelector('[data-part="window-title"]')?.textContent).toBe(
+      `${long.slice(0, 200)}…`,
+    );
   });
 
   test("a fresh snapshot reads the detail of an expanded task the working set does not hold again", async () => {
@@ -309,7 +317,7 @@ describe("[A5.3.15.web.expanded-state] the expanded task's state holds against t
     expect(sectionReads()).toBe(before + 1);
   });
 
-  test("the title editor saves against what the row showed when it opened", () => {
+  test("the title editor saves against what the row showed when it opened", async () => {
     const tasks = [task(1), task(2)];
     mount(<TaskList view="open" filter={OPEN} empty="" />);
     apply(snapshot(tasks));
@@ -318,8 +326,9 @@ describe("[A5.3.15.web.expanded-state] the expanded task's state holds against t
       titleOf(id)?.focus();
     });
     press(titleOf(id), "F2");
-    const field = container.querySelector<HTMLInputElement>(
-      `li[data-key="${id}"] [data-part="title-edit"]`,
+    await settle();
+    const field = document.querySelector<HTMLInputElement>(
+      `[data-part="window-dialog"][data-key="${id}"] [data-part="title-edit"]`,
     );
     expect(field).not.toBeNull();
     // An agent changes another task meanwhile: the store's cursor moves on.
@@ -334,7 +343,7 @@ describe("[A5.3.15.web.expanded-state] the expanded task's state holds against t
     ]);
   });
 
-  test("a fresh snapshot without the expanded active task shows it as it is now: finished elsewhere, without a star to press, with Reopen", async () => {
+  test("a fresh snapshot without the window's active task shows it as it is now: finished elsewhere, checked, with Reopen", async () => {
     answer = (input) =>
       input.sections === undefined
         ? Promise.resolve(digest(1, { version: 15 }))
@@ -345,21 +354,19 @@ describe("[A5.3.15.web.expanded-state] the expanded task's state holds against t
       titleOf("t_00001")?.click();
     });
     await settle();
-    const card = () => container.querySelector<HTMLElement>(`li[data-key="t_00001"]`);
-    const star = () => card()?.querySelector<HTMLElement>('[data-part="star"]');
-    expect(star()?.getAttribute("aria-disabled")).toBeNull();
+    const card = () => windowOf("t_00001");
+    expect(card()?.querySelector('[data-part="status"]')).not.toBeNull();
     // Completed elsewhere while the tab heard nothing: the snapshot after it leaves the task out.
     apply(snapshot([task(2)], 20));
     await settle();
     expect(expandedOf("t_00001")).toBe("true");
-    expect(star()?.getAttribute("aria-disabled")).toBe("true");
     expect(card()?.querySelector<HTMLInputElement>('[data-part="check"]')?.checked).toBe(true);
     expect(card()?.querySelector('[data-part="reopen"]')).not.toBeNull();
     expect(card()?.querySelector('[data-part="status"]')).toBeNull();
   });
 
   test("a fresh snapshot without the expanded task, which no longer exists, closes its card and drops it from the URL", async () => {
-    const onExpand = vi.fn<(task: TaskRow | undefined, gone?: boolean) => void>();
+    const onExpand = vi.fn<(task: Pick<TaskRow, "ref"> | undefined, gone?: boolean) => void>();
     mount(<TaskList view="open" filter={OPEN} empty="" onExpand={onExpand} />);
     apply(snapshot([task(1), task(2)]));
     act(() => {
@@ -388,7 +395,7 @@ describe("[A5.3.15.web.expanded-state] the expanded task's state holds against t
         titleOf("t_00001")?.click();
       });
       await settle();
-      const card = () => container.querySelector<HTMLElement>(`li[data-key="t_00001"]`);
+      const card = () => windowOf("t_00001");
       // What the card shows: a part of a hidden card's body is not there for the person.
       const part = (name: string) => {
         const found = card()?.querySelector<HTMLElement>(`[data-part="${name}"]`) ?? undefined;
@@ -403,7 +410,6 @@ describe("[A5.3.15.web.expanded-state] the expanded task's state holds against t
       };
       const offers = () => ({
         unresolved: part("unresolved")?.textContent ?? null,
-        star: part("star")?.getAttribute("aria-disabled") ?? null,
         check: part("check")?.hasAttribute("disabled") ?? null,
         trash: part("move-to-trash") ?? null,
         status: part("status") ?? null,
@@ -411,7 +417,6 @@ describe("[A5.3.15.web.expanded-state] the expanded task's state holds against t
       });
       expect(offers()).toMatchObject({
         unresolved: expect.stringContaining("Reading it again") as unknown,
-        star: "true",
         check: true,
         trash: null,
         status: null,
@@ -421,8 +426,8 @@ describe("[A5.3.15.web.expanded-state] the expanded task's state holds against t
       await settle();
       expect(offers()).toMatchObject({
         unresolved: expect.stringContaining("could not be read") as unknown,
-        star: "true",
-        trash: null,
+        check: true,
+        composer: null,
       });
       // The minute's read tries again, and its answer shows the task as it is now.
       const before = gets.filter((g) => g.task === "t_00001" && g.sections === undefined).length;
@@ -452,7 +457,7 @@ describe("[A5.3.15.web.expanded-state] the expanded task's state holds against t
             digests.push(reject);
           })
         : Promise.resolve({ view: "sections", as_of: "1.20.01234567", sections: {} });
-    const onExpand = vi.fn<(task: TaskRow | undefined, gone?: boolean) => void>();
+    const onExpand = vi.fn<(task: Pick<TaskRow, "ref"> | undefined, gone?: boolean) => void>();
     mount(<TaskList view="open" filter={OPEN} empty="" onExpand={onExpand} />);
     apply(snapshot([task(1), task(2)]));
     act(() => {
@@ -473,12 +478,12 @@ describe("[A5.3.15.web.expanded-state] the expanded task's state holds against t
     await settle();
     expect(expandedOf("t_00001")).toBe("true");
     expect(onExpand.mock.calls.filter(([, gone]) => gone === true)).toEqual([]);
-    const card = container.querySelector<HTMLElement>(`li[data-key="t_00001"]`);
+    const card = windowOf("t_00001");
     expect(card?.querySelector('[data-part="unresolved"]')).toBeNull();
-    expect(card?.querySelector('[data-part="move-to-trash"]')).not.toBeNull();
+    expect(card?.querySelector('[data-part="composer"]')).not.toBeNull();
   });
 
-  test("Collapse puts focus on the title, as Escape does", () => {
+  test("Close puts focus back on the row's title, as Escape does", async () => {
     const tasks = [task(1), task(2)];
     mount(<TaskList view="open" filter={OPEN} empty="" />);
     apply(snapshot(tasks));
@@ -487,14 +492,15 @@ describe("[A5.3.15.web.expanded-state] the expanded task's state holds against t
       titleOf(id)?.focus();
       titleOf(id)?.click();
     });
-    const collapse = container.querySelector<HTMLElement>(
-      `li[data-key="${id}"] [data-part="collapse"]`,
-    );
+    const close = windowOf(id)?.querySelector<HTMLElement>('[data-part="window-close"]');
     act(() => {
-      collapse?.focus();
-      collapse?.click();
+      close?.focus();
+      close?.click();
     });
     expect(expandedOf(id)).toBe("false");
+    await act(async () => {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    });
     expect(document.activeElement).toBe(titleOf(id));
   });
 });
@@ -508,7 +514,9 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
     });
   };
   const waitingField = (id: string) =>
-    container.querySelector<HTMLInputElement>(`li[data-key="${id}"] [data-part="waiting-on"]`);
+    document.querySelector<HTMLInputElement>(
+      `[data-part="window-dialog"][data-key="${id}"] [data-part="waiting-on"]`,
+    );
   const expand = (id: string) => {
     act(() => {
       titleOf(id)?.focus();
@@ -607,7 +615,7 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
       ),
     );
     expect(field?.value).toBe("Cleo");
-    const card = container.querySelector('li[data-key="t_00001"]');
+    const card = windowOf("t_00001");
     expect(card?.querySelector('[data-part="remote"]')?.textContent).toContain("Codex");
     act(() => {
       field?.blur();
@@ -662,7 +670,7 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
       ),
     );
     await settle();
-    const card = container.querySelector('li[data-key="t_00001"]');
+    const card = windowOf("t_00001");
     expect(card?.querySelector('[data-part="unsaved-value"]')?.textContent).toBe("Ana Reyes");
     // A finished task takes no edit: the line says why and offers Copy, never a Try again that
     // fails again.
@@ -703,9 +711,9 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
     apply(snapshot(tasks));
     const id = "t_00001";
     expand(id);
-    press(titleOf(id), "F2");
-    const field = container.querySelector<HTMLInputElement>(
-      `li[data-key="${id}"] [data-part="title-edit"]`,
+    press(windowTitleOf(id), "F2");
+    const field = document.querySelector<HTMLInputElement>(
+      `[data-part="window-dialog"][data-key="${id}"] [data-part="title-edit"]`,
     );
     type(field, "Task 1, fixed");
     // An agent completes the task while the person types; then the person presses Enter.
@@ -713,7 +721,7 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
     press(field, "Enter");
     await settle();
     expect(updates).toHaveLength(1);
-    const card = container.querySelector(`li[data-key="${id}"]`);
+    const card = windowOf(id);
     const line = card?.querySelector('[data-part="unsaved"]');
     // The typed title is shown, with Copy and Discard, and no Try again that would fail again.
     expect(line?.getAttribute("data-reason")).toBe("finished");
@@ -723,7 +731,9 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
     expect(line?.querySelector('[data-part="keep-theirs"]')).not.toBeNull();
     // Reopened, the title offers Try again.
     apply(batch(12, [task(1, { lifecycle: "active", version: 3 })], ["lifecycle"]));
-    const again = container.querySelector(`li[data-key="${id}"] [data-part="unsaved"]`);
+    const again = document.querySelector(
+      `[data-part="window-dialog"][data-key="${id}"] [data-part="unsaved"]`,
+    );
     expect(again?.getAttribute("data-reason")).toBe("failed");
     expect(again?.querySelector('[data-part="apply-mine"]')).not.toBeNull();
   });
@@ -739,14 +749,16 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
     apply(snapshot(tasks));
     const id = "t_00001";
     expand(id);
-    press(titleOf(id), "F2");
+    press(windowTitleOf(id), "F2");
     type(
-      container.querySelector<HTMLInputElement>(`li[data-key="${id}"] [data-part="title-edit"]`),
+      document.querySelector<HTMLInputElement>(
+        `[data-part="window-dialog"][data-key="${id}"] [data-part="title-edit"]`,
+      ),
       "Task 1, fixed",
     );
     apply(batch(11, [task(1, { deleted_at: Date.UTC(2026, 10, 2), version: 2 })], ["deleted"]));
     await settle();
-    expect(container.querySelector('[data-part="title-edit"]')).toBeNull();
+    expect(document.querySelector('[data-part="title-edit"]')).toBeNull();
     expect(updates).toEqual([]);
     const kept = Object.keys(localStorage).filter((key) => key.startsWith(`${PRODUCT_ID}.title.`));
     expect(kept.map((key) => JSON.parse(localStorage.getItem(key) ?? "{}") as unknown)).toEqual([
@@ -754,7 +766,7 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
     ]);
   });
 
-  test("leaving the title editor for another control keeps focus there", async () => {
+  test("leaving the title editor for another control of the window keeps focus there", async () => {
     const tasks = [task(1), task(2)];
     mount(<TaskList view="open" filter={OPEN} empty="" />);
     apply(snapshot(tasks));
@@ -763,11 +775,15 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
       titleOf(id)?.focus();
     });
     press(titleOf(id), "F2");
-    const field = container.querySelector<HTMLInputElement>(
-      `li[data-key="${id}"] [data-part="title-edit"]`,
+    await settle();
+    const field = document.querySelector<HTMLInputElement>(
+      `[data-part="window-dialog"][data-key="${id}"] [data-part="title-edit"]`,
     );
+    act(() => {
+      field?.focus();
+    });
     type(field, "Task 1, fixed");
-    const other = titleOf("t_00002");
+    const other = windowOf(id)?.querySelector<HTMLElement>('[data-part="window-menu"]');
     act(() => {
       other?.focus();
     });
@@ -805,7 +821,9 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
       apply(snapshot([task(1)]));
       expand("t_00001");
       await settle();
-      const line = container.querySelector('li[data-key="t_00001"] [data-part="unsaved"]');
+      const line = document.querySelector(
+        '[data-part="window-dialog"][data-key="t_00001"] [data-part="unsaved"]',
+      );
       expect(line?.getAttribute("data-reason")).toBe("restored");
       expect(line?.textContent).toContain("Not saved: the space was restored since");
       expect(line?.querySelector('[data-part="unsaved-value"]')?.textContent).toBe("P1");
@@ -846,7 +864,9 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
       apply(snapshot([task(1, { inbox: true, status: "waiting" })]));
       expand("t_00001");
       await settle();
-      const line = container.querySelector('li[data-key="t_00001"] [data-part="unsaved"]');
+      const line = document.querySelector(
+        '[data-part="window-dialog"][data-key="t_00001"] [data-part="unsaved"]',
+      );
       expect(line?.closest("dd, div")?.querySelector('[data-part="triage"]')).not.toBeNull();
       expect(line?.querySelector('[data-part="keep-theirs"]')).not.toBeNull();
       act(() => {
@@ -882,7 +902,9 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
       apply(snapshot([task(1)]));
       expand("t_00001");
       await settle();
-      const line = container.querySelector('li[data-key="t_00001"] [data-part="unsaved"]');
+      const line = document.querySelector(
+        '[data-part="window-dialog"][data-key="t_00001"] [data-part="unsaved"]',
+      );
       expect(line?.getAttribute("data-reason")).toBe("levels");
       expect(line?.textContent).toContain("the effort levels changed since");
       expect(line?.querySelector('[data-part="unsaved-value"]')?.textContent).toBe("M");
@@ -924,7 +946,7 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
           .sort()
           .map((key) => [key, localStorage.getItem(key)]),
       );
-    const card = () => container.querySelector('li[data-key="t_00001"]');
+    const card = () => windowOf("t_00001");
     const lines = () => [...(card()?.querySelectorAll('[data-part="unsaved"]') ?? [])];
     const valueOf = (line: Element | undefined) =>
       line?.querySelector('[data-part="unsaved-value"]')?.textContent;
@@ -1102,7 +1124,9 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
     expand("t_00001");
     await settle();
     const field = () =>
-      container.querySelector<HTMLInputElement>('li[data-key="t_00001"] [data-part="title-edit"]');
+      document.querySelector<HTMLInputElement>(
+        '[data-part="window-dialog"][data-key="t_00001"] [data-part="title-edit"]',
+      );
     expect(field()?.value).toBe("Task 1, fixed");
     apply(batch(11, [task(1, { title: "Task 1, fixed", version: 2 })], ["title"]));
     await settle();
@@ -1121,7 +1145,7 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
     const read = localStorage.getItem.bind(localStorage);
     let delivered = false;
     vi.spyOn(localStorage, "getItem").mockImplementation((key) => {
-      const opened = container.querySelector('li[data-key="t_00001"][data-expanded="true"]');
+      const opened = windowOf("t_00001");
       if (!delivered && opened !== null && key.includes(".title.")) {
         delivered = true;
         live.store.push(batch(11, [task(1, { title: "Task 1, fixed", version: 2 })], ["title"]));
@@ -1132,7 +1156,11 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
     expand("t_00001");
     await settle();
     expect(delivered).toBe(true);
-    expect(container.querySelector('li[data-key="t_00001"] [data-part="title-edit"]')).toBeNull();
+    expect(
+      document.querySelector(
+        '[data-part="window-dialog"][data-key="t_00001"] [data-part="title-edit"]',
+      ),
+    ).toBeNull();
     expect(titleOf("t_00001")?.textContent).toContain("Task 1, fixed");
     expect(readTitleDraft(SPACE.id, "t_00001")).toBeUndefined();
     expect(updates).toEqual([]);
@@ -1150,15 +1178,20 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
     mount(<TaskList view="open" filter={OPEN} empty="" />);
     apply(snapshot([task(1), task(2)]));
     const field = () =>
-      container.querySelector<HTMLInputElement>('li[data-key="t_00001"] [data-part="title-edit"]');
+      document.querySelector<HTMLInputElement>(
+        '[data-part="window-dialog"][data-key="t_00001"] [data-part="title-edit"]',
+      );
     act(() => {
       titleOf("t_00001")?.focus();
     });
     press(titleOf("t_00001"), "F2");
+    await settle();
     type(field(), "Task 1, fixed");
     press(field(), "Enter");
     expect(updates).toHaveLength(1);
-    expand("t_00001");
+    act(() => {
+      windowOf("t_00001")?.querySelector<HTMLElement>('[data-part="window-close"]')?.click();
+    });
     expect(expandedOf("t_00001")).toBe("false");
     expand("t_00001");
     await settle();
@@ -1191,9 +1224,11 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
     apply(snapshot([task(1), task(2)]));
     expand("t_00001");
     await settle();
-    const card = () => container.querySelector('li[data-key="t_00001"]');
+    const card = () => windowOf("t_00001");
     const field = () =>
-      container.querySelector<HTMLInputElement>('li[data-key="t_00001"] [data-part="title-edit"]');
+      document.querySelector<HTMLInputElement>(
+        '[data-part="window-dialog"][data-key="t_00001"] [data-part="title-edit"]',
+      );
     expect(field()?.value).toBe("First draft");
     type(field(), "Newer words");
     // An agent finishes the task while the person types, and reopens it.
@@ -1219,9 +1254,11 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
     apply(snapshot([task(1), task(2)]));
     expand("t_00001");
     await settle();
-    const card = () => container.querySelector('li[data-key="t_00001"]');
+    const card = () => windowOf("t_00001");
     const field = () =>
-      container.querySelector<HTMLInputElement>('li[data-key="t_00001"] [data-part="title-edit"]');
+      document.querySelector<HTMLInputElement>(
+        '[data-part="window-dialog"][data-key="t_00001"] [data-part="title-edit"]',
+      );
     expect(field()?.value).toBe("First draft");
     apply(batch(11, [task(1, { lifecycle: "completed", version: 2 })], ["lifecycle"]));
     await settle();
@@ -1239,7 +1276,7 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
     expect(updates).toEqual([]);
   });
 
-  test("a title being typed is saved when the view changes under the person", () => {
+  test("a title being typed is saved when the view changes under the person", async () => {
     const tasks = [task(1), task(2)];
     mount(<TaskList view="open" filter={OPEN} empty="" />);
     apply(snapshot(tasks));
@@ -1248,8 +1285,9 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
       titleOf(id)?.focus();
     });
     press(titleOf(id), "F2");
-    const field = container.querySelector<HTMLInputElement>(
-      `li[data-key="${id}"] [data-part="title-edit"]`,
+    await settle();
+    const field = document.querySelector<HTMLInputElement>(
+      `[data-part="window-dialog"][data-key="${id}"] [data-part="title-edit"]`,
     );
     type(field, "Task 1, fixed");
     expect(updates).toHaveLength(0);
@@ -1284,7 +1322,7 @@ describe("[A5.3.15.web.expanded-state] a thread entry keeps focus while entries 
   test("the focused entry is not pushed out of the last six; it goes once focus leaves", () => {
     mount(thread(6));
     const firstCopy = () =>
-      container.querySelector<HTMLElement>('[data-entry-key="l:l1"] button') ?? undefined;
+      document.querySelector<HTMLElement>('[data-entry-key="l:l1"] button') ?? undefined;
     const button = firstCopy();
     expect(button).toBeDefined();
     act(() => {
@@ -1293,11 +1331,11 @@ describe("[A5.3.15.web.expanded-state] a thread entry keeps focus while entries 
     mount(thread(7));
     expect(firstCopy()).toBe(button);
     expect(document.activeElement).toBe(button);
-    expect(container.querySelectorAll("[data-entry]")).toHaveLength(7);
+    expect(document.querySelectorAll("[data-entry]")).toHaveLength(7);
     act(() => {
       button?.blur();
     });
     expect(firstCopy()).toBeUndefined();
-    expect(container.querySelectorAll("[data-entry]")).toHaveLength(6);
+    expect(document.querySelectorAll("[data-entry]")).toHaveLength(6);
   });
 });

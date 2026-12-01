@@ -17,6 +17,7 @@ import {
   HAS_SEARCH_TABLES_SQL,
   ROWS_BY_IDS_SQL,
   StorageError,
+  TASK_NODE,
   type FolderOs,
   type FrozenEntry,
   type Query as SqlQuery,
@@ -35,7 +36,15 @@ import {
   type FrozenSearch,
   type SearchCursors,
 } from "./cursors.ts";
-import { planSearch, type HereSets, type Scope, type SearchPlan, type Vocabulary } from "./plan.ts";
+import {
+  planSearch,
+  presented,
+  shownDocs,
+  type HereSets,
+  type Scope,
+  type SearchPlan,
+  type Vocabulary,
+} from "./plan.ts";
 import { namesLifecycle, parseQuery, printQuery, termsOf, type Query } from "./query.ts";
 
 /** What a search reads through: a space's reader connection (`WorkerConnection`). */
@@ -135,12 +144,12 @@ const vocabulary = (held: boolean, inside: boolean): SqlQuery[] => [
   // A stamp of every folder: a folder write makes its row the newest (its version is the commit's
   // seq), so any change to the folders, and with them to what `here` matches, changes the stamp.
   {
-    sql: "SELECT count(*) AS n, coalesce(max(version), 0) AS v FROM folders",
+    sql: "SELECT count(*) AS n, coalesce(max(version), 0) AS v FROM main.folders WHERE is_default = 1",
     mode: "get",
   },
   {
     sql: held
-      ? "SELECT DISTINCT effort FROM tasks WHERE effort IS NOT NULL ORDER BY effort"
+      ? `SELECT DISTINCT t.effort FROM main.tasks t ${TASK_NODE} WHERE t.effort IS NOT NULL ORDER BY t.effort`
       : "SELECT NULL AS effort WHERE 0",
     mode: "all",
   },
@@ -166,7 +175,7 @@ const SNIPPETS =
   "d.audience AS audience, " +
   "(SELECT snippet(search_fts, 1, char(2), char(3), '…', 12) FROM search_fts " +
   "WHERE search_fts MATCH $match AND search_fts.rowid = j.value) AS snippet " +
-  "FROM json_each($docs) j LEFT JOIN search_docs d ON d.doc = j.value";
+  `FROM json_each($docs) j LEFT JOIN (${shownDocs("task")}) d ON d.doc = j.value`;
 
 const MATCH_START = "\u0002";
 const MATCH_END = "\u0003";
@@ -303,7 +312,7 @@ export async function runSearch(
       });
       const results = await reader.transaction("deferred", [
         ...VOCABULARY,
-        { sql: plan.sql, params: plan.params, mode: "all" },
+        { sql: presented(plan.sql, "task"), params: plan.params, mode: "all" },
       ]);
       const atS = vocabularyOf(results);
       if (samePlan(atS, known, cwd !== undefined)) {

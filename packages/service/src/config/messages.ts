@@ -3,7 +3,28 @@
 import { PRODUCT_NAME } from "@ttasks/brand";
 import type { ConfigProblem } from "@ttasks/launch";
 import { unsafeMessage, type Person } from "../hub/permissions.ts";
-import { MACHINE_TOML, type UnsafeConfig } from "./machine-toml.ts";
+import {
+  fatalProblems,
+  MACHINE_TOML,
+  type LoadedMachineConfig,
+  type UnsafeConfig,
+} from "./machine-toml.ts";
+
+/**
+ * Whether machine.toml stops the service from starting, and the words a person reads: the
+ * service's own check at its start, and an update's trial before the switch.
+ */
+export function configStop(
+  loaded: LoadedMachineConfig,
+):
+  | { readonly reason: "unsafe_permissions" | "invalid_config"; readonly message: string }
+  | undefined {
+  if (loaded.unsafe !== undefined) {
+    return { reason: "unsafe_permissions", message: unsafeConfigMessage(loaded.unsafe) };
+  }
+  const fatal = fatalProblems(loaded.problems);
+  return fatal.length > 0 ? { reason: "invalid_config", message: configRefusal(fatal) } : undefined;
+}
 
 /**
  * The line a person reads when machine.toml stops the start: each fatal problem's key and code (a

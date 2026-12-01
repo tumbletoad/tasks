@@ -1,6 +1,6 @@
-/* A task's subtasks in its card, under its Knowledge. Tokens only. */
+/* A task's subtasks in its window, under its description. Tokens only. */
 .steps {
-  margin: 12px 0 0;
+  margin: 16px 0 0;
 }
 
 .label {
@@ -17,19 +17,35 @@
   list-style: none;
 }
 
-.step label {
+.step {
   display: flex;
   align-items: baseline;
   gap: 8px;
   padding: 2px 0;
   font-size: 0.875rem;
   line-height: 1.25rem;
+}
+
+/* The step's title opens it in the window. */
+.open {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
   color: var(--k-text);
+  text-align: start;
   overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.open:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 /* A finished step: checked and quiet, under the open ones. */
-.done label {
+.done .open {
   color: var(--k-muted);
 }
 

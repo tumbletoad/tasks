@@ -100,10 +100,13 @@ export function Toast({
     if (element instanceof HTMLElement && element.isConnected) element.focus();
     else document.getElementById("main")?.focus();
   }, []);
+  // Above a window over the page (window/Window.tsx): its Undo is pressed, and F6 reaches it,
+  // while the window is open.
   return (
     <div
       ref={box}
       className={styles.toast}
+      data-react-aria-top-layer=""
       role="status"
       aria-live="polite"
       aria-label={t("toast.label")}
