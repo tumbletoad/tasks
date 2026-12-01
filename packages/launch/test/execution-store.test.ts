@@ -133,7 +133,8 @@ describe("[A4.5.execution-store.contract] a launch or a run the writer refused s
           request_id: `refusal-kept-${String((sent += 1)).padStart(8, "0")}`,
           actor: space.credential,
           ...(base === undefined ? {} : { base }),
-          ops: [{ kind, task }],
+          command: kind,
+          input: { task },
         });
       // Each is held to the space as the answer before it says it: the first, refused for want of a
       // base, says the space as it is.

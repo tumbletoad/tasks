@@ -83,7 +83,7 @@ export async function run(
 }
 
 /** How many requests a round sends of its own. */
-export const ROUND_REQUESTS = 18;
+export const ROUND_REQUESTS = 19;
 
 /** The ID of request `k` of round `n`. */
 const requestId = (n: number, k: number) => `round-${String(n)}-request-${String(k)}`;
@@ -99,7 +99,7 @@ function requests(n: number): TreePlanned[] {
   const id = (k: number) => requestId(n, k);
   const task = (k: number) => `t_${String(k + n + 1).padStart(26, "0")}` as const;
   const parent = task(0);
-  const [captured, again, follow] = [task(100), task(200), task(300)];
+  const [captured, again, follow, whole] = [task(100), task(200), task(300), task(400)];
   const page = `pg_${String(n + 1).padStart(26, "0")}`;
   const ticket = { kind: "ticket", title: "T-2", key: `crash:P-${String(n)}` } as const;
   const mail = { kind: "email", title: "About it", key: `crash:M-${String(n)}` } as const;
@@ -206,12 +206,20 @@ function requests(n: number): TreePlanned[] {
       request_id: id(12),
       agent: true,
       base: "none",
+      // Its log after its sources, in the order the request has always had its results.
       send: {
-        ops: [
-          { kind: "task.create", id: captured, title: "From a ticket" },
-          { kind: "source.add", task: captured, source: ticket },
-          { kind: "source.add", task: captured, source: mail },
-          { kind: "log.add", task: captured, body: "Reported" },
+        commands: [
+          {
+            command: "tasks.draft",
+            input: {
+              groups: [],
+              drafts: [
+                { draft: { id: captured, title: "From a ticket" }, sources: [ticket, mail] },
+              ],
+              folders: [],
+            },
+          },
+          { command: "note.add", input: { task: captured, body: "Reported", kind: "progress" } },
         ],
       },
     },
@@ -220,10 +228,20 @@ function requests(n: number): TreePlanned[] {
       agent: true,
       base: "none",
       send: {
-        ops: [
-          { kind: "task.create", id: again, title: "By its mail", link_sources: true },
-          { kind: "source.add", task: again, source: mail },
-          { kind: "source.add", task: again, source: order },
+        commands: [
+          {
+            command: "tasks.draft",
+            input: {
+              groups: [],
+              drafts: [
+                {
+                  draft: { id: again, title: "By its mail", on_existing: "add_sources" },
+                  sources: [mail, order],
+                },
+              ],
+              folders: [],
+            },
+          },
         ],
       },
     },
@@ -231,18 +249,28 @@ function requests(n: number): TreePlanned[] {
       request_id: id(14),
       agent: false,
       base: "fresh",
-      send: { ops: [{ kind: "pref.set", key: "tasks.dedupe_window_days", value: 30 + n }] },
+      send: {
+        commands: [
+          { command: "pref.set", input: { key: "tasks.dedupe_window_days", value: 30 + n } },
+        ],
+      },
     },
     {
       request_id: id(15),
       agent: false,
       base: "fresh",
       send: {
-        ops: [
-          { kind: "task.complete", task: captured, if_active: true },
-          { kind: "task.wrap_up", task: captured, outcome: "Done", once: true },
-          { kind: "task.create", id: follow, title: "Next from the ticket" },
-          { kind: "source.add", task: follow, source: ticket },
+        commands: [
+          { command: "task.complete", input: { task: captured, if_active: true } },
+          { command: "task.wrap_up", input: { task: captured, outcome: "Done", once: true } },
+          {
+            command: "tasks.draft",
+            input: {
+              groups: [],
+              drafts: [{ draft: { id: follow, title: "Next from the ticket" }, sources: [ticket] }],
+              folders: [],
+            },
+          },
         ],
       },
     },
@@ -250,13 +278,13 @@ function requests(n: number): TreePlanned[] {
       request_id: id(16),
       agent: false,
       base: "fresh",
-      send: { ops: [{ kind: "task.delete", task: follow }] },
+      send: { commands: [{ command: "task.delete", input: { task: follow } }] },
     },
     {
       request_id: id(17),
       agent: false,
       base: "fresh",
-      send: { ops: [{ kind: "task.restore", task: follow }] },
+      send: { commands: [{ command: "task.restore", input: { task: follow } }] },
     },
     {
       request_id: id(18),
@@ -274,6 +302,33 @@ function requests(n: number): TreePlanned[] {
           task_version: 1,
           brief_hash: "a1b2c3d4".repeat(8),
         },
+      },
+    },
+    {
+      request_id: id(19),
+      agent: true,
+      base: "none",
+      // A capture as the service sends one: the draft with its log and its sources in one block.
+      send: {
+        commands: [
+          {
+            command: "tasks.draft",
+            input: {
+              groups: [],
+              drafts: [
+                {
+                  draft: { id: whole, title: "Captured whole" },
+                  log: "Reported whole",
+                  sources: [
+                    { kind: "ticket", title: "T-4", key: `crash:W-${String(n)}` },
+                    { kind: "email", title: "About the whole", key: `crash:V-${String(n)}` },
+                  ],
+                },
+              ],
+              folders: [],
+            },
+          },
+        ],
       },
     },
   ];

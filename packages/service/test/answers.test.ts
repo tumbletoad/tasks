@@ -93,18 +93,27 @@ interface Command {
   input: Json;
 }
 
+/** What a request sends the writer: one of the tree's commands, or several run in order. */
+type Sent = Command | { commands: Command[] };
+
+/** One new task as the tree's block of drafts. */
+const drafted = (draft: Json): Command => ({
+  command: "tasks.draft",
+  input: { groups: [], drafts: [{ draft, sources: [] }], folders: [] },
+});
+
 /**
- * A request as another build decided it: the intent and the operations it sent the writer (or the
- * tree's command), and the record it kept for the answer, if any.
+ * A request as another build decided it: the intent and the tree's commands it sent the writer,
+ * and the record it kept for the answer, if any.
  */
 async function decidedBefore(
   caller: Caller,
-  request: { entry: string; input: Json; ops: WriteRequest["ops"] | Command; record?: Json },
+  request: { entry: string; input: Json; sent: Sent; record?: Json },
 ): Promise<string> {
   const { writer, actor } = await writerAs(caller);
   const id = rid();
-  const sent = request.ops;
-  const history = !Array.isArray(sent) && (sent.command === "undo" || sent.command === "redo");
+  const { sent } = request;
+  const history = "command" in sent && (sent.command === "undo" || sent.command === "redo");
   const result = await writer.submit({
     space_id: w.space,
     request_id: id,
@@ -112,7 +121,7 @@ async function decidedBefore(
     ...(history ? {} : { base: await asOf() }),
     intent: { entry: request.entry, input: { ...request.input, request_id: id } },
     ...(request.record === undefined ? {} : { answer: request.record }),
-    ...(Array.isArray(sent) ? { ops: sent } : sent),
+    ...sent,
   });
   expect(result.status, request.entry).toBe("applied");
   return id;
@@ -411,7 +420,7 @@ describe("[A3.answers.replay-meanwhile] a retry repeats what the write did, and 
     const id = await decidedBefore(USER, {
       entry: "prefs.manage",
       input: parsed.data,
-      ops: [{ kind: "pref.set", key, value: turned as never }],
+      sent: { command: "pref.set", input: { key, value: turned } },
       record: { version: 1, entry: "prefs.manage", changed },
     });
     expect(await call("prefs.manage", { ...input, request_id: id }, USER)).toMatchObject({
@@ -955,26 +964,26 @@ describe("[A3.answers.earlier-version] a request another version applied is answ
       caller: Caller;
       entry: string;
       input: Json;
-      ops: WriteRequest["ops"] | Command;
+      sent: Sent;
       before?: () => Promise<unknown>;
     }[] = [
       {
         caller: AGENT,
         entry: "task.add",
         input: { tasks: [{ title: "Added earlier" }] },
-        ops: [{ kind: "task.create", id: newId("t"), title: "Added earlier", inbox: true }],
+        sent: drafted({ id: newId("t"), title: "Added earlier", inbox: true }),
       },
       {
         caller: AGENT,
         entry: "task.update",
         input: { task: task.ref, set: { summary: "Set earlier" } },
-        ops: [{ kind: "task.patch", task: task.id, set: { summary: "Set earlier" } }],
+        sent: { command: "task.patch", input: { task: task.id, set: { brief: "Set earlier" } } },
       },
       {
         caller: AGENT,
         entry: "entry.add",
         input: { task: task.ref, text: "Logged earlier" },
-        ops: {
+        sent: {
           command: "note.add",
           input: { task: task.id, body: "Logged earlier", kind: "progress" },
         },
@@ -983,35 +992,40 @@ describe("[A3.answers.earlier-version] a request another version applied is answ
         caller: USER,
         entry: "note.remove",
         input: { task: task.ref, remove: "n1" },
-        ops: { command: "note.remove", input: { task: task.id, ordinal: 1 } },
+        sent: { command: "note.remove", input: { task: task.id, ordinal: 1 } },
       },
       {
         caller: AGENT,
         entry: "task.reopen",
         input: { task: finished.ref, reason: "Reopened earlier" },
-        ops: [{ kind: "task.reopen", task: finished.id, reason: "Reopened earlier" }],
+        sent: {
+          command: "task.unfinish",
+          input: { task: finished.id, reason: "Reopened earlier" },
+        },
       },
       {
         caller: AGENT,
         entry: "task.finish",
         input: { task: finished.ref, outcome: "Finished earlier." },
         // A finish as the service sends it: the task done, and wrapped up with its outcome.
-        ops: [
-          { kind: "task.complete", task: finished.id },
-          { kind: "task.wrap_up", task: finished.id, outcome: "Finished earlier." },
-        ],
+        sent: {
+          commands: [
+            { command: "task.complete", input: { task: finished.id } },
+            { command: "task.wrap_up", input: { task: finished.id, outcome: "Finished earlier." } },
+          ],
+        },
       },
       {
         caller: USER,
         entry: "task.delete",
         input: { tasks: [trashed.ref] },
-        ops: [{ kind: "task.delete", task: trashed.id }],
+        sent: { command: "task.delete", input: { task: trashed.id } },
       },
       {
         caller: USER,
         entry: "history.undo",
         input: {},
-        ops: { command: "undo", input: {} },
+        sent: { command: "undo", input: {} },
         before: async () =>
           call(
             "task.update",
@@ -1019,12 +1033,12 @@ describe("[A3.answers.earlier-version] a request another version applied is answ
             USER,
           ),
       },
-      { caller: USER, entry: "history.redo", input: {}, ops: { command: "redo", input: {} } },
+      { caller: USER, entry: "history.redo", input: {}, sent: { command: "redo", input: {} } },
       {
         caller: USER,
         entry: "group.manage",
         input: { action: "create", path: "Area made earlier" },
-        ops: [{ kind: "area.create", id: area, title: "Area made earlier" }],
+        sent: { command: "area.create", input: { id: area, title: "Area made earlier" } },
       },
       {
         caller: USER,
@@ -1034,16 +1048,18 @@ describe("[A3.answers.earlier-version] a request another version applied is answ
           project: "Project made earlier",
           folder: folder("earlier"),
         },
-        ops: [
-          { kind: "project.create", id: project, title: "Project made earlier" },
-          { kind: "project.folder_set", project, path: folder("earlier") },
-        ],
+        sent: {
+          commands: [
+            { command: "project.make", input: { id: project, title: "Project made earlier" } },
+            { command: "project.folder_set", input: { node: project, path: folder("earlier") } },
+          ],
+        },
       },
       {
         caller: USER,
         entry: "prefs.manage",
         input: { action: "set", set: [{ key: "tasks.dedupe_window_days", value: 6 }] },
-        ops: [{ kind: "pref.set", key: "tasks.dedupe_window_days", value: 6 }],
+        sent: { command: "pref.set", input: { key: "tasks.dedupe_window_days", value: 6 } },
       },
     ];
     for (const c of cases) {
@@ -1103,7 +1119,7 @@ describe("[A3.answers.earlier-version] a request another version applied is answ
     const id = await decidedBefore(AGENT, {
       entry: "task.update",
       input: { task: task.ref, set: { summary: "Set earlier" }, clear: ["place"] },
-      ops: [{ kind: "task.patch", task: task.id, set: { summary: "Set earlier" } }],
+      sent: { command: "task.patch", input: { task: task.id, set: { brief: "Set earlier" } } },
     });
     const [answer] = await sentAgain(AGENT, id, [
       {
@@ -1123,7 +1139,7 @@ describe("[A3.answers.earlier-version] a request another version applied is answ
     const id = await decidedBefore(USER, {
       entry: "group.manage",
       input: { action: "create", path: "Only an area" },
-      ops: [{ kind: "area.create", id: area, title: "Only an area" }],
+      sent: { command: "area.create", input: { id: area, title: "Only an area" } },
     });
     const [answer] = await sentAgain(USER, id, [
       {
@@ -1176,7 +1192,7 @@ describe("[A3.answers.earlier-version] a request another version applied is answ
     const id = await decidedBefore(AGENT, {
       entry: "task.add",
       input: parsed.data,
-      ops: [{ kind: "task.create", id: task, title: "Added by a later version", inbox: true }],
+      sent: drafted({ id: task, title: "Added by a later version", inbox: true }),
       record: { version: 2, entry: "task.add", paths: ["tasks.0"], made: [], later: { kept: 1 } },
     });
     const [answer] = await sentAgain(AGENT, id, [{ op: "task.add", input }]);

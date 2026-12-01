@@ -2,7 +2,8 @@
 // holds. The same seed and the same ledger give the same plan: the requests, their sessions,
 // bases and positions, the backups and restores, the window, and the kill. Fixture text only.
 //
-// The workload mixes every operation of this build and every outcome the write path decides:
+// The workload mixes the tree's commands, as the service sends a tool's request, and every outcome
+// the write path decides:
 // creates with client IDs (some with initial children in the same request), patches with fresh,
 // stale and missing bases, two patches of one field in one request (one change row), moves,
 // completes, reopens, notes, log entries and sources by key, recent patches and links sent again
@@ -11,10 +12,16 @@
 // round first retries the requests the last kill left unanswered, and a few answered ones, whose
 // replays must match.
 import { newId } from "../../packages/storage/src/ids.ts";
-import type { Operation } from "../../packages/storage/src/write/request.ts";
 import type { Rng } from "../../packages/testkit/src/rng.ts";
 import type { Ledger } from "./ledger.ts";
-import { POINTS, type Action, type Kill, type PlannedRequest, type RoundPlan } from "./protocol.ts";
+import {
+  POINTS,
+  type Action,
+  type Command,
+  type Kill,
+  type PlannedRequest,
+  type RoundPlan,
+} from "./protocol.ts";
 import { REVISION_1_0 } from "./steps.ts";
 
 export const SESSIONS = 10;
@@ -86,105 +93,98 @@ function newRequest(rng: Rng, ledger: Ledger, round: number, n: number): Planned
     });
   const existing = (): string => rng.pick(ledger.tasks);
   const fresh = rng.chance(0.85) ? "fresh" : rng.chance(0.7) ? "stale" : "none";
-  let ops: Operation[];
-  let command: PlannedRequest["command"];
+  let commands: Command[];
   let base: PlannedRequest["base"] = "none";
   const roll = ledger.tasks.length === 0 ? 0 : rng.int(100);
+  const source = (): Record<string, unknown> => ({
+    kind: "ticket",
+    title: `Source ${String(c)}`,
+    key: `crash:k${String(rng.int(16))}`,
+  });
   if (roll < 24) {
     const id = taskId();
     ledger.tasks.push(id);
-    ops = [
-      {
-        kind: "task.create",
-        id: id as `t_${string}`,
-        title: `Crash task ${String(c)}`,
-        ...(rng.chance(0.3) ? { priority: rng.range(1, 4) } : {}),
-      },
-    ];
+    const draft = {
+      id,
+      title: `Crash task ${String(c)}`,
+      ...(rng.chance(0.3) ? { priority: rng.range(1, 4) } : {}),
+    };
+    commands = [drafts({ draft, sources: [] })];
   } else if (roll < 30) {
     // A task and its first children in one request: all of it commits, or none. It asks for a new
     // task whatever its source's key matches, so the task is always created, as the
     // checker expects.
     const id = taskId();
     ledger.tasks.push(id);
-    ops = [
-      {
-        kind: "task.create",
-        id: id as `t_${string}`,
-        title: `Crash task ${String(c)}`,
-        dedupe: "new",
-      },
-      { kind: "log.add", task: id, body: `Log ${String(c)}` },
-      {
-        kind: "source.add",
-        task: id,
-        source: {
-          kind: "ticket",
-          title: `Source ${String(c)}`,
-          key: `crash:k${String(rng.int(16))}`,
-        },
-      },
-    ];
+    const draft = { id, title: `Crash task ${String(c)}`, on_existing: "create_new" };
+    commands = [drafts({ draft, log: `Log ${String(c)}`, sources: [source()] })];
   } else if (roll < 52) {
     base = fresh;
     const set =
       rng.int(4) === 0
         ? { title: `Crash task ${String(c)} renamed` }
         : rng.int(3) === 0
-          ? { priority: rng.range(1, 4), summary: `Summary ${String(c)}` }
+          ? { priority: rng.range(1, 4), brief: `Summary ${String(c)}` }
           : rng.int(2) === 0
             ? { status: rng.pick(STATUSES), due: { date: `2026-12-${String(rng.range(10, 28))}` } }
-            : { owner: `Owner ${String(rng.int(5))}` };
-    ops = [{ kind: "task.patch", task: existing(), set }];
+            : // Refused as decided: a status the space does not have, a size its scale lacks.
+              rng.int(2) === 0
+              ? { status: `parked-${String(rng.int(5))}` }
+              : { effort: "XXL" };
+    commands = [{ command: "task.patch", input: { task: existing(), set } }];
   } else if (roll < 56) {
     // One field written twice in one request: one change row, first before, final after.
     base = fresh;
     const task = existing();
-    ops = [
-      { kind: "task.patch", task, set: { summary: `First ${String(c)}` } },
-      { kind: "task.patch", task, set: { summary: `Second ${String(c)}` } },
+    commands = [
+      { command: "task.patch", input: { task, set: { brief: `First ${String(c)}` } } },
+      { command: "task.patch", input: { task, set: { brief: `Second ${String(c)}` } } },
     ];
   } else if (roll < 60) {
+    // A task filed into a project the workload made, the first time a project made for it.
     base = fresh;
-    ops = [{ kind: "task.move", task: existing(), after: existing() }];
+    if (ledger.projects.length === 0) {
+      const id = newId("p", (bytes) => {
+        rng.fill(bytes);
+      });
+      ledger.projects.push(id);
+      commands = [{ command: "project.make", input: { id, title: `Crash project ${String(c)}` } }];
+    } else {
+      const under = rng.pick(ledger.projects);
+      commands = [{ command: "task.file", input: { task: existing(), under } }];
+    }
   } else if (roll < 67) {
     base = fresh;
-    ops = [{ kind: "task.complete", task: existing() }];
+    commands = [{ command: "task.complete", input: { task: existing() } }];
   } else if (roll < 72) {
     base = fresh;
-    ops = [{ kind: "task.reopen", task: existing() }];
+    commands = [{ command: "task.unfinish", input: { task: existing() } }];
   } else if (roll < 81) {
-    ops = [];
     const input = { task: existing(), body: `Note ${String(c)}`, kind: "note" };
-    command = { command: "note.add", input };
+    commands = [{ command: "note.add", input }];
   } else if (roll < 89) {
-    ops = [];
     const input = { task: existing(), body: `Log ${String(c)}`, kind: "progress" };
-    command = { command: "note.add", input };
+    commands = [{ command: "note.add", input }];
   } else if (roll < 93) {
-    ops = [
-      {
-        kind: "source.add",
-        task: existing(),
-        source: {
-          kind: "ticket",
-          title: `Source ${String(c)}`,
-          key: `crash:k${String(rng.int(16))}`,
-        },
-      },
-    ];
+    commands = [{ command: "source.link", input: { on: existing(), source: source() } }];
   } else if (roll < 97 && ledger.recent.length > 0) {
-    // A recent request's operations again under a new request ID: usually a no-op by now, a
+    // A recent request's commands again under a new request ID: usually a no-op by now, a
     // decision whose receipt is its only trace.
     base = "fresh";
-    ops = structuredClone(rng.pick(ledger.recent));
+    commands = structuredClone(rng.pick(ledger.recent));
   } else {
     // A task that was never created: NOT_FOUND, decided and stored.
     base = fresh;
-    ops = [{ kind: "task.patch", task: taskId(), set: { summary: `Lost ${String(c)}` } }];
+    commands = [
+      { command: "task.patch", input: { task: taskId(), set: { brief: `Lost ${String(c)}` } } },
+    ];
   }
-  if (ops.length === 1 && (ops[0]?.kind === "task.patch" || ops[0]?.kind === "source.add")) {
-    ledger.recent.push(ops);
+  const [only] = commands;
+  if (
+    commands.length === 1 &&
+    (only?.command === "task.patch" || only?.command === "source.link")
+  ) {
+    ledger.recent.push(commands);
     if (ledger.recent.length > 16) ledger.recent.shift();
   }
   const agent = AGENT_SESSIONS.get(session);
@@ -193,13 +193,19 @@ function newRequest(rng: Rng, ledger: Ledger, round: number, n: number): Planned
     request_id,
     scope_id,
     base,
-    ops,
-    ...(command === undefined ? {} : { command }),
+    commands,
     ...(agent === undefined ? {} : { agent }),
   };
   ledger.requests.set(planned.key, planned);
   return planned;
 }
+
+/** One draft as the tree's block of drafts takes it, a slot each for its create, log and sources. */
+const drafts = (draft: {
+  draft: Record<string, unknown>;
+  log?: string;
+  sources: Record<string, unknown>[];
+}): Command => ({ command: "tasks.draft", input: { groups: [], drafts: [draft], folders: [] } });
 
 /** Inserts `action` at a random index from `from` to `to` (default: the end). Returns the index. */
 function insert(

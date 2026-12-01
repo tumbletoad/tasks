@@ -5,12 +5,12 @@
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { AppError, FinishedRow, TaskFinishedResult } from "@ttasks/contracts";
-import { newId, type Operation, type WriteResult } from "@ttasks/storage";
+import { newId, type WriteResult } from "@ttasks/storage";
 import { readBatch } from "../src/http/feed.ts";
 import type { Caller } from "../src/ops/caller.ts";
 import { opCall, type OpsHost } from "../src/ops/index.ts";
 import { tempRoot } from "./harness.ts";
-import { treeHost, type TreeHost } from "./tree-host.ts";
+import { treeHost, type TreeCommand, type TreeHost } from "./tree-host.ts";
 
 let temp: { root: string; cleanup: () => void };
 let space: TreeHost;
@@ -63,7 +63,7 @@ function submit(command: string, input: Record<string, unknown>, at: number): Wr
   return send(command, input);
 }
 
-/** Tasks made and finished at `at`, in one commit: their IDs. */
+/** Tasks made and finished at `at`: their IDs. */
 function finish(
   count: number,
   at: number,
@@ -71,20 +71,27 @@ function finish(
   title = "Fixture finished",
 ): string[] {
   const ids = Array.from({ length: count }, () => newId("t"));
-  const ops = ids.flatMap((task, i): Operation[] => [
-    { kind: "task.create", id: task, title: `${title} ${String(i)}`, area: home },
-    ...(how === "dropped"
-      ? [{ kind: "task.archive", task } as const]
+  const drafts = ids.map((id, i) => ({
+    draft: { id, title: `${title} ${String(i)}`, under: home },
+    sources: [],
+  }));
+  const ends = ids.flatMap((task): TreeCommand[] =>
+    how === "dropped"
+      ? [{ command: "task.archive", input: { task } }]
       : how === "pending"
-        ? [{ kind: "task.complete", task } as const]
+        ? [{ command: "task.complete", input: { task } }]
         : [
-            { kind: "task.complete", task } as const,
-            { kind: "task.wrap_up", task, outcome: "Done as planned." } as const,
-          ]),
-  ]);
+            { command: "task.complete", input: { task } },
+            { command: "task.wrap_up", input: { task, outcome: "Done as planned." } },
+          ],
+  );
   clock = at;
-  const result = space.tree.submit(space.request(space.human, ops, { base: space.base() }));
-  if (result.status !== "applied") throw new Error(JSON.stringify(result.error));
+  // A request finds every task it names before it writes: the tasks are made first.
+  const made = { command: "tasks.draft", input: { groups: [], drafts, folders: [] } };
+  for (const commands of [[made], ends]) {
+    const result = space.tree.submit(space.request(space.human, commands, { base: space.base() }));
+    if (result.status !== "applied") throw new Error(JSON.stringify(result.error));
+  }
   return ids;
 }
 

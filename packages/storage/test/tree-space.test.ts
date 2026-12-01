@@ -6,7 +6,7 @@ import { afterAll, afterEach, describe, expect, test } from "vitest";
 import { newId } from "../src/ids.ts";
 import { StorageWorker } from "../src/worker/client.ts";
 import { createFixtureSpace, tempFolders, TEST_MACHINE } from "./space-helpers.ts";
-import { FIXTURE_MACHINE as MACHINE } from "./fixture-requests.ts";
+import { draftCommand, FIXTURE_MACHINE as MACHINE } from "./fixture-requests.ts";
 
 const temp = tempFolders("tree-space");
 const workers: StorageWorker[] = [];
@@ -34,7 +34,7 @@ describe("[S2.tree.space] a tree space in a folder, served by the storage worker
         origin: "cli",
       },
       intent: { entry: "task.add", input: { tasks: [{ title: "Fix the export" }] } },
-      ops: [{ kind: "task.create", title: "Fix the export" }],
+      ...draftCommand("Fix the export"),
     };
     const result = await writer.submit(request);
     expect(result.status).toBe("applied");
@@ -51,7 +51,8 @@ describe("[S2.tree.space] a tree space in a folder, served by the storage worker
     expect((await writer.submit(other)).error?.code).toBe("REQUEST_ID_REUSED");
     // What the tree does not take yet is refused by name, never left out without a word.
     const finish = {
-      ...request,
+      space_id: request.space_id,
+      actor: request.actor,
       request_id: newId("op").slice(3),
       intent: { entry: "task.finish", input: { task: "M-1", outcome: "Sent" } },
       ops: [{ kind: "task.complete", task: "M-1", outcome: "Sent" }],

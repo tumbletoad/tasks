@@ -13,7 +13,6 @@ import {
   type Id,
   type MachineInfo,
   type SpaceWriterHandle,
-  type WriteRequest,
   type WriteResult,
 } from "@ttasks/storage";
 import { checkedDriver } from "./mira.ts";
@@ -87,20 +86,22 @@ function makers(
   writer: () => Writer,
 ): Pick<Fixture<unknown>, "task"> {
   let counter = 0;
-  const submit = async (ops: WriteRequest["ops"]): Promise<WriteResult> => {
+  const submit = async (command: string, input: Record<string, unknown>): Promise<WriteResult> => {
     counter += 1;
-    const request: WriteRequest = {
+    const request = {
       space_id: spaceId,
       request_id: `launch-fixture-${String(counter).padStart(8, "0")}`,
       actor: credential,
-      ops,
+      command,
+      input,
     };
     const result = await writer().submit(request);
     if (result.status !== "applied") throw new Error(`The fixture write was ${result.status}`);
     return result;
   };
   const task = async (): Promise<Id<"t">> => {
-    const result = await submit([{ kind: "task.create", title: "Fix appointment time zones" }]);
+    const drafts = [{ draft: { title: "Fix appointment time zones" }, sources: [] }];
+    const result = await submit("tasks.draft", { groups: [], drafts, folders: [] });
     return result.results[0]?.id as Id<"t">;
   };
   return { task };

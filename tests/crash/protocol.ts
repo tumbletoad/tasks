@@ -9,7 +9,13 @@
 // stdin, and results come back reduced to statuses, IDs, sequence numbers and codes.
 import { writeSync } from "node:fs";
 import { dirname, join } from "node:path";
-import type { Operation, WriteResult } from "../../packages/storage/src/write/request.ts";
+import type { WriteResult } from "../../packages/storage/src/write/request.ts";
+
+/** One of the tree's commands, as a request names it. */
+export interface Command {
+  command: string;
+  input: Record<string, unknown>;
+}
 
 /** Where a fault point is, by the code that calls its seam. */
 /** A round's backups folder: beside its space, as the service keeps a space's backups outside it. */
@@ -62,10 +68,8 @@ export interface PlannedRequest {
   scope_id: string;
   /** `fresh`: the newest as_of the child has seen. `stale`: an older one. */
   base: "none" | "fresh" | "stale";
-  /** Today's operations, or none when the request is one of the tree's own `command`s. */
-  ops: Operation[];
-  /** One of the tree's own commands, as the service sends it. */
-  command?: { command: string; input: Record<string, unknown> };
+  /** The tree's commands, as the service sends a tool's request: one alone is that command. */
+  commands: Command[];
   /**
    * The label of the agent actor the request is from (`script`, `agent:unknown`), which
    * joins the space on its first act through `actor.register`, as the service's request path adds
