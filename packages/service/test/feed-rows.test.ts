@@ -291,7 +291,7 @@ describe("[M6.page.run-feed] a run's change carries its task's row, which shows 
 });
 
 describe("[M6.page.run-feed] a run on a project names the project, and carries no task row", () => {
-  test("its batch has the run with the project's ID and no task entity, which a client would read as a row withheld", async () => {
+  test("its batch has the run with the project's ID and no task entity, which a client would read as a row withheld; once it asks, the project's row carries the question", async () => {
     const made = (await call("group.manage", {
       action: "create",
       path: "Fixture feed yard",
@@ -314,7 +314,7 @@ describe("[M6.page.run-feed] a run on a project names the project, and carries n
       },
     });
     const from = (await readHead(reader)).cursor.seq;
-    await store.createRun(
+    const queued = await store.createRun(
       {
         task: project,
         machine,
@@ -332,6 +332,36 @@ describe("[M6.page.run-feed] a run on a project names the project, and carries n
     const entities = batch.events.flatMap((e) => e.entities);
     expect(entities.filter((e) => e.type === "run").map((e) => e.task)).toEqual([project]);
     expect(entities.filter((e) => e.type === "task")).toEqual([]);
+    // It ends asking: the batch carries the project's row with the question, never an empty row.
+    const asked = (await readHead(reader)).cursor.seq;
+    await store.transitionRun(queued.id, { state: "queued", version: queued.version }, "failed", {
+      reason: "needs_input",
+      result: {
+        ok: false,
+        outcome: "needs_input",
+        exitCode: 0,
+        signal: null,
+        nativeId: null,
+        text: "Fixture which shelf?",
+        error: null,
+        usage: null,
+        appTools: null,
+        declined: 0,
+        permissionDenials: 0,
+        durationMs: 1,
+      },
+    });
+    const after = (await readBatch(reader, asked, { here })).batch.events.flatMap(
+      (e) => e.entities,
+    );
+    expect(after.filter((e) => e.type === "task")).toEqual([]);
+    expect(after.filter((e) => e.type === "node").map((e) => e.row)).toMatchObject([
+      { id: project, questions: [{ ref: queued.id, text: "Fixture which shelf?" }] },
+    ]);
+    const snapshot = await readSnapshot(reader, here);
+    expect(snapshot.nodes.find((n) => n.id === project)?.questions).toMatchObject([
+      { ref: queued.id, instance: "codex-work" },
+    ]);
   });
 });
 
