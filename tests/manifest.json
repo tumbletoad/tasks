@@ -4306,6 +4306,14 @@
       "profiles": ["v1"]
     },
     {
+      "id": "A2.3.12.2.build.download",
+      "title": "The build's downloads (Node's runtime, its SHASUMS and signature, Electron) try a 5xx or a dropped connection again after a short pause, a few times in well under a minute, and say so in the log; a 404 or another 4xx fails at once with its own words; bytes whose pinned checksum does not match fail at once and are never tried again",
+      "source": "A2 3.12.2",
+      "owner": "M1",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "A2.3.12.2.build.bundle",
       "title": "The esbuild bundles: the build's stamps and worker-entry rewrites match the sources exactly once, the guard refuses a module URL a bundle cannot keep, lib/ holds the entry, the CLI and the three worker entries, imports only built-ins, holds no machine path, ships its licences, is reproducible, and the entry runs with the compile cache on",
       "source": "A2 3.12.2, A7 3.8 M1.13",

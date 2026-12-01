@@ -20,6 +20,7 @@ import * as ResEdit from "resedit";
 import { PRODUCT_ID, PRODUCT_NAME, PUBLISHER } from "@ttasks/brand";
 import { ICON_SVG, iconPng } from "@ttasks/brand/icons";
 import { readZip } from "../../packages/service/src/version/archive.ts";
+import { download, type Fetch } from "../../scripts/build/download.ts";
 import type { Build } from "./src/rules.ts";
 
 export const DESKTOP_DIR = dirname(fileURLToPath(import.meta.url));
@@ -47,17 +48,19 @@ const sha256 = (data: Buffer): string => createHash("sha256").update(data).diges
  * The pinned Electron zip of `platform`, from `cacheDir` or downloaded there. Cached bytes are
  * checked like fresh ones; a zip whose SHA-256 is not the pin's is refused.
  */
-export async function fetchElectron(platform: ElectronPlatform, cacheDir: string): Promise<Buffer> {
+export async function fetchElectron(
+  platform: ElectronPlatform,
+  cacheDir: string,
+  /** Tests answer with their own. */
+  options: { readonly fetch?: Fetch; readonly pause?: (ms: number) => Promise<void> } = {},
+): Promise<Buffer> {
   const entry = ELECTRON_PIN.platforms[platform];
   const file = join(cacheDir, `electron-v${ELECTRON_PIN.version}`, entry.file);
   let data: Buffer;
   if (existsSync(file)) {
     data = readFileSync(file);
   } else {
-    const url = new URL(entry.file, ELECTRON_PIN.base).href;
-    const response = await fetch(url, { redirect: "follow" });
-    if (!response.ok) throw new Error(`GET ${url}: HTTP ${String(response.status)}`);
-    data = Buffer.from(await response.arrayBuffer());
+    data = await download(new URL(entry.file, ELECTRON_PIN.base).href, options);
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(`${file}.part`, data);
     renameSync(`${file}.part`, file);
