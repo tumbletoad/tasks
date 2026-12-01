@@ -24,7 +24,6 @@ import {
 import { checkedDriver } from "@ttasks/testkit";
 import { FIXTURE_MACHINE } from "../../storage/test/fixture-requests.ts";
 import type { OpsHost, ServedSpace } from "../src/ops/index.ts";
-import { servedReader } from "../src/ops/tree.ts";
 import { readerOf } from "./harness.ts";
 
 /** This machine in a tree host: the space's authority. */
@@ -132,7 +131,7 @@ export async function treeHost(
     openRuns: (machine: string) => Promise.resolve(tree.openRuns(machine)),
   } as unknown as SpaceWriterHandle;
   // As the service serves it: its reads under the names the handlers use (ops/tree.ts).
-  const reader = servedReader(readerOf(readConn));
+  const reader = readerOf(readConn);
   const asOf = (): string => {
     const row =
       conn

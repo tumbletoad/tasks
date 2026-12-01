@@ -5,7 +5,6 @@
 import { formatTaskRef, type Row, type WorkerConnection } from "@ttasks/storage";
 import { REMOVED_NOTES, SUBTASKS } from "@ttasks/contracts";
 import type { ListedProject, TreeProject } from "./tree-groups.ts";
-import { treeTables } from "./tree.ts";
 import {
   foldersAbove,
   levelsAbove,
@@ -234,7 +233,7 @@ const TREE: Record<string, Statement> = {
  * unless `trash` asks for one.
  */
 export async function readTreeTask(
-  served: WorkerConnection,
+  reader: WorkerConnection,
   ref: string,
   options: {
     readonly machine: string;
@@ -249,7 +248,6 @@ export async function readTreeTask(
     readonly removed?: boolean;
   },
 ): Promise<TaskRead> {
-  const reader = treeTables(served);
   const key = taskKey(ref);
   const params = {
     id: key.id,
@@ -401,7 +399,7 @@ export async function readTreeProjectList(
 }
 
 async function projectsRead(served: WorkerConnection, machine: string, counted: boolean) {
-  const [space, rows, folders, active] = await treeTables(served).transaction("deferred", [
+  const [space, rows, folders, active] = await served.transaction("deferred", [
     TREE["space"] as Statement,
     { sql: PROJECTS.rows, mode: "all" },
     { sql: PROJECTS.foldersHere, mode: "all", params: { machine } },
@@ -446,7 +444,7 @@ export async function readTreeSiblings(
 ): Promise<Sibling[]> {
   const places = new Set(destinations.flatMap((d) => d.project ?? d.area ?? []));
   const loose = destinations.some((d) => d.project === null && d.area === null);
-  const [space, rows] = await treeTables(served).transaction("deferred", [
+  const [space, rows] = await served.transaction("deferred", [
     TREE["space"] as Statement,
     {
       sql: SIBLINGS,

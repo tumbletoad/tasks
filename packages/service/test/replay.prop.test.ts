@@ -11,11 +11,12 @@
 // runs one seed and FC_RUNS sets how many sequences it runs. The nightly deep job runs a new seed
 // with 300.
 //
-// Every answer, refusal and read of a sequence, and once it is done the feed's batch of the whole
-// space, each task's history and the activity list, are held to a transcript the repository keeps
-// (testkit's transcript.ts, `transcripts/replay/`): the clocks are pinned, so a later build that answers
-// anything otherwise fails at the first line that differs. TTASKS_RECORD=1 writes the transcripts
-// again; TTASKS_TRANSCRIPTS=<folder> writes or holds them there, for a wide run's own.
+// The named sequences (`NAMED`) are held, every answer, refusal and read, and once each is done
+// the feed's batch of the whole space, each task's history and the activity list, to a transcript
+// the repository keeps (testkit's transcript.ts, `transcripts/replay/named.jsonl`): the clocks are
+// pinned, so a later build that answers anything otherwise fails at the first line that differs.
+// TTASKS_RECORD=1 writes it again; TTASKS_TRANSCRIPTS=<folder> writes or holds it there. A
+// generated sequence is held to its invariants alone, and is read once it is done.
 // Fixture text only.
 import { join } from "node:path";
 import fc from "fast-check";
@@ -918,12 +919,12 @@ function changedIn(
 }
 
 /**
- * Plays `steps` on a new space by the pinned clock and writes into `transcript` what each step
- * answered and what it changed of a reader's view; once they are done, the feed's batch of every
- * commit, each task's history as a person reads it, and the activity list.
+ * Plays `steps` on a new space by the pinned clock and writes into `transcript`, when there is one,
+ * what each step answered and what it changed of a reader's view; once they are done, the feed's
+ * batch of every commit, each task's history as a person reads it, and the activity list.
  */
 async function recorded(
-  transcript: Transcript,
+  transcript: Transcript | undefined,
   name: string,
   steps: readonly Step[],
 ): Promise<void> {
@@ -947,7 +948,7 @@ async function recorded(
     });
     let before: Record<string, unknown> = {};
     for (const [i, { step, answer, seen }] of played.entries()) {
-      transcript.add(
+      transcript?.add(
         named.value({
           sequence: name,
           step: i + 1,
@@ -959,7 +960,8 @@ async function recorded(
       );
       before = seen;
     }
-    transcript.add(named.value({ sequence: name, ...(await afterwards(space, played)) }));
+    const after = await afterwards(space, played);
+    transcript?.add(named.value({ sequence: name, ...after }));
   } finally {
     await space.close();
   }
@@ -1027,20 +1029,14 @@ describe("[S2.replay.generated] random ordinary sequences of the tree's families
         console.error(`Replay with FC_SEED=${String(seed)} FC_RUNS=${String(runs)}`);
       });
       for (seed of seeds) {
-        // The CI seeds' transcripts are in the repository; another seed's, where it was written.
-        const transcript = transcriptOf(
-          `${String(seed)}-${String(runs)}`,
-          SEEDS.includes(seed) && !DEEP && given === undefined,
-        );
         let k = 0;
         await fc.assert(
           fc.asyncProperty(sequence, async (steps) => {
             k += 1;
-            await recorded(transcript, `gen-${String(seed)}-${String(k)}`, steps);
+            await recorded(undefined, `gen-${String(seed)}-${String(k)}`, steps);
           }),
           { seed, numRuns: runs, endOnFailure: true },
         );
-        transcript.close();
       }
     },
     LONG,

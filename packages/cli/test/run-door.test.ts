@@ -240,7 +240,7 @@ describe("[A4.3.11.run.door] ttasks run: a person starts a background run of a t
       const served = service?.ops.spaces().find((s) => s.id === spaceId);
       const rows = (await served?.reader?.transaction("deferred", [
         {
-          sql: "SELECT run_id, session_id FROM log_entries WHERE body = $body",
+          sql: "SELECT run_id, session_id FROM main.notes WHERE body = $body",
           mode: "all",
           params: { body: LOG_MARK },
         },
