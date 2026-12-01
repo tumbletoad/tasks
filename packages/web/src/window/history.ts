@@ -5,8 +5,8 @@
 // closes the window, or goes back to the task it followed from; Forward opens it again; Close
 // steps back over all of them to the view. An entry that names a task without that count (a link,
 // `ttasks open`) is put on the view's entry first, so Back and Close work the same from there.
-import { useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
-import { useCallback, useEffect } from "react";
+import { useNavigate, useRouter, type AnyRouter, type RouterHistory } from "@tanstack/react-router";
+import { useCallback } from "react";
 import type { TaskRow } from "@ttasks/client/store";
 
 type Search = Record<string, unknown>;
@@ -23,35 +23,44 @@ function kept(state: object): Record<string, unknown> {
   );
 }
 
-/**
- * The view's window: `(task)` opens it, or follows to another task when one is open; `()` closes
- * it; `(undefined, true)` drops a task that does not exist from the URL. `linked: false`: a view
- * whose card is no window yet (Routines) leaves a link's entry as it came.
- */
-export function useTaskWindow({ linked = true }: { readonly linked?: boolean } = {}): (
-  task: Pick<TaskRow, "ref"> | undefined,
-  gone?: boolean,
-) => void {
-  const navigate = useNavigate();
-  const router = useRouter();
-  const location = useRouterState({ select: (s) => s.location });
+/** The addresses whose `?task=` is a task's window: the views with a task list, a project, a search. */
+const WINDOWED =
+  /^\/s\/[^/]+\/(?:today|inbox|open|waiting|review|backlog|completed|agents|trash|search|project\/[^/]+)$/u;
 
-  // A task named without its window entry: the view's entry under it, then the window's.
-  useEffect(() => {
-    const task = (location.search as Search)["task"];
-    if (!linked || typeof task !== "string" || location.state.window !== undefined) return;
-    const state = kept(location.state);
+/**
+ * Puts the view's own entry under a task's window that an address opened without one (a link,
+ * `ttasks open`, an older entry), once each time such an address is reached.
+ */
+export function standWindowsOnTheirViews(router: {
+  readonly subscribe: AnyRouter["subscribe"];
+  readonly buildLocation: AnyRouter["buildLocation"];
+  readonly history: RouterHistory;
+}): () => void {
+  return router.subscribe("onResolved", ({ toLocation: at }) => {
+    const task = (at.search as Search)["task"];
+    if (typeof task !== "string" || at.state.window !== undefined) return;
+    if (!WINDOWED.test(at.pathname)) return;
+    const state = kept(at.state);
     const view = router.buildLocation({
-      to: location.pathname,
-      search: withoutTask(location.search as Search),
+      to: at.pathname,
+      search: withoutTask(at.search as Search),
     } as never);
     router.history.replace(view.href, state);
     // The history writes the browser's entry in a microtask, and a push queued in the same task
     // would take the replaced entry's place.
     queueMicrotask(() => {
-      router.history.push(location.href, { ...state, window: 1 });
+      router.history.push(at.href, { ...state, window: 1 });
     });
-  }, [linked, location, router]);
+  });
+}
+
+/**
+ * The view's window: `(task)` opens it, or follows to another task when one is open; `()` closes
+ * it; `(undefined, true)` drops a task that does not exist from the URL.
+ */
+export function useTaskWindow(): (task: Pick<TaskRow, "ref"> | undefined, gone?: boolean) => void {
+  const navigate = useNavigate();
+  const router = useRouter();
 
   return useCallback(
     (task, gone = false) => {

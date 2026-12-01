@@ -38,6 +38,7 @@ import { PageScreen } from "../library/PageScreen.tsx";
 import { SearchPage, TaskPage, ViewPage } from "./pages.tsx";
 import { ProjectScreen } from "./ProjectScreen.tsx";
 import { SettingsPage } from "./Settings.tsx";
+import { standWindowsOnTheirViews } from "../window/history.ts";
 import { SpaceSession } from "./session.tsx";
 import { Shell } from "./Shell.tsx";
 import { isView, LANDING } from "@ttasks/client/today";
@@ -215,6 +216,7 @@ const routeTree = rootRoute.addChildren([
 // Back and Forward bring a view back where it was scrolled to, so closing a task's window with
 // Back leaves its list where it was.
 export const router = createRouter({ routeTree, defaultPreload: false, scrollRestoration: true });
+standWindowsOnTheirViews(router);
 
 declare module "@tanstack/react-router" {
   interface Register {
