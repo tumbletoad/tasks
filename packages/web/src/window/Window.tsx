@@ -6,7 +6,7 @@
 // routine and a project later: a header with the path, a menu and Close, a heading under it, the
 // main column, and the properties in one narrow column beside it (behind Details on a phone), with a
 // foot fixed under the main column. The frame does not know it sits in an overlay.
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Dialog, Modal, ModalOverlay } from "react-aria-components";
 import { classes } from "../app/css.ts";
 import { CrossIcon, ChevronIcon } from "../app/Icons.tsx";
@@ -137,6 +137,7 @@ export function WindowFrame({
   const head = useRef<HTMLHeadingElement>(null);
   const sideId = useId();
   const [details, setDetails] = useState(false);
+  const footing = useFootRoom();
   // Focus starts on the heading, before the dialog would take it for itself, without a scroll.
   useLayoutEffect(() => {
     head.current?.focus({ preventScroll: true });
@@ -197,10 +198,38 @@ export function WindowFrame({
       >
         {side}
       </aside>
-      {foot === undefined ? null : <div className={styles.foot}>{foot}</div>}
+      {foot === undefined ? null : (
+        <div ref={footing} className={styles.foot}>
+          {foot}
+        </div>
+      )}
     </>
   );
 }
 
 /** A tool button for the header, such as the menu's. */
 export const toolClass = styles.tool;
+
+/**
+ * Keeps `--k-foot` at the room the foot takes from the bottom of the screen, so a toast stands
+ * above the composer and its actions instead of over them.
+ */
+function useFootRoom(): (element: HTMLDivElement | null) => () => void {
+  return useCallback((element: HTMLDivElement | null) => {
+    const root = document.documentElement;
+    if (element === null) return () => undefined;
+    const measure = () => {
+      const room = Math.max(0, window.innerHeight - element.getBoundingClientRect().top);
+      root.style.setProperty("--k-foot", `${String(Math.round(room))}px`);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+      root.style.removeProperty("--k-foot");
+    };
+  }, []);
+}
