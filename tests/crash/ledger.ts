@@ -66,6 +66,8 @@ export class Ledger {
   readonly inflight = new Map<string, PlannedRequest>();
   /** Task IDs the plan created or meant to. */
   readonly tasks: string[] = [];
+  /** Project IDs the plan made or meant to, which its moves file tasks into. */
+  readonly projects: string[] = [];
   /** The commands of recent single patches and source links, which the plan sends again. */
   readonly recent: Command[][] = [];
   readonly backups = new Map<string, BackupEntry>();

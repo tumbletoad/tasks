@@ -127,7 +127,10 @@ function newRequest(rng: Rng, ledger: Ledger, round: number, n: number): Planned
           ? { priority: rng.range(1, 4), brief: `Summary ${String(c)}` }
           : rng.int(2) === 0
             ? { status: rng.pick(STATUSES), due: { date: `2026-12-${String(rng.range(10, 28))}` } }
-            : { waiting_on: `Owner ${String(rng.int(5))}` };
+            : // Refused as decided: a status the space does not have, a size its scale lacks.
+              rng.int(2) === 0
+              ? { status: `parked-${String(rng.int(5))}` }
+              : { effort: "XXL" };
     commands = [{ command: "task.patch", input: { task: existing(), set } }];
   } else if (roll < 56) {
     // One field written twice in one request: one change row, first before, final after.
@@ -138,9 +141,18 @@ function newRequest(rng: Rng, ledger: Ledger, round: number, n: number): Planned
       { command: "task.patch", input: { task, set: { brief: `Second ${String(c)}` } } },
     ];
   } else if (roll < 60) {
-    // A task filed at the top of the space, where most already are: often a no-op.
+    // A task filed into a project the workload made, the first time a project made for it.
     base = fresh;
-    commands = [{ command: "task.file", input: { task: existing() } }];
+    if (ledger.projects.length === 0) {
+      const id = newId("p", (bytes) => {
+        rng.fill(bytes);
+      });
+      ledger.projects.push(id);
+      commands = [{ command: "project.make", input: { id, title: `Crash project ${String(c)}` } }];
+    } else {
+      const under = rng.pick(ledger.projects);
+      commands = [{ command: "task.file", input: { task: existing(), under } }];
+    }
   } else if (roll < 67) {
     base = fresh;
     commands = [{ command: "task.complete", input: { task: existing() } }];

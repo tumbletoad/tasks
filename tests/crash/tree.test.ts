@@ -21,11 +21,12 @@ afterAll(temp.cleanup);
 
 describe("[S2.tree.crash] the tree writer survives a kill at each write point and a lost reply", () => {
   test(
-    "before and after a COMMIT and by a timer, in a command and in a request of today's operations, each followed by a resend: nothing lost, nothing twice",
+    "before and after a COMMIT and by a timer, in a command, in a request of several and in a capture's block of drafts, each followed by a resend: nothing lost, nothing twice",
     { timeout: 300_000 },
     async () => {
       const space = new TreeCrashSpace(await checkedDriver(), temp.make());
-      // Requests 1 to 11 are the tree's own commands, 12 to 18 today's operations. The last
+      // Requests 1 to 11 are one command each, 12 to 17 and 19 lists of a tool's commands as the
+      // service sends them, 19 a capture's draft with its log and sources in one block. The last
       // round runs to its end.
       const kills: TreeKill[] = [
         { point: "before-commit", request: 3 },
@@ -33,6 +34,8 @@ describe("[S2.tree.crash] the tree writer survives a kill at each write point an
         { afterMs: 5 },
         { point: "before-commit", request: 12 },
         { point: "after-commit", request: 15 },
+        { point: "before-commit", request: 19 },
+        { point: "after-commit", request: 19 },
         null,
       ];
       const resent = { fresh: 0, stored: 0, "after-timer": 0 };
@@ -53,7 +56,7 @@ describe("[S2.tree.crash] the tree writer survives a kill at each write point an
       }
       // Each round after a kill at a write point began with the request the kill left
       // unanswered: decided again after a kill before its COMMIT, answered as stored after one.
-      expect(resent).toMatchObject({ fresh: 2, stored: 2 });
+      expect(resent).toMatchObject({ fresh: 3, stored: 3 });
     },
   );
 
@@ -79,6 +82,8 @@ describe("[S2.tree.crash] the tree writer survives a kill at each write point an
         { point: "after-commit", request: 12 },
         { point: "before-commit", request: 15 },
         { point: "after-commit", request: 18 },
+        { point: "before-commit", request: 19 },
+        { point: "after-commit", request: 19 },
         null,
       ];
       for (const [n, kill] of kills.entries()) {

@@ -14,6 +14,8 @@ import {
   type Id,
   type Operation,
   type ReceiptLookup,
+  type TaskCreate,
+  type TaskMove,
   type SpaceWriterHandle,
   type WorkerConnection,
   type WriteRequest,
@@ -27,6 +29,15 @@ import { readerOf } from "./harness.ts";
 
 /** This machine in a tree host: the space's authority. */
 export const TREE_MACHINE = FIXTURE_MACHINE;
+
+/**
+ * An operation a read's fixture writes in today's notation, as far as the tree's commands carry
+ * it: a new task or a move names no sibling (`after`, `before`), which a filing does not take.
+ */
+export type FixtureOp =
+  | Exclude<Operation, TaskCreate | TaskMove>
+  | Omit<TaskCreate, "after" | "before">
+  | Omit<TaskMove, "after" | "before">;
 
 /** One of the tree's own commands, as a request sends it. */
 export interface TreeCommand {
@@ -271,14 +282,14 @@ export function entryCommand(op: EntryOp): TreeCommand {
 const TREE_FIELD: Readonly<Record<string, string>> = { summary: "brief", context: "description" };
 
 /** An operation's fields, without its kind. */
-function inputOf(op: Operation): Record<string, unknown> {
+function inputOf(op: FixtureOp): Record<string, unknown> {
   const input: Record<string, unknown> = { ...op };
   delete input["kind"];
   return input;
 }
 
 /** The tree's command for one operation that is not a new task, as the service sends it. */
-function toolCommand(op: Operation): TreeCommand {
+function toolCommand(op: FixtureOp): TreeCommand {
   const version = (v: number | undefined) => (v === undefined ? {} : { version: v });
   const carry = (c: unknown) => (c === undefined ? {} : { carry: c });
   switch (op.kind) {
@@ -347,7 +358,7 @@ function toolCommand(op: Operation): TreeCommand {
 }
 
 /** A new task as a draft of the tree's `tasks.draft`, in the tree's names. */
-function draftOf(op: Extract<Operation, { kind: "task.create" }>): Record<string, unknown> {
+function draftOf(op: Extract<FixtureOp, { kind: "task.create" }>): Record<string, unknown> {
   const draft: Record<string, unknown> = { title: op.title };
   if (op.id !== undefined) draft["id"] = op.id;
   const under = op.project ?? op.area;
@@ -366,7 +377,7 @@ function draftOf(op: Extract<Operation, { kind: "task.create" }>): Record<string
  * `ops` as the tree's commands the service sends for them: a run of new tasks, with the sources and
  * folders that name them, is one block of drafts; any other operation is its own command.
  */
-function treeCommands(ops: readonly Operation[]): TreeCommand[] {
+function treeCommands(ops: readonly FixtureOp[]): TreeCommand[] {
   type Draft = { draft: Record<string, unknown>; sources: unknown[] };
   const commands: TreeCommand[] = [];
   let block: { drafts: Draft[]; folders: unknown[]; byId: Map<string, Draft> } | undefined;
@@ -405,11 +416,11 @@ function treeCommands(ops: readonly Operation[]): TreeCommand[] {
 export function submitInOrder(
   f: Pick<TreeHost, "tree" | "request" | "base">,
   who: Credential,
-  ops: readonly (Operation | EntryOp)[],
+  ops: readonly (FixtureOp | EntryOp)[],
   extra: Partial<CommandsRequest> = {},
 ): WriteResult {
   let last: WriteResult | undefined;
-  let run: Operation[] = [];
+  let run: FixtureOp[] = [];
   const send = (commands: readonly TreeCommand[]): void => {
     last = f.tree.submit(f.request(who, commands, { base: f.base(), ...extra }));
   };
@@ -419,7 +430,7 @@ export function submitInOrder(
   };
   for (const op of ops) {
     if (!ENTRY_KINDS.has(op.kind)) {
-      run.push(op as Operation);
+      run.push(op as FixtureOp);
       continue;
     }
     flush();

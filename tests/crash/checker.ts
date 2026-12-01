@@ -252,11 +252,14 @@ function checkValues(conn: Connection, ledger: Ledger, found: Found): void {
         want.set(`${entity} ${field} ${id}`, { entity, id, field, value });
       }
     };
-    /** An entry a request added: its words are in the commit. */
+    /** An entry a request added: its words are in the commit, once. */
     const wrote = (task: unknown, body: unknown): void => {
       if (d.status !== "applied" || typeof body !== "string") return;
-      if (entry.get<{ n: number }>({ seq, task: String(task), body })?.n === 0) {
+      const n = entry.get<{ n: number }>({ seq, task: String(task), body })?.n ?? 0;
+      if (n === 0) {
         found.add("request-whole", `the commit at seq ${String(seq)} lost the words of an entry`);
+      } else if (n > 1) {
+        found.add("request-whole", `the commit at seq ${String(seq)} wrote an entry twice`);
       }
     };
     for (const { command, input } of planned.commands) {

@@ -83,7 +83,7 @@ export async function run(
 }
 
 /** How many requests a round sends of its own. */
-export const ROUND_REQUESTS = 18;
+export const ROUND_REQUESTS = 19;
 
 /** The ID of request `k` of round `n`. */
 const requestId = (n: number, k: number) => `round-${String(n)}-request-${String(k)}`;
@@ -99,7 +99,7 @@ function requests(n: number): TreePlanned[] {
   const id = (k: number) => requestId(n, k);
   const task = (k: number) => `t_${String(k + n + 1).padStart(26, "0")}` as const;
   const parent = task(0);
-  const [captured, again, follow] = [task(100), task(200), task(300)];
+  const [captured, again, follow, whole] = [task(100), task(200), task(300), task(400)];
   const page = `pg_${String(n + 1).padStart(26, "0")}`;
   const ticket = { kind: "ticket", title: "T-2", key: `crash:P-${String(n)}` } as const;
   const mail = { kind: "email", title: "About it", key: `crash:M-${String(n)}` } as const;
@@ -302,6 +302,33 @@ function requests(n: number): TreePlanned[] {
           task_version: 1,
           brief_hash: "a1b2c3d4".repeat(8),
         },
+      },
+    },
+    {
+      request_id: id(19),
+      agent: true,
+      base: "none",
+      // A capture as the service sends one: the draft with its log and its sources in one block.
+      send: {
+        commands: [
+          {
+            command: "tasks.draft",
+            input: {
+              groups: [],
+              drafts: [
+                {
+                  draft: { id: whole, title: "Captured whole" },
+                  log: "Reported whole",
+                  sources: [
+                    { kind: "ticket", title: "T-4", key: `crash:W-${String(n)}` },
+                    { kind: "email", title: "About the whole", key: `crash:V-${String(n)}` },
+                  ],
+                },
+              ],
+              folders: [],
+            },
+          },
+        ],
       },
     },
   ];
