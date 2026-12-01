@@ -1,6 +1,6 @@
-// A project's window: opened from where a project is named (the path in a task's window, search),
+// A project's window: opened from where a project is mentioned (the path in a task's window),
 // renamed in place, archived and brought back, and "Open the project" to its screen; Escape and
-// Back return to where the person was. The side menu's tree still goes to the screen. Made-up text.
+// Back return to where the person was. The tree still goes to the screen. Made-up text.
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
 import { axeFound, eachTheme, picture, signIn, taskWindow } from "./page.ts";
@@ -73,7 +73,9 @@ test.describe("[A7.3.12.project-window.e2e] A project opens in a small window fr
 
     // Open the project: its screen, no window.
     await opened.locator('[data-part="project-screen"]').click();
-    await expect(page).toHaveURL(new RegExp(`/project/${tree.essays.id}$`, "u"));
+    await expect(page).toHaveURL(
+      (url) => url.pathname === `/s/${tree.id}/project/${tree.essays.id}` && url.search === "",
+    );
     await expect(opened).toHaveCount(0);
 
     // The side menu's tree goes to a project's screen, as before.

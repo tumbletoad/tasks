@@ -1210,6 +1210,8 @@ export function TaskList({
         current={currentKey}
         onCurrent={onCurrent}
         row={row}
+        // A project's screen is the only area view: its subprojects' headings lead into them.
+        tree={view === "area"}
         // The empty line shows once the rows are live; the list keeps a row that holds focus.
         {...(state.phase === "live" && empty !== undefined
           ? { empty: <p className={styles.line}>{empty}</p> }

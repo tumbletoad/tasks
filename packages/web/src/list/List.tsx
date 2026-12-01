@@ -14,7 +14,6 @@
 // - Focus is sacred: a row that holds focus stays in the list until focus leaves
 //   it, even when an update takes it out of the view, and an update keeps the focused row (or else
 //   the first visible row) at its place on screen.
-import { ProjectLink } from "../app/project-link.tsx";
 import { defaultRangeExtractor, useWindowVirtualizer, type Range } from "@tanstack/react-virtual";
 import {
   useCallback,
@@ -27,8 +26,10 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
+import { Link } from "@tanstack/react-router";
 import { classes } from "../app/css.ts";
 import { ChevronIcon } from "../app/Icons.tsx";
+import { ProjectLink } from "../app/project-link.tsx";
 import { useMachine } from "../app/machine.ts";
 import { useT } from "../i18n/intl.tsx";
 import { actionOf, type ActionId } from "../keys/keymap.ts";
@@ -93,6 +94,11 @@ export interface ListProps {
    * does not vanish under focus; the empty line follows when focus leaves.
    */
   readonly empty?: ReactNode;
+  /**
+   * The headings are the tree, the way into each project (a project's screen): they go to its
+   * screen. Elsewhere a heading only mentions a project, and opens its window.
+   */
+  readonly tree?: boolean;
 }
 
 /**
@@ -184,7 +190,14 @@ interface GroupBucket extends Bucket<GroupItem> {
   readonly sections: SectionBucket[];
 }
 
-export function List({ items: given, current: chosen, onCurrent, row, empty }: ListProps) {
+export function List({
+  items: given,
+  current: chosen,
+  onCurrent,
+  row,
+  empty,
+  tree = false,
+}: ListProps) {
   const t = useT();
   const { singleKeys } = useMachine();
   const root = useRef<HTMLDivElement>(null);
@@ -434,6 +447,18 @@ export function List({ items: given, current: chosen, onCurrent, row, empty }: L
                   <span className={styles.name} dir="auto">
                     {title}
                   </span>
+                ) : tree ? (
+                  <Link
+                    to="/s/$space/project/$project"
+                    params={(prev: { space?: string }) => ({
+                      space: prev.space ?? "",
+                      project: group.item?.group.node ?? "",
+                    })}
+                    className={styles.name}
+                    dir="auto"
+                  >
+                    {title}
+                  </Link>
                 ) : (
                   <ProjectLink
                     node={{ id: group.item.group.node, title }}

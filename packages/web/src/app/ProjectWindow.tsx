@@ -1,8 +1,9 @@
-// A project's window: the project itself, for a glance or a change from where it is named (the
-// path in a task's or a routine's window, a list's heading, search), without leaving the page. Its
-// name corrected in place, its brief, how it stands, where it sits with Move to…, its folder, and
-// Archive or Unarchive, each the project screen's own piece; "Open the project" goes to its screen,
-// where its tasks, library, notes, Open and Run are. The side menu's tree goes to the screen.
+// A project's window: the project itself, for a glance or a change from where it is mentioned (the
+// path in a task's or a routine's window, a list's heading in the views, Needs you, search), without
+// leaving the page. Its name corrected in place, its brief, how it stands, where it sits with Move
+// to…, its folder, and Archive or Unarchive, each the project screen's own piece; "Open the project"
+// goes to its screen, where its tasks, library, notes, Open and Run are. The tree navigates: the
+// side menu and a project's screen, its subprojects' headings too, go to the screen.
 import { Link } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { trail, type NodeRow } from "@ttasks/client/store";
