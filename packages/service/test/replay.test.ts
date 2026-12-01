@@ -1078,7 +1078,10 @@ describe("[S2.replay.projects] a filing with Undo and Redo, and from an older re
       const got = await answers("filing", [
         {
           op: "task.add",
-          input: { tasks: [{ title: "To be filed" }] },
+          // The second draft makes the projects the moves go in: a move makes none.
+          input: {
+            tasks: [{ title: "To be filed" }, { title: "Keep the deeds", under: "Home/Papers" }],
+          },
           as: "t",
           user: true,
           mark: "read",
@@ -1095,7 +1098,7 @@ describe("[S2.replay.projects] a filing with Undo and Redo, and from an older re
         get,
         {
           op: "task.update",
-          input: { task: "{t}", set: { under: "Garden/Shed" } },
+          input: { task: "{t}", set: { under: "Home" } },
           user: true,
           baseOf: "read",
           want: "conflict",

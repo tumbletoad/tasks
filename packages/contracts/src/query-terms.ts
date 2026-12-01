@@ -91,7 +91,7 @@ export function filterOf(word: string): QueryFilter | MistypedFilter | undefined
       : undefined;
   if (key !== undefined) return { key, op: op === "=" ? ":" : (op as QueryOp), length };
   if (op === "=" || rest === "") return undefined;
-  const now = NAMED_NOW[written];
+  const now = Object.hasOwn(NAMED_NOW, written) ? NAMED_NOW[written] : undefined;
   if (now !== undefined) return { suggestions: [now], length };
   const suggestions = QUERY_KEYS.filter((k) => misspelt(written, k));
   return suggestions.length === 0 ? undefined : { suggestions, length };
