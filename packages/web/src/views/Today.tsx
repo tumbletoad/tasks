@@ -28,11 +28,13 @@ import { Session } from "../context.ts";
 import type { Group } from "../list/items.ts";
 import { useT, type MessageId } from "../i18n/intl.tsx";
 import { affects } from "../store/queries.ts";
-import { questionsWaiting, type TaskRow } from "@ttasks/client/store";
+import { questionsWaiting, type RowQuestion, type TaskRow } from "@ttasks/client/store";
 import { useClock } from "../row/useClock.ts";
 import { useLive } from "../store/hooks.ts";
 import { useEdits } from "../edit/useEdits.ts";
 import { Questions } from "./Questions.tsx";
+import { useNodeRunList } from "../app/NodeRun.tsx";
+import { runView } from "../task/runs.ts";
 import { countFinished, type FinishedCounts } from "./finished.ts";
 import css from "./Today.module.css";
 import { TaskList, type GroupsOf } from "./TaskList.tsx";
@@ -126,6 +128,22 @@ export function TodayPage({ task, onExpand }: TodayProps) {
   );
 }
 
+/**
+ * The question of the space's newest run, while it waits: the space has no row in the feed, so its
+ * runs are read as the space's page reads them.
+ */
+function useSpaceQuestion(): RowQuestion | undefined {
+  const newest = useNodeRunList("space").runs.at(-1);
+  if (newest === undefined || runView(newest, "").said?.kind !== "question") return undefined;
+  return {
+    ref: newest.id,
+    by: newest.instance,
+    instance: newest.instance,
+    text: newest.answer ?? "",
+    at: newest.ended_at ?? newest.queued_at,
+  };
+}
+
 /** How many tasks' questions Today shows: the rest are a line away, under Agents' Needs you. */
 const QUESTIONS_SHOWN = 3;
 
@@ -141,14 +159,21 @@ function TodayQuestions({
   readonly onExpand: (task: Pick<TaskRow, "ref"> | undefined, gone?: boolean) => void;
 }) {
   const t = useT();
-  const { tasks, asking, instances, space } = useLive();
+  const { tasks, asking, instances, space, nodes } = useLive();
   const edits = useEdits();
+  const spaceAsks = useSpaceQuestion();
+  // A project's or the space's question waits beside the tasks', without Dismiss: the reply or a
+  // later run there answers it.
   const rows = useMemo(
     () =>
-      [...asking.values(), ...[...tasks.values()].filter((row) => questionsWaiting(row) > 0)].sort(
-        (a, b) => (b.questions?.[0]?.at ?? 0) - (a.questions?.[0]?.at ?? 0),
-      ),
-    [tasks, asking],
+      [
+        ...[...asking.values(), ...[...tasks.values()].filter((row) => questionsWaiting(row) > 0)],
+        ...[...nodes.values()].filter((n) => n.deleted_at === undefined && n.questions?.length),
+        ...(spaceAsks === undefined || space === undefined
+          ? []
+          : [{ id: space.id, kind: "space" as const, title: space.name, questions: [spaceAsks] }]),
+      ].sort((a, b) => (b.questions?.[0]?.at ?? 0) - (a.questions?.[0]?.at ?? 0)),
+    [tasks, asking, nodes, spaceAsks, space],
   );
   const [opening, setOpening] = useState<string | undefined>();
   // The window opens once the list has the task (a finished one is read first): then its field.
@@ -188,7 +213,10 @@ function TodayQuestions({
     };
   }, [opening]);
   if (rows.length === 0) return null;
-  const count = rows.reduce((n, row) => n + questionsWaiting(row), 0);
+  const count = rows.reduce(
+    (n, row) => n + ("kind" in row ? (row.questions?.length ?? 0) : questionsWaiting(row)),
+    0,
+  );
   return (
     <section
       data-part="today-questions"
@@ -199,22 +227,36 @@ function TodayQuestions({
       <ul className={styles.asking}>
         {rows.slice(0, QUESTIONS_SHOWN).map((row) => (
           <li key={row.id}>
-            <button
-              type="button"
-              className={styles.askingTask}
-              onClick={() => {
-                onExpand(row);
-                setOpening(row.id);
-              }}
-            >
-              {row.title}
-            </button>
+            {"kind" in row ? (
+              <Link
+                to={row.kind === "space" ? "/s/$space/$view" : "/s/$space/project/$project"}
+                params={{ space: space?.id ?? "", view: "library", project: row.id }}
+                className={styles.askingTask}
+              >
+                {row.title}
+              </Link>
+            ) : (
+              <button
+                type="button"
+                className={styles.askingTask}
+                onClick={() => {
+                  onExpand(row);
+                  setOpening(row.id);
+                }}
+              >
+                {row.title}
+              </button>
+            )}
             <Questions
-              row={row}
+              row={"kind" in row ? { ...row, ref: "" } : row}
               instances={instances}
-              onDismiss={(newest) => {
-                edits.dismissQuestions(row, newest);
-              }}
+              onDismiss={
+                "kind" in row
+                  ? undefined
+                  : (newest) => {
+                      edits.dismissQuestions(row, newest);
+                    }
+              }
             />
           </li>
         ))}

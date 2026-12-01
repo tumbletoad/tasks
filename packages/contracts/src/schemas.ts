@@ -418,6 +418,21 @@ const Millis = z.int().min(-8_640_000_000_000_000).max(8_640_000_000_000_000);
 /** A commit's sequence number, or a count. */
 const Count = z.int().min(0).max(Number.MAX_SAFE_INTEGER);
 
+/** Questions agents asked that wait for the person, newest first, as a task's or node's row has them. */
+const WaitingQuestions = z
+  .array(
+    z.strictObject({
+      ref: z.string().describe("The log entry, such as l3, or the run that ended with it"),
+      by: z.string().describe("The agent that asked"),
+      instance: z.string().describe("The instance of the run that asked").optional(),
+      text: z.string().max(300).describe("Its first 300 characters"),
+      at: Millis.describe("When it was asked"),
+    }),
+  )
+  .max(10)
+  .describe("Questions agents asked that wait for the person, newest first")
+  .optional();
+
 /**
  * A task's compact row: the change feed's form, which the page's lists draw. A column that is null
  * in the space is left out. It carries no long text (context, outcome, notes), only what a row
@@ -510,19 +525,7 @@ export const CompactTaskRow = z.strictObject({
     })
     .describe("The agent instances it was last opened in and last ran with")
     .optional(),
-  questions: z
-    .array(
-      z.strictObject({
-        ref: z.string().describe("The log entry, such as l3, or the run that ended with it"),
-        by: z.string().describe("The agent that asked"),
-        instance: z.string().describe("The instance of the run that asked").optional(),
-        text: z.string().max(300).describe("Its first 300 characters"),
-        at: Millis.describe("When it was asked"),
-      }),
-    )
-    .max(10)
-    .describe("Questions agents asked that wait for the person, newest first")
-    .optional(),
+  questions: WaitingQuestions,
   questions_more: Count.describe("How many more questions wait").optional(),
 });
 
@@ -540,6 +543,9 @@ export const CompactNode = z.strictObject({
   color: z.string().describe("Its colour").optional(),
   state: z.enum(["active", "archived"]).describe("Archived: kept, out of the places work is filed"),
   deleted_at: Millis.describe("When it was deleted").optional(),
+  questions: WaitingQuestions.describe(
+    "Its runs' questions that wait for the person, newest first: a project's or the space's",
+  ),
 });
 export type CompactNode = z.infer<typeof CompactNode>;
 
