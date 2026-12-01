@@ -79,6 +79,8 @@ test.describe("[A7.3.12.m5-14.e2e.project-folder] A project's folder changed aft
       await expect(place).toContainText(join("two", `billing-${browser}`, "invoices"));
       // The folder followed the one on disk: there is nothing to put back.
       await expect(toastAction(page)).toHaveCount(0);
+      await page.keyboard.press("Escape");
+      await expect(row.locator('[data-part="window-title"]')).toHaveCount(0);
 
       // Clear: the folder goes, with no Undo; Ctrl+Z takes back nothing.
       await line.getByRole("button", { name: "Clear" }).click();
@@ -198,6 +200,8 @@ test.describe("[A7.3.12.m5-14.e2e.open-refused] Open refused on its folder offer
       await expect.poll(() => world.terminal().length, { timeout: SLOW_MS }).toBe(before + 1);
 
       // A folder replaced at its path: the line offers to use it, or to choose another.
+      await page.keyboard.press("Escape");
+      await expect(row.locator('[data-part="window-title"]')).toHaveCount(0);
       const next = taskOn(page, second);
       await next.locator('[data-part="title"]').click();
       await next
