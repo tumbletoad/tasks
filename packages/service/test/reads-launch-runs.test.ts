@@ -142,7 +142,8 @@ describe("[S2.replay.reads-launch-runs] a task's T3 Code threads and the questio
       );
     }
 
-    // The person's note a request names is a task's: a routine's and a project's are none.
+    // The person's note a request names is on the launch's node, a task or a project: a routine's is
+    // none.
     const [project] = send("project.create", { title: "Fixture yard" });
     if (project === undefined) throw new Error("no project");
     for (const on of [door, routine, project]) {

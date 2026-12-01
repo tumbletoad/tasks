@@ -14,7 +14,7 @@ const SQL = {
   /** The agents' routines that are on, with the runs queued for their open time so far. */
   routines:
     "SELECT n.id, n.title, t.ref, r.instance, r.due_at, r.enabled_by, (SELECT count(*) FROM runs u " +
-    "WHERE u.task_id = n.id AND json_extract(u.spec, '$.due_at') = r.due_at) AS attempts " +
+    "WHERE u.node_id = n.id AND json_extract(u.spec, '$.due_at') = r.due_at) AS attempts " +
     "FROM nodes n JOIN main.tasks t ON t.id = n.id JOIN routines r ON r.id = n.id " +
     "WHERE n.kind = 'routine' AND n.deleted_at IS NULL AND t.lifecycle = 'active' " +
     "AND r.instance IS NOT NULL AND r.paused = 0 AND r.enabled_by IS NOT NULL",

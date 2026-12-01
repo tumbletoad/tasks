@@ -130,15 +130,18 @@ export type AdminResult =
 
 export type AdminReply =
   | { readonly ok: true; readonly result: AdminResult }
-  | { readonly ok: false; readonly code?: string };
+  | { readonly ok: false; readonly code?: string; readonly backup?: string };
 
 /** A job that failed: its storage code, which maps to an error body (A3 3.5). */
 export class AdminFailed extends Error {
   override readonly name = "AdminFailed";
   readonly code: string | undefined;
-  constructor(code: string | undefined) {
+  /** The backup's file name, for BACKUP_NOT_BROUGHT_FORWARD. */
+  readonly backup: string | undefined;
+  constructor(code: string | undefined, backup?: string) {
     super("The space's storage work failed");
     this.code = code;
+    this.backup = backup;
   }
 }
 
@@ -152,7 +155,7 @@ export function runAdmin(job: AdminJob): Promise<AdminResult> {
     worker.once("message", (reply: AdminReply) => {
       settled = true;
       if (reply.ok) resolve(reply.result);
-      else reject(new AdminFailed(reply.code));
+      else reject(new AdminFailed(reply.code, reply.backup));
       void worker.terminate();
     });
     worker.once("error", () => {

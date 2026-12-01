@@ -384,6 +384,14 @@
       "entry": "launch.open",
       "flags": [
         {
+          "field": "on",
+          "flag": "--on",
+          "help": "A project's ID or path, or \"space\": open on it instead of a task",
+          "repeat": false,
+          "required": false,
+          "type": "string"
+        },
+        {
           "field": "instance",
           "flag": "--instance",
           "help": "The instance to open in, from this machine's; leave out to Copy",
@@ -445,13 +453,13 @@
       "positionals": [
         {
           "field": "task",
-          "help": "Task ref (M-14) or ID",
+          "help": "Task ref (M-14) or ID; or on, not both",
           "name": "task",
-          "required": true,
+          "required": false,
           "type": "string"
         }
       ],
-      "summary": "Open a task in an agent app on this machine, or Copy its pointer brief.",
+      "summary": "Open a task, a project or the space in an agent app on this machine, or Copy its pointer.",
       "verb": "brief"
     },
     {
@@ -1416,7 +1424,7 @@
         {
           "field": "launch",
           "flag": "--launch",
-          "help": "Launch reference from the Brief: load its task",
+          "help": "Launch reference from the Brief: load what it was opened on",
           "repeat": false,
           "required": false,
           "type": "string"

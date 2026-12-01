@@ -54,9 +54,9 @@ export const runAsked = (r: string): string =>
  * or never started) answers nothing.
  */
 const runWaits = (s: string, replies: string): string =>
-  "r.task_id = t.id AND r.state = 'failed' AND r.reason = 'needs_input' AND " +
+  "r.node_id = t.id AND r.state = 'failed' AND r.reason = 'needs_input' AND " +
   `${unanswered(runAsked("r"), s, replies)} AND NOT EXISTS (SELECT 1 FROM ${s}runs a WHERE ` +
-  `a.task_id = t.id AND a.created_seq > ${runAsked("r")} AND (${openRun("a")} OR ` +
+  `a.node_id = t.id AND a.created_seq > ${runAsked("r")} AND (${openRun("a")} OR ` +
   "a.started_at IS NOT NULL))";
 
 /** Whether the `main.runs` row `r` ended with a question that waits on the task `t`. */

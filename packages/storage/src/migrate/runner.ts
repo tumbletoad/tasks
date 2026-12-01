@@ -40,22 +40,14 @@
 import { SCHEMA_STEPS } from "../../migrations/index.ts";
 import { BackupsFolderAway, type BackupRecord, type BackupSeams } from "../backup/backup.ts";
 import { provenBackup } from "../backup/barrier.ts";
-import type { Connection } from "../driver.ts";
 import { misuse, StorageError, type MigrationAttempt } from "../errors.ts";
 import { osRandom, type RandomSource } from "../ids.ts";
 import { manifestFor, writeManifest } from "../manifest.ts";
-import { decodeSpaceRow, inRange } from "../rows.ts";
-import {
-  decodeRevision,
-  encodeRevision,
-  formatRevision,
-  type Revision,
-  type SchemaStep,
-} from "../schema.ts";
+import { decodeSpaceRow } from "../rows.ts";
+import { encodeRevision, formatRevision, type Revision, type SchemaStep } from "../schema.ts";
 import { openSpaceWith, SOURCE_APP_VERSION, type OpenedSpace } from "../space.ts";
 import type { CheckedDriver } from "../startup-check.ts";
-import { rebuildTreeIndex } from "../tree/search.ts";
-import { writeSystemCommit } from "../tree/system.ts";
+import { foreignKeysOn, runSteps } from "./apply.ts";
 import { stepPosition } from "./steps.ts";
 
 export interface MigrateOptions {
@@ -231,9 +223,19 @@ export async function migrateOpened(
   let seqs: number[];
   try {
     seams.at?.("backed-up");
+    const { sidecar } = backup;
     seqs = runSteps(conn, position.pending, {
-      dataVersion,
-      backup,
+      check: (c, start) => {
+        if (
+          c.pragma("data_version") !== dataVersion ||
+          c.pragma("user_version") !== sidecar.user_version ||
+          start.lastSeq !== sidecar.seq ||
+          start.spaceId !== sidecar.space_id ||
+          start.authority.incarnation !== sidecar.incarnation
+        ) {
+          throw new StorageError("SPACE_CHANGED", "The space changed after its barrier backup");
+        }
+      },
       now: now(),
       random,
       machine: opened.space.authority.machineId,
@@ -273,148 +275,4 @@ export async function migrateOpened(
     seqs,
     manifestWritten,
   };
-}
-
-/** What the steps' system commits are written with. */
-export interface StepCommits {
-  now: number;
-  random: RandomSource;
-  machine: OpenedSpace["space"]["authority"]["machineId"];
-  at?: MigrateSeams["at"];
-}
-
-interface StepRun extends StepCommits {
-  dataVersion: unknown;
-  backup: BackupRecord;
-}
-
-/** Runs the pending steps in one transaction (A1 3.17). Returns each commit's seq. */
-function runSteps(conn: Connection, pending: readonly SchemaStep[], run: StepRun): number[] {
-  conn.pragma("foreign_keys", "OFF");
-  try {
-    if (conn.pragma("foreign_keys") !== 0) {
-      throw new StorageError("STORAGE_UNSUPPORTED", "PRAGMA foreign_keys did not turn off");
-    }
-    return conn.transaction("immediate", () => {
-      const { sidecar } = run.backup;
-      const start = decodeSpaceRow(conn.prepare("SELECT * FROM space WHERE one = 1").get());
-      if (
-        conn.pragma("data_version") !== run.dataVersion ||
-        conn.pragma("user_version") !== sidecar.user_version ||
-        start.lastSeq !== sidecar.seq ||
-        start.spaceId !== sidecar.space_id ||
-        start.authority.incarnation !== sidecar.incarnation
-      ) {
-        throw new StorageError("SPACE_CHANGED", "The space changed after its barrier backup");
-      }
-      return applySteps(conn, pending, run);
-    });
-  } catch (error) {
-    // Rolled back: the connection goes back to how the writer configured it.
-    try {
-      conn.pragma("foreign_keys", "ON");
-    } catch {
-      // The rollback's cause is the error to report. A connection that cannot take a pragma is
-      // closed by its owner after a failed migration.
-    }
-    throw error;
-  }
-}
-
-/**
- * The pending steps, the search index and the checks after them (A1 3.17), inside a transaction
- * the caller holds with foreign keys off: the real migration's (runSteps) and a rehearsal's
- * (rehearse.ts), so both run exactly the same steps. Returns each step's commit seq.
- */
-export function applySteps(
-  conn: Connection,
-  pending: readonly SchemaStep[],
-  run: StepCommits,
-): number[] {
-  const start = decodeSpaceRow(conn.prepare("SELECT * FROM space WHERE one = 1").get());
-  const seqs: number[] = [];
-  let current = conn.pragma("user_version") as number;
-  for (const step of pending) {
-    if (step.from !== current) throw misuse("The schema steps do not form a chain");
-    step.up(conn);
-    step.verify(conn);
-    const next = encodeRevision(step.revision);
-    const { seq } = writeSystemCommit(conn, {
-      kind: "migration",
-      origin: "migration",
-      // One migration to a revision per incarnation: a lower revision comes back only through a
-      // restore, and a restore is claimed (a new incarnation) before anything writes to it.
-      request: `migrate-${String(next)}-${start.authority.incarnation.slice(3)}`,
-      ops: [
-        {
-          v: 1,
-          op: "schema.migrate",
-          target: start.spaceId,
-          input: {
-            step: step.id,
-            from: formatRevision(decodeRevision(current) ?? { major: 0, minor: 0 }),
-            to: formatRevision(step.revision),
-          },
-        },
-      ],
-      epoch: start.authority.epoch,
-      incarnation: start.authority.incarnation,
-      machine: run.machine,
-      now: run.now,
-      random: run.random,
-    });
-    conn
-      .prepare("UPDATE space SET format_major = $major, format_minor = $minor WHERE one = 1")
-      .run({ major: step.format.major, minor: step.format.minor });
-    if (step.undoFloor) {
-      conn.prepare("UPDATE space SET undo_floor_seq = $seq WHERE one = 1").run({ seq });
-    }
-    current = next;
-    conn.pragma("user_version", current);
-    seqs.push(seq);
-    run.at?.("step-applied", step);
-  }
-  // The search index is derived from the tasks, so it is filled here, once the schema is this
-  // build's, by this build's documents, and never by a step: a frozen step cannot know what a
-  // later build's documents hold, and a later step may change what they read.
-  rebuildTreeIndex(conn);
-  checkAfter(conn, pending, seqs);
-  run.at?.("checked");
-  return seqs;
-}
-
-/** Foreign keys back on after COMMIT, before the writer takes requests on the connection. */
-function foreignKeysOn(conn: Connection): void {
-  conn.pragma("foreign_keys", "ON");
-  if (conn.pragma("foreign_keys") !== 1) {
-    throw new StorageError("STORAGE_UNSUPPORTED", "PRAGMA foreign_keys did not turn on");
-  }
-}
-
-/** A1 3.17: the checks after every step ran, inside the transaction. */
-function checkAfter(
-  conn: Connection,
-  pending: readonly SchemaStep[],
-  seqs: readonly number[],
-): void {
-  const last = pending.at(-1);
-  if (last === undefined) return;
-  if (conn.prepare("PRAGMA foreign_key_check").all().length > 0) {
-    throw new StorageError("STORAGE_CONSTRAINT", "The migrated space breaks a foreign key");
-  }
-  if (conn.pragma("integrity_check") !== "ok") {
-    throw new StorageError("STORAGE_CORRUPT", "The migrated space fails its integrity check");
-  }
-  const space = decodeSpaceRow(conn.prepare("SELECT * FROM space WHERE one = 1").get());
-  const newest = conn.prepare("SELECT max(seq) AS seq FROM commits").get()?.["seq"];
-  if (
-    space.format.major !== last.format.major ||
-    space.format.minor !== last.format.minor ||
-    !inRange(newest, "seq") ||
-    space.lastSeq !== newest ||
-    space.lastSeq !== seqs.at(-1) ||
-    conn.pragma("user_version") !== encodeRevision(last.revision)
-  ) {
-    throw new StorageError("SPACE_INVALID", "The migrated space breaks a domain invariant");
-  }
 }

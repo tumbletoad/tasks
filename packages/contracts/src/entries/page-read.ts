@@ -18,12 +18,12 @@ import {
   PageRef,
   PageRow,
   ReadCursor,
+  Slice,
   TaskPageRow,
   TRAIL_LEVELS,
   TrailLevel,
 } from "../pages.ts";
 import { AsOf, SOURCE_KINDS } from "../schemas.ts";
-import { Slice } from "./task-get.ts";
 import { AS_OF, SPACE_ID } from "./fixture.ts";
 
 export const PageReadInput = z.strictObject({
@@ -43,6 +43,79 @@ const Owner = z.strictObject({
 });
 
 const Version = z.int().min(1).max(Number.MAX_SAFE_INTEGER).describe("Row version");
+
+/** A node's read: the space, an area or a project, with what is known above it and its lists. */
+export const NodeReadView = z.strictObject({
+  view: z.literal("node").describe("The space, an area or a project"),
+  as_of: AsOf,
+  kind: z.enum(NODE_KINDS).describe("What it is"),
+  id: z.string().max(40).describe("Its ID"),
+  title: z.string().describe("Its name"),
+  brief: z.string().describe("One line: what it is"),
+  for_agents: ForAgents.describe("The user's instruction for every task below it").optional(),
+  instructions: z
+    .array(NodeNote)
+    .max(NODE_INSTRUCTIONS)
+    .describe("The user's notes to agents on it, newest first, on the first page")
+    .optional(),
+  instructions_more: z
+    .int()
+    .min(1)
+    .max(1_000_000)
+    .describe("The user's older notes to agents on it, not here")
+    .optional(),
+  archived: z
+    .literal(true)
+    .describe("It is archived: tasks in it stay open, are found, and may be filed there")
+    .optional(),
+  archived_in: z
+    .string()
+    .min(1)
+    .max(40)
+    .describe("The ID of the archived level above it: tasks in it stay open and found")
+    .optional(),
+  open_tasks: z
+    .int()
+    .min(0)
+    .max(1_000_000)
+    .describe("Open tasks in it at any depth: search with in: and its ID lists them")
+    .optional(),
+  description: z
+    .string()
+    .describe("Markdown, or its first part: cursor b and slice.to read on; none on later pages"),
+  slice: Slice.optional(),
+  last: LastChange.describe("The last change of its description").optional(),
+  version: Version.describe("Its texts' version: the base to set them").optional(),
+  above: z.array(TrailLevel).max(TRAIL_LEVELS).describe("The levels above it, nearest first"),
+  pages: z.array(PageRow).max(PAGE_LIST).describe("Its own pages, by title"),
+  task_pages: z.array(TaskPageRow).max(PAGE_LIST).describe("Pages on its tasks, open and finished"),
+  notes: z
+    .array(NodeNote)
+    .max(PAGE_LIST)
+    .describe("Its notes and log entries, newest first")
+    .optional(),
+  sources: z.array(KnownSource).max(PAGE_LIST).describe("Sources on it, newest first").optional(),
+  links: z
+    .array(NodeLink)
+    .max(PAGE_LIST)
+    .describe("Pages and sources elsewhere it links to, newest first")
+    .optional(),
+  more: z
+    .strictObject({
+      pages: z.int().min(0).max(1_000_000).describe("Own pages not here"),
+      task_pages: z.int().min(0).max(1_000_000).describe("Task pages not here"),
+      notes: z.int().min(1).max(1_000_000).describe("Older notes not here").optional(),
+      sources: z.int().min(1).max(1_000_000).describe("Older sources not here").optional(),
+      links: z.int().min(1).max(1_000_000).describe("Older links not here").optional(),
+    })
+    .describe("What this answer left out: the cursor reads on"),
+  offset: z.int().min(1).max(1_000_000).describe("Rows of each list read before these").optional(),
+  only: z
+    .enum(["pages", "task_pages", "notes", "sources", "links"])
+    .describe("This page holds the rows of this list alone")
+    .optional(),
+  cursor: ReadCursor.describe("Reads its lists on: their rows only").optional(),
+});
 
 export const PageReadResult = z.union([
   z.strictObject({
@@ -77,85 +150,7 @@ export const PageReadResult = z.union([
     comments_from: z.int().min(1).max(1_000_000).describe("Comments read before these").optional(),
     cursor: ReadCursor.optional(),
   }),
-  z.strictObject({
-    view: z.literal("node").describe("The space, an area or a project"),
-    as_of: AsOf,
-    kind: z.enum(NODE_KINDS).describe("What it is"),
-    id: z.string().max(40).describe("Its ID"),
-    title: z.string().describe("Its name"),
-    brief: z.string().describe("One line: what it is"),
-    for_agents: ForAgents.describe("The user's instruction for every task below it").optional(),
-    instructions: z
-      .array(NodeNote)
-      .max(NODE_INSTRUCTIONS)
-      .describe("The user's notes to agents on it, newest first, on the first page")
-      .optional(),
-    instructions_more: z
-      .int()
-      .min(1)
-      .max(1_000_000)
-      .describe("The user's older notes to agents on it, not here")
-      .optional(),
-    archived: z
-      .literal(true)
-      .describe("It is archived: tasks in it stay open, are found, and may be filed there")
-      .optional(),
-    archived_in: z
-      .string()
-      .min(1)
-      .max(40)
-      .describe("The ID of the archived level above it: tasks in it stay open and found")
-      .optional(),
-    open_tasks: z
-      .int()
-      .min(0)
-      .max(1_000_000)
-      .describe("Open tasks in it at any depth: search with in: and its ID lists them")
-      .optional(),
-    description: z
-      .string()
-      .describe("Markdown, or its first part: cursor b and slice.to read on; none on later pages"),
-    slice: Slice.optional(),
-    last: LastChange.describe("The last change of its description").optional(),
-    version: Version.describe("Its texts' version: the base to set them").optional(),
-    above: z.array(TrailLevel).max(TRAIL_LEVELS).describe("The levels above it, nearest first"),
-    pages: z.array(PageRow).max(PAGE_LIST).describe("Its own pages, by title"),
-    task_pages: z
-      .array(TaskPageRow)
-      .max(PAGE_LIST)
-      .describe("Pages on its tasks, open and finished"),
-    notes: z
-      .array(NodeNote)
-      .max(PAGE_LIST)
-      .describe("Its notes and log entries, newest first")
-      .optional(),
-    sources: z.array(KnownSource).max(PAGE_LIST).describe("Sources on it, newest first").optional(),
-    links: z
-      .array(NodeLink)
-      .max(PAGE_LIST)
-      .describe("Pages and sources elsewhere it links to, newest first")
-      .optional(),
-    more: z
-      .strictObject({
-        pages: z.int().min(0).max(1_000_000).describe("Own pages not here"),
-        task_pages: z.int().min(0).max(1_000_000).describe("Task pages not here"),
-        notes: z.int().min(1).max(1_000_000).describe("Older notes not here").optional(),
-        sources: z.int().min(1).max(1_000_000).describe("Older sources not here").optional(),
-        links: z.int().min(1).max(1_000_000).describe("Older links not here").optional(),
-      })
-      .describe("What this answer left out: the cursor reads on"),
-    offset: z
-      .int()
-      .min(1)
-      .max(1_000_000)
-      .describe("Rows of each list read before these")
-      .optional(),
-    only: z
-      .enum(["pages", "task_pages", "notes", "sources", "links"])
-      .describe("This page holds the rows of this list alone")
-      .optional(),
-    cursor: ReadCursor.describe("Reads its lists on: their rows only").optional(),
-  }),
+  NodeReadView,
   z.strictObject({
     view: z
       .literal("part")

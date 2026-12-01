@@ -1,6 +1,6 @@
 // A restore's first write on a copy in its staging folder (A1 3.18), in one place (firstWrite):
 // - into a new folder, the read-only mark (markReadOnlyCopy), with a claim of the copy run and taken
-//   back before it;
+//   back before it, and the copy first brought to the build's schema;
 // - in place, the claim itself (claim.ts, restore.ts).
 // Both first drop what the exact-schema rule leaves out and make the search index again
 // (prepareCopy).
@@ -24,6 +24,7 @@ import type { SchemaStep } from "../schema.ts";
 import type { CheckedDriver } from "../startup-check.ts";
 import { ALL_OBJECTS, isDropped } from "../backup/snapshot.ts";
 import { remakeSearchIndex } from "../search/remake.ts";
+import { migrateCopy } from "../migrate/apply.ts";
 import { claimInTransaction } from "./claim.ts";
 import { backupFault } from "./fault.ts";
 
@@ -134,7 +135,42 @@ export function firstWrite<T>(
   }
 }
 
-/** The first write of a restore into a new folder: the mark (markReadOnlyCopy), by firstWrite. */
+/** What the machine says, never the steps or the copy: the copy's migration passes it on. */
+const MACHINE: ReadonlySet<string> = new Set([
+  "STORAGE_BUSY",
+  "DURABILITY_FAILED",
+  "STORAGE_CANT_OPEN",
+  "STORAGE_READ_ONLY",
+  "STORAGE_WORKER_FAILED",
+  "STORAGE_OVERLOADED",
+  "STORAGE_RECOVERING",
+]);
+/** SQLite's out of memory, and its findings of a database whose own bytes are wrong. */
+const PASSED_ON_SQLITE: ReadonlySet<number> = new Set([7, 11, 26]);
+
+/**
+ * A step that failed on a sound copy (unpack checked it whole): the build cannot bring this
+ * backup forward, which is never the backup's fault, so a restore of the latest stops there
+ * instead of taking an older one. The machine's own failures pass on as themselves.
+ */
+function notBroughtForward(error: unknown, backup: string): unknown {
+  if (!(error instanceof StorageError) || MACHINE.has(error.code)) return error;
+  if (error.sqliteCode !== undefined && PASSED_ON_SQLITE.has(error.sqliteCode & 0xff)) return error;
+  return new StorageError(
+    "BACKUP_NOT_BROUGHT_FORWARD",
+    `This build could not bring the backup ${backup} to its schema (${error.code}). The backup ` +
+      "is intact: it restores in place, or with the build that made it",
+    { backup },
+  );
+}
+
+/**
+ * The first write of a restore into a new folder, by firstWrite: with `migrate`, the copy brought
+ * to the build's revision (migrate/apply.ts migrateCopy), since nothing migrates a read-only copy
+ * later and this build reads only its own schema; then the mark (markReadOnlyCopy). A trial
+ * restore leaves `migrate` out: a backup taken before a migration verifies whatever its steps do.
+ * Returns the marked row and the step the copy is at.
+ */
 export function markCopy(
   checked: CheckedDriver,
   db: string,
@@ -143,8 +179,22 @@ export function markCopy(
   invalid: (why: string) => StorageError,
   steps: readonly SchemaStep[],
   backup: string,
-): SpaceRow {
-  return firstWrite(checked, db, options, invalid, (conn) =>
-    markReadOnlyCopy(checked, conn, now, steps, backup),
-  );
+  migrate: boolean,
+): { space: SpaceRow; step: SchemaStep | undefined } {
+  return firstWrite(checked, db, options, invalid, (conn) => {
+    let step: SchemaStep | undefined;
+    if (migrate) {
+      // The steps write to the search index and would run the copy's triggers: the copy is
+      // prepared first, at its own revision.
+      conn.transaction("immediate", () => {
+        prepareCopy(checked, conn, steps);
+      });
+      try {
+        step = migrateCopy(conn, steps, now, osRandom);
+      } catch (error) {
+        throw notBroughtForward(error, backup);
+      }
+    }
+    return { space: markReadOnlyCopy(checked, conn, now, steps, backup), step };
+  });
 }

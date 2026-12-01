@@ -16,6 +16,7 @@ import { INSTANCE_ID, MANUAL_INSTANCE } from "@ttasks/launch";
 import type { Named, Live } from "../hub/named.ts";
 import type { HomeRows } from "../hub/home-rows.ts";
 import type { BoundBy, Decision, Presented, Session, SessionHome, Standing } from "../ops/index.ts";
+import { anchorOf } from "../ops/binding.ts";
 
 /** What the rule reads, each a port so the bind, a shell call and the model test share it. */
 export interface DecideSources {
@@ -40,7 +41,7 @@ function sessionOf(live: Live): Session | undefined {
     return {
       session: live.session,
       space: live.space,
-      task: live.task,
+      anchor: anchorOf(live.task),
       home: { of: "run", run: live.run, instance: live.instance },
       ...copy,
     };
@@ -49,7 +50,7 @@ function sessionOf(live: Live): Session | undefined {
   return {
     session: live.session,
     space: live.space,
-    task: live.task,
+    anchor: anchorOf(live.task),
     home: { of: "launch", launch: live.launch, app: live.app, home: live.home },
     ...copy,
   };

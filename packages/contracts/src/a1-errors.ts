@@ -115,6 +115,8 @@ export const A1_ERRORS = {
   SPACE_READ_ONLY_COPY: readOnly("read_only_copy"),
   MIGRATION_FAILED: readOnly("migration_failed"),
   BACKUP_INVALID: { code: "invalid_input" },
+  /** A sound backup this build's steps could not bring to its schema: nothing was restored. */
+  BACKUP_NOT_BROUGHT_FORWARD: { code: "invalid_input" },
   BUNDLE_LIMIT_EXCEEDED: { code: "too_large" },
   // Export bundles.
   /** A bundle that breaks the archive or layout rules, or does not verify. */

@@ -33,8 +33,20 @@ const MESSAGES: Readonly<Record<string, string>> = {
   STORAGE_MISUSE: "The space is not in a state for this.",
 };
 
-export function storageFailureBody(code: string | undefined): ErrorBody {
+/**
+ * A sound backup this version could not bring to its format, by its file name when the failure
+ * names it. A restore of the latest stops at it: an older one would lose the work after it.
+ */
+const notBroughtForward = (backup: string | undefined): string =>
+  `This version of ${PRODUCT_NAME} could not bring the backup${backup === undefined ? "" : ` ${backup}`} ` +
+  `to its format. The backup is intact: it restores in place, or with the version of ` +
+  `${PRODUCT_NAME} that made it. No older backup was restored in its place.`;
+
+export function storageFailureBody(code: string | undefined, backup?: string): ErrorBody {
   const cause = code ?? "STORAGE_WORKER_FAILED";
+  if (cause === "BACKUP_NOT_BROUGHT_FORWARD") {
+    return a1ErrorBody(cause, notBroughtForward(backup));
+  }
   // A verb asked of a space in the wrong state (claim a space that is no copy, change one while
   // the service stops) is the caller's to fix, not a bug.
   if (cause === "STORAGE_MISUSE") {

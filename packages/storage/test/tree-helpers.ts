@@ -9,6 +9,7 @@ import { TreeWriter, type TreeActor, type TreeResult } from "../src/tree/core.ts
 import { formatAsOf } from "../src/write/request.ts";
 import { columnsOf, FIELDS, isEntity, keyOf, type Entity } from "../src/tree/fields.ts";
 import { createTreeSpace } from "../src/tree/schema.ts";
+import { SCHEMA_STEPS } from "../migrations/index.ts";
 import { storedTreeDocuments, treeDocuments } from "../src/tree/search.ts";
 import { TEST_MACHINE } from "./space-helpers.ts";
 
@@ -80,6 +81,7 @@ export function openTree(
         human: "user",
         at: 1_794_000_000_000,
       },
+      SCHEMA_STEPS,
       on.random,
     );
   }

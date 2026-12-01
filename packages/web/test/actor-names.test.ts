@@ -19,7 +19,7 @@ describe("[A5.web.actor-names] the page names an agent by its instance's label, 
       {
         session: "se_fixture",
         space: "sp_fixture",
-        task: "t_fixture",
+        anchor: { kind: "task", id: "t_fixture" },
         home: {
           of: "launch",
           launch: "la_00000000000000000000000001",

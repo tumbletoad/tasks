@@ -14,6 +14,7 @@ import {
   rescueSpace,
   restoreBackup,
   restoreLatest,
+  StorageError,
 } from "@ttasks/storage";
 import { makeDir } from "./files.ts";
 import { historyView, type AdminJob, type AdminReply, type AdminResult } from "./space-admin.ts";
@@ -127,7 +128,13 @@ async function run(job: AdminJob): Promise<AdminResult> {
 try {
   reply({ ok: true, result: await run(workerData as AdminJob) });
 } catch (error) {
-  // Only the code crosses: the message can name a path.
+  // Only the code crosses, and the name of a backup the build could not bring forward: the message
+  // can name a path.
   const code = (error as { code?: unknown } | null)?.code;
-  reply({ ok: false, ...(typeof code === "string" ? { code } : {}) });
+  const backup = error instanceof StorageError ? error.backup : undefined;
+  reply({
+    ok: false,
+    ...(typeof code === "string" ? { code } : {}),
+    ...(backup === undefined ? {} : { backup }),
+  });
 }

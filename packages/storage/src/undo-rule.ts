@@ -37,7 +37,7 @@ const RUN_WORK = `(c.entity = 'runs' AND c.action = 'set' AND NOT ${STOP})`;
 
 /** A run of task `$task` is work on it. */
 export const RUNS_OF_TASK =
-  " OR (c.entity = 'runs' AND c.entity_id IN (SELECT id FROM main.runs WHERE task_id = $task))";
+  " OR (c.entity = 'runs' AND c.entity_id IN (SELECT id FROM main.runs WHERE node_id = $task))";
 
 /**
  * Who changed, after `$since`, field `$field` of row `$entity` `$id` (every field when it is

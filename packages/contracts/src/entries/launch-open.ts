@@ -1,4 +1,4 @@
-// launch.open: Open a task in an agent app, or Copy its pointer brief. The user's only (R7): no agent tool launches. One click is one launch intent, recorded
+// launch.open: Open a task, a project or the space in an agent app, or Copy its pointer brief. The user's only (R7): no agent tool launches. One click is one launch intent, recorded
 // before anything external happens; a repeated request returns the same intent and starts
 // nothing. The composer text never goes on a command line or into a link: Open
 // saves it on the task as a note of the person's that the launch names as its request, before the
@@ -21,7 +21,12 @@ const LaunchRef = z
 const Millis = z.int().min(0).max(253_402_300_799_999);
 
 export const LaunchOpenInput = z.strictObject({
-  task: TaskRefInput.describe("Task ref (M-14) or ID"),
+  task: TaskRefInput.describe("Task ref (M-14) or ID; or on, not both").optional(),
+  on: z
+    .string()
+    .max(250)
+    .describe(`A project's ID or path, or "space": open on it instead of a task`)
+    .optional(),
   instance: z
     .string()
     .max(64)
@@ -122,7 +127,8 @@ const BRIEF = [
 
 export const launchOpen = defineEntry({
   name: "launch.open",
-  summary: "Open a task in an agent app on this machine, or Copy its pointer brief.",
+  summary:
+    "Open a task, a project or the space in an agent app on this machine, or Copy its pointer.",
   kind: "write",
   actors: "user",
   scope: "launch:open",

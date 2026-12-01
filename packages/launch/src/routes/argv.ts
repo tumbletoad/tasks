@@ -25,7 +25,7 @@ import {
 import { isLaunchRef } from "../intents.ts";
 import type { Instance } from "../sections.ts";
 import { encodeUrlValue } from "../t3-route.ts";
-import { TASK_REF } from "../brief/render.ts";
+import { isLaunchOn } from "../brief/render.ts";
 import { SESSION_UUID } from "../store.ts";
 
 export { SESSION_UUID };
@@ -88,7 +88,7 @@ export interface ArgvValues {
   readonly session?: string;
   /** `{resume}`: the ID of the app's own conversation that opens again. */
   readonly resume?: string;
-  /** `{task.id}`: the task's reference, such as `M-14`. */
+  /** `{task.id}`: what it opens on: a task's reference such as `M-14`, a project's ID or `space`. */
   readonly task: string;
   /** `{task.title}`: the sanitised title. */
   readonly title: string;
@@ -123,7 +123,7 @@ export class RouteUnavailable extends Error {
  */
 export function expandArgv(template: readonly string[], values: ArgvValues): ExpandedArgv {
   if (checkArgvTemplate(template).length > 0) throw new RouteUnavailable("bad_value");
-  if (!TASK_REF.test(values.task)) throw new RouteUnavailable("bad_value");
+  if (!isLaunchOn(values.task)) throw new RouteUnavailable("bad_value");
   if (values.session !== undefined && !SESSION_UUID.test(values.session)) {
     throw new RouteUnavailable("bad_value");
   }

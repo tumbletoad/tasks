@@ -200,7 +200,7 @@ export async function restoreBackupWith(
       backupFile,
       inFolder(names.staging),
       now,
-      options,
+      { ...options, migrate: true },
       seams,
     );
     writeManifest(names.staging, manifestFor(copy.space, copy.step, appVersion));
@@ -217,7 +217,9 @@ export async function restoreBackupWith(
 
 /**
  * The restore's own steps for a read-only copy, up to and with its first write: `file` unpacked into
- * `place` with every check a restore makes (unpack.ts), then the read-only mark (mark.ts). A
+ * `place` with every check a restore makes (unpack.ts), then the read-only mark (mark.ts), with
+ * `migrate` the copy brought to the build's schema first: a restore into a new folder asks for it,
+ * a trial does not. A
  * restore into a new folder runs them in its staging folder; a verification runs exactly these on a
  * scratch copy (verifyBackupFile). The caller removes `place` on failure.
  */
@@ -226,14 +228,14 @@ export async function restoreCopy(
   file: string,
   place: CopyPlace,
   now: number,
-  options: { busyTimeoutMs?: number; spaceId?: Id<"sp"> },
+  options: { busyTimeoutMs?: number; spaceId?: Id<"sp">; migrate?: boolean },
   seams: RestoreSeams,
 ): Promise<Unpacked> {
   const unpacked = await unpackAny(checked, file, place, busy(options), seams);
   seams.at?.("unpacked");
   refuseOtherSpace(unpacked.space.spaceId, [options.spaceId]);
   const invalid = isBundleFile(file) ? bundleInvalid : backupInvalid;
-  const space = markCopy(
+  const { space, step } = markCopy(
     checked,
     place.db,
     now,
@@ -241,8 +243,11 @@ export async function restoreCopy(
     invalid,
     seams.steps ?? SCHEMA_STEPS,
     basename(file),
+    options.migrate === true,
   );
-  return { ...unpacked, space };
+  return step === undefined
+    ? { ...unpacked, space }
+    : { ...unpacked, space, step, revision: step.revision };
 }
 
 const backupInvalid = (why: string): StorageError =>

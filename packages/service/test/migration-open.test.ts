@@ -4,7 +4,7 @@
 // same build does not try the same state of the database again until something changed that could
 // change the outcome (another build, another state, the person's retry). Services run in this
 // process on temporary homes; fixture spaces only. "This build" here is the next build, one tree
-// step on (workerWithSteps("1.1"), stand-in-steps.ts), and every space a tree space at 1.0.
+// step on (workerWithSteps("1.2"), stand-in-steps.ts), and every space a tree space at 1.1.
 import { createHash } from "node:crypto";
 import {
   existsSync,
@@ -85,7 +85,7 @@ function setUp(label: string): { home: string; spaces: string } {
   return { home, spaces };
 }
 
-/** A tree space as the build before made it (1.0), with this machine as its authority. */
+/** A tree space as the build before made it (1.1), with this machine as its authority. */
 async function treeSpace(folder: string) {
   return createSpace(await checkedDriver(), folder, {
     name: "Work",
@@ -95,10 +95,10 @@ async function treeSpace(folder: string) {
 }
 
 /** The storage workers of a build with the named steps, or of this build. */
-const workers = (set: () => StepSet | undefined) => () => workerWithSteps(set() ?? "1.1");
+const workers = (set: () => StepSet | undefined) => () => workerWithSteps(set() ?? "1.2");
 
 /** A storage worker of this build. */
-const thisBuild = (): Promise<StorageWorker> => workerWithSteps("1.1");
+const thisBuild = (): Promise<StorageWorker> => workerWithSteps("1.2");
 
 async function start(
   home: string,
@@ -205,14 +205,14 @@ const barrierBackups = (
 
 const events = (home: string, ev: string) => readLog(home).filter((e) => e["ev"] === ev);
 
-/** The view of a space whose migration this open tried, and which failed (a failing 1.1). */
+/** The view of a space whose migration this open tried, and which failed (a failing 1.2). */
 const failedNow = (id: Id<"sp">, backup: string) => ({
   entry: 0,
   state: "read_only",
   reason: "migration_failed",
   code: "MIGRATION_FAILED",
   message:
-    "Migration to 1.1 failed (STORAGE_SQL). Your data is unchanged. The space stays at 1.0. " +
+    "Migration to 1.2 failed (STORAGE_SQL). Your data is unchanged. The space stays at 1.1. " +
     `Backup: ${backup}. ${TRIED_AGAIN}`,
   migration_backup: backup,
   id,
@@ -225,8 +225,8 @@ const notTried = (id: Id<"sp">, backup: string) => ({
   reason: "migration_failed",
   code: "MIGRATION_FAILED",
   message:
-    "Migration to 1.1 failed with this version (MIGRATION_FAILED) and was not tried again. " +
-    `Your data is unchanged. The space stays at 1.0. Backup: ${backup}. ${TRIED_AGAIN}`,
+    "Migration to 1.2 failed with this version (MIGRATION_FAILED) and was not tried again. " +
+    `Your data is unchanged. The space stays at 1.1. Backup: ${backup}. ${TRIED_AGAIN}`,
   migration_backup: backup,
   id,
 });
@@ -238,8 +238,8 @@ const failure = (
   build: { version: string; build: string } = BUILD,
 ) => ({
   build: { version: build.version, build: build.build },
-  from: 1000,
-  to: 1001,
+  from: 1001,
+  to: 1002,
   epoch: state.epoch,
   incarnation: state.incarnation,
   lastSeq: state.lastSeq,
@@ -557,8 +557,8 @@ describe("[A2.3.1.hub.migration-timeout] a migration that runs past the open's b
       // What the space list and doctor tell the person: the revisions, and the backup from before.
       // Outside the TTasks home, never in the space's own folder any more.
       expect(readSpaceSettings(stateOf(home), id).lastMigration).toMatchObject({
-        from: "1.0",
-        to: "1.1",
+        from: "1.1",
+        to: "1.2",
         backup,
         backup_folder: backupsOf(home, id),
       });
@@ -572,8 +572,8 @@ describe("[A2.3.1.hub.migration-timeout] a migration that runs past the open's b
       expect(added).toHaveProperty("tasks");
       const listed = (await call(user, "space/list", {}))["spaces"] as Record<string, unknown>[];
       expect(listed[0]?.["migrated"]).toMatchObject({
-        from: "1.0",
-        to: "1.1",
+        from: "1.1",
+        to: "1.2",
         backup,
         backup_folder: backupsOf(home, id),
       });
@@ -582,8 +582,8 @@ describe("[A2.3.1.hub.migration-timeout] a migration that runs past the open's b
         stateOf(home),
         id,
         {
-          from: 1000,
-          to: 1001,
+          from: 1001,
+          to: 1002,
           ...(backup === undefined ? {} : { backup }),
           backupFolder: backupsOf(home, id),
         },
@@ -591,8 +591,8 @@ describe("[A2.3.1.hub.migration-timeout] a migration that runs past the open's b
       );
       const later = (await call(user, "space/list", {}))["spaces"] as Record<string, unknown>[];
       expect(later[0]?.["migrated"]).toMatchObject({
-        from: "1.0",
-        to: "1.1",
+        from: "1.1",
+        to: "1.2",
         backup,
         backup_listed: true,
       });
@@ -603,7 +603,7 @@ describe("[A2.3.1.hub.migration-timeout] a migration that runs past the open's b
       expect(gone[0]?.["migrated"]).toMatchObject({ backup, backup_listed: false });
       await stop(service);
       const after = await dbState(space.folder);
-      expect(after.revision).toEqual({ major: 1, minor: 1 });
+      expect(after.revision).toEqual({ major: 1, minor: 2 });
       // The fixture's commit, then the migration's, this machine's registration, the effort levels
       // the open stored and the task's.
       expect(after.lastSeq).toBe(before.lastSeq + 4);
@@ -652,7 +652,7 @@ async function titlesFound(
   return (result["rows"] as { title: string }[]).map((row) => row.title);
 }
 
-/** A tree space at 1.0 with two tasks titled `Task early1` and `Task early2`. */
+/** A tree space at 1.1 with two tasks titled `Task early1` and `Task early2`. */
 async function earlySpace(folder: string) {
   const created = await treeSpace(folder);
   await writeCommits(created.folder, 3, "early");
@@ -666,8 +666,8 @@ const awayNow = (id: Id<"sp">) => ({
   reason: "migration_failed",
   code: "BACKUP_FAILED",
   message:
-    "The barrier backup before the migration to 1.1 failed, so nothing was migrated. The space " +
-    "stays at 1.0. The space's backups folder is not there. If it is on a drive that is not " +
+    "The barrier backup before the migration to 1.2 failed, so nothing was migrated. The space " +
+    "stays at 1.1. The space's backups folder is not there. If it is on a drive that is not " +
     "connected, connect it: the migration is tried again when the space next opens.",
   id,
 });
@@ -736,7 +736,7 @@ describe("[A2.3.1.hub.search-after-migration] word search on a migrated space, a
       const id = space.space.spaceId;
       const service = await start(home, space.folder);
       expect(service.spaces()).toEqual([{ entry: 0, state: "open", id }]);
-      expect(await dbState(space.folder)).toMatchObject({ revision: { major: 1, minor: 1 } });
+      expect(await dbState(space.folder)).toMatchObject({ revision: { major: 1, minor: 2 } });
       const user = await session(home, service, "cli-interactive");
 
       // What the space held before its migration is found by its words.

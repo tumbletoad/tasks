@@ -101,7 +101,7 @@ describe("[A3.3.7.binding.rule] the one rule, and the space a bridge's bind sett
       session: {
         session: launch(1).session,
         space: S1,
-        task: TASK,
+        anchor: { kind: "task", id: TASK },
         home: { of: "launch", launch: "la_00000000000000000000000001", app: "codex", home: HOME },
       },
     });
@@ -240,7 +240,7 @@ describe("[A3.3.7.binding.rule] the one rule, and the space a bridge's bind sett
       session: {
         session: "se_1",
         space: S2,
-        task: TASK,
+        anchor: { kind: "task", id: TASK },
         home: { of: "launch", launch: "la_00000000000000000000000001", app: "codex", home: HOME },
       },
     };

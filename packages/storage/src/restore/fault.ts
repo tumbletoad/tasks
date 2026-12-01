@@ -10,7 +10,8 @@
 // backup whose files went away before the restore held them is no longer there to restore, and
 // counts the same. EVERYTHING ELSE is "could not be checked": no memory, I/O, busy, a full disk, a
 // permission, a size limit or the free-space reserve, a bug. A restore stops and says it, and
-// retention removes nothing on its account.
+// retention removes nothing on its account. A sound backup whose older schema this build's steps
+// cannot bring forward (BACKUP_NOT_BROUGHT_FORWARD) is not damaged either: a restore stops there.
 import { existsSync } from "node:fs";
 import { StorageError, type StorageErrorCode } from "../errors.ts";
 
