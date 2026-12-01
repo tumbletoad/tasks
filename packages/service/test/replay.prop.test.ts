@@ -2823,6 +2823,15 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
       input: { action: "set", task: "{t0}", folder: "relative/path" },
       user: true,
     },
+    // A root has no name to give a project; a folder that is not there, a file, and the space's own
+    // folder are no task's.
+    { op: "folder.manage", input: { action: "add_project", folder: "{root}" }, user: true },
+    ...["{gone:shed}", "{file:shed-note}", "{space}"].map((folder): Step => ({
+      op: "folder.manage",
+      input: { action: "set", task: "{t0}", folder },
+      user: true,
+      base: true,
+    })),
     // group.manage's folder writes: a project made with its folder (its area too), found with it,
     // refused another one, given another, and cleared; a project found without a folder, again
     // after an Undo.
@@ -2871,6 +2880,18 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
       user: true,
       base: true,
     },
+    {
+      op: "group.manage",
+      input: { action: "set_folder", path: "Barn/Stall" },
+      user: true,
+      base: true,
+    },
+    ...["{gone:stall}", "{file:stall-note}", "{space}"].map((folder): Step => ({
+      op: "group.manage",
+      input: { action: "set_folder", path: "Barn/Stall", folder },
+      user: true,
+      base: true,
+    })),
     { op: "group.manage", input: { action: "clear_folder", path: "Barn/Stall" }, user: true },
     {
       op: "group.manage",

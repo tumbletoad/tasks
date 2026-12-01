@@ -6,8 +6,8 @@
 // reader sees, an edited title reads back, and a Redo right after an Undo gives back what the Undo
 // took. A step may say what it must answer and what a reader then sees (`want`, `reads`, `names`).
 // Fixture text only.
-import { existsSync, mkdirSync, readFileSync, renameSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { dirname, join, parse } from "node:path";
 import { expect } from "vitest";
 import { FOLDER_MARKER } from "@ttasks/brand";
 import { AppError, findEntry, type ErrorBody } from "@ttasks/contracts";
@@ -129,6 +129,8 @@ export interface Step {
 
 export interface Session {
   space: string;
+  /** The space's own folder, which no folder of a task or a project may be inside. */
+  folder: string;
   names: Map<string, string>;
   /** The entries and pages steps named. */
   entries: Map<string, string>;
@@ -156,7 +158,10 @@ export interface Session {
 /** How many sequences each space has run. */
 const runs = new Map<string, number>();
 
-/** Where each space's folders are made: steps name them `{dir:name}`. */
+/**
+ * Where each space's folders are made: steps name them `{dir:name}`, made as named; `{gone:name}`, never
+ * made; `{file:name}`, a file; `{root}`, the root of their disk; and `{space}`, the space's own folder.
+ */
 let foldersRoot = "";
 
 /** The folder steps name `{dir:…}` in, a folder of each space's own under `root`. */
@@ -172,6 +177,17 @@ const filled = (value: unknown, s: Session): unknown => {
     const version = /^\{#(\w+)\}$/u.exec(value)?.[1];
     if (version !== undefined) return s.versions.get(version) ?? value;
     return value
+      .replace(/\{gone:([\w/-]+)\}/gu, (_, name: string) =>
+        join(dirOf(s), "gone", ...name.split("/")),
+      )
+      .replace(/\{file:([\w/-]+)\}/gu, (_, name: string) => {
+        const path = join(dirOf(s), ...name.split("/"));
+        mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+        writeFileSync(path, "Fixture file\n", { mode: 0o600 });
+        return path;
+      })
+      .replace(/\{root\}/gu, () => parse(dirOf(s)).root)
+      .replace(/\{space\}/gu, () => s.folder)
       .replace(/\{dir:([\w/-]+)\}/gu, (_, name: string) => {
         const path = join(dirOf(s), ...name.split("/"));
         mkdirSync(path, { recursive: true, mode: 0o700 });
@@ -376,9 +392,15 @@ const plain = (sent: Sent): unknown => {
   return rest;
 };
 
-export const backend = (ops: OpsHost, space: () => string, outside: Outside = {}): Side => ({
+export const backend = (
+  ops: OpsHost,
+  space: () => string,
+  outside: Outside = {},
+  folder: () => string = () => "",
+): Side => ({
   open: () => ({
     space: space(),
+    folder: folder(),
     names: new Map(),
     entries: new Map(),
     versions: new Map(),
@@ -563,7 +585,12 @@ export async function play(
   outside: Outside = {},
   pinned: Pinned = {},
 ): Promise<Played[]> {
-  const side = backend(pinned.ops ?? w.service.ops, () => space.id, outside);
+  const side = backend(
+    pinned.ops ?? w.service.ops,
+    () => space.id,
+    outside,
+    () => space.folder,
+  );
   const checked = await CheckedDriver.check(await loadDriver(DEFAULT_DRIVER));
   const conn = openSpaceConnection(checked, join(space.folder, DATABASE_FILE), "reader");
   const machine = w.service.ops.machine.id;
