@@ -90,9 +90,9 @@
   height: 12px;
 }
 
-/* Check: a 16 px circle in a 24 px target. Its priority is its colour and its weight: a heavier
-   ring and a soft fill in seal red, ochre or indigo for 1, 2 or 3; none set, the plain control
-   line. Its name says the priority too. */
+/* Check: a 16 px circle in a 24 px target, drawn as a border so forced colours keep its weight.
+   Its priority (priority.module.css) is the ring's colour, fill and weight; its name and its tip
+   say it too. */
 .check {
   display: grid;
   place-items: center;
@@ -104,6 +104,7 @@
   --fill: transparent;
   --weight: 1.25px;
 
+  position: relative;
   appearance: none;
   flex: none;
   width: 24px;
@@ -111,67 +112,52 @@
   margin: 0;
   border: 0;
   border-radius: 50%;
-  background: radial-gradient(
-    circle,
-    var(--fill) calc(7.75px - var(--weight)),
-    var(--ring) calc(8px - var(--weight)) 8px,
-    transparent 8.25px
-  );
+  background: none;
   cursor: pointer;
 }
 
-.box[data-priority="1"] {
-  --ring: var(--k-late);
-  --fill: var(--k-late-soft);
-  --weight: 2.25px;
-}
-
-.box[data-priority="2"] {
-  --ring: var(--k-due);
-  --fill: var(--k-due-soft);
-  --weight: 1.875px;
-}
-
-.box[data-priority="3"] {
-  --ring: var(--k-waiting);
-  --fill: var(--k-waiting-soft);
-  --weight: 1.5px;
+.box::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border: var(--weight) solid var(--ring);
+  border-radius: 50%;
+  background: var(--fill);
 }
 
 .box:disabled {
   cursor: default;
 }
 
-/* Checked: the box fills and the title is struck through at once. */
-.box:checked {
-  background: radial-gradient(circle, var(--k-accent) 8px, transparent 8.25px);
+/* Checked: the circle fills and the title is struck through at once. */
+.box:checked::before {
+  border: 8px solid var(--k-accent);
+  background: var(--k-accent);
 }
 
 .box:checked::after {
   content: "";
-  display: block;
+  position: absolute;
+  top: 6px;
+  left: 9.5px;
   width: 5px;
   height: 9px;
-  margin: 6px auto 0;
   border: solid var(--k-accent-ink);
   border-width: 0 1.5px 1.5px 0;
   transform: rotate(45deg);
 }
 
 /* A dropped task (finished as not done): the open ring with a dash, never the check of work done. */
-.box[data-dropped]:checked {
-  background: radial-gradient(
-    circle,
-    transparent 6.5px,
-    var(--k-control) 6.75px 8px,
-    transparent 8.25px
-  );
+.box[data-dropped]:checked::before {
+  border: 1.25px solid var(--k-control);
+  background: none;
 }
 
 .box[data-dropped]:checked::after {
+  top: 11px;
+  left: 8.5px;
   width: 7px;
   height: 0;
-  margin: 11px auto 0;
   border-color: var(--k-muted);
   border-width: 1.5px 0 0;
   transform: none;

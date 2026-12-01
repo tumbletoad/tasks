@@ -31,7 +31,7 @@ import { classes } from "../app/css.ts";
 import { readOnly, type RowActions } from "./actions.ts";
 import { tileClick, type BusyOf } from "./launch.ts";
 import { formatInstant } from "@ttasks/client/today";
-import { renderRow, type RowContext, type RowModel } from "./model.ts";
+import { priorityTip, renderRow, type RowContext, type RowModel } from "./model.ts";
 import { sayMsg } from "./say.ts";
 import { useServes } from "../store/hooks.ts";
 import { useHasDraft, useKeptActions } from "../unsent.ts";
@@ -46,6 +46,9 @@ import {
   StarIcon,
 } from "./icons.tsx";
 import css from "./Row.module.css";
+import priorityCss from "./priority.module.css";
+
+const { cue } = classes(priorityCss, ["cue"]);
 
 const styles = classes(css, [
   "row",
@@ -385,6 +388,10 @@ function RowView({
           time: formatInstant(leaving.at ?? 0, ctx.clock, { timeStyle: "short" }),
         });
   const described = `row-${task.id}-desc`;
+  const tipOf = (priority: RowModel["priority"]) => {
+    const tip = priorityTip(priority);
+    return tip === undefined ? undefined : sayMsg(t, tip);
+  };
   const show = () => {
     actions.show(task);
   };
@@ -444,10 +451,11 @@ function RowView({
           {trashed ? null : (
             <input
               type="checkbox"
-              className={styles.box}
+              className={`${styles.box} ${cue}`}
               data-part="check"
               data-dropped={(leaving === undefined && task.lifecycle === "archived") || undefined}
-              data-priority={model.priority?.level}
+              data-priority={model.priority}
+              data-tip={tipOf(model.priority)}
               aria-label={sayMsg(t, model.done)}
               checked={checked}
               disabled={!checkable}
