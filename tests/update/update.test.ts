@@ -1564,9 +1564,8 @@ describe("[A2.3.12.6.update.trial] before its switch an update tries the new ver
       answer: {
         format: 1,
         spaces: [
-          { entry: 0, id: "sp_home", verdict: "ok" },
+          { id: "sp_home", verdict: "ok" },
           {
-            entry: 3,
             id: "sp_work",
             verdict: "failed",
             code: "MIGRATION_FAILED",
@@ -1584,18 +1583,23 @@ describe("[A2.3.12.6.update.trial] before its switch an update tries the new ver
     expect(held.sent).toEqual([
       {
         folder: join(w.root, "versions", "0.2.0"),
-        input: {
-          format: 1,
-          entries: [
-            { entry: 0, id: "sp_home" },
-            { entry: 3, id: "sp_work" },
-          ],
-        },
+        input: { format: 1, spaces: ["sp_home", "sp_work"] },
       },
     ]);
     expect(failed.message).toContain("nothing was changed and 0.1.0 stays");
     expect(failed.message).toContain("Work: The migration failed on a copy of the space.");
     expect(failed.message).not.toContain("Home:");
+    // A machine.toml the new service would not start with is named in its words.
+    const config = heldTrial({
+      kind: "failed",
+      why: "failed",
+      answer: { format: 1, spaces: [], config: "machine.toml has a problem." },
+    });
+    config.release();
+    const refused = await refusal(
+      updateFromArchive(release.archive, { ...w.options, trial: config.trial }),
+    );
+    expect(refused.message).toContain("\nmachine.toml has a problem.\n");
     expect(currentOf(w.root, os)).toBe("0.1.0");
     // The version folder the update put in place goes, as after a failed self-test.
     expect(installTree(w.root)).toEqual(before);

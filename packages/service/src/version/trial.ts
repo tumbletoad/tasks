@@ -5,9 +5,10 @@
 //
 // THE CONTRACT between two builds is this file. The OLD build's updater (update.ts) runs the NEW
 // build's version-local launcher as `ttasks update --trial`, writes one JSON document on its stdin
-// (TrialInput) and reads one from its stdout (TrialAnswer). The exit code:
+// (TrialInput: the IDs of the spaces its service holds writable now) and reads one from its stdout
+// (TrialAnswer). The exit code:
 //   0  every space passed;
-//   1  at least one did not: the answer names it;
+//   1  at least one did not, or machine.toml would stop the new service: the answer says why;
 //   2  the command was not understood: a build from before the trial (or a broken one). The
 //      updater then goes on as it did before trials existed.
 // Anything else, or no answer, is a failed trial. A field is only ever added, never changed.
@@ -19,9 +20,11 @@ import {
   loadDriver,
   rehearseMigration,
   StorageError,
+  type Id,
   type RehearsalOutcome,
 } from "@ttasks/storage";
 import { loadMachineConfig } from "../config/machine-toml.ts";
+import { configStop } from "../config/messages.ts";
 import { BUILD } from "../hub/build.ts";
 import { readMachine } from "../hub/machine.ts";
 import { resolveLayout, type HostFacts } from "../hub/paths.ts";
@@ -35,28 +38,16 @@ export const TRIAL_PASSED = 0;
 export const TRIAL_FAILED = 1;
 export const TRIAL_NOT_UNDERSTOOD = 2;
 
-/** A space the running service holds writable now: its entry in machine.toml and its ID. */
-export interface TrialEntry {
-  readonly entry: number;
-  readonly id: string;
-}
-
 export interface TrialInput {
   readonly format: typeof TRIAL_FORMAT;
-  readonly entries: readonly TrialEntry[];
+  /** The IDs of the spaces the running service holds writable now. */
+  readonly spaces: readonly string[];
 }
 
-/** One entry's verdict. `failed` carries why, in the new build's words, and a code. */
+/** One space's verdict. `failed` carries why, in the new build's words, and a code. */
 export interface TrialVerdict {
-  readonly entry: number;
   readonly id: string;
-  readonly verdict: "ok" | "rehearsed" | "skipped" | "failed";
-  /** A rehearsal: the revisions, the snapshot's size and how long the copy and the steps took. */
-  readonly from?: string;
-  readonly to?: string;
-  readonly bytes?: number;
-  readonly copy_ms?: number;
-  readonly steps_ms?: number;
+  readonly verdict: "ok" | "rehearsed" | "failed";
   readonly code?: string;
   readonly message?: string;
 }
@@ -64,14 +55,16 @@ export interface TrialVerdict {
 export interface TrialAnswer {
   readonly format: typeof TRIAL_FORMAT;
   readonly spaces: readonly TrialVerdict[];
+  /** Why machine.toml would stop the new service from starting, in its own words. */
+  readonly config?: string;
 }
 
-const revision = (r: { major: number; minor: number }): string =>
-  `${String(r.major)}.${String(r.minor)}`;
-
-function failed(entry: TrialEntry, code: string, message: string): TrialVerdict {
-  return { ...entry, verdict: "failed", code, message };
-}
+const failed = (id: string, code: string, message: string): TrialVerdict => ({
+  id,
+  verdict: "failed",
+  code,
+  message,
+});
 
 /** Reads the updater's input, or undefined when it is not one. */
 export function readTrialInput(text: string): TrialInput | undefined {
@@ -81,44 +74,42 @@ export function readTrialInput(text: string): TrialInput | undefined {
   } catch {
     return undefined;
   }
-  const input = parsed as { format?: unknown; entries?: unknown };
-  if (input.format !== TRIAL_FORMAT || !Array.isArray(input.entries)) return undefined;
-  const entries: TrialEntry[] = [];
-  for (const raw of input.entries as unknown[]) {
-    const { entry, id } = (raw ?? {}) as { entry?: unknown; id?: unknown };
-    if (!Number.isInteger(entry) || (entry as number) < 0 || typeof id !== "string") return;
-    entries.push({ entry: entry as number, id });
-  }
-  return { format: TRIAL_FORMAT, entries };
+  const input = parsed as { format?: unknown; spaces?: unknown };
+  if (input.format !== TRIAL_FORMAT || !Array.isArray(input.spaces)) return undefined;
+  const spaces = input.spaces as unknown[];
+  if (!spaces.every((id) => typeof id === "string")) return undefined;
+  return { format: TRIAL_FORMAT, spaces: spaces as string[] };
 }
 
-/** The trial of this build, in this process, for the entries the updater sent. */
+/**
+ * The trial of this build, in this process. Each space is found in the folder this machine's
+ * service last opened it in as its writer (space settings' writerFolder): the folder the running
+ * service writes, whatever row of machine.toml names it now.
+ */
 export async function runTrial(input: TrialInput, facts: HostFacts): Promise<TrialAnswer> {
   const layout = resolveLayout(facts);
-  const { config } = loadMachineConfig(layout.config, facts.platform);
+  const stop = configStop(loadMachineConfig(layout.config, facts.platform));
   const machine = readMachine(layout.state, facts.platform);
   const checked = await CheckedDriver.check(await loadDriver(DEFAULT_DRIVER));
   const spaces: TrialVerdict[] = [];
-  for (const entry of input.entries) {
-    const registered = config.spaces[entry.entry];
-    // Removed or closed since the updater asked: no longer writable now, so not in the condition.
-    if (registered?.id !== entry.id || !registered.enabled) {
-      spaces.push({ ...entry, verdict: "skipped" });
+  for (const id of input.spaces) {
+    const settings = readSpaceSettings(layout.state, id as Id<"sp">);
+    const writes = settings.writerFolder;
+    if (writes === undefined) {
+      spaces.push(
+        failed(id, "no_folder", "This computer has no record of the folder it writes it in."),
+      );
       continue;
     }
-    const folder = backupsFolderOf(
-      readSpaceSettings(layout.state, registered.id),
-      layout.backups,
-      registered.id,
-    );
+    const backups = backupsFolderOf(settings, layout.backups, id as Id<"sp">);
     let outcome: RehearsalOutcome;
     try {
-      outcome = await rehearseMigration(checked, registered.path, {
+      outcome = await rehearseMigration(checked, writes, {
         appVersion: BUILD.version,
         // Asked only for a space with a migration to rehearse: the folder the real migration's
         // barrier backup goes to, made as that backup makes it.
         scratch: () => {
-          const dir = readyBackupsFolder(folder);
+          const dir = readyBackupsFolder(backups);
           if (dir === undefined || !existsSync(dir)) {
             throw new StorageError(
               "BACKUP_FAILED",
@@ -131,40 +122,26 @@ export async function runTrial(input: TrialInput, facts: HostFacts): Promise<Tri
     } catch (error) {
       const code = error instanceof StorageError ? error.code : "error";
       const message = error instanceof StorageError ? error.message : "It could not be read.";
-      spaces.push(failed(entry, code, message));
+      spaces.push(failed(id, code, message));
       continue;
     }
-    if (outcome.space.spaceId !== registered.id) {
-      spaces.push(failed(entry, "other_space", "Its folder now holds another space."));
-      continue;
-    }
-    if (machine === undefined || outcome.space.machineId !== machine.id) {
+    if (outcome.space.spaceId !== id) {
+      spaces.push(failed(id, "other_space", "Its folder now holds another space."));
+    } else if (machine === undefined || outcome.space.machineId !== machine.id) {
       spaces.push(
-        failed(entry, "not_authority", "Another computer writes it now, so this one would not."),
+        failed(id, "not_authority", "Another computer writes it now, so this one would not."),
       );
-      continue;
-    }
-    if (outcome.state === "current") {
-      spaces.push({ ...entry, verdict: "ok" });
-    } else if (outcome.state === "rehearsed") {
-      spaces.push({
-        ...entry,
-        verdict: "rehearsed",
-        from: revision(outcome.from),
-        to: revision(outcome.to),
-        bytes: outcome.bytes,
-        copy_ms: outcome.copyMs,
-        steps_ms: outcome.stepsMs,
-      });
+    } else if (outcome.state === "failed") {
+      spaces.push(failed(id, outcome.error.code, outcome.error.message));
     } else {
-      spaces.push({
-        ...failed(entry, outcome.error.code, outcome.error.message),
-        from: revision(outcome.from),
-        to: revision(outcome.to),
-      });
+      spaces.push({ id, verdict: outcome.state === "current" ? "ok" : "rehearsed" });
     }
   }
-  return { format: TRIAL_FORMAT, spaces };
+  return {
+    format: TRIAL_FORMAT,
+    spaces,
+    ...(stop === undefined ? {} : { config: stop.message }),
+  };
 }
 
 /** What the updater learns from a candidate's trial. */
@@ -221,7 +198,8 @@ export function launcherTrial(
         const passed =
           code === TRIAL_PASSED &&
           answer !== undefined &&
-          answer.spaces.length === input.entries.length &&
+          answer.config === undefined &&
+          answer.spaces.length === input.spaces.length &&
           answer.spaces.every((space) => space.verdict !== "failed");
         done(
           passed

@@ -101,7 +101,7 @@ import {
   type UpdateJournal,
 } from "./journal.ts";
 import { retireLocked } from "./retire.ts";
-import { TRIAL_FORMAT, TRIAL_TELL_MS, type Trial, type TrialEntry } from "./trial.ts";
+import { TRIAL_FORMAT, TRIAL_TELL_MS, type Trial } from "./trial.ts";
 import { hostPlatform, ReleaseError, verifyRelease, type VerifiedRelease } from "./release.ts";
 import {
   repairLocked,
@@ -1393,29 +1393,28 @@ async function tryCandidate(
   if (options.trial === undefined) return;
   const notes = (await options.control?.running())?.spaces ?? [];
   const writable = notes.filter(
-    (note): note is SpaceNote & { entry: number; id: string } =>
-      note.state === "open" && note.entry !== undefined && note.id !== undefined,
+    (note): note is SpaceNote & { id: string } => note.state === "open" && note.id !== undefined,
   );
-  if (writable.length === 0) return;
-  const entries: TrialEntry[] = writable.map((note) => ({ entry: note.entry, id: note.id }));
-  const count = entries.length;
+  const spaces = [...new Set(writable.map((note) => note.id))];
+  if (spaces.length === 0) return;
+  const count = spaces.length;
   const tell = setTimeout(() => {
     say(options, `Trying ${to} with your ${count === 1 ? "space" : `${String(count)} spaces`} …`);
   }, TRIAL_TELL_MS);
   let run;
   try {
-    run = await options.trial(target, { format: TRIAL_FORMAT, entries });
+    run = await options.trial(target, { format: TRIAL_FORMAT, spaces });
   } finally {
     clearTimeout(tell);
   }
   if (run.kind !== "failed") return;
-  const nameOf = (entry: number): string => {
-    const note = writable.find((n) => n.entry === entry);
-    return note?.name ?? note?.id ?? `Space ${String(entry + 1)}`;
-  };
-  const lines = (run.answer?.spaces ?? [])
-    .filter((space) => space.verdict === "failed")
-    .map((space) => `${nameOf(space.entry)}: ${space.message ?? "it did not pass."}`);
+  const nameOf = (id: string): string => writable.find((n) => n.id === id)?.name ?? id;
+  const lines = [
+    ...(run.answer?.config === undefined ? [] : [run.answer.config]),
+    ...(run.answer?.spaces ?? [])
+      .filter((space) => space.verdict === "failed")
+      .map((space) => `${nameOf(space.id)}: ${space.message ?? "it did not pass."}`),
+  ];
   throw new InstallError(
     [
       `${to} was tried with your spaces before the switch and did not pass, so nothing was changed and ${from} stays.`,

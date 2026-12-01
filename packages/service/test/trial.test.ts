@@ -1,14 +1,17 @@
 // The new build's half of an update's trial (version/trial.ts), in-process on a test home: each
-// space the updater names is judged with this build's code, and only one that would not open for
-// writing fails. The rehearsal of a migration itself is storage's (rehearse.test.ts).
+// space the updater names is found in the folder this machine's service writes it in and judged
+// with this build's code; only one that would not open for writing fails, and a machine.toml that
+// would stop the new service is named. The rehearsal of a migration itself is storage's
+// (rehearse.test.ts).
 import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createSpace, newId, type Id } from "@ttasks/storage";
 import { checkedDriver } from "@ttasks/testkit";
 import { afterEach, describe, expect, test } from "vitest";
 import type { HostFacts } from "../src/hub/paths.ts";
+import { recordWriterFolder } from "../src/hub/space-settings.ts";
 import { readTrialAnswer, readTrialInput, runTrial, TRIAL_FORMAT } from "../src/version/trial.ts";
-import { registerSpaces, stateOf, tempRoot } from "./harness.ts";
+import { configOf, registerSpaces, stateOf, tempRoot } from "./harness.ts";
 
 const cleanups: (() => void)[] = [];
 afterEach(() => {
@@ -38,51 +41,48 @@ function setUp(machine: Id<"m">) {
   return { root, home, facts };
 }
 
-const space = async (folder: string, machine: Id<"m">) =>
-  createSpace(await checkedDriver(), folder, {
+/** A space this machine's service opened as its writer in `folder`. */
+async function written(home: string, folder: string, machine: Id<"m">) {
+  const made = await createSpace(await checkedDriver(), folder, {
     name: "Work",
     ownerLabel: "Mira",
     machineId: machine,
   });
+  recordWriterFolder(stateOf(home), made.space.spaceId, made.folder);
+  return made;
+}
+
+const trial = (facts: HostFacts, spaces: string[]) =>
+  runTrial({ format: TRIAL_FORMAT, spaces }, facts);
 
 describe("[A2.3.12.6.update.trial] the new build judges each space the updater names with its own code", () => {
-  test("a space it would open passes; one whose folder moved, holds another space or is another machine's fails; one removed since is skipped", async () => {
+  test("a space it would open passes; one whose folder moved, holds another space or is another machine's fails", async () => {
     const machine = newId("m");
     const { root, home, facts } = setUp(machine);
-    const ok = await space(join(root, "ok"), machine);
-    const moved = await space(join(root, "moved"), machine);
-    const other = await space(join(root, "other"), newId("m"));
-    const swapped = await space(join(root, "swapped"), machine);
-    const stranger = await space(join(root, "stranger"), machine);
-    registerSpaces(home, [
-      { path: ok.folder, id: ok.space.spaceId },
-      { path: moved.folder, id: moved.space.spaceId },
-      { path: other.folder, id: other.space.spaceId },
-      // The entry names one space; its folder now holds another.
-      { path: stranger.folder, id: swapped.space.spaceId },
-    ]);
+    const ok = await written(home, join(root, "ok"), machine);
+    const moved = await written(home, join(root, "moved"), machine);
+    const other = await written(home, join(root, "other"), newId("m"));
+    const swapped = await written(home, join(root, "swapped"), machine);
+    const stranger = await written(home, join(root, "stranger"), machine);
+    // The folder this machine writes `swapped` in now holds another space.
+    recordWriterFolder(stateOf(home), swapped.space.spaceId, stranger.folder);
     renameSync(moved.folder, join(root, "moved-away"));
-    const answer = await runTrial(
-      {
-        format: TRIAL_FORMAT,
-        entries: [
-          { entry: 0, id: ok.space.spaceId },
-          { entry: 1, id: moved.space.spaceId },
-          { entry: 2, id: other.space.spaceId },
-          { entry: 3, id: swapped.space.spaceId },
-          // Not in machine.toml (any more): not writable now, so not in the condition.
-          { entry: 4, id: newId("sp") },
-        ],
-      },
-      facts,
-    );
+    const unknown = newId("sp");
+    const answer = await trial(facts, [
+      ok.space.spaceId,
+      moved.space.spaceId,
+      other.space.spaceId,
+      swapped.space.spaceId,
+      unknown,
+    ]);
     expect(answer.format).toBe(TRIAL_FORMAT);
-    expect(answer.spaces.map((s) => [s.entry, s.verdict, s.code])).toEqual([
-      [0, "ok", undefined],
-      [1, "failed", expect.any(String)],
-      [2, "failed", "not_authority"],
-      [3, "failed", "other_space"],
-      [4, "skipped", undefined],
+    expect(answer.config).toBeUndefined();
+    expect(answer.spaces.map((s) => [s.id, s.verdict, s.code])).toEqual([
+      [ok.space.spaceId, "ok", undefined],
+      [moved.space.spaceId, "failed", expect.any(String)],
+      [other.space.spaceId, "failed", "not_authority"],
+      [swapped.space.spaceId, "failed", "other_space"],
+      [unknown, "failed", "no_folder"],
     ]);
     // Every failure says why in words a person reads, and names no folder.
     for (const failed of answer.spaces.filter((s) => s.verdict === "failed")) {
@@ -91,19 +91,48 @@ describe("[A2.3.12.6.update.trial] the new build judges each space the updater n
     }
   });
 
+  test("a space is found by its folder and ID, not its row: forgetting a space above it still checks it", async () => {
+    const machine = newId("m");
+    const { root, home, facts } = setUp(machine);
+    const a = await written(home, join(root, "a"), machine);
+    const b = await written(home, join(root, "b"), machine);
+    registerSpaces(home, [
+      { path: a.folder, id: a.space.spaceId },
+      { path: b.folder, id: b.space.spaceId },
+    ]);
+    expect((await trial(facts, [b.space.spaceId])).spaces).toEqual([
+      { id: b.space.spaceId, verdict: "ok" },
+    ]);
+    // A is forgotten: B moves up a row in machine.toml while the running service keeps its entry.
+    registerSpaces(home, [{ path: b.folder, id: b.space.spaceId }]);
+    // B's folder now holds a space another machine writes: the trial still reads B's folder.
+    renameSync(b.folder, join(root, "b-away"));
+    await written(home, b.folder, newId("m"));
+    recordWriterFolder(stateOf(home), b.space.spaceId, b.folder);
+    const after = await trial(facts, [b.space.spaceId]);
+    expect(after.spaces.map((s) => s.verdict)).toEqual(["failed"]);
+  });
+
+  test("a machine.toml that would stop the new service is named in the service's own words", async () => {
+    const machine = newId("m");
+    const { root, home, facts } = setUp(machine);
+    const ok = await written(home, join(root, "ok"), machine);
+    mkdirSync(configOf(home), { recursive: true, mode: 0o700 });
+    writeFileSync(join(configOf(home), "machine.toml"), "[[spaces]\nid = ", { mode: 0o600 });
+    const answer = await trial(facts, [ok.space.spaceId]);
+    expect(answer.config).toMatch(/machine\.toml has a problem the service cannot start with/);
+    expect(answer.spaces).toEqual([{ id: ok.space.spaceId, verdict: "ok" }]);
+  });
+
   test("the contract's two documents: input that is not one is not understood, the answer is the last line", () => {
     expect(readTrialInput("not json")).toBeUndefined();
-    expect(readTrialInput(JSON.stringify({ format: 2, entries: [] }))).toBeUndefined();
-    expect(
-      readTrialInput(JSON.stringify({ format: 1, entries: [{ entry: -1, id: "x" }] })),
-    ).toBeUndefined();
-    expect(
-      readTrialInput(JSON.stringify({ format: 1, entries: [{ entry: 0, id: "sp_x" }] })),
-    ).toEqual({
+    expect(readTrialInput(JSON.stringify({ format: 2, spaces: [] }))).toBeUndefined();
+    expect(readTrialInput(JSON.stringify({ format: 1, spaces: [3] }))).toBeUndefined();
+    expect(readTrialInput(JSON.stringify({ format: 1, spaces: ["sp_x"] }))).toEqual({
       format: 1,
-      entries: [{ entry: 0, id: "sp_x" }],
+      spaces: ["sp_x"],
     });
-    const answer = { format: 1, spaces: [{ entry: 0, id: "sp_x", verdict: "ok" }] };
+    const answer = { format: 1, spaces: [{ id: "sp_x", verdict: "ok" }] };
     expect(readTrialAnswer(`a warning\n${JSON.stringify(answer)}\n`)).toEqual(answer);
     expect(readTrialAnswer("")).toBeUndefined();
     expect(readTrialAnswer(JSON.stringify({ format: 2, spaces: [] }))).toBeUndefined();

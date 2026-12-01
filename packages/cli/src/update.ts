@@ -205,7 +205,7 @@ async function trialCommand(io: Io): Promise<number> {
   if (input === undefined) return trial.TRIAL_NOT_UNDERSTOOD;
   const answer = await trial.runTrial(input, hostFacts(io.env, io.platform));
   io.stdout(`${JSON.stringify(answer)}\n`);
-  return answer.spaces.some((space) => space.verdict === "failed")
+  return answer.config !== undefined || answer.spaces.some((space) => space.verdict === "failed")
     ? trial.TRIAL_FAILED
     : trial.TRIAL_PASSED;
 }
