@@ -1254,6 +1254,16 @@ a + .muted,
   color: var(--k-text);
 }
 
+/* A title still being written (the new task's window) reads as the task's at rest, until it has the keys. */
+.titleEdit > input[data-rest]:not(:focus) {
+  box-shadow: none;
+  background: transparent;
+}
+
+.titleEdit > input::placeholder {
+  color: var(--k-muted);
+}
+
 /* Someone else changed the title while it is being edited. */
 .remote {
   margin-top: 4px;

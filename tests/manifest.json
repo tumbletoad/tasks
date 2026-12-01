@@ -5981,8 +5981,32 @@
       "profiles": ["v1"]
     },
     {
+      "id": "A7.3.12.new-task.e2e.add",
+      "title": "In Chromium and Firefox against the real service: New task opens the new task's window over the page, in the screen's project with focus in its title; title, brief, description, priority and effort go in one add, and the window becomes the task's with its address, Back and a fresh tab; Ctrl+Enter in the top field carries its words, shortcuts as set properties; the words keep across Close, Back, Forward and a reload, a click outside while typing keeps the window, and Discard lets them go; a task checked off in that window leaves the list once it closes",
+      "source": "A5 3.7, A7 3.12",
+      "owner": "M5",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "A7.3.12.new-task.e2e.draft",
+      "title": "In Chromium and Firefox against the real service: the new task's fields are held while its add is on its way and only the draft that was sent is let go; a property set before any title is kept across Escape; Discard has an Undo; shortcuts alone in the top field are carried with no title left; the star is carried and schedule words stay in the title; Ctrl+Enter held down opens the window and adds nothing",
+      "source": "A5 3.7, A7 3.12",
+      "owner": "M5",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "A7.3.12.new-task.e2e.screens",
+      "title": "In Chromium and Firefox against the real service: screenshots of the new task's window empty and written in Sumi and Washi at 1,440 px and 390 px, axe-core finds no violation, and nothing scrolls sideways (Washi, axe and the screenshots in Chromium only)",
+      "source": "A5 3.7, A5 3.19, A7 3.12",
+      "owner": "M5",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "A7.3.12.m5-06.e2e.escape",
-      "title": "In Chromium and Firefox against the real service: one Escape closes a task's window with a tip the mouse brought while an Open is on its way and once it runs, with a toast showing, and with the focus lost to the page",
+      "title": "In Chromium and Firefox against the real service: one Escape closes a task's window, and the new task's, with a tip the mouse brought while an Open is on its way and once it runs, with a toast showing, and with the focus lost to the page",
       "source": "A5 3.7, A7 3.12 M5.06",
       "owner": "M5",
       "kind": "ci",

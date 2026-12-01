@@ -7,7 +7,7 @@
 // The popover is an editor that stays open while the person reads and types: its base is taken
 // when it opens, so a due date someone else changed meanwhile is a conflict, never overwritten, and
 // the popover says so while it is open.
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Button, Dialog, DialogTrigger, Popover } from "react-aria-components";
 import { classes } from "../app/css.ts";
 import { useFocusOnOpen } from "../app/focus.ts";
@@ -80,7 +80,6 @@ export function DuePicker({
    */
   readonly onRepeat?: ((rule: string, base: string | undefined) => Promise<boolean>) | undefined;
 }) {
-  const t = useT();
   const edits = useEdits();
   const [open, setOpen] = useState(false);
   const opened = useRef<{ base: string | undefined; mark: number; due: string } | undefined>(
@@ -95,10 +94,9 @@ export function DuePicker({
     );
     setOpen(false);
   };
-  const label = t("fact.due");
   return (
-    <DialogTrigger
-      isOpen={open}
+    <DuePill
+      open={open}
       onOpenChange={(next) => {
         if (next) {
           opened.current = {
@@ -109,7 +107,56 @@ export function DuePicker({
         }
         setOpen(next);
       }}
-    >
+      shown={shown}
+      tip={tip}
+      current={task.due_date}
+      clock={clock}
+      changed={
+        opened.current !== undefined && dueKey(task) !== opened.current.due
+          ? { by: edits.changedSince(task.id, "due", opened.current.mark)?.by }
+          : undefined
+      }
+      onPick={apply}
+      {...(onRepeat === undefined
+        ? {}
+        : {
+            // The words stay in the field until the routine is saved: a refusal keeps them.
+            onRepeat: (rule: string) =>
+              onRepeat(rule, opened.current?.base).then((saved) => {
+                if (saved) setOpen(false);
+                return saved;
+              }),
+          })}
+    />
+  );
+}
+
+/** The date's pill and its popover, for any date the caller keeps: a task's, or a draft's. */
+export function DuePill({
+  open,
+  onOpenChange,
+  shown,
+  tip,
+  current,
+  clock,
+  changed,
+  onPick,
+  onRepeat,
+}: {
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+  readonly shown: string | undefined;
+  readonly tip: string | undefined;
+  readonly current: string | undefined;
+  readonly clock: Clock;
+  readonly changed?: { readonly by: string | undefined } | undefined;
+  readonly onPick: (date: string | undefined) => void;
+  readonly onRepeat?: (rule: string) => Promise<boolean>;
+}) {
+  const t = useT();
+  const label = t("fact.due");
+  return (
+    <DialogTrigger isOpen={open} onOpenChange={onOpenChange}>
       <Button
         className={shown === undefined ? `${styles.pill} ${styles.empty}` : styles.pill}
         data-part="due"
@@ -125,24 +172,11 @@ export function DuePicker({
       <Popover className={styles.popover} placement="bottom start">
         <Dialog className={styles.dialog} aria-label={t("due.label")}>
           <DueBody
-            task={task}
+            current={current}
             clock={clock}
-            changed={
-              opened.current !== undefined && dueKey(task) !== opened.current.due
-                ? { by: edits.changedSince(task.id, "due", opened.current.mark)?.by }
-                : undefined
-            }
-            onPick={apply}
-            {...(onRepeat === undefined
-              ? {}
-              : {
-                  // The words stay in the field until the routine is saved: a refusal keeps them.
-                  onRepeat: (rule: string) =>
-                    onRepeat(rule, opened.current?.base).then((saved) => {
-                      if (saved) setOpen(false);
-                      return saved;
-                    }),
-                })}
+            changed={changed}
+            onPick={onPick}
+            {...(onRepeat === undefined ? {} : { onRepeat })}
           />
         </Dialog>
       </Popover>
@@ -151,13 +185,13 @@ export function DuePicker({
 }
 
 function DueBody({
-  task,
+  current,
   clock,
   changed,
   onPick,
   onRepeat,
 }: {
-  readonly task: TaskRow;
+  readonly current: string | undefined;
   readonly clock: Clock;
   /** The due date changed since the popover opened: by whom, when the page knows. */
   readonly changed: { readonly by: string | undefined } | undefined;
@@ -205,14 +239,14 @@ function DueBody({
       preview = "";
   }
   const picks = quickPicks(clock.today);
-  const current = task.due_date;
+  const previewId = useId();
   return (
     <>
       <input
         className={styles.field}
         data-part="due-field"
         aria-label={t("due.field")}
-        aria-describedby={`due-preview-${task.id}`}
+        aria-describedby={previewId}
         ref={field}
         aria-invalid={reading.kind === "invalid" && repeat === undefined}
         placeholder={t("due.placeholder")}
@@ -235,7 +269,7 @@ function DueBody({
         }}
       />
       <p
-        id={`due-preview-${task.id}`}
+        id={previewId}
         className={styles.preview}
         data-part="due-preview"
         data-state={reading.kind}

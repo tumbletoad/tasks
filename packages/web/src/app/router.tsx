@@ -44,10 +44,15 @@ import { SpaceSession } from "./session.tsx";
 import { Shell } from "./Shell.tsx";
 import { isView, LANDING } from "@ttasks/client/today";
 
-/** A view's search: the task its window shows, a reference or an ID, checked by its shape. */
+/**
+ * A view's search: the task its window shows, a reference or an ID, checked by its shape. One window
+ * shows at a time: Settings, when the address names it too.
+ */
 export function taskSearch(search: Record<string, unknown>): { task?: string } {
   const task = search["task"];
-  return typeof task === "string" && SEGMENT.test(task) ? { task } : {};
+  return typeof task === "string" && SEGMENT.test(task) && search["settings"] === undefined
+    ? { task }
+    : {};
 }
 
 const rootRoute = createRootRoute({
@@ -259,6 +264,8 @@ declare module "@tanstack/react-router" {
     window?: number;
     /** The task a window followed from, by its reference: its way back. */
     behind?: string;
+    /** The new task's window stands on this entry (window/history.ts). */
+    adding?: boolean;
     /** Settings was opened over the view: Close is Back (settings-address.tsx). */
     settings?: boolean;
   }
