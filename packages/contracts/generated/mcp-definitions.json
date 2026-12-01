@@ -8,14 +8,14 @@
       "tokens": 818
     },
     {
-      "bytes": 3540,
+      "bytes": 3534,
       "name": "add_tasks",
-      "tokens": 1770
+      "tokens": 1767
     },
     {
-      "bytes": 4645,
+      "bytes": 4639,
       "name": "complete_task",
-      "tokens": 2323
+      "tokens": 2320
     },
     {
       "bytes": 1263,
@@ -23,9 +23,9 @@
       "tokens": 632
     },
     {
-      "bytes": 1349,
+      "bytes": 1353,
       "name": "get_task",
-      "tokens": 675
+      "tokens": 677
     },
     {
       "bytes": 877,
@@ -63,9 +63,9 @@
       "tokens": 619
     },
     {
-      "bytes": 4093,
+      "bytes": 4098,
       "name": "update_task",
-      "tokens": 2047
+      "tokens": 2049
     },
     {
       "bytes": 2941,
@@ -74,8 +74,8 @@
     }
   ],
   "total": {
-    "bytes": 27089,
-    "tokens": 13548,
+    "bytes": 27086,
+    "tokens": 13546,
     "tools": 14
   }
 }

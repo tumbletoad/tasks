@@ -184,7 +184,7 @@ describe("[S2.older-tree.receipts] a tree space made by an earlier build answers
       ["space.status", {}],
       ...refs.map((task): [string, Record<string, unknown>] => [
         "task.get",
-        { task, sections: ["context", "notes", "log", "sources", "outcome", "history"] },
+        { task, sections: ["description", "notes", "log", "sources", "outcome", "history"] },
       ]),
     ];
     for (const [op, input] of reads) {

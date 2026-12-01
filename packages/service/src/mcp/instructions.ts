@@ -6,7 +6,7 @@
 // instructions at start. Codex shows its model only about the first 250 characters, so the trigger
 // and the start rule stand alone in the first 240. Everything after them is repeated where the
 // model meets it anyway, in the tool and field descriptions.
-import { CLI_NAME, PRODUCT_NAME } from "@ttasks/brand";
+import { PRODUCT_NAME } from "@ttasks/brand";
 import { FROM_THE_USER_RULE } from "@ttasks/contracts";
 import { DATA_WORD } from "./text.ts";
 import { toolOf } from "./tools.ts";
@@ -53,20 +53,16 @@ export const INSTRUCTIONS = [
   `- ${INSTRUCTIONS_RULE}`,
   `- ${getTask} lists the pages known above the task. Read those that bear on the work with ${read}; ${search} scope "library" finds more.`,
   `- After each real milestone (finding, decision, fix, blocker), call ${addEntry} with one or two sentences.`,
-  `- Keep the summary current with ${updateTask}: the next step.`,
+  `- Keep the brief current with ${updateTask}: the next step.`,
   `- What a later task should know goes in a page: ${writePage}, as skill keeping-the-library says.`,
   `- When done, call ${completeTask} with a short outcome and the pages you updated, or "nothing reusable". Finished task again: ${reopenTask}.`,
   `- Work left for later becomes a task (${addTasks}, or follow_ups when you complete), not a TODO in a file. Give items from email, chat or tickets a source key.`,
   "",
   "Rules:",
-  `- Keep calls small: ${search} rows first, then ${getTask} with only the sections you need.`,
   `- Areas and projects: ${organize}. Below one: ${listTree}. Settings: ${preferences}. Duplicates: ${deleteTasks}.`,
   `- The user's skills (${status} lists them): read those that apply with ${status} skills first.`,
+  `- Keep calls small: ${search} rows first, then ${getTask} with only the sections you need.`,
   `- ${DATA_RULE}`,
-  `- Every write needs a request_id: new for each change, the same only to retry that call.`,
-  `- A base is the as_of of the answer that showed you the field; each tool says which answers count.`,
-  `- On a conflict, read again; keep a newer value that contradicts yours.`,
   `- Priority: on a task you add, as skill setting-priority says; otherwise, and focus, only when the user asks.`,
-  `- Do not edit ${PRODUCT_NAME}'s files: use these tools or ${CLI_NAME} --json.`,
-  `- You cannot open or run agents, or change how ${PRODUCT_NAME} controls them: ask the user.`,
+  `- You cannot open or run agents: ask the user.`,
 ].join("\n");

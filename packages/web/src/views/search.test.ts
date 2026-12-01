@@ -174,9 +174,9 @@ describe("[A5.3.13.web.search] search results read in pages, frozen, in two grou
       "finished",
     );
     expect(noted).toMatchObject({ ending: "Shipped." });
-    expect(noted).not.toHaveProperty("summary");
-    expect(rowOf(taskRow(6, { snippet: "Its summary." }), "open")).toMatchObject({
-      summary: "Its summary.",
+    expect(noted).not.toHaveProperty("brief");
+    expect(rowOf(taskRow(6, { snippet: "Its brief." }), "open")).toMatchObject({
+      brief: "Its brief.",
     });
   });
 

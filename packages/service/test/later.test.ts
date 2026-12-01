@@ -57,7 +57,7 @@ async function refusal(op: string, input: Json): Promise<ErrorBody> {
 /** A call each entry would take, which a row's field then spoils. */
 const CALLS: Readonly<Record<string, (base: string) => Json>> = {
   "task.add": () => ({ tasks: [{ title: "Fixture task" }], request_id: rid() }),
-  "task.update": (base) => ({ task: "M-1", set: { summary: "Fixture" }, base, request_id: rid() }),
+  "task.update": (base) => ({ task: "M-1", set: { brief: "Fixture" }, base, request_id: rid() }),
   "task.finish": (base) => ({ task: "M-1", outcome: "Fixture.", base, request_id: rid() }),
   "task.reopen": (base) => ({ task: "M-1", reason: "Fixture.", base, request_id: rid() }),
   "group.manage": () => ({ action: "create", path: "Fixture area", request_id: rid() }),
@@ -116,7 +116,7 @@ describe("[A3.3.3.mcp.later] what a later step builds", () => {
       op: "task.update",
       input: {
         task: ref,
-        set: { summary: "The person's summary" },
+        set: { brief: "The person's summary" },
         base: await asOf(),
         request_id: rid(),
       },
@@ -142,13 +142,13 @@ describe("[A3.3.3.mcp.later] what a later step builds", () => {
     // The base of the last answer that showed the summary: the person's change is a conflict.
     const write = await tool("update_task", {
       task: ref,
-      set: { summary: "The agent's summary" },
+      set: { brief: "The agent's summary" },
       base,
       request_id: rid(),
     });
     expect(write).toMatch(/^error conflict/u);
     const task = (await call("task.get", { task: ref }))["task"] as Json;
-    expect(task["summary"]).toBe("The person's summary");
+    expect(task["brief"]).toBe("The person's summary");
   });
 
   test("an append, another field's write and a search or status row offer no base for a person's change", async () => {
@@ -170,18 +170,18 @@ describe("[A3.3.3.mcp.later] what a later step builds", () => {
     const a = await create("Fixture appended", "fix:AP-1");
     await person("task.update", {
       task: a.ref,
-      context: { mode: "append", text: "Only on Fridays." },
+      description: { mode: "append", text: "Only on Fridays." },
     });
     const appended = await tool("update_task", {
       task: a.ref,
-      context: { mode: "append", text: "Agent note." },
+      description: { mode: "append", text: "Agent note." },
       request_id: rid(),
     });
     expect(appended).toMatch(/^updated /u);
     expect(appended).not.toMatch(AS_OF);
     const replaced = await tool("update_task", {
       task: a.ref,
-      context: { mode: "replace", text: "Agent rewrite." },
+      description: { mode: "replace", text: "Agent rewrite." },
       base: a.base,
       request_id: rid(),
     });
@@ -190,7 +190,7 @@ describe("[A3.3.3.mcp.later] what a later step builds", () => {
     const own = await create("Fixture replaced", "fix:RP-1");
     const first = await tool("update_task", {
       task: own.ref,
-      context: { mode: "replace", text: "First text." },
+      description: { mode: "replace", text: "First text." },
       base: own.base,
       request_id: rid(),
     });
@@ -198,7 +198,7 @@ describe("[A3.3.3.mcp.later] what a later step builds", () => {
     expect(next).not.toBe("");
     const second = await tool("update_task", {
       task: own.ref,
-      context: { mode: "replace", text: "Second text." },
+      description: { mode: "replace", text: "Second text." },
       base: next,
       request_id: rid(),
     });

@@ -130,8 +130,8 @@ const tools = (): Say => {
     folder: 'folder, "cwd" or an absolute path',
     effort: `effort takes exactly one size's name, in ${addTasks} or in ${updateTask}'s set (with base); ${updateTask} with clear ["effort"] empties it.`,
     changeTask: (field) =>
-      `${updateTask}. Pass base: ${baseFrom(getTask, addTasks, updateTask, `the ${field}`)}. A context append needs none and is no base.`,
-    changeAny: `${updateTask}. clear empties ${CLEARED}; context takes mode "replace" (an empty text clears it) or "append". set, clear and a context replace take base: ${baseFrom(getTask, addTasks, updateTask)}. A context append takes none.`,
+      `${updateTask}. Pass base: ${baseFrom(getTask, addTasks, updateTask, `the ${field}`)}. A description append needs none and is no base.`,
+    changeAny: `${updateTask}. clear empties ${CLEARED}; description takes mode "replace" (an empty text clears it) or "append". set, clear and a description replace take base: ${baseFrom(getTask, addTasks, updateTask)}. A description append takes none.`,
     filing: `- Filing: ${updateTask} with under alone, the project's path or ID; then one with set.status and set.inbox false. Each takes base, the as_of of your ${getTask}, and a new request_id.`,
     groupChange: (what) =>
       `Each needs base, the as_of of an answer that listed ${what}, and a new request_id.`,
@@ -193,15 +193,15 @@ const commands = (surface: CliSurface, list?: Taught[]): Say => {
     archived: `${cli("area list --archived")} adds archived ones`,
     createPath: () => cli("area create <path>"),
     addTasks: cli("add <title>"),
-    draft: `A task in ${cli("add <title> --summary <text>")}: title`,
-    several: `- Several tasks, or a task with sources or a long context: ${onStdin("add --input -", '{"tasks": [{"title": "<title>"}, {"title": "<title>", "context": "<text>"}]}')}.`,
+    draft: `A task in ${cli("add <title> --brief <text>")}: title`,
+    several: `- Several tasks, or a task with sources or a long description: ${onStdin("add --input -", '{"tasks": [{"title": "<title>"}, {"title": "<title>", "description": "<text>"}]}')}.`,
     read: cli("read <ref>"),
     section: "--section",
     writePage: `${CLI_NAME} page: edit (--old: the exact words in the page now, standing once; --new: what they become), append (--text), set (--title, --brief or a node's --description, whole${surface.person ? "" : ", with --base: the as_of of your read of it"}), create (--title, --brief, --body; --on: a project for what other tasks reuse, a task for its own page; else your task's project), move (--to), trash. --why is required: one line of what changed and why. Such as ${cli("page edit <ref> --old <text> --new <text> --why <text>")}, ${cli("page set <ref> --body <text> --why <text>")}, or ${cli("page create --on <project> --title <title> --brief <text> --body <text> --why <text>")}.`,
     folder: `a folder, "cwd" or an absolute path: ${cli("add <title> --folder cwd")}, or ${cli("set <task> folder=cwd")}`,
     effort: `effort takes exactly one size's name: ${cli("add <title> --effort <size>")}, or ${cli("set <task> effort=<size>")}; ${cli("set <task> --clear effort")} empties it.`,
     changeTask: (field) => `${cli(`set <task> ${field}=<text>`)}. ${base}`,
-    changeAny: `${cli("set <task> <field>=<value>")}, and ${cli("set <task> --clear <field>")} empties ${CLEARED}. Context goes on stdin: ${onStdin("set <task> --input -", '{"context": {"mode": "replace", "text": "<text>"}}')} replaces it (an empty text clears it), and ${onStdin("set <task> --input -", '{"context": {"mode": "append", "text": "<text>"}}')} adds to it, which needs no base. ${base}`,
+    changeAny: `${cli("set <task> <field>=<value>")}, and ${cli("set <task> --clear <field>")} empties ${CLEARED}. A description goes on stdin: ${onStdin("set <task> --input -", '{"description": {"mode": "replace", "text": "<text>"}}')} replaces it (an empty text clears it), and ${onStdin("set <task> --input -", '{"description": {"mode": "append", "text": "<text>"}}')} adds to it, which needs no base. ${base}`,
     filing: `- Filing: ${cli("set <task> --under <path>")}; then ${cli("set <task> status=<status> inbox=false")}. ${base}`,
     groupChange: (what) =>
       surface.person
@@ -231,7 +231,7 @@ const working = (s: Say, finish: string): string[] => [
   `- ${s.readMore}`,
   `- Pages above the task come with ${s.getTask}: read those you need with ${s.read}; ${s.librarySearch} finds more.`,
   `- A milestone: ${s.addEntry} with one or two sentences; ${s.question} when the user must answer.`,
-  `- The summary: ${s.changeTask("summary")}`,
+  `- The brief: ${s.changeTask("brief")}`,
   `- ${s.writes}`,
   finish,
   `Set focus or a priority only when the user asks. You cannot open or run agents. ${DATA}`,
@@ -265,7 +265,7 @@ const STEP_DRAFT = `- under in a draft: a project's path or ID files it there; a
 const DEDUPE_DAYS = readPreference("tasks.dedupe_window_days", undefined).value as number;
 
 const writing = (s: Say): string[] => [
-  `- ${s.draft} (at most ${String(AGENT_LIMITS.title)} characters), summary (one line, at most ${String(AGENT_LIMITS.summary)}), context (Markdown, at most ${String(AGENT_LIMITS.context)}). A draft with no area or project goes to the Inbox, unless its folder (such as "cwd") is in a project's folder: then it joins that project.`,
+  `- ${s.draft} (at most ${String(AGENT_LIMITS.title)} characters), brief (one line, at most ${String(AGENT_LIMITS.brief)}), description (Markdown, at most ${String(AGENT_LIMITS.description)}). A draft with no area or project goes to the Inbox, unless its folder (such as "cwd") is in a project's folder: then it joins that project.`,
   ...(s.several === undefined ? [] : [s.several]),
   STEP_DRAFT,
   `- An item from email, chat or a ticket gets a source with its key (jira:KEY): adding it again returns that task instead of a second one, also when it was finished in the last ${String(DEDUPE_DAYS)} days (the space may change that): check its lifecycle. Other links go in sources without a key.`,

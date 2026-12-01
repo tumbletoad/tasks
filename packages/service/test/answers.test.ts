@@ -442,7 +442,7 @@ describe("[A3.answers.replay-meanwhile] a retry repeats what the write did, and 
     const ref = (added["tasks"] as { ref: string }[])[0]?.ref ?? "";
     await call(
       "task.update",
-      { task: ref, set: { summary: "A change to undo" }, base: await asOf(), request_id: rid() },
+      { task: ref, set: { brief: "A change to undo" }, base: await asOf(), request_id: rid() },
       USER,
     );
     const undo = { request_id: rid() };
@@ -451,7 +451,7 @@ describe("[A3.answers.replay-meanwhile] a retry repeats what the write did, and 
     expect(first["script_change"]).toBeUndefined();
     await call("task.update", {
       task: ref,
-      set: { summary: "A script's change after the undo" },
+      set: { brief: "A script's change after the undo" },
       base: await asOf(),
       request_id: rid(),
     });
@@ -662,11 +662,11 @@ describe("[A3.answers.read-fails] a read after the commit that fails leaves out 
     // update_task: the fields the writer changed, never the ones the call named.
     const [updated] = await both("task.update", {
       task: ref,
-      set: { title: "Read fails one", summary: "Fixture summary" },
+      set: { title: "Read fails one", brief: "Fixture summary" },
       base: await asOf(),
       request_id: rid(),
     });
-    expect(updated).toMatchObject({ result: "updated", task: ref, fields: ["summary"] });
+    expect(updated).toMatchObject({ result: "updated", task: ref, fields: ["brief"] });
 
     // add_entry and remove_note.
     const [noted] = await both("entry.add", {
@@ -727,7 +727,7 @@ describe("[A3.answers.read-fails] a read after the commit that fails leaves out 
     // undo and redo: the tasks the commit changed, from the writer.
     await call(
       "task.update",
-      { task: ref, set: { summary: "To be undone" }, base: await asOf(), request_id: rid() },
+      { task: ref, set: { brief: "To be undone" }, base: await asOf(), request_id: rid() },
       USER,
     );
     const [undone] = await both("history.undo", { request_id: rid() }, USER);
@@ -788,7 +788,7 @@ describe("[A3.answers.read-fails] a read after the commit that fails leaves out 
 describe("[A3.answers.as-of] a write's answer is dated by its own commit, first and on every retry", () => {
   test("a retried create is no base for overwriting the summary a person gave the task since", async () => {
     const add = {
-      tasks: [{ title: "Dated by its commit", summary: "The agent's summary" }],
+      tasks: [{ title: "Dated by its commit", brief: "The agent's summary" }],
       request_id: rid(),
     };
     const first = await call("task.add", add);
@@ -797,7 +797,7 @@ describe("[A3.answers.as-of] a write's answer is dated by its own commit, first 
       "task.update",
       {
         task: ref,
-        set: { summary: "The person's summary" },
+        set: { brief: "The person's summary" },
         base: await asOf(),
         request_id: rid(),
       },
@@ -807,13 +807,13 @@ describe("[A3.answers.as-of] a write's answer is dated by its own commit, first 
     expect(retry["as_of"]).toBe(first["as_of"]);
     const update = {
       task: ref,
-      set: { summary: "The agent's next summary" },
+      set: { brief: "The agent's next summary" },
       base: retry["as_of"],
       request_id: rid(),
     };
     expect(await refusal("task.update", update)).toMatchObject({ code: "conflict" });
     const read = await call("task.get", { task: ref });
-    expect((read["task"] as Json)["summary"]).toBe("The person's summary");
+    expect((read["task"] as Json)["brief"]).toBe("The person's summary");
   });
 
   test("every write's first answer and its retry carry its commit's position, whatever was written in between", async () => {
@@ -856,7 +856,7 @@ describe("[A3.answers.as-of] a write's answer is dated by its own commit, first 
     const [ref, other] = (added["tasks"] as Json[]).map((t) => String(t["ref"]));
     await dated("task.update", {
       task: ref,
-      set: { summary: "Dated summary" },
+      set: { brief: "Dated summary" },
       base: await asOf(),
       request_id: rid(),
     });
@@ -881,7 +881,7 @@ describe("[A3.answers.as-of] a write's answer is dated by its own commit, first 
     });
     await call(
       "task.update",
-      { task: ref, set: { summary: "To be undone" }, base: await asOf(), request_id: rid() },
+      { task: ref, set: { brief: "To be undone" }, base: await asOf(), request_id: rid() },
       USER,
     );
     await dated("history.undo", { request_id: rid() }, USER);
@@ -976,7 +976,7 @@ describe("[A3.answers.earlier-version] a request another version applied is answ
       {
         caller: AGENT,
         entry: "task.update",
-        input: { task: task.ref, set: { summary: "Set earlier" } },
+        input: { task: task.ref, set: { brief: "Set earlier" } },
         sent: { command: "task.patch", input: { task: task.id, set: { brief: "Set earlier" } } },
       },
       {
@@ -1029,7 +1029,7 @@ describe("[A3.answers.earlier-version] a request another version applied is answ
         before: async () =>
           call(
             "task.update",
-            { task: task.ref, set: { summary: "To undo" }, base: await asOf(), request_id: rid() },
+            { task: task.ref, set: { brief: "To undo" }, base: await asOf(), request_id: rid() },
             USER,
           ),
       },
@@ -1074,7 +1074,7 @@ describe("[A3.answers.earlier-version] a request another version applied is answ
           input:
             other === "task.reopen"
               ? { task: task.ref, reason: "Fixture reason", base: await asOf() }
-              : { task: task.ref, set: { summary: "Fixture summary" }, base: await asOf() },
+              : { task: task.ref, set: { brief: "Fixture summary" }, base: await asOf() },
           parses: true,
         },
         { op: other, input: { retired: "Fixture" }, parses: false },
@@ -1118,13 +1118,13 @@ describe("[A3.answers.earlier-version] a request another version applied is answ
     const task = await added("Updated earlier, reads failing");
     const id = await decidedBefore(AGENT, {
       entry: "task.update",
-      input: { task: task.ref, set: { summary: "Set earlier" }, clear: ["place"] },
+      input: { task: task.ref, set: { brief: "Set earlier" }, clear: ["place"] },
       sent: { command: "task.patch", input: { task: task.id, set: { brief: "Set earlier" } } },
     });
     const [answer] = await sentAgain(AGENT, id, [
       {
         op: "task.update",
-        input: { task: task.ref, set: { summary: "Set earlier" }, clear: ["place"] },
+        input: { task: task.ref, set: { brief: "Set earlier" }, clear: ["place"] },
       },
     ]);
     expect(answer).toMatchObject({

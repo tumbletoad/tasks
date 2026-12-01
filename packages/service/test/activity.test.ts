@@ -143,12 +143,12 @@ describe("[A5.activity.service] the lines of what agents did", () => {
   test("free text says that it changed, never what it says; a move names where", async () => {
     const task = await create(codex, "Fixture text task", { under: "Home" });
     const text = await update(codex, task, {
-      set: { summary: "Fixture words that stay off the line" },
+      set: { brief: "Fixture words that stay off the line" },
     });
     const waiting = await update(codex, task, { set: { waiting_on: "Fixture person waited on" } });
     const moved = await update(codex, task, { under: "Lumen/Portal" });
     const { lines } = await activity();
-    expect(only(lines, text).targets[0]?.acts).toEqual([{ op: "task.patch", field: "summary" }]);
+    expect(only(lines, text).targets[0]?.acts).toEqual([{ op: "task.patch", field: "brief" }]);
     expect(only(lines, waiting).targets[0]?.acts).toEqual([
       { op: "task.patch", field: "waiting_on" },
     ]);

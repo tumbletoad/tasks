@@ -186,9 +186,9 @@ export function Card(props: {
             </View>
           ))}
         </View>
-        {task.summary === undefined || task.summary === "" ? null : (
+        {task.brief === undefined || task.brief === "" ? null : (
           <Section label={WORDS.brief} colors={colors}>
-            <Text style={[shared.body, { color: colors.text }]}>{task.summary}</Text>
+            <Text style={[shared.body, { color: colors.text }]}>{task.brief}</Text>
           </Section>
         )}
         {run === undefined ? null : (

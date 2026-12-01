@@ -9,11 +9,11 @@ import { z } from "zod";
 import { defineEntry } from "../define.ts";
 import {
   Base,
-  ContextInput,
+  DescriptionInput,
   Priority,
   Replayed,
   RequestId,
-  SummaryInput,
+  BriefInput,
   TaskId,
   TaskRef,
   TaskRefInput,
@@ -83,8 +83,8 @@ export const RoutineManageInput = z.strictObject({
   routine: TaskRefInput.describe("Every action but make: the routine, such as M-21").optional(),
   from_task: TaskRefInput.describe("make: the open task that becomes the routine").optional(),
   title: TitleInput.describe("make, change: its title").optional(),
-  summary: SummaryInput.describe("make, change: one line").optional(),
-  context: ContextInput.describe("make, change: Markdown").optional(),
+  brief: BriefInput.describe("make, change: one line").optional(),
+  description: DescriptionInput.describe("make, change: Markdown").optional(),
   under: z
     .string()
     .max(250)

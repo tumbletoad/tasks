@@ -16,7 +16,7 @@ export type Clearable = NonNullable<UpdateInput["clear"]>[number];
 /** The logical fields a person edits by hand. */
 export type Field =
   | "title"
-  | "summary"
+  | "brief"
   | "status"
   | "inbox"
   | "priority"

@@ -9,6 +9,7 @@ import { Button, Dialog, Modal, ModalOverlay } from "react-aria-components";
 import { useEdits } from "../edit/useEdits.ts";
 import { useT } from "../i18n/intl.tsx";
 import { actionOf, inWindow } from "../keys/keymap.ts";
+import { reachList } from "../list/reach.ts";
 import { Sheet, SheetContext } from "../keys/Sheet.tsx";
 import { askField } from "./field.ts";
 import { ToastContext, type ToastAction } from "./frame.ts";
@@ -115,9 +116,18 @@ export function Shell({ space }: { readonly space: string }) {
   }, []);
 
   // The page's own keys (keymap.ts): undo and redo (a text field keeps Ctrl+Z for its own text),
-  // F6 to the toast's action, a new task, search, and the sheet. A key a part of the page took
+  // F6 to the toast's action, a new task, search, the sheet, and the way into the list. A key a part of the page took
   // first (an editor, the list) is that part's.
   useEffect(() => {
+    // j, k and the arrows from outside the list and a window (the page, the side menu after a view
+    // was chosen): to the list's current row, or its first, so the next press moves in it. The
+    // list takes its own keys first.
+    const toList = (event: KeyboardEvent): boolean => {
+      const move = actionOf(event, "list", singleKeys);
+      if (move !== "next" && move !== "previous") return false;
+      if (inWindow(event.target)) return false;
+      return reachList();
+    };
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
       const action = actionOf(event, "page", singleKeys);
@@ -133,7 +143,7 @@ export function Shell({ space }: { readonly space: string }) {
       else if (action === "new") askField({ kind: "new" });
       else if (action === "search") askField({ kind: "search" });
       else if (action === "sheet") setSheet(true);
-      else return;
+      else if (!toList(event)) return;
       event.preventDefault();
     };
     window.addEventListener("keydown", onKey);
@@ -169,7 +179,8 @@ export function Shell({ space }: { readonly space: string }) {
             href="#main"
             onClick={(event) => {
               event.preventDefault();
-              document.getElementById("main")?.focus();
+              // To the list's row, where j and k work; a view without rows takes it whole.
+              if (!reachList()) document.getElementById("main")?.focus();
             }}
           >
             {t("app.skip")}

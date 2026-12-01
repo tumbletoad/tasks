@@ -46,7 +46,7 @@ async function seed(world: World, tag: string): Promise<TodayTasks> {
     tasks: [
       {
         title: `Fix appointment time zones (${tag})`,
-        summary: "Times shift by one hour after the DST change",
+        brief: "Times shift by one hour after the DST change",
         area: "lumen",
         project: "lumen-portal",
         priority: 1,

@@ -11,7 +11,7 @@ Every verb takes `--json` (print the result or the error as one JSON document) a
 `--base` it reads first, except in an agent's shell for a change that replaces what a person
 may have rewritten: `ttasks set`, `ttasks page set`, `ttasks area rename`, `ttasks area set_folder`, `ttasks area clear_folder`.
 There the agent gives `--base`, the as_of of its read that showed what it changes; a
-context append needs none.
+description append needs none.
 
 | Verb | Entry | Summary |
 |---|---|---|
@@ -31,7 +31,7 @@ context append needs none.
 | `ttasks redo` | `history.redo` | Redo the change you undid last, unless someone changed it since. |
 | `ttasks reopen` | `task.reopen` | Reopen a completed or archived task. Its earlier outcome and learnings stay. |
 | `ttasks restore` | `task.delete` | Move tasks to the Trash, or restore them. Nothing is deleted for good. |
-| `ttasks set` | `task.update` | Change a task's fields, summary, context, group or sources; a finished one's sources only. |
+| `ttasks set` | `task.update` | Change a task's fields, brief, description, group or sources; a finished one's sources only. |
 | `ttasks show` | `task.get` | Load a task as a bounded digest, or selected sections in full, by task or launch reference. |
 | `ttasks status` | `space.status` | Orientation: date, autonomy, whether this is a task's session, a folder's tasks, counts. |
 | `ttasks trash` | `task.trash` | What is in the Trash, newest change first, a page at a time. |
@@ -48,7 +48,7 @@ Usage: `ttasks add <title> [flags]`
 |---|---|---|---|
 | `<title>` | `tasks[].title` | string | Title |
 | `--mode` | `mode` | "apply" | Always apply in this build |
-| `--summary` | `tasks[].summary` | string | One line: the next step |
+| `--brief` | `tasks[].brief` | string | One line: the next step |
 | `--area` | `tasks[].area` | string | Area name or slug |
 | `--project` | `tasks[].project` | string | Project name or slug |
 | `--under` | `tasks[].under` | string | The task it is a step of (M-14), or its project by path or ID |
@@ -61,7 +61,7 @@ Usage: `ttasks add <title> [flags]`
 | `--focus` | `tasks[].focus` | boolean | Star it: on Today until cleared. Only when the user asks |
 | `--created` | `tasks[].created` | string | When it was created, only for work that existed before: ISO date or instant |
 | `--folder` | `tasks[].folder` | string | Its folder: "cwd", an absolute folder or one under ~ |
-| `--context` | `tasks[].context` | string | Markdown context |
+| `--description` | `tasks[].description` | string | Markdown |
 | `--log` | `tasks[].log` | string | Log entry; also added to a matched task that lacks it |
 | `--on-existing` | `tasks[].on_existing` | "return" \| "add_sources" \| "create_new" | When a source key matches; default return |
 | `--repeat` | `tasks[].repeat` | string | Makes it a routine you do: "every saturday"; alone in its call |
@@ -299,23 +299,23 @@ Sets `restore: true`.
 
 ## `ttasks set`
 
-Change a task's fields, summary, context, group or sources; a finished one's sources only.
+Change a task's fields, brief, description, group or sources; a finished one's sources only.
 
 Usage: `ttasks set [<task>] <key>=<value>... [flags]`
 
 | Argument | Field | Type | Description |
 |---|---|---|---|
 | `<task>` | `task` | string | Task ref (M-14) or ID; default: this session's task |
-| `--clear` | `clear` | "summary" \| "priority" \| "effort" \| "due" \| "waiting_on" \| "folder" \| "focus" | Fields to clear (repeatable) |
+| `--clear` | `clear` | "brief" \| "priority" \| "effort" \| "due" \| "waiting_on" \| "folder" \| "focus" | Fields to clear (repeatable) |
 | `--remove-source` | `remove_sources` | string | Sources to detach (ID, key or URL): captures stop finding this task (repeatable) |
 | `--put-back-source` | `put_back_sources` | string | Detached sources to link again; refused on an active task if another has the key (repeatable) |
 | `--under` | `under` | string | Alone: the task it becomes a step of, or a project |
 | `--repeat` | `repeat` | string | A routine you do: "every saturday" makes or changes one; "" pauses it |
-| `--base` | `base` | string | The as_of of the read that showed what this changes, or of your own write that set it. An agent's shell must give it (a context append needs none); elsewhere the command reads one |
+| `--base` | `base` | string | The as_of of the read that showed what this changes, or of your own write that set it. An agent's shell must give it (a description append needs none); elsewhere the command reads one |
 | `--reason` | `reason` | string | Why, shown in history |
 | `--mode` | `mode` | "apply" | Always apply in this build |
 | `title=` | `set.title` | string | Title: read skill writing-tasks first |
-| `summary=` | `set.summary` | string | One line: the next step |
+| `brief=` | `set.brief` | string | One line: the next step |
 | `status=` | `set.status` | string | A status of the space |
 | `inbox=` | `set.inbox` | boolean | In the Inbox |
 | `priority=` | `set.priority` | integer | 1 highest, 4 none |
@@ -328,7 +328,7 @@ Usage: `ttasks set [<task>] <key>=<value>... [flags]`
 | `focus=` | `set.focus` | boolean | Star it: on Today until cleared. Only when the user asks |
 | `reviewed=` | `set.reviewed` | string | Newest agent question the user read, l4 or a run ID: it and earlier are done |
 
-Only through `--input`: `context`, `add_sources`.
+Only through `--input`: `description`, `add_sources`.
 
 ## `ttasks show`
 
@@ -340,7 +340,7 @@ Usage: `ttasks show [<task>] [flags]`
 |---|---|---|---|
 | `<task>` | `task` | string | Task ref (M-14) or ID; default: this session's task |
 | `--launch` | `launch` | string | Launch reference from the Brief: load what it was opened on |
-| `--section` | `sections` | "instructions" \| "context" \| "notes" \| "log" \| "sources" \| "outcome" \| "history" | Return these in full instead of the digest; the pages known above come with both (repeatable) |
+| `--section` | `sections` | "instructions" \| "description" \| "notes" \| "log" \| "sources" \| "outcome" \| "history" | Return these in full instead of the digest; the pages known above come with both (repeatable) |
 | `--log-limit` | `log_limit` | integer | Log entries per page; default 20 |
 | `--before` | `before` | string | With sections: the before token of the last page |
 | `--note` | `notes` | string | These notes too, whole, whatever their age (repeatable, user only) |

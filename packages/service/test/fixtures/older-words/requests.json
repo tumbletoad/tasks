@@ -1,0 +1,102 @@
+{
+  "made_at": "bc318944c",
+  "machine": {
+    "id": "m_0000000000000000000000000z",
+    "name": "Fixture machine"
+  },
+  "space": "sp_71g1tgcmqc2qrfsghm29kzpnw3",
+  "sent": [
+    {
+      "caller": "agent",
+      "op": "task.add",
+      "input": {
+        "tasks": [
+          {
+            "title": "Paint the shed",
+            "area": "Yard",
+            "summary": "Two coats",
+            "context": "Sand it first."
+          }
+        ],
+        "request_id": "older-words-0001"
+      },
+      "first": {
+        "as_of": "1.5.34g9v4f6",
+        "tasks": [
+          {
+            "result": "created",
+            "id": "t_4bcsvxaesqgsf4ydt0b6z6hmfr",
+            "ref": "M-1",
+            "lifecycle": "active",
+            "title": "Paint the shed",
+            "log_added": false
+          }
+        ],
+        "warnings": [
+          "Made 1 new area for names that matched none (a project, none in its area): tasks.0.area."
+        ]
+      }
+    },
+    {
+      "caller": "user",
+      "op": "task.update",
+      "input": {
+        "task": "M-1",
+        "set": {
+          "summary": "Two coats, then oil"
+        },
+        "base": "1.5.34g9v4f6",
+        "request_id": "older-words-0002"
+      },
+      "first": {
+        "result": "updated",
+        "task": "M-1",
+        "fields": ["summary"],
+        "as_of": "1.6.34g9v4f6",
+        "warnings": []
+      }
+    },
+    {
+      "caller": "agent",
+      "op": "task.update",
+      "input": {
+        "task": "M-1",
+        "context": {
+          "mode": "append",
+          "text": "Buy the oil."
+        },
+        "request_id": "older-words-0003"
+      },
+      "first": {
+        "result": "updated",
+        "task": "M-1",
+        "fields": ["context"],
+        "context": "appended",
+        "as_of": "1.7.34g9v4f6",
+        "warnings": []
+      }
+    },
+    {
+      "caller": "user",
+      "op": "task.update",
+      "input": {
+        "task": "M-1",
+        "context": {
+          "mode": "replace",
+          "text": "Sand it first, then oil."
+        },
+        "clear": ["summary"],
+        "base": "1.7.34g9v4f6",
+        "request_id": "older-words-0004"
+      },
+      "first": {
+        "result": "updated",
+        "task": "M-1",
+        "fields": ["summary", "context"],
+        "context": "replaced",
+        "as_of": "1.8.34g9v4f6",
+        "warnings": []
+      }
+    }
+  ]
+}

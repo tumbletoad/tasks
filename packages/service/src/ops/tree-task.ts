@@ -7,8 +7,8 @@ import { TASK_NODE } from "@ttasks/storage";
 /** A task's field versions or provenance: its task row's, with its node's under the task's names. */
 const fieldsOf = (map: "fp" | "fv"): string =>
   `json_patch(t.${map}, json_object('title', json_extract(n.${map}, '$.title'), ` +
-  `'summary', json_extract(n.${map}, '$.brief'), ` +
-  `'context', json_extract(n.${map}, '$.description'), ` +
+  `'brief', json_extract(n.${map}, '$.brief'), ` +
+  `'description', json_extract(n.${map}, '$.description'), ` +
   `'grouping', json_extract(n.${map}, '$.place'), ` +
   `'deleted', json_extract(n.${map}, '$.deleted')))`;
 
@@ -37,7 +37,7 @@ export const GROUP_TITLES = `${AREA_TITLE} AS area_title, ${PROJECT_TITLE} AS pr
 
 /** A task's row under the names its reads give it (`TASK_NODE`, `TASK_LEVELS`). */
 export const TASK_ROW =
-  "t.id, t.ref, n.title, n.brief AS summary, n.description AS context, t.lifecycle, t.status, " +
+  "t.id, t.ref, n.title, n.brief, n.description, t.lifecycle, t.status, " +
   "t.inbox, t.priority, t.effort, t.due_date, t.due_at, t.due_tz, t.planned_for, t.focus_on, " +
   "t.waiting_on, t.source_at, t.completed_at, t.completed_by, t.outcome, t.archived_reason, " +
   "t.wrap_state, t.reviewed_at, n.touched, max(n.version, t.version) AS version, n.deleted_at, " +

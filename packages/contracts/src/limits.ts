@@ -7,8 +7,8 @@
  */
 export const USER_LIMITS = {
   title: 300,
-  summary: 400,
-  context: 65_536,
+  brief: 400,
+  description: 65_536,
   note: 65_536,
   log: 16_384,
   outcome: 4_096,

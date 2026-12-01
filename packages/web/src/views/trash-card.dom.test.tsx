@@ -52,14 +52,14 @@ const digest = {
     id: TASK,
     ref: "M-50",
     title: "Renew the passport",
-    summary: "Book an appointment at the town hall",
+    brief: "Book an appointment at the town hall",
     status: "open",
     inbox: false,
     lifecycle: "active",
     priority: 4,
     focus: false,
     area: "Lumen",
-    context: "",
+    description: "",
     learnings: [],
     instructions: [],
     notes: [],
@@ -91,7 +91,7 @@ const sections = {
   view: "sections",
   as_of: "1.10.01234567",
   sections: {
-    context: "The old one runs out in December.",
+    description: "The old one runs out in December.",
     notes: [
       {
         ref: "n1",

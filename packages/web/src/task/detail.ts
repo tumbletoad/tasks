@@ -103,12 +103,12 @@ export const PAGES = 20;
 /** The most notes one read names, as `task.get` takes them: the newest are read. */
 const NAMED_NOTES = 64;
 
-const SECTIONS = ["instructions", "context", "notes", "log", "sources", "outcome"] as const;
+const SECTIONS = ["instructions", "description", "notes", "log", "sources", "outcome"] as const;
 
 /** A note reference's ordinal: `n12` is 12. */
 const ordinal = (ref: string): number => Number(ref.slice(1));
 
-type Slice = NonNullable<Sections["context_slice"]>;
+type Slice = NonNullable<Sections["description_slice"]>;
 
 /** Whether parts of one text, in order, hold all of it: from its first character to its last. */
 const holdsAll = (first: Slice | undefined, last: Slice | undefined): boolean =>
@@ -177,10 +177,10 @@ export function mergePages(
     Date.parse(a.at) - Date.parse(b.at) || (a.ref < b.ref ? -1 : a.ref > b.ref ? 1 : 0);
   return {
     task,
-    context: pages.map((p) => p.context ?? "").join(""),
+    context: pages.map((p) => p.description ?? "").join(""),
     ...(holdsAll(
-      pages.find((p) => p.context !== undefined)?.context_slice,
-      pages.findLast((p) => p.context !== undefined)?.context_slice,
+      pages.find((p) => p.description !== undefined)?.description_slice,
+      pages.findLast((p) => p.description !== undefined)?.description_slice,
     )
       ? {}
       : { contextPartial: true as const }),
@@ -220,7 +220,7 @@ export function rowOfFacts(facts: TaskFacts, nodes: Nodes, today: string): TaskR
     id: facts.id,
     ref: facts.ref,
     title,
-    ...(facts.summary === "" ? {} : { summary: facts.summary }),
+    ...(facts.brief === "" ? {} : { brief: facts.brief }),
     status: facts.status,
     inbox: facts.inbox,
     lifecycle: facts.lifecycle,

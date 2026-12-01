@@ -1141,7 +1141,7 @@ const GRANT_CALLS: readonly [string, (n: number) => Record<string, unknown>][] =
     "task.update",
     (n) => ({
       task: "M-1",
-      set: { summary: "Fixture summary, refused." },
+      set: { brief: "Fixture summary, refused." },
       base: ANY_BASE,
       request_id: `contract-grant-${String(n).padStart(8, "0")}`,
     }),
@@ -1430,7 +1430,10 @@ async function buildWorld(t: ContractTransport): Promise<{ asOf(): Promise<strin
     "task.update",
     {
       task: "M-3",
-      context: { mode: "replace", text: "Report times drift by one hour across the DST change." },
+      description: {
+        mode: "replace",
+        text: "Report times drift by one hour across the DST change.",
+      },
       add_sources: [{ key: "jira:LUM-187", kind: "ticket", title: "Report times wrong after DST" }],
       base: await asOf(),
       request_id: rid(),
@@ -1493,7 +1496,7 @@ async function buildWorld(t: ContractTransport): Promise<{ asOf(): Promise<strin
     "task.update",
     {
       task: "M-14",
-      set: { summary: "Fixture summary before the examples" },
+      set: { brief: "Fixture summary before the examples" },
       base: before,
       request_id: requestIdOf(11),
     },
@@ -1504,7 +1507,7 @@ async function buildWorld(t: ContractTransport): Promise<{ asOf(): Promise<strin
       "task.update",
       {
         task: "M-14",
-        set: { summary: "Fixture stale summary" },
+        set: { brief: "Fixture stale summary" },
         base: before,
         request_id: requestIdOf(13),
       },
