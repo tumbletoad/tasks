@@ -67,26 +67,20 @@ export interface ChangeFace {
  * when, with "Restore these" when it moved more than one. A task restored since leaves its group.
  */
 export function trashGroups(rows: readonly TrashedRow[], face: ChangeFace): Group[] {
-  const groups = new Map<string, { removal?: Removal; tasks: TaskRow[] }>();
+  const groups = new Map<string, { removal: Removal; tasks: TaskRow[] }>();
   for (const row of rows) {
     if (row.removed === undefined || row.deleted_at === undefined) continue;
     const group = groups.get(row.removed.id) ?? { removal: row.removed, tasks: [] };
     group.tasks.push(row);
     groups.set(row.removed.id, group);
   }
-  const out: Group[] = [];
-  for (const [key, { removal, tasks }] of groups) {
-    if (tasks.length === 0) continue;
-    const many = removal !== undefined && removal.count > 1;
-    out.push({
-      key: `${PREFIX}${key}`,
-      kind: "label",
-      title: removal === undefined ? "" : face.title(removal),
-      ...(many ? { action: face.restore(removal) } : {}),
-      sections: [{ key: `${PREFIX}${key}`, tasks }],
-    });
-  }
-  return out;
+  return [...groups].map(([key, { removal, tasks }]): Group => ({
+    key: `${PREFIX}${key}`,
+    kind: "label",
+    title: face.title(removal),
+    ...(removal.count > 1 ? { action: face.restore(removal) } : {}),
+    sections: [{ key: `${PREFIX}${key}`, tasks }],
+  }));
 }
 
 /**
