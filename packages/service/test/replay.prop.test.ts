@@ -2441,7 +2441,7 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
     },
     { op: "task.add", input: { tasks: [{ title: "A", under: "" }] }, user: true },
     { op: "task.add", input: { tasks: [{ title: "A", under: "Farm//Barn" }] }, user: true },
-    { op: "task.add", input: { tasks: [{ title: "A", under: "x".repeat(200) }] }, user: true },
+    { op: "task.add", input: { tasks: [{ title: "A", under: "x".repeat(300) }] }, user: true },
     { op: "task.add", input: { tasks: [{ title: "A", under: "M-999" }] }, user: true },
     { op: "task.add", input: { tasks: [{ title: "A", under: "Z-1" }] }, user: true },
     { op: "task.add", input: { tasks: [{ title: "A", under: "{t2}" }] }, user: true },

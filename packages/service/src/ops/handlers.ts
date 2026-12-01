@@ -3447,6 +3447,7 @@ function changedOf(result: WriteResult, paths: readonly string[], named: readonl
     for (const field of op.fields ?? []) changed.add(field === "reviewed_at" ? "reviewed" : field);
     if (/^(?:add_sources|remove_sources|put_back_sources)/u.test(path)) changed.add("sources");
     if (path === "set.folder" || path === "clear") changed.add("folder");
+    if (path === "set.under") changed.add("under");
   }
   return named.filter((field) => changed.has(field));
 }
@@ -4080,7 +4081,7 @@ function updatePath(op: Operation, source: string | undefined): string {
     case "task.context_append":
       return "description";
     case "task.move":
-      return "set.area";
+      return "set.under";
     case "source.add":
       return source ?? "add_sources";
     case "source.unlink":

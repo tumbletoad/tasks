@@ -86,7 +86,7 @@ const STEPS: readonly Step[] = [
   ["task.reopen", (r) => ({ task: r.gate })],
   ["task.finish", (r) => ({ task: r.gate, status: "dropped" })],
   ["task.reopen", (r) => ({ task: r.gate })],
-  ["task.update", (r) => ({ task: r.fence, under: r.gate })],
+  ["task.update", (r) => ({ task: r.fence, set: { under: r.gate } })],
   ["task.delete", (r) => ({ tasks: [r.gate] })],
   ["task.delete", (r) => ({ tasks: [r.gate], restore: true })],
   ["group.manage", (r) => ({ action: "create", path: `${r.yard}/Fixture shed` })],
@@ -112,7 +112,7 @@ const AGENT: readonly Step[] = [
   ["task.update", (r) => ({ task: r.gate, remove_sources: [ticket(r)] })],
   ["task.finish", (r) => ({ task: r.fence, outcome: "Fixture painted by an agent" })],
   ["task.reopen", (r) => ({ task: r.fence, reason: "Fixture second coat" })],
-  ["task.update", (r) => ({ task: r.fence, under: r.gate })],
+  ["task.update", (r) => ({ task: r.fence, set: { under: r.gate } })],
   ["group.manage", (r) => ({ action: "create", path: `${r.yard} agent/Fixture coop` })],
 ];
 
