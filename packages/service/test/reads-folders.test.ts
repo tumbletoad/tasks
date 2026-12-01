@@ -156,7 +156,9 @@ describe("[S2.replay.reads-folders] the folders a launch, a move, a bind and her
     const groups = await readGroups(space.reader);
     transcript.add(named.value({ areas: groups.areas, projects: byTitleOf(groups.projects) }));
     const names = await readGroupNames(space.reader);
-    transcript.add(named.value({ names: { ...names, projects: byTitleOf(names.projects) } }));
+    transcript.add(
+      named.value({ names: { areas: names.areas, projects: byTitleOf(names.projects) } }),
+    );
     transcript.add(
       named.value({
         projectFolders: await readProjectFolders(space.reader, TREE_MACHINE.id),
