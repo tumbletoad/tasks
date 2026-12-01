@@ -498,6 +498,9 @@ the behaviour it describes, and keep each one to a sentence or two.
 
 ## The page
 
+- In TTasks's window the page's sign-in lives in the window's memory only: nothing on disk holds
+  it, and the edits the page keeps for you stay on disk as in a browser. The window shows TTasks's
+  page and nothing else, and starts only with Chromium's sandbox, unless you choose otherwise.
 - An edit the page cannot confirm says "not saved" only after it has kept asking the service for
   5 s, so a tab back from sleep, or a service that restarts, saves it without you.
 - A field edit that failed or conflicted stays visible until you decide what to do with it, also
@@ -646,6 +649,8 @@ the behaviour it describes, and keep each one to a sentence or two.
 
 ## Where the protection stops
 
+- After `ttasks open --no-sandbox`, TTasks's window runs without Chromium's sandbox until
+  `ttasks open --sandbox`: a fault in the page's renderer could then reach your files.
 - What a phone read stays on it until it reaches this computer again, while it listens for a
   phone, and is told it was removed.
   A lost phone that never comes back keeps what it read.

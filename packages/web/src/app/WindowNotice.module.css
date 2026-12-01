@@ -1,0 +1,26 @@
+.notice {
+  display: grid;
+  gap: 8px;
+  padding: 12px var(--k-gutter);
+  border-bottom: 1px solid var(--k-line);
+  color: var(--k-text-2);
+}
+
+.notice p {
+  margin: 0;
+  max-width: 72ch;
+}
+
+.commands {
+  margin: 0;
+  padding: 8px 12px;
+  overflow-x: auto;
+  font-family: var(--k-font-mono);
+  font-size: 12px;
+  background: var(--k-raised);
+  border-radius: 6px;
+}
+
+.notice button {
+  justify-self: start;
+}

@@ -52,5 +52,9 @@ describe("[A5.3.3.web.route] the tab's space comes from its route", () => {
     expect(readFragment("")).toEqual({});
     expect(readFragment(`#k=${CODE}&k=${CODE}x`)).toEqual({ code: CODE });
     expect(readFragment(`#${"k".repeat(600)}`)).toEqual({});
+    // Why `ttasks open` opened a tab instead of the window: one of two reasons, else nothing.
+    expect(readFragment(`#k=${CODE}&w=apparmor`)).toEqual({ code: CODE, window: "apparmor" });
+    expect(readFragment(`#w=failed`)).toEqual({ window: "failed" });
+    expect(readFragment(`#w=<b>`)).toEqual({});
   });
 });

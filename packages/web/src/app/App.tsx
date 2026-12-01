@@ -1,7 +1,8 @@
 // The signed-in page: the router inside the browser's sign-in and this machine's settings. When
 // the service refuses the token, the page forgets it and shows the signed-out page.
 import { RouterProvider } from "@tanstack/react-router";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { desktop } from "../desktop.ts";
 import { Api } from "../api.ts";
 import { useT } from "../i18n/intl.tsx";
 import { keepToken, type TokenStore } from "../stored.ts";
@@ -46,12 +47,15 @@ export function App({
   );
 }
 
-/** The page a browser without a token sees. */
+/** The page a browser without a token sees. The desktop window signs in again by itself. */
 export function SignedOutPage() {
   const t = useT();
+  useEffect(() => {
+    desktop?.signIn();
+  }, []);
   return (
     <main className={styles.out} data-phase="signed_out">
-      <p>{t("app.signedOut")}</p>
+      <p>{desktop === undefined ? t("app.signedOut") : t("app.signingIn")}</p>
     </main>
   );
 }
