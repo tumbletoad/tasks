@@ -3194,21 +3194,21 @@
     },
     {
       "id": "M6.page.e2e.run-node",
-      "title": "In the browser: Run on a project works through it in the background; its question shows under the project's heading, and a reply there is a run of its own whose answer shows in its place",
+      "title": "In the browser: Run on a project works through it in the background; its question shows under the project's heading, and a reply there is a run of its own whose answer shows in its place; words typed for one question never stand under the next",
       "owner": "M6",
       "kind": "ci",
       "profiles": ["v1"]
     },
     {
       "id": "M6.page.e2e.needs-nodes",
-      "title": "In the browser: a run on a project and one on the space that ended asking are listed under Needs you on Today without Dismiss, the project's line opens the project, and the runs make no page read the whole snapshot again",
+      "title": "In the browser: a run on a project and one on the space that ended asking are listed under Needs you on Today without Dismiss; the project's line looks as a task's and opens its small window with the question and the field its answer is typed in, where a reply shows its own run; the space's page heads as a project's screen does, its Open, Run and Copy together under its name and its run under them; and the runs make no page read the whole snapshot again",
       "owner": "M6",
       "kind": "ci",
       "profiles": ["v1"]
     },
     {
       "id": "M6.page.e2e.needs",
-      "title": "In the browser: a run that needs the person shows its question and is findable from the row and Agents; a signed-out agent's failure is said in its own words",
+      "title": "In the browser: a run that needs the person shows its question with the field its answer is typed in, Reply and Continue, and is findable from the row and Agents, Needs you opening it with the focus in that field; Reply is a run of its own with the answer as its words, after which the question no longer waits; a signed-out agent's failure is said in its own words",
       "owner": "M6",
       "kind": "ci",
       "profiles": ["v1"]
@@ -3229,7 +3229,7 @@
     },
     {
       "id": "M6.page.e2e.earlier-asks",
-      "title": "In Chromium and Firefox: a run queued before an earlier run asked works while that question waits on the row's marker and under Needs you with its words and its agent's label; stopped, the question stays; a reply run that gets to work answers it; at 1,440 and 390 px (Chromium)",
+      "title": "In Chromium and Firefox: a run queued before an earlier run asked works while that question waits on the row's marker and under Needs you with its words and its agent's label, the field its answer is typed in under the run that asks, not the one that works; stopped, the question stays; a reply run that gets to work answers it; at 1,440 and 390 px (Chromium)",
       "owner": "M6",
       "kind": "ci",
       "profiles": ["v1"]

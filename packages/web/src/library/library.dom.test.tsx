@@ -377,10 +377,9 @@ describe("[A5.pages.web.library] a project's Library against the contract's exam
 });
 
 describe("[A5.pages.web.library] where the person is, and the pages first", () => {
-  test("the space's Library says whose it is; texts not written yet wait behind Details, which opens them with their pens", async () => {
+  test("the space's texts not written yet wait behind Details, which opens them with their pens", async () => {
     nodeRead = () => ({ ...nodeExample, brief: "", description: "", for_agents: undefined });
     await mount(<NodeLibrary node={{ kind: "space" }} />);
-    expect(document.querySelector("h1")?.textContent).toBe("Mira · Library");
     for (const name of ["node-brief", "for-agents", "description"]) expect(part(name)).toBeNull();
     const details = part("details");
     expect(details?.getAttribute("aria-expanded")).toBe("false");

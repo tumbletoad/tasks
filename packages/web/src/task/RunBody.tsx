@@ -35,6 +35,11 @@ export interface RunBodyProps {
   readonly onContinue?: (run: Run) => void;
   /** What it works on: a task, unless it says a project or the space. */
   readonly on?: RunOn;
+  /**
+   * The answer's field under its question (Reply.tsx), given Continue to stand beside Reply; none
+   * when its question does not wait.
+   */
+  readonly reply?: ((more: ReactNode) => ReactNode) | undefined;
 }
 
 /** `text`, drawn by `children`, clamped at ten lines with More when it is longer. */
@@ -127,11 +132,25 @@ function useTick(on: boolean): void {
   }, [on]);
 }
 
-export function RunBody({ run, label, onStop, onContinue, on = "task" }: RunBodyProps) {
+export function RunBody({ run, label, onStop, onContinue, on = "task", reply }: RunBodyProps) {
   const t = useT();
   useTick(run.quiet_since !== undefined);
   const view = runView(run, label, Date.now(), on);
   const said = view.said;
+  const again =
+    view.continues === "now" && onContinue !== undefined ? (
+      <button
+        type="button"
+        className={styles.again}
+        data-part="run-continue"
+        aria-label={t("run.continueLabel", { label })}
+        onClick={() => {
+          onContinue(run);
+        }}
+      >
+        {t("run.continue", { label })}
+      </button>
+    ) : null;
   return (
     <div data-part="run" data-tone={view.tone}>
       <Asked words={run.asked} part="run-asked" node={on !== "task"} />
@@ -192,19 +211,7 @@ export function RunBody({ run, label, onStop, onContinue, on = "task" }: RunBody
           {said.cut ? <p className={styles.asked}>{t("run.cut")}</p> : null}
         </>
       )}
-      {view.continues === "now" && onContinue !== undefined ? (
-        <button
-          type="button"
-          className={styles.again}
-          data-part="run-continue"
-          aria-label={t("run.continueLabel", { label })}
-          onClick={() => {
-            onContinue(run);
-          }}
-        >
-          {t("run.continue")}
-        </button>
-      ) : null}
+      {reply?.(again) ?? again}
     </div>
   );
 }

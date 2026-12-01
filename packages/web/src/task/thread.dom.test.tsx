@@ -688,7 +688,7 @@ describe("[M6.page.run-continue] a run that holds its agent's conversation offer
   test("an ended run's Continue opens it in the run's instance; a working one offers Stop and continue beside Stop", () => {
     const pressed: [string, string][] = [];
     draw([run({ resumable: true })], (r, instance) => pressed.push([r.id, instance.key]));
-    expect(buttons().map((b) => b.textContent)).toEqual(["Continue"]);
+    expect(buttons().map((b) => b.textContent)).toEqual(["Continue in Claude Code · work"]);
     expect(buttons()[0]?.getAttribute("aria-label")).toBe(
       "Continue Claude Code · work's conversation",
     );
