@@ -233,5 +233,7 @@ declare module "@tanstack/react-router" {
     window?: number;
     /** The task a window followed from, by its reference: its way back. */
     behind?: string;
+    /** The new task's window stands on this entry (window/history.ts). */
+    adding?: boolean;
   }
 }

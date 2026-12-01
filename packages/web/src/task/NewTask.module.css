@@ -1,0 +1,103 @@
+/* The new task's window: its fields read as the task's own text will, and Add task leads the foot. Tokens only. */
+
+.title,
+.line,
+.text {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px var(--k-line-strong);
+  background: var(--k-sunken);
+  font: inherit;
+  color: var(--k-text);
+}
+
+.title:focus-visible,
+.line:focus-visible,
+.text:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--k-focus);
+}
+
+.title::placeholder,
+.line::placeholder,
+.text::placeholder {
+  color: var(--k-muted);
+}
+
+.title {
+  margin-top: 8px;
+  padding: 6px 10px;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.625rem;
+}
+
+.line {
+  padding: 6px 10px;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+.text {
+  display: block;
+  min-height: 160px;
+  margin-top: 12px;
+  padding: 8px 10px;
+  resize: vertical;
+  font-size: 0.875rem;
+  line-height: 1.375rem;
+}
+
+.foot {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+}
+
+.discard,
+.add {
+  min-height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.discard {
+  margin-inline-end: auto;
+  background: transparent;
+  color: var(--k-muted);
+}
+
+.discard:hover {
+  background: var(--k-hover);
+  color: var(--k-text);
+}
+
+.add {
+  font-weight: 600;
+  background: var(--k-accent);
+  color: var(--k-accent-ink);
+}
+
+.add:hover:not(:disabled) {
+  background: var(--k-accent-strong);
+}
+
+.add:disabled {
+  cursor: default;
+  background: var(--k-hover);
+  color: var(--k-muted);
+}
+
+.discard:focus-visible,
+.add:focus-visible {
+  outline: 2px solid var(--k-focus);
+  outline-offset: 2px;
+}

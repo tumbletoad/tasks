@@ -70,7 +70,6 @@
   "space.way": "{why, select, needs_recovery {A crash left an unfinished change beside its database. Recover it with {cli} space recover and the folder that {cli} space list shows.} missing {Its folder holds no space now. Connect its drive, or open it where it is now with {cli} space open.} locked_elsewhere {Another program has it open, such as a second {product} service. Close that one, then {cli} space list says what to run.} format_too_new {A newer version of {product} wrote it. Update {product} to open it.} format_too_old {An older version of {product} made it, in a format this version does not open. That version still opens it.} opening {It is still opening.} other {{cli} space list says why and what to run.}}",
 
   "top.newTask": "New task",
-  "top.add": "Add the task",
   "top.copy": "Copy what you typed",
   "top.addFailed": "The task was not added. Try again.",
   "top.addReadOnly": "The task was not added: {why}. It is still in the field.",
@@ -1296,5 +1295,13 @@
   "routine.notePlaceholder": "Add a note",
   "routine.noteTip": "Save what you typed as a note on this routine",
   "routine.readFailed": "Its steps and notes could not be read. They are read again once the connection is back.",
-  "routine.stale": "This routine could not be read again. What shows may be out of date."
+  "routine.stale": "This routine could not be read again. What shows may be out of date.",
+  "new.label": "New task",
+  "new.title": "Title",
+  "new.brief": "Brief: one line",
+  "new.description": "Description",
+  "new.add": "Add task",
+  "new.discard": "Discard",
+  "new.addReadOnly": "The task was not added: {why}. Its words are still here.",
+  "keys.addInWindow": "Write the new task in its window, with what the field holds"
 }

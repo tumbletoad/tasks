@@ -14,6 +14,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { Dialog, Modal, ModalOverlay } from "react-aria-components";
 import { classes } from "../app/css.ts";
@@ -138,6 +139,8 @@ export interface WindowFrameProps {
   readonly side: ReactNode;
   /** Fixed under the main column: a composer. */
   readonly foot?: ReactNode;
+  /** Where focus starts instead of the heading: the first field of a thing still being written. */
+  readonly start?: RefObject<HTMLElement | null>;
 }
 
 export function WindowFrame({
@@ -152,6 +155,7 @@ export function WindowFrame({
   main,
   side,
   foot,
+  start,
 }: WindowFrameProps) {
   const t = useT();
   const head = useRef<HTMLHeadingElement>(null);
@@ -161,11 +165,16 @@ export function WindowFrame({
   // Focus starts on the heading, before the dialog would take it for itself, without a scroll. Its
   // ring shows only for the keyboard: a window opened by a click or a link looks at rest.
   useLayoutEffect(() => {
+    const field = start?.current;
+    if (field !== null && field !== undefined) {
+      field.focus({ preventScroll: true });
+      return;
+    }
     const heading = head.current;
     if (heading === null) return;
     heading.toggleAttribute("data-focus-ring", input === "key");
     heading.focus({ preventScroll: true });
-  }, [id]);
+  }, [id, start]);
   return (
     <>
       <header className={styles.head}>

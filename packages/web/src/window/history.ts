@@ -6,7 +6,7 @@
 // steps back over all of them to the view. An entry that names a task without that count (a link,
 // `ttasks open`) is put on the view's entry first, so Back and Close work the same from there.
 import { useNavigate, useRouter, type AnyRouter, type RouterHistory } from "@tanstack/react-router";
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import type { TaskRow } from "@ttasks/client/store";
 
 type Search = Record<string, unknown>;
@@ -18,7 +18,12 @@ const withoutTask = (search: Search): Search =>
 function kept(state: object): Record<string, unknown> {
   return Object.fromEntries(
     Object.entries(state).filter(
-      ([key]) => key !== "window" && key !== "behind" && key !== "key" && !key.startsWith("__"),
+      ([key]) =>
+        key !== "window" &&
+        key !== "behind" &&
+        key !== "adding" &&
+        key !== "key" &&
+        !key.startsWith("__"),
     ),
   );
 }
@@ -114,4 +119,46 @@ export function useTaskWindow(): (task: Pick<TaskRow, "ref"> | undefined, gone?:
 export function behindNow(): string | undefined {
   const behind = (window.history.state as { behind?: unknown } | null)?.behind;
   return typeof behind === "string" ? behind : undefined;
+}
+
+/**
+ * The new task's window stands on an entry of its own (`adding`), so Back, Close and Escape take it
+ * away and a reload shows it again. Once the task is made, that entry names it instead: over the
+ * view, when the page is one, else through the task's link to the view that holds it.
+ */
+export function useNewTaskWindow(): {
+  readonly open: () => void;
+  readonly close: () => void;
+  readonly made: (ref: string) => void;
+} {
+  const navigate = useNavigate();
+  const router = useRouter();
+  return useMemo(
+    () => ({
+      open: () => {
+        const now = router.state.location;
+        if (now.state.adding !== true)
+          router.history.push(now.href, { ...now.state, adding: true });
+      },
+      close: () => {
+        if (router.state.location.state.adding === true) router.history.back();
+      },
+      made: (ref: string) => {
+        const now = router.state.location;
+        if (WINDOWED.test(now.pathname)) {
+          void navigate({
+            to: ".",
+            search: (prev: Search) => ({ ...withoutTask(prev), task: ref }),
+            state: { ...kept(now.state), window: 1 },
+            replace: true,
+            resetScroll: false,
+          } as never);
+          return;
+        }
+        const space = /^\/s\/([^/]+)/u.exec(now.pathname)?.[1] ?? "";
+        void navigate({ to: "/s/$space/task/$task", params: { space, task: ref }, replace: true });
+      },
+    }),
+    [navigate, router],
+  );
 }

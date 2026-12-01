@@ -5950,6 +5950,22 @@
       "profiles": ["v1"]
     },
     {
+      "id": "A7.3.12.new-task.e2e.add",
+      "title": "In Chromium and Firefox against the real service: New task opens the new task's window over the page, in the screen's project with focus in its title; title, brief, description, priority and effort go in one add, and the window becomes the task's with its address, Back and a fresh tab; Ctrl+Enter in the top field carries its words, shortcuts as set properties; the words keep across Close, Back, Forward and a reload, a click outside while typing keeps the window, and Discard lets them go; a task checked off in that window leaves the list once it closes",
+      "source": "A5 3.7, A7 3.12",
+      "owner": "M5",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "A7.3.12.new-task.e2e.screens",
+      "title": "In Chromium and Firefox against the real service: screenshots of the new task's window empty and written in Sumi and Washi at 1,440 px and 390 px, axe-core finds no violation, and nothing scrolls sideways (Washi, axe and the screenshots in Chromium only)",
+      "source": "A5 3.7, A5 3.19, A7 3.12",
+      "owner": "M5",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "A7.3.12.m5-06.e2e.outside",
       "title": "In Chromium and Firefox against the real service: a click on the dimmed view while a subtask's title, a rename or the composer holds typed words keeps the window and the words; the same click with no field holding the keys closes it",
       "source": "A5 3.7, A7 3.12 M5.06",

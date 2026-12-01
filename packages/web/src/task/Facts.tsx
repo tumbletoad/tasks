@@ -50,7 +50,7 @@ const styles = classes(css, [
   "folderFact",
 ]);
 
-const STATUS_LABEL: Readonly<Record<string, MessageId>> = {
+export const STATUS_LABEL: Readonly<Record<string, MessageId>> = {
   open: "status.open",
   waiting: "status.waiting",
   review: "status.review",
@@ -69,7 +69,7 @@ const UNSAVED_FACTS: readonly (readonly [Field, MessageId])[] = [
 ];
 
 /** The priorities a person sets here: P1 to P3, and none (P4) by choosing the chosen one again. */
-const PRIORITIES = [1, 2, 3] as const;
+export const PRIORITIES = [1, 2, 3] as const;
 
 /** The status fact: the lifecycle for a finished task, Inbox, else the status's name. */
 function statusOf(task: TaskRow, t: Translate): string {
@@ -133,7 +133,13 @@ function createdOf(task: TaskRow, clock: Clock, t: Translate): string {
   return t("fact.createdValue", { date: shown, age });
 }
 
-function Fact({ label, children }: { readonly label: string; readonly children: ReactNode }) {
+export function Fact({
+  label,
+  children,
+}: {
+  readonly label: string;
+  readonly children: ReactNode;
+}) {
   return (
     <>
       <dt>{label}</dt>
@@ -170,7 +176,7 @@ function UnsavedFact({
  * A segmented control: one tab stop, the arrows move along it, Space or a click chooses.
  * A clearable one clears when its chosen option is chosen again.
  */
-function Segmented({
+export function Segmented({
   label,
   part,
   options,

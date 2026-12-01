@@ -44,6 +44,9 @@ import { tabKept } from "../kept.ts";
 import { readOnlyReason, readOnlyWhy } from "../edit/read-only.ts";
 import { searchQueryOf } from "../route.ts";
 import { Refresh } from "../routine/Refresh.tsx";
+import { carried, keepDraft, readDraft } from "../task/newDraft.ts";
+import { NewTaskWindow } from "../task/NewTaskWindow.tsx";
+import { useNewTaskWindow } from "../window/history.ts";
 import { pathText } from "../task/PlacePath.tsx";
 import { CopyIcon } from "../row/icons.tsx";
 import { sayMsg } from "../row/say.ts";
@@ -266,6 +269,8 @@ export function TopBar({
   /** Of those, the ones the service took: they wait only for the feed. */
   const taken = useRef(new Set<string>());
   const mounted = useRef(false);
+  const windows = useNewTaskWindow();
+  const adding = useRouterState({ select: (s) => s.location.state.adding === true });
 
   useEffect(() => {
     mounted.current = true;
@@ -428,6 +433,17 @@ export function TopBar({
     placeCaret.current = typed.start + insert.length + 1;
     setText(next);
     field.current?.focus();
+  };
+
+  // The window takes the field's words, unless it already holds some of its own or they are on
+  // their way as an add.
+  const openWindow = () => {
+    if (readDraft(space) === undefined && text.trim() !== "" && !sending.current.has(text)) {
+      keepDraft(space, carried(capture, rest, hereProject ?? hereArea));
+      setText("");
+      setRest("");
+    }
+    windows.open();
   };
 
   const add = () => {
@@ -596,6 +612,9 @@ export function TopBar({
             } else if (action === "add") {
               event.preventDefault();
               add();
+            } else if (action === "add-in-window") {
+              event.preventDefault();
+              openWindow();
             }
           }}
         />
@@ -727,17 +746,19 @@ export function TopBar({
       ) : (
         <Button
           className={styles.button}
-          aria-label={searching ? t("top.toAdd") : t("top.add")}
+          data-part="top-new"
+          aria-label={searching ? t("top.toAdd") : t("top.newTask")}
           isDisabled={!live}
           onPress={() => {
             if (searching) endSearch(query);
-            else add();
+            else openWindow();
           }}
         >
           <PlusIcon />
         </Button>
       )}
       {ended ? null : <Refresh space={space} live={live} />}
+      {adding && live ? <NewTaskWindow space={space} place={hereProject ?? hereArea} /> : null}
     </div>
   );
 }

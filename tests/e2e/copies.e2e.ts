@@ -205,7 +205,7 @@ test.describe("[A2.3.10.5.copies.e2e] a person looks inside a backup on the page
     await expect(top).toHaveValue("Fixture words not added yet");
     await expect(top).toHaveAttribute("readonly", "");
     await expect(page.locator('[data-part="top-copy"]')).toBeVisible();
-    await expect(page.getByRole("button", { name: "Add the task" })).toHaveCount(0);
+    await expect(page.locator('[data-part="top-new"]')).toHaveCount(0);
     await pictures(page, "copy-claimed-tab", async () => {
       await page.evaluate(() => {
         window.scrollTo(0, 0);
