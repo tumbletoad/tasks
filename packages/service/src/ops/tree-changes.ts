@@ -39,13 +39,11 @@ export const OF_PROJECT = (top?: boolean): string =>
 export const OF_TEXTS = `(c.entity = 'nodes' AND (${TEXT} OR (nk.kind = 'space' AND c.field = 'brief')))`;
 
 /**
- * A task's or a project's field by the name answers give it: a task's brief is its summary and its
- * description its context; a place is its grouping, an archive its lifecycle.
+ * A task's or a project's field by the name answers give it: a place is its grouping, an archive
+ * its lifecycle.
  */
 export const FIELD =
   "CASE WHEN c.entity = 'nodes' AND nk.kind IN ('task', 'project') THEN CASE c.field " +
-  "WHEN 'brief' THEN CASE nk.kind WHEN 'task' THEN 'summary' ELSE 'brief' END " +
-  "WHEN 'description' THEN CASE nk.kind WHEN 'task' THEN 'context' ELSE 'description' END " +
   "WHEN 'place' THEN 'grouping' WHEN 'archived' THEN 'lifecycle' ELSE c.field END " +
   "ELSE c.field END";
 

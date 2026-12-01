@@ -58,7 +58,7 @@ describe("[S2.tree.reads.service] what an agent handed one reference reads on a 
     expect(text).toContain(`a step of ${refs["plates"] ?? ""} Cut the plates · 1 page`);
     expect(text).toContain(`get_task task "${refs["plates"] ?? ""}"`);
 
-    const sections = await w.call("task.get", { task: refs["edge"], sections: ["context"] }, AGENT);
+    const sections = await w.call("task.get", { task: refs["edge"], sections: ["description"] }, AGENT);
     expect(TaskGetResult.parse(sections)).toMatchObject({ step_of: parsed.step_of });
     expect(renderResult("task.get", sections)).toContain(
       `Step of ${refs["margin"] ?? ""} Inspect the margin`,

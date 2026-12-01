@@ -1,6 +1,6 @@
 // The five tools through the request path (A3 3.4.2, 3.4.4, 3.4.6 to 3.4.8, 3.5, 3.9.6; A7 3.9
 // M2.03): status's `here`, session and skills; get_task's digest v0 with its bounds, its folder and
-// the paging of a sections read; update_task's folder clear and context append; add_entry's links;
+// the paging of a sections read; update_task's folder clear and description append; add_entry's links;
 // `unbound` with candidates; and the fields a later step brings, each refused with that step. A
 // service in this process, fixture text and temporary folders only.
 import { mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -489,8 +489,8 @@ describe("[A3.3.4.tools.five] get_task: digest v0, its folder, unbound candidate
         "task.update",
         {
           task: ref,
-          set: { summary: "s".repeat(300) },
-          context: { mode: "replace", text: "c".repeat(900) },
+          set: { brief: "s".repeat(300) },
+          description: { mode: "replace", text: "c".repeat(900) },
           base: await asOf(),
           request_id: rid(),
         },
@@ -540,9 +540,9 @@ describe("[A3.3.4.tools.five] get_task: digest v0, its folder, unbound candidate
       const digest = read["task"] as Json;
       expect(digest["title"]).toHaveLength(200);
       // The summary comes whole: an agent that replaces it was shown all of it.
-      expect(digest["summary"]).toBe("s".repeat(300));
-      expect(digest["context"]).toHaveLength(800);
-      expect(digest["cut"]).toEqual({ title: 80, context: 100 });
+      expect(digest["brief"]).toBe("s".repeat(300));
+      expect(digest["description"]).toHaveLength(800);
+      expect(digest["cut"]).toEqual({ title: 80, description: 100 });
       expect((digest["instructions"] as Json[]).map((x) => x["ref"])).toEqual(
         Array.from({ length: INSTRUCTIONS_SHOWN }, (_, k) => `n${String(rules - k)}`),
       );
@@ -833,7 +833,7 @@ describe("[A3.3.4.tools.five] get_task: digest v0, its folder, unbound candidate
       { task, sections: ["notes"], before: "l4" },
       { task, sections: ["log"], before: "x9" },
       { task, sections: ["log"], before: "l0" },
-      { task, sections: ["context"], before: "c4" },
+      { task, sections: ["description"], before: "c4" },
       { task, before: "l4" },
     ]) {
       expect(await refusal("task.get", input), JSON.stringify(input)).toMatchObject({
@@ -886,55 +886,55 @@ describe("[A3.3.4.tools.five] update_task, add_entry and complete_task", () => {
       await refusal("task.update", { task: ref, clear: ["folder"], request_id: rid() }),
     ).toMatchObject({ code: "conflict", data: { cause: "BASE_REQUIRED" } });
   });
-  test("a context append needs no base, two land, and a stale replace conflicts", async () => {
+  test("a description append needs no base, two land, and a stale replace conflicts", async () => {
     const [task] = await add("Fixture append task");
     const read = await asOf();
     for (const text of ["First finding.", "Second finding."]) {
       expect(
-        await call("task.update", { task, context: { mode: "append", text }, request_id: rid() }),
-      ).toMatchObject({ result: "updated", fields: ["context"] });
+        await call("task.update", { task, description: { mode: "append", text }, request_id: rid() }),
+      ).toMatchObject({ result: "updated", fields: ["description"] });
     }
-    const sections = await call("task.get", { task, sections: ["context"] });
-    expect((sections["sections"] as Json)["context"]).toBe("First finding.\n\nSecond finding.");
+    const sections = await call("task.get", { task, sections: ["description"] });
+    expect((sections["sections"] as Json)["description"]).toBe("First finding.\n\nSecond finding.");
     expect(
       await refusal("task.update", {
         task,
-        context: { mode: "replace", text: "Replaced." },
+        description: { mode: "replace", text: "Replaced." },
         base: read,
         request_id: rid(),
       }),
     ).toMatchObject({ code: "conflict" });
     // The same request ID with another intent is refused, never applied twice.
     const id = rid();
-    await call("task.update", { task, context: { mode: "append", text: "Once." }, request_id: id });
+    await call("task.update", { task, description: { mode: "append", text: "Once." }, request_id: id });
     expect(
       await refusal("task.update", {
         task,
-        context: { mode: "append", text: "Twice." },
+        description: { mode: "append", text: "Twice." },
         request_id: id,
       }),
     ).toMatchObject({ code: "request_id_conflict" });
   });
 
-  test("an append that takes the context past 64 KiB is refused, and the context stays; one that fits lands", async () => {
-    const [task] = await add("Fixture long context");
+  test("an append that takes the description past 64 KiB is refused, and the description stays; one that fits lands", async () => {
+    const [task] = await add("Fixture long description");
     const big = "a".repeat(64 * 1024 - 10);
     await call(
       "task.update",
-      { task, context: { mode: "replace", text: big }, base: await asOf(), request_id: rid() },
+      { task, description: { mode: "replace", text: big }, base: await asOf(), request_id: rid() },
       USER,
     );
-    /** How many characters the context holds: its read comes a page at a time. */
+    /** How many characters the description holds: its read comes a page at a time. */
     const length = async () => {
-      const sections = (await call("task.get", { task, sections: ["context"] }, USER))[
+      const sections = (await call("task.get", { task, sections: ["description"] }, USER))[
         "sections"
       ] as Json;
-      const slice = sections["context_slice"] as Json | undefined;
-      return slice === undefined ? String(sections["context"]).length : Number(slice["of"]);
+      const slice = sections["description_slice"] as Json | undefined;
+      return slice === undefined ? String(sections["description"]).length : Number(slice["of"]);
     };
     const over = await refusal(
       "task.update",
-      { task, context: { mode: "append", text: "0123456789" }, request_id: rid() },
+      { task, description: { mode: "append", text: "0123456789" }, request_id: rid() },
       USER,
     );
     expect(over.code).toBe("too_large");
@@ -942,7 +942,7 @@ describe("[A3.3.4.tools.five] update_task, add_entry and complete_task", () => {
     // The blank line between counts: eight characters fit.
     await call(
       "task.update",
-      { task, context: { mode: "append", text: "01234567" }, request_id: rid() },
+      { task, description: { mode: "append", text: "01234567" }, request_id: rid() },
       USER,
     );
     expect(await length()).toBe(big.length + 10);
@@ -954,7 +954,7 @@ describe("[A3.3.4.tools.five] update_task, add_entry and complete_task", () => {
     const set = (summary: string, base: string, host?: OpsHost) =>
       opCall(host ?? w.service.ops, USER, {
         op: "task.update",
-        input: { task, set: { summary }, base, request_id: rid() },
+        input: { task, set: { brief: summary }, base, request_id: rid() },
       });
     await set("Fixture imported summary.", read, importing());
     const stale = await set("Fixture stale summary.", read).then(
@@ -962,14 +962,14 @@ describe("[A3.3.4.tools.five] update_task, add_entry and complete_task", () => {
       (e: unknown) => (e instanceof AppError ? e.toBody() : undefined),
     );
     expect(stale?.code).toBe("conflict");
-    expect(stale?.data?.["conflicts"]).toMatchObject([{ field: "summary", by: "import" }]);
+    expect(stale?.data?.["conflicts"]).toMatchObject([{ field: "brief", by: "import" }]);
     // The user's own change, by contrast, is the user's.
     await set("Fixture user summary.", await asOf());
     const again = await set("Fixture stale again.", read).then(
       () => undefined,
       (e: unknown) => (e instanceof AppError ? e.toBody() : undefined),
     );
-    expect(again?.data?.["conflicts"]).toMatchObject([{ field: "summary", by: "user" }]);
+    expect(again?.data?.["conflicts"]).toMatchObject([{ field: "brief", by: "user" }]);
   });
 
   test("add_entry's links go below the entry's text; a URL that would break the line is refused", async () => {
@@ -1018,7 +1018,7 @@ describe("[A3.3.4.tools.five] update_task, add_entry and complete_task", () => {
     const cases: [string, Json, string, string][] = [
       [
         "task.update",
-        { task, set: { summary: "x" }, mode: "propose", base, request_id: rid() },
+        { task, set: { brief: "x" }, mode: "propose", base, request_id: rid() },
         "mode",
         "M4.02",
       ],

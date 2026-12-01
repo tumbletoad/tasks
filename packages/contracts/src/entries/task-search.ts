@@ -51,7 +51,7 @@ export const SearchTaskRow = TaskRow.extend({
   completed: IsoDate.describe("When it was completed or dropped").optional(),
   snippet: z
     .string()
-    .describe("Where it matched, else its summary when it has no ending")
+    .describe("Where it matched, else its brief when it has no ending")
     .optional(),
   snippet_from: z
     .enum(["task", "note", "log", "learning"])

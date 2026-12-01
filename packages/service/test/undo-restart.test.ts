@@ -61,7 +61,7 @@ describe("[A1.5.history.across-restart] the undo history survives a restart and 
     const base = (await call(first, CLI, "space.status", {}))["as_of"];
     await call(first, CLI, "task.update", {
       task,
-      set: { summary: "Fixture summary" },
+      set: { brief: "Fixture summary" },
       base,
       request_id: rid(),
     });
@@ -76,7 +76,7 @@ describe("[A1.5.history.across-restart] the undo history survives a restart and 
     const undone = await call(second, PAGE, "history.undo", { request_id: rid() });
     expect(undone).toMatchObject({ result: "undone", tasks: [task] });
     const summary = async () =>
-      ((await call(second, CLI, "task.get", { task }))["task"] as Json)["summary"];
+      ((await call(second, CLI, "task.get", { task }))["task"] as Json)["brief"];
     expect(await summary()).toBe("");
     expect(await call(second, CLI, "history.redo", { request_id: rid() })).toMatchObject({
       result: "redone",

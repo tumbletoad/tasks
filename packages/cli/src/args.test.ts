@@ -57,7 +57,7 @@ describe("[A2.3.10.cli.parse] arguments from cli-spec.json", () => {
   test("key=value for the verb's object, and a repeated flag", async () => {
     const { input } = await parse("set", [
       "M-14",
-      "summary=Next step",
+      "brief=Next step",
       "priority=1",
       "--clear",
       "due",
@@ -66,7 +66,7 @@ describe("[A2.3.10.cli.parse] arguments from cli-spec.json", () => {
     ]);
     expect(input).toEqual({
       task: "M-14",
-      set: { summary: "Next step", priority: 1 },
+      set: { brief: "Next step", priority: 1 },
       clear: ["due", "effort"],
     });
   });
@@ -140,14 +140,14 @@ describe("[A2.3.10.cli.parse] arguments from cli-spec.json", () => {
   test("--input's JSON is the base, and arguments set fields over it", async () => {
     const { input } = await parseVerb(
       verb("set"),
-      ["summary=Override"],
+      ["brief=Override"],
       () => Promise.resolve(""),
       {
         task: "M-1",
-        set: { summary: "Base", priority: 3 },
+        set: { brief: "Base", priority: 3 },
       },
     );
-    expect(input).toEqual({ task: "M-1", set: { summary: "Override", priority: 3 } });
+    expect(input).toEqual({ task: "M-1", set: { brief: "Override", priority: 3 } });
   });
 
   test("usage errors name the option or the verb, never a value", async () => {

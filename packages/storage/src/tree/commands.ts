@@ -991,8 +991,8 @@ const projectArchived =
 
 /** A node's key: an ID, a task's reference, `space`, or a project's path. */
 export const TITLE = { chars: WRITE_LIMITS.title, line: true } as const;
-export const BRIEF = { chars: WRITE_LIMITS.summary, line: true, empty: true } as const;
-export const DESCRIPTION = { bytes: WRITE_LIMITS.context, empty: true } as const;
+export const BRIEF = { chars: WRITE_LIMITS.brief, line: true, empty: true } as const;
+export const DESCRIPTION = { bytes: WRITE_LIMITS.description, empty: true } as const;
 export const NOTE = { bytes: WRITE_LIMITS.note } as const;
 /** A task's log entry is a line of the work's record, not a document. */
 const LOG = { bytes: WRITE_LIMITS.log } as const;
@@ -1165,9 +1165,6 @@ const checkNothing: Check = (f) => read(f, {});
 /** An undo or a redo: of the newest step, or of the one change it names. */
 export const checkHistory: Check = (f) => read(f, { commit: (k) => f.id(k, "op") });
 
-/** A task's fields by the names today's operations give them: its brief, its description. */
-const TODAY: Readonly<Record<string, string>> = { brief: "summary", description: "context" };
-
 /** The task a tool's command writes on, by its input. */
 const onTheTask = (input: Input): string | undefined =>
   typeof input["task"] === "string" ? input["task"] : undefined;
@@ -1207,7 +1204,7 @@ const update: Run = (tx, input) => {
       tx,
       id,
       tx.get(SQL.task, { id })?.["ref"],
-      said.fields.map((f) => TODAY[f] ?? f),
+      said.fields,
     );
   }
   return said;
@@ -1261,11 +1258,11 @@ const taskAppend: Run = (tx, input) => {
       : `${current}
 
 ${text}`;
-  if (Buffer.byteLength(description, "utf8") > WRITE_LIMITS.context) {
-    problem("TOO_LARGE", "The context would be larger than 64 KiB", "text");
+  if (Buffer.byteLength(description, "utf8") > WRITE_LIMITS.description) {
+    problem("TOO_LARGE", "The description would be larger than 64 KiB", "text");
   }
   tx.set("nodes", id, id, { description }, false);
-  if (tx.tool) taskSlot(tx, id, task["ref"], ["context"]);
+  if (tx.tool) taskSlot(tx, id, task["ref"], ["description"]);
   return { task: { id } };
 };
 
@@ -1274,7 +1271,7 @@ const checkAppend: Check = (f) => {
   required(f, "text");
   return read(f, {
     task: (k) => f.name(k),
-    text: (k) => f.text(k, { bytes: WRITE_LIMITS.context }),
+    text: (k) => f.text(k, { bytes: WRITE_LIMITS.description }),
   });
 };
 
@@ -1352,8 +1349,8 @@ export const TASK_COMMANDS: Readonly<Record<string, Command>> = {
     run: update,
     stands: () => ["task.patch"],
     task: onTheTask,
-    // Its conflicts in the order its fields were given, as today's patch names them.
-    orders: (input) => [((input["order"] ?? []) as string[]).map((k) => TODAY[k] ?? k)],
+    // Its conflicts in the order its fields were given.
+    orders: (input) => [(input["order"] ?? []) as string[]],
   },
   "task.context_append": {
     check: checkAppend,

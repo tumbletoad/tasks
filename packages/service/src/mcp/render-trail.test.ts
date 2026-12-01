@@ -346,7 +346,7 @@ describe("[A3.pages.trail-sections] the trail in get_task with sections", () => 
   test("a sections read shows the levels above below its sections, and the user's texts above it outside the data block", () => {
     const text = renderResult(
       "task.get",
-      sectionsRead({ context: "Check the offsets. CONTEXT_TAIL" }, [
+      sectionsRead({ description: "Check the offsets. CONTEXT_TAIL" }, [
         project(),
         level("area", AREA, "Client work", pagesOf(140, 3)),
       ]),
@@ -387,7 +387,7 @@ describe("[A3.pages.trail-sections] the trail in get_task with sections", () => 
     const context = `${"a line of context that fills the page. ".repeat(100)}CONTEXT_TAIL`;
     const text = renderResult(
       "task.get",
-      sectionsRead({ context }, [
+      sectionsRead({ description: context }, [
         project(pagesOf(180, 25)),
         level("area", AREA, "Client work", pagesOf(300, 25), { count: 40 }),
         level("space", SPACE, "Mira", pagesOf(400, 25), { count: 31 }),

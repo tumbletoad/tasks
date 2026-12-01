@@ -261,7 +261,7 @@ describe("[A3.cli.service-text] a command prints the text the tools read, its ne
         const added = (await person("task.add", {
           tasks: Array.from({ length: 20 }, (_, k) => ({
             title: `Fixture walkword ${String(from + k).padStart(2, "0")} ${"t".repeat(70)}`,
-            summary: `Fixture walkword summary ${"s".repeat(90)}`,
+            brief: `Fixture walkword summary ${"s".repeat(90)}`,
           })),
         })) as { tasks: { ref: string }[] };
         tasks.push(...added.tasks.map((t) => t.ref));
@@ -344,7 +344,7 @@ describe("[A3.cli.service-text] a command prints the text the tools read, its ne
     async () => {
       const context = longText("Fixture long context", 400);
       const added = (await person("task.add", {
-        tasks: [{ title: "Fixture long read", under: "Paper/Studio/Print", context }],
+        tasks: [{ title: "Fixture long read", under: "Paper/Studio/Print", description: context }],
       })) as { tasks: { ref: string }[] };
       const ref = added.tasks[0]?.ref ?? "";
       await person("entry.add", { task: ref, kind: "note", text: "Fixture the second section." });
@@ -353,7 +353,7 @@ describe("[A3.cli.service-text] a command prints the text the tools read, its ne
         "show",
         ref,
         "--section",
-        "context",
+        "description",
         "--section",
         "notes",
         "--log-limit",
@@ -367,7 +367,7 @@ describe("[A3.cli.service-text] a command prints the text the tools read, its ne
         texts.push(unmarked(ran.stdout));
         const next = /^More: (ttasks show .+)$/mu.exec(texts.at(-1) ?? "")?.[1];
         if (next !== undefined) {
-          expect(next).toContain("--section context --section notes --log-limit 1 ");
+          expect(next).toContain("--section description --section notes --log-limit 1 ");
         }
         args = next === undefined ? undefined : commandArgs(next);
         expect(texts.length).toBeLessThan(20);

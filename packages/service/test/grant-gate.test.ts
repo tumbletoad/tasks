@@ -165,7 +165,7 @@ const CALLS: readonly [string, Json][] = [
     "task.update",
     {
       task: "M-1",
-      set: { summary: "Fixture summary, refused." },
+      set: { brief: "Fixture summary, refused." },
       base: "1.1.00000000",
       reason: "Fixture.",
     },

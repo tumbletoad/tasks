@@ -63,9 +63,9 @@ export const WRITE_LIMITS = {
   requestBytes: 16 * 1024 * 1024,
   /** Characters. */
   title: 300,
-  summary: 400,
+  brief: 400,
   /** UTF-8 bytes. */
-  context: 64 * 1024,
+  description: 64 * 1024,
   outcome: 4 * 1024,
   /** Characters of a free one-line field A1 does not limit (owner, waiting on), and of a reason. */
   line: 300,
@@ -88,7 +88,7 @@ export const WRITE_LIMITS = {
   /** Characters of a slug of an area or a project. */
   slug: 64,
   /** UTF-8 bytes of an area's or a project's brief. */
-  brief: 4 * 1024,
+  groupBrief: 4 * 1024,
   /** Characters of a folder's path, as the machine spells it. */
   folder: 4_096,
 } as const;
@@ -491,8 +491,8 @@ export type Due = { date: string } | { at: number; tz: string };
 /** The fields a task can be created with and `task.patch` can set. */
 export interface TaskValues {
   title?: string;
-  summary?: string;
-  context?: string;
+  brief?: string;
+  description?: string;
   status?: string;
   inbox?: boolean;
   priority?: number;
@@ -1449,11 +1449,11 @@ function taskValues(f: Fields): TaskValues {
   const values: TaskValues = {};
   const line = { chars: WRITE_LIMITS.line, line: true };
   if (f.has("title")) values.title = f.text("title", { chars: WRITE_LIMITS.title, line: true });
-  if (f.has("summary")) {
-    values.summary = f.text("summary", { chars: WRITE_LIMITS.summary, line: true, empty: true });
+  if (f.has("brief")) {
+    values.brief = f.text("brief", { chars: WRITE_LIMITS.brief, line: true, empty: true });
   }
-  if (f.has("context")) {
-    values.context = f.text("context", { bytes: WRITE_LIMITS.context, empty: true });
+  if (f.has("description")) {
+    values.description = f.text("description", { bytes: WRITE_LIMITS.description, empty: true });
   }
   if (f.has("status")) values.status = f.key("status");
   if (f.has("inbox")) values.inbox = f.boolean("inbox");
@@ -1489,7 +1489,7 @@ function placement(f: Fields): Placement {
 const fields = (value: unknown, path: string, op?: number): Fields => new Fields(value, path, op);
 
 /** A page's or a node's brief: one line, which a person may leave empty. */
-const BRIEF = { chars: WRITE_LIMITS.summary, line: true, empty: true } as const;
+const BRIEF = { chars: WRITE_LIMITS.brief, line: true, empty: true } as const;
 /** A page's body, a description, a text for agents: Markdown, which may be empty. */
 const BODY = { bytes: WRITE_LIMITS.note, empty: true } as const;
 
@@ -1556,7 +1556,7 @@ export function checkOperation(value: unknown, i: number): Operation {
       op = {
         kind,
         task: f.reference("task"),
-        text: f.text("text", { bytes: WRITE_LIMITS.context }),
+        text: f.text("text", { bytes: WRITE_LIMITS.description }),
       };
       break;
     }
@@ -1732,7 +1732,7 @@ const COLOR = /^#[0-9a-f]{6}$/u;
 function groupValues(f: Fields): GroupValues {
   const values: GroupValues = {};
   if (f.has("brief")) {
-    values.brief = f.text("brief", { bytes: WRITE_LIMITS.brief, empty: true });
+    values.brief = f.text("brief", { bytes: WRITE_LIMITS.groupBrief, empty: true });
   }
   if (f.has("color")) {
     const color = f.raw("color");

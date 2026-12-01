@@ -524,15 +524,15 @@ describe("[S2.tree.routines.service] a routine a person does, through the reques
       tz: ZONE,
     });
     const steps = "1. Fixture empty the inbox\n2. Fixture read the plan";
-    await said("change", { routine: ref, summary: "Fixture an hour on Friday", context: steps });
+    await said("change", { routine: ref, brief: "Fixture an hour on Friday", description: steps });
     const row = async () => (await feed.caughtUp()).find((r) => r.ref === ref);
-    expect(await row()).toMatchObject({ summary: "Fixture an hour on Friday" });
+    expect(await row()).toMatchObject({ brief: "Fixture an hour on Friday" });
     const read = () =>
-      call("task.get", { task: ref, sections: ["context", "notes", "instructions"] });
+      call("task.get", { task: ref, sections: ["description", "notes", "instructions"] });
     expect(await read()).toMatchObject({
       view: "routine",
-      routine: { summary: "Fixture an hour on Friday", context: steps },
-      sections: { context: steps, notes: [], instructions: [] },
+      routine: { brief: "Fixture an hour on Friday", description: steps },
+      sections: { description: steps, notes: [], instructions: [] },
     });
 
     // A line left on it, read with it, corrected, and taken back.
@@ -558,8 +558,8 @@ describe("[S2.tree.routines.service] a routine a person does, through the reques
     expect(((await read())["sections"] as Json)["notes"]).toMatchObject([{ ref: "n1" }]);
 
     // An emptied brief is taken away.
-    await said("change", { routine: ref, summary: "" });
-    expect((await row())?.summary).toBeUndefined();
+    await said("change", { routine: ref, brief: "" });
+    expect((await row())?.brief).toBeUndefined();
 
     // Moved to the Trash by a slip it leaves the store; Undo brings it back as it was, its open
     // time today included, with its words and notes.
@@ -569,7 +569,7 @@ describe("[S2.tree.routines.service] a routine a person does, through the reques
     expect(await call("history.undo", {})).toMatchObject({ result: "undone" });
     expect(await row()).toMatchObject({ paused: false, due_date: before?.due_date });
     expect(await read()).toMatchObject({
-      routine: { context: steps },
+      routine: { description: steps },
       sections: { notes: [{ ref: "n1" }] },
     });
   });

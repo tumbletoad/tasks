@@ -437,8 +437,8 @@ function commandAt(sent: TreeCommand | TreeCommands, at: number): TreeCommand | 
   return undefined;
 }
 
-/** A task's fields as the tree names them: a summary is its brief, a context its description. */
-const TREE_FIELD: Readonly<Record<string, string>> = { summary: "brief", context: "description" };
+/** A task's texts: cleared, they are empty, where another field is none. */
+const TEXTS: ReadonlySet<string> = new Set(["brief", "description"]);
 
 /**
  * One of today's operations of an update, as the tree's own command that stands for it: a slot
@@ -458,9 +458,8 @@ function toolCommand(op: Operation): TreeCommand {
       };
     case "task.patch": {
       const set: Record<string, unknown> = {};
-      for (const [key, value] of Object.entries(op.set ?? {})) set[TREE_FIELD[key] ?? key] = value;
-      // A text cleared is empty; another field, none.
-      for (const key of op.unset ?? []) set[TREE_FIELD[key] ?? key] = key in TREE_FIELD ? "" : null;
+      for (const [key, value] of Object.entries(op.set ?? {})) set[key] = value;
+      for (const key of op.unset ?? []) set[key] = TEXTS.has(key) ? "" : null;
       return { command: "task.patch", input: { task: op.task, set } };
     }
     case "task.context_append":
@@ -583,7 +582,7 @@ function draftBlock(ops: readonly Operation[]): TreeCommand {
           if (["kind", "id", "title", "dedupe", "link_sources", "area", "project"].includes(key)) {
             continue;
           }
-          draft[TREE_FIELD[key] ?? key] = value;
+          draft[key] = value;
         }
         if (op.dedupe === "new") draft["on_existing"] = "create_new";
         else if (op.link_sources === true) draft["on_existing"] = "add_sources";
@@ -1483,7 +1482,7 @@ const replayed = (result: WriteResult) => (result.replayed === true ? { replayed
 function allowedHint(field: "status" | "effort", keys: readonly string[]): string {
   return field === "status"
     ? `Use one of the space's statuses: ${keys.join(", ")}.`
-    : `Use one of the space's efforts: ${keys.join(", ")}. Put another estimate in context.`;
+    : `Use one of the space's efforts: ${keys.join(", ")}. Put another estimate in the description.`;
 }
 
 /** The writer's name of a draft's field where the caller's input names it otherwise. */
@@ -2648,7 +2647,7 @@ function draftOps(
   // `return`, the default, is A1's: an active match takes the draft's log entry, nothing else.
   if (draft["on_existing"] === "add_sources") create.link_sources = true;
   if (draft["on_existing"] === "create_new") create.dedupe = "new";
-  for (const key of ["summary", "status", "effort", "waiting_on", "context"] as const) {
+  for (const key of ["brief", "status", "effort", "waiting_on", "description"] as const) {
     if (typeof draft[key] === "string") create[key] = draft[key];
   }
   if (draft["inbox"] === false) create.inbox = false;
@@ -2863,8 +2862,8 @@ const ROUTINE_FIELDS: Readonly<Record<string, readonly string[]>> = {
   make: [
     "from_task",
     "title",
-    "summary",
-    "context",
+    "brief",
+    "description",
     "under",
     "priority",
     "rule",
@@ -2874,7 +2873,7 @@ const ROUTINE_FIELDS: Readonly<Record<string, readonly string[]>> = {
     "words",
     "role",
   ],
-  change: ["title", "summary", "context", "priority", "rule", "start", "tz", "agent", "words"],
+  change: ["title", "brief", "description", "priority", "rule", "start", "tz", "agent", "words"],
 };
 
 /** The command routine.manage's call sends, with the routine it is for. */
@@ -2894,8 +2893,8 @@ async function routineCommand(call: Call): Promise<{ id: string; sent: TreeComma
   const schedule = { ...(rule === undefined ? {} : { rule }), ...given("start"), ...given("tz") };
   const words = {
     ...given("title"),
-    ...given("summary", "brief"),
-    ...given("context", "description"),
+    ...given("brief"),
+    ...given("description"),
     ...given("priority"),
   };
   // An empty agent is the person: their routine takes no words for an agent.
@@ -2938,7 +2937,7 @@ async function routineCommand(call: Call): Promise<{ id: string; sent: TreeComma
 // operations have no form of a task under a task.
 
 /** What a subtask's draft takes: its words, its priority, size and status, and the task above it. */
-const SUBTASK_FIELDS = ["title", "summary", "context", "priority", "effort", "status", "under"];
+const SUBTASK_FIELDS = ["title", "brief", "description", "priority", "effort", "status", "under"];
 
 /** add_tasks with drafts `under` a task: the steps of a task, added in a call of their own. */
 async function addSubtasks(call: Call): Promise<Record<string, unknown>> {
@@ -2970,8 +2969,8 @@ async function addSubtasks(call: Call): Promise<Record<string, unknown>> {
     return {
       id: newId("t"),
       title: draft["title"],
-      ...given("summary", "brief"),
-      ...given("context", "description"),
+      ...given("brief"),
+      ...given("description"),
       ...given("priority"),
       ...given("effort"),
       ...given("status"),
@@ -3107,7 +3106,7 @@ async function addRoutine(call: Call): Promise<Record<string, unknown>> {
     throw invalid("tasks.1", "A draft that repeats is added alone", "Add it in a call of its own.");
   }
   const draft = list[0] ?? {};
-  const kept = ["title", "summary", "context", "area", "project", "priority", "repeat"];
+  const kept = ["title", "brief", "description", "area", "project", "priority", "repeat"];
   // A routine is never in the Inbox: a capture that says `inbox: false` asks nothing more.
   const other = Object.keys(draft).find(
     (k) => !kept.includes(k) && !(k === "inbox" && draft[k] === false),
@@ -3124,8 +3123,8 @@ async function addRoutine(call: Call): Promise<Record<string, unknown>> {
     input: {
       id,
       title: draft["title"],
-      ...(draft["summary"] === undefined ? {} : { brief: draft["summary"] }),
-      ...(draft["context"] === undefined ? {} : { description: draft["context"] }),
+      ...(draft["brief"] === undefined ? {} : { brief: draft["brief"] }),
+      ...(draft["description"] === undefined ? {} : { description: draft["description"] }),
       ...(draft["priority"] === undefined ? {} : { priority: draft["priority"] }),
       ...(under === undefined ? {} : { under }),
       rule,
@@ -3138,7 +3137,7 @@ async function addRoutine(call: Call): Promise<Record<string, unknown>> {
 /** update_task with `repeat`: the task becomes a routine, or the routine's schedule changes. */
 async function updateRepeat(call: Call): Promise<Record<string, unknown>> {
   const { input } = call;
-  const other = ["set", "clear", "context", "add_sources", "remove_sources", "put_back_sources"];
+  const other = ["set", "clear", "description", "add_sources", "remove_sources", "put_back_sources"];
   const named = other.find((k) => input[k] !== undefined);
   if (named !== undefined) {
     throw invalid(named, "repeat goes in a call of its own", "Send the other changes apart.");
@@ -3500,7 +3499,7 @@ const updateAnswer: Answer = async (view, stored) => {
   const paths = strings(record["paths"]);
   const fields = updated ? changedOf(result, paths, strings(record["fields"])) : [];
   const appended = result.results.some(
-    (op) => paths[op.i] === "context" && op.status === "updated",
+    (op) => paths[op.i] === "description" && op.status === "updated",
   );
   const names = namesProjects(result) ? await now(view, readGroups) : undefined;
   const sources = new Map(
@@ -3510,8 +3509,8 @@ const updateAnswer: Answer = async (view, stored) => {
     result: updated ? "updated" : "no_change",
     task: refOf(opAt(result, 0)),
     fields,
-    ...(updated && fields.includes("context")
-      ? { context: appended ? ("appended" as const) : ("replaced" as const) }
+    ...(updated && fields.includes("description")
+      ? { description: appended ? ("appended" as const) : ("replaced" as const) }
       : {}),
     as_of: result.as_of,
     ...movedOf(result, names === undefined ? undefined : projectNames(names)),
@@ -4134,7 +4133,7 @@ const pathsOf = (ops: readonly Operation[], pathOf: PathOf): string[] =>
 function updatePath(op: Operation, source: string | undefined): string {
   switch (op.kind) {
     case "task.context_append":
-      return "context";
+      return "description";
     case "task.move":
       return "set.area";
     case "source.add":
@@ -4876,7 +4875,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       });
     }
     const values: Record<string, unknown> = {};
-    for (const key of ["title", "summary", "status", "inbox", "priority", "effort", "waiting_on"]) {
+    for (const key of ["title", "brief", "status", "inbox", "priority", "effort", "waiting_on"]) {
       if (set[key] !== undefined) values[key] = set[key];
     }
     const date = due(set["due"], today, "set.due");
@@ -4905,9 +4904,9 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       throw invalid("clear", "Set the folder or clear it, not both");
     }
     const unset = clear.filter((field) => field !== "folder");
-    const context = isRecord(input["context"]) ? input["context"] : undefined;
-    const append = context?.["mode"] === "append";
-    if (context !== undefined && !append) values["context"] = context["text"];
+    const description = isRecord(input["description"]) ? input["description"] : undefined;
+    const append = description?.["mode"] === "append";
+    if (description !== undefined && !append) values["description"] = description["text"];
     if (Object.keys(values).length > 0 || unset.length > 0) {
       ops.push({
         kind: "task.patch",
@@ -4917,7 +4916,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       });
     }
     // An append needs no base and commutes with another (A1 3.5, A3 3.4.6).
-    const appended = append ? context["text"] : undefined;
+    const appended = append ? description["text"] : undefined;
     if (typeof appended === "string") {
       ops.push({ kind: "task.context_append", task, text: appended });
     }
@@ -4988,7 +4987,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const cleared = clearFolder ? await clearedOf(call, { kind: "task", id: task }) : undefined;
     if (clearFolder) ops.push({ kind: "task.folder_clear", task });
     fields.push(...Object.keys(set), ...clear);
-    if (context !== undefined) fields.push("context");
+    if (description !== undefined) fields.push("description");
     if (added.length > 0 || detach.length > 0 || putBack.length > 0) fields.push("sources");
     if (ops.length === 0) throw invalid("set", "Nothing to change");
     // update_task changes an active task (A3 3.4.6): the writer refuses a completed or archived
@@ -6705,8 +6704,8 @@ function packOf(read: TaskRead, trail: readonly InstructedLevel[]): PackContent 
         : typeof due === "object" && due !== null
           ? `${String((due as { at: unknown }).at)} ${String((due as { tz: unknown }).tz)}`
           : undefined,
-    summary: optional(text(read.row["summary"])),
-    context: optional(text(read.row["context"])),
+    brief: optional(text(read.row["brief"])),
+    description: optional(text(read.row["description"])),
     instructions: read.instructions
       .map(noteOf)
       .reverse()

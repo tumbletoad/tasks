@@ -105,7 +105,7 @@ export type RoutineEntryView = Extract<
 
 /** What the card reads of a routine: its description, its notes and its times done. */
 export interface RoutineRead {
-  readonly context: string;
+  readonly description: string;
   /** Its notes, those to agents too. */
   readonly notes: readonly DetailNote[];
   /** Its newest times done or skipped, newest first. */
@@ -261,12 +261,12 @@ export function RoutineCard({
               <>
                 <Context
                   task={routine}
-                  text={read.context}
+                  text={read.description}
                   base={base}
                   onAsk={undefined}
                   write={
                     active
-                      ? (_, words, from) => actions.text(routine, "context", words, from)
+                      ? (_, words, from) => actions.text(routine, "description", words, from)
                       : undefined
                   }
                   partial={false}
@@ -544,12 +544,12 @@ function useRoutineRead(routine: RoutineRow): {
       const mine = newest;
       const base = live.store.asOf;
       api.client.task
-        .get({ task: routine.ref, sections: ["context", "notes", "instructions"] })
+        .get({ task: routine.ref, sections: ["description", "notes", "instructions"] })
         .then(
           (got) => {
             if (!current || mine !== newest || got.view !== "routine") return;
             setRead({
-              context: got.routine.context ?? "",
+              description: got.routine.description ?? "",
               notes: notesOf(got.sections ?? {}),
               entries: got.history,
               base,
@@ -742,7 +742,7 @@ function Brief({
 }) {
   const t = useT();
   const { live } = useContext(Session);
-  const summary = routine.summary ?? "";
+  const summary = routine.brief ?? "";
   return (
     <Penned
       owner={routine.id}
@@ -756,7 +756,7 @@ function Brief({
       clears
       save={
         routine.lifecycle === "active"
-          ? (words, base) => actions.text(routine, "summary", words, base)
+          ? (words, base) => actions.text(routine, "brief", words, base)
           : undefined
       }
       view={(text, pen) =>

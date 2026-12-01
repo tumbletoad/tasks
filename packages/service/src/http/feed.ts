@@ -238,8 +238,7 @@ const FIELD =
   `CASE WHEN ${OF_PROJECT()} THEN CASE c.field WHEN 'archived' THEN 'state' ` +
   "WHEN 'title' THEN 'title' WHEN 'brief' THEN 'brief' WHEN 'color' THEN 'color' " +
   "WHEN 'place' THEN 'place' WHEN 'deleted' THEN 'deleted' END " +
-  "WHEN c.entity = 'nodes' AND nk.kind = 'task' THEN CASE c.field WHEN 'brief' THEN 'summary' " +
-  "WHEN 'description' THEN 'context' WHEN 'place' THEN 'grouping' " +
+  "WHEN c.entity = 'nodes' AND nk.kind = 'task' THEN CASE c.field WHEN 'place' THEN 'grouping' " +
   "WHEN 'archived' THEN 'lifecycle' ELSE c.field END ELSE c.field END";
 /** The changes as the feed names them, of `where`. */
 const named = (where: string) =>

@@ -82,7 +82,7 @@ const TREE: Record<string, Statement> = {
   task: {
     sql:
       "SELECT n.id, t.ref, n.title, t.lifecycle, t.status, t.inbox, t.priority, t.effort, " +
-      "t.due_date, t.due_at, t.due_tz, n.brief AS summary, n.description AS context, " +
+      "t.due_date, t.due_at, t.due_tz, n.brief, n.description, " +
       "t.waiting_on, t.focus_on, n.created_at, t.wrap_state, t.outcome, " +
       "max(n.version, t.version) AS version, n.deleted_at, " +
       "CASE WHEN p.kind = 'project' THEN coalesce(g.title, p.title) END AS area_title, " +
@@ -186,8 +186,8 @@ const TREE: Record<string, Statement> = {
       "WHEN x.kind = 'human' THEN 'user' ELSE x.label END AS actor, " +
       "(SELECT group_concat(DISTINCT json_extract(k.ops, '$[' || c.op || '].op')) FROM changes c " +
       `WHERE c.seq = k.seq AND c.node_id = ${MATCH}) AS ops, ` +
-      "(SELECT group_concat(CASE c.field WHEN 'brief' THEN 'summary' WHEN 'description' " +
-      "THEN 'context' WHEN 'place' THEN 'grouping' ELSE c.field END) FROM changes c " +
+      "(SELECT group_concat(CASE c.field WHEN 'place' THEN 'grouping' ELSE c.field END) " +
+      "FROM changes c " +
       `WHERE c.seq = k.seq AND c.node_id = ${MATCH} AND c.entity IN ('nodes', 'tasks') ` +
       "AND c.field IS NOT NULL) AS fields, " +
       "(SELECT group_concat(CASE e.kind WHEN 'note' THEN 'n' ELSE 'l' END || e.ordinal, ',') " +

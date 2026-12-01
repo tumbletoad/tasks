@@ -81,7 +81,7 @@ the behaviour it describes, and keep each one to a sentence or two.
 - Checking off a task completes it at once and can be undone. Undoing a reopen finishes the task
   again at the time it was finished, with its outcome. Neither Undo nor Redo checks a task off or
   archives it again when someone else added to it or changed it since.
-- Wrapping up a task keeps its context, notes, activity and sources. Reopening keeps the earlier
+- Wrapping up a task keeps its description, notes, activity and sources. Reopening keeps the earlier
   outcome and what was learned.
 - Moving a task to the Trash deletes nothing: its notes, log, sources and history stay, nothing
   empties the Trash, and Restore brings it back as it was. A task whose project or area is gone
@@ -558,7 +558,7 @@ the behaviour it describes, and keep each one to a sentence or two.
   Forward bring the search back in that tab; the search's link opened in another tab is an empty
   search.
 - A paste into the top field that is more than a title loses no word: its first line becomes the
-  title, and the rest is shown under the field and goes in the new task's context, also after a
+  title, and the rest is shown under the field and goes in the new task's description, also after a
   reload. A search keeps the first 500 characters and says so.
 - The generated folder of readable files is not where tasks are stored. A file you edit or add
   there is kept or moved to a rescue folder, never deleted. A generated file that goes missing,

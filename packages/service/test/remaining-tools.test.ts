@@ -338,7 +338,7 @@ describe("[A3.3.4.add.names] add_tasks: areas and projects by name, the Inbox an
     // update_task's set takes names the same way, and replays the same way.
     const update = {
       task: first.tasks[0]?.ref ?? "",
-      set: { area: name, summary: "Fixture summary." },
+      set: { area: name, brief: "Fixture summary." },
       base: edited.base(),
       request_id: rid(),
     };

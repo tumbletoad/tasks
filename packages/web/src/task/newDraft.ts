@@ -97,8 +97,8 @@ export function addOf(draft: NewDraft): AddDraft {
   const who = draft.waiting_on?.trim() ?? "";
   return {
     title: draft.title.trim(),
-    ...(draft.summary.trim() === "" ? {} : { summary: draft.summary.trim() }),
-    ...(draft.context.trim() === "" ? {} : { context: draft.context }),
+    ...(draft.summary.trim() === "" ? {} : { brief: draft.summary.trim() }),
+    ...(draft.context.trim() === "" ? {} : { description: draft.context }),
     ...(draft.place !== undefined ? { under: draft.place } : waiting ? {} : { inbox: true }),
     ...(draft.status === undefined ? {} : { status: draft.status }),
     ...(draft.due === undefined ? {} : { due: draft.due }),

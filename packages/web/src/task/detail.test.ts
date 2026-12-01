@@ -14,8 +14,8 @@ const FACTS: TaskFacts = {
   due: "2026-11-13",
   area: "Client work",
   project: "Lumen Health",
-  summary: "Convert from UTC once",
-  context: "",
+  brief: "Convert from UTC once",
+  description: "",
   focus: false,
   created: "2026-11-09T08:00:00.000Z",
   learnings: [],
@@ -53,10 +53,10 @@ describe("[A5.3.7.web.detail] the expanded task's detail from the pages of a sec
               text: "the format.",
             },
           ],
-          context: "Times drift ",
+          description: "Times drift ",
         },
         {
-          context: "by one hour.",
+          description: "by one hour.",
           notes: [
             {
               ref: "n1",
@@ -186,7 +186,7 @@ describe("[A5.while-away.web.thread-pages] a thread reads as many pages as the p
           Promise.resolve(
             input.sections === undefined
               ? { view: "digest", task: FACTS, as_of: "1.1.a" }
-              : { view: "sections", sections: { context: "x" }, before: "c1", as_of: "1.1.a" },
+              : { view: "sections", sections: { description: "x" }, before: "c1", as_of: "1.1.a" },
           ),
       },
     } as unknown as Client;
@@ -216,8 +216,8 @@ describe("[A5.entry.correct.web.whole] the card knows which texts it holds whole
       slice: { from, to: from + text.length, of },
     });
     const first = {
-      context: "Times drift ",
-      context_slice: { from: 0, to: 12, of: 24 },
+      description: "Times drift ",
+      description_slice: { from: 0, to: 12, of: 24 },
       notes: [part("Drafted ", 0, 17)],
       log: [log("Checked ", 0, 16)],
     };
@@ -231,8 +231,8 @@ describe("[A5.entry.correct.web.whole] the card knows which texts it holds whole
       [
         first,
         {
-          context: "by one hour.",
-          context_slice: { from: 12, to: 24, of: 24 },
+          description: "by one hour.",
+          description_slice: { from: 12, to: 24, of: 24 },
           notes: [part("the reply", 8, 17)],
           log: [log("the site", 8, 16)],
         },

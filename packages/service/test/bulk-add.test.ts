@@ -105,7 +105,7 @@ const WORDS = [
 function fullDraft(k: number, label: string, folder: string): Json {
   return {
     title: wide(200, `${label} ${String(k)}`),
-    summary: wide(240, "Next"),
+    brief: wide(240, "Next"),
     area: `${label} ${WORDS[k] ?? ""}`,
     project: `${WORDS[k] ?? ""} work`,
     status: "waiting",
@@ -114,7 +114,7 @@ function fullDraft(k: number, label: string, folder: string): Json {
     due: "2027-01-24",
     waiting_on: wide(80, "Ops"),
     folder,
-    context: wide(8_000, "Context"),
+    description: wide(8_000, "Context"),
     log: wide(2_000, "Log"),
     sources: Array.from({ length: 10 }, (_, s) => ({
       key: `fixture:${label}-${String(k)}-${String(s)}`,
@@ -374,11 +374,11 @@ describe("[A3.bulk.refusals] a refusal says what to change", () => {
       "- tasks: At most 25 items, not 26",
     ]);
     const long = await tool("add_tasks", {
-      tasks: [plain("Fine"), { ...plain("x".repeat(250)), summary: "y".repeat(300) }],
+      tasks: [plain("Fine"), { ...plain("x".repeat(250)), brief: "y".repeat(300) }],
       request_id: rid(),
     });
     expect(long).toContain("- tasks.1.title: At most 200 characters, not 250");
-    expect(long).toContain("- tasks.1.summary: At most 240 characters, not 300");
+    expect(long).toContain("- tasks.1.brief: At most 240 characters, not 300");
     const shell = await refusal("task.add", {
       tasks: Array.from({ length: 26 }, (_, k) => plain(`Plain ${String(k)}`)),
       request_id: rid(),
@@ -394,7 +394,7 @@ describe("[A3.bulk.refusals] a refusal says what to change", () => {
       request_id: rid(),
     });
     expect(effort.split("\n")).toEqual([
-      "error invalid_input: Not an effort of this space. Use one of the space's efforts: XS, S, M, L, XL. Put another estimate in context.",
+      "error invalid_input: Not an effort of this space. Use one of the space's efforts: XS, S, M, L, XL. Put another estimate in the description.",
       "- tasks.1.effort: Not an effort of this space",
     ]);
     const status = await tool("add_tasks", {

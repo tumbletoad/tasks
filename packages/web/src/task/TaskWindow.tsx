@@ -187,7 +187,7 @@ function SourceLine({
     link?.domain === undefined
       ? source.url
       : t("source.tip", { domain: link.domain, url: source.url ?? "" });
-  const repeats = sameText(source.title, task.title) || sameText(source.title, task.summary);
+  const repeats = sameText(source.title, task.title) || sameText(source.title, task.brief);
   // What opens the source: its own text, or, when that repeats the task, its key or kind's name.
   const own: ReactNode = repeats ? (
     ref === undefined ? (
@@ -1213,7 +1213,7 @@ export function TaskWindow({
 
   // The brief, written and corrected in place behind its pen as the description is; a finished
   // task's line says how it ended.
-  const summary = task.summary ?? "";
+  const summary = task.brief ?? "";
   const [summing, setSumming] = useEditing(space, task.id, "summary", summary, editable);
   const [summed, setSummed] = useSaved(summary);
   const ending =
@@ -1231,7 +1231,7 @@ export function TaskWindow({
       line
       clears
       max={SUMMARY_MAX}
-      base={edits.seen(task, ["summary"])}
+      base={edits.seen(task, ["brief"])}
       save={(words, base) => writesText.summary(task, words, base)}
       onDone={(words) => {
         setSummed(words);

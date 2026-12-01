@@ -27,8 +27,8 @@ async function read(world: World, ref: string) {
     (await world.op(world.mira.id, "task.get", { task: ref })) as {
       task: {
         title: string;
-        summary?: string;
-        context?: string;
+        brief?: string;
+        description?: string;
         priority: number;
         effort: string;
         status: string;
@@ -81,8 +81,8 @@ test.describe("[A7.3.12.new-task.e2e.add] A new task written in its window", () 
     expect(adds).toHaveLength(1);
     expect(await read(world, ref)).toMatchObject({
       title,
-      summary: "Two coats, the door first",
-      context: "Sand it.\n\nThen prime it.",
+      brief: "Two coats, the door first",
+      description: "Sand it.\n\nThen prime it.",
       priority: 1,
       effort: "M",
       lifecycle: "active",
@@ -179,7 +179,7 @@ test.describe("[A7.3.12.new-task.e2e.draft] What a person typed or set in the ne
     await expect(brief).toHaveValue("Leaves first");
     await release();
     await expect(page).toHaveURL(/\?task=/u, { timeout: SLOW_MS });
-    expect((await read(world, refIn(page))).summary).toBe("Leaves first");
+    expect((await read(world, refIn(page))).brief).toBe("Leaves first");
     await page.keyboard.press("Escape");
     await page.locator('[data-part="top-new"]').click();
     await expect(win.locator('[data-part="new-title"]')).toHaveValue("");

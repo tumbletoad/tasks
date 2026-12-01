@@ -337,7 +337,7 @@ export const receiptGet = defineEntry({
   errors: ["invalid_input", "space_unavailable"],
   examples: [
     {
-      title: "A summary update whose reply was lost: its receipt",
+      title: "A brief update whose reply was lost: its receipt",
       input: { request: requestId(11) },
       output: {
         found: true,
@@ -357,7 +357,7 @@ export const receiptGet = defineEntry({
       output: { found: false },
     },
     {
-      title: "A stale summary update: refused, it wrote nothing and keeps no receipt",
+      title: "A stale brief update: refused, it wrote nothing and keeps no receipt",
       input: { request: requestId(13) },
       output: { found: false },
     },

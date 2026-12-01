@@ -27,8 +27,8 @@ const AS_OF = "1.10.01234567";
 const WROTE = "1.11.01234567";
 
 interface Texts {
-  readonly summary?: string;
-  readonly context?: string;
+  readonly brief?: string;
+  readonly description?: string;
   readonly lifecycle?: TaskRow["lifecycle"];
 }
 
@@ -57,7 +57,7 @@ function row(): TaskRow {
     position: "p00001",
     created_at: Date.UTC(2026, 10, 1),
     version: 1,
-    ...(texts.summary === undefined ? {} : { summary: texts.summary }),
+    ...(texts.brief === undefined ? {} : { brief: texts.brief }),
   };
 }
 
@@ -107,12 +107,12 @@ function feed(request: unknown, after: TaskRow, fields: readonly string[]) {
 }
 
 function read(input: { sections?: unknown }): Promise<unknown> {
-  const context = texts.context ?? "";
+  const context = texts.description ?? "";
   if (input.sections !== undefined) {
     return Promise.resolve({
       view: "sections",
       as_of: AS_OF,
-      sections: { context, notes: [], log: [], sources: [] },
+      sections: { description: context, notes: [], log: [], sources: [] },
     });
   }
   return Promise.resolve({
@@ -120,11 +120,11 @@ function read(input: { sections?: unknown }): Promise<unknown> {
     as_of: AS_OF,
     task: {
       ...row(),
-      summary: texts.summary ?? "",
+      brief: texts.brief ?? "",
       priority: 4,
       focus: false,
       area: "Lumen",
-      context,
+      description: context,
       learnings: [],
       instructions: [],
       notes: [],
@@ -278,7 +278,7 @@ const toastText = (toast: Toast | undefined) => toast?.text;
 
 describe("[A5.text.add.web.card] a task's brief and description in its card", () => {
   test("the two texts are named Brief and Description, by their pens and their boxes", async () => {
-    await card({ summary: "Bring the old card", context: "At the **Main Street** branch." });
+    await card({ brief: "Bring the old card", description: "At the **Main Street** branch." });
     expect($('[data-part="summary"]')?.textContent).toContain("Bring the old card");
     expect($('[data-part="context"] strong')?.textContent).toBe("Main Street");
     expect(button("Add a brief")).toBeUndefined();
@@ -309,7 +309,7 @@ describe("[A5.text.add.web.card] a task's brief and description in its card", ()
     type("Bring the old card");
     press(box(), "Enter");
     await settle();
-    expect(updates[0]).toMatchObject({ task: "M-1", set: { summary: "Bring the old card" } });
+    expect(updates[0]).toMatchObject({ task: "M-1", set: { brief: "Bring the old card" } });
     expect(toastText(toasts.at(-1))).toEqual({ id: "toast.summary", values: { ref: "M-1" } });
     expect($('[data-part="summary"]')?.textContent).toContain("Bring the old card");
     expect(button("Add a brief")).toBeUndefined();
@@ -324,23 +324,23 @@ describe("[A5.text.add.web.card] a task's brief and description in its card", ()
     await settle();
     expect(updates[1]).toMatchObject({
       task: "M-1",
-      context: { mode: "replace", text: "At the branch\n- open until 6" },
+      description: { mode: "replace", text: "At the branch\n- open until 6" },
     });
     expect($('[data-part="context"] li')?.textContent).toBe("open until 6");
     expect(button("Add a description")).toBeUndefined();
   });
 
   test("emptying a text takes it away, the brief cleared, and the toast's Undo takes that back", async () => {
-    await card({ summary: "Bring the old card", context: "At the branch." });
+    await card({ brief: "Bring the old card", description: "At the branch." });
     click(button("Edit the brief"));
     type("   ");
     press(box(), "Enter");
     await settle();
-    expect(updates[0]).toMatchObject({ task: "M-1", clear: ["summary"] });
+    expect(updates[0]).toMatchObject({ task: "M-1", clear: ["brief"] });
     expect(updates[0]).not.toHaveProperty("set");
     expect(button("Add a brief")).toBeDefined();
-    texts = { context: "At the branch." };
-    feed(updates[0]?.["request_id"], { ...row(), version: 2 }, ["summary"]);
+    texts = { description: "At the branch." };
+    feed(updates[0]?.["request_id"], { ...row(), version: 2 }, ["brief"]);
     expect(button("Add a brief")).toBeDefined();
     const toast = toasts.at(-1);
     expect(toastText(toast)).toEqual({ id: "toast.summary", values: { ref: "M-1" } });
@@ -354,14 +354,14 @@ describe("[A5.text.add.web.card] a task's brief and description in its card", ()
     type("");
     press(box(), "Enter", { ctrlKey: true });
     await settle();
-    expect(updates[1]).toMatchObject({ context: { mode: "replace", text: "" } });
+    expect(updates[1]).toMatchObject({ description: { mode: "replace", text: "" } });
     expect($('[data-part="context"]')).toBeNull();
     expect(button("Add a description")).toBeDefined();
     expect(toasts.at(-1)?.action).toBeDefined();
   });
 
   test("Preview shows the typed words as Markdown in the box's place; Ctrl+Enter there saves, and back to the words keeps them", async () => {
-    await card({ summary: "Bring the old card", context: "At the branch." });
+    await card({ brief: "Bring the old card", description: "At the branch." });
     click(button("Edit the description"));
     type("At the **Main Street** branch.");
     const preview = button("Preview");
@@ -380,14 +380,14 @@ describe("[A5.text.add.web.card] a task's brief and description in its card", ()
     await settle();
     expect(updates).toEqual([
       expect.objectContaining({
-        context: { mode: "replace", text: "At the **Main Street** branch." },
+        description: { mode: "replace", text: "At the **Main Street** branch." },
       }),
     ]);
     expect(box()).toBeNull();
   });
 
   test("Escape in the Preview lets the words go and sends nothing", async () => {
-    await card({ context: "At the branch." });
+    await card({ description: "At the branch." });
     click(button("Edit the description"));
     type("At the other branch.");
     const preview = button("Preview");
@@ -426,7 +426,7 @@ describe("[A5.text.add.web.card] a task's brief and description in its card", ()
   });
 
   test("Escape closes the box on words the person typed without a write, and the toast's Undo opens it again with them; on untouched words it says nothing", async () => {
-    await card({ context: "At the branch." });
+    await card({ description: "At the branch." });
     click(button("Add a brief"));
     type("Bring the old card");
     press(box(), "Escape");
@@ -440,7 +440,7 @@ describe("[A5.text.add.web.card] a task's brief and description in its card", ()
     press(box(), "Enter");
     await settle();
     expect(updates).toEqual([
-      expect.objectContaining({ task: "M-1", set: { summary: "Bring the old card" } }),
+      expect.objectContaining({ task: "M-1", set: { brief: "Bring the old card" } }),
     ]);
 
     // A correction alike, from the Preview too.
@@ -479,7 +479,7 @@ describe("[A5.text.add.web.card] a task's brief and description in its card", ()
   });
 
   test("a finished task's card shows its texts with no pen and no Add: the service refuses their change", async () => {
-    await card({ lifecycle: "completed", context: "At the **Main Street** branch." });
+    await card({ lifecycle: "completed", description: "At the **Main Street** branch." });
     expect($('[data-part="context"] strong')?.textContent).toBe("Main Street");
     expect(button("Edit the description")).toBeUndefined();
     expect(button("Edit the brief")).toBeUndefined();

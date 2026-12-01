@@ -42,7 +42,7 @@ export const TaskFinishedResult = z.strictObject({
 const m3 = {
   ...M3,
   title: "Fix DST bug in reports",
-  summary: "",
+  brief: "",
   lifecycle: "completed",
   status: "open",
   inbox: false,

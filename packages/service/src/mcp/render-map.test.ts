@@ -195,7 +195,7 @@ describe("[S2.tree.map.service] the map of what is under a task, as an agent rea
     const rows = Array.from({ length: 300 }, (_, i) => step(i, { title: `Row ${"t".repeat(60)}` }));
     const text = read({ counts: counts(300, 0), tier: "titles", rows });
     expect(text).toContain("Title: Fix appointment time zones");
-    expect(text).toContain("Context");
+    expect(text).toContain("Description");
     expect(text).toContain("Log, newest (1 of 1)");
   });
 
@@ -218,8 +218,8 @@ describe("[S2.tree.map.service] the map of what is under a task, as an agent rea
 });
 
 describe("[S2.tree.map.service] a step keeps its own texts beside the notes on its task", () => {
-  test("a long note to agents on the task above takes no room from the step's own note to agents and context", () => {
-    const own = { ...base, task: { ...base.task, context: "c".repeat(700) } };
+  test("a long note to agents on the task above takes no room from the step's own note to agents and description", () => {
+    const own = { ...base, task: { ...base.task, description: "c".repeat(700) } };
     const note = (text: string) => ({
       ref: "n1",
       kind: "note" as const,

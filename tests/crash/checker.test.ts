@@ -171,7 +171,7 @@ async function build(): Promise<Built> {
   send(logOn(other, "Log 1"));
   send({ command: "task.patch", input: { task, set: { brief: "Late" } } }, stale);
   send({ command: "task.complete", input: { task: newId("t") } });
-  // A no-op: the task already holds this summary.
+  // A no-op: the task already holds this brief.
   send({ command: "task.patch", input: { task, set: { brief: "Summary 1" } } }, latest.as_of);
   send({ command: "task.complete", input: { task: other } }, formatAsOf(asOf()));
   const space = asOf();
@@ -284,13 +284,13 @@ describe(
       expect(names(await check(value))).toContain("history");
     });
 
-    test("a commit that does not hold a value its request set: a two-field patch that kept the priority and lost the summary", async () => {
+    test("a commit that does not hold a value its request set: a two-field patch that kept the priority and lost the brief", async () => {
       const built = await build();
       const { conn } = openSpace(built.checked, built.folder, { role: "writer" });
       const writer = new TreeSpaceWriter(conn, FIXTURE_MACHINE);
       const request_id = "checker-request-0200";
       const key = `cli:crash-1 ${request_id}`;
-      // What the harness planned, and what reached the space: the summary is gone from it.
+      // What the harness planned, and what reached the space: the brief is gone from it.
       built.ledger.requests.set(key, {
         key,
         request_id,

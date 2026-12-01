@@ -517,7 +517,7 @@ const storedFolder = ({ folder, other_folders: above = [] }: DigestTask): string
   ...above.map((hint) => [`Above: ${clip(hint.path, 200)} (from ${clip(hint.level, 80)})`]),
 ];
 
-const SECTION_NAMES = ["context", "notes", "log", "sources", "outcome", "history"];
+const SECTION_NAMES = ["description", "notes", "log", "sources", "outcome", "history"];
 
 /** A command's --log-limit as it was given, which its next page gives again. */
 const logLimit = (surface: Surface): string[] => {
@@ -1273,7 +1273,7 @@ function digestRendered(result: Digest, calls: Calls, map?: readonly Part[]): Re
         ...statusLine(task),
         ...storedFolder(task),
         // One line with its own limit, and no section holds it: the digest is its only full read.
-        ...(task.summary === "" ? [] : [[`Summary: ${task.summary}`]]),
+        ...(task.brief === "" ? [] : [[`Brief: ${task.brief}`]]),
       ],
     },
     ...stepOfPart(result.step_of, calls),
@@ -1309,8 +1309,9 @@ function digestRendered(result: Digest, calls: Calls, map?: readonly Part[]): Re
     ...removedPart(result.removed_notes ?? [], task.ref, calls),
     {
       data: true,
-      title: (_kept, total) => (total === 0 ? undefined : "Context"),
-      units: task.context === "" ? [] : [textLines(withCut(task.context, cut.context), "  ")],
+      title: (_kept, total) => (total === 0 ? undefined : "Description"),
+      units:
+        task.description === "" ? [] : [textLines(withCut(task.description, cut.description), "  ")],
     },
     ...trailParts(task.pages ?? [], task.more.pages ?? 0, result.trail ?? [], calls),
     {
@@ -1449,12 +1450,13 @@ function sectionsRendered(result: Extract<TaskGet, { view: "sections" }>, calls:
   parts.push({ data: true, fixed: true, units: [[`Title: ${clip(task.title, 200)}`]] });
   parts.push(...stepOfPart(result.step_of, calls));
   if (byOthers.length > 0) parts.push(section("Notes for agents:", byOthers.map(noteLines)));
-  if (sections.context !== undefined) {
+  if (sections.description !== undefined) {
     parts.push({
       data: true,
       clip: true,
-      title: () => `Context ${rangeOf(sections.context_slice)}`.trimEnd() + ":",
-      units: sections.context === "" ? [["  (none)"]] : [textLines(sections.context, "  ")],
+      title: () => `Description ${rangeOf(sections.description_slice)}`.trimEnd() + ":",
+      units:
+        sections.description === "" ? [["  (none)"]] : [textLines(sections.description, "  ")],
     });
   }
   if (sections.notes !== undefined) parts.push(section("Notes:", sections.notes.map(noteLines)));
@@ -1523,7 +1525,7 @@ function routineRendered(result: Extract<TaskGet, { view: "routine" }>, calls: C
   const s = result.sections ?? {};
   const mine = (s.instructions ?? []).filter(isInstruction);
   const byOthers = (s.instructions ?? []).filter((note) => !isInstruction(note));
-  const context = r.context ?? s.context;
+  const description = r.description ?? s.description;
   const section = (title: string, units: string[][]): Part => ({
     data: true,
     clip: true,
@@ -1550,7 +1552,7 @@ function routineRendered(result: Extract<TaskGet, { view: "routine" }>, calls: C
         fixed: true,
         units: [
           [`Title: ${clip(r.title, 200)}`],
-          ...(r.summary === undefined ? [] : [[`Summary: ${r.summary}`]]),
+          ...(r.brief === undefined ? [] : [[`Brief: ${r.brief}`]]),
         ],
       },
       ...(result.history.length === 0 ? [fixed("Done or skipped: never yet.")] : []),
@@ -1560,7 +1562,7 @@ function routineRendered(result: Extract<TaskGet, { view: "routine" }>, calls: C
           `- ${e.due === undefined ? "extra" : (e.due.at ?? e.due.date)} ${e.why === "run_failed" ? "skipped because the run failed" : `${e.state} by ${e.by}`} at ${e.at}${e.note === undefined ? "" : `: ${e.note}`}`,
         ]),
       ),
-      section("Context:", context === undefined ? [] : [textLines(context, "  ")]),
+      section("Description:", description === undefined ? [] : [textLines(description, "  ")]),
       section("Notes for agents:", byOthers.map(noteLines)),
       section("Notes:", (s.notes ?? []).map(noteLines)),
       section("Log, newest first:", (s.log ?? []).map(logLines)),
@@ -1604,7 +1606,7 @@ function searchLine(row: SearchRow): string {
         row.snippet_from === undefined || row.snippet_from === "task"
           ? ""
           : `${row.snippet_from}: `;
-      // A finished task without a match in its text says how it ended in the summary's place.
+      // A finished task without a match in its text says how it ended in the brief's place.
       const line = row.snippet ?? row.ending;
       // A line that only repeats the title (a match in the title alone) costs tokens for nothing.
       const snippet =
@@ -2778,7 +2780,7 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
             : `proposed ${result.task}${fields}${result.proposal === undefined ? "" : ` · proposal ${result.proposal}`}`;
     // An append is no base: an answer that only appended offers none. A replace is a set, and is.
     const contextOnly =
-      result.context === "appended" && result.fields.every((f) => f === "context");
+      result.description === "appended" && result.fields.every((f) => f === "description");
     const inside = insideOf(result);
     return {
       parts: [

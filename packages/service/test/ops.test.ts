@@ -105,20 +105,20 @@ describe("[A2.3.6.ops.request-path] op/call and op/list", () => {
     const updated = TaskUpdateResult.parse(
       await call(s, "task.update", {
         task: "M-1",
-        set: { summary: "Next step", priority: 1 },
+        set: { brief: "Next step", priority: 1 },
         base: shown.as_of,
         request_id: updateId,
       }),
     );
     expect(updated).toMatchObject({ result: "updated", task: "M-1" });
-    expect([...updated.fields].sort()).toEqual(["priority", "summary"]);
+    expect([...updated.fields].sort()).toEqual(["brief", "priority"]);
 
     // The same request again replays, whatever happened since.
     await call(s, "entry.add", { task: "M-1", kind: "evidence", text: "Seen.", request_id: rid() });
     const again = TaskUpdateResult.parse(
       await call(s, "task.update", {
         task: "M-1",
-        set: { summary: "Next step", priority: 1 },
+        set: { brief: "Next step", priority: 1 },
         base: shown.as_of,
         request_id: updateId,
       }),
@@ -218,14 +218,14 @@ describe("[A2.3.6.ops.request-path] op/call and op/list", () => {
     const old = TaskGetResult.parse(await call(s, "task.get", { task: "M-1" }));
     await call(s, "task.update", {
       task: "M-1",
-      set: { summary: "Changed once" },
+      set: { brief: "Changed once" },
       base: old.as_of,
       request_id: rid(),
     });
     const stale = errorOf(
       await call(s, "task.update", {
         task: "M-1",
-        set: { summary: "Changed twice" },
+        set: { brief: "Changed twice" },
         base: old.as_of,
         request_id: rid(),
       }).catch((e: unknown) => e),
@@ -274,12 +274,12 @@ describe("[A2.3.6.ops.request-path] op/call and op/list", () => {
     const updateId = rid();
     const update = {
       task: ref,
-      set: { title: "Fixture replay task", summary: "Fixture summary" },
+      set: { title: "Fixture replay task", brief: "Fixture summary" },
       base: read.as_of,
       request_id: updateId,
     };
     const updated = TaskUpdateResult.parse(await call(s, "task.update", update));
-    expect(updated).toMatchObject({ result: "updated", fields: ["summary"] });
+    expect(updated).toMatchObject({ result: "updated", fields: ["brief"] });
 
     const done = TaskGetResult.parse(await call(s, "task.get", { task: ref }));
     await call(s, "task.finish", {
@@ -347,7 +347,7 @@ describe("[A2.3.6.ops.request-path] op/call and op/list", () => {
     const done = TaskGetResult.parse(await call(s, "task.get", { task: ref }));
     const update = {
       task: ref,
-      set: { summary: "Fixture after the end" },
+      set: { brief: "Fixture after the end" },
       base: done.as_of,
       request_id: rid(),
     };
@@ -375,7 +375,7 @@ describe("[A2.3.6.ops.request-path] op/call and op/list", () => {
     );
     expect(await call(s, "task.update", { ...update, base: reopened.as_of })).toMatchObject({
       result: "updated",
-      fields: ["summary"],
+      fields: ["brief"],
     });
     expect(
       ReceiptGetResult.parse(await call(s, "receipt.get", { request: update.request_id })),
@@ -768,7 +768,7 @@ describe("[A2.3.6.ops.launch-rule] launches stay the user's on the request path 
       const updated = TaskUpdateResult.parse(
         await op("task.update", {
           task: ref,
-          set: { summary: "Fixture summary", folder: join(workFolder, "two") },
+          set: { brief: "Fixture summary", folder: join(workFolder, "two") },
           add_sources: [{ kind: "ticket", title: "Fixture other", key: `fixture:${cls}:other` }],
           base: read.as_of,
           request_id: rid(),

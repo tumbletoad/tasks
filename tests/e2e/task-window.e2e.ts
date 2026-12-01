@@ -45,13 +45,13 @@ async function richTask(world: World, tag: string): Promise<{ ref: string; title
   const title = `Fix appointment time zones (${tag})`;
   const ref = await addTask(world, {
     title,
-    summary: `Store UTC plus the clinic's zone ID, then convert once (${tag})`,
+    brief: `Store UTC plus the clinic's zone ID, then convert once (${tag})`,
     area: "lumen",
     project: "lumen-portal",
     priority: 1,
     effort: "M",
     due: "+3d",
-    context:
+    description:
       "Appointment times shift by **one hour** after the DST change.\n\n" +
       "- Only bookings made before the change\n- New bookings look right\n\n" +
       '<script>window.__xss = 1</script> <img src=x onerror="window.__xss = 2">\n\n' +
@@ -527,7 +527,7 @@ test.describe("[A7.3.12.m5-06.e2e.settled] A task's window stays put when its de
     const ref = await addTask(world, {
       title: `Book the hall (${tag})`,
       area: "home",
-      context: "The hall takes bookings by phone.\n\nAsk for the small room first.",
+      description: "The hall takes bookings by phone.\n\nAsk for the small room first.",
       sources: [
         { kind: "email", title: "Hall prices for spring", url: "https://mail.example/m/2" },
       ],

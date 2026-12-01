@@ -105,7 +105,7 @@ describe("[A1.3.16.prefs.effort-lists] any list of sizes works through the real 
           request_id: w.rid(),
         });
         expect(refused.hint).toBe(
-          `Use one of the space's efforts: ${names.join(", ")}. Put another estimate in context.`,
+          `Use one of the space's efforts: ${names.join(", ")}. Put another estimate in the description.`,
         );
       }),
       { numRuns: 25 },

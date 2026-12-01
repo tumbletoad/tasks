@@ -270,7 +270,7 @@ async function runCorpus(size: number, pool: readonly string[], heavyCount: numb
       const path = at(i);
       return {
         title: clamp(`T${String(i)} ${pick(i)}`, LIMIT(300)),
-        summary: clamp(pick(i + 1), LIMIT(400)),
+        brief: clamp(pick(i + 1), LIMIT(400)),
         ...(path === undefined ? {} : { folder: join(w.root, "work", path) }),
       };
     });
@@ -287,7 +287,7 @@ async function runCorpus(size: number, pool: readonly string[], heavyCount: numb
     const context = fill(pool, h, LIMIT(65_536), 60_000);
     await call("task.update", {
       task: ref,
-      context: { mode: "replace", text: context },
+      description: { mode: "replace", text: context },
       base: (await call("space.status", {}))["as_of"],
       request_id: rid(),
     });
@@ -389,14 +389,14 @@ async function runCorpus(size: number, pool: readonly string[], heavyCount: numb
   const base = (await call("space.status", {}))["as_of"] as string;
   await mcp("update_task", {
     task: target,
-    set: { summary: clamp(pick(3), LIMIT(240)), priority: 2 },
-    context: { mode: "append", text: clamp(pick(4), LIMIT(2_000)) || "x" },
+    set: { brief: clamp(pick(3), LIMIT(240)), priority: 2 },
+    description: { mode: "append", text: clamp(pick(4), LIMIT(2_000)) || "x" },
     base,
     request_id: rid(),
   });
   await mcp("update_task", {
     task: target,
-    set: { summary: clamp(`${pick(5)} stale`, LIMIT(240)) },
+    set: { brief: clamp(`${pick(5)} stale`, LIMIT(240)) },
     base,
     request_id: rid(),
   });
@@ -421,7 +421,7 @@ async function runCorpus(size: number, pool: readonly string[], heavyCount: numb
   }
 
   // Paging: every section of each heavy task, page by page, through MCP and the request path.
-  const SECTIONS = ["instructions", "context", "notes", "log", "sources", "outcome", "history"];
+  const SECTIONS = ["instructions", "description", "notes", "log", "sources", "outcome", "history"];
   for (const task of heavy) {
     const parts = new Map<string, string>();
     const slices = new Map<string, number>();
@@ -470,8 +470,8 @@ async function runCorpus(size: number, pool: readonly string[], heavyCount: numb
       for (const entry of (sections["log"] as Json[] | undefined) ?? []) {
         take(`l${String(entry["ref"])}`, String(entry["text"]), entry["slice"]);
       }
-      if (typeof sections["context"] === "string")
-        take("context", sections["context"], sections["context_slice"]);
+      if (typeof sections["description"] === "string")
+        take("description", sections["description"], sections["description_slice"]);
       const outcome = sections["outcome"] as Json | undefined;
       if (typeof outcome?.["outcome"] === "string")
         take("outcome", outcome["outcome"], outcome["slice"]);
@@ -498,7 +498,7 @@ async function runCorpus(size: number, pool: readonly string[], heavyCount: numb
       [...task.notes].reverse().map(stored),
     );
     expect(byOrder("l"), `${task.ref}: the log`).toEqual([...task.log].reverse().map(stored));
-    expect(parts.get("context") ?? "", `${task.ref}: the context`).toBe(stored(task.context));
+    expect(parts.get("description") ?? "", `${task.ref}: the description`).toBe(stored(task.context));
     if (task.outcome !== undefined) {
       expect(parts.get("outcome"), `${task.ref}: the outcome`).toBe(stored(task.outcome));
     }

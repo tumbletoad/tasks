@@ -2272,6 +2272,13 @@
       "profiles": ["v1"]
     },
     {
+      "id": "S2.older-words.receipts",
+      "title": "A space an earlier build made when a task's brief and description were sent as summary and context: each of its writes sent again under its request ID changes nothing and is answered from its receipt, and a new request under the older names is refused",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "S2.replay.reads",
       "title": "What the page and an agent read of the Mira sample with what a person and agents add, held by pinned clocks to the transcript the repository keeps: the opening snapshot with every list and Recent at its limit, a feed batch filtered by what its reader may see and a reconnect read in pages, Completed in pages across tied finish times, the instance Open picks, an agent routine's claims with a paused routine's due date, a search over tasks, routines and projects with each filter, and the task rows whose columns join the most; and an agent's work on a task: a question marked read, a launch by its reference with the person's note, a bound agent's status and its capture into a folder two projects share, a task's runs and the space's and a run by its ID, the sessions held, a project's folders as the page reads them, and a space restored in place ending the runs and launches it held open",
       "owner": "M3",

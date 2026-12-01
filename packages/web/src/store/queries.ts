@@ -38,7 +38,7 @@ export interface QueryDef {
 const COMPLETED_FIELDS = ["lifecycle", "wrap", "deleted"];
 const TRASH_FIELDS = ["deleted"];
 /** A task's searchable text (the outcome is `wrap`'s) and the fields every search depends on. */
-const SEARCH_FIELDS = ["title", "summary", "context", "wrap", "lifecycle", "deleted"];
+const SEARCH_FIELDS = ["title", "brief", "description", "wrap", "lifecycle", "deleted"];
 /** Children whose text a search reads: notes, log entries, sources and their links, learnings. */
 const SEARCH_CHILDREN = new Set(["note", "log", "source", "link", "learning"]);
 

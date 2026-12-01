@@ -200,7 +200,7 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule named 
             <RoutineCard
               routine={r}
               read={
-                entries === undefined ? undefined : { entries, context, notes: [], base: undefined }
+                entries === undefined ? undefined : { entries, description: context, notes: [], base: undefined }
               }
               failed={false}
               clock={CLOCK}
@@ -344,7 +344,7 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule named 
   test("a finished routine's card reads its times done and its steps, and offers only Move to Trash", () => {
     trashed.length = 0;
     card(
-      routine({ title: "Weekly review", lifecycle: "completed", summary: "Inbox to zero" }),
+      routine({ title: "Weekly review", lifecycle: "completed", brief: "Inbox to zero" }),
       [{ due: { date: "2026-12-04" }, state: "done", at: "2026-12-04T15:00:00.000Z", by: "user" }],
       "1. Empty the inbox",
     );
@@ -441,7 +441,7 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule named 
               routine={routine({ title: "Read the mail" })}
               read={{
                 entries: [],
-                context: "",
+                description: "",
                 notes: [
                   {
                     kind: "note",
@@ -522,7 +522,7 @@ describe("[A5.routines.web.card] an open routine's card whose read failed", () =
         view: "routine",
         as_of: "1.10.01234567",
         say: "",
-        routine: { context: "1. Empty the inbox" },
+        routine: { description: "1. Empty the inbox" },
         history: [],
         sections: { notes: [], instructions: [] },
       });

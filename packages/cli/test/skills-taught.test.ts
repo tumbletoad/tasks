@@ -70,7 +70,7 @@ beforeAll(async () => {
   });
   const added = (await person("task.add", {
     tasks: [
-      { title: "Fixture check pigments", under: "Paper/Studio/Print", summary: "Fixture rack" },
+      { title: "Fixture check pigments", under: "Paper/Studio/Print", brief: "Fixture rack" },
       { title: "Fixture wipe rollers", under: "Paper/Studio/Print" },
       {
         title: "Fixture keyed source",
@@ -110,8 +110,8 @@ beforeAll(async () => {
     "<ref>": page.target,
     "<page-ref>": page.target,
     "<name>": "notes",
-    "<field>=<value>": "summary=Fixture summary",
-    "<field>": "summary",
+    "<field>=<value>": "brief=Fixture brief",
+    "<field>": "brief",
     "<path>": "Paper",
     "<area>": "Paper",
     "<project>": "Paper/Studio/Print",
@@ -270,18 +270,18 @@ describe("[A3.3.6.skills.shell-commands] every command a shell is taught or told
       await say(["find", "source:studio:card", "--scope", "library"]);
       await say(["area", "list"]);
       // A change without a base, then one from a read the person changed since.
-      await say(["set", other, "summary=Fixture agent's words"]);
+      await say(["set", other, "brief=Fixture agent's words"]);
       const stale = await asOf(other);
       await person("task.update", {
         task: other,
-        set: { summary: "Fixture person's" },
+        set: { brief: "Fixture person's" },
         base: stale,
       });
-      await say(["set", other, "summary=Fixture agent's words", "--base", stale]);
+      await say(["set", other, "brief=Fixture agent's words", "--base", stale]);
       // A finish with open steps, without a library, and of a task finished already.
       await say(["done", task, "--outcome", "Fixture checked."]);
       await say(["done", other, "--outcome", "Fixture checked."]);
-      await say(["set", other, "summary=Fixture after", "--base", await asOf(other)]);
+      await say(["set", other, "brief=Fixture after", "--base", await asOf(other)]);
       await say(["done", other, "--outcome", "Fixture another."]);
       await say(["show", other]);
       await say(["page", "trash", source, "--why", "Fixture tidy"]);

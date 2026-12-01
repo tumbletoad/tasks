@@ -691,7 +691,7 @@ describe("[S5.link.knowledge] a phone reads a task's pages and what is known abo
 
       const read = await link.call("/api/v1/op/task.get", {
         task: ref,
-        sections: ["context", "notes", "log"],
+        sections: ["description", "notes", "log"],
       });
       expect(read.status).toBe(200);
       const result = read.body["result"] as {

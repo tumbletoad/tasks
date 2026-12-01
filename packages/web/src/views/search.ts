@@ -225,8 +225,8 @@ const FIELDS_OF: Readonly<Record<string, readonly string[]>> = {
 /** Every logical field a task has: what a filter on any change reads. */
 const EVERY_FIELD = [
   "title",
-  "summary",
-  "context",
+  "brief",
+  "description",
   "status",
   "inbox",
   "priority",

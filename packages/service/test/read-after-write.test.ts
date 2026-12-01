@@ -77,7 +77,7 @@ describe("[A3.3.4.write.applied-answer] a write whose answer cannot be read afte
       const updated = await unread(async () =>
         call("task.update", {
           task,
-          set: { summary: "Fixture summary" },
+          set: { brief: "Fixture summary" },
           base: await asOf(),
           request_id: rid(),
         }),
@@ -85,16 +85,16 @@ describe("[A3.3.4.write.applied-answer] a write whose answer cannot be read afte
       expect(TaskUpdateResult.parse(updated)).toMatchObject({
         result: "updated",
         task,
-        fields: ["summary"],
+        fields: ["brief"],
       });
-      expect((await show(task))["summary"]).toBe("Fixture summary");
+      expect((await show(task))["brief"]).toBe("Fixture summary");
 
       // The undo applied once: a second plain undo is never needed to learn that.
       const undoId = rid();
       const undone = await unread(() => call("history.undo", { request_id: undoId }));
       // The tasks it changed come from the writer: what the undo did, read or not.
       expect(HistoryUndoResult.parse(undone)).toMatchObject({ result: "undone", tasks: [task] });
-      expect((await show(task))["summary"]).toBe("");
+      expect((await show(task))["brief"]).toBe("");
       expect((await show(task))["title"]).toBe("Fixture task for the answers");
 
       const redone = await unread(() => call("history.redo", { request_id: rid() }));
@@ -102,7 +102,7 @@ describe("[A3.3.4.write.applied-answer] a write whose answer cannot be read afte
         result: "redone",
         commit: undone["commit"],
       });
-      expect((await show(task))["summary"]).toBe("Fixture summary");
+      expect((await show(task))["brief"]).toBe("Fixture summary");
 
       const finished = await unread(async () =>
         call("task.finish", {
@@ -183,15 +183,15 @@ describe("[A3.3.4.write.result-mismatch] an answer that does not match its contr
         op: "task.update",
         input: {
           task,
-          set: { summary: "Fixture mismatch" },
+          set: { brief: "Fixture mismatch" },
           base: await asOf(),
           request_id: rid(),
         },
       })) as Json;
       spy.mockRestore();
-      expect(updated).toMatchObject({ result: "updated", task, fields: ["summary"] });
+      expect(updated).toMatchObject({ result: "updated", task, fields: ["brief"] });
       expect(told).toEqual(["task.update"]);
-      expect((await show(task))["summary"]).toBe("Fixture mismatch");
+      expect((await show(task))["brief"]).toBe("Fixture mismatch");
 
       const read = mismatchOnce("task.get");
       await expect(opCall(host, USER, { op: "task.get", input: { task } })).rejects.toMatchObject({

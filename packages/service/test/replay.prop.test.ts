@@ -177,7 +177,7 @@ const update = fc
     task,
     change: fc.oneof(
       title.map((t) => ({ set: { title: t } })),
-      words.map((t) => ({ set: { summary: t } })),
+      words.map((t) => ({ set: { brief: t } })),
       fc.integer({ min: 1, max: 4 }).map((p) => ({ set: { priority: p } })),
       fc.constantFrom("open", "waiting").map((st) => ({ set: { status: st } })),
       group.map((g) => ({ set: g })),
@@ -403,7 +403,7 @@ const instruct = fc
 
 const sections = task.map((t): Step => ({
   op: "task.get",
-  input: { task: `{${t}}`, sections: ["context", "notes", "log", "sources", "outcome"] },
+  input: { task: `{${t}}`, sections: ["description", "notes", "log", "sources", "outcome"] },
 }));
 
 /** The reads: a search by words and the filters a tree answers, the finished list, the status. */
@@ -1577,7 +1577,7 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
       input: {
         task: "{t0}",
         set: {
-          summary: "Buy two posts",
+          brief: "Buy two posts",
           status: "waiting",
           inbox: false,
           priority: 2,
@@ -1590,13 +1590,13 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
     },
     {
       op: "task.update",
-      input: { task: "{t0}", context: { mode: "replace", text: "The east side leans" } },
+      input: { task: "{t0}", description: { mode: "replace", text: "The east side leans" } },
       base: true,
     },
-    { op: "task.update", input: { task: "{t0}", context: { mode: "append", text: "Posts: 2" } } },
+    { op: "task.update", input: { task: "{t0}", description: { mode: "append", text: "Posts: 2" } } },
     {
       op: "task.update",
-      input: { task: "{t0}", clear: ["summary", "waiting_on", "due"] },
+      input: { task: "{t0}", clear: ["brief", "waiting_on", "due"] },
       base: true,
     },
     { op: "entry.add", input: { task: "{t0}", kind: "progress", text: "Measured" }, entry: "e0" },
@@ -1640,7 +1640,7 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
   "task-update": [
     {
       op: "task.add",
-      input: { tasks: [{ title: "Paint the shed", summary: "Buy paint", effort: "M" }] },
+      input: { tasks: [{ title: "Paint the shed", brief: "Buy paint", effort: "M" }] },
       as: "t0",
       user: true,
     },
@@ -1655,7 +1655,7 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
       input: {
         task: "{t0}",
         set: { title: "Paint the barn", priority: 2, area: "Farm", project: "Barn" },
-        context: { mode: "append", text: "Two coats" },
+        description: { mode: "append", text: "Two coats" },
         add_sources: [ticket("barn-1")],
       },
       base: true,
@@ -1663,7 +1663,7 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
     },
     {
       op: "task.update",
-      input: { task: "{t0}", set: { effort: "L" }, clear: ["summary"] },
+      input: { task: "{t0}", set: { effort: "L" }, clear: ["brief"] },
       user: true,
       base: true,
       mark: "read",
@@ -1718,7 +1718,7 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
     },
     {
       op: "task.update",
-      input: { task: "{t0}", context: { mode: "replace", text: "x".repeat(60_000) } },
+      input: { task: "{t0}", description: { mode: "replace", text: "x".repeat(60_000) } },
       user: true,
       base: true,
     },
@@ -1727,7 +1727,7 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
       input: {
         task: "{t0}",
         set: { priority: 1 },
-        context: { mode: "append", text: "y".repeat(8_000) },
+        description: { mode: "append", text: "y".repeat(8_000) },
       },
       user: true,
       base: true,
@@ -1740,7 +1740,7 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
   "task-update-refusals": [
     {
       op: "task.add",
-      input: { tasks: [{ title: "Mend the shed", summary: "Wood", sources: [ticket("shed-1")] }] },
+      input: { tasks: [{ title: "Mend the shed", brief: "Wood", sources: [ticket("shed-1")] }] },
       as: "t0",
       user: true,
     },
@@ -1755,13 +1755,13 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
     { op: "task.delete", input: { tasks: ["{t2}"] }, user: true, base: true },
     {
       op: "task.update",
-      input: { task: "{t0}", set: { summary: "Buy nails" }, clear: ["summary"] },
+      input: { task: "{t0}", set: { brief: "Buy nails" }, clear: ["brief"] },
       user: true,
       base: true,
     },
     {
       op: "task.update",
-      input: { task: "{t0}", clear: ["summary", "summary"] },
+      input: { task: "{t0}", clear: ["brief", "brief"] },
       user: true,
       base: true,
     },
@@ -1783,7 +1783,7 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
       input: {
         task: "{t0}",
         set: { title: "Mend it" },
-        context: { mode: "append", text: "More" },
+        description: { mode: "append", text: "More" },
         add_sources: [{ key: "nocolon", kind: "ticket", title: "T" }],
       },
       user: true,
@@ -1791,13 +1791,13 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
     },
     {
       op: "task.update",
-      input: { task: "{t0}", set: { title: "Mend it" }, context: { mode: "append", text: "   " } },
+      input: { task: "{t0}", set: { title: "Mend it" }, description: { mode: "append", text: "   " } },
       user: true,
       base: true,
     },
     {
       op: "task.update",
-      input: { task: "{t0}", set: { title: "Mend it" }, context: { mode: "append", text: "" } },
+      input: { task: "{t0}", set: { title: "Mend it" }, description: { mode: "append", text: "" } },
       user: true,
       base: true,
     },
@@ -1823,13 +1823,13 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
     },
     {
       op: "task.update",
-      input: { task: "{t0}", set: { summary: "x".repeat(500) } },
+      input: { task: "{t0}", set: { brief: "x".repeat(500) } },
       user: true,
       base: true,
     },
     {
       op: "task.update",
-      input: { task: "{t0}", set: { summary: "Two\nlines" } },
+      input: { task: "{t0}", set: { brief: "Two\nlines" } },
       user: true,
       base: true,
     },
@@ -1868,7 +1868,7 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
     },
     {
       op: "task.update",
-      input: { task: "{t0}", context: { mode: "replace", text: "x".repeat(70_000) } },
+      input: { task: "{t0}", description: { mode: "replace", text: "x".repeat(70_000) } },
       user: true,
       base: true,
     },
@@ -1976,7 +1976,7 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
     },
     {
       op: "task.update",
-      input: { task: "{t1}", context: { mode: "append", text: "Late" } },
+      input: { task: "{t1}", description: { mode: "append", text: "Late" } },
       user: true,
       base: true,
     },
@@ -2009,7 +2009,7 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
       input: {
         task: "{t0}",
         set: { title: "Mend it twice" },
-        context: { mode: "append", text: "€".repeat(22_000) },
+        description: { mode: "append", text: "€".repeat(22_000) },
       },
       user: true,
       base: true,
@@ -2316,8 +2316,8 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
     { op: "task.add", input: { tasks: [{ title: "x".repeat(5000) }] }, user: true },
     { op: "task.add", input: { tasks: [{ title: "Two\nlines" }] }, user: true },
     { op: "task.add", input: { tasks: [{ title: "A" }, { title: "" }] }, user: true },
-    { op: "task.add", input: { tasks: [{ title: "A", summary: "x".repeat(500) }] }, user: true },
-    { op: "task.add", input: { tasks: [{ title: "A", summary: "Two\nlines" }] }, user: true },
+    { op: "task.add", input: { tasks: [{ title: "A", brief: "x".repeat(500) }] }, user: true },
+    { op: "task.add", input: { tasks: [{ title: "A", brief: "Two\nlines" }] }, user: true },
     { op: "task.add", input: { tasks: [{ title: "A", status: "In!" }] }, user: true },
     { op: "task.add", input: { tasks: [{ title: "A", status: "someday" }] }, user: true },
     { op: "task.add", input: { tasks: [{ title: "A", priority: 7 }] }, user: true },
@@ -2420,10 +2420,10 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
     },
     {
       op: "task.add",
-      input: { tasks: [{ title: "A", context: "\u20ac".repeat(22_000) }] },
+      input: { tasks: [{ title: "A", description: "\u20ac".repeat(22_000) }] },
       user: true,
     },
-    { op: "task.add", input: { tasks: [{ title: "A", context: "x".repeat(70_000) }] }, user: true },
+    { op: "task.add", input: { tasks: [{ title: "A", description: "x".repeat(70_000) }] }, user: true },
     { op: "task.add", input: { tasks: [{ title: "A", log: "" }] }, user: true },
     { op: "task.add", input: { tasks: [{ title: "A", log: "   " }] }, user: true },
     { op: "task.add", input: { tasks: [{ title: "A", log: "x".repeat(20_000) }] }, user: true },
@@ -2514,7 +2514,7 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
     { op: "history.redo", input: {}, user: true },
     {
       op: "task.update",
-      input: { task: "{t0}", set: { summary: "Buy a hinge" } },
+      input: { task: "{t0}", set: { brief: "Buy a hinge" } },
       user: true,
       base: true,
     },
@@ -2522,7 +2522,7 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
     { op: "history.redo", input: {}, user: true },
     {
       op: "task.update",
-      input: { task: "{t0}", context: { mode: "append", text: "The east post" } },
+      input: { task: "{t0}", description: { mode: "append", text: "The east post" } },
       user: true,
       base: true,
     },
@@ -2645,7 +2645,7 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
     // Redo after a new step: nothing to redo.
     {
       op: "task.update",
-      input: { task: "{t1}", set: { summary: "Two coats" } },
+      input: { task: "{t1}", set: { brief: "Two coats" } },
       user: true,
       base: true,
     },

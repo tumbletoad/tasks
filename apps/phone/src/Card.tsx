@@ -168,9 +168,9 @@ export function Card(props: {
             <Text style={[shared.body, { color: colors.text }]}>{q.text}</Text>
           </View>
         ))}
-        {task.summary === undefined || task.summary === "" ? null : (
+        {task.brief === undefined || task.brief === "" ? null : (
           <Section label={WORDS.brief} colors={colors}>
-            <Text style={[shared.body, { color: colors.text }]}>{task.summary}</Text>
+            <Text style={[shared.body, { color: colors.text }]}>{task.brief}</Text>
           </Section>
         )}
         {facts.length === 0 ? null : (
