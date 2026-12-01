@@ -46,7 +46,7 @@ describe("[S2.tree.sources] sources, links and the capture by source on the tree
     ok(fx.send("source.move", { source, on: lumen }, { base: null }));
     // The task it came from still holds it: it lets go first.
     const id = String(fx.conn.prepare("SELECT id FROM sources").get()?.["id"]);
-    ok(fx.send("source.detach", { on: home, source: id }));
+    ok(fx.send("source.unlink", { on: home, source: id }));
     expect(fx.send("source.remove", { source, on: lumen }, { base: null }).error?.code).toBe(
       "BASE_REQUIRED",
     );
@@ -297,29 +297,29 @@ describe("[S2.tree.sources] sources, links and the capture by source on the tree
       ).tasks[0];
     expect(capture("Fix the export")).toMatchObject({ status: "created", ref: "M-1" });
     const source = String(fx.conn.prepare("SELECT id FROM sources").get()?.["id"]);
-    expect(fx.send("source.detach", { on: "M-1", source }, { base: null }).error?.code).toBe(
+    expect(fx.send("source.unlink", { on: "M-1", source }, { base: null }).error?.code).toBe(
       "BASE_REQUIRED",
     );
-    ok(fx.send("source.detach", { on: "M-1", source }));
-    expect(fx.send("source.detach", { on: "M-1", source }).status).toBe("unchanged");
+    ok(fx.send("source.unlink", { on: "M-1", source }));
+    expect(fx.send("source.unlink", { on: "M-1", source }).status).toBe("unchanged");
     // Captures stop finding it: the next one is new work, and holds the key.
     const second = capture("Fix the export, anew");
     expect(second).toMatchObject({ status: "created" });
-    const held = fx.send("source.attach", { on: "M-1", source });
+    const held = fx.send("source.relink", { on: "M-1", source });
     expect(held.status).toBe("conflict");
     ok(fx.send("task.finish", { task: second?.ref }));
-    ok(fx.send("source.attach", { on: "M-1", source }));
+    ok(fx.send("source.relink", { on: "M-1", source }));
     expect(capture("Once more")).toMatchObject({ status: "exists", ref: "M-1" });
     // By the link's version as read, in place of a base.
     const version = Number(
       fx.conn.prepare("SELECT version FROM links ORDER BY created_seq").get()?.["version"],
     );
     expect(
-      fx.send("source.detach", { on: "M-1", source, version: version - 1 }, { base: null }).status,
+      fx.send("source.unlink", { on: "M-1", source, version: version - 1 }, { base: null }).status,
     ).toBe("conflict");
-    ok(fx.send("source.detach", { on: "M-1", source, version }, { base: null }));
+    ok(fx.send("source.unlink", { on: "M-1", source, version }, { base: null }));
     expect(
-      fx.send("source.detach", { on: "M-2", source: "s_00000000000000000000000000" }).error?.code,
+      fx.send("source.unlink", { on: "M-2", source: "s_00000000000000000000000000" }).error?.code,
     ).toBe("NOT_FOUND");
   });
 
