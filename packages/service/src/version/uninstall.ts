@@ -14,12 +14,21 @@
 //   - install.json last, and only when everything else went: after a removal that failed it stays
 //     as a record, and what is left is named for the person to remove by hand.
 // It never touches the data folder or the backups.
-import { existsSync, lstatSync, readdirSync, readlinkSync, rmdirSync, rmSync } from "node:fs";
-import { dirname, join } from "node:path";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readlinkSync,
+  renameSync,
+  rmdirSync,
+  rmSync,
+} from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { CLI_NAME, PRODUCT_NAME } from "@ttasks/brand";
 import { desktopEntryPath, isOwnDesktopEntry } from "../install/desktop.ts";
 import type { Layout } from "../hub/paths.ts";
-import { commandFolder } from "./folder.ts";
+import { commandFolder, sha256File } from "./folder.ts";
 import { isVersionFolder, owned } from "./retire.ts";
 import { createdPath, INSTALL_FILE, InstallError, stablePlan, strings } from "./switch.ts";
 
@@ -50,6 +59,16 @@ const isLink = (path: string): boolean => {
   }
 };
 
+/** Whether `path` is a plain file with exactly the bytes of the version's launcher `copyOf`. */
+function isOwnCopy(path: string, copyOf: string): boolean {
+  try {
+    if (!lstatSync(path).isFile() || !lstatSync(copyOf).isFile()) return false;
+    return sha256File(path) === sha256File(copyOf);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * What the uninstall of this account's install removes. Throws InstallError when no installer
  * installed TTasks here, or when the install is not provably this one; then nothing is removed.
@@ -70,13 +89,21 @@ export function planUninstall(layout: Layout, platform: NodeJS.Platform): Uninst
     );
   }
   const created = new Set(strings(install.record["created"]));
-  const plan = stablePlan(root, join(root, "current"), platform);
+  // On Windows the stable launchers are copies of the current version's, which is a folder; on
+  // Linux and macOS a link through `current`.
+  const plan = stablePlan(
+    root,
+    platform === "win32" ? join(install.versions, install.current) : join(root, "current"),
+    platform,
+  );
   const command = plan[0]?.path ?? "";
   const removals: Removal[] = [];
   if (isOwnDesktopEntry(root, command))
     removals.push({ path: desktopEntryPath(root), kind: "file" });
   for (const step of plan) {
     if (step.link !== undefined && isLink(step.path) && readlinkSync(step.path) === step.link) {
+      removals.push({ path: step.path, kind: "file" });
+    } else if (step.copyOf !== undefined && isOwnCopy(step.path, step.copyOf)) {
       removals.push({ path: step.path, kind: "file" });
     }
   }
@@ -107,19 +134,52 @@ export function planUninstall(layout: Layout, platform: NodeJS.Platform): Uninst
   };
 }
 
+/** The codes Windows gives for a file a running program holds: it can be renamed, not deleted. */
+const IN_USE = new Set(["EBUSY", "EPERM", "EACCES"]);
+
+/**
+ * Removes `path` (a file, or a folder with all it holds). With `holding`, a file still in use (the
+ * running uninstall's own node.exe and launcher on Windows) is moved into that folder instead, on
+ * the same drive, where a process that waits for them removes it once they ended; the moved paths
+ * are added to `aside`.
+ */
+function removeOrSetAside(path: string, holding: string | undefined, aside: string[]): void {
+  try {
+    rmSync(path, { recursive: true, force: true, maxRetries: 3 });
+    return;
+  } catch (error) {
+    if (holding === undefined || !IN_USE.has((error as NodeJS.ErrnoException).code ?? "")) {
+      throw error;
+    }
+  }
+  if (lstatSync(path).isDirectory()) {
+    for (const name of readdirSync(path)) removeOrSetAside(join(path, name), holding, aside);
+    rmdirSync(path);
+    return;
+  }
+  mkdirSync(holding, { recursive: true });
+  renameSync(path, join(holding, `${String(aside.length)}-${basename(path)}`));
+  aside.push(path);
+}
+
 /**
  * Removes what the plan names, in its order, then install.json when nothing failed. Returns what
- * went, the folders that stay because they hold something the install did not place, and each
- * path that could not go, with why.
+ * went, the folders that stay because they hold something the install did not place, each path
+ * that could not go, with why, and the files in use that went to `holding` (Windows).
  */
-export function applyUninstall(plan: UninstallPlan): {
+export function applyUninstall(
+  plan: UninstallPlan,
+  holding?: string,
+): {
   removed: string[];
   kept: string[];
   failed: string[];
+  aside: string[];
 } {
   const removed: string[] = [];
   const kept: string[] = [];
   const failed: string[] = [];
+  const aside: string[] = [];
   const remove = (removal: Removal) => {
     try {
       if (removal.kind === "empty-folder") {
@@ -131,7 +191,7 @@ export function applyUninstall(plan: UninstallPlan): {
         rmdirSync(removal.path);
       } else {
         if (!existsSync(removal.path) && !isLink(removal.path)) return;
-        rmSync(removal.path, { recursive: removal.kind === "tree", force: true, maxRetries: 3 });
+        removeOrSetAside(removal.path, holding, aside);
       }
       removed.push(removal.path);
     } catch (error) {
@@ -140,5 +200,5 @@ export function applyUninstall(plan: UninstallPlan): {
   };
   for (const removal of plan.removals) remove(removal);
   if (failed.length === 0) remove({ path: plan.receipt, kind: "file" });
-  return { removed, kept, failed };
+  return { removed, kept, failed, aside };
 }
