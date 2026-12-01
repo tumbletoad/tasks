@@ -404,7 +404,7 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
         .getByRole("link", { name: "Pantry" }),
     ).toBeVisible();
   });
-  test("a task broken into steps on its card; checking it off asks, all of it is done in one step and one Undo brings it back", async ({
+  test("a task broken into steps in its window; checking it off asks, all of it is done in one step and one Undo brings it back", async ({
     browser,
     page,
     tree: world,
@@ -412,7 +412,7 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
     test.setTimeout(300_000);
     const tree = treeOf(world);
     await open(page, world, `/task/${tree.rivers.ref}`);
-    const card = page.locator(`li[data-task]`).filter({ has: page.locator('[data-part="steps"]') });
+    const card = taskWindow(page, tree.rivers.ref);
     const steps = card.locator('[data-part="steps"]');
     // One click opens the field; each Enter adds a step and keeps it open for the next.
     await steps.locator('[data-part="step-add"]').click();
@@ -423,6 +423,8 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
       await expect(steps.getByRole("checkbox", { name: title })).toBeVisible({ timeout: SLOW_MS });
     }
     await box.press("Escape");
+    await card.locator('[data-part="window-close"]').click();
+    await expect(card).toHaveCount(0);
     // In the project's list each step sits one level in, under its task.
     await expect(main(page).locator('li[data-task][data-depth="1"]')).toHaveCount(2);
     await expect(entry(page, "Essays")).toHaveAccessibleName("Essays, 3 tasks");
