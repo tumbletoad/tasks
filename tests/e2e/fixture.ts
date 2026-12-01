@@ -47,6 +47,12 @@ async function attachFiles(
   }
 }
 
+/**
+ * How long a test's end waits for the answers to what its pages sent. A request a test holds back
+ * on purpose and never lets go costs this once.
+ */
+const SETTLE_MS = 10_000;
+
 /** The service's log lines of `home` from `since` (an ISO time, as the log's `t`), one per line. */
 const logSince = (home: string, since: string): string =>
   readLog(home)
@@ -204,6 +210,9 @@ export const test = base.extend<
   context: async ({ context }, use, info) => {
     const timeline = await PageTimeline.watch(context);
     await use(context);
+    // A file's tests share its worlds: a write the page sent and the test did not wait for is
+    // answered before the next test reads the world, however slow the machine.
+    await timeline.settled(SETTLE_MS);
     const text = timeline.text();
     if (info.status !== info.expectedStatus && text !== "") {
       await attachFiles([{ name: "page-timeline.txt", text }], info);
