@@ -14,11 +14,17 @@ interface Added {
 const toast = (page: Page) => page.locator('[role="status"][aria-label="Notifications"]');
 const row = (page: Page, ref: string) => page.locator(`main li[data-task="${ref}"]`);
 
-/** Whether two boxes on screen share any point. */
-async function overlap(a: Locator, b: Locator): Promise<boolean> {
-  const one = await a.boundingBox();
-  const two = await b.boundingBox();
-  if (one === null || two === null) return false;
+type Box = NonNullable<Awaited<ReturnType<Locator["boundingBox"]>>>;
+
+/** Where `what` stands on the screen now; one that is not there fails the test in words. */
+async function box(target: Locator, what: string): Promise<Box> {
+  const found = await target.boundingBox({ timeout: SLOW_MS }).catch(() => null);
+  if (found === null) throw new Error(`${what} is not on the screen to measure`);
+  return found;
+}
+
+/** Whether two boxes share any point. */
+function overlap(one: Box, two: Box): boolean {
   return (
     one.x < two.x + two.width &&
     two.x < one.x + one.width &&
@@ -38,15 +44,16 @@ async function readable(page: Page): Promise<void> {
   expect(await said(page).evaluate((e) => e.scrollHeight <= e.clientHeight + 1)).toBe(true);
   if ((await named(page).count()) === 0) return;
   const line = await named(page).evaluate((e) => parseFloat(getComputedStyle(e).lineHeight));
-  expect((await named(page).boundingBox())?.height ?? 0).toBeLessThanOrEqual(line + 1);
+  expect((await box(named(page), "the toast's name line")).height).toBeLessThanOrEqual(line + 1);
 }
 
 /** Its actions stand centred on the toast's height. */
 async function centred(page: Page): Promise<void> {
-  const box = await toast(page).boundingBox();
-  const action = await toast(page).getByRole("button").first().boundingBox();
-  if (box === null || action === null) throw new Error("no toast or no action");
-  expect(Math.abs(box.y + box.height / 2 - (action.y + action.height / 2))).toBeLessThanOrEqual(2);
+  const whole = await box(toast(page), "the toast");
+  const action = await box(toast(page).getByRole("button").first(), "the toast's action");
+  expect(Math.abs(whole.y + whole.height / 2 - (action.y + action.height / 2))).toBeLessThanOrEqual(
+    2,
+  );
 }
 
 test.describe("[A7.toast.place.e2e] The toast says what happened and to what, where it covers no work", () => {
@@ -79,14 +86,17 @@ test.describe("[A7.toast.place.e2e] The toast says what happened and to what, wh
             return seen.at(-1)?.dataset["task"] ?? "";
           });
           const acted = row(page, low);
+          // Measured before the check-off, where the person's eyes are: the row leaves the list
+          // after its short hold.
+          const title = (await acted.locator('[data-part="title"]').textContent()) ?? "";
+          const where = await box(acted, "the row to check off");
           await acted.getByRole("checkbox").first().click();
           await expect(said(page)).toHaveText("Checked off");
-          await expect(named(page)).toHaveText(
-            (await acted.locator('[data-part="title"]').textContent()) ?? "",
-          );
+          await expect(named(page)).toHaveText(title);
           await readable(page);
           await centred(page);
-          if (width === 1440) expect(await overlap(toast(page), acted)).toBe(false);
+          if (width === 1440)
+            expect(overlap(await box(toast(page), "the toast"), where)).toBe(false);
           await picture(page, `toast-undo-${String(width)}-${theme}.png`);
           await toast(page).getByRole("button", { name: "Undo" }).click();
           await expect(acted.getByRole("checkbox").first()).not.toBeChecked({ timeout: SLOW_MS });
@@ -122,12 +132,13 @@ test.describe("[A7.toast.place.e2e] The toast says what happened and to what, wh
           await expect(window.locator('[data-part="text-edit"]')).toHaveCount(0);
           await expect(window.getByRole("button", { name: "Edit the brief" })).toBeFocused();
           await readable(page);
+          const shown = await box(toast(page), "the toast");
           for (const part of [
             '[data-part="composer"]',
             '[data-part="note"]',
             '[data-part="window-heading"]',
           ]) {
-            expect(await overlap(toast(page), window.locator(part).first())).toBe(false);
+            expect(overlap(shown, await box(window.locator(part).first(), part))).toBe(false);
           }
           if (width !== 1280) await picture(page, `toast-window-${String(width)}-${theme}.png`);
           if (height === 720) await picture(page, `toast-window-1280x720-${theme}.png`);

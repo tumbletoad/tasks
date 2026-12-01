@@ -77,7 +77,12 @@ test.describe("[A7.calm.page.e2e] The page does not move under the person", () =
     // The project's name, in its crumbs: what the eye holds on.
     const heading = page.getByRole("navigation", { name: "Where this project is" });
     await expect(heading).toBeVisible({ timeout: SLOW_MS });
-    const top = (await heading.boundingBox())?.y;
+    const y = async () => {
+      const found = await heading.boundingBox({ timeout: SLOW_MS }).catch(() => null);
+      if (found === null) throw new Error("the project's crumbs are not on the screen to measure");
+      return found.y;
+    };
+    const top = await y();
     await page
       .getByRole("main")
       .getByRole("button", { name: /^Archive/u })
@@ -85,11 +90,11 @@ test.describe("[A7.calm.page.e2e] The page does not move under the person", () =
       .click();
     const line = page.locator('[data-part="archived-line"]');
     await expect(line).toBeVisible({ timeout: SLOW_MS });
-    expect((await heading.boundingBox())?.y).toBe(top);
+    expect(await y()).toBe(top);
     await picture(page, "archived-in-place.png");
     await line.getByRole("button").click();
     await expect(line).toHaveCount(0, { timeout: SLOW_MS });
-    expect((await heading.boundingBox())?.y).toBe(top);
+    expect(await y()).toBe(top);
   });
 
   test("a subtask's next field is a field on the window's own fill; a project's window says its folder whole", async ({
