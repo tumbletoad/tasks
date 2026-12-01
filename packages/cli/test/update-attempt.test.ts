@@ -30,13 +30,9 @@ describe("[A2.3.12.6.update.attempt] an update the service started records an ea
     // From source there is nothing to update: an early end, as a refusal or no network would be.
     const ran = await runMain(["update", "--yes", "--attempt", id], { home });
     expect(ran.code).not.toBe(0);
-    expect(readAttempt(state)).toMatchObject({
-      id,
-      to: "0.2.0",
-      phase: "done",
-      outcome: "failed",
-      message: expect.stringMatching(/ttasks update runs in an installed version/),
-    });
+    const settled = readAttempt(state);
+    expect(settled).toMatchObject({ id, to: "0.2.0", phase: "done", outcome: "failed" });
+    expect(settled?.message).toMatch(/ttasks update runs in an installed version/);
     // Another ID's attempt is never touched.
     writeAttempt(state, {
       id: "fedcba9876543210",
