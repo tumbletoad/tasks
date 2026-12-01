@@ -1492,17 +1492,18 @@ export function TaskWindow({
                 {...(ended || writes === undefined || !active
                   ? {}
                   : {
-                      // The answer goes under the run whose question waits on the task.
+                      // The answer goes under each run whose question waits on the task: the
+                      // task's waiting questions name it, whatever run works meanwhile.
                       reply: (run: Run, label: string, more: ReactNode) => {
                         const instance = instances.find((i) => i.key === run.instance);
-                        return task.run?.state !== "needs_you" ||
-                          task.run.id !== run.id ||
+                        return task.questions?.some((q) => q.ref === run.id) !== true ||
                           instance === undefined ? (
                           more
                         ) : (
                           <Reply
                             space={space}
                             owner={task.id}
+                            run={run.id}
                             label={label}
                             onSend={(words) =>
                               actions

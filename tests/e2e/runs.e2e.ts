@@ -536,6 +536,9 @@ test.describe("[M6.page.e2e.earlier-asks] An earlier run's question stays in sig
     });
     await expect(stateOf(second)).toContainText("is working on it", { timeout: SLOW_MS });
     await expect(markerOf(page, ref)).toHaveAttribute("data-kind", "needs_input");
+    // The field its answer is typed in stands under the run that asks, not the one that works.
+    await expect(first.locator('[data-part="reply"]')).toBeVisible();
+    await expect(second.locator('[data-part="reply"]')).toHaveCount(0);
 
     await signIn(page, world, `/s/${world.mira.id}/agents`);
     await showsSpace(page, world.mira.name);
