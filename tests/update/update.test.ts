@@ -7,6 +7,8 @@
 // installed*.test.ts.
 import { fork } from "node:child_process";
 import { createHash } from "node:crypto";
+import { once } from "node:events";
+import { createServer } from "node:http";
 import {
   cpSync,
   existsSync,
@@ -41,10 +43,14 @@ import {
   type TrialInput,
   type TrialRun,
 } from "../../packages/service/src/version/trial.ts";
+import type { ReleaseSource } from "../../packages/service/src/version/latest.ts";
+import { releaseAssets } from "../../packages/service/src/version/release.ts";
 import {
+  checkLatest,
   repairUpdate,
   rollbackUpdate,
   updateFromArchive,
+  updateToLatest,
   UpdateError,
   type UpdateOptions,
   type SpaceNote,
@@ -1646,5 +1652,143 @@ describe("[A2.3.12.6.update.trial] before its switch an update tries the new ver
       to: "0.4.0",
     });
     expect(unused.sent).toEqual([]);
+  });
+});
+
+describe("[A2.3.12.6.update.latest] ttasks update without an archive installs the newest stable release, downloaded and verified with the installed keys", () => {
+  /** The release in `dist` served as GitHub serves one: the API's document and the files by tag. */
+  async function serveRelease(dist: string, version: string): Promise<ReleaseSource> {
+    const server = createServer((req, res) => {
+      const path = req.url ?? "";
+      if (path === "/api/latest") {
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(
+          JSON.stringify({
+            tag_name: `v${version}`,
+            draft: false,
+            prerelease: false,
+            assets: releaseAssets(version).map((name) => ({ name })),
+          }),
+        );
+        return;
+      }
+      const name = path.slice(`/dl/v${version}/`.length);
+      if (!path.startsWith(`/dl/v${version}/`) || !existsSync(join(dist, name))) {
+        res.writeHead(404);
+        res.end();
+        return;
+      }
+      res.writeHead(200);
+      res.end(readFileSync(join(dist, name)));
+    });
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    cleanups.push(() => {
+      server.close();
+    });
+    const address = server.address();
+    const base = `http://127.0.0.1:${String(typeof address === "object" && address !== null ? address.port : 0)}`;
+    return { latest: `${base}/api/latest`, downloads: `${base}/dl` };
+  }
+
+  test("a newer release is downloaded, installed as from an archive, and its download goes; then it is up to date", async () => {
+    const w = await world("latest");
+    const r2 = fixtureRelease(join(w.dir, "r2"), "0.2.0", os, key, { launcher: "two" });
+    const source = await serveRelease(r2.dist, "0.2.0");
+    const found = await checkLatest({ facts: w.options.facts }, source);
+    expect(found.installed).toBe("0.1.0");
+    expect(found.newer?.version).toBe("0.2.0");
+    if (found.newer === undefined) return;
+    expect(await updateToLatest(w.options, found.newer, source)).toEqual({
+      outcome: "updated",
+      from: "0.1.0",
+      to: "0.2.0",
+    });
+    expect(w.said).toContain("Downloading TTasks 0.2.0 …");
+    expect(currentOf(w.root, os)).toBe("0.2.0");
+    expect(existsSync(join(w.state, "downloads"))).toBe(false);
+    expect((await checkLatest({ facts: w.options.facts }, source)).newer).toBeUndefined();
+
+    // An update cut off after its switch: nothing newer, but it is finished before "up to date".
+    const journal: Journal = {
+      format: 1,
+      kind: "update",
+      from: "0.1.0",
+      to: "0.2.0",
+      phase: "switched",
+      pid: 1,
+      started_at: new Date(0).toISOString(),
+      staging: null,
+      service: false,
+      tested: true,
+      launchers: windows
+        ? [`${PRODUCT_ID}.exe`, `${PRODUCT_ID}w.exe`].map((name) => ({
+            name,
+            old: sha(join(w.root, "versions", "0.1.0", "bin", name)),
+            new: sha(join(w.root, "versions", "0.2.0", "bin", name)),
+          }))
+        : [],
+    };
+    writeJournal(w.state, journal);
+    const looked = await checkLatest({ facts: w.options.facts }, source);
+    expect(looked).toMatchObject({ installed: "0.2.0", newer: undefined, interrupted: true });
+    // --check only reads: the journal is still there.
+    expect(existsSync(join(w.state, UPDATE_JOURNAL))).toBe(true);
+    expect(await updateToLatest(w.options, looked.latest, source)).toMatchObject({
+      outcome: "current",
+      version: "0.2.0",
+    });
+    expect(existsSync(join(w.state, UPDATE_JOURNAL))).toBe(false);
+    expect(w.said.at(-1)).toBe("TTasks 0.2.0 is up to date.");
+  });
+
+  test("two updates at once: one installs, the other waits for it and finds it current; a download of another version goes", async () => {
+    const w = await world("latest-twice");
+    const r2 = fixtureRelease(join(w.dir, "r2"), "0.2.0", os, key, { launcher: "two" });
+    const source = await serveRelease(r2.dist, "0.2.0");
+    // What an earlier try at another version left.
+    mkdirSync(join(w.state, "downloads", "0.1.5"), { recursive: true });
+    writeFileSync(join(w.state, "downloads", "0.1.5", "SHA256SUMS"), "old");
+    const latest = { version: "0.2.0", page: undefined };
+    const results = await Promise.all([
+      updateToLatest(w.options, latest, source),
+      updateToLatest(w.options, latest, source),
+    ]);
+    expect(results.map((r) => r.outcome).sort()).toEqual(["current", "updated"]);
+    expect(currentOf(w.root, os)).toBe("0.2.0");
+    expect(existsSync(join(w.state, "downloads"))).toBe(false);
+  });
+
+  test("a download that does not verify changes nothing and is not kept; an older release is not taken", async () => {
+    const w = await world("latest-refused");
+    const before = installTree(w.root);
+    const r2 = fixtureRelease(join(w.dir, "r2"), "0.2.0", os, key, { launcher: "two" });
+    // The archive is not the one SHA256SUMS lists.
+    writeFileSync(r2.archive, Buffer.concat([readFileSync(r2.archive), Buffer.from("x")]));
+    const source = await serveRelease(r2.dist, "0.2.0");
+    const failed = await refusal(
+      updateToLatest(w.options, { version: "0.2.0", page: undefined }, source),
+    );
+    expect(failed.exitCode).toBe(5);
+    expect(currentOf(w.root, os)).toBe("0.1.0");
+    expect(installTree(w.root)).toEqual(before);
+    expect(existsSync(join(w.state, "downloads", "0.2.0"))).toBe(false);
+
+    const old = fixtureRelease(join(w.dir, "r0"), "0.0.9", os, key, { launcher: "zero" });
+    const older = await serveRelease(old.dist, "0.0.9");
+    expect((await checkLatest({ facts: w.options.facts }, older)).newer).toBeUndefined();
+    // Looked at again under the lock: nothing older is downloaded or installed.
+    expect(
+      await updateToLatest(w.options, { version: "0.0.9", page: undefined }, older),
+    ).toMatchObject({ outcome: "current", version: "0.1.0" });
+    expect(currentOf(w.root, os)).toBe("0.1.0");
+    expect(existsSync(join(w.state, "downloads"))).toBe(false);
+    // An archive of an older version given to the online path is refused under the lock too.
+    const refused = await refusal(
+      updateFromArchive(old.archive, { ...w.options, newerOnly: true }),
+    );
+    expect(refused.message).toMatch(
+      /0\.1\.0 is installed, newer than 0\.0\.9\. Nothing was changed/,
+    );
   });
 });

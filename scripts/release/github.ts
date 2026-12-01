@@ -249,8 +249,20 @@ export function releaseReadiness(repo: string, version: string, gh: Gh = runGh):
   return problems;
 }
 
-const notes = (version: string): string =>
-  `${PRODUCT_NAME} ${version}. Install it with install-${version}.sh (Linux) or install-${version}.ps1 (Windows) from a folder that holds the files of this release: the script checks the signature of SHA256SUMS and the archive's hash before anything of it runs.`;
+/**
+ * The release's own text, above GitHub's generated list of the pull requests it holds. Linux: the
+ * one line, by this release's exact tag. Windows: the installer from a folder of the release's files.
+ */
+export const notes = (repo: string, version: string): string =>
+  [
+    `On Linux, install ${PRODUCT_NAME} ${version} in one line:`,
+    "",
+    "```sh",
+    `curl -fsSL https://github.com/${repo}/releases/download/${releaseTag(version)}/install.sh | sh`,
+    "```",
+    "",
+    `On Windows, run install-${version}.ps1 from a folder that holds this release's files. Each installer checks the signature of SHA256SUMS and the archive's hash before anything of it runs. An installed ${PRODUCT_NAME} updates itself with \`ttasks update\`.`,
+  ].join("\n");
 
 /** A new draft for the existing tag; `--verify-tag` keeps gh from ever making the tag. */
 function createDraft(gh: Gh, repo: string, version: string): void {
@@ -267,7 +279,8 @@ function createDraft(gh: Gh, repo: string, version: string): void {
     "--title",
     `${PRODUCT_NAME} ${version}`,
     "--notes",
-    notes(version),
+    notes(repo, version),
+    "--generate-notes",
     ...(version.includes("-") ? ["--prerelease"] : []),
   ]);
 }
