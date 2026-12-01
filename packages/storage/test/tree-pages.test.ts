@@ -145,9 +145,9 @@ describe("[S2.tree.pages] notes, pages and a node's texts on the tree", () => {
     const ref = task();
     const p = page(ref);
     const before = row("pages", p.id);
-    ok(fx.send("nodes.trash", { task: ref }));
+    ok(fx.send("task.delete", { task: ref }));
     expect(fx.send("page.append", { page: p.ref, text: "More." }).error?.code).toBe("NOT_FOUND");
-    ok(fx.send("nodes.restore", { task: ref }));
+    ok(fx.send("task.restore", { task: ref }));
     expect(row("pages", p.id)).toEqual(before);
     const home = project("Home");
     ok(fx.send("page.move", { page: p.ref, on: home }));
@@ -253,8 +253,8 @@ describe("[S2.tree.pages] notes, pages and a node's texts on the tree", () => {
     expect(row("pages", p.id)["deleted_at"]).toBeNull();
     // A task restored, then given a page by an agent: Undo keeps it, and names the agent.
     const ref = task("Renew the passport");
-    ok(fx.send("nodes.trash", { task: ref }));
-    ok(fx.send("nodes.restore", { task: ref }));
+    ok(fx.send("task.delete", { task: ref }));
+    ok(fx.send("task.restore", { task: ref }));
     ok(
       fx.send(
         "page.create",

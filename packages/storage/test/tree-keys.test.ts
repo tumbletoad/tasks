@@ -71,7 +71,7 @@ function seed(fx: TreeFixture): Rows {
   const trashed =
     (made(fx, "tasks.add", { tasks: [{ title: "Old plan" }] }).tasks as { id: string }[])[0]?.id ??
     "";
-  made(fx, "nodes.trash", { task: trashed });
+  made(fx, "task.delete", { task: trashed });
   made(fx, "task.finish", { task: done });
   const home = idOf(made(fx, "project.create", { title: "Home" }), "project");
   const garden = idOf(made(fx, "project.create", { title: "Garden", under: home }), "project");
@@ -161,7 +161,6 @@ const SAMPLES: Readonly<Record<string, (r: Rows) => Input>> = {
   "tasks.draft": (r) => ({
     drafts: [{ draft: { title: "Oil the hinge", under: r.garden }, sources: [] }],
   }),
-  "task.update": (r) => ({ task: r.ref, set: { title: "Mend the gate" } }),
   "task.patch": (r) => ({ task: r.ref, set: { title: "Mend the gate" } }),
   "task.move": (r) => ({ task: r.task, under: r.home }),
   "task.file": (r) => ({ task: r.task, under: r.garden }),
@@ -171,9 +170,6 @@ const SAMPLES: Readonly<Record<string, (r: Rows) => Input>> = {
   "task.archive": (r) => ({ task: r.ref }),
   "task.wrap_up": (r) => ({ task: r.done, outcome: "Planted" }),
   "task.reopen": (r) => ({ task: r.done }),
-  "task.unfinish": (r) => ({ task: r.done }),
-  "nodes.trash": (r) => ({ task: r.task }),
-  "nodes.restore": (r) => ({ task: r.trashed }),
   "task.delete": (r) => ({ task: r.ref }),
   "task.restore": (r) => ({ task: r.trashed }),
   "note.add": (r) => ({ task: r.ref, body: "Bring nails" }),
@@ -200,9 +196,7 @@ const SAMPLES: Readonly<Record<string, (r: Rows) => Input>> = {
   "source.add": (r) => ({ on: r.other, source: { key: "fixture:s2", kind: "ticket", title: "T" } }),
   "source.link": (r) => ({ on: r.ref, source: { key: "fixture:s2", kind: "ticket", title: "T" } }),
   "source.unlink": (r) => ({ on: r.ref, source: r.source }),
-  "source.detach": (r) => ({ on: r.task, source: r.source }),
   "source.relink": (r) => ({ on: r.ref, source: r.source }),
-  "source.attach": (r) => ({ on: r.task, source: r.source }),
   "source.move": (r) => ({ source: r.source, on: r.home }),
   "source.remove": (r) => ({ source: r.held, on: r.home }),
   "source.put_back": (r) => ({ source: r.source }),
@@ -225,8 +219,6 @@ const SAMPLES: Readonly<Record<string, (r: Rows) => Input>> = {
     expect_version: r.runVersion,
     next: "cancelled",
   }),
-  "folder.set": (r) => ({ node: r.task, path: r.folder("gate") }),
-  "folder.clear": (r) => ({ node: r.task }),
   "task.folder_set": (r) => ({ node: r.ref, path: r.folder("gate") }),
   "task.folder_clear": (r) => ({ node: r.ref }),
   "project.folder_set": (r) => ({ node: r.home, path: r.folder("home") }),

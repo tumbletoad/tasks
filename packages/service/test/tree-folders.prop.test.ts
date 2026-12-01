@@ -110,7 +110,8 @@ describe("[S2.tree.folders.generated] random sequences of folders on a tree spac
                   refs.set(t, String(one["ref"]));
                 }
                 for (const node of elsewhere) {
-                  send("folder.set", { node: ids.get(node), path: `~/work/${node}` }, "laptop");
+                  const command = refs.has(node) ? "task.folder_set" : "project.folder_set";
+                  send(command, { node: ids.get(node), path: `~/work/${node}` }, "laptop");
                 }
               });
               // The model: each node's folder here by its name, and where each task sits.

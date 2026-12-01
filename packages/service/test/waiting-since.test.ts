@@ -50,9 +50,9 @@ describe("[A5.3.5.service.waiting-undo] a wait an undo brings back keeps the day
       { tasks: [{ title: "Fixture waits", inbox: true }] },
       MONDAY - DAY,
     );
-    submit("task.update", { task, set: { status: "waiting", waiting_on: "Fixture One" } }, MONDAY);
+    submit("task.patch", { task, set: { status: "waiting", waiting_on: "Fixture One" } }, MONDAY);
     expect((await rowOf(task))?.["waiting_since"]).toBe(MONDAY);
-    submit("task.update", { task, set: { inbox: false, status: "open" } }, WEDNESDAY);
+    submit("task.patch", { task, set: { inbox: false, status: "open" } }, WEDNESDAY);
     expect(await rowOf(task)).not.toHaveProperty("waiting_since");
     submit("undo", {}, THURSDAY);
     expect((await rowOf(task))?.["waiting_since"]).toBe(MONDAY);
@@ -75,7 +75,7 @@ describe("[A5.3.5.service.waiting-undo] a wait an undo brings back keeps the day
       },
       MONDAY,
     );
-    submit("task.update", { task, set: { inbox: false, status: "open" } }, WEDNESDAY);
+    submit("task.patch", { task, set: { inbox: false, status: "open" } }, WEDNESDAY);
     submit("undo", {}, THURSDAY);
     expect((await rowOf(task))?.["waiting_since"]).toBe(MONDAY);
   });

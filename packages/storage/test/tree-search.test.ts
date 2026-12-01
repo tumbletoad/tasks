@@ -59,7 +59,7 @@ describe("[S2.tree.search] the tree's search index, kept in each commit, and a s
     const parent = add({ title: "Move house" });
     const child = add({ title: "Book the van", under: parent });
     expect(found("house")).toEqual(expect.arrayContaining([parent, child]));
-    ok(fx.send("task.update", { task: parent, set: { title: "Move flat" } }));
+    ok(fx.send("task.patch", { task: parent, set: { title: "Move flat" } }));
     expect(found("house")).toEqual([]);
     expect(found("flat")).toEqual(expect.arrayContaining([parent, child]));
     const away = add({ title: "Unrelated" });
@@ -79,11 +79,11 @@ describe("[S2.tree.search] the tree's search index, kept in each commit, and a s
     const parent = add({ title: "Plan the garden" });
     const child = add({ title: "Order the seeds", under: parent });
     ok(fx.send("note.add", { on: child, body: "Tomatoes first" }));
-    ok(fx.send("nodes.trash", { task: parent }));
+    ok(fx.send("task.delete", { task: parent }));
     expect(found("garden OR seeds OR tomatoes")).toEqual([]);
-    ok(fx.send("nodes.restore", { task: parent }));
+    ok(fx.send("task.restore", { task: parent }));
     expect(found("garden OR seeds OR tomatoes")).toHaveLength(3);
-    ok(fx.send("task.update", { task: child, set: { title: "Order the bulbs" } }));
+    ok(fx.send("task.patch", { task: child, set: { title: "Order the bulbs" } }));
     ok(fx.send("undo", {}));
     expect(found("seeds")).toHaveLength(2);
   });
@@ -105,10 +105,10 @@ describe("[S2.tree.search] the tree's search index, kept in each commit, and a s
     const made = fx.send("tasks.add", { tasks: [{ title: "Fix the export" }] });
     const task = (ok(made) as { tasks: { id: string }[] }).tasks[0]?.id ?? "";
     const seen = made.as_of;
-    ok(fx.send("task.update", { task, set: { title: "Fix the export job" } }));
+    ok(fx.send("task.patch", { task, set: { title: "Fix the export job" } }));
     const before = storedTreeDocuments(fx.conn).docs;
     // Refused after its write: the title changed after what the caller saw.
-    const late = fx.send("task.update", { task, set: { title: "Fix the import" } }, { base: seen });
+    const late = fx.send("task.patch", { task, set: { title: "Fix the import" } }, { base: seen });
     expect(late.status).toBe("conflict");
     expect(storedTreeDocuments(fx.conn).docs).toEqual(before);
     fx.conn.transaction("immediate", () => rebuildTreeIndex(fx.conn));

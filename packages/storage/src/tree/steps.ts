@@ -153,11 +153,11 @@ type Call = HistoryRun["calls"][number];
 
 /** The operation an opposite stands for, where a task's history names one. */
 const OPPOSITES: Readonly<Record<string, string>> = {
-  "nodes.trash": "task.delete",
-  "nodes.restore": "task.restore",
+  "task.delete": "task.delete",
+  "task.restore": "task.restore",
   "task.reopen": "task.reopen",
   "task.move": "task.move",
-  "task.update": "task.patch",
+  "task.patch": "task.patch",
   "note.remove": "note.delete",
   "note.put_back": "note.restore",
   "page.trash": "page.trash",
@@ -232,13 +232,13 @@ function oppositeOf(conn: Connection, changes: readonly Stored[]): Call[] {
       const deleted = of("deleted");
       if (deleted !== undefined) {
         if (!trashed.has(String(node["parent_id"]))) {
-          const command = tombstoned(deleted.before) ? "nodes.trash" : "nodes.restore";
+          const command = tombstoned(deleted.before) ? "task.delete" : "task.restore";
           // The Trash paused a routine: its Undo brings it back as it was, its open time kept.
           const pause = changes.find(
             (c) => c.entity === "routines" && c.id === id && c.field === "paused",
           );
           const was =
-            command === "nodes.restore" &&
+            command === "task.restore" &&
             pause !== undefined &&
             columns(pause.before)["paused"] === 0;
           calls.push({ command, input: { task: id, ...(was ? { paused: false } : {}) } });
@@ -258,7 +258,7 @@ function oppositeOf(conn: Connection, changes: readonly Stored[]): Call[] {
         calls.push(
           routine
             ? { command: "routine.set", input: { routine: id, ...set } }
-            : { command: "task.update", input: { task: id, set } },
+            : { command: "task.patch", input: { task: id, set } },
         );
       continue;
     }
@@ -311,7 +311,7 @@ function oppositeOf(conn: Connection, changes: readonly Stored[]): Call[] {
         else if (c.field !== null) set[c.field] = parsed(c.before);
       }
       if (Object.keys(set).length > 0)
-        calls.push({ command: "task.update", input: { task: id, set } });
+        calls.push({ command: "task.patch", input: { task: id, set } });
       continue;
     }
     // A time's entry is taken back or put back with the open time it moved.

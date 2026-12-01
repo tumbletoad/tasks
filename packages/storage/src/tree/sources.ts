@@ -440,8 +440,6 @@ export const SOURCES: Readonly<Record<string, Command>> = {
   "source.move": { check: checkMove, run: sourceMove },
   "source.remove": { check: checkRemove, run: sourceGone(true) },
   "source.put_back": { check: oneSource, run: sourceGone(false) },
-  "source.detach": { check: checkHeld, run: sourceHeld(false) },
-  "source.attach": { check: checkHeld, run: sourceHeld(true) },
   "link.add": { check: checkLink, run: linkAdd },
   "link.remove": { check: checkLink, run: linkRemove },
 };
