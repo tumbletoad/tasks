@@ -43,13 +43,15 @@ const styles = classes(css, [
   "foot",
 ]);
 
+/** The fields words are typed in: a chosen radio, switch or check box is not one. */
+const TEXT_FIELDS =
+  "textarea, input:not([type]), input:is([type='text'], [type='search'], [type='email'], " +
+  "[type='url'], [type='tel'], [type='password'], [type='number'])";
+
 /** Focus is in a field where words are being typed. */
 function typing(): boolean {
   const active = document.activeElement;
-  return (
-    active instanceof HTMLElement &&
-    (active.isContentEditable || active.matches("textarea, input:not([type='checkbox'])"))
-  );
+  return active instanceof HTMLElement && (active.isContentEditable || active.matches(TEXT_FIELDS));
 }
 
 /**
