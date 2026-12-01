@@ -105,6 +105,8 @@ export interface WindowFrameProps {
   /** The rare actions: a menu button. */
   readonly menu?: ReactNode;
   readonly onClose: () => void;
+  /** Before the heading, such as a check box. */
+  readonly lead?: ReactNode;
   /** The heading: focus starts on it, and again when `id` changes. */
   readonly heading: ReactNode;
   /** What stands with the heading: a check box, a brief. */
@@ -123,6 +125,7 @@ export function WindowFrame({
   back,
   menu,
   onClose,
+  lead,
   heading,
   title,
   id,
@@ -165,6 +168,7 @@ export function WindowFrame({
         </div>
       </header>
       <div className={styles.title}>
+        {lead === undefined ? null : <span data-lead="">{lead}</span>}
         <h2 ref={head} tabIndex={-1} data-part="window-heading">
           {heading}
         </h2>

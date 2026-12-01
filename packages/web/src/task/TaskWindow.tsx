@@ -1343,26 +1343,26 @@ export function TaskWindow({
       menu={<TaskMenu task={task} still={still} />}
       onClose={onClose}
       heading={heading}
+      lead={
+        trashed ? null : (
+          <input
+            type="checkbox"
+            className={styles.box}
+            data-part="check"
+            data-dropped={(leaving === undefined && task.lifecycle === "archived") || undefined}
+            aria-label={t(task.lifecycle === "archived" ? "row.dropped" : "row.done", {
+              title: task.title,
+            })}
+            checked={checked}
+            disabled={!checkable}
+            onChange={() => {
+              actions.check(task);
+            }}
+          />
+        )
+      }
       title={
         <>
-          <span data-lead="">
-            {trashed ? null : (
-              <input
-                type="checkbox"
-                className={styles.box}
-                data-part="check"
-                data-dropped={(leaving === undefined && task.lifecycle === "archived") || undefined}
-                aria-label={t(task.lifecycle === "archived" ? "row.dropped" : "row.done", {
-                  title: task.title,
-                })}
-                checked={checked}
-                disabled={!checkable}
-                onChange={() => {
-                  actions.check(task);
-                }}
-              />
-            )}
-          </span>
           {briefLine}
           {unresolved === undefined ? null : (
             <p className={styles.unresolved} role="status" data-part="unresolved">
