@@ -1502,19 +1502,24 @@ export function TaskWindow({
       }
       side={
         <div hidden={hidden}>
-          <Facts task={facts} clock={clock} />
-          {!shown ? null : (
-            <ul className={`${styles.links} ${styles.sideLinks}`}>
-              <PlaceLine
-                task={task}
-                detail={detail}
-                base={base}
-                refused={refused}
-                onShow={actions.folder}
-                writes={writes?.folder}
-              />
-            </ul>
-          )}
+          <Facts
+            task={facts}
+            clock={clock}
+            folder={
+              shown ? (
+                <ul className={`${styles.links} ${styles.sideLinks}`}>
+                  <PlaceLine
+                    task={task}
+                    detail={detail}
+                    base={base}
+                    refused={refused}
+                    onShow={actions.folder}
+                    writes={writes?.folder}
+                  />
+                </ul>
+              ) : undefined
+            }
+          />
         </div>
       }
       foot={

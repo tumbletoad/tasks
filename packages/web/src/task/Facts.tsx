@@ -47,6 +47,7 @@ const styles = classes(css, [
   "foot",
   "act",
   "level",
+  "folderFact",
 ]);
 
 const STATUS_LABEL: Readonly<Record<string, MessageId>> = {
@@ -418,7 +419,16 @@ function repeatable(
   return true;
 }
 
-export function Facts({ task, clock }: { readonly task: TaskRow; readonly clock: Clock }) {
+export function Facts({
+  task,
+  clock,
+  folder,
+}: {
+  readonly task: TaskRow;
+  readonly clock: Clock;
+  /** The folder's line, last, as one more fact; none where it shows elsewhere. */
+  readonly folder?: ReactNode;
+}) {
   const t = useT();
   const state = useLive();
   const edits = useEdits();
@@ -445,6 +455,12 @@ export function Facts({ task, clock }: { readonly task: TaskRow; readonly clock:
       <Fact label={t("fact.created")}>
         <span className={styles.foot}>{created}</span>
       </Fact>
+    );
+  const place =
+    folder === undefined ? null : (
+      <div className={styles.folderFact}>
+        <Fact label={t("folder.label")}>{folder}</Fact>
+      </div>
     );
   // A finished task's facts are read-only, and so are those of
   // one in the Trash, whose way back is Restore.
@@ -519,6 +535,7 @@ export function Facts({ task, clock }: { readonly task: TaskRow; readonly clock:
           </Fact>
         )}
         {foot}
+        {place}
         {UNSAVED_FACTS.map(([field, label]) => (
           <UnsavedFact
             key={field}
@@ -629,6 +646,7 @@ export function Facts({ task, clock }: { readonly task: TaskRow; readonly clock:
         <Unsaved task={task.id} field="grouping" />
       </Fact>
       {foot}
+      {place}
     </dl>
   );
 }

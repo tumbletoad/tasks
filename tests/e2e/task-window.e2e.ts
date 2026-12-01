@@ -213,7 +213,9 @@ test.describe("[A7.3.12.m5-06.e2e.expanded] The task's window: each fact once, u
     // Created today: "today" alone, so today's date stays the strip's (A5 U1).
     await expect(fact("Created")).toHaveText("today");
     await expect(fact("Due")).not.toHaveText("");
-    expect(await facts.count()).toBe(6);
+    // The folder is the last of them, labelled as the others are.
+    await expect(fact("Folder").locator('[data-part="place"]')).toBeVisible();
+    expect(await facts.count()).toBe(7);
 
     // The row under the window keeps its own controls: it does not grow.
     const row = page.locator(`main li[data-task="${ref}"]`);

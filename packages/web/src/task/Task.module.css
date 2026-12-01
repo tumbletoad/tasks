@@ -1317,7 +1317,27 @@ a + .muted,
   outline-offset: -2px;
 }
 
-/* The folder's line in the window's narrow properties column: its ways on wrap under the path. */
+/* The folder, the last of the facts, labelled as every fact above it; none when the task has no
+   folder line. */
+.folderFact {
+  display: contents;
+}
+
+.folderFact:not(:has(li)) {
+  display: none;
+}
+
+/* Its label stands by the path's first line, however many lines the path takes. */
+.folderFact > dt {
+  align-self: start;
+  padding-top: 3px;
+}
+
+.folderFact .links {
+  margin: 0;
+}
+
+/* The folder's line in the narrow column: its ways wrap under the path. */
 .sideLinks .link {
   flex-wrap: wrap;
 }
