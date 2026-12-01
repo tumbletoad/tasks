@@ -25,11 +25,15 @@ export const AREA_ID = "coalesce(tg.id, tp.id)";
 /** The task's project's ID: the project inside an area that holds it. */
 export const PROJECT_ID = "CASE WHEN tg.id IS NOT NULL THEN tp.id END";
 
-/** The task's area's title and its project's (`TASK_LEVELS`); an area is a project at the top. */
-export const GROUP_TITLES =
+/** The task's area's title (`TASK_LEVELS`): an area is a project at the top. */
+export const AREA_TITLE =
   `(SELECT a.title FROM main.nodes a JOIN main.nodes s ON s.id = a.parent_id ` +
-  `WHERE a.id = ${AREA_ID} AND s.kind = 'space') AS area_title, ` +
-  "CASE WHEN tg.id IS NOT NULL THEN tp.title END AS project_title";
+  `WHERE a.id = ${AREA_ID} AND s.kind = 'space')`;
+/** The task's project's title (`TASK_LEVELS`). */
+export const PROJECT_TITLE = "CASE WHEN tg.id IS NOT NULL THEN tp.title END";
+
+/** The task's area's title and its project's, as the reads name them. */
+export const GROUP_TITLES = `${AREA_TITLE} AS area_title, ${PROJECT_TITLE} AS project_title`;
 
 /** A task's row under the names its reads give it (`TASK_NODE`, `TASK_LEVELS`). */
 export const TASK_ROW =

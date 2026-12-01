@@ -13,6 +13,7 @@ import { runAsked, type Row, type WorkerConnection } from "@ttasks/storage";
 import {
   AS_GROUPING,
   CHANGE_JOINS,
+  COMMIT_KIND,
   COUNTED,
   FIELD,
   OF_PROJECT,
@@ -26,7 +27,7 @@ const ACTORS = "c.actor_kind IN ('agent', 'routine')";
 /** The runs that ended other than by a stop, by the commit that ended them. */
 const RUN_ENDS =
   `SELECT ${runAsked("r")} AS seq, r.instance_id AS instance, r.state, r.reason, ` +
-  "json_extract(r.result, '$.text_final') AS answered FROM runs r " +
+  "json_extract(r.result, '$.text_final') AS answered FROM main.runs r " +
   "WHERE r.state IN ('succeeded', 'failed', 'timed_out')";
 /** A task's fields of free text: a line says that they changed, not what they say. */
 const TASK_TEXT = "('title', 'summary', 'context', 'wrap', 'owner', 'waiting_on')";
@@ -38,8 +39,8 @@ const TARGETS = 50;
 const ACTS = 40;
 
 const page = (order: "before" | "after") =>
-  "SELECT c.seq, c.at, c.kind, c.actor_kind, a.label FROM commits c JOIN actors a ON a.id = " +
-  `c.principal_id WHERE ${order === "before" ? "c.seq < $at" : "c.seq > $at"} AND ` +
+  `SELECT c.seq, c.at, ${COMMIT_KIND("c")} AS kind, c.actor_kind, a.label FROM main.commits c ` +
+  `JOIN actors a ON a.id = c.principal_id WHERE ${order === "before" ? "c.seq < $at" : "c.seq > $at"} AND ` +
   `(${ACTORS} OR c.seq IN (SELECT seq FROM (${RUN_ENDS}))) ` +
   `ORDER BY c.seq ${order === "before" ? "DESC" : "ASC"} LIMIT $limit`;
 /** The ends of runs among the page's commits. */
@@ -59,7 +60,7 @@ const SEQS = "SELECT value FROM json_each($seqs)";
 const OPS =
   // One of a tree's own commands is recorded by its name.
   "SELECT c.seq, j.key AS i, coalesce(json_extract(j.value, '$.op'), " +
-  "json_extract(j.value, '$.command')) AS op FROM commits c, " +
+  "json_extract(j.value, '$.command')) AS op FROM main.commits c, " +
   `json_each(c.ops) j WHERE c.seq IN (${SEQS})`;
 /**
  * A field set by a change whose value a line may show: of a task, one without free text; of a
@@ -123,15 +124,17 @@ const CHANGES =
   `END AS after FROM main.changes c ${CHANGE_JOINS} WHERE ${COUNTED} AND c.seq IN (${SEQS}) ` +
   "ORDER BY c.seq, c.n";
 
+/** The tasks and groups a page of lines touched: a project at the top of the space is an area. */
 const NAMES =
-  "SELECT 'task' AS kind, id, title AS name, ref, deleted_at FROM tasks WHERE id IN " +
-  "(SELECT value FROM json_each($tasks)) UNION ALL SELECT 'project', id, title, NULL, " +
-  "deleted_at FROM projects WHERE id IN (SELECT value FROM json_each($groups)) UNION ALL " +
-  "SELECT 'area', id, title, NULL, deleted_at FROM areas WHERE id IN " +
+  "SELECT 'task' AS kind, n.id, n.title AS name, t.ref, n.deleted_at FROM main.tasks t " +
+  "JOIN main.nodes n ON n.id = t.id AND n.kind = 'task' WHERE t.id IN " +
+  "(SELECT value FROM json_each($tasks)) UNION ALL SELECT CASE up.kind WHEN 'space' THEN " +
+  "'area' ELSE 'project' END, g.id, g.title, NULL, g.deleted_at FROM main.nodes g " +
+  "JOIN main.nodes up ON up.id = g.parent_id WHERE g.kind = 'project' AND g.id IN " +
   "(SELECT value FROM json_each($groups))";
 /** From 0.6, the pages a page of lines touched, with their references. */
 const PAGE_NAMES =
-  " UNION ALL SELECT 'page', id, title, ref, deleted_at FROM pages WHERE id IN " +
+  " UNION ALL SELECT 'page', id, title, ref, deleted_at FROM main.pages WHERE id IN " +
   "(SELECT value FROM json_each($pages))";
 
 /** The routines a page of lines touched: a routine's run names it. */

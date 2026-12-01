@@ -3965,8 +3965,8 @@ async function overBudget(reader: WorkerConnection, page: string): Promise<("pag
     {
       sql:
         "SELECT length(CAST(p.body AS BLOB)) AS bytes, p.deleted_at IS NULL AS live, " +
-        "(SELECT count(*) FROM pages o WHERE o.owner_id = p.owner_id AND o.deleted_at IS NULL) " +
-        "AS pages FROM pages p WHERE p.id = $id",
+        "(SELECT count(*) FROM main.pages o WHERE o.owner_id = p.owner_id AND o.deleted_at IS NULL) " +
+        "AS pages FROM main.pages p WHERE p.id = $id",
       mode: "get",
       params: { id: page },
     },
