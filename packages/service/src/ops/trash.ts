@@ -12,6 +12,7 @@ import {
 } from "@ttasks/storage";
 import { byOf } from "./errors.ts";
 import { taskColumns, taskRows, type CompactRow, type FeedHere } from "./task-rows.ts";
+import { AREA_TITLE, PROJECT_TITLE, TASK_LEVELS } from "./tree-task.ts";
 
 /** What a page of the Trash asks for. */
 export interface TrashRequest {
@@ -67,14 +68,12 @@ function trashSql(request: TrashRequest): string {
     find.push(
       request.prefix === undefined
         ? "t.ref = $ref"
-        : "(t.ref = $ref AND ($prefix = (SELECT upper(ref_prefix) FROM space WHERE one = 1) OR " +
-            "EXISTS (SELECT 1 FROM aliases WHERE namespace = 'ref_prefix' AND entity_kind = 'space' " +
-            "AND upper(alias) = $prefix)))",
+        : "(t.ref = $ref AND $prefix = (SELECT upper(ref_prefix) FROM space WHERE one = 1))",
     );
   }
   if (request.words.length > 0) {
     find.push(
-      "NOT EXISTS (SELECT 1 FROM json_each($words) w WHERE instr(lower(t.title), w.value) = 0)",
+      "NOT EXISTS (SELECT 1 FROM json_each($words) w WHERE instr(lower(n.title), w.value) = 0)",
     );
   }
   const where = find.length === 0 ? [] : [`(${find.join(" OR ")})`];
@@ -82,8 +81,8 @@ function trashSql(request: TrashRequest): string {
   // The rule of a row's `run` (task-rows.ts runOf).
   if (request.working === true) {
     agents.push(
-      `EXISTS (SELECT 1 FROM runs r WHERE r.node_id = t.id AND ${OPEN_RUN})`,
-      `EXISTS (SELECT 1 FROM runs r WHERE ${RUN_WAITS})`,
+      `EXISTS (SELECT 1 FROM main.runs r WHERE r.node_id = t.id AND ${OPEN_RUN})`,
+      `EXISTS (SELECT 1 FROM main.runs r WHERE ${RUN_WAITS})`,
     );
   }
   // An agent in a terminal shows on no other page: the record of its launch says it goes on.
@@ -96,19 +95,19 @@ function trashSql(request: TrashRequest): string {
     where.push("(k.seq < $seq OR (k.seq = $seq AND t.ref > $after))");
   return (
     "WITH k AS (SELECT t.id, " +
-    `${removalSeqSql("t", "t")} AS seq FROM tasks t WHERE ${inTrashSql("t", "t")}), ` +
+    `${removalSeqSql("n", "t")} AS seq FROM main.tasks t ${TASK_NODE} ` +
+    `WHERE ${inTrashSql("n", "t")}), ` +
     "counts AS (SELECT seq, count(*) AS n FROM k GROUP BY seq), " +
-    "page AS (SELECT k.id, k.seq, t.ref FROM k JOIN tasks t ON t.id = k.id " +
+    `page AS (SELECT k.id, k.seq, t.ref FROM k JOIN main.tasks t ON t.id = k.id ${TASK_NODE} ` +
     `${where.length === 0 ? "" : `WHERE ${where.join(" AND ")}`} ` +
     "ORDER BY k.seq DESC, t.ref LIMIT $limit) " +
-    `SELECT ${taskColumns()}, page.seq AS x_seq, cn.n AS x_count, a.title AS x_area, ` +
-    "p.title AS x_project, c.id AS x_change, c.at AS x_at, c.reason AS x_why, " +
+    `SELECT ${taskColumns()}, page.seq AS x_seq, cn.n AS x_count, ${AREA_TITLE} AS x_area, ` +
+    `${PROJECT_TITLE} AS x_project, c.id AS x_change, c.at AS x_at, c.reason AS x_why, ` +
     `(SELECT count(*) FROM (${HELD_TERMINALS("t")})) AS x_terminals, ` +
     "c.origin AS x_origin, x.kind AS x_kind, x.label AS x_label FROM page " +
-    `JOIN tasks t ON t.id = page.id ${TASK_NODE} JOIN counts cn ON cn.seq = page.seq ` +
-    "LEFT JOIN commits c ON c.seq = page.seq LEFT JOIN actors x ON x.id = c.author_id " +
-    "LEFT JOIN areas a ON a.id = t.area_id LEFT JOIN projects p ON p.id = t.project_id " +
-    "ORDER BY page.seq DESC, page.ref"
+    `JOIN main.tasks t ON t.id = page.id ${TASK_NODE} ${TASK_LEVELS} ` +
+    "JOIN counts cn ON cn.seq = page.seq LEFT JOIN main.commits c ON c.seq = page.seq " +
+    "LEFT JOIN actors x ON x.id = c.author_id ORDER BY page.seq DESC, page.ref"
   );
 }
 
@@ -210,11 +209,11 @@ export async function readChangeTasks(
   change: string,
 ): Promise<ChangeTasks | undefined> {
   const [commit, tasks] = await reader.transaction("deferred", [
-    { sql: "SELECT seq FROM commits WHERE id = $id", mode: "get", params: { id: change } },
+    { sql: "SELECT seq FROM main.commits WHERE id = $id", mode: "get", params: { id: change } },
     {
       sql:
-        "SELECT t.id FROM commits k JOIN main.changes ch ON ch.seq = k.seq JOIN tasks t ON " +
-        "t.id = ch.entity_id WHERE k.id = $id AND ch.entity = 'nodes' AND ch.field = 'deleted' " +
+        "SELECT t.id FROM main.commits k JOIN main.changes ch ON ch.seq = k.seq JOIN main.tasks t " +
+        `ON t.id = ch.entity_id ${TASK_NODE} WHERE k.id = $id AND ch.entity = 'nodes' AND ch.field = 'deleted' ` +
         "AND json_extract(ch.after, '$.deleted_at') IS NOT NULL ORDER BY t.ref",
       mode: "all",
       params: { id: change },

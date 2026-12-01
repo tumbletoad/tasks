@@ -31,6 +31,7 @@ import { RUN_WAITS, TASK_NODE, WAITS, type Row, type WorkerConnection } from "@t
 import { levelsAbove } from "../ops/read.ts";
 import {
   CHANGE_JOINS,
+  COMMIT_KIND,
   COUNTED,
   OF_PROJECT,
   OF_TASK,
@@ -169,7 +170,7 @@ const SPACE_SQL =
   "SELECT space_id, name, ref_prefix, authority_epoch, authority_incarnation, last_seq " +
   "FROM space WHERE one = 1";
 
-const OPEN_TASKS = `SELECT ${taskColumns()} FROM tasks t ${TASK_NODE} WHERE t.lifecycle = 'active' AND t.deleted_at IS NULL ORDER BY t.position, t.id`;
+const OPEN_TASKS = `SELECT ${taskColumns()} FROM main.tasks t ${TASK_NODE} WHERE t.lifecycle = 'active' AND n.deleted_at IS NULL ORDER BY n.position, t.id`;
 
 /** How far back the agents' changes in a snapshot reach, in days. */
 export const AGENT_CHANGE_DAYS = 7;
@@ -182,29 +183,27 @@ export const AGENT_CHANGE_TASKS = 100;
  * walk goes back from the newest one by one and stops at the first one older.
  */
 const AGENT_CHANGED =
-  "WITH RECURSIVE week(seq) AS (SELECT seq FROM commits WHERE seq = (SELECT max(seq) FROM " +
-  "commits) AND at >= $since UNION ALL SELECT c.seq FROM week w JOIN commits c ON c.seq = " +
-  "(SELECT max(seq) FROM commits WHERE seq < w.seq) WHERE c.at >= $since), recent AS (SELECT " +
-  "c.node_id AS task, max(w.seq) AS seq FROM week w JOIN commits k ON k.seq = w.seq JOIN " +
-  "main.changes c ON c.seq = w.seq JOIN tasks t ON t.id = c.node_id WHERE k.actor_kind IN " +
-  "('agent', 'routine') AND t.deleted_at IS NULL GROUP BY c.node_id ORDER BY seq DESC, " +
-  "task DESC LIMIT " +
+  "WITH RECURSIVE week(seq) AS (SELECT seq FROM main.commits WHERE seq = (SELECT max(seq) " +
+  "FROM main.commits) AND at >= $since UNION ALL SELECT c.seq FROM week w JOIN main.commits c " +
+  "ON c.seq = (SELECT max(seq) FROM main.commits WHERE seq < w.seq) WHERE c.at >= $since), " +
+  "recent AS (SELECT c.node_id AS task, max(w.seq) AS seq FROM week w JOIN main.commits k " +
+  "ON k.seq = w.seq JOIN main.changes c ON c.seq = w.seq JOIN main.nodes t ON t.id = c.node_id " +
+  "AND t.kind = 'task' WHERE k.actor_kind IN ('agent', 'routine') AND t.deleted_at IS NULL " +
+  "GROUP BY c.node_id ORDER BY seq DESC, task DESC LIMIT " +
   `${String(AGENT_CHANGE_TASKS)}) `;
 const AGENT_CHANGES =
   AGENT_CHANGED +
-  "SELECT r.task AS task, k.at AS at, a.label AS actor FROM recent r JOIN commits k ON " +
+  "SELECT r.task AS task, k.at AS at, a.label AS actor FROM recent r JOIN main.commits k ON " +
   "k.seq = r.seq JOIN actors a ON a.id = k.principal_id ORDER BY r.seq DESC, r.task DESC";
 /** The rows of the tasks agents changed that the open tasks do not hold. */
 const AGENT_CHANGED_ROWS =
-  `${AGENT_CHANGED}SELECT ${taskColumns()} FROM tasks t ${TASK_NODE} WHERE t.id IN ` +
+  `${AGENT_CHANGED}SELECT ${taskColumns()} FROM main.tasks t ${TASK_NODE} WHERE t.id IN ` +
   "(SELECT task FROM recent) AND t.lifecycle <> 'active'";
 /** The rows of the finished and dropped tasks a question waits on (task-rows.ts's `WAITS`). */
 const ASKING_ROWS =
-  `SELECT ${taskColumns()} FROM tasks t ${TASK_NODE} WHERE t.lifecycle <> 'active' AND ` +
-  "t.deleted_at IS NULL AND ((t.id IN (SELECT task_id FROM log_entries WHERE kind = 'question' " +
-  `AND deleted_at IS NULL) AND EXISTS (SELECT 1 FROM main.notes q WHERE ${WAITS}))` +
-  " OR (t.id IN (SELECT node_id FROM runs WHERE state = 'failed' AND reason = 'needs_input') " +
-  `AND EXISTS (SELECT 1 FROM main.runs r WHERE ${RUN_WAITS})))`;
+  `SELECT ${taskColumns()} FROM main.tasks t ${TASK_NODE} WHERE t.lifecycle <> 'active' AND ` +
+  `n.deleted_at IS NULL AND (EXISTS (SELECT 1 FROM main.notes q WHERE ${WAITS}) ` +
+  `OR EXISTS (SELECT 1 FROM main.runs r WHERE ${RUN_WAITS}))`;
 
 const IN_BATCH = "seq > $after AND seq <= $upto";
 const C_IN_BATCH = "c.seq > $after AND c.seq <= $upto";
@@ -245,10 +244,10 @@ const changedOf = (of: string, where = C_IN_BATCH) =>
 /** A move of a task: where its steps sit moves with it. */
 const TASK_MOVED = `${OF_TASK} AND c.field = 'place'`;
 const COMMITS =
-  "SELECT seq, id, at, request_id, kind, actor_kind, origin, principal_id FROM commits " +
-  `WHERE ${IN_BATCH} ORDER BY seq`;
+  `SELECT c.seq, c.id, c.at, c.request_id, ${COMMIT_KIND("c")} AS kind, c.actor_kind, ` +
+  `c.origin, c.principal_id FROM main.commits c WHERE ${C_IN_BATCH} ORDER BY c.seq`;
 const CHANGES = `${named(C_IN_BATCH)} ORDER BY c.seq, c.n`;
-const ACTORS = `SELECT id, kind, label FROM actors WHERE id IN (SELECT principal_id FROM commits WHERE ${IN_BATCH})`;
+const ACTORS = `SELECT id, kind, label FROM actors WHERE id IN (SELECT principal_id FROM main.commits WHERE ${IN_BATCH})`;
 /** The entities a commit after the batch's reach touched: their rows are past its `through`. */
 const LATER = `SELECT DISTINCT type, entity_id, task_id FROM (${named("c.seq > $upto")})`;
 const touched = (table: string) => changedOf(`c.entity = '${table}'`);
@@ -276,10 +275,10 @@ const MOVED_BELOW =
  * child of its task, as a launch is not), but its task's row shows its newest run.
  */
 const RUN_TASKS =
-  "SELECT id, node_id FROM runs WHERE node_id IS NOT NULL AND id IN " +
+  "SELECT id, node_id FROM main.runs WHERE node_id IS NOT NULL AND id IN " +
   `(${changedOf("c.entity = 'runs'", "c.seq > $after")})`;
 const TASK_ROWS =
-  `SELECT ${taskColumns()} FROM tasks t ${TASK_NODE} WHERE t.id IN (${changedOf(OF_TASK)}) OR t.id IN ` +
+  `SELECT ${taskColumns()} FROM main.tasks t ${TASK_NODE} WHERE t.id IN (${changedOf(OF_TASK)}) OR t.id IN ` +
   `(SELECT task_id FROM (${named(C_IN_BATCH)}) WHERE task_id IS NOT NULL AND type IN ` +
   `(${ROW_CHILDREN.map((c) => `'${c}'`).join(", ")}))` +
   // A level above the task moved, or its folder changed: where it sits and opens may too.
@@ -288,7 +287,7 @@ const TASK_ROWS =
   `(SELECT id FROM ${levelsAbove("t.id")}))` +
   " OR EXISTS (SELECT 1 FROM main.folders f WHERE f.id IN " +
   `(${touched("folders")}) AND f.owner_id IN (SELECT id FROM ${levelsAbove("t.id")}))` +
-  ` OR t.id IN (SELECT node_id FROM runs WHERE id IN ` +
+  ` OR t.id IN (SELECT node_id FROM main.runs WHERE id IN ` +
   `(${touched("runs")})) OR t.id IN (SELECT node_id FROM launches WHERE id IN ` +
   `(${touched("launches")}))`;
 /**
