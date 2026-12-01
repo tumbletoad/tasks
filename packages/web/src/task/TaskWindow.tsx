@@ -157,7 +157,7 @@ function sameText(a: string, b: string | undefined): boolean {
 /**
  * A source's line: its kind's icon, then its own text (a link when its URL may open). A source
  * whose own text is the task's title or summary (a task named after its email) shows its key, or
- * else its kind's name, instead: the card shows each fact string once.
+ * else its kind's name, instead: the window shows each fact string once.
  */
 function SourceLine({
   source,
@@ -247,7 +247,7 @@ function SourceLine({
 }
 
 /**
- * Where captures of a source's item go: the active tasks that hold its key now, as the card last
+ * Where captures of a source's item go: the active tasks that hold its key now, as the window last
  * read them, each a link, and how many more there are. Several make a capture ask which.
  */
 function CapturesTo({
@@ -644,7 +644,7 @@ function PlaceLine({
 }
 
 /**
- * Everything in the card that changes the task, apart from its facts and its row's actions. A card
+ * Everything in the window that changes the task, apart from its facts and its row's actions. One
  * that only reads (a task in the Trash) has none of it, so a control that takes its way to change
  * the task from here offers nothing there.
  */
@@ -721,7 +721,7 @@ export function Context({
     read,
     write !== undefined && !partial,
   );
-  // Saved words show at once, until the card's next read brings them.
+  // Saved words show at once, until the next read brings them.
   const [text, saved] = useSaved(read);
   useLayoutEffect(() => {
     const element = box.current;
@@ -974,7 +974,8 @@ function TitleEditor({
           // field keeps what was typed for its return. Nor is focus the window gives itself as it
           // opens the person leaving the field.
           if (!document.hasFocus() || pageLeaving()) return;
-          if (event.relatedTarget instanceof Element && event.relatedTarget.role === "dialog") return;
+          if (event.relatedTarget instanceof Element && event.relatedTarget.role === "dialog")
+            return;
           // Focus went to another control: it stays there. Nowhere: back to the title.
           finish(true, event.relatedTarget === null);
         }}

@@ -1,4 +1,4 @@
-// The expanded task's facts: short muted labels and their controls. An open task's
+// The task's facts, in its window: short muted labels and their controls. An open task's
 // facts are edited in place, and every one goes through the one path for a person's edit
 // (edit/edits.ts): it shows at once, carries a base, and on a refusal keeps the person's value
 // under the control (edit/Unsaved.tsx). A fact without a value is an empty control a person can
@@ -234,7 +234,7 @@ function Segmented({
  * an Enter). Until then the field shows the saved value as it changes; after that a change by
  * someone else shows under it while the typed text stays, and leaving or Enter sends the text
  * against what the person saw, so the change is a conflict they choose on. A field that goes away
- * while the person edits it (the card collapses, the task leaves the view) saves what was typed,
+ * while the person edits it (the window closes, the task leaves the view) saves what was typed,
  * as leaving it does. What is typed is kept in this tab until it is sent or put back with Escape,
  * so a reload brings it back into the field, sent only once the person types in it or leaves it.
  */

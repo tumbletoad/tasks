@@ -88,7 +88,7 @@ const QUIET_MS = 2_000;
  */
 const WORKING_REREAD_MS = 60_000;
 /**
- * A T3 Code thread the task may still have: its state is read again each minute while the card is
+ * A T3 Code thread the task may still have: its state is read again each minute while its window is
  * open, also while T3 Code did not answer, so it shows once T3 Code is back.
  */
 const t3Open = (receipt: Receipt): boolean =>
@@ -217,12 +217,12 @@ export function TaskList({
   const { api, live } = useContext(Session);
   const state = useLive();
   // A space that cannot open or run tasks yet says so for its first read of what is busy: then its
-  // rows and cards offer no agent, and nothing of Open and Run is read again.
+  // rows and windows offer no agent, and nothing of Open and Run is read again.
   const launches = useServes("launch/busy");
   const edits = useEdits();
   // Rows checked off, or completed by others, stay where they are for the hold.
   const { leaving: holding, finishing } = useEditState();
-  const [expanded, setExpanded] = useState<string | undefined>(undefined);
+  const [showing, setShowing] = useState<string | undefined>(undefined);
   const [current, setCurrent] = useState<string | undefined>(undefined);
   // A check-off of a task with open subtasks waits for the person's choice in the dialog.
   const [toConfirm, setToConfirm] = useState<{
@@ -307,11 +307,11 @@ export function TaskList({
   const held = useRef<TaskRow | undefined>(undefined);
   /** What the callbacks read: one object for every row, for good. */
   const latest = useRef<{
-    expanded: string | undefined;
+    showing: string | undefined;
     unresolved: string | undefined;
     today: string;
   }>({
-    expanded: undefined,
+    showing: undefined,
     unresolved: undefined,
     today: "",
   });
@@ -323,30 +323,30 @@ export function TaskList({
   const wanted = useRef(wantedRef);
   wanted.current = wantedRef;
   /**
-   * The URL's task the person has just left by expanding or collapsing a row: until the router
+   * The URL's task the person has just left by opening or closing a window: until the router
    * puts the new URL in place, a frame that renders with the old one must not apply it again.
    */
   const leaving = useRef<{ ref: string | undefined } | undefined>(undefined);
   /** The URL's `task.get`: the newest one applies, and the person's own choice outdates it. */
   const lookups = useRef(new Latest());
-  /** The expanded task's read after a fresh snapshot left it out: the newest one applies. */
+  /** The window's task's read after a fresh snapshot left it out: the newest one applies. */
   const rereads = useRef(new Latest());
   /**
-   * The expanded task a fresh snapshot left out, until a read or the feed says how it is now; and
+   * The window's task a fresh snapshot left out, until a read or the feed says how it is now; and
    * whether the last read of it failed.
    */
   const [unresolved, setUnresolved] = useState<{ id: string; failed: boolean } | undefined>();
 
   // The window's task, newest first: as this tab's check-off or move to the Trash leaves it while
   // that is on its way, else live, else the injected one, else the last one seen.
-  const expandedRow =
-    expanded === undefined
+  const showingRow =
+    showing === undefined
       ? undefined
-      : (finishing.get(expanded) ??
-        state.tasks.get(expanded) ??
-        (injected?.id === expanded ? injected : undefined) ??
-        holding.get(expanded)?.row ??
-        (held.current?.id === expanded ? held.current : undefined));
+      : (finishing.get(showing) ??
+        state.tasks.get(showing) ??
+        (injected?.id === showing ? injected : undefined) ??
+        holding.get(showing)?.row ??
+        (held.current?.id === showing ? held.current : undefined));
 
   // The view's rows, grouped, as one sequence of items. Recomputed when the published rows change.
   // The window's task is not among them unless the view holds it: the list does not change when a
@@ -359,7 +359,7 @@ export function TaskList({
     return itemsOf(groups, state.nodes, areaSlots(state.nodes));
   }, [tasks, state.nodes, filter, group, groupsOf]);
   useLayoutEffect(() => {
-    held.current = expandedRow;
+    held.current = showingRow;
   });
 
   const timed = useMemo(
@@ -389,7 +389,7 @@ export function TaskList({
         })
         .catch((error: unknown) => {
           live.failed(error);
-          // Read, if only as nothing: the card draws its thread all the same.
+          // Read, if only as nothing: the window draws its thread all the same.
           setReceipts((known) => (known.has(task) ? known : new Map(known).set(task, [])));
         });
     },
@@ -473,7 +473,7 @@ export function TaskList({
     [api, live],
   );
 
-  // The minute reads again the runs of every task with a working run, and while its card is open
+  // The minute reads again the runs of every task with a working run, and while its window is open
   // what a read failed to bring: the task's runs, or the task a fresh snapshot left out, and the
   // receipts of a task with a T3 Code thread, whose state T3 Code tells only when asked. Keyed by
   // what it reads, not by each read: a read of another task's runs must not start the minute again.
@@ -483,20 +483,20 @@ export function TaskList({
         ...[...runs]
           .filter(
             ([task, list]) =>
-              (runsFailed.has(task) && task === expanded) ||
+              (runsFailed.has(task) && task === showing) ||
               list.some((run) => run.state === "running"),
           )
           .map(([task]) => `runs:${task}`),
-        ...(unresolved?.failed === true && unresolved.id === expanded
+        ...(unresolved?.failed === true && unresolved.id === showing
           ? [`task:${unresolved.id}`]
           : []),
-        ...(expanded !== undefined && receipts.get(expanded)?.some(t3Open) === true
-          ? [`receipts:${expanded}`]
+        ...(showing !== undefined && receipts.get(showing)?.some(t3Open) === true
+          ? [`receipts:${showing}`]
           : []),
       ]
         .sort()
         .join(" "),
-    [runs, runsFailed, expanded, unresolved, receipts],
+    [runs, runsFailed, showing, unresolved, receipts],
   );
 
   // A launch event refreshes what busies the agent apps, for every row, and the receipts of its
@@ -532,14 +532,14 @@ export function TaskList({
   readOut.current = onRead;
 
   /**
-   * Reads the expanded task a fresh snapshot left out: the card shows it as the read found it, or
-   * closes and says so when it no longer exists. Until then it is unresolved: its card says so and
+   * Reads the window's task a fresh snapshot left out: the window shows it as the read found it,
+   * or closes and says so when it no longer exists. Until then it is unresolved: the window says so and
    * offers nothing. Only the newest read applies, and none once the feed said something newer.
    */
   const readAgain = useCallback(
     (id: string) => {
-      const newest = rereads.current.begin("expanded");
-      const applies = () => newest() && latest.current.expanded === id;
+      const newest = rereads.current.begin("showing");
+      const applies = () => newest() && latest.current.showing === id;
       setUnresolved((known) => (known?.id === id ? known : { id, failed: false }));
       api.client.task
         .get({ task: id })
@@ -557,7 +557,7 @@ export function TaskList({
             return;
           }
           setUnresolved(undefined);
-          setExpanded(undefined);
+          setShowing(undefined);
           setInjected(undefined);
           say(t("task.gone"));
           changed.current?.(undefined, true);
@@ -581,24 +581,24 @@ export function TaskList({
     };
   }, [again, loadRuns, readAgain, loadReceipts]);
 
-  // An update that takes the expanded task out of the live rows (completed, archived) carries its
-  // newest row: the card shows it until it is collapsed, as an injected row. A fresh
+  // An update that takes the window's task out of the live rows (completed, archived) carries its
+  // newest row: the window shows it until it closes, as an injected row. A fresh
   // snapshot that leaves it out carries none: it is read again. Whatever the feed says of the task
   // is newer than a read on its way.
   useEffect(
     () =>
       live.onChanges(({ changes, reset }) => {
-        const id = latest.current.expanded;
+        const id = latest.current.showing;
         if (id === undefined) return;
         const inStore = live.getState().tasks.has(id);
         if (reset && !inStore) {
           readAgain(id);
           return;
         }
-        // A task that became a routine is gone from the tasks: its card closes, as the routine's row
+        // A task that became a routine is gone from the tasks: its window closes, as the routine's row
         // draws it now.
         if (changes.some((change) => change.type === "routine" && change.id === id)) {
-          setExpanded(undefined);
+          setShowing(undefined);
           setInjected(undefined);
           changed.current?.(undefined, true);
           return;
@@ -612,7 +612,7 @@ export function TaskList({
         }
         if (!named) return;
         if (inStore || left !== undefined) {
-          rereads.current.begin("expanded");
+          rereads.current.begin("showing");
           setUnresolved(undefined);
         } else if (latest.current.unresolved === id) {
           readAgain(id);
@@ -699,13 +699,13 @@ export function TaskList({
     };
   }, [live, t]);
 
-  const expandTask = useCallback(
+  const showTask = useCallback(
     (task: TaskRow) => {
-      setExpanded(task.id);
+      setShowing(task.id);
       setCurrent(task.id);
-      // An injected row belongs to its expansion: another task's expansion ends it. A row the live
-      // store does not hold (a finished task in Completed) is kept as the expanded one's, so it
-      // stays where it is if the view's next read leaves it out.
+      // An injected row belongs to its window: another task's window ends it. A row the live store
+      // does not hold (a finished task in Completed) is kept as the window's, so the window keeps
+      // it if the view's next read leaves it out.
       const inStore = live.getState().tasks.has(task.id);
       setInjected((known) => (known?.id === task.id ? known : inStore ? undefined : task));
       setUnresolved((known) => (known?.id === task.id ? known : undefined));
@@ -717,7 +717,7 @@ export function TaskList({
   );
 
   /**
-   * The person expanded or collapsed a row: that is the URL's task now (`ref`). A lookup of the
+   * The person opened or closed a window: that is the URL's task now (`ref`). A lookup of the
    * URL's earlier task that is still on its way is outdated, and the earlier URL, until the
    * router replaces it, is not applied again.
    */
@@ -728,11 +728,11 @@ export function TaskList({
     leaving.current = wanted.current === ref ? undefined : { ref: wanted.current };
   }, []);
 
-  // The URL's task (a link, `ttasks open <task>`, a reload, Back and Forward) expands once it is
+  // The URL's task (a link, `ttasks open <task>`, a reload, Back and Forward) opens once it is
   // found: in the live rows, or read with `task.get` once the rows are live and do not hold it.
-  // A URL without a task collapses. A task that does not exist leaves the URL with a toast. Each
+  // A URL without a task closes the window. A task that does not exist leaves the URL with a toast. Each
   // URL task is applied once (`handled`): the URL this list wrote itself, after the person
-  // expanded or collapsed a row, is already applied, so a frame in between never undoes a click.
+  // opened or closed a window, is already applied, so a frame in between never undoes a click.
   useEffect(() => {
     if (leaving.current !== undefined) {
       if (wantedRef === leaving.current.ref) return;
@@ -742,7 +742,7 @@ export function TaskList({
     if (wantedRef === undefined) {
       handled.current = undefined;
       asking.current = undefined;
-      setExpanded(undefined);
+      setShowing(undefined);
       setInjected(undefined);
       return;
     }
@@ -752,7 +752,7 @@ export function TaskList({
       (injected !== undefined && matches(injected) ? injected : undefined);
     if (row !== undefined) {
       handled.current = wantedRef;
-      if (latest.current.expanded !== row.id) expandTask(row);
+      if (latest.current.showing !== row.id) showTask(row);
       return;
     }
     if (state.phase !== "live" || asking.current === wantedRef) return;
@@ -773,7 +773,7 @@ export function TaskList({
         handled.current = wantedRef;
         const found = rowOfFacts(read.task, nodes, latest.current.today);
         setInjected(found);
-        expandTask(found);
+        showTask(found);
       })
       .catch((error: unknown) => {
         if (live.failed(error)) return;
@@ -783,7 +783,7 @@ export function TaskList({
         say(t("task.gone"));
         changed.current?.(undefined, true);
       });
-  }, [wantedRef, state, injected, api, live, say, t, expandTask]);
+  }, [wantedRef, state, injected, api, live, say, t, showTask]);
 
   /** Where focus goes back to when the window closes: the row it was opened from, or its neighbours. */
   const opener = useRef<{ key: string | undefined; keys: readonly string[] } | undefined>(
@@ -797,8 +797,8 @@ export function TaskList({
   // A window a link or a reload opened has no row it came from: its own row, if the list has it.
   const shownBefore = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (expanded !== undefined) {
-      shownBefore.current = expanded;
+    if (showing !== undefined) {
+      shownBefore.current = showing;
       return;
     }
     const shown = shownBefore.current;
@@ -817,12 +817,12 @@ export function TaskList({
     return () => {
       cancelAnimationFrame(frame);
     };
-  }, [expanded]);
+  }, [showing]);
 
   /** Closes the window; an injected task leaves with it (its route is left). */
-  const collapse = useCallback(() => {
+  const closeWindow = useCallback(() => {
     chosen(undefined);
-    setExpanded(undefined);
+    setShowing(undefined);
     setInjected(undefined);
     setUnresolved(undefined);
     changed.current?.(undefined);
@@ -840,15 +840,15 @@ export function TaskList({
         "id" in task
           ? (task as TaskRow)
           : [...live.getState().tasks.values()].find((r) => r.ref === task.ref);
-      if (row !== undefined && latest.current.expanded === row.id) return;
-      if (latest.current.expanded === undefined) opener.current = rowsAround(row?.id);
+      if (row !== undefined && latest.current.showing === row.id) return;
+      if (latest.current.showing === undefined) opener.current = rowsAround(row?.id);
       if (row !== undefined) {
         chosen(row.ref);
-        expandTask(row);
+        showTask(row);
       }
       changed.current?.(task);
     },
-    [live, chosen, expandTask],
+    [live, chosen, showTask],
   );
 
   /** The click's receipt shows at once, unless a list already holds it: that one is newer. */
@@ -917,7 +917,7 @@ export function TaskList({
   );
 
   // The row actions read the latest state through a ref: one object for every row, for good.
-  latest.current = { expanded, unresolved: unresolved?.id, today: clock.today };
+  latest.current = { showing, unresolved: unresolved?.id, today: clock.today };
   const actions = useMemo<RowActions>(() => {
     // A T3 launch's thread, brought up in T3 Code: its brief too when that never came up.
     const openInT3 = (launch: string): void => {
@@ -1110,7 +1110,7 @@ export function TaskList({
                 say(t("row.openFailed"));
                 return undefined;
               }
-              // The expanded task's folder line says what was found and offers the ways on: use
+              // The window's folder line says what was found and offers the ways on: use
               // this folder (a marker's question), or choose another. The toast says it once.
               const marker = MARKER_REASONS.has(found.reason);
               const refused: FolderRefusal = marker
@@ -1391,23 +1391,23 @@ export function TaskList({
           ? { empty: <p className={styles.line}>{empty}</p> }
           : {})}
       />
-      {expandedRow === undefined ? null : (
+      {showingRow === undefined ? null : (
         <WindowOverlay
-          label={expandedRow.title}
-          id={expandedRow.id}
-          name={expandedRow.ref}
-          onClose={collapse}
+          label={showingRow.title}
+          id={showingRow.id}
+          name={showingRow.ref}
+          onClose={closeWindow}
         >
           <TaskWindow
-            key={expandedRow.id}
-            task={expandedRow}
-            receipts={receipts.get(expandedRow.id) ?? NO_RECEIPTS}
-            busy={busy.get(expandedRow.id)}
-            runs={withStops(runs.get(expandedRow.id) ?? NO_RUNS, stops)}
-            read={receipts.has(expandedRow.id) && runs.has(expandedRow.id)}
-            runsFailed={runsFailed.has(expandedRow.id)}
+            key={showingRow.id}
+            task={showingRow}
+            receipts={receipts.get(showingRow.id) ?? NO_RECEIPTS}
+            busy={busy.get(showingRow.id)}
+            runs={withStops(runs.get(showingRow.id) ?? NO_RUNS, stops)}
+            read={receipts.has(showingRow.id) && runs.has(showingRow.id)}
+            runsFailed={runsFailed.has(showingRow.id)}
             unresolved={
-              unresolved?.id === expandedRow.id
+              unresolved?.id === showingRow.id
                 ? unresolved.failed
                   ? "failed"
                   : "reading"
@@ -1417,13 +1417,13 @@ export function TaskList({
             last={last}
             cannot={cannot}
             actions={actions}
-            refused={refusals.get(expandedRow.id)}
-            renaming={renaming === expandedRow.ref}
+            refused={refusals.get(showingRow.id)}
+            renaming={renaming === showingRow.ref}
             behind={behindNow()}
             onBack={() => {
               window.history.back();
             }}
-            onClose={collapse}
+            onClose={closeWindow}
           />
         </WindowOverlay>
       )}

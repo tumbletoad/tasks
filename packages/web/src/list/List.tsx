@@ -191,7 +191,7 @@ export function List({ items: given, current: chosen, onCurrent, row, empty }: L
   const [focused, setFocused] = useState<string | undefined>(undefined);
   const shownBefore = useRef<Items | undefined>(undefined);
   const shown = useMemo(() => withHeld(given, shownBefore.current, focused), [given, focused]);
-  // Focus that went with its element (a card closed under it) has left the list, though Firefox
+  // Focus that went with its element (a control that went away under it) has left the list, though Firefox
   // says nothing of it: a row is held only while focus is in the list.
   useEffect(() => {
     const list = root.current;

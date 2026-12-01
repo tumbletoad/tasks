@@ -1,4 +1,4 @@
-// The expanded task's thread: notes, log entries, sessions and background
+// The task's thread, in its window: notes, log entries, sessions and background
 // runs, oldest first, as a conversation reads. Notes and log
 // entries come from the detail (detail.ts); sessions are the task's launch receipts and runs are
 // its run records, which the feed's launch and run events refresh. The last six entries show,
@@ -583,7 +583,7 @@ function EntryLine({
     item.text,
     words !== undefined && words.partial === undefined,
   );
-  // Saved words show at once, until the card's next read brings them.
+  // Saved words show at once, until the next read brings them.
   const [text, saved] = useSaved(item.text);
   return (
     <li

@@ -132,8 +132,8 @@ const QUESTIONS_SHOWN = 3;
 /**
  * The questions agents asked that wait for the person, as Agents' Needs you lists them, under the
  * title of their task, the task with the newest question first: three tasks' at most, then a line
- * to all of them. The title expands the task here, where a note answers them, and brings its card
- * into view with the focus in its field; the task keeps its place in the sections below.
+ * to all of them. The title opens the task's window, where a note answers them, with the focus in
+ * its field.
  */
 function TodayQuestions({
   onExpand,
@@ -151,10 +151,10 @@ function TodayQuestions({
     [tasks, asking],
   );
   const [opening, setOpening] = useState<string | undefined>();
-  // The card opens once the list has the task (a finished one is read first): then its field.
+  // The window opens once the list has the task (a finished one is read first): then its field.
   useEffect(() => {
     if (opening === undefined) return;
-    // Its field, where a note answers; a card without one (a finished task's) its first control.
+    // Its field, where a note answers; a window without one (a finished task's) its first control.
     const field = () => {
       const card = document.querySelector<HTMLElement>(
         `[data-part="window-dialog"][data-key="${CSS.escape(opening)}"]`,
