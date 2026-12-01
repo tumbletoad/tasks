@@ -4,7 +4,7 @@
 // repository keeps. Fixture text only.
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { readReplied, readT3Threads } from "../src/ops/read.ts";
+import { readPersonsNote, readReplied, readT3Threads } from "../src/ops/read.ts";
 import { Normaliser, Transcript } from "../../testkit/src/transcript.ts";
 import { tempRoot } from "./harness.ts";
 import { TREE_MACHINE, treeHost, type TreeHost } from "./tree-host.ts";
@@ -139,6 +139,16 @@ describe("[S2.replay.reads-launch-runs] a task's T3 Code threads and the questio
     for (const one of [first, second, reply]) {
       transcript.add(
         named.value({ replied: one, questions: await readReplied(space.reader, one) }),
+      );
+    }
+
+    // The person's note a request names is a task's: a routine's and a project's are none.
+    const [project] = send("project.create", { title: "Fixture yard" });
+    if (project === undefined) throw new Error("no project");
+    for (const on of [door, routine, project]) {
+      send("note.add", { on, body: `Fixture note on ${on}` });
+      transcript.add(
+        named.value({ note: on, read: (await readPersonsNote(space.reader, on, "n1")) ?? null }),
       );
     }
     transcript.close();
