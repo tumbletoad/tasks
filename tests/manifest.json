@@ -7630,6 +7630,13 @@
       "profiles": ["v1"]
     },
     {
+      "id": "S5.phone.search",
+      "title": "Search on the phone finds the open tasks whose title or project's name holds every word typed, own titles first, and the live projects by name, whatever the case or accents; no words find nothing",
+      "owner": "M6",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "S5.phone.colors",
       "title": "The phone's colours are the page's Sumi tokens in the dark and its Washi tokens in the light",
       "owner": "M6",

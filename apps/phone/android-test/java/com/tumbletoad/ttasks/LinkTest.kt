@@ -268,6 +268,42 @@ class LinkTest {
     shown(device, "Focus")
   }
 
+  /**
+   * Search, opened from Today: it says what it searches when it finds nothing, finds a task and a
+   * project as the words are typed, Back closes the keyboard and keeps the results, a result opens
+   * the task's card, and Back returns to the results with the words, then to Today.
+   */
+  @Test
+  fun searches() {
+    val device = launch()
+    shown(device, "Connected")
+    place(device, "Search").click()
+    val field = device.wait(Until.findObject(By.clazz("android.widget.EditText")), WAIT_MS)
+      ?: throw AssertionError("no search field")
+    field.text = "parsnips"
+    shown(device, "Nothing found among the open tasks and projects on this phone.")
+    picture(device, "search-none.png")
+    field.text = "roses"
+    shown(device, "Tasks")
+    shown(device, "Roses")
+    // The bar and the plus make room for the keyboard.
+    if (!device.wait(Until.gone(By.desc("Browse")), WAIT_MS)) throw AssertionError("the bar stayed up with the keyboard")
+    picture(device, "search.png")
+    // Back closes the keyboard first: the results and the words stay, and the bar comes back.
+    device.pressBack()
+    place(device, "Browse")
+    shown(device, "roses")
+    shown(device, "Prune the roses").click()
+    shown(device, "Back")
+    device.pressBack()
+    if (!device.wait(Until.gone(By.text("Back")), WAIT_MS)) throw AssertionError("the card stayed open")
+    shown(device, "roses")
+    shown(device, "Prune the roses")
+    device.pressBack()
+    shown(device, "Focus")
+    if (device.hasObject(By.text("roses"))) throw AssertionError("the words outlived Search")
+  }
+
   private fun checkOff(title: String, device: UiDevice = launch()) {
     shown(device, title)
     val box = device.wait(Until.findObject(By.desc("Done: $title")), WAIT_MS)
