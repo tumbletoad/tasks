@@ -1,8 +1,9 @@
 // The list a place picker opens: a field that filters as you type and the places below it, each
 // named with the projects above it, so a name at two depths reads as two places. The arrows move in
-// the list while focus stays in the field; Enter or a click takes one. On a tree a path typed with
+// the list while focus stays in the field, the first Down after typing staying on the match marked;
+// Enter or a click takes one. On a tree a path typed with
 // slashes ("renovation/kitchen") finds the place it names too.
-import { type KeyboardEvent } from "react";
+import { useRef, type KeyboardEvent } from "react";
 import {
   Autocomplete,
   Dialog,
@@ -108,6 +109,23 @@ export const enterTakes =
     if (option instanceof HTMLElement) onTake(option.dataset["key"]);
   };
 
+/**
+ * After typing, the first match is already marked: the first Down stays on it, so a hand that
+ * presses Down to reach the match by habit does not land on "New project" below it.
+ */
+function downStays(
+  e: KeyboardEvent<HTMLInputElement>,
+  typed: string,
+  arrowed: { current: boolean },
+): void {
+  if (e.key !== "ArrowDown" || typed === "" || arrowed.current) return;
+  arrowed.current = true;
+  const first = e.currentTarget.closest('[role="dialog"]')?.querySelector('[role="option"]');
+  if (first?.getAttribute("data-focused") !== "true") return;
+  e.preventDefault();
+  e.stopPropagation();
+}
+
 export function PlaceList({
   label,
   search,
@@ -133,15 +151,28 @@ export function PlaceList({
   readonly onTake: (key: unknown) => void;
 }) {
   const t = useT();
+  /** An arrow was pressed since the last thing typed. */
+  const arrowed = useRef(false);
+  const takes = enterTakes(onTake);
   return (
     <Dialog className={pickerStyles.dialog} aria-label={label}>
-      <Autocomplete filter={filter} inputValue={typed} onInputChange={onTyped}>
+      <Autocomplete
+        filter={filter}
+        inputValue={typed}
+        onInputChange={(input) => {
+          arrowed.current = false;
+          onTyped(input);
+        }}
+      >
         <SearchField aria-label={search} autoFocus>
           <Input
             className={pickerStyles.field}
             placeholder={search}
             {...(maxLength === undefined ? {} : { maxLength })}
-            onKeyDownCapture={enterTakes(onTake)}
+            onKeyDownCapture={(e) => {
+              downStays(e, typed, arrowed);
+              takes(e);
+            }}
           />
         </SearchField>
         <ListBox
