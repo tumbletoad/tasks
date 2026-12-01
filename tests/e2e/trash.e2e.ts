@@ -119,7 +119,9 @@ test.describe("[A5.trash.e2e] A task taken away and brought back in the page", (
     const restore = rowOf(page, one).locator('[data-part="restore"]');
     await restore.focus();
     await page.keyboard.press("Enter");
-    await expect(toast(page)).toHaveText(`Back in Open, in Home: ${titled(one)}`, { timeout: SLOW_MS });
+    await expect(toast(page)).toHaveText(`Back in Open, in Home: ${titled(one)}`, {
+      timeout: SLOW_MS,
+    });
     await expect(rowOf(page, one)).toHaveCount(0, { timeout: SLOW_MS });
 
     // Restore these brings back the change's tasks, with one Undo for them.
@@ -146,7 +148,9 @@ test.describe("[A5.trash.e2e] A task taken away and brought back in the page", (
       .locator('[data-part="facts"] [data-part="restore"], dd [data-part="restore"]')
       .first()
       .click();
-    await expect(toast(page)).toHaveText(`Back in Open, in Home: ${titled(one)}`, { timeout: SLOW_MS });
+    await expect(toast(page)).toHaveText(`Back in Open, in Home: ${titled(one)}`, {
+      timeout: SLOW_MS,
+    });
     await expect(shown.locator('[data-part="in-trash"]')).toHaveCount(0, { timeout: SLOW_MS });
     expect(await violations(page)).toEqual([]);
   });
