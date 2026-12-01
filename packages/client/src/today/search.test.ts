@@ -40,6 +40,10 @@ describe("[S5.phone.search] search finds the open tasks and projects the phone h
     expect(titles("vet roses")).toEqual([]);
   });
 
+  it("finds a task by the project it sits in, not by a project further up", () => {
+    expect(titles("garden")).toEqual(["Call the vet", "Prune the roses"]);
+  });
+
   it("finds live projects by name, an archived one not", () => {
     const found = searchOf("roses", tasks, nodes).projects.map((entry) => entry.node.title);
     expect(found).toEqual(["Rosés"]);

@@ -1,8 +1,9 @@
-// What the phone's Search finds among the rows it holds: the open tasks whose title or project's name
-// holds every word typed, then the live projects whose name holds them all, as Browse lists them.
+// What the phone's Search finds among the rows it holds: the open tasks whose title or the name of
+// the project they sit in holds every word typed, then the live projects whose name holds them
+// all, as Browse lists them. A project's name finds its own tasks, not those of the projects below
+// it: those are one tap away in its list.
 // Case and accents do not count. Finished tasks, notes and pages are on the computer only.
 import type { NodeRow, TaskRow } from "../store/rows.ts";
-import { trail } from "../store/tree.ts";
 import { sidebarTree, type TreeEntry } from "./groups.ts";
 
 const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase();
@@ -27,10 +28,10 @@ export function searchOf(
     const folded = fold(text);
     return words.every((word) => folded.includes(word));
   };
-  const place = (task: TaskRow) =>
-    trail(nodes, task.parent)
-      .map((node) => node.title)
-      .join(" ");
+  const place = (task: TaskRow) => {
+    const node = nodes.get(task.parent);
+    return node?.kind === "project" ? node.title : "";
+  };
   // A task found by its own title comes before one found through its project.
   const found = [...tasks]
     .filter((task) => holds(`${task.title} ${place(task)}`))
