@@ -795,19 +795,29 @@ export function TaskList({
   // nearest row that is left, unless it already went somewhere in the page. After the overlay gave
   // focus back, which it does as it goes.
   // A window a link or a reload opened has no row it came from: its own row, if the list has it.
+  // A row on its way out after a check-off leaves first: a focused row holds its place, so focus
+  // put in the list sooner would keep a row where it no longer belongs, to move under the next click.
   const shownBefore = useRef<string | undefined>(undefined);
+  const returning = useRef<{ key: string | undefined; keys: readonly string[] } | undefined>(
+    undefined,
+  );
   useEffect(() => {
     if (showing !== undefined) {
       shownBefore.current = showing;
+      returning.current = undefined;
       return;
     }
     const shown = shownBefore.current;
-    const from = opener.current ?? (shown === undefined ? undefined : rowsAround(shown));
-    opener.current = undefined;
-    shownBefore.current = undefined;
-    setRenaming(undefined);
-    if (from === undefined) return;
+    if (shown !== undefined) {
+      returning.current = opener.current ?? rowsAround(shown);
+      opener.current = undefined;
+      shownBefore.current = undefined;
+      setRenaming(undefined);
+    }
+    const from = returning.current;
+    if (from === undefined || [...holding.values()].some((entry) => entry.done)) return;
     const frame = requestAnimationFrame(() => {
+      returning.current = undefined;
       const active = document.activeElement;
       if (active !== null && active !== document.body && active.closest("[data-list]") !== null) {
         return;
@@ -817,7 +827,7 @@ export function TaskList({
     return () => {
       cancelAnimationFrame(frame);
     };
-  }, [showing]);
+  }, [showing, holding]);
 
   /** Closes the window; an injected task leaves with it (its route is left). */
   const closeWindow = useCallback(() => {

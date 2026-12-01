@@ -523,6 +523,11 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
     await expect(toast(page)).toHaveText("Done");
     await middle.locator('[data-part="window-close"]').click();
     await expect(middle).toHaveCount(0);
+    // The step finished in the window leaves the list: the focus coming back does not hold it
+    // there to leave under the next click.
+    await expect(
+      main(page).locator("li[data-task]").filter({ hasText: "Find three sources" }),
+    ).toHaveCount(0, { timeout: SLOW_MS });
     const outline = main(page).locator("li[data-task]").filter({ hasText: "Write the outline" });
     await outline.locator('[data-part="check"]').first().click();
     await expect(outline).toHaveCount(0, { timeout: SLOW_MS });
