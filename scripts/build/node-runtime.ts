@@ -14,6 +14,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readTarGz, readZip } from "./archive.ts";
 import type { Platform } from "./platforms.ts";
+import { download } from "./download.ts";
 
 export const NODE_PIN_FILE = join(dirname(fileURLToPath(import.meta.url)), "node-pin.json");
 
@@ -126,10 +127,8 @@ export function verifyWithGpgv(
   return { ok: false, problem: `gpgv exited ${String(result.status)}: ${status || "no status"}` };
 }
 
-async function download(url: string, to: string): Promise<Buffer> {
-  const response = await fetch(url, { redirect: "follow" });
-  if (!response.ok) throw new Error(`GET ${url}: HTTP ${String(response.status)}`);
-  const data = Buffer.from(await response.arrayBuffer());
+async function downloadTo(url: string, to: string): Promise<Buffer> {
+  const data = await download(url);
   const tmp = `${to}.part`;
   writeFileSync(tmp, data);
   renameSync(tmp, to);
@@ -139,7 +138,7 @@ async function download(url: string, to: string): Promise<Buffer> {
 /** Reads a cached download, or fetches it. Cached bytes are verified like fresh ones. */
 async function cached(url: string, to: string): Promise<Buffer> {
   if (existsSync(to)) return readFileSync(to);
-  return download(url, to);
+  return downloadTo(url, to);
 }
 
 export interface FetchedRuntime {
@@ -169,11 +168,11 @@ export async function fetchNodeRuntime(options: FetchOptions): Promise<FetchedRu
   mkdirSync(dir, { recursive: true });
 
   // SHASUMS256.txt and its signature are small, so they are always fetched fresh.
-  const shasums = await download(
+  const shasums = await downloadTo(
     new URL("SHASUMS256.txt", pin.base).href,
     join(dir, "SHASUMS256.txt"),
   );
-  await download(new URL("SHASUMS256.txt.sig", pin.base).href, join(dir, "SHASUMS256.txt.sig"));
+  await downloadTo(new URL("SHASUMS256.txt.sig", pin.base).href, join(dir, "SHASUMS256.txt.sig"));
   const keyring = await cached(pin.signature.keyring, join(dir, "release-keys.kbx"));
   if (sha256(keyring) !== pin.signature.keyringSha256) {
     throw new Error("the Node release keyring does not match its pinned SHA-256");
