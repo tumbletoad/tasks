@@ -151,7 +151,7 @@ export function NewTaskWindow({
   const level = draft.priority;
   const efforts = effortOptions(state.scales, draft.effort ?? "");
   return (
-    <WindowOverlay label={t("new.label")} id="new-task" name="new" onClose={windows.close}>
+    <WindowOverlay label={t("new.label")} id="new-task" name="new" onClose={windows.close} fit>
       <WindowFrame
         id="new-task"
         start={title}
@@ -163,8 +163,9 @@ export function NewTaskWindow({
             <input
               ref={title}
               data-part="new-title"
+              data-rest=""
               aria-label={t("new.title")}
-              placeholder={t("new.label")}
+              placeholder={t("new.titlePlaceholder")}
               value={draft.title}
               maxLength={300}
               dir="auto"
@@ -184,8 +185,9 @@ export function NewTaskWindow({
             <input
               className={editor.field}
               data-part="new-brief"
+              data-rest=""
               aria-label={t("new.brief")}
-              placeholder={t("new.brief")}
+              placeholder={t("new.briefPlaceholder")}
               value={draft.summary}
               maxLength={200}
               dir="auto"
@@ -205,10 +207,11 @@ export function NewTaskWindow({
             <textarea
               ref={description}
               className={editor.field}
-              rows={3}
+              rows={2}
               data-part="new-description"
+              data-rest=""
               aria-label={t("new.description")}
-              placeholder={t("new.description")}
+              placeholder={t("new.descriptionPlaceholder")}
               value={draft.context}
               dir="auto"
               onChange={(event) => {

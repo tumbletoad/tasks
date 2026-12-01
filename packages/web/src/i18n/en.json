@@ -1298,10 +1298,13 @@
   "routine.stale": "This routine could not be read again. What shows may be out of date.",
   "new.label": "New task",
   "new.title": "Title",
-  "new.brief": "Brief: one line",
+  "new.brief": "Brief",
   "new.description": "Description",
   "new.add": "Add task",
   "new.discard": "Discard",
+  "new.titlePlaceholder": "Task name",
+  "new.briefPlaceholder": "One line on what done looks like",
+  "new.descriptionPlaceholder": "Description, notes, links",
   "new.addReadOnly": "The task was not added: {why}. Its words are still here.",
   "keys.addInWindow": "Write the new task in its window, with what the field holds"
 }

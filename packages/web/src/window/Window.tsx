@@ -26,6 +26,7 @@ const styles = classes(css, [
   "overlay",
   "modal",
   "dialog",
+  "fit",
   "frame",
   "head",
   "path",
@@ -59,6 +60,7 @@ export function WindowOverlay({
   id,
   name,
   onClose,
+  fit = false,
   children,
 }: {
   readonly label: string;
@@ -66,6 +68,8 @@ export function WindowOverlay({
   readonly id: string;
   readonly name: string;
   readonly onClose: () => void;
+  /** As tall as what it holds, up to a task window's height: a thing still being written. */
+  readonly fit?: boolean;
   readonly children: ReactNode;
 }) {
   const typedAtPress = useRef(false);
@@ -92,7 +96,7 @@ export function WindowOverlay({
         if (!open) onClose();
       }}
     >
-      <Modal className={styles.modal}>
+      <Modal className={fit ? `${styles.modal} ${styles.fit}` : styles.modal}>
         <Dialog
           className={styles.dialog}
           aria-label={label}

@@ -63,6 +63,7 @@ test.describe("[A7.3.12.new-task.e2e.add] A new task written in its window", () 
       .click();
     await win.getByRole("radiogroup", { name: "Effort" }).getByRole("radio", { name: "M" }).click();
     await win.locator('[data-part="new-title"]').fill(title);
+    const small = await win.boundingBox();
     await win.locator('[data-part="new-title"]').press("Enter");
 
     await expect(newWindow(page)).toHaveCount(0, { timeout: SLOW_MS });
@@ -70,6 +71,12 @@ test.describe("[A7.3.12.new-task.e2e.add] A new task written in its window", () 
     const ref = refIn(page);
     const shown = taskWindow(page, ref);
     await expect(shown.locator('[data-part="window-title"]')).toHaveText(title);
+    // As tall as it held, it grows downward into the task's window: the same top, side and width.
+    const grown = await shown.boundingBox();
+    expect(grown?.y).toBe(small?.y);
+    expect(grown?.x).toBe(small?.x);
+    expect(grown?.width).toBe(small?.width);
+    expect(small?.height ?? 0).toBeLessThan(grown?.height ?? 0);
     await expect(shown.locator('textarea[data-part="composer"]')).toBeVisible();
     expect(adds).toHaveLength(1);
     expect(await read(world, ref)).toMatchObject({
