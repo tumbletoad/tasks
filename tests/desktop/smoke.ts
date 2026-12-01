@@ -1,10 +1,13 @@
-// `pnpm desktop-smoke <dist/linux-…>`: the built desktop window on a GitHub Linux runner, under a
-// virtual display (`xvfb-run -a`). It changes the runner's kernel setting and AppArmor with sudo,
-// so it refuses to run anywhere but in GitHub Actions on Linux.
+// `pnpm desktop-smoke <dist>`: the Linux build installed as a person installs it, on a GitHub
+// runner, under a virtual display (`xvfb-run -a`). It installs into the runner account's own
+// ~/.local and changes the runner's kernel setting and AppArmor with sudo, so it refuses to run
+// anywhere but in GitHub Actions on Linux. `<dist>` is a test-signed build's folder: the archive,
+// SHA256SUMS with both signatures, the test installer and the one line's bootstrap.
 //
-//   1. A test install of the built version folder at ~/.local/share/ttasks (the path the
-//      administrator's AppArmor profile names), with one space, made over a session of the
-//      person's class: the command line rightly refuses `space create` without a terminal.
+//   1. The bootstrap with `--source <dist>`: the daily install. Then the command in ~/.local/bin,
+//      the launcher entry in ~/.local/share/applications, the login service where the runner has a
+//      user service manager, and the window the bootstrap opened, with the window class the
+//      entry names (what a dock matches). One space, made over a session of the person's class.
 //   2. The window, driven by Playwright: it signs in by itself (the page reaches the space's route,
 //      which it does only after the service accepted its token), keeps no token in localStorage,
 //      stays on the service's origin when the page navigates away, and opens no popup.
@@ -13,22 +16,25 @@
 //   4. With kernel.apparmor_restrict_unprivileged_userns=1 (stock Ubuntu 24.04): `ttasks open`
 //      opens the browser with `w=apparmor`, and no window runs, sandboxed or not.
 //   5. With the AppArmor profile the page's notice gives an administrator: the window shows again.
+//   6. `ttasks uninstall --yes` at a terminal: the entry, the command and the program go; the data
+//      folder stays.
+// It stops at its first failed step.
 //
 // The job's log is public: nothing this prints holds a sign-in code. A URL is shown by its origin
 // and path, and every detail and error is scrubbed of `#k=…` before it is printed.
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { _electron } from "@playwright/test";
+import { DESKTOP_APP_ID } from "../../packages/brand/src/index.ts";
 import { readServiceJson } from "../../packages/service/test/harness.ts";
 import { classSession, ownSpace } from "../../packages/service/test/ops-helpers.ts";
-import { layoutTestInstall } from "../../packages/testkit/src/install.ts";
 import { APPARMOR_COMMANDS } from "../../packages/web/src/apparmor.ts";
 
 if (process.platform !== "linux" || process.env["GITHUB_ACTIONS"] !== "true") {
   throw new Error(
-    "the desktop smoke changes kernel and AppArmor settings: GitHub Actions on Linux only",
+    "the desktop smoke installs into the runner's account and changes kernel and AppArmor settings: GitHub Actions on Linux only",
   );
 }
 const NL = "\n";
@@ -36,13 +42,12 @@ const IN_WINDOW = `Opened TTasks in its window.${NL}`;
 const IN_BROWSER = `Opened TTasks in the browser.${NL}`;
 
 const dist = resolve(process.argv[2] ?? "");
-const [version] = readdirSync(dist);
-if (version === undefined) throw new Error(`${dist} holds no version folder`);
-const root = join(homedir(), ".local", "share", "ttasks");
-rmSync(root, { recursive: true, force: true });
-const install = layoutTestInstall(join(dist, version), root);
-const app = join(install.versionFolder, "app", "ttasks-app");
-const openers = join(homedir(), "ttasks-smoke-openers");
+const home = homedir();
+const root = join(home, ".local", "share", "ttasks");
+const data = join(home, ".ttasks");
+const command = join(home, ".local", "bin", "ttasks");
+const entry = join(home, ".local", "share", "applications", `${DESKTOP_APP_ID}.desktop`);
+const openers = join(home, "ttasks-smoke-openers");
 const opened = join(openers, "opened.txt");
 mkdirSync(openers, { recursive: true });
 for (const name of ["gio", "xdg-open"]) {
@@ -50,23 +55,22 @@ for (const name of ["gio", "xdg-open"]) {
     mode: 0o755,
   });
 }
-const env = {
-  ...process.env,
-  TTASKS_HOME: root,
-  PATH: `${openers}:${process.env["PATH"] ?? ""}`,
-};
+// The runner's environment without TTASKS_HOME: the account's daily install.
+const env: Record<string, string> = {};
+for (const [name, value] of Object.entries(process.env)) {
+  if (value !== undefined && name !== "TTASKS_HOME") env[name] = value;
+}
+env["PATH"] = `${openers}:${process.env["PATH"] ?? ""}`;
 
 function run(
   file: string,
   args: readonly string[],
 ): { status: number; stdout: string; stderr: string } {
-  const result = spawnSync(file, args, { env, encoding: "utf8", timeout: 180_000 });
+  const result = spawnSync(file, args, { env, encoding: "utf8", input: "", timeout: 600_000 });
   return { status: result.status ?? -1, stdout: result.stdout, stderr: result.stderr };
 }
 
-function ttasks(...args: string[]) {
-  return run(install.launcher, args);
-}
+const ttasks = (...args: string[]) => run(command, args);
 
 /** Text for the log: a sign-in code, wherever it stands (a URL, a navigation log), is cut out. */
 const scrub = (text: string): string => text.replace(/#k=[^\s"'`]*/g, "#k=(removed)");
@@ -95,14 +99,25 @@ function check(what: string, ok: boolean, detail = ""): void {
 
 /** A session of the person's class over the service's socket, as a terminal's would be. */
 function personSession() {
-  return classSession(root, readServiceJson(root)?.endpoint?.path ?? "", "cli-interactive");
+  return classSession(data, readServiceJson(data)?.endpoint?.path ?? "", "cli-interactive");
 }
 
-const windows = () => run("pgrep", ["-f", app]).stdout.trim();
+/** The window's binary, in the version folder current names (as the process lists it). */
+const app = () =>
+  join(
+    root,
+    "versions",
+    readlinkSync(join(root, "current")).split("/").pop() ?? "",
+    "app",
+    "ttasks-app",
+  );
+const windows = () =>
+  existsSync(join(root, "current")) ? run("pgrep", ["-f", app()]).stdout.trim() : "";
 
 /** Ends every window process of this install, and waits until none runs. */
 function closeWindows(): void {
-  run("pkill", ["-f", app]);
+  if (!existsSync(join(root, "current"))) return;
+  run("pkill", ["-f", app()]);
   for (let i = 0; i < 100 && windows() !== ""; i += 1) run("sleep", ["0.1"]);
 }
 
@@ -113,19 +128,51 @@ function sysctl(value: 0 | 1): void {
 const before = readFileSync("/proc/sys/kernel/apparmor_restrict_unprivileged_userns", "utf8");
 try {
   sysctl(0);
-  // Starts the service; the sign-in it prints is never shown.
-  const started = ttasks("open", "--print-url", "--json");
-  check("the service starts and mints a sign-in", started.status === 0, started.stderr);
+  rmSync(root, { recursive: true, force: true });
+
+  // 1. The one line's bootstrap, from the build's folder: the daily install, then the window.
+  const installed = run("sh", [join(dist, "install-test.sh"), "--source", dist]);
+  check(
+    "the bootstrap installs",
+    installed.status === 0,
+    `${installed.stdout}\n${installed.stderr}`,
+  );
+  check("the command is in ~/.local/bin", run(command, ["version"]).status === 0);
+  const text = existsSync(entry) ? readFileSync(entry, "utf8") : "";
+  check(
+    "the launcher entry is in the app grid's folder, running the command and naming the window's class",
+    text.includes(`Exec="${command}" open\n`) &&
+      text.includes(`StartupWMClass=${DESKTOP_APP_ID}\n`),
+    text,
+  );
+  const manager = run("systemctl", ["--user", "show-environment"]).status === 0;
+  if (manager) {
+    const enabled = run("systemctl", ["--user", "is-enabled", "ttasks.service"]).stdout.trim();
+    check("the login service is installed and enabled", enabled === "enabled", enabled);
+  } else {
+    console.log("note: this runner has no user service manager; the login service was not checked");
+  }
+  check("the bootstrap opened the window", windows() !== "");
+  const tree = run("xwininfo", ["-root", "-tree"]).stdout;
+  check(
+    "the window's class is the entry's StartupWMClass",
+    tree.includes(`("${DESKTOP_APP_ID}" "${DESKTOP_APP_ID}")`),
+    tree
+      .split("\n")
+      .filter((line) => line.includes("TTasks"))
+      .join("\n"),
+  );
+  closeWindows();
   const user = await personSession();
   try {
-    await ownSpace(user, { name: "Smoke", path: join(homedir(), "ttasks-smoke-spaces", "smoke") });
+    await ownSpace(user, { name: "Smoke", path: join(home, "ttasks-smoke-spaces", "smoke") });
   } finally {
     user.close();
   }
   check("a space", true);
 
   // 2. The window itself.
-  const electron = await _electron.launch({ executablePath: app, env, timeout: 60_000 });
+  const electron = await _electron.launch({ executablePath: app(), env, timeout: 60_000 });
   try {
     const page = await electron.firstWindow();
     // The space's route, or the window's own status page with its Try again (a failed sign-in),
@@ -206,7 +253,17 @@ try {
   check("the AppArmor profile loads", profile.status === 0, profile.stderr);
   const allowed = ttasks("open");
   check("the window shows with its sandbox", allowed.stdout === IN_WINDOW, allowed.stderr);
-  closeWindows();
+
+  // 6. The uninstall, at a terminal (`script` gives it one), with the window still open.
+  const binary = app();
+  const removed = run("script", ["-qec", `'${command}' uninstall --yes`, "/dev/null"]);
+  check("ttasks uninstall finishes", removed.status === 0, removed.stdout);
+  check("the window closed", run("pgrep", ["-f", binary]).stdout.trim() === "");
+  check(
+    "the entry, the command and the program are gone",
+    !existsSync(entry) && !existsSync(command) && !existsSync(join(root, "versions")),
+  );
+  check("the data folder stays", existsSync(join(data, "state")));
 } catch (error) {
   if (!(error instanceof Stopped)) {
     const text = error instanceof Error ? (error.stack ?? error.message) : String(error);
@@ -222,7 +279,8 @@ try {
     "apparmor_parser -R /etc/apparmor.d/ttasks; rm -f /etc/apparmor.d/ttasks",
   ]);
   sysctl(before.trim() === "1" ? 1 : 0);
-  // Stopped as `ttasks service stop` stops it: that command, too, is the person's.
+  // Stopped as `ttasks service stop` stops it, if the uninstall did not: that command, too, is the
+  // person's.
   const user = await personSession().catch(() => undefined);
   await user?.call("service/shutdown", {}, { timeoutMs: 10_000 }).catch(() => undefined);
   user?.close();
