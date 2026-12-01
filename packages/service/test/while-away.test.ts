@@ -119,7 +119,7 @@ describe("[A5.while-away.service.question] the questions agents asked wait on th
     };
   }
 
-  test("each waits, newest first, until the person's note after it: not the person's own question, nor one an agent's note follows", async () => {
+  test("each waits, newest first, until the person's note or log entry after it: not the person's own question, nor one an agent's note follows", async () => {
     const { task, ask, row, refs, next } = asking();
     ask(fx.human, "Fixture mine?");
     submit(fx.codex, [{ kind: "log.add", task, body: "Fixture progress" }], next());
@@ -146,6 +146,9 @@ describe("[A5.while-away.service.question] the questions agents asked wait on th
     ask(fx.codex, "Fixture and now?");
     // A task's notes and log entries are numbered in one thread: the notes took their numbers.
     expect(await refs()).toEqual(["l7"]);
+    // The person's log entry answers it as a note does.
+    submit(fx.human, [{ kind: "log.add", task, body: "Fixture done that" }], next());
+    expect(await row()).not.toHaveProperty("questions");
   });
 
   test("[A3.note.retract.question] a note the person takes back answers nothing: the question waits again, and put back it is answered", async () => {

@@ -110,8 +110,6 @@ const record = (patch: Partial<RunRecord> = {}): RunRecord => ({
   machine: "m_00r5mfcw5rfzxb9enb2vg50z3j",
   instance: "codex-work",
   adapter: "codex",
-  place: null,
-  folderKind: "work_folder",
   request: WORK_ON_IT,
   briefHash: "0".repeat(64),
   permission: "full-access",

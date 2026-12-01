@@ -66,7 +66,6 @@ export interface SpaceLaunchRow {
   instance_id: string;
   machine_id: string;
   route: string;
-  place_id: string | null;
   node_version: number | null;
   brief_hash: string | null;
   state: string;
@@ -89,7 +88,6 @@ export interface SpaceRunRow {
   instance_id: string;
   machine_id: string;
   adapter: string;
-  place_id: string | null;
   request: string | null;
   spec: object;
   state: string;
@@ -440,8 +438,6 @@ export function decodeLaunch(row: SpaceLaunchRow): LaunchIntent {
     machine: row.machine_id,
     instance: row.instance_id,
     route,
-    place: row.place_id,
-    folderKind: row.place_id === null ? "work_folder" : "place",
     taskVersion: row.node_version,
     briefHash: row.brief_hash,
     state,
@@ -560,8 +556,6 @@ export function decodeRun(row: SpaceRunRow): RunRecord {
     machine: row.machine_id,
     instance: row.instance_id,
     adapter,
-    place: row.place_id,
-    folderKind: row.place_id === null ? "work_folder" : "place",
     request: row.request,
     briefHash,
     permission,

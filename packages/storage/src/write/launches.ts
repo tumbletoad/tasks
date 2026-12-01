@@ -130,7 +130,6 @@ export interface LaunchRecord {
   instance_id: string;
   machine_id: Id<"m">;
   route: string;
-  place_id: Id<"pl"> | null;
   node_version: number | null;
   brief_hash: string | null;
   state: LaunchState;
@@ -173,7 +172,6 @@ export function decodeLaunch(row: Row): LaunchRecord {
     instance_id: r.text("instance_id"),
     machine_id: r.id("machine_id", "m"),
     route: r.text("route", (v) => ROUTES.includes(v)),
-    place_id: r.optText("place_id", (v) => isId(v, "pl")) as Id<"pl"> | null,
     node_version: r.optInt("node_version", "seq"),
     brief_hash: r.optText("brief_hash"),
     state: r.oneOf("state", LAUNCH_STATES),

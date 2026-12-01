@@ -272,7 +272,6 @@ export {
   folderKey,
   folderProblem,
   folderView,
-  foldersOf,
   isFolderForm,
   rebased,
   segmentsOf,
@@ -400,4 +399,3 @@ export type { TreeConflict, TreeRequest } from "./tree/tx.ts";
 export { commandStands, type TreeResult } from "./tree/core.ts";
 export { TreeSpaceWriter, type MachineInfo, type MachineOs } from "./tree/space-writer.ts";
 export { claimRequestId } from "./tree/routines.ts";
-export { asToday } from "./tree/runs.ts";

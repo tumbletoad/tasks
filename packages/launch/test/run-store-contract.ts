@@ -369,8 +369,6 @@ export function runStoreContract(
         machine: backend.machine,
         instance: "codex-work",
         adapter: "codex",
-        place: input.place,
-        folderKind: input.place === null ? "work_folder" : "place",
         request: input.request,
         briefHash: HASH,
         permission: "full-access",
