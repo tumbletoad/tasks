@@ -1643,7 +1643,10 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
     },
     {
       op: "task.add",
-      input: { tasks: [{ title: "Fix the gate", sources: [ticket("gate-1")] }] },
+      // Its project the move below goes in: an add makes it, a move makes none.
+      input: {
+        tasks: [{ title: "Fix the gate", under: "Farm/Barn", sources: [ticket("gate-1")] }],
+      },
       as: "t1",
       user: true,
     },

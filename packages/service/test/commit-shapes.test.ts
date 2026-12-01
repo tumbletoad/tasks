@@ -130,6 +130,10 @@ describe("[S2.replay.shapes] a commit's record in each shape reads, undoes and r
       const [gate, fence] = (added.tasks ?? []).map((t) => t.ref);
       if (gate === undefined || fence === undefined) throw new Error(JSON.stringify(added));
       const refs = { gate, fence, yard: `Fixture yard ${shape}` };
+      // The projects the moves go in: a move makes none.
+      for (const path of [refs.yard, `${refs.yard} agent`]) {
+        await said("group.manage", { action: "create", path });
+      }
       const read = async () => ({
         gate: await said("task.get", { task: gate, sections: ["sources", "history"] }),
         fence: await said("task.get", { task: fence, sections: ["sources", "history"] }),
