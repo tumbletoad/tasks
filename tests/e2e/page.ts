@@ -98,27 +98,42 @@ export async function showsSpace(page: Page, name: string): Promise<void> {
   });
 }
 
+/** A task's window over the view, by the task's reference: there is one at a time. */
+export function taskWindow(page: Page, ref: string): Locator {
+  return page.locator(`[data-part="window"][data-ref="${ref}"]`);
+}
+
 /**
- * Opens a task's card through its link, signed in, and waits for its thread: its notes, sessions
- * and runs are drawn. Returns the task's row.
+ * Opens a task's window through its link, signed in, and waits for its thread: its notes,
+ * sessions and runs are drawn. Returns the window.
  */
 export async function openTask(page: Page, world: World, ref: string): Promise<Locator> {
   await signIn(page, world, `/s/${world.mira.id}/task/${ref}`);
   await showsSpace(page, world.mira.name);
-  const row = page.locator(`main li[data-task="${ref}"]`);
-  await expect(row.locator('[data-part="title"]')).toHaveAttribute("aria-expanded", "true", {
-    timeout: SLOW_MS,
-  });
-  await threadDrawn(row);
-  return row;
+  const window = taskWindow(page, ref);
+  await expect(window).toBeVisible({ timeout: SLOW_MS });
+  await threadDrawn(window);
+  return window;
 }
 
-/** Waits for an open card's thread: its notes, sessions and runs are drawn. */
-export async function threadDrawn(row: Locator): Promise<void> {
+/**
+ * Opens a task's window from its row in the view on screen, as a click on its title does, and
+ * waits for its thread. Returns the window.
+ */
+export async function openRow(page: Page, ref: string): Promise<Locator> {
+  await page.locator(`main li[data-task="${ref}"] [data-part="title"]`).click();
+  const window = taskWindow(page, ref);
+  await expect(window).toBeVisible({ timeout: SLOW_MS });
+  await threadDrawn(window);
+  return window;
+}
+
+/** Waits for an open window's thread: its notes, sessions and runs are drawn. */
+export async function threadDrawn(window: Locator): Promise<void> {
   await expect(
-    row
+    window
       .getByRole("list", { name: "Notes, log, sessions and runs" })
-      .or(row.getByText("Nothing logged yet.")),
+      .or(window.getByText("Nothing logged yet.")),
   ).toBeVisible({ timeout: SLOW_MS });
 }
 

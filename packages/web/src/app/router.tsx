@@ -212,7 +212,9 @@ const routeTree = rootRoute.addChildren([
   ]),
 ]);
 
-export const router = createRouter({ routeTree, defaultPreload: false });
+// Back and Forward bring a view back where it was scrolled to, so closing a task's window with
+// Back leaves its list where it was.
+export const router = createRouter({ routeTree, defaultPreload: false, scrollRestoration: true });
 
 declare module "@tanstack/react-router" {
   interface Register {

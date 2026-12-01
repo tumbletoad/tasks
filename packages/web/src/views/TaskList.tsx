@@ -793,10 +793,17 @@ export function TaskList({
   // The window closed (Close, Escape, Back): focus goes back to the row it was opened from, or the
   // nearest row that is left, unless it already went somewhere in the page. After the overlay gave
   // focus back, which it does as it goes.
+  // A window a link or a reload opened has no row it came from: its own row, if the list has it.
+  const shownBefore = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (expanded !== undefined) return;
-    const from = opener.current;
+    if (expanded !== undefined) {
+      shownBefore.current = expanded;
+      return;
+    }
+    const shown = shownBefore.current;
+    const from = opener.current ?? (shown === undefined ? undefined : rowsAround(shown));
     opener.current = undefined;
+    shownBefore.current = undefined;
     setRenaming(undefined);
     if (from === undefined) return;
     const frame = requestAnimationFrame(() => {
@@ -1384,7 +1391,12 @@ export function TaskList({
           : {})}
       />
       {expandedRow === undefined ? null : (
-        <WindowOverlay label={expandedRow.title} onClose={collapse}>
+        <WindowOverlay
+          label={expandedRow.title}
+          id={expandedRow.id}
+          name={expandedRow.ref}
+          onClose={collapse}
+        >
           <TaskWindow
             key={expandedRow.id}
             task={expandedRow}

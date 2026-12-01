@@ -42,7 +42,11 @@ export function useTaskWindow(): (task: Pick<TaskRow, "ref"> | undefined, gone?:
       search: withoutTask(location.search as Search),
     } as never);
     router.history.replace(view.href, state);
-    router.history.push(location.href, { ...state, window: 1 });
+    // The history writes the browser's entry in a microtask, and a push queued in the same task
+    // would take the replaced entry's place.
+    queueMicrotask(() => {
+      router.history.push(location.href, { ...state, window: 1 });
+    });
   }, [location, router]);
 
   return useCallback(
@@ -60,6 +64,7 @@ export function useTaskWindow(): (task: Pick<TaskRow, "ref"> | undefined, gone?:
           search: withoutTask,
           state: kept(now.state),
           replace: true,
+          resetScroll: false,
         } as never);
         return;
       }
@@ -73,6 +78,8 @@ export function useTaskWindow(): (task: Pick<TaskRow, "ref"> | undefined, gone?:
           window: depth + 1,
           ...(typeof from === "string" ? { behind: from } : {}),
         },
+        // The list stays where it is under the window.
+        resetScroll: false,
       } as never);
     },
     [navigate, router],

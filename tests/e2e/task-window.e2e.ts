@@ -1,11 +1,12 @@
-// The expanded task end to end, in Chromium and Firefox
-// against the real service process with fixture data.
+// The task's window end to end, in Chromium and Firefox against the real service process with
+// fixture data.
 //
-// Verify line: no fact string twice in one expanded task; a link to a task in each lifecycle
-// opens it; the keyboard path passes. Also: untrusted text in every part of a task stays text,
-// only allowed schemes become links, no CSP report, axe finds nothing in the expanded task in
-// either theme, and the screenshots in Sumi and Washi at 1,440 px (and 390 px) for review.
-import { expect, type Page } from "@playwright/test";
+// Verify line: no fact string twice in a task's window; a link to a task in each lifecycle opens its
+// window over the view that holds it; the keyboard path passes; opening and closing never moves the
+// list. Also: untrusted text in every part of a task stays text, only allowed schemes become links,
+// no CSP report, axe finds nothing in the window in either theme, and the screenshots in Sumi and
+// Washi at 1,440 px and 390 px for review.
+import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
 import {
   axeFound,
@@ -15,6 +16,7 @@ import {
   picture,
   showsSpace,
   signIn,
+  taskWindow,
   threadDrawn,
   violations,
   watchViolations,
@@ -95,35 +97,36 @@ async function richTask(world: World, tag: string): Promise<{ ref: string; title
 }
 
 /**
- * Every fact string the expanded task shows, as the person sees it: the header's title and
- * summary, the facts, the content's lines, and the thread's entry texts. An entry's actor and
- * time are its label, not a fact, and repeat by design.
+ * Every fact string the task's window shows, as the person sees it: the title and the brief, the
+ * properties, the main column's lines, and the thread's entry texts. An entry's actor and time are
+ * its label, not a fact, and repeat by design; the header's path is the way to the task's place.
  */
-const shownFacts = (page: Page, ref: string) =>
-  page.evaluate((r) => {
-    const row = document.querySelector(`li[data-task="${r}"]`);
-    if (row === null) return [];
+const shownFacts = (dialog: Locator) =>
+  dialog.evaluate((root) => {
     const visible = (e: Element) =>
       (e as HTMLElement).checkVisibility({ opacityProperty: true, visibilityProperty: true });
-    const parts = [
-      ...row.querySelectorAll('[data-part="title"], [data-part="summary"] [dir]'),
-      ...row.querySelectorAll('[data-part="expanded"] [data-fact]'),
-      ...row.querySelectorAll('[data-part="expanded"] [data-part="entry-text"]'),
+    const chosen = [
+      ...root.querySelectorAll(
+        '[data-part="window-title"], [data-part="summary"] [dir], [data-fact], [data-part="entry-text"], dd',
+      ),
     ];
-    // Every other visible text of the header (the row's columns) counts too: none may repeat a fact.
-    const line = row.querySelector("[data-row-line]");
-    const slots = line === null ? [] : [...line.querySelectorAll("span, button")];
-    const chosen = [...new Set([...parts, ...slots])];
     // Each text once: an element inside another chosen one is that one's text already.
     return chosen
       .filter((e) => !chosen.some((other) => other !== e && other.contains(e)))
       .filter(visible)
       .map((e) => e.textContent.trim())
       .filter((text) => text !== "");
+  });
+
+/** Where the list is: the page's scroll and where a row stands on screen. */
+const placeOf = (page: Page, ref: string) =>
+  page.evaluate((r) => {
+    const row = document.querySelector(`main li[data-task="${r}"]`);
+    return { scroll: window.scrollY, top: row?.getBoundingClientRect().top ?? Number.NaN };
   }, ref);
 
-test.describe("[A7.3.12.m5-06.e2e.expanded] The expanded task: each fact once, untrusted text as text", () => {
-  test("content, sources with their own text, the project's folder, the thread and the facts, each fact once", async ({
+test.describe("[A7.3.12.m5-06.e2e.expanded] The task's window: each fact once, untrusted text as text", () => {
+  test("content, sources with their own text, the project's folder, the thread and the properties, each fact once", async ({
     page,
     world,
   }) => {
@@ -136,7 +139,7 @@ test.describe("[A7.3.12.m5-06.e2e.expanded] The expanded task: each fact once, u
     await signIn(page, world, `/s/${world.mira.id}/task/${ref}`);
     await showsSpace(page, world.mira.name);
 
-    // The link lands on the host view, its project's screen, with the task expanded in its URL.
+    // The link lands on the host view, its project's screen, with the task's window over it.
     await expect(page).toHaveURL(
       new RegExp(`/s/${world.mira.id}/project/[a-z0-9_]+\\?task=${ref}$`),
       {
@@ -147,10 +150,12 @@ test.describe("[A7.3.12.m5-06.e2e.expanded] The expanded task: each fact once, u
       "aria-current",
       "page",
     );
-    const row = page.locator(`li[data-task="${ref}"]`);
-    await expect(row.locator('[data-part="title"]')).toHaveAttribute("aria-expanded", "true");
-    await expect(row.getByRole("region", { name: title })).toBeVisible();
-    const body = row.locator('[data-part="expanded"]');
+    const body = taskWindow(page, ref);
+    await expect(page.getByRole("dialog", { name: title })).toBeVisible();
+    await expect(body.locator('[data-part="window-heading"]')).toBeFocused();
+    // The header: the path to the task, each part a link, then the task's reference.
+    await expect(body.locator('[data-part="window-path"]')).toContainText("Lumen");
+    await expect(body.locator('[data-part="window-path"]')).toContainText(ref);
 
     // Sources show their own text: no kind label, a ticket's key first, the person after.
     const sources = body.locator('[data-part="source"]');
@@ -181,9 +186,9 @@ test.describe("[A7.3.12.m5-06.e2e.expanded] The expanded task: each fact once, u
     await expect(context.locator("li")).toHaveCount(2);
     await expect(context.locator('a[href="https://docs.example/runbook"]')).toBeVisible();
     await expect(page.locator('a[href^="javascript:" i]')).toHaveCount(0);
-    await expect(
-      page.locator("[data-part='expanded'] img, [data-part='expanded'] script"),
-    ).toHaveCount(0);
+    await expect(page.locator("[data-part='window'] img, [data-part='window'] script")).toHaveCount(
+      0,
+    );
 
     // The thread: the last six entries, then Earlier shows the rest. A note to agents says so.
     const entries = body.locator("[data-entry]");
@@ -193,7 +198,7 @@ test.describe("[A7.3.12.m5-06.e2e.expanded] The expanded task: each fact once, u
     await expect(body.locator('[data-entry="note"]')).toContainText("to agents");
     await expect(body.locator('[data-entry="log"]').first()).toContainText("evidence");
 
-    // The facts, with short labels, each in its control.
+    // The properties, with short labels, each in its control.
     const facts = body.getByRole("definition");
     const fact = (label: string) =>
       body
@@ -210,13 +215,13 @@ test.describe("[A7.3.12.m5-06.e2e.expanded] The expanded task: each fact once, u
     await expect(fact("Due")).not.toHaveText("");
     expect(await facts.count()).toBe(6);
 
-    // The header: the slots, the chip and the area prefix give way to the body; star and collapse stay.
-    await expect(row.locator('[data-part="star"]')).toBeVisible();
-    await expect(row.locator('[data-part="collapse"]')).toBeVisible();
-    await expect(row.locator('[data-part="tile"]')).toBeHidden();
+    // The row under the window keeps its own controls: it does not grow.
+    const row = page.locator(`main li[data-task="${ref}"]`);
+    await expect(row.locator('[data-part="star"]')).toBeAttached();
+    await expect(row.locator('[data-part="collapse"]')).toHaveCount(0);
 
     // No fact string twice.
-    const shown = await shownFacts(page, ref);
+    const shown = await shownFacts(body);
     expect(shown.length).toBeGreaterThan(15);
     const twice = shown.filter((text, i) => shown.indexOf(text) !== i);
     expect(twice).toEqual([]);
@@ -228,9 +233,9 @@ test.describe("[A7.3.12.m5-06.e2e.expanded] The expanded task: each fact once, u
       timeout: SLOW_MS,
     });
 
-    // Collapsed, the row's own button opens the project's folder.
-    await row.locator('[data-part="collapse"]').click();
-    await expect(row.locator('[data-part="title"]')).toHaveAttribute("aria-expanded", "false");
+    // Closed, the row's own button opens the project's folder.
+    await body.locator('[data-part="window-close"]').click();
+    await expect(body).toBeHidden();
     await expect(row.locator('[data-part="folder"]')).toHaveAccessibleName("Open folder");
 
     expect(await page.evaluate(() => (window as unknown as { __xss: number }).__xss)).toBe(0);
@@ -238,8 +243,8 @@ test.describe("[A7.3.12.m5-06.e2e.expanded] The expanded task: each fact once, u
   });
 });
 
-test.describe("[A7.3.12.m5-06.e2e.task-links] A link to a task in each lifecycle opens it", () => {
-  test("Inbox, a status view, the area view, Completed for a done task, and an unknown task", async ({
+test.describe("[A7.3.12.m5-06.e2e.task-links] A link to a task in each lifecycle opens its window", () => {
+  test("Inbox, a status view, the area view, Completed for a done task, and an unknown task; a reload, Back and Forward", async ({
     page,
     world,
   }) => {
@@ -269,8 +274,7 @@ test.describe("[A7.3.12.m5-06.e2e.task-links] A link to a task in each lifecycle
     const opens = async (ref: string, path: RegExp, current: string) => {
       await page.goto(`${world.origin}/s/${space}/task/${ref}`);
       await expect(page).toHaveURL(path, { timeout: SLOW_MS });
-      const title = page.locator(`li[data-task="${ref}"] [data-part="title"]`);
-      await expect(title).toHaveAttribute("aria-expanded", "true", { timeout: SLOW_MS });
+      await expect(taskWindow(page, ref)).toBeVisible({ timeout: SLOW_MS });
       await expect(page.locator('nav a[aria-current="page"]').first()).toContainText(current);
     };
     await opens(inbox, new RegExp(`/s/${space}/inbox\\?task=${inbox}$`), "Inbox");
@@ -279,24 +283,25 @@ test.describe("[A7.3.12.m5-06.e2e.task-links] A link to a task in each lifecycle
 
     // A completed task: Completed, its outcome, checked off.
     await opens(done, new RegExp(`/s/${space}/completed\\?task=${done}$`), "Completed");
-    const doneRow = page.locator(`li[data-task="${done}"]`);
-    await expect(doneRow.locator('[data-part="outcome"]')).toContainText(
+    const dialog = taskWindow(page, done);
+    await expect(dialog.locator('[data-part="outcome"]')).toContainText(
       `Reports convert from UTC with the clinic's zone ID (${tag}).`,
     );
-    await expect(doneRow.locator('[data-part="lifecycle"]')).toHaveText("Checked off");
-    // A reload keeps the host view and the expansion.
+    await expect(dialog.locator('[data-part="lifecycle"]')).toHaveText("Checked off");
+    // A reload shows it again over its view.
     await page.reload();
-    await expect(doneRow.locator('[data-part="title"]')).toHaveAttribute("aria-expanded", "true", {
-      timeout: SLOW_MS,
-    });
-    // Collapsing pushes the view's own route: Back returns to the task.
-    await doneRow.locator('[data-part="collapse"]').click();
-    await expect(page).toHaveURL(new RegExp(`/s/${space}/completed$`));
+    await expect(dialog).toBeVisible({ timeout: SLOW_MS });
+    // Back closes it, over the view the link put under it; Forward opens it again.
     await page.goBack();
+    await expect(page).toHaveURL(new RegExp(`/s/${space}/completed$`));
+    await expect(dialog).toBeHidden();
+    await page.goForward();
     await expect(page).toHaveURL(new RegExp(`/s/${space}/completed\\?task=${done}$`));
-    await expect(doneRow.locator('[data-part="title"]')).toHaveAttribute("aria-expanded", "true", {
-      timeout: SLOW_MS,
-    });
+    await expect(dialog).toBeVisible({ timeout: SLOW_MS });
+    // Close goes back to the view.
+    await dialog.locator('[data-part="window-close"]').click();
+    await expect(page).toHaveURL(new RegExp(`/s/${space}/completed$`));
+    await expect(dialog).toBeHidden();
 
     // A task that is not in the space: the landing view, and the toast says so.
     await page.goto(`${world.origin}/s/${space}/task/M-999999`);
@@ -308,8 +313,8 @@ test.describe("[A7.3.12.m5-06.e2e.task-links] A link to a task in each lifecycle
   });
 });
 
-test.describe("[A7.3.12.m5-06.e2e.keyboard] The expanded task by keyboard alone", () => {
-  test("Enter expands, Tab reaches the card's controls, Escape collapses to the title, Back reopens, F2 renames, the list keys move on", async ({
+test.describe("[A7.3.12.m5-06.e2e.keyboard] The task's window by keyboard alone", () => {
+  test("Enter opens it with focus on its heading, Tab stays in it, Escape closes it to the row, Forward opens it again, F2 renames, the list keys move on", async ({
     page,
     world,
   }) => {
@@ -331,40 +336,43 @@ test.describe("[A7.3.12.m5-06.e2e.keyboard] The expanded task by keyboard alone"
       .click();
     await expect(page).toHaveURL(new RegExp(`/s/${space}/project/[a-z0-9_]+$`));
     const view = page.url().replace(world.origin, "");
-    const row = page.locator(`li[data-task="${ref}"]`);
+    const row = page.locator(`main li[data-task="${ref}"]`);
     const title = row.locator('[data-part="title"]');
+    const dialog = taskWindow(page, ref);
     await title.focus();
     await page.keyboard.press("Enter");
-    await expect(title).toHaveAttribute("aria-expanded", "true");
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator('[data-part="window-heading"]')).toBeFocused();
     await expect(page).toHaveURL(`${world.origin}${view}?task=${ref}`);
 
-    // Tab walks the header's controls, the brief's Add among them, then the card: the composer,
-    // then the strip, which is one stop (the arrows walk it from Note to Copy), its facts, the
-    // description's Add, then its source link. The description's Add comes with the task's
-    // detail, so the walk starts once it is there.
-    await expect(row.locator('[data-part="add-context"]')).toBeVisible();
+    // Tab walks the window and stays in it: its title, the brief's Add, the description's Add,
+    // its source, the properties, the composer, the strip (one stop: the arrows walk it from Note
+    // to Copy), then the header's menu and Close, and round again. The description's Add comes with
+    // the task's detail, so the walk starts once it is there.
+    await expect(dialog.locator('[data-part="add-context"]')).toBeVisible();
     const active = () =>
       page.evaluate(() => {
         const e = document.activeElement;
         if (e === null) return "";
-        return `${e.tagName.toLowerCase()}:${e.getAttribute("data-part") ?? e.textContent.trim()}`;
+        const inside = e.closest('[data-part="window"]') !== null ? "" : "outside:";
+        return `${inside}${e.tagName.toLowerCase()}:${e.getAttribute("data-part") ?? e.textContent.trim()}`;
       });
     const reached: string[] = [];
-    for (let i = 0; i < 25; i += 1) {
+    for (let i = 0; i < 40; i += 1) {
       await page.keyboard.press("Tab");
       reached.push(await active());
-      if (reached.at(-1)?.startsWith("a:") === true) break;
+      if (reached.at(-1) === "button:window-close") break;
     }
-    expect(reached).toContain("button:star");
-    expect(reached).toContain("button:collapse");
+    expect(reached.filter((stop) => stop.startsWith("outside:"))).toEqual([]);
+    expect(reached).toContain("button:window-title");
     expect(reached).toContain("button:add-summary");
+    expect(reached).toContain("button:add-context");
+    expect(reached).toContain("a:Van rental");
     const composer = reached.indexOf("textarea:composer");
     expect(reached[composer + 1]).toBe("button:note");
-    expect(reached.indexOf("button:star")).toBeLessThan(composer);
-    expect(reached.slice(-2)).toEqual(["button:add-context", "a:Van rental"]);
-    // The facts come after the strip.
-    expect(reached.length - 2).toBeGreaterThan(composer + 2);
-    for (let i = 0; i < 25 && (await active()) !== "button:note"; i += 1) {
+    expect(reached.indexOf("a:Van rental")).toBeLessThan(composer);
+    expect(reached.at(-1)).toBe("button:window-close");
+    for (let i = 0; i < 40 && (await active()) !== "button:note"; i += 1) {
       await page.keyboard.press("Shift+Tab");
     }
     for (let i = 0; i < 6 && (await active()) !== "button:copy"; i += 1) {
@@ -372,46 +380,49 @@ test.describe("[A7.3.12.m5-06.e2e.keyboard] The expanded task by keyboard alone"
     }
     expect(await active()).toBe("button:copy");
 
-    // Escape from inside the card collapses it and puts focus on its title.
+    // Escape from inside the window closes it and puts focus back on the row's title.
     await page.keyboard.press("Escape");
-    await expect(title).toHaveAttribute("aria-expanded", "false");
+    await expect(dialog).toBeHidden();
     await expect(title).toBeFocused();
     await expect(page).toHaveURL(`${world.origin}${view}`);
+    await page.goForward();
+    await expect(dialog).toBeVisible({ timeout: SLOW_MS });
     await page.goBack();
-    await expect(title).toHaveAttribute("aria-expanded", "true", { timeout: SLOW_MS });
+    await expect(dialog).toBeHidden();
 
-    // F2 edits the title in place; Enter saves it, and focus returns to the title.
+    // F2 on the row opens the window with the title's editor; Enter saves it, and focus returns
+    // to the title.
     await title.focus();
     await page.keyboard.press("F2");
-    const field = row.getByRole("textbox", { name: "Title" });
+    const field = dialog.getByRole("textbox", { name: "Title" });
     await expect(field).toBeFocused();
     // Keys typed into the field stay there: j is a letter here, not a move.
     await page.keyboard.press("End");
     await page.keyboard.type(", just the jump seats");
     // The save is still on its way when the page reloads: it arrives all the same.
-    await page.route("**/api/v1/op/task.update", async (route) => {
-      await new Promise((resolve) => setTimeout(resolve, 400));
-      // Handed back to the browser, which would have cancelled it at the reload.
-      await route.continue().catch(() => undefined);
-    });
+    const release = await hold(page, "task.update");
     await page.keyboard.press("Enter");
-    await expect(title).toHaveText(`Book the moving van (${tag}), just the jump seats`);
-    await expect(title).toBeFocused();
+    const heading = dialog.locator('[data-part="window-title"]');
+    await expect(heading).toHaveText(`Book the moving van (${tag}), just the jump seats`);
+    await expect(heading).toBeFocused();
     await page.reload();
-    await page.unrouteAll({ behavior: "wait" });
-    await expect(title).toHaveText(`Book the moving van (${tag}), just the jump seats`, {
+    await release().catch(() => undefined);
+    await expect(heading).toHaveText(`Book the moving van (${tag}), just the jump seats`, {
       timeout: SLOW_MS,
     });
-    // Escape in the editor keeps the old title and the card.
-    await title.focus();
-    await page.keyboard.press("F2");
+    // Escape in the editor keeps the old title and the window.
+    await heading.click();
     await page.keyboard.type("Not this");
     await page.keyboard.press("Escape");
-    await expect(title).toHaveText(`Book the moving van (${tag}), just the jump seats`);
-    await expect(title).toHaveAttribute("aria-expanded", "true");
-    // The list's keys move on from the card's title: Home goes to the list's first row, End to
-    // its last. The group holds another task, so one of them is another row.
-    await title.focus();
+    await expect(heading).toHaveText(`Book the moving van (${tag}), just the jump seats`);
+    await expect(dialog).toBeVisible();
+    await expect(heading).toBeFocused();
+    // The next Escape closes the window. The list's keys move on from the row's title: Home goes
+    // to the list's first row, End to its last. The group holds another task, so one of them is
+    // another row.
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(title).toBeFocused();
     await page.keyboard.press("Home");
     if (await title.evaluate((element) => element === document.activeElement)) {
       await page.keyboard.press("End");
@@ -421,8 +432,8 @@ test.describe("[A7.3.12.m5-06.e2e.keyboard] The expanded task by keyboard alone"
   });
 });
 
-test.describe("[A7.3.12.m5-06.e2e.screens] The expanded task in both themes: screenshots and axe", () => {
-  test("Sumi and Washi at 1,440 px and 390 px, axe clean in the expanded task", async ({
+test.describe("[A7.3.12.m5-06.e2e.screens] The task's window in both themes: screenshots and axe", () => {
+  test("Sumi and Washi at 1,440 px and 390 px, axe clean in the window, nothing sideways at 390 px", async ({
     browser,
     world,
   }) => {
@@ -432,7 +443,7 @@ test.describe("[A7.3.12.m5-06.e2e.screens] The expanded task in both themes: scr
       // axe runs its own script in the page: a context of its own without the page's CSP.
       const context = await browser.newContext({
         bypassCSP: true,
-        viewport: { width: 1440, height: 1000 },
+        viewport: { width: 1440, height: 900 },
         reducedMotion: "reduce",
       });
       try {
@@ -440,24 +451,25 @@ test.describe("[A7.3.12.m5-06.e2e.screens] The expanded task in both themes: scr
         // A task link: the sign-in's route is a path, and the route lands on the host view.
         await signIn(page, world, `/s/${world.mira.id}/task/${ref}`);
         await showsSpace(page, world.mira.name);
-        const row = page.locator(`li[data-task="${ref}"]`);
-        await expect(row.locator('[data-part="title"]')).toHaveAttribute("aria-expanded", "true", {
-          timeout: SLOW_MS,
+        const dialog = taskWindow(page, ref);
+        await expect(dialog.locator("[data-entry]").first()).toBeVisible({ timeout: SLOW_MS });
+        await picture(page, `window-${theme}-1440.png`);
+
+        expect(await axeFound(page, ['[data-part="window"]']), `axe in ${theme}`).toEqual([]);
+
+        await page.setViewportSize({ width: 390, height: 844 });
+        const sideways = await page.evaluate(() => {
+          const frame = document.querySelector('[data-part="window"]');
+          return (
+            document.documentElement.scrollWidth - document.documentElement.clientWidth ||
+            (frame === null ? 0 : frame.scrollWidth - frame.clientWidth)
+          );
         });
-        await expect(row.locator("[data-entry]").first()).toBeVisible({ timeout: SLOW_MS });
-        await row.scrollIntoViewIfNeeded();
-        await picture(page, `expanded-${theme}-1440.png`);
-        await picture(row, `expanded-${theme}-1440-card.png`);
-
-        expect(await axeFound(page, [`li[data-task="${ref}"]`]), `axe in ${theme}`).toEqual([]);
-
-        await page.setViewportSize({ width: 390, height: 900 });
-        await row.scrollIntoViewIfNeeded();
-        const scroll = await page.evaluate(
-          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-        );
-        expect(scroll, "horizontal scroll at 390 px").toBeLessThanOrEqual(0);
-        await picture(page, `expanded-${theme}-390.png`, { fullPage: true });
+        expect(sideways, "horizontal scroll at 390 px").toBeLessThanOrEqual(0);
+        await picture(page, `window-${theme}-390.png`);
+        await dialog.locator('[data-part="window-details"]').click();
+        await expect(dialog.getByRole("radiogroup", { name: "Status" })).toBeVisible();
+        await picture(page, `window-${theme}-390-details.png`);
       } finally {
         await context.close();
       }
@@ -465,8 +477,8 @@ test.describe("[A7.3.12.m5-06.e2e.screens] The expanded task in both themes: scr
   });
 });
 
-test.describe("[A7.3.12.m5-06.e2e.settled] An expanded card stays put when its detail arrives", () => {
-  test("after a reload and after a click on the row, at 1,440 px and 390 px, with the list's end in view: no link or button drawn before the card's reads moves when they arrive, nor the page's scroll, and Move to Trash then lands", async ({
+test.describe("[A7.3.12.m5-06.e2e.settled] A task's window stays put when its detail arrives, and the list never moves", () => {
+  test("after a reload and after a click on the row, at 1,440 px and 390 px, with the list's end in view: no link or button drawn before the window's reads moves when they arrive, the list's scroll and the row's place hold through opening and closing, and Move to Trash then lands", async ({
     page,
     world,
   }) => {
@@ -477,7 +489,7 @@ test.describe("[A7.3.12.m5-06.e2e.settled] An expanded card stays put when its d
         area: "home",
       })),
     });
-    // A description and a source, which the card's read brings, above what it shows of the row.
+    // A description and a source, which the window's read brings.
     const ref = await addTask(world, {
       title: `Book the hall (${tag})`,
       area: "home",
@@ -488,38 +500,51 @@ test.describe("[A7.3.12.m5-06.e2e.settled] An expanded card stays put when its d
     });
     const row = page.locator(`main li[data-task="${ref}"]`);
     const title = row.locator('[data-part="title"]');
-    const scroll = () => page.evaluate(() => window.scrollY);
+    const dialog = taskWindow(page, ref);
     for (const width of [1440, 390]) {
       for (const how of ["reload", "click"] as const) {
         await page.setViewportSize({ width: 1440, height: 900 });
         await signIn(page, world, `/s/${world.mira.id}/task/${ref}`);
         await showsSpace(page, world.mira.name);
         await page.setViewportSize({ width, height: 900 });
-        await expect(title).toHaveAttribute("aria-expanded", "true", { timeout: SLOW_MS });
-        if (how === "click") {
-          await row.locator('[data-part="collapse"]').click();
-          await expect(title).toHaveAttribute("aria-expanded", "false");
-        }
-        const release = await hold(page, "task.get");
-        if (how === "reload") await page.reload();
-        else await title.click();
-        await expect(title).toHaveAttribute("aria-expanded", "true", { timeout: SLOW_MS });
-        await expect(row.locator('[data-part="move-to-trash"]')).toBeVisible();
+        await expect(dialog).toBeVisible({ timeout: SLOW_MS });
+        await dialog.locator('[data-part="window-close"]').click();
+        await expect(dialog).toBeHidden();
         // The list's end in view: what follows the list is on screen too.
         await page.evaluate(() => {
           window.scrollTo(0, document.documentElement.scrollHeight);
         });
-        const before = await scroll();
-        expect(before, `the page scrolls at ${String(width)} px`).toBeGreaterThan(0);
-        const moved = await drawnNow(row);
+        const before = await placeOf(page, ref);
+        expect(before.scroll, `the page scrolls at ${String(width)} px`).toBeGreaterThan(0);
+        const release = await hold(page, "task.get");
+        if (how === "reload") {
+          await page.goForward();
+          await page.reload();
+        } else {
+          await title.click();
+        }
+        await expect(dialog).toBeVisible({ timeout: SLOW_MS });
+        const moved = await drawnNow(dialog);
         await release();
-        await threadDrawn(row);
-        await expect(row.locator('[data-part="source"]')).toBeVisible();
+        await threadDrawn(dialog);
+        await expect(dialog.locator('[data-part="source"]')).toBeVisible();
         expect(await moved(), `${how} at ${String(width)} px`).toEqual([]);
-        expect(await scroll(), `${how} at ${String(width)} px`).toEqual(before);
+        if (how === "click") {
+          expect(await placeOf(page, ref), `opened by a click at ${String(width)} px`).toEqual(
+            before,
+          );
+          await page.keyboard.press("Escape");
+          await expect(dialog).toBeHidden();
+          await expect(title).toBeFocused();
+          expect(await placeOf(page, ref), `closed at ${String(width)} px`).toEqual(before);
+        }
       }
     }
-    await row.locator('[data-part="move-to-trash"]').click();
-    await expect(row.locator('[data-part="in-trash"]')).toBeVisible({ timeout: SLOW_MS });
+    // Move to Trash is in the window's menu: the window stays, and says where the task is.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await title.click();
+    await dialog.locator('[data-part="window-menu"]').click();
+    await page.locator('[data-part="move-to-trash"]').click();
+    await expect(dialog.locator('[data-part="in-trash"]')).toBeVisible({ timeout: SLOW_MS });
   });
 });

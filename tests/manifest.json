@@ -5804,7 +5804,7 @@
     },
     {
       "id": "A7.3.12.m5-06.e2e.expanded",
-      "title": "In Chromium and Firefox against the real service: a task link lands on the area view with the task expanded; sources show their own text with the key first and the person after, a blocked scheme as text; the project's folder line; the context as Markdown whose markup stays text and runs nothing; the last six thread entries then Earlier; the facts with short labels; no fact string twice; a new agent entry appears live; no CSP report",
+      "title": "In Chromium and Firefox against the real service: a task link lands on its project's screen with the task's window over it, focus on its heading and its path in the header; sources show their own text with the key first and the person after, a blocked scheme as text; the project's folder line; the context as Markdown whose markup stays text and runs nothing; the last six thread entries then Earlier; the properties with short labels; no fact string twice; the row under it does not grow; a new agent entry appears live; no CSP report",
       "source": "A5 3.7, A5 3.3, A5 3.26, A7 3.12 M5.06",
       "owner": "M5",
       "kind": "ci",
@@ -5812,7 +5812,7 @@
     },
     {
       "id": "A7.3.12.m5-06.e2e.task-links",
-      "title": "In Chromium and Firefox against the real service: a link to an Inbox task, a waiting task without an area, an area task and a completed task (with its outcome) each opens on its host view expanded, with its sidebar item current; a reload keeps it, collapsing pushes the view so Back reopens it, and an unknown task lands on the landing view with a toast",
+      "title": "In Chromium and Firefox against the real service: a link to an Inbox task, a waiting task without an area, an area task and a completed task (with its outcome) each opens its window over its host view, with its sidebar item current; a reload shows it again, Back closes it to the view, Forward opens it again, Close returns to the view, and an unknown task lands on the landing view with a toast",
       "source": "A5 3.3, A7 3.12 M5.06",
       "owner": "M5",
       "kind": "ci",
@@ -5820,7 +5820,7 @@
     },
     {
       "id": "A7.3.12.m5-06.e2e.keyboard",
-      "title": "In Chromium and Firefox against the real service, by keyboard alone: Enter expands and puts the task in the URL, Tab reaches the star, the collapse button, a source link and the strip, Escape collapses to the title, Back reopens, F2 renames with Enter (kept after a reload) and Escape cancels, typed letters stay in the field, and the list keys move on from the card's title",
+      "title": "In Chromium and Firefox against the real service, by keyboard alone: Enter on a row opens its window and puts the task in the URL with focus on the heading, Tab reaches the title, the Adds, a source link, the composer and the strip and never leaves the window, Escape closes it with focus back on the row, Forward reopens it, F2 on the row opens it renaming with Enter (kept after a reload), Escape in the editor keeps the window, and the list keys move on from the row's title",
       "source": "A5 3.7, A5 3.21, A5 3.22, A7 3.12 M5.06",
       "owner": "M5",
       "kind": "ci",
@@ -5828,7 +5828,7 @@
     },
     {
       "id": "A7.3.12.m5-06.e2e.screens",
-      "title": "In Chromium and Firefox against the real service: screenshots of the expanded task in Sumi and Washi at 1,440 px and 390 px, axe-core finds no violation in the expanded task in either theme, and nothing scrolls horizontally at 390 px (Washi, axe and the screenshots in Chromium only)",
+      "title": "In Chromium and Firefox against the real service: screenshots of a task's window in Sumi and Washi at 1,440 px and 390 px (its properties behind Details at 390 px), axe-core finds no violation in the window in either theme, and nothing scrolls horizontally at 390 px (Washi, axe and the screenshots in Chromium only)",
       "source": "A5 3.7, A5 3.19, A5 3.22, A7 3.12 M5.06",
       "owner": "M5",
       "kind": "ci",
@@ -5836,7 +5836,7 @@
     },
     {
       "id": "A7.3.12.m5-06.e2e.settled",
-      "title": "In Chromium and Firefox against the real service: while an expanded card's detail is held, after a reload and after a click on its row, at 1,440 px and 390 px with the list's end in view, no link or button the card drew meanwhile has moved once the detail arrives, nor the page's scroll, and Move to Trash then lands",
+      "title": "In Chromium and Firefox against the real service: while a task window's detail is held, after a reload and after a click on its row, at 1,440 px and 390 px with the list's end in view, no link or button the window drew meanwhile has moved once the detail arrives; opening by a click and closing by Escape keep the page's scroll and the row's place, with focus back on the row; Move to Trash from the window's menu then lands in the window",
       "source": "A5 3.7, A5 3.15, A7 3.12 M5.06",
       "owner": "M5",
       "kind": "ci",

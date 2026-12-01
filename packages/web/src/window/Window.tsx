@@ -45,10 +45,15 @@ function typing(): boolean {
  */
 export function WindowOverlay({
   label,
+  id,
+  name,
   onClose,
   children,
 }: {
   readonly label: string;
+  /** What the window shows: its ID and its reference, as the list's rows name it. */
+  readonly id: string;
+  readonly name: string;
   readonly onClose: () => void;
   readonly children: ReactNode;
 }) {
@@ -64,7 +69,13 @@ export function WindowOverlay({
       }}
     >
       <Modal className={styles.modal}>
-        <Dialog className={styles.dialog} aria-label={label} data-part="window">
+        <Dialog
+          className={styles.dialog}
+          aria-label={label}
+          data-part="window"
+          data-key={id}
+          data-ref={name}
+        >
           <div
             className={styles.frame}
             onKeyDown={(event) => {

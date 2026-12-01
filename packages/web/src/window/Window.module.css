@@ -182,7 +182,7 @@
   box-shadow: 0 0 0 2px var(--k-focus);
 }
 
-.title > :not(h2):not(.details) {
+.title > * {
   grid-column: 2;
 }
 
