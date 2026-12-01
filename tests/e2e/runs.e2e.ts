@@ -843,9 +843,11 @@ test.describe("[M6.page.e2e.run-node] Run on a project: its newest run under the
     ).toBe(0);
 
     // The reply is a run of its own: its brief quotes the question, and its words are the request.
-    await newest
-      .getByRole("textbox", { name: `Your reply to ${CODEX_INSTANCE.label}` })
-      .fill("June");
+    const field = newest.getByRole("textbox", { name: `Your reply to ${CODEX_INSTANCE.label}` });
+    await field.fill("June");
+    // What is typed is kept until the service took it: a reload brings it back.
+    await page.reload();
+    await expect(field).toHaveValue("June", { timeout: SLOW_MS });
     await newest.getByRole("button", { name: `Reply with ${CODEX_INSTANCE.label}` }).click();
     await expect(newest.locator('[data-part="run-said"]')).toContainText("Asked: June", {
       timeout: SLOW_MS,

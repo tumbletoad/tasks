@@ -18,6 +18,7 @@ import { useLive } from "../store/hooks.ts";
 import { AgentMenu } from "../task/Composer.tsx";
 import { RunBody } from "../task/RunBody.tsx";
 import { mergeRuns, runners, runRefusal, runView, withStops } from "../task/runs.ts";
+import { keepDraft, letGo, onDraft, readDraft } from "../unsent.ts";
 import { runName, unansweredRuns } from "../views/unanswered.ts";
 import css from "./ProjectScreen.module.css";
 import { classes } from "./css.ts";
@@ -133,7 +134,11 @@ export function NodeRuns({ on }: { readonly on: string }) {
   const [runs, setRuns] = useState<readonly Run[]>([]);
   const [failed, setFailed] = useState(false);
   const [stops, setStops] = useState<ReadonlyMap<string, { readonly version: number }>>(new Map());
-  const [words, setWords] = useState("");
+  // The reply's words are kept in the browser until the service took them, as a task's draft is.
+  const space = live.spaceId ?? "";
+  const key = on === "space" ? space : on;
+  const [words, setWords] = useState(() => readDraft(space, key));
+  useEffect(() => onDraft(space, key, setWords), [space, key]);
   // Only the newest read applies, joined with what the page holds, as a task's window reads them.
   const reads = useRef(new Latest());
   const read = useCallback(() => {
@@ -214,10 +219,15 @@ export function NodeRuns({ on }: { readonly on: string }) {
       },
     );
   };
+  // Only what was sent goes once the service took it: words typed meanwhile stay.
   const reply = (): void => {
-    if (instance === undefined || words.trim() === "") return;
-    void start(instance, words).then((queued) => {
-      if (queued !== undefined) setWords("");
+    const sent = words;
+    if (instance === undefined || sent.trim() === "") return;
+    void start(instance, sent).then((queued) => {
+      if (queued !== undefined) {
+        letGo(space, { kind: "draft", task: key, text: sent });
+        setWords((now) => (now === sent ? "" : now));
+      }
       read();
     });
   };
@@ -256,6 +266,7 @@ export function NodeRuns({ on }: { readonly on: string }) {
             value={words}
             onChange={(event) => {
               setWords(event.target.value);
+              keepDraft(space, key, event.target.value);
             }}
           />
           <button type="submit" className={styles.add} disabled={words.trim() === ""}>
