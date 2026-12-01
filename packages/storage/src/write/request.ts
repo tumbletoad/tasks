@@ -19,7 +19,7 @@ import {
   type PrefValue,
 } from "@ttasks/contracts/preferences";
 import { isTimeZone } from "@ttasks/contracts/day";
-import { isId, type Id } from "../ids.ts";
+import { isId, isNodeId, type Id } from "../ids.ts";
 import { inRange, RANGES } from "../rows.ts";
 import { OPEN_SETS } from "../schema.ts";
 import { canonicalJson, isJsonData } from "./canonical.ts";
@@ -824,8 +824,11 @@ export const LAUNCH_UNKNOWN_REASONS = ["no_answer", "lost", "regranted"] as cons
  */
 export interface LaunchCreate {
   kind: "launch.create";
-  /** The task's ID: a reference such as `M-14` is text a launch never takes. */
-  task: Id<"t">;
+  /**
+   * The node it opens on, a task's, a project's or the space's ID: a reference such as `M-14` is
+   * text a launch never takes. Named `task` as before, so a request sent again still replays.
+   */
+  task: string;
   /** The instance's key in the machine's `machine.toml`. */
   instance: string;
   route: string;
@@ -1337,6 +1340,13 @@ export class Fields {
   >(key: string, prefix: P): Id<P> {
     const value = this.raw(key);
     if (!isId(value, prefix)) return this.fail("VALIDATION_FAILED", "Expected an ID", key);
+    return value;
+  }
+
+  /** A node a launch opens on: a task's, a project's or the space's ID. */
+  node(key: string): string {
+    const value = this.raw(key);
+    if (!isNodeId(value)) return this.fail("VALIDATION_FAILED", "Expected a node's ID", key);
     return value;
   }
 
@@ -2326,7 +2336,7 @@ export function launchCreateFields<P>(f: Fields, where: (f: Fields) => P): In<La
   const place = where(f);
   const hash = briefHashOf(f);
   const create: In<LaunchCreate, P> = {
-    task: f.id("task", "t"),
+    task: f.node("task"),
     instance,
     route: f.oneOf("route", OPEN_SETS["launches.route"]),
     place,

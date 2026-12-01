@@ -21,7 +21,7 @@ describe("[S2.tree.space] a tree space in a folder, served by the storage worker
     const worker = await StorageWorker.start({ driver: "node:sqlite" });
     workers.push(worker);
     const writer = await worker.openSpaceWriter(created.folder, { machine: MACHINE });
-    expect(writer.revision).toEqual({ major: 1, minor: 0 });
+    expect(writer.revision).toEqual({ major: 1, minor: 1 });
     const human = await writer.actor("human", "user");
     const request = {
       space_id: writer.spaceId,

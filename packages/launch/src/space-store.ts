@@ -61,13 +61,13 @@ type MaybePromise<T> = T | Promise<T>;
 export interface SpaceLaunchRow {
   id: string;
   reference: string;
-  task_id: string | null;
+  node_id: string | null;
   session_id: string | null;
   instance_id: string;
   machine_id: string;
   route: string;
   place_id: string | null;
-  task_version: number | null;
+  node_version: number | null;
   brief_hash: string | null;
   state: string;
   reason: string | null;
@@ -84,7 +84,7 @@ export interface SpaceLaunchRow {
  */
 export interface SpaceRunRow {
   id: string;
-  task_id: string | null;
+  node_id: string | null;
   session_id: string | null;
   instance_id: string;
   machine_id: string;
@@ -435,14 +435,14 @@ export function decodeLaunch(row: SpaceLaunchRow): LaunchIntent {
   return {
     id: row.id,
     reference: row.reference,
-    task: row.task_id,
+    task: row.node_id,
     session: row.session_id,
     machine: row.machine_id,
     instance: row.instance_id,
     route,
     place: row.place_id,
     folderKind: row.place_id === null ? "work_folder" : "place",
-    taskVersion: row.task_version,
+    taskVersion: row.node_version,
     briefHash: row.brief_hash,
     state,
     reason,
@@ -555,7 +555,7 @@ export function decodeRun(row: SpaceRunRow): RunRecord {
   const dueAt = spec["due_at"];
   return {
     id: row.id,
-    task: row.task_id,
+    task: row.node_id,
     session: row.session_id,
     machine: row.machine_id,
     instance: row.instance_id,

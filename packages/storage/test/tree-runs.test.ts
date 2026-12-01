@@ -92,7 +92,7 @@ describe("[S2.tree.runs] what Open and Run record, and a node's folder, on the t
     );
     expect(move("dispatching", "failed").error?.field).toBe("reason");
     ok(move("dispatching", "dispatched"));
-    expect(row("launches", made.launch.id)).toMatchObject({ state: "dispatched", task_id: id });
+    expect(row("launches", made.launch.id)).toMatchObject({ state: "dispatched", node_id: id });
   });
 
   test("a run is queued for a task with the person's instruction, and moves once to its result", () => {

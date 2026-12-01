@@ -74,12 +74,12 @@ function heldTree(conn: Connection): Held {
     ),
     launches: all(
       conn,
-      "SELECT task_id AS task, instance_id, route, state, reason, created_at, updated_at " +
+      "SELECT node_id AS task, instance_id, route, state, reason, created_at, updated_at " +
         "FROM launches ORDER BY created_at, instance_id",
     ),
     runs: all(
       conn,
-      "SELECT task_id AS task, instance_id, adapter, request, state, reason, " +
+      "SELECT node_id AS task, instance_id, adapter, request, state, reason, " +
         "json_extract(result, '$.text') AS said FROM runs ORDER BY queued_at, request",
     ),
     agents: all(conn, "SELECT label, instance_id FROM actors WHERE kind = 'agent' ORDER BY label"),

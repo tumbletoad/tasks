@@ -481,7 +481,7 @@ describe("[A1.5.writer.named-space] a writer named for one space never opens ano
     const b = await createFixtureSpace(parent, "b");
     const beforeB = snapshot(b.folder);
     // A build one revision further: a writer that opened b would migrate it first.
-    const worker = await workerWithSteps("1.1");
+    const worker = await workerWithSteps("1.2");
     workers.push(worker);
     const call = worker.call.bind(worker);
     worker.call = (kind, args) => {
@@ -506,7 +506,7 @@ describe("[A1.5.writer.named-space] a writer named for one space never opens ano
       machine: MACHINE,
       spaceId: b.space.spaceId,
     });
-    expect(writer.revision).toEqual({ major: 1, minor: 0 });
+    expect(writer.revision).toEqual({ major: 1, minor: 1 });
     await writer.close();
   });
 });

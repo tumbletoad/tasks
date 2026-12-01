@@ -82,7 +82,7 @@ describe("[S2.tree.routines] routines on the tree writer, by a person and by the
       .all({ id });
   const runs = (id: string) =>
     fx.conn
-      .prepare("SELECT * FROM runs WHERE task_id = $id ORDER BY queued_at, attempt")
+      .prepare("SELECT * FROM runs WHERE node_id = $id ORDER BY queued_at, attempt")
       .all({ id });
 
   /** Water the plants every Saturday, made on Wednesday 2 December. */
@@ -152,7 +152,7 @@ describe("[S2.tree.routines] routines on the tree writer, by a person and by the
     const due = Number(routine(id)["due_at"]);
     const count = fx.conn
       .prepare(
-        "SELECT count(*) AS n FROM runs WHERE task_id = $id AND json_extract(spec, '$.due_at') = $due",
+        "SELECT count(*) AS n FROM runs WHERE node_id = $id AND json_extract(spec, '$.due_at') = $due",
       )
       .get({ id, due })?.["n"];
     const request_id = claimRequestId(id, due, Number(count) + 1);
