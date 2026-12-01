@@ -802,7 +802,7 @@ export class RunService {
     if (space.restored !== undefined) return isOpenRun(run) ? { recorded: true } : {};
     if (!this.#hosts(space)) return {};
     if (run.state === "queued") {
-      const waiting = this.#supervisor.waiting(run.id);
+      const waiting = this.#supervisor.waitingFor(space.id ?? "", run);
       return waiting === undefined ? {} : { waiting };
     }
     if (run.result !== null || FINAL.has(run.state)) return {};

@@ -203,6 +203,8 @@ describe("[A4.5.run.supervisor] the supervisor's rules: a start whose record lan
     await b.supervisor.round();
     expect((await b.store.readRun(first.id))?.state).toBe("starting");
     const second = await b.queue();
+    // Read before a round planned it, it already says why it waits.
+    expect(b.supervisor.waitingFor(b.lane.space, second)).toBe("task_limit");
     await b.supervisor.round();
     expect(b.supervisor.waiting(second.id)).toBe("task_limit");
     expect((await b.store.readRun(second.id))?.state).toBe("queued");
