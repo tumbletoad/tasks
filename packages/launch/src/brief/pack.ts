@@ -64,7 +64,7 @@ export interface PackNote {
 
 /** A level above the task, as get_task's trail reads it: the user's instructions there. */
 export interface PackLevel {
-  /** The level as the read names it: a project's or an area's ID, or "the space". */
+  /** The level as the read names it: a project's ID, or "the space". */
   readonly on: string;
   /** The level's text for agents. */
   readonly text?: PackNote | undefined;
@@ -104,8 +104,8 @@ export interface PackInput {
   readonly status: string;
   /** 1 to 4; 4 is "no priority". */
   readonly priority: number;
-  readonly area?: string | undefined;
-  readonly project?: string | undefined;
+  /** Where it is: its project's path, or the task it is a step of. */
+  readonly under?: string | undefined;
   /** As the task line shows it: a day, or a time with its zone. */
   readonly due?: string | undefined;
   readonly brief?: string | undefined;
@@ -306,10 +306,7 @@ export function renderContextPack(input: PackInput): Pack {
 
   const taskLine = [
     `Task: ${input.task} "${title}"`,
-    ...(input.area === undefined || line(input.area) === "" ? [] : [`area ${line(input.area)}`]),
-    ...(input.project === undefined || line(input.project) === ""
-      ? []
-      : [`project ${line(input.project)}`]),
+    ...(input.under === undefined || line(input.under) === "" ? [] : [`under ${line(input.under)}`]),
     `status ${line(input.status)}`,
     ...(input.due === undefined || line(input.due) === "" ? [] : [`due ${line(input.due)}`]),
     ...(input.priority >= 1 && input.priority <= 3 ? [`P${String(input.priority)}`] : []),

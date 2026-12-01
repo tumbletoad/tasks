@@ -20,8 +20,7 @@ const BASE: PackInput = {
   reference: "L7KQ21",
   status: "open",
   priority: 1,
-  area: "Client work",
-  project: "Lumen Health",
+  under: "Client work/Lumen Health",
   due: "2026-11-13",
   brief: "Times shift by one hour for users in Lisbon after the DST change.",
   description: "Dates are stored without zone and converted twice.\n\nThe mobile app may share it.",
@@ -60,7 +59,7 @@ describe("[A4.5.brief.pack] the context pack: framed task text, the user's notes
     expect(text.length).toBeLessThanOrEqual(PACK_BUDGET);
     const order = [
       "TTasks context pack for task M-14 (launch L7KQ21)",
-      'Task: M-14 "Fix appointment time zones" · area Client work · project Lumen Health · status open · due 2026-11-13 · P1',
+      'Task: M-14 "Fix appointment time zones" · under Client work/Lumen Health · status open · due 2026-11-13 · P1',
       "Brief: Times shift",
       "Description:",
       "From the user, for agents:",

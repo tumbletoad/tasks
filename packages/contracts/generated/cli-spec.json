@@ -1,6 +1,6 @@
 {
   "auto": {
-    "base": "Without --base, the CLI reads first and sends that read's as_of, except in an agent's shell for set, page set, area rename, area set_folder, area clear_folder",
+    "base": "Without --base, the CLI reads first and sends that read's as_of, except in an agent's shell for set, page set, project rename, project set_folder, project clear_folder",
     "cwd": "The CLI's working folder",
     "request_id": "From --request-id, or generated and printed"
   },
@@ -128,25 +128,9 @@
           "type": "string"
         },
         {
-          "field": "tasks[].area",
-          "flag": "--area",
-          "help": "Area name or slug",
-          "repeat": false,
-          "required": false,
-          "type": "string"
-        },
-        {
-          "field": "tasks[].project",
-          "flag": "--project",
-          "help": "Project name or slug",
-          "repeat": false,
-          "required": false,
-          "type": "string"
-        },
-        {
           "field": "tasks[].under",
           "flag": "--under",
-          "help": "The task it is a step of (M-14), or its project by path or ID",
+          "help": "Project path (\"Home/Garden\") or ID, made if missing; a task (M-14); \"space\"",
           "repeat": false,
           "required": false,
           "type": "string"
@@ -278,103 +262,6 @@
       ],
       "summary": "Create 1 to 25 tasks in one transaction. A draft whose source key matches returns it.",
       "verb": "add"
-    },
-    {
-      "actions": {
-        "field": "action",
-        "reads": [
-          "list"
-        ]
-      },
-      "actors": "agent",
-      "auto": [
-        "base",
-        "cwd",
-        "request_id"
-      ],
-      "entry": "group.manage",
-      "flags": [
-        {
-          "field": "folder",
-          "flag": "--folder",
-          "help": "create, set_folder: the project's folder here, \"cwd\" or an absolute path",
-          "repeat": false,
-          "required": false,
-          "type": "string"
-        },
-        {
-          "field": "archived",
-          "flag": "--archived",
-          "help": "list: true includes archived areas and projects",
-          "repeat": false,
-          "required": false,
-          "type": "boolean"
-        },
-        {
-          "field": "cursor",
-          "flag": "--cursor",
-          "help": "list: the last page's cursor, with the same path and archived",
-          "repeat": false,
-          "required": false,
-          "type": "string"
-        },
-        {
-          "field": "base",
-          "flag": "--base",
-          "help": "The as_of of the read that showed what this changes, or of your own write that set it. An agent's shell must give it for rename, set_folder, clear_folder; elsewhere the command reads one",
-          "repeat": false,
-          "required": false,
-          "type": "string"
-        },
-        {
-          "field": "mode",
-          "flag": "--mode",
-          "help": "Always apply in this build",
-          "repeat": false,
-          "required": false,
-          "type": "string",
-          "values": [
-            "apply"
-          ]
-        }
-      ],
-      "inputOnly": [],
-      "kind": "write",
-      "positionals": [
-        {
-          "field": "action",
-          "help": "list reads; the others change a group",
-          "name": "action",
-          "required": true,
-          "type": "string",
-          "values": [
-            "list",
-            "create",
-            "rename",
-            "move",
-            "archive",
-            "unarchive",
-            "set_folder",
-            "clear_folder"
-          ]
-        },
-        {
-          "field": "path",
-          "help": "\"Area/Project\", a path of any depth, or an ID; list: it and what is under it",
-          "name": "path",
-          "required": false,
-          "type": "string"
-        },
-        {
-          "field": "to",
-          "help": "rename: the new name; move: the area, or the path it goes in, or \"space\"",
-          "name": "to",
-          "required": false,
-          "type": "string"
-        }
-      ],
-      "summary": "List the areas and projects, or create, rename, move, archive or unarchive one.",
-      "verb": "area"
     },
     {
       "actors": "user",
@@ -824,7 +711,7 @@
         {
           "field": "on",
           "flag": "--on",
-          "help": "create: \"task\", a task, project, area or \"space\"; link: a project or \"space\"",
+          "help": "create: \"task\", a task, a project or \"space\"; link: a project or \"space\"",
           "repeat": false,
           "required": false,
           "type": "string"
@@ -832,7 +719,7 @@
         {
           "field": "to",
           "flag": "--to",
-          "help": "move: a task, a project, an area or \"space\"",
+          "help": "move: a task, a project or \"space\"",
           "repeat": false,
           "required": false,
           "type": "string"
@@ -944,7 +831,7 @@
         },
         {
           "field": "target",
-          "help": "The page (M-180) or a source; set: or a project, area or \"space\"",
+          "help": "The page (M-180) or a source; set: or a project or \"space\"",
           "name": "target",
           "required": false,
           "type": "string"
@@ -1051,6 +938,103 @@
       "verb": "prefs"
     },
     {
+      "actions": {
+        "field": "action",
+        "reads": [
+          "list"
+        ]
+      },
+      "actors": "agent",
+      "auto": [
+        "base",
+        "cwd",
+        "request_id"
+      ],
+      "entry": "group.manage",
+      "flags": [
+        {
+          "field": "folder",
+          "flag": "--folder",
+          "help": "create, set_folder: the project's folder here, \"cwd\" or an absolute path",
+          "repeat": false,
+          "required": false,
+          "type": "string"
+        },
+        {
+          "field": "archived",
+          "flag": "--archived",
+          "help": "list: true includes archived projects",
+          "repeat": false,
+          "required": false,
+          "type": "boolean"
+        },
+        {
+          "field": "cursor",
+          "flag": "--cursor",
+          "help": "list: the last page's cursor, with the same path and archived",
+          "repeat": false,
+          "required": false,
+          "type": "string"
+        },
+        {
+          "field": "base",
+          "flag": "--base",
+          "help": "The as_of of the read that showed what this changes, or of your own write that set it. An agent's shell must give it for rename, set_folder, clear_folder; elsewhere the command reads one",
+          "repeat": false,
+          "required": false,
+          "type": "string"
+        },
+        {
+          "field": "mode",
+          "flag": "--mode",
+          "help": "Always apply in this build",
+          "repeat": false,
+          "required": false,
+          "type": "string",
+          "values": [
+            "apply"
+          ]
+        }
+      ],
+      "inputOnly": [],
+      "kind": "write",
+      "positionals": [
+        {
+          "field": "action",
+          "help": "list reads; the others change a group",
+          "name": "action",
+          "required": true,
+          "type": "string",
+          "values": [
+            "list",
+            "create",
+            "rename",
+            "move",
+            "archive",
+            "unarchive",
+            "set_folder",
+            "clear_folder"
+          ]
+        },
+        {
+          "field": "path",
+          "help": "A project by path (\"Home/Garden\") or ID; list: it and all under it",
+          "name": "path",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "field": "to",
+          "help": "rename: the new name; move: the project it goes in, by path or ID, or \"space\"",
+          "name": "to",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "summary": "List the projects, or create, rename, move, archive or unarchive one.",
+      "verb": "project"
+    },
+    {
       "actors": "agent",
       "auto": [],
       "entry": "page.read",
@@ -1077,7 +1061,7 @@
       "positionals": [
         {
           "field": "target",
-          "help": "A page or a source (M-180), a project or area by path or ID, or \"space\"",
+          "help": "A page or a source (M-180), a project by path or ID, or \"space\"",
           "name": "target",
           "required": true,
           "type": "string"
@@ -1271,14 +1255,6 @@
           "type": "string"
         },
         {
-          "field": "under",
-          "flag": "--under",
-          "help": "Alone: the task it becomes a step of, or a project",
-          "repeat": false,
-          "required": false,
-          "type": "string"
-        },
-        {
           "field": "repeat",
           "flag": "--repeat",
           "help": "A routine you do: \"every saturday\" makes or changes one; \"\" pauses it",
@@ -1370,15 +1346,9 @@
             "type": "string"
           },
           {
-            "field": "set.area",
-            "help": "Area name or slug",
-            "key": "area",
-            "type": "string"
-          },
-          {
-            "field": "set.project",
-            "help": "Project name or slug",
-            "key": "project",
+            "field": "set.under",
+            "help": "Move: project path or ID, \"space\", or a task to be a step of (alone)",
+            "key": "under",
             "type": "string"
           },
           {

@@ -55,7 +55,7 @@ export const TaskUpdateInput = z.strictObject({
       due: safeLine(40).describe("ISO date or phrase: fri, +3d").optional(),
       waiting_on: safeLine(USER_LIMITS.waitingOn).describe("Who or what it waits on").optional(),
       under: UnderInput.describe(
-        'Move it: a project by path ("Home/Garden") or ID, "space", or a task to be a step of (alone)',
+        'Move: project path or ID, "space", or a task to be a step of (alone)',
       ).optional(),
       folder: FolderInput.describe('"cwd", an absolute folder or one under ~').optional(),
       focus: z

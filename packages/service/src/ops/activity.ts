@@ -77,10 +77,9 @@ const NOTE = "(c.entity = 'notes' AND coalesce(nt.kind, '') <> 'learning')";
  */
 const NOTE_HOLDER = "nt.owner_id";
 const ON_PAGE = `${NOTE} AND EXISTS (SELECT 1 FROM main.pages p WHERE p.id = ${NOTE_HOLDER})`;
-/** A project the note is on: an area at the top, else a project. */
+/** A project the note is on. */
 const HOLDER_KIND =
-  "(SELECT CASE WHEN a.kind = 'space' THEN 'area' ELSE 'project' END FROM main.nodes h " +
-  `JOIN main.nodes a ON a.id = h.parent_id WHERE h.id = ${NOTE_HOLDER} AND h.kind = 'project')`;
+  `(SELECT 'project' FROM main.nodes h WHERE h.id = ${NOTE_HOLDER} AND h.kind = 'project')`;
 /** A node's own folder on a machine, by its owner's kind. */
 const FOLDER =
   "(SELECT CASE o.kind WHEN 'task' THEN 'task' ELSE 'project' END FROM main.folders f " +
@@ -94,15 +93,14 @@ const RUN_TASK = "(SELECT r.node_id FROM main.runs r WHERE r.id = c.entity_id)";
  */
 const RUN_KIND =
   "(SELECT CASE WHEN n.kind IN ('task', 'routine') THEN 'task' WHEN n.kind = 'project' THEN " +
-  "CASE WHEN a.kind = 'space' THEN 'area' ELSE 'project' END END FROM main.nodes n " +
-  `LEFT JOIN main.nodes a ON a.id = n.parent_id WHERE n.id = ${RUN_TASK})`;
+  `'project' END FROM main.nodes n WHERE n.id = ${RUN_TASK})`;
 
 /** The thing a change belongs to: its kind and ID, and whether the change is of it itself. */
 const SUBJECT =
   "CASE " +
   `WHEN ${ON_PAGE} THEN 'page' ` +
-  `WHEN ${TASK_OF} IS NOT NULL THEN 'task' WHEN ${OF_PROJECT(true)} THEN 'area' ` +
-  `WHEN ${OF_PROJECT(false)} THEN 'project' WHEN c.entity = 'pages' THEN 'page' ` +
+  `WHEN ${TASK_OF} IS NOT NULL THEN 'task' WHEN ${OF_PROJECT()} THEN 'project' ` +
+  "WHEN c.entity = 'pages' THEN 'page' " +
   `WHEN ${NOTE} THEN ${HOLDER_KIND} ` +
   `WHEN c.entity = 'folders' THEN ${FOLDER} ` +
   `WHEN c.entity = 'runs' THEN ${RUN_KIND} ` +
@@ -136,9 +134,8 @@ const CHANGES =
 const NAMES =
   "SELECT 'task' AS kind, n.id, n.title AS name, t.ref, n.deleted_at FROM main.tasks t " +
   "JOIN main.nodes n ON n.id = t.id AND n.kind = 'task' WHERE t.id IN " +
-  "(SELECT value FROM json_each($tasks)) UNION ALL SELECT CASE up.kind WHEN 'space' THEN " +
-  "'area' ELSE 'project' END, g.id, g.title, NULL, g.deleted_at FROM main.nodes g " +
-  "JOIN main.nodes up ON up.id = g.parent_id WHERE g.kind = 'project' AND g.id IN " +
+  "(SELECT value FROM json_each($tasks)) UNION ALL SELECT 'project', g.id, g.title, NULL, " +
+  "g.deleted_at FROM main.nodes g WHERE g.kind = 'project' AND g.id IN " +
   "(SELECT value FROM json_each($groups))";
 /** From 0.6, the pages a page of lines touched, with their references. */
 const PAGE_NAMES =
@@ -162,7 +159,7 @@ export interface ActivityAct {
 }
 
 export interface ActivityTarget {
-  readonly kind: "task" | "project" | "area" | "page" | "routine";
+  readonly kind: "task" | "project" | "page" | "routine";
   readonly id: string;
   readonly name: string;
   readonly ref?: string;
@@ -205,7 +202,7 @@ const record = (value: unknown): Record<string, unknown> =>
 /** What a change belongs to; a routine's run is found to be the routine's by its name. */
 type Kind = Exclude<ActivityTarget["kind"], "routine">;
 const isKind = (value: unknown): value is Kind =>
-  value === "task" || value === "project" || value === "area" || value === "page";
+  value === "task" || value === "project" || value === "page";
 
 interface RawAct {
   readonly op: string;
@@ -410,7 +407,7 @@ export async function readActivity(
           kind,
           id: target.id,
           name: row === undefined ? "" : String(row["name"]),
-          ...(kind !== "project" && kind !== "area" && row !== undefined
+          ...(kind !== "project" && row !== undefined
             ? { ref: `${prefix}-${String(row["ref"])}` }
             : {}),
           ...(deleted === null || deleted === undefined ? {} : { trash: true as const }),

@@ -83,7 +83,7 @@ describe("[A3.3.6.mcp.skills] the shipped skills", () => {
     };
     expect(said("working-a-task")).toContain('subtasks, "all" only when this work did them all');
     expect(said("writing-tasks")).toContain("a task's reference makes it a step of that task");
-    expect(said("organizing")).toContain("in:<path> keeps a search to one project");
+    expect(said("organizing")).toContain("project:<path> keeps a search to one project");
     expect(said("organizing")).toContain("create or set_folder gives a project one");
     // What an agent is told to send is what the service takes (replay.test.ts sends each).
     expect(said("organizing")).toContain("then one with set.status and set.inbox false");

@@ -1827,20 +1827,20 @@ async function holderFor(
     const task = await taskOf(call, given === undefined);
     if (given === "task") return { kind: "task", task };
     const groups = await taskGroups(reader, task);
-    if (groups?.project != null) return { kind: "project", project: groups.project };
-    if (groups?.area != null) return { kind: "area", area: groups.area };
+    const nearest = groups?.project ?? groups?.area;
+    if (nearest != null) return { kind: "project", project: nearest };
     return { kind: "task", task };
   }
   if ((await taskGroups(reader, given)) !== undefined) return { kind: "task", task: given };
   const target = await targetIn(call, given, space.refPrefix, field);
   if ("page" in target)
-    throw invalid(field, "A page holds no page: name a task, a project, an area or the space.");
+    throw invalid(field, "A page holds no page: name a task, a project or the space.");
   return textNode(target.node);
 }
 
 /**
  * What a Library call's `given` names: a page, the space, or a node, which on a tree space is a
- * project found as every tool finds one (tree-groups.ts). A project at the top is an area.
+ * project found as every tool finds one (tree-groups.ts).
  */
 async function targetIn(
   call: Call,
@@ -1852,7 +1852,7 @@ async function targetIn(
   if (head !== undefined) return head;
   const read = await treeProjectsOf(call);
   const project = lookupProject(read.projects, read.space.id, given, field, faceOf(call));
-  return { node: { kind: project.parent === read.space.id ? "area" : "project", id: project.id } };
+  return { node: { kind: "project", id: project.id } };
 }
 
 /**
@@ -2551,24 +2551,17 @@ function madeOf(result: WriteResult, at: number): string[] {
   const made = result.answer?.["made"];
   if (!Array.isArray(made)) return [];
   const created = (made as Made[]).filter((_, k) => result.results[at + k]?.status === "created");
-  return madeWarning(
-    created.filter((m) => m.kind === "area").map((m) => m.at),
-    created.filter((m) => m.kind === "project").map((m) => m.at),
-  );
+  return madeWarning(created.map((m) => m.at));
 }
 
-function madeWarning(areas: readonly string[], projects: readonly string[]): string[] {
+function madeWarning(made: readonly string[]): string[] {
+  if (made.length === 0) return [];
   // A path made of several new levels names its field once.
-  const paths = [...new Set([...areas, ...projects])];
-  if (paths.length === 0) return [];
-  const count = (n: number, one: string) =>
-    n === 0 ? [] : [`${String(n)} ${one}${n === 1 ? "" : "s"}`];
-  const what = [...count(areas.length, "new area"), ...count(projects.length, "new project")];
+  const paths = [...new Set(made)];
   const more = paths.length - MADE_SHOWN;
   const at = `${paths.slice(0, MADE_SHOWN).join(", ")}${more > 0 ? ` and ${String(more)} more` : ""}`;
-  return [
-    `Made ${what.join(" and ")} for names that matched none (a project, none in its area): ${at}.`,
-  ];
+  const what = `${String(made.length)} new project${made.length === 1 ? "" : "s"}`;
+  return [`Made ${what} for names that matched none: ${at}.`];
 }
 
 /**
@@ -4357,7 +4350,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
         if (brief !== undefined && description !== undefined && node.kind !== "space") {
           throw invalid(
             "brief",
-            "A project's or an area's brief is a call of its own.",
+            "A project's brief is a call of its own.",
             "Set the brief, then the description.",
           );
         }
@@ -4465,7 +4458,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const space = await readSpace(reader);
     const target = await targetIn(call, String(input["target"]), space.refPrefix, "target");
     if (!("node" in target))
-      throw invalid("target", "A text for agents is on the space, an area or a project.");
+      throw invalid("target", "A text for agents is on the space or a project.");
     const sent: TreeCommand = {
       command: "node.instruct",
       input: { node: nodeKeyOf(textNode(target.node)), text: String(input["text"]) },
@@ -5271,8 +5264,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       ...(routines.length === 0 ? {} : { routines }),
       rows: read.entries.map((entry) => ({
         ...entry.row,
-        ...(entry.area === undefined ? {} : { area: entry.area }),
-        ...(entry.project === undefined ? {} : { project: entry.project }),
+        ...(entry.under === undefined ? {} : { under: entry.under }),
         ...(entry.terminals === 0 ? {} : { terminals: entry.terminals }),
         removed: entry.removed,
       })),
@@ -5540,7 +5532,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       // The input rules of a write come first, so the agent fixes its call once (A3 3.4.10): every
       // write names its group, and a change to an existing one needs base (A1 3.5).
       if (input["path"] === undefined) {
-        throw invalid("path", `Required to ${action}`, "Name the area, or the area/project.");
+        throw invalid("path", `Required to ${action}`, "Name the project by its path.");
       }
       if (action !== "create" && input["base"] === undefined) {
         throw invalid(
@@ -6609,8 +6601,7 @@ function packOf(read: TaskRead, trail: readonly InstructedLevel[]): PackContent 
   return {
     status: String(row["status"]),
     priority: Number(row["priority"]),
-    area: optional(row["area"]),
-    project: optional(row["project"]),
+    under: optional(row["under"]),
     due:
       typeof due === "string"
         ? due

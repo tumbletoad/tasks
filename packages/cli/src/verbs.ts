@@ -250,7 +250,7 @@ export async function runVerb(
     if (error instanceof UsageError) return printUsage(io, globals.json, error.message);
     throw error;
   }
-  // A mixed verb's read action (`ttasks area list`) is a read: no request ID, no base.
+  // A mixed verb's read action (`ttasks project list`) is a read: no request ID, no base.
   const write = writes(verb, input);
   if (verb.auto.includes("cwd") && input["cwd"] === undefined) input["cwd"] = io.cwd;
   absoluteFolders(input, io.cwd);

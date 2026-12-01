@@ -24,7 +24,7 @@ export function createClient(transport: ClientTransport) {
       manage: (input: InputOf<"folder.manage">): Promise<OutputOf<"folder.manage">> => call("folder.manage", input),
     },
     group: {
-      /** List the areas and projects, or create, rename, move, archive or unarchive one. */
+      /** List the projects, or create, rename, move, archive or unarchive one. */
       manage: (input: InputOf<"group.manage">): Promise<OutputOf<"group.manage">> => call("group.manage", input),
     },
     history: {
@@ -38,7 +38,7 @@ export function createClient(transport: ClientTransport) {
       open: (input: InputOf<"launch.open">): Promise<OutputOf<"launch.open">> => call("launch.open", input),
     },
     node: {
-      /** Set the user's text for agents on the space, an area or a project. */
+      /** Set the user's text for agents on the space or a project. */
       instruct: (input: InputOf<"node.instruct">): Promise<OutputOf<"node.instruct">> => call("node.instruct", input),
     },
     note: {

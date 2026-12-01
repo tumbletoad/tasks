@@ -47,7 +47,7 @@ const CURSOR_LENGTH = 330;
 export const GroupManageInput = z.strictObject({
   action: z.enum(GROUP_ACTIONS).describe("list reads; the others change a group"),
   path: safeLine(250)
-    .describe('A project by path ("Home/Garden", any depth) or ID; list: it and what is under it')
+    .describe('A project by path ("Home/Garden") or ID; list: it and all under it')
     .optional(),
   to: safeLine(250)
     .describe('rename: the new name; move: the project it goes in, by path or ID, or "space"')

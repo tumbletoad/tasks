@@ -156,7 +156,7 @@ export const PastInput = z.string().max(40);
  * its ID, the task it becomes a step of, or the space itself.
  */
 export const UnderInput = safeLine(250).describe(
-  'A project by path ("Home/Garden") or ID, a task to be a step of (M-14), or "space"',
+  'Project by path ("Home/Garden") or ID, a task to be a step of (M-14), or "space"',
 );
 
 /** Where a task is: its project's path of names from the top, or the task it is a step of. */
@@ -169,7 +169,7 @@ export const TaskDraft = z.strictObject({
   title: TitleInput.describe("Title"),
   brief: BriefInput.describe("One line: the next step").optional(),
   under: UnderInput.describe(
-    'A project by path ("Home/Garden") or ID, made when none has it; a task to be a step of; "space"',
+    'Project path ("Home/Garden") or ID, made if missing; a task (M-14); "space"',
   ).optional(),
   status: safeLine(40).describe("A status of the space; default open").optional(),
   inbox: z.boolean().describe("Put it in the Inbox for the user").optional(),
