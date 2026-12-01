@@ -144,13 +144,13 @@ describe("[A5.trash.web.unsent] every unsent word goes through one module", () =
     expect(unsentOf(SPACE)).toEqual([]);
   });
 
-  test("words typed in place of a summary, a context or an entry are listed with their part, let go only as shown, and forgotten with their task", () => {
+  test("words typed in place of a brief, a description or an entry are listed with their part, let go only as shown, and forgotten with their task", () => {
     keepTextDraft(SPACE, TASK, "n3", { typed: "Call the landlord on Monday", before: "Call him" });
-    keepTextDraft(SPACE, TASK, "context", { typed: "The flat has two rooms", before: "" });
+    keepTextDraft(SPACE, TASK, "description", { typed: "The flat has two rooms", before: "" });
     expect(readTextDraft(SPACE, TASK, "n3")?.typed).toBe("Call the landlord on Monday");
     const shown = unsentOf(SPACE).flatMap((word) => (word.kind === "text" ? [word] : []));
     expect(shown.map((word) => [word.part, word.task])).toEqual([
-      ["context", TASK],
+      ["description", TASK],
       ["n3", TASK],
     ]);
     expect(listed()).toEqual(["text: Call the landlord on Monday", "text: The flat has two rooms"]);

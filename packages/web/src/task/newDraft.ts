@@ -7,8 +7,8 @@ import { tabKept, type Kept } from "../kept.ts";
 
 export interface NewDraft {
   readonly title: string;
-  readonly summary: string;
-  readonly context: string;
+  readonly brief: string;
+  readonly description: string;
   /** The project it goes in, by ID; none: the Inbox. */
   readonly place?: string | undefined;
   readonly status?: string | undefined;
@@ -30,8 +30,8 @@ const LINES = ["place", "status", "due", "effort", "waiting_on", "request"] as c
 
 export const emptyDraft = (place: string | undefined): NewDraft => ({
   title: "",
-  summary: "",
-  context: "",
+  brief: "",
+  description: "",
   place,
 });
 
@@ -54,8 +54,8 @@ export function readDraft(space: string, kept: Kept = tabKept): NewDraft | undef
   const text = (key: string) => (typeof o[key] === "string" ? o[key] : "");
   const draft: Record<string, unknown> = {
     title: text("title"),
-    summary: text("summary"),
-    context: text("context"),
+    brief: text("brief"),
+    description: text("description"),
   };
   for (const key of LINES) if (typeof o[key] === "string") draft[key] = o[key];
   if (typeof o["priority"] === "number") draft["priority"] = o["priority"];
@@ -79,7 +79,7 @@ export function keepDraft(
  * shortcuts become properties (the screen's own project is one of them), the rest the title.
  */
 export function carried(capture: Capture, rest: string): NewDraft {
-  let draft: NewDraft = { title: capture.title, summary: "", context: rest };
+  let draft: NewDraft = { title: capture.title, brief: "", description: rest };
   for (const chip of capture.chips) {
     if (chip.kind === "area") draft = { ...draft, place: chip.project?.id ?? chip.area.id };
     else if (chip.kind === "due") draft = { ...draft, due: chip.date };
@@ -97,8 +97,8 @@ export function addOf(draft: NewDraft): AddDraft {
   const who = draft.waiting_on?.trim() ?? "";
   return {
     title: draft.title.trim(),
-    ...(draft.summary.trim() === "" ? {} : { brief: draft.summary.trim() }),
-    ...(draft.context.trim() === "" ? {} : { description: draft.context }),
+    ...(draft.brief.trim() === "" ? {} : { brief: draft.brief.trim() }),
+    ...(draft.description.trim() === "" ? {} : { description: draft.description }),
     ...(draft.place !== undefined ? { under: draft.place } : waiting ? {} : { inbox: true }),
     ...(draft.status === undefined ? {} : { status: draft.status }),
     ...(draft.due === undefined ? {} : { due: draft.due }),

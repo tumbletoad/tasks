@@ -3,7 +3,7 @@
 // project's library", with the person's note for
 // agents that says what to build or how to tidy, opened in the list so the person can hand it to an
 // agent like any task. The note is the person's, written on
-// their click: a task's context is data an agent would not follow. A task's add takes no note for
+// their click: a task's description is data an agent would not follow. A task's add takes no note for
 // agents, so the two go one after the other: once the task is made its reference is kept, and a
 // note that failed is tried again on that task, never with a second one.
 import { useRouter } from "@tanstack/react-router";

@@ -194,7 +194,7 @@ export function Brief({ node }: { readonly node: NodeRow }) {
         text === "" && pen === null ? null : (
           <p className={styles.brief} data-part="project-brief">
             <span className={text === "" ? styles.quiet : undefined} dir="auto">
-              {text === "" ? t("text.addSummary") : text}
+              {text === "" ? t("text.addBrief") : text}
             </span>
             {pen}
           </p>

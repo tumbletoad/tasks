@@ -31,14 +31,14 @@
   min-width: 0;
 }
 
-/* Context: the agent's understanding, in text-2, clamped at ten lines until More. */
-.context {
+/* The description: the agent's understanding, in text-2, clamped at ten lines until More. */
+.description {
   max-width: 62ch;
   color: var(--k-text-2);
   line-height: 1.3125rem;
 }
 
-.context > [data-clamped="true"] {
+.description > [data-clamped="true"] {
   max-height: calc(10 * 1.3125rem);
   overflow: hidden;
 }
@@ -1196,7 +1196,7 @@ a + .muted,
   min-height: 24px;
 }
 
-/* A text with its pen at the end of its first line: the context. */
+/* A text with its pen at the end of its first line: the description. */
 .penned {
   display: flex;
   align-items: flex-start;

@@ -453,7 +453,7 @@ export const keyOf = (task: string, field: string) => `${task}\u0000${field}`;
 /** "the due date", "the priority": a field as a toast or a button names it. */
 const FIELD_WORDS: Readonly<Record<string, Msg["id"]>> = {
   title: "field.title",
-  brief: "field.summary",
+  brief: "field.brief",
   status: "field.status",
   inbox: "field.inbox",
   priority: "field.priority",
