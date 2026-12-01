@@ -561,7 +561,7 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
               {
                 type: "node",
                 id: yard.id,
-                row: { ...yard, state } as unknown as Record<string, unknown>,
+                row: { ...yard, state },
                 changed: ["archived"],
                 created: false,
               },
