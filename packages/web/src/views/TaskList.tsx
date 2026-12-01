@@ -539,7 +539,7 @@ export function TaskList({
           setUnresolved(undefined);
           setShowing(undefined);
           setInjected(undefined);
-          say(t("task.gone"));
+          say(t("task.gone"), undefined, { outlivesView: true });
           changed.current?.(undefined, true);
         });
     },
@@ -760,7 +760,7 @@ export function TaskList({
         settled();
         if (!applies()) return;
         handled.current = wantedRef;
-        say(t("task.gone"));
+        say(t("task.gone"), undefined, { outlivesView: true });
         changed.current?.(undefined, true);
       });
   }, [wantedRef, state, injected, api, live, say, t, showTask]);
