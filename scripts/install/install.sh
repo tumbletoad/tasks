@@ -20,7 +20,7 @@
 #
 # What it needs, all part of a usual Linux: a POSIX sh, uname, getconf, id, mkdir, mktemp, cp, mv
 # (GNU, for -T), rm, rmdir, cat, wc, cut, tail, tr, sed, awk, grep, find (GNU, for -printf), sort,
-# timeout, cmp, readlink, flock
+# timeout, cmp, readlink, getent, flock
 # (util-linux), sha256sum, base64, gzip and tar; and ssh-keygen or openssl. Each is checked first, with a message naming what is
 # missing.
 #
@@ -39,7 +39,7 @@
 # loader variable may change what GNU tar, gzip, grep or OpenSSL read and write, or what cd prints.
 unset -f printf command cd pwd read test [ echo umask readlink uname getconf id mkdir mktemp cp \
   mv rm rmdir cat wc cut tail tr sed awk grep find sort timeout cmp flock sha256sum base64 gzip tar ssh \
-  ssh-keygen openssl 2> /dev/null || true
+  ssh-keygen openssl getent 2> /dev/null || true
 unset TAR_OPTIONS GZIP GREP_OPTIONS GREP_COLOR GREP_COLORS POSIXLY_CORRECT CDPATH ENV BASH_ENV \
   OPENSSL_CONF OPENSSL_CONF_INCLUDE OPENSSL_MODULES OPENSSL_ENGINES 2> /dev/null || true
 set -eu
@@ -184,7 +184,7 @@ IFS=$saved_ifs
 
 # ---- The machine -------------------------------------------------------------------------------
 need uname getconf id mkdir mktemp cp mv rm rmdir cat wc cut tail tr sed awk grep find sort timeout cmp \
-  readlink flock sha256sum base64 gzip tar
+  readlink flock sha256sum base64 gzip tar getent
 [ "$(uname -s)" = Linux ] || fail 'This installer is for Linux.'
 case $(uname -m) in
   x86_64 | amd64) PLATFORM=linux-x64 ;;
@@ -199,17 +199,19 @@ esac
 ARCHIVE="$PRODUCT-$VERSION-$PLATFORM.tar.gz"
 
 # ---- The install root --------------------------------------------------------------------------
-# No root named: the daily install, in this account's ~/.local/share. Its folders above the root
-# are made when missing (a new account has no ~/.local yet), as the person's own.
+# No root named: the daily install, in this account's ~/.local/share. The home is the account's in
+# the user database, as @@PRODUCT_NAME@@ itself reads it, not $HOME. Its folders above the root are
+# made when missing (a new account has no ~/.local yet), as the person's own.
 daily=''
 if [ -z "$root" ]; then
-  case ${HOME:-} in
+  account_home=$(getent passwd "$(id -u)" | cut -d : -f 6) || account_home=''
+  case $account_home in
     /*) ;;
-    *) fail 'HOME is not set to an absolute path, so there is no ~/.local/share to install into.' ;;
+    *) fail 'This account has no home folder in the user database, so there is no ~/.local/share to install into.' ;;
   esac
   daily=1
-  root="$HOME/.local/share/$PRODUCT"
-  mkdir -p -- "$HOME/.local/share" || fail "Cannot create $HOME/.local/share."
+  root="$account_home/.local/share/$PRODUCT"
+  mkdir -p -- "$account_home/.local/share" || fail "Cannot create $account_home/.local/share."
 fi
 case $root in
   /*) ;;
