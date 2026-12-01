@@ -3,7 +3,18 @@
 import type { Row, SqlValue } from "../driver.ts";
 import type { Id } from "../ids.ts";
 import { NOT_NOW, type OpResult } from "../write/request.ts";
-import { problem, read, refText, required, taskByKey, type Check, type Input } from "./commands.ts";
+import {
+  nodesRestore,
+  nodesTrash,
+  problem,
+  read,
+  refText,
+  required,
+  taskByKey,
+  taskReopen,
+  type Check,
+  type Input,
+} from "./commands.ts";
 import type { Command, RowEntity, Tx } from "./tx.ts";
 
 /** What an operation's slot says, before its status and version are known. */
@@ -130,7 +141,7 @@ function reopenTask(tx: Tx, op: Input): Said {
   const id = String(task["id"]);
   if (tx.held("tasks", id, id, ["lifecycle", "wrap"])) return finished(tx, id, true);
   if (task["lifecycle"] === "active") problem("INVALID_TRANSITION", NOT_NOW.reopen, "task");
-  tx.call("task.reopen", { task: id });
+  taskReopen(tx, { task: id });
   return finished(tx, id, true);
 }
 
@@ -168,9 +179,10 @@ function trashTask(tx: Tx, op: Input, restore: boolean): Said {
     return { ...named(tx, task), task: id as Id<"t">, status: "updated", back: backOf(tx, id) };
   }
   const change = restore && typeof op["change"] === "string" ? op["change"] : undefined;
-  const said = tx.call(restore ? "nodes.restore" : "nodes.trash", {
+  const said = (restore ? nodesRestore : nodesTrash)(tx, {
     task: id,
     ...(change === undefined ? {} : { change }),
+    ...(restore && op["paused"] === false ? { paused: false } : {}),
   }) as {
     tasks: number;
     restored?: string[];
@@ -224,6 +236,17 @@ const checkFinish: Check = (f) => {
   });
 };
 
+/** A restore's: Undo of the Trash brings a routine back as it was, not paused (`paused: false`). */
+const checkRestore: Check = (f) => {
+  required(f, "task");
+  return read(f, {
+    task: (k) => f.name(k),
+    reason: (k) => f.text(k, TEXT),
+    change: (k) => f.id(k, "op"),
+    paused: (k) => f.boolean(k),
+  });
+};
+
 const checkWrapUp: Check = (f) => {
   required(f, "task");
   return read(f, {
@@ -242,15 +265,12 @@ const checkTask: Check = (f) => {
   });
 };
 
-/**
- * By the names a tool's request sends them: today's operation's name, else one of its own where
- * the tree has a raw command of that name (`task.reopen`).
- */
+/** By the names of today's operations, a slot each. */
 export const TASK_LIFE: Readonly<Record<string, Command>> = {
   "task.complete": onTask("task.complete", (tx, op) => finishTask(tx, op, false), checkFinish),
   "task.archive": onTask("task.archive", (tx, op) => finishTask(tx, op, true), checkFinish),
   "task.wrap_up": onTask("task.wrap_up", wrapUpTask, checkWrapUp),
-  "task.unfinish": onTask("task.reopen", reopenTask, checkTask),
+  "task.reopen": onTask("task.reopen", reopenTask, checkTask),
   "task.delete": onTask("task.delete", (tx, op) => trashTask(tx, op, false), checkTask, true),
-  "task.restore": onTask("task.restore", (tx, op) => trashTask(tx, op, true), checkTask, true),
+  "task.restore": onTask("task.restore", (tx, op) => trashTask(tx, op, true), checkRestore, true),
 };

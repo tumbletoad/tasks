@@ -85,18 +85,18 @@ describe("[S2.tree.boundary] the tree writer keeps today's guarantees at the req
         { who: fx.agent },
       ),
     );
-    const stale = fx.send("nodes.trash", { task: "M-1" }, { base: read });
+    const stale = fx.send("task.delete", { task: "M-1" }, { base: read });
     expect(stale.status).toBe("conflict");
     expect(stale.conflicts).toEqual([expect.objectContaining({ entity: "nodes", field: "title" })]);
     expect(count("SELECT count(*) AS n FROM nodes WHERE deleted_at IS NOT NULL")).toBe(0);
-    const trashed = ok(fx.send("nodes.trash", { task: "M-1" }));
+    const trashed = ok(fx.send("task.delete", { task: "M-1" }));
     expect(count(`SELECT affected AS n FROM commits WHERE seq = ${String(trashed.seq)}`)).toBe(2);
   });
 
   test("Undo never takes out of sight a task someone else added since below what it hides", () => {
     add("Move house");
-    ok(fx.send("nodes.trash", { task: "M-1" }));
-    ok(fx.send("nodes.restore", { task: "M-1" }));
+    ok(fx.send("task.delete", { task: "M-1" }));
+    ok(fx.send("task.restore", { task: "M-1" }));
     ok(
       fx.send(
         "tasks.add",
@@ -151,19 +151,13 @@ describe("[S2.tree.boundary] the tree writer keeps today's guarantees at the req
 
   test("a second Trash, a restore of a live task, and any change of a task in the Trash", () => {
     add("Move house");
-    ok(fx.send("nodes.trash", { task: "M-1" }));
-    expect(fx.send("nodes.trash", { task: "M-1" })).toMatchObject({
-      status: "unchanged",
-      result: { tasks: 0 },
-    });
+    ok(fx.send("task.delete", { task: "M-1" }));
+    expect(fx.send("task.delete", { task: "M-1" }).status).toBe("unchanged");
     expect(fx.send("task.update", { task: "M-1", set: { title: "Stay" } }).error?.code).toBe(
       "DELETED",
     );
-    ok(fx.send("nodes.restore", { task: "M-1" }));
-    expect(fx.send("nodes.restore", { task: "M-1" })).toMatchObject({
-      status: "unchanged",
-      result: { tasks: 0 },
-    });
+    ok(fx.send("task.restore", { task: "M-1" }));
+    expect(fx.send("task.restore", { task: "M-1" }).status).toBe("unchanged");
   });
 
   test("a writer that is not the authority, and a request for another space, decide nothing", () => {
@@ -281,7 +275,7 @@ describe("[S2.tree.boundary] the tree writer keeps today's guarantees at the req
       fx.send("task.update", { task: "M-1", set: { title: "Move house soon" } }, { who: fx.agent }),
     );
     const stale = fx.send(
-      "nodes.trash",
+      "task.delete",
       { task: "M-1" },
       { base: read, request_id: "stale-trash-request" },
     );

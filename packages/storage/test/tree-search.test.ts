@@ -79,9 +79,9 @@ describe("[S2.tree.search] the tree's search index, kept in each commit, and a s
     const parent = add({ title: "Plan the garden" });
     const child = add({ title: "Order the seeds", under: parent });
     ok(fx.send("note.add", { on: child, body: "Tomatoes first" }));
-    ok(fx.send("nodes.trash", { task: parent }));
+    ok(fx.send("task.delete", { task: parent }));
     expect(found("garden OR seeds OR tomatoes")).toEqual([]);
-    ok(fx.send("nodes.restore", { task: parent }));
+    ok(fx.send("task.restore", { task: parent }));
     expect(found("garden OR seeds OR tomatoes")).toHaveLength(3);
     ok(fx.send("task.update", { task: child, set: { title: "Order the bulbs" } }));
     ok(fx.send("undo", {}));

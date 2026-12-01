@@ -561,7 +561,8 @@ const taskFinish: Run = (tx, input) => {
   };
 };
 
-const taskReopen: Run = (tx, input) => {
+/** A finished task open again: what `task.reopen` writes once it found the task. */
+export const taskReopen: Run = (tx, input) => {
   const task = liveTask(tx, input["task"]);
   const id = String(task["id"]);
   if (task["lifecycle"] === "active") problem("INVALID_TRANSITION", "The task is open", "task");
@@ -588,7 +589,8 @@ function along(tx: Tx, ids: readonly string[]): { steps: number; pages: number }
   return { steps: ids.length - 1, pages };
 }
 
-const nodesTrash: Run = (tx, input) => {
+/** A task or a routine to the Trash, with the tasks below it: what `task.delete` writes. */
+export const nodesTrash: Run = (tx, input) => {
   const task = liveTask(tx, input["task"], "task", "either", TRASHED);
   // A routine leaves only by the person's hand: its Trash pauses it, and the Trash lists no routine.
   if (task["kind"] === "routine" && tx.request.actor.actor_kind !== "human") {
@@ -620,7 +622,8 @@ const nodesTrash: Run = (tx, input) => {
   };
 };
 
-const nodesRestore: Run = (tx, input) => {
+/** A task or a routine back from the Trash: what `task.restore` writes. */
+export const nodesRestore: Run = (tx, input) => {
   const task = liveTask(tx, input["task"], "task", "either", TRASHED);
   const named = { id: String(task["id"]), ref: refText(tx, task["ref"]) };
   if (task["deleted_at"] === null) return { task: named, tasks: 0 };
@@ -1008,20 +1011,6 @@ export const required = (f: Fields, key: string): void => {
   if (!f.has(key)) f.fail("VALIDATION_FAILED", "This field is needed", key);
 };
 
-const oneTask: Check = (f) => {
-  required(f, "task");
-  return read(f, { task: (k) => f.name(k) });
-};
-
-const checkRestore: Check = (f) => {
-  required(f, "task");
-  return read(f, {
-    task: (k) => f.name(k),
-    paused: (k) => f.boolean(k),
-    change: (k) => f.id(k, "op"),
-  });
-};
-
 function draft(f: Fields): Input {
   required(f, "title");
   return read(f, {
@@ -1338,9 +1327,6 @@ export const TASK_COMMANDS: Readonly<Record<string, Command>> = {
   "task.update": { check: checkUpdate, run: update },
   "task.move": { check: checkMove, run: move },
   "task.finish": { check: checkFinish, run: taskFinish },
-  "task.reopen": { check: oneTask, run: taskReopen },
-  "nodes.trash": { check: oneTask, run: nodesTrash },
-  "nodes.restore": { check: checkRestore, run: nodesRestore },
   "note.add": {
     check: checkNoteAdd,
     run: noteAdd,

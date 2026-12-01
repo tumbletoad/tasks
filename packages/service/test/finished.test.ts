@@ -180,7 +180,7 @@ describe("[A5.3.5.service.finished] the read of finished tasks behind Completed"
     });
     expect(top).not.toHaveProperty("completed_at");
     // A finished task in the Trash is not in the list.
-    submit("nodes.trash", { task: kept }, Date.UTC(2026, 10, 26, 12));
+    submit("task.delete", { task: kept }, Date.UTC(2026, 10, 26, 12));
     expect((await finished({ checked_off: false, limit: 1 })).rows[0]?.id).not.toBe(kept);
   });
 

@@ -275,9 +275,9 @@ describe("[S2.tree.sources] sources, links and the capture by source on the tree
         .prepare("SELECT deleted_at FROM nodes n JOIN tasks t USING (id) WHERE t.ref = 1")
         .get()?.["deleted_at"] !== null;
     ok(fx.send("tasks.add", draft("Fix the export")));
-    ok(fx.send("nodes.trash", { task: "M-1" }));
+    ok(fx.send("task.delete", { task: "M-1" }));
     ok(fx.send("tasks.add", draft("Fix the export, anew")));
-    const restored = ok(fx.send("nodes.restore", { task: "M-1" })) as { held_links: unknown[] };
+    const restored = ok(fx.send("task.restore", { task: "M-1" })) as { held_links: unknown[] };
     expect(restored.held_links).toMatchObject([{ by: "M-3" }]);
     expect(live()).toEqual([{ ref: 3 }]);
     ok(fx.send("undo", {}));
@@ -357,11 +357,11 @@ describe("[S2.tree.sources] sources, links and the capture by source on the tree
     const ref = task();
     const added = ok(fx.send("source.add", { on: ref, source: { kind: "email", title: "Form" } }));
     const sourceRef = (added["source"] as { ref: string }).ref;
-    ok(fx.send("nodes.trash", { task: ref }));
+    ok(fx.send("task.delete", { task: ref }));
     expect(fx.send("source.move", { source: sourceRef, on: "space" }).error?.code).toBe(
       "NOT_FOUND",
     );
-    ok(fx.send("nodes.restore", { task: ref }));
+    ok(fx.send("task.restore", { task: ref }));
     ok(fx.send("source.move", { source: sourceRef, on: "space" }));
   });
 
@@ -381,11 +381,11 @@ describe("[S2.tree.sources] sources, links and the capture by source on the tree
     });
     expect(capture("Check the import", "LUM-2")).toMatchObject({ status: "created" });
     const held = String(fx.conn.prepare("SELECT ref FROM tasks ORDER BY ref DESC").get()?.["ref"]);
-    ok(fx.send("nodes.trash", { task: `M-${held}` }));
+    ok(fx.send("task.delete", { task: `M-${held}` }));
     const fresh = capture("Check the import again", "LUM-2");
     expect(fresh).toMatchObject({ status: "created" });
-    ok(fx.send("nodes.trash", { task: String(fresh?.["ref"]) }));
-    ok(fx.send("nodes.restore", { task: `M-${held}` }));
+    ok(fx.send("task.delete", { task: String(fresh?.["ref"]) }));
+    ok(fx.send("task.restore", { task: `M-${held}` }));
     expect(capture("Check the import once more", "LUM-2")).toMatchObject({
       status: "exists",
       ref: `M-${held}`,

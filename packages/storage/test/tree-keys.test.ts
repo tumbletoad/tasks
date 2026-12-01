@@ -71,7 +71,7 @@ function seed(fx: TreeFixture): Rows {
   const trashed =
     (made(fx, "tasks.add", { tasks: [{ title: "Old plan" }] }).tasks as { id: string }[])[0]?.id ??
     "";
-  made(fx, "nodes.trash", { task: trashed });
+  made(fx, "task.delete", { task: trashed });
   made(fx, "task.finish", { task: done });
   const home = idOf(made(fx, "project.create", { title: "Home" }), "project");
   const garden = idOf(made(fx, "project.create", { title: "Garden", under: home }), "project");
@@ -171,9 +171,6 @@ const SAMPLES: Readonly<Record<string, (r: Rows) => Input>> = {
   "task.archive": (r) => ({ task: r.ref }),
   "task.wrap_up": (r) => ({ task: r.done, outcome: "Planted" }),
   "task.reopen": (r) => ({ task: r.done }),
-  "task.unfinish": (r) => ({ task: r.done }),
-  "nodes.trash": (r) => ({ task: r.task }),
-  "nodes.restore": (r) => ({ task: r.trashed }),
   "task.delete": (r) => ({ task: r.ref }),
   "task.restore": (r) => ({ task: r.trashed }),
   "note.add": (r) => ({ task: r.ref, body: "Bring nails" }),

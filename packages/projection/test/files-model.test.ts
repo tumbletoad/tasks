@@ -134,7 +134,7 @@ async function run(ops: readonly Op[]): Promise<void> {
       }
       case "trash": {
         const task = pick(tasks("1"), step.pick);
-        if (task !== undefined) send("nodes.trash", { task });
+        if (task !== undefined) send("task.delete", { task });
         break;
       }
       case "page":

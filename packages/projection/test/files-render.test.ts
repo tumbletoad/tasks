@@ -188,7 +188,7 @@ describe("[S3.files.layout] where a tree's readable files are", () => {
     ok(fx.send("note.remove", { on: t.passport, ordinal: 1 }));
     expect(text(`${t.passport}-renew-passport.md`)).not.toContain("Photo booth");
 
-    ok(fx.send("nodes.trash", { task: t.menu }));
+    ok(fx.send("task.delete", { task: t.menu }));
     expect(paths().some((p) => p.includes(t.menu) || p.includes(t.widths))).toBe(false);
     expect(paths().some((p) => p.includes(t.breakpoints))).toBe(false);
   });

@@ -209,7 +209,7 @@ describe("[S2.tree.runs] what Open and Run record, and a node's folder, on the t
     ok(fx.send("note.add", { on: id, body: "Please fix the export" }));
     ok(launch(id, { evidence: { request: "n1" } }));
     const trashed = task();
-    ok(fx.send("nodes.trash", { task: trashed }));
+    ok(fx.send("task.delete", { task: trashed }));
     expect(launch(trashed).error?.code).toBe("DELETED");
   });
   test("only a person or the system makes a launch, and it holds IDs and codes only", () => {

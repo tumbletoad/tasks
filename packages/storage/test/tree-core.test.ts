@@ -143,10 +143,10 @@ describe("[S2.tree.core] the tree writer's commands in a disposable tree space",
     add({ title: "Move house" });
     add({ under: "M-1", title: "Book the van" });
     add({ under: "M-1", title: "Old plan" });
-    fx.send("nodes.trash", { task: "M-3" });
-    expect(fx.send("nodes.trash", { task: "M-1" }).result).toMatchObject({ tasks: 2 });
-    expect(fx.send("nodes.restore", { task: "M-2" }).error?.code).toBe("INVALID_TRANSITION");
-    expect(fx.send("nodes.restore", { task: "M-1" }).result).toMatchObject({ tasks: 2 });
+    fx.send("task.delete", { task: "M-3" });
+    expect(fx.send("task.delete", { task: "M-1" }).result).toMatchObject({ along: { steps: 1 } });
+    expect(fx.send("task.restore", { task: "M-2" }).error?.code).toBe("INVALID_TRANSITION");
+    expect(fx.send("task.restore", { task: "M-1" }).result).toMatchObject({ along: { steps: 1 } });
     expect(readTreeTask(fx.conn, "M-2")?.in_trash).toBe(false);
     expect(readTreeTask(fx.conn, "M-3")?.in_trash).toBe(true);
   });
@@ -156,22 +156,21 @@ describe("[S2.tree.core] the tree writer's commands in a disposable tree space",
     add({ title: "Newer parent" });
     add({ under: "M-2", title: "Its other child" });
     expect(fx.send("task.move", { task: "M-1", under: "M-2" }).status).toBe("applied");
-    const change = String(fx.send("nodes.trash", { task: "M-2" }).commit);
+    const change = String(fx.send("task.delete", { task: "M-2" }).commit);
     // Named by the task below: it comes back with the one above it, and all of them are said.
-    const back = fx.send("nodes.restore", { task: "M-1", change }, { base: null });
+    const back = fx.send("task.restore", { task: "M-1", change }, { base: null });
     expect(back.status).toBe("applied");
-    expect((back.result as { restored: string[] }).restored).toHaveLength(3);
+    expect(back.result).toMatchObject({ status: "updated", along: { steps: 2 } });
     for (const ref of ["M-1", "M-2", "M-3"]) {
       expect(readTreeTask(fx.conn, ref)?.in_trash, ref).toBe(false);
     }
     // Again, by any of them: nothing is in the Trash from that change.
-    expect(fx.send("nodes.restore", { task: "M-2", change }, { base: null }).status).toBe(
+    expect(fx.send("task.restore", { task: "M-2", change }, { base: null }).status).toBe(
       "unchanged",
     );
     // In the Trash again by a later change, a task stays with that one.
-    fx.send("nodes.trash", { task: "M-1" });
-    expect(fx.send("nodes.restore", { task: "M-1", change }, { base: null }).result).toMatchObject({
-      tasks: 0,
+    fx.send("task.delete", { task: "M-1" });
+    expect(fx.send("task.restore", { task: "M-1", change }, { base: null }).result).toMatchObject({
       later: true,
     });
   });
