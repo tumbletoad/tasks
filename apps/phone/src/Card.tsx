@@ -96,7 +96,8 @@ export function Card(props: {
     () => session.card(task.id),
     `${task.id} ${String(task.version)} ${String(task.touched)} ${String(live)}`,
   );
-  const crumbs = trail(nodes, task.parent).map((node) => node.title);
+  // The path ends with the task's own reference, as the window's header does.
+  const crumbs = [...trail(nodes, task.parent).map((node) => node.title), task.ref];
   const level = levelOf(task.priority);
   const properties = [
     [WORDS.fact.status, task.inbox ? WORDS.tab.inbox : statusWord(task.status)],
@@ -107,7 +108,9 @@ export function Card(props: {
     ],
     [WORDS.fact.priority, level === undefined ? undefined : WORDS.level(level)],
     [WORDS.fact.effort, task.effort],
-    [WORDS.fact.waitingOn, task.waiting_on],
+    // Who it waits on, only while it waits: the name stays stored when the status moves on.
+    [WORDS.fact.waitingOn, task.status === "waiting" ? task.waiting_on : undefined],
+    [WORDS.fact.created, formatWhen(task.created_at, clock)],
   ].filter((row): row is [string, string] => row[1] !== undefined && row[1] !== "");
   const detail = read?.kind === "read" ? read.value : undefined;
   // The task's newest run, read again when its row says the run moved. While it goes on, it is
@@ -142,9 +145,7 @@ export function Card(props: {
         <Button label={WORDS.close} onPress={onClose} colors={colors} quiet />
       </View>
       <ScrollView ref={props.scroll} contentContainerStyle={styles.body}>
-        {crumbs.length === 0 ? null : (
-          <Text style={[shared.small, { color: colors.muted }]}>{crumbs.join(" › ")}</Text>
-        )}
+        <Text style={[shared.small, { color: colors.muted }]}>{crumbs.join(" › ")}</Text>
         <View style={styles.title}>
           <Check
             priority={task.priority}
@@ -241,6 +242,21 @@ export function Card(props: {
                 ))}
               </View>
             ))}
+          </Section>
+        )}
+        {(task.sources ?? []).length === 0 ? null : (
+          <Section label={WORDS.sources} colors={colors}>
+            {(task.sources ?? []).map((source) => (
+              <Text key={source.id} style={[shared.body, { color: colors.text }]}>
+                {[source.ref, source.title].filter(Boolean).join(" ") +
+                  (source.who === undefined || source.who === "" ? "" : ` · ${source.who}`)}
+              </Text>
+            ))}
+            {(task.sources_more ?? 0) === 0 ? null : (
+              <Text style={[shared.small, { color: colors.muted }]}>
+                {WORDS.moreSources(task.sources_more ?? 0)}
+              </Text>
+            )}
           </Section>
         )}
         {detail === undefined ? null : (

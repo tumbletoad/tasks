@@ -97,7 +97,11 @@ export const WORDS = {
     priority: "Priority",
     effort: "Effort",
     waitingOn: "Waiting on",
+    created: "Created",
   },
+  sources: "Sources",
+  moreSources: (n: number) =>
+    n === 1 ? "1 more on the computer" : `${String(n)} more on the computer`,
   /** A priority of 1, 2 or 3; none (4) shows nothing. */
   level: (n: number) => `P${String(n)}`,
   who: (by: string) =>
