@@ -174,6 +174,8 @@ test.describe("[A5.3.3.e2e.sidebar-foot] Settings and New project stay in sight 
       await world.op(world.mira.id, "group.manage", { action: "create", path });
     }
     await watchViolations(page);
+    // Still pictures: no fade or colour change caught halfway.
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await open(page, world, "today");
 
     const holds = async (menu: Locator, width: number): Promise<void> => {
@@ -210,6 +212,7 @@ test.describe("[A5.3.3.e2e.sidebar-foot] Settings and New project stay in sight 
     await expect(page.getByRole("dialog", { name: "New project" })).toHaveCount(0);
     await side.getByRole("link", { name: "Settings" }).click();
     await expect(page).toHaveURL(/\/settings$/);
+    await page.goBack();
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole("button", { name: "Menu" }).click();
