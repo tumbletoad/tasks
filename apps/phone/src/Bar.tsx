@@ -60,6 +60,8 @@ export function Bar(props: {
             <Pressable
               key={each}
               accessibilityRole="tab"
+              // Its word alone: Today's icon carries the day's number.
+              accessibilityLabel={WORDS.tab[each]}
               accessibilityState={{ selected: on }}
               onPress={() => {
                 onTab(each);

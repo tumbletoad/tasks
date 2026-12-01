@@ -203,10 +203,10 @@ class LinkTest {
   fun browses() {
     val device = launch()
     shown(device, "Connected")
-    shown(device, "Inbox").click()
+    place(device, "Inbox").click()
     shown(device, "Buy milk")
     picture(device, "inbox.png")
-    shown(device, "Browse").click()
+    place(device, "Browse").click()
     shown(device, "Open")
     shown(device, "Garden")
     picture(device, "browse.png")
@@ -247,6 +247,10 @@ class LinkTest {
   private fun picture(device: UiDevice, name: String) {
     instrumentation.targetContext.getExternalFilesDir(null)?.let { device.takeScreenshot(java.io.File(it, name)) }
   }
+
+  /** A place in the bar, by the word it is read with. */
+  private fun place(device: UiDevice, name: String): UiObject2 =
+    device.wait(Until.findObject(By.desc(name)), WAIT_MS) ?: throw AssertionError("no place \"$name\" in the bar")
 
   private fun shown(device: UiDevice, text: String): UiObject2 =
     device.wait(Until.findObject(By.text(text)), WAIT_MS) ?: throw AssertionError("\"$text\" is not on the screen")
