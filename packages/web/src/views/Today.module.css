@@ -111,13 +111,25 @@
   }
 }
 
-/* The questions that wait, each under its task's title, aligned with the task rows' titles. */
+/* The questions that wait, a task's, a project's or the space's, each on a wisteria tint with an
+   edge, its words aligned with the task rows' titles. */
 .asking {
   display: grid;
-  gap: 10px;
+  gap: 8px;
   margin: 0 0 12px;
-  padding: 0 0 0 20px;
+  padding: 0 0 0 8px;
   list-style: none;
+}
+
+.asking > li {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--k-review-soft);
+  box-shadow: inset 3px 0 0 var(--k-review);
+}
+
+[dir="rtl"] .asking > li {
+  box-shadow: inset -3px 0 0 var(--k-review);
 }
 
 .askingTask {
