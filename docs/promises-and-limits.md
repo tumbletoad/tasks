@@ -606,9 +606,13 @@ the behaviour it describes, and keep each one to a sentence or two.
 - TTasks installs for your account without administrator rights. On Linux the one line from the
   release page runs nothing from the download until the archive's signature by a pinned release
   key checks out.
+- On Windows the installer, run without a folder, installs for your account in your profile and
+  adds a Start menu entry, one entry on your Path and an entry in Settings > Apps; it keeps every
+  other Path entry as you wrote it.
 - `ttasks uninstall` names everything it removes before it removes anything, and removes only
   what the installer placed: your data, the backups of your spaces, and any file you put in its
-  folders stay.
+  folders stay. On Windows it removes nothing while TTasks's window, supervisor or service still
+  runs, and says which.
 - Agent setup shows what it will change, changes only its own entry, and removes only what it
   wrote. What it gives you to add or take out by hand is the file and the entry, never a command,
   which would act on whatever account the shell you paste it into selects.
@@ -673,6 +677,9 @@ the behaviour it describes, and keep each one to a sentence or two.
 
 ## Where the protection stops
 
+- On Windows the uninstall takes back the Start menu entry `TTasks.lnk` and the Path entry for
+  TTasks's command folder by their place, so one you made there yourself goes with them; the
+  program's last two files go only once the uninstall's own window has closed.
 - An update's trial does not cover changes you make after its copy was taken, a space that opens
   after it, or a disk that fills during the real upgrade; it does not show that the new service
   starts. The first update into a version with the trial runs none. A trial that is cut off can
