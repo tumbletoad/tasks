@@ -32,8 +32,8 @@ import { RegExe } from "../install/registry.ts";
 import {
   appWritesShortcut,
   placeWindowsEntries,
-  removeWindowsEntries,
   windowsPlaces,
+  type PlacedEntries,
   type WindowsEntryOptions,
 } from "../install/windows-entries.ts";
 import { system32 } from "../hub/identity.ts";
@@ -359,6 +359,7 @@ export async function finishInstall(options: FinishOptions): Promise<Finished> {
       },
     };
     const undo: Undo[] = [];
+    let placedEntries: PlacedEntries | undefined;
     try {
       writeCurrent(target.root, currentFor(target.version, platform), platform);
       const placed = placeStable(target.root, plan, undo, {
@@ -375,21 +376,19 @@ export async function finishInstall(options: FinishOptions): Promise<Finished> {
           ? placeDesktopEntry(target.root, command)
           : [];
       // The per-user Windows install of a build with the window: its Start menu entry, PATH entry
-      // and Apps entry. One that fails takes back what it placed, and the install undoes the rest.
+      // and Apps entry. A failure, there or after, puts back what this run changed of them.
       const app = join(options.versionFolder, "app", `${PRODUCT_ID}-app.exe`);
       if (platform === "win32" && target.layout.home === undefined && existsSync(app)) {
-        const windows = {
-          ...(options.windows ?? (await realWindows(app, target.layout.tmp))),
-          bin: commandFolder(target.root),
-          root: target.root,
-          env: facts.env,
-        };
         try {
-          await placeWindowsEntries(windows);
+          placedEntries = await placeWindowsEntries({
+            ...(options.windows ?? (await realWindows(app, target.layout.tmp))),
+            bin: commandFolder(target.root),
+            root: target.root,
+            env: facts.env,
+          });
         } catch (error) {
-          await removeWindowsEntries(windows).catch(() => undefined);
           throw new InstallError(
-            `The Start menu entry, the PATH entry or the Apps entry could not be written (${(error as Error).message}). Nothing was installed.`,
+            `The Start menu entry, the PATH entry or the Apps entry could not be written (${(error as Error).message}).`,
             1,
           );
         }
@@ -413,6 +412,7 @@ export async function finishInstall(options: FinishOptions): Promise<Finished> {
           ...(before.kind === "none" ? ["current"] : []),
           ...placed,
           ...entry,
+          ...(placedEntries?.created ?? []),
         ],
         seen: [options.seen],
         ...(previous !== undefined && previous !== target.version
@@ -431,7 +431,7 @@ export async function finishInstall(options: FinishOptions): Promise<Finished> {
         record,
       };
     } catch (error) {
-      const left: string[] = [];
+      const left: string[] = (await placedEntries?.undo()) ?? [];
       for (const step of [putBackCurrent, ...undo.reverse()]) {
         try {
           step.run();

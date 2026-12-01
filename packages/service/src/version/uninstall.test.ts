@@ -58,6 +58,10 @@ function installed(layout: Layout, extraCreated: readonly string[] = []): void {
   const folder = join(root, "versions", VERSION);
   mkdirSync(join(folder, "bin"), { recursive: true });
   writeFileSync(join(folder, "bin", "launcher"), "launcher");
+  // Windows: the version's own launchers, which the stable ones are copies of, are in its manifest.
+  for (const step of stablePlan(root, folder, platform)) {
+    if (step.copyOf !== undefined) writeFileSync(step.copyOf, `launcher ${step.copyOf.slice(-6)}`);
+  }
   writeVersionManifest(folder, {
     version: VERSION,
     build: "fixture",
@@ -72,12 +76,8 @@ function installed(layout: Layout, extraCreated: readonly string[] = []): void {
   const created = [".", "versions", `versions/${VERSION}`, "current", recordedPath(root, bin)];
   for (const step of stablePlan(root, folder, platform)) {
     if (step.link !== undefined) symlinkSync(step.link, step.path);
-    else if (step.copyOf !== undefined) {
-      // Windows: the stable launcher is a copy of the version's own.
-      mkdirSync(join(folder, "bin"), { recursive: true });
-      writeFileSync(step.copyOf, `launcher ${step.copyOf.slice(-6)}`);
-      writeFileSync(step.path, `launcher ${step.copyOf.slice(-6)}`);
-    }
+    // Windows: the stable launcher is a copy of the version's own.
+    else if (step.copyOf !== undefined) writeFileSync(step.path, readFileSync(step.copyOf));
     created.push(recordedPath(root, step.path));
   }
   created.push(...placeDesktopEntry(root, stablePlan(root, folder, platform)[0]?.path ?? ""));
@@ -85,6 +85,19 @@ function installed(layout: Layout, extraCreated: readonly string[] = []): void {
   writeInstallRecord(layout.state, root, platform, {
     installed: VERSION,
     created: [...created, ...extraCreated],
+  });
+}
+
+/** A version folder's manifest written again, over the files it holds now, as a build lists them. */
+function remanifest(folder: string): void {
+  rmSync(join(folder, "manifest.json"));
+  writeVersionManifest(folder, {
+    version: VERSION,
+    build: "fixture",
+    platform: windows ? "win-x64" : "linux-x64",
+    node: "26.13.1",
+    sqlite: "3.54.1",
+    protocol: { min: 1, max: 1 },
   });
 }
 
@@ -154,7 +167,7 @@ describe("[A2.install.daily-uninstall] the daily install's command and its unins
       join(versions, "3.0.0"),
       ...(windows ? [] : [join(versions, ".retiring-1.0.0-0123456789abcdef")]),
     ];
-    expect([...plan.unproven].sort()).toEqual([...theirs].sort());
+    expect(plan.unproven.map((kept) => kept.path).sort()).toEqual([...theirs].sort());
     for (const theirs of [
       join(versions, "notes.txt"),
       join(versions, ".mine"),
@@ -257,6 +270,30 @@ describe("[A2.install.daily-uninstall] the daily install's command and its unins
       }
     },
   );
+
+  test("a version folder goes only when its manifest proves every file: a file saved in it, or one of it that changed, keeps the whole folder, and it says which and why", () => {
+    const layout = dailyLayout();
+    installed(layout);
+    const folder = join(layout.root, "versions", VERSION);
+    writeFileSync(join(folder, "bin", "my-notes.txt"), "mine");
+    const saved = planUninstall(layout, platform);
+    expect(saved.removals.map((r) => r.path)).not.toContain(folder);
+    expect(saved.unproven).toEqual([
+      { path: folder, why: "not in manifest.json: bin/my-notes.txt" },
+    ]);
+    rmSync(join(folder, "bin", "my-notes.txt"));
+    writeFileSync(join(folder, "bin", "launcher"), "changed by the person");
+    expect(planUninstall(layout, platform).unproven).toEqual([
+      { path: folder, why: "changed: bin/launcher" },
+    ]);
+
+    writeFileSync(join(folder, "bin", "my-notes.txt"), "mine");
+    const done = applyUninstall(planUninstall(layout, platform));
+    expect(done.failed).toEqual([]);
+    expect(readFileSync(join(folder, "bin", "my-notes.txt"), "utf8")).toBe("mine");
+    expect(readFileSync(join(folder, "bin", "launcher"), "utf8")).toBe("changed by the person");
+    expect(existsSync(join(layout.root, "current"))).toBe(false);
+  });
 });
 
 describe("[A2.install.windows-uninstall] the per-user Windows install's uninstall", () => {
@@ -295,6 +332,7 @@ describe("[A2.install.windows-uninstall] the per-user Windows install's uninstal
       mkdirSync(runtime, { recursive: true });
       const node = join(runtime, "node.exe");
       copyFileSync(process.execPath, node);
+      remanifest(join(layout.root, "versions", VERSION));
       const running = spawn(node, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" });
       await once(running, "spawn");
       const holding = join(layout.data, "..", "holding");

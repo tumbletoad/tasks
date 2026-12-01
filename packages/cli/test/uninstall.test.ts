@@ -2,8 +2,8 @@
 // everything first, asks, takes the agent apps' entries back before anything else, then the window
 // and the service, then the program's files; the data and what the install did not place stay. The
 // agent apps, the window, the OS's service and on Windows the running programs and the Start
-// menu, PATH and Apps entries are recorded stand-ins. On macOS it says so in one sentence and
-// removes nothing.
+// menu, PATH and Apps entries are recorded stand-ins. A version folder with a file the install did
+// not place stays, and so does all of it. On macOS it says so in one sentence and removes nothing.
 import {
   chmodSync,
   existsSync,
@@ -67,18 +67,27 @@ function separateInstall(): { root: string; versionFolder: string } {
   return { root, versionFolder };
 }
 
-function steps(agents = 0, running: string[] = []) {
+function steps(agents = 0, blocking: string[] = []) {
   const calls: string[] = [];
+  const created: ReadonlySet<string>[] = [];
   return {
     calls,
+    created,
     uninstallSteps: {
+      blocking: () => {
+        calls.push("blocking");
+        return Promise.resolve(blocking);
+      },
       running: () => {
         calls.push("running");
-        return Promise.resolve(running);
+        return Promise.resolve([]);
       },
-      windowsEntries: () => {
+      windowsEntries: (added: ReadonlySet<string>) => {
         calls.push("entries");
-        return Promise.resolve(["the Start menu entry"]);
+        created.push(added);
+        // As the real step: only what the install record says this install added.
+        const removed = [...added].filter((entry) => entry.startsWith("windows:"));
+        return Promise.resolve({ removed, kept: [] });
       },
       agents: () => {
         calls.push("agents");
@@ -95,6 +104,8 @@ function steps(agents = 0, running: string[] = []) {
     },
   };
 }
+
+const installHere = () => (process.platform === "win32" ? windowsInstall() : separateInstall());
 
 describe("[A2.cli.uninstall] ttasks uninstall", () => {
   test.runIf(linux)(
@@ -213,19 +224,19 @@ describe("[A2.cli.uninstall] ttasks uninstall", () => {
   );
 
   test.runIf(process.platform === "win32")(
-    "on Windows it removes nothing while the program still runs; then it takes back the entries and removes only the program",
+    "on Windows a process of the program it would not end itself stops it before anything changes; then it takes back the entries and removes only the program",
     async () => {
       const { root, versionFolder } = windowsInstall();
-      const busy = steps(0, [String.raw`C:\Users\mira\.local\bin\ttasksw.exe`]);
+      const busy = steps(0, [String.raw`C:\Users\mira\.local\bin\ttasks.exe (process 4242)`]);
       const stopped = await runMain(["uninstall", "--yes"], {
         home: root,
         tty: true,
         main: { versionFolder, uninstallSteps: busy.uninstallSteps },
       });
       expect(stopped.code).toBe(1);
-      expect(stopped.stderr).toMatch(/Still running: .*ttasksw\.exe/);
-      expect(stopped.stderr).toMatch(/Nothing of the program was removed/);
-      expect(busy.calls).toEqual(["agents", "window", "service", "running"]);
+      expect(stopped.stderr).toMatch(/Still running: .*ttasks\.exe \(process 4242\)/);
+      expect(stopped.stderr).toMatch(/Nothing was changed/);
+      expect(busy.calls).toEqual(["blocking"]);
       expect(existsSync(versionFolder)).toBe(true);
 
       const s = steps();
@@ -235,12 +246,54 @@ describe("[A2.cli.uninstall] ttasks uninstall", () => {
         main: { versionFolder, uninstallSteps: s.uninstallSteps },
       });
       expect(ran.code).toBe(0);
-      expect(ran.stdout).toMatch(/Removed the Start menu entry/);
-      expect(s.calls).toEqual(["agents", "window", "service", "running", "entries"]);
+      // A separate install added no account entries, so it names none and takes back none.
+      expect(ran.stdout).not.toMatch(/Start menu|Settings > Apps|your Path/);
+      expect([...(s.created[0] ?? [])].filter((e) => e.startsWith("windows:"))).toEqual([]);
+      expect(s.calls).toEqual(["blocking", "agents", "window", "service", "running", "entries"]);
       expect(existsSync(join(root, "versions"))).toBe(false);
       expect(existsSync(join(root, "bin", `${PRODUCT_ID}.exe`))).toBe(false);
       expect(readFileSync(join(root, "spaces", "mine", "space.db"), "utf8")).toBe("tasks");
       expect(readFileSync(join(root, "notes.txt"), "utf8")).toBe("mine");
+    },
+  );
+
+  test.runIf(linux || process.platform === "win32")(
+    "a file the person saved in a version folder keeps that folder, all of it, and the uninstall says which and why",
+    async () => {
+      const { root, versionFolder } = installHere();
+      writeFileSync(join(versionFolder, "bin", "my-notes.txt"), "mine");
+      const ran = await runMain(["uninstall", "--yes"], {
+        home: root,
+        tty: true,
+        main: { versionFolder, uninstallSteps: steps().uninstallSteps },
+      });
+      expect(ran.code, ran.stderr).toBe(0);
+      expect(ran.stdout).toContain(`  - ${versionFolder}: not in manifest.json: bin/my-notes.txt`);
+      expect(ran.stdout).not.toContain(`Removed ${versionFolder}\n`);
+      expect(readFileSync(join(versionFolder, "bin", "my-notes.txt"), "utf8")).toBe("mine");
+      expect(existsSync(join(versionFolder, "manifest.json"))).toBe(true);
+      expect(existsSync(join(root, "current"))).toBe(false);
+    },
+  );
+
+  test.runIf(linux || process.platform === "win32")(
+    "from Settings > Apps it does not ask again, and its window stays on what it did until Enter",
+    async () => {
+      const { root, versionFolder } = installHere();
+      const asked: string[] = [];
+      const ran = await runMain(["uninstall", "--from-settings"], {
+        home: root,
+        tty: true,
+        ask: (question) => {
+          asked.push(question);
+          return Promise.resolve(true);
+        },
+        main: { versionFolder, uninstallSteps: steps().uninstallSteps },
+      });
+      expect(ran.code, ran.stderr).toBe(0);
+      expect(asked).toEqual(["\nPress Enter to close this window. "]);
+      expect(ran.stdout).toContain("program is uninstalled.");
+      expect(existsSync(join(root, "versions"))).toBe(false);
     },
   );
 });

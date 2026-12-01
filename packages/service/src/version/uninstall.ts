@@ -4,16 +4,18 @@
 // the install's, by the proofs retirement uses (retire.ts):
 //   - nothing at all unless the install is `owned`: install.json names this root and this state's
 //     install ID, `versions` is a plain folder, current reads, no update was cut off;
-//   - in `versions/`, each proven version folder (a folder, not a link, named a release version,
-//     whose manifest.json is a regular file naming it); anything else stays and is named, what an
-//     interrupted install or update left there too, and so does `versions/` then;
+//   - in `versions/`, each proven version folder: a folder, not a link, named a release version,
+//     whose manifest.json names it and lists every file in it, unchanged (checkVersionFolder).
+//     Anything else stays and is named with why: a file a person saved beside the program, what
+//     an interrupted install or update left there; and so does `versions/` then;
 //   - `current`, the stable command while it is still the install's link, and the launcher entry
 //     while it is still exactly the text the install wrote (install/desktop.ts);
 //   - of the folders install.json records as created, only the root, the command's folder and the
 //     applications folder, each only when empty;
 //   - install.json last, and only when everything else went: after a removal that failed it stays
 //     as a record, and what is left is named for the person to remove by hand.
-// It never touches the data folder or the backups.
+// On Windows the account's entries go only where the install record says this install added
+// them (install/windows-entries.ts). It never touches the data folder or the backups.
 import {
   existsSync,
   lstatSync,
@@ -25,7 +27,7 @@ import {
   rmSync,
 } from "node:fs";
 import { basename, dirname, join, win32 } from "node:path";
-import { CLI_NAME, PRODUCT_NAME } from "@ttasks/brand";
+import { CLI_NAME, PRODUCT_ID, PRODUCT_NAME } from "@ttasks/brand";
 import { desktopEntryPath, isOwnDesktopEntry } from "../install/desktop.ts";
 import { system32 } from "../hub/identity.ts";
 import { runProcess } from "../install/process.ts";
@@ -35,9 +37,11 @@ import {
   removeWindowsEntries,
   runningFrom,
   windowsPlaces,
+  WINDOWS_CREATED,
+  type Running,
 } from "../install/windows-entries.ts";
 import type { Layout } from "../hub/paths.ts";
-import { commandFolder, sha256File } from "./folder.ts";
+import { checkVersionFolder, commandFolder, sha256File } from "./folder.ts";
 import { isVersionFolder, owned } from "./retire.ts";
 import { createdPath, INSTALL_FILE, InstallError, stablePlan, strings } from "./switch.ts";
 
@@ -52,8 +56,16 @@ export interface UninstallPlan {
   /** The stable command, which the person ran. */
   readonly command: string;
   readonly removals: readonly Removal[];
-  /** What is in `versions/` and is no proven version folder: it stays, and is named. */
-  readonly unproven: readonly string[];
+  /** What is in `versions/` and is no proven version folder: it stays, and is named with why. */
+  readonly unproven: readonly { readonly path: string; readonly why: string }[];
+  /** The install record's `created` list: on Windows, which account entries this install added. */
+  readonly created: ReadonlySet<string>;
+  /** Windows: the account entries this install added, which its uninstall takes back. */
+  readonly windowsEntries: {
+    readonly startMenu: boolean;
+    readonly path: boolean;
+    readonly apps: boolean;
+  };
   /** install.json: removed last, and only when every removal went. */
   readonly receipt: string;
   /** What stays: the data folder and the backups. */
@@ -117,11 +129,20 @@ export function planUninstall(layout: Layout, platform: NodeJS.Platform): Uninst
     }
   }
   removals.push({ path: join(root, "current"), kind: "file" });
-  const unproven: string[] = [];
+  const unproven: { path: string; why: string }[] = [];
   for (const name of readdirSync(install.versions).sort()) {
     const path = join(install.versions, name);
-    if (isVersionFolder(install.versions, name)) removals.push({ path, kind: "tree" });
-    else unproven.push(path);
+    if (!isVersionFolder(install.versions, name)) {
+      unproven.push({ path, why: "it is not a version folder an install leaves" });
+      continue;
+    }
+    const problems = checkVersionFolder(path);
+    if (problems.length === 0) removals.push({ path, kind: "tree" });
+    else {
+      const shown = problems.slice(0, 3).join("; ");
+      const more = problems.length > 3 ? ` and ${String(problems.length - 3)} more` : "";
+      unproven.push({ path, why: `${shown}${more}` });
+    }
   }
   removals.push({ path: install.versions, kind: "empty-folder" });
   if (created.has("home.marker")) removals.push({ path: join(root, "home.marker"), kind: "file" });
@@ -138,6 +159,12 @@ export function planUninstall(layout: Layout, platform: NodeJS.Platform): Uninst
     command,
     removals,
     unproven,
+    created,
+    windowsEntries: {
+      startMenu: created.has(WINDOWS_CREATED.startMenu),
+      path: created.has(WINDOWS_CREATED.path),
+      apps: created.has(WINDOWS_CREATED.apps),
+    },
     receipt: join(layout.state, INSTALL_FILE),
     kept: [layout.data, layout.backups],
   };
@@ -212,8 +239,11 @@ export function applyUninstall(
   return { removed, kept, failed, aside };
 }
 
-/** Windows: this user's Start menu entry, PATH entry and Apps entry, taken back where ours. */
-export async function removeOwnWindowsEntries(layout: Layout): Promise<string[]> {
+/** Windows: the Start menu entry, PATH entry and Apps entry this install added, taken back. */
+export async function removeOwnWindowsEntries(
+  layout: Layout,
+  created: ReadonlySet<string>,
+): Promise<{ removed: string[]; kept: string[] }> {
   const folder = system32();
   if (folder === undefined) throw new InstallError("Windows' System32 folder was not found.", 1);
   return removeWindowsEntries({
@@ -227,23 +257,58 @@ export async function removeOwnWindowsEntries(layout: Layout): Promise<string[]>
     env: process.env,
     bin: commandFolder(layout.root),
     root: layout.root,
+    created,
   });
 }
 
+/** The program's own processes: what runs from its root, and its two stable launchers. */
+async function programRunning(layout: Layout): Promise<Running[]> {
+  const bin = commandFolder(layout.root);
+  return runningFrom(
+    [layout.root],
+    [win32.join(bin, `${PRODUCT_ID}.exe`), win32.join(bin, `${PRODUCT_ID}w.exe`)],
+    [process.pid, process.ppid],
+    runProcess,
+  );
+}
+
 /**
- * Windows: the paths of the program's processes that still run (the window, the supervisor, the
- * service, a launcher), waiting up to `waitMs` for them to end. The uninstall's own process and
- * its launcher are left out: their files go once they ended (removeWhenEnded).
+ * Of the program's processes, those the uninstall does not end itself: anything but the window
+ * and what the supervisor (`ttasksw.exe`) started, such as a command in another terminal or an
+ * agent app's TTasks tools. Pure, for the tests.
  */
-export async function stillRunning(layout: Layout, waitMs = 30_000): Promise<string[]> {
+export function notEndedByUninstall(found: readonly Running[], bin: string): Running[] {
+  const supervisor = win32.join(bin, `${PRODUCT_ID}w.exe`).toLowerCase();
+  const window = `\\app\\${PRODUCT_ID}-app.exe`;
+  const byPid = new Map(found.map((p) => [p.pid, p]));
+  const endsWithUninstall = (p: Running, depth = 0): boolean => {
+    const path = p.path.toLowerCase();
+    if (path === supervisor || path.endsWith(window)) return true;
+    const parent = byPid.get(p.ppid);
+    return parent !== undefined && depth < 16 && endsWithUninstall(parent, depth + 1);
+  };
+  return found.filter((p) => !endsWithUninstall(p));
+}
+
+/**
+ * Windows, before anything is removed: the program's processes the uninstall would not end
+ * itself, which the person closes first. Only the program's root and its two launchers by exact
+ * path are looked at, never another program in the shared command folder.
+ */
+export async function blockingUninstall(layout: Layout): Promise<string[]> {
+  const found = notEndedByUninstall(await programRunning(layout), commandFolder(layout.root));
+  return found.map((p) => `${p.path} (process ${String(p.pid)})`);
+}
+
+/**
+ * Windows, once the window and the service were asked to end: the IDs of the program's processes
+ * that still run after up to `waitMs`. Their files are moved aside, and go once they ended.
+ */
+export async function stillRunning(layout: Layout, waitMs = 30_000): Promise<number[]> {
   const end = Date.now() + waitMs;
   for (;;) {
-    const found = await runningFrom(
-      [layout.root, commandFolder(layout.root)],
-      [process.pid, process.ppid],
-      runProcess,
-    );
-    if (found.length === 0 || Date.now() >= end) return found.map((p) => p.path);
+    const found = await programRunning(layout);
+    if (found.length === 0 || Date.now() >= end) return found.map((p) => p.pid);
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
 }

@@ -6,19 +6,29 @@
 //      and AppUserModelID (Shell.Application, as Explorer reads it), the one PATH entry and the
 //      Settings > Apps entry from the registry.
 //   3. The uninstall's own steps (packages/service/src/version/uninstall.ts), as `ttasks uninstall`
-//      runs them after the service is gone: nothing runs from the program any more; the entries go;
-//      the program's files go. `ttasks uninstall` itself needs a person at a terminal, which a
-//      runner has not: its order and words are packages/cli/test/uninstall.test.ts.
-//   4. What stays: a space, a backup, and a file of someone else's in the command's folder.
+//      runs them: nothing of the program runs that would stop it; the entries this install added
+//      go, but the PATH entry stays while another program's file is in the command's folder, and
+//      goes once it is not; the program's files go. `ttasks uninstall` itself needs a person at a
+//      terminal, which a runner has not: its order and words are packages/cli/test/uninstall.test.ts.
+//   4. What stays: a space, a backup, a file of someone else's in the command's folder, and a
+//      version folder with a file saved in it, that file and all.
 // The runner's account is elevated, so the service refuses to run: nothing here starts it, and
 // sign-in is not part of this.
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from "node:fs";
 import { join, resolve } from "node:path";
 import { hostFacts, resolveLayout } from "../../packages/service/src/hub/paths.ts";
 import { APPS_KEY } from "../../packages/service/src/install/windows-entries.ts";
 import {
   applyUninstall,
+  blockingUninstall,
   planUninstall,
   removeOwnWindowsEntries,
   stillRunning,
@@ -104,7 +114,7 @@ const apps = powershell(
 );
 check(
   "Settings > Apps names TTasks and its quoted uninstall command",
-  apps === `TTasks|"${join(bin, "ttasks.exe")}" uninstall`,
+  apps === `TTasks|"${join(bin, "ttasks.exe")}" uninstall --from-settings`,
   apps,
 );
 
@@ -152,18 +162,57 @@ writeFileSync(join(layout.spaces, "mine", "space.db"), "tasks");
 mkdirSync(layout.backups, { recursive: true });
 writeFileSync(join(layout.backups, "backup.db"), "backup");
 writeFileSync(join(bin, "other-tool.exe"), "theirs");
+const version = readdirSync(join(layout.root, "versions"))[0] ?? "";
+const versionFolder = join(layout.root, "versions", version);
+writeFileSync(join(versionFolder, "my-notes.txt"), "mine");
 
 // 3. The uninstall's own steps.
+const blocking = await blockingUninstall(layout);
+check(
+  "nothing of the program runs that would stop the uninstall",
+  blocking.length === 0,
+  blocking.join("\n"),
+);
 const running = await stillRunning(layout, 5_000);
 check("nothing runs from the program", running.length === 0, running.join("\n"));
 const plan = planUninstall(layout, "win32");
-const gone = await removeOwnWindowsEntries(layout);
-check("the three entries are taken back", gone.length === 3, gone.join("\n"));
+check(
+  "the version folder with a file saved in it is kept, and why is named",
+  plan.unproven.some((u) => u.path === versionFolder && u.why.includes("my-notes.txt")) &&
+    !plan.removals.some((r) => r.path === versionFolder),
+  JSON.stringify(plan.unproven),
+);
+const gone = await removeOwnWindowsEntries(layout, plan.created);
+check(
+  "the shortcut and the Apps entry are taken back; the PATH entry stays while another program is in its folder",
+  gone.removed.length === 2 &&
+    gone.kept.length === 1 &&
+    gone.kept[0]?.includes("other-tool.exe") === true &&
+    powershell(
+      "(Get-Item -LiteralPath 'HKCU:\\Environment').GetValue('Path', '', 'DoNotExpandEnvironmentNames')",
+    ) === path,
+  JSON.stringify(gone),
+);
+// The other program leaves the folder: then the entry the install added goes.
+const away = join(process.env["RUNNER_TEMP"] ?? dist, "other-tool.exe");
+renameSync(join(bin, "other-tool.exe"), away);
+const again = await removeOwnWindowsEntries(layout, plan.created);
+check(
+  "then the PATH entry goes",
+  again.removed.length === 1 && again.kept.length === 0,
+  JSON.stringify(again),
+);
+renameSync(away, join(bin, "other-tool.exe"));
 const done = applyUninstall(plan);
 check(
   "the program's files go",
-  done.failed.length === 0 && !existsSync(join(layout.root, "versions")),
+  done.failed.length === 0 && !existsSync(join(layout.root, "current")),
   JSON.stringify(done),
+);
+check(
+  "the version folder with the saved file stays, that file and all",
+  readFileSync(join(versionFolder, "my-notes.txt"), "utf8") === "mine" &&
+    existsSync(join(versionFolder, "manifest.json")),
 );
 check("the launchers go", !existsSync(join(bin, "ttasks.exe")) && !existsSync(supervisor));
 check(

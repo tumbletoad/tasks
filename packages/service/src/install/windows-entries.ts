@@ -8,16 +8,24 @@
 //   - one entry on this user's PATH for the command's folder, added once: the value keeps its type
 //     (REG_EXPAND_SZ stays expandable) and every other entry as it is written;
 //   - Settings > Apps: a key under this user's Uninstall key with the product's name, its
-//     publisher and icon, and a quoted, absolute `ttasks.exe uninstall`, which opens its own
-//     console from Settings.
-// Each is the install's by its fixed place and exact content: the uninstall takes back the
-// shortcut at its name, the PATH entry naming this command folder, and the Apps key whose
-// uninstall command is this install's.
+//     publisher and icon, and a quoted, absolute `ttasks.exe uninstall --from-settings`, which
+//     opens its own console from Settings.
+// The install record's `created` list says which of them this install added (WINDOWS_CREATED),
+// and keeps saying so across a reinstall. The uninstall takes back only those: a PATH entry that
+// was there before (`.local\bin` is shared with other tools) stays, and so does one while another
+// program's files are in the folder; a separate (TTASKS_HOME) install adds none, so removes none.
 import { spawn } from "node:child_process";
-import { existsSync, rmSync } from "node:fs";
+import { closeSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createFile } from "@ttasks/files";
 import { win32 } from "node:path";
 import { PRODUCT_ID, PRODUCT_NAME, PUBLISHER } from "@ttasks/brand";
-import { ENVIRONMENT_KEY, regText, type Registry, type RegType } from "./registry.ts";
+import {
+  ENVIRONMENT_KEY,
+  regText,
+  type Registry,
+  type RegType,
+  type RegValue,
+} from "./registry.ts";
 import type { Runner } from "./process.ts";
 
 /** Where the entries go: this user's Start menu folder and registry keys. Tests pass their own. */
@@ -27,6 +35,13 @@ export interface WindowsPlaces {
   readonly environmentKey: string;
   readonly appsKey: string;
 }
+
+/** The `created` entries of the install record for the entries this install added. */
+export const WINDOWS_CREATED = {
+  startMenu: "windows:start-menu",
+  path: "windows:path",
+  apps: "windows:apps",
+} as const;
 
 export const APPS_KEY = `HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${PRODUCT_ID}`;
 
@@ -113,18 +128,22 @@ const launchers = (bin: string) => ({
   window: win32.join(bin, `${PRODUCT_ID}w.exe`),
 });
 
-/** The uninstall command Settings > Apps runs: quoted, absolute, with its own console. */
-export const uninstallCommand = (bin: string): string => `"${launchers(bin).command}" uninstall`;
+/**
+ * The uninstall command Settings > Apps runs: quoted, absolute, with its own console. Settings
+ * has asked already, so it does not ask again, and its window stays until the person closes it.
+ */
+export const uninstallCommand = (bin: string): string =>
+  `"${launchers(bin).command}" uninstall --from-settings`;
 
 /** Settings > Apps' values, by name, with their types. */
 function appsValues(o: Pick<WindowsEntryOptions, "bin" | "root">): [string, RegType, string][] {
-  const { command, window } = launchers(o.bin);
+  const { window } = launchers(o.bin);
   return [
     ["DisplayName", "REG_SZ", PRODUCT_NAME],
     ["Publisher", "REG_SZ", PUBLISHER],
     ["DisplayIcon", "REG_SZ", `${window},0`],
     ["InstallLocation", "REG_SZ", o.root],
-    ["UninstallString", "REG_SZ", `"${command}" uninstall`],
+    ["UninstallString", "REG_SZ", uninstallCommand(o.bin)],
     ["NoModify", "REG_DWORD", "1"],
     ["NoRepair", "REG_DWORD", "1"],
   ];
@@ -132,14 +151,14 @@ function appsValues(o: Pick<WindowsEntryOptions, "bin" | "root">): [string, RegT
 
 /**
  * Tells Explorer and what it starts that this user's environment changed, so a terminal opened
- * from now on finds the command: .NET's own setter broadcasts WM_SETTINGCHANGE. Best effort.
+ * from now on finds the command: WM_SETTINGCHANGE "Environment", broadcast directly. Best effort.
  */
 async function announceEnvironment(run: Runner): Promise<void> {
   await run("powershell.exe", [
     "-NoProfile",
     "-NonInteractive",
     "-Command",
-    "[Environment]::SetEnvironmentVariable('TTASKS_ENVIRONMENT_CHANGED', $null, 'User')",
+    `$t = Add-Type -Name Broadcast -Namespace ${PRODUCT_NAME} -PassThru -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint msg, UIntPtr wParam, string lParam, uint flags, uint timeout, out UIntPtr result);'; $r = [UIntPtr]::Zero; [void]$t::SendMessageTimeout([IntPtr]0xffff, 0x1A, [UIntPtr]::Zero, 'Environment', 2, 5000, [ref]$r)`,
   ]).catch(() => undefined);
 }
 
@@ -155,54 +174,160 @@ async function readPath(
     : { text, type: value.kind === "REG_SZ" ? "REG_SZ" : "REG_EXPAND_SZ" };
 }
 
-/** Writes the three entries; returns what each did, for the installer's words. */
-export async function placeWindowsEntries(o: WindowsEntryOptions): Promise<string[]> {
-  const done: string[] = [];
-  const { window } = launchers(o.bin);
-  const shortcut = shortcutPath(o.places);
-  await o.writeShortcut({ path: shortcut, target: window, args: "open", icon: window });
-  done.push(shortcut);
-  const path = await readPath(o);
-  const next = withPathEntry(path?.text, o.bin, o.env);
-  if (next !== undefined) {
-    await o.registry.setValue(o.places.environmentKey, "Path", path?.type ?? "REG_EXPAND_SZ", next);
-    await announceEnvironment(o.run);
-    done.push(`PATH: ${o.bin}`);
-  }
-  for (const [name, type, data] of appsValues(o)) {
-    await o.registry.setValue(o.places.appsKey, name, type, data);
-  }
-  done.push(o.places.appsKey);
-  return done;
+/** A value as `setValue` writes it back, or undefined for a type it does not write. */
+function asWritten(value: RegValue): [RegType, string] | undefined {
+  if (value.kind === "REG_DWORD") return ["REG_DWORD", String(Number.parseInt(value.data, 16))];
+  const text = regText(value);
+  if (text === undefined) return undefined;
+  return [value.kind === "REG_SZ" ? "REG_SZ" : "REG_EXPAND_SZ", text];
 }
 
-/** Takes the three entries back where they are the install's; returns what went. */
-export async function removeWindowsEntries(
-  o: Omit<WindowsEntryOptions, "writeShortcut">,
-): Promise<string[]> {
-  const done: string[] = [];
-  const shortcut = shortcutPath(o.places);
-  if (existsSync(shortcut)) {
-    rmSync(shortcut, { force: true });
-    done.push(shortcut);
+/** What `placeWindowsEntries` did: the record's `created` entries, and how to put back each. */
+export interface PlacedEntries {
+  readonly created: readonly string[];
+  /** Puts back, in reverse order, what this run changed, and only that; returns what could not. */
+  readonly undo: () => Promise<string[]>;
+}
+
+/**
+ * Writes the three entries. Each one's state before is kept first, so a failure, here or later in
+ * the install, puts back exactly what this run changed: a reinstall that fails leaves the entries
+ * of the install that worked.
+ */
+export async function placeWindowsEntries(o: WindowsEntryOptions): Promise<PlacedEntries> {
+  const created: string[] = [];
+  const steps: { what: string; run: () => Promise<void> }[] = [];
+  const undo = async (): Promise<string[]> => {
+    const left: string[] = [];
+    for (const step of steps.splice(0).reverse()) {
+      try {
+        await step.run();
+      } catch (error) {
+        left.push(`${step.what}: ${(error as Error).message || "an error"}`);
+      }
+    }
+    return left;
+  };
+  try {
+    const { window } = launchers(o.bin);
+    const shortcut = shortcutPath(o.places);
+    const before = existsSync(shortcut) ? readFileSync(shortcut) : undefined;
+    steps.push({
+      what: shortcut,
+      run: () => {
+        rmSync(shortcut, { force: true });
+        if (before !== undefined) writeBytes(shortcut, before);
+        return Promise.resolve();
+      },
+    });
+    await o.writeShortcut({ path: shortcut, target: window, args: "open", icon: window });
+    created.push(WINDOWS_CREATED.startMenu);
+
+    const path = await readPath(o);
+    const next = withPathEntry(path?.text, o.bin, o.env);
+    if (next !== undefined) {
+      steps.push({
+        what: `PATH: ${o.bin}`,
+        run: async () => {
+          if (path !== undefined) {
+            await o.registry.setValue(o.places.environmentKey, "Path", path.type, path.text);
+          } else if ((await readPath(o)) !== undefined) {
+            await o.registry.remove(o.places.environmentKey, "Path");
+          }
+          await announceEnvironment(o.run);
+        },
+      });
+      await o.registry.setValue(
+        o.places.environmentKey,
+        "Path",
+        path?.type ?? "REG_EXPAND_SZ",
+        next,
+      );
+      await announceEnvironment(o.run);
+      created.push(WINDOWS_CREATED.path);
+    }
+
+    const apps = await o.registry.values(o.places.appsKey);
+    steps.push({
+      what: o.places.appsKey,
+      run: async () => {
+        const now = await o.registry.values(o.places.appsKey);
+        for (const [name] of appsValues(o)) {
+          const had = apps?.get(name.toLowerCase());
+          const written = had === undefined ? undefined : asWritten(had);
+          if (written !== undefined) await o.registry.setValue(o.places.appsKey, name, ...written);
+          else if (now?.has(name.toLowerCase()) === true) {
+            await o.registry.remove(o.places.appsKey, name);
+          }
+        }
+        if (apps === undefined) await o.registry.removeEmptyKey(o.places.appsKey);
+      },
+    });
+    for (const [name, type, data] of appsValues(o)) {
+      await o.registry.setValue(o.places.appsKey, name, type, data);
+    }
+    created.push(WINDOWS_CREATED.apps);
+  } catch (error) {
+    await undo();
+    throw error;
   }
-  const path = await readPath(o);
-  const next = withoutPathEntry(path?.text, o.bin, o.env);
-  if (path !== undefined && next !== undefined) {
-    if (next === "") await o.registry.remove(o.places.environmentKey, "Path");
-    else await o.registry.setValue(o.places.environmentKey, "Path", path.type, next);
-    await announceEnvironment(o.run);
-    done.push(`PATH: ${o.bin}`);
+  return { created, undo };
+}
+
+/** A file put back as it was, made with its mode whatever the umask. */
+function writeBytes(path: string, bytes: Uint8Array): void {
+  const fd = createFile(path, 0o644);
+  try {
+    writeFileSync(fd, bytes);
+  } finally {
+    closeSync(fd);
+  }
+}
+
+/** The stable launchers in the command's folder, and their copies renamed aside. */
+const OWN_IN_BIN = new RegExp(`^${PRODUCT_ID}w?\\.exe(?:\\.old-\\d+)?$`, "i");
+
+/**
+ * Takes back the entries this install added (`created`, from its record), where they are still
+ * the install's; returns what went, and what stays with why.
+ */
+export async function removeWindowsEntries(
+  o: Omit<WindowsEntryOptions, "writeShortcut"> & { readonly created: ReadonlySet<string> },
+): Promise<{ removed: string[]; kept: string[] }> {
+  const removed: string[] = [];
+  const kept: string[] = [];
+  const shortcut = shortcutPath(o.places);
+  if (o.created.has(WINDOWS_CREATED.startMenu) && existsSync(shortcut)) {
+    rmSync(shortcut, { force: true });
+    removed.push(shortcut);
+  }
+  if (o.created.has(WINDOWS_CREATED.path)) {
+    const path = await readPath(o);
+    const next = withoutPathEntry(path?.text, o.bin, o.env);
+    const others = existsSync(o.bin) ? readdirSync(o.bin).filter((n) => !OWN_IN_BIN.test(n)) : [];
+    if (path !== undefined && next !== undefined && others.length > 0) {
+      kept.push(
+        `the PATH entry ${o.bin}: other programs are in that folder (${others.join(", ")})`,
+      );
+    } else if (path !== undefined && next !== undefined) {
+      if (next === "") await o.registry.remove(o.places.environmentKey, "Path");
+      else await o.registry.setValue(o.places.environmentKey, "Path", path.type, next);
+      await announceEnvironment(o.run);
+      removed.push(`PATH: ${o.bin}`);
+    }
   }
   const apps = await o.registry.values(o.places.appsKey);
-  if (apps?.get("uninstallstring")?.data === uninstallCommand(o.bin)) {
+  if (
+    o.created.has(WINDOWS_CREATED.apps) &&
+    apps?.get("uninstallstring")?.data === uninstallCommand(o.bin)
+  ) {
     for (const [name] of appsValues(o)) {
       if (apps.has(name.toLowerCase())) await o.registry.remove(o.places.appsKey, name);
     }
     await o.registry.removeEmptyKey(o.places.appsKey);
-    done.push(o.places.appsKey);
+    removed.push(o.places.appsKey);
   }
-  return done;
+  return { removed, kept };
 }
 
 /**
@@ -229,39 +354,47 @@ export function appWritesShortcut(app: string): (shortcut: ShortcutToWrite) => P
     });
 }
 
+/** A running process: its ID, its parent's, and its executable. */
+export interface Running {
+  readonly pid: number;
+  readonly ppid: number;
+  readonly path: string;
+}
+
 /**
- * The processes running from one of `folders` (the install's root and its command folder): the
- * window, the supervisor, the service, a launcher. `except` leaves out the uninstall's own process
- * and its launcher. The folders reach PowerShell through the environment, never its command line.
+ * The processes whose executable is below one of `folders` or is exactly one of `files`. `except`
+ * leaves out the uninstall's own process and its launcher. The paths reach PowerShell through the
+ * environment, never its command line.
  */
 export async function runningFrom(
   folders: readonly string[],
+  files: readonly string[],
   except: readonly number[],
   run: Runner,
-): Promise<{ pid: number; path: string }[]> {
+): Promise<Running[]> {
   const asked = await run(
     "powershell.exe",
     [
       "-NoProfile",
       "-NonInteractive",
       "-Command",
-      "[Console]::OutputEncoding = [Text.Encoding]::UTF8; $folders = $env:TTASKS_FOLDERS -split [char]10; Get-CimInstance Win32_Process | Where-Object { $p = $_.ExecutablePath; $p -and @($folders | Where-Object { $p.StartsWith($_ + [char]92, [StringComparison]::OrdinalIgnoreCase) }).Count -gt 0 } | ForEach-Object { '{0}|{1}' -f $_.ProcessId, $_.ExecutablePath }",
+      "[Console]::OutputEncoding = [Text.Encoding]::UTF8; $folders = @($env:TTASKS_FOLDERS -split [char]10 | Where-Object { $_ }); $files = @($env:TTASKS_FILES -split [char]10 | Where-Object { $_ }); Get-CimInstance Win32_Process | Where-Object { $p = $_.ExecutablePath; $p -and (($files -contains $p) -or @($folders | Where-Object { $p.StartsWith($_ + [char]92, [StringComparison]::OrdinalIgnoreCase) }).Count -gt 0) } | ForEach-Object { '{0}|{1}|{2}' -f $_.ProcessId, $_.ParentProcessId, $_.ExecutablePath }",
     ],
-    { env: { TTASKS_FOLDERS: folders.join("\n") } },
+    { env: { TTASKS_FOLDERS: folders.join("\n"), TTASKS_FILES: files.join("\n") } },
   );
   if (asked.code !== 0) throw new Error("Windows did not list the running programs");
   return asked.stdout
     .split(/\r?\n/)
     .map((line) => {
-      const at = line.indexOf("|");
-      return { pid: Number(line.slice(0, at)), path: line.slice(at + 1) };
+      const [pid = "", ppid = "", ...path] = line.split("|");
+      return { pid: Number(pid), ppid: Number(ppid), path: path.join("|") };
     })
     .filter((p) => Number.isSafeInteger(p.pid) && p.pid > 0 && !except.includes(p.pid));
 }
 
 /**
- * Removes `holding` once the processes `pids` ended: a hidden PowerShell of its own, detached, so
- * it outlives the uninstall whose own files are in that folder.
+ * Removes `holding` once the processes `pids` ended, however long they run: a hidden PowerShell of
+ * its own, detached, so it outlives the uninstall whose own files are in that folder.
  */
 export function removeWhenEnded(holding: string, pids: readonly number[]): void {
   const child = spawn(
@@ -272,7 +405,7 @@ export function removeWhenEnded(holding: string, pids: readonly number[]): void 
       "-WindowStyle",
       "Hidden",
       "-Command",
-      "foreach ($id in ($env:TTASKS_WAIT_PIDS -split ',')) { try { Wait-Process -Id ([int]$id) -Timeout 600 -ErrorAction Stop } catch {} }; Remove-Item -LiteralPath $env:TTASKS_HOLDING -Recurse -Force -ErrorAction SilentlyContinue",
+      "foreach ($id in ($env:TTASKS_WAIT_PIDS -split ',')) { try { Wait-Process -Id ([int]$id) -ErrorAction Stop } catch {} }; Remove-Item -LiteralPath $env:TTASKS_HOLDING -Recurse -Force -ErrorAction SilentlyContinue",
     ],
     {
       detached: true,
