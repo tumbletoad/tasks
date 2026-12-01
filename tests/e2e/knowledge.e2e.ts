@@ -158,8 +158,10 @@ test.describe("[A5.pages.e2e.knowledge] the library around a task", () => {
     await open(page, world, `/s/${world.mira.id}/project/${bare.id}/library`);
     await page.locator('[data-part="build-library"]').click();
     await expect(page).toHaveURL(/[?&]task=/, { timeout: SLOW_MS });
-    const card = page.locator("main li[data-task]", { hasText: "Build this project's library" });
-    await expect(card.locator('[data-part="window-title"]')).toBeVisible();
+    const card = page.locator('[data-part="window-dialog"]', {
+      hasText: "Build this project's library",
+    });
+    await expect(card).toBeVisible();
     await expect(card).toContainText("keeping-the-library", { timeout: SLOW_MS });
   });
 
@@ -175,9 +177,13 @@ test.describe("[A5.pages.e2e.knowledge] the library around a task", () => {
     await open(page, world, `/s/${world.mira.id}/project/${project.id}/library`);
     await page.locator('[data-part="tidy-library"]').click();
     await expect(page).toHaveURL(/[?&]task=/, { timeout: SLOW_MS });
-    const card = page.locator("main li[data-task]", { hasText: "Tidy this project's library" });
-    await expect(card).toHaveCount(1);
-    await expect(card.locator('[data-part="window-title"]')).toBeVisible();
+    await expect(
+      page.locator("main li[data-task]", { hasText: "Tidy this project's library" }),
+    ).toHaveCount(1);
+    const card = page.locator('[data-part="window-dialog"]', {
+      hasText: "Tidy this project's library",
+    });
+    await expect(card).toBeVisible();
     await expect(card).toContainText("Merge pages that cover one subject", { timeout: SLOW_MS });
   });
 

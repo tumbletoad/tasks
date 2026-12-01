@@ -1316,3 +1316,13 @@ a + .muted,
   outline: 2px solid var(--k-focus);
   outline-offset: -2px;
 }
+
+/* The folder's line in the window's narrow properties column: its ways on wrap under the path. */
+.sideLinks .link {
+  flex-wrap: wrap;
+}
+
+.sideLinks .link > [data-fact] {
+  flex: 1 1 0;
+  min-width: 10em;
+}

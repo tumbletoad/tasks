@@ -91,6 +91,7 @@ const styles = classes(css, [
   "menu",
   "menuItem",
   "window",
+  "sideLinks",
   "outcome",
   "context",
   "penned",
@@ -1503,7 +1504,7 @@ export function TaskWindow({
         <div hidden={hidden}>
           <Facts task={facts} clock={clock} />
           {!shown ? null : (
-            <ul className={styles.links}>
+            <ul className={`${styles.links} ${styles.sideLinks}`}>
               <PlaceLine
                 task={task}
                 detail={detail}
