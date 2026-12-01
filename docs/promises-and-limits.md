@@ -666,7 +666,8 @@ the behaviour it describes, and keep each one to a sentence or two.
 
 - An update's trial does not cover changes you make after its copy was taken, a space that opens
   after it, or a disk that fills during the real upgrade; it does not show that the new service
-  starts. The first update into a version with the trial runs none.
+  starts. The first update into a version with the trial runs none. A trial that is cut off can
+  leave one copy of a space's database in that space's backups folder until its next trial.
 
 - The one line trusts the release page for the script it pipes into `sh`: that script pins the
   installer it runs, and the installer the release keys.
