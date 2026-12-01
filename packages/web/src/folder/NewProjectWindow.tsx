@@ -110,7 +110,10 @@ export function NewProjectWindow({
           onClose();
           const made = written.project;
           if (made === undefined) return;
-          if (written.result === "no_change") say(t("place.exists", { project: made.name }));
+          // The project is opened next: the toast outlives that change of view.
+          if (written.result === "no_change") {
+            say(t("place.exists", { project: made.name }), undefined, { outlivesView: true });
+          }
           if (!(await arrival(live, made.id))) return;
           const shelved = trail(live.getState().nodes, made.id).find(
             (node) => node.state === "archived",

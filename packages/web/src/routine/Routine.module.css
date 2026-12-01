@@ -247,13 +247,16 @@
   margin-top: 16px;
 }
 
+/* The page's own field, as a text box in a window is: sunken, no hard border. */
 .field {
+  min-height: 32px;
   padding: 6px 8px;
-  border: 1px solid var(--k-control);
+  border: 1px solid var(--k-line);
   border-radius: 6px;
-  background: transparent;
+  background: var(--k-sunken);
   color: var(--k-text);
   font: inherit;
+  font-size: 0.875rem;
 }
 
 .preview {

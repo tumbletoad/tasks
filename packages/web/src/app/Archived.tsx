@@ -59,10 +59,10 @@ export function useUnarchive(): (group: Pick<NodeRow, "id" | "title">) => Promis
         (result): Msg => {
           const stays = result.project?.archived_in;
           return stays === undefined
-            ? { id: "archived.back", values: { name, routines } }
+            ? { id: "archived.back", values: { thing: name, routines } }
             : {
                 id: "archived.backInProject",
-                values: { name, area: stays, routines },
+                values: { thing: name, area: stays, routines },
               };
         },
         { undo: true },
@@ -100,12 +100,12 @@ export function useArchive(): (group: Pick<NodeRow, "id" | "title">) => Promise<
             request_id: request,
             ...(base === undefined ? {} : { base }),
           }),
-        (): Msg => ({ id: "archived.done", values: { name: group.title, routines } }),
+        (): Msg => ({ id: "archived.done", values: { thing: group.title, routines } }),
         {
           undo: true,
           ...(routines === 0
             ? {}
-            : { undone: { id: "archived.undone", values: { name: group.title, routines } } }),
+            : { undone: { id: "archived.undone", values: { thing: group.title, routines } } }),
         },
       )
       .then(

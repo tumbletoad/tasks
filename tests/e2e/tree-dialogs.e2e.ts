@@ -18,6 +18,7 @@ const menu = (page: Page) => page.getByRole("navigation", { name: "Views and pro
 const main = (page: Page) => page.getByRole("main");
 const crumbs = (page: Page) => page.locator('[data-part="crumbs"]');
 const toast = (page: Page) => page.locator('[data-part="toast-text"]');
+const thing = (page: Page) => page.locator('[data-part="toast-thing"]');
 const toastAction = (page: Page) => page.locator('[data-part="toast-action"]');
 const dialog = (page: Page) => page.getByRole("dialog", { name: "New project" });
 const folderField = (scope: Page | Locator) => scope.getByRole("combobox", { name: "Folder" });
@@ -499,7 +500,8 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
     await expect(toastAction(page)).toHaveText("Undo");
     await page.locator("main").focus();
     await page.keyboard.press("Control+z");
-    await expect(toast(page)).toHaveText(`Undone: ${tree.handles.title}`);
+    await expect(toast(page)).toHaveText("Undone");
+    await expect(thing(page)).toHaveText(tree.handles.title);
     await expect(pill(page, tree.handles.ref)).toHaveAccessibleName(
       "Project, Home › Renovation › Kitchen",
       {

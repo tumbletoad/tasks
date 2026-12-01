@@ -14,6 +14,8 @@ type RemoveResult = Awaited<ReturnType<Client["note"]["remove"]>>;
 
 interface Task {
   readonly ref: string;
+  /** What its toast names it by. */
+  readonly title: string;
 }
 
 type NoteWrite = (task: Task, note: DetailNote, base: string) => Promise<unknown>;
@@ -34,13 +36,13 @@ export function noteWrites(client: Client, edits: Pick<Edits, "write">): NoteWri
     remove: (task, note, base) =>
       write(
         { task: task.ref, remove: note.ref },
-        { id: "toast.noteRemoved", values: { ref: task.ref } },
+        { id: "toast.noteRemoved", values: { thing: task.title } },
         base,
       ),
     putBack: (task, note, base) =>
       write(
         { task: task.ref, put_back: note.ref },
-        { id: "toast.notePutBack", values: { ref: task.ref } },
+        { id: "toast.notePutBack", values: { thing: task.title } },
         base,
       ),
   };

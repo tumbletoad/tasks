@@ -2504,6 +2504,20 @@
       "profiles": ["v1"]
     },
     {
+      "id": "A7.toast.place.e2e",
+      "title": "In the page against the real service, a toast says what happened, wrapping and never cut, and on a muted line cut to one the title of what it happened to, its Undo centred on its height; at 1,440 px it stands at the foot of the side menu's column, off the row just checked off; while a window is open it stands in the window's lower right corner, off its composer, its Note button and its heading at 1,440, 1,280 (also 720 high) and 1,024 px; at 390 px at the foot of the screen; a toast without an action goes with a change of view; a discarded new task's toast is plain, kept until closed, and its Undo brings the words back; pictures in Sumi and Washi",
+      "owner": "M5",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "A7.calm.page.e2e",
+      "title": "In the page against the real service, an undone check-off from its row and from its window comes back where a reload puts it; Archive keeps a project's heading where it stood, the way back where its actions were; a new subtask's field is not drawn in the control colour; a project's window says its folder line whole; a routine made in the page's own form and due today offers Skip in its window",
+      "owner": "M5",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "A5.entry.correct.web.whole",
       "title": "A context, note or log entry longer than the pages the card read so far is marked partial, and whole once the rest is read: the card opens a box only on a whole text",
       "owner": "M5",

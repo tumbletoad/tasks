@@ -123,9 +123,9 @@ function dueOf(
 function createdOf(task: TaskRow, clock: Clock, t: Translate): string {
   const model = renderRow({ task, instances: [] }, contextFor("open", "flat", clock, []));
   const date = localDate(task.created_at, clock.timeZone);
-  // Created today: "today" alone, so today's date stays the strip's (A5 U1).
+  // Created today: "today" alone, so today's date stays the strip's. The row shows no age then.
+  if (date === clock.today) return t("fact.createdToday");
   const age = model.age === undefined ? "" : sayMsg(t, model.age.text);
-  if (date === clock.today) return age;
   const day = formatDay(date, clock.locale, { day: "numeric" });
   const month = formatDay(date, clock.locale, { month: "short" });
   const shown =

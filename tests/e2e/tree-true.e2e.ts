@@ -16,6 +16,7 @@ const main = (page: Page) => page.getByRole("main");
 const row = (page: Page, title: string) =>
   main(page).locator("li[data-task]").filter({ hasText: title });
 const toast = (page: Page) => page.locator('[data-part="toast-text"]');
+const thing = (page: Page) => page.locator('[data-part="toast-thing"]');
 const dialog = (page: Page) => page.getByRole("alertdialog", { name: /^Finish / });
 
 function treeOf(world: World): Tree {
@@ -134,18 +135,21 @@ test.describe("[P1.tree.e2e] what the person just did stays true on a tree space
     await page.keyboard.press("Shift+Tab");
     await expect(dialog(page).getByRole("button", { name: "This task only" })).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(toast(page)).toHaveText("Done");
+    await expect(toast(page)).toHaveText("Checked off");
     await expect(titleOf(steps[0] ?? "")).toBeFocused();
 
     // Undo, Redo and Undo: each names the task and what it did.
     await page.keyboard.press("ControlOrMeta+z");
-    await expect(toast(page)).toHaveText(`Reopened ${parent}`, { timeout: SLOW_MS });
+    await expect(toast(page)).toHaveText("Reopened", { timeout: SLOW_MS });
+    await expect(thing(page)).toHaveText(parent);
     await expect(row(page, parent)).toBeVisible({ timeout: SLOW_MS });
     await pictures(page, "undo-names-task");
     await page.keyboard.press("ControlOrMeta+Shift+z");
-    await expect(toast(page)).toHaveText(`Checked off ${parent}`, { timeout: SLOW_MS });
+    await expect(toast(page)).toHaveText("Checked off", { timeout: SLOW_MS });
+    await expect(thing(page)).toHaveText(parent);
     await page.keyboard.press("ControlOrMeta+z");
-    await expect(toast(page)).toHaveText(`Reopened ${parent}`, { timeout: SLOW_MS });
+    await expect(toast(page)).toHaveText("Reopened", { timeout: SLOW_MS });
+    await expect(thing(page)).toHaveText(parent);
 
     // Then all of it: the task and both steps leave the list, with no reload.
     await expect(check()).toBeVisible({ timeout: SLOW_MS });
@@ -155,7 +159,7 @@ test.describe("[P1.tree.e2e] what the person just did stays true on a tree space
     await expect(dialog(page)).toContainText(steps[0] ?? "");
     await expect(dialog(page)).toContainText(steps[1] ?? "");
     await page.keyboard.press("Enter");
-    await expect(toast(page)).toHaveText("Done");
+    await expect(toast(page)).toHaveText("Checked off");
     for (const title of [parent, ...steps]) {
       await expect(row(page, title)).toHaveCount(0, { timeout: SLOW_MS });
     }
@@ -163,7 +167,8 @@ test.describe("[P1.tree.e2e] what the person just did stays true on a tree space
     await expect(main(page).locator('li[data-task] [data-part="title"]:focus')).toHaveCount(1);
     await pictures(page, "finish-all-steps-gone");
     await page.keyboard.press("ControlOrMeta+z");
-    await expect(toast(page)).toHaveText(`Reopened ${parent} and 2 more`, { timeout: SLOW_MS });
+    await expect(toast(page)).toHaveText("Reopened", { timeout: SLOW_MS });
+    await expect(thing(page)).toHaveText(`${parent} and 2 more`);
     for (const title of [parent, ...steps]) {
       await expect(row(page, title)).toBeVisible({ timeout: SLOW_MS });
     }

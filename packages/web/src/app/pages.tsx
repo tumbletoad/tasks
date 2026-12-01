@@ -188,7 +188,8 @@ export function TaskPage({ task }: { readonly task: string }) {
   const space = state.space?.id;
   const ref = row?.ref ?? (known !== undefined && "facts" in known ? known.facts.ref : task);
   useEffect(() => {
-    if (resolved?.kind === "gone") say(t("task.gone"));
+    // The address leaves the task for its view next: the toast outlives that change of view.
+    if (resolved?.kind === "gone") say(t("task.gone"), undefined, { outlivesView: true });
   }, [resolved?.kind, say, t]);
   if (resolved === undefined || space === undefined) return null;
   switch (resolved.kind) {

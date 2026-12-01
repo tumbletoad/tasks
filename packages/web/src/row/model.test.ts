@@ -177,14 +177,14 @@ describe("[A5.3.6.web.render-row] renderRow, one case per view", () => {
     ]);
   });
 
-  test("Inbox: a capture without an area has no prefix, its age reads today", () => {
+  test("Inbox: a capture without an area has no prefix, and made today it shows no age", () => {
     const capture = task({
       title: "Call the plumber",
       inbox: true,
       created_at: CLOCK.now - 3_600_000,
     });
     const r = read(renderRow(row(capture), ctx("inbox", "flat")));
-    expect(r).toMatchObject({ prefix: undefined, chip: undefined, due: undefined, age: "today" });
+    expect(r).toMatchObject({ prefix: undefined, chip: undefined, due: undefined, age: undefined });
     expect(r.description).toEqual(["created Thursday 12 November"]);
   });
 
@@ -431,14 +431,14 @@ describe("[A5.3.6.web.row-columns] renderRow's columns", () => {
     expect(model.description.map(say).join(" ")).not.toContain("due");
   });
 
-  test("age: today, days, weeks up to eight, months, years", () => {
+  test("age: none on the day it was made, then days, weeks up to eight, months, years", () => {
     const age = (days: number) =>
       say(
         renderRow(row(task({ title: "t", created_at: daysAgo(days) })), ctx("open", "area")).age
           ?.text,
       );
     expect([0, 1, 6, 7, 13, 62, 63, 95, 364, 365, 800].map(age)).toEqual([
-      "today",
+      undefined,
       "1d",
       "6d",
       "1w",

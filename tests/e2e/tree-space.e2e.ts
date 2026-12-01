@@ -196,7 +196,7 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
     await goTo(page, tree.worktop);
     const measured = row(page, tree.measure.title);
     await measured.locator('[data-part="check"]').click();
-    await expect(toast(page)).toHaveText("Done");
+    await expect(toast(page)).toHaveText("Checked off");
     await expect(measured).toHaveCount(0);
     await expect(entry(page, "Worktop")).toHaveAccessibleName("Worktop, 2 tasks");
     await toastAction(page).click();
@@ -484,7 +484,7 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
     await expect(dialog(page)).toContainText("Find three sources");
     await expect(dialog(page)).toContainText("Write the outline");
     await page.keyboard.press("Enter");
-    await expect(toast(page)).toHaveText("Done");
+    await expect(toast(page)).toHaveText("Checked off");
     await expect(entry(page, "Essays")).toHaveAccessibleName(/^Essays, no tasks|^Essays$/u, {
       timeout: SLOW_MS,
     });
@@ -520,7 +520,7 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
     await middle.locator('[data-part="check"]').first().click();
     await expect(dialog(page)).toContainText("Ask the library");
     await dialog(page).getByRole("button", { name: "This task only" }).click();
-    await expect(toast(page)).toHaveText("Done");
+    await expect(toast(page)).toHaveText("Checked off");
     await middle.locator('[data-part="window-close"]').click();
     await expect(middle).toHaveCount(0);
     // The step finished in the window leaves the list: the focus coming back does not hold it
@@ -540,7 +540,7 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
     await expect(dialog(page)).toContainText("1 subtask is still open:", { timeout: SLOW_MS });
     await expect(dialog(page)).toContainText("Ask the library");
     await dialog(page).getByRole("button", { name: "This task and all its subtasks" }).click();
-    await expect(toast(page)).toHaveText("Done");
+    await expect(toast(page)).toHaveText("Checked off");
     await top.locator('[data-part="window-close"]').click();
     await expect(top).toHaveCount(0);
 

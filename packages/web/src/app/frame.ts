@@ -10,13 +10,21 @@ export interface ToastAction {
   readonly run: () => void;
 }
 
+/** How a message of the page's own stands, beside its words and action. */
+export interface SayHow {
+  /** Its action is a way back, not an answer to an error: the plain look, kept until closed. */
+  readonly plain?: true;
+  /** It belongs to an add that opens what it made: it outlives that one change of view. */
+  readonly outlivesView?: true;
+}
+
 /**
  * A short, polite message at the foot of the page. One with an action asks something, so it stays
  * until it is answered or dismissed.
  */
-export const ToastContext = createContext<(text: string, action?: ToastAction) => void>(
-  () => undefined,
-);
+export const ToastContext = createContext<
+  (text: string, action?: ToastAction, how?: SayHow) => void
+>(() => undefined);
 export const useToast = () => useContext(ToastContext);
 
 /** Names the view in the tab's title (U3): "<view> · <space>". */

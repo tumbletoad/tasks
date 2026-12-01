@@ -413,7 +413,7 @@ const STATUS_LIST: Readonly<Record<string, Msg["id"]>> = {
  * Where a restored task is back, as its toast says it: the list, its area and project, and why it
  * moved there or which task kept one of its sources.
  */
-function backIn(task: Restored, nodes: Nodes): Msg {
+function backIn(task: Restored, title: string, nodes: Nodes): Msg {
   const place: Msg = {
     id:
       task.lifecycle !== "active"
@@ -424,16 +424,16 @@ function backIn(task: Restored, nodes: Nodes): Msg {
   };
   const holder = task.held?.[0]?.by;
   if (holder !== undefined) {
-    return { id: "toast.restoredHeld", values: { ref: task.ref, place, holder } };
+    return { id: "toast.restoredHeld", values: { thing: title, place, holder } };
   }
-  if (task.regrouped === "inbox") return { id: "toast.restoredInbox", values: { ref: task.ref } };
+  if (task.regrouped === "inbox") return { id: "toast.restoredInbox", values: { thing: title } };
   const group = placeMsg(nodes, task.under);
   if (group !== undefined && task.regrouped === "above") {
-    return { id: "toast.restoredArea", values: { ref: task.ref, place, group } };
+    return { id: "toast.restoredArea", values: { thing: title, place, group } };
   }
   return group === undefined
-    ? { id: "toast.restoredIn", values: { ref: task.ref, place } }
-    : { id: "toast.restoredInGroup", values: { ref: task.ref, place, group } };
+    ? { id: "toast.restoredIn", values: { thing: title, place } }
+    : { id: "toast.restoredInGroup", values: { thing: title, place, group } };
 }
 
 /** The fields whose edit is an undoable step: words the person would have to type again. */
@@ -875,7 +875,7 @@ export class Edits {
     this.#finishing(sent, { ...task, lifecycle: "completed", completed_at: Date.now() });
     const done: Omit<Toast, "key"> = {
       kind: "undo",
-      text: { id: "toast.done" },
+      text: { id: "toast.done", values: { thing: task.title } },
       action: this.#stepped(sent, task, "finish"),
     };
     const toast = this.#toast(done);
@@ -959,7 +959,7 @@ export class Edits {
       kind: "undo",
       text: {
         id: task.run?.state === "working" ? "toast.trashedWorking" : "toast.trashed",
-        values: { ref: task.ref },
+        values: { thing: task.title },
       },
       action: this.#stepped(sent, task, "trash"),
     };
@@ -982,10 +982,10 @@ export class Edits {
           text:
             readOnlyText(decision.error) ??
             (conflict === undefined
-              ? { id: "toast.trashFailed", values: { ref: task.ref } }
+              ? { id: "toast.trashFailed", values: { thing: task.title } }
               : {
                   id: "toast.trashConflict",
-                  values: { ref: task.ref, ...whoValues(conflict.by, this.#instances()) },
+                  values: { title: task.title, ...whoValues(conflict.by, this.#instances()) },
                 }),
         });
       },
@@ -997,12 +997,12 @@ export class Edits {
    * Restore from the Trash: one action, with a base, and an Undo that moves it back by its own
    * commit. The toast names where it is back, once the service said.
    */
-  restore(task: Pick<TaskRow, "id" | "ref" | "version">, again?: Again): void {
+  restore(task: Pick<TaskRow, "id" | "ref" | "title" | "version">, again?: Again): void {
     const sent = this.#trashing("restore", task, again ?? { base: this.seen(task, ["deleted"]) });
     const undo = this.#stepped(sent, task, "restore");
     const toast = this.#toast({
       kind: "undo",
-      text: { id: "toast.restoredTask", values: { ref: task.ref } },
+      text: { id: "toast.restoredTask", values: { thing: task.title } },
       action: undo,
     });
     void this.#outcome(
@@ -1012,7 +1012,10 @@ export class Edits {
         if (decision.ok) {
           const value = decision.value;
           if (value.result === "no_change") {
-            say({ kind: "info", text: { id: "toast.restoredAlready", values: { ref: task.ref } } });
+            say({
+              kind: "info",
+              text: { id: "toast.restoredAlready", values: { thing: task.title } },
+            });
             return;
           }
           const back = "restored" in value ? value.restored?.[0] : undefined;
@@ -1020,8 +1023,8 @@ export class Edits {
             kind: "undo",
             text:
               back === undefined
-                ? { id: "toast.restoredTask", values: { ref: task.ref } }
-                : backIn(back, this.#deps.nodes?.() ?? new Map()),
+                ? { id: "toast.restoredTask", values: { thing: task.title } }
+                : backIn(back, task.title, this.#deps.nodes?.() ?? new Map()),
             action: undo,
           });
           return;
@@ -1031,7 +1034,7 @@ export class Edits {
           kind: "error",
           text: readOnlyText(decision.error) ?? {
             id: "toast.restoreFailed",
-            values: { ref: task.ref },
+            values: { thing: task.title },
           },
         });
       },
@@ -1462,7 +1465,13 @@ export class Edits {
     if (title === undefined) return { id: kind === "undo" ? "toast.undone" : "toast.redone" };
     return {
       id: kind === "undo" ? "toast.undid" : "toast.redid",
-      values: { act: on?.act ?? "other", title, others: Math.max(0, result.task_count - 1) },
+      values: {
+        act: on?.act ?? "other",
+        thing: {
+          id: "toast.thingMore",
+          values: { title, others: Math.max(0, result.task_count - 1) },
+        },
+      },
     };
   }
 

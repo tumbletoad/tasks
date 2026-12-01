@@ -14,6 +14,7 @@ const shelf = (scope: Page | Locator) => scope.getByRole("button", { name: "Arch
 const linkTo = (scope: Locator, name: string) =>
   scope.getByRole("link", { name: new RegExp(`^${name}, `) });
 const toast = (page: Page) => page.locator('[data-part="toast-text"]');
+const thing = (page: Page) => page.locator('[data-part="toast-thing"]');
 const toastAction = (page: Page) => page.locator('[data-part="toast-action"]');
 const adding = (page: Page) => page.getByRole("textbox", { name: "New task" });
 const capture = (page: Page) => page.locator("#top-capture");
@@ -156,7 +157,8 @@ test.describe("[A5.archived.e2e.sidebar] an archived area or project is out of t
 
     // Unarchive brings it back into the areas, in its place; Undo puts it away again.
     await line.getByRole("button", { name: "Unarchive" }).click();
-    await expect(toast(page)).toHaveText(`${attic} is back in the sidebar`);
+    await expect(toast(page)).toHaveText("Back in the sidebar");
+    await expect(thing(page)).toHaveText(attic);
     await expect(linkTo(areas, attic)).toBeVisible();
     await expect(line).toHaveCount(0);
     await toastAction(page).click();
@@ -218,7 +220,8 @@ test.describe("[A5.archived.e2e.sidebar] an archived area or project is out of t
     await page.keyboard.press("Escape");
     await expect(window).toHaveCount(0);
     await line.getByRole("button", { name: "Unarchive" }).click();
-    await expect(toast(page)).toHaveText(`${kiln} is back in the sidebar`);
+    await expect(toast(page)).toHaveText("Back in the sidebar");
+    await expect(thing(page)).toHaveText(kiln);
     await expect(linkTo(areas, kiln)).toBeVisible();
     await expect(line).toHaveCount(0);
 
@@ -231,8 +234,9 @@ test.describe("[A5.archived.e2e.sidebar] an archived area or project is out of t
     await expect(line).toContainText("Archived. Its open tasks stay in your views.");
     await line.getByRole("button", { name: "Unarchive", exact: true }).click();
     await expect(toast(page)).toHaveText(
-      `${trays} is unarchived. It stays under Archived with ${above}, ${loft}.`,
+      `Unarchived. It stays under Archived with the project it is in, ${loft}.`,
     );
+    await expect(thing(page)).toHaveText(trays);
     await expect(toastAction(page)).toHaveText("Undo");
     await expect(line).toContainText(`Archived with ${above}, ${loft}.`);
     await expect(linkTo(areas, trays)).toHaveCount(0);
@@ -247,7 +251,8 @@ test.describe("[A5.archived.e2e.sidebar] an archived area or project is out of t
     await expect(narrow).toHaveCount(0);
     await page.setViewportSize({ width: 1440, height: 900 });
     await line.getByRole("button", { name: `Unarchive ${loft}` }).click();
-    await expect(toast(page)).toHaveText(`${loft} is back in the sidebar`);
+    await expect(toast(page)).toHaveText("Back in the sidebar");
+    await expect(thing(page)).toHaveText(loft);
     await expect(linkTo(areas, trays)).toBeVisible();
     await expect(line).toHaveCount(0);
 

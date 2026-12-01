@@ -2,7 +2,7 @@
 // project), what it is (its brief, with the pen), how it stands (its status line, from its open
 // tasks and everything below it), and its tabs, Tasks, Library and Notes. Under Tasks its own tasks
 // come first, then each project below it as a headed group with its own short status line, which
-// folds. An archived project's screen begins with the way back. At a narrow width the breadcrumbs
+// folds. An archived project's screen offers the way back where its actions stood. At a narrow width the breadcrumbs
 // keep the last two levels. The project's name is renamed with its pen in the crumbs, Move to… puts it anywhere else in the
 // tree, never inside itself, Archive puts it away, and a quiet line under its tasks opens what was
 // completed in it and below it.
@@ -493,7 +493,6 @@ export function ProjectScreen({
   const holds = active && state.space !== undefined;
   return (
     <>
-      <ArchivedLine project={project} />
       <div className={styles.head}>
         <NamedCrumbs path={path} tab={tab} renames={holds && state.space.read_only === undefined} />
         <Brief node={row} />
@@ -505,6 +504,8 @@ export function ProjectScreen({
             {holds ? <NodeOpen on={row.id} name={row.title} /> : null}
             {holds ? <MoveTo node={row} /> : null}
             {active ? <Archive node={row} /> : null}
+            {/* Archived, the way back stands where the actions stood: the heading stays put. */}
+            <ArchivedLine project={project} />
             {holds ? (
               <Button
                 className={styles.add}

@@ -145,7 +145,7 @@ export function ReadRoutine({
   onClose,
 }: {
   readonly routine: RoutineRow;
-  readonly actions: RoutineCardActions & Pick<RoutineActions, "done">;
+  readonly actions: RoutineCardActions & Pick<RoutineActions, "done" | "skip">;
   readonly onClose: () => void;
 }) {
   const clock = useClock(false);
@@ -177,7 +177,7 @@ export function RoutineCard({
   /** The last read failed: what shows, if anything, is the read before it. */
   readonly failed: boolean;
   readonly clock: Clock;
-  readonly actions: RoutineCardActions & Pick<RoutineActions, "done">;
+  readonly actions: RoutineCardActions & Pick<RoutineActions, "done" | "skip">;
   readonly onClose: () => void;
 }) {
   const t = useT();
@@ -372,6 +372,22 @@ export function RoutineCard({
               >
                 {active && routine.paused ? t("routine.whenPaused") : t(when.id, when.values)}
               </span>
+              {/* Its open time due, it can be skipped here as on its row. */}
+              {active && !routine.paused && routine.due_date <= clock.today ? (
+                <div>
+                  <button
+                    type="button"
+                    className={card.move}
+                    data-part="routine-skip"
+                    aria-label={t("routine.skipThis", { title: routine.title })}
+                    onClick={() => {
+                      actions.skip(routine);
+                    }}
+                  >
+                    {t("routine.skip")}
+                  </button>
+                </div>
+              ) : null}
             </Fact>
             {active && routine.by !== "you" ? (
               <Who routine={routine} actions={actions} />

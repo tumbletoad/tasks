@@ -11,6 +11,8 @@ import type { Msg } from "../row/model.ts";
 
 interface Task {
   readonly ref: string;
+  /** What its toast names it by. */
+  readonly title: string;
 }
 
 type TextWrite = (task: Task, words: string, base: string | undefined) => Promise<unknown>;
@@ -38,7 +40,7 @@ export function textWrites(client: Client, edits: Pick<Edits, "write">): TextWri
             ...(sent === undefined ? {} : { base: sent }),
             request_id: request,
           }),
-        { id: "toast.taskBrief", values: { ref: task.ref } },
+        { id: "toast.taskBrief", values: { thing: task.title } },
         base,
       ),
     description: (task, words, base) =>
@@ -50,7 +52,7 @@ export function textWrites(client: Client, edits: Pick<Edits, "write">): TextWri
             ...(sent === undefined ? {} : { base: sent }),
             request_id: request,
           }),
-        { id: "toast.taskDescription", values: { ref: task.ref } },
+        { id: "toast.taskDescription", values: { thing: task.title } },
         base,
       ),
     entry: (task, entry, words, base) =>
@@ -65,7 +67,7 @@ export function textWrites(client: Client, edits: Pick<Edits, "write">): TextWri
           }),
         {
           id: entry.startsWith("n") ? "toast.noteEdited" : "toast.entryEdited",
-          values: { ref: task.ref },
+          values: { thing: task.title },
         },
         base,
       ),

@@ -1,5 +1,6 @@
-// The toast: one at a time, at the foot of the main column, a short past-tense sentence
-// and its action; after an Undo or a Redo, Undo and Redo side by side. A new one replaces the old;
+// The toast: one at a time, at the foot of the side menu's column (of the screen when narrow), a
+// short past-tense sentence and its action; after an Undo or a Redo, Undo and Redo side by side. A
+// toast that names a task or a routine says what happened on one line and the name under it. A new one replaces the old;
 // the replaced step stays undoable with Ctrl+Z. Undo toasts last 6 s and plain ones 2.5 s, or as long as their sentence takes to read,
 // and errors stay until they are dismissed. A timer pauses while the pointer or focus is on the
 // toast. F6 moves focus to its action, and focus goes back where it was once the action ran or
@@ -16,7 +17,7 @@ import type { ToastAction, ToastKind } from "../edit/edits.ts";
 import { classes } from "./css.ts";
 import css from "./Toast.module.css";
 
-const styles = classes(css, ["toast", "text", "action", "dismiss"]);
+const styles = classes(css, ["toast", "words", "text", "thing", "action", "dismiss"]);
 
 /** The least each kind stays: errors until dismissed. */
 const LASTS: Readonly<Record<ToastKind, number | undefined>> = {
@@ -43,6 +44,10 @@ export interface Shown {
   readonly text: string | Msg;
   readonly action?: ToastAction;
   readonly second?: ToastAction;
+  /** Kept until it is closed, in the plain look: its action is the only way back to something. */
+  readonly stays?: boolean;
+  /** It outlives the next change of view (Shell.tsx). */
+  readonly outlives?: boolean;
 }
 
 export interface ToastHandle {
@@ -79,9 +84,19 @@ export function Toast({
 
   const text =
     toast === undefined ? "" : typeof toast.text === "string" ? toast.text : sayMsg(t, toast.text);
+  // What the toast names (a task's or a routine's title), under what happened: a message carries it
+  // in its `thing`, which its own words leave out.
+  const named = typeof toast?.text === "string" ? undefined : toast?.text.values?.["thing"];
+  const thing =
+    named === undefined || typeof named === "number"
+      ? undefined
+      : typeof named === "string"
+        ? named
+        : sayMsg(t, named);
 
   // The toast's own timer: restarted for each toast, paused while held.
-  const lasts = toast === undefined ? undefined : lastsFor(toast.kind, text);
+  const lasts =
+    toast === undefined || toast.stays === true ? undefined : lastsFor(toast.kind, text);
   const key = toast?.key;
   useEffect(() => {
     if (key === undefined || lasts === undefined || held) return;
@@ -134,13 +149,20 @@ export function Toast({
       {toast === undefined ? null : (
         <>
           <span
-            className={styles.text}
-            data-part="toast-text"
+            className={styles.words}
+            data-tip={thing === undefined ? text : `${text}: ${thing}`}
             data-machine={
               typeof toast.text !== "string" && namesMachine(toast.text) ? "" : undefined
             }
           >
-            {text}
+            <span className={styles.text} data-part="toast-text">
+              {text}
+            </span>
+            {thing === undefined ? null : (
+              <span className={styles.thing} data-part="toast-thing" dir="auto">
+                {thing}
+              </span>
+            )}
           </span>
           {[toast.action, toast.second].map((action, n) =>
             action === undefined ? null : (
@@ -160,7 +182,7 @@ export function Toast({
               </button>
             ),
           )}
-          {toast.kind === "error" ? (
+          {toast.kind === "error" || toast.stays === true ? (
             <button
               type="button"
               className={styles.dismiss}
