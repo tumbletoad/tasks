@@ -87,6 +87,14 @@ const FOLDER =
 const FOLDER_OWNER =
   "(SELECT f.owner_id FROM main.folders f WHERE f.id = c.entity_id AND f.is_default = 1)";
 const RUN_TASK = "(SELECT r.node_id FROM main.runs r WHERE r.id = c.entity_id)";
+/**
+ * What a run works on, as a subject: a task (a routine is told apart later), a project as its
+ * notes' holder is, or none for the space.
+ */
+const RUN_KIND =
+  "(SELECT CASE WHEN n.kind IN ('task', 'routine') THEN 'task' WHEN n.kind = 'project' THEN " +
+  "CASE WHEN a.kind = 'space' THEN 'area' ELSE 'project' END END FROM main.nodes n " +
+  `LEFT JOIN main.nodes a ON a.id = n.parent_id WHERE n.id = ${RUN_TASK})`;
 
 /** The thing a change belongs to: its kind and ID, and whether the change is of it itself. */
 const SUBJECT =
@@ -96,7 +104,7 @@ const SUBJECT =
   `WHEN ${OF_PROJECT(false)} THEN 'project' WHEN c.entity = 'pages' THEN 'page' ` +
   `WHEN ${NOTE} THEN ${HOLDER_KIND} ` +
   `WHEN c.entity = 'folders' THEN ${FOLDER} ` +
-  `WHEN c.entity = 'runs' AND ${RUN_TASK} IS NOT NULL THEN 'task' ` +
+  `WHEN c.entity = 'runs' THEN ${RUN_KIND} ` +
   "END AS subject, CASE " +
   `WHEN ${ON_PAGE} THEN ${NOTE_HOLDER} ` +
   `WHEN ${TASK_OF} IS NOT NULL THEN ${TASK_OF} ` +

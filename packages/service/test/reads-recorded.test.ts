@@ -931,6 +931,7 @@ const NODE_STEPS: readonly Step[] = [
     input: {
       launch: "{bound}",
       calls: [
+        ["task.get", {}],
         ["space.status", {}],
         ["entry.add", { kind: "progress", text: "Sorted the open work" }],
         ["tree.list", {}],
@@ -946,6 +947,7 @@ const NODE_STEPS: readonly Step[] = [
     input: {
       launch: "{home}",
       calls: [
+        ["task.get", {}],
         ["space.status", {}],
         ["entry.add", { kind: "progress", text: "Looked over the week" }],
         ["task.finish", { outcome: "Done", base: NO_BASE }],
@@ -956,7 +958,7 @@ const NODE_STEPS: readonly Step[] = [
 
 describe("[S2.replay.reads] a launch on a project and on the space, and its agent", () => {
   test(
-    "Copy and Open on a project and on the space, the overview its launch reads, one of task and on, no pack for a project, and a bound agent that logs on its node and names a task to change one",
+    "Copy and Open on a project and on the space, the overview its launch reads, one of task and on, no pack for a project, and a bound agent that reads its node's overview without task, logs on its node and names a task to change one",
     async () => {
       const transcript = new Transcript(
         join(

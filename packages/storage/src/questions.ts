@@ -72,7 +72,11 @@ export const treeQuestionWaits = (s = ""): string =>
 
 export const TREE_QUESTION_WAITS = treeQuestionWaits();
 
-/** The runs whose question waits on the tree's task or routine `$task`. */
+/**
+ * The runs whose question waits on the tree's node `$task`: a task or routine, a project or the
+ * space. A project and the space keep no dismissal, so the person's reply or a later run answers.
+ */
 export const TREE_REPLIED_SQL =
-  `SELECT r.id AS id FROM tasks t JOIN runs r ON ${runWaits("", "")} WHERE t.id = $task ` +
+  "SELECT r.id AS id FROM (SELECT n.id, x.reviewed_at, x.fp FROM nodes n " +
+  `LEFT JOIN tasks x ON x.id = n.id) t JOIN runs r ON ${runWaits("", "")} WHERE t.id = $task ` +
   `ORDER BY ${runAsked("r")}, r.id`;

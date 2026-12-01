@@ -137,6 +137,81 @@ describe("[S2.tree.runs] what Open and Run record, and a node's folder, on the t
     expect(noTask.error?.field).toBe("task");
   });
 
+  test("a run works on a project or the space; one queued after a run there ended asking replies to it, until a reply has started", () => {
+    const project = (
+      ok(fx.send("project.create", { title: "Fixture yard" })) as { project: { id: string } }
+    ).project.id;
+    const made = (on: string) =>
+      (
+        ok(
+          fx.send("run.create", {
+            task: on,
+            instance: "codex-work",
+            adapter: "codex",
+            folder: null,
+            request: "Fixture work through it.",
+            brief_hash: HASH,
+            permission: "full-access",
+            limits: LIMITS,
+          }),
+        ) as { run: { id: string } }
+      ).run.id;
+    const asks = (run: string) => {
+      const version = () => Number(row("runs", run)["version"]);
+      const move = (expect_: string, next: string, more: Record<string, unknown> = {}) =>
+        ok(
+          fx.send("run.transition", {
+            run,
+            expect: expect_,
+            expect_version: version(),
+            next,
+            ...more,
+          }),
+        );
+      move("queued", "starting");
+      move("starting", "running");
+      move("running", "failed", {
+        reason: "needs_input",
+        result: {
+          ok: false,
+          outcome: "needs_input",
+          exit_code: 0,
+          signal: null,
+          native_id: null,
+          text: "Fixture which month?",
+          error: null,
+          usage: null,
+          app_tools: null,
+          declined: 0,
+          permission_denials: 0,
+          duration_ms: 1,
+        },
+      });
+    };
+    const replies = (run: string): unknown =>
+      (JSON.parse(String(row("runs", run)["spec"])) as { replies?: unknown }).replies;
+    const space = String(
+      fx.conn.prepare("SELECT id FROM nodes WHERE kind = 'space'").get()?.["id"],
+    );
+    for (const on of [project, space]) {
+      const first = made(on);
+      expect(row("runs", first)).toMatchObject({ node_id: on, state: "queued" });
+      asks(first);
+      const reply = made(on);
+      expect(replies(reply)).toEqual([first]);
+      // A run that started answers it: the next one replies to nothing.
+      ok(
+        fx.send("run.transition", {
+          run: reply,
+          expect: "queued",
+          expect_version: Number(row("runs", reply)["version"]),
+          next: "starting",
+        }),
+      );
+      expect(replies(made(on))).toBeUndefined();
+    }
+  });
+
   test("a node's folder on this machine: set as the machine spells a path, changed, cleared", () => {
     const id = task();
     expect(fx.send("task.folder_set", { node: id, path: "relative\\path" }).error?.field).toBe(
