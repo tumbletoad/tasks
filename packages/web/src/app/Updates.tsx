@@ -102,6 +102,7 @@ export function Updates() {
       {newer === null ? null : runs === undefined ? (
         <Button
           className={styles.button}
+          data-primary=""
           onPress={() => {
             updates.update(false);
           }}
@@ -118,6 +119,7 @@ export function Updates() {
           </p>
           <Button
             className={styles.button}
+            data-primary=""
             onPress={() => {
               updates.update(true);
             }}
