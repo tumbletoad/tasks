@@ -137,7 +137,7 @@ describe("[S2.tree.runs] what Open and Run record, and a node's folder, on the t
     expect(noTask.error?.field).toBe("task");
   });
 
-  test("a run works on a project or the space; one queued after a run there ended asking replies to it, until a reply has started", () => {
+  test("a run works on a project or the space; one queued after a run there ended asking replies to it, whatever notes came since, until a reply has started", () => {
     const project = (
       ok(fx.send("project.create", { title: "Fixture yard" })) as { project: { id: string } }
     ).project.id;
@@ -197,6 +197,8 @@ describe("[S2.tree.runs] what Open and Run record, and a node's folder, on the t
       const first = made(on);
       expect(row("runs", first)).toMatchObject({ node_id: on, state: "queued" });
       asks(first);
+      // A note on it, by an agent at work or the person, answers nothing: the run's question does.
+      ok(fx.send("note.add", { on, body: "Fixture: sorted the shelves" }));
       const reply = made(on);
       expect(replies(reply)).toEqual([first]);
       // A run that started answers it: the next one replies to nothing.

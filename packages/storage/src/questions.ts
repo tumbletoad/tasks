@@ -73,10 +73,15 @@ export const treeQuestionWaits = (s = ""): string =>
 export const TREE_QUESTION_WAITS = treeQuestionWaits();
 
 /**
- * The runs whose question waits on the tree's node `$task`: a task or routine, a project or the
- * space. A project and the space keep no dismissal, so the person's reply or a later run answers.
+ * The runs whose question waits on the tree's node `$task`. On a task or routine, as `runWaits`
+ * says. On a project or the space, which keep no dismissal and whose notes agents write all day,
+ * the run whose question the page shows: one that ended asking with no run there started since.
  */
 export const TREE_REPLIED_SQL =
-  "SELECT r.id AS id FROM (SELECT n.id, x.reviewed_at, x.fp FROM nodes n " +
-  `LEFT JOIN tasks x ON x.id = n.id) t JOIN runs r ON ${runWaits("", "")} WHERE t.id = $task ` +
-  `ORDER BY ${runAsked("r")}, r.id`;
+  `SELECT id FROM (SELECT r.id AS id, ${runAsked("r")} AS asked FROM tasks t ` +
+  `JOIN runs r ON ${runWaits("", "")} WHERE t.id = $task UNION ALL ` +
+  `SELECT r.id, ${runAsked("r")} FROM runs r WHERE r.node_id = $task ` +
+  "AND NOT EXISTS (SELECT 1 FROM tasks x WHERE x.id = $task) " +
+  "AND r.state = 'failed' AND r.reason = 'needs_input' AND NOT EXISTS (SELECT 1 FROM runs a " +
+  `WHERE a.node_id = $task AND a.created_seq > ${runAsked("r")} AND (${openRun("a")} OR ` +
+  "a.started_at IS NOT NULL))) ORDER BY asked, id";
