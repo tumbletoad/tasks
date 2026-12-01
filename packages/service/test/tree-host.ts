@@ -278,7 +278,6 @@ export function entryCommand(op: EntryOp): TreeCommand {
   }
 }
 
-
 /** An operation's fields, without its kind. */
 function inputOf(op: FixtureOp): Record<string, unknown> {
   const input: Record<string, unknown> = { ...op };
