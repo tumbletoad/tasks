@@ -18,6 +18,10 @@ Parts of the window follow T3 Code's desktop app (`apps/desktop`):
   and the same-origin rule (`src/rules.ts`, `onOrigin`) its `isSameOriginRendererNavigation`.
 - The web-link rule (`src/rules.ts`, `isWebLink`) is T3 Code's `src/app/DesktopWebLinks.ts`
   `isWebLink`.
+- The escaping of the Linux launcher entry's values and of its `Exec` argument
+  (`packages/service/src/install/desktop.ts`, `escapeString` and `escapeExecArgument`) is
+  `src/app/DesktopLinuxUrlHandler.ts`'s `escapeDesktopEntryString` and
+  `escapeDesktopEntryExecArgument`.
 - Setting the Linux desktop name before the app is ready (`src/main.ts`) follows
   `src/app/DesktopPreReadyPlatform.ts`, and the single-instance lock with `second-instance`
   `src/app/DesktopClerk.ts`.

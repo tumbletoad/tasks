@@ -288,7 +288,7 @@ describe("[A2.3.12.8.build.release-script] the release script signs SHA256SUMS w
     // The pinned key, with the next key of a rotation beside it.
     const rotating = folderOf("pinning-rotation", "0.1.0", ["linux-x64"], [pinned, other]);
     const signed = await sign({ dist: rotating, pinned: [pinned, other] });
-    expect(signed.installers).toEqual(["install-0.1.0.sh", "install-0.1.0.ps1"]);
+    expect(signed.installers).toEqual(["install-0.1.0.sh", "install-0.1.0.ps1", "install.sh"]);
     const sh = readFileSync(join(rotating, "install-0.1.0.sh"), "utf8");
     const ps1 = readFileSync(join(rotating, "install-0.1.0.ps1"), "utf8");
     expect(sh).toContain(`RELEASE_KEYS='${pinned}\n${other}'`);
@@ -395,7 +395,7 @@ describe("[A2.3.12.8.build.release-ci-sign] the release workflow signs with the 
     const folder = folderOf("ci", "0.2.0", ["linux-x64", "win-x64"]);
     const signed = ciSign(folder);
     expect(signed.publicKey).toBe(pinned);
-    expect(signed.installers).toEqual(["install-0.2.0.sh", "install-0.2.0.ps1"]);
+    expect(signed.installers).toEqual(["install-0.2.0.sh", "install-0.2.0.ps1", "install.sh"]);
     expect(existsSync(join(folder, TEST_KEY_FILE))).toBe(false);
     const sums = readFileSync(join(folder, "SHA256SUMS"));
     expect(
@@ -633,6 +633,7 @@ describe("[A2.3.12.8.build.release-rehearsal] a rehearsal signs what a release w
     expect(signed.installers).toEqual([
       "install-0.1.0-rehearsal.4.1-test.sh",
       "install-0.1.0-rehearsal.4.1-test.ps1",
+      "install-test.sh",
     ]);
     expect(readFileSync(join(folder, TEST_KEY_FILE), "utf8")).toContain(signed.publicKey);
     expect(readFileSync(join(folder, signed.installers[0] ?? ""), "utf8")).toContain(
@@ -1285,6 +1286,17 @@ describe("[A2.3.12.8.build.release-files] the signing job signs exactly the arch
       }, what).toThrow(/install-0.2.0.sh is not this release's install script/);
     }
     writeFileSync(sh, rendered);
+    // The one line's bootstrap must pin exactly this installer.
+    const bootstrap = join(folder, "install.sh");
+    const pins = readFileSync(bootstrap, "utf8");
+    writeFileSync(
+      bootstrap,
+      pins.replace(/INSTALLER_SHA256='[0-9a-f]{64}'/, `INSTALLER_SHA256='${"0".repeat(64)}'`),
+    );
+    expect(() => {
+      checkReleaseFolder(folder, "0.2.0", [pinned]);
+    }).toThrow(/install.sh is not the bootstrap of this release's installer/);
+    writeFileSync(bootstrap, pins);
     // A key added on main since the release was built (a rotation) does not block it.
     expect(() => {
       checkReleaseFolder(folder, "0.2.0", [pinned, other], [pinned]);

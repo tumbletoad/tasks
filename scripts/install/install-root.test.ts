@@ -4,11 +4,20 @@
 // install root, PATH, a profile, a start-up entry or the registry. The canary stand-ins prove that
 // a refused download ran nothing: each writes a file when it runs, in any way, and the canary
 // folder must stay empty. One file per part (install-*.test.ts), so the parts run side by side.
-import { chmodSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readlinkSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join, sep } from "node:path";
 import { describe, expect, test } from "vitest";
 import { ENV_PREFIX, PRODUCT_ID, PRODUCT_NAME } from "../../packages/brand/src/index.ts";
+import { throwawayAccountOrSkip } from "../../packages/testkit/src/account.ts";
 import { TEMPLATES } from "./render.ts";
 import {
   fired,
@@ -39,11 +48,13 @@ import {
 useInstallFolder("root");
 
 describe("[A2.3.12.4.install.root] the install root: named, absolute, at most 168 long, and changed by no one else", () => {
-  test("without TTASKS_HOME or a root, a relative root, or a missing parent, nothing is installed", () => {
+  test("a relative root, one with . or .., or a missing parent installs nothing; install.ps1 needs a root", () => {
     const before = listing(homes);
-    const none = install({ env: { [HOME_VAR]: undefined } });
-    expect(none.status).not.toBe(0);
-    expect(none.stderr).toMatch(new RegExp(`Set (\\$env:)?${ENV_PREFIX}HOME or pass -?-[Rr]oot`));
+    if (windows) {
+      const none = install({ env: { [HOME_VAR]: undefined } });
+      expect(none.status).not.toBe(0);
+      expect(none.stderr).toMatch(new RegExp(`Set \\$env:${ENV_PREFIX}HOME or pass -Root`));
+    }
     const relative = install({ root: "ttasks-relative" });
     expect(relative.status).not.toBe(0);
     expect(relative.stderr).toMatch(/full path|absolute path/);
@@ -55,6 +66,32 @@ describe("[A2.3.12.4.install.root] the install root: named, absolute, at most 16
     expect(orphan.stderr).toMatch(/parent folder .* does not exist/);
     expect(listing(homes)).toEqual(before);
   });
+
+  test.runIf(!windows)(
+    "install.sh without TTASKS_HOME or a root makes the account's daily install, here in a throwaway account",
+    ({ skip }) => {
+      const account = throwawayAccountOrSkip(join(work, "daily-account"), skip);
+      const ran = install({ env: { [HOME_VAR]: undefined, ...account.env } });
+      expect(ran.status, output(ran)).toBe(0);
+      const root = join(account.home, ".local", "share", PRODUCT_ID);
+      const command = join(account.home, ".local", "bin", PRODUCT_ID);
+      expect(readlinkSync(join(root, "current"))).toBe(`versions/${release.version}`);
+      expect(readlinkSync(command)).toBe(`../share/${PRODUCT_ID}/current/bin/${PRODUCT_ID}`);
+      expect(existsSync(join(root, "home.marker"))).toBe(false);
+      expect(runProgram(command, ["version"], { ...account.env }).stdout.trim()).toBe(
+        `${PRODUCT_NAME} ${release.version} (${release.build})`,
+      );
+      const record = JSON.parse(
+        readFileSync(join(account.home, `.${PRODUCT_ID}`, "state", "install.json"), "utf8"),
+      ) as { root: string; created: string[] };
+      expect(record.root).toBe(root);
+      expect(record.created).toEqual(expect.arrayContaining([".", "current", command]));
+      // The login service was installed through systemctl, here the throwaway account's stand-in.
+      expect(readFileSync(account.systemctlLog, "utf8")).toMatch(/--user/);
+      expect(ran.stdout).toContain(`To remove the program: ${command} uninstall.`);
+    },
+    SLOW,
+  );
 
   test(
     "a root of 169 is refused before anything is written, and one of 168 is taken",

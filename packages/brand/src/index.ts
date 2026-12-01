@@ -32,6 +32,12 @@ export const ANDROID_APP_ID = `com.tumbletoad.${PRODUCT_ID}`;
  */
 export const DESKTOP_APP_ID = `com.tumbletoad.${PRODUCT_ID}`;
 
+/**
+ * The public repository whose GitHub Releases ship the builds: the one-line install fetches from
+ * its release page by the release's exact tag.
+ */
+export const RELEASE_REPOSITORY = "tumbletoad/tasks";
+
 /** The MCP server key in every agent configuration. Clients namespace tools with it. */
 export const MCP_SERVER_KEY = "ttasks";
 

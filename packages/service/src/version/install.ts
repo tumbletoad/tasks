@@ -10,18 +10,22 @@
 //   3. over another version, writes an install's journal (journal.ts), so a cut from here on is
 //      finished like a cut-off update and keeps the version before it as the way back,
 //   4. points `current` at the version (switch.ts),
-//   5. puts the stable command in place: `<root>/bin/ttasks` (Linux, macOS), or copies of the
-//      version's `ttasks.exe` and `ttasksw.exe` in `<root>\bin\` (Windows),
+//   5. puts the stable command in place, in the command folder (folder.ts commandFolder): the
+//      `ttasks` link (Linux, macOS), or copies of the version's `ttasks.exe` and `ttasksw.exe`
+//      (Windows); for the daily Linux install of a build with the window, also its launcher entry
+//      (install/desktop.ts),
 //   6. writes `<state>/install.json` (A2 3.2.3): the method, the root, the install ID, the versions
 //      installed, the version current named before, and what the installer created, so an
 //      uninstall can remove exactly that; then the journal goes, and old versions (retire.ts).
-// M1.14 makes separate installs only (A2 3.2.2 rule 3): the launcher's TTASKS_HOME must be this
-// version's install root, which holds home.marker. Nothing is written outside the root.
-import { existsSync, realpathSync } from "node:fs";
+// Two kinds of install: a separate one, whose root the launcher named in TTASKS_HOME and which
+// holds home.marker, with nothing written outside it; and the account's daily install, rooted at
+// `~/.local/share/ttasks`, with its command in `~/.local/bin` and its data in `~/.ttasks`.
+import { existsSync, lstatSync, realpathSync, rmdirSync, rmSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { PRODUCT_ID, PRODUCT_NAME } from "@ttasks/brand";
 import { ensurePrivateDir, judgePath } from "../hub/files.ts";
 import { acquireLock, LockBusy } from "../hub/lock.ts";
+import { placeDesktopEntry } from "../install/desktop.ts";
 import { unsafeMessage, type UnsafeThing } from "../hub/permissions.ts";
 import { readUmask, umaskRefusal, type UmaskRead } from "../hub/umask.ts";
 import {
@@ -31,7 +35,12 @@ import {
   type HostFacts,
   type Layout,
 } from "../hub/paths.ts";
-import { isVersionName, readVersionManifest, type VersionManifest } from "./folder.ts";
+import {
+  commandFolder,
+  isVersionName,
+  readVersionManifest,
+  type VersionManifest,
+} from "./folder.ts";
 import { JOURNAL_FORMAT, removeJournal, writeJournal, type Journal } from "./journal.ts";
 import { repairLocked } from "./repair.ts";
 import { retireLocked } from "./retire.ts";
@@ -107,13 +116,23 @@ export function installTarget(versionFolder: string, facts: HostFacts): InstallT
     throw refuse("the version folder's name is not its version.");
   }
   const layout = resolveLayout(facts);
-  if (layout.home === undefined || !existsSync(join(root, HOME_MARKER))) {
-    throw refuse(`this build installs separate installs only (${TTASKS_HOME}, home.marker).`);
+  // A separate install: the launcher set TTASKS_HOME to its root, which holds home.marker. The
+  // daily install: no TTASKS_HOME, and the root is the account's `~/.local/share/ttasks`.
+  const marked = existsSync(join(root, HOME_MARKER));
+  if (layout.home !== undefined && !marked) {
+    throw refuse(`${TTASKS_HOME} is set, but this version's install root holds no home.marker.`);
   }
-  if (!sameFolder(layout.home, root, facts.platform)) {
-    throw refuse(`${TTASKS_HOME} is not this version's install root.`);
+  if (layout.home === undefined && marked) {
+    throw refuse(`this version's install root holds home.marker, but ${TTASKS_HOME} is not set.`);
   }
-  return { root: layout.home, version: manifest.version, manifest, layout };
+  if (!sameFolder(layout.root, root, facts.platform)) {
+    throw refuse(
+      layout.home === undefined
+        ? `this version is not in ${layout.root}, where this account's install goes.`
+        : `${TTASKS_HOME} is not this version's install root.`,
+    );
+  }
+  return { root: layout.root, version: manifest.version, manifest, layout };
 }
 
 /** Why the state folder must be no one else's, after what is wrong with it (permissions.ts). */
@@ -316,13 +335,33 @@ export async function finishInstall(options: FinishOptions): Promise<Finished> {
         ...(options.afterStep === undefined ? {} : { afterStep: options.afterStep }),
       });
       await options.afterSwitch?.();
+      // The daily Linux install of a build with the window: its launcher entry, in the app grid.
+      const command = plan[0]?.path ?? join(commandFolder(target.root), PRODUCT_ID);
+      const entry =
+        platform === "linux" &&
+        target.layout.home === undefined &&
+        existsSync(join(options.versionFolder, "app"))
+          ? placeDesktopEntry(target.root, command)
+          : [];
+      for (const path of [...entry].reverse()) {
+        // The entry, then the applications folder when this finish made it and it is empty again.
+        undo.push({
+          what: path,
+          run: () => {
+            if (lstatSync(path).isDirectory()) rmdirSync(path);
+            else rmSync(path, { force: true });
+          },
+        });
+      }
       const record = writeInstallRecord(state, target.root, platform, {
         installed: target.version,
         created: [
           ...fromScript,
-          ...(stateExisted ? [] : ["state"]),
+          // The daily install's state is the person's data folder's, which nothing removes.
+          ...(stateExisted || target.layout.home === undefined ? [] : ["state"]),
           ...(before.kind === "none" ? ["current"] : []),
           ...placed,
+          ...entry,
         ],
         seen: [options.seen],
         ...(previous !== undefined && previous !== target.version
@@ -337,7 +376,7 @@ export async function finishInstall(options: FinishOptions): Promise<Finished> {
         version: target.version,
         build: target.manifest.build,
         installId: record.install_id,
-        command: plan[0]?.path ?? join(target.root, "bin", PRODUCT_ID),
+        command: plan[0]?.path ?? join(commandFolder(target.root), PRODUCT_ID),
         record,
       };
     } catch (error) {

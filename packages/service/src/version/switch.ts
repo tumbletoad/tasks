@@ -3,8 +3,10 @@
 // repair of an interrupted update (repair.ts), so all three switch the same way:
 //   - `current`: a symbolic link to `versions/<v>` renamed over the old one (Linux, macOS), a text
 //     file holding `<v>` replaced by rename (Windows);
-//   - the stable command: `<root>/bin/ttasks`, a link to `../current/bin/ttasks` (Linux, macOS), or
-//     copies of the version's `ttasks.exe` and `ttasksw.exe` in `<root>\bin\` (Windows). A changed
+//   - the stable command, in the install's command folder (folder.ts commandFolder: `~/.local/bin`
+//     for the daily install, `<root>/bin` for a TTASKS_HOME one): `ttasks`, a link to
+//     `<root>/current/bin/ttasks` written relative to that folder (Linux, macOS), or copies of the
+//     version's `ttasks.exe` and `ttasksw.exe` (Windows). A changed
 //     one is replaced by one rename where Windows allows it (the launcher is not running, and the
 //     one it replaces can be found again in a version folder), so the stable path never goes
 //     missing; a running one is renamed aside to `.old-<n>` first, which Windows allows, and the
@@ -30,11 +32,11 @@ import {
   symlinkSync,
   writeSync,
 } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, isAbsolute, join, posix, relative, sep } from "node:path";
 import { PRODUCT_ID } from "@ttasks/brand";
 import { atomicWrite, createFile, makeDir, removeStaleTemps } from "../hub/files.ts";
 import { canonicalStatePath, HOME_MARKER, installId } from "../hub/paths.ts";
-import { isVersionName, MANIFEST_FILE, sha256File } from "./folder.ts";
+import { commandFolder, isVersionName, MANIFEST_FILE, sha256File } from "./folder.ts";
 import type { LauncherChange } from "./journal.ts";
 
 /** The file in a TTASKS_HOME install's root: one constant, the layout's (hub/paths.ts). */
@@ -169,15 +171,30 @@ export function stablePlan(
   versionFolder: string,
   platform: NodeJS.Platform,
 ): StableStep[] {
-  const bin = join(root, "bin");
+  const bin = commandFolder(root);
   if (platform === "win32") {
     return WINDOWS_LAUNCHERS.map((exe) => ({
       path: join(bin, exe),
       copyOf: join(versionFolder, "bin", exe),
     }));
   }
-  return [{ path: join(bin, PRODUCT_ID), link: `../current/bin/${PRODUCT_ID}` }];
+  const target = relative(bin, join(root, "current", "bin", PRODUCT_ID));
+  return [{ path: join(bin, PRODUCT_ID), link: target.split(sep).join(posix.sep) }];
 }
+
+/**
+ * How install.json records a path the install created: relative to the root inside it (`.` is the
+ * root itself), absolute outside it (the daily install's `~/.local/bin/ttasks`, its desktop entry).
+ */
+export function recordedPath(root: string, path: string): string {
+  const rel = relative(root, path);
+  if (rel === "") return ".";
+  return rel.startsWith("..") || isAbsolute(rel) ? path : rel.split(sep).join(posix.sep);
+}
+
+/** The absolute path a `created` entry of install.json names. */
+export const createdPath = (root: string, entry: string): string =>
+  isAbsolute(entry) ? entry : join(root, ...entry.split("/"));
 
 /** Refuses a stable command that is not what an install writes, before anything changes. */
 export function checkStable(plan: readonly StableStep[]): void {
@@ -441,10 +458,10 @@ export function placeStable(
   options: StableOptions = {},
 ): string[] {
   const created: string[] = [];
-  const bin = join(root, "bin");
+  const bin = commandFolder(root);
   if (!exists(bin)) {
     makeDir(bin, 0o700, { recursive: false });
-    created.push("bin");
+    created.push(recordedPath(root, bin));
     undo.push({
       what: "bin",
       run: () => {
@@ -453,7 +470,7 @@ export function placeStable(
     });
   }
   for (const step of plan) {
-    const rel = `bin/${basename(step.path)}`;
+    const rel = recordedPath(root, step.path);
     if (step.link !== undefined) {
       if (exists(step.path)) continue;
       symlinkSync(step.link, step.path);
@@ -517,7 +534,7 @@ export function launcherChanges(
   for (const name of WINDOWS_LAUNCHERS) {
     const next = digestOf(join(target, "bin", name));
     if (next === null) throw new InstallError(`The new version has no bin/${name}.`, 1);
-    const old = digestOf(join(root, "bin", name));
+    const old = digestOf(join(commandFolder(root), name));
     if (old !== next) changes.push({ name, old, new: next });
   }
   return changes;
@@ -579,7 +596,7 @@ export function asideCopies(path: string): string[] {
  * link, so its delete would prove nothing. Returns how many went.
  */
 export function cleanLaunchers(root: string): number {
-  const bin = join(root, "bin");
+  const bin = commandFolder(root);
   let names: string[];
   try {
     names = readdirSync(bin);
