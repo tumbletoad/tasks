@@ -69,11 +69,14 @@ const BY_SEQ = (seq: string) =>
 const PAGES =
   "main.pages p JOIN main.nodes n ON n.id = p.owner_id " +
   "LEFT JOIN main.nodes pa ON pa.id = n.parent_id " +
-  `LEFT JOIN main.tasks t ON n.kind = 'task' AND t.id = n.id ${TASK_LEVELS}`;
-/** What holds page `p` (`PAGES`), as answers name it: a project at the top of the space is an area. */
+  `LEFT JOIN main.tasks t ON n.kind IN ('task', 'routine') AND t.id = n.id ${TASK_LEVELS}`;
+/**
+ * What holds page `p` (`PAGES`), as answers name it: a project at the top of the space is an area,
+ * and a routine is held as a task is.
+ */
 const OWNER_KIND =
   "CASE n.kind WHEN 'project' THEN CASE pa.kind WHEN 'space' THEN 'area' ELSE 'project' END " +
-  "ELSE n.kind END";
+  "WHEN 'routine' THEN 'task' ELSE n.kind END";
 
 /** The commit that last wrote field `f` of node `n`, 0 for one never written. */
 const WRITTEN = (f: string) => `coalesce(json_extract(n.fv, '$.${f}'), 0)`;
@@ -121,7 +124,8 @@ const SQL = {
     `${PROJECT} WHERE g.kind = 'project' AND g.id = $id`,
   task:
     `SELECT t.id, t.ref, n.title, ${AREA_ID} AS area_id, ${PROJECT_ID} AS project_id, ` +
-    `n.deleted_at FROM ${TASKS} WHERE t.id = $id`,
+    "n.deleted_at FROM main.tasks t JOIN main.nodes n ON n.id = t.id AND n.kind IN ('task', 'routine') " +
+    `${TASK_LEVELS} WHERE t.id = $id`,
   ownPages:
     `SELECT p.ref, p.title, p.brief, ${WHO} FROM main.pages p ${BY_SEQ("p.version")} ` +
     "WHERE p.owner_id = $id AND p.deleted_at IS NULL ORDER BY p.title, p.ref " +
@@ -679,16 +683,16 @@ const PARENT_OF_TASK = `COALESCE(${PROJECT_ID}, ${AREA_ID}, (SELECT space_id FRO
 
 /**
  * The feed's and the Trash's page row: everything but the body, with what holds it, and who made
- * the change `seq` names (an SQL expression). A routine's page names no holder.
+ * the change `seq` names (an SQL expression).
  */
 const compactSql = (seq: string, extra = ""): string =>
   `SELECT p.id, p.ref, p.title, p.brief, ${OWNER_KIND} AS owner_kind, p.owner_id, p.version, ` +
   `p.deleted_at AS own_deleted, ${PAGE_SHOWN} AS shown, t.ref AS task_ref, ` +
   "CASE WHEN t.id IS NOT NULL THEN n.title END AS task_title, t.lifecycle AS task_lifecycle, " +
   "CASE WHEN t.id IS NOT NULL THEN n.deleted_at END AS owner_deleted, " +
-  `CASE n.kind WHEN 'task' THEN ${PARENT_OF_TASK} WHEN 'space' THEN ` +
+  `CASE WHEN t.id IS NOT NULL THEN ${PARENT_OF_TASK} WHEN n.kind = 'space' THEN ` +
   "(SELECT space_id FROM space WHERE one = 1) ELSE p.owner_id END AS under, " +
-  "CASE WHEN n.kind IN ('task', 'project') THEN n.title END AS owner_title, " +
+  "CASE WHEN n.kind <> 'space' THEN n.title END AS owner_title, " +
   `${WHO}${extra} FROM ${PAGES} ${BY_SEQ(seq)}`;
 export const COMPACT_PAGE = compactSql("p.version");
 

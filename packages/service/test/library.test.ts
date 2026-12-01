@@ -272,6 +272,52 @@ describe("[A3.pages.service] the library through the request path", () => {
     expect(snapshot.pages[0]).not.toHaveProperty("body");
   });
 
+  test("a page on a task that becomes a routine stays in the library, held by the routine", async () => {
+    const added = await call(
+      "task.add",
+      {
+        tasks: [{ title: "Fixture water the ferns", area: "Home", project: "Garden" }],
+        request_id: rid(),
+      },
+      USER,
+    );
+    const ref = String((added["tasks"] as Json[])[0]?.["ref"]);
+    const made = await call(
+      "page.write",
+      {
+        action: "create",
+        on: ref,
+        title: "Fixture fern care",
+        brief: "How much water",
+        body: "Twice a week, more in summer.",
+        why: "fixture",
+        request_id: rid(),
+      },
+      USER,
+    );
+    const fern = String(made["target"]);
+    await call(
+      "routine.manage",
+      {
+        action: "make",
+        from_task: ref,
+        rule: "FREQ=DAILY",
+        tz: "UTC",
+        base: String((await call("space.status", {}, USER))["as_of"]),
+        request_id: rid(),
+      },
+      USER,
+    );
+    const read = await call("page.read", { target: fern });
+    expect(read["owner"]).toMatchObject({
+      kind: "task",
+      read: ref,
+      title: "Fixture water the ferns",
+    });
+    const found = await call("task.search", { q: "fern", scope: "library" });
+    expect((found["rows"] as Json[]).map((r) => r["ref"])).toContain(fern);
+  });
+
   test("a page in the Trash is not read as a live page, and its history still is", async () => {
     await call("page.write", {
       action: "trash",
