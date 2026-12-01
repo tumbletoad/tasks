@@ -628,7 +628,7 @@ test.describe("[A7.3.12.m5-06.e2e.outside] A click on the dimmed view while word
 });
 
 test.describe("[A7.3.12.m5-06.e2e.escape] One Escape closes the window, whatever stands over it", () => {
-  test("with a tip the mouse brought while an Open is on its way and once it runs, with a toast showing, and with the focus lost to the page", async ({
+  test("with a tip the mouse brought while an Open is on its way and once it runs, with a toast showing, and with the focus lost to the page; the new task's window too", async ({
     page,
     world,
   }) => {
@@ -682,5 +682,21 @@ test.describe("[A7.3.12.m5-06.e2e.escape] One Escape closes the window, whatever
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
     world.release(ref);
+
+    // The new task's window the same: over a tip, and with the focus lost to the page.
+    const fresh = page.locator('[data-part="window-dialog"][data-ref="new"]');
+    await page.locator('[data-part="top-new"]').click();
+    await fresh.locator('[data-part="new-title"]').fill("Pack the ferry tickets");
+    await fresh.locator('[data-part="window-close"]').hover();
+    await expect(tip).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(fresh).toHaveCount(0);
+    await page.locator('[data-part="top-new"]').click();
+    await expect(fresh.locator('[data-part="new-title"]')).toHaveValue("Pack the ferry tickets");
+    await page.evaluate(() => {
+      (document.activeElement as HTMLElement | null)?.blur();
+    });
+    await page.keyboard.press("Escape");
+    await expect(fresh).toHaveCount(0);
   });
 });

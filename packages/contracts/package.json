@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./limits": "./src/limits.ts",
     "./preferences": "./src/preferences.ts",
     "./query-terms": "./src/query-terms.ts",
     "./day": "./src/day.ts",

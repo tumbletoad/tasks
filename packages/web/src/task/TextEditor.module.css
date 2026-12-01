@@ -82,6 +82,16 @@
   overflow: hidden;
 }
 
+/* A text still being written (the new task's window) reads as the text at rest, until it has the keys. */
+.field[data-rest]:not(:focus) {
+  box-shadow: none;
+  background: transparent;
+}
+
+.field::placeholder {
+  color: var(--k-muted);
+}
+
 .field[aria-busy="true"] {
   color: var(--k-text-2);
 }

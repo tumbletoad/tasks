@@ -11,17 +11,17 @@
 // at this origin could have written it), so each kind is read by its shape and shown only as text.
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { changeOf, type Field, type Words } from "./edit/change.ts";
+import { USER_LIMITS } from "@ttasks/contracts/limits";
 import type { ActionKeeper, KeptAction, Unsaved, UnsavedKeeper } from "./edit/edits.ts";
 import { browserKept, onKept, onKeptUnder, tabKept } from "./kept.ts";
 
 /** The composer's own limit: a longer draft is not kept. */
 export const DRAFT_MAX = 20_000;
-/** The title editor's own limit. */
-export const TITLE_MAX = 500;
-/** The summary's editor's own limit. */
-export const SUMMARY_MAX = 400;
-/** A text editor's own limit: a note's or a context's, the longest text a person corrects. */
-export const TEXT_MAX = 65_536;
+// A task's fields take what the service takes: a longer text would only be refused.
+export const TITLE_MAX = USER_LIMITS.title;
+export const SUMMARY_MAX = USER_LIMITS.summary;
+/** A note's or a context's, the longest text a person corrects. */
+export const TEXT_MAX = Math.min(USER_LIMITS.context, USER_LIMITS.note);
 
 const draftName = (space: string, task: string) => `draft.${space}.${task}`;
 /** Each note on its way is kept under its own request ID. */

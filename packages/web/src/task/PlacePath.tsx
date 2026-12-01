@@ -11,6 +11,7 @@ const styles = classes(css, ["path"]);
 /** The path with `cut` levels below the top left out, the cut marked. */
 export function pathText(titles: readonly string[], cut: number, t: Translate): string {
   const shown = cut === 0 ? titles : [titles[0] ?? "", "…", ...titles.slice(1 + cut)];
+  if (shown.length === 0) return "";
   return shown.reduce((above, title) => t("fact.areaProject", { area: above, project: title }));
 }
 
