@@ -13,7 +13,7 @@ import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { setGlobalProxyFromEnv } from "node:http";
 import { join } from "node:path";
-import { PRODUCT_ID } from "@ttasks/brand";
+import { PRODUCT_ID, PRODUCT_NAME } from "@ttasks/brand";
 import { AppError } from "@ttasks/contracts";
 import { commitEdit, prepareEditOf, type Edit } from "../config/edit.ts";
 import type { RunBlocker } from "../runs/service.ts";
@@ -303,6 +303,8 @@ export function osHandOver(manager: Manager, id: string): HandOver {
               "--collect",
               "--quiet",
               `--unit=${PRODUCT_ID}-update-${id}`,
+              // Without one, systemd logs the command line as the unit's description.
+              `--description=${PRODUCT_NAME} update`,
               "--property=Type=exec",
               "--property=StandardOutput=null",
               "--property=StandardError=null",
