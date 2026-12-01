@@ -197,9 +197,10 @@ export function NodeRuns({ on }: { readonly on: string }) {
   if (run === undefined) return null;
   const instanceOf = (of: Run) => instances.find((i) => i.key === of.instance);
   const labelOf = (of: Run) => instanceOf(of)?.label ?? of.instance;
-  const instance = instanceOf(run);
-  const label = labelOf(run);
-  const asks = runView(run, label).said?.kind === "question";
+  // The run whose question waits, as the service decides: the reply is its, whatever ran since.
+  const asking = [...shown].reverse().find((of) => of.waits === true);
+  const instance = asking === undefined ? undefined : instanceOf(asking);
+  const label = asking === undefined ? "" : labelOf(asking);
   // A Stop shows the run as stopping until the service answers, as on a task.
   const stop = (of: Run): void => {
     setStops((known) => new Map(known).set(of.id, { version: of.version }));
@@ -258,7 +259,7 @@ export function NodeRuns({ on }: { readonly on: string }) {
       ) : null}
       {[...shown]
         .reverse()
-        .filter((of) => of === run || runView(of, "").stoppable)
+        .filter((of) => of === run || of === asking || runView(of, "").stoppable)
         .map((of) => (
           <RunBody
             key={of.id}
@@ -269,7 +270,7 @@ export function NodeRuns({ on }: { readonly on: string }) {
             on={on === "space" ? "space" : "project"}
           />
         ))}
-      {asks && instance !== undefined ? (
+      {instance !== undefined ? (
         <form
           className={styles.reply}
           data-part="node-reply"

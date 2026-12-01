@@ -17,6 +17,7 @@
 // reference. A run as the page reads it holds the person's request and the agent's answer, task
 // text that travels in a request's or a response's body only.
 import { AppError, RequestId } from "@ttasks/contracts";
+import { NODE_RUN_WAITS } from "@ttasks/storage";
 import {
   isOpenRun,
   RECORDED,
@@ -171,6 +172,8 @@ export interface UiRun {
   readonly resumable?: true;
   /** Grows with every change of the run. */
   readonly version: number;
+  /** On a project or the space: its question still waits for the person (`NODE_RUN_WAITS`). */
+  readonly waits?: true;
 }
 
 /**
@@ -638,11 +641,27 @@ export class UiLaunches {
     const task = runTarget(input);
     const space = this.#space(spaceRef, copy);
     const listed = await runs.list(space.id ?? "", task);
-    const shown = listed.filter(({ run }, at) => at < RUNS_SHOWN || isOpenRun(run));
+    // A project's or the space's runs whose question waits, by the rule its reply follows: the
+    // page shows those, and their reply, whatever ran after them.
+    const node = task === "space" ? space.id : task.startsWith("p_") ? task : undefined;
+    const waiting = new Set(
+      node === undefined || space.reader === undefined
+        ? []
+        : (
+            await space.reader.all(
+              `SELECT r.id FROM main.runs r WHERE ${NODE_RUN_WAITS("$node")}`,
+              { node },
+            )
+          ).map((row) => String(row["id"])),
+    );
+    const shown = listed.filter(
+      ({ run }, at) => at < RUNS_SHOWN || isOpenRun(run) || waiting.has(run.id),
+    );
     const read = await Promise.all(
-      shown.map(async ({ run }) =>
-        uiRun(run, runs.live(run, space), (await runs.continuable(run)).ok),
-      ),
+      shown.map(async ({ run }) => ({
+        ...uiRun(run, runs.live(run, space), (await runs.continuable(run)).ok),
+        ...(waiting.has(run.id) ? { waits: true as const } : {}),
+      })),
     );
     return read.reverse();
   }

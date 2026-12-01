@@ -34,7 +34,6 @@ import { useLive } from "../store/hooks.ts";
 import { useEdits } from "../edit/useEdits.ts";
 import { Questions } from "./Questions.tsx";
 import { useNodeRunList } from "../app/NodeRun.tsx";
-import { runView } from "../task/runs.ts";
 import { countFinished, type FinishedCounts } from "./finished.ts";
 import css from "./Today.module.css";
 import { TaskList, type GroupsOf } from "./TaskList.tsx";
@@ -129,18 +128,20 @@ export function TodayPage({ task, onExpand }: TodayProps) {
 }
 
 /**
- * The question of the space's newest run, while it waits: the space has no row in the feed, so its
- * runs are read as the space's page reads them.
+ * The question of the space's run that waits, as the service decides it for a project: the space
+ * has no row in the feed, so its runs are read as the space's page reads them.
  */
 function useSpaceQuestion(): RowQuestion | undefined {
-  const newest = useNodeRunList("space").runs.at(-1);
-  if (newest === undefined || runView(newest, "").said?.kind !== "question") return undefined;
+  const asking = useNodeRunList("space")
+    .runs.filter((run) => run.waits === true)
+    .at(-1);
+  if (asking === undefined) return undefined;
   return {
-    ref: newest.id,
-    by: newest.instance,
-    instance: newest.instance,
-    text: newest.answer ?? "",
-    at: newest.ended_at ?? newest.queued_at,
+    ref: asking.id,
+    by: asking.instance,
+    instance: asking.instance,
+    text: asking.answer ?? "",
+    at: asking.ended_at ?? asking.queued_at,
   };
 }
 

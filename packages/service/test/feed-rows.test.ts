@@ -10,7 +10,7 @@ import { TaskAddResult, TaskGetResult } from "@ttasks/contracts";
 import { RUN_LIMITS } from "@ttasks/contracts/runs";
 import { SpaceExecutionStore } from "@ttasks/launch";
 import type { RpcSession } from "@ttasks/bridge/protocol";
-import type { WorkerConnection } from "@ttasks/storage";
+import { NODE_RUN_WAITS, type WorkerConnection } from "@ttasks/storage";
 import { startService, type RunningService } from "../src/hub/service.ts";
 import { readBatch, readHead, readSnapshot, type FeedHere } from "../src/http/feed.ts";
 import { classSession, ownSpace } from "./ops-helpers.ts";
@@ -313,36 +313,26 @@ describe("[M6.page.run-feed] a run on a project names the project, and carries n
         origin: "ui",
       },
     });
-    const from = (await readHead(reader)).cursor.seq;
-    const queued = await store.createRun(
-      {
-        task: project,
-        machine,
-        instance: "codex-work",
-        adapter: "codex",
-        place: null,
-        request: "Fixture request",
-        briefHash: "0123456789abcdef".repeat(4),
-        permission: "full-access",
-        limits: RUN_LIMITS.task,
-      },
-      rid(),
-    );
-    const { batch } = await readBatch(reader, from, { here });
-    const entities = batch.events.flatMap((e) => e.entities);
-    expect(entities.filter((e) => e.type === "run").map((e) => e.task)).toEqual([project]);
-    expect(entities.filter((e) => e.type === "task")).toEqual([]);
-    // It ends asking: the batch carries the project's row with the question, never an empty row.
-    const asked = (await readHead(reader)).cursor.seq;
-    await store.transitionRun(queued.id, { state: "queued", version: queued.version }, "failed", {
-      reason: "needs_input",
+    const input = (on: string) => ({
+      task: on,
+      machine,
+      instance: "codex-work",
+      adapter: "codex" as const,
+      place: null,
+      request: "Fixture request",
+      briefHash: "0123456789abcdef".repeat(4),
+      permission: "full-access" as const,
+      limits: RUN_LIMITS.task,
+    });
+    const needsInput = (text: string) => ({
+      reason: "needs_input" as const,
       result: {
         ok: false,
-        outcome: "needs_input",
+        outcome: "needs_input" as const,
         exitCode: 0,
         signal: null,
         nativeId: null,
-        text: "Fixture which shelf?",
+        text,
         error: null,
         usage: null,
         appTools: null,
@@ -351,6 +341,20 @@ describe("[M6.page.run-feed] a run on a project names the project, and carries n
         durationMs: 1,
       },
     });
+    const from = (await readHead(reader)).cursor.seq;
+    const queued = await store.createRun(input(project), rid());
+    const { batch } = await readBatch(reader, from, { here });
+    const entities = batch.events.flatMap((e) => e.entities);
+    expect(entities.filter((e) => e.type === "run").map((e) => e.task)).toEqual([project]);
+    expect(entities.filter((e) => e.type === "task")).toEqual([]);
+    // It ends asking: the batch carries the project's row with the question, never an empty row.
+    const asked = (await readHead(reader)).cursor.seq;
+    await store.transitionRun(
+      queued.id,
+      { state: "queued", version: queued.version },
+      "failed",
+      needsInput("Fixture which shelf?"),
+    );
     const after = (await readBatch(reader, asked, { here })).batch.events.flatMap(
       (e) => e.entities,
     );
@@ -362,6 +366,31 @@ describe("[M6.page.run-feed] a run on a project names the project, and carries n
     expect(snapshot.nodes.find((n) => n.id === project)?.questions).toMatchObject([
       { ref: queued.id, instance: "codex-work" },
     ]);
+
+    // The space's question waits by the same rule, also when a reply was stopped before it
+    // started: the runs the page reads are marked by it.
+    const space = served.id;
+    const onSpace = await store.createRun(input(space), rid());
+    await store.transitionRun(
+      onSpace.id,
+      { state: "queued", version: onSpace.version },
+      "failed",
+      needsInput("Fixture which room?"),
+    );
+    const reply = await store.createRun({ ...input(space), request: "Fixture: the hall" }, rid());
+    await store.transitionRun(
+      reply.id,
+      { state: "queued", version: reply.version },
+      "cancelled",
+      {},
+    );
+    const waits = await reader.all(
+      `SELECT r.id FROM main.runs r WHERE ${NODE_RUN_WAITS("$node")}`,
+      {
+        node: space,
+      },
+    );
+    expect(waits.map((row) => row["id"])).toEqual([onSpace.id]);
   });
 });
 
