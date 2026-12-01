@@ -7,29 +7,13 @@
 //
 // Every pattern carries the `u` flag, so Zod reads it by code point, as Ajv and JSON Schema do.
 import { z } from "zod";
+import { USER_LIMITS } from "./limits.ts";
 import { under, type Pairs } from "./define.ts";
 import { EFFORT_KEY_MAX } from "./preferences.ts";
 import { ENDED_RUN_STATES, ROW_RUN_STATES } from "./runs.ts";
 import { safeLine, safeText } from "./safe-text.ts";
 
-/**
- * The user's limits: what the user may send through the UI, the CLI and the RPC methods. Schemas
- * count characters (code points). Where the store gives a size in KiB, the schema allows that many
- * characters (64 KiB is 65,536), and the writer checks the size of the stored text.
- * Fields the store does not limit take the agent's limit for both audiences.
- */
-export const USER_LIMITS = {
-  title: 300,
-  summary: 400,
-  context: 65_536,
-  note: 65_536,
-  log: 16_384,
-  outcome: 4_096,
-  learning: 1_024,
-  learnings: 20,
-  sourceTitle: 300,
-  url: 2_048,
-} as const;
+export { USER_LIMITS };
 
 /**
  * The agent limits, tighter than the user's on purpose to keep results inside the token budgets.
@@ -183,7 +167,7 @@ export const TaskDraft = z.strictObject({
     .describe("A size of the space: read skill sizing-effort first")
     .optional(),
   due: safeLine(40).describe("ISO date or phrase: fri, +3d").optional(),
-  waiting_on: safeLine(80).describe("Who or what it waits on").optional(),
+  waiting_on: safeLine(USER_LIMITS.waitingOn).describe("Who or what it waits on").optional(),
   focus: z
     .boolean()
     .describe("Star it: on Today until cleared. Only when the user asks")

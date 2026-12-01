@@ -1,5 +1,7 @@
 // The sidebar, top to bottom and without headings: the space switcher, the views, the projects
-// after a gap, Archived when the space has archived projects, and Settings at the foot. Every view
+// after a gap, Archived when the space has archived projects, and Settings at the foot. The views,
+// the projects and Archived scroll between the switcher and the foot, so the foot stays in sight
+// however long the tree is. Every view
 // is always there, each in its fixed place, while the page loads, after an error, in an empty space
 // and in the narrow drawer: people find these by position, so an entry that came and went with its
 // content would break that. Counts sit at the inline end of Inbox, Open, Waiting, Review and
@@ -51,6 +53,7 @@ const styles = classes(css, [
   "item",
   "label",
   "list",
+  "scroll",
   "shelf",
   "sidebar",
 ]);
@@ -299,62 +302,64 @@ export function Sidebar({
   return (
     <div className={styles.sidebar}>
       <SpaceSwitcher space={space} name={state.space?.name} />
-      <ul className={styles.list}>
-        {[...entries].map(([view, { count, empty }]) => {
-          const label = t(VIEW_LABEL[view]);
-          // The Trash counts only what agents moved there since the person last had it open.
-          const mark = view === "trash" && moved > 0 ? moved : undefined;
-          return (
-            <li key={view}>
-              <Link
-                to="/s/$space/$view"
-                params={{ space, view }}
-                className={styles.item}
-                activeProps={{ "aria-current": "page" }}
-                activeOptions={IGNORE_TASK}
-                data-view={view}
-                data-empty={empty || undefined}
-                {...(mark !== undefined
-                  ? { "aria-label": t("nav.trashMoved", { view: label, count: mark }) }
-                  : count === undefined
-                    ? {}
-                    : { "aria-label": t("nav.counted", { view: label, count }) })}
-              >
-                <ViewIcon view={view} />
-                <span className={styles.label}>{label}</span>
-                {count === undefined || empty ? null : (
-                  <span className={styles.count} aria-hidden="true">
-                    {intl.formatNumber(count)}
-                  </span>
-                )}
-                {mark === undefined ? null : (
-                  <span className={styles.count} data-mark aria-hidden="true">
-                    {intl.formatNumber(mark)}
-                  </span>
-                )}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-      {groups.live.length === 0 ? null : (
-        <ul className={styles.list} data-group="projects">
-          {groups.live.map((entry) => (
-            <Branch key={entry.node.id} entry={entry} level={1} tree={tree} />
-          ))}
+      <div className={styles.scroll}>
+        <ul className={styles.list}>
+          {[...entries].map(([view, { count, empty }]) => {
+            const label = t(VIEW_LABEL[view]);
+            // The Trash counts only what agents moved there since the person last had it open.
+            const mark = view === "trash" && moved > 0 ? moved : undefined;
+            return (
+              <li key={view}>
+                <Link
+                  to="/s/$space/$view"
+                  params={{ space, view }}
+                  className={styles.item}
+                  activeProps={{ "aria-current": "page" }}
+                  activeOptions={IGNORE_TASK}
+                  data-view={view}
+                  data-empty={empty || undefined}
+                  {...(mark !== undefined
+                    ? { "aria-label": t("nav.trashMoved", { view: label, count: mark }) }
+                    : count === undefined
+                      ? {}
+                      : { "aria-label": t("nav.counted", { view: label, count }) })}
+                >
+                  <ViewIcon view={view} />
+                  <span className={styles.label}>{label}</span>
+                  {count === undefined || empty ? null : (
+                    <span className={styles.count} aria-hidden="true">
+                      {intl.formatNumber(count)}
+                    </span>
+                  )}
+                  {mark === undefined ? null : (
+                    <span className={styles.count} data-mark aria-hidden="true">
+                      {intl.formatNumber(mark)}
+                    </span>
+                  )}
+                </Link>
+              </li>
+            );
+          })}
         </ul>
-      )}
-      {groups.archived.length === 0 ? null : (
-        <Shelf
-          id={`${menu}-archived`}
-          entries={groups.archived}
-          tree={tree}
-          open={shelfOpen}
-          onToggle={() => {
-            onShelf(!shelfOpen);
-          }}
-        />
-      )}
+        {groups.live.length === 0 ? null : (
+          <ul className={styles.list} data-group="projects">
+            {groups.live.map((entry) => (
+              <Branch key={entry.node.id} entry={entry} level={1} tree={tree} />
+            ))}
+          </ul>
+        )}
+        {groups.archived.length === 0 ? null : (
+          <Shelf
+            id={`${menu}-archived`}
+            entries={groups.archived}
+            tree={tree}
+            open={shelfOpen}
+            onToggle={() => {
+              onShelf(!shelfOpen);
+            }}
+          />
+        )}
+      </div>
       <div className={styles.foot}>
         <Link
           to="/s/$space/settings"
