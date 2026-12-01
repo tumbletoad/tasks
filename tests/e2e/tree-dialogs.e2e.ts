@@ -1,4 +1,4 @@
-// The tree's New project dialog and the card's place picker, held as today's tests hold today's:
+// The tree's New project window and the card's place picker, held as today's tests hold today's:
 // a project from a folder with its facts and its Undo, by keyboard alone, a name already there, a
 // slow answer, the picture's masks, a folder another project has, a place archived meanwhile; in
 // the picker a typo, the highlighted choice, a slow answer, and a filing made elsewhere while a
@@ -229,7 +229,7 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
     }
   });
 
-  test("opened with Enter, from the side menu and from the narrow drawer, the dialog takes the first letters typed in its Name", async ({
+  test("opened with Enter, from the side menu and from the narrow drawer, the window takes the first letters typed in its Name", async ({
     page,
     tree: world,
   }) => {
@@ -264,7 +264,7 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
     await both(page, "dialogs-exists");
   });
 
-  test("held past the page's own wait, the dialog says nothing failed, keeps what was typed, and the project is added once when the answer comes", async ({
+  test("held past the page's own wait, the window says nothing failed, keeps what was typed, and the project is added once when the answer comes", async ({
     page,
     tree: world,
   }) => {
@@ -324,7 +324,7 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
     await expect(link(page, "Writing")).toHaveCount(1);
   });
 
-  test("a picture of the open New project dialog has its folder field and list masked, and the rest shown", async ({
+  test("a picture of the open New project window has its folder field and list masked, and the rest shown", async ({
     page,
     tree: world,
   }) => {
@@ -377,7 +377,7 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
     expect(colours["heading"]).not.toEqual(masked);
   });
 
-  test("a folder that is another project's: the dialog says whose it also is, and the project is added on it", async ({
+  test("a folder that is another project's: the window says whose it also is, and the project is added on it", async ({
     page,
     tree: world,
   }) => {
@@ -415,7 +415,7 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
     }
   });
 
-  test("a project whose place is archived while the dialog is open says where it went and offers its Unarchive", async ({
+  test("a project whose place is archived while the window is open says where it went and offers its Unarchive", async ({
     page,
     tree: world,
   }) => {

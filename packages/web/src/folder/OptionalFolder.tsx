@@ -1,6 +1,6 @@
 // A new project's folder, for the person who wants one: a quiet button until it is asked for, then
 // the chooser and what it knows of the folder. A project needs no folder, so its browser does not
-// fill the dialog before that.
+// fill the window before that.
 import { useState } from "react";
 import { Button } from "react-aria-components";
 import type { Api } from "../api.ts";
