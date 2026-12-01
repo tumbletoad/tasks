@@ -978,26 +978,6 @@ export interface OffList {
   count: number;
 }
 
-/**
- * `undo` (A1 3.10.1): takes the principal's newest step back with the ordinary operations that
- * write what it changed back (steps.ts). A request holds it alone.
- */
-export interface Undo {
-  kind: "undo";
-  /** The commit the caller means: refused unless it is the stack's newest (a toast's own undo). */
-  commit?: Id<"op">;
-}
-
-/**
- * `redo` (A1 3.10.1): takes the undo of the step the principal undid last back, as `undo` takes a
- * step back. A request holds it alone.
- */
-export interface Redo {
-  kind: "redo";
-  /** The commit the caller means: refused unless it is one of the principal's undone commits. */
-  commit?: Id<"op">;
-}
-
 /** The fields of an area or a project that `area.patch` and `project.patch` set. */
 export interface GroupValues {
   title?: string;
@@ -1104,9 +1084,7 @@ export type Operation =
   | SourceRelink
   | PlaceSet
   | PlaceClear
-  | PrefSet
-  | Undo
-  | Redo;
+  | PrefSet;
 export type OperationKind = Operation["kind"];
 
 const OPERATION_KINDS = [
@@ -1127,8 +1105,6 @@ const OPERATION_KINDS = [
   "place.set",
   "place.clear",
   "pref.set",
-  "undo",
-  "redo",
   "area.create",
   "area.archive",
   "area.unarchive",
@@ -1143,12 +1119,6 @@ const OPERATION_KINDS = [
   "task.folder_set",
   "task.folder_clear",
 ] as const satisfies readonly OperationKind[];
-
-/** The operations that invert history (A1 3.10). */
-export type HistoryOperation = Undo | Redo;
-
-export const isHistoryOperation = (op: Operation): op is HistoryOperation =>
-  op.kind === "undo" || op.kind === "redo";
 
 /**
  * What the caller asked for, as A3 3.4.1 and A1 3.8 define the intent: the registry entry and its
@@ -1836,18 +1806,6 @@ export function checkOperation(value: unknown, i: number): Operation {
     case "pref.set":
       op = prefSet(f, i);
       break;
-    case "undo": {
-      const undo: Undo = { kind };
-      if (f.has("commit")) undo.commit = f.id("commit", "op");
-      op = undo;
-      break;
-    }
-    case "redo": {
-      const redo: Redo = { kind };
-      if (f.has("commit")) redo.commit = f.id("commit", "op");
-      op = redo;
-      break;
-    }
     case "area.create":
     case "project.create": {
       const values = groupValues(f);
@@ -2385,7 +2343,6 @@ export function checkRequest(value: unknown): CheckedRequest {
   }
   const request: CheckedRequest = { ...envelope, ops: checkOperations(ops) };
   if (f.has("intent")) request.intent = checkIntent(f.raw("intent"));
-  if (request.ops.some(isHistoryOperation)) checkHistoryRequest(f, request);
   // A1 3.16: the writer reads the space's preferences (statuses, efforts, dedupe's window) once,
   // as the request starts, so no other operation may share a request with a change of them.
   const prefs = request.ops.filter((op) => op.kind === "pref.set").length;
@@ -2466,18 +2423,6 @@ function checkMatchableDrafts(ops: readonly Operation[]): void {
       }
     }
   });
-}
-
-/**
- * A request that undoes or redoes (A1 3.10.1): that one operation alone, from a human, guarded by
- * provenance rather than a base, never on the undo stack itself (its commit is the stack's own
- * move), and with no `active` mark (it changes back whatever the commit changed).
- */
-function checkHistoryRequest(f: Fields, request: CheckedRequest): void {
-  if (request.ops.length !== 1) {
-    f.fail("VALIDATION_FAILED", "An undo or redo is a request of its own", "ops");
-  }
-  checkHistoryEnvelope(f, request);
 }
 
 /**

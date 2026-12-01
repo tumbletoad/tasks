@@ -75,8 +75,6 @@ const OPS: ReadonlySet<Operation["kind"]> = new Set([
   "log.add",
   "area.create",
   "project.create",
-  "undo",
-  "redo",
   "task.folder_set",
   "project.folder_set",
   "task.folder_clear",

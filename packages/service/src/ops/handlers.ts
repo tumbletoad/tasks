@@ -5307,11 +5307,11 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     if (input["check_script"] === true && input["commit"] === undefined) {
       await refuseBehindScript(call);
     }
-    return answerOf(call, await submit(call, [{ kind: "undo", ...namedCommit(input) }]));
+    return answerOf(call, await submit(call, { command: "undo", input: namedCommit(input) }));
   },
 
   "history.redo": async (call) =>
-    answerOf(call, await submit(call, [{ kind: "redo", ...namedCommit(call.input) }])),
+    answerOf(call, await submit(call, { command: "redo", input: namedCommit(call.input) })),
 
   "receipt.get": async (call) => {
     // A read: through the reader, so a read-only space answers too (its receipts came with it).

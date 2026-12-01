@@ -591,18 +591,10 @@ export class TreeWriter {
       return this.#refused(error);
     }
     const { ops, intent, ...envelope } = checked;
-    // An Undo or a Redo is a request of its own (request.ts): the tree's, guarded by newer work.
-    const [first] = ops;
-    const history = first?.kind === "undo" || first?.kind === "redo" ? first : undefined;
     const request: CheckedTreeRequest = {
       ...envelope,
-      command: history?.kind ?? PLAN,
-      input:
-        history === undefined
-          ? { ops }
-          : history.commit === undefined
-            ? {}
-            : { commit: history.commit },
+      command: PLAN,
+      input: { ops },
       plan: true,
       ...(intent === undefined ? {} : { entry: intent.entry, intent }),
     };
@@ -611,10 +603,7 @@ export class TreeWriter {
       const keys = ops.map((op) => (op.kind === "pref.set" ? op.key : ""));
       return this.#previewed(request, keys);
     }
-    // An Undo's or a Redo's refusal is of its one operation, as today's writer says it.
-    const result = this.#submitted(request, (decided) => {
-      if (history !== undefined && decided.error !== undefined) decided.error.op ??= 0;
-    });
+    const result = this.#submitted(request);
     return this.#conn.transaction("deferred", () => this.#answer(result));
   }
 
@@ -635,7 +624,9 @@ export class TreeWriter {
     // corrected request.
     const stands = commandStands(request.command, request.input);
     const tool = stands !== undefined && stands.length > 0;
-    const entry = tool ? request.intent?.entry : undefined;
+    // An Undo or a Redo is decided so too: its refusal keeps no receipt, and is of its one slot.
+    const history = request.command === "undo" || request.command === "redo";
+    const entry = tool || history ? request.intent?.entry : undefined;
     // A store's request carries no intent: its command says what it is known by.
     const identity =
       tool && request.intent === undefined
@@ -649,7 +640,9 @@ export class TreeWriter {
       ...(identity === undefined ? {} : { identity }),
     };
     if (request.dry_run === true) return this.#previewed(decided, prefKeys(request));
-    const result = this.#submitted(decided);
+    const result = this.#submitted(decided, (said) => {
+      if (history && said.error !== undefined) said.error.op ??= 0;
+    });
     return this.#conn.transaction("deferred", () => this.#answer(result));
   }
 
