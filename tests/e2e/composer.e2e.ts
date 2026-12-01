@@ -355,8 +355,8 @@ test.describe("[A7.3.12.m5-07.e2e.strip] The composer's strip: Note, Open and Co
     let release = await holdReads(page);
     await signIn(page, world, `/s/${world.mira.id}/task/${ref}`);
     await showsSpace(page, world.mira.name);
-    // Ask from the header's summary, and type on at once.
-    await row.locator('[data-part="summary"]').click();
+    // Ask from the brief's words, and type on at once.
+    await row.locator('[data-part="summary"] > span').click();
     await page.keyboard.type("before Friday");
     await expect(composer).toHaveValue("Change the brief: before Friday");
     await expect(composer).toBeFocused();
