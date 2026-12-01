@@ -5973,6 +5973,14 @@
       "profiles": ["v1"]
     },
     {
+      "id": "A7.3.12.m5-06.e2e.escape",
+      "title": "In Chromium and Firefox against the real service: one Escape closes a task's window with a tip the mouse brought while an Open is on its way and once it runs, with a toast showing, and with the focus lost to the page",
+      "source": "A5 3.7, A7 3.12 M5.06",
+      "owner": "M5",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "A7.3.12.m5-06.e2e.outside",
       "title": "In Chromium and Firefox against the real service: a click on the dimmed view while a subtask's title, a rename or the composer holds typed words keeps the window and the words; the same click with no field holding the keys closes it",
       "source": "A5 3.7, A7 3.12 M5.06",
