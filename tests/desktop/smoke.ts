@@ -129,6 +129,15 @@ const app = () =>
 const windows = () =>
   existsSync(join(root, "current")) ? run("pgrep", ["-f", app()]).stdout.trim() : "";
 
+/** Whether every process of `binary` has ended, waiting for that up to 60 s. */
+function gone(binary: string): boolean {
+  for (let i = 0; i < 600; i += 1) {
+    if (run("pgrep", ["-f", binary]).stdout.trim() === "") return true;
+    run("sleep", ["0.1"]);
+  }
+  return false;
+}
+
 /** Ends every window process of this install, and waits until none runs. */
 function closeWindows(): void {
   if (!existsSync(join(root, "current"))) return;
@@ -272,7 +281,8 @@ try {
   const binary = app();
   const removed = run("script", ["-qec", `'${command}' uninstall --yes`, "/dev/null"]);
   check("ttasks uninstall finishes", removed.status === 0, removed.stdout);
-  check("the window closed", run("pgrep", ["-f", binary]).stdout.trim() === "");
+  // The uninstall hands the quit to the open window and goes on; the window ends a moment later.
+  check("the window closed", gone(binary));
   check(
     "the entry, the command and the program are gone",
     !existsSync(entry) && !existsSync(command) && !existsSync(join(root, "versions")),
