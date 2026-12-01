@@ -1,0 +1,126 @@
+// What a person types goes where they meant: Escape in a description keeps its words as a draft and
+// gives the focus back to the pen; the first Down in a place picker stays on the marked match;
+// Enter in the top field takes the marked project before it adds. Made-up text.
+import { expect, type Page } from "@playwright/test";
+import { test } from "./fixture.ts";
+import { picture, showsSpace, signIn, taskOn, taskWindow, threadDrawn } from "./page.ts";
+import { SLOW_MS, type World } from "./world.ts";
+
+interface Added {
+  readonly tasks: readonly { readonly ref: string }[];
+}
+
+async function addTask(world: World, title: string): Promise<string> {
+  const added = (await world.op(world.mira.id, "task.add", {
+    tasks: [{ title, area: "lumen" }],
+  })) as Added;
+  return added.tasks[0]?.ref ?? "";
+}
+
+const toast = (page: Page) => page.locator('[data-part="toast-text"]');
+
+test.describe("[A5.text.escape.e2e] Escape in a description keeps the words typed", () => {
+  test("the box closes on Escape with the words kept as its draft and the focus on its pen; they are there when the window opens again and save then; Escape in the one-line brief lets go", async ({
+    page,
+    world,
+  }) => {
+    const ref = await addTask(world, `Pack the archive boxes (${test.info().project.name})`);
+    await signIn(page, world, `/s/${world.mira.id}/task/${ref}`);
+    await showsSpace(page, world.mira.name);
+    const window = taskWindow(page, ref);
+    await threadDrawn(window);
+    const box = window.locator('[data-part="text-edit"]');
+    const addDescription = window.getByRole("button", { name: "Add a description" });
+
+    await addDescription.click();
+    await page.keyboard.type("Two boxes for the letters, one for the photos");
+    await page.keyboard.press("Escape");
+    await expect(box).toHaveCount(0);
+    await expect(window).toBeVisible();
+    await expect(addDescription).toBeFocused();
+    await expect(toast(page)).toHaveCount(0);
+    await picture(page, "escape-description-pen.png");
+
+    // The window closed and opened again: the box is open on the words, as after Back.
+    await page.keyboard.press("Escape");
+    await expect(window).toHaveCount(0);
+    await taskOn(page, ref).locator('[data-part="title"]').click();
+    await expect(box).toHaveValue("Two boxes for the letters, one for the photos", {
+      timeout: SLOW_MS,
+    });
+    await box.focus();
+    await page.keyboard.press("Control+Enter");
+    await expect(toast(page)).toHaveText(`Description of ${ref} changed`);
+    await expect(window.locator('[data-part="context"]')).toContainText("one for the photos");
+
+    // The brief is one line: Escape lets its words go.
+    await window.getByRole("button", { name: "Add a brief" }).click();
+    await page.keyboard.type("Before the move");
+    await page.keyboard.press("Escape");
+    await expect(box).toHaveCount(0);
+    await window.getByRole("button", { name: "Add a brief" }).click();
+    await expect(box).toHaveValue("");
+  });
+});
+
+test.describe("[A5.place.picker.down.e2e] The first Down after typing stays on the marked place", () => {
+  test("typed, Down and Enter files the task in the match; a second Down reaches New project", async ({
+    page,
+    world,
+  }) => {
+    const ref = await addTask(world, `Sort the seed packets (${test.info().project.name})`);
+    await signIn(page, world, `/s/${world.mira.id}/task/${ref}`);
+    await showsSpace(page, world.mira.name);
+    const window = taskWindow(page, ref);
+    await threadDrawn(window);
+    const pill = window.locator('[data-part="area"]');
+    const options = page.getByRole("option");
+
+    await pill.click();
+    await page.keyboard.type("Gard");
+    await expect(options.first()).toHaveAttribute("data-focused", "true");
+    await page.keyboard.press("ArrowDown");
+    await expect(options.first()).toHaveAttribute("data-focused", "true");
+    await expect(options.first()).toContainText("Garden");
+    await picture(page, "picker-down-stays.png");
+    await page.keyboard.press("Enter");
+    await expect(pill).toContainText("Garden");
+
+    // The second Down goes on, to New project; Escape leaves it unmade.
+    await pill.click();
+    await page.keyboard.type("Gard");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await expect(page.locator('[data-part="new-area"]')).toHaveAttribute("data-focused", "true");
+    await page.keyboard.press("Escape");
+    await expect(pill).toContainText("Garden");
+  });
+});
+
+test.describe("[A5.capture.suggest.enter.e2e] Enter in the top field takes the marked project first", () => {
+  test("a #word that begins a project: Enter takes the marked suggestion, the next Enter adds the task there; a #word that names one adds at once", async ({
+    page,
+    world,
+  }) => {
+    const tag = test.info().project.name;
+    await signIn(page, world, `/s/${world.mira.id}/inbox`);
+    await showsSpace(page, world.mira.name);
+    const field = page.getByRole("textbox", { name: "New task" });
+    const marked = page.locator('#top-capture button[data-marked="true"]');
+
+    await field.fill(`Rake the leaves (${tag}) #gard`);
+    await expect(marked).toHaveText("#garden");
+    await picture(page, "suggestion-marked.png");
+    await field.press("Enter");
+    await expect(field).toHaveValue(`Rake the leaves (${tag}) #garden `);
+    await expect(page.locator("#top-capture li")).toContainText(["Garden"]);
+    await field.press("Enter");
+    await expect(field).toHaveValue("");
+    await expect(toast(page)).toContainText("Garden");
+
+    await field.fill(`Mulch the beds (${tag}) #garden`);
+    await expect(marked).toHaveCount(0);
+    await field.press("Enter");
+    await expect(field).toHaveValue("");
+  });
+});
