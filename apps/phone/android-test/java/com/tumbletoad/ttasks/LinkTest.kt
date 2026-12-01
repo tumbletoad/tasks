@@ -113,13 +113,7 @@ class LinkTest {
   fun scannerReads() {
     val device = launch()
     shown(device, "Connected")
-    // A tap that comes while the app is still settling after its start is tapped again.
-    holds(device, "Browse did not open") {
-      device.hasObject(By.text("Scan a new code")) || run {
-        place(device, "Browse").click()
-        false
-      }
-    }
+    place(device, "Browse").click()
     shown(device, "Scan a new code").click()
     shown(device, "Cancel")
     // The scanner listens from its first frame on: hand the text in until it answers.
