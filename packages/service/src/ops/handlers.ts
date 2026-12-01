@@ -175,7 +175,7 @@ import {
 import type { FolderMarkers } from "./marker.ts";
 import { repoName } from "./repo.ts";
 import { SearchCursors } from "../search/cursors.ts";
-import type { SearchPlan } from "../search/plan.ts";
+import { presented, type Presented, type SearchPlan } from "../search/plan.ts";
 import { damagedIndex, runSearch, type SearchInput, type SearchResult } from "../search/search.ts";
 import { parseQuery, printQuery, termsOf, type Term } from "../search/query.ts";
 import { editDistance, fold, resolveGroup } from "./groups.ts";
@@ -236,7 +236,7 @@ import { readFinished } from "./task-rows.ts";
 import { readChangeTasks, readTrash } from "./trash.ts";
 import { readActivity } from "./activity.ts";
 import { digestFolderOf } from "./digest-folder.ts";
-import { checkInput, checkPlan, presentedSql, treeTables, type Presented } from "./tree.ts";
+import { checkInput, checkPlan, treeTables } from "./tree.ts";
 import { mapOf, nodeRoot, readTree, taskRoot, treePage, type TreeRoot } from "./tree-map.ts";
 import {
   noRoutine,
@@ -4131,7 +4131,7 @@ async function foundBeside(
   const reader = treeTables(readerOf(call.space));
   const found = await reader.transaction(
     "deferred",
-    kinds.map((kind) => ({ sql: presentedSql(plan.sql, kind), params: plan.params, mode: "all" })),
+    kinds.map((kind) => ({ sql: presented(plan.sql, kind), params: plan.params, mode: "all" })),
   );
   const rowsOf = (kind: Presented) =>
     ((found[kinds.indexOf(kind)] as Row[] | undefined) ?? []).slice(0, SEARCH_IDS);
