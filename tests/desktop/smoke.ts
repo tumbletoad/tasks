@@ -1,6 +1,6 @@
 // `pnpm desktop-smoke <dist>`: the Linux build installed as a person installs it, on a GitHub
 // runner, under a virtual display (`xvfb-run -a`). The install is the daily one of a throwaway
-// account (packages/testkit/src/account.ts) whose home is `/home/ttasks-smoke`, never the runner
+// account (packages/testkit/src/account.ts) whose home is `/home/mira`, never the runner
 // account's own: under /home, where the AppArmor profile the page gives an administrator looks. It
 // makes that folder and changes the runner's kernel setting and AppArmor with sudo, so it refuses to
 // run anywhere but in GitHub Actions on Linux. `<dist>` is a test-signed build's folder: the
@@ -47,7 +47,7 @@ const IN_BROWSER = `Opened TTasks in the browser.${NL}`;
 
 const dist = resolve(process.argv[2] ?? "");
 // The throwaway account's home, made by root and given to the runner's user.
-const home = "/home/ttasks-smoke";
+const home = "/home/mira";
 spawnSync("sudo", ["install", "-d", "-o", userInfo().username, "-m", "700", home]);
 const account = throwawayAccount(
   join(process.env["RUNNER_TEMP"] ?? "/tmp", "ttasks-smoke-account"),
