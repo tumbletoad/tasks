@@ -25,6 +25,7 @@ import {
   Lifecycle,
   TaskRef,
   TaskRow,
+  USER_LIMITS,
   WrapState,
   patterns,
 } from "../schemas.ts";
@@ -298,6 +299,21 @@ const Request = z
   .describe("The user's request for this launch: do it")
   .optional();
 
+/** A project's or the space's launch request: the person's words whole; the map takes the rest. */
+const WholeRequest = z
+  .union([
+    z.strictObject({
+      note: z.string().regex(patterns.entryRef).describe("The note that holds it"),
+      text: z.string().max(USER_LIMITS.note).describe("The request"),
+    }),
+    z.strictObject({
+      note: z.string().regex(patterns.entryRef).describe("The note that held it"),
+      removed: z.literal(true).describe("The user took the request back: do not act on it"),
+    }),
+  ])
+  .describe("The user's request for this launch: do it")
+  .optional();
+
 /** The user's skills, on a read by launch: the first call of a session opened on a task. */
 const Skills = z
   .array(SkillRow)
@@ -393,7 +409,7 @@ export const TaskGetResult = z.union([
     bound: z
       .boolean()
       .describe("This connection is its session: progress without task or on is logged on it"),
-    request: Request,
+    request: WholeRequest,
     node: NodeReadView.describe("The project or the space, as read gives it"),
     map: TreeMap.describe("What is under it"),
     skills: Skills,

@@ -13100,12 +13100,6 @@
                   {
                     "additionalProperties": false,
                     "properties": {
-                      "cut": {
-                        "description": "Characters left out; a sections read has them",
-                        "maximum": 9007199254740991,
-                        "minimum": 0,
-                        "type": "integer"
-                      },
                       "note": {
                         "description": "The note that holds it",
                         "pattern": "^[nl][1-9][0-9]{0,5}$",
@@ -13113,7 +13107,7 @@
                       },
                       "text": {
                         "description": "The request",
-                        "maxLength": 8000,
+                        "maxLength": 65536,
                         "type": "string"
                       }
                     },

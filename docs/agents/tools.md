@@ -4016,8 +4016,7 @@ When `view` is `"overview"`:
 | `bound` | boolean | yes | This connection is its session: progress without task or on is logged on it |
 | `request` | object \| object | no | The user's request for this launch: do it |
 | `request.note` | string | yes | The note that holds it |
-| `request.text` | string, max 8000 | yes | The request |
-| `request.cut` | integer, 0 to 9007199254740991 | no | Characters left out; a sections read has them |
+| `request.text` | string, max 65536 | yes | The request |
 | `request.note` | string | yes | The note that held it |
 | `request.removed` | true | yes | The user took the request back: do not act on it |
 | `node` | object | yes | The project or the space, as read gives it |

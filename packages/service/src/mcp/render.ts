@@ -7,6 +7,7 @@ import {
   FROM_THE_USER,
   LIBRARY_BUDGET,
   LIMITS,
+  REQUEST_CHARS,
   BYTES_PER_TOKEN,
   TRAIL_NOTES,
   findEntry,
@@ -950,6 +951,11 @@ type MapRow = TreeMap["rows"][number];
  * estimated tokens.
  */
 export const MAP_BYTES = 8_000;
+/**
+ * An overview's request and map together: the request is never cut, so a request past
+ * REQUEST_CHARS bytes takes its room from the map.
+ */
+const OVERVIEW_BYTES = MAP_BYTES + REQUEST_CHARS;
 /** The room the line of what was left out keeps, when rows are left out. */
 const LEFT_OUT_BYTES = 1_200;
 /** A brief's characters on a map's row, and a description's when the whole one does not fit. */
@@ -1168,11 +1174,12 @@ function mapRendered(
   asOf: string,
   calls: Calls,
   word: "steps" | "tasks",
+  bytes = MAP_BYTES,
 ): { parts: Part[]; bytes: number } {
   const rows = map.rows;
   const forms = rows.map((row) => mapForms(row, map.tier));
   const head = `Under ${root === "space" ? "the space" : root}: ${countsLine(map.counts, word)}${hiddenText(map.hidden, root)}`;
-  const room = MAP_BYTES - linesBytes([head]);
+  const room = bytes - linesBytes([head]);
   let shown = fitRows(forms, room, map.tier);
   if (shown.length < rows.length || (map.beyond?.length ?? 0) > 0) {
     shown = fitRows(forms, room - LEFT_OUT_BYTES, map.tier);
@@ -1368,7 +1375,7 @@ function overviewSession(result: Overview, calls: Calls): string | undefined {
 /**
  * A launch's first read of a project or the space: who it is for, the person's request, the node
  * as read gives it, and the map of what is under it. Sized by what it holds, never cut: the read
- * is by counts, and the map fits its own room.
+ * is by counts, the request is whole, and the map fits the room the request leaves it.
  */
 function overviewRendered(
   result: Overview,
@@ -1376,7 +1383,18 @@ function overviewRendered(
 ): Rendered & { max: number; extra: number } {
   const key = result.node.kind === "space" ? "space" : result.node.id;
   const read = nodeRendered(result.node, calls);
-  const map = mapRendered(result.map, key, result.as_of, calls, "tasks");
+  const asked =
+    result.request === undefined || "removed" in result.request
+      ? 0
+      : UTF8.encode(result.request.text).length;
+  const map = mapRendered(
+    result.map,
+    key,
+    result.as_of,
+    calls,
+    "tasks",
+    Math.min(MAP_BYTES, OVERVIEW_BYTES - asked),
+  );
   const rendered: Rendered = {
     parts: [
       fixed(overviewSession(result, calls)),

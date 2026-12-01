@@ -1918,9 +1918,7 @@ async function overviewOf(call: Call, launch: FoundLaunch): Promise<Record<strin
         ? {}
         : {
             request:
-              body === undefined
-                ? { note: asked, removed: true }
-                : { note: asked, ...requestText(body) },
+              body === undefined ? { note: asked, removed: true } : { note: asked, text: body },
           }),
       node,
       map: await mapOf(reader, tree),
