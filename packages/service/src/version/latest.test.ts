@@ -9,6 +9,7 @@ import {
   rmSync,
   statSync,
   writeFileSync,
+  writeSync,
 } from "node:fs";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { tmpdir } from "node:os";
@@ -38,9 +39,23 @@ function folder(): string {
 
 interface Served {
   readonly source: ReleaseSource;
-  /** Every request's path and its User-Agent and Authorization headers. */
-  readonly seen: { path: string; agent: string | undefined; auth: string | undefined }[];
+  /** Every request's path and all of its headers but `host`. */
+  readonly seen: { path: string; headers: Record<string, unknown> }[];
 }
+
+/**
+ * The whole of what a request says: the product's name, and what Node's fetch adds to every
+ * request (formats, compression, no language). The release question asks for GitHub's format.
+ */
+const SENT = {
+  connection: "keep-alive",
+  "user-agent": "TTasks",
+  accept: "*/*",
+  "accept-language": "*",
+  "sec-fetch-mode": "cors",
+  "accept-encoding": "gzip, deflate",
+};
+const ASKED = { ...SENT, accept: "application/vnd.github+json" };
 
 /** A release server: `latest` answers the API, `files` the downloads by path. */
 async function serve(
@@ -50,7 +65,8 @@ async function serve(
   const seen: Served["seen"] = [];
   const server: Server = createServer((req: IncomingMessage, res) => {
     const path = req.url ?? "";
-    seen.push({ path, agent: req.headers["user-agent"], auth: req.headers.authorization });
+    const { host: _host, ...headers } = req.headers;
+    seen.push({ path, headers });
     if (path === "/api/latest") {
       res.writeHead(latest.status, { "content-type": "application/json" });
       res.end(JSON.stringify(latest.body));
@@ -116,7 +132,7 @@ describe("[A2.3.12.6.update.latest] ttasks update finds the newest stable releas
       version: "0.4.0",
       page: "https://github.com/tumbletoad/tasks/releases/tag/v0.4.0",
     });
-    expect(served.seen).toEqual([{ path: "/api/latest", agent: "TTasks", auth: undefined }]);
+    expect(served.seen).toEqual([{ path: "/api/latest", headers: ASKED }]);
   });
 
   test("a release that is not complete, a draft, a pre-release, a tag that is no version, a limit and a missing release are refused in words", async () => {
@@ -169,7 +185,10 @@ describe("[A2.3.12.6.update.latest] ttasks update finds the newest stable releas
       expect(statSync(dir).mode & 0o777).toBe(0o700);
       for (const name of names) expect(statSync(join(dir, name)).mode & 0o777).toBe(0o600);
     }
-    expect(served.seen.map((s) => s.path)).toEqual(names.map((name) => `/dl/v0.4.0/${name}`));
+    // Each file is asked for with nothing but the product's name beside what fetch always sends.
+    expect(served.seen).toEqual(
+      names.map((name) => ({ path: `/dl/v0.4.0/${name}`, headers: SENT })),
+    );
     // Again: the complete files are kept, nothing is asked for.
     await downloadRelease("0.4.0", "linux-x64", dir, served.source);
     expect(served.seen).toHaveLength(names.length);
@@ -206,5 +225,40 @@ describe("[A2.3.12.6.update.latest] ttasks update finds the newest stable releas
     expect(existsSync(join(dir, `${archive}.part`))).toBe(false);
     writeFileSync(join(dir, "unrelated"), "");
     expect(readdirSync(dir)).toEqual(["unrelated"]);
+  });
+
+  test("a full disk or a folder this account may not write is said as that, with the folder; complete files stay", async () => {
+    const names = downloadNames("0.4.0", "linux-x64");
+    const files = Object.fromEntries(
+      names.map((name) => [`/dl/v0.4.0/${name}`, Buffer.from(`bytes of ${name}`)]),
+    );
+    const served = await serve({ status: 200, body: {} }, files);
+    const dir = join(folder(), "0.4.0");
+    // Each small file comes in one chunk: the third file's write finds the drive full.
+    let writes = 0;
+    const full = {
+      write: (fd: number, chunk: Uint8Array) => {
+        writes += 1;
+        if (writes === 3) throw Object.assign(new Error("full"), { code: "ENOSPC" });
+        writeSync(fd, chunk);
+      },
+    };
+    const said = await refusal(
+      downloadRelease("0.4.0", "linux-x64", dir, served.source, undefined, full),
+    );
+    expect(said).toBe(
+      `The download could not be kept in ${dir}: there is no room left on its drive.`,
+    );
+    expect(readdirSync(dir).sort()).toEqual(names.slice(0, 2).sort());
+    const denied = {
+      write: () => {
+        throw Object.assign(new Error("denied"), { code: "EACCES" });
+      },
+    };
+    expect(
+      await refusal(downloadRelease("0.4.0", "linux-x64", dir, served.source, undefined, denied)),
+    ).toBe(`The download could not be kept in ${dir}: this account may not write there.`);
+    // The two complete files stayed and were not asked for again; the third is still missing.
+    expect(readdirSync(dir).sort()).toEqual(names.slice(0, 2).sort());
   });
 });

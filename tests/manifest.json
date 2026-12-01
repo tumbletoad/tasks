@@ -5671,7 +5671,7 @@
     },
     {
       "id": "A2.3.12.6.update.latest",
-      "title": "ttasks update without an archive asks for the newest stable release with one request that carries only the product's name, refuses an incomplete release, a draft, a pre-release, a tag that is no version and GitHub's limit in words, downloads this platform's archive, SHA256SUMS and its signature by the exact tag owner-only and keeps no part of a broken transfer, installs a newer release as from an archive and removes its download, changes nothing and keeps no download that does not verify, and never takes an older release",
+      "title": "ttasks update without an archive asks for the newest stable release with one request whose every header is named, refuses an incomplete release, a draft, a pre-release, a tag that is no version and GitHub's limit in words, downloads this platform's archive, SHA256SUMS and its signature by the exact tag owner-only with only the product's name, keeps no part of a broken transfer and says a full disk or a folder it may not write as that while complete files stay, and under the update lock finishes an update that was cut off before it says up to date, lets a second update wait and find the first's result, drops other versions' downloads, installs a newer release as from an archive and removes its download, changes nothing and keeps no download that does not verify, and never takes an older release",
       "source": "A2 3.12.6",
       "owner": "M6",
       "kind": "ci",

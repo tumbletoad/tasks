@@ -42,11 +42,17 @@ const REQUEST_MS = 30_000;
 /** GitHub's own limit on a release asset: a larger answer is not a release file. */
 const MAX_FILE_BYTES = 2 * 1024 ** 3;
 
-const HEADERS = { "User-Agent": PRODUCT_NAME, Accept: "application/vnd.github+json" };
+/** What a request says of itself: the product's name, and for the release question its format. */
+const NAMED = { "User-Agent": PRODUCT_NAME };
+const RELEASE_QUESTION = { ...NAMED, Accept: "application/vnd.github+json" };
 
-async function request(url: string, timeoutMs = REQUEST_MS): Promise<Response> {
+async function request(
+  url: string,
+  headers: Record<string, string>,
+  timeoutMs = REQUEST_MS,
+): Promise<Response> {
   try {
-    return await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(timeoutMs) });
+    return await fetch(url, { headers, signal: AbortSignal.timeout(timeoutMs) });
   } catch (error) {
     const cause = (error as { cause?: { code?: unknown } }).cause?.code;
     throw new LatestError(
@@ -57,7 +63,7 @@ async function request(url: string, timeoutMs = REQUEST_MS): Promise<Response> {
 
 /** Asks for the newest stable release: its version, once every file a release holds is there. */
 export async function findLatest(source: ReleaseSource = GITHUB): Promise<LatestRelease> {
-  const answer = await request(source.latest);
+  const answer = await request(source.latest, RELEASE_QUESTION);
   if (answer.status === 403 || answer.status === 429) {
     throw new LatestError(
       "GitHub limits how often one address may ask for releases. Try again in an hour.",
@@ -121,27 +127,30 @@ export async function downloadRelease(
   dir: string,
   source: ReleaseSource = GITHUB,
   maxBytes = MAX_FILE_BYTES,
+  io: { readonly write: (fd: number, chunk: Uint8Array) => void } = { write: writeAll },
 ): Promise<string> {
-  makeDir(dir, 0o700);
+  local(dir, () => makeDir(dir, 0o700));
   for (const name of downloadNames(version, platform)) {
     const path = join(dir, name);
     if (existsSync(path)) continue;
     const part = `${path}.part`;
     rmSync(part, { force: true });
     // A slow line may take a while for the archive; the bound is for a request that hangs.
-    const answer = await request(`${source.downloads}/v${version}/${name}`, 30 * 60_000);
+    const answer = await request(`${source.downloads}/v${version}/${name}`, NAMED, 30 * 60_000);
     if (!answer.ok || answer.body === null) {
       throw new LatestError(
         `${name} could not be downloaded (GitHub answered ${String(answer.status)}).`,
       );
     }
-    const fd = createFile(part, 0o600);
+    const fd = local(dir, () => createFile(part, 0o600));
     let size = 0;
     try {
       for await (const chunk of answer.body as AsyncIterable<Uint8Array>) {
         size += chunk.byteLength;
         if (size > maxBytes) throw new LatestError(`${name} is larger than a release file can be.`);
-        writeAll(fd, chunk);
+        local(dir, () => {
+          io.write(fd, chunk);
+        });
       }
     } catch (error) {
       closeSync(fd);
@@ -150,7 +159,25 @@ export async function downloadRelease(
       throw new LatestError(`${name} could not be downloaded: the transfer broke off.`);
     }
     closeSync(fd);
-    renameSync(part, path);
+    local(dir, () => {
+      renameSync(part, path);
+    });
   }
   return join(dir, archiveName(version, platform));
+}
+
+/** Runs a file operation in `dir`; one that fails is said as what it is, with the folder. */
+function local<T>(dir: string, operation: () => T): T {
+  try {
+    return operation();
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    const why =
+      code === "ENOSPC"
+        ? "there is no room left on its drive"
+        : code === "EACCES" || code === "EPERM"
+          ? "this account may not write there"
+          : `it could not be written (${code ?? "an unknown error"})`;
+    throw new LatestError(`The download could not be kept in ${dir}: ${why}.`);
+  }
 }

@@ -631,10 +631,12 @@ the behaviour it describes, and keep each one to a sentence or two.
 - Applying writes what you were shown: when a settings file, `machine.toml` or an app's access
   changed since, nothing is written there and you see how it stands now.
 - An update is checked before it runs. A failed update returns to the version before it.
-- `ttasks update` asks GitHub for the newest stable release only when you run it. It sends nothing
-  about you, this computer or your spaces; GitHub sees your address, and the download shows which
-  version and platform you take. What it downloads runs only once it verifies with the keys your
-  installed version carries. Without a network, `ttasks update --from` takes the release's files.
+- `ttasks update` asks GitHub for the newest stable release only when you run it. Each request
+  names TTasks as its program, and the question about releases asks for GitHub's format; beside
+  that it carries only what every web request carries. It sends nothing about you, this computer
+  or your spaces; GitHub sees your address, and the download shows which version and platform you
+  take. What it downloads runs only once it verifies with the keys your installed version carries.
+  Without a network, `ttasks update --from` takes the release's files.
 - Before it switches, an update tries the new version with each space the service has open for
   changes, while you keep working: the new version checks that it would open the space, and
   upgrades a copy of it when it needs to. When one does not pass, nothing is changed, you stay on
