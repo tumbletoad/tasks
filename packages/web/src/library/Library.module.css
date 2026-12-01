@@ -877,7 +877,7 @@
 }
 
 .md a {
-  color: inherit;
+  color: var(--k-accent);
   text-decoration: underline;
   text-decoration-color: var(--k-line-strong);
   text-underline-offset: 2px;

@@ -116,7 +116,7 @@ export function Steps({
               <input
                 type="checkbox"
                 className={circle.box}
-                aria-label={dropped ? t("row.dropped", { title }) : title}
+                aria-label={sayMsg(t, checkName(title, undefined, dropped))}
                 checked={!dropped}
                 data-dropped={dropped || undefined}
                 disabled
@@ -130,7 +130,7 @@ export function Steps({
                   actions.show({ ref });
                 }}
               >
-                {dropped ? t("row.dropped", { title }) : title}
+                {dropped ? sayMsg(t, checkName(title, undefined, true)) : title}
               </button>
             </li>
           ))}

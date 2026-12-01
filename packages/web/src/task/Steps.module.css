@@ -17,11 +17,13 @@
   list-style: none;
 }
 
+/* A step: its circle (a task row's, 24 px) beside its title's first line. */
 .step {
   display: flex;
-  align-items: baseline;
-  gap: 8px;
-  padding: 2px 0;
+  align-items: flex-start;
+  gap: 6px;
+  margin-inline-start: -4px;
+  padding: 0;
   font-size: 0.875rem;
   line-height: 1.25rem;
 }
@@ -29,7 +31,7 @@
 /* The step's title opens it in the window. */
 .open {
   min-width: 0;
-  padding: 0;
+  padding: 2px 0 0;
   border: 0;
   background: none;
   font: inherit;

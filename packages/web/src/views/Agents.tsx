@@ -45,7 +45,7 @@ import { Questions } from "./Questions.tsx";
 import { TaskList, type GroupsOf } from "./TaskList.tsx";
 
 const trash = classes(trashCss, ["where", "restore"]);
-const ranCss = classes(computerCss, ["ran", "ranError"]);
+const ranCss = classes(computerCss, ["ran", "ranError", "asking"]);
 
 /** How long a run's end stays beneath its task, as a change does in Recent. */
 const RAN_MS = CHANGES_DAYS * 86_400_000;
@@ -240,17 +240,19 @@ export function AgentsPage({ task, onExpand }: AgentsProps) {
             </span>
           ) : null}
           {asked ? (
-            <Questions
-              row={row}
-              instances={instances}
-              onDismiss={
-                removed
-                  ? undefined
-                  : (newest) => {
-                      edits.dismissQuestions(row, newest);
-                    }
-              }
-            />
+            <div className={ranCss.asking}>
+              <Questions
+                row={row}
+                instances={instances}
+                onDismiss={
+                  removed
+                    ? undefined
+                    : (newest) => {
+                        edits.dismissQuestions(row, newest);
+                      }
+                }
+              />
+            </div>
           ) : null}
           {listed.length === 0 ? null : <TaskAgents agents={listed} current={agents.current} />}
           {ran === undefined ? null : <Ran ran={ran} instances={instances} />}

@@ -20,7 +20,7 @@ import { readOnlyReason, readOnlyWhy } from "../edit/read-only.ts";
 import { refusalText } from "../folder/FolderDialog.tsx";
 import { useT } from "../i18n/intl.tsx";
 import { useKeyLabel } from "../keys/labels.ts";
-import { levelMsg } from "../row/model.ts";
+import { dayTone, levelMsg } from "../row/model.ts";
 import { sayMsg } from "../row/say.ts";
 import { useClock } from "../row/useClock.ts";
 import { useLive } from "../store/hooks.ts";
@@ -290,6 +290,7 @@ export function NewTaskWindow({
                 options={PRIORITIES.map((n) => ({
                   key: String(n),
                   text: t("row.priority", { level: n }),
+                  tone: String(n),
                 }))}
                 value={level === 1 || level === 2 || level === 3 ? String(level) : undefined}
                 clearable
@@ -320,6 +321,7 @@ export function NewTaskWindow({
                 onOpenChange={setDueOpen}
                 shown={draft.due === undefined ? undefined : shortDate(draft.due, clock, t)}
                 tip={undefined}
+                tone={draft.due === undefined ? undefined : dayTone(draft.due, clock.today)}
                 current={draft.due}
                 clock={clock}
                 onPick={(date) => {

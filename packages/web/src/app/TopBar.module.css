@@ -230,6 +230,17 @@
   color: var(--k-text);
 }
 
+/* A new task: the one filled button of a screen, the action a person most likely came for. */
+.button[data-primary] {
+  background: var(--k-accent);
+  color: var(--k-accent-ink);
+}
+
+.button[data-primary][data-hovered] {
+  background: var(--k-accent-strong);
+  color: var(--k-accent-ink);
+}
+
 .button[data-disabled] {
   cursor: default;
 }

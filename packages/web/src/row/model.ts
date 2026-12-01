@@ -543,6 +543,11 @@ export function routineCheckName(title: string, priority: Priority | undefined):
   return msg("routine.done", { title, priority: priority ?? "none" });
 }
 
+/** A day's tone beside today, as a due date shows it in a row and in every window. */
+export function dayTone(date: string, today: string): "late" | "today" | undefined {
+  return date < today ? "late" : date === today ? "today" : undefined;
+}
+
 /** What the circle's tip says of its priority. */
 export function priorityTip(priority: Priority | undefined): Msg | undefined {
   return priority === undefined ? undefined : msg("row.priorityTip", { level: priority });

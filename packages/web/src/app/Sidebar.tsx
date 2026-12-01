@@ -59,6 +59,7 @@ const styles = classes(css, [
   "label",
   "list",
   "offer",
+  "offerAction",
   "scroll",
   "shelf",
   "sidebar",
@@ -72,6 +73,7 @@ function UpdateOffer() {
   return (
     <SettingsLink section="updates" className={styles.offer} data-part="update-offer">
       {t("updates.offer", { version })}
+      <span className={styles.offerAction}>{t("updates.offerAction")}</span>
     </SettingsLink>
   );
 }

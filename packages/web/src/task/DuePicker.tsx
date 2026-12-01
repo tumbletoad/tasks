@@ -64,6 +64,7 @@ export function DuePicker({
   clock,
   shown,
   tip,
+  tone,
   shortOf,
   onRepeat,
 }: {
@@ -72,6 +73,8 @@ export function DuePicker({
   /** The pill's text: the due date as the facts show it, or undefined for none. */
   readonly shown: string | undefined;
   readonly tip: string | undefined;
+  /** Late or today, as the row's due column says it. */
+  readonly tone?: string | undefined;
   /** A date as the pill shows it ("Fri 20 Nov"), for the toast. */
   readonly shortOf: (date: string) => string;
   /**
@@ -109,6 +112,7 @@ export function DuePicker({
       }}
       shown={shown}
       tip={tip}
+      tone={tone}
       current={task.due_date}
       clock={clock}
       changed={
@@ -137,6 +141,7 @@ export function DuePill({
   onOpenChange,
   shown,
   tip,
+  tone,
   current,
   clock,
   changed,
@@ -147,6 +152,7 @@ export function DuePill({
   readonly onOpenChange: (open: boolean) => void;
   readonly shown: string | undefined;
   readonly tip: string | undefined;
+  readonly tone?: string | undefined;
   readonly current: string | undefined;
   readonly clock: Clock;
   readonly changed?: { readonly by: string | undefined } | undefined;
@@ -160,6 +166,7 @@ export function DuePill({
       <Button
         className={shown === undefined ? `${styles.pill} ${styles.empty}` : styles.pill}
         data-part="due"
+        data-tone={tone}
         aria-label={t("fact.control", { label, value: shown ?? t("fact.noDate") })}
         data-tip={tip}
       >

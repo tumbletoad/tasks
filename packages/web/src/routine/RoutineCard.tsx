@@ -28,6 +28,9 @@ import { Session } from "../context.ts";
 import { Unsaved } from "../edit/Unsaved.tsx";
 import { refusalText } from "../folder/FolderDialog.tsx";
 import { useList, useT } from "../i18n/intl.tsx";
+import { dayTone, priorityOf, priorityTip, routineCheckName } from "../row/model.ts";
+import priorityCss from "../row/priority.module.css";
+import { sayMsg } from "../row/say.ts";
 import { scheduleWords } from "../row/schedule.ts";
 import { useClock } from "../row/useClock.ts";
 import { Penned } from "../library/parts.tsx";
@@ -68,8 +71,10 @@ const styles = classes(css, [
   "head",
   "onRequest",
   "finishActions",
+  "when",
 ]);
 const loop = classes(css, ["box", "still"]);
+const { cue } = classes(priorityCss, ["cue"]);
 // The task window's own rows, fields and menu: the windows are one thing to the person.
 const card = classes(cardCss, [
   "hairline",
@@ -190,6 +195,8 @@ export function RoutineCard({
   const when = whenOf(routine, clock);
   const run = runOf(routine, clock);
   const list = useList();
+  const priority = priorityOf(routine.priority);
+  const tip = priorityTip(priority);
   const scheduleOf = (r: RoutineRow) => {
     const rule = parseRule(r.rule);
     return rule === undefined ? r.rule : scheduleWords(rule, { t, list, locale: clock.locale });
@@ -224,9 +231,11 @@ export function RoutineCard({
           active ? (
             <button
               type="button"
-              className={loop.box}
+              className={`${loop.box} ${cue}`}
               data-part="routine-check"
-              aria-label={t("routine.done", { title: routine.title })}
+              data-priority={priority}
+              data-tip={tip === undefined ? undefined : sayMsg(t, tip)}
+              aria-label={sayMsg(t, routineCheckName(routine.title, priority))}
               onClick={() => {
                 actions.done(routine);
               }}
@@ -234,7 +243,11 @@ export function RoutineCard({
               <LoopIcon />
             </button>
           ) : (
-            <span className={`${loop.box} ${loop.still}`} aria-hidden="true">
+            <span
+              className={`${loop.box} ${loop.still} ${cue}`}
+              data-priority={priority}
+              aria-hidden="true"
+            >
               <LoopIcon />
             </span>
           )
@@ -350,7 +363,13 @@ export function RoutineCard({
             )}
             <Fact label={t("routine.when")}>
               {/* A paused routine comes back only once resumed: it has no day. */}
-              <span data-part="routine-when">
+              <span
+                data-part="routine-when"
+                className={active && routine.paused ? styles.quiet : styles.when}
+                data-tone={
+                  active && !routine.paused ? dayTone(routine.due_date, clock.today) : undefined
+                }
+              >
                 {active && routine.paused ? t("routine.whenPaused") : t(when.id, when.values)}
               </span>
             </Fact>
@@ -427,7 +446,7 @@ export function RoutineCard({
                   {t("routine.finishCancel")}
                 </Button>
                 <Button
-                  className={sheet.primary}
+                  className={sheet.secondary}
                   data-part="routine-finish-confirm"
                   onPress={() => {
                     setFinishing(false);
