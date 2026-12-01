@@ -3,7 +3,8 @@
 // can go back to its default; the list says once that all of it is kept for this machine, the same
 // in every space and browser here. Only what works is here. The agent apps are the one exception:
 // switches that change other apps' settings wait for Apply. Each section says where what it holds
-// lives: this machine's file, or the space.
+// lives: this machine's file, or the space. Updates says which version runs, whether a newer one
+// is out, and updates to it, or plainly that this copy does not update itself.
 import { useParams } from "@tanstack/react-router";
 import {
   useCallback,
@@ -30,6 +31,7 @@ import { useT, type MessageId, type Translate } from "../i18n/intl.tsx";
 import { useSheet } from "../keys/Sheet.tsx";
 import { useKeyLabel } from "../keys/labels.ts";
 import { isThemeChoice, THEME_CHOICES, type ThemeChoice } from "../theme/preference.ts";
+import type { ThemeName } from "../theme/tokens.ts";
 import { WindowFrame, WindowOverlay } from "../window/Window.tsx";
 import { AgentApps } from "./AgentApps.tsx";
 import { EffortLevels } from "./EffortLevels.tsx";
@@ -38,26 +40,34 @@ import { SectionIcon } from "./Icons.tsx";
 import { useMachine } from "./machine.ts";
 import { Turns } from "./turns.ts";
 import { Phones } from "./Phones.tsx";
+import { Updates } from "./Updates.tsx";
 import css from "./Settings.module.css";
 import { classes } from "./css.ts";
 import { SECTIONS, SettingsLink, useSettings, type Section } from "./settings-address.tsx";
 
 const styles = classes(css, [
   "button",
+  "card",
   "description",
   "dot",
   "folder",
   "group",
   "label",
+  "menu",
   "name",
   "note",
   "option",
   "options",
+  "page",
+  "press",
+  "sample",
+  "screen",
   "section",
   "sections",
   "settings",
   "status",
   "switch",
+  "themes",
   "thumb",
   "track",
   "where",
@@ -86,6 +96,7 @@ const NAMES: Readonly<Record<Section, MessageId>> = {
   keyboard: "settings.keyboard",
   apps: "apps.title",
   terminal: "settings.terminal",
+  updates: "updates.title",
   phones: "phones.title",
   levels: "levels.heading",
   files: "files.heading",
@@ -96,13 +107,14 @@ const VIEWS: Readonly<Record<Section, () => ReactNode>> = {
   keyboard: () => <Keyboard />,
   apps: () => <Apps />,
   terminal: () => <Terminal />,
+  updates: () => <Updates />,
   phones: () => <PhonesHere />,
   levels: () => <EffortLevels />,
   files: () => <FilesHere />,
 };
 
 /** The sections kept in this machine's file alone; the others say whose they are themselves. */
-const MACHINE: ReadonlySet<Section> = new Set(["appearance", "keyboard", "terminal"]);
+const MACHINE: ReadonlySet<Section> = new Set(["appearance", "keyboard", "terminal", "updates"]);
 
 /** Settings over the view, at `section`; none shows the first, and on a phone the list. */
 export function SettingsWindow({ section }: { readonly section: Section | "" }) {
@@ -294,13 +306,16 @@ function Appearance() {
         }}
       >
         <Label className={styles.label}>{t("settings.theme")}</Label>
-        <div className={styles.options}>
+        <div className={styles.themes}>
           {THEME_CHOICES.map((choice) => {
             const [name, note] = LABELS[choice];
             return (
               <RadioField key={choice} value={choice}>
-                <RadioButton className={styles.option}>
-                  <span className={styles.dot} aria-hidden="true" />
+                <RadioButton className={styles.card}>
+                  <span className={styles.sample} aria-hidden="true">
+                    <Screen theme={choice === "sumi" ? "sumi" : "washi"} />
+                    {choice === "system" ? <Screen theme="sumi" half /> : null}
+                  </span>
                   <span className={styles.name}>{t(name)}</span>
                   <span className={styles.note}>{t(note)}</span>
                 </RadioButton>
@@ -310,6 +325,27 @@ function Appearance() {
         </div>
       </RadioGroup>
     </section>
+  );
+}
+
+/**
+ * The page drawn small in one theme's own tokens: the side menu with the current view, two lines
+ * of text and a button. System's card lays Sumi's half over Washi's.
+ */
+function Screen({ theme, half = false }: { readonly theme: ThemeName; readonly half?: boolean }) {
+  return (
+    <span className={styles.screen} data-theme-sample={theme} data-half={half || undefined}>
+      <span className={styles.menu}>
+        <span />
+        <span />
+        <span />
+      </span>
+      <span className={styles.page}>
+        <span />
+        <span />
+        <span className={styles.press} />
+      </span>
+    </span>
   );
 }
 

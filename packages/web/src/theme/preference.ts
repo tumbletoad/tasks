@@ -1,12 +1,12 @@
-// The theme a page shows: `sumi` (the default), `washi`, or `system`, which follows the browser's
-// colour scheme live through the stylesheet alone. The choice is this machine's: the service keeps
+// The theme a page shows: `system` (the default), which follows the browser's colour scheme live
+// through the stylesheet alone, `washi` or `sumi`. The choice is this machine's: the service keeps
 // it in machine.toml, the shell arrives with it on the root element, so the first paint is already
 // in it, and the feed brings each change to every tab.
 
-export const THEME_CHOICES = ["sumi", "washi", "system"] as const;
+export const THEME_CHOICES = ["system", "washi", "sumi"] as const;
 export type ThemeChoice = (typeof THEME_CHOICES)[number];
 
-export const DEFAULT_THEME: ThemeChoice = "sumi";
+export const DEFAULT_THEME: ThemeChoice = "system";
 
 export const isThemeChoice = (value: unknown): value is ThemeChoice =>
   typeof value === "string" && (THEME_CHOICES as readonly string[]).includes(value);

@@ -126,8 +126,6 @@ export function executionStoreContract(
         machine: backend.machine,
         instance: "codex-work",
         route: "t3-mcp",
-        place,
-        folderKind: place === null ? "work_folder" : "place",
         taskVersion: 3,
         briefHash: HASH,
         state: "prepared",
@@ -143,8 +141,6 @@ export function executionStoreContract(
         await intentInput({ instance: "claude-work" }),
         requestId(),
       );
-      expect(workFolder.folderKind).toBe("work_folder");
-      expect(workFolder.place).toBeNull();
       expect(workFolder.reference).not.toBe(intent.reference);
     });
 

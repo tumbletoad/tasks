@@ -17,7 +17,9 @@
 // in place of its count so nothing beside it moves; on a touch screen always, after the count. An
 // archived project leaves the tree for Archived, folded until the person opens it, named with the
 // projects above it and with all it holds, where it keeps its count, so open work in it is never
-// out of sight, and its page has the way back.
+// out of sight, and its page has the way back. When a newer version of the program is out, one
+// quiet line above the foot's buttons says so and opens Settings > Updates: nothing else in the
+// page announces it.
 import { Link, useParams } from "@tanstack/react-router";
 import { useId, useMemo, useState, type FocusEvent, type PointerEvent } from "react";
 import { Button } from "react-aria-components";
@@ -39,6 +41,8 @@ import { useLive } from "../store/hooks.ts";
 import css from "./Sidebar.module.css";
 import { SpaceSwitcher } from "./SpaceSwitcher.tsx";
 import { SettingsLink } from "./settings-address.tsx";
+import { useMachine } from "./machine.ts";
+import { offered, useUpdates } from "./updates.ts";
 import { useMovedByOthers } from "../views/Trash.tsx";
 import { useFolds } from "./folds.ts";
 import { classes } from "./css.ts";
@@ -54,10 +58,23 @@ const styles = classes(css, [
   "item",
   "label",
   "list",
+  "offer",
   "scroll",
   "shelf",
   "sidebar",
 ]);
+
+/** The one line that offers a newer version: it opens Settings > Updates. */
+function UpdateOffer() {
+  const t = useT();
+  const version = offered(useUpdates(useMachine().api).view);
+  if (version === null) return null;
+  return (
+    <SettingsLink section="updates" className={styles.offer} data-part="update-offer">
+      {t("updates.offer", { version })}
+    </SettingsLink>
+  );
+}
 
 /** A view stays the current item while it holds an expanded task (`?task=`). */
 const IGNORE_TASK = { includeSearch: false } as const;
@@ -362,6 +379,7 @@ export function Sidebar({
         )}
       </div>
       <div className={styles.foot}>
+        <UpdateOffer />
         <SettingsLink
           className={styles.gear}
           aria-label={t("nav.settings")}

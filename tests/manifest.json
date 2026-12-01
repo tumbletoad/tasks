@@ -160,7 +160,7 @@
     },
     {
       "id": "A3.pages.service",
-      "title": "write_page puts an agent's page on its task's project and asks for a brief; read gives a page by heading and a node with what is above it; the digest lists the pages above; search scope library finds pages, lists only those that hold every word when any does, counts every match beyond its limit and says how to reach the rest, applies its filters before the limit and puts the bound task's trail first; complete_task keeps the pages it names with the outcome; a page in the Trash is not read as live; the feed carries the pages",
+      "title": "write_page puts an agent's page on its task's project and asks for a brief; a page on a task that becomes a routine stays in the library, held by the routine; read gives a page by heading and a node with what is above it; the digest lists the pages above; search scope library finds pages, lists only those that hold every word when any does, counts every match beyond its limit and says how to reach the rest, applies its filters before the limit and puts the bound task's trail first; complete_task keeps the pages it names with the outcome; a page in the Trash is not read as live; the feed carries the pages",
       "source": "Step 1 design, pull request 228",
       "owner": "M4",
       "kind": "ci",
@@ -5583,6 +5583,14 @@
       "profiles": ["v1"]
     },
     {
+      "id": "A7.3.12.m5-11.e2e.theme-cards",
+      "title": "In Chromium and Firefox against the real service: Appearance in Settings offers System, Washi and Sumi in that order, as one radio group of cards each drawn in its theme's colours; with no choice made System is chosen, and the page follows a light and a dark machine; pictures at 1,440 and 390 px, axe clean, no sideways scroll",
+      "source": "A7 3.12 M5.11",
+      "owner": "M5",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "A7.3.12.m5-11.e2e.screens",
       "title": "In Chromium and Firefox: each section of the Settings window, the list of sections at 390 px and the shortcut sheet in Sumi and Washi at 1,440 and 390 px, axe clean and no sideways scroll, saved as screenshots for review (Washi, axe and the screenshots in Chromium only)",
       "source": "A7 3.12 M5.11",
@@ -5732,6 +5740,22 @@
     {
       "id": "A2.3.12.6.update.service-check",
       "title": "The service of an install the installer made looks for a newer release a minute after it starts and then every six hours, and finds it; a failed check shows as that in words; an install that does not check never asks; the switch writes [updates] check to machine.toml, stops the checks and, on again, checks at once; Update with nothing known refuses, with background runs working names them and starts nothing, with wait starts the updater outside the service with its attempt ID, recorded as accepted before it starts and readable by a restarted service, refuses a second press also while the first still asks about runs, shows an updater that never wrote its record as an update that did not start after a minute, and a hand-over that cannot start says so in the record too; for the online update the runs are waited for before the download, and given up nothing is downloaded",
+      "source": "A2 3.12.6",
+      "owner": "M6",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "A2.3.12.6.update.page",
+      "title": "Settings > Updates and the side menu's line: a copy that does not update itself says so and offers no button; a newer version offers Update; runs at work make Update say so and offer to wait, stopping none; the attempt shows as it runs and with its reason when it failed; the switch turns the check off; the side menu offers a newer version only while no update to it runs or put it in place",
+      "source": "A2 3.12.6",
+      "owner": "M6",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "A2.3.12.6.update.page-e2e",
+      "title": "In Chromium and Firefox: from source Settings > Updates says this copy does not update itself and the side menu offers nothing; with an install's status, the side menu's one line opens Settings > Updates, runs at work make Update offer to wait, and the attempt shows under way while the line is gone; screenshots at 1,440 and 390 px in Sumi and Washi, axe clean",
       "source": "A2 3.12.6",
       "owner": "M6",
       "kind": "ci",
@@ -6952,7 +6976,7 @@
     },
     {
       "id": "A5.while-away.service.question",
-      "title": "A task's row carries the newest question an agent or a routine logged on it while no note of the person's came after it and their dismissal came before it: not the person's own question, an agent's note does not answer it, the person's note does, a dismissal hides it and its undo brings it back, a later question waits again, and the feed's batch of the question carries the task's row",
+      "title": "A task's row carries the newest question an agent or a routine logged on it while no note or log entry of the person's came after it and their dismissal came before it: not the person's own question, an agent's note does not answer it, the person's note or log entry does, a dismissal hides it and its undo brings it back, a later question waits again, and the feed's batch of the question carries the task's row",
       "owner": "M5",
       "kind": "ci",
       "profiles": ["v1"]

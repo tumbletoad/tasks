@@ -18,6 +18,7 @@ export const SECTIONS = [
   "keyboard",
   "apps",
   "terminal",
+  "updates",
   "phones",
   "levels",
   "files",

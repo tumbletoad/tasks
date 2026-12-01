@@ -158,6 +158,9 @@ test.describe("[A7.3.12.m5-01.e2e.strict-csp] The shell under the strict CSP", (
       `rgb(${[1, 3, 5].map((at) => String(Number.parseInt(hex.slice(at, at + 2), 16))).join(", ")})`;
     const sumiGround = ground(SUMI.tokens.bg);
     const washiGround = ground(WASHI.tokens.bg);
+    // The default follows the machine: on a dark one, Sumi.
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "system");
+    await page.emulateMedia({ colorScheme: "dark" });
     expect(await background()).toBe(sumiGround);
     await choose(page, "Washi");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "washi");

@@ -17,79 +17,71 @@ export const OPEN_RUN = openRun("r");
  * (`reviewed_at` holds that one's arrival, the service's `readReviewedMark`) or after the
  * dismissal itself. Arrival is the commit's time, which only moves forward and can stand still, so
  * a question committed after the dismissal waits by its place in history whatever the clock said.
- * `s` is a schema prefix (`main.`) for a reader whose plain names are views; `replies` narrows the
- * person's entries that answer.
+ * A note or a log entry of the person's on the task answers it. `s` is a schema prefix (`main.`),
+ * or none.
  */
-const unanswered = (asked: string, s: string, replies: string): string =>
+const unanswered = (asked: string, s: string): string =>
   `(t.reviewed_at IS NULL OR (SELECT at FROM ${s}commits WHERE seq = ${asked}) > t.reviewed_at ` +
   `OR ${asked} > json_extract(t.fp, '$.reviewed_at')) ` +
   `AND NOT EXISTS (SELECT 1 FROM ${s}notes reply JOIN ${s}actors who ON who.id = reply.author_id ` +
-  `WHERE reply.owner_id = t.id${replies} AND reply.deleted_at IS NULL AND who.kind = 'human' AND ` +
+  `WHERE reply.owner_id = t.id AND reply.deleted_at IS NULL AND who.kind = 'human' AND ` +
   `reply.created_seq > ${asked})`;
-
-/** A task's question is answered by the person's note; a routine's by any entry of theirs. */
-const TASK_REPLIES = " AND reply.kind = 'note'";
 
 /**
  * Whether the entry `q` is a question that waits for the person on the task `t`, whatever the
  * task's lifecycle: an agent or a routine asked it and it is `unanswered`. The entry's own
  * `created_at` may be dated back, so its commit decides.
  */
-const waits = (s: string, replies: string): string =>
+const waits = (s: string): string =>
   "q.owner_id = t.id AND q.kind = 'question' AND q.deleted_at IS NULL AND " +
   `(SELECT kind FROM ${s}actors WHERE id = q.author_id) IN ('agent', 'routine') AND ` +
-  unanswered("q.created_seq", s, replies);
+  unanswered("q.created_seq", s);
 
 /** Whether the `main.notes` row `q` is a question that waits for the person on the task `t`. */
-export const WAITS = waits("main.", TASK_REPLIES);
+export const WAITS = waits("main.");
 
 /** The commit that ended the run `r`: its state's. */
 export const runAsked = (r: string): string =>
   `COALESCE(json_extract(${r}.fv, '$.state'), ${r}.version)`;
 
 /**
- * Whether the run `r` ended with a question that waits for the person on the task `t`: it ended
- * needing the person, the question is `unanswered`, and no run of the task queued after it carries
- * a reply: one that works, or got as far as running. A reply that never ran (stopped while queued,
- * or never started) answers nothing.
+ * Whether the run `r` on the node `node` ended needing the person and no run there queued after it
+ * carries a reply: one that works, or got as far as running. A reply that never ran (stopped while
+ * queued, or never started) answers nothing.
  */
-const runWaits = (s: string, replies: string): string =>
-  "r.node_id = t.id AND r.state = 'failed' AND r.reason = 'needs_input' AND " +
-  `${unanswered(runAsked("r"), s, replies)} AND NOT EXISTS (SELECT 1 FROM ${s}runs a WHERE ` +
-  `a.node_id = t.id AND a.created_seq > ${runAsked("r")} AND (${openRun("a")} OR ` +
-  "a.started_at IS NOT NULL))";
+const runAsks = (node: string, s: string): string =>
+  `r.node_id = ${node} AND r.state = 'failed' AND r.reason = 'needs_input' AND NOT EXISTS ` +
+  `(SELECT 1 FROM ${s}runs a WHERE a.node_id = ${node} AND a.created_seq > ${runAsked("r")} ` +
+  `AND (${openRun("a")} OR a.started_at IS NOT NULL))`;
+
+/** Whether the run `r` ended with a question that waits on the task `t`: it asks, `unanswered`. */
+const runWaits = (s: string): string => `${runAsks("t.id", s)} AND ${unanswered(runAsked("r"), s)}`;
 
 /** Whether the `main.runs` row `r` ended with a question that waits on the task `t`. */
-export const RUN_WAITS = runWaits("main.", TASK_REPLIES);
+export const RUN_WAITS = runWaits("main.");
+
+/**
+ * Whether the `main.runs` row `r` waits for the person on the project or the space `node`, which
+ * keep no dismissal and whose notes agents write all day: it asks, and nothing else answers it.
+ */
+export const NODE_RUN_WAITS = (node: string): string => runAsks(node, "main.");
 
 /**
  * Whether a question waits for the person on the tree's task or routine `t`, its tables named with
  * the prefix `s`.
  */
 export const treeQuestionWaits = (s = ""): string =>
-  `EXISTS (SELECT 1 FROM ${s}notes q WHERE ${waits(s, "")}) OR ` +
-  `EXISTS (SELECT 1 FROM ${s}runs r WHERE ${runWaits(s, "")})`;
+  `EXISTS (SELECT 1 FROM ${s}notes q WHERE ${waits(s)}) OR ` +
+  `EXISTS (SELECT 1 FROM ${s}runs r WHERE ${runWaits(s)})`;
 
 export const TREE_QUESTION_WAITS = treeQuestionWaits();
 
 /**
- * Whether the run `r` waits for the person on the project or the space `node`, which keep no
- * dismissal and whose notes agents write all day: it ended asking, and no run there started since.
- */
-const nodeRunWaits = (node: string, s: string): string =>
-  `r.node_id = ${node} AND r.state = 'failed' AND r.reason = 'needs_input' AND NOT EXISTS ` +
-  `(SELECT 1 FROM ${s}runs a WHERE a.node_id = ${node} AND a.created_seq > ${runAsked("r")} ` +
-  `AND (${openRun("a")} OR a.started_at IS NOT NULL))`;
-
-/** Whether the `main.runs` row `r` waits for the person on the project or the space `node`. */
-export const NODE_RUN_WAITS = (node: string): string => nodeRunWaits(node, "main.");
-
-/**
  * The runs whose question waits on the tree's node `$task`: on a task or routine as `runWaits`
- * says, on a project or the space as `nodeRunWaits` does.
+ * says, on a project or the space as `NODE_RUN_WAITS` does.
  */
 export const TREE_REPLIED_SQL =
   `SELECT id FROM (SELECT r.id AS id, ${runAsked("r")} AS asked FROM tasks t ` +
-  `JOIN runs r ON ${runWaits("", "")} WHERE t.id = $task UNION ALL ` +
-  `SELECT r.id, ${runAsked("r")} FROM runs r WHERE ${nodeRunWaits("$task", "")} ` +
+  `JOIN runs r ON ${runWaits("")} WHERE t.id = $task UNION ALL ` +
+  `SELECT r.id, ${runAsked("r")} FROM runs r WHERE ${runAsks("$task", "")} ` +
   "AND NOT EXISTS (SELECT 1 FROM tasks x WHERE x.id = $task)) ORDER BY asked, id";

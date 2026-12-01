@@ -685,7 +685,7 @@ export class HttpApp {
             res,
             port,
             200,
-            shellFor(this.options.ui.index, nonce, this.options.machine?.theme() ?? "sumi"),
+            shellFor(this.options.ui.index, nonce, this.options.machine?.theme() ?? "system"),
             "text/html; charset=utf-8",
             { nonce },
           );

@@ -13,7 +13,13 @@ import {
 } from "react";
 import type { Api } from "../api.ts";
 import type { MachinePreference } from "../store/messages.ts";
-import { applyTheme, isThemeChoice, servedTheme, type ThemeChoice } from "../theme/preference.ts";
+import {
+  applyTheme,
+  DEFAULT_THEME,
+  isThemeChoice,
+  servedTheme,
+  type ThemeChoice,
+} from "../theme/preference.ts";
 import { Turns } from "./turns.ts";
 
 export interface MachineSettings {
@@ -31,7 +37,7 @@ export interface MachineControl extends MachineSettings {
   readonly api: Api | undefined;
 }
 
-const DEFAULTS: MachineSettings = { theme: "sumi", singleKeys: true };
+const DEFAULTS: MachineSettings = { theme: DEFAULT_THEME, singleKeys: true };
 
 export const MachineContext = createContext<MachineControl>({
   ...DEFAULTS,

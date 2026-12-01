@@ -185,9 +185,10 @@ const declarations = (theme: Theme, indent: string): string =>
   ].join("\n");
 
 /**
- * The stylesheet's theme rules. Sumi is the default and needs no attribute (D17); `data-theme` on
- * the root element picks Washi, or `system`, which follows `prefers-color-scheme` live and maps
- * light to Washi, anything else to Sumi.
+ * The stylesheet's theme rules. Sumi's tokens stand on the root; `data-theme` on the root element
+ * picks Washi, or `system`, which follows `prefers-color-scheme` live and maps light to Washi,
+ * anything else to Sumi. `data-theme-sample` draws a part of the page in one theme whatever the
+ * page's own: the choice of theme in Settings.
  */
 export function themeCss(sumi: Theme, washi: Theme): string {
   return [
@@ -195,6 +196,8 @@ export function themeCss(sumi: Theme, washi: Theme): string {
     `:root {\n${declarations(sumi, "  ")}\n}`,
     `:root[data-theme="washi"] {\n${declarations(washi, "  ")}\n}`,
     `@media (prefers-color-scheme: light) {\n  :root[data-theme="system"] {\n${declarations(washi, "    ")}\n  }\n}`,
+    `[data-theme-sample="sumi"] {\n${declarations(sumi, "  ")}\n}`,
+    `[data-theme-sample="washi"] {\n${declarations(washi, "  ")}\n}`,
     "",
   ].join("\n");
 }

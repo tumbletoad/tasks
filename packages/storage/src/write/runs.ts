@@ -228,7 +228,6 @@ export interface RunRow {
   instance_id: string;
   machine_id: Id<"m">;
   adapter: string;
-  place_id: Id<"pl"> | null;
   request: string | null;
   spec: RunSpec;
   state: RunState;
@@ -276,7 +275,6 @@ export function decodeRun(row: Row): RunRow {
     instance_id: r.text("instance_id"),
     machine_id: r.id("machine_id", "m"),
     adapter: r.text("adapter", (v) => ADAPTERS.includes(v)),
-    place_id: r.optText("place_id", (v) => isId(v, "pl")) as Id<"pl"> | null,
     request: r.optText("request"),
     spec: spec as unknown as RunSpec,
     state: r.oneOf("state", RUN_STATES),

@@ -575,9 +575,6 @@ export interface RunRecord {
   machine: string;
   instance: string;
   adapter: RunAdapterId;
-  place: string | null;
-  /** `place` when the folder came from a place, else a TTasks work folder. */
-  folderKind: "place" | "work_folder";
   request: string | null;
   briefHash: string;
   permission: RunPermission;
