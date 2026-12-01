@@ -63,7 +63,7 @@ import type { Logger } from "../hub/log.ts";
 import type { OpeningSpace } from "../hub/spaces.ts";
 import type { ServedSpace } from "../ops/index.ts";
 import {
-  readLaunchTask,
+  readRunTarget,
   readRestoredRuns,
   readRunRow,
   readRunRows,
@@ -76,7 +76,7 @@ import {
   runBriefHash,
   runFolder,
   runPermission,
-  WORK_ON_IT,
+  workOn,
   type BuiltRun,
   type RunAgents,
 } from "./agent.ts";
@@ -185,18 +185,19 @@ async function sameAsked(
   asked: RunRequest,
   machine: string,
 ): Promise<boolean> {
-  const words = asked.request ?? (await routineAgent(reader, run.task))?.words ?? WORK_ON_IT;
+  const words =
+    asked.request ?? (await routineAgent(reader, run.task))?.words ?? workOn(asked.task);
   if (run.request !== normaliseRunText(words)) return false;
   if (asked.instance !== undefined && run.instance !== asked.instance) return false;
   if (run.task === asked.task) return true;
   try {
-    return (await readLaunchTask(reader, asked.task, machine)).id === run.task;
+    return (await readRunTarget(reader, asked.task, machine)).id === run.task;
   } catch (error) {
     if (!(error instanceof AppError) || error.code !== "not_found") throw error;
   }
   if (run.task === null) return false;
   try {
-    await readLaunchTask(reader, run.task, machine);
+    await readRunTarget(reader, run.task, machine);
     return false;
   } catch (error) {
     if (error instanceof AppError && error.code === "not_found") return true;
@@ -493,9 +494,9 @@ export class RunService {
     ) {
       return replayed;
     }
-    let task: Awaited<ReturnType<typeof readLaunchTask>>;
+    let task: Awaited<ReturnType<typeof readRunTarget>>;
     try {
-      task = await readLaunchTask(served.reader, asked.task, this.#options.machine);
+      task = await readRunTarget(served.reader, asked.task, this.#options.machine);
     } catch (error) {
       if (error instanceof AppError && error.code === "not_found") {
         throw refusal("task_not_found", "No task has this reference in this space.");
@@ -572,7 +573,7 @@ export class RunService {
           adapter: runAdapter(instance),
           place: null,
           // A task's run always holds what was asked: the person's words, else to work on the task.
-          request: words ?? WORK_ON_IT,
+          request: words ?? workOn(task.ref),
           briefHash: runBriefHash(
             task.ref,
             task.title,
@@ -623,7 +624,7 @@ export class RunService {
     if (task !== undefined) {
       try {
         // A task in the Trash keeps its runs: one may still work, with its Stop and its answer.
-        id = (await readLaunchTask(served.reader, task, this.#options.machine, { trash: true })).id;
+        id = (await readRunTarget(served.reader, task, this.#options.machine, { trash: true })).id;
       } catch (error) {
         if (error instanceof AppError && error.code === "not_found") {
           throw refusal("task_not_found", "No task has this reference in this space.");
@@ -971,9 +972,9 @@ export class RunService {
   /** What a queued run needs, read now: its task open, its instance and its folder still there. */
   async #check(served: ServedSpace, run: RunRecord): Promise<StartRefusal | undefined> {
     if (run.task !== null && served.reader !== undefined) {
-      let task: Awaited<ReturnType<typeof readLaunchTask>>;
+      let task: Awaited<ReturnType<typeof readRunTarget>>;
       try {
-        task = await readLaunchTask(served.reader, run.task, this.#options.machine);
+        task = await readRunTarget(served.reader, run.task, this.#options.machine);
       } catch (error) {
         if (error instanceof AppError && error.code === "not_found") return "task_closed";
         throw error;

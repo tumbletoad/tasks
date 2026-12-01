@@ -810,3 +810,82 @@ test.describe("[M6.page.e2e.run-finished] A finished task offers Reopen where Ru
     await page.context().close();
   });
 });
+
+test.describe("[M6.page.e2e.run-node] Run on a project: its newest run under the heading, and a reply to its question", () => {
+  test("Run works through the project; its question shows under the heading, the reply is a run of its own that answers it, and its answer shows there", async ({
+    page,
+    runs: world,
+  }) => {
+    await watchViolations(page);
+    const made = (await world.op(world.mira.id, "group.manage", {
+      action: "create",
+      path: `Fixture yard (${test.info().project.name})`,
+    })) as { group: { id: string } };
+    const project = made.group.id;
+    world.codex(project, ["ask", "answer"]);
+    await signIn(page, world, `/s/${world.mira.id}/project/${project}`);
+    await showsSpace(page, world.mira.name);
+    await page.locator('[data-part="node-run"]').click();
+    const newest = page.locator('[data-part="node-runs"]');
+    await expect(newest.locator('[data-part="run-state"]')).toContainText(
+      `Needs you: ${CODEX_INSTANCE.label} stopped to ask you something.`,
+      { timeout: SLOW_MS },
+    );
+    await expect(newest.locator('[data-part="run-said"]')).toContainText(FAKE_QUESTION);
+    await expect(newest.locator('[data-part="run-asked"]')).toHaveText(
+      "You asked it to work through what is under it.",
+    );
+    await runPictures(page, "run-node-asks", () => newest.scrollIntoViewIfNeeded());
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      ),
+    ).toBe(0);
+
+    // The reply is a run of its own: its brief quotes the question, and its words are the request.
+    const field = newest.getByRole("textbox", { name: `Your reply to ${CODEX_INSTANCE.label}` });
+    await field.fill("June");
+    // What is typed is kept until the service took it: a reload brings it back.
+    await page.reload();
+    await expect(field).toHaveValue("June", { timeout: SLOW_MS });
+    await newest.getByRole("button", { name: `Reply with ${CODEX_INSTANCE.label}` }).click();
+    await expect(newest.locator('[data-part="run-said"]')).toContainText("Asked: June", {
+      timeout: SLOW_MS,
+    });
+    await expect(newest.locator('[data-part="node-reply"]')).toHaveCount(0);
+    await runPictures(page, "run-node-answered", () => newest.scrollIntoViewIfNeeded());
+    expect(world.codexLeft(project)).toEqual([]);
+    expect(await axeFound(page, ['[data-part="node-runs"]'])).toEqual([]);
+    expect(await violations(page)).toEqual([]);
+  });
+});
+
+test.describe("[M6.page.e2e.run-node] Two runs on a project: each that may still work shows with its own Stop", () => {
+  test("a second run waits for the first; both show, newest first, each with its Stop; stopping the working one lets the queued one run @one-browser", async ({
+    page,
+    runs: world,
+  }) => {
+    const made = (await world.op(world.mira.id, "group.manage", {
+      action: "create",
+      path: `Fixture shed (${test.info().project.name})`,
+    })) as { group: { id: string } };
+    const project = made.group.id;
+    world.codex(project, ["hold", "answer"]);
+    await signIn(page, world, `/s/${world.mira.id}/project/${project}`);
+    await showsSpace(page, world.mira.name);
+    const entries = page.locator('[data-part="node-runs"] [data-part="run"]');
+    await page.locator('[data-part="node-run"]').click();
+    await expect(stateOf(entries.first())).toContainText("is working on it", { timeout: SLOW_MS });
+    await page.locator('[data-part="node-run"]').click();
+    await expect(entries).toHaveCount(2, { timeout: SLOW_MS });
+    await expect(stateOf(entries.first())).toContainText(
+      "Waiting to start: this project's other run ends first.",
+    );
+    await expect(entries.nth(0).locator('[data-part="run-stop"]')).toBeVisible();
+    await expect(entries.nth(1).locator('[data-part="run-stop"]')).toBeVisible();
+    await expect.poll(() => world.codexLeft(project), { timeout: SLOW_MS }).toEqual(["answer"]);
+    await entries.nth(1).locator('[data-part="run-stop"]').click();
+    await expect(stateOf(entries.first())).toContainText("Done.", { timeout: SLOW_MS });
+    await expect(entries).toHaveCount(1);
+  });
+});

@@ -544,7 +544,7 @@ export interface RunResult {
 
 /** What Run records: written in `queued` before anything spawns. */
 export interface NewRun {
-  /** The task (`t_` ID). */
+  /** What it works on: a task (`t_` ID), a project (`p_`) or the space (`sp_`). */
   task: string;
   /** The machine that runs it (`m_` ID): the one whose `openWork` recovers it. */
   machine: string;
