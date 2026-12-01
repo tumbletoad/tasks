@@ -1,4 +1,9 @@
-# TTasks
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="packages/brand/icons/wordmark-paper.svg">
+    <img src="packages/brand/icons/wordmark-ink.svg" alt="TTasks" height="64">
+  </picture>
+</h1>
 
 TTasks, by TumbleToad, is an agent-first task app. It is a calm task list that agents keep up to date, a library of what is known about the work that agents keep current, and a launch pad that sends each task to the right agent app, in the right folder, with the right account.
 

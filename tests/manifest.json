@@ -5305,6 +5305,14 @@
       "profiles": ["v1"]
     },
     {
+      "id": "A7.3.2.brand.wordmark",
+      "title": "The name is the gate with asks: its gate is the icon's gate in the regular and in the heavier cut, its letters are outlines that need no font, and it comes in ink, in paper and in one that follows the system's light or dark",
+      "source": "A7 3.2",
+      "owner": "M5",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "A7.3.2.brand.gate-colors",
       "title": "The icon is drawn in the themes' own colours: the gate's ink and Washi's ground are Washi's text and ground, its paper and Sumi's ground are Sumi's",
       "source": "A7 3.2",
