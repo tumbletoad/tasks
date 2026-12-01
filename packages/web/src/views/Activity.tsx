@@ -84,7 +84,7 @@ function TargetLink({ target, space }: { readonly target: Target; readonly space
       <Link
         to="/s/$space/$view"
         params={{ space, view: "routines" }}
-        search={{ task: target.ref }}
+        search={{ routine: target.ref }}
         className={styles.task}
         dir="auto"
       >

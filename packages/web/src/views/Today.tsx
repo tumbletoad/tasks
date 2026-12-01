@@ -28,17 +28,19 @@ import { Session } from "../context.ts";
 import type { Group } from "../list/items.ts";
 import { useT, type MessageId } from "../i18n/intl.tsx";
 import { affects } from "../store/queries.ts";
-import { questionsWaiting, type TaskRow } from "@ttasks/client/store";
+import { questionsWaiting, trail, type RowQuestion, type TaskRow } from "@ttasks/client/store";
 import { useClock } from "../row/useClock.ts";
 import { useLive } from "../store/hooks.ts";
 import { useEdits } from "../edit/useEdits.ts";
 import { Questions } from "./Questions.tsx";
+import { useNodeRunList } from "../app/NodeRun.tsx";
 import { countFinished, type FinishedCounts } from "./finished.ts";
 import css from "./Today.module.css";
 import { TaskList, type GroupsOf } from "./TaskList.tsx";
 import { PageChanges } from "../library/PageChanges.tsx";
 import { useRoutineActions } from "../routine/actions.ts";
 import { RoutineItem } from "../routine/Routine.tsx";
+import { useRoutineWindow } from "../routine/address.ts";
 import routineCss from "../routine/Routine.module.css";
 
 const styles = classes(css, [
@@ -126,14 +128,32 @@ export function TodayPage({ task, onExpand }: TodayProps) {
   );
 }
 
-/** How many tasks' questions Today shows: the rest are a line away, under Agents' Needs you. */
+/**
+ * The question of the space's run that waits, as the service decides it for a project: the space
+ * has no row in the feed, so its runs are read as the space's page reads them.
+ */
+function useSpaceQuestion(): RowQuestion | undefined {
+  const asking = useNodeRunList("space")
+    .runs.filter((run) => run.waits === true)
+    .at(-1);
+  if (asking === undefined) return undefined;
+  return {
+    ref: asking.id,
+    by: asking.instance,
+    instance: asking.instance,
+    text: asking.answer ?? "",
+    at: asking.ended_at ?? asking.queued_at,
+  };
+}
+
+/** How many questions' lines Today shows at first: the rest open in place. */
 const QUESTIONS_SHOWN = 3;
 
 /**
- * The questions agents asked that wait for the person, as Agents' Needs you lists them, under the
- * title of their task, the task with the newest question first: three tasks' at most, then a line
- * to all of them. The title opens the task's window, where a note answers them, with the focus in
- * its field.
+ * The questions agents asked that wait for the person, under the title of their task, project or
+ * space, the newest question first: three at most, then a line that shows all of them here. A
+ * task's title opens its window, where a note answers them, with the focus in its field; a
+ * project's or the space's opens its page.
  */
 function TodayQuestions({
   onExpand,
@@ -141,16 +161,31 @@ function TodayQuestions({
   readonly onExpand: (task: Pick<TaskRow, "ref"> | undefined, gone?: boolean) => void;
 }) {
   const t = useT();
-  const { tasks, asking, instances, space } = useLive();
+  const { tasks, asking, instances, space, nodes } = useLive();
   const edits = useEdits();
+  const spaceAsks = useSpaceQuestion();
+  // A project's or the space's question waits beside the tasks', without Dismiss: the reply or a
+  // later run there answers it.
   const rows = useMemo(
     () =>
-      [...asking.values(), ...[...tasks.values()].filter((row) => questionsWaiting(row) > 0)].sort(
-        (a, b) => (b.questions?.[0]?.at ?? 0) - (a.questions?.[0]?.at ?? 0),
-      ),
-    [tasks, asking],
+      [
+        ...[...asking.values(), ...[...tasks.values()].filter((row) => questionsWaiting(row) > 0)],
+        // An archived project takes no new work: its question shows again once it is restored.
+        ...[...nodes.values()].filter(
+          (n) =>
+            n.deleted_at === undefined &&
+            n.questions?.length &&
+            trail(nodes, n.id).every((level) => level.state === "active"),
+        ),
+        ...(spaceAsks === undefined || space === undefined
+          ? []
+          : [{ id: space.id, kind: "space" as const, title: space.name, questions: [spaceAsks] }]),
+      ].sort((a, b) => (b.questions?.[0]?.at ?? 0) - (a.questions?.[0]?.at ?? 0)),
+    [tasks, asking, nodes, spaceAsks, space],
   );
   const [opening, setOpening] = useState<string | undefined>();
+  // The rest open here: a project's or the space's question has no other list.
+  const [allShown, setAllShown] = useState(false);
   // The window opens once the list has the task (a finished one is read first): then its field.
   useEffect(() => {
     if (opening === undefined) return;
@@ -188,7 +223,10 @@ function TodayQuestions({
     };
   }, [opening]);
   if (rows.length === 0) return null;
-  const count = rows.reduce((n, row) => n + questionsWaiting(row), 0);
+  const count = rows.reduce(
+    (n, row) => n + ("kind" in row ? (row.questions?.length ?? 0) : questionsWaiting(row)),
+    0,
+  );
   return (
     <section
       data-part="today-questions"
@@ -197,37 +235,53 @@ function TodayQuestions({
     >
       <h2 className={routineStyles.alignedHead}>{t("agents.needsYou")}</h2>
       <ul className={styles.asking}>
-        {rows.slice(0, QUESTIONS_SHOWN).map((row) => (
+        {(allShown ? rows : rows.slice(0, QUESTIONS_SHOWN)).map((row) => (
           <li key={row.id}>
-            <button
-              type="button"
-              className={styles.askingTask}
-              onClick={() => {
-                onExpand(row);
-                setOpening(row.id);
-              }}
-            >
-              {row.title}
-            </button>
+            {"kind" in row ? (
+              <Link
+                to={row.kind === "space" ? "/s/$space/$view" : "/s/$space/project/$project"}
+                params={{ space: space?.id ?? "", view: "library", project: row.id }}
+                className={styles.askingTask}
+              >
+                {row.title}
+              </Link>
+            ) : (
+              <button
+                type="button"
+                className={styles.askingTask}
+                onClick={() => {
+                  onExpand(row);
+                  setOpening(row.id);
+                }}
+              >
+                {row.title}
+              </button>
+            )}
             <Questions
               row={row}
               instances={instances}
-              onDismiss={(newest) => {
-                edits.dismissQuestions(row, newest);
-              }}
+              onDismiss={
+                "kind" in row
+                  ? undefined
+                  : (newest) => {
+                      edits.dismissQuestions(row, newest);
+                    }
+              }
             />
           </li>
         ))}
       </ul>
-      {rows.length > QUESTIONS_SHOWN ? (
+      {rows.length > QUESTIONS_SHOWN && !allShown ? (
         <p className={styles.askingAll}>
-          <Link
-            to="/s/$space/$view"
-            params={{ space: space?.id ?? "", view: "agents" }}
+          <button
+            type="button"
             data-part="all-questions"
+            onClick={() => {
+              setAllShown(true);
+            }}
           >
             {t("today.allQuestions", { count })}
-          </Link>
+          </button>
         </p>
       ) : null}
     </section>
@@ -243,6 +297,7 @@ function TodayRoutines({ today, clock }: { readonly today: Today; readonly clock
   const t = useT();
   const { instances } = useLive();
   const actions = useRoutineActions();
+  const windows = useRoutineWindow();
   const routines = today.sections.flatMap((s) => s.routines ?? []);
   if (routines.length === 0) return null;
   return (
@@ -259,6 +314,9 @@ function TodayRoutines({ today, clock }: { readonly today: Today; readonly clock
           clock={clock}
           actions={actions}
           instances={instances}
+          onOpen={(r) => {
+            windows.open(r.ref);
+          }}
         />
       ))}
     </section>

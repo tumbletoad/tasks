@@ -120,26 +120,19 @@ export function NodeRunButton({
 }
 
 /**
- * The runs on `on` as the service has them, read again when the feed says a run of it changed:
- * every one that may still work, each with its Stop, newest first, and the newest whatever it is.
- * None until there is one.
+ * The runs on `on` (a project's ID, or `space`) as the service has them, oldest first, read again
+ * when the feed says a run of it changed. Only the newest read applies, joined with what the page
+ * holds, as a task's window reads them.
  */
-export function NodeRuns({ on }: { readonly on: string }) {
-  const t = useT();
-  const say = useToast();
+export function useNodeRunList(on: string): {
+  readonly runs: readonly Run[];
+  readonly failed: boolean;
+  readonly read: () => void;
+  readonly hold: (run: Run) => void;
+} {
   const { api, live } = useContext(Session);
-  const instances = useLive().instances;
-  const start = useStartRun(on);
-  const answers = useOpenAnswer();
   const [runs, setRuns] = useState<readonly Run[]>([]);
   const [failed, setFailed] = useState(false);
-  const [stops, setStops] = useState<ReadonlyMap<string, { readonly version: number }>>(new Map());
-  // The reply's words are kept in the browser until the service took them, as a task's draft is.
-  const space = live.spaceId ?? "";
-  const key = on === "space" ? space : on;
-  const [words, setWords] = useState(() => readDraft(space, key));
-  useEffect(() => onDraft(space, key, setWords), [space, key]);
-  // Only the newest read applies, joined with what the page holds, as a task's window reads them.
   const reads = useRef(new Latest());
   const read = useCallback(() => {
     const newest = reads.current.begin(on);
@@ -151,7 +144,8 @@ export function NodeRuns({ on }: { readonly on: string }) {
       },
       (error: unknown) => {
         live.failed(error);
-        if (newest()) setFailed(true);
+        // A service that runs nothing in the background has no runs to read.
+        if (newest() && !api.unserved.has("launch/runs")) setFailed(true);
       },
     );
   }, [api, live, on]);
@@ -174,14 +168,39 @@ export function NodeRuns({ on }: { readonly on: string }) {
       }),
     [live, on, read],
   );
+  const hold = useCallback((run: Run) => {
+    setRuns((known) => mergeRuns(known, [run]));
+  }, []);
+  return { runs, failed, read, hold };
+}
+
+/**
+ * The runs on `on` under its heading: every one that may still work, each with its Stop, newest
+ * first, and the newest whatever it is. None until there is one.
+ */
+export function NodeRuns({ on }: { readonly on: string }) {
+  const t = useT();
+  const say = useToast();
+  const { api, live } = useContext(Session);
+  const instances = useLive().instances;
+  const start = useStartRun(on);
+  const answers = useOpenAnswer();
+  const { runs, failed, read, hold } = useNodeRunList(on);
+  const [stops, setStops] = useState<ReadonlyMap<string, { readonly version: number }>>(new Map());
+  // The reply's words are kept in the browser until the service took them, as a task's draft is.
+  const space = live.spaceId ?? "";
+  const key = on === "space" ? space : on;
+  const [words, setWords] = useState(() => readDraft(space, key));
+  useEffect(() => onDraft(space, key, setWords), [space, key]);
   const shown = withStops(runs, stops);
   const run = shown.at(-1);
   if (run === undefined) return null;
   const instanceOf = (of: Run) => instances.find((i) => i.key === of.instance);
   const labelOf = (of: Run) => instanceOf(of)?.label ?? of.instance;
-  const instance = instanceOf(run);
-  const label = labelOf(run);
-  const asks = runView(run, label).said?.kind === "question";
+  // The run whose question waits, as the service decides: the reply is its, whatever ran since.
+  const asking = [...shown].reverse().find((of) => of.waits === true);
+  const instance = asking === undefined ? undefined : instanceOf(asking);
+  const label = asking === undefined ? "" : labelOf(asking);
   // A Stop shows the run as stopping until the service answers, as on a task.
   const stop = (of: Run): void => {
     setStops((known) => new Map(known).set(of.id, { version: of.version }));
@@ -195,7 +214,7 @@ export function NodeRuns({ on }: { readonly on: string }) {
     api.stopRun(of.id).then(
       (after) => {
         answered();
-        setRuns((known) => mergeRuns(known, [after]));
+        hold(after);
         read();
       },
       (error: unknown) => {
@@ -240,7 +259,7 @@ export function NodeRuns({ on }: { readonly on: string }) {
       ) : null}
       {[...shown]
         .reverse()
-        .filter((of) => of === run || runView(of, "").stoppable)
+        .filter((of) => of === run || of === asking || runView(of, "").stoppable)
         .map((of) => (
           <RunBody
             key={of.id}
@@ -251,7 +270,7 @@ export function NodeRuns({ on }: { readonly on: string }) {
             on={on === "space" ? "space" : "project"}
           />
         ))}
-      {asks && instance !== undefined ? (
+      {instance !== undefined ? (
         <form
           className={styles.reply}
           data-part="node-reply"

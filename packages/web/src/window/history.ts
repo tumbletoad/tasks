@@ -14,17 +14,16 @@ type Search = Record<string, unknown>;
 const withoutTask = (search: Search): Search =>
   Object.fromEntries(Object.entries(search).filter(([key]) => key !== "task"));
 
-/** What a history entry holds of the person's own (a search's words), without the router's keys. */
-function kept(state: object): Record<string, unknown> {
+/** The keys of an entry that are a window's or the router's: one window shows at a time. */
+const WINDOWS = new Set(["key", "window", "behind", "adding", "settings", "routine"]);
+
+/**
+ * What a history entry holds of the person's own (a search's words), without a window or the
+ * router's keys: the one filter of the task's, the new task's, Settings' and a routine's.
+ */
+export function kept(state: object): Record<string, unknown> {
   return Object.fromEntries(
-    Object.entries(state).filter(
-      ([key]) =>
-        key !== "window" &&
-        key !== "behind" &&
-        key !== "adding" &&
-        key !== "key" &&
-        !key.startsWith("__"),
-    ),
+    Object.entries(state).filter(([key]) => !WINDOWS.has(key) && !key.startsWith("__")),
   );
 }
 

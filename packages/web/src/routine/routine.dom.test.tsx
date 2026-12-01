@@ -16,8 +16,7 @@ import { FakeFrames } from "../../test/fake-frames.ts";
 import { NewRoutine } from "./NewRoutine.tsx";
 import { RoutineItem, RoutineLists, type RoutineActions } from "./Routine.tsx";
 import type { RoutineCardActions } from "./actions.ts";
-import { RoutineCard, type RoutineEntryView } from "./RoutineCard.tsx";
-import { OpenCard } from "./RoutinesPage.tsx";
+import { ReadRoutine, RoutineCard, type RoutineEntryView } from "./RoutineCard.tsx";
 import { nodesOf } from "@ttasks/client/test/nodes";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -168,7 +167,8 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule named 
   const trashed: string[] = [];
   const changed: string[] = [];
   let answer = true;
-  const cardActions: RoutineCardActions = {
+  const cardActions: RoutineCardActions & Pick<RoutineActions, "done"> = {
+    done: (r) => paused.push(`done ${r.title}`),
     pause: (r) => paused.push(`pause ${r.title}`),
     resume: (r) => paused.push(`resume ${r.title}`),
     finish: (r) => finished.push(r.title),
@@ -205,15 +205,24 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule named 
               failed={false}
               clock={CLOCK}
               actions={cardActions}
+              onClose={() => undefined}
             />
           </Session.Provider>
         </I18n>,
       );
     });
   };
-  const named = (part: string) => {
-    const input = field(part);
-    return container.querySelector(`label[for="${input?.id ?? ""}"]`)?.textContent;
+  const named = (part: string) => field(part)?.getAttribute("aria-label");
+  /** Presses an item of the window's menu. */
+  const fromMenu = (part: string) => {
+    act(() => {
+      container.querySelector<HTMLElement>('[data-part="window-menu"]')?.click();
+    });
+    const item = document.querySelector<HTMLElement>(`[data-part="${part}"]`);
+    act(() => {
+      item?.click();
+    });
+    return item;
   };
   const entryLines = () =>
     [...container.querySelectorAll('[data-part="routine-entry"]')].map((li) =>
@@ -318,9 +327,7 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule named 
       container.querySelector<HTMLButtonElement>('[data-part="routine-pause"]')?.click();
     });
     expect(paused).toEqual(["pause Weekly review"]);
-    act(() => {
-      container.querySelector<HTMLButtonElement>('[data-part="routine-finish"]')?.click();
-    });
+    fromMenu("routine-finish");
     const dialog = document.querySelector('[role="alertdialog"]');
     expect(dialog?.textContent).toContain("Finish Weekly review for good?");
     expect(dialog?.textContent).toContain(
@@ -349,29 +356,18 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule named 
       "Empty the inbox",
     );
     expect(field("routine-title")).toBeNull();
-    expect(container.querySelector('[data-part="routine-finish"]')).toBeNull();
     expect(container.querySelector('[data-part="composer"]')).toBeNull();
     expect(container.querySelector('[data-part="pen"]')).toBeNull();
-    act(() => {
-      container.querySelector<HTMLButtonElement>('[data-part="move-to-trash"]')?.click();
-    });
+    expect(fromMenu("move-to-trash")).not.toBeNull();
+    expect(document.querySelector('[data-part="routine-finish"]')).toBeNull();
     expect(trashed).toEqual(["Weekly review"]);
   });
-  test("its actions stand where they were drawn when its times done arrive with the read", () => {
+  test("its properties and actions stand where they were drawn when its times done arrive with the read", () => {
     const water = routine({ title: "Water the plants", entries: 1 });
-    // What stands in the side column up to and with its actions, in document order.
-    const upToActions = () => {
-      const menu = container.querySelector('[data-part="routine-finish"]')?.parentElement;
-      const side = menu?.parentElement;
-      if (menu === null || menu === undefined || side === null || side === undefined) {
-        throw new Error("no actions");
-      }
-      return [...side.children]
-        .slice(0, [...side.children].indexOf(menu) + 1)
-        .map((e) => e.outerHTML);
-    };
+    const upToActions = () => container.querySelector("dl")?.outerHTML;
     card(water, undefined);
     const before = upToActions();
+    expect(before).toContain("routine-pause");
     card(water, [
       { due: { date: "2026-12-05" }, state: "done", at: "2026-12-05T09:00:00.000Z", by: "user" },
     ]);
@@ -461,6 +457,7 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule named 
               failed={false}
               clock={CLOCK}
               actions={cardActions}
+              onClose={() => undefined}
             />
           </Session.Provider>
         </I18n>,
@@ -478,6 +475,18 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule named 
     expect(container.querySelector('[data-part="routine-words"]')).toBeNull();
   });
 });
+
+/** A card's actions that do nothing: the test reads only what it shows. */
+const cardless: RoutineCardActions & Pick<RoutineActions, "done"> = {
+  done: () => undefined,
+  pause: () => undefined,
+  resume: () => undefined,
+  finish: () => undefined,
+  trash: () => undefined,
+  run: () => undefined,
+  change: () => Promise.resolve(true),
+  text: () => Promise.resolve(),
+};
 
 describe("[A5.routines.web.card] an open routine's card whose read failed", () => {
   test("says so, and reads again when the feed is back: its steps then show", async () => {
@@ -500,7 +509,7 @@ describe("[A5.routines.web.card] an open routine's card whose read failed", () =
       root.render(
         <I18n>
           <Session.Provider value={{ api, live }}>
-            <OpenCard routine={r} />
+            <ReadRoutine routine={r} actions={cardless} onClose={() => undefined} />
           </Session.Provider>
         </I18n>,
       );

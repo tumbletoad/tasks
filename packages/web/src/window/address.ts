@@ -1,0 +1,110 @@
+// Which window an address shows, and how a window that names itself in the address opens and
+// closes. One window shows at a time: Settings (`?settings=<section>`), else a routine's
+// (`?routine=<ref>`), else the new task's (its own history entry), else a task's (`?task=<ref>`, in
+// the list that holds its data). A window opens on an entry of its own over the page, so a reload
+// shows it again, Back closes it and Forward opens it again; a link to it opens it over the page it
+// names, with that page beneath it.
+import { useRouter, type AnyRouter, type RouterHistory } from "@tanstack/react-router";
+import { useMemo } from "react";
+import { kept } from "./history.ts";
+
+/** The windows that name themselves in the address, in the order one shows. */
+const KEYS = ["settings", "routine"] as const;
+export type WindowKey = (typeof KEYS)[number];
+
+/** A routine's reference or ID, by its shape. */
+const REF = /^[A-Za-z0-9_-]{1,64}$/u;
+
+/** The value the address gives a window: Settings takes any (an unknown section is the first). */
+export function valueOf(search: Record<string, unknown>, key: WindowKey): string | undefined {
+  const value = search[key];
+  if (typeof value !== "string") return undefined;
+  return key === "settings" || REF.test(value) ? value : undefined;
+}
+
+/** The one window the location shows. */
+export function windowShown(location: {
+  readonly search: unknown;
+  readonly state?: { readonly adding?: boolean };
+}): WindowKey | "new" | "task" | undefined {
+  const search = location.search as Record<string, unknown>;
+  const key = KEYS.find((k) => valueOf(search, k) !== undefined);
+  if (key !== undefined) return key;
+  if (location.state?.adding === true) return "new";
+  return typeof search["task"] === "string" ? "task" : undefined;
+}
+
+/** `href` (a path with its search) with `key`'s window at `value` and no other, or without it. */
+export function withWindow(href: string, key: WindowKey, value: string | undefined): string {
+  const url = new URL(href, window.location.origin);
+  url.searchParams.delete(key);
+  if (value !== undefined) {
+    url.searchParams.delete("task");
+    for (const other of KEYS) url.searchParams.delete(other);
+    url.searchParams.set(key, value);
+  }
+  return `${url.pathname}${url.search}${url.hash}`;
+}
+
+export interface AddressWindow {
+  readonly href: (value: string) => string;
+  /** Opens it at `value` over the page, or goes there when it is open. */
+  readonly open: (value: string) => void;
+  readonly close: () => void;
+}
+
+export function useAddressWindow(key: WindowKey): AddressWindow {
+  const router = useRouter();
+  return useMemo(
+    () => ({
+      href: (value: string) => withWindow(router.state.location.href, key, value),
+      open: (value: string) => {
+        const now = router.state.location;
+        const open = valueOf(now.search, key) !== undefined;
+        // The page under it stays where it was scrolled to.
+        void router.navigate({
+          href: withWindow(now.href, key, value),
+          state: { ...kept(now.state), [key]: !open || now.state[key] === true },
+          replace: open,
+          resetScroll: false,
+        });
+      },
+      close: () => {
+        const now = router.state.location;
+        if (now.state[key] === true) router.history.back();
+        else {
+          void router.navigate({
+            href: withWindow(now.href, key, undefined),
+            state: kept(now.state),
+            replace: true,
+            resetScroll: false,
+          });
+        }
+      },
+    }),
+    [router, key],
+  );
+}
+
+/**
+ * Puts the page's own entry under a window the page opened on (a link, the older `/settings`
+ * address), so Back and Close both land on the page.
+ */
+export function standWindowsOnTheirPage(router: {
+  readonly subscribe: AnyRouter["subscribe"];
+  readonly history: RouterHistory;
+}): () => void {
+  let opening = true;
+  return router.subscribe("onResolved", ({ toLocation: at }) => {
+    if (!opening || /^\/s\/[^/]+\/settings(?:\/|$)/u.test(at.pathname)) return;
+    opening = false;
+    const key = windowShown(at);
+    if (key !== "settings" && key !== "routine") return;
+    if (at.state[key] === true) return;
+    window.history.replaceState(window.history.state, "", withWindow(at.href, key, undefined));
+    router.history.push(withWindow(at.href, key, valueOf(at.search, key)), {
+      ...kept(at.state),
+      [key]: true,
+    });
+  });
+}

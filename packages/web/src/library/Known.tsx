@@ -318,7 +318,7 @@ export function FoundSources({
               <Link
                 to="/s/$space/$view"
                 params={{ space: id, view: "routines" }}
-                search={{ task: routine.ref }}
+                search={{ routine: routine.ref }}
                 {...opens}
               >
                 {source.title}

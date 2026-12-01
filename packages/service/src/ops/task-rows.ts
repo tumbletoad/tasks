@@ -20,6 +20,7 @@ import {
   FINISHED_AT_SQL,
   type FolderView,
   type Id,
+  NODE_RUN_WAITS,
   OPEN_RUN,
   READ_ONLY_COPY,
   RUN_WAITS,
@@ -143,6 +144,24 @@ export const ROW_QUESTIONS = 10;
 
 const CUT = String(QUESTION_CHARS + 1);
 
+/** A run's last words as a waiting question, of the runs `waits` picks. */
+const askedBy = (waits: string): string =>
+  `SELECT ${runAsked("r")} AS seq, 0 AS o, r.id AS ref, r.instance_id AS label, r.instance_id ` +
+  `AS instance, substr(COALESCE(json_extract(r.result, '$.text'), ''), 1, ${CUT}) AS text, ` +
+  `COALESCE(r.ended_at, r.queued_at) AS at FROM main.runs r WHERE ${waits}`;
+
+/** Waiting questions as the JSON `questionsOf` reads, newest first, of `select`. */
+const questionsJson = (select: string): string =>
+  "(SELECT json_group_array(json_object('seq', x.seq, 'o', x.o, 'ref', x.ref, 'by', x.label, " +
+  "'instance', x.instance, 'text', x.text, 'at', x.at)) FROM (SELECT * FROM (" +
+  `${select}) ORDER BY seq DESC, o DESC LIMIT ${String(ROW_QUESTIONS)}) x)`;
+
+/**
+ * The questions of the runs on the project or the space `node` that wait for the person, as a
+ * task's row has them, for `questionsOf`.
+ */
+export const nodeQuestions = (node: string): string => questionsJson(askedBy(NODE_RUN_WAITS(node)));
+
 /**
  * The task's waiting questions as JSON, newest first, and how many there are: those logged, and
  * each run's last words while its question waits.
@@ -152,14 +171,8 @@ const WAITING_QUESTIONS = ((): string => {
     "SELECT q.created_seq AS seq, q.ordinal AS o, 'l' || q.ordinal AS ref, (SELECT label FROM " +
     `actors WHERE id = q.author_id) AS label, NULL AS instance, substr(q.body, 1, ${CUT}) AS text, ` +
     `q.created_at AS at FROM main.notes q WHERE ${WAITS}`;
-  const asked =
-    `SELECT ${runAsked("r")} AS seq, 0 AS o, r.id AS ref, r.instance_id AS label, r.instance_id ` +
-    `AS instance, substr(COALESCE(json_extract(r.result, '$.text'), ''), 1, ${CUT}) AS text, ` +
-    `COALESCE(r.ended_at, r.queued_at) AS at FROM main.runs r WHERE ${RUN_WAITS}`;
   return (
-    "(SELECT json_group_array(json_object('seq', x.seq, 'o', x.o, 'ref', x.ref, 'by', x.label, " +
-    "'instance', x.instance, 'text', x.text, 'at', x.at)) FROM (SELECT * FROM (" +
-    `${logged} UNION ALL ${asked}) ORDER BY seq DESC, o DESC LIMIT ${String(ROW_QUESTIONS)}) x) ` +
+    `${questionsJson(`${logged} UNION ALL ${askedBy(RUN_WAITS)}`)} ` +
     `AS x_questions, ((SELECT count(*) FROM main.notes q WHERE ${WAITS}) + ` +
     `(SELECT count(*) FROM main.runs r WHERE ${RUN_WAITS})) AS x_question_count`
   );
@@ -406,7 +419,7 @@ function cutQuestion(text: string): string {
 }
 
 /** The waiting questions of `x_questions`, newest first. */
-function questionsOf(value: unknown): CompactQuestion[] {
+export function questionsOf(value: unknown): CompactQuestion[] {
   const list = parsed(value);
   if (!Array.isArray(list)) return [];
   return list

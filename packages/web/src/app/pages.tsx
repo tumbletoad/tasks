@@ -54,7 +54,7 @@ export function ViewPage({
   if (view === "today") {
     return <TodayPage task={task} onExpand={onExpand} />;
   }
-  if (view === "routines") return <RoutinesPage open={task} onOpen={onExpand} />;
+  if (view === "routines") return <RoutinesPage />;
   if (view === "completed") return <CompletedPage task={task} onExpand={onExpand} />;
   if (view === "agents") return <AgentsPage task={task} onExpand={onExpand} />;
   if (view === "activity") return <ActivityPage />;
