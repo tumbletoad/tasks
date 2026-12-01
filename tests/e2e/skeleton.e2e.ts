@@ -112,6 +112,8 @@ test.describe("[A4.5.e2e.open-folder] Open uses the task's folder, and says why 
         { timeout: SLOW_MS },
       );
       await expect(other.locator('[data-part="place"]')).toContainText("TTasks work folder");
+      await page.keyboard.press("Escape");
+      await expect(other.locator('[data-part="window-title"]')).toHaveCount(0);
       const row = taskOn(page, ref);
       await row.locator('[data-part="title"]').click();
       await expect(row.locator('[data-part="window-title"]')).toBeVisible();
