@@ -38,12 +38,17 @@ interface Answers {
 
 type Parsed =
   | ({ readonly verb: "from"; readonly archive: string } & Answers)
-  | ({ readonly verb: "latest" | "rollback" | "repair" } & Answers)
+  | ({ readonly verb: "latest"; readonly attempt?: string } & Answers)
+  | ({ readonly verb: "rollback" | "repair" } & Answers)
   | { readonly verb: "check" };
+
+/** The ID the service gives an update it starts, so it finds that attempt in the record. */
+const ATTEMPT_ID = /^[0-9a-f]{16}$/;
 
 function parse(args: readonly string[]): Parsed | undefined {
   let verb: Parsed["verb"] | undefined;
   let archive: string | undefined;
+  let attempt: string | undefined;
   let yes = false;
   let stopRuns = false;
   if (args.length === 1 && args[0] === "--check") return { verb: "check" };
@@ -51,7 +56,11 @@ function parse(args: readonly string[]): Parsed | undefined {
     const arg = args[i];
     if (arg === "--yes" && !yes) yes = true;
     else if (arg === "--stop-runs" && !stopRuns) stopRuns = true;
-    else if (arg === "--from" && verb === undefined && args[i + 1] !== undefined) {
+    // Hidden: the service's hand-over (hub/updates.ts) names the attempt it started.
+    else if (arg === "--attempt" && attempt === undefined && ATTEMPT_ID.test(args[i + 1] ?? "")) {
+      attempt = args[i + 1];
+      i += 1;
+    } else if (arg === "--from" && verb === undefined && args[i + 1] !== undefined) {
       verb = "from";
       archive = args[i + 1];
       i += 1;
@@ -59,7 +68,10 @@ function parse(args: readonly string[]): Parsed | undefined {
       verb = arg === "--rollback" ? "rollback" : "repair";
     } else return undefined;
   }
-  if (verb === undefined) return { verb: "latest", yes, stopRuns };
+  if (verb === undefined) {
+    return { verb: "latest", yes, stopRuns, ...(attempt === undefined ? {} : { attempt }) };
+  }
+  if (attempt !== undefined) return undefined;
   return verb === "from"
     ? { verb, archive: archive ?? "", yes, stopRuns }
     : { verb, yes, stopRuns };
@@ -188,6 +200,9 @@ export async function updateCommand(
     },
     runs: { decide },
     agreeRestart,
+    ...(parsed.verb === "latest" && parsed.attempt !== undefined
+      ? { attemptId: parsed.attempt }
+      : {}),
   };
   let result: UpdateResult;
   try {

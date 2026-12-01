@@ -103,6 +103,7 @@ import {
   type LauncherChange,
   type UpdateJournal,
 } from "./journal.ts";
+import { writeAttempt } from "./attempt.ts";
 import {
   downloadRelease,
   findLatest,
@@ -113,9 +114,11 @@ import {
 } from "./latest.ts";
 import { retireLocked } from "./retire.ts";
 import { TRIAL_FORMAT, TRIAL_TELL_MS, type Trial } from "./trial.ts";
+import { RELEASE_PUBLIC_KEYS, UPDATE_KEYS } from "./release-keys.ts";
 import {
   hostPlatform,
   ReleaseError,
+  trustedKeys,
   verifyRelease,
   type Platform,
   type VerifiedRelease,
@@ -444,6 +447,8 @@ export interface UpdateOptions {
    * the newest release's, which may have been installed meanwhile.
    */
   readonly newerOnly?: boolean;
+  /** The ID the attempt of an update to the newest release is recorded under (attempt.ts). */
+  readonly attemptId?: string;
   readonly now?: () => Date;
   /**
    * What to do about background runs a restart would cut short, once the wait for them is over:
@@ -524,6 +529,24 @@ interface Install {
   readonly root: string;
   readonly state: string;
   readonly platform: NodeJS.Platform;
+}
+
+/**
+ * Whether this install looks for newer releases by itself: one the installer made, from a build
+ * whose updater trusts the pinned release keys. A run from source has no install record, and a
+ * test install's build trusts a throwaway key: neither could take a release.
+ */
+export function checksForUpdates(facts: HostFacts, keys: readonly string[] = UPDATE_KEYS): boolean {
+  if (keys.join("\n") !== RELEASE_PUBLIC_KEYS.join("\n") || trustedKeys(keys).length === 0) {
+    return false;
+  }
+  try {
+    openInstall(facts);
+    return true;
+  } catch (error) {
+    if (error instanceof InstallError) return false;
+    throw error;
+  }
 }
 
 function openInstall(facts: HostFacts): Install {
@@ -1521,41 +1544,76 @@ export async function updateToLatest(
       if (entry !== latest.version)
         rmSync(join(downloads, entry), { recursive: true, force: true });
     }
-    say(options, `Downloading ${PRODUCT_NAME} ${latest.version} …`);
-    let archive: string;
+    // The attempt, recorded as it goes for the page (attempt.ts).
+    const started = {
+      id: options.attemptId ?? randomBytes(8).toString("hex"),
+      from,
+      to: latest.version,
+      pid: process.pid,
+      started_at: (options.now?.() ?? new Date()).toISOString(),
+    };
+    writeAttempt(install.state, { ...started, phase: "downloading" });
     try {
-      archive = await downloadRelease(
-        latest.version,
-        platform,
-        join(downloads, latest.version),
-        source,
-      );
-    } catch (error) {
-      if (!(error instanceof LatestError)) throw error;
-      throw new InstallError(`${error.message} Nothing was changed.`, 1);
-    }
-    let result: UpdateResult;
-    try {
-      result = await installArchive(
-        install,
-        platform,
-        archive,
-        { ...options, newerOnly: true },
-        decision,
-        repaired,
-      );
-    } catch (error) {
-      // Files that do not verify are not kept for the next try.
-      if (error instanceof InstallError && error.exitCode === 5) {
-        rmSync(downloads, { recursive: true, force: true });
+      say(options, `Downloading ${PRODUCT_NAME} ${latest.version} …`);
+      let archive: string;
+      try {
+        archive = await downloadRelease(
+          latest.version,
+          platform,
+          join(downloads, latest.version),
+          source,
+        );
+      } catch (error) {
+        if (!(error instanceof LatestError)) throw error;
+        throw new InstallError(`${error.message} Nothing was changed.`, 1);
       }
+      writeAttempt(install.state, { ...started, phase: "updating" });
+      let result: UpdateResult;
+      try {
+        result = await installArchive(
+          install,
+          platform,
+          archive,
+          { ...options, newerOnly: true },
+          decision,
+          repaired,
+        );
+      } catch (error) {
+        // Files that do not verify are not kept for the next try.
+        if (error instanceof InstallError && error.exitCode === 5) {
+          rmSync(downloads, { recursive: true, force: true });
+        }
+        throw error;
+      }
+      if (result.outcome === "updated") rmSync(downloads, { recursive: true, force: true });
+      writeAttempt(install.state, {
+        ...started,
+        phase: "done",
+        outcome: "updated",
+        attention: needAttention(result.spaces),
+      });
+      return result;
+    } catch (error) {
+      writeAttempt(install.state, {
+        ...started,
+        phase: "done",
+        outcome: "failed",
+        message: error instanceof Error ? error.message : "The update did not finish.",
+      });
       throw error;
     }
-    if (result.outcome === "updated") rmSync(downloads, { recursive: true, force: true });
-    return result;
   } finally {
     lock.release();
   }
+}
+
+/** How many spaces are not usable at the end of an update, as its report names them. */
+function needAttention(report: SpacesReport | undefined): number {
+  if (report === undefined || report.service === "not_running") return 0;
+  const named = report.spaces.filter(
+    (space) => space.verdict === "not_usable" || space.verdict === "unsettled",
+  ).length;
+  return report.service === "stopped_answering" ? Math.max(1, named) : named;
 }
 
 /** The folder in `<state>` that holds a downloaded release until it is installed. */

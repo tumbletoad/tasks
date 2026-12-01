@@ -85,6 +85,7 @@ import {
 import { Logger, MANAGERS, type Level, type Manager } from "./log.ts";
 import { DefaultSpace } from "./default-space.ts";
 import { MachineSettings } from "./machine-settings.ts";
+import { Updates } from "./updates.ts";
 import { loadOrCreateMachine, MACHINE_FILE, MachineFileInvalid } from "./machine.ts";
 import { Maintenance } from "./maintenance.ts";
 import {
@@ -128,6 +129,7 @@ import {
   supervisorReplaced,
   type RepairOutcome,
 } from "../version/repair.ts";
+import { checksForUpdates } from "../version/update.ts";
 import { retireWhenIdle } from "../version/retire.ts";
 import { journalPresent } from "../version/journal.ts";
 import { currentVersion } from "../version/switch.ts";
@@ -1074,6 +1076,19 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
       },
     });
     launching.service = launches;
+    // The update from inside the app: the check for a newer release and Update (Settings).
+    const updates = new Updates({
+      facts,
+      root: layout.root,
+      state: layout.state,
+      configDir: layout.config,
+      platform,
+      eligible: checksForUpdates(facts),
+      check: config.updates.check,
+      manager,
+      log,
+      blocking: () => runs.blocking(),
+    });
     // Settings for this machine (M5.11): the page's theme and keys, and Open's terminal.
     const machineSettings = new MachineSettings({
       configDir: layout.config,
@@ -1208,6 +1223,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
         ops: hub.ops,
         defaults,
         machine: machineSettings,
+        updates,
         spaces: {
           propose: (input) => pageSpaces.propose(input, "ui"),
           create: (input) => pageSpaces.create(input, "ui"),
@@ -1352,6 +1368,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
       draining ??= (async () => {
         const d0 = performance.now();
         clearInterval(update.timer);
+        updates.stop();
         log.log("service.stopping", { reason, restart: code === EXIT.restart });
         // The ownership watch keeps running: a loss during the drain is latched, and every step
         // below that touches a path another start of this install would use (service.json's
@@ -1482,6 +1499,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
       if (draining === undefined && !aborted) {
         launches.start();
         runs.watch();
+        updates.start();
       }
     });
 

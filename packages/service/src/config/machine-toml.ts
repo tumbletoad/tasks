@@ -75,11 +75,8 @@ export interface MachineConfig {
   readonly service: { readonly defaultSpace: Id<"sp"> | undefined };
   readonly http: { readonly port: number | undefined };
   readonly ui: { readonly openMode: "tab" | "app" };
-  readonly updates: {
-    readonly channel: "stable" | "nightly";
-    readonly check: boolean;
-    readonly auto: boolean;
-  };
+  /** `[updates] check`: whether the service looks for a newer release by itself. */
+  readonly updates: { readonly check: boolean };
   readonly log: { readonly level: Level };
   readonly spaces: readonly SpaceRegistration[];
   readonly terminal: TerminalSettings;
@@ -146,7 +143,7 @@ export const DEFAULT_CONFIG: MachineConfig = {
   service: { defaultSpace: undefined },
   http: { port: undefined },
   ui: { openMode: "tab" },
-  updates: { channel: "stable", check: true, auto: false },
+  updates: { check: true },
   log: { level: "info" },
   spaces: [],
   terminal: DEFAULT_TERMINAL,
@@ -297,9 +294,7 @@ export function checkMachineConfig(
   ui?.done();
 
   const updates = tableOf(doc, "updates", problems);
-  const channel = updates?.oneOf("channel", ["stable", "nightly"], "stable") ?? "stable";
   const check = updates?.bool("check", true) ?? true;
-  const auto = updates?.bool("auto", false) ?? false;
   updates?.done();
 
   const log = tableOf(doc, "log", problems);
@@ -310,7 +305,7 @@ export function checkMachineConfig(
     service: { defaultSpace },
     http: { port },
     ui: { openMode },
-    updates: { channel, check, auto },
+    updates: { check },
     log: { level },
     spaces: readSpaces(doc["spaces"], platform, problems),
     terminal: readTerminal(doc["terminal"], platform, problems),

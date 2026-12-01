@@ -247,6 +247,11 @@ export const EVENTS = {
     },
   },
   "update.repair_failed": { lvl: "error", c: "hub", fields: { code: "error_code" } },
+  /** The service's own check for a newer release (hub/updates.ts): whether it worked and found one. */
+  "update.checked": { lvl: "info", c: "hub", fields: { ok: "bool", newer: "bool" } },
+  /** The page's Update started the updater outside the service, or could not. */
+  "update.handed_over": { lvl: "info", c: "hub", fields: { how: ["systemd", "detached"] } },
+  "update.hand_over_failed": { lvl: "warn", c: "hub", fields: { code: "error_code" } },
   /** Old version folders removed (retire.ts); one that cannot go yet waits for a later pass. */
   "update.retired": { lvl: "info", c: "hub", fields: { count: "int" } },
   "update.retire_failed": { lvl: "warn", c: "hub", fields: { code: "error_code" } },
@@ -286,6 +291,8 @@ export const EVENTS = {
     fields: { key: ["ui.theme", "ui.single_keys"], reset: "bool" },
   },
   "config.terminal_set": { lvl: "info", c: "hub", fields: { app: ["auto", ...TERMINAL_ADAPTERS] } },
+  // Settings > Updates turned the check for a newer release on or off (`[updates] check`).
+  "config.updates_set": { lvl: "info", c: "hub", fields: { check: "bool" } },
   // A space verb recorded what it did in [[spaces]] (space-records.ts), or could not. No ID, no path.
   "config.spaces_changed": { lvl: "info", c: "hub", fields: { enabled: "bool", edits: "int" } },
   // `ttasks space forget` took a space's entry out of [[spaces]]. No ID, no path.
