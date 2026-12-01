@@ -14,8 +14,12 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join } from "node:path";
 import { PRODUCT_NAME } from "../../packages/brand/src/index.ts";
 import { RELEASE_PUBLIC_KEYS } from "../../packages/service/src/version/release-keys.ts";
-import { ReleaseError, verifyRelease } from "../../packages/service/src/version/release.ts";
-import { ARCHIVE_NAME, archiveName, type Platform } from "../build/platforms.ts";
+import {
+  ReleaseError,
+  releaseAssets,
+  verifyRelease,
+} from "../../packages/service/src/version/release.ts";
+import { archiveName, RELEASE_PLATFORMS } from "../build/platforms.ts";
 import {
   parseOpensshPublicKey,
   RAW_SIGNATURE,
@@ -32,7 +36,6 @@ import {
   renderBootstrap,
 } from "../install/render.ts";
 import { repoRoot } from "../run.ts";
-import { RELEASE_PLATFORMS } from "./gather.ts";
 import { isOnMain, keysAt } from "./plan.ts";
 import { keyLinesIn, Refusal } from "./release.ts";
 import {
@@ -246,8 +249,20 @@ export function releaseReadiness(repo: string, version: string, gh: Gh = runGh):
   return problems;
 }
 
-const notes = (version: string): string =>
-  `${PRODUCT_NAME} ${version}. Install it with install-${version}.sh (Linux) or install-${version}.ps1 (Windows) from a folder that holds the files of this release: the script checks the signature of SHA256SUMS and the archive's hash before anything of it runs.`;
+/**
+ * The release's own text, above GitHub's generated list of the pull requests it holds. Linux: the
+ * one line, by this release's exact tag. Windows: the installer from a folder of the release's files.
+ */
+export const notes = (repo: string, version: string): string =>
+  [
+    `On Linux, install ${PRODUCT_NAME} ${version} in one line:`,
+    "",
+    "```sh",
+    `curl -fsSL https://github.com/${repo}/releases/download/${releaseTag(version)}/install.sh | sh`,
+    "```",
+    "",
+    `On Windows, run install-${version}.ps1 from a folder that holds this release's files. Each installer checks the signature of SHA256SUMS and the archive's hash before anything of it runs. An installed ${PRODUCT_NAME} updates itself with \`ttasks update\`.`,
+  ].join("\n");
 
 /** A new draft for the existing tag; `--verify-tag` keeps gh from ever making the tag. */
 function createDraft(gh: Gh, repo: string, version: string): void {
@@ -264,7 +279,8 @@ function createDraft(gh: Gh, repo: string, version: string): void {
     "--title",
     `${PRODUCT_NAME} ${version}`,
     "--notes",
-    notes(version),
+    notes(repo, version),
+    "--generate-notes",
     ...(version.includes("-") ? ["--prerelease"] : []),
   ]);
 }
@@ -319,6 +335,15 @@ export function checkReleaseFolder(
   if (existsSync(join(dist, TEST_KEY_FILE))) {
     throw new Refusal("A test key or a rehearsal signed these files: they are never published.");
   }
+  // Exactly the files a release holds (release.ts releaseAssets), so an updater that looks for
+  // one by its name finds it.
+  const expected = releaseAssets(version);
+  const present = readdirSync(dist).sort();
+  const extra = present.filter((name) => !expected.includes(name));
+  if (extra.length > 0)
+    throw new Refusal(`The release holds files it should not: ${extra.join(", ")}.`);
+  const missing = expected.filter((name) => !present.includes(name));
+  if (missing.length > 0) throw new Refusal(`The release lacks ${missing.join(", ")}.`);
   const sums = readFileSync(join(dist, SUMS_FILE));
   const raw = readFileSync(join(dist, RAW_SIGNATURE));
   const armored = readFileSync(join(dist, SSH_SIGNATURE), "utf8");
@@ -342,17 +367,6 @@ export function checkReleaseFolder(
       throw error;
     }
   }
-  const extra = readdirSync(dist).filter((name) => {
-    const archive = ARCHIVE_NAME.exec(name);
-    if (archive !== null)
-      return !(archive[1] === version && RELEASE_PLATFORMS.includes(archive[2] as Platform));
-    return (
-      ![SUMS_FILE, RAW_SIGNATURE, SSH_SIGNATURE, bootstrapName("release")].includes(name) &&
-      !INSTALLER_KINDS.some((kind) => name === installerName(kind, version, "release"))
-    );
-  });
-  if (extra.length > 0)
-    throw new Refusal(`The release holds files it should not: ${extra.join(", ")}.`);
   // The install scripts are what a person runs first and are not covered by the signature: each
   // must name this version and pin exactly the release keys of the commit it was built from (a
   // key added on main since is not in them).

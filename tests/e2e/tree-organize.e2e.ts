@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { axeFound, eachTheme, picture, signIn } from "./page.ts";
+import { axeFound, eachTheme, picture, signIn, taskWindow } from "./page.ts";
 import type { TreeSpace } from "./tree.ts";
 import { SLOW_MS, type SpaceInfo, type World } from "./world.ts";
 
@@ -19,8 +19,6 @@ const entry = (page: Page, name: string) =>
   menu(page).getByRole("link", { name: new RegExp(`^${name}, `) });
 const crumbs = (page: Page) => page.locator('[data-part="crumbs"]');
 const main = (page: Page) => page.getByRole("main");
-const row = (page: Page, title: string) =>
-  main(page).locator("li[data-task]").filter({ hasText: title });
 const toast = (page: Page) => page.locator('[data-part="toast-text"]');
 const toastAction = (page: Page) => page.locator('[data-part="toast-action"]');
 const moveTo = (page: Page) => main(page).getByRole("button", { name: "Move to…" });
@@ -99,7 +97,7 @@ test.describe("[S2.tree.web.organize] a tree space organised from the page, with
     // The card's picker makes a project at the top of a name no project has, and files the task
     // there.
     await page.goto(`${world.origin}/s/${tree.id}/task/${tree.rivers.ref}`);
-    const card = row(page, tree.rivers.title);
+    const card = taskWindow(page, tree.rivers.ref);
     await card.getByRole("button", { name: "Project, Writing › Essays" }).click();
     await expect(page.getByRole("searchbox", { name: "Find a project" })).toBeFocused();
     await page.keyboard.type("Shed");
@@ -146,7 +144,9 @@ test.describe("[S2.tree.web.organize] a tree space organised from the page, with
           await expect(dialog(page)).toHaveCount(0);
 
           await page.goto(`${world.origin}/s/${tree.id}/task/${tree.handles.ref}`);
-          const card = row(page, tree.handles.title);
+          const card = taskWindow(page, tree.handles.ref);
+          // On a phone the properties are behind Details.
+          if (width === 390) await card.locator('[data-part="window-details"]').click();
           await card.getByRole("button", { name: "Project, Home › Renovation › Kitchen" }).click();
           await page.keyboard.type("Pan");
           await expect(page.getByRole("option")).toHaveText(["New project “Pan”"]);
@@ -175,7 +175,7 @@ test.describe("[S2.tree.web.organize] a tree space organised from the page, with
       base: made.as_of,
     });
     await open(page, world, `/task/${tree.electrician.ref}`);
-    const card = row(page, tree.electrician.title);
+    const card = taskWindow(page, tree.electrician.ref);
     const pill = card.getByRole("button", { name: "Project, Home › Renovation" });
     for (const typed of ["Pots/Pans", "kitchen/pots"]) {
       await pill.click();
@@ -392,7 +392,7 @@ test.describe("[S2.tree.web.organize] a tree space organised from the page, with
       expect(await areaWords(), path).toEqual([]);
     }
     await expect(
-      main(page).getByRole("button", { name: /^Project, .* › Worktop$/u }),
+      taskWindow(page, tree.measure.ref).getByRole("button", { name: /^Project, .* › Worktop$/u }),
     ).toBeVisible();
     await page.goto(at(`/project/${tree.home.id}/library`));
     // Build while it has no pages, Tidy once it has some.

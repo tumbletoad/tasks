@@ -1,7 +1,8 @@
-// The chain of schema steps this build creates and opens: the tree's step, the first and only. A
-// space of an older format (0.1 to 0.6) is a revision this build does not know, and the build that
-// made it still opens it. A later step goes after the tree's, in a file of its own here.
+// The chain of schema steps this build creates and opens: the tree's step, then each later step in
+// a file of its own here. A space of an older format (0.1 to 0.6) is a revision this build does not
+// know, and the build that made it still opens it.
 import type { SchemaStep } from "../src/schema.ts";
 import { TREE_STEP } from "../src/tree/schema.ts";
+import { NODE_LAUNCHES_STEP } from "./1001-node-launches.ts";
 
-export const SCHEMA_STEPS: readonly SchemaStep[] = [TREE_STEP];
+export const SCHEMA_STEPS: readonly SchemaStep[] = [TREE_STEP, NODE_LAUNCHES_STEP];

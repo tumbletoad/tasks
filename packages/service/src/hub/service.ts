@@ -28,12 +28,11 @@ import { nodeDetectHost, type Instance } from "@ttasks/launch";
 import { StorageError, type Id, type SpaceWriterHandle } from "@ttasks/storage";
 import {
   DEFAULT_CONFIG,
-  fatalProblems,
   loadMachineConfig,
   sectionOf,
   type MachineConfig,
 } from "../config/machine-toml.ts";
-import { configRefusal, unsafeConfigMessage } from "../config/messages.ts";
+import { configRefusal, configStop, unsafeConfigMessage } from "../config/messages.ts";
 import {
   NewerServiceDb,
   SERVICE_DB_VERSION,
@@ -534,15 +533,11 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
         severity: problem.severity,
       });
     }
-    const fatal = fatalProblems(machineToml.problems);
-    if (machineToml.unsafe !== undefined) {
+    const stop = configStop(machineToml);
+    if (stop !== undefined) {
       // The log names the code only; the person reads which file or folder, and the fix.
-      log.log("service.refused", { reason: "unsafe_permissions" });
-      throw refuse(say, "unsafe_permissions", unsafeConfigMessage(machineToml.unsafe));
-    }
-    if (fatal.length > 0) {
-      log.log("service.refused", { reason: "invalid_config" });
-      throw refuse(say, "invalid_config", configRefusal(fatal));
+      log.log("service.refused", { reason: stop.reason });
+      throw refuse(say, stop.reason, stop.message);
     }
     log.log("config.loaded", {
       present: machineToml.present,

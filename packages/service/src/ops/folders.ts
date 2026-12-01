@@ -14,9 +14,13 @@
 //   candidate's real path up to its root is compared by identity with each of them.
 // Any number of projects may share a folder: `sharers` finds the others, so an answer can say so.
 //
-// Every look is bounded: a folder on a share that does not answer is `not_answering` after 2 s,
-// never a hung call. The look itself runs in Node's file system threads, which a share that never
-// answers keeps busy until the OS gives up.
+// Every look is bounded, so a folder on a share that does not answer never hangs a call. A look
+// whose late answer would refuse or lose what a person asked for (a folder set, Open, a move, the
+// folder picker, the call's own working folder) waits as long as a drive takes to wake (LOOK_MS).
+// A look whose late answer only leaves something unsaid (whether a listed folder is missing,
+// another project folder's identity, a repository's name) waits briefly (GLANCE_MS), and a late
+// answer is not known: never "missing". The look itself runs in Node's file system threads, which
+// a share that never answers keeps busy until the OS gives up.
 import { realpath, stat } from "node:fs/promises";
 import { posix, win32 } from "node:path";
 import { PRODUCT_NAME } from "@ttasks/brand";
@@ -34,8 +38,10 @@ export type FolderReason =
   | "folder_reserved"
   | "not_answering";
 
-/** How long one look at a folder may take. */
-export const LOOK_MS = 2_000;
+/** How long a look a person waits on may take: a drive that wakes up answers within it. */
+export const LOOK_MS = 10_000;
+/** How long a look that only adds to what is shown may take before its answer is not known. */
+export const GLANCE_MS = 2_000;
 
 let patience = 1;
 
@@ -185,14 +191,15 @@ export function openPath(
 }
 
 /**
- * Whether a stored folder is a folder on this machine now: `here` when it is there and is a
- * folder, a link to one included, else `missing`. A look that does not answer in time is missing.
+ * Whether a stored folder is a folder on this machine now, for a list or a digest to show: `here`
+ * when it is there and is a folder, a link to one included; `missing` when it is not; `unknown`
+ * when the look did not answer in GLANCE_MS, which the list shows as nothing.
  */
 export async function folderState(
   stored: string,
   home: string | undefined,
   platform: NodeJS.Platform,
-): Promise<"here" | "missing"> {
+): Promise<"here" | "missing" | "unknown"> {
   const open = openPath(stored, home, platform);
   if (open === undefined) return "missing";
   const found = await bounded(async () => {
@@ -201,42 +208,63 @@ export async function folderState(
     } catch {
       return false;
     }
-  });
-  return found === true ? "here" : "missing";
+  }, GLANCE_MS);
+  return found === "not_answering" ? "unknown" : found ? "here" : "missing";
 }
 
 /** How many ticks a look's limit is counted in: a stall of this process counts as one of them. */
 const TICKS = 20;
 
+/** Calls `late` once a look had `ms` of this process's time; the function it returns stops that. */
+export type LookClock = (ms: number, late: () => void) => () => void;
+
+/**
+ * The process's own clock: a stall of this process, however long, counts as one tick of `ms / 20`,
+ * so a look of several steps still gets its whole limit after the service was held up between them.
+ */
+const processClock: LookClock = (ms, late) => {
+  let left = Math.max(1, Math.min(TICKS, Math.floor(ms)));
+  const timer = setInterval(
+    () => {
+      left -= 1;
+      if (left > 0) return;
+      clearInterval(timer);
+      late();
+    },
+    Math.ceil(ms / left),
+  );
+  return () => {
+    clearInterval(timer);
+  };
+};
+
+let clock = processClock;
+
+/** Gives every look of this process `next` as its clock, the process's own when none: for a test. */
+export function lookClock(next?: LookClock): void {
+  clock = next ?? processClock;
+}
+
 /**
  * Runs a look at the disk, or answers `not_answering` once it had `ms` of the time this process
- * was running, and aborts the signal it was given. The limit is for the disk: a stall of this
- * process, however long, counts as one tick of `ms / 20`, so a look of several steps still gets
- * its whole limit after the service was held up between them.
+ * was running (LookClock), and aborts the signal it was given.
  */
 export async function bounded<T>(
   look: (signal: AbortSignal) => Promise<T>,
   ms = LOOK_MS,
 ): Promise<T | "not_answering"> {
-  const ticks = Math.max(1, Math.min(TICKS, Math.floor(ms)));
   const giveUp = new AbortController();
-  let timer: NodeJS.Timeout | undefined;
+  let stop = (): void => undefined;
   const late = new Promise<"not_answering">((resolve) => {
-    let left = ticks;
-    timer = setInterval(
-      () => {
-        left -= 1;
-        if (left > 0) return;
-        giveUp.abort();
-        resolve("not_answering");
-      },
-      Math.ceil((ms * patience) / ticks),
-    );
+    stop = clock(ms * patience, () => {
+      giveUp.abort();
+      resolve("not_answering");
+    });
   });
   try {
     return await Promise.race([look(giveUp.signal), late]);
   } finally {
-    clearInterval(timer);
+    stop();
   }
 }
 
@@ -299,7 +327,9 @@ export async function checkFolder(
  * The projects whose folder holds `folder` most closely: the folder itself, or the deepest of the
  * project folders it lies in, every project that has that folder. A project folder holds it by its
  * stored text with the machine's case rule, or by identity, so a folder reached through a link
- * still belongs to its project. A project folder that does not answer is judged by its text alone.
+ * still belongs to its project. The folder's own identities decide where a capture is filed and are
+ * waited for (LOOK_MS); a project folder that does not answer within GLANCE_MS is judged by its
+ * text alone.
  * `exact`: the folder is theirs. `looks` keeps the project folders' identities for the next folder
  * of the same call.
  */
@@ -332,9 +362,10 @@ export async function deepestProject<P extends ProjectFolder>(
       if (up === "not_answering" || up.length === 0) return undefined;
       let look = looks.get(p.stored);
       if (look === undefined) {
-        look = bounded(() => identityOf(expanded(p.stored, facts.home, platform), platform)).then(
-          (found) => (found === "not_answering" ? undefined : found),
-        );
+        look = bounded(
+          () => identityOf(expanded(p.stored, facts.home, platform), platform),
+          GLANCE_MS,
+        ).then((found) => (found === "not_answering" ? undefined : found));
         looks.set(p.stored, look);
       }
       const theirs = await look;

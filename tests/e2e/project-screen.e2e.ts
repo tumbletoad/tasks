@@ -4,6 +4,7 @@
 // as a headed group that folds; at 1,440 and 390 px in both themes, with nothing sideways. Fixture
 // text only.
 import { expect, type Page } from "@playwright/test";
+import { PRODUCT_NAME } from "../../packages/brand/src/index.ts";
 import { test } from "./fixture.ts";
 import { axeFound, eachTheme, picture, showsSpace, signIn } from "./page.ts";
 import { SLOW_MS, topProjects, type World } from "./world.ts";
@@ -140,5 +141,49 @@ test.describe("[S2.nav.e2e] a project's one screen at any depth", () => {
         }
       }
     });
+  });
+});
+
+test.describe("[S2.nav.e2e] Open and Copy on a project and on the space", () => {
+  test("Copy beside a project's heading, and at the top of the space's page, copies a prompt that opens it @one-browser", async ({
+    page,
+    world,
+  }) => {
+    const { project } = await lumen(world);
+    await signIn(page, world, `/s/${world.mira.id}/project/${project.id}`);
+    await showsSpace(page, world.mira.name);
+    // What the page writes to the clipboard, kept in the page: no clipboard permission needed.
+    const copied = async (): Promise<string[]> =>
+      page.evaluate(() => (window as unknown as { copied?: string[] }).copied ?? []);
+    const catchClipboard = () =>
+      page.evaluate(() => {
+        const into: string[] = [];
+        (window as unknown as { copied: string[] }).copied = into;
+        navigator.clipboard.writeText = (text: string) => {
+          into.push(text);
+          return Promise.resolve();
+        };
+      });
+    await catchClipboard();
+    await page.locator('[data-part="node-copy"]').click();
+    await expect.poll(async () => (await copied()).length, { timeout: SLOW_MS }).toBe(1);
+    expect((await copied())[0]?.split("\n")[0]).toMatch(
+      new RegExp(`^${PRODUCT_NAME} project ${project.id} "${project.name}" [(]launch L`, "u"),
+    );
+
+    await signIn(page, world, `/s/${world.mira.id}/library`);
+    await catchClipboard();
+    await page.locator('[data-part="space-open"] [data-part="node-copy"]').click();
+    await expect.poll(async () => (await copied()).length, { timeout: SLOW_MS }).toBe(1);
+    expect((await copied())[0]?.split("\n")[0]).toMatch(
+      new RegExp(`^${PRODUCT_NAME} space "${world.mira.name}" [(]launch L`, "u"),
+    );
+    // The space's page with them, wide and narrow: nothing sideways.
+    for (const width of [1_440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(page.locator('[data-part="space-open"]')).toBeVisible();
+      await picture(page, `space-open-${String(width)}.png`);
+      expect(await sideways(page)).toBe(0);
+    }
   });
 });

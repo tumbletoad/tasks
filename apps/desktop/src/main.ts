@@ -314,6 +314,10 @@ if (process.platform === "linux") {
   // The Wayland app ID and the X11 window class, taken from the desktop entry's name: the dock
   // matches the window to the entry by it. Before ready, so the first window has it.
   app.setDesktopName(`${DESKTOP_APP_ID}.desktop`);
+} else if (process.platform === "win32") {
+  // The taskbar's identity, the same as the Start menu shortcut's: the taskbar groups the window
+  // with the shortcut, and a pin relaunches through the shortcut's stable target. Before any window.
+  app.setAppUserModelId(DESKTOP_APP_ID);
 }
 makeDir(profile, 0o700);
 app.setPath("userData", profile);

@@ -121,7 +121,7 @@ export interface SearchPageProps {
   /** The search as the URL holds it. */
   readonly q: string;
   readonly task?: string | undefined;
-  readonly onExpand: (task: TaskRow | undefined, gone?: boolean) => void;
+  readonly onExpand: (task: Pick<TaskRow, "ref"> | undefined, gone?: boolean) => void;
 }
 
 export function SearchPage({ q, task, onExpand }: SearchPageProps) {
@@ -241,7 +241,7 @@ function Results({ q, task, onExpand }: ResultsProps) {
     [state.tasks, finishing],
   );
   const groups = useCallback<GroupsOf>(
-    (_tasks, held) => searchGroups(open.state.rows, done.state.rows, rows, held, sortsByEffort(q)),
+    () => searchGroups(open.state.rows, done.state.rows, rows, sortsByEffort(q)),
     [open.state.rows, done.state.rows, rows, q],
   );
 

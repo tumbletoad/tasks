@@ -15,7 +15,6 @@ const names: GroupNames = {
     { id: "p_1", slug: "portal", title: "Portal", area: "a_1" },
     { id: "p_2", slug: "portal-2", title: "Portal", area: "a_2" },
   ],
-  aliases: [{ alias: "old-home", kind: "area", id: "a_2" }],
 };
 
 function failure(fn: () => unknown): AppError {
@@ -29,11 +28,10 @@ function failure(fn: () => unknown): AppError {
 }
 
 describe("[A3.3.4.add.names] names, typos and similar titles", () => {
-  test("a name matches by ID, slug, name ignoring case and spaces, or an old slug", () => {
+  test("a name matches by ID, slug, or name ignoring case and spaces", () => {
     for (const name of ["a_1", "client-work", "CLIENT  WORK", "Client work"]) {
       expect(resolveGroup(names, "area", name, "p")).toBe("a_1");
     }
-    expect(resolveGroup(names, "area", "old-home", "p")).toBe("a_2");
     // Two projects of one name: the area named beside it decides, else it is ambiguous.
     expect(resolveGroup(names, "project", "Portal", "p", { area: "a_1" })).toBe("p_1");
     expect(resolveGroup(names, "project", "Portal", "p", { area: "a_2" })).toBe("p_2");
@@ -120,7 +118,6 @@ describe("[A3.3.4.add.names] names, typos and similar titles", () => {
           area: null,
         })),
         projects: [],
-        aliases: [],
       };
       let answer: unknown;
       try {
@@ -146,7 +143,6 @@ describe("[A3.3.4.add.names] names, typos and similar titles", () => {
         { id: "a_6", slug: "three-2", title: "Three", area: null },
       ],
       projects: [],
-      aliases: [],
     };
     expect(resolveGroup(pair, "area", "One", "p")).toBe("a_1");
     expect(resolveGroup(pair, "area", "ONE", "p")).toBe("a_2");

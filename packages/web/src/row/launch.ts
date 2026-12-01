@@ -209,15 +209,15 @@ export const openers = (instances: readonly Instance[]): Instance[] =>
   instances.filter((i) => i.route !== undefined);
 
 /**
- * The instance Open (`open`) or Run (`run`) uses for a task without a choice, of those in `list`
- * that can: the one the task last used for it, else the one the space last used for it here, else
- * the first in Settings' order. Both come from the launches and runs the service took, so a pick it
+ * The instance Open (`open`) or Run (`run`) uses for a task, a project or the space without a
+ * choice, of those in `list` that can: the one the task last used for it, else the one the space
+ * last used for it here, else the first in Settings' order. Both come from the launches and runs the service took, so a pick it
  * refused never becomes the default, and a launch from another tab counts as one from this one.
  */
 export const agentFor = (
   list: readonly Instance[],
   kind: "open" | "run",
-  task: TaskRow,
+  task: { readonly last?: LastUsed },
   space: LastUsed,
 ): Instance | undefined => {
   const found = (last: LastUsed | undefined): Instance | undefined =>

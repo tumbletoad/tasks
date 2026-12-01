@@ -11,12 +11,14 @@
 // folders lie inside the working folder are `below`. A task's own folder relates on its own.
 //
 // `here` orients: it names tasks and opens nothing, and a launch decides its folder again. A folder
-// that is not there or does not answer in time matches nothing.
+// that is not there or does not answer in time matches nothing. The working folder is the call's
+// own and is waited for (LOOK_MS); each stored folder it is compared with only glances (GLANCE_MS),
+// so a project folder on a share that is gone holds no call up.
 import { realpath, stat } from "node:fs/promises";
 import { posix, win32 } from "node:path";
 import { folderPath } from "@ttasks/launch";
 import type { Row } from "@ttasks/storage";
-import { bounded, openPath } from "./folders.ts";
+import { bounded, GLANCE_MS, LOOK_MS, openPath } from "./folders.ts";
 
 export type Match = "exact" | "inside" | "below";
 
@@ -37,7 +39,11 @@ function segmentsOf(real: string, platform: NodeJS.Platform): { root: string; pa
 }
 
 /** The real path of an absolute folder of this machine, or undefined when it is none now. */
-async function realFolder(given: string, platform: NodeJS.Platform): Promise<string | undefined> {
+async function realFolder(
+  given: string,
+  platform: NodeJS.Platform,
+  ms: number,
+): Promise<string | undefined> {
   const ready = folderPath(given, platform);
   if (!ready.ok) return undefined;
   const found = await bounded(async () => {
@@ -47,7 +53,7 @@ async function realFolder(given: string, platform: NodeJS.Platform): Promise<str
     } catch {
       return undefined;
     }
-  });
+  }, ms);
   return found === "not_answering" ? undefined : found;
 }
 
@@ -102,7 +108,7 @@ export async function hereOf(
   facts: HereFacts,
 ): Promise<Here | undefined> {
   const { platform, home } = facts;
-  const at = await realFolder(cwd, platform);
+  const at = await realFolder(cwd, platform, LOOK_MS);
   if (at === undefined) return undefined;
   const paths = [...new Set([...folders.projects, ...folders.tasks].map((r) => String(r["path"])))];
   const reals = new Map<string, string | undefined>();
@@ -112,7 +118,10 @@ export async function hereOf(
       const stored = paths[next] ?? "";
       next += 1;
       const open = openPath(stored, home, platform);
-      reals.set(stored, open === undefined ? undefined : await realFolder(open, platform));
+      reals.set(
+        stored,
+        open === undefined ? undefined : await realFolder(open, platform, GLANCE_MS),
+      );
     }
   };
   await Promise.all(Array.from({ length: Math.min(AT_ONCE, paths.length) }, worker));

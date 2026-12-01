@@ -7,7 +7,16 @@
 // levels. Then the screens at 1,440 and 390 px. Made-up text only.
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { axeFound, drawnNow, eachTheme, hold, picture, signIn } from "./page.ts";
+import {
+  axeFound,
+  drawnNow,
+  eachTheme,
+  hold,
+  openRow,
+  picture,
+  signIn,
+  taskWindow,
+} from "./page.ts";
 import type { TreeProject, TreeSpace } from "./tree.ts";
 import { SLOW_MS, type SpaceInfo, type World } from "./world.ts";
 
@@ -128,7 +137,7 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
     // A task's card at the fourth level: its notes and its Knowledge, its place by its own
     // project, and Copy, Open and where it opens.
     await page.goto(`${world.origin}/s/${tree.id}/task/${tree.measure.ref}`);
-    const card = row(page, tree.measure.title);
+    const card = taskWindow(page, tree.measure.ref);
     await expect(card.getByText("The corner is not square")).toBeVisible({ timeout: SLOW_MS });
     await expect(card.getByText("Measured twice, both walls.")).toBeVisible();
     await expect(card.getByText("Corner measurements")).toBeVisible();
@@ -166,7 +175,7 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
 
     // A move to the fourth level, from the card's place.
     await page.goto(`${world.origin}/s/${tree.id}/task/${tree.handles.ref}`);
-    const card = row(page, tree.handles.title);
+    const card = taskWindow(page, tree.handles.ref);
     const pill = card.getByRole("button", { name: "Project, Home › Renovation › Kitchen" });
     await pill.click();
     await page.keyboard.type("Worktop");
@@ -177,6 +186,8 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
     await expect(
       card.getByRole("button", { name: "Project, Home › Renovation › Kitchen › Worktop" }),
     ).toBeVisible();
+    await card.locator('[data-part="window-close"]').click();
+    await expect(card).toHaveCount(0);
     await expect(entry(page, "Worktop")).toHaveAccessibleName("Worktop, 3 tasks", {
       timeout: SLOW_MS,
     });
@@ -402,7 +413,7 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
         .getByRole("link", { name: "Pantry" }),
     ).toBeVisible();
   });
-  test("a task broken into steps on its card; checking it off asks, all of it is done in one step and one Undo brings it back", async ({
+  test("a task broken into steps in its window; checking it off asks, all of it is done in one step and one Undo brings it back", async ({
     browser,
     page,
     tree: world,
@@ -410,7 +421,7 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
     test.setTimeout(300_000);
     const tree = treeOf(world);
     await open(page, world, `/task/${tree.rivers.ref}`);
-    const card = page.locator(`li[data-task]`).filter({ has: page.locator('[data-part="steps"]') });
+    const card = taskWindow(page, tree.rivers.ref);
     const steps = card.locator('[data-part="steps"]');
     // One click opens the field; each Enter adds a step and keeps it open for the next.
     await steps.locator('[data-part="step-add"]').click();
@@ -421,6 +432,8 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
       await expect(steps.getByRole("checkbox", { name: title })).toBeVisible({ timeout: SLOW_MS });
     }
     await box.press("Escape");
+    await card.locator('[data-part="window-close"]').click();
+    await expect(card).toHaveCount(0);
     // In the project's list each step sits one level in, under its task.
     await expect(main(page).locator('li[data-task][data-depth="1"]')).toHaveCount(2);
     await expect(entry(page, "Essays")).toHaveAccessibleName("Essays, 3 tasks");
@@ -438,7 +451,7 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
           const p = await context.newPage();
           const name = (what: string) => `tree-${what}-${theme}-${String(width)}.png`;
           await signIn(p, world, `/s/${tree.id}/task/${tree.rivers.ref}`);
-          const own = p.locator(`li[data-task]`).filter({ has: p.locator('[data-part="steps"]') });
+          const own = taskWindow(p, tree.rivers.ref);
           await expect(own.locator('[data-part="steps"]').getByRole("checkbox")).toHaveCount(2, {
             timeout: SLOW_MS,
           });
@@ -463,7 +476,9 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
       }
     });
 
-    // Checking the task off asks, naming its open steps; Enter takes all of it.
+    // Checking the task off in its window, opened again from its row, asks, naming its open
+    // steps; Enter takes all of it.
+    await openRow(page, tree.rivers.ref);
     await card.locator('[data-part="check"]').first().click();
     await expect(dialog(page)).toContainText("2 subtasks are still open:");
     await expect(dialog(page)).toContainText("Find three sources");
@@ -489,7 +504,7 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
       );
     const sources = await refOf("Find three sources");
     await page.goto(`${world.origin}/s/${tree.id}/task/${sources}`);
-    const middle = page.locator(`li[data-task="${sources}"]`);
+    const middle = taskWindow(page, sources);
     await expect(middle.locator('[data-part="steps"]')).toBeVisible({ timeout: SLOW_MS });
     await expect(middle.getByRole("button", { name: "Repeat…" })).toHaveCount(0);
 
@@ -506,6 +521,13 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
     await expect(dialog(page)).toContainText("Ask the library");
     await dialog(page).getByRole("button", { name: "This task only" }).click();
     await expect(toast(page)).toHaveText("Done");
+    await middle.locator('[data-part="window-close"]').click();
+    await expect(middle).toHaveCount(0);
+    // The step finished in the window leaves the list: the focus coming back does not hold it
+    // there to leave under the next click.
+    await expect(
+      main(page).locator("li[data-task]").filter({ hasText: "Find three sources" }),
+    ).toHaveCount(0, { timeout: SLOW_MS });
     const outline = main(page).locator("li[data-task]").filter({ hasText: "Write the outline" });
     await outline.locator('[data-part="check"]').first().click();
     await expect(outline).toHaveCount(0, { timeout: SLOW_MS });
@@ -513,12 +535,14 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
     // After a reload the page holds no open step under the task: the service names the one
     // under the finished step, and the dialog asks.
     await page.goto(`${world.origin}/s/${tree.id}/task/${tree.rivers.ref}`);
-    const top = page.locator(`li[data-task="${tree.rivers.ref}"]`);
+    const top = taskWindow(page, tree.rivers.ref);
     await top.locator('[data-part="check"]').first().click();
     await expect(dialog(page)).toContainText("1 subtask is still open:", { timeout: SLOW_MS });
     await expect(dialog(page)).toContainText("Ask the library");
     await dialog(page).getByRole("button", { name: "This task and all its subtasks" }).click();
     await expect(toast(page)).toHaveText("Done");
+    await top.locator('[data-part="window-close"]').click();
+    await expect(top).toHaveCount(0);
 
     // Completed reads the finished steps as any finished task.
     await menu(page).getByRole("link", { name: "Completed" }).click();

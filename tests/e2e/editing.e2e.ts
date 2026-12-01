@@ -9,8 +9,9 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { day, onOneDay } from "./days.ts";
 import { test } from "./fixture.ts";
 import {
-  axeFound,
   eachTheme,
+  taskWindow,
+  axeFound,
   picture,
   showsSpace,
   signIn,
@@ -142,8 +143,8 @@ test.describe("[A7.3.12.m5-08.e2e.flow] Edit due, priority and effort, check off
     const title = row.locator('[data-part="title"]');
     await title.focus();
     await page.keyboard.press("Enter");
-    await expect(title).toHaveAttribute("aria-expanded", "true");
-    const body = row.locator('[data-part="expanded"]');
+    const body = taskWindow(page, ref);
+    await expect(body).toBeVisible();
 
     // Empty facts are empty controls: no priority, no effort, no date.
     const priority = body.getByRole("radiogroup", { name: "Priority" });
@@ -210,10 +211,10 @@ test.describe("[A7.3.12.m5-08.e2e.flow] Edit due, priority and effort, check off
       "aria-checked",
       "true",
     );
-    // Collapsed again: an expanded card stays where it is until it is collapsed.
-    await title.focus();
+    // Escape closes the window, and focus is back on the task's row.
     await page.keyboard.press("Escape");
-    await expect(title).toHaveAttribute("aria-expanded", "false");
+    await expect(body).toBeHidden();
+    await expect(title).toBeFocused();
 
     // Check off by keyboard: the box fills, focus moves on to the next row, the row leaves at once,
     // and the toast offers Undo.
@@ -272,14 +273,16 @@ test.describe("[A7.3.12.m5-08.e2e.flow] Edit due, priority and effort, check off
     const thirdTitle = rowOf(page, third).locator('[data-part="title"]');
     await thirdTitle.focus();
     await page.keyboard.press("Enter");
-    await expect(thirdTitle).toHaveAttribute("aria-expanded", "true");
-    const p1 = rowOf(page, third)
+    await expect(taskWindow(page, third)).toBeVisible();
+    const p1 = taskWindow(page, third)
       .getByRole("radiogroup", { name: "Priority" })
       .getByRole("radio", { name: "P1" });
     await p1.click();
     await expect(p1).toHaveAttribute("aria-checked", "true");
     await expect(toast(page)).toHaveCount(0);
     await expect.poll(async () => (await read(world, third)).task.priority).toBe(1);
+    await page.keyboard.press("Escape");
+    await expect(taskWindow(page, third)).toBeHidden();
     await page.locator("main").focus();
     await page.keyboard.press("Control+z");
     await expect(toast(page)).toHaveText("Nothing to undo");
@@ -311,21 +314,16 @@ test.describe("[A7.3.12.m5-08.e2e.conflict] Undo and Apply mine: an agent change
     if (ref === undefined) throw new Error("the task was not added");
     await signIn(page, world, `/s/${world.mira.id}/task/${ref}`);
     await showsSpace(page, world.mira.name);
-    const row = rowOf(page, ref);
-    await expect(row.locator('[data-part="title"]')).toHaveAttribute("aria-expanded", "true", {
-      timeout: SLOW_MS,
-    });
-    const body = row.locator('[data-part="expanded"]');
+    const body = taskWindow(page, ref);
+    await expect(body).toBeVisible({ timeout: SLOW_MS });
     const due = body.locator('[data-part="due"]');
 
     // The person renames the task; then an agent renames it again.
     const titleOf = async () =>
       ((await read(world, ref)).task as unknown as { title: string }).title;
     const mine = `Renew the parking permit online (${tag})`;
-    const title = row.locator('[data-part="title"]');
-    await title.focus();
-    await page.keyboard.press("F2");
-    await row.locator('[data-part="title-edit"]').fill(mine);
+    await body.locator('[data-part="window-title"]').click();
+    await body.locator('[data-part="title-edit"]').fill(mine);
     await page.keyboard.press("Enter");
     await expect.poll(titleOf).toBe(mine);
     const agents = `Renew the parking permit at the desk (${tag})`;
@@ -389,7 +387,7 @@ test.describe("[A5.3.12.e2e.redo-passed-over] Redo of a step an agent added to s
     const renamed = `Order the printer ink and paper (${tag})`;
     await rowOf(page, edited).locator('[data-part="title"]').focus();
     await page.keyboard.press("F2");
-    await rowOf(page, edited).locator('[data-part="title-edit"]').fill(renamed);
+    await taskWindow(page, edited).locator('[data-part="title-edit"]').fill(renamed);
     await page.keyboard.press("Enter");
     await expect.poll(titleOf).toBe(renamed);
     // Both undone, newest first.
@@ -441,7 +439,7 @@ test.describe("[A7.3.12.m5-08.e2e.ask] An agent-only field starts a request in t
     if (ref === undefined) throw new Error("the task was not added");
     await signIn(page, world, `/s/${world.mira.id}/task/${ref}`);
     await showsSpace(page, world.mira.name);
-    const row = rowOf(page, ref);
+    const row = taskWindow(page, ref);
     const composer = row.locator('[data-part="composer"]');
     await expect(composer).toBeVisible({ timeout: SLOW_MS });
     await row.locator('[data-part="context"]').click();
@@ -479,9 +477,13 @@ test.describe("[A5.3.11.e2e.unanswered] An undo that gets no answer does not hol
     const before = await titleOf();
     await row.locator('[data-part="title"]').focus();
     await page.keyboard.press("F2");
-    await row.locator('[data-part="title-edit"]').fill(`Book the boiler service early (${tag})`);
+    await taskWindow(page, ref)
+      .locator('[data-part="title-edit"]')
+      .fill(`Book the boiler service early (${tag})`);
     await page.keyboard.press("Enter");
     await expect.poll(titleOf).not.toBe(before);
+    await page.keyboard.press("Escape");
+    await expect(taskWindow(page, ref)).toBeHidden();
 
     // The first undo request never reaches the service (a connection that went away); a request
     // sent again goes through.
@@ -523,9 +525,9 @@ test.describe("[A5.3.11.e2e.finished-title] A title typed while the task is fini
     if (ref === undefined) throw new Error("the task was not added");
     await signIn(page, world, `/s/${world.mira.id}/task/${ref}`);
     await showsSpace(page, world.mira.name);
-    const row = rowOf(page, ref);
-    const title = row.locator('[data-part="title"]');
-    await expect(title).toHaveAttribute("aria-expanded", "true", { timeout: SLOW_MS });
+    const row = taskWindow(page, ref);
+    await expect(row).toBeVisible({ timeout: SLOW_MS });
+    const title = row.locator('[data-part="window-title"]');
     await title.focus();
     await page.keyboard.press("F2");
     const field = row.locator('[data-part="title-edit"]');
@@ -597,13 +599,10 @@ test.describe("[A7.3.12.m5-08.e2e.screens] Editing in both themes: screenshots a
         const page = await context.newPage();
         await signIn(page, world, `/s/${world.mira.id}/task/${ref}`);
         await showsSpace(page, world.mira.name);
-        const row = rowOf(page, ref);
-        await expect(row.locator('[data-part="title"]')).toHaveAttribute("aria-expanded", "true", {
-          timeout: SLOW_MS,
-        });
-        // A toast with its action, then the date popover open over the card.
-        await row.locator('[data-part="title"]').focus();
-        await page.keyboard.press("F2");
+        const row = taskWindow(page, ref);
+        await expect(row).toBeVisible({ timeout: SLOW_MS });
+        // A toast with its action, then the date popover open over the window.
+        await row.locator('[data-part="window-title"]').click();
         // Another title in each theme, so each one changes it.
         await row
           .locator('[data-part="title-edit"]')
@@ -628,7 +627,9 @@ test.describe("[A7.3.12.m5-08.e2e.screens] Editing in both themes: screenshots a
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
         );
         expect(scroll, "horizontal scroll at 390 px").toBeLessThanOrEqual(0);
-        await picture(page, `editing-${theme}-390.png`, { fullPage: true });
+        await picture(page, `editing-${theme}-390.png`);
+        // At this width the properties are behind Details.
+        await row.locator('[data-part="window-details"]').click();
         await row.locator('[data-part="due"]').click();
         const field = page.locator('[data-part="due-field"]');
         await expect(field).toBeFocused();

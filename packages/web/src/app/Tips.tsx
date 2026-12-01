@@ -2,10 +2,9 @@
 // mouse has stayed on it a moment, and at once when the keyboard brings focus to it. It is never the only
 // way to learn what a control does: the element's accessible name, or its `aria-description` when
 // the label says more than the name, carries the same words, so the label itself is hidden from
-// assistive technology. Escape closes it (WCAG 1.4.13): a label
-// the mouse brought, and nothing else; a label of the focused control goes with what Escape closes
-// there, so one press still closes the task or the editor. The pointer may move onto a label, and
-// it stays while the pointer is on either.
+// assistive technology. Escape closes it (WCAG 1.4.13), and also what Escape closes where the focus
+// is: a label is never what a person sees as open, so one press closes the window or the editor. The
+// pointer may move onto a label, and it stays while the pointer is on either.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import css from "./Tips.module.css";
 import { classes } from "./css.ts";
@@ -91,20 +90,19 @@ export function Tips() {
       hide();
     };
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || !visible) return;
-      if (!focused) {
-        event.preventDefault();
-        event.stopPropagation();
-      }
-      hide();
+      if (event.key === "Escape" && visible) hide();
     };
     const onScroll = () => {
       const element = current;
       const byFocus = focused;
       hide();
       // The page moved, and the mouse may rest on the same element still: no pointer event tells
-      // of that, so its label comes after the rest, as if the mouse had just arrived.
-      if (element !== undefined && !byFocus && element.matches(":hover")) show(element, REST_MS);
+      // of that, so its label comes after the rest, as if the mouse had just arrived. A label of
+      // the focused control comes back at once where the control is now (a window's column
+      // scrolls a control the keyboard reaches into view).
+      if (element === undefined) return;
+      if (byFocus && element === document.activeElement) show(element, 0, true);
+      else if (!byFocus && element.matches(":hover")) show(element, REST_MS);
     };
     document.addEventListener("pointerover", onOver);
     document.addEventListener("focusin", onFocus);

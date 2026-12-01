@@ -304,7 +304,7 @@ const LAST_SQL =
 
 const LIST_SQL =
   "SELECT id, reference, instance_id, route, state, reason, detail FROM launches " +
-  "WHERE task_id = $task ORDER BY created_at DESC, id DESC LIMIT 10";
+  "WHERE node_id = $task ORDER BY created_at DESC, id DESC LIMIT 10";
 
 /**
  * A `launches` row as the page's receipt, or undefined for a detail that does not parse. `runs`

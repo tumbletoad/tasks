@@ -14,6 +14,8 @@ import {
   openTask,
   picture,
   pictures,
+  signIn,
+  taskWindow,
   violations,
   watchViolations,
 } from "./page.ts";
@@ -44,9 +46,8 @@ async function addTask(world: World, title: string): Promise<string> {
   return ref;
 }
 
-const rowOf = (page: Page, ref: string) => page.locator(`main li[data-task="${ref}"]`);
 const stripOf = (page: Page, ref: string) =>
-  rowOf(page, ref).getByRole("toolbar", { name: "Act on this task" });
+  taskWindow(page, ref).getByRole("toolbar", { name: "Act on this task" });
 const openOf = (page: Page, ref: string) => stripOf(page, ref).locator('[data-part="open"]');
 const menuButton = (page: Page, ref: string) =>
   stripOf(page, ref).getByRole("button", { name: "Open with another agent" });
@@ -155,6 +156,33 @@ test.describe("[M6.e2e.open-choice] One Open button names its agent; the others 
     }
   });
 
+  test("the space's Open uses the space's last agent, and its menu opens with another, as a task's does", async ({
+    page,
+  }) => {
+    const world = await startWorld(built(), { agents: FIVE });
+    try {
+      await watchViolations(page);
+      await signIn(page, world, `/s/${world.mira.id}/library`);
+      const here = page.locator('[data-part="space-open"]');
+      const open = here.locator('[data-part="node-open"]');
+      await expect(open).toHaveText("Open in Claude Code", { timeout: SLOW_MS });
+      await here.getByRole("button", { name: "Open with another agent" }).click();
+      await expect(menu(page).getByRole("menuitemradio")).toHaveCount(5);
+      const sent = page.waitForRequest("**/api/v1/op/launch.open");
+      await menu(page)
+        .getByRole("menuitemradio", { name: /Codex · studio$/u })
+        .click();
+      expect((await sent).postDataJSON()).toMatchObject({ on: "space", instance: "codex-studio" });
+      // The space's last choice is now that agent, after a reload too.
+      await expect(open).toHaveText("Open in Codex · studio", { timeout: SLOW_MS });
+      await page.reload();
+      await expect(open).toHaveText("Open in Codex · studio", { timeout: SLOW_MS });
+      expect(await violations(page)).toEqual([]);
+    } finally {
+      await world.close();
+    }
+  });
+
   test("the strip with one, five and fifteen agents, and the open menu, in both themes at both widths", async ({
     page,
   }) => {
@@ -173,7 +201,7 @@ test.describe("[M6.e2e.open-choice] One Open button names its agent; the others 
           for (const width of [1440, 390]) {
             await page.setViewportSize({ width, height: 900 });
             await stripOf(page, ref).scrollIntoViewIfNeeded();
-            await picture(rowOf(page, ref), `open-${name}-${theme}-${String(width)}.png`);
+            await picture(taskWindow(page, ref), `open-${name}-${theme}-${String(width)}.png`);
             if (agents.length > 0) {
               await menuButton(page, ref).click();
               await expect(menu(page)).toBeVisible();

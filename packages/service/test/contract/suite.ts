@@ -326,11 +326,16 @@ export async function contractWorld(
   const launch = async (task: string, launchOptions: LaunchAsks = {}): Promise<WorldLaunch> => {
     // In the world's space by its ID, or the one asked for: a test may serve more spaces beside it.
     const at = launchOptions.space ?? space;
-    const read = (await opCall(
-      service.ops,
-      { class: "cli-interactive", env: {} },
-      { op: "task.get", input: { task, sections: ["history"] }, space: at },
-    )) as { task: { id: string } };
+    // A project's or the space's ID launches on that node; anything else names a task.
+    const node = /^(?:p|sp)_/u.test(task)
+      ? task
+      : (
+          (await opCall(
+            service.ops,
+            { class: "cli-interactive", env: {} },
+            { op: "task.get", input: { task, sections: ["history"] }, space: at },
+          )) as { task: { id: string } }
+        ).task.id;
     // Taken once: launches opened at the same time each keep their own number across the awaits.
     const number = (launches += 1);
     // An instance of its own, so a second launch of a task while the first is still opening is a
@@ -356,7 +361,7 @@ export async function contractWorld(
     const intent = await service.launches.open(
       at,
       {
-        task: read.task.id,
+        task: node,
         instance,
         route: "terminal",
         place: null,

@@ -25,6 +25,7 @@ import {
   RELEASE_PUBLIC_KEYS,
 } from "../../packages/service/src/version/release-keys.ts";
 import { isVersionName } from "../../packages/service/src/version/folder.ts";
+import { BOOTSTRAP_FILE, installerFile } from "../../packages/service/src/version/release.ts";
 
 export type InstallerKind = "sh" | "ps1";
 export const INSTALLER_KINDS: readonly InstallerKind[] = ["sh", "ps1"];
@@ -42,7 +43,7 @@ export class ReleaseKeyError extends Error {
 
 /** The installer's file name: install-<version>.sh, or install-<version>-test.sh for a test build. */
 export function installerName(kind: InstallerKind, version: string, build: BuildKind): string {
-  return `install-${version}${build === "test" ? "-test" : ""}.${kind}`;
+  return build === "test" ? `install-${version}-test.${kind}` : installerFile(kind, version);
 }
 
 /** The keys a script may pin: one or two OpenSSH Ed25519 lines, without comments. */
@@ -134,7 +135,7 @@ export function renderReleaseInstallers(
 
 /** The bootstrap's file name: what the one line on the release page fetches and pipes into sh. */
 export function bootstrapName(build: BuildKind): string {
-  return build === "test" ? "install-test.sh" : "install.sh";
+  return build === "test" ? "install-test.sh" : BOOTSTRAP_FILE;
 }
 
 export const BOOTSTRAP_TEMPLATE = fileURLToPath(new URL("./bootstrap.sh", import.meta.url));

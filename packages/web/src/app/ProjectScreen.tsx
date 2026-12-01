@@ -33,12 +33,13 @@ import { RoutineItem } from "../routine/Routine.tsx";
 import { refusalText } from "../folder/FolderDialog.tsx";
 import { PlacePicker } from "../task/PlacePicker.tsx";
 import { ArchivedLine, useArchive } from "./Archived.tsx";
+import { NodeOpen } from "./NodeOpen.tsx";
 import { useToast } from "./frame.ts";
 import { useProjectWrites } from "./projectWrites.ts";
 import { PlusIcon } from "./Icons.tsx";
 import { classes } from "./css.ts";
 import { useTitle } from "./frame.ts";
-import { useExpandInUrl } from "./pages.tsx";
+import { useTaskWindow } from "../window/history.ts";
 import css from "./ProjectScreen.module.css";
 
 const styles = classes(css, [
@@ -410,7 +411,7 @@ export function ProjectScreen({
 }) {
   const t = useT();
   const state = useLive();
-  const onExpand = useExpandInUrl();
+  const onExpand = useTaskWindow();
   const path = useMemo(() => trail(state.nodes, project), [state.nodes, project]);
   const row = path.at(-1);
   useTitle(row?.title ?? "");
@@ -459,6 +460,7 @@ export function ProjectScreen({
           <Tabs project={project} tasks={count} />
           {/* One group, so a narrow screen moves the actions under the tabs together. */}
           <div className={styles.acts}>
+            {holds ? <NodeOpen on={row.id} name={row.title} /> : null}
             {holds ? <MoveTo node={row} /> : null}
             {active ? <Archive node={row} /> : null}
             {holds ? (

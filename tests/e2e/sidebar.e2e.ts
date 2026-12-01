@@ -2,9 +2,9 @@
 // area folds and unfolds by a click and by the keyboard, stays folded after a reload, counts what
 // its view lists as tasks come and go, and nothing but the person's own fold moves an entry. The
 // world's other tests add tasks of their own, so the counts are read before and after.
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { picture, showsSpace, signIn, violations, watchViolations } from "./page.ts";
+import { eachTheme, picture, showsSpace, signIn, violations, watchViolations } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
 const sidebar = (page: Page) => page.getByRole("navigation", { name: "Views and projects" });
@@ -160,5 +160,66 @@ test.describe("[A5.3.3.e2e.sidebar-folds] an area folds in the side menu and cou
     await expect(page.getByRole("tooltip", { includeHidden: true })).toHaveText(long, {
       timeout: SLOW_MS,
     });
+  });
+});
+
+test.describe("[A5.3.3.e2e.sidebar-foot] Settings and New project stay in sight below a long tree", () => {
+  test("with a tree longer than the window the foot is in sight and works, and the last project scrolls fully into sight above it, also in the drawer at 390 px", async ({
+    page,
+    world,
+  }) => {
+    const tag = test.info().project.name;
+    const names = Array.from({ length: 30 }, (_, i) => `Shelf ${String(i + 1)} ${tag}`);
+    for (const path of names) {
+      await world.op(world.mira.id, "group.manage", { action: "create", path });
+    }
+    await watchViolations(page);
+    // Still pictures: no fade or colour change caught halfway.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await open(page, world, "today");
+
+    const holds = async (menu: Locator, width: number): Promise<void> => {
+      const settings = menu.getByRole("link", { name: "Settings" });
+      const add = menu.getByRole("button", { name: "New project" });
+      await expect(
+        menu.getByRole("link", { name: new RegExp(`^${names.at(-1) ?? ""},`) }),
+      ).toBeAttached({ timeout: SLOW_MS });
+      const last = menu.locator('ul[data-group="projects"] a').last();
+      await expect(last).not.toBeInViewport();
+      await expect(settings).toBeInViewport({ ratio: 1 });
+      await expect(add).toBeInViewport({ ratio: 1 });
+      await page.mouse.move(width - 1, 300);
+      await eachTheme(world, async (theme) => {
+        await picture(page, `sidebar-long-tree-${theme}-${String(width)}.png`);
+      });
+
+      // Read in order, the tree comes before the foot.
+      await last.focus();
+      await expect(last).toBeInViewport({ ratio: 1 });
+      const lastBox = await last.boundingBox();
+      const gearBox = await settings.boundingBox();
+      expect((lastBox?.y ?? 0) + (lastBox?.height ?? 0)).toBeLessThanOrEqual(gearBox?.y ?? 0);
+      await page.keyboard.press("Tab");
+      await expect(settings).toBeFocused();
+      await expect(settings).toBeInViewport({ ratio: 1 });
+    };
+
+    const side = sidebar(page);
+    await holds(side, 1440);
+    await side.getByRole("button", { name: "New project" }).click();
+    await expect(page.getByRole("dialog", { name: "New project" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: "New project" })).toHaveCount(0);
+    await side.getByRole("link", { name: "Settings" }).click();
+    await expect(page).toHaveURL(/\/settings$/);
+    await page.goBack();
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole("button", { name: "Menu" }).click();
+    const drawer = page.getByRole("dialog", { name: "Views and projects" });
+    await holds(drawer, 390);
+    await drawer.getByRole("button", { name: "New project" }).click();
+    await expect(page.getByRole("dialog", { name: "New project" })).toBeVisible();
+    expect(await violations(page)).toEqual([]);
   });
 });

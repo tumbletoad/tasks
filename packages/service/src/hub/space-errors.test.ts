@@ -72,3 +72,14 @@ describe("[A3.3.5.error-retry-words] an error's retry flag says what its sentenc
     expect(wrong).toEqual([]);
   });
 });
+
+describe("[A1.5.restore.older-backup] a backup this version cannot bring forward", () => {
+  test("is named, said to be intact, and no older one was restored in its place", () => {
+    const body = storageFailureBody("BACKUP_NOT_BROUGHT_FORWARD", "manual-fixture.db.gz");
+    expect(body.code).toBe("invalid_input");
+    expect(body.message).toContain("the backup manual-fixture.db.gz");
+    expect(body.message).toContain("The backup is intact");
+    expect(body.message).toContain("No older backup was restored in its place");
+    expect(body.message).not.toContain("does not verify");
+  });
+});

@@ -1,4 +1,4 @@
-// The expanded task's thread: notes, log entries, sessions and background
+// The task's thread, in its window: notes, log entries, sessions and background
 // runs, oldest first, as a conversation reads. Notes and log
 // entries come from the detail (detail.ts); sessions are the task's launch receipts and runs are
 // its run records, which the feed's launch and run events refresh. The last six entries show,
@@ -28,7 +28,7 @@ import { sayMsg } from "../row/say.ts";
 import { useClock } from "../row/useClock.ts";
 import { TEXT_MAX, type TextPart } from "../unsent.ts";
 import type { DetailLog, DetailNote, Edited } from "./detail.ts";
-import css from "./Expanded.module.css";
+import css from "./Task.module.css";
 import { Markdown } from "./markdown.tsx";
 import { Asked, RunBody } from "./RunBody.tsx";
 import { runLabel } from "./runs.ts";
@@ -217,6 +217,17 @@ export interface EntryEdit {
   /** Where the feed was when the entries were read: a correction is made from it. */
   readonly base: string;
   readonly save: (entry: string, words: string, base: string | undefined) => Promise<unknown>;
+}
+
+/** What scrolls the thread: the window's column it stands in, or else the page. */
+function scrollerOf(element: HTMLElement): Pick<Window, "scrollBy"> {
+  for (let at = element.parentElement; at !== null; at = at.parentElement) {
+    const overflow = getComputedStyle(at).overflowY;
+    if ((overflow === "auto" || overflow === "scroll") && at.scrollHeight > at.clientHeight) {
+      return at;
+    }
+  }
+  return window;
 }
 
 export function Thread({
@@ -429,7 +440,7 @@ export function Thread({
     anchor.current = undefined;
     const entry = entryOf(list.current, kept.key);
     if (entry === null) return;
-    window.scrollBy(0, entry.getBoundingClientRect().top - kept.top);
+    scrollerOf(entry).scrollBy(0, entry.getBoundingClientRect().top - kept.top);
     // The button went with the last of them: the place stays with the entry.
     if (document.activeElement === document.body) entry.focus({ preventScroll: true });
   });
@@ -583,7 +594,7 @@ function EntryLine({
     item.text,
     words !== undefined && words.partial === undefined,
   );
-  // Saved words show at once, until the card's next read brings them.
+  // Saved words show at once, until the next read brings them.
   const [text, saved] = useSaved(item.text);
   return (
     <li

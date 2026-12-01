@@ -18,6 +18,9 @@
 //   5. The candidate's self-test runs through its own version-local launcher
 //      (`versions/<v>/bin/ttasks doctor --self-test --json`): integrity, the runtime gate and the
 //      candidate's checks. Authenticity was settled in step 2; this is the functional half.
+//      Then its trial (trial.ts): the candidate judges each space the running service holds
+//      writable now, and rehearses its migration on a snapshot, changing nothing. A failure ends
+//      the update here as a failed self-test does.
 //   6. The journal records each stable launcher the switch changes, with its old and new SHA-256
 //      (phase `staged`), and on Windows each one is staged as `bin\<name>.new` (checked, flushed).
 //   7. Right before `current` changes, the restart is decided on what is so then: a service that
@@ -44,12 +47,14 @@
 //      (checkSpaces). Then the lock is let go.
 // Then old version folders go (retire.ts), which never removes the way back. It never touches a
 // person's data: spaces, `<config>` and `<state>` beyond its own files (update.lock, update.json,
-// install.json, and the self-test's folders in `<state>/tmp/`). A migration, if the new version needs one, runs later, when the new
-// version opens a space, behind its verified backup.
+// install.json, the self-test's folders in `<state>/tmp/`, and a downloaded release in
+// `<state>/downloads/`). A migration, if the new version needs one, runs later, when the new
+// version opens a space, behind its verified backup; its trial ran on a snapshot before the switch.
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import {
   closeSync,
+  existsSync,
   lstatSync,
   readdirSync,
   readFileSync,
@@ -60,6 +65,7 @@ import {
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { PRODUCT_ID, PRODUCT_NAME } from "@ttasks/brand";
+import { compareAppVersions, isAppVersion } from "@ttasks/storage";
 import { createFile, ensurePrivateDir, judgePath, makeDir } from "../hub/files.ts";
 import { acquireLock, LockBusy, type HeldLock } from "../hub/lock.ts";
 import { unsafeMessage } from "../hub/permissions.ts";
@@ -87,6 +93,7 @@ import {
   isVersionName,
   MANIFEST_FILE,
   readVersionManifest,
+  versionLauncher,
 } from "./folder.ts";
 import {
   readJournal,
@@ -96,8 +103,23 @@ import {
   type LauncherChange,
   type UpdateJournal,
 } from "./journal.ts";
+import {
+  downloadRelease,
+  findLatest,
+  GITHUB,
+  LatestError,
+  type LatestRelease,
+  type ReleaseSource,
+} from "./latest.ts";
 import { retireLocked } from "./retire.ts";
-import { hostPlatform, ReleaseError, verifyRelease, type VerifiedRelease } from "./release.ts";
+import { TRIAL_FORMAT, TRIAL_TELL_MS, type Trial } from "./trial.ts";
+import {
+  hostPlatform,
+  ReleaseError,
+  verifyRelease,
+  type Platform,
+  type VerifiedRelease,
+} from "./release.ts";
 import {
   repairLocked,
   supervisorReplaced,
@@ -332,10 +354,6 @@ export interface SelfTestResult {
 
 export type SelfTest = (versionFolder: string) => Promise<SelfTestResult>;
 
-/** The version-local launcher of a version folder (A2 3.12.3). */
-export const versionLauncher = (folder: string, platform: NodeJS.Platform): string =>
-  join(folder, "bin", platform === "win32" ? `${PRODUCT_ID}.exe` : PRODUCT_ID);
-
 /**
  * The self-test through the candidate's own version-local launcher: `doctor --self-test --json`,
  * so the candidate's runtime and bundle check themselves, with `current` still naming the old
@@ -405,6 +423,8 @@ export interface UpdateOptions {
   /** The service. Without it the update leaves the service alone. */
   readonly control?: ServiceControl;
   readonly selfTest: SelfTest;
+  /** The candidate's trial with the spaces writable now (trial.ts). Without it, none runs. */
+  readonly trial?: Trial;
   readonly seams?: UpdateSeams;
   /** Progress for people, one line at a time. */
   readonly say?: (line: string) => void;
@@ -419,6 +439,11 @@ export interface UpdateOptions {
    * runs is restarted, as the caller decided already.
    */
   readonly agreeRestart?: () => Promise<boolean>;
+  /**
+   * Only a version newer than the installed one is taken, checked again under the update lock:
+   * the newest release's, which may have been installed meanwhile.
+   */
+  readonly newerOnly?: boolean;
   readonly now?: () => Date;
   /**
    * What to do about background runs a restart would cut short, once the wait for them is over:
@@ -1376,6 +1401,166 @@ async function decideFirst(options: UpdateOptions, decision: Decision): Promise<
   return true;
 }
 
+/**
+ * The candidate's trial (trial.ts), before anything is switched: every space the running service
+ * holds writable now must pass it. A failure throws, and the update ends as after a failed
+ * self-test, with nothing changed.
+ */
+async function tryCandidate(
+  options: UpdateOptions,
+  target: string,
+  from: string,
+  to: string,
+): Promise<void> {
+  if (options.trial === undefined) return;
+  const notes = (await options.control?.running())?.spaces ?? [];
+  const writable = notes.filter(
+    (note): note is SpaceNote & { id: string } => note.state === "open" && note.id !== undefined,
+  );
+  const spaces = [...new Set(writable.map((note) => note.id))];
+  if (spaces.length === 0) return;
+  const count = spaces.length;
+  const tell = setTimeout(() => {
+    say(options, `Trying ${to} with your ${count === 1 ? "space" : `${String(count)} spaces`} …`);
+  }, TRIAL_TELL_MS);
+  let run;
+  try {
+    run = await options.trial(target, { format: TRIAL_FORMAT, spaces });
+  } finally {
+    clearTimeout(tell);
+  }
+  if (run.kind !== "failed") return;
+  const nameOf = (id: string): string => writable.find((n) => n.id === id)?.name ?? id;
+  const lines = [
+    ...(run.answer?.config === undefined ? [] : [run.answer.config]),
+    ...(run.answer?.spaces ?? [])
+      .filter((space) => space.verdict === "failed")
+      .map((space) => `${nameOf(space.id)}: ${space.message ?? "it did not pass."}`),
+  ];
+  throw new InstallError(
+    [
+      `${to} was tried with your spaces before the switch and did not pass, so nothing was changed and ${from} stays.`,
+      ...(lines.length > 0 ? lines : [`The trial ${run.why}.`]),
+      `Your spaces are as they were. Update again once that is fixed, or keep using ${from}.`,
+    ].join("\n"),
+    1,
+  );
+}
+
+/** Whether app version `a` is newer than `b`; a name that is no app version is never newer. */
+const isNewer = (a: string, b: string): boolean =>
+  isAppVersion(a) && isAppVersion(b) && compareAppVersions(a, b) > 0;
+
+/**
+ * What `ttasks update --check` finds, writing nothing: the installed version, the newest release,
+ * the same when it is newer, and whether an update was cut off and waits for its repair.
+ */
+export async function checkLatest(
+  options: Pick<UpdateOptions, "facts">,
+  source: ReleaseSource = GITHUB,
+): Promise<{
+  readonly installed: string;
+  readonly latest: LatestRelease;
+  readonly newer: LatestRelease | undefined;
+  readonly interrupted: boolean;
+}> {
+  const install = openInstall(options.facts);
+  const installed = currentInstalled(install);
+  const latest = await askLatest(source);
+  return {
+    installed,
+    latest,
+    newer: isNewer(latest.version, installed) ? latest : undefined,
+    interrupted: readJournal(install.state).kind !== "none",
+  };
+}
+
+async function askLatest(source: ReleaseSource): Promise<LatestRelease> {
+  try {
+    return await findLatest(source);
+  } catch (error) {
+    if (!(error instanceof LatestError)) throw error;
+    throw new InstallError(
+      `${error.message} Nothing was changed. With a release's files at hand: ${PRODUCT_ID} update --from <archive>`,
+      1,
+    );
+  }
+}
+
+/**
+ * `ttasks update` without an archive: the newest stable release (`checkLatest`'s), installed as
+ * `--from` installs an archive. All of it holds the update lock: an update that was cut off is
+ * finished or rolled back first, the installed version is looked at again, and only a newer
+ * release is downloaded into `<state>/downloads/<version>/`, where the downloads of other versions
+ * go. The download goes once the update completes; after a failure it stays for the next try,
+ * unless its files did not verify.
+ */
+export async function updateToLatest(
+  options: UpdateOptions,
+  latest: LatestRelease,
+  source: ReleaseSource = GITHUB,
+): Promise<UpdateResult> {
+  const install = openInstall(options.facts);
+  const platform = hostPlatform(install.platform);
+  if (platform === undefined)
+    throw new InstallError(`${PRODUCT_NAME} has no build for this machine.`, 1);
+  const lock = await lockForUpdate(install, options);
+  const decision: Decision = {};
+  try {
+    await at(options, "locked");
+    const repaired = await repairFirst(install, options, false, decision);
+    sayRepair(options, repaired.repair);
+    const from = currentInstalled(install);
+    if (!isNewer(latest.version, from)) {
+      say(options, `${PRODUCT_NAME} ${from} is up to date.`);
+      const spaces = await checkSpaces(install, options, from, undefined, repaired.seen);
+      return { outcome: "current", version: from, ...(spaces === undefined ? {} : { spaces }) };
+    }
+    const downloads = join(install.state, DOWNLOADS);
+    for (const entry of existsSync(downloads) ? readdirSync(downloads) : []) {
+      if (entry !== latest.version)
+        rmSync(join(downloads, entry), { recursive: true, force: true });
+    }
+    say(options, `Downloading ${PRODUCT_NAME} ${latest.version} …`);
+    let archive: string;
+    try {
+      archive = await downloadRelease(
+        latest.version,
+        platform,
+        join(downloads, latest.version),
+        source,
+      );
+    } catch (error) {
+      if (!(error instanceof LatestError)) throw error;
+      throw new InstallError(`${error.message} Nothing was changed.`, 1);
+    }
+    let result: UpdateResult;
+    try {
+      result = await installArchive(
+        install,
+        platform,
+        archive,
+        { ...options, newerOnly: true },
+        decision,
+        repaired,
+      );
+    } catch (error) {
+      // Files that do not verify are not kept for the next try.
+      if (error instanceof InstallError && error.exitCode === 5) {
+        rmSync(downloads, { recursive: true, force: true });
+      }
+      throw error;
+    }
+    if (result.outcome === "updated") rmSync(downloads, { recursive: true, force: true });
+    return result;
+  } finally {
+    lock.release();
+  }
+}
+
+/** The folder in `<state>` that holds a downloaded release until it is installed. */
+export const DOWNLOADS = "downloads";
+
 /** `ttasks update --from <archive>`. */
 export async function updateFromArchive(
   archive: string,
@@ -1391,110 +1576,129 @@ export async function updateFromArchive(
     await at(options, "locked");
     const repaired = await repairFirst(install, options, false, decision);
     sayRepair(options, repaired.repair);
-    const from = currentInstalled(install);
-    let release: VerifiedRelease;
+    return await installArchive(install, platform, archive, options, decision, repaired);
+  } finally {
+    lock.release();
+  }
+}
+
+/** The update from `archive`, under the update lock, once an interrupted update was repaired. */
+async function installArchive(
+  install: Install,
+  platform: Platform,
+  archive: string,
+  options: UpdateOptions,
+  decision: Decision,
+  repaired: Repaired,
+): Promise<UpdateResult> {
+  const from = currentInstalled(install);
+  let release: VerifiedRelease;
+  try {
+    release = verifyRelease(archive, options.keys, platform);
+  } catch (error) {
+    if (error instanceof ReleaseError) {
+      throw new InstallError(error.message, error.reason === "missing_file" ? 3 : 5);
+    }
+    throw error;
+  }
+  if (!isVersionName(release.version)) {
+    throw new InstallError(`${release.version} is not a version name.`, 5);
+  }
+  // Already current (also what a second update finds once the first made it so): nothing to do.
+  if (release.version === from) {
+    say(options, `${PRODUCT_NAME} ${from} is installed and current already.`);
+    const spaces = await checkSpaces(install, options, from, undefined, repaired.seen);
+    return { outcome: "current", version: from, ...(spaces === undefined ? {} : { spaces }) };
+  }
+  if (options.newerOnly === true && isNewer(from, release.version)) {
+    throw new InstallError(
+      `${PRODUCT_NAME} ${from} is installed, newer than ${release.version}. Nothing was changed.`,
+      1,
+    );
+  }
+  checkSelf(install, options, from);
+  let entries: ReadEntry[];
+  try {
+    entries = (platform === "win-x64" ? readZip : readTarGz)(release.bytes);
+  } catch {
+    throw new InstallError(`${release.archive} is signed but cannot be read as an archive.`, 5);
+  }
+  const problems = checkEntries(entries, install.platform === "win32");
+  if (problems.length > 0) {
+    throw new InstallError(
+      `${release.archive} holds entries a release may not hold (${problems.slice(0, 3).join("; ")}). Nothing from it was unpacked or run.`,
+      5,
+    );
+  }
+  const ran = await decideFirst(options, decision);
+  const held = ran ? await waitForRuns(options) : undefined;
+  let run: Switch | undefined;
+  try {
+    const journal: UpdateJournal = {
+      format: 1,
+      kind: "update",
+      from,
+      to: release.version,
+      phase: "prepare",
+      pid: process.pid,
+      started_at: (options.now?.() ?? new Date()).toISOString(),
+      staging: `.staging-${randomBytes(8).toString("hex")}`,
+      service: ran && (await options.control?.running()) !== undefined,
+      tested: false,
+      launchers: [],
+    };
+    writeJournal(install.state, journal);
+    await at(options, "prepared");
+    const target = join(install.root, VERSIONS, release.version);
+    const staging = join(install.root, VERSIONS, journal.staging ?? "");
+    let placed: string | undefined;
     try {
-      release = verifyRelease(archive, options.keys, platform);
-    } catch (error) {
-      if (error instanceof ReleaseError) {
-        throw new InstallError(error.message, error.reason === "missing_file" ? 3 : 5);
-      }
-      throw error;
-    }
-    if (!isVersionName(release.version)) {
-      throw new InstallError(`${release.version} is not a version name.`, 5);
-    }
-    // Already current (also what a second update finds once the first made it so): nothing to do.
-    if (release.version === from) {
-      say(options, `${PRODUCT_NAME} ${from} is installed and current already.`);
-      const spaces = await checkSpaces(install, options, from, undefined, repaired.seen);
-      return { outcome: "current", version: from, ...(spaces === undefined ? {} : { spaces }) };
-    }
-    checkSelf(install, options, from);
-    let entries: ReadEntry[];
-    try {
-      entries = (platform === "win-x64" ? readZip : readTarGz)(release.bytes);
-    } catch {
-      throw new InstallError(`${release.archive} is signed but cannot be read as an archive.`, 5);
-    }
-    const problems = checkEntries(entries, install.platform === "win32");
-    if (problems.length > 0) {
-      throw new InstallError(
-        `${release.archive} holds entries a release may not hold (${problems.slice(0, 3).join("; ")}). Nothing from it was unpacked or run.`,
-        5,
-      );
-    }
-    const ran = await decideFirst(options, decision);
-    const held = ran ? await waitForRuns(options) : undefined;
-    let run: Switch | undefined;
-    try {
-      const journal: UpdateJournal = {
-        format: 1,
-        kind: "update",
-        from,
-        to: release.version,
-        phase: "prepare",
-        pid: process.pid,
-        started_at: (options.now?.() ?? new Date()).toISOString(),
-        staging: `.staging-${randomBytes(8).toString("hex")}`,
-        service: ran && (await options.control?.running()) !== undefined,
-        tested: false,
-        launchers: [],
-      };
-      writeJournal(install.state, journal);
-      await at(options, "prepared");
-      const target = join(install.root, VERSIONS, release.version);
-      const staging = join(install.root, VERSIONS, journal.staging ?? "");
-      let placed: string | undefined;
-      try {
-        unpack(entries, staging, install.platform);
-        const manifest = readVersionManifest(staging);
-        if (manifest.version !== release.version || manifest.platform !== platform) {
-          throw new InstallError(
-            `${release.archive}'s manifest.json names another version or platform.`,
-            5,
-          );
-        }
-        const unpacked = checkVersionFolder(staging);
-        if (unpacked.length > 0) {
-          throw new InstallError(
-            `The unpacked files do not match manifest.json (${unpacked.slice(0, 3).join("; ")}). Nothing from them ran.`,
-            5,
-          );
-        }
-        await at(options, "unpacked");
-        if (place(staging, target)) placed = target;
-        writeJournal(install.state, { ...journal, staging: null });
-        await at(options, "placed");
-        say(options, `Self-test of ${release.version} through its own launcher:`);
-        const tested = await options.selfTest(target);
-        if (!tested.ok) {
-          throw new InstallError(
-            `${release.version} failed its self-test (${tested.failed.join("; ")}), so current was not changed.`,
-            1,
-          );
-        }
-        await at(options, "tested");
-      } catch (error) {
-        // Nothing was switched: the staging folder, the version folder this update put in place
-        // and the journal go, current stays.
-        rmSync(staging, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
-        if (placed !== undefined) discard(placed);
-        removeJournal(install.state);
-        if (error instanceof InstallError) throw error;
+      unpack(entries, staging, install.platform);
+      const manifest = readVersionManifest(staging);
+      if (manifest.version !== release.version || manifest.platform !== platform) {
         throw new InstallError(
-          `${release.archive} could not be put in place (${(error as Error).message}). current was not changed.`,
+          `${release.archive}'s manifest.json names another version or platform.`,
+          5,
+        );
+      }
+      const unpacked = checkVersionFolder(staging);
+      if (unpacked.length > 0) {
+        throw new InstallError(
+          `The unpacked files do not match manifest.json (${unpacked.slice(0, 3).join("; ")}). Nothing from them ran.`,
+          5,
+        );
+      }
+      await at(options, "unpacked");
+      if (place(staging, target)) placed = target;
+      writeJournal(install.state, { ...journal, staging: null });
+      await at(options, "placed");
+      say(options, `Self-test of ${release.version} through its own launcher:`);
+      const tested = await options.selfTest(target);
+      if (!tested.ok) {
+        throw new InstallError(
+          `${release.version} failed its self-test (${tested.failed.join("; ")}), so current was not changed.`,
           1,
         );
       }
-      run = { install, options, journal: { ...journal, staging: null }, decision, held, placed };
-      return await switchTo(run);
-    } finally {
-      if (run === undefined) held?.release();
-      else run.held?.release();
+      await at(options, "tested");
+      await tryCandidate(options, target, from, release.version);
+    } catch (error) {
+      // Nothing was switched: the staging folder, the version folder this update put in place
+      // and the journal go, current stays.
+      rmSync(staging, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+      if (placed !== undefined) discard(placed);
+      removeJournal(install.state);
+      if (error instanceof InstallError) throw error;
+      throw new InstallError(
+        `${release.archive} could not be put in place (${(error as Error).message}). current was not changed.`,
+        1,
+      );
     }
+    run = { install, options, journal: { ...journal, staging: null }, decision, held, placed };
+    return await switchTo(run);
   } finally {
-    lock.release();
+    if (run === undefined) held?.release();
+    else run.held?.release();
   }
 }
 

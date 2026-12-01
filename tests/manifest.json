@@ -615,6 +615,14 @@
       "profiles": ["v1"]
     },
     {
+      "id": "A1.5.migration.rehearsal",
+      "title": "A migration rehearsed on a snapshot while the older build's writer holds the space open and writes changes nothing in or beside the space but what a reader may leave (an empty -wal and the -shm): every write of the writer's stays, no migration commit lands, and the snapshot and SQLite's files beside it are gone; a step that fails on the copy is reported with the space as it was; a space at this build's revision gets no copy",
+      "source": "A1 3.17",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "A1.5.migration.stand-in-steps",
       "title": "The migration runner from 0.1 through the real 0.2 and 0.3 and a stand-in 0.4: one system commit per step, user_version, format, undo floor and space.json; a step that fails midway, in its verify or on a foreign key leaves the space at its revision, and it still opens",
       "source": "A1 3.17, A1 5, A7 3.8 M1.06, A7 3.10 M3.01",
@@ -672,7 +680,7 @@
     },
     {
       "id": "A1.3.15.folders.request-path",
-      "title": "Folders through the request path of a running service: a project made for a folder in one change, named after its folder when no name is given; the folder moved on disk with a task's folder and another project's inside it moving along in one change; a folder given another while it is still there leaving the folders inside it, named in the answer; the repository's name in the project list without its address; a folder added again for a project of that name and area answered as that project, a project's folder cleared; a folder inside the TTasks home or a space folder, a missing folder, a file and a relative path refused with nothing written; a retry that replays after the project was renamed; a new project named by several drafts or by calls at once made once; an agent's task filed into an area and project it names first, created with it; a project's folder that does not answer refused in time, holding up no other call of the space, and its late answer writing nothing",
+      "title": "Folders through the request path of a running service: a project made for a folder in one change, named after its folder when no name is given; the folder moved on disk with a task's folder and another project's inside it moving along in one change; a folder given another while it is still there leaving the folders inside it, named in the answer; the repository's name in the project list without its address; a folder added again for a project of that name and area answered as that project, a project's folder cleared; a folder inside the TTasks home or a space folder, a missing folder, a file and a relative path refused with nothing written; a retry that replays after the project was renamed; a new project named by several drafts or by calls at once made once; an agent's task filed into an area and project it names first, created with it; a project's folder that does not answer refused once a drive would have woken, holding up only the space's naming calls until then, and its late answer writing nothing; a folder that is only slow bound, and a task's digest not calling it missing while its look is late; a call's own working folder matched while another project's folder does not answer; a capture through a link to a project's folder keeping that project while the folder answers slowly",
       "source": "A1 3.15, A3 3.4.5",
       "owner": "M4",
       "kind": "ci",
@@ -713,6 +721,14 @@
     {
       "id": "A1.5.restore.new-folder",
       "title": "Restore into a new folder verifies sizes, SHA-256, integrity_check, revision and the sidecar's facts before the folder appears; a tampered, mismatched, linked or newer backup is refused and leaves nothing",
+      "source": "A1 3.18",
+      "owner": "M1",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "A1.5.restore.older-backup",
+      "title": "A backup an earlier build made, restored into a new folder, is brought to this build's schema before it is shown: the service serves the read-only copy's feed and its tasks; one without its search index restores with the index made again; one a step cannot bring forward is said as intact, and restore latest stops at it, never taking an older one",
       "source": "A1 3.18",
       "owner": "M1",
       "kind": "ci",
@@ -2284,6 +2300,20 @@
       "profiles": ["v1"]
     },
     {
+      "id": "S2.replay.reads-library",
+      "title": "What the library reads give for pages and sources at each level, held to the transcript the repository keeps: a page on the space, an area, a project in it, a task in that project and a task right in the area, each read with what holds it; the library's search by area and by project, finding the pages and the sources there; the pages the feed's snapshot carries; and the page Trash",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "S2.replay.reads-folders",
+      "title": "What the reads of groups and folders give on a tree space, held to the transcript the repository keeps: where a task or a routine opens, in its own folder or the nearest level's above it, here and on another machine, with a cleared folder and a task in the Trash; a task's and a project's folder as a move and a bind read them; the folders and tasks here compares; and the groups with their open tasks, a project inside a project and an archived one included",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "S2.replay.recorded",
       "title": "Named sequences of the write path held by pinned clocks to the transcript the repository keeps, every answer, refusal and read with each sequence's feed batch, task histories and activity list: notes written, edited, removed and put back on a project and the space; drafts with their log and sources, one matching an existing task by its key with its log, sources and new groups left out, and a finish's follow-up in new groups; a launch refused for a task in the Trash and sent again once it is back; a routine made, done, skipped and paused, and an agent's check-off refused; a page edited, appended to and renamed; Undo held back by a script's log and by its change, then taken anyway and redone; and every receipt each sequence's space keeps, its results by their slots",
       "owner": "M3",
@@ -3093,7 +3123,7 @@
     },
     {
       "id": "M6.e2e.open-choice",
-      "title": "In Chromium and Firefox against the real service at 1,440 and 390 px: the strip's Open opens with its agent, the menu opens with another from the keyboard, and after a reload the button names the one just used; axe finds nothing and nothing scrolls sideways",
+      "title": "In Chromium and Firefox against the real service at 1,440 and 390 px: the strip's Open opens with its agent, the menu opens with another from the keyboard, and after a reload the button names the one just used; the space's Open picks and offers its agents as a task's does; axe finds nothing and nothing scrolls sideways",
       "owner": "M6",
       "kind": "ci",
       "profiles": ["v1"]
@@ -4786,6 +4816,13 @@
       "profiles": ["v1"]
     },
     {
+      "id": "A2.desktop.windows-exe",
+      "title": "The Windows window's executable: the icon is an ICO of PNG images at the sizes Windows asks for, and Electron's executable is rewritten to carry it in place of its first icon group, with a version resource naming the product, its publisher, the version and the file's own name; the same input gives the same bytes",
+      "owner": "M2",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "A2.3.9.cli.open-window",
       "title": "ttasks open with the desktop window against a real service: the window gets the space's ID and the task and never a code; a start the window refused opens the browser with the reason in the fragment; --browser and --print-url never start it; an agent's shell starts no window; --no-sandbox is kept until --sandbox and refused without a window; a changed choice handed to an open window says that window keeps its mode until it is opened again; --print-url --json names the service's version and build; Linux needs a display; the refusal's reason comes from the AppArmor switch",
       "owner": "M2",
@@ -5238,6 +5275,14 @@
       "profiles": ["v1"]
     },
     {
+      "id": "A5.3.3.e2e.sidebar-foot",
+      "title": "In Chromium and Firefox against the real service: with a tree longer than the window, Settings and New project at the foot of the side menu are in sight and work, the last project scrolls fully into sight above them and Tab goes from it to Settings; the same in the drawer at 390 px; pictures at 1,440 and 390 px in Sumi and Washi, axe clean",
+      "source": "A5 3.3",
+      "owner": "M5",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "A5.3.3.e2e.sidebar-folds",
       "title": "Playwright against the real service process: an area of the side menu folds and unfolds by a click and by Enter and Space, stays folded after a reload and keeps its count folded; an area's and a project's counts follow a task that is added and one that is finished; opening an area, a project or a view moves no entry; a folded area holding the project on screen shows the way to it; a cut name shows whole in its tip",
       "source": "A5 3.3",
@@ -5295,7 +5340,7 @@
     },
     {
       "id": "A5.3.7.e2e.card-controls",
-      "title": "In Chromium and Firefox against the real service, at 1,440 and 390 px: a click on the empty space of a row's title column expands it and makes it current, while its star and a mouse selection of its summary do not; in the card, a note's Remove is a bin in sight without hover, the folder line's icon opens the folder chooser by mouse and by keyboard with its tip, the default five effort levels sit on one line, and Move to Trash is an icon with its tip, the last control on the Created line; the page meets no content-security-policy violation",
+      "title": "In Chromium and Firefox against the real service, at 1,440 and 390 px: a click on the empty space of a row's title column opens the task's window with focus on its heading, while its star and a mouse selection of its summary do not; in the window, a note's Remove is a bin in sight without hover, the folder line's icon opens the folder chooser by mouse and by keyboard with its tip, the default five effort levels sit on one line, and Move to Trash and Copy link are in the window's menu; the page meets no content-security-policy violation",
       "source": "A5 3.6, A5 3.7",
       "owner": "M5",
       "kind": "ci",
@@ -5430,7 +5475,7 @@
     },
     {
       "id": "A5.3.13.e2e.search-address",
-      "title": "In Chromium and Firefox against the real service: a capture draft switched to search, the search typed on and its expanded result leave the address free of the words, typing adds no history entry per keystroke, and a reload, Back and Forward bring the search back",
+      "title": "In Chromium and Firefox against the real service: a capture draft switched to search, the search typed on and its expanded result leave the address free of the words, typing adds no history entry per keystroke, a reload, Back and Forward bring the search back, and the address in a fresh tab opens the task's window over its own view",
       "source": "A5 3.3, A5 3.13",
       "owner": "M5",
       "kind": "ci",
@@ -5634,6 +5679,22 @@
     {
       "id": "A2.3.12.6.update.spaces",
       "title": "Every update, a retry, a rollback and a repair too, ends by asking the service of the current version, up to its stated bound, how each space opened, and names each that is not usable now in the service's own words, with the backup the service names for a failed migration and the rollback, and exits 8; the note taken right before the switch only leaves out a space that was so already; a space with two folders is judged by the one that serves it; a service that stops answering, also before its first answer once the update saw it run, leaves the spaces not checked and exits 8; a service that is not running is named, with what to run once it runs, and flags nothing; the others get one summary line",
+      "source": "A2 3.12.6",
+      "owner": "M6",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "A2.3.12.6.update.trial",
+      "title": "Before its switch an update tries the new version with every space the running service holds writable now: a space that does not pass stops the update with nothing changed, no version folder left and the old version current, and names the space and why; a space that is not writable now is not tried; a version without the trial goes on as before; after 5 s the person is told the trial runs; the trial itself checks identity, authority and revision with the new build's code and rehearses a migration, and finds a space that moved or another machine's",
+      "source": "A2 3.12.6, A1 3.17",
+      "owner": "M6",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "A2.3.12.6.update.latest",
+      "title": "ttasks update without an archive asks for the newest stable release with one request whose every header is named, refuses an incomplete release, a draft, a pre-release, a tag that is no version and GitHub's limit in words, downloads this platform's archive, SHA256SUMS and its signature by the exact tag owner-only with only the product's name, keeps no part of a broken transfer and says a full disk or a folder it may not write as that while complete files stay, and under the update lock finishes an update that was cut off before it says up to date, lets a second update wait and find the first's result, drops other versions' downloads, installs a newer release as from an archive and removes its download, changes nothing and keeps no download that does not verify, and never takes an older release",
       "source": "A2 3.12.6",
       "owner": "M6",
       "kind": "ci",
@@ -5881,7 +5942,7 @@
     },
     {
       "id": "A7.3.12.m5-06.e2e.expanded",
-      "title": "In Chromium and Firefox against the real service: a task link lands on the area view with the task expanded; sources show their own text with the key first and the person after, a blocked scheme as text; the project's folder line; the context as Markdown whose markup stays text and runs nothing; the last six thread entries then Earlier; the facts with short labels; no fact string twice; a new agent entry appears live; no CSP report",
+      "title": "In Chromium and Firefox against the real service: a task link lands on its project's screen with the task's window over it, focus on its heading and its path in the header; sources show their own text with the key first and the person after, a blocked scheme as text; the project's folder line; the context as Markdown whose markup stays text and runs nothing; the last six thread entries then Earlier; the properties with short labels; no fact string twice; the row under it does not grow; a new agent entry appears live; no CSP report",
       "source": "A5 3.7, A5 3.3, A5 3.26, A7 3.12 M5.06",
       "owner": "M5",
       "kind": "ci",
@@ -5889,7 +5950,7 @@
     },
     {
       "id": "A7.3.12.m5-06.e2e.task-links",
-      "title": "In Chromium and Firefox against the real service: a link to an Inbox task, a waiting task without an area, an area task and a completed task (with its outcome) each opens on its host view expanded, with its sidebar item current; a reload keeps it, collapsing pushes the view so Back reopens it, and an unknown task lands on the landing view with a toast",
+      "title": "In Chromium and Firefox against the real service: a link to an Inbox task, a waiting task without an area, an area task and a completed task (with its outcome) each opens its window over its host view, with its sidebar item current; a reload shows it again, Back closes it to the view, Forward opens it again, Close returns to the view, and an unknown task lands on the landing view with a toast",
       "source": "A5 3.3, A7 3.12 M5.06",
       "owner": "M5",
       "kind": "ci",
@@ -5897,7 +5958,7 @@
     },
     {
       "id": "A7.3.12.m5-06.e2e.keyboard",
-      "title": "In Chromium and Firefox against the real service, by keyboard alone: Enter expands and puts the task in the URL, Tab reaches the star, the collapse button, a source link and the strip, Escape collapses to the title, Back reopens, F2 renames with Enter (kept after a reload) and Escape cancels, typed letters stay in the field, and the list keys move on from the card's title",
+      "title": "In Chromium and Firefox against the real service, by keyboard alone: Enter on a row opens its window and puts the task in the URL with focus on the heading, Tab reaches the title, the Adds, a source link, the composer and the strip and never leaves the window, Escape closes it with focus back on the row, Forward reopens it, F2 on the row opens it renaming with Enter (kept after a reload), Escape in the editor keeps the window, and the list keys move on from the row's title",
       "source": "A5 3.7, A5 3.21, A5 3.22, A7 3.12 M5.06",
       "owner": "M5",
       "kind": "ci",
@@ -5905,7 +5966,7 @@
     },
     {
       "id": "A7.3.12.m5-06.e2e.screens",
-      "title": "In Chromium and Firefox against the real service: screenshots of the expanded task in Sumi and Washi at 1,440 px and 390 px, axe-core finds no violation in the expanded task in either theme, and nothing scrolls horizontally at 390 px (Washi, axe and the screenshots in Chromium only)",
+      "title": "In Chromium and Firefox against the real service: screenshots of a task's window in Sumi and Washi at 1,440 px and 390 px (its properties behind Details at 390 px), axe-core finds no violation in the window in either theme, and nothing scrolls horizontally at 390 px (Washi, axe and the screenshots in Chromium only)",
       "source": "A5 3.7, A5 3.19, A5 3.22, A7 3.12 M5.06",
       "owner": "M5",
       "kind": "ci",
@@ -5913,8 +5974,48 @@
     },
     {
       "id": "A7.3.12.m5-06.e2e.settled",
-      "title": "In Chromium and Firefox against the real service: while an expanded card's detail is held, after a reload and after a click on its row, at 1,440 px and 390 px with the list's end in view, no link or button the card drew meanwhile has moved once the detail arrives, nor the page's scroll, and Move to Trash then lands",
+      "title": "In Chromium and Firefox against the real service: while a task window's detail is held, after a reload and after a click on its row, at 1,440 px and 390 px with the list's end in view, no link or button the window drew meanwhile has moved once the detail arrives; opening by a click and closing by Escape keep the page's scroll and the row's place, with focus back on the row; Move to Trash from the window's menu then lands in the window",
       "source": "A5 3.7, A5 3.15, A7 3.12 M5.06",
+      "owner": "M5",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "A7.3.12.new-task.e2e.add",
+      "title": "In Chromium and Firefox against the real service: New task opens the new task's window over the page, in the screen's project with focus in its title; title, brief, description, priority and effort go in one add, and the window becomes the task's with its address, Back and a fresh tab; Ctrl+Enter in the top field carries its words, shortcuts as set properties; the words keep across Close, Back, Forward and a reload, a click outside while typing keeps the window, and Discard lets them go; a task checked off in that window leaves the list once it closes",
+      "source": "A5 3.7, A7 3.12",
+      "owner": "M5",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "A7.3.12.new-task.e2e.draft",
+      "title": "In Chromium and Firefox against the real service: the new task's fields are held while its add is on its way and only the draft that was sent is let go; a property set before any title is kept across Escape; Discard has an Undo; shortcuts alone in the top field are carried with no title left; the star is carried and schedule words stay in the title; Ctrl+Enter held down opens the window and adds nothing",
+      "source": "A5 3.7, A7 3.12",
+      "owner": "M5",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "A7.3.12.new-task.e2e.screens",
+      "title": "In Chromium and Firefox against the real service: screenshots of the new task's window empty and written in Sumi and Washi at 1,440 px and 390 px, axe-core finds no violation, and nothing scrolls sideways (Washi, axe and the screenshots in Chromium only)",
+      "source": "A5 3.7, A5 3.19, A7 3.12",
+      "owner": "M5",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "A7.3.12.m5-06.e2e.escape",
+      "title": "In Chromium and Firefox against the real service: one Escape closes a task's window, and the new task's, with a tip the mouse brought while an Open is on its way and once it runs, with a toast showing, and with the focus lost to the page",
+      "source": "A5 3.7, A7 3.12 M5.06",
+      "owner": "M5",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "A7.3.12.m5-06.e2e.outside",
+      "title": "In Chromium and Firefox against the real service: a click on the dimmed view while a subtask's title, a rename or the composer holds typed words keeps the window and the words; the same click with no field holding the keys closes it",
+      "source": "A5 3.7, A7 3.12 M5.06",
       "owner": "M5",
       "kind": "ci",
       "profiles": ["v1"]
@@ -6510,7 +6611,7 @@
     },
     {
       "id": "A7.3.12.m5-14.folders-list",
-      "title": "The folder chooser lists the folders in a typed folder and completes the name typed after it, names every project that has the folder typed, reads a huge folder up to its cap, says when a folder does not answer in time or gives what it read, names folders it may not read or cannot find, begins at the home and the folders that hold the projects, lists Windows drives and shares with ~ as the home, and makes a folder",
+      "title": "The folder chooser lists the folders in a typed folder and completes the name typed after it, names every project that has the folder typed, reads a huge folder up to its cap, says when a folder does not answer in time or gives what it read, names folders it may not read or cannot find, begins at the home and the folders that hold the projects, lists Windows drives (leaving out of the first screen one that does not answer a glance, and waiting longer for one opened) and shares with ~ as the home, and makes a folder",
       "owner": "M5",
       "kind": "ci",
       "profiles": ["v1"]

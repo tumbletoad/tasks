@@ -129,7 +129,7 @@ import {
   type OpenTaskResult,
   type PackContent,
 } from "../launch/open.ts";
-import type { Session, SessionPort } from "./binding.ts";
+import { sessionTask, type Session, type SessionPort } from "./binding.ts";
 import { checkGrant, grantRefused, standingOf, type HomeGate } from "./grant.ts";
 import { dueDate, localTimeZone, pastInstant, sourceInstant } from "./dates.ts";
 import { HERE_ROWS, hereOf, hereRows, type Here, type Match } from "./here.ts";
@@ -175,7 +175,7 @@ import {
 import type { FolderMarkers } from "./marker.ts";
 import { repoName } from "./repo.ts";
 import { SearchCursors } from "../search/cursors.ts";
-import type { SearchPlan } from "../search/plan.ts";
+import { presented, type Presented, type SearchPlan } from "../search/plan.ts";
 import { damagedIndex, runSearch, type SearchInput, type SearchResult } from "../search/search.ts";
 import { parseQuery, printQuery, termsOf, type Term } from "../search/query.ts";
 import { editDistance, fold, resolveGroup } from "./groups.ts";
@@ -205,6 +205,7 @@ import {
   readTaskProject,
   readTaskRef,
   readTitles,
+  readLaunchNode,
   notFound,
   taskKey,
   logOf,
@@ -236,7 +237,7 @@ import { readFinished } from "./task-rows.ts";
 import { readChangeTasks, readTrash } from "./trash.ts";
 import { readActivity } from "./activity.ts";
 import { digestFolderOf } from "./digest-folder.ts";
-import { checkInput, checkPlan, presentedSql, treeTables, type Presented } from "./tree.ts";
+import { checkInput, checkPlan, treeTables } from "./tree.ts";
 import { mapOf, nodeRoot, readTree, taskRoot, treePage, type TreeRoot } from "./tree-map.ts";
 import {
   noRoutine,
@@ -1758,13 +1759,23 @@ async function holderOf(call: Call): Promise<{ owner: string; on: string } | und
 /**
  * The task a call names, else its session's task, else `unbound` with the tasks for the caller's
  * `cwd` as candidates, best first, when it gave one. The working folder never picks the task:
- * the model or the user chooses from the candidates.
+ * the model or the user chooses from the candidates. A session on a project or the space has no
+ * task of its own: a call about a task names it.
  */
 async function taskOf(call: Call, place = false): Promise<string> {
   const task = call.input["task"];
   if (typeof task === "string") return task;
-  const bound = sessionIn(call)?.task;
+  const session = sessionIn(call);
+  const bound = sessionTask(session);
   if (bound !== undefined) return bound;
+  if (session !== undefined) {
+    const on = session.anchor.kind === "space" ? "the space" : `project ${session.anchor.id}`;
+    throw new AppError({
+      code: "unbound",
+      message: `Name the task: this session is on ${on}, not on one task.`,
+      hint: `Pass task, such as M-41. ${way(faceOf(call), "tree.list", "") ?? "The list"} lists the tasks under it.`,
+    });
+  }
   const cwd = call.input["cwd"];
   let candidates: Record<string, unknown>[] = [];
   if (typeof cwd === "string") {
@@ -1799,7 +1810,8 @@ async function taskOf(call: Call, place = false): Promise<string> {
 /**
  * Where write_page puts a page: what `given` names, a task by its reference, `"task"` for the
  * session's task, or by default the session task's project, else its area, else the task itself.
- * The space is never the default: it is in every trail.
+ * A session on a project or the space puts it there. The space is never a task's default: it is in
+ * every trail.
  */
 async function holderFor(
   call: Call,
@@ -1808,6 +1820,10 @@ async function holderFor(
   given: string | undefined,
   field: string,
 ): Promise<PageOwner> {
+  const anchor = sessionIn(call)?.anchor;
+  if (given === undefined && anchor !== undefined && anchor.kind !== "task") {
+    return anchor.kind === "space" ? { kind: "space" } : { kind: "project", project: anchor.id };
+  }
   if (given === undefined || given === "task") {
     const task = await taskOf(call, given === undefined);
     if (given === "task") return { kind: "task", task };
@@ -1845,7 +1861,9 @@ async function targetIn(
  * space as every tool finds one; without a root, the session's task, else the space.
  */
 async function treeRootOf(call: Call, reader: WorkerConnection, given: unknown): Promise<TreeRoot> {
-  const named = typeof given === "string" ? given.trim() : sessionIn(call)?.task;
+  const anchor = sessionIn(call)?.anchor;
+  const named =
+    typeof given === "string" ? given.trim() : anchor?.kind === "space" ? "space" : anchor?.id;
   if (named === undefined) return nodeRoot(reader, undefined);
   const space = await readSpace(reader);
   const key = taskKey(named);
@@ -1862,6 +1880,56 @@ async function treeRootOf(call: Call, reader: WorkerConnection, given: unknown):
   const target = await targetIn(call, named, space.refPrefix, "root");
   if ("page" in target) throw notFound();
   return nodeRoot(reader, target.node.kind === "space" ? undefined : target.node.id);
+}
+
+/** The project `on` names, by its ID or path, or none for the space: what a launch opens on. */
+async function launchNodeOf(call: Call, on: string): Promise<string | undefined> {
+  const space = await readSpace(readerOf(call.space));
+  const target = await targetIn(call, on, space.refPrefix, "on");
+  if ("page" in target) {
+    throw invalid("on", "on names a project or the space", "Pass task for a task.");
+  }
+  return target.node.kind === "space" ? undefined : target.node.id;
+}
+
+/**
+ * The first read of a launch on a project or the space: the node as `read` gives it, the person's
+ * request, and the map of what is under it, with the skills, as a task's first read has them.
+ */
+async function overviewOf(call: Call, launch: FoundLaunch): Promise<Record<string, unknown>> {
+  const reader = readerOf(call.space);
+  const isSpace = launch.task.startsWith("sp_");
+  const key = isSpace ? "space" : launch.task;
+  let answer: Record<string, unknown>;
+  try {
+    const space = await readSpace(reader);
+    const target = await targetIn(call, key, space.refPrefix, "launch");
+    if ("page" in target) throw launchUnknown(false);
+    const node = await nodeView(reader, target.node, undefined);
+    const tree = await readTree(reader, isSpace ? undefined : launch.task, key);
+    const asked = launch.request;
+    const body =
+      asked === undefined ? undefined : await readPersonsNote(reader, launch.task, asked);
+    answer = {
+      view: "overview",
+      as_of: tree.space.asOf,
+      bound: sessionIn(call)?.anchor.id === launch.task,
+      ...(asked === undefined
+        ? {}
+        : {
+            request:
+              body === undefined ? { note: asked, removed: true } : { note: asked, text: body },
+          }),
+      node,
+      map: await mapOf(reader, tree),
+      ...listFields(await listSkills(call.host.skillsFolder)),
+    };
+  } catch (error) {
+    if (error instanceof AppError) throw error;
+    throw storageFailure(error);
+  }
+  await markConnected(call, launch);
+  return answer;
 }
 
 /** A launch as its reference finds it in the call's space. */
@@ -2295,7 +2363,7 @@ async function draftFolders(
       const live = found?.projects.filter((p) => !p.archived) ?? [];
       let chosen = live.length === 1 ? live[0] : undefined;
       if (live.length > 1) {
-        const task = sessionIn(call)?.task;
+        const task = sessionTask(sessionIn(call));
         bound ??=
           task === undefined
             ? Promise.resolve(undefined)
@@ -3103,10 +3171,10 @@ async function updateRepeat(call: Call): Promise<Record<string, unknown>> {
 
 const ROUTINE_RUN = {
   /** A run of the routine, by its ID. */
-  own: "SELECT id FROM main.runs WHERE id = $run AND task_id = $id",
+  own: "SELECT id FROM main.runs WHERE id = $run AND node_id = $id",
   /** The run of the routine whose conversation the launch `$launch` continues. */
   continued:
-    "SELECT u.id FROM main.launches l JOIN main.runs u ON u.task_id = $id " +
+    "SELECT u.id FROM main.launches l JOIN main.runs u ON u.node_id = $id " +
     "AND json_extract(u.detail, '$.evidence.native_id') = json_extract(l.detail, '$.evidence.resumes') " +
     "WHERE l.id = $launch ORDER BY u.queued_at DESC, u.id DESC LIMIT 1",
 } as const;
@@ -4131,7 +4199,7 @@ async function foundBeside(
   const reader = treeTables(readerOf(call.space));
   const found = await reader.transaction(
     "deferred",
-    kinds.map((kind) => ({ sql: presentedSql(plan.sql, kind), params: plan.params, mode: "all" })),
+    kinds.map((kind) => ({ sql: presented(plan.sql, kind), params: plan.params, mode: "all" })),
   );
   const rowsOf = (kind: Presented) =>
     ((found[kinds.indexOf(kind)] as Row[] | undefined) ?? []).slice(0, SEARCH_IDS);
@@ -4476,7 +4544,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const cwd = !reading && typeof input["cwd"] === "string" ? input["cwd"] : undefined;
     // Null: a cwd that relates to no folder here, so no task matches it.
     const found = cwd === undefined ? undefined : ((await hereFor(call, cwd)) ?? null);
-    const boundTask = sessionIn(call)?.task;
+    const boundTask = sessionTask(sessionIn(call));
     const status = await readStatus(reader, {
       clock: { today: call.today, now, timeZone: (call.host.timeZone ?? localTimeZone)() },
       since: sinceOf(input["since"], now),
@@ -4590,6 +4658,8 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     if (typeof input["launch"] === "string") {
       if (input["task"] !== undefined) throw invalid("task", "Pass task or launch, not both");
       launch = await launchOf(call, input["launch"]);
+      // A launch on a project or the space reads as its overview.
+      if (!launch.task.startsWith("t_")) return overviewOf(call, launch);
       task = launch.task;
     } else {
       task = await taskOf(call);
@@ -4662,7 +4732,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const notes = named === undefined ? {} : { notes: read.named.map(noteOf) };
     const removed = read.removedNotes.map(noteOf);
     // The connection is this task's session: its later calls need no task.
-    const bound = sessionIn(call)?.task === String(read.row["id"]);
+    const bound = sessionTask(sessionIn(call)) === String(read.row["id"]);
     // What the person asked this launch's agent to do: the note the launch names. The launch named
     // a note of the person's, so one not read now was taken back.
     const asked = launch?.request;
@@ -4964,7 +5034,13 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       throw invalid("at", "A note is dated when it is written", "Give the entry a log kind.");
     }
     const at = pastAt(call, input["at"], "at");
-    const holder = await holderOf(call);
+    // A session on a project or the space logs on it when the call names neither task nor on.
+    const anchor = sessionIn(call)?.anchor;
+    const holder =
+      (await holderOf(call)) ??
+      (input["task"] === undefined && anchor !== undefined && anchor.kind !== "task"
+        ? { owner: anchor.id, on: anchor.kind === "space" ? "space" : anchor.id }
+        : undefined);
     const sent: TreeCommand = {
       command: "note.add",
       input: {
@@ -5257,9 +5333,24 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const writer = writerOf(call.space);
     const space = call.space.id;
     if (space === undefined) throw spaceUnavailable("not_served", false);
+    // A launch opens on a task, or on a project or the space (`on`): one of them.
+    const on = typeof input["on"] === "string" ? input["on"] : undefined;
+    if ((on === undefined) === (input["task"] === undefined)) {
+      throw invalid(on === undefined ? "task" : "on", "Pass task or on, one of them");
+    }
+    if (on !== undefined && input["pack"] === true) {
+      throw invalid("pack", "The context pack is a task's", "Copy the pointer, or open it.");
+    }
     let read;
     try {
-      read = await readLaunchTask(readerOf(call.space), String(input["task"]), host.machine.id);
+      read =
+        on === undefined
+          ? await readLaunchTask(readerOf(call.space), String(input["task"]), host.machine.id)
+          : await readLaunchNode(
+              readerOf(call.space),
+              await launchNodeOf(call, on),
+              host.machine.id,
+            );
     } catch (error) {
       if (error instanceof AppError) throw error;
       throw storageFailure(error);
@@ -5349,7 +5440,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
               space,
               op: "entry.add",
               input: {
-                task: read.id,
+                ...(on === undefined ? { task: read.id } : { on: read.ref }),
                 kind: "note",
                 text: body,
                 ...(forAgents ? { for_agents: true } : {}),
@@ -5417,7 +5508,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
           limit: typeof call.input["limit"] === "number" ? call.input["limit"] : 15,
           agent: call.principal.audience === "agent",
           parsed: printQuery(query),
-          task: sessionIn(call)?.task,
+          task: sessionTask(sessionIn(call)),
           ...(tree === undefined
             ? {}
             : { tree: { projects: tree.projects, space: tree.space.id } }),
@@ -5428,7 +5519,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     }
     const { host } = call;
     const space = call.space.id ?? "";
-    const boundTask = sessionIn(call)?.task;
+    const boundTask = sessionTask(sessionIn(call));
     const named = call.input["time_zone"];
     if (named !== undefined && !isTimeZone(named)) {
       throw invalid("time_zone", "Not a time zone this service knows", "Name an IANA time zone.");
@@ -6795,6 +6886,9 @@ function sessionOf(
     ...(session === undefined || bound === undefined
       ? {}
       : { task: bound.ref, notes_for_agents: bound.instructions }),
+    ...(session === undefined || session.anchor.kind === "task"
+      ? {}
+      : { on: session.anchor.kind === "space" ? "space" : session.anchor.id }),
     ...(instance !== undefined && CLIENT_WORD.test(instance) ? { instance } : {}),
     ...(app !== undefined && CLIENT_WORD.test(app) ? { app } : {}),
   };

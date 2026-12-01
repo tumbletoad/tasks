@@ -70,6 +70,7 @@ const numbered = (n: number, fields: Partial<TaskRow> = {}): TaskRow => ({
 const task = (n: number, space = SPACE, started: AgentsTask["started"] = "run"): AgentsTask => ({
   space,
   spaceName: "Mira",
+  kind: "task",
   id: `t_${String(n).padStart(5, "0")}`,
   ref: `M-${String(n)}`,
   started,

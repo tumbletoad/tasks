@@ -1,7 +1,7 @@
-// The migration runner behind its barrier backup, on tree spaces this build made (1.0), with a
-// made-up 1.1 that lives in the test tree only (stand-in-steps.ts), in the calling thread and on
+// The migration runner behind its barrier backup, on tree spaces this build made (1.1), with a
+// made-up 1.2 that lives in the test tree only (stand-in-steps.ts), in the calling thread and on
 // open in the storage worker, where the space's writer migrates it under its own claim before the
-// write path attaches. "This build" is the real one; "the next build" knows the 1.1.
+// write path attaches. "This build" is the real one; "the next build" knows the 1.2.
 import { copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
@@ -22,7 +22,7 @@ import { StorageWorker } from "../src/worker/client.ts";
 import { backupsBeside, readFacts, writeCommits } from "./backup-helpers.ts";
 import { createRequest, FIXTURE_MACHINE, ownerCredential } from "./fixture-requests.ts";
 import { checkedDriver, createFixtureSpace, tempFolders } from "./space-helpers.ts";
-import { STEP_SETS, STEPS_1_1 } from "./stand-in-steps.ts";
+import { STEP_SETS, STEPS_1_2 } from "./stand-in-steps.ts";
 import { treeHistoryProblems } from "./tree-helpers.ts";
 import { rejection, workerWithSteps } from "./worker-helpers.ts";
 
@@ -55,9 +55,9 @@ async function treeSpace(commits = 3): Promise<string> {
   return folder;
 }
 
-/** A storage worker of the next build (1.1), or of a build with failing stand-in steps. */
+/** A storage worker of the next build (1.2), or of a build with failing stand-in steps. */
 async function worker(set?: keyof typeof STEP_SETS): Promise<StorageWorker> {
-  const started = await workerWithSteps(set ?? "1.1");
+  const started = await workerWithSteps(set ?? "1.2");
   workers.push(started);
   return started;
 }
@@ -87,7 +87,7 @@ async function read<T>(folder: string, fn: (conn: Connection) => T): Promise<T> 
     await checkedDriver(),
     folder,
     { role: "reader" },
-    { steps: STEPS_1_1 },
+    { steps: STEPS_1_2 },
   );
   try {
     return fn(opened.conn);
@@ -130,7 +130,7 @@ describe("[A1.5.migration.barrier] a migration whose backup fails never starts",
           folder,
           { backupDir: backupsBeside(folder) },
           {
-            steps: STEPS_1_1,
+            steps: STEPS_1_2,
             backup: {
               at: (p) => {
                 if (p === point) throw new Error("a stand-in fault");
@@ -142,7 +142,7 @@ describe("[A1.5.migration.barrier] a migration whose backup fails never starts",
       expect(outcome.stage, point).toBe("backup");
       expect(outcome.error.code, point).toBe("BACKUP_FAILED");
       // The state it was tried on, so the next build does not try it again by itself (A1 3.17).
-      expect(outcome.error.attempt, point).toMatchObject({ from: 1000, to: 1001 });
+      expect(outcome.error.attempt, point).toMatchObject({ from: 1001, to: 1002 });
       expect(outcome.backup, point).toBeUndefined();
       expect(await state(folder), point).toEqual(before);
       // A failure after the sidecar was published leaves the pair to the reader's checks (A1
@@ -156,10 +156,10 @@ describe("[A1.5.migration.barrier] a migration whose backup fails never starts",
     // build, which would migrate it. Only the migration runner's writer accepts the older revision.
     openSpace(checked, folder, { role: "writer" }).conn.close();
     await expectCode(
-      () => openSpaceWith(checked, folder, { role: "writer" }, { steps: STEPS_1_1 }),
+      () => openSpaceWith(checked, folder, { role: "writer" }, { steps: STEPS_1_2 }),
       "SPACE_NEEDS_MIGRATION",
     );
-    const reader = openSpaceWith(checked, folder, { role: "reader" }, { steps: STEPS_1_1 });
+    const reader = openSpaceWith(checked, folder, { role: "reader" }, { steps: STEPS_1_2 });
     expect(reader.readOnlyReasons).toEqual(["older_revision"]);
     reader.conn.close();
   });
@@ -175,7 +175,7 @@ describe("[A1.5.migration.barrier] a migration whose backup fails never starts",
     );
     expect(error.code).toBe("BACKUP_FAILED");
     expect(error.message).toMatch(
-      /^The barrier backup before the migration to 1\.1 failed, so nothing was migrated\. The space stays at 1\.0\. The space's backups folder is not there\. /,
+      /^The barrier backup before the migration to 1\.2 failed, so nothing was migrated\. The space stays at 1\.1\. The space's backups folder is not there\. /,
     );
     expect(error.message).not.toContain(folder);
     expect(await state(folder)).toEqual(before);
@@ -183,7 +183,7 @@ describe("[A1.5.migration.barrier] a migration whose backup fails never starts",
     expect(error.attempt).toBeUndefined();
     const { conn, info } = await w.openSpaceReader(folder);
     expect(info.readOnlyReasons).toEqual(["older_revision"]);
-    expect(info.revision).toEqual({ major: 1, minor: 0 });
+    expect(info.revision).toEqual({ major: 1, minor: 1 });
     await conn.close();
   });
 
@@ -196,7 +196,7 @@ describe("[A1.5.migration.barrier] a migration whose backup fails never starts",
         folder,
         { backupDir: backupsBeside(folder) },
         {
-          steps: STEPS_1_1,
+          steps: STEPS_1_2,
           backup: {
             at: (p) => {
               if (p !== "sidecar-published") return;
@@ -217,7 +217,7 @@ describe("[A1.5.migration.barrier] a migration whose backup fails never starts",
     // The verified backup stays: it is a good backup of the state before that write.
     expect(outcome.backup?.sidecar.kind).toBe("pre-migrate");
     expect(outcome.error.message).toContain(`Backup: ${outcome.backup?.name ?? "?"}`);
-    expect((await state(folder)).userVersion).toBe(1000);
+    expect((await state(folder)).userVersion).toBe(1001);
   });
 
   test("a space whose writer is open is never migrated beside it: the migration runs under the writer's claim, and the tree's writer then writes", async () => {
@@ -239,7 +239,7 @@ describe("[A1.5.migration.barrier] a migration whose backup fails never starts",
         )
       ).code,
     ).toBe("SPACE_WRITER_TAKEN");
-    expect(await state(folder)).toMatchObject({ userVersion: 1000, lastSeq: 3 });
+    expect(await state(folder)).toMatchObject({ userVersion: 1001, lastSeq: 3 });
     expect(listBackups(backupsBeside(folder)).backups).toEqual([]);
     await writer.close();
 
@@ -248,17 +248,17 @@ describe("[A1.5.migration.barrier] a migration whose backup fails never starts",
       backupDir: backupsBeside(folder),
       machine: FIXTURE_MACHINE,
     });
-    expect(migratedWriter.revision).toEqual({ major: 1, minor: 1 });
+    expect(migratedWriter.revision).toEqual({ major: 1, minor: 2 });
     expect(migratedWriter.readOnlyReasons).toEqual([]);
     expect(migratedWriter.migration).toMatchObject({
-      from: { major: 1, minor: 0 },
-      to: { major: 1, minor: 1 },
+      from: { major: 1, minor: 1 },
+      to: { major: 1, minor: 2 },
       seqs: [4],
       manifestWritten: true,
     });
     expect(migratedWriter.migration?.backup.sidecar).toMatchObject({
       kind: "pre-migrate",
-      user_version: 1000,
+      user_version: 1001,
       seq: 3,
     });
     // While it is open, no other writer of the process opens the space.
@@ -283,7 +283,7 @@ describe("[A1.5.migration.barrier] a migration whose backup fails never starts",
     expect(result.status).toBe("applied");
     expect(result.seq).toBe(5);
     await migratedWriter.close();
-    expect(await state(folder)).toMatchObject({ userVersion: 1001, lastSeq: 5 });
+    expect(await state(folder)).toMatchObject({ userVersion: 1002, lastSeq: 5 });
     await read(folder, (conn) => {
       expect(treeHistoryProblems(conn)).toEqual([]);
     });
@@ -326,8 +326,8 @@ async function readOwner(folder: string) {
   });
 }
 
-describe("[A1.5.migration.stand-in-steps] the runner from the tree's 1.0 to a made-up 1.1", () => {
-  test("1.0 to 1.1: a system commit, user_version, format, undo floor, space.json, the index made again, the history whole", async () => {
+describe("[A1.5.migration.stand-in-steps] the runner from the tree's 1.1 to a made-up 1.2", () => {
+  test("1.1 to 1.2: a system commit, user_version, format, undo floor, space.json, the index made again, the history whole", async () => {
     const checked = await checkedDriver();
     const folder = await treeSpace(3);
     const at = Date.UTC(2026, 10, 13, 9, 0, 0);
@@ -336,24 +336,24 @@ describe("[A1.5.migration.stand-in-steps] the runner from the tree's 1.0 to a ma
         checked,
         folder,
         { backupDir: backupsBeside(folder), now: () => at },
-        { steps: STEPS_1_1 },
+        { steps: STEPS_1_2 },
       ),
     );
-    expect(outcome.from).toEqual({ major: 1, minor: 0 });
-    expect(outcome.to).toEqual({ major: 1, minor: 1 });
+    expect(outcome.from).toEqual({ major: 1, minor: 1 });
+    expect(outcome.to).toEqual({ major: 1, minor: 2 });
     expect(outcome.seqs).toEqual([5]);
     expect(outcome.manifestWritten).toBe(true);
     // The barrier backup is of the revision the runner started from.
     expect(outcome.backup.sidecar).toMatchObject({
       kind: "pre-migrate",
-      user_version: 1000,
+      user_version: 1001,
       seq: 4,
     });
     expect(outcome.backup.name.startsWith("pre-migrate-")).toBe(true);
 
     const facts = await readFacts(folder);
-    expect(facts.userVersion).toBe(1001);
-    expect(facts.space.format).toEqual({ major: 1, minor: 1 });
+    expect(facts.userVersion).toBe(1002);
+    expect(facts.space.format).toEqual({ major: 1, minor: 2 });
     expect(facts.space.lastSeq).toBe(5);
     expect(facts.space.undoFloorSeq).toBe(5);
     expect(facts.counts["test_labels"]).toBe(0);
@@ -371,7 +371,7 @@ describe("[A1.5.migration.stand-in-steps] the runner from the tree's 1.0 to a ma
         origin: "migration",
         actor_kind: "system",
         scope_id: "system",
-        request_id: `migrate-1001-${authority.incarnation.slice(3)}`,
+        request_id: `migrate-1002-${authority.incarnation.slice(3)}`,
         epoch: 1,
         incarnation: authority.incarnation,
         affected: 0,
@@ -382,7 +382,7 @@ describe("[A1.5.migration.stand-in-steps] the runner from the tree's 1.0 to a ma
           v: 1,
           op: "schema.migrate",
           target: spaceId,
-          input: { step: 9101, from: "1.0", to: "1.1" },
+          input: { step: 9101, from: "1.1", to: "1.2" },
         },
       ]);
       // A migration changes no row of the tree: no change rows.
@@ -403,16 +403,16 @@ describe("[A1.5.migration.stand-in-steps] the runner from the tree's 1.0 to a ma
         ).toBe(1);
       }
     });
-    // space.json speaks for 1.1, and the space opens as the writer of a build with these steps.
+    // space.json speaks for 1.2, and the space opens as the writer of a build with these steps.
     const manifest = readManifest(folder);
     expect(manifest.state === "present" && manifest.manifest?.format).toEqual({
       major: 1,
-      minor: 1,
+      minor: 2,
     });
-    const writer = openSpaceWith(checked, folder, { role: "writer" }, { steps: STEPS_1_1 });
+    const writer = openSpaceWith(checked, folder, { role: "writer" }, { steps: STEPS_1_2 });
     expect(writer.manifestRebuilt).toBe(false);
     writer.conn.close();
-    // This build ends at 1.0: a writer refuses the newer space, a reader reads it.
+    // This build ends at 1.1: a writer refuses the newer space, a reader reads it.
     await expectCode(() => openSpace(checked, folder, { role: "writer" }), "SPACE_TOO_NEW");
     const reader = openSpace(checked, folder, { role: "reader" });
     expect(reader.readOnlyReasons).toEqual(["newer_revision"]);
@@ -423,7 +423,7 @@ describe("[A1.5.migration.stand-in-steps] the runner from the tree's 1.0 to a ma
       outcome.backup.file,
       join(folders.make(), "mira"),
     );
-    expect(restored.revision).toEqual({ major: 1, minor: 0 });
+    expect(restored.revision).toEqual({ major: 1, minor: 1 });
     expect(restored.space.lastSeq).toBe(4);
   });
 
@@ -436,7 +436,7 @@ describe("[A1.5.migration.stand-in-steps] the runner from the tree's 1.0 to a ma
           checked,
           folder,
           { backupDir: backupsBeside(folder) },
-          { steps: STEPS_1_1 },
+          { steps: STEPS_1_2 },
         ),
       ).seqs,
     ).toEqual([3]);
@@ -445,14 +445,14 @@ describe("[A1.5.migration.stand-in-steps] the runner from the tree's 1.0 to a ma
         checked,
         folder,
         { backupDir: backupsBeside(folder) },
-        { steps: STEPS_1_1 },
+        { steps: STEPS_1_2 },
       ),
     ).toEqual({
       state: "current",
-      revision: { major: 1, minor: 1 },
+      revision: { major: 1, minor: 2 },
     });
     expect(listBackups(backupsBeside(folder)).backups.map((b) => b.sidecar?.user_version)).toEqual([
-      1000,
+      1001,
     ]);
   });
 
@@ -463,7 +463,7 @@ describe("[A1.5.migration.stand-in-steps] the runner from the tree's 1.0 to a ma
   ] as const;
 
   test.each(FAILING)(
-    "a step that %s: the writer's open fails, the space stays at 1.0 and opens read-only",
+    "a step that %s: the writer's open fails, the space stays at 1.1 and opens read-only",
     async (_, set, cause) => {
       const checked = await checkedDriver();
       const folder = await treeSpace(3);
@@ -475,26 +475,26 @@ describe("[A1.5.migration.stand-in-steps] the runner from the tree's 1.0 to a ma
       expect(error.code).toBe("MIGRATION_FAILED");
       const backup = listBackups(backupsBeside(folder)).backups[0];
       expect(backup?.state).toBe("ok");
-      expect(backup?.sidecar).toMatchObject({ kind: "pre-migrate", user_version: 1000, seq: 4 });
+      expect(backup?.sidecar).toMatchObject({ kind: "pre-migrate", user_version: 1001, seq: 4 });
       // A1 3.17's message: the revision, the cause, the data unchanged and the barrier backup.
       expect(error.message).toBe(
-        `Migration to 1.1 failed (${cause}). Your data is unchanged. The space stays at 1.0. ` +
+        `Migration to 1.2 failed (${cause}). Your data is unchanged. The space stays at 1.1. ` +
           `Backup: ${backup?.name ?? "?"}`,
       );
       // The step rolled back whole: one transaction holds it.
       expect(await state(folder)).toEqual(before);
       expect((await readFacts(folder)).counts["test_labels"]).toBeUndefined();
-      // Read-only, with the reason: the space is at 1.0.
+      // Read-only, with the reason: the space is at 1.1.
       const { conn, info } = await w.openSpaceReader(folder);
       expect(info.readOnlyReasons).toEqual(["older_revision"]);
-      expect(info.revision).toEqual({ major: 1, minor: 0 });
+      expect(info.revision).toEqual({ major: 1, minor: 1 });
       expect(info.lastSeq).toBe(4);
       await conn.close();
       // The error names the state it was tried on, across the worker's boundary, so the service
       // can tell a later open on the same state (A1 3.17): the state the reader reads now.
       expect(error.attempt).toEqual({
-        from: 1000,
-        to: 1001,
+        from: 1001,
+        to: 1002,
         epoch: info.authority.epoch,
         incarnation: info.authority.incarnation,
         lastSeq: 4,
@@ -505,7 +505,7 @@ describe("[A1.5.migration.stand-in-steps] the runner from the tree's 1.0 to a ma
     },
   );
 
-  test("two steps in one migration are one transaction: a 1.2 that fails takes the 1.1 back with it", async () => {
+  test("two steps in one migration are one transaction: a 1.3 that fails takes the 1.2 back with it", async () => {
     const checked = await checkedDriver();
     const folder = await treeSpace(2);
     const before = await state(folder);
@@ -514,16 +514,16 @@ describe("[A1.5.migration.stand-in-steps] the runner from the tree's 1.0 to a ma
         checked,
         folder,
         { backupDir: backupsBeside(folder) },
-        { steps: STEP_SETS["failing-1.2"] },
+        { steps: STEP_SETS["failing-1.3"] },
       ),
     );
     expect(outcome.stage).toBe("migration");
-    expect(outcome.error.message).toMatch(/^Migration to 1\.2 failed \(STORAGE_SQL\)\. .* 1\.0\./u);
+    expect(outcome.error.message).toMatch(/^Migration to 1\.3 failed \(STORAGE_SQL\)\. .* 1\.1\./u);
     expect(await state(folder)).toEqual(before);
     expect((await readFacts(folder)).counts["test_labels"]).toBeUndefined();
   });
 
-  test("a crash inside the transaction leaves 1.0; after COMMIT, 1.1 with space.json repaired", async () => {
+  test("a crash inside the transaction leaves 1.1; after COMMIT, 1.2 with space.json repaired", async () => {
     const checked = await checkedDriver();
     const folder = await treeSpace(2);
     const crashes = new Map<string, string>();
@@ -543,7 +543,7 @@ describe("[A1.5.migration.stand-in-steps] the runner from the tree's 1.0 to a ma
         folder,
         { backupDir: backupsBeside(folder) },
         {
-          steps: STEPS_1_1,
+          steps: STEPS_1_2,
           at: (point, step) => {
             points.push(point);
             crash(step === undefined ? point : `${point}:${String(step.id)}`);
@@ -556,13 +556,13 @@ describe("[A1.5.migration.stand-in-steps] the runner from the tree's 1.0 to a ma
       const facts = await readFacts(copy);
       expect(facts.integrity, label).toBe("ok");
       if (label === "committed") {
-        expect(facts.userVersion, label).toBe(1001);
-        // space.json is still 1.0's: the next writer rebuilds it from the database.
-        const writer = openSpaceWith(checked, copy, { role: "writer" }, { steps: STEPS_1_1 });
+        expect(facts.userVersion, label).toBe(1002);
+        // space.json is still 1.1's: the next writer rebuilds it from the database.
+        const writer = openSpaceWith(checked, copy, { role: "writer" }, { steps: STEPS_1_2 });
         expect(writer.manifestRebuilt).toBe(true);
         writer.conn.close();
       } else {
-        expect(facts.userVersion, label).toBe(1000);
+        expect(facts.userVersion, label).toBe(1001);
         expect(facts.space.lastSeq, label).toBe(3);
         openSpace(checked, copy, { role: "writer" }).conn.close();
       }
@@ -577,14 +577,14 @@ describe("[A1.5.migration.stand-in-steps] the runner from the tree's 1.0 to a ma
       machine: FIXTURE_MACHINE,
     });
     expect(writer.migration).toBeUndefined();
-    expect(writer.revision).toEqual({ major: 1, minor: 0 });
+    expect(writer.revision).toEqual({ major: 1, minor: 1 });
     await writer.close();
     // The next build migrates on open, its barrier backup where it is told.
     const backupDir = join(folders.make(), "elsewhere", "backups");
     mkdirSync(backupDir, { recursive: true });
     const newer = await worker();
     const next = await newer.openSpaceWriter(folder, { machine: FIXTURE_MACHINE, backupDir });
-    expect(next.migration?.to).toEqual({ major: 1, minor: 1 });
+    expect(next.migration?.to).toEqual({ major: 1, minor: 2 });
     expect(next.migration?.seqs).toEqual([3]);
     expect(listBackups(backupDir).backups.map((b) => b.name)).toEqual([
       next.migration?.backup.name,
@@ -602,8 +602,8 @@ describe("[A1.5.migration.stand-in-steps] the runner from the tree's 1.0 to a ma
     expect(away.attempt).toBeUndefined();
     expect(existsSync(drive)).toBe(false);
     expect(existsSync(join(other, "backups"))).toBe(false);
-    expect((await readFacts(other)).space.format).toEqual({ major: 1, minor: 0 });
-    expect((await readFacts(folder)).space.format).toEqual({ major: 1, minor: 1 });
+    expect((await readFacts(other)).space.format).toEqual({ major: 1, minor: 1 });
+    expect((await readFacts(folder)).space.format).toEqual({ major: 1, minor: 2 });
     // A refusal other than an older revision is thrown as open throws it.
     expect(
       (

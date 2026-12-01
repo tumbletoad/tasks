@@ -19,7 +19,7 @@ import {
   openSpaceConnection,
 } from "@ttasks/storage";
 import { startService, type RunningService } from "../src/hub/service.ts";
-import { readFolders, readLaunchTask } from "../src/ops/read.ts";
+import { readLaunchTask, readProjectFolderAll } from "../src/ops/read.ts";
 import { classSession, errorOf, ownSpace, type CliClass } from "./ops-helpers.ts";
 import { removeRuntimeDir, serviceEnv, tempRoot } from "./harness.ts";
 
@@ -87,7 +87,7 @@ const inside = (stored: string | undefined, name: string) =>
   `${stored ?? ""}${stored?.includes("\\") === true ? "\\" : "/"}${name}`;
 
 const projectPaths = async (project: string) =>
-  (await readFolders(reader(), "project", project)).map((f) => f.path);
+  (await readProjectFolderAll(reader(), project)).map((f) => f.stored);
 
 const reader = () => {
   const served = service.ops.spaces().find((s) => s.id === space);
@@ -241,10 +241,10 @@ describe("[A1.3.15.folders.request-path] folders through the request path of a r
     );
     const after = (await readLaunchTask(reader(), taskId, machine)).folder;
     expect(after.kind === "task" && after.path).toBe(`${changed.folder ?? ""}${s}web`);
-    expect((await readFolders(reader(), "project", inner.owner.id)).map((f) => f.path)).toEqual([
+    expect((await readProjectFolderAll(reader(), inner.owner.id)).map((f) => f.stored)).toEqual([
       `${changed.folder ?? ""}${s}api`,
     ]);
-    expect((await readFolders(reader(), "project", project)).map((f) => f.path)).toEqual([
+    expect((await readProjectFolderAll(reader(), project)).map((f) => f.stored)).toEqual([
       changed.folder,
     ]);
 
@@ -338,7 +338,7 @@ describe("[A1.3.15.folders.request-path] folders through the request path of a r
     const s = made.folder?.includes("\\") === true ? "\\" : "/";
     const before = {
       task: (await readLaunchTask(reader(), task?.id ?? "", service.ops.machine.id)).folder,
-      project: (await readFolders(reader(), "project", inner.owner.id)).map((f) => f.path),
+      project: (await readProjectFolderAll(reader(), inner.owner.id)).map((f) => f.stored),
     };
     // The drive is unplugged: its folder is no longer seen, and the person points the project at
     // an unrelated folder in the meantime.
@@ -367,7 +367,7 @@ describe("[A1.3.15.folders.request-path] folders through the request path of a r
     expect((await readLaunchTask(reader(), task?.id ?? "", service.ops.machine.id)).folder).toEqual(
       before.task,
     );
-    expect((await readFolders(reader(), "project", inner.owner.id)).map((f) => f.path)).toEqual(
+    expect((await readProjectFolderAll(reader(), inner.owner.id)).map((f) => f.stored)).toEqual(
       before.project,
     );
   });

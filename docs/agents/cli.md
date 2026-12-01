@@ -17,7 +17,7 @@ context append needs none.
 |---|---|---|
 | `ttasks add` | `task.add` | Create 1 to 25 tasks in one transaction. A draft whose source key matches returns it. |
 | `ttasks area` | `group.manage` | List the areas and projects, or create, rename, move, archive or unarchive one. |
-| `ttasks brief` | `launch.open` | Open a task in an agent app on this machine, or Copy its pointer brief. |
+| `ttasks brief` | `launch.open` | Open a task, a project or the space in an agent app on this machine, or Copy its pointer. |
 | `ttasks delete` | `task.delete` | Move tasks to the Trash, or restore them. Nothing is deleted for good. |
 | `ttasks done` | `task.finish` | Finish or abandon a task with an outcome and the pages it updated, and its follow-ups. |
 | `ttasks find` | `task.search` | Find active tasks, finished tasks and learnings: rows only, a page at a time. |
@@ -87,13 +87,14 @@ Usage: `ttasks area <action> [<path>] [<to>] [flags]`
 
 ## `ttasks brief`
 
-Open a task in an agent app on this machine, or Copy its pointer brief.
+Open a task, a project or the space in an agent app on this machine, or Copy its pointer.
 
-Usage: `ttasks brief <task> [flags]`
+Usage: `ttasks brief [<task>] [flags]`
 
 | Argument | Field | Type | Description |
 |---|---|---|---|
-| `<task>` | `task` | string | Task ref (M-14) or ID |
+| `<task>` | `task` | string | Task ref (M-14) or ID; or on, not both |
+| `--on` | `on` | string | A project's ID or path, or "space": open on it instead of a task |
 | `--instance` | `instance` | string | The instance to open in, from this machine's; leave out to Copy |
 | `--text` | `text` | string | Your words for the agent: saved on the task as this launch's request |
 | `--request` | `request` | string | Open with a note of yours on the task as the request, such as n2 |
@@ -338,7 +339,7 @@ Usage: `ttasks show [<task>] [flags]`
 | Argument | Field | Type | Description |
 |---|---|---|---|
 | `<task>` | `task` | string | Task ref (M-14) or ID; default: this session's task |
-| `--launch` | `launch` | string | Launch reference from the Brief: load its task |
+| `--launch` | `launch` | string | Launch reference from the Brief: load what it was opened on |
 | `--section` | `sections` | "instructions" \| "context" \| "notes" \| "log" \| "sources" \| "outcome" \| "history" | Return these in full instead of the digest; the pages known above come with both (repeatable) |
 | `--log-limit` | `log_limit` | integer | Log entries per page; default 20 |
 | `--before` | `before` | string | With sections: the before token of the last page |

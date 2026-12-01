@@ -1,13 +1,13 @@
-// The expanded task's facts: short muted labels and their controls. An open task's
+// The task's facts, in its window: short muted labels and their controls. An open task's
 // facts are edited in place, and every one goes through the one path for a person's edit
 // (edit/edits.ts): it shows at once, carries a base, and on a refusal keeps the person's value
 // under the control (edit/Unsaved.tsx). A fact without a value is an empty control a person can
 // fill. Editable values sit in outlined controls; that outline is the only hint that a value can be
 // changed by hand. A finished task's facts are read-only text.
+import { USER_LIMITS } from "@ttasks/contracts/limits";
 import { useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ToggleButton, ToggleButtonGroup, type Key } from "react-aria-components";
 import { classes } from "../app/css.ts";
-import { ViewIcon } from "../app/Icons.tsx";
 import {
   effortChange,
   levelsKey,
@@ -34,7 +34,7 @@ import { effortOptions, trail, type TaskRow } from "@ttasks/client/store";
 import { AreaPicker } from "./AreaPicker.tsx";
 import { DuePicker } from "./DuePicker.tsx";
 import { useMakeRoutine } from "../routine/actions.ts";
-import css from "./Expanded.module.css";
+import css from "./Task.module.css";
 
 const styles = classes(css, [
   "facts",
@@ -48,9 +48,10 @@ const styles = classes(css, [
   "foot",
   "act",
   "level",
+  "folderFact",
 ]);
 
-const STATUS_LABEL: Readonly<Record<string, MessageId>> = {
+export const STATUS_LABEL: Readonly<Record<string, MessageId>> = {
   open: "status.open",
   waiting: "status.waiting",
   review: "status.review",
@@ -69,7 +70,7 @@ const UNSAVED_FACTS: readonly (readonly [Field, MessageId])[] = [
 ];
 
 /** The priorities a person sets here: P1 to P3, and none (P4) by choosing the chosen one again. */
-const PRIORITIES = [1, 2, 3] as const;
+export const PRIORITIES = [1, 2, 3] as const;
 
 /** The status fact: the lifecycle for a finished task, Inbox, else the status's name. */
 function statusOf(task: TaskRow, t: Translate): string {
@@ -133,7 +134,13 @@ function createdOf(task: TaskRow, clock: Clock, t: Translate): string {
   return t("fact.createdValue", { date: shown, age });
 }
 
-function Fact({ label, children }: { readonly label: string; readonly children: ReactNode }) {
+export function Fact({
+  label,
+  children,
+}: {
+  readonly label: string;
+  readonly children: ReactNode;
+}) {
   return (
     <>
       <dt>{label}</dt>
@@ -170,7 +177,7 @@ function UnsavedFact({
  * A segmented control: one tab stop, the arrows move along it, Space or a click chooses.
  * A clearable one clears when its chosen option is chosen again.
  */
-function Segmented({
+export function Segmented({
   label,
   part,
   options,
@@ -235,7 +242,7 @@ function Segmented({
  * an Enter). Until then the field shows the saved value as it changes; after that a change by
  * someone else shows under it while the typed text stays, and leaving or Enter sends the text
  * against what the person saw, so the change is a conflict they choose on. A field that goes away
- * while the person edits it (the card collapses, the task leaves the view) saves what was typed,
+ * while the person edits it (the window closes, the task leaves the view) saves what was typed,
  * as leaving it does. What is typed is kept in this tab until it is sent or put back with Escape,
  * so a reload brings it back into the field, sent only once the person types in it or leaves it.
  */
@@ -346,7 +353,7 @@ function WaitingOn({
         placeholder={t("fact.waitingPlaceholder")}
         defaultValue={brought?.typed ?? saved}
         list={list}
-        maxLength={80}
+        maxLength={USER_LIMITS.waitingOn}
         dir="auto"
         onFocus={() => {
           onEditing(true);
@@ -419,7 +426,16 @@ function repeatable(
   return true;
 }
 
-export function Facts({ task, clock }: { readonly task: TaskRow; readonly clock: Clock }) {
+export function Facts({
+  task,
+  clock,
+  folder,
+}: {
+  readonly task: TaskRow;
+  readonly clock: Clock;
+  /** The folder's line, last, as one more fact; none where it shows elsewhere. */
+  readonly folder?: ReactNode;
+}) {
   const t = useT();
   const state = useLive();
   const edits = useEdits();
@@ -440,40 +456,18 @@ export function Facts({ task, clock }: { readonly task: TaskRow; readonly clock:
   const say = (m: Parameters<typeof sayMsg>[1]) => sayMsg(t, m);
 
   const trashed = task.deleted_at !== undefined;
-  // Move to Trash goes with its button: focus moves to the Restore that takes its place, never to
-  // the page.
-  const moved = useRef(false);
-  const restoreRef = (button: HTMLButtonElement | null): void => {
-    if (button === null || !moved.current) return;
-    moved.current = false;
-    button.focus({ preventScroll: true });
-  };
-  // At the end of the facts' last line, for an active or a finished task: one change, with its
-  // Undo.
-  const moveToTrash = (
-    <button
-      type="button"
-      className={styles.act}
-      data-part="move-to-trash"
-      aria-label={t("fact.trash")}
-      data-tip={t("fact.trash")}
-      onClick={() => {
-        moved.current = true;
-        edits.trash(task);
-      }}
-    >
-      <ViewIcon view="trash" />
-    </button>
-  );
   const created = task.created_at > 0 ? createdOf(task, clock, t) : undefined;
-  const foot = (trash: boolean) =>
-    created === undefined && !trash ? null : (
+  const foot =
+    created === undefined ? null : (
       <Fact label={t("fact.created")}>
-        <span className={styles.foot}>
-          <span>{created}</span>
-          {trash ? moveToTrash : null}
-        </span>
+        <span className={styles.foot}>{created}</span>
       </Fact>
+    );
+  const place =
+    folder === undefined ? null : (
+      <div className={styles.folderFact}>
+        <Fact label={t("folder.label")}>{folder}</Fact>
+      </div>
     );
   // A finished task's facts are read-only, and so are those of
   // one in the Trash, whose way back is Restore.
@@ -488,7 +482,6 @@ export function Facts({ task, clock }: { readonly task: TaskRow; readonly clock:
                 type="button"
                 className={`${styles.move} ${styles.reopen}`}
                 data-part="restore"
-                ref={restoreRef}
                 onClick={() => {
                   edits.restore(task);
                 }}
@@ -548,7 +541,8 @@ export function Facts({ task, clock }: { readonly task: TaskRow; readonly clock:
             <PlacePath titles={path.map((node) => node.title)} />
           </Fact>
         )}
-        {foot(!trashed)}
+        {foot}
+        {place}
         {UNSAVED_FACTS.map(([field, label]) => (
           <UnsavedFact
             key={field}
@@ -658,7 +652,8 @@ export function Facts({ task, clock }: { readonly task: TaskRow; readonly clock:
         <AreaPicker task={task} />
         <Unsaved task={task.id} field="grouping" />
       </Fact>
-      {foot(true)}
+      {foot}
+      {place}
     </dl>
   );
 }

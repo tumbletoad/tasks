@@ -32,6 +32,8 @@ on:
       - scripts/build/**
       - scripts/install/**
       - packages/service/src/version/**
+      - apps/desktop/**
+      - tests/desktop/**
 
 permissions: {}
 
@@ -273,7 +275,10 @@ jobs:
   # A fresh machine of each platform installs the signed files with the release's own install
   # script, upgrades the previous build with it (a rehearsal), and has the installed product check
   # the archive itself. Installs go into the runner's home folder: the install script refuses a
-  # root below a folder that another account may rename.
+  # root below a folder that another account may rename. On Linux the one line a person runs then
+  # installs from the same files: its bootstrap (a release's install.sh, a rehearsal's
+  # install-test.sh) makes a throwaway account's daily install with its launcher entry, opens the
+  # window, and `ttasks uninstall` takes it away again (tests/desktop/smoke.ts).
   install:
     needs: [plan, rehearse, sign]
     if: always() && needs.plan.result == 'success' && (needs.rehearse.result == 'success' || needs.sign.result == 'success')
@@ -313,6 +318,14 @@ jobs:
       - name: Install fresh, upgrade the previous build, and verify with the installed product
         if: needs.plan.outputs.previous_version != ''
         run: pnpm release check-install --dist "${{ runner.temp }}/signed/current" --from "${{ runner.temp }}/signed/previous" --work "$HOME/ttasks-release-check"
+
+      - name: The one line installs the app with its launcher entry, and uninstalls
+        if: startsWith(matrix.platform, 'linux')
+        env:
+          DIST: ${{ runner.temp }}/signed/current
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb x11-utils libnss-wrapper
+          xvfb-run -a pnpm desktop-smoke "$DIST"
 
   # GitHub's build provenance for every file of the release, signed through Sigstore's public
   # instance. Not for a rehearsal: its files must never carry this repository's attestation.

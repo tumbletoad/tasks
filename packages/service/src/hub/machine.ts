@@ -37,6 +37,35 @@ export function displayName(host: string): string {
 }
 
 /**
+ * Reads this machine's identity, writing nothing: undefined when there is none yet. Throws
+ * MachineFileInvalid for a file that holds no valid record.
+ */
+export function readMachine(state: string, platform: NodeJS.Platform): MachineInfo | undefined {
+  const path = join(state, MACHINE_FILE);
+  let text: string;
+  try {
+    const bytes = readFileSync(path);
+    if (bytes.length > FILE_MAX_BYTES) throw new MachineFileInvalid();
+    text = bytes.toString("utf8");
+  } catch (error) {
+    if (error instanceof MachineFileInvalid) throw error;
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    throw error;
+  }
+  let record: unknown;
+  try {
+    record = JSON.parse(text);
+  } catch {
+    throw new MachineFileInvalid();
+  }
+  const { machine_id: id, name } = (record ?? {}) as Record<string, unknown>;
+  if (!isId(id, "m") || typeof name !== "string" || displayName(name) !== name) {
+    throw new MachineFileInvalid();
+  }
+  return { id, name, os: machineOs(platform) };
+}
+
+/**
  * Reads this machine's identity, or creates it on the first start. Throws MachineFileInvalid for a
  * file that exists but holds no valid record: replacing it would give the machine a new ID and
  * turn the spaces it owns into read-only copies, so the person decides (doctor reports it).
@@ -46,30 +75,10 @@ export function loadOrCreateMachine(
   platform: NodeJS.Platform,
   now: () => Date = () => new Date(),
 ): { machine: MachineInfo; created: boolean } {
+  const found = readMachine(state, platform);
+  if (found !== undefined) return { machine: found, created: false };
   const path = join(state, MACHINE_FILE);
-  let text: string | undefined;
-  try {
-    const bytes = readFileSync(path);
-    if (bytes.length > FILE_MAX_BYTES) throw new MachineFileInvalid();
-    text = bytes.toString("utf8");
-  } catch (error) {
-    if (error instanceof MachineFileInvalid) throw error;
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-  }
   const os = machineOs(platform);
-  if (text !== undefined) {
-    let record: unknown;
-    try {
-      record = JSON.parse(text);
-    } catch {
-      throw new MachineFileInvalid();
-    }
-    const { machine_id: id, name } = (record ?? {}) as Record<string, unknown>;
-    if (!isId(id, "m") || typeof name !== "string" || displayName(name) !== name) {
-      throw new MachineFileInvalid();
-    }
-    return { machine: { id, name, os }, created: false };
-  }
   const id: Id<"m"> = newId("m");
   const name = displayName(hostname());
   const record = { machine_id: id, name, created_at: now().toISOString() };

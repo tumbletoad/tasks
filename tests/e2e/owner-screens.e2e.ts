@@ -6,7 +6,7 @@
 // while the names fit. Screenshots go to the results folder for review. Fixture data only.
 import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { eachTheme, picture, showsSpace, signIn } from "./page.ts";
+import { eachTheme, picture, showsSpace, signIn, taskOn } from "./page.ts";
 import { SLOW_MS, startWorld, topProjects, type World } from "./world.ts";
 
 const WIDTHS = [1280, 1440, 1920, 390] as const;
@@ -59,7 +59,7 @@ const rows = async (control: Locator) =>
   ).size;
 
 test.describe("[A5.3.3.e2e.owner-screens] a space the size of one in use, at every width and in both themes", () => {
-  test("the menu, Today, Open, an area, a project and an expanded task at 1,280, 1,440, 1,920 and 390 px, nothing scrolling sideways", async ({
+  test("the menu, Today, Open, an area, a project and a task's window at 1,280, 1,440, 1,920 and 390 px, nothing scrolling sideways", async ({
     browser,
     large,
   }) => {
@@ -90,13 +90,17 @@ test.describe("[A5.3.3.e2e.owner-screens] a space the size of one in use, at eve
               fullPage: name !== "open",
             });
           }
-          // The first task of Open, expanded: its facts and its composer.
+          // The first task of Open in its window: its facts and its composer.
           await open(page, large, "open");
           const first = page.locator("main li[data-key]").first();
           await first.locator('[data-part="title"]').click();
-          await expect(first.locator("dl")).toBeVisible({ timeout: SLOW_MS });
-          expect(await sideways(page), `expanded at ${String(width)} px`).toBeLessThanOrEqual(0);
-          await picture(first, `owner-expanded-${theme}-${String(width)}.png`);
+          const window = page.locator('[data-part="window-dialog"]');
+          if (width === 390) await window.locator('[data-part="window-details"]').click();
+          await expect(window.locator("dl")).toBeVisible({ timeout: SLOW_MS });
+          expect(await sideways(page), `window at ${String(width)} px`).toBeLessThanOrEqual(0);
+          await picture(page, `owner-window-${theme}-${String(width)}.png`);
+          await page.keyboard.press("Escape");
+          await expect(window).toHaveCount(0);
           // Narrow, the menu is a drawer with the same entries.
           if (width === 390) {
             await page.getByRole("button", { name: "Menu" }).click();
@@ -158,14 +162,10 @@ test.describe("[A5.3.3.e2e.owner-screens] a space the size of one in use, at eve
           if (at === 0) await signIn(page, world, to);
           else await page.goto(`${world.origin}${to}`);
           await showsSpace(page, space.name);
-          const row = page.locator(`main li[data-task="${ref}"]`);
-          await expect(row.locator('[data-part="title"]')).toHaveAttribute(
-            "aria-expanded",
-            "true",
-            {
-              timeout: SLOW_MS,
-            },
-          );
+          const row = taskOn(page, ref);
+          await expect(row.locator('[data-part="window-title"]')).toBeVisible({
+            timeout: SLOW_MS,
+          });
           const facts = row.locator("dl");
           const statuses = facts.getByRole("radiogroup", { name: "Status" });
           const priority = facts.getByRole("radiogroup", { name: "Priority" });

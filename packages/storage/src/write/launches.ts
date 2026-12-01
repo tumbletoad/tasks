@@ -8,7 +8,7 @@
 // `touched` nor its projection, and it is never on an undo stack (A1 3.6).
 import type { Connection, Row } from "../driver.ts";
 import { StorageError } from "../errors.ts";
-import { isId, type Id, type RandomSource } from "../ids.ts";
+import { isId, isNodeId, type Id, type RandomSource } from "../ids.ts";
 import { invalidValue, RowReader } from "../rows.ts";
 import { OPEN_SETS } from "../schema.ts";
 import { LAUNCH_STATES, type LaunchEvidence, type LaunchState } from "./request.ts";
@@ -42,32 +42,17 @@ const REFERENCE_TRIES = 32;
 export const LAUNCH_SQL = {
   launch: "SELECT * FROM launches WHERE id = $id",
   /**
-   * The intent still opening for a task and instance on a machine, newest first: Prepared,
+   * The intent still opening for a node and instance on a machine, newest first: Prepared,
    * Dispatching, or a terminal launch its shim has not settled yet. A link or T3 launch that
    * was Dispatched only asked its app, and nothing settles it, so it holds no click. It continues
    * the same agent conversation as the click (`resumes`), or neither continues one.
    */
   focus:
-    "SELECT id FROM launches WHERE task_id = $task AND instance_id = $instance " +
+    "SELECT id FROM launches WHERE node_id = $node AND instance_id = $instance " +
     "AND machine_id = $machine AND json_extract(detail, '$.evidence.resumes') IS $resumes " +
     "AND (state IN ('prepared','dispatching') OR (state = 'dispatched' AND route = 'terminal')) " +
     "ORDER BY created_at DESC, id DESC LIMIT 1",
   referenceTaken: "SELECT 1 AS taken FROM launches WHERE reference = $reference LIMIT 1",
-  place: "SELECT machine_id, deleted_at FROM places WHERE id = $id",
-  /** The note a launch names as its request: one of its task's, not deleted. */
-  request:
-    "SELECT 1 AS found FROM notes WHERE task_id = $task AND ordinal = $ordinal " +
-    "AND deleted_at IS NULL",
-  insert:
-    "INSERT INTO launches (id, reference, task_id, session_id, instance_id, machine_id, route, " +
-    "place_id, task_version, brief_hash, state, reason, detail, created_at, updated_at, " +
-    "created_seq, version, fv, fp) VALUES ($id, $reference, $task, $session, $instance, " +
-    "$machine, $route, $place, $task_version, $brief_hash, 'prepared', NULL, $detail, $at, $at, " +
-    "$seq, $seq, '{}', '{}')",
-  update:
-    "UPDATE launches SET state = $state, reason = $reason, detail = $detail, updated_at = $at " +
-    "WHERE id = $id",
-  versions: "UPDATE launches SET version = $seq, fv = $fv, fp = $fp WHERE id = $id",
   open:
     "SELECT * FROM launches WHERE machine_id = $machine " +
     "AND state IN ('prepared','dispatching','dispatched') ORDER BY created_at, id",
@@ -139,13 +124,14 @@ export function detailText(detail: LaunchDetail): string {
 export interface LaunchRecord {
   id: Id<"la">;
   reference: string;
-  task_id: Id<"t"> | null;
+  /** The node it opens on: a task's, a routine's, a project's or the space's ID. */
+  node_id: string | null;
   session_id: Id<"se"> | null;
   instance_id: string;
   machine_id: Id<"m">;
   route: string;
   place_id: Id<"pl"> | null;
-  task_version: number | null;
+  node_version: number | null;
   brief_hash: string | null;
   state: LaunchState;
   reason: string | null;
@@ -182,13 +168,13 @@ export function decodeLaunch(row: Row): LaunchRecord {
   return {
     id: r.id("id", "la"),
     reference: r.text("reference", isLaunchRef),
-    task_id: r.optText("task_id", (v) => isId(v, "t")) as Id<"t"> | null,
+    node_id: r.optText("node_id", isNodeId),
     session_id: r.optText("session_id", (v) => isId(v, "se")) as Id<"se"> | null,
     instance_id: r.text("instance_id"),
     machine_id: r.id("machine_id", "m"),
     route: r.text("route", (v) => ROUTES.includes(v)),
     place_id: r.optText("place_id", (v) => isId(v, "pl")) as Id<"pl"> | null,
-    task_version: r.optInt("task_version", "seq"),
+    node_version: r.optInt("node_version", "seq"),
     brief_hash: r.optText("brief_hash"),
     state: r.oneOf("state", LAUNCH_STATES),
     reason: r.optText("reason"),

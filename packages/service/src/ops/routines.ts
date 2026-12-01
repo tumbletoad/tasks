@@ -42,7 +42,7 @@ const LAST =
  */
 const RUN =
   "(SELECT json_object('state', u.state, 'reason', u.reason, 'ended_at', u.ended_at, " +
-  "'own', json_extract(u.spec, '$.due_at') IS r.due_at) FROM main.runs u WHERE u.task_id = n.id " +
+  "'own', json_extract(u.spec, '$.due_at') IS r.due_at) FROM main.runs u WHERE u.node_id = n.id " +
   `AND (u.state IN (${OPEN_RUN_STATES.map((s) => `'${s}'`).join(", ")}) OR u.created_seq >= ` +
   "coalesce((SELECT max(o.created_seq) FROM occurrences o WHERE o.routine_id = n.id " +
   "AND o.deleted_at IS NULL), 0)) ORDER BY u.queued_at DESC, u.attempt DESC LIMIT 1) AS run, " +
@@ -64,7 +64,7 @@ const SQL = {
     "ORDER BY o.created_seq DESC, o.id DESC LIMIT 1",
   /** When the routine's first run other than `$run` began, or was queued if it never began. */
   tried:
-    "SELECT min(coalesce(started_at, queued_at)) AS at FROM main.runs WHERE task_id = $id AND id <> $run",
+    "SELECT min(coalesce(started_at, queued_at)) AS at FROM main.runs WHERE node_id = $id AND id <> $run",
   entries:
     "SELECT o.due_date, o.due_at, o.state, o.at, o.why, o.note, a.kind AS by_kind, " +
     "a.label AS by_label FROM occurrences o JOIN actors a ON a.id = o.actor_id " +
@@ -80,7 +80,7 @@ export const LIVE_ROUTINES = `SELECT ${COLUMNS}, ${LAST}, ${RUN} ${FROM} AND n.d
  */
 export const ROUTINE_ROWS =
   `SELECT ${COLUMNS}, ${LAST}, ${RUN} ${FROM} AND (n.id IN (SELECT c.node_id FROM main.changes c ` +
-  "WHERE c.seq > $after AND c.seq <= $upto) OR n.id IN (SELECT u.task_id " +
+  "WHERE c.seq > $after AND c.seq <= $upto) OR n.id IN (SELECT u.node_id " +
   "FROM main.runs u JOIN main.changes c ON c.entity = 'runs' AND c.entity_id = u.id " +
   "WHERE c.seq > $after AND c.seq <= $upto))";
 

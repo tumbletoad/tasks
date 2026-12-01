@@ -1,0 +1,298 @@
+// A window over the page: one at a time, centered over the view, which stays mounted and dimmed
+// behind it, so its scroll, its rows and its focus are where they were when the window closes.
+// Below 720 px the window is the whole screen.
+//
+// `WindowOverlay` is the overlay; `WindowFrame` the layout inside it, which a task fills today and a
+// routine and a project later: a header with the path, a menu and Close, a heading under it, the
+// main column, and the properties in one narrow column beside it (behind Details on a phone), with a
+// foot fixed under the main column. The frame does not know it sits in an overlay.
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
+import { Dialog, Modal, ModalOverlay } from "react-aria-components";
+import { classes } from "../app/css.ts";
+import { CrossIcon, ChevronIcon } from "../app/Icons.tsx";
+import { useT } from "../i18n/intl.tsx";
+import css from "./Window.module.css";
+
+const styles = classes(css, [
+  "overlay",
+  "modal",
+  "dialog",
+  "fit",
+  "frame",
+  "head",
+  "path",
+  "tools",
+  "tool",
+  "back",
+  "title",
+  "details",
+  "main",
+  "side",
+  "foot",
+]);
+
+/** Focus is in a field where words are being typed. */
+function typing(): boolean {
+  const active = document.activeElement;
+  return (
+    active instanceof HTMLElement &&
+    (active.isContentEditable || active.matches("textarea, input:not([type='checkbox'])"))
+  );
+}
+
+/**
+ * The overlay: Escape closes it wherever the focus is, unless something inside took the key first (a
+ * picker, a menu, an editor), and a click on the dimmed view closes it unless words were being typed when it was pressed: by
+ * the time the overlay asks, the press has already taken the focus from the field. A click on
+ * another layer of the page (a toast and its Undo) is not a click on the view.
+ */
+export function WindowOverlay({
+  label,
+  id,
+  name,
+  onClose,
+  fit = false,
+  children,
+}: {
+  readonly label: string;
+  /** What the window shows: its ID and its reference, as the list's rows name it. */
+  readonly id: string;
+  readonly name: string;
+  readonly onClose: () => void;
+  /** As tall as what it holds, up to a task window's height: a thing still being written. */
+  readonly fit?: boolean;
+  readonly children: ReactNode;
+}) {
+  const typedAtPress = useRef(false);
+  // On the window and in its capture phase, so it runs before the overlay's own listeners.
+  useEffect(() => {
+    const press = () => {
+      typedAtPress.current = typing();
+    };
+    window.addEventListener("pointerdown", press, true);
+    return () => {
+      window.removeEventListener("pointerdown", press, true);
+    };
+  }, []);
+  const close = useRef(onClose);
+  close.current = onClose;
+  // On the window and after the page's own handlers: a key a field or a menu took is theirs.
+  useEffect(() => {
+    const key = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
+      event.preventDefault();
+      close.current();
+    };
+    window.addEventListener("keydown", key);
+    return () => {
+      window.removeEventListener("keydown", key);
+    };
+  }, []);
+  return (
+    <ModalOverlay
+      className={styles.overlay}
+      isOpen
+      isDismissable
+      isKeyboardDismissDisabled
+      shouldCloseOnInteractOutside={(element) =>
+        element.classList.contains(styles.overlay) && !typedAtPress.current
+      }
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <Modal className={fit ? `${styles.modal} ${styles.fit}` : styles.modal}>
+        <Dialog
+          className={styles.dialog}
+          aria-label={label}
+          data-part="window-dialog"
+          data-window=""
+          data-key={id}
+          data-ref={name}
+        >
+          <div className={styles.frame}>{children}</div>
+        </Dialog>
+      </Modal>
+    </ModalOverlay>
+  );
+}
+
+export interface WindowFrameProps {
+  /** Where the thing is, each part a link. */
+  readonly path: ReactNode;
+  /** The way back to what the window showed before it, when it followed a link. */
+  readonly back?: { readonly label: string; readonly go: () => void } | undefined;
+  /** The rare actions: a menu button. */
+  readonly menu?: ReactNode;
+  readonly onClose: () => void;
+  /** Before the heading, such as a check box. */
+  readonly lead?: ReactNode;
+  /** The heading: focus starts on it, and again when `id` changes. */
+  readonly heading: ReactNode;
+  /** What stands with the heading: a check box, a brief. */
+  readonly title: ReactNode;
+  /** Key of what the window shows: focus goes to the heading when it changes. */
+  readonly id: string;
+  readonly main: ReactNode;
+  /** The properties, one under the other. */
+  readonly side: ReactNode;
+  /** Fixed under the main column: a composer. */
+  readonly foot?: ReactNode;
+  /** Where focus starts instead of the heading: the first field of a thing still being written. */
+  readonly start?: RefObject<HTMLElement | null>;
+  /** The heading's name, where its words are a field's. */
+  readonly headingLabel?: string;
+}
+
+export function WindowFrame({
+  path,
+  back,
+  menu,
+  onClose,
+  lead,
+  heading,
+  title,
+  id,
+  main,
+  side,
+  foot,
+  start,
+  headingLabel,
+}: WindowFrameProps) {
+  const t = useT();
+  const head = useRef<HTMLHeadingElement>(null);
+  const sideId = useId();
+  const [details, setDetails] = useState(false);
+  const footing = useFootRoom();
+  // Focus starts on the heading, before the dialog would take it for itself, without a scroll. Its
+  // ring shows only for the keyboard: a window opened by a click or a link looks at rest.
+  useLayoutEffect(() => {
+    const field = start?.current;
+    if (field !== null && field !== undefined) {
+      field.focus({ preventScroll: true });
+      return;
+    }
+    const heading = head.current;
+    if (heading === null) return;
+    heading.toggleAttribute("data-focus-ring", input === "key");
+    heading.focus({ preventScroll: true });
+  }, [id, start]);
+  return (
+    <>
+      <header className={styles.head}>
+        {back === undefined ? null : (
+          <button type="button" className={styles.back} data-part="window-back" onClick={back.go}>
+            <ChevronIcon />
+            <span dir="auto">{back.label}</span>
+          </button>
+        )}
+        <nav className={styles.path} aria-label={t("window.path")} data-part="window-path">
+          {path}
+        </nav>
+        <div className={styles.tools}>
+          {menu}
+          <button
+            type="button"
+            className={styles.tool}
+            data-part="window-close"
+            aria-label={t("window.close")}
+            data-tip={t("window.closeTip")}
+            onClick={onClose}
+          >
+            <CrossIcon />
+          </button>
+        </div>
+      </header>
+      <div className={styles.title}>
+        {lead === undefined ? null : <span data-lead="">{lead}</span>}
+        <h2 ref={head} tabIndex={-1} data-part="window-heading" aria-label={headingLabel}>
+          {heading}
+        </h2>
+        {title}
+        <button
+          type="button"
+          className={styles.details}
+          data-part="window-details"
+          aria-expanded={details}
+          aria-controls={sideId}
+          onClick={() => {
+            setDetails(!details);
+          }}
+        >
+          {t(details ? "window.hideDetails" : "window.details")}
+        </button>
+      </div>
+      <div className={styles.main} data-part="window-main">
+        {main}
+      </div>
+      <aside
+        id={sideId}
+        className={styles.side}
+        data-open={details || undefined}
+        aria-label={t("window.properties")}
+      >
+        {side}
+      </aside>
+      {foot === undefined ? null : (
+        <div ref={footing} className={styles.foot}>
+          {foot}
+        </div>
+      )}
+    </>
+  );
+}
+
+/** A tool button for the header, such as the menu's. */
+export const toolClass = styles.tool;
+
+/** What the person used last: the heading's ring shows only after a key. */
+let input: "key" | "pointer" = "pointer";
+if (typeof document !== "undefined") {
+  document.addEventListener(
+    "keydown",
+    () => {
+      input = "key";
+    },
+    true,
+  );
+  document.addEventListener(
+    "pointerdown",
+    () => {
+      input = "pointer";
+    },
+    true,
+  );
+}
+
+/**
+ * Keeps `--k-foot` at the room the foot takes from the bottom of the screen, so a toast stands
+ * above the composer and its actions instead of over them.
+ */
+function useFootRoom(): (element: HTMLDivElement | null) => () => void {
+  return useCallback((element: HTMLDivElement | null) => {
+    const root = document.documentElement;
+    if (element === null) return () => undefined;
+    const measure = () => {
+      const room = Math.max(0, window.innerHeight - element.getBoundingClientRect().top);
+      root.style.setProperty("--k-foot", `${String(Math.round(room))}px`);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+      root.style.removeProperty("--k-foot");
+    };
+  }, []);
+}

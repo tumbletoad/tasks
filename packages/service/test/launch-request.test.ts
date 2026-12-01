@@ -686,6 +686,28 @@ describe("[A4.5.routes.request-task] the request is task data from the click: wh
   );
 
   test(
+    "a project's overview holds the person's request whole, past what a task's read holds",
+    { timeout: 600_000 },
+    async () => {
+      opened.length = 0;
+      const r = await rig("request-project");
+      const made = (await call(r, "group.manage", { action: "create", path: "Fixture yard" })) as {
+        group: { id: string };
+      };
+      const words = `${requestOf(newMarker(), 8_000)}\nLast words.`;
+      expect(words.length).toBe(8_012);
+      const result = await open(r, { on: made.group.id, instance: "desktop", text: words });
+      await r.lab.waitIntent(result.launch.id, (i) => i.state === "dispatched", "Dispatched");
+      const agent = await mcpAgent(r, r.lab.work);
+      const read = await agent.getTask({ launch: result.launch.reference });
+      expect(read).toContain(REQUEST);
+      expect(read).toContain("\n  Last words.");
+      expect(read).not.toContain("The rest is note");
+      await agent.close();
+    },
+  );
+
+  test(
     "every agent that reads the launch's pointer gets the request; one that loads the task by its reference sees it as history, with its launch",
     { timeout: 600_000 },
     async () => {

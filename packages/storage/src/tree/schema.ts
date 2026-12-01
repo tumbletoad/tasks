@@ -18,7 +18,7 @@ export const DERIVED: ReadonlySet<string> = new Set([
   "fp",
 ]);
 
-const VERSIONS =
+export const VERSIONS =
   "created_seq INTEGER NOT NULL, version INTEGER NOT NULL, " +
   "fv TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(fv)), " +
   "fp TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(fp))";
@@ -331,14 +331,16 @@ export interface CreatedTreeSpace {
 
 /**
  * Makes an empty tree space on an empty database, without a space folder: the tables, the space
- * row, its person and its system actor, and the root node. A space folder is made by storage's
- * `createSpace` with the tree's step.
+ * row, its person and its system actor, and the root node, by `steps`: the tree's and those after
+ * it. A space folder is made by storage's `createSpace` with the same steps.
  */
 export function createTreeSpace(
   conn: Connection,
   space: NewTreeSpace,
+  steps: readonly SchemaStep[],
   random: RandomSource = osRandom,
 ): CreatedTreeSpace {
+  const last = steps.at(-1) ?? TREE_STEP;
   const made: CreatedTreeSpace = {
     spaceId: newId("sp", random),
     human: newId("ac", random),
@@ -346,8 +348,8 @@ export function createTreeSpace(
     incarnation: newId("ai", random),
   };
   conn.transaction("immediate", () => {
-    TREE_STEP.up(conn);
-    conn.pragma("user_version", TREE_USER_VERSION);
+    for (const step of steps) step.up(conn);
+    conn.pragma("user_version", encodeRevision(last.revision));
     const lineage = {
       forked_from: null,
       incarnations: [
@@ -371,8 +373,8 @@ export function createTreeSpace(
         id: made.spaceId,
         name: space.name,
         prefix: space.refPrefix,
-        major: TREE_FORMAT.major,
-        minor: TREE_FORMAT.minor,
+        major: last.format.major,
+        minor: last.format.minor,
         machine: space.machineId,
         incarnation: made.incarnation,
         lineage: JSON.stringify(lineage),

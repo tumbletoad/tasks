@@ -59,7 +59,7 @@ export interface TrashEntry {
  */
 /** The terminal launches of task row `t` on `$machine` whose agent's end is not recorded. */
 const HELD_TERMINALS = (t: string): string =>
-  `SELECT 1 FROM launches l WHERE l.task_id = ${t}.id AND l.route = 'terminal' AND ` +
+  `SELECT 1 FROM launches l WHERE l.node_id = ${t}.id AND l.route = 'terminal' AND ` +
   `l.machine_id = $machine AND ${heldAgentSql("l")}`;
 
 function trashSql(request: TrashRequest): string {
@@ -81,7 +81,7 @@ function trashSql(request: TrashRequest): string {
   // The rule of a row's `run` (task-rows.ts runOf).
   if (request.working === true) {
     agents.push(
-      `EXISTS (SELECT 1 FROM runs r WHERE r.task_id = t.id AND ${OPEN_RUN})`,
+      `EXISTS (SELECT 1 FROM runs r WHERE r.node_id = t.id AND ${OPEN_RUN})`,
       `EXISTS (SELECT 1 FROM runs r WHERE ${RUN_WAITS})`,
     );
   }

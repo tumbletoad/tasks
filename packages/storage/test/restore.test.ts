@@ -40,7 +40,7 @@ import { createRequest, FIXTURE_MACHINE, ownerCredential } from "./fixture-reque
 import { checkedDriver, createFixtureSpace, TEST_MACHINE, tempFolders } from "./space-helpers.ts";
 import { markOlderBackup } from "./older-format.ts";
 import { encodeRevision } from "../src/schema.ts";
-import { standIn0101, STEPS_1_1 } from "./stand-in-steps.ts";
+import { standIn0102, STEPS_1_2 } from "./stand-in-steps.ts";
 import { blocked, rejection, sent } from "./worker-helpers.ts";
 
 const folders = tempFolders("restore");
@@ -219,12 +219,12 @@ describe("[A1.5.restore.new-folder] restore into a new folder", () => {
   test("a backup of a newer revision than this build is refused, and leaves nothing", async () => {
     const checked = await checkedDriver();
     const { folder } = await createFixtureSpace(folders.make());
-    // The space as a build one step on left it: its schema, revision and format are 1.1's.
+    // The space as a build one step on left it: its schema, revision and format are 1.2's.
     const raw = await rawWriter(folder);
     try {
-      standIn0101.up(raw);
-      raw.pragma("user_version", encodeRevision(standIn0101.revision));
-      raw.exec("UPDATE space SET format_minor = 1 WHERE one = 1");
+      standIn0102.up(raw);
+      raw.pragma("user_version", encodeRevision(standIn0102.revision));
+      raw.exec("UPDATE space SET format_minor = 2 WHERE one = 1");
     } finally {
       raw.close();
     }
@@ -232,9 +232,9 @@ describe("[A1.5.restore.new-folder] restore into a new folder", () => {
       checked,
       folder,
       { backupDir: backupsBeside(folder), kind: "manual" },
-      { steps: STEPS_1_1 },
+      { steps: STEPS_1_2 },
     );
-    expect(newer.sidecar.user_version).toBe(encodeRevision(standIn0101.revision));
+    expect(newer.sidecar.user_version).toBe(encodeRevision(standIn0102.revision));
     const parent = folders.make();
     await expectCode(
       () => restoreBackup(checked, newer.file, join(parent, "mira")),
@@ -875,10 +875,10 @@ describe("[A1.5.restore.recovery] recovering a space with a rollback journal", (
     const checked = await checkedDriver();
     const { folder } = await createFixtureSpace(folders.make());
     writeFileSync(join(folder, `${DATABASE_FILE}-journal`), "");
-    const recovered = recoverSpaceWith(checked, folder, {}, { steps: STEPS_1_1 });
-    expect(recovered.revision).toEqual({ major: 1, minor: 0 });
-    expect((await readFacts(folder)).userVersion).toBe(encodeRevision({ major: 1, minor: 0 }));
-    const reader = openSpaceWith(checked, folder, { role: "reader" }, { steps: STEPS_1_1 });
+    const recovered = recoverSpaceWith(checked, folder, {}, { steps: STEPS_1_2 });
+    expect(recovered.revision).toEqual({ major: 1, minor: 1 });
+    expect((await readFacts(folder)).userVersion).toBe(encodeRevision({ major: 1, minor: 1 }));
+    const reader = openSpaceWith(checked, folder, { role: "reader" }, { steps: STEPS_1_2 });
     expect(reader.readOnlyReasons).toEqual(["older_revision"]);
     reader.conn.close();
   });

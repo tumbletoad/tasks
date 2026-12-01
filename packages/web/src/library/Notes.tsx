@@ -19,7 +19,7 @@ import { useLive } from "../store/hooks.ts";
 import { actorShown, whoWords } from "../actor.ts";
 import { Markdown } from "../task/markdown.tsx";
 import { when } from "../task/Thread.tsx";
-import thread from "../task/Expanded.module.css";
+import thread from "../task/Task.module.css";
 import {
   DRAFT_MAX,
   keepDraft,

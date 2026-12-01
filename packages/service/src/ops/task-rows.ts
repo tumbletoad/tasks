@@ -177,7 +177,7 @@ const newestRun = (where: string, order = "r.queued_at DESC, r.id DESC") =>
   "(SELECT json_object('id', r.id, 'state', " +
   `CASE WHEN ${OPEN_RUN} AND ${RESTORED_COPY} THEN '${RECORDED}' ELSE r.state END, ` +
   "'reason', r.reason, 'instance', r.instance_id) " +
-  `FROM main.runs r WHERE r.task_id = t.id${where} ORDER BY ${order} LIMIT 1)`;
+  `FROM main.runs r WHERE r.node_id = t.id${where} ORDER BY ${order} LIMIT 1)`;
 
 /**
  * The task's newest run as JSON, whatever its state: its instance is the one the task last ran
@@ -188,14 +188,14 @@ const NEWEST_RUN =
   "(SELECT json_object('id', r.id, 'state', r.state, 'reason', r.reason, 'instance', " +
   "r.instance_id, 'at', r.ended_at, 'answered', json_extract(r.result, '$.text_final'), " +
   `'error', substr(json_extract(r.result, '$.error'), 1, ${CUT})) ` +
-  "FROM main.runs r WHERE r.task_id = t.id ORDER BY r.queued_at DESC, r.id DESC LIMIT 1)";
+  "FROM main.runs r WHERE r.node_id = t.id ORDER BY r.queued_at DESC, r.id DESC LIMIT 1)";
 
 /**
  * The instance the task was last opened in: with the newest run's, what its Open and Run use. A
  * copy of the brief opens no agent, and a refused Open is not the person's choice of agent.
  */
 const LAST_OPEN =
-  "FROM launches l WHERE l.task_id = t.id AND l.route <> 'clipboard' AND l.state <> 'failed' " +
+  "FROM launches l WHERE l.node_id = t.id AND l.route <> 'clipboard' AND l.state <> 'failed' " +
   "ORDER BY l.created_at DESC, l.id DESC LIMIT 1";
 const LAST_USED = `(SELECT l.instance_id ${LAST_OPEN}) AS x_last_open`;
 
@@ -466,7 +466,11 @@ export async function taskRows(
       found =
         here === undefined
           ? Promise.resolve("missing")
-          : folderState(stored, here.home, here.platform).catch(() => "missing" as const);
+          : folderState(stored, here.home, here.platform).then(
+              // A folder whose look did not answer yet is not shown as missing.
+              (state) => (state === "missing" ? "missing" : "here"),
+              () => "missing" as const,
+            );
       states.set(stored, found);
     }
     return found;

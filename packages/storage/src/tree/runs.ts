@@ -73,6 +73,8 @@ const SQL = {
     "WHERE f.machine_id = $machine AND f.is_default = 1 AND f.deleted_at IS NULL",
   ref: "SELECT ref FROM tasks WHERE id = $id",
   task: "SELECT n.id, n.deleted_at FROM nodes n JOIN tasks t ON t.id = n.id WHERE n.id = $id",
+  /** A node a launch opens on: a task or routine, a project, or the space. */
+  node: "SELECT id, deleted_at FROM nodes WHERE id = $id",
   folder: "SELECT * FROM folders WHERE id = $id",
   defaultFolder:
     "SELECT * FROM folders WHERE owner_id = $owner AND machine_id = $machine AND is_default = 1 " +
@@ -80,17 +82,17 @@ const SQL = {
   removedFolders:
     "SELECT id FROM folders WHERE owner_id = $owner AND machine_id = $machine AND is_default = 1 " +
     "AND deleted_at IS NOT NULL",
-  /** The note a launch names as its request: one of its task's, not removed. */
+  /** The note a launch names as its request: one of its node's, not removed. */
   request:
-    "SELECT 1 FROM notes WHERE owner_id = $task AND ordinal = $ordinal AND deleted_at IS NULL",
+    "SELECT 1 FROM notes WHERE owner_id = $node AND ordinal = $ordinal AND deleted_at IS NULL",
   launch: "SELECT * FROM launches WHERE id = $id",
   run: "SELECT * FROM runs WHERE id = $id",
   authoritySince: "SELECT authority_since FROM space WHERE one = 1",
   attempts:
-    "SELECT count(*) AS n FROM runs WHERE task_id = $task AND json_extract(spec, '$.due_at') = $due",
+    "SELECT count(*) AS n FROM runs WHERE node_id = $task AND json_extract(spec, '$.due_at') = $due",
   /** The run of an agent's routine that is queued or working. */
   routineRun:
-    "SELECT r.id FROM runs r JOIN routines o ON o.id = r.task_id WHERE r.task_id = $task " +
+    "SELECT r.id FROM runs r JOIN routines o ON o.id = r.node_id WHERE r.node_id = $task " +
     `AND o.instance IS NOT NULL AND ${OPEN_RUN} ORDER BY r.queued_at DESC LIMIT 1`,
   /** An agent's routine's open time, once it has come, while the routine is on. */
   passed:
@@ -105,6 +107,14 @@ function machineOf(tx: Tx): string {
     problem(NO_MACHINE.code, NO_MACHINE.message, NO_MACHINE.field);
   }
   return machine;
+}
+
+/** The node a launch opens on, there and out of the Trash. */
+function liveNode(tx: Tx, id: unknown): string {
+  const node = tx.get(SQL.node, { id: String(id) });
+  if (node === undefined) return problem("NOT_FOUND", NO_SUCH_TASK, "task");
+  if (node["deleted_at"] !== null) problem("DELETED", TASK_DELETED, "task");
+  return String(node["id"]);
 }
 
 function liveTask(tx: Tx, id: unknown): string {
@@ -125,24 +135,26 @@ function folderOn(tx: Tx, id: unknown, machine: string): string | null {
 /** A launch or a run row as today's decoders read one: the tree names a folder, not a place. */
 export const asToday = (row: Row): Row => ({ ...row, place_id: null });
 
+// The operation keeps its input names, so a request sent again across the change of the table
+// still replays: `task` names the node and `task_version` its version.
 const launchCreate: Run = (tx, input) => {
-  const task = liveTask(tx, input["task"]);
+  const node = liveNode(tx, input["task"]);
   const machine = machineOf(tx);
   const folder = folderOn(tx, input["folder"], machine);
   const evidence = (input["evidence"] ?? {}) as Record<string, unknown>;
   const asked = evidence["request"];
   if (asked !== undefined) {
     const ordinal = requestOrdinal(asked);
-    const found = ordinal === undefined ? undefined : tx.get(SQL.request, { task, ordinal });
+    const found = ordinal === undefined ? undefined : tx.get(SQL.request, { node, ordinal });
     if (found === undefined) {
       problem(NO_REQUEST_NOTE.code, NO_REQUEST_NOTE.message, NO_REQUEST_NOTE.field);
     }
   }
-  // A second click on the same task and instance while a launch of it still opens gets that one,
+  // A second click on the same node and instance while a launch of it still opens gets that one,
   // when both continue the same agent conversation or neither does.
   const instance = String(input["instance"]);
   const resumes = resumesOf(evidence);
-  const focus = tx.get(LAUNCH_SQL.focus, { task, instance, machine, resumes })?.["id"];
+  const focus = tx.get(LAUNCH_SQL.focus, { node, instance, machine, resumes })?.["id"];
   if (typeof focus === "string") return { launch: { id: focus, existing: true } };
   const id = tx.newId("la");
   const reference = newLaunchRef(tx.conn, new Set(), tx.random);
@@ -151,13 +163,13 @@ const launchCreate: Run = (tx, input) => {
     {
       id,
       reference,
-      task_id: task,
+      node_id: node,
       session_id: str(input, "session") ?? null,
       instance_id: instance,
       machine_id: machine,
       route: String(input["route"]),
       folder_id: folder,
-      task_version: Number(input["task_version"]),
+      node_version: Number(input["task_version"]),
       brief_hash: String(input["brief_hash"]),
       state: "prepared",
       reason: null,
@@ -216,7 +228,7 @@ const runCreate: Run = (tx, input) => {
     "runs",
     {
       id,
-      task_id: task,
+      node_id: task,
       session_id: str(input, "session") ?? null,
       instance_id: String(input["instance"]),
       machine_id: machine,

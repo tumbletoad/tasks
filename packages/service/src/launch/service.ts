@@ -205,12 +205,6 @@ const REFERENCE_LENGTH_STAND_IN = "L00000";
 export const CHECK_MS = 30_000;
 
 /**
- * How long a launch's look at its folder may take: long enough for a drive to spin up, short
- * enough that a share that does not answer gives the person its reason instead of a hung click.
- */
-const RESOLVE_MS = 10_000;
-
-/**
  * At most this many via_login_shell bases are kept for their claims at once; a launch past it has
  * its claim take the snapshot itself.
  */
@@ -344,6 +338,7 @@ export interface T3Agent {
   readonly task: {
     readonly space: string;
     readonly spaceName: string;
+    readonly kind: "task" | "project" | "space";
     readonly id: string;
     readonly ref: string;
     readonly started: "t3";
@@ -929,7 +924,7 @@ export class LaunchService {
           folder,
           env: setup.env,
           ...(setup.ownHome === undefined ? {} : { ownHome: setup.ownHome }),
-          title: `${task.ref} ${title}`,
+          title: shownName(task),
           afterExit: this.terminals.settings.afterExit,
           ...(chosen.viaLoginShell && platform !== "win32" ? { loginShell: true } : {}),
           ...(built.folderArgs.length === 0 ? {} : { folderArgs: built.folderArgs }),
@@ -1090,7 +1085,7 @@ export class LaunchService {
       const planned = t3.plan(intent.id, {
         projectId: bound.projectId,
         strategy: bound.strategy,
-        title: `${task.ref} ${sanitiseTitle(task.title)}`.trim(),
+        title: shownName(task),
         instance,
         folder: where.identity,
       });
@@ -1225,6 +1220,7 @@ export class LaunchService {
               task: {
                 space: id,
                 spaceName: served.name ?? id,
+                kind: row.kind,
                 id: row.task,
                 ref: row.ref,
                 started: "t3",
@@ -1772,13 +1768,11 @@ ${instance}`;
    * or for none the space's work folder. `open` and the dispatch step ask it.
    */
   async resolveFolder(space: string, folder: PlanFolder | null): Promise<FolderResolution> {
-    const found = await bounded(
-      () =>
-        resolveLaunchFolder(folder, space, {
-          stateDir: this.#options.stateDir,
-          platform: this.#options.platform,
-        }),
-      RESOLVE_MS,
+    const found = await bounded(() =>
+      resolveLaunchFolder(folder, space, {
+        stateDir: this.#options.stateDir,
+        platform: this.#options.platform,
+      }),
     );
     return found === "not_answering" ? { status: "failed", reason: "not_answering" } : found;
   }
@@ -2578,4 +2572,10 @@ function windowsAppsOf(env: Env): string | undefined {
   return local === undefined || !win32.isAbsolute(local)
     ? undefined
     : win32.join(local, "Microsoft", "WindowsApps");
+}
+
+/** A terminal's or a thread's name: a task's reference and title, a project's or the space's title. */
+function shownName(task: { readonly ref: string; readonly title: string }): string {
+  const title = sanitiseTitle(task.title);
+  return (/^[A-Z]/u.test(task.ref) ? `${task.ref} ${title}` : title).trim();
 }

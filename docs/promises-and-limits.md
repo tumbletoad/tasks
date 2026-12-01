@@ -89,7 +89,7 @@ the behaviour it describes, and keep each one to a sentence or two.
   neither Undo nor Redo puts a task back in the Trash when someone else added to it or changed it
   since.
 - A task in the Trash changes only by Restore, and by a change of the effort levels that moves its
-  size: its card is for reading, and what you typed for it stays as you typed it. A task whose
+  size: its window is for reading, and what you typed for it stays as you typed it. A task whose
   creation an earlier version undid is not in the Trash.
 - A restored task never takes a source back from a task that took it meanwhile: captures go on
   there, and the restored task lists the source as removed, saying where captures go.
@@ -128,7 +128,7 @@ the behaviour it describes, and keep each one to a sentence or two.
   it when it moves, is not shown while it is in the Trash, and shows again when it comes back.
   Removing a link deletes nothing. You remove a source from a project or the space only while it
   still lies where you saw it and nothing else holds it, and Undo brings it back; a source on a task
-  is taken off on its card. A removed source is not kept in the Trash, and Activity does not list
+  is taken off in its window. A removed source is not kept in the Trash, and Activity does not list
   its removal or its putting back. Agents take a source off where it is held, never remove it.
 
 ## Backups, restore and export
@@ -266,7 +266,7 @@ the behaviour it describes, and keep each one to a sentence or two.
   disk.
 - The page's folder chooser lists the names of folders on this machine to you alone, never to an
   agent's tools. It reads no file, apart from a Git checkout's settings for its repository's name. A
-  folder that answers slowly is listed as far as it read in two seconds, and a very large one up to
+  folder that answers slowly is listed as far as it read in ten seconds, and a very large one up to
   its first 20,000 entries.
 - No folder inside TTasks's own data is taken: an agent working there would change it.
 - A folder is a local path, not a secret. It travels with sync, backups and exports, and a message
@@ -288,6 +288,9 @@ the behaviour it describes, and keep each one to a sentence or two.
 - An agent that TTasks opened in a terminal, and a background run, works on its task without naming
   it. What it changes through its tools and through `ttasks` in its shell is that task's session,
   also across a restart of TTasks.
+- An agent opened on a project or the space first reads its overview: your request and notes for
+  agents, its description and pages, and what is under it. It logs its progress there without
+  naming it, and changes a task only by naming that task.
 - Every other agent names its task on each change, and its changes are recorded as its app's. Two
   chats of one app cannot act on each other's task.
 - An agent works in one space from the moment it connects: its task's, or the one its connection
@@ -373,7 +376,7 @@ the behaviour it describes, and keep each one to a sentence or two.
   is the very folder that was marked when only its marker went (`git clean -x`) or changed. A
   folder made again at the same path, such as a fresh clone, asks, also when the machine was too
   busy to write the marker when the folder was set, and so does any folder whose marker went on a
-  file system that records no creation time. A marker write given up after two seconds changes
+  file system that records no creation time. A marker write given up after ten seconds changes
   nothing in the folder afterwards. A folder replaced at its path while Open looks at it opens
   nothing, and the next Open asks about the new one.
 - Opening with a particular account uses that account's settings of the agent app, and the agent
@@ -519,11 +522,14 @@ the behaviour it describes, and keep each one to a sentence or two.
 - A check-off, a reopen, a move to or from the Trash, an Undo or a Redo still waiting behind your
   previous edit when the page closed is shown on its task when the page next opens in this browser,
   with Try again and Discard. Nothing is sent until you choose, and Try again applies it once.
-- A button on a task's row or card (the box, the star, a move, a status, the area, Move to Trash),
+- A button on a task's row or window (the box, the star, a move, a status, the area, Move to Trash),
   a search result's included, changes the task as that row shows it. If someone changed it since,
   also while the row stayed under your focus, nothing is overwritten: the page says who changed it.
-  An open card whose task the page cannot tell after it was away says so and offers nothing until
-  it can.
+  An open window whose task the page cannot tell after it was away says so and offers nothing
+  until it can.
+- A task opens in a window over its view, and the view stays as it was: opening and closing it
+  move neither the list nor its scroll, and closing it puts focus back on the task's row. Back
+  closes it, and a reload or a link shows it again.
 - A field sends only what you typed in it. Going in and out of a field without typing sends
   nothing, and it then shows what is saved, also a change someone made while you were in it.
 - Pressing Note or Run again after its answer was lost, also after a reload, makes one note or
@@ -538,7 +544,7 @@ the behaviour it describes, and keep each one to a sentence or two.
   the words go.
 - A page left open moves on to a new day by itself: at midnight, within a minute of the computer
   waking, and when the tab is shown again, its views, a search and its dates follow the new day,
-  and what you are typing, an open card and your place stay. The page counts days on the
+  and what you are typing, an open window and your place stay. The page counts days on the
   browser's calendar, its searches included; the command line and agents count them on the
   service machine's.
 - Today's Changes and the Agents page list the tasks agents changed in the last seven days, read
@@ -631,6 +637,16 @@ the behaviour it describes, and keep each one to a sentence or two.
 - Applying writes what you were shown: when a settings file, `machine.toml` or an app's access
   changed since, nothing is written there and you see how it stands now.
 - An update is checked before it runs. A failed update returns to the version before it.
+- `ttasks update` asks GitHub for the newest stable release only when you run it. Each request
+  names TTasks as its program, and the question about releases asks for GitHub's format; beside
+  that it carries only what every web request carries. It sends nothing about you, this computer
+  or your spaces; GitHub sees your address, and the download shows which version and platform you
+  take. What it downloads runs only once it verifies with the keys your installed version carries.
+  Without a network, `ttasks update --from` takes the release's files.
+- Before it switches, an update tries the new version with each space the service has open for
+  changes, while you keep working: the new version checks that it would open the space, and
+  upgrades a copy of it when it needs to. When one does not pass, nothing is changed, you stay on
+  your version, and the update names the space and why.
 - An install or an update that was cut off is finished or undone by the next one, or by the
   service. However often it is run again, and whatever is installed over it, `ttasks update
   --rollback` still goes back to the version that was current before it, passing over any
@@ -659,6 +675,11 @@ the behaviour it describes, and keep each one to a sentence or two.
   after a rollback to such a version, that half-removed folder stays until you delete it.
 
 ## Where the protection stops
+
+- An update's trial does not cover changes you make after its copy was taken, a space that opens
+  after it, or a disk that fills during the real upgrade; it does not show that the new service
+  starts. The first update into a version with the trial runs none. A trial that is cut off can
+  leave one copy of a space's database in that space's backups folder until its next trial.
 
 - The one line trusts the release page for the script it pipes into `sh`: that script pins the
   installer it runs, and the installer the release keys.
@@ -780,12 +801,17 @@ the behaviour it describes, and keep each one to a sentence or two.
 - Restore compares folders by the text they were given in, not by what is on disk.
   One folder reached by two spellings, such as through a link, can end up on two projects that
   way.
-- A folder on a drive or share that does not answer is refused after a few seconds, but the look
-  at it keeps one of TTasks's file threads busy until the system gives up.
+- A folder on a drive or share that does not answer is refused after ten seconds, time enough for
+  a drive to wake, but the look at it keeps one of TTasks's file threads busy until the system
+  gives up. Meanwhile the space's other calls that create groups or set folders wait. A folder
+  that only decides what is shown (in a list, a task's details, the folders your working folder is
+  compared with, a drive on the chooser's first screen) is given two seconds, and one that has not
+  answered is not called missing. A cleared folder that does not answer in two seconds keeps its
+  marker.
 - A folder TTasks cannot write to, such as a read-only one, gets no marker and opens as before,
-  without that check, and so does a folder whose marker cannot be read within two seconds. When
+  without that check, and so does a folder whose marker cannot be read within ten seconds. When
   Open asked about such a folder and you chose to use it, it does not ask again while it stays
   that folder.
 - On a file system that records no creation time, a folder whose marker could not be written
-  within two seconds when it was set is not protected: its next Open marks whatever folder is at
+  within ten seconds when it was set is not protected: its next Open marks whatever folder is at
   the path then.

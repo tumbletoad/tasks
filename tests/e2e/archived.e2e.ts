@@ -143,12 +143,15 @@ test.describe("[A5.archived.e2e.sidebar] an archived area or project is out of t
     await expect(capture(page).getByRole("listitem")).toHaveText([`${attic} is archived`]);
     await adding(page).fill("");
 
-    // The task's card says its area is archived.
+    // The task's window says its area is archived.
     const row = page.locator("main li[data-task]").filter({ hasText: sort });
     await row.locator('[data-part="title"]').click();
-    await expect(row.locator('[data-part="area"]')).toHaveAccessibleName(
+    const window = page.locator('[data-part="window-dialog"]');
+    await expect(window.locator('[data-part="area"]')).toHaveAccessibleName(
       `Project, ${attic}, archived`,
     );
+    await page.keyboard.press("Escape");
+    await expect(window).toHaveCount(0);
     await shots(page, world, "page", "page");
 
     // Unarchive brings it back into the areas, in its place; Undo puts it away again.
@@ -208,9 +211,12 @@ test.describe("[A5.archived.e2e.sidebar] an archived area or project is out of t
     await expect(line).toContainText("Archived. Its open tasks stay in your views.");
     const row = page.locator("main li[data-task]").filter({ hasText: fire });
     await row.locator('[data-part="title"]').click();
-    await expect(row.locator('[data-part="area"]')).toHaveAccessibleName(
+    const window = page.locator('[data-part="window-dialog"]');
+    await expect(window.locator('[data-part="area"]')).toHaveAccessibleName(
       `Project, ${kiln}, archived`,
     );
+    await page.keyboard.press("Escape");
+    await expect(window).toHaveCount(0);
     await line.getByRole("button", { name: "Unarchive" }).click();
     await expect(toast(page)).toHaveText(`${kiln} is back in the sidebar`);
     await expect(linkTo(areas, kiln)).toBeVisible();

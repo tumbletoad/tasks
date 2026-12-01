@@ -9,7 +9,7 @@
 // changes its task (A4 3.11.5). It holds task text (the request, the result), so it keeps its
 // task's create from being undone (A1 3.10, history.ts).
 import type { Connection, Row } from "../driver.ts";
-import { isId, type Id } from "../ids.ts";
+import { isId, isNodeId, type Id } from "../ids.ts";
 import { invalidValue, RowReader } from "../rows.ts";
 import { OPEN_SETS } from "../schema.ts";
 
@@ -193,17 +193,6 @@ export interface RunDetail {
 
 export const RUN_SQL = {
   run: "SELECT * FROM runs WHERE id = $id",
-  place: "SELECT machine_id, deleted_at FROM places WHERE id = $id",
-  insert:
-    "INSERT INTO runs (id, task_id, session_id, instance_id, machine_id, adapter, place_id, " +
-    "request, spec, state, reason, attempt, detail, result, queued_at, started_at, ended_at, " +
-    "created_seq, version, fv, fp) VALUES ($id, $task, $session, $instance, " +
-    "$machine, $adapter, $place, $request, $spec, 'queued', NULL, 1, $detail, '{}', $at, NULL, " +
-    "NULL, $seq, $seq, '{}', '{}')",
-  update:
-    "UPDATE runs SET state = $state, reason = $reason, detail = $detail, result = $result, " +
-    "started_at = $started_at, ended_at = $ended_at WHERE id = $id",
-  versions: "UPDATE runs SET version = $seq, fv = $fv, fp = $fp WHERE id = $id",
   // The same condition as the `runs_open` index's (0003), so the read uses that index.
   open:
     "SELECT * FROM runs WHERE machine_id = $machine AND (state IN ('queued','starting'," +
@@ -233,7 +222,8 @@ export function runDetailText(detail: RunDetail): string {
 /** A run row as the execution store reads it, checked against its domain. */
 export interface RunRow {
   id: Id<"ru">;
-  task_id: Id<"t"> | null;
+  /** The node it runs on: a task's or a routine's ID; null once that was removed for good. */
+  node_id: string | null;
   session_id: Id<"se"> | null;
   instance_id: string;
   machine_id: Id<"m">;
@@ -281,7 +271,7 @@ export function decodeRun(row: Row): RunRow {
   if (!isObject(result)) throw invalidValue("runs", "result");
   return {
     id: r.id("id", "ru"),
-    task_id: r.optText("task_id", (v) => isId(v, "t")) as Id<"t"> | null,
+    node_id: r.optText("node_id", isNodeId),
     session_id: r.optText("session_id", (v) => isId(v, "se")) as Id<"se"> | null,
     instance_id: r.text("instance_id"),
     machine_id: r.id("machine_id", "m"),

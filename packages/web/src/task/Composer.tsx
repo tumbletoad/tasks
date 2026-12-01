@@ -78,7 +78,7 @@ import { onAsk, onSaved } from "./composer.ts";
 import { useServes } from "../store/hooks.ts";
 import { openAsked, useUnansweredOpens } from "../views/unanswered.ts";
 import keptCss from "../edit/Unsaved.module.css";
-import css from "./Expanded.module.css";
+import css from "./Task.module.css";
 
 const styles = classes(css, [
   "input",
@@ -127,7 +127,7 @@ export interface ComposerProps {
  * button's own checked. A pick does it with that agent; one that is held says why and is off, and
  * one that refused its last try says why and tries again, where the answer offers Start or Pair.
  */
-function AgentMenu({
+export function AgentMenu({
   part,
   main = false,
   label,

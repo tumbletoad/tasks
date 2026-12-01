@@ -3,18 +3,15 @@
 // Agents (views/Agents.tsx) and Activity (views/Activity.tsx). No view has a heading (U3); the
 // sidebar's active item and the tab's title name it.
 //
-// A view holds its expanded task in the URL (`?task=<ref>`): expanding a row writes it
-// there without a new history entry, collapsing removes it, and a reload, Back and Forward expand
-// the same task again. A task link (`/s/:space/task/:id`) resolves to its host view (host.ts) and
-// lands there with the task expanded, so the host view's own list shows it, injected when the
-// view's rows do not hold it (a completed task in Completed). A project's screen is
-// ProjectScreen.tsx.
-import { Navigate, useNavigate } from "@tanstack/react-router";
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+// A view shows a task in a window over its list, named in the URL (`?task=<ref>`,
+// window/history.ts). A task link (`/s/:space/task/:id`) resolves to its host view (host.ts) and
+// lands there with the task's window open over it. A project's screen is ProjectScreen.tsx.
+import { Navigate } from "@tanstack/react-router";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Session } from "../context.ts";
 import { useT } from "../i18n/intl.tsx";
 import { useLive } from "../store/hooks.ts";
-import { nodeNamed, type Nodes, type TaskRow } from "@ttasks/client/store";
+import { nodeNamed, type Nodes } from "@ttasks/client/store";
 import type { TaskFacts } from "../task/detail.ts";
 import { useTitle, useToast } from "./frame.ts";
 import { hostOf, type Host } from "./host.ts";
@@ -34,31 +31,13 @@ import { TodayPage } from "../views/Today.tsx";
 import { TrashPage } from "../views/Trash.tsx";
 import { SearchPage as SearchResults } from "../views/Search.tsx";
 import { NodeLibrary } from "../library/Library.tsx";
-import { RoutinesPage } from "../routine/RoutinesPage.tsx";
+import { NodeOpen } from "./NodeOpen.tsx";
+import css from "./ProjectScreen.module.css";
+import { classes } from "./css.ts";
 
-/**
- * Writes the expanded task into the view's URL. Expanding replaces the entry; collapsing pushes
- * the view's own route, so Back returns to the task. A task that does not exist leaves
- * the URL without a step to come back to.
- */
-export function useExpandInUrl(): (task: Pick<TaskRow, "ref"> | undefined, gone?: boolean) => void {
-  const navigate = useNavigate();
-  return useCallback(
-    (task: Pick<TaskRow, "ref"> | undefined, gone = false) => {
-      void navigate({
-        to: ".",
-        search: (prev: Record<string, unknown>) => {
-          const rest = Object.fromEntries(Object.entries(prev).filter(([key]) => key !== "task"));
-          return task === undefined ? rest : { ...rest, task: task.ref };
-        },
-        replace: task !== undefined || gone,
-        // A search keeps its query in the history entry (route.ts).
-        state: true,
-      });
-    },
-    [navigate],
-  );
-}
+const styles = classes(css, ["open"]);
+import { RoutinesPage } from "../routine/RoutinesPage.tsx";
+import { useTaskWindow } from "../window/history.ts";
 
 export function ViewPage({
   view,
@@ -69,7 +48,7 @@ export function ViewPage({
 }) {
   const t = useT();
   useTitle(t(VIEW_LABEL[view]));
-  const onExpand = useExpandInUrl();
+  const onExpand = useTaskWindow();
   const filter = useMemo(() => viewFilter(view), [view]);
   if (view === "today") {
     return <TodayPage task={task} onExpand={onExpand} />;
@@ -79,10 +58,10 @@ export function ViewPage({
   if (view === "agents") return <AgentsPage task={task} onExpand={onExpand} />;
   if (view === "activity") return <ActivityPage />;
   if (view === "trash") return <TrashPage task={task} onExpand={onExpand} />;
-  if (view === "library") return <NodeLibrary node={SPACE_NODE} />;
+  if (view === "library") return <SpaceLibrary />;
   if (filter === undefined || !isCounted(view)) return null;
   const list = VIEW_LIST[view];
-  // Keyed by the view: another view starts at its top with nothing expanded.
+  // Keyed by the view: another view starts at its top.
   return (
     <TaskList
       key={view}
@@ -99,6 +78,21 @@ export function ViewPage({
 
 const SPACE_NODE = { kind: "space" } as const;
 
+/** The space's own page: Open and Copy on the space, then its library. */
+function SpaceLibrary() {
+  const space = useLive().space;
+  return (
+    <>
+      {space === undefined || space.read_only !== undefined ? null : (
+        <p className={styles.open} data-part="space-open">
+          <NodeOpen on="space" name={space.name} />
+        </p>
+      )}
+      <NodeLibrary node={SPACE_NODE} />
+    </>
+  );
+}
+
 /** The project a read names by its area's and its project's names; none for the space. */
 function projectNamed(nodes: Nodes, area?: string, project?: string): string | undefined {
   const id = nodeNamed(nodes, area, project);
@@ -109,7 +103,7 @@ const isNotFound = (error: unknown): boolean =>
   typeof error === "object" && error !== null && (error as { code?: unknown }).code === "not_found";
 
 /**
- * A task link (U26): the task's host view, with the task expanded. A task in the live rows is
+ * A task link (U26): the task's host view, with the task's window open. A task in the live rows is
  * placed at once; another is read with `task.get` (a completed or archived task). One that is not
  * in the space (purged, or never was) lands on the space's landing view with a toast.
  */
@@ -202,7 +196,7 @@ export function TaskPage({ task }: { readonly task: string }) {
         />
       );
     case "trash":
-      // In the Trash: there, expanded, with Restore.
+      // In the Trash: there, with Restore.
       return (
         <Navigate
           to="/s/$space/$view"
@@ -217,7 +211,7 @@ export function TaskPage({ task }: { readonly task: string }) {
   }
 }
 
-/** The search route: the top field's search, its expanded result in the URL as in a view. */
+/** The search route: the top field's search, its result's window in the URL as in a view. */
 export function SearchPage({
   q,
   task,
@@ -225,6 +219,9 @@ export function SearchPage({
   readonly q?: string | undefined;
   readonly task?: string | undefined;
 }) {
-  const onExpand = useExpandInUrl();
+  const onExpand = useTaskWindow();
+  // The words live in the tab's history entry, so an address copied from here names only the
+  // task: in another tab it opens as a task link does.
+  if (task !== undefined && (q ?? "").trim() === "") return <TaskPage task={task} />;
   return <SearchResults q={q ?? ""} task={task} onExpand={onExpand} />;
 }

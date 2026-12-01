@@ -1,8 +1,9 @@
-// A task's subtasks on a tree space, in its card: each open one with its box, which checks it off as
-// its row's box does, then the finished ones, quiet: checked when done, and named "Dropped: …" with
-// an empty box when dropped, as Completed names it, and "+ Subtask", which adds one
-// under the task. A task in the Trash or finished takes no new one. The live rows hold open tasks
-// and the ones just finished; the card's read of the task names the others.
+// A task's subtasks on a tree space, in its window: each open one with its box, which checks it off
+// as its row's box does, then the finished ones, quiet: checked when done, and named "Dropped: …"
+// with an empty box when dropped, as Completed names it, and "+ Subtask", which adds one under the
+// task. A subtask's title opens it in the window. A task in the Trash or finished takes no new one.
+// The live rows hold open tasks and the ones just finished; the window's read of the task names the
+// others.
 import { useContext, useId, useMemo, useState, type SyntheticEvent } from "react";
 import { stepsOf, type TaskRow } from "@ttasks/client/store";
 import { classes } from "../app/css.ts";
@@ -15,7 +16,17 @@ import type { RowActions } from "../row/actions.ts";
 import { useLive } from "../store/hooks.ts";
 import css from "./Steps.module.css";
 
-const styles = classes(css, ["steps", "label", "list", "step", "done", "box", "add", "input"]);
+const styles = classes(css, [
+  "steps",
+  "label",
+  "list",
+  "step",
+  "done",
+  "box",
+  "add",
+  "input",
+  "open",
+]);
 
 export function Steps({
   task,
@@ -24,7 +35,7 @@ export function Steps({
   finished,
 }: {
   readonly task: TaskRow;
-  readonly actions: Pick<RowActions, "check">;
+  readonly actions: Pick<RowActions, "check" | "show">;
   readonly canAdd: boolean;
   /** Its finished subtasks as the card's read of it names them. */
   readonly finished?:
@@ -74,31 +85,49 @@ export function Steps({
         <ul className={styles.list}>
           {steps.map((step) => (
             <li key={step.id} className={styles.step} data-step={step.ref}>
-              <label>
-                <input
-                  type="checkbox"
-                  className={styles.box}
-                  checked={false}
-                  onChange={() => {
-                    actions.check(step);
-                  }}
-                />
-                <span dir="auto">{step.title}</span>
-              </label>
+              <input
+                type="checkbox"
+                className={styles.box}
+                aria-label={step.title}
+                checked={false}
+                onChange={() => {
+                  actions.check(step);
+                }}
+              />
+              <button
+                type="button"
+                className={styles.open}
+                data-part="step-open"
+                dir="auto"
+                onClick={() => {
+                  actions.show(step);
+                }}
+              >
+                {step.title}
+              </button>
             </li>
           ))}
           {[...done].map(([ref, { title, dropped }]) => (
             <li key={ref} className={`${styles.step} ${styles.done}`} data-step={ref}>
-              <label>
-                <input
-                  type="checkbox"
-                  className={styles.box}
-                  checked={!dropped}
-                  data-dropped={dropped || undefined}
-                  disabled
-                />
-                <span dir="auto">{dropped ? t("row.dropped", { title }) : title}</span>
-              </label>
+              <input
+                type="checkbox"
+                className={styles.box}
+                aria-label={dropped ? t("row.dropped", { title }) : title}
+                checked={!dropped}
+                data-dropped={dropped || undefined}
+                disabled
+              />
+              <button
+                type="button"
+                className={styles.open}
+                data-part="step-open"
+                dir="auto"
+                onClick={() => {
+                  actions.show({ ref });
+                }}
+              >
+                {dropped ? t("row.dropped", { title }) : title}
+              </button>
             </li>
           ))}
         </ul>
@@ -120,7 +149,7 @@ export function Steps({
               if (title.trim() === "") setAdding(false);
             }}
             onKeyDown={(event) => {
-              // Escape leaves the field; the card stays open.
+              // Escape leaves the field; the window stays open.
               if (event.key === "Escape") {
                 event.stopPropagation();
                 setTitle("");

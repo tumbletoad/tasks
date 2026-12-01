@@ -326,7 +326,8 @@ describe("[S2.tree.links.service] sources on any node and links across the tree"
     let made: Json | undefined;
     const held: typeof reader.transaction = async (mode, queries) => {
       const answer = await original(mode, queries);
-      if (made === undefined && queries.some((q) => q.sql.includes("FROM node_texts"))) {
+      // The node read's snapshot: the one that reads its texts.
+      if (made === undefined && queries.some((q) => q.sql.includes("instructed_at"))) {
         made = await w.call(
           "page.write",
           { action: "link", on: id, target: soil, why: "fixture" },
