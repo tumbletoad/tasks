@@ -156,6 +156,51 @@ class LinkTest {
     shown(device, "Focus")
   }
 
+  /**
+   * A task's card is a sheet from the foot at about two thirds, over the list: a drag up fills the
+   * screen, a drag down brings it back to two thirds and another closes it; a tap above it closes
+   * it, and so does Back. The card's Back bar tells where the sheet's top is.
+   */
+  @Test
+  fun cardSheet() {
+    val device = launch()
+    val height = device.displayHeight
+    val middle = device.displayWidth / 2
+    val dp = instrumentation.targetContext.resources.displayMetrics.density
+    /** The top of the card's bar, or -1 while no card is shown. */
+    fun bar(): Int = device.findObject(By.text("Back"))?.visibleBounds?.top ?: -1
+    fun atTwoThirds() = bar() in (height / 4)..(height / 2)
+    /** Drags from the sheet's grabber, just above the card's bar, to `y`. */
+    fun drag(y: Int) {
+      device.swipe(middle, bar() - (16 * dp).toInt(), middle, y, 40)
+    }
+
+    shown(device, "Read the card").click()
+    shown(device, "First note on the card")
+    holds(device, "the card did not rise to two thirds", ::atTwoThirds)
+    picture(device, "sheet.png")
+
+    drag(height / 20)
+    holds(device, "a drag up did not fill the screen") { bar() in 0 until height / 6 }
+    picture(device, "sheet-full.png")
+    drag(height * 45 / 100)
+    holds(device, "a drag down did not bring the sheet back to two thirds", ::atTwoThirds)
+    drag(height - 1)
+    holds(device, "a second drag down did not close the sheet") { bar() == -1 }
+    shown(device, "Read the card")
+
+    shown(device, "Read the card").click()
+    holds(device, "the card did not rise again", ::atTwoThirds)
+    device.click(middle, height / 8)
+    holds(device, "a tap above the sheet did not close it") { bar() == -1 }
+
+    shown(device, "Read the card").click()
+    holds(device, "the card did not rise a third time", ::atTwoThirds)
+    device.pressBack()
+    holds(device, "Back did not close the sheet") { bar() == -1 }
+    shown(device, "Focus")
+  }
+
   /** A task an agent changed, under Today's Changes: its card opens with what the agent wrote. */
   @Test
   fun opensChange() {
@@ -251,6 +296,16 @@ class LinkTest {
   /** A place in the bar, by the word it is read with. */
   private fun place(device: UiDevice, name: String): UiObject2 =
     device.wait(Until.findObject(By.desc(name)), WAIT_MS) ?: throw AssertionError("no place \"$name\" in the bar")
+
+  /** Waits for what the screen shows to make `check` true, looking again once the app is idle. */
+  private fun holds(device: UiDevice, what: String, check: () -> Boolean) {
+    val deadline = System.currentTimeMillis() + WAIT_MS
+    while (!check()) {
+      if (System.currentTimeMillis() > deadline) throw AssertionError(what)
+      device.waitForIdle()
+      android.os.SystemClock.sleep(100)
+    }
+  }
 
   private fun shown(device: UiDevice, text: String): UiObject2 =
     device.wait(Until.findObject(By.text(text)), WAIT_MS) ?: throw AssertionError("\"$text\" is not on the screen")

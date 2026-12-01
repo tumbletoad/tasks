@@ -293,6 +293,13 @@ try {
   );
   await pull("card.png", "7-card");
   await restart();
+  check(
+    await instrument("cardSheet"),
+    "the card is a sheet at two thirds over the list: a drag up fills the screen, a drag down brings it back and another closes it, and a tap above it or Back closes it",
+  );
+  await pull("sheet.png", "17-sheet");
+  await pull("sheet-full.png", "18-sheet-full");
+  await restart();
 
   // What an agent did: a task it changed shows under Changes, and its card opens from there.
   const agentTask = await op("task.add", {

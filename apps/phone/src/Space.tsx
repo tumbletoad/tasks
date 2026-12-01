@@ -12,6 +12,7 @@ import {
   BackHandler,
   Keyboard,
   Pressable,
+  ScrollView,
   SectionList,
   StyleSheet,
   Text,
@@ -51,6 +52,7 @@ import {
   type TaskChange,
 } from "@ttasks/client/today";
 import { localDate, priorityOf } from "@ttasks/contracts/day";
+import { TrueSheet } from "@lodev09/react-native-true-sheet";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Bar, CLEAR_OF_PLUS, type Tab } from "./Bar.tsx";
 import { Browse, type BrowseView } from "./Browse.tsx";
@@ -358,6 +360,15 @@ export function Space(props: {
   const live = view?.link.kind === "connected";
   const openHeld = open === undefined ? undefined : held.get(open.id);
   const shownCard = open === undefined ? undefined : (view?.tasks.get(open.id) ?? openHeld?.task);
+  const sheet = useRef<TrueSheet>(null);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  // The sheet stays mounted: it rises when a card or a page opens and goes when they close, also
+  // when a card closes by itself. A drag, a tap above it or Back closes it from the sheet's side.
+  const sheetShown = shownCard !== undefined || reading !== undefined;
+  useEffect(() => {
+    if (sheetShown) void sheet.current?.present();
+    else void sheet.current?.dismiss();
+  }, [sheetShown]);
   // A card whose task is no longer open closes to its list, saying what happened on the computer.
   useEffect(() => {
     if (open === undefined || shownCard !== undefined || view?.loaded !== true) return undefined;
@@ -399,51 +410,7 @@ export function Space(props: {
 
   return (
     <View ref={root} style={[shared.fill, { paddingBottom: cover }]}>
-      {(shownCard !== undefined || reading !== undefined) && session.current !== undefined ? (
-        reading !== undefined ? (
-          <PageView
-            page={reading}
-            clock={clock}
-            colors={colors}
-            session={session.current}
-            live={live}
-            onBack={() => {
-              setReading(undefined);
-            }}
-          />
-        ) : shownCard === undefined ? null : (
-          <Card
-            task={shownCard}
-            done={openHeld !== undefined}
-            {...(openHeld === undefined
-              ? {}
-              : {
-                  onUndo: () => {
-                    undo(openHeld);
-                  },
-                })}
-            nodes={view?.nodes ?? new Map()}
-            clock={clock}
-            colors={colors}
-            session={session.current}
-            live={live}
-            onBack={() => {
-              setOpen(undefined);
-            }}
-            onCheck={(task) => {
-              setOpen(undefined);
-              check(task);
-            }}
-            onPage={setReading}
-          />
-        )
-      ) : null}
-      <View
-        style={[
-          shared.fill,
-          shownCard === undefined && reading === undefined ? null : styles.hidden,
-        ]}
-      >
+      <View style={shared.fill}>
         <View style={[styles.head, { paddingTop: insets.top + 16 }]}>
           {path === "" ? null : (
             <Text style={[shared.small, { color: colors.muted }]} numberOfLines={1}>
@@ -663,6 +630,63 @@ export function Space(props: {
           />
         )}
       </View>
+      {/* A task's card, or a page, in a sheet from the foot: the list stays where it was under it. */}
+      <TrueSheet
+        ref={sheet}
+        detents={[0.66, 1]}
+        grabber
+        backgroundColor={colors.raised}
+        scrollableRef={scroll}
+        // While a page is read in it, Back and a drag down return to the card.
+        dismissible={reading === undefined}
+        onDismissAttempt={() => {
+          setReading(undefined);
+        }}
+        onDidDismiss={() => {
+          setOpen(undefined);
+          setReading(undefined);
+        }}
+      >
+        {session.current === undefined ? null : reading !== undefined ? (
+          <PageView
+            page={reading}
+            clock={clock}
+            colors={colors}
+            session={session.current}
+            live={live}
+            scroll={scroll}
+            onBack={() => {
+              setReading(undefined);
+            }}
+          />
+        ) : shownCard === undefined ? null : (
+          <Card
+            task={shownCard}
+            done={openHeld !== undefined}
+            {...(openHeld === undefined
+              ? {}
+              : {
+                  onUndo: () => {
+                    undo(openHeld);
+                  },
+                })}
+            nodes={view?.nodes ?? new Map()}
+            clock={clock}
+            colors={colors}
+            session={session.current}
+            live={live}
+            scroll={scroll}
+            onBack={() => {
+              setOpen(undefined);
+            }}
+            onCheck={(task) => {
+              setOpen(undefined);
+              check(task);
+            }}
+            onPage={setReading}
+          />
+        )}
+      </TrueSheet>
     </View>
   );
 }
@@ -788,6 +812,4 @@ const styles = StyleSheet.create({
   pages: { gap: 8 },
   sectionLabel: { fontSize: 13, fontWeight: "600" },
   needs: { fontSize: 13, fontWeight: "700" },
-  // Kept mounted under a card, so Back finds the list where it was.
-  hidden: { display: "none" },
 });
