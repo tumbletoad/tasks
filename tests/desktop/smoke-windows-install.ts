@@ -1,10 +1,12 @@
-// `pnpm windows-install-smoke <dist>`: the per-user Windows install of a test-signed build on a
-// GitHub Windows runner (a throwaway machine, so its own profile, Start menu and registry are
-// used), read back, and taken away again:
-//   1. install-<v>-test.ps1 -Source <dist> with neither -Root nor TTASKS_HOME: the daily install.
+// `pnpm windows-install-smoke <dist>`: the per-user Windows install of a test-signed build, a
+// rehearsal's or a release's signed files on a GitHub Windows runner (a throwaway machine, so its
+// own profile, Start menu and registry are used), read back, and taken away again:
+//   1. The folder's own install-<v>[-test].ps1 -Source <dist> with neither -Root nor TTASKS_HOME:
+//      the daily install.
 //   2. Read back: the program and the command, the Start menu shortcut's target, arguments, icon
 //      and AppUserModelID (Shell.Application, as Explorer reads it), the one PATH entry and the
-//      Settings > Apps entry from the registry.
+//      Settings > Apps entry from the registry. The installed window says ready and takes a second
+//      start, as after `ttasks open`.
 //   3. The uninstall's own steps (packages/service/src/version/uninstall.ts), as `ttasks uninstall`
 //      runs them: nothing of the program runs that would stop it; the entries this install added
 //      go, but the PATH entry stays while another program's file is in the command's folder, and
@@ -24,6 +26,8 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join, resolve } from "node:path";
+import type { Io } from "../../packages/cli/src/io.ts";
+import { startWindow } from "../../packages/cli/src/window.ts";
 import { hostFacts, resolveLayout } from "../../packages/service/src/hub/paths.ts";
 import { APPS_KEY } from "../../packages/service/src/install/windows-entries.ts";
 import {
@@ -63,8 +67,9 @@ for (const [name, value] of Object.entries(process.env)) {
 }
 const layout = resolveLayout(hostFacts(env, "win32"));
 const bin = join(layout.bin);
-const installer = readdirSync(dist).find((name) => /^install-.*-test\.ps1$/.test(name));
-if (installer === undefined) throw new Error(`no test installer in ${dist}`);
+// A build's or a rehearsal's test installer, or a release's own.
+const installer = readdirSync(dist).find((name) => /^install-.*\.ps1$/.test(name));
+if (installer === undefined) throw new Error(`no installer in ${dist}`);
 
 // 1. The daily install.
 const installed = spawnSync(
@@ -149,6 +154,18 @@ const proven = first.includes("in its window") && second.includes("in its window
 console.log(
   `${proven ? "ok" : "NOT PROVEN"}: ttasks open as a standard user opens the window, and a second start is handed to it\n${first}\n${second}`,
 );
+// The installed window, started as `ttasks open` starts it: it says ready, and a second start is
+// handed to it. The service refuses this elevated account, so the window shows its status page.
+const installedVersion = readdirSync(join(layout.root, "versions")).find(
+  (name) => !name.startsWith("."),
+);
+const installedApp = join(layout.root, "versions", installedVersion ?? "", "app", "ttasks-app.exe");
+const windowIo = { env, platform: process.platform } as unknown as Io;
+const shown = await startWindow(installedApp, [], windowIo);
+check("the installed window says ready", shown.kind === "shown", JSON.stringify(shown));
+const handed = await startWindow(installedApp, [], windowIo);
+check("a second start is handed to it", handed.kind === "handed", JSON.stringify(handed));
+
 // What that started ends before the uninstall, as `ttasks service uninstall` and the window's
 // quit end them for a person.
 for (const pid of powershell(

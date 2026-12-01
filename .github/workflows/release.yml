@@ -212,6 +212,7 @@ jobs:
         run: |
           pnpm release gather --from "$RUNNER_TEMP/unsigned" --prefix unsigned-current- --version "$VERSION" --out "$RUNNER_TEMP/signed/current"
           pnpm release rehearse --dist "$RUNNER_TEMP/signed/current"
+          pnpm release check-files --dist "$RUNNER_TEMP/signed/current" --version "$VERSION"
           if [ -n "$PREVIOUS_VERSION" ]; then
             pnpm release gather --from "$RUNNER_TEMP/unsigned" --prefix unsigned-previous- --version "$PREVIOUS_VERSION" --out "$RUNNER_TEMP/signed/previous"
             pnpm release rehearse --dist "$RUNNER_TEMP/signed/previous" --trust-from "$PREVIOUS_COMMIT"
@@ -326,6 +327,17 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb x11-utils libnss-wrapper
           xvfb-run -a pnpm desktop-smoke "$DIST"
+
+      # Windows' per-user install from the same files with their own install script: the Start
+      # menu entry, the PATH entry and the Apps entry read back, the installed window says ready
+      # and takes a second start, and the uninstall's steps take the install away again
+      # (tests/desktop/smoke-windows-install.ts).
+      - name: The per-user install, its entries and window, and its uninstall
+        if: matrix.platform == 'win-x64'
+        env:
+          DIST: ${{ runner.temp }}/signed/current
+        run: pnpm windows-install-smoke "$DIST"
+        shell: bash
 
   # GitHub's build provenance for every file of the release, signed through Sigstore's public
   # instance. Not for a rehearsal: its files must never carry this repository's attestation.

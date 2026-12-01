@@ -60,6 +60,7 @@ import {
   Refusal,
   refuseInCi,
   refuseRepositoryPath,
+  checkRehearsalFiles,
   rehearsalSign,
   releaseSign,
   takeSecrets,
@@ -669,6 +670,22 @@ describe("[A2.3.12.8.build.release-rehearsal] a rehearsal signs what a release w
     expect(() => {
       checkReleaseFolder(folder, "0.1.0-rehearsal.4.1", [pinned]);
     }).toThrow(/never published/);
+  });
+
+  test("a rehearsal of every platform holds exactly the files a release would, by their rehearsal names", () => {
+    const version = "0.1.0-rehearsal.5.1";
+    const folder = folderOf("rehearsal-files", version, [...RELEASE_PLATFORMS], []);
+    rehearsalSign(folder, [RELEASE_KEY_PLACEHOLDER]);
+    checkRehearsalFiles(folder, version);
+    writeFileSync(join(folder, "notes.txt"), "not a release file");
+    expect(() => {
+      checkRehearsalFiles(folder, version);
+    }).toThrow(/files a release would not: notes.txt/);
+    rmSync(join(folder, "notes.txt"));
+    rmSync(join(folder, "install-test.sh"));
+    expect(() => {
+      checkRehearsalFiles(folder, version);
+    }).toThrow(/lacks install-test.sh/);
   });
 
   test("signs only rehearsal versions, and only archives that trust the committed release keys", () => {
