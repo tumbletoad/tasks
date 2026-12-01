@@ -91,9 +91,9 @@ export function useRoutineActions(): RoutineActions & RoutineCardActions {
         () => ({
           id:
             part === "brief"
-              ? "toast.summary"
+              ? "toast.taskBrief"
               : part === "description"
-                ? "toast.context"
+                ? "toast.taskDescription"
                 : "routine.saidWords",
           values: { ref: routine.ref },
         }),

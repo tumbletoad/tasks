@@ -1,4 +1,4 @@
-// Markdown from a task: context, notes, log entries, outcome and learnings are written by
+// Markdown from a task: description, notes, log entries, outcome and learnings are written by
 // agents and arrive from emails, tickets and chats, so they are untrusted text. They are parsed
 // here into React elements from a small subset: paragraphs with their line breaks, `#` lines as
 // strong lines (no heading elements in the task), lists, quotes, fenced code, inline code,

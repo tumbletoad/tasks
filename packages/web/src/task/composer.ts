@@ -2,7 +2,7 @@
 // saved on the task. The composer's draft and its note on their way are kept in the browser with
 // the other unsent words (unsent.ts).
 //
-// An agent-only field asks through `askFor`: the request's stub ("Change the summary: ") goes into
+// An agent-only field asks through `askFor`: the request's stub ("Change the brief: ") goes into
 // the task's draft after what the person had written there, and the field takes focus. Nothing is
 // sent until the person acts.
 import type { AskField } from "../row/actions.ts";

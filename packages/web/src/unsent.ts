@@ -19,8 +19,8 @@ import { browserKept, onKept, onKeptUnder, tabKept } from "./kept.ts";
 export const DRAFT_MAX = 20_000;
 // A task's fields take what the service takes: a longer text would only be refused.
 export const TITLE_MAX = USER_LIMITS.title;
-export const SUMMARY_MAX = USER_LIMITS.brief;
-/** A note's or a context's, the longest text a person corrects. */
+export const BRIEF_MAX = USER_LIMITS.brief;
+/** A note's or a description's, the longest text a person corrects. */
 export const TEXT_MAX = Math.min(USER_LIMITS.description, USER_LIMITS.note);
 
 const draftName = (space: string, task: string) => `draft.${space}.${task}`;
@@ -248,20 +248,18 @@ export function useKeptTitles(space: string, task: string): readonly KeptTitle[]
   return kept;
 }
 
-// A text being typed in place of a task's own: its summary, its context, or the words of a note or
+// A text being typed in place of a task's own: its brief, its description, or the words of a note or
 // a log entry. Each tab keeps its own, as for a title, under the text's part and the tab's name.
 // Words the service refused are kept apart, not saved, until the person copies or discards them:
 // the editor opens again on the text as it is now, and a new draft never takes their place.
 
 /**
- * What a text editor corrects: a task's summary, its context, who it waits on, or an entry by
+ * What a text editor corrects: a task's brief, its description, who it waits on, or an entry by
  * reference (n3, l4); a page's title, brief or body, a node's brief, description or text for
  * agents, an agent's routine's words, and the answer to the question of a run (`reply_<run>`,
  * Reply.tsx). Each is kept under its owner's ID: the task's, the page's or the node's.
  */
 export type TextPart =
-  | "summary"
-  | "context"
   | "waiting_on"
   | `${"n" | "l"}${number}`
   | "title"
@@ -274,7 +272,7 @@ export type TextPart =
   | `reply_${string}`;
 
 const PART =
-  /^(?:summary|context|waiting_on|[nl][1-9][0-9]{0,5}|title|brief|body|description|for_agents|words|schedule|reply_ru_[0-9a-z]{26})$/u;
+  /^(?:waiting_on|[nl][1-9][0-9]{0,5}|title|brief|body|description|for_agents|words|schedule|reply_ru_[0-9a-z]{26})$/u;
 
 export const isTextPart = (value: string): value is TextPart => PART.test(value);
 

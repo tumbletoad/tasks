@@ -87,7 +87,7 @@ describe("[A5.3.7.web.detail] the expanded task's detail from the pages of a sec
       ],
       false,
     );
-    expect(detail.context).toBe("Times drift by one hour.");
+    expect(detail.description).toBe("Times drift by one hour.");
     expect(detail.notes.map((n) => [n.ref, n.text, n.forAgents])).toEqual([
       ["n1", "First.", false],
       ["n3", "Keep the format.", true],
@@ -222,7 +222,7 @@ describe("[A5.entry.correct.web.whole] the card knows which texts it holds whole
       log: [log("Checked ", 0, 16)],
     };
     const cut = mergePages(FACTS, [first], true);
-    expect(cut.contextPartial).toBe(true);
+    expect(cut.descriptionPartial).toBe(true);
     expect(cut.notes.map((n) => [n.text, n.partial])).toEqual([["Drafted ", true]]);
     expect(cut.log.map((l) => [l.text, l.partial])).toEqual([["Checked ", true]]);
 
@@ -239,7 +239,7 @@ describe("[A5.entry.correct.web.whole] the card knows which texts it holds whole
       ],
       false,
     );
-    expect(all.contextPartial).toBeUndefined();
+    expect(all.descriptionPartial).toBeUndefined();
     expect(all.notes.map((n) => [n.text, n.partial])).toEqual([["Drafted the reply", undefined]]);
     expect(all.log.map((l) => [l.text, l.partial])).toEqual([["Checked the site", undefined]]);
   });
