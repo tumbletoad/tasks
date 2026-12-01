@@ -24,6 +24,7 @@ import {
   READ_ONLY_COPY,
   RUN_WAITS,
   runAsked,
+  TASK_NODE,
   WAITS,
   type Row,
   type WorkerConnection,
@@ -124,8 +125,8 @@ export const ROW_SOURCES = 3;
 const OWN_FOLDERS =
   "(SELECT json_group_array(json_object('id', x.id, 'machine', x.machine_id, 'name', x.name, " +
   "'path', x.path, 'version', x.version)) FROM (SELECT f.id, f.machine_id, m.name, f.path, " +
-  "f.version FROM folders f JOIN machines m ON m.id = f.machine_id WHERE " +
-  "f.owner_kind = 'task' AND f.owner_id = t.id AND f.deleted_at IS NULL " +
+  "f.version FROM main.folders f JOIN machines m ON m.id = f.machine_id WHERE " +
+  "f.owner_id = t.id AND f.is_default = 1 AND f.deleted_at IS NULL " +
   "ORDER BY f.created_seq DESC, f.id) x)";
 
 /** The folders of the levels above the row's task, nearest first. */
@@ -150,17 +151,17 @@ const WAITING_QUESTIONS = ((): string => {
   const logged =
     "SELECT q.created_seq AS seq, q.ordinal AS o, 'l' || q.ordinal AS ref, (SELECT label FROM " +
     `actors WHERE id = q.author_id) AS label, NULL AS instance, substr(q.body, 1, ${CUT}) AS text, ` +
-    `q.created_at AS at FROM log_entries q WHERE ${WAITS}`;
+    `q.created_at AS at FROM main.notes q WHERE ${WAITS}`;
   const asked =
     `SELECT ${runAsked("r")} AS seq, 0 AS o, r.id AS ref, r.instance_id AS label, r.instance_id ` +
     `AS instance, substr(COALESCE(json_extract(r.result, '$.text'), ''), 1, ${CUT}) AS text, ` +
-    `COALESCE(r.ended_at, r.queued_at) AS at FROM runs r WHERE ${RUN_WAITS}`;
+    `COALESCE(r.ended_at, r.queued_at) AS at FROM main.runs r WHERE ${RUN_WAITS}`;
   return (
     "(SELECT json_group_array(json_object('seq', x.seq, 'o', x.o, 'ref', x.ref, 'by', x.label, " +
     "'instance', x.instance, 'text', x.text, 'at', x.at)) FROM (SELECT * FROM (" +
     `${logged} UNION ALL ${asked}) ORDER BY seq DESC, o DESC LIMIT ${String(ROW_QUESTIONS)}) x) ` +
-    `AS x_questions, ((SELECT count(*) FROM log_entries q WHERE ${WAITS}) + ` +
-    `(SELECT count(*) FROM runs r WHERE ${RUN_WAITS})) AS x_question_count`
+    `AS x_questions, ((SELECT count(*) FROM main.notes q WHERE ${WAITS}) + ` +
+    `(SELECT count(*) FROM main.runs r WHERE ${RUN_WAITS})) AS x_question_count`
   );
 })();
 
@@ -176,7 +177,7 @@ const newestRun = (where: string, order = "r.queued_at DESC, r.id DESC") =>
   "(SELECT json_object('id', r.id, 'state', " +
   `CASE WHEN ${OPEN_RUN} AND ${RESTORED_COPY} THEN '${RECORDED}' ELSE r.state END, ` +
   "'reason', r.reason, 'instance', r.instance_id) " +
-  `FROM runs r WHERE r.task_id = t.id${where} ORDER BY ${order} LIMIT 1)`;
+  `FROM main.runs r WHERE r.task_id = t.id${where} ORDER BY ${order} LIMIT 1)`;
 
 /**
  * The task's newest run as JSON, whatever its state: its instance is the one the task last ran
@@ -187,7 +188,7 @@ const NEWEST_RUN =
   "(SELECT json_object('id', r.id, 'state', r.state, 'reason', r.reason, 'instance', " +
   "r.instance_id, 'at', r.ended_at, 'answered', json_extract(r.result, '$.text_final'), " +
   `'error', substr(json_extract(r.result, '$.error'), 1, ${CUT})) ` +
-  "FROM runs r WHERE r.task_id = t.id ORDER BY r.queued_at DESC, r.id DESC LIMIT 1)";
+  "FROM main.runs r WHERE r.task_id = t.id ORDER BY r.queued_at DESC, r.id DESC LIMIT 1)";
 
 /**
  * The instance the task was last opened in: with the newest run's, what its Open and Run use. A
@@ -210,35 +211,39 @@ const PLACE =
   "WHERE a.id = t.id) AS parent, (SELECT a.parent_id FROM main.nodes a JOIN main.nodes b " +
   "ON b.id = a.parent_id AND b.kind = 'task' WHERE a.id = t.id) AS above, ";
 
-/** A task row's columns. */
+/**
+ * A task row's columns, from its task row `t` and its node `n` (`TASK_NODE`). A statement that
+ * still reads today's `tasks` view as `t` joins `n` to it: the view's columns of the task row are
+ * that row's own.
+ */
 export function taskColumns(): string {
   return (
-    "t.id, t.ref, t.title, t.summary, t.lifecycle, t.status, t.inbox, t.priority, t.effort, " +
-    "t.due_date, t.due_at, t.due_tz, t.planned_for, t.focus_on, t.owner, t.waiting_on, " +
+    "t.id, t.ref, n.title, n.brief AS summary, t.lifecycle, t.status, t.inbox, t.priority, " +
+    "t.effort, t.due_date, t.due_at, t.due_tz, t.planned_for, t.focus_on, t.waiting_on, " +
     PLACE +
-    "t.position, t.wrap_state, t.completed_at, t.deleted_at, " +
-    "t.created_at, t.version, t.touched, " +
+    "n.position, t.wrap_state, t.completed_at, n.deleted_at, " +
+    "n.created_at, max(n.version, t.version) AS version, n.touched, " +
     `CASE WHEN t.lifecycle <> 'active' THEN ${FINISHED_AT_SQL} END AS finished_at, ` +
     // When a waiting task's wait began (the Waiting view's age): the commit whose write its status
     // holds, or its creation. An undo writes the status back as a write of its own: the wait it
     // brings back began where the status it undid had come from. A new person waited on is the
     // same wait.
     "CASE WHEN t.status = 'waiting' THEN COALESCE((SELECT CASE WHEN c.kind = 'undo' THEN " +
-    "(SELECT w.at FROM main.changes u JOIN commits w ON w.seq = u.before_prov WHERE u.seq = c.undo_of " +
-    "AND u.entity = 'tasks' AND u.entity_id = t.id AND u.field = 'status' " +
-    "AND w.seq <> t.created_seq) ELSE c.at END FROM commits c " +
-    "WHERE c.seq = json_extract(t.fp, '$.status') AND c.seq <> t.created_seq), t.created_at) " +
+    "(SELECT w.at FROM main.changes u JOIN main.commits w ON w.seq = u.before_prov " +
+    "WHERE u.seq = c.undo_of AND u.entity = 'tasks' AND u.entity_id = t.id " +
+    "AND u.field = 'status' AND w.seq <> t.created_seq) ELSE c.at END FROM main.commits c " +
+    "WHERE c.seq = json_extract(t.fp, '$.status') AND c.seq <> t.created_seq), n.created_at) " +
     "END AS waiting_since, " +
     // What the row shows of the task's children (A5 3.6), turned into `sources`, `sources_more`
     // and `place` by `taskRows`.
     "(SELECT json_group_array(json_object('p', x.position, 'id', x.id, 'kind', x.kind, " +
     "'title', x.title, 'who', x.who, 'ref', x.ref, 'key', x.source_key, 'url', x.url)) FROM " +
-    "(SELECT ts.position, s.id, s.kind, s.title, s.who, s.ref, s.source_key, s.url FROM " +
-    "task_sources ts JOIN sources s ON s.id = ts.source_id WHERE ts.task_id = t.id " +
-    `AND ts.removed_at IS NULL AND s.deleted_at IS NULL ORDER BY ts.position LIMIT ${String(ROW_SOURCES)}) x) ` +
+    "(SELECT sl.position, s.id, s.kind, s.title, s.who, s.outside_ref AS ref, s.source_key, " +
+    "s.url FROM main.links sl JOIN main.sources s ON s.id = sl.target_id WHERE sl.owner_id = t.id " +
+    `AND sl.removed_at IS NULL AND s.deleted_at IS NULL ORDER BY sl.position LIMIT ${String(ROW_SOURCES)}) x) ` +
     "AS x_sources, " +
-    "(SELECT count(*) FROM task_sources ts JOIN sources s ON s.id = ts.source_id WHERE " +
-    "ts.task_id = t.id AND ts.removed_at IS NULL AND s.deleted_at IS NULL) AS x_source_count, " +
+    "(SELECT count(*) FROM main.links sl JOIN main.sources s ON s.id = sl.target_id WHERE " +
+    "sl.owner_id = t.id AND sl.removed_at IS NULL AND s.deleted_at IS NULL) AS x_source_count, " +
     WAITING_QUESTIONS +
     `, ${OWN_FOLDERS} AS x_folders_own, ${FOLDERS_ABOVE} AS x_folders_project, ` +
     `${newestRun(` AND ${OPEN_RUN}`)} AS x_run_open, ` +
@@ -588,14 +593,15 @@ export function endingOf(text: unknown): string | undefined {
  * only for them: a row's sources and place cost a read each, and a space finishes tasks for years.
  */
 function finishedSql(request: FinishedRequest): string {
-  const where = ["t.lifecycle IN ('completed', 'archived')", "t.deleted_at IS NULL"];
+  const where = ["t.lifecycle IN ('completed', 'archived')", "n.deleted_at IS NULL"];
   if (request.checkedOff === true) where.push(CHECKED_OFF);
   if (request.checkedOff === false) where.push(`NOT ${CHECKED_OFF}`);
   const from = request.after === undefined ? "" : "WHERE k.at < $at OR (k.at = $at AND k.id < $id)";
   return (
     `SELECT ${taskColumns()}, ${ENDING_COLUMNS} FROM (SELECT k.id, k.at FROM (SELECT ` +
-    `t.id AS id, ${FINISHED_AT_SQL} AS at FROM tasks t WHERE ${where.join(" AND ")}) k ${from} ORDER BY k.at DESC, k.id DESC ` +
-    "LIMIT $limit) p JOIN tasks t ON t.id = p.id ORDER BY p.at DESC, p.id DESC"
+    `t.id AS id, ${FINISHED_AT_SQL} AS at FROM main.tasks t ${TASK_NODE} WHERE ${where.join(" AND ")}) k ${from} ` +
+    `ORDER BY k.at DESC, k.id DESC LIMIT $limit) p JOIN main.tasks t ON t.id = p.id ${TASK_NODE} ` +
+    "ORDER BY p.at DESC, p.id DESC"
   );
 }
 

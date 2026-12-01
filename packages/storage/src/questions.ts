@@ -13,35 +13,35 @@ export const OPEN_RUN = openRun("r");
 
 /**
  * Whether a question on the task `t` that arrived with the commit `asked` is still unanswered: no
- * note of the person's came after it, and it arrived after the question the person last dismissed
+ * reply of the person's came after it, and it arrived after the question the person last dismissed
  * (`reviewed_at` holds that one's arrival, the service's `readReviewedMark`) or after the
  * dismissal itself. Arrival is the commit's time, which only moves forward and can stand still, so
  * a question committed after the dismissal waits by its place in history whatever the clock said.
+ * `s` is a schema prefix (`main.`) for a reader whose plain names are views; `replies` narrows the
+ * person's entries that answer.
  */
-const unanswered = (asked: string, owner: Owner, s = ""): string =>
+const unanswered = (asked: string, s: string, replies: string): string =>
   `(t.reviewed_at IS NULL OR (SELECT at FROM ${s}commits WHERE seq = ${asked}) > t.reviewed_at ` +
   `OR ${asked} > json_extract(t.fp, '$.reviewed_at')) ` +
-  `AND NOT EXISTS (SELECT 1 FROM ${s}notes n JOIN ${s}actors na ON na.id = n.author_id WHERE ` +
-  `n.${owner} = t.id AND n.deleted_at IS NULL AND na.kind = 'human' AND ` +
-  `n.created_seq > ${asked})`;
+  `AND NOT EXISTS (SELECT 1 FROM ${s}notes reply JOIN ${s}actors who ON who.id = reply.author_id ` +
+  `WHERE reply.owner_id = t.id${replies} AND reply.deleted_at IS NULL AND who.kind = 'human' AND ` +
+  `reply.created_seq > ${asked})`;
+
+/** A task's question is answered by the person's note; a routine's by any entry of theirs. */
+const TASK_REPLIES = " AND reply.kind = 'note'";
 
 /**
- * The column that names a note's task: today's `task_id`, the tree's `owner_id`. `s` is a schema
- * prefix (`main.`) for a reader whose plain names are today's views over the tree.
- */
-type Owner = "task_id" | "owner_id";
-
-/**
- * Whether the log entry `q` is a question that waits for the person on the task `t`, whatever the
+ * Whether the entry `q` is a question that waits for the person on the task `t`, whatever the
  * task's lifecycle: an agent or a routine asked it and it is `unanswered`. The entry's own
  * `created_at` may be dated back, so its commit decides.
  */
-const waits = (owner: Owner, s = ""): string =>
-  `q.${owner} = t.id AND q.kind = 'question' AND q.deleted_at IS NULL AND ` +
+const waits = (s: string, replies: string): string =>
+  "q.owner_id = t.id AND q.kind = 'question' AND q.deleted_at IS NULL AND " +
   `(SELECT kind FROM ${s}actors WHERE id = q.author_id) IN ('agent', 'routine') AND ` +
-  unanswered("q.created_seq", owner, s);
+  unanswered("q.created_seq", s, replies);
 
-export const WAITS = waits("task_id");
+/** Whether the `main.notes` row `q` is a question that waits for the person on the task `t`. */
+export const WAITS = waits("main.", TASK_REPLIES);
 
 /** The commit that ended the run `r`: its state's. */
 export const runAsked = (r: string): string =>
@@ -53,25 +53,26 @@ export const runAsked = (r: string): string =>
  * a reply: one that works, or got as far as running. A reply that never ran (stopped while queued,
  * or never started) answers nothing.
  */
-const runWaits = (owner: Owner, s = ""): string =>
+const runWaits = (s: string, replies: string): string =>
   "r.task_id = t.id AND r.state = 'failed' AND r.reason = 'needs_input' AND " +
-  `${unanswered(runAsked("r"), owner, s)} AND NOT EXISTS (SELECT 1 FROM ${s}runs a WHERE ` +
+  `${unanswered(runAsked("r"), s, replies)} AND NOT EXISTS (SELECT 1 FROM ${s}runs a WHERE ` +
   `a.task_id = t.id AND a.created_seq > ${runAsked("r")} AND (${openRun("a")} OR ` +
   "a.started_at IS NOT NULL))";
 
-export const RUN_WAITS = runWaits("task_id");
+/** Whether the `main.runs` row `r` ended with a question that waits on the task `t`. */
+export const RUN_WAITS = runWaits("main.", TASK_REPLIES);
 
 /**
  * Whether a question waits for the person on the tree's task or routine `t`, its tables named with
  * the prefix `s`.
  */
 export const treeQuestionWaits = (s = ""): string =>
-  `EXISTS (SELECT 1 FROM ${s}notes q WHERE ${waits("owner_id", s)}) OR ` +
-  `EXISTS (SELECT 1 FROM ${s}runs r WHERE ${runWaits("owner_id", s)})`;
+  `EXISTS (SELECT 1 FROM ${s}notes q WHERE ${waits(s, "")}) OR ` +
+  `EXISTS (SELECT 1 FROM ${s}runs r WHERE ${runWaits(s, "")})`;
 
 export const TREE_QUESTION_WAITS = treeQuestionWaits();
 
-/** The same on the tree, whose notes name their owner `owner_id`: its task or routine `$task`. */
+/** The runs whose question waits on the tree's task or routine `$task`. */
 export const TREE_REPLIED_SQL =
-  `SELECT r.id AS id FROM tasks t JOIN runs r ON ${runWaits("owner_id")} WHERE t.id = $task ` +
+  `SELECT r.id AS id FROM tasks t JOIN runs r ON ${runWaits("", "")} WHERE t.id = $task ` +
   `ORDER BY ${runAsked("r")}, r.id`;

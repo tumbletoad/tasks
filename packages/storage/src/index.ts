@@ -120,6 +120,7 @@ export {
   decodeRowsByIds,
   FINISHED_AT_SQL,
   ROWS_BY_IDS_SQL,
+  TASK_NODE,
   type FrozenEntry,
   type FrozenKind,
 } from "./search/rows.ts";

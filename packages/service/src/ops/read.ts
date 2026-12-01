@@ -173,10 +173,10 @@ export function removalOf(row: Row): Removal | undefined {
 const TASK: Statement = {
   sql:
     "SELECT t.*, a.title AS area_title, p.title AS project_title, c.id AS x_removed_change, " +
-    `c.at AS x_removed_at, ${inTrashSql("t")} AS x_in_trash, c.origin AS x_removed_origin, ` +
+    `c.at AS x_removed_at, ${inTrashSql("t", "t")} AS x_in_trash, c.origin AS x_removed_origin, ` +
     "x.kind AS x_removed_kind, x.label AS x_removed_label FROM tasks t " +
     "LEFT JOIN areas a ON a.id = t.area_id LEFT JOIN projects p ON p.id = t.project_id " +
-    `LEFT JOIN commits c ON t.deleted_at IS NOT NULL AND c.seq = ${removalSeqSql("t")} ` +
+    `LEFT JOIN commits c ON t.deleted_at IS NOT NULL AND c.seq = ${removalSeqSql("t", "t")} ` +
     `LEFT JOIN actors x ON x.id = c.author_id WHERE t.id = ${MATCH}`,
   mode: "get",
 };
