@@ -9,7 +9,7 @@ import { describe, expect, test } from "vitest";
 import { RELEASE_REPOSITORY } from "../../packages/brand/src/index.ts";
 import { testEnv } from "../../packages/testkit/src/env.ts";
 import { bootstrapName, installerName, renderBootstrap } from "./render.ts";
-import { HOME_VAR, windows } from "./test/kit.ts";
+import { HOME_VAR, refuseRealAccount, windows } from "./test/kit.ts";
 import {
   expectInstalled,
   homes,
@@ -33,6 +33,7 @@ function bootstrapIn(dir: string): string {
 }
 
 function run(script: string, args: readonly string[], env: Record<string, string>) {
+  refuseRealAccount(work, env[HOME_VAR], env);
   const result = spawnSync("/bin/sh", [script, ...args], {
     cwd: work,
     env: testEnv(env),
@@ -112,4 +113,25 @@ describe("[A2.install.bootstrap] the one line's bootstrap", () => {
     },
     SLOW,
   );
+
+  test.runIf(!windows)("a download cut off anywhere before its last line runs nothing", () => {
+    const text = readFileSync(bootstrapIn(join(work, "bootstrap-cut")), "utf8");
+    const lines = text.split("\n");
+    const last = lines.findLastIndex((line) => line.trim() !== "");
+    for (const keep of [10, Math.floor(last / 3), Math.floor((2 * last) / 3), last]) {
+      const root = join(homes, `bootstrap-cut-${String(keep)}`);
+      const env = { [HOME_VAR]: root };
+      refuseRealAccount(work, root, env);
+      // What `curl … | sh` hands sh when the download stops after `keep` lines.
+      const result = spawnSync("/bin/sh", ["-s", "--", "--source", release.dist], {
+        cwd: work,
+        env: testEnv(env),
+        encoding: "utf8",
+        input: `${lines.slice(0, keep).join("\n")}\n`,
+        timeout: 600_000,
+      });
+      expect(result.stderr, `cut after ${String(keep)} lines`).not.toContain("Self-test");
+      expect(existsSync(root), `cut after ${String(keep)} lines`).toBe(false);
+    }
+  });
 });

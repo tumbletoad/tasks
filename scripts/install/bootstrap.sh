@@ -16,8 +16,7 @@
 #      nothing when a check fails;
 #   4. opens @@PRODUCT_NAME@@ when there is a display.
 # `--source <folder>` takes these files from a folder instead of the release page.
-set -eu
-umask 077
+# Everything is in functions that the last line runs: a download cut off before it runs nothing.
 
 PRODUCT='@@PRODUCT@@'
 PRODUCT_NAME='@@PRODUCT_NAME@@'
@@ -30,29 +29,6 @@ fail() {
   printf '%s install: %s\n' "$PRODUCT" "$1" >&2
   exit 1
 }
-
-[ "$(uname -s)" = Linux ] || fail "This installer is for Linux."
-case $(uname -m) in
-  x86_64 | amd64) ARCHIVE="$PRODUCT-$VERSION-linux-x64.tar.gz" ;;
-  aarch64 | arm64) ARCHIVE="$PRODUCT-$VERSION-linux-arm64.tar.gz" ;;
-  *) fail "There is no $PRODUCT_NAME build for this processor ($(uname -m))." ;;
-esac
-
-source_dir=''
-while [ $# -gt 0 ]; do
-  case $1 in
-    --source)
-      [ $# -ge 2 ] || fail '--source needs a folder.'
-      source_dir=$2
-      shift 2
-      ;;
-    *) fail "Unknown argument $1. The only one is --source <folder>." ;;
-  esac
-done
-
-work=$(mktemp -d) || fail 'Cannot make a temporary folder.'
-trap 'rm -rf -- "$work"' EXIT
-trap 'rm -rf -- "$work"; exit 130' INT TERM HUP
 
 # fetch <name>: the release file into the private folder, or the install stops.
 fetch() {
@@ -69,20 +45,49 @@ fetch() {
   fi
 }
 
-fetch "$INSTALLER"
-[ "$(sha256sum < "$work/$INSTALLER" | cut -d ' ' -f 1)" = "$INSTALLER_SHA256" ] ||
-  fail "$INSTALLER is not the installer of this release. Nothing was installed."
-for name in "$ARCHIVE" SHA256SUMS SHA256SUMS.sig SHA256SUMS.sshsig; do fetch "$name"; done
+main() {
+  set -eu
+  umask 077
+  [ "$(uname -s)" = Linux ] || fail "This installer is for Linux."
+  case $(uname -m) in
+    x86_64 | amd64) ARCHIVE="$PRODUCT-$VERSION-linux-x64.tar.gz" ;;
+    aarch64 | arm64) ARCHIVE="$PRODUCT-$VERSION-linux-arm64.tar.gz" ;;
+    *) fail "There is no $PRODUCT_NAME build for this processor ($(uname -m))." ;;
+  esac
 
-# The installer reads its questions from the terminal, never from this script's own input, which
-# is the script itself when it is piped into sh.
-if (: < /dev/tty) 2> /dev/null; then
-  sh "$work/$INSTALLER" --source "$work" < /dev/tty
-else
-  sh "$work/$INSTALLER" --source "$work" < /dev/null
-fi
+  source_dir=''
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --source)
+        [ $# -ge 2 ] || fail '--source needs a folder.'
+        source_dir=$2
+        shift 2
+        ;;
+      *) fail "Unknown argument $1. The only one is --source <folder>." ;;
+    esac
+  done
 
-command=$HOME/.local/bin/$PRODUCT
-if [ -z "${@@HOME_VAR@@:-}" ] && [ -x "$command" ] && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
-  "$command" open < /dev/null || true
-fi
+  work=$(mktemp -d) || fail 'Cannot make a temporary folder.'
+  trap 'rm -rf -- "$work"' EXIT
+  trap 'rm -rf -- "$work"; exit 130' INT TERM HUP
+
+  fetch "$INSTALLER"
+  [ "$(sha256sum < "$work/$INSTALLER" | cut -d ' ' -f 1)" = "$INSTALLER_SHA256" ] ||
+    fail "$INSTALLER is not the installer of this release. Nothing was installed."
+  for name in "$ARCHIVE" SHA256SUMS SHA256SUMS.sig SHA256SUMS.sshsig; do fetch "$name"; done
+
+  # The installer reads its questions from the terminal, never from this script's own input,
+  # which is the script itself when it is piped into sh.
+  if (: < /dev/tty) 2> /dev/null; then
+    sh "$work/$INSTALLER" --source "$work" < /dev/tty
+  else
+    sh "$work/$INSTALLER" --source "$work" < /dev/null
+  fi
+
+  command=$(getent passwd "$(id -u)" | cut -d : -f 6)/.local/bin/$PRODUCT
+  if [ -z "${@@HOME_VAR@@:-}" ] && [ -x "$command" ] && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
+    "$command" open < /dev/null || true
+  fi
+}
+
+main "$@"
