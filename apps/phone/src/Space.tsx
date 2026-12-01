@@ -266,7 +266,9 @@ export function Space(props: {
           ? WORDS.nobody
           : each.kind === "inbox"
             ? WORDS.tab.inbox
-            : each.title;
+            : each.kind === "loose"
+              ? WORDS.noProject
+              : each.title;
       const parts = each.sections.length === 0 ? [{ key: each.key, tasks: [] }] : each.sections;
       return parts.map((part, index) => ({
         key: part.key,

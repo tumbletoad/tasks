@@ -56,6 +56,7 @@ export const WORDS = {
     backlog: "Backlog is empty.",
   } satisfies Record<CountedView, string>,
   nobody: "No one named",
+  noProject: "No project",
   projects: "Projects",
   noProjects: "No projects yet.",
   thisPhone: "This phone",
