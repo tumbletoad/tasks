@@ -486,12 +486,6 @@ export function NodeLibrary({ node }: { readonly node: LibraryNode }) {
   };
   return (
     <div ref={root} className={styles.library} data-part="library">
-      {/* A project's name heads its screen, above the tabs; the space's Library says whose it is. */}
-      {node.kind === "space" ? (
-        <h1 className={styles.name} dir="auto">
-          {from}
-        </h1>
-      ) : null}
       {read === "failed" ? (
         <p className={styles.quiet} role="status">
           {t("library.readFailed")}

@@ -926,6 +926,25 @@ test.describe("[M6.page.e2e.needs-nodes] A project's and the space's question un
     await showsSpace(page, world.mira.name);
     await page.locator('[data-part="space-open"] [data-part="node-run"]').click();
     await expect(asks).toContainText(FAKE_QUESTION, { timeout: SLOW_MS });
+    // The space's page heads as a project's screen does: its name, then Open, Run and Copy
+    // together, then its run with the reply; the run never pushes the name down.
+    const heading = page.getByRole("heading", { level: 1, name: `${world.mira.name} · Library` });
+    const acts = page.locator('[data-part="space-open"]');
+    const top = async (part: Locator) => (await part.boundingBox())?.y ?? Number.NaN;
+    const bottom = async (part: Locator) => {
+      const box = await part.boundingBox();
+      return box === null ? Number.NaN : box.y + box.height;
+    };
+    expect(await bottom(heading)).toBeLessThanOrEqual(await top(acts));
+    expect(await bottom(acts)).toBeLessThanOrEqual(
+      await top(page.locator('[data-part="node-runs"]')),
+    );
+    const gaps = await acts.evaluate((row) => {
+      const boxes = [...row.children].map((child) => child.getBoundingClientRect());
+      return boxes.slice(1).map((box, at) => box.left - (boxes[at]?.right ?? box.left));
+    });
+    expect(Math.max(...gaps)).toBeLessThanOrEqual(12);
+    await runPictures(page, "space-run-asks", () => heading.scrollIntoViewIfNeeded(), world);
     await page.getByRole("navigation").getByRole("link", { name: title }).click();
     await page.locator('[data-part="node-run"]').click();
     await expect(asks).toContainText(FAKE_QUESTION, { timeout: SLOW_MS });
