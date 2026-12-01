@@ -20,6 +20,7 @@ import {
   picture,
   showsSpace,
   signIn,
+  taskWindow,
   threadDrawn,
   violations,
   watchViolations,
@@ -46,12 +47,12 @@ async function addTask(world: World, title: string): Promise<string> {
 }
 
 const rowOf = (page: Page, ref: string) => page.locator(`main li[data-task="${ref}"]`);
-const composerOf = (page: Page, ref: string) => rowOf(page, ref).locator('[data-part="composer"]');
+const composerOf = (page: Page, ref: string) => taskWindow(page, ref).locator('[data-part="composer"]');
 const stripOf = (page: Page, ref: string) =>
-  rowOf(page, ref).getByRole("toolbar", { name: "Act on this task" });
+  taskWindow(page, ref).getByRole("toolbar", { name: "Act on this task" });
 const runButton = (page: Page, ref: string) =>
   stripOf(page, ref).getByRole("button", { name: `Run with ${CODEX_INSTANCE.label}` });
-const runsOf = (page: Page, ref: string) => rowOf(page, ref).locator('[data-entry="run"]');
+const runsOf = (page: Page, ref: string) => taskWindow(page, ref).locator('[data-entry="run"]');
 const stateOf = (entry: Locator) => entry.locator('[data-part="run-state"]');
 const markerOf = (page: Page, ref: string) =>
   rowOf(page, ref).locator("[data-row-line] > span").first();
@@ -355,12 +356,12 @@ test.describe("[M6.page.e2e.stop] A run while it works: the row, a reload, a sec
     // A read of the runs that fails: the thread says so, and shows no run it cannot vouch for.
     await page.route("**/api/v1/launch/runs", (route) => route.abort());
     await page.reload();
-    const failed = rowOf(page, ref).locator('[data-part="runs-failed"]');
+    const failed = taskWindow(page, ref).locator('[data-part="runs-failed"]');
     await expect(failed).toBeVisible({ timeout: SLOW_MS });
     await runPictures(page, "runs-read-failed", () => failed.scrollIntoViewIfNeeded());
     await page.unroute("**/api/v1/launch/runs");
     await page.reload();
-    await expect(rowOf(page, ref).locator('[data-part="runs-failed"]')).toHaveCount(0);
+    await expect(taskWindow(page, ref).locator('[data-part="runs-failed"]')).toHaveCount(0);
     const working = runsOf(page, ref).first();
     await expect(stateOf(working)).toContainText("is working on it", { timeout: SLOW_MS });
     await working.getByRole("button", { name: /^Stop .*'s run$/u }).click();
@@ -516,7 +517,7 @@ test.describe("[M6.page.e2e.earlier-asks] An earlier run's question stays in sig
     await expect(stateOf(runsOf(page, ref).nth(1))).toContainText("Stopped", { timeout: SLOW_MS });
     await expect(markerOf(page, ref)).toHaveAttribute("data-kind", "needs_input");
     await runPictures(page, "run-earlier-asks-row", () =>
-      rowOf(page, ref).scrollIntoViewIfNeeded(),
+      taskWindow(page, ref).scrollIntoViewIfNeeded(),
     );
 
     // The person's reply is a run that gets to work: the question is answered.
@@ -572,7 +573,7 @@ test.describe("[M6.page.e2e.refused] A run that cannot start says why and keeps 
           hasText: `Folder not found on this machine: ${set.folder}. Nothing was started.`,
         }),
       ).toBeVisible({ timeout: SLOW_MS });
-      await expect(rowOf(page, ref).locator('[data-part="place"]')).toHaveAttribute(
+      await expect(taskWindow(page, ref).locator('[data-part="place"]')).toHaveAttribute(
         "data-state",
         "missing",
       );
@@ -633,10 +634,10 @@ test.describe("[M6.page.e2e.screens] A run's states in both themes: screenshots 
           { timeout: SLOW_MS },
         );
         await expect(entry.getByRole("button", { name: /^Stop .*'s run$/u })).toBeVisible();
-        const row = rowOf(page, ref);
+        const row = taskWindow(page, ref);
         await row.scrollIntoViewIfNeeded();
         await picture(row, `run-unknown-${theme}-1440.png`);
-        expect(await axeFound(page, [`li[data-task="${ref}"]`]), `axe in ${theme}`).toEqual([]);
+        expect(await axeFound(page, ['[data-part="window"]']), `axe in ${theme}`).toEqual([]);
         await page.setViewportSize({ width: 390, height: 900 });
         await entry.scrollIntoViewIfNeeded();
         const scroll = await page.evaluate(
@@ -694,12 +695,12 @@ test.describe("[M6.page.e2e.screens] A run's states in both themes: screenshots 
         const shot = await context.newPage();
         for (const ref of [working, ended]) {
           await openTask(shot, world, ref);
-          const row = rowOf(shot, ref);
+          const row = taskWindow(shot, ref);
           await expect(runsOf(shot, ref).last()).toBeVisible();
           await row.scrollIntoViewIfNeeded();
           const name = ref === working ? "working" : "ended";
           await picture(row, `run-${name}-${theme}-1440.png`);
-          expect(await axeFound(shot, [`li[data-task="${ref}"]`]), `axe in ${theme}`).toEqual([]);
+          expect(await axeFound(shot, ['[data-part="window"]']), `axe in ${theme}`).toEqual([]);
           await shot.setViewportSize({ width: 390, height: 900 });
           await runsOf(shot, ref).last().scrollIntoViewIfNeeded();
           const scroll = await shot.evaluate(
@@ -718,7 +719,7 @@ test.describe("[M6.page.e2e.screens] A run's states in both themes: screenshots 
             .getByRole("menu", { name: "Run with another agent" })
             .getByRole("menuitemradio", { name: `Run with ${OTHER_LABEL}` }),
         ).toBeVisible();
-        await rowOf(shot, ended).locator('[data-part="strip"]').scrollIntoViewIfNeeded();
+        await taskWindow(shot, ended).locator('[data-part="strip"]').scrollIntoViewIfNeeded();
         await picture(shot, `run-menu-${theme}-1440.png`);
         await shot.keyboard.press("Escape");
 
@@ -732,7 +733,7 @@ test.describe("[M6.page.e2e.screens] A run's states in both themes: screenshots 
         await picture(shot, `run-agents-${theme}-390.png`);
         // A run's card on Agents goes on with its conversation as it does in the list.
         await rowOf(shot, ended).locator('[data-part="title"]').click();
-        await threadDrawn(rowOf(shot, ended));
+        await threadDrawn(taskWindow(shot, ended));
         const continued = runsOf(shot, ended)
           .last()
           .getByRole("button", { name: /^Continue/u });
@@ -783,11 +784,11 @@ test.describe("[M6.page.e2e.run-finished] A finished task offers Reopen where Ru
         await openTask(shot, world, ref);
         await expect(reopen(shot)).toHaveAttribute("aria-keyshortcuts", "Control+Shift+Enter");
         await expect(runButton(shot, ref)).toHaveCount(0);
-        await rowOf(shot, ref).locator('[data-part="strip"]').scrollIntoViewIfNeeded();
+        await taskWindow(shot, ref).locator('[data-part="strip"]').scrollIntoViewIfNeeded();
         await picture(shot, `run-finished-${theme}-1440.png`);
-        expect(await axeFound(shot, [`li[data-task="${ref}"]`]), `axe in ${theme}`).toEqual([]);
+        expect(await axeFound(shot, ['[data-part="window"]']), `axe in ${theme}`).toEqual([]);
         await shot.setViewportSize({ width: 390, height: 900 });
-        await rowOf(shot, ref).locator('[data-part="strip"]').scrollIntoViewIfNeeded();
+        await taskWindow(shot, ref).locator('[data-part="strip"]').scrollIntoViewIfNeeded();
         await picture(shot, `run-finished-${theme}-390.png`);
       } finally {
         await context.close();

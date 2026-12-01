@@ -16,6 +16,8 @@ import {
   picture,
   showsSpace,
   signIn,
+  taskWindow,
+  trashFrom,
   violations,
   watchViolations,
 } from "./page.ts";
@@ -65,18 +67,18 @@ test.describe("[A5.trash.e2e] A task taken away and brought back in the page", (
     await openTask(page, world, one);
 
     // Move to Trash at the foot of the card's facts; the toast's Undo brings it back.
-    const card = rowOf(page, one);
-    await card.locator('[data-part="move-to-trash"]').click();
+    const card = taskWindow(page, one);
+    await trashFrom(card);
     await expect(toast(page)).toHaveText(`Moved ${one} to the Trash`);
     // The toast goes by itself after a few seconds; the pointer resting on it keeps it until its
     // Undo is pressed below, however long the service takes to answer.
     await toast(page).hover();
     await expect(card.locator('[data-part="in-trash"]')).toBeVisible({ timeout: SLOW_MS });
-    // Focus goes to the Restore that takes the button's place, not to the page.
-    await expect(card.locator('dd [data-part="restore"]')).toBeFocused();
+    // Focus goes back to the menu, which stays: never to the page.
+    await expect(card.locator('[data-part="window-menu"]')).toBeFocused();
     await toastAction(page).click();
     await expect(card.locator('[data-part="in-trash"]')).toHaveCount(0, { timeout: SLOW_MS });
-    await card.locator('[data-part="move-to-trash"]').click();
+    await trashFrom(card);
     await expect(card.locator('[data-part="in-trash"]')).toBeVisible({ timeout: SLOW_MS });
 
     // Two duplicates moved in one change, from the command line's entry.
@@ -127,10 +129,13 @@ test.describe("[A5.trash.e2e] A task taken away and brought back in the page", (
     await expect(page).toHaveURL(new RegExp(`/s/${space}/trash\\?task=${one}$`, "u"), {
       timeout: SLOW_MS,
     });
-    const shown = rowOf(page, one);
+    const shown = taskWindow(page, one);
     await expect(shown.locator('[data-part="in-trash"]')).toBeVisible({ timeout: SLOW_MS });
-    await expect(shown.locator('[data-part="move-to-trash"]')).toHaveCount(0);
-    await expect(shown.locator('[data-part="tile"]')).toHaveCount(0);
+    await shown.locator('[data-part="window-menu"]').click();
+    await expect(page.getByRole("menuitem", { name: "Copy link" })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "Move to Trash" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(rowOf(page, one).locator('[data-part="tile"]')).toHaveCount(0);
     await both(page, "trash-card");
     await shown
       .locator('[data-part="facts"] [data-part="restore"], dd [data-part="restore"]')
@@ -180,7 +185,7 @@ test.describe("[A5.trash.e2e.unsent] Every unsent word of a removed task stays, 
     const space = world.mira.id;
     const ref = await addTask(world, { title: `Answer the landlord (${tag})`, area: "home" });
     await openTask(page, world, ref);
-    const composer = rowOf(page, ref).locator('[data-part="composer"]');
+    const composer = taskWindow(page, ref).locator('[data-part="composer"]');
     // The note's request waits until the task is gone from another tab.
     let release: () => void = () => undefined;
     const released = new Promise<void>((resolve) => {
@@ -200,8 +205,8 @@ test.describe("[A5.trash.e2e.unsent] Every unsent word of a removed task stays, 
     await composer.fill(draft);
     const other = await page.context().newPage();
     await openTask(other, world, ref);
-    await rowOf(other, ref).locator('[data-part="move-to-trash"]').click();
-    await expect(rowOf(other, ref).locator('[data-part="in-trash"]')).toBeVisible({
+    await trashFrom(taskWindow(other, ref));
+    await expect(taskWindow(other, ref).locator('[data-part="in-trash"]')).toBeVisible({
       timeout: SLOW_MS,
     });
     await other.close();
@@ -291,7 +296,7 @@ test.describe("[A5.trash.e2e.unsent] Every unsent word of a removed task stays, 
       await route.continue();
     });
     await openTask(other, world, ref);
-    const card = rowOf(other, ref);
+    const card = taskWindow(other, ref);
     await card
       .getByRole("radiogroup", { name: "Priority" })
       .getByRole("radio", { name: "P1" })
@@ -305,7 +310,7 @@ test.describe("[A5.trash.e2e.unsent] Every unsent word of a removed task stays, 
     // A third tab types a title and goes away before saving it.
     const third = await page.context().newPage();
     await openTask(third, world, ref);
-    await rowOf(third, ref).locator('[data-part="title"]').focus();
+    await taskWindow(third, ref).locator('[data-part="window-title"]').focus();
     await third.keyboard.press("F2");
     await third.keyboard.press("End");
     await third.keyboard.type(" on Monday");
@@ -356,7 +361,7 @@ test.describe("[A5.trash.e2e.unsent] Every unsent word of a removed task stays, 
     await expect(unsent).toHaveCount(0);
     await page.goto(`${world.origin}/s/${space}/task/${ref}`);
     await showsSpace(page, world.mira.name);
-    const back = rowOf(page, ref);
+    const back = taskWindow(page, ref);
     await expect(back.locator('[data-part="composer"]')).toHaveValue(newer, { timeout: SLOW_MS });
     await expect(back.locator('[data-part="kept-note"]')).toContainText(note);
     await expect(back.locator('[data-part="kept-title"]')).toContainText(typed);
@@ -373,9 +378,9 @@ test.describe("[A5.trash.e2e.title] A title being typed stays through a removal,
   /** Opens the task's card and types after its title, unsent: the words the steps follow. */
   async function typeTitle(page: Page, world: World, ref: string, title: string): Promise<string> {
     await openTask(page, world, ref);
-    await rowOf(page, ref).locator('[data-part="title"]').focus();
+    await taskWindow(page, ref).locator('[data-part="window-title"]').focus();
     await page.keyboard.press("F2");
-    await expect(rowOf(page, ref).getByRole("textbox", { name: "Title" })).toBeFocused();
+    await expect(taskWindow(page, ref).getByRole("textbox", { name: "Title" })).toBeFocused();
     await page.keyboard.press("End");
     await page.keyboard.type(" in May");
     return `${title} in May`;
@@ -404,7 +409,7 @@ test.describe("[A5.trash.e2e.title] A title being typed stays through a removal,
     const stayed = await add("Paint the hall");
     const stayedWords = await typeTitle(page, world, stayed, `Paint the hall (${tag})`);
     await removeTasks(world, [stayed]);
-    await expect(rowOf(page, stayed).getByRole("textbox", { name: "Title" })).toHaveCount(0, {
+    await expect(taskWindow(page, stayed).getByRole("textbox", { name: "Title" })).toHaveCount(0, {
       timeout: SLOW_MS,
     });
     expect(saves).toEqual([]);
@@ -444,7 +449,7 @@ test.describe("[A5.trash.e2e.title] A title being typed stays through a removal,
     // The card opens in its title's editor, so it is opened by its link, not by its title button.
     await page.goto(`${world.origin}/s/${space}/task/${stayed}`);
     await showsSpace(page, world.mira.name);
-    await expect(rowOf(page, stayed).getByRole("textbox", { name: "Title" })).toHaveValue(
+    await expect(taskWindow(page, stayed).getByRole("textbox", { name: "Title" })).toHaveValue(
       stayedWords,
       { timeout: SLOW_MS },
     );
@@ -538,7 +543,7 @@ test.describe("[A5.trash.e2e.runs] Work on a removed task stays in sight", () =>
     const ref = await addTask(world, { title: `Watch the nightly export (${tag})`, area: "home" });
     world.codex(ref, ["hold", "answer"]);
     await openTask(page, world, ref);
-    const row = rowOf(page, ref);
+    const row = taskWindow(page, ref);
     const run = row.getByRole("button", { name: `Run with ${CODEX_INSTANCE.label}` });
     await run.click();
     const entry = row.locator('[data-entry="run"]').first();
@@ -551,7 +556,7 @@ test.describe("[A5.trash.e2e.runs] Work on a removed task stays in sight", () =>
     await expect(
       row.locator('[data-entry="run"]').nth(1).locator('[data-part="run-state"]'),
     ).toContainText("Waiting to start", { timeout: SLOW_MS });
-    await row.locator('[data-part="move-to-trash"]').click();
+    await trashFrom(row);
     await expect(toast(page)).toHaveText(`Moved ${ref} to the Trash. Its run is still working`);
 
     // A cold page: the Agents view reads the removed task with its run.
@@ -562,12 +567,12 @@ test.describe("[A5.trash.e2e.runs] Work on a removed task stays in sight", () =>
     await expect(listed.locator('[data-part="agents-in-trash"]')).toBeVisible({ timeout: SLOW_MS });
     await both(page, "trash-agents");
     await listed.locator('[data-part="title"]').click();
-    const stop = listed
+    const stop = taskWindow(page, ref)
       .locator('[data-entry="run"]')
       .first()
       .getByRole("button", { name: /^Stop .*'s run$/u });
     await stop.click({ timeout: SLOW_MS });
-    const runs = listed.locator('[data-entry="run"] [data-part="run-state"]');
+    const runs = taskWindow(page, ref).locator('[data-entry="run"] [data-part="run-state"]');
     await expect(runs.first()).toContainText(/^Stopped\./u, { timeout: SLOW_MS });
     // The queued run's check before it starts finds the task in the Trash: it says so.
     await expect(runs.nth(1)).toContainText(
@@ -589,7 +594,7 @@ test.describe("[A5.trash.e2e.answer] A run on a removed task that answers afterw
     for (const ref of [live, removed]) {
       world.codex(ref, ["gate"]);
       await openTask(page, world, ref);
-      const row = rowOf(page, ref);
+      const row = taskWindow(page, ref);
       await row.getByRole("button", { name: `Run with ${CODEX_INSTANCE.label}` }).click();
       await expect(
         row.locator('[data-entry="run"]').first().locator('[data-part="run-state"]'),
@@ -621,7 +626,7 @@ test.describe("[A5.trash.e2e.answer] A run on a removed task that answers afterw
       rowOf(page, live).locator('[data-part="question"] [data-part="dismiss-question"]'),
     ).toBeVisible();
     await rowOf(page, removed).locator('[data-part="title"]').click();
-    await expect(rowOf(page, removed).locator('[data-entry="run"]').first()).toContainText(
+    await expect(taskWindow(page, removed).locator('[data-entry="run"]').first()).toContainText(
       FAKE_QUESTION,
       { timeout: SLOW_MS },
     );
@@ -635,7 +640,7 @@ test.describe("[A5.trash.e2e.answer] A run on a removed task that answers afterw
       timeout: SLOW_MS,
     });
     await expect(groupOf(removed)).toContainText("Needs you");
-    await expect(rowOf(page, removed).locator('[data-entry="run"]').first()).toContainText(
+    await expect(taskWindow(page, removed).locator('[data-entry="run"]').first()).toContainText(
       FAKE_QUESTION,
     );
     await expect(rowOf(page, removed).locator('[data-part="dismiss-question"]')).toBeVisible();
@@ -652,7 +657,7 @@ test.describe("[A5.trash.e2e.terminal] An agent in a terminal on a removed task 
     const ref = await addTask(world, { title: `Draft the newsletter (${tag})`, area: "home" });
     world.hold(ref);
     await openTask(page, world, ref);
-    const row = rowOf(page, ref);
+    const row = taskWindow(page, ref);
     await row
       .getByRole("toolbar", { name: "Act on this task" })
       .getByRole("button", { name: `Open in ${FAKE_INSTANCE.label}` })
@@ -837,12 +842,12 @@ test.describe("[A5.trash.e2e.key] Delete on a focused row", () => {
     await page.getByRole("textbox", { name: "New task" }).fill("Typed words");
     await page.keyboard.press("Delete");
     await titleOf(third).click();
-    const composer = rowOf(page, third).locator('[data-part="composer"]');
+    const composer = taskWindow(page, third).locator('[data-part="composer"]');
     await composer.fill("A note");
     await composer.press("Home");
     await composer.press("Delete");
     await expect(composer).toHaveValue(" note");
-    await titleOf(third).click();
+    await taskWindow(page, third).locator('[data-part="window-close"]').click();
     await titleOf(third).focus();
     await page.keyboard.press("?");
     const sheet = page.getByRole("dialog", { name: "Keyboard shortcuts" });

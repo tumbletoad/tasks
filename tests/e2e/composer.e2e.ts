@@ -16,6 +16,7 @@ import {
   showsSpace,
   signIn,
   stopClock,
+  taskWindow,
   violations,
   watchViolations,
 } from "./page.ts";
@@ -41,19 +42,19 @@ const read = async (world: World, ref: string): Promise<Digest> =>
   (await world.op(world.mira.id, "task.get", { task: ref })) as Digest;
 
 const rowOf = (page: Page, ref: string) => page.locator(`main li[data-task="${ref}"]`);
-const composerOf = (page: Page, ref: string) => rowOf(page, ref).locator('[data-part="composer"]');
+const composerOf = (page: Page, ref: string) => taskWindow(page, ref).locator('[data-part="composer"]');
 const stripOf = (page: Page, ref: string) =>
-  rowOf(page, ref).getByRole("toolbar", { name: "Act on this task" });
+  taskWindow(page, ref).getByRole("toolbar", { name: "Act on this task" });
 /** A session that opened: it runs, it ended, or the service cannot tell which. */
 const OPENED = ':is([data-state="opened"], [data-state="running"], [data-state="ended"])';
 const toast = (page: Page) => page.locator('[data-part="toast-text"]');
 /** What the page says when an Open got no answer. */
 const unanswered = `${PRODUCT_NAME} did not answer, so ${FAKE_INSTANCE.label} may be opening. Press Open again to be sure: it does not open twice.`;
 const notes = (page: Page, ref: string) =>
-  rowOf(page, ref).locator('[data-entry="note"] [data-part="entry-text"]');
+  taskWindow(page, ref).locator('[data-entry="note"] [data-part="entry-text"]');
 /** What the person asked a session's agent, in its entry of the thread. */
 const asked = (page: Page, ref: string) =>
-  rowOf(page, ref).locator('[data-entry="session"] [data-part="asked"]');
+  taskWindow(page, ref).locator('[data-entry="session"] [data-part="asked"]');
 
 /** The kept text of this product, for the browser and for the tab: what a reload brings back. */
 const kept = (page: Page): Promise<Record<string, string>> =>
@@ -217,7 +218,7 @@ test.describe("[A7.3.12.m5-07.e2e.strip] The composer's strip: Note, Open and Co
         text: `Reading ${String(n)}: ${String(4000 + n)} kWh`,
       });
     }
-    const row = rowOf(page, ref);
+    const row = taskWindow(page, ref);
     const strip = stripOf(page, ref);
     const copy = strip.locator('[data-part="copy"]');
     // A session runs on the task: once that is read, Open offers another one.
@@ -261,17 +262,17 @@ test.describe("[A7.3.12.m5-07.e2e.strip] The composer's strip: Note, Open and Co
       await page.setViewportSize({ width, height: 900 });
       const release = await holdReads(page);
       await signIn(page, world, `/s/${world.mira.id}/task/${ref}`);
-      await expect(row.locator('[data-part="title"]')).toHaveAttribute("aria-expanded", "true", {
+      await expect(row).toBeVisible({
         timeout: SLOW_MS,
-      });
+        });
       const copied = await catchClipboard(page);
       await pressWhileReading(release, copied);
       await page.unrouteAll({ behavior: "wait" });
       // Opened again: its runs are known, its detail is read again.
-      await row.locator('[data-part="collapse"]').click();
-      await expect(row.locator('[data-part="title"]')).toHaveAttribute("aria-expanded", "false");
+      await row.locator('[data-part="window-close"]').click();
+      await expect(row).toBeHidden();
       const again = await holdReads(page);
-      await row.locator('[data-part="title"]').click();
+      await rowOf(page, ref).locator('[data-part="title"]').click();
       await pressWhileReading(again, copied);
       await page.unrouteAll({ behavior: "wait" });
     }
@@ -317,7 +318,7 @@ test.describe("[A7.3.12.m5-07.e2e.strip] The composer's strip: Note, Open and Co
       window.scrollBy(0, by);
     }, before.y - 8);
     expect((await composer.boundingBox())?.y).toBeLessThan(bar);
-    await rowOf(page, ref).locator('[data-part="source"]').getByRole("img").click();
+    await taskWindow(page, ref).locator('[data-part="source"]').getByRole("img").click();
     await expect(composer).toBeFocused();
     await expect(composer).toHaveValue(/Change the sources/u);
     await expect
@@ -349,7 +350,7 @@ test.describe("[A7.3.12.m5-07.e2e.strip] The composer's strip: Note, Open and Co
       area: "home",
     });
     const composer = composerOf(page, ref);
-    const row = rowOf(page, ref);
+    const row = taskWindow(page, ref);
     let release = await holdReads(page);
     await signIn(page, world, `/s/${world.mira.id}/task/${ref}`);
     await showsSpace(page, world.mira.name);
@@ -375,7 +376,7 @@ test.describe("[A7.3.12.m5-07.e2e.strip] The composer's strip: Note, Open and Co
     await expect(composer).toHaveValue("Change the brief: before Friday please");
 
     // From the title, Tab reaches the composer.
-    await row.locator('[data-part="title"]').focus();
+    await row.locator('[data-part="window-title"]').focus();
     let reached = false;
     for (let i = 0; i < 40 && !reached; i += 1) {
       await page.keyboard.press("Tab");
@@ -416,7 +417,7 @@ test.describe("[A7.3.12.m5-07.e2e.strip] The composer's strip: Note, Open and Co
     await open.click();
     await expect.poll(() => world.terminal().length, { timeout: SLOW_MS }).toBe(before + 1);
     expect(opened[0]?.postDataJSON()).not.toHaveProperty("text");
-    await expect(rowOf(page, ref).locator('[data-entry][data-state="running"]')).toBeVisible({
+    await expect(taskWindow(page, ref).locator('[data-entry][data-state="running"]')).toBeVisible({
       timeout: SLOW_MS,
     });
     // While it runs, the strip says so and opens a second session, with the words as its
@@ -509,7 +510,7 @@ test.describe("[A7.3.12.request.e2e.thread] What a person types before Open is o
     await expect(composer).toHaveValue(words);
     await expect.poll(() => world.terminal().length, { timeout: SLOW_MS }).toBe(before + 1);
     await page.unroute("**/api/v1/op/launch.open");
-    await expect(rowOf(page, ref).locator('[data-entry][data-state="running"]')).toBeVisible({
+    await expect(taskWindow(page, ref).locator('[data-entry][data-state="running"]')).toBeVisible({
       timeout: SLOW_MS,
     });
     // Its agent runs, and the page reloads: the button is still the Open that got no answer.
@@ -565,7 +566,7 @@ test.describe("[A7.3.12.request.e2e.thread] What a person types before Open is o
     }
     await expect.poll(() => world.terminal().length, { timeout: SLOW_MS }).toBe(before + 1);
     expect(JSON.stringify(world.terminal().at(-1))).not.toContain("Only the ferns");
-    await expect(rowOf(page, ref).locator(`[data-entry]${OPENED}`)).toBeVisible({
+    await expect(taskWindow(page, ref).locator(`[data-entry]${OPENED}`)).toBeVisible({
       timeout: SLOW_MS,
     });
     await page.reload();
@@ -592,7 +593,7 @@ test.describe("[A7.3.12.request.e2e.thread] What a person types before Open is o
       .getByRole("button", { name: `Open in ${FAKE_INSTANCE.label}` })
       .click();
     await expect(composer).toHaveValue("", { timeout: SLOW_MS });
-    const failed = rowOf(page, ref).locator('[data-entry="session"][data-state="failed"]');
+    const failed = taskWindow(page, ref).locator('[data-entry="session"][data-state="failed"]');
     await expect(failed).toBeVisible({ timeout: SLOW_MS });
     await expect(failed.locator('[data-part="asked"]')).toContainText(words);
     await expect(failed.locator('[data-part="entry-text"]')).toContainText("Did not open");
@@ -607,7 +608,7 @@ test.describe("[A7.3.12.request.e2e.thread] What a person types before Open is o
     await expect.poll(() => world.terminal().length, { timeout: SLOW_MS }).toBe(before + 1);
     expect(opened[0]?.postDataJSON()).toMatchObject({ instance: FAKE_INSTANCE.key });
     expect(opened[0]?.postDataJSON()).not.toHaveProperty("text");
-    const confirmed = rowOf(page, ref).locator(`[data-entry="session"]${OPENED}`);
+    const confirmed = taskWindow(page, ref).locator(`[data-entry="session"]${OPENED}`);
     await expect(confirmed.locator('[data-part="asked"]')).toContainText(words, {
       timeout: SLOW_MS,
     });
@@ -618,7 +619,7 @@ test.describe("[A7.3.12.request.e2e.thread] What a person types before Open is o
     })) as { sections: { notes: { text: string; request_for?: unknown[] }[] } };
     expect(read.sections.notes).toHaveLength(1);
     expect(read.sections.notes[0]?.request_for).toHaveLength(2);
-    await expect(rowOf(page, ref).locator('[data-part="open-again"]')).toHaveCount(0);
+    await expect(taskWindow(page, ref).locator('[data-part="open-again"]')).toHaveCount(0);
   });
 });
 
@@ -646,11 +647,11 @@ test.describe("[A7.3.12.request.e2e.screens] The thread's request line in both t
             .getByRole("button", { name: `Open in ${FAKE_INSTANCE.label}` })
             .click();
         }
-        const entry = rowOf(page, ref).locator('[data-entry="session"]').first();
+        const entry = taskWindow(page, ref).locator('[data-entry="session"]').first();
         await expect(entry.locator('[data-part="asked"]')).toBeVisible({ timeout: SLOW_MS });
         await entry.scrollIntoViewIfNeeded();
         await picture(entry, `request-${theme}-1440.png`);
-        expect(await axeFound(page, [`li[data-task="${ref}"]`]), `axe in ${theme}`).toEqual([]);
+        expect(await axeFound(page, ['[data-part="window"]']), `axe in ${theme}`).toEqual([]);
         await page.setViewportSize({ width: 390, height: 900 });
         await entry.scrollIntoViewIfNeeded();
         const scroll = await page.evaluate(
@@ -893,7 +894,7 @@ test.describe("[A7.3.12.m5-07.e2e.reload] Nothing typed is lost by a reload", ()
     const tag = test.info().project.name;
     const ref = await addTask(world, { title: `Oil the hinges (${tag})`, area: "home" });
     await openTask(page, world, ref);
-    const row = rowOf(page, ref);
+    const row = taskWindow(page, ref);
     // The rename's answer comes only after the page went: the priority waits behind it until then.
     const updates = calls(page, "task.update");
     let answer: () => void = () => undefined;
@@ -905,7 +906,7 @@ test.describe("[A7.3.12.m5-07.e2e.reload] Nothing typed is lost by a reload", ()
       const response = await route.fetch();
       await route.fulfill({ response }).catch(() => undefined);
     });
-    const title = row.locator('[data-part="title"]');
+    const title = row.locator('[data-part="window-title"]');
     await title.focus();
     await page.keyboard.press("F2");
     await page.keyboard.press("End");
@@ -960,7 +961,7 @@ test.describe("[A7.3.12.m5-07.e2e.reload] Nothing typed is lost by a reload", ()
     const tag = test.info().project.name;
     const ref = await addTask(world, { title: `Fix the bike light (${tag})`, area: "home" });
     await openTask(page, world, ref);
-    const row = rowOf(page, ref);
+    const row = taskWindow(page, ref);
 
     // The connection is down: the priority waits with Try again; after a reload it still does.
     await page.route("**/api/v1/op/task.update", (route) => route.abort());
@@ -991,7 +992,7 @@ test.describe("[A7.3.12.m5-07.e2e.reload] Nothing typed is lost by a reload", ()
     await expect.poll(async () => Object.keys(await kept(page))).toEqual([]);
 
     // The task changed under an open editor: Apply mine waits, also after a reload.
-    const title = row.locator('[data-part="title"]');
+    const title = row.locator('[data-part="window-title"]');
     await title.focus();
     await page.keyboard.press("F2");
     const edit = row.locator('[data-part="title-edit"]');
@@ -1045,7 +1046,7 @@ test.describe("[A7.3.12.m5-07.e2e.reload] Nothing typed is lost by a reload", ()
     // The page's own clock: the edit goes without an answer as soon as the test moves it on.
     await page.clock.install();
     await openTask(page, world, ref);
-    const row = rowOf(page, ref);
+    const row = taskWindow(page, ref);
     await page.route("**/api/v1/op/task.update", (route) => route.abort());
     await row
       .getByRole("radiogroup", { name: "Priority" })
@@ -1099,9 +1100,9 @@ test.describe("[A7.3.12.m5-07.e2e.reload] Nothing typed is lost by a reload", ()
     await page.unroute("**/api/v1/op/task.update");
     await page.clock.resume();
     await page.reload();
-    await expect(row.locator('[data-part="title"]')).toHaveAttribute("aria-expanded", "true", {
+    await expect(row).toBeVisible({
       timeout: SLOW_MS,
-    });
+      });
     await expect(
       row.getByRole("radiogroup", { name: "Priority" }).getByRole("radio", { name: "P1" }),
     ).toBeChecked();
@@ -1126,8 +1127,8 @@ test.describe("[A7.3.12.m5-07.e2e.reload] Nothing typed is lost by a reload", ()
       [page, first],
       [second, other],
     ] as const) {
-      const row = rowOf(tab, ref);
-      await row.locator('[data-part="title"]').focus();
+      const row = taskWindow(tab, ref);
+      await row.locator('[data-part="window-title"]').focus();
       await tab.keyboard.press("F2");
       await row.locator('[data-part="title-edit"]').fill(words);
       await tab.keyboard.press("Enter");
@@ -1140,7 +1141,7 @@ test.describe("[A7.3.12.m5-07.e2e.reload] Nothing typed is lost by a reload", ()
     }
     await page.context().unroute("**/api/v1/op/task.update");
     await page.reload();
-    const row = rowOf(page, ref);
+    const row = taskWindow(page, ref);
     const lines = row.locator('[data-part="unsaved"]');
     const line = (words: string) =>
       lines.filter({ has: page.locator('[data-part="unsaved-value"]', { hasText: words }) });
@@ -1154,13 +1155,13 @@ test.describe("[A7.3.12.m5-07.e2e.reload] Nothing typed is lost by a reload", ()
     }
     // The other tab's words are discarded here: they go there too, and this tab's stay.
     await line(other).locator('[data-part="keep-theirs"]').click();
-    await expect(rowOf(second, ref).locator('[data-part="unsaved-value"]')).toHaveText([first], {
+    await expect(taskWindow(second, ref).locator('[data-part="unsaved-value"]')).toHaveText([first], {
       timeout: SLOW_MS,
     });
     await line(first).locator('[data-part="apply-mine"]').click();
     await expect.poll(async () => (await read(world, ref)).task.title).toBe(first);
     await expect(lines).toHaveCount(0, { timeout: SLOW_MS });
-    await expect(rowOf(second, ref).locator('[data-part="unsaved"]')).toHaveCount(0, {
+    await expect(taskWindow(second, ref).locator('[data-part="unsaved"]')).toHaveCount(0, {
       timeout: SLOW_MS,
     });
     await expect.poll(async () => Object.keys(await kept(page))).toEqual([]);
@@ -1174,7 +1175,7 @@ test.describe("[A7.3.12.m5-07.e2e.reload] Nothing typed is lost by a reload", ()
     const tag = test.info().project.name;
     const ref = await addTask(world, { title: `Return the drill (${tag})`, area: "home" });
     await openTask(page, world, ref);
-    const row = rowOf(page, ref);
+    const row = taskWindow(page, ref);
     await page.route("**/api/v1/op/task.update", (route) => route.abort());
     await row
       .getByRole("radiogroup", { name: "Priority" })
@@ -1222,7 +1223,7 @@ test.describe("[A7.3.12.m5-07.e2e.screens] The composer's strip in both themes: 
       try {
         const page = await context.newPage();
         await openTask(page, world, ref);
-        const row = rowOf(page, ref);
+        const row = taskWindow(page, ref);
         const composer = composerOf(page, ref);
         await composer.fill("");
         await row.scrollIntoViewIfNeeded();
@@ -1231,7 +1232,7 @@ test.describe("[A7.3.12.m5-07.e2e.screens] The composer's strip in both themes: 
         await stripOf(page, ref).locator('[data-part="note"]').focus();
         await picture(row, `strip-${theme}-1440-text.png`);
 
-        expect(await axeFound(page, [`li[data-task="${ref}"]`]), `axe in ${theme}`).toEqual([]);
+        expect(await axeFound(page, ['[data-part="window"]']), `axe in ${theme}`).toEqual([]);
 
         await page.setViewportSize({ width: 390, height: 900 });
         await stripOf(page, ref).scrollIntoViewIfNeeded();

@@ -128,6 +128,12 @@ export async function openRow(page: Page, ref: string): Promise<Locator> {
   return window;
 }
 
+/** Moves the task of an open window to the Trash, through the window's menu. */
+export async function trashFrom(window: Locator): Promise<void> {
+  await window.locator('[data-part="window-menu"]').click();
+  await window.page().getByRole("menuitem", { name: "Move to Trash" }).click();
+}
+
 /** Waits for an open window's thread: its notes, sessions and runs are drawn. */
 export async function threadDrawn(window: Locator): Promise<void> {
   await expect(

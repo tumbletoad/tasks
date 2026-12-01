@@ -41,7 +41,8 @@ function typing(): boolean {
 
 /**
  * The overlay: Escape closes it unless something inside took the key first (a picker, an editor),
- * and a click on the dimmed view closes it unless words are being typed.
+ * and a click on the dimmed view closes it unless words are being typed. A click on another layer
+ * of the page (a toast and its Undo) is not a click on the view.
  */
 export function WindowOverlay({
   label,
@@ -63,7 +64,9 @@ export function WindowOverlay({
       isOpen
       isDismissable
       isKeyboardDismissDisabled
-      shouldCloseOnInteractOutside={() => !typing()}
+      shouldCloseOnInteractOutside={(element) =>
+        element.classList.contains(styles.overlay) && !typing()
+      }
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
