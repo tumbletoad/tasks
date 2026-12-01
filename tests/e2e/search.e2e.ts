@@ -573,11 +573,11 @@ test.describe("[A5.3.13.e2e.search-address] What the person types in the top fie
     await expect(page).toHaveURL(address);
     expect(await page.evaluate(() => history.length)).toBe(entries);
 
-    // The skip link takes the keyboard to the list without leaving the search's entry.
+    // The skip link takes the keyboard to the list's first row without leaving the search's entry.
     const skip = page.getByRole("link", { name: "Skip to the list" });
     await skip.focus();
     await page.keyboard.press("Enter");
-    await expect(page.locator("main#main")).toBeFocused();
+    await expect(page.locator('main [data-row-line] [data-part="title"]').first()).toBeFocused();
     await expect(page).toHaveURL(address);
     expect(await page.evaluate(() => history.length)).toBe(entries);
 

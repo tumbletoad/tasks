@@ -175,6 +175,12 @@
   background: var(--k-hover);
 }
 
+/* The one Enter and Tab take: drawn whole, as a chip it is about to become. */
+.suggestion[data-marked] {
+  border-style: solid;
+  border-color: var(--k-accent);
+}
+
 /* What a paste brought beyond the title, kept for the task's context, with the way to leave it out. */
 .rest {
   display: flex;

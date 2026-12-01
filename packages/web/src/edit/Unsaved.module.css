@@ -14,6 +14,11 @@
   color: var(--k-late);
 }
 
+/* Words kept as a draft wait by the person's choice: nothing went wrong, so not in late's red. */
+.why[data-kept] {
+  color: var(--k-muted);
+}
+
 .act {
   padding: 0;
   border: 0;

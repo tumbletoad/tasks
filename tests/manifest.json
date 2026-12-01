@@ -2463,7 +2463,35 @@
     },
     {
       "id": "A5.text.add.web.card",
-      "title": "In the card, the brief and the description are named so; a task without one has an Add where it would stand that opens an empty box and saves what is typed; emptying either takes it away with Undo; Preview shows the typed Markdown and Ctrl+Enter or Escape hold there; Escape on typed words writes nothing and its toast's Undo opens the box again with them; spaces alone where there is no text write nothing; a refused save keeps the words as not saved; a finished task's card offers no pen and no Add, as the service refuses its change",
+      "title": "In the card, the brief and the description are named so; a task without one has an Add where it would stand that opens an empty box and saves what is typed; emptying either takes it away with Undo; Preview shows the typed Markdown and Ctrl+Enter or Escape hold there; Escape on typed words writes nothing, keeps a description's words as its draft, shown as Draft kept with Discard, for the pen to open again with the focus back on that pen (also after a first save turned Add into the pen), and lets a brief's words go; a draft a closed tab kept shows as Draft kept with Discard; spaces alone where there is no text write nothing; a refused save keeps the words as not saved; a finished task's card offers no pen and no Add, as the service refuses its change",
+      "owner": "M5",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "A5.text.escape.e2e",
+      "title": "In the page against the real service, Escape in a description closes the box with the words kept as its draft, shown under the text as Draft kept with Copy and Discard, and the focus on its pen, without a toast; the window opened again shows the box on those words and Ctrl+Enter saves them; Escape in the one-line brief lets its words go",
+      "owner": "M5",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "A5.place.picker.down.e2e",
+      "title": "In a task's place picker, the first Down after typing stays on the marked match, so Down and Enter file the task there; a second Down reaches New project",
+      "owner": "M5",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "A5.capture.suggest.enter.e2e",
+      "title": "In the top field, a #word that begins a project marks its suggestion, Enter takes it without adding and the next Enter adds the task there; a #word that names a project marks none and Enter adds at once; beside a project already chosen a #word marks none and Tab still takes its first suggestion",
+      "owner": "M5",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "A7.keys.reach-list.e2e",
+      "title": "In the page against the real service, j on a page just loaded focuses the list's first row and the next j the second; Down after a view chosen in the side menu by Enter goes to that view's list; Skip to the list lands on a row; a task's window opened from its row, its place picker opened and left, closed by Escape gives the focus back to the row",
       "owner": "M5",
       "kind": "ci",
       "profiles": ["v1"]
