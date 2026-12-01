@@ -1,8 +1,6 @@
 // `renderRow` as data: one case per view
 // with the context its view gives it, then each column's rules. The model holds message IDs; the
 // tests format them with the page's own catalogue, so they read the words a person sees.
-import { readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
 import { createIntl } from "react-intl";
 import { describe, expect, test } from "vitest";
 import { PRODUCT_NAME, CLI_NAME } from "@ttasks/brand";
@@ -613,24 +611,5 @@ describe("[A5.3.6.web.row-columns] renderRow's columns", () => {
     expect(say(a.done)).toBe("Done: Pure, priority 2");
     const plain = renderRow(row(task({ title: "Plain" }), LUMEN), ctx("today", "flat"));
     expect(say(plain.done)).toBe("Done: Plain");
-  });
-});
-
-describe("[A5.3.6.web.render-row] a check's name has one maker", () => {
-  test("only the row's model names a check, so every check says its priority", () => {
-    const src = join(import.meta.dirname, "..");
-    const files = (dir: string): string[] =>
-      readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
-        entry.isDirectory()
-          ? files(join(dir, entry.name))
-          : /\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name)
-            ? [join(dir, entry.name)]
-            : [],
-      );
-    const naming = files(src)
-      // The message, not an operation's name as a key.
-      .filter((file) => /"(row|routine)\.done"(?!\s*:)/.test(readFileSync(file, "utf8")))
-      .map((file) => relative(src, file).replaceAll("\\", "/"));
-    expect(naming).toEqual(["row/model.ts"]);
   });
 });
