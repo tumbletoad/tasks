@@ -185,13 +185,13 @@ export function NewProjectWindow({
           }
           side={
             <dl className={task.facts} aria-label={t("fact.label")} data-editable="" inert={busy}>
-              <Fact label={t("place.in")}>
+              <Fact label={t("project.place")}>
                 <PlacePicker
-                  label={t("place.in")}
+                  label={t("project.place")}
                   value={place}
                   onChange={setPlace}
                   className={picker.pill}
-                  name={t("fact.control", { label: t("place.in"), value: where })}
+                  name={t("fact.control", { label: t("project.place"), value: where })}
                 >
                   <span dir="auto">{where}</span>
                 </PlacePicker>

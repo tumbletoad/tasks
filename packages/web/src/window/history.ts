@@ -15,7 +15,7 @@ const withoutTask = (search: Search): Search =>
   Object.fromEntries(Object.entries(search).filter(([key]) => key !== "task"));
 
 /** The keys of an entry that are a window's or the router's: one window shows at a time. */
-const WINDOWS = new Set(["key", "window", "behind", "adding", "settings", "routine"]);
+const WINDOWS = new Set(["key", "window", "behind", "adding", "settings", "routine", "project"]);
 
 /**
  * What a history entry holds of the person's own (a search's words), without a window or the

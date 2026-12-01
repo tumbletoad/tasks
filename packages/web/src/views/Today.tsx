@@ -40,6 +40,7 @@ import { TaskList, type GroupsOf } from "./TaskList.tsx";
 import { PageChanges } from "../library/PageChanges.tsx";
 import { useRoutineActions } from "../routine/actions.ts";
 import { RoutineItem } from "../routine/Routine.tsx";
+import { ProjectLink } from "../app/project-link.tsx";
 import { useRoutineWindow } from "../routine/address.ts";
 import routineCss from "../routine/Routine.module.css";
 
@@ -238,13 +239,17 @@ function TodayQuestions({
         {(allShown ? rows : rows.slice(0, QUESTIONS_SHOWN)).map((row) => (
           <li key={row.id}>
             {"kind" in row ? (
-              <Link
-                to={row.kind === "space" ? "/s/$space/$view" : "/s/$space/project/$project"}
-                params={{ space: space?.id ?? "", view: "library", project: row.id }}
-                className={styles.askingTask}
-              >
-                {row.title}
-              </Link>
+              row.kind === "space" ? (
+                <Link
+                  to="/s/$space/$view"
+                  params={{ space: space?.id ?? "", view: "library" }}
+                  className={styles.askingTask}
+                >
+                  {row.title}
+                </Link>
+              ) : (
+                <ProjectLink node={row} className={styles.askingTask} />
+              )
             ) : (
               <button
                 type="button"

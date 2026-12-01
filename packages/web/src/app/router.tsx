@@ -39,7 +39,7 @@ import { PageScreen } from "../library/PageScreen.tsx";
 import { SearchPage, TaskPage, ViewPage } from "./pages.tsx";
 import { ProjectScreen } from "./ProjectScreen.tsx";
 import { settingsOf, type Section } from "./settings-address.tsx";
-import { standWindowsOnTheirPage, windowShown } from "../window/address.ts";
+import { standWindowsOnTheirPage, valueOf, windowShown } from "../window/address.ts";
 import { standWindowsOnTheirViews } from "../window/history.ts";
 import { routineOf } from "../routine/address.ts";
 import { SpaceSession } from "./session.tsx";
@@ -76,12 +76,15 @@ const landingRoute = createRoute({
 function settingsSearch(search: Record<string, unknown>): {
   settings?: Section | "";
   routine?: string;
+  project?: string;
 } {
   const settings = settingsOf(search);
   const routine = routineOf(search);
+  const project = valueOf(search, "project");
   return {
     ...(settings === undefined ? {} : { settings }),
     ...(routine === undefined ? {} : { routine }),
+    ...(project === undefined ? {} : { project }),
   };
 }
 
@@ -279,5 +282,7 @@ declare module "@tanstack/react-router" {
     settings?: boolean;
     /** A routine's window stands on this entry (window/address.ts). */
     routine?: boolean;
+    /** A project's window stands on this entry (window/address.ts). */
+    project?: boolean;
   }
 }

@@ -21,6 +21,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { Link, useRouter } from "@tanstack/react-router";
+import { ProjectLink } from "../app/project-link.tsx";
 import type { Instance, LastUsed } from "@ttasks/contracts/runs";
 import type { Receipt, Run } from "../api.ts";
 import { classes } from "../app/css.ts";
@@ -1018,7 +1019,6 @@ function TaskPath({
   const state = useLive();
   // A window drawn without the page's router (a component's own test) reads its path as text.
   const routed = (useRouter({ warn: false }) as unknown) !== null;
-  const space = state.space?.id ?? "";
   const nodes = trail(state.nodes, task.parent);
   const above = task.above === undefined ? undefined : state.tasks.get(task.above);
   const parts: ReactNode[] = nodes.map((node) =>
@@ -1027,14 +1027,7 @@ function TaskPath({
         {node.title}
       </span>
     ) : (
-      <Link
-        key={node.id}
-        to="/s/$space/project/$project"
-        params={{ space, project: node.id }}
-        dir="auto"
-      >
-        {node.title}
-      </Link>
+      <ProjectLink key={node.id} node={node} />
     ),
   );
   if (above !== undefined) {

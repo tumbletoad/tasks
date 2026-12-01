@@ -5,6 +5,7 @@
 // the same words find, each with what holds it, to open. The results are frozen: a
 // change that could alter what matches shows "Results changed" with Refresh instead of moving
 // rows, and an expired cursor starts the search again by itself.
+import { ProjectLink } from "../app/project-link.tsx";
 import { Link } from "@tanstack/react-router";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { OutputOf } from "@ttasks/contracts";
@@ -22,7 +23,7 @@ import listCss from "../list/List.module.css";
 import { RoutineItem } from "../routine/Routine.tsx";
 import routineCss from "../routine/Routine.module.css";
 import { useLive, usePagedQuery } from "../store/hooks.ts";
-import type { RoutineRow, TaskRow } from "@ttasks/client/store";
+import type { NodeRow, RoutineRow, TaskRow } from "@ttasks/client/store";
 import {
   isExpired,
   pageWords,
@@ -122,6 +123,22 @@ export interface SearchPageProps {
   readonly q: string;
   readonly task?: string | undefined;
   readonly onExpand: (task: Pick<TaskRow, "ref"> | undefined, gone?: boolean) => void;
+}
+
+/** A project as search finds it: its name, and its brief under it. */
+function FoundProject({ node }: { readonly node: NodeRow }) {
+  return (
+    <>
+      <span className={rowStyles.title} dir="auto">
+        {node.title}
+      </span>
+      {node.brief === undefined || node.brief === "" ? null : (
+        <span className={rowStyles.brief} dir="auto">
+          {node.brief}
+        </span>
+      )}
+    </>
+  );
 }
 
 export function SearchPage({ q, task, onExpand }: SearchPageProps) {
@@ -388,25 +405,24 @@ function Results({ q, task, onExpand }: ResultsProps) {
           <ul className={rowStyles.rows} aria-label={t("search.projects")}>
             {projects.map(({ node, notes }) => (
               <li key={node.id}>
-                <Link
-                  to={notes ? "/s/$space/project/$project/notes" : "/s/$space/project/$project"}
-                  params={{ space: state.space?.id ?? "", project: node.id }}
-                  className={rowStyles.row}
-                  data-ref={node.id}
-                  onClick={() => {
-                    noteFollowed(node.id);
-                  }}
-                >
-                  <span className={rowStyles.title} dir="auto">
-                    {node.title}
-                  </span>
-                  {node.brief === undefined || node.brief === "" ? null : (
-                    <span className={rowStyles.brief} dir="auto">
-                      {node.brief}
-                    </span>
-                  )}
-                  {notes ? <span className={rowStyles.meta}>{t("search.inNotes")}</span> : null}
-                </Link>
+                {notes ? (
+                  <Link
+                    to="/s/$space/project/$project/notes"
+                    params={{ space: state.space?.id ?? "", project: node.id }}
+                    className={rowStyles.row}
+                    data-ref={node.id}
+                    onClick={() => {
+                      noteFollowed(node.id);
+                    }}
+                  >
+                    <FoundProject node={node} />
+                    <span className={rowStyles.meta}>{t("search.inNotes")}</span>
+                  </Link>
+                ) : (
+                  <ProjectLink node={node} className={rowStyles.row}>
+                    <FoundProject node={node} />
+                  </ProjectLink>
+                )}
               </li>
             ))}
           </ul>

@@ -6074,6 +6074,14 @@
       "profiles": ["v1"]
     },
     {
+      "id": "A7.3.12.project-window.e2e",
+      "title": "In Chromium and Firefox against the real service on a tree space: a project named in a task's path opens in a small window over the page, one window at a time; its name is renamed in place, it is archived and brought back from it; Escape and Back return to the task, Forward opens it again; Open the project goes to its screen; the side menu's tree still goes to the screen; a link to the window opened directly closes to its page with Back; Escape brings the task back with the focus on the link it came from; an address naming a project the space does not have opens no window and leaves the address; the window at 1,440 and 390 px in both themes, axe clean, nothing sideways",
+      "source": "A5 3.7, A7 3.12",
+      "owner": "M5",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "A7.3.12.new-task.e2e.add",
       "title": "In Chromium and Firefox against the real service: New task opens the new task's window over the page, in the screen's project with focus in its title; title, brief, description, priority and effort go in one add, and the window becomes the task's with its address, Back and a fresh tab; Ctrl+Enter in the top field carries its words, shortcuts as set properties; the words keep across Close, Back, Forward and a reload, a click outside while typing keeps the window, and Discard lets them go; a task checked off in that window leaves the list once it closes",
       "source": "A5 3.7, A7 3.12",

@@ -540,7 +540,7 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
     });
     expect(lines()).toEqual(["Asks first", "Asks second", "Mira", "Yard"]);
     const line = [...(needs()?.querySelectorAll(":scope > ul > li") ?? [])].at(-1);
-    expect(line?.querySelector("a")?.getAttribute("href")).toBe(`/s/${SPACE.id}/project/a_3`);
+    expect(line?.querySelector("a")?.getAttribute("href")).toBe("/?project=a_3");
     expect(line?.querySelector('[data-part="dismiss-question"]')).toBeNull();
     const archived = (state: string): BatchMessage => {
       seq += 1;
