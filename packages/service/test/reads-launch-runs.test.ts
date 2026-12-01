@@ -4,6 +4,7 @@
 // repository keeps. Fixture text only.
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { readBatch, readSnapshot } from "../src/http/feed.ts";
 import { readPersonsNote, readReplied, readT3Threads } from "../src/ops/read.ts";
 import { Normaliser, Transcript } from "../../testkit/src/transcript.ts";
 import { tempRoot } from "./harness.ts";
@@ -152,7 +153,18 @@ describe("[S2.replay.reads-launch-runs] a task's T3 Code threads and the questio
         named.value({ note: on, read: (await readPersonsNote(space.reader, on, "n1")) ?? null }),
       );
     }
+
+    // The feed's batch after a launch on a project, which is no task's.
+    const head = Number(space.conn.prepare("SELECT last_seq FROM space").get()?.["last_seq"]);
+    launch(project, "t3-personal", "confirmed", { thread: "fixture-thread-8" });
+    transcript.add(named.value({ batch: (await readBatch(space.reader, head)).batch }));
+    // A finished task whose run's question still waits is among the snapshot's asking rows.
+    run(door, [...started, ["failed", asked("Fixture which handle?")]]);
+    send("task.finish", { task: door, outcome: "Fixture door hung." });
+    const snapshot = await readSnapshot(space.reader, undefined, now);
+    transcript.add(named.value({ asking: snapshot.asking }));
     transcript.close();
+    expect(snapshot.asking.length).toBeGreaterThan(0);
     expect(first).not.toBe(reply);
   }, 120_000);
 });

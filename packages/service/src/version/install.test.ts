@@ -26,6 +26,13 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { PRODUCT_ID } from "@ttasks/brand";
 import { canonicalStatePath, installId, type HostFacts } from "../hub/paths.ts";
 import { writeVersionManifest } from "./folder.ts";
+import { MemoryRegistry } from "../../test/install-fakes.ts";
+import { regText } from "../install/registry.ts";
+import {
+  shortcutPath,
+  WINDOWS_CREATED,
+  type WindowsEntryOptions,
+} from "../install/windows-entries.ts";
 import { finishInstall, InstallError, installTarget, type InstallRecord } from "./install.ts";
 import { noteWorking, noteWorkingUntilDone } from "./repair.ts";
 import { rollbackUpdate } from "./update.ts";
@@ -57,6 +64,7 @@ function addVersion(
   version: string,
   launcher = "launcher one",
   program?: string,
+  app = false,
 ): string {
   const folder = join(root, "versions", version);
   mkdirSync(join(folder, "bin"), { recursive: true });
@@ -72,6 +80,11 @@ function addVersion(
     writeFileSync(join(folder, "bin", PRODUCT_ID), "#!/bin/sh\n");
   }
   writeFileSync(join(folder, "lib", `${PRODUCT_ID}.mjs`), "// fixture entry\n");
+  if (app) {
+    // A build with the window: the per-user Windows install then writes its entries.
+    mkdirSync(join(folder, "app"));
+    writeFileSync(join(folder, "app", `${PRODUCT_ID}-app.exe`), "window");
+  }
   writeVersionManifest(folder, {
     version,
     build: "fixture0finish",
@@ -440,6 +453,94 @@ async function cutFinish(root: string, versionFolder: string, cut: "switch" | nu
   });
   expect(code, "the child ended at its cut").toBe(9);
 }
+
+describe("[A2.install.windows-entries] a per-user Windows install that fails puts back only what it changed", () => {
+  /** A daily install's places in a folder of the test's own, with the entries' stand-ins. */
+  function daily() {
+    const home = mkdtempSync(join(work, "daily-"));
+    const startMenu = join(home, "Start Menu");
+    mkdirSync(startMenu);
+    const registry = new MemoryRegistry();
+    let failShortcut = false;
+    const windowsEntries: Omit<WindowsEntryOptions, "bin" | "root" | "env"> = {
+      places: {
+        startMenu,
+        environmentKey: String.raw`HKCU\Software\ttasks-test\Environment`,
+        appsKey: String.raw`HKCU\Software\ttasks-test\Uninstall\ttasks`,
+      },
+      registry,
+      run: () => Promise.resolve({ code: 0, stdout: "", stderr: "" }),
+      writeShortcut: (shortcut) => {
+        if (failShortcut) return Promise.reject(new Error("the shortcut was not written (exit 1)"));
+        writeFileSync(shortcut.path, `lnk to ${shortcut.target}`);
+        return Promise.resolve();
+      },
+    };
+    const hostFacts: HostFacts = {
+      platform: "win32",
+      env: {},
+      accountHome: home,
+      uid: undefined,
+    };
+    const root = join(home, ".local", "share", PRODUCT_ID);
+    const pathOf = () => {
+      const value = registry.keys
+        .get(windowsEntries.places.environmentKey.toLowerCase())
+        ?.get("path");
+      return value === undefined ? undefined : regText(value);
+    };
+    return {
+      home,
+      root,
+      bin: join(home, ".local", "bin"),
+      registry,
+      windowsEntries,
+      hostFacts,
+      pathOf,
+      shortcut: shortcutPath(windowsEntries.places),
+      failShortcutWrites: () => {
+        failShortcut = true;
+      },
+      finish: (versionFolder: string) =>
+        finishInstall({ versionFolder, facts: hostFacts, windows: windowsEntries }),
+    };
+  }
+
+  test.runIf(windows)(
+    "a reinstall that fails at its first entry leaves the working install's shortcut, PATH entry and Apps entry",
+    async () => {
+      const d = daily();
+      const first = await d.finish(addVersion(d.root, "0.1.0", "launcher one", undefined, true));
+      expect(first.record.created).toEqual(expect.arrayContaining(Object.values(WINDOWS_CREATED)));
+      const working = readFileSync(d.shortcut, "utf8");
+      d.failShortcutWrites();
+      const failed = await refusal(
+        d.finish(addVersion(d.root, "0.2.0", "launcher two", undefined, true)),
+      );
+      expect(failed.message).toMatch(/could not be written/);
+      expect(readFileSync(d.shortcut, "utf8")).toBe(working);
+      expect(d.pathOf()).toBe(d.bin);
+      expect(d.registry.has(d.windowsEntries.places.appsKey)).toBe(true);
+      expect(currentOf(d.root)).toBe("0.1.0");
+    },
+  );
+
+  test.runIf(windows)(
+    "a first install whose receipt cannot be written takes its new entries back",
+    async () => {
+      const d = daily();
+      const folder = addVersion(d.root, "0.1.0", "launcher one", undefined, true);
+      // The receipt's name is taken by a folder, so it fails after the entries were written.
+      const state = installTarget(folder, d.hostFacts).layout.state;
+      mkdirSync(join(state, "install.json", "taken"), { recursive: true });
+      const failed = await refusal(d.finish(folder));
+      expect(failed.message).toMatch(/were put back as they were/);
+      expect(existsSync(d.shortcut)).toBe(false);
+      expect(d.pathOf()).toBeUndefined();
+      expect(d.registry.has(d.windowsEntries.places.appsKey)).toBe(false);
+    },
+  );
+});
 
 describe("[A2.3.12.6.update.way-back] an install cut off and run again keeps the way back", () => {
   // Windows: also after the first of its two launchers.

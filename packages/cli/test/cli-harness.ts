@@ -289,6 +289,8 @@ export async function runMain(
     main?: MainOptions;
     /** Records what Ctrl+C would print, each time the command changes it. */
     interrupts?: (string | undefined)[];
+    /** Answers the person's questions; without it no one can answer, as with no terminal. */
+    ask?: (question: string) => Promise<boolean>;
   },
 ): Promise<Ran> {
   let stdout = "";
@@ -315,6 +317,7 @@ export async function runMain(
     },
     readStdin: () => Promise.resolve(options.stdin ?? ""),
     readFile: (path) => readFile(path, "utf8"),
+    ...(options.ask === undefined ? {} : { ask: options.ask }),
     ...(options.interrupts === undefined
       ? {}
       : {

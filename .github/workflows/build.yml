@@ -107,6 +107,15 @@ jobs:
         if: matrix.platform == 'win-x64'
         run: pnpm desktop-smoke-windows dist
 
+      # The per-user Windows install through the real test installer, read back (the Start menu
+      # shortcut's target, arguments, icon and identity, the PATH entry, the Apps entry), and taken
+      # away again by the uninstall's own steps, which keep a space, a backup and someone else's
+      # file. With a standard user's token (runas /trustlevel) it also tries `ttasks open` and a
+      # second start, and says whether that was proven (tests/desktop/smoke-windows-install.ts).
+      - name: The per-user install, read back, and its uninstall
+        if: matrix.platform == 'win-x64'
+        run: pnpm windows-install-smoke dist
+
       # SHA256SUMS alone would satisfy the upload's own check.
       - name: The build gave its archive
         run: ls dist/ttasks-*-${{ matrix.platform }}.*

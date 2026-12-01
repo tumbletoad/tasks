@@ -39,6 +39,8 @@ export const TOKENS = [
   "waiting-soft",
   "review",
   "review-soft",
+  "running",
+  "running-soft",
   "star",
   "selection",
   "slot-1",
@@ -89,6 +91,7 @@ const TEXT_ON_SURFACES: readonly Token[] = [
   "late",
   "waiting",
   "review",
+  "running",
   ...SLOTS,
 ];
 
@@ -105,6 +108,7 @@ export const ALLOWED_PAIRS: readonly Pair[] = [
   { fg: "late", bg: "late-soft", min: TEXT_MIN },
   { fg: "waiting", bg: "waiting-soft", min: TEXT_MIN },
   { fg: "review", bg: "review-soft", min: TEXT_MIN },
+  { fg: "running", bg: "running-soft", min: TEXT_MIN },
   { fg: "text", bg: "accent-soft", min: TEXT_MIN },
   { fg: "text", bg: "selection", min: TEXT_MIN },
   { fg: "control", bg: "accent-soft", min: NON_TEXT_MIN },

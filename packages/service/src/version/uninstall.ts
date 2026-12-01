@@ -4,29 +4,54 @@
 // the install's, by the proofs retirement uses (retire.ts):
 //   - nothing at all unless the install is `owned`: install.json names this root and this state's
 //     install ID, `versions` is a plain folder, current reads, no update was cut off;
-//   - in `versions/`, each proven version folder (a folder, not a link, named a release version,
-//     whose manifest.json is a regular file naming it); anything else stays and is named, what an
-//     interrupted install or update left there too, and so does `versions/` then;
+//   - in `versions/`, each proven version folder: a folder, not a link, named a release version,
+//     whose manifest.json names it and lists every file in it, unchanged (checkVersionFolder).
+//     Anything else stays and is named with why: a file a person saved beside the program, what
+//     an interrupted install or update left there; and so does `versions/` then;
 //   - `current`, the stable command while it is still the install's link, and the launcher entry
 //     while it is still exactly the text the install wrote (install/desktop.ts);
 //   - of the folders install.json records as created, only the root, the command's folder and the
 //     applications folder, each only when empty;
 //   - install.json last, and only when everything else went: after a removal that failed it stays
 //     as a record, and what is left is named for the person to remove by hand.
-// It never touches the data folder or the backups.
-import { existsSync, lstatSync, readdirSync, readlinkSync, rmdirSync, rmSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { CLI_NAME, PRODUCT_NAME } from "@ttasks/brand";
+// On Windows the account's entries go only where the install record says this install added
+// them (install/windows-entries.ts). It never touches the data folder or the backups.
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readlinkSync,
+  renameSync,
+  rmdirSync,
+  rmSync,
+} from "node:fs";
+import { basename, dirname, join, win32 } from "node:path";
+import { CLI_NAME, PRODUCT_ID, PRODUCT_NAME } from "@ttasks/brand";
 import { desktopEntryPath, isOwnDesktopEntry } from "../install/desktop.ts";
+import { system32 } from "../hub/identity.ts";
+import { runProcess } from "../install/process.ts";
+import { RegExe } from "../install/registry.ts";
+import {
+  removeWhenEnded,
+  removeWindowsEntries,
+  runningFrom,
+  windowsPlaces,
+  WINDOWS_CREATED,
+  type Running,
+} from "../install/windows-entries.ts";
 import type { Layout } from "../hub/paths.ts";
-import { commandFolder } from "./folder.ts";
+import { checkVersionFolder, commandFolder, sha256File } from "./folder.ts";
 import { isVersionFolder, owned } from "./retire.ts";
 import { createdPath, INSTALL_FILE, InstallError, stablePlan, strings } from "./switch.ts";
 
-/** One removal: a file or link, a whole folder of the program's, or a folder only when empty. */
+/**
+ * One removal: a file or link, a version folder (checked against its manifest again as it goes),
+ * or a folder only when empty.
+ */
 export interface Removal {
   readonly path: string;
-  readonly kind: "file" | "tree" | "empty-folder";
+  readonly kind: "file" | "version" | "empty-folder";
 }
 
 export interface UninstallPlan {
@@ -34,8 +59,16 @@ export interface UninstallPlan {
   /** The stable command, which the person ran. */
   readonly command: string;
   readonly removals: readonly Removal[];
-  /** What is in `versions/` and is no proven version folder: it stays, and is named. */
-  readonly unproven: readonly string[];
+  /** What is in `versions/` and is no proven version folder: it stays, and is named with why. */
+  readonly unproven: readonly { readonly path: string; readonly why: string }[];
+  /** The install record's `created` list: on Windows, which account entries this install added. */
+  readonly created: ReadonlySet<string>;
+  /** Windows: the account entries this install added, which its uninstall takes back. */
+  readonly windowsEntries: {
+    readonly startMenu: boolean;
+    readonly path: boolean;
+    readonly apps: boolean;
+  };
   /** install.json: removed last, and only when every removal went. */
   readonly receipt: string;
   /** What stays: the data folder and the backups. */
@@ -49,6 +82,16 @@ const isLink = (path: string): boolean => {
     return false;
   }
 };
+
+/** Whether `path` is a plain file with exactly the bytes of the version's launcher `copyOf`. */
+function isOwnCopy(path: string, copyOf: string): boolean {
+  try {
+    if (!lstatSync(path).isFile() || !lstatSync(copyOf).isFile()) return false;
+    return sha256File(path) === sha256File(copyOf);
+  } catch {
+    return false;
+  }
+}
 
 /**
  * What the uninstall of this account's install removes. Throws InstallError when no installer
@@ -70,7 +113,13 @@ export function planUninstall(layout: Layout, platform: NodeJS.Platform): Uninst
     );
   }
   const created = new Set(strings(install.record["created"]));
-  const plan = stablePlan(root, join(root, "current"), platform);
+  // On Windows the stable launchers are copies of the current version's, which is a folder; on
+  // Linux and macOS a link through `current`.
+  const plan = stablePlan(
+    root,
+    platform === "win32" ? join(install.versions, install.current) : join(root, "current"),
+    platform,
+  );
   const command = plan[0]?.path ?? "";
   const removals: Removal[] = [];
   if (isOwnDesktopEntry(root, command))
@@ -78,14 +127,25 @@ export function planUninstall(layout: Layout, platform: NodeJS.Platform): Uninst
   for (const step of plan) {
     if (step.link !== undefined && isLink(step.path) && readlinkSync(step.path) === step.link) {
       removals.push({ path: step.path, kind: "file" });
+    } else if (step.copyOf !== undefined && isOwnCopy(step.path, step.copyOf)) {
+      removals.push({ path: step.path, kind: "file" });
     }
   }
   removals.push({ path: join(root, "current"), kind: "file" });
-  const unproven: string[] = [];
+  const unproven: { path: string; why: string }[] = [];
   for (const name of readdirSync(install.versions).sort()) {
     const path = join(install.versions, name);
-    if (isVersionFolder(install.versions, name)) removals.push({ path, kind: "tree" });
-    else unproven.push(path);
+    if (!isVersionFolder(install.versions, name)) {
+      unproven.push({ path, why: "it is not a version folder an install leaves" });
+      continue;
+    }
+    const problems = checkVersionFolder(path);
+    if (problems.length === 0) removals.push({ path, kind: "version" });
+    else {
+      const shown = problems.slice(0, 3).join("; ");
+      const more = problems.length > 3 ? ` and ${String(problems.length - 3)} more` : "";
+      unproven.push({ path, why: `${shown}${more}` });
+    }
   }
   removals.push({ path: install.versions, kind: "empty-folder" });
   if (created.has("home.marker")) removals.push({ path: join(root, "home.marker"), kind: "file" });
@@ -102,24 +162,63 @@ export function planUninstall(layout: Layout, platform: NodeJS.Platform): Uninst
     command,
     removals,
     unproven,
+    created,
+    windowsEntries: {
+      startMenu: created.has(WINDOWS_CREATED.startMenu),
+      path: created.has(WINDOWS_CREATED.path),
+      apps: created.has(WINDOWS_CREATED.apps),
+    },
     receipt: join(layout.state, INSTALL_FILE),
     kept: [layout.data, layout.backups],
   };
 }
 
+/** The codes Windows gives for a file a running program holds: it can be renamed, not deleted. */
+const IN_USE = new Set(["EBUSY", "EPERM", "EACCES"]);
+
+/**
+ * Removes `path` (a file, or a folder with all it holds). With `holding`, a file still in use (the
+ * running uninstall's own node.exe and launcher on Windows) is moved into that folder instead, on
+ * the same drive, where a process that waits for them removes it once they ended; the moved paths
+ * are added to `aside`.
+ */
+function removeOrSetAside(path: string, holding: string | undefined, aside: string[]): void {
+  try {
+    rmSync(path, { recursive: true, force: true, maxRetries: 3 });
+    return;
+  } catch (error) {
+    if (holding === undefined || !IN_USE.has((error as NodeJS.ErrnoException).code ?? "")) {
+      throw error;
+    }
+  }
+  if (lstatSync(path).isDirectory()) {
+    for (const name of readdirSync(path)) removeOrSetAside(join(path, name), holding, aside);
+    rmdirSync(path);
+    return;
+  }
+  mkdirSync(holding, { recursive: true });
+  renameSync(path, join(holding, `${String(aside.length)}-${basename(path)}`));
+  aside.push(path);
+}
+
 /**
  * Removes what the plan names, in its order, then install.json when nothing failed. Returns what
- * went, the folders that stay because they hold something the install did not place, and each
- * path that could not go, with why.
+ * went, the folders that stay because they hold something the install did not place, each path
+ * that could not go, with why, and the files in use that went to `holding` (Windows).
  */
-export function applyUninstall(plan: UninstallPlan): {
+export function applyUninstall(
+  plan: UninstallPlan,
+  holding?: string,
+): {
   removed: string[];
   kept: string[];
   failed: string[];
+  aside: string[];
 } {
   const removed: string[] = [];
   const kept: string[] = [];
   const failed: string[] = [];
+  const aside: string[] = [];
   const remove = (removal: Removal) => {
     try {
       if (removal.kind === "empty-folder") {
@@ -129,9 +228,13 @@ export function applyUninstall(plan: UninstallPlan): {
           return;
         }
         rmdirSync(removal.path);
+      } else if (removal.kind === "version" && checkVersionFolder(removal.path).length > 0) {
+        // A file saved in it since the plan was shown: it stays, as an unproven folder does.
+        kept.push(removal.path);
+        return;
       } else {
         if (!existsSync(removal.path) && !isLink(removal.path)) return;
-        rmSync(removal.path, { recursive: removal.kind === "tree", force: true, maxRetries: 3 });
+        removeOrSetAside(removal.path, holding, aside);
       }
       removed.push(removal.path);
     } catch (error) {
@@ -140,5 +243,81 @@ export function applyUninstall(plan: UninstallPlan): {
   };
   for (const removal of plan.removals) remove(removal);
   if (failed.length === 0) remove({ path: plan.receipt, kind: "file" });
-  return { removed, kept, failed };
+  return { removed, kept, failed, aside };
 }
+
+/** Windows: the Start menu entry, PATH entry and Apps entry this install added, taken back. */
+export async function removeOwnWindowsEntries(
+  layout: Layout,
+  created: ReadonlySet<string>,
+): Promise<{ removed: string[]; kept: string[] }> {
+  const folder = system32();
+  if (folder === undefined) throw new InstallError("Windows' System32 folder was not found.", 1);
+  return removeWindowsEntries({
+    places: await windowsPlaces(runProcess),
+    registry: new RegExe({
+      regExe: win32.join(folder, "reg.exe"),
+      scratch: layout.tmp,
+      run: runProcess,
+    }),
+    run: runProcess,
+    env: process.env,
+    bin: commandFolder(layout.root),
+    root: layout.root,
+    created,
+  });
+}
+
+/** The program's own processes: what runs from its root, and its two stable launchers. */
+async function programRunning(layout: Layout): Promise<Running[]> {
+  const bin = commandFolder(layout.root);
+  return runningFrom(
+    [layout.root],
+    [win32.join(bin, `${PRODUCT_ID}.exe`), win32.join(bin, `${PRODUCT_ID}w.exe`)],
+    [process.pid, process.ppid],
+    runProcess,
+  );
+}
+
+/**
+ * Of the program's processes, those the uninstall does not end itself: anything but the window
+ * and what the supervisor (`ttasksw.exe`) started, such as a command in another terminal or an
+ * agent app's TTasks tools. Pure, for the tests.
+ */
+export function notEndedByUninstall(found: readonly Running[], bin: string): Running[] {
+  const supervisor = win32.join(bin, `${PRODUCT_ID}w.exe`).toLowerCase();
+  const window = `\\app\\${PRODUCT_ID}-app.exe`;
+  const byPid = new Map(found.map((p) => [p.pid, p]));
+  const endsWithUninstall = (p: Running, depth = 0): boolean => {
+    const path = p.path.toLowerCase();
+    if (path === supervisor || path.endsWith(window)) return true;
+    const parent = byPid.get(p.ppid);
+    return parent !== undefined && depth < 16 && endsWithUninstall(parent, depth + 1);
+  };
+  return found.filter((p) => !endsWithUninstall(p));
+}
+
+/**
+ * Windows, before anything is removed: the program's processes the uninstall would not end
+ * itself, which the person closes first. Only the program's root and its two launchers by exact
+ * path are looked at, never another program in the shared command folder.
+ */
+export async function blockingUninstall(layout: Layout): Promise<string[]> {
+  const found = notEndedByUninstall(await programRunning(layout), commandFolder(layout.root));
+  return found.map((p) => `${p.path} (process ${String(p.pid)})`);
+}
+
+/**
+ * Windows, once the window and the service were asked to end: the IDs of the program's processes
+ * that still run after up to `waitMs`. Their files are moved aside, and go once they ended.
+ */
+export async function stillRunning(layout: Layout, waitMs = 30_000): Promise<number[]> {
+  const end = Date.now() + waitMs;
+  for (;;) {
+    const found = await programRunning(layout);
+    if (found.length === 0 || Date.now() >= end) return found.map((p) => p.pid);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+}
+
+export { removeWhenEnded };

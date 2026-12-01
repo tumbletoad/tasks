@@ -11,7 +11,6 @@ import {
   type SqlValue,
   type WorkerConnection,
 } from "@ttasks/storage";
-import { treeTables } from "./tree.ts";
 
 /** Who wrote entry `e`, from history: `import`, `user` for the space's human, else the actor. */
 const AUTHOR =
@@ -153,7 +152,7 @@ export async function readNodeNotes(
   owner: string,
   ask: NotesAsk,
 ): Promise<NodeNotesRead> {
-  const [rows, count] = await treeTables(reader).transaction(
+  const [rows, count] = await reader.transaction(
     "deferred",
     notesQueries("$owner", { owner }, ask),
   );

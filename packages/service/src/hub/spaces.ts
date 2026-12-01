@@ -148,7 +148,6 @@ import { wayOutOf } from "./space-ways.ts";
 import { realSyncHost } from "./sync-host.ts";
 import { readOnly, type ServedSpace } from "../ops/index.ts";
 import { readSpace } from "../ops/read.ts";
-import { servedReader } from "../ops/tree.ts";
 import { bounded, Timeout, within } from "./wait.ts";
 
 export {
@@ -769,7 +768,7 @@ export class SpaceManager {
           writer: space.state === "open" ? space.writer : undefined,
           reader:
             (space.state === "open" || space.state === "read_only") && space.reader !== undefined
-              ? servedReader(space.reader)
+              ? space.reader
               : undefined,
           folder: space.folder,
           ...(space.restored === undefined ? {} : { restored: space.restored }),
@@ -1097,7 +1096,7 @@ export class SpaceManager {
     const { projection, writer, reader } = this.#space(entry);
     if (projection === undefined || writer === undefined || reader === undefined) return undefined;
     return (async () => {
-      const { asOf } = await readSpace(servedReader(reader));
+      const { asOf } = await readSpace(reader);
       const renamed = await refreshNames(writer, asOf, by);
       const { written } = await projection.rebuild();
       return { renamed, written };
