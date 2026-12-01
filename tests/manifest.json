@@ -4809,7 +4809,7 @@
     },
     {
       "id": "A2.desktop.windows-exe",
-      "title": "The Windows window's executable: the icon is an ICO of PNG images at the sizes Windows asks for, and Electron's executable is rewritten to carry it in place of its first icon group, with a version resource naming the product, its publisher, the version and the file's own name; the same input gives the same bytes",
+      "title": "The Windows executables: Electron's is rewritten to carry TTasks's icon at the sizes Windows asks for in place of its first icon group, with a version resource naming the product, its publisher, the version and the file's own name; a launcher gets the same icon and keeps the rest; the same input gives the same bytes",
       "owner": "M2",
       "kind": "ci",
       "profiles": ["v1"]

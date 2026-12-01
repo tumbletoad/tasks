@@ -1,8 +1,9 @@
 // The launchers of a version folder: the POSIX script `bin/ttasks` for Linux and macOS,
 // written here, and `ttasks.exe` and `ttasksw.exe` for Windows, compiled by @ttasks/launcher-win's
 // release build and checked again for test hooks before they ship.
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { withIcon } from "../../apps/desktop/build.ts";
 import { PRODUCT_ID } from "../../packages/brand/src/index.ts";
 import {
   assertReleaseBinary,
@@ -85,6 +86,8 @@ export function windowsLaunchers(dir: string): WindowsLaunchers {
   const built = buildLaunchers(join(dir, "launchers"));
   const run = buildRunHelper(join(dir, "launchers"));
   for (const exe of [built.ttasks, built.ttasksw, run]) assertReleaseBinary(exe);
+  // The stable launchers carry TTasks's icon: the Start menu entry and Explorer show it.
+  for (const exe of [built.ttasks, built.ttasksw]) writeFileSync(exe, withIcon(readFileSync(exe)));
   return { ...built, run };
 }
 
