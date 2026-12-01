@@ -36,7 +36,7 @@ import { NodeRuns } from "./NodeRun.tsx";
 import css from "./ProjectScreen.module.css";
 import { classes } from "./css.ts";
 
-const styles = classes(css, ["open"]);
+const styles = classes(css, ["head", "spaceName", "bar", "acts"]);
 import { RoutinesPage } from "../routine/RoutinesPage.tsx";
 import { useTaskWindow } from "../window/history.ts";
 
@@ -79,19 +79,30 @@ export function ViewPage({
 
 const SPACE_NODE = { kind: "space" } as const;
 
-/** The space's own page: Open and Copy on the space, then its library. */
+/**
+ * The space's own page, headed as a project's screen is: its name, Open, Run and Copy on the line
+ * under it, and its runs under those; then its library.
+ */
 function SpaceLibrary() {
+  const t = useT();
   const space = useLive().space;
   return (
     <>
-      {space === undefined || space.read_only !== undefined ? null : (
-        <>
-          <p className={styles.open} data-part="space-open">
-            <NodeOpen on="space" name={space.name} />
-          </p>
-          <NodeRuns on="space" />
-        </>
-      )}
+      <div className={styles.head}>
+        <h1 className={styles.spaceName} dir="auto">
+          {t("library.of", { name: space?.name ?? "" })}
+        </h1>
+        {space === undefined || space.read_only !== undefined ? null : (
+          <>
+            <div className={styles.bar}>
+              <div className={styles.acts} data-part="space-open">
+                <NodeOpen on="space" name={space.name} />
+              </div>
+            </div>
+            <NodeRuns on="space" />
+          </>
+        )}
+      </div>
       <NodeLibrary node={SPACE_NODE} />
     </>
   );

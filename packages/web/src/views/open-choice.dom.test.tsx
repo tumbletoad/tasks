@@ -304,7 +304,7 @@ describe("[M6.page.open-choice] Open and Run each name one agent, with every oth
   test("the button names the first in Settings' order, the space's last when there is one, the task's own last above that", async () => {
     await showWith(FIVE);
     expect(openSays()).toBe("Open in Claude Code · default");
-    expect(part("run")?.textContent).toContain("Run with Claude Code · default");
+    expect(part("run")?.getAttribute("aria-label")).toBe("Run with Claude Code · default");
 
     lastNow = { open: "codex-personal", run: "claude-work" };
     act(() => {
@@ -315,7 +315,7 @@ describe("[M6.page.open-choice] Open and Run each name one agent, with every oth
     });
     await settle();
     expect(openSays()).toBe("Open in Codex · personal");
-    expect(part("run")?.textContent).toContain("Run with Claude Code · work");
+    expect(part("run")?.getAttribute("aria-label")).toBe("Run with Claude Code · work");
   });
 
   test("the task's own last Open is its button, whatever the space used last", async () => {
@@ -359,7 +359,7 @@ describe("[M6.page.open-choice] Open and Run each name one agent, with every oth
 
     // Both runs ended (no row shows a run): Run names the agent task 1 last ran with.
     await expand(TASK);
-    expect(part("run")?.textContent).toContain("Run with Claude Code · work");
+    expect(part("run")?.getAttribute("aria-label")).toBe("Run with Claude Code · work");
   });
 
   test("a pick the service refused is not the button's: its menu item says why, and picking it tries again", async () => {
@@ -419,7 +419,7 @@ describe("[M6.page.open-choice] Open and Run each name one agent, with every oth
     click(items()[2]);
     await settle();
     expect(ran).toEqual(["claude-test"]);
-    expect(part("run")?.textContent).toContain("Run with Claude Code · test");
+    expect(part("run")?.getAttribute("aria-label")).toBe("Run with Claude Code · test");
   });
 
   test("from the keyboard: Down opens the menu on its first agent and the arrows move; Escape closes it and gives the focus back", async () => {

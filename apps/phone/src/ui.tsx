@@ -1,6 +1,6 @@
 // The app's few building blocks: its colours, light and dark, and its buttons. The colours are the
 // page's own (Sumi in the dark, Washi in the light), so one hue means the same thing in both apps.
-import { Pressable, StyleSheet, Text, useColorScheme } from "react-native";
+import { Pressable, StyleSheet, Text, useColorScheme, View } from "react-native";
 import { SUMI, WASHI, type Token } from "./colors.ts";
 
 export interface Colors {
@@ -87,6 +87,47 @@ export function Button(props: {
   );
 }
 
+/** A task's priority, 1 to 3, or none: the space stores none as 4. */
+export const levelOf = (priority: number | undefined): 1 | 2 | 3 | undefined =>
+  priority === 1 || priority === 2 || priority === 3 ? priority : undefined;
+
+/** The check's ring by priority, 1 to 3: the higher, the heavier. */
+const RING = [3, 2, 1.6];
+
+/**
+ * A task's check: a thumb's target of its own, apart from what opens the task. Its priority shows
+ * on the ring, its colour and its weight, and nowhere else.
+ */
+export function Check(props: {
+  priority: number | undefined;
+  done: boolean;
+  /** What it is read as: the task's title. */
+  label: string;
+  colors: Colors;
+  onPress: () => void;
+}) {
+  const { priority, done, label, colors, onPress } = props;
+  const index = (levelOf(priority) ?? 4) - 1;
+  const [ring, fill] = colors.priority[index] ?? [colors.muted, undefined];
+  return (
+    <Pressable
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked: done }}
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={styles.check}
+    >
+      <View
+        style={[
+          styles.box,
+          { borderColor: ring, borderWidth: RING[index] ?? 1.5, backgroundColor: fill },
+          done ? { backgroundColor: colors.accent, borderColor: colors.accent } : null,
+        ]}
+      />
+    </Pressable>
+  );
+}
+
 export const shared = StyleSheet.create({
   fill: { flex: 1 },
   middle: { flex: 1, justifyContent: "center", padding: 24, gap: 12 },
@@ -108,4 +149,6 @@ const styles = StyleSheet.create({
   quiet: { paddingVertical: 4 },
   text: { fontSize: 16, fontWeight: "600" },
   pressed: { opacity: 0.6 },
+  check: { width: 48, minHeight: 48, alignItems: "center", paddingTop: 13 },
+  box: { width: 22, height: 22, borderRadius: 11 },
 });

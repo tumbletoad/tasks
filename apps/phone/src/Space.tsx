@@ -53,14 +53,14 @@ import {
   type TaskChange,
   type TreeEntry,
 } from "@ttasks/client/today";
-import { localDate, priorityOf } from "@ttasks/contracts/day";
+import { localDate } from "@ttasks/contracts/day";
 import { TrueSheet } from "@lodev09/react-native-true-sheet";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Bar, CLEAR_OF_PLUS, type Tab } from "./Bar.tsx";
 import { Browse, Entry, type BrowseView } from "./Browse.tsx";
 import { Card, PageView } from "./Card.tsx";
 import { connectSocket, keep, native } from "./link/socket.ts";
-import { Button, shared, type Colors } from "./ui.tsx";
+import { Button, Check, shared, type Colors } from "./ui.tsx";
 import { ago } from "./time.ts";
 import { WORDS } from "./words.ts";
 
@@ -236,6 +236,8 @@ export function Space(props: {
       ? BROWSE
       : chosen;
   useEffect(() => {
+    // Added again whenever what it reads changes: after a page opened over the card it comes before
+    // the sheet's own listener, so Back returns to the card instead of closing the sheet.
     const back = BackHandler.addEventListener("hardwareBackPress", () => {
       if (reading !== undefined && open !== undefined) setReading(undefined);
       else if (reading !== undefined || open !== undefined) close();
@@ -386,17 +388,28 @@ export function Space(props: {
   const openHeld = open === undefined ? undefined : held.get(open.id);
   const shownCard = open === undefined ? undefined : (view?.tasks.get(open.id) ?? openHeld?.task);
   const sheet = useRef<TrueSheet>(null);
-  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  /** The card's and the page's scroll views: the sheet drags by the one in front. */
+  const cardScroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const pageScroll = useRef<ComponentRef<typeof ScrollView>>(null);
   // The sheet stays mounted and rises when a card or a page opens. What it shows stays until it has
   // gone (`onDidDismiss`), so nothing empties while it slides down. A drag, a tap above it and Back
   // close it from the sheet's side; everything else closes it through `close`.
   const sheetShown = open !== undefined || reading !== undefined;
+  const presenting = useRef<Promise<void>>(Promise.resolve());
   useEffect(() => {
-    if (sheetShown) sheet.current?.present().catch(() => undefined);
+    if (!sheetShown) return;
+    presenting.current = (sheet.current?.present() ?? Promise.resolve()).catch(() => {
+      // Nothing came up, so nothing stays open: the bar returns and the next task can open.
+      setOpen(undefined);
+      setReading(undefined);
+    });
   }, [sheetShown]);
-  /** Dismisses the sheet. One already gone has nothing to dismiss, and its promise says so. */
+  /**
+   * Dismisses the sheet once it is up: a dismiss while it still comes up would cancel it without
+   * the dismissal that clears what is open. One already gone has nothing to dismiss.
+   */
   const close = () => {
-    sheet.current?.dismiss().catch(() => undefined);
+    void presenting.current.then(() => sheet.current?.dismiss()).catch(() => undefined);
   };
   /** The card a closing sheet still shows: its task is gone from the feed, the row as opened. */
   const cardShown = shownCard ?? open;
@@ -412,13 +425,18 @@ export function Space(props: {
     setClosed(
       why === "trash" ? WORDS.movedToTrash : why === "done" ? WORDS.doneThere : WORDS.noLongerOpen,
     );
+    return undefined;
+  }, [open, shownCard, view]);
+  // What happened on the computer stays for its own few seconds, whatever closes meanwhile.
+  useEffect(() => {
+    if (closed === undefined) return undefined;
     const timer = setTimeout(() => {
       setClosed(undefined);
     }, 6_000);
     return () => {
       clearTimeout(timer);
     };
-  }, [open, shownCard, view]);
+  }, [closed]);
 
   const tab: Tab = place.kind === "view" || place.kind === "project" ? "browse" : place.kind;
   const title =
@@ -686,6 +704,7 @@ export function Space(props: {
           </View>
         ) : keyboard ? null : (
           <Bar
+            hidden={sheetShown}
             tab={tab}
             day={Number(clock.today.slice(8, 10))}
             colors={colors}
@@ -709,55 +728,58 @@ export function Space(props: {
         // The sheet's content takes only the size given here: it fills the sheet at each height, so
         // the card's scroll view does too.
         style={shared.fill}
-        scrollableRef={scroll}
-        // While a page opened from the card is read in it, Back and a drag down return to the card.
-        dismissible={reading === undefined || open === undefined}
-        onDismissAttempt={() => {
-          setReading(undefined);
-        }}
+        scrollableRef={reading === undefined ? cardScroll : pageScroll}
         onDidDismiss={() => {
           leaving.current = undefined;
           setOpen(undefined);
           setReading(undefined);
         }}
       >
-        {session.current === undefined ? null : reading !== undefined ? (
-          <PageView
-            page={reading}
-            clock={clock}
-            colors={colors}
-            session={session.current}
-            live={live}
-            scroll={scroll}
-            onBack={() => {
-              if (open === undefined) close();
-              else setReading(undefined);
-            }}
-          />
-        ) : cardShown === undefined ? null : (
-          <Card
-            task={cardShown}
-            done={openHeld !== undefined}
-            {...(openHeld === undefined
-              ? {}
-              : {
-                  onUndo: () => {
-                    undo(openHeld);
-                  },
-                })}
-            nodes={view?.nodes ?? new Map()}
-            clock={clock}
-            colors={colors}
-            session={session.current}
-            live={live}
-            scroll={scroll}
-            onBack={close}
-            onCheck={(task) => {
-              check(task);
-              close();
-            }}
-            onPage={setReading}
-          />
+        {session.current === undefined ? null : (
+          <>
+            {cardShown === undefined ? null : (
+              // Under a page it opened, so Back finds it scrolled where it was.
+              <View style={[shared.fill, reading === undefined ? null : styles.hidden]}>
+                <Card
+                  task={cardShown}
+                  done={openHeld !== undefined}
+                  {...(openHeld === undefined
+                    ? {}
+                    : {
+                        onUndo: () => {
+                          undo(openHeld);
+                        },
+                      })}
+                  nodes={view?.nodes ?? new Map()}
+                  clock={clock}
+                  colors={colors}
+                  session={session.current}
+                  live={live}
+                  scroll={cardScroll}
+                  onClose={close}
+                  onCheck={(task) => {
+                    check(task);
+                    close();
+                  }}
+                  onPage={setReading}
+                />
+              </View>
+            )}
+            {reading === undefined ? null : (
+              <PageView
+                page={reading}
+                clock={clock}
+                colors={colors}
+                session={session.current}
+                live={live}
+                scroll={pageScroll}
+                onBack={() => {
+                  if (open === undefined) close();
+                  else setReading(undefined);
+                }}
+              />
+            )}
+          </>
         )}
       </TrueSheet>
     </View>
@@ -779,28 +801,17 @@ function Row(props: {
 }) {
   const { change, task, done, colors, clock, onCheck, onOpen } = props;
   const asks = needsYou(task);
-  // The priority shows on the check's ring, its weight and its colour: no label in the row.
-  const level = priorityOf(task);
-  const [ring, fill] = colors.priority[level - 1] ?? [colors.muted, undefined];
   return (
     <View style={styles.row}>
-      <Pressable
-        accessibilityRole="checkbox"
-        accessibilityState={{ checked: done }}
-        accessibilityLabel={WORDS.finish(task.title)}
+      <Check
+        priority={task.priority}
+        done={done}
+        label={WORDS.finish(task.title)}
+        colors={colors}
         onPress={() => {
           onCheck(task);
         }}
-        style={styles.check}
-      >
-        <View
-          style={[
-            styles.box,
-            { borderColor: ring, borderWidth: RING[level - 1] ?? 1.5, backgroundColor: fill },
-            done ? { backgroundColor: colors.accent, borderColor: colors.accent } : null,
-          ]}
-        />
-      </Pressable>
+      />
       <Pressable
         accessibilityRole="button"
         accessibilityHint={WORDS.open(task.title)}
@@ -842,9 +853,6 @@ function Row(props: {
   );
 }
 
-/** The check's ring by priority, 1 to 3: the higher, the heavier. */
-const RING = [3, 2, 1.6];
-
 const styles = StyleSheet.create({
   head: { paddingHorizontal: 20, paddingBottom: 12, gap: 4 },
   title: { fontSize: 28, fontWeight: "700" },
@@ -859,9 +867,6 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   row: { flexDirection: "row", alignItems: "flex-start", paddingLeft: 8, paddingRight: 20 },
-  // The check is a thumb's target on its own, apart from the row that opens the task.
-  check: { width: 48, minHeight: 48, alignItems: "center", paddingTop: 13 },
-  box: { width: 22, height: 22, borderRadius: 11 },
   words: { minHeight: 48, paddingVertical: 12 },
   grow: { flex: 1 },
   struck: { textDecorationLine: "line-through" },
@@ -885,6 +890,6 @@ const styles = StyleSheet.create({
   pages: { gap: 8 },
   sectionLabel: { fontSize: 13, fontWeight: "600" },
   needs: { fontSize: 13, fontWeight: "700" },
-  // Kept mounted under Search, so Back finds the list where it was.
+  // Kept mounted under Search, or a card under its page, so Back finds it where it was.
   hidden: { display: "none" },
 });
