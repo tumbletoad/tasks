@@ -87,7 +87,7 @@ function ProjectWindow({ node }: { readonly node: NodeRow }) {
               </Fact>
             ) : null}
             <Fact label={t("folder.label")}>
-              <ProjectFolder project={node.id} />
+              <ProjectFolder project={node.id} wraps />
             </Fact>
             {active ? (
               <Fact label={t("fact.status")}>

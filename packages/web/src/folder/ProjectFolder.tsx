@@ -17,7 +17,14 @@ import { useFolderWrites } from "./writes.ts";
 
 const styles = classes(css, ["act", "acts", "icon", "line", "muted", "path", "repo", "words"]);
 
-export function ProjectFolder({ project }: { readonly project: string }) {
+export function ProjectFolder({
+  project,
+  wraps = false,
+}: {
+  readonly project: string;
+  /** In a narrow column with nothing below it (the project's window): its words take two lines. */
+  readonly wraps?: boolean;
+}) {
   const t = useT();
   const say = useToast();
   const { api, live } = useContext(Session);
@@ -73,6 +80,7 @@ export function ProjectFolder({ project }: { readonly project: string }) {
   return (
     <div
       className={styles.line}
+      data-wraps={wraps || undefined}
       data-part="project-folder"
       data-state={view === undefined ? "reading" : here === undefined ? "none" : here.state}
     >

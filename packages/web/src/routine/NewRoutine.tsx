@@ -14,9 +14,13 @@ import { PlusIcon } from "../app/Icons.tsx";
 import { tabKept } from "../kept.ts";
 import { useList, useT } from "../i18n/intl.tsx";
 import { scheduleWords } from "../row/schedule.ts";
+import taskCss from "../task/Task.module.css";
 import css from "./Routine.module.css";
 
 const styles = classes(css, ["new", "form", "field", "preview", "late", "actions", "add"]);
+// The page's own quiet buttons, as a task's window has them. Not the filled one: the top bar's "+"
+// is the screen's one filled button.
+const quiet = classes(taskCss, ["button"]);
 
 /** What the form holds: the title, the schedule's words, who does it and an agent's words. */
 interface Draft {
@@ -183,6 +187,7 @@ export function NewRoutine({
       <div className={styles.actions}>
         <button
           type="button"
+          className={quiet.button}
           onClick={() => {
             setOpen(false);
             change(EMPTY);
@@ -190,7 +195,12 @@ export function NewRoutine({
         >
           {t("routine.newCancel")}
         </button>
-        <button type="submit" data-part="routine-new-save" disabled={!ready || saving}>
+        <button
+          type="submit"
+          className={quiet.button}
+          data-part="routine-new-save"
+          disabled={!ready || saving}
+        >
           {t("routine.newSave")}
         </button>
       </div>

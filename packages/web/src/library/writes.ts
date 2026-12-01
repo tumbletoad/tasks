@@ -85,12 +85,12 @@ export function useLibraryWrites(): LibraryWrites {
       trash: (ref) =>
         write(
           (request) => calls.page.write({ action: "trash", target: ref, request_id: request }),
-          { id: "toast.trashed", values: { ref } },
+          { id: "toast.pageTrashed", values: { ref } },
         ),
       untrash: (ref) =>
         write(
           (request) => calls.page.write({ action: "restore", target: ref, request_id: request }),
-          { id: "toast.restoredTask", values: { ref } },
+          { id: "toast.pageRestoredFromTrash", values: { ref } },
         ),
       node: (target, set, base) =>
         write(

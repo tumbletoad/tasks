@@ -704,7 +704,7 @@ export function Description({
   write,
   partial,
 }: {
-  readonly task: Pick<TaskRow, "id" | "ref">;
+  readonly task: Pick<TaskRow, "id" | "ref" | "title">;
   readonly text: string;
   /** Where the feed was when the description was read: a correction is made from it. */
   readonly base: string | undefined;

@@ -166,6 +166,16 @@
   white-space: nowrap;
 }
 
+/* In a narrow column with no list under it, the words take the lines they need rather than a cut. */
+.line[data-wraps] {
+  flex-wrap: wrap;
+}
+
+.line[data-wraps] .words {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .path {
   font-family: var(--k-font-mono);
 }
