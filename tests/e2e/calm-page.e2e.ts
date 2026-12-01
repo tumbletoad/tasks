@@ -4,7 +4,7 @@
 import { expect, type Page } from "@playwright/test";
 import { day } from "./days.ts";
 import { test } from "./fixture.ts";
-import { showsSpace, signIn } from "./page.ts";
+import { picture, showsSpace, signIn } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
 const order = (page: Page) =>
@@ -86,6 +86,7 @@ test.describe("[A7.calm.page.e2e] The page does not move under the person", () =
     const line = page.locator('[data-part="archived-line"]');
     await expect(line).toBeVisible({ timeout: SLOW_MS });
     expect((await heading.boundingBox())?.y).toBe(top);
+    await picture(page, "archived-in-place.png");
     await line.getByRole("button").click();
     await expect(line).toHaveCount(0, { timeout: SLOW_MS });
     expect((await heading.boundingBox())?.y).toBe(top);
@@ -113,6 +114,7 @@ test.describe("[A7.calm.page.e2e] The page does not move under the person", () =
       return { field: getComputedStyle(input).backgroundColor, control };
     });
     expect(fills.field).not.toBe(fills.control);
+    await picture(page, "subtask-field.png");
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
 
@@ -122,5 +124,31 @@ test.describe("[A7.calm.page.e2e] The page does not move under the person", () =
       .nth(1);
     await expect(words).toBeVisible({ timeout: SLOW_MS });
     expect(await words.evaluate((w) => w.scrollWidth <= w.clientWidth)).toBe(true);
+    await picture(page, "project-window-folder.png");
+  });
+
+  test("a routine made in the page's own form, due today, offers Skip in its window", async ({
+    page,
+    tree: world,
+  }) => {
+    const tree = treeOf(world);
+    const title = `Water the ferns (${test.info().project.name})`;
+    await signIn(page, world, `/s/${tree.id}/routines`);
+    await showsSpace(page, tree.name);
+    const main = page.getByRole("main");
+    await main.locator('[data-part="routine-new"]').click();
+    await main.locator('[data-part="routine-new-title"]').fill(title);
+    await main.locator('[data-part="routine-new-schedule"]').fill("every day");
+    await picture(page, "routine-form.png");
+    await main.locator('[data-part="routine-new-save"]').click();
+    const item = main.locator('[data-part="routine"]').filter({ hasText: title });
+    await expect(item).toBeVisible({ timeout: SLOW_MS });
+    await item.locator('[data-part="routine-open"]').click();
+    const window = page.locator('[data-part="window-dialog"]');
+    const skip = window.locator('[data-part="routine-skip"]');
+    await expect(skip).toBeVisible();
+    await picture(page, "routine-window-skip.png");
+    await skip.click();
+    await expect(skip).toHaveCount(0, { timeout: SLOW_MS });
   });
 });
