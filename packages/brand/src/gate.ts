@@ -144,3 +144,41 @@ export function tileSvg(p: GateMeasures, look: "washi" | "sumi" | "auto"): strin
         `<path fill="${look === "washi" ? GATE_COLORS.ink : GATE_COLORS.paper}" d="${d}"/>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">${body}</svg>\n`;
 }
+
+/**
+ * The name: the gate as its "TT", then "asks" in Inter (the page's face), on one baseline, the gate
+ * standing `tall` times as high as a capital. The heavier cut, for small sizes, sets its letters
+ * heavier too. `tuck` is where the "a" begins, measured from the gate's middle: under the roof's tip.
+ */
+export const WORDMARK = {
+  tall: 1.15,
+  regular: { weight: 450, tuck: 399 },
+  small: { weight: 620, tuck: 392 },
+} as const;
+
+/** The letters "asks" as outlines, drawn from the baseline at the gate's foot. */
+export interface WordmarkLetters {
+  /** Path data, in the gate's units. */
+  readonly d: string;
+  /** Where the letters end, measured from the gate's middle. */
+  readonly end: number;
+}
+
+/** The size of the letters' em, in the gate's units: a capital stands `1 / tall` of the gate. */
+export const wordmarkEm = (p: GateMeasures, capHeight: number): number =>
+  p.foot / capHeight / WORDMARK.tall;
+
+/** The name in ink, paper, or "auto" to follow the system's light or dark. */
+export function wordmarkSvg(
+  p: GateMeasures,
+  letters: WordmarkLetters,
+  fill: "ink" | "paper" | "auto",
+): string {
+  const pad = 30;
+  const box = `${r(-p.half - pad)} ${r(-pad)} ${r(p.half + letters.end + 2 * pad)} ${r(p.foot + 2 * pad)}`;
+  const paint = fill === "auto" ? `${AUTO(false)}<g class="m">` : `<g fill="${GATE_COLORS[fill]}">`;
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}">${paint}` +
+    `<path d="${gatePath(p)}"/><path d="${letters.d}"/></g></svg>\n`
+  );
+}

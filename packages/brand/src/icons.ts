@@ -20,3 +20,10 @@ export const FAVICON_SVG = join(ICONS, "favicon.svg");
 
 /** The Sumi tile at `size`, in the cut for that size. */
 export const iconPng = (size: IconSize): string => join(ICONS, `icon-${String(size)}.png`);
+
+/**
+ * The name, the gate with "asks": ink, paper, or following the system's light or dark; the
+ * regular cut, or the heavier one for small sizes.
+ */
+export const wordmarkFile = (cut: "regular" | "small", fill: "ink" | "paper" | "auto"): string =>
+  join(ICONS, `wordmark${cut === "small" ? "-small" : ""}-${fill}.svg`);
