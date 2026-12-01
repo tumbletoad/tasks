@@ -10,7 +10,7 @@ const spaces = effortSpaces("effort-scales");
 afterAll(spaces.cleanup);
 
 const hintFor = (names: readonly string[]) =>
-  `Use one of the space's efforts: ${names.join(", ")}. Put another estimate in context.`;
+  `Use one of the space's efforts: ${names.join(", ")}. Put another estimate in the description.`;
 
 /** What each reader of the scale offers: the snapshot's value, the hint, and the sizes taken. */
 async function readers(w: EffortWorld, names: readonly string[]) {

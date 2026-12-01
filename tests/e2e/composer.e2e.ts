@@ -299,7 +299,7 @@ test.describe("[A7.3.12.m5-07.e2e.strip] The composer's strip: Note, Open and Co
     await world.op(world.mira.id, "task.update", {
       task: ref,
       base: as_of,
-      context: { mode: "replace", text: context },
+      description: { mode: "replace", text: context },
     });
     for (const n of [1, 2, 3, 4, 5, 6]) {
       await world.op(world.mira.id, "entry.add", {
@@ -348,7 +348,7 @@ test.describe("[A7.3.12.m5-07.e2e.strip] The composer's strip: Note, Open and Co
     const tag = test.info().project.name;
     const ref = await addTask(world, {
       title: `Renew the parking permit (${tag})`,
-      summary: "The permit runs out at the end of the month.",
+      brief: "The permit runs out at the end of the month.",
       area: "home",
     });
     const composer = composerOf(page, ref);
@@ -1225,7 +1225,7 @@ test.describe("[A7.3.12.m5-07.e2e.screens] The composer's strip in both themes: 
     const ref = await addTask(world, {
       title: `Renew the passport (${tag})`,
       area: "home",
-      context: "The appointment needs the old passport and two photos.",
+      description: "The appointment needs the old passport and two photos.",
     });
     await eachTheme(world, async (theme) => {
       const context = await browser.newContext({

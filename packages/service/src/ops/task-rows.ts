@@ -231,7 +231,7 @@ const PLACE =
  */
 export function taskColumns(): string {
   return (
-    "t.id, t.ref, n.title, n.brief AS summary, t.lifecycle, t.status, t.inbox, t.priority, " +
+    "t.id, t.ref, n.title, n.brief, t.lifecycle, t.status, t.inbox, t.priority, " +
     "t.effort, t.due_date, t.due_at, t.due_tz, t.planned_for, t.focus_on, t.waiting_on, " +
     PLACE +
     "n.position, t.wrap_state, t.completed_at, n.deleted_at, " +

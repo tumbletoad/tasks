@@ -126,7 +126,7 @@ function baseFlag(verb: string): string {
     "The as_of of the read that showed what this changes, or of your own write that set it";
   if (rule === undefined) return `${read}; else the command reads one`;
   const which = rule === true ? "" : ` for ${rule.join(", ")}`;
-  const append = verb === "set" ? " (a context append needs none)" : "";
+  const append = verb === "set" ? " (a description append needs none)" : "";
   return `${read}. An agent's shell must give it${which}${append}; elsewhere the command reads one`;
 }
 

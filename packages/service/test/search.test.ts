@@ -133,8 +133,8 @@ describe("[A3.5.search.query] random query strings never raise an SQLite error",
         {
           kind: "task.create",
           title: "Fix appointment time zones",
-          summary: "Convert once from UTC",
-          context: "Times are stored without zone and converted twice.",
+          brief: "Convert once from UTC",
+          description: "Times are stored without zone and converted twice.",
           project: fx.project,
           priority: 1,
           due: { date: "2026-11-13" },
@@ -243,8 +243,8 @@ describe("[A3.5.search.ranking] ranking, grouping, filters and rows", () => {
   beforeAll(() => {
     [title, note, done, starred, lumen] = created(
       submit(fx, [
-        { kind: "task.create", title: "Rankword in the title", summary: "Its summary." },
-        { kind: "task.create", title: "Another task", summary: "Plain summary." },
+        { kind: "task.create", title: "Rankword in the title", brief: "Its summary." },
+        { kind: "task.create", title: "Another task", brief: "Plain summary." },
         { kind: "task.create", title: "Rankword finished long ago" },
         { kind: "task.create", title: "Starred rankword", focus: "2026-11-12", priority: 2 },
         { kind: "task.create", title: "Lumen rankword", area: "lumen", priority: 3 },
@@ -319,10 +319,10 @@ describe("[A3.5.search.ranking] ranking, grouping, filters and rows", () => {
         {
           kind: "task.create",
           title: "Spread holder",
-          context: "The radarword sits in the context.",
+          description: "The radarword sits in the context.",
           area: "lumen",
         },
-        { kind: "task.create", title: "Radarword only", summary: "Nothing else here." },
+        { kind: "task.create", title: "Radarword only", brief: "Nothing else here." },
       ]),
     );
     submit(fx, [
@@ -630,10 +630,10 @@ describe("[A3.5.search.ranking] ranking, grouping, filters and rows", () => {
 
   test("a snippet comes from the best document at the snapshot, never one that took its number", async () => {
     const [lead] = created(
-      submit(fx, [{ kind: "task.create", title: "Reuseword lead", summary: "Lead." }]),
+      submit(fx, [{ kind: "task.create", title: "Reuseword lead", brief: "Lead." }]),
     );
     const [holder = ""] = created(
-      submit(fx, [{ kind: "task.create", title: "Reuse holder", summary: "Holder summary." }]),
+      submit(fx, [{ kind: "task.create", title: "Reuse holder", brief: "Holder summary." }]),
     );
     // The holder's note is the newest document, so its number is the highest.
     submit(fx, [{ kind: "note.add", task: holder, body: "reuseword first" }]);
@@ -652,7 +652,7 @@ describe("[A3.5.search.ranking] ranking, grouping, filters and rows", () => {
     const [bare = "", summed = ""] = created(
       submit(fx, [
         { kind: "task.create", title: "Onlytitleword bare" },
-        { kind: "task.create", title: "Onlytitleword summed", summary: "Summary words." },
+        { kind: "task.create", title: "Onlytitleword summed", brief: "Summary words." },
       ]),
     );
     // The note's document holds the task's title too; its body does not match.
@@ -671,11 +671,11 @@ describe("[A3.5.search.ranking] ranking, grouping, filters and rows", () => {
   test("a finished task's row says how it ended in its summary's place; a match in its notes still shows", async () => {
     const [shipped = "", dropped = "", plain = "", noted = "", open = ""] = created(
       submit(fx, [
-        { kind: "task.create", title: "Endword shipped", summary: "Shipped summary." },
-        { kind: "task.create", title: "Endword dropped", summary: "Dropped summary." },
-        { kind: "task.create", title: "Endword plain", summary: "Plain summary." },
-        { kind: "task.create", title: "Endword noted", summary: "Noted summary." },
-        { kind: "task.create", title: "Endword open", summary: "Open summary." },
+        { kind: "task.create", title: "Endword shipped", brief: "Shipped summary." },
+        { kind: "task.create", title: "Endword dropped", brief: "Dropped summary." },
+        { kind: "task.create", title: "Endword plain", brief: "Plain summary." },
+        { kind: "task.create", title: "Endword noted", brief: "Noted summary." },
+        { kind: "task.create", title: "Endword open", brief: "Open summary." },
       ]),
     );
     send("task.finish", { task: shipped, outcome: "## Shipped it.\nWith evidence." });
@@ -712,7 +712,7 @@ describe("[A3.5.search.ranking] ranking, grouping, filters and rows", () => {
   test("titles are cut at 90 characters and snippets at 100", async () => {
     const long = `Cutword ${"x".repeat(120)}`;
     const [task] = created(
-      submit(fx, [{ kind: "task.create", title: long, summary: `cutword ${"y ".repeat(80)}` }]),
+      submit(fx, [{ kind: "task.create", title: long, brief: `cutword ${"y ".repeat(80)}` }]),
     );
     const row = (await search({ q: "cutword" })).rows.find((r) => r["id"] === task);
     expect(Array.from(String(row?.["title"]))).toHaveLength(90);

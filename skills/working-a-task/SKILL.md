@@ -12,7 +12,7 @@ description: Use when you work on a task, in a session opened on it or when the 
   every step.
 - Ask the user when a choice is theirs: scope, money, anything another person will see, anything
   hard to undo. Otherwise decide, and log what you decided.
-- Keep the summary the line the user scans: where the work stands and the next step.
+- Keep the brief the line the user scans: where the work stands and the next step.
 - Wrap up with an outcome of one or two sentences: what changed and where to find it. Say plainly
   what is not done.
 - Work you found but did not do becomes a follow-up, one per piece of work, with a title that says

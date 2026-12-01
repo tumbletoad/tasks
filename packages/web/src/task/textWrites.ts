@@ -36,7 +36,7 @@ export function textWrites(client: Client, edits: Pick<Edits, "write">): TextWri
         (request, sent) =>
           client.task.update({
             task: task.ref,
-            ...(words === "" ? { clear: ["summary" as const] } : { set: { summary: words } }),
+            ...(words === "" ? { clear: ["brief" as const] } : { set: { brief: words } }),
             ...(sent === undefined ? {} : { base: sent }),
             request_id: request,
           }),
@@ -48,7 +48,7 @@ export function textWrites(client: Client, edits: Pick<Edits, "write">): TextWri
         (request, sent) =>
           client.task.update({
             task: task.ref,
-            context: { mode: "replace", text: words },
+            description: { mode: "replace", text: words },
             ...(sent === undefined ? {} : { base: sent }),
             request_id: request,
           }),

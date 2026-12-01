@@ -620,7 +620,7 @@ describe("[A5.3.11.web.edits] one path for a person's edit: base, overlay, refus
     expect(w.lastToast()?.action?.label).toEqual({ id: "toast.applyMine" });
     // An update from the feed keeps it.
     w.feed(
-      [task(1, { title: "Their title", summary: "x", version: 3 })],
+      [task(1, { title: "Their title", brief: "x", version: 3 })],
       "agent-2",
       ["summary"],
       "agent",

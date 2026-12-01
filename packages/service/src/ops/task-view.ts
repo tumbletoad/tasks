@@ -36,7 +36,7 @@ export const DIGEST_LIMITS = {
   instructionChars: 1_000,
   notes: 3,
   noteChars: 240,
-  context: 800,
+  description: 800,
   log: 3,
   logChars: 240,
   sources: 5,
@@ -103,6 +103,7 @@ export type DigestFolder =
       readonly of: "task" | "project";
       readonly level?: string;
       readonly missing?: true;
+      readonly repo?: string;
     }
   | { readonly machine: string };
 
@@ -160,8 +161,8 @@ export function digestOf(
   const result: Record<string, unknown> = {
     ...taskRow(row, read.space.refPrefix),
     title: field("title", text(row["title"]), DIGEST_LIMITS.title),
-    summary: text(row["summary"]),
-    context: field("context", text(row["context"]), DIGEST_LIMITS.context),
+    brief: text(row["brief"]),
+    description: field("description", text(row["description"]), DIGEST_LIMITS.description),
     ...present("waiting_on", row["waiting_on"]),
     focus: typeof row["focus_on"] === "string" && isStarred({ focus_on: row["focus_on"] }, today),
     ...(typeof row["created_at"] === "number" && Number.isFinite(row["created_at"])
@@ -309,8 +310,8 @@ export function sectionsOf(
       case "log":
         add(entries(read.log, logOf), { limit: plan.logLimit });
         break;
-      case "context":
-        add([{ value: null, key: 0, text: text(row["context"]), extra: 0 }]);
+      case "description":
+        add([{ value: null, key: 0, text: text(row["description"]), extra: 0 }]);
         break;
       case "outcome": {
         // The outcome's text (item 0), then the task's own learnings, each whole and keyed by its
@@ -363,10 +364,10 @@ export function sectionsOf(
   });
   for (const [section, placed] of page.sections) {
     switch (section) {
-      case "context": {
+      case "description": {
         const [part] = placed;
-        out["context"] = part?.text ?? "";
-        if (part?.slice !== undefined) out["context_slice"] = part.slice;
+        out["description"] = part?.text ?? "";
+        if (part?.slice !== undefined) out["description_slice"] = part.slice;
         break;
       }
       case "outcome": {

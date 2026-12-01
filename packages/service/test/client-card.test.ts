@@ -61,7 +61,7 @@ describe("[S5.phone.card] a task's card on the phone reads its detail, its Knowl
       await op("task.update", {
         task: task.ref,
         base: got.result?.["as_of"],
-        context: { mode: "replace", text: "Fixture description of the card." },
+        description: { mode: "replace", text: "Fixture description of the card." },
       });
       await op("entry.add", { task: task.ref, kind: "note", text: "Fixture first note." });
       await op("entry.add", { task: task.ref, kind: "progress", text: "Fixture log entry." });
@@ -149,7 +149,7 @@ describe("[S5.phone.card] a task's card on the phone reads its detail, its Knowl
       await op("task.update", {
         task: task.ref,
         base: got.result?.["as_of"],
-        context: { mode: "replace", text: description },
+        description: { mode: "replace", text: description },
       });
       for (let i = 0; i < 60; i += 1) {
         await op("entry.add", { task: task.ref, kind: "note", text: `Fixture note ${String(i)}.` });

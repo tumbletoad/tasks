@@ -287,12 +287,12 @@ describe("[A5.3.5.service.finished] the read of finished tasks behind Completed"
     const cut = of(long)?.ending ?? "";
     expect(cut.length).toBeLessThanOrEqual(300);
     expect(cut.endsWith("…")).toBe(true);
-    expect(of(again)).toMatchObject({ wrap_state: "pending", summary: "Fixture summary 3" });
+    expect(of(again)).toMatchObject({ wrap_state: "pending", brief: "Fixture summary 3" });
     expect(of(again)).not.toHaveProperty("ending");
     expect(of(why)?.ending).toBe("Not needed after all.");
     expect(of(droppedWrapped)?.ending).toBe("Superseded by the new plan.");
     expect(of(plain)).not.toHaveProperty("ending");
-    expect(of(plain)?.summary).toBe("Fixture summary 6");
+    expect(of(plain)?.brief).toBe("Fixture summary 6");
     for (const id of ids) expect(FinishedRow.safeParse(of(id)).success).toBe(true);
   });
 

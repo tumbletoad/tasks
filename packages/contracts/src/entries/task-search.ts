@@ -49,10 +49,7 @@ const IsoDate = z.string().regex(patterns.isoDate);
 export const SearchTaskRow = TaskRow.extend({
   kind: z.literal("task").describe("A task"),
   completed: IsoDate.describe("When it was completed or dropped").optional(),
-  snippet: z
-    .string()
-    .describe("Where it matched, else its summary when it has no ending")
-    .optional(),
+  snippet: z.string().describe("Where it matched, else its brief when it has no ending").optional(),
   snippet_from: z
     .enum(["task", "note", "log", "learning"])
     .describe("The text the snippet comes from")

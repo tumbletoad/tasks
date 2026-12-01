@@ -436,9 +436,9 @@ test.describe("[A7.3.12.m5-08.e2e.ask] An agent-only field starts a request in t
     const [ref] = await addTasks(world, [
       {
         title: `Write the clinic newsletter (${tag})`,
-        summary: "Draft the December issue",
+        brief: "Draft the December issue",
         area: "lumen",
-        context: "The clinic wants **two** pages, with the new opening hours.",
+        description: "The clinic wants **two** pages, with the new opening hours.",
       },
     ]);
     if (ref === undefined) throw new Error("the task was not added");
@@ -583,7 +583,7 @@ test.describe("[A7.3.12.m5-08.e2e.screens] Editing in both themes: screenshots a
     const [ref] = await addTasks(world, [
       {
         title: `Plan the team offsite (${tag})`,
-        summary: "Pick a venue and two dates",
+        brief: "Pick a venue and two dates",
         area: "lumen",
         project: "lumen-portal",
         priority: 2,

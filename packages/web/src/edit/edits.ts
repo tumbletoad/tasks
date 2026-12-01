@@ -433,7 +433,7 @@ function backIn(task: Restored, title: string): Msg {
 }
 
 /** The fields whose edit is an undoable step: words the person would have to type again. */
-const STEP_FIELDS: ReadonlySet<string> = new Set(["title", "summary"]);
+const STEP_FIELDS: ReadonlySet<string> = new Set(["title", "brief"]);
 
 /**
  * Whether an edit of `task` is an undoable step: words typed again otherwise, or a change whose old
@@ -453,7 +453,7 @@ export const keyOf = (task: string, field: string) => `${task}\u0000${field}`;
 /** "the due date", "the priority": a field as a toast or a button names it. */
 const FIELD_WORDS: Readonly<Record<string, Msg["id"]>> = {
   title: "field.title",
-  summary: "field.summary",
+  brief: "field.summary",
   status: "field.status",
   inbox: "field.inbox",
   priority: "field.priority",

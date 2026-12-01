@@ -109,7 +109,7 @@ describe("[A5.3.6.web.render-row] renderRow, one case per view", () => {
   test("Today mixes areas: the summary line starts with the area dot and the project", () => {
     const release = task({
       title: "Release 2.4 to the app stores",
-      summary: "Build, upload and fill in the release notes",
+      brief: "Build, upload and fill in the release notes",
       priority: 1,
       due_date: "2026-11-17",
       created_at: daysAgo(6),
@@ -341,7 +341,7 @@ describe("[A5.3.6.web.render-row] renderRow, one case per view", () => {
   test("a finished task says how it ended where the summary goes, in Completed and in search; a reopened one shows its summary", () => {
     const shipped = task({
       title: "Fix the report",
-      summary: "Check the March totals",
+      brief: "Check the March totals",
       lifecycle: "completed",
       ending: "Shipped the fix.",
     });
@@ -354,7 +354,7 @@ describe("[A5.3.6.web.render-row] renderRow, one case per view", () => {
     // A row reopened under the pointer keeps the ending it was read with; it is no longer how it ended.
     const reopened = { ...shipped, lifecycle: "active" as const };
     expect(renderRow(row(reopened), ctx("today", "flat")).ending).toBeUndefined();
-    const plain = task({ title: "x", summary: "Next step", lifecycle: "completed" });
+    const plain = task({ title: "x", brief: "Next step", lifecycle: "completed" });
     expect(renderRow(row(plain), ctx("completed", "flat")).ending).toBeUndefined();
   });
 
@@ -603,7 +603,7 @@ describe("[A5.3.6.web.row-columns] renderRow's columns", () => {
   });
 
   test("the row is a pure function of its own task and the view", () => {
-    const t = task({ title: "Pure", due_date: "2026-11-14", priority: 2, summary: "Next" });
+    const t = task({ title: "Pure", due_date: "2026-11-14", priority: 2, brief: "Next" });
     const a = renderRow(row(t, LUMEN), ctx("today", "flat"));
     const b = renderRow(row({ ...t }, LUMEN), ctx("today", "flat"));
     expect(b).toEqual(a);

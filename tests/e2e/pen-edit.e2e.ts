@@ -36,8 +36,8 @@ async function written(world: World, tag: string): Promise<string> {
       tasks: [
         {
           title: `Answer the clinic about opening hours (${tag})`,
-          summary: "Confirm the new hours with Ana",
-          context: "The clinic opens at 8 from Janury, and closes at 6 on Fridays.",
+          brief: "Confirm the new hours with Ana",
+          description: "The clinic opens at 8 from Janury, and closes at 6 on Fridays.",
           area: "lumen",
         },
       ],
@@ -137,10 +137,10 @@ test.describe("[A5.entry.correct.e2e] The person corrects an agent's words behin
     const read = (await world.op(
       world.mira.id,
       "task.get",
-      { task: ref, sections: ["context", "log"] },
+      { task: ref, sections: ["description", "log"] },
       "agent",
-    )) as { sections: { context?: string; log?: { text: string }[] } };
-    expect(read.sections.context).toContain("from January");
+    )) as { sections: { description?: string; log?: { text: string }[] } };
+    expect(read.sections.description).toContain("from January");
     expect(read.sections.log?.[0]?.text).toContain("summer hours");
     expect(await violations(page)).toEqual([]);
   });
@@ -210,9 +210,9 @@ test.describe("[A5.text.add.e2e] A task without a brief or a description is give
     await expect(addDescription).toHaveCount(0);
     const read = (await world.op(world.mira.id, "task.get", {
       task: ref,
-      sections: ["context"],
-    })) as { sections: { context?: string } };
-    expect(read.sections.context).toBe(
+      sections: ["description"],
+    })) as { sections: { description?: string } };
+    expect(read.sections.description).toBe(
       "The branch on **Main Street**\n- open until 6\n- closed on Sundays",
     );
     expect(await violations(page)).toEqual([]);

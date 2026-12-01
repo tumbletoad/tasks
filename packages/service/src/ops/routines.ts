@@ -264,8 +264,8 @@ export async function routineGet(
     say,
     routine: {
       ...routine,
-      ...(brief === "" ? {} : { summary: brief }),
-      ...(description === "" ? {} : { context: description }),
+      ...(brief === "" ? {} : { brief }),
+      ...(description === "" ? {} : { description }),
       ...(typeof row["instruction"] === "string" ? { words: row["instruction"] } : {}),
     },
     history: await entriesOf(reader, String(row["id"])),
@@ -312,7 +312,7 @@ async function sectionsOf(
         text: String(e["body"]),
       }));
   }
-  if (asked.includes("context") && description !== "") out["context"] = description;
+  if (asked.includes("description") && description !== "") out["description"] = description;
   return out;
 }
 
@@ -344,7 +344,7 @@ export function compactRoutine(
   if (typeof row["due_at"] === "number") out["due_at"] = row["due_at"];
   if (typeof row["deleted_at"] === "number") out["deleted_at"] = row["deleted_at"];
   if (typeof row["completed_at"] === "number") out["completed_at"] = row["completed_at"];
-  if (typeof row["brief"] === "string" && row["brief"] !== "") out["summary"] = row["brief"];
+  if (typeof row["brief"] === "string" && row["brief"] !== "") out["brief"] = row["brief"];
   if (typeof row["instruction"] === "string") out["words"] = row["instruction"];
   if (row["role"] === "refresh") out["role"] = "refresh";
   if (typeof last["state"] === "string") {

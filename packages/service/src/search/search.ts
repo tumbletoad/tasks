@@ -489,9 +489,9 @@ function rowOf(
   // matched still shows.
   const shown = matched
     ? { snippet: cut(unmarked(marked), ROW_CUTS.snippet), snippet_from: snippet["kind"] }
-    : str(row["summary"]) === "" || ended !== undefined
+    : str(row["brief"]) === "" || ended !== undefined
       ? {}
-      : { snippet: cut(str(row["summary"]), ROW_CUTS.snippet) };
+      : { snippet: cut(str(row["brief"]), ROW_CUTS.snippet) };
   // The day it was finished, completed or dropped, as the Completed view shows it.
   const finishedAt = row["finished_at"];
   return {

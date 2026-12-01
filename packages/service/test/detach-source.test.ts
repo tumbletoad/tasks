@@ -439,7 +439,7 @@ describe("[A3.source.detach] detaching a source and putting it back, through rea
     });
     const mixed = await refusal("task.update", {
       task: ref,
-      set: { summary: "Fixture next" },
+      set: { brief: "Fixture next" },
       remove_sources: ["fix:DT-3"],
       base: await asOf(),
       request_id: rid(),

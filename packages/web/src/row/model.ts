@@ -651,7 +651,7 @@ export function renderRow(row: RowInput, ctx: RowContext): RowModel {
   });
   if (launch.state !== "ready" && launch.state !== "none") description.push(tip);
 
-  const summary = task.summary !== undefined && task.summary !== "" ? task.summary : undefined;
+  const summary = task.brief !== undefined && task.brief !== "" ? task.brief : undefined;
   const ending =
     task.lifecycle !== "active" && task.ending !== undefined && task.ending !== ""
       ? task.ending

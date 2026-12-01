@@ -56,8 +56,8 @@ describe("[A3.3.7.actors.script-undo-note.unread] an undo whose note cannot be r
     async () => {
       const mine = await add("Fixture task the person changes");
       const scripts = await add("Fixture task a script changes");
-      await set(mine, { summary: "Fixture summary to undo" });
-      await set(scripts, { summary: "Fixture summary by a script" }, SCRIPT);
+      await set(mine, { brief: "Fixture summary to undo" });
+      await set(scripts, { brief: "Fixture summary by a script" }, SCRIPT);
 
       gate.fail = true;
       const request_id = rid();
@@ -69,9 +69,9 @@ describe("[A3.3.7.actors.script-undo-note.unread] an undo whose note cannot be r
       }
       expect(HistoryUndoResult.parse(undone)).toMatchObject({ result: "undone", tasks: [mine] });
       expect(undone).not.toHaveProperty("script_change");
-      expect((await show(mine))["summary"]).toBe("");
+      expect((await show(mine))["brief"]).toBe("");
       // The script's change stands, and the person's earlier add was not undone a second time.
-      expect((await show(scripts))["summary"]).toBe("Fixture summary by a script");
+      expect((await show(scripts))["brief"]).toBe("Fixture summary by a script");
       expect((await show(mine))["title"]).toBe("Fixture task the person changes");
       // The same request again replays the undo, now with the note it can read.
       expect(await call("history.undo", { request_id })).toMatchObject({
@@ -91,8 +91,8 @@ describe("[A3.3.7.actors.script-undo-check] an undo that checks for a newer chan
     async () => {
       const mine = await add("Fixture task the person checks");
       const scripts = await add("Fixture task a script checks");
-      await set(mine, { summary: "Fixture summary kept" });
-      await set(scripts, { summary: "Fixture summary by a script, checked" }, SCRIPT);
+      await set(mine, { brief: "Fixture summary kept" });
+      await set(scripts, { brief: "Fixture summary by a script, checked" }, SCRIPT);
 
       const refused = await call("history.undo", { check_script: true, request_id: rid() }).then(
         () => undefined,
@@ -109,20 +109,20 @@ describe("[A3.3.7.actors.script-undo-check] an undo that checks for a newer chan
         },
       });
       // Nothing was undone.
-      expect((await show(mine))["summary"]).toBe("Fixture summary kept");
+      expect((await show(mine))["brief"]).toBe("Fixture summary kept");
 
       const commit = (refused?.["data"] as Json)["commit"];
       const request_id = rid();
       const undone = await call("history.undo", { commit, request_id });
       expect(undone).toMatchObject({ result: "undone", commit, tasks: [mine] });
-      expect((await show(mine))["summary"]).toBe("");
+      expect((await show(mine))["brief"]).toBe("");
       // A person's change newer than the script's: nothing to ask.
-      await set(mine, { summary: "Fixture summary after the script" });
+      await set(mine, { brief: "Fixture summary after the script" });
       const checked = rid();
       const applied = await call("history.undo", { check_script: true, request_id: checked });
       expect(applied).toMatchObject({ result: "undone", tasks: [mine] });
       // A script changes something after it; a retry of that undo replays it, and is not refused.
-      await set(scripts, { summary: "Fixture summary by a script, later" }, SCRIPT);
+      await set(scripts, { brief: "Fixture summary by a script, later" }, SCRIPT);
       expect(await call("history.undo", { check_script: true, request_id: checked })).toMatchObject(
         { replayed: true, commit: applied["commit"] },
       );
@@ -135,9 +135,9 @@ describe("[A3.3.7.actors.script-undo-check] an undo that checks for a newer chan
     async () => {
       const mine = await add("Fixture task redone after a script");
       const scripts = await add("Fixture task a script changes between");
-      await set(mine, { summary: "Fixture summary redone" });
+      await set(mine, { brief: "Fixture summary redone" });
       await call("history.undo", { request_id: rid() });
-      await set(scripts, { summary: "Fixture summary by a script, between" }, SCRIPT);
+      await set(scripts, { brief: "Fixture summary by a script, between" }, SCRIPT);
       await call("history.redo", { request_id: rid() });
       const undone = await call("history.undo", { check_script: true, request_id: rid() });
       expect(undone).toMatchObject({ result: "undone", tasks: [mine] });
@@ -153,8 +153,8 @@ describe("[A3.3.7.actors.script-undo-note] the note of an undo about a script's 
     async () => {
       const mine = await add("Fixture task undone, then redone");
       const scripts = await add("Fixture task a script changes in between");
-      await set(mine, { summary: "Fixture summary undone and redone" });
-      await set(scripts, { summary: "Fixture summary by a script, in between" }, SCRIPT);
+      await set(mine, { brief: "Fixture summary undone and redone" });
+      await set(scripts, { brief: "Fixture summary by a script, in between" }, SCRIPT);
       const request_id = rid();
       const undone = await call("history.undo", { request_id });
       expect(undone).toMatchObject({ result: "undone", script_change: { task: scripts } });

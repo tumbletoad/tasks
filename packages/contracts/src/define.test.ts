@@ -134,8 +134,8 @@ describe("[A3.5.registry.agent-projection] agent projection and the MCP tool lis
     ]);
     expect((taskAdd.agent?.max ?? []).map(([path]) => path)).toEqual([
       "tasks[].title",
-      "tasks[].summary",
-      "tasks[].context",
+      "tasks[].brief",
+      "tasks[].description",
       "tasks[].log",
       "tasks[].sources[].title",
     ]);
@@ -259,18 +259,18 @@ describe("[A3.5.registry.agent-projection] agent projection and the MCP tool lis
         (n) => ({ set: { title: x(n) }, request_id }),
       ],
       [
-        "task.update set.summary",
+        "task.update set.brief",
         taskUpdate,
         400,
         240,
-        (n) => ({ set: { summary: x(n) }, request_id }),
+        (n) => ({ set: { brief: x(n) }, request_id }),
       ],
       [
-        "task.update context.text",
+        "task.update description.text",
         taskUpdate,
         65_536,
         8_000,
-        (n) => ({ context: { mode: "append", text: x(n) }, request_id }),
+        (n) => ({ description: { mode: "append", text: x(n) }, request_id }),
       ],
       [
         "task.update add_sources[].title",
@@ -331,7 +331,7 @@ describe("[A3.5.registry.agent-projection] agent projection and the MCP tool lis
     test("the review's probes fit A1 for the user and are too long for agents", () => {
       const title = { tasks: [{ title: x(250) }], request_id };
       const note = { kind: "note", text: x(3_000), request_id };
-      const append = { context: { mode: "append", text: x(10_000) }, request_id };
+      const append = { description: { mode: "append", text: x(10_000) }, request_id };
       const probes: [AnyEntry, unknown][] = [
         [taskAdd, title],
         [entryAdd, note],

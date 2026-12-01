@@ -107,10 +107,10 @@ describe("[A3.3.4.tools.five] pages of a sections read", () => {
   test("a section whose first item waits for the next page is not on this one", () => {
     const room = PAGE_BYTES - 2 * SECTION_BYTES - 2 * ITEM_BYTES;
     const page = buildPage([
-      { section: "context", items: [item(0, "c".repeat(Math.floor(room / 2)))] },
+      { section: "description", items: [item(0, "c".repeat(Math.floor(room / 2)))] },
       { section: "notes", items: [item(4, "n".repeat(Math.floor(room / 2) + 100))] },
     ]);
-    expect([...page.sections.keys()]).toEqual(["context"]);
+    expect([...page.sections.keys()]).toEqual(["description"]);
     expect(page.before).toBe("n");
     // The next page starts there and holds it.
     const next = buildPage([

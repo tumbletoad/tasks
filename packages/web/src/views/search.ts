@@ -48,14 +48,14 @@ export function rowOfFound(
 ): FoundRow | undefined {
   if (row.kind !== "task") return undefined;
   const due = row.due;
-  // Without words the snippet is the summary.
-  const summary = row.snippet_from === undefined ? row.snippet : undefined;
+  // Without words the snippet is the brief.
+  const brief = row.snippet_from === undefined ? row.snippet : undefined;
   return {
     id: row.id,
     ref: row.ref,
     title: row.title,
-    ...(summary === undefined || summary === "" ? {} : { summary }),
-    // A finished task's row says how it ended in the summary's place, as in Completed. A completed
+    ...(brief === undefined || brief === "" ? {} : { brief }),
+    // A finished task's row says how it ended in the brief's place, as in Completed. A completed
     // task has an ending only once it is wrapped up: the feed then keeps it while it stays so.
     ...(row.ending === undefined ? {} : { ending: row.ending }),
     ...(row.ending !== undefined && row.lifecycle === "completed" ? { wrap_state: "wrapped" } : {}),
@@ -225,8 +225,8 @@ const FIELDS_OF: Readonly<Record<string, readonly string[]>> = {
 /** Every logical field a task has: what a filter on any change reads. */
 const EVERY_FIELD = [
   "title",
-  "summary",
-  "context",
+  "brief",
+  "description",
   "status",
   "inbox",
   "priority",

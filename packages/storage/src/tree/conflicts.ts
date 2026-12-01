@@ -12,8 +12,6 @@ const SQL = {
 
 /** A task's fields in the order of its row, as its conflicts are named when no update orders them. */
 export const TASK_ORDER: readonly string[] = Object.keys(TASK_FIELDS);
-/** The name a task's brief and description go by. */
-const TASK_NAME: Readonly<Record<string, string>> = { brief: "summary", description: "context" };
 /** A task node's fields its row of fields does not have: a conflict on one is not named. */
 const NODE_ONLY: ReadonlySet<string> = new Set(["for_agents", "color", "archived"]);
 
@@ -29,7 +27,7 @@ export function namedConflicts(tx: Tx, from: number, i: number, order: readonly 
   }
   // A task's fields in order; each row's place among the others as it came.
   const rank = (c: TreeConflict) => {
-    const at = order.indexOf(TASK_NAME[c.field] ?? c.field);
+    const at = order.indexOf(c.field);
     return c.task === undefined || at < 0 ? order.length : at;
   };
   const rows = [...new Set(kept.map((c) => `${c.entity}|${c.id}`))];
