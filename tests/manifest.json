@@ -719,6 +719,14 @@
       "profiles": ["v1"]
     },
     {
+      "id": "A1.5.restore.older-backup",
+      "title": "A backup an earlier build made, restored into a new folder, is brought to this build's schema before it is shown: the service serves the read-only copy's feed and its tasks",
+      "source": "A1 3.18",
+      "owner": "M1",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "A1.5.restore.search-derived",
       "title": "The search index is derived: a backup whose index lost a document and holds a stray one verifies by a trial restore and restores with the index a rebuild makes of the copy's own rows",
       "source": "A1 3.12, A1 3.18",

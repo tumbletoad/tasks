@@ -1,6 +1,6 @@
 // A restore's first write on a copy in its staging folder (A1 3.18), in one place (firstWrite):
 // - into a new folder, the read-only mark (markReadOnlyCopy), with a claim of the copy run and taken
-//   back before it;
+//   back before it, and the copy first brought to the build's schema;
 // - in place, the claim itself (claim.ts, restore.ts).
 // Both first drop what the exact-schema rule leaves out and make the search index again
 // (prepareCopy).
@@ -24,6 +24,7 @@ import type { SchemaStep } from "../schema.ts";
 import type { CheckedDriver } from "../startup-check.ts";
 import { ALL_OBJECTS, isDropped } from "../backup/snapshot.ts";
 import { remakeSearchIndex } from "../search/remake.ts";
+import { migrateCopy } from "../migrate/apply.ts";
 import { claimInTransaction } from "./claim.ts";
 import { backupFault } from "./fault.ts";
 
@@ -134,7 +135,13 @@ export function firstWrite<T>(
   }
 }
 
-/** The first write of a restore into a new folder: the mark (markReadOnlyCopy), by firstWrite. */
+/**
+ * The first write of a restore into a new folder, by firstWrite: with `migrate`, the copy brought
+ * to the build's revision (migrate/apply.ts migrateCopy), since nothing migrates a read-only copy
+ * later and this build reads only its own schema; then the mark (markReadOnlyCopy). A trial
+ * restore leaves `migrate` out: a backup taken before a migration verifies whatever its steps do.
+ * Returns the marked row and the step the copy is at.
+ */
 export function markCopy(
   checked: CheckedDriver,
   db: string,
@@ -143,8 +150,17 @@ export function markCopy(
   invalid: (why: string) => StorageError,
   steps: readonly SchemaStep[],
   backup: string,
-): SpaceRow {
-  return firstWrite(checked, db, options, invalid, (conn) =>
-    markReadOnlyCopy(checked, conn, now, steps, backup),
-  );
+  migrate: boolean,
+): { space: SpaceRow; step: SchemaStep | undefined } {
+  return firstWrite(checked, db, options, invalid, (conn) => {
+    let step: SchemaStep | undefined;
+    if (migrate) {
+      // The copy's triggers would run on the steps' writes: none survives into them.
+      conn.transaction("immediate", () => {
+        dropUnchecked(conn);
+      });
+      step = migrateCopy(conn, steps, now, osRandom);
+    }
+    return { space: markReadOnlyCopy(checked, conn, now, steps, backup), step };
+  });
 }
