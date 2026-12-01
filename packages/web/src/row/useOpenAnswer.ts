@@ -6,6 +6,7 @@ import { useCallback, useContext, useMemo } from "react";
 import type { Instance } from "@ttasks/contracts/runs";
 import type { Opened } from "../api.ts";
 import { useToast, type ToastAction } from "../app/frame.ts";
+import { useSettings } from "../app/settings-address.tsx";
 import { Session } from "../context.ts";
 import { readOnlyReason, readOnlyWhy } from "../edit/read-only.ts";
 import { useList, useT } from "../i18n/intl.tsx";
@@ -77,6 +78,7 @@ export function useOpenAnswer(
 ): OpenAnswer {
   const t = useT();
   const say = useToast();
+  const settings = useSettings();
   const list = useList();
   const { api, live } = useContext(Session);
 
@@ -194,6 +196,12 @@ export function useOpenAnswer(
             label: instance.label,
             space: home.works ?? t("apps.otherSpace"),
           }),
+          {
+            label: { id: "apps.title" },
+            run: () => {
+              settings.open("apps");
+            },
+          },
         );
         return undefined;
       }
@@ -248,5 +256,5 @@ export function useOpenAnswer(
     };
 
     return { toClipboard, openInT3, opened, refused, folderSaid, copyRefused };
-  }, [api, live, say, t, list, refusedIn, toClipboard]);
+  }, [api, live, say, settings, t, list, refusedIn, toClipboard]);
 }

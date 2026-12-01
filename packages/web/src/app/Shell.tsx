@@ -1,7 +1,8 @@
 // The frame every view sits in: the sidebar of views and areas, the top bar, the status
 // bar for service problems, and the routed view. No border between the sidebar and the view:
 // spacing separates them. Views have no heading; the active sidebar item and the tab's title name
-// the view. Below 1,024 px the sidebar becomes a drawer behind a Menu button.
+// the view. Below 1,024 px the sidebar becomes a drawer behind a Menu button. Settings opens in a
+// window over whatever is on screen (settings-address.tsx).
 import { Outlet, useRouterState } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button, Dialog, Modal, ModalOverlay } from "react-aria-components";
@@ -13,6 +14,8 @@ import { askField } from "./field.ts";
 import { ToastContext, type ToastAction } from "./frame.ts";
 import { Toast, type Shown, type ToastHandle } from "./Toast.tsx";
 import { MenuIcon } from "./Icons.tsx";
+import { SettingsWindow } from "./Settings.tsx";
+import { settingsOf } from "./settings-address.tsx";
 import { useLive } from "../store/hooks.ts";
 import { useMachine } from "./machine.ts";
 import css from "./Shell.module.css";
@@ -67,6 +70,9 @@ export function Shell({ space }: { readonly space: string }) {
     [],
   );
   const path = useRouterState({ select: (s) => s.location.pathname });
+  const settings = useRouterState({
+    select: (s) => settingsOf(s.location.search as Record<string, unknown>),
+  });
   // The tab's copy of its space is gone: nothing more is saved from it, so nothing invites a change.
   const ended = state.gone !== undefined;
   const endedNow = useRef(ended);
@@ -239,8 +245,9 @@ export function Shell({ space }: { readonly space: string }) {
               </Dialog>
             </Modal>
           </ModalOverlay>
+          {settings === undefined ? null : <SettingsWindow section={settings} />}
           <Toast toast={ended ? withoutAction(toast) : toast} onDone={done} handle={toastHandle} />
-          <Sheet space={space} isOpen={sheet} onOpenChange={setSheet} />
+          <Sheet isOpen={sheet} onOpenChange={setSheet} />
           <Tips />
         </div>
       </SheetContext.Provider>

@@ -1,11 +1,11 @@
 // The shortcut sheet: every key that works in the view on screen, read from the keymap the
 // handlers use. `?` opens it, and Settings' "Show every key". Single keys that are turned off are
 // not listed, and the sheet says where to turn them on.
-import { Link, useRouterState } from "@tanstack/react-router";
 import { createContext, Fragment, useContext } from "react";
 import { Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
 import { useT, type MessageId } from "../i18n/intl.tsx";
 import { useMachine } from "../app/machine.ts";
+import { SettingsLink } from "../app/settings-address.tsx";
 import { classes } from "../app/css.ts";
 import { actionsIn, type KeyScope } from "./keymap.ts";
 import { useKeyCaps } from "./labels.ts";
@@ -37,28 +37,19 @@ const HEADINGS: Readonly<Record<KeyScope, MessageId>> = {
   composer: "keys.inComposer",
 };
 
-/** The parts of the view a path shows: Settings has no list. */
-export function scopesOf(path: string): KeyScope[] {
-  const rest = /^\/s\/[^/]+(\/.*)?$/.exec(path)?.[1] ?? "";
-  if (/^\/settings(?:\/|$)/.test(rest)) return ["page", "field"];
-  return ["page", "list", "field", "composer"];
-}
+const SCOPES: readonly KeyScope[] = ["page", "list", "field", "composer"];
 
 export function Sheet({
-  space,
   isOpen,
   onOpenChange,
 }: {
-  readonly space: string;
   readonly isOpen: boolean;
   readonly onOpenChange: (open: boolean) => void;
 }) {
   const t = useT();
   const caps = useKeyCaps();
   const { singleKeys } = useMachine();
-  const path = useRouterState({ select: (s) => s.location.pathname });
-  const scopes = scopesOf(path);
-  const actions = actionsIn(scopes, singleKeys);
+  const actions = actionsIn(SCOPES, singleKeys);
   return (
     <ModalOverlay
       className={styles.overlay}
@@ -76,18 +67,17 @@ export function Sheet({
           {singleKeys ? null : (
             <p className={styles.note}>
               {t("keys.off")}
-              <Link
-                to="/s/$space/settings"
-                params={{ space }}
+              <SettingsLink
+                section="keyboard"
                 onClick={() => {
                   onOpenChange(false);
                 }}
               >
                 {t("keys.turnOn")}
-              </Link>
+              </SettingsLink>
             </p>
           )}
-          {scopes.map((scope) => {
+          {SCOPES.map((scope) => {
             const here = actions.filter((action) => action.scope === scope);
             if (here.length === 0) return null;
             return (

@@ -631,7 +631,7 @@
   "settings.singleKeys": "Single-letter keys",
   "settings.singleKeysNote": "n for a new task, / to search, ? for every key, j and k to move. On by default. Turn them off if you use a screen reader or voice control: {search} still searches.",
   "settings.showKeys": "Show every key",
-  "settings.open": "Open",
+  "settings.open": "Open a task in",
   "settings.terminal": "Terminal",
   "settings.terminalDefault": "This machine's default",
   "settings.terminalName": "{terminal, select, wt {Windows Terminal} console {Console window} ghostty {Ghostty} gnome_terminal {GNOME Terminal} kitty {kitty} wezterm {WezTerm} konsole {Konsole} x_terminal_emulator {x-terminal-emulator} custom {Your own command} other {A terminal}}",
@@ -749,7 +749,7 @@
   "apps.busy": "Another setup is changing the agent apps right now. Try again in a moment.",
   "apps.applyFailed": "Something went wrong, so not every change may have been made. This is how it stands now: try again.",
   "apps.unknown": "Something went wrong, and what was changed could not be read. Reload the page to see how it stands.",
-  "apps.laterFirst": "You can change this later in Settings.",
+  "apps.laterFirst": "You can change this later in Settings, under Agent apps.",
   "apps.signIn": "{product} starts when you run {cli} open. To have it start each time you sign in, run {cli} service install once in a terminal.",
 
   "keys.sheet": "Keyboard shortcuts",

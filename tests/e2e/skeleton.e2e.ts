@@ -168,6 +168,11 @@ test.describe("[M6.page.e2e.open-other-space] Open with an agent registered for 
       expect(world.terminal()).toHaveLength(before);
       expect(await violations(page)).toEqual([]);
       await picture(page, "open-other-space.png");
+      // Its action opens the section that changes it.
+      await page.locator('[data-part="toast-action"]').click();
+      await expect(
+        page.getByRole("dialog", { name: "Settings" }).locator('[data-part="window-heading"]'),
+      ).toHaveText("Agent apps");
     } finally {
       await revoke();
     }
