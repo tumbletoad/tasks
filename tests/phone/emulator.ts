@@ -270,7 +270,22 @@ try {
   await restart();
 
   // A task's card: opened from Today, a note the computer adds while it is open, and back.
-  const card = await added("Read the card");
+  // With what the task's sheet shows as rows and sections: a brief, a description, a priority and a due.
+  const cardMade = await op("task.add", {
+    tasks: [
+      {
+        title: "Read the card",
+        focus: true,
+        priority: 1,
+        due: "+3d",
+        brief: "Check what the computer added",
+        description: "The description, as the task's window shows it.",
+        sources: [{ kind: "ticket", title: "Fixture ticket", who: "A reader" }],
+      },
+    ],
+    request_id: `fixture-${String(Date.now())}-card`,
+  });
+  const card = (cardMade.result?.["tasks"] as { ref: string }[] | undefined)?.[0]?.ref ?? "";
   const note = async (text: string) =>
     op("entry.add", {
       task: card,
@@ -279,6 +294,14 @@ try {
       request_id: `fixture-${String(Date.now())}-note`,
     });
   await note("First note on the card");
+  await op("page.write", {
+    action: "create",
+    on: card,
+    title: "The card's page",
+    brief: "What a reader finds in it",
+    body: "The page's text.",
+    request_id: `fixture-${String(Date.now())}-card-page`,
+  });
   check(await shows("Read the card"), "a task to read shows on Today");
   const files = `/sdcard/Android/data/${ANDROID_APP_ID}/files/`;
   const opening = instrument("opensCard");
@@ -299,6 +322,12 @@ try {
   );
   await pull("sheet.png", "17-sheet");
   await pull("sheet-full.png", "18-sheet-full");
+  await restart();
+  check(
+    await instrument("pageInSheet"),
+    "a page opened from the card in its sheet: Back returns to the card where it was, and a drag down and a tap above close the sheet",
+  );
+  await pull("sheet-sources.png", "19-sheet-sources");
   await restart();
 
   // What an agent did: a task it changed shows under Changes, and its card opens from there.
