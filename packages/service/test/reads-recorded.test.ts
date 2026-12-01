@@ -22,6 +22,7 @@ import { claimRoutines } from "../src/runs/routines.ts";
 import { runView } from "../src/runs/verbs.ts";
 import { heldSessions } from "../src/monitor/index.ts";
 import { pageFolderVerbs } from "../src/hub/page-folders.ts";
+import { renderResult } from "../src/mcp/render.ts";
 import { contractWorld, type ContractWorld } from "./contract/suite.ts";
 import { instanceToml } from "./harness.ts";
 import { classSession } from "./ops-helpers.ts";
@@ -633,6 +634,145 @@ describe("[S2.replay.reads] an agent's work on a task, as the person and the age
           changed: () => undefined,
         });
         record("launches of the restored space", await launches.list(space.id, { task }));
+      } finally {
+        await space.close();
+        transcript.close();
+      }
+    },
+    LONG,
+  );
+});
+
+/** A step of the task named `of`, made by the person, named `as`. */
+const step = (as: string, of: string, title: string, more: Record<string, unknown> = {}): Step => ({
+  op: "task.add",
+  input: { tasks: [{ title, under: `{${of}}`, ...more }] },
+  as,
+  user: true,
+});
+
+/**
+ * What an agent reads of a task without steps, of a task with steps (some finished, one with a
+ * step of its own) and of a step, with the person's notes for agents on the task and the project
+ * above; and what Copy and Open of such tasks say.
+ */
+const MAP_STEPS: readonly Step[] = [
+  { op: "group.manage", input: { action: "create", path: "Garden" }, user: true },
+  {
+    op: "entry.add",
+    input: { on: "Garden", kind: "note", for_agents: true, text: "Keep the tools in the shed" },
+    user: true,
+  },
+  {
+    op: "task.add",
+    input: { tasks: [{ title: "Paint the fence", area: "Garden", summary: "Two coats" }] },
+    as: "t0",
+    user: true,
+  },
+  {
+    op: "task.add",
+    input: {
+      tasks: [{ title: "Build the shelf", area: "Garden", context: "Along the north wall." }],
+    },
+    as: "p0",
+    user: true,
+  },
+  {
+    op: "entry.add",
+    input: { task: "{p0}", kind: "note", for_agents: true, text: "Use the oak boards, not pine" },
+    user: true,
+  },
+  step("s0", "p0", "Measure the wall", {
+    summary: "Borrow the laser first",
+    context: "The north wall only; the door frame counts as wall.",
+  }),
+  step("s1", "p0", "Order the boards"),
+  step("s2", "p0", "Cut the boards"),
+  step("s3", "p0", "Fix the brackets"),
+  step("s4", "p0", "Clear the corner"),
+  step("s5", "s3", "Pick the screws"),
+  { op: "task.finish", input: { task: "{s4}", outcome: "Cleared" }, user: true, base: true },
+  {
+    op: "task.update",
+    input: { task: "{s1}", set: { due: "2026-12-10", status: "waiting", waiting_on: "the yard" } },
+    user: true,
+    base: true,
+  },
+  { op: "launch.open", input: { task: "{t0}" }, user: true },
+  { op: "launch.open", input: { task: "{p0}" }, user: true },
+  {
+    op: "launch.open",
+    input: { task: "{p0}", instance: "claude-work", text: "Plan the shelf" },
+    user: true,
+    launch: "shelf",
+  },
+  { op: "task.get", input: { task: "{t0}" } },
+  { op: "task.get", input: { launch: "{shelf}" } },
+  { op: "task.get", input: { task: "{s3}" } },
+  { op: "task.get", input: { task: "{s5}" } },
+];
+
+describe("[S2.replay.reads] what an agent reads of a task with steps, and what Copy and Open say of it", () => {
+  test(
+    "a task without steps, a task with steps by its launch, a step with a step of its own, and a step of a step: the answer and its text; Copy's pointer and Open's brief",
+    async () => {
+      const transcript = new Transcript(
+        join(
+          process.env["TTASKS_TRANSCRIPTS"] ?? join(import.meta.dirname, "transcripts", "replay"),
+          "reads-map.jsonl",
+        ),
+        true,
+      );
+      const named = new Normaliser({ root: w.root }, ["sent"]);
+      const FENCE = /ttasks-data [0-9A-Z]{4,8}\b/gu;
+      const record = (read: string, value: unknown): void => {
+        const text = JSON.stringify(value, (_, v: unknown) =>
+          typeof v === "string" ? v.replace(FENCE, "ttasks-data <fence>") : v,
+        );
+        transcript.add(named.value({ read, value: JSON.parse(text) as unknown }));
+      };
+      now[0] = START;
+      const space = await newSpace(w, "reads-map", undefined, {
+        now: () => START,
+        random: seeded("reads-map"),
+      });
+      try {
+        const reader = () => w.service.ops.spaces().find((s) => s.id === space.id)?.reader;
+        const played = await play(w, space, MAP_STEPS, outside, {
+          ops: pinned,
+          beforeStep: (i) => {
+            now[0] = START + (i + 1) * 60_000;
+          },
+          afterStep: async (done) => {
+            if (done.op !== "launch.open") return;
+            await w.recovered(space.id);
+            for (;;) {
+              const newest = await reader()?.get(
+                "SELECT state FROM main.launches ORDER BY created_seq DESC LIMIT 1",
+              );
+              const state = newest?.["state"];
+              if (state !== "prepared" && state !== "dispatching") break;
+              await new Promise((settle) => setTimeout(settle, 10));
+            }
+          },
+        });
+        for (const [i, { step: done, answer }] of played.entries()) {
+          record(`step ${String(i + 1)}`, { op: done.op, input: done.input, answer });
+          if (done.op === "task.get" && answer.status === "ok") {
+            record(
+              `step ${String(i + 1)} as an agent reads it`,
+              renderResult("task.get", answer.said),
+            );
+          }
+        }
+        // Open's brief is held by its hash: the launch keeps the hash, never the text.
+        record(
+          "the briefs Open sent",
+          await reader()?.all(
+            "SELECT reference, route, brief_hash FROM main.launches WHERE route <> 'clipboard' " +
+              "ORDER BY created_seq",
+          ),
+        );
       } finally {
         await space.close();
         transcript.close();
