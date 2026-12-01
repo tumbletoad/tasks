@@ -138,9 +138,13 @@ export function WindowFrame({
   const sideId = useId();
   const [details, setDetails] = useState(false);
   const footing = useFootRoom();
-  // Focus starts on the heading, before the dialog would take it for itself, without a scroll.
+  // Focus starts on the heading, before the dialog would take it for itself, without a scroll. Its
+  // ring shows only for the keyboard: a window opened by a click or a link looks at rest.
   useLayoutEffect(() => {
-    head.current?.focus({ preventScroll: true });
+    const heading = head.current;
+    if (heading === null) return;
+    heading.toggleAttribute("data-focus-ring", input === "key");
+    heading.focus({ preventScroll: true });
   }, [id]);
   return (
     <>
@@ -209,6 +213,25 @@ export function WindowFrame({
 
 /** A tool button for the header, such as the menu's. */
 export const toolClass = styles.tool;
+
+/** What the person used last: the heading's ring shows only after a key. */
+let input: "key" | "pointer" = "pointer";
+if (typeof document !== "undefined") {
+  document.addEventListener(
+    "keydown",
+    () => {
+      input = "key";
+    },
+    true,
+  );
+  document.addEventListener(
+    "pointerdown",
+    () => {
+      input = "pointer";
+    },
+    true,
+  );
+}
 
 /**
  * Keeps `--k-foot` at the room the foot takes from the bottom of the screen, so a toast stands

@@ -178,7 +178,7 @@
   outline: none;
 }
 
-.title > h2:focus-visible {
+.title > h2[data-focus-ring]:focus-visible {
   border-radius: 4px;
   box-shadow: 0 0 0 2px var(--k-focus);
 }
