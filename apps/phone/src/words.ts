@@ -15,6 +15,7 @@ export const WORDS = {
   allowCamera: "Allow the camera",
   openSettings: "Open Settings",
   notACode: `This is not a ${PRODUCT_NAME} pairing code.`,
+  typeCode: "Or type or paste the code",
 
   pairWith: (space: string) => (space === "" ? "Pair with this space" : `Pair with ${space}`),
   phoneName: "This phone's name",

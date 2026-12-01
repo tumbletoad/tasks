@@ -245,11 +245,17 @@ describe("[S5.phones.web] Settings > Phones", () => {
     expect(container.textContent).not.toContain("Fixture phone");
   });
 
-  test("the pairing dialog shows the code with its warning, and ends it when it closes", async () => {
+  test("the pairing dialog shows the code as a picture and as text with its warning, and ends it when it closes", async () => {
     await render();
     await press(button("Pair a phone"));
     expect(posted).toContainEqual({ action: "phone_pair", body: { space: "Mira" } });
     expect(document.querySelector('svg[role="img"]')).not.toBeNull();
+    // The same code as text, to copy to a phone that cannot scan it.
+    expect(
+      document.querySelector(
+        '[aria-label="The pairing code as text, to copy to a phone that cannot scan it"]',
+      )?.textContent,
+    ).toBe("TTASKS1:fixture-code");
     expect(document.body.textContent).toContain("Anyone who sees this code and is on your network");
     await press(button("Close"));
     expect(posted).toContainEqual({ action: "phone_pair", body: { end: "fixture-ticket" } });

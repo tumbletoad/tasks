@@ -207,10 +207,11 @@ try {
   reset();
   check(
     await instrument("pairsThroughTheScreen"),
-    "Scan the code, the code read, the phone named, Pair: the screen says Connected",
+    "Scan the code, the code pasted into its field, Pair, the phone named, Pair: the screen says Connected",
   );
   check(seen.upgrades > 0, `the code went to the computer (${String(seen.upgrades)} upgrades)`);
   if (shots !== undefined) {
+    await pull("code.png", "2-code");
     await pull("name.png", "2-name");
   }
   const paired = await phones();
@@ -236,6 +237,11 @@ try {
     `back in front, it opened the link again (${String(seen.upgrades)} upgrade)`,
   );
   check(await shows("Mira", "Connected"), "and the screen shows Connected");
+  check(
+    await instrument("scannerReads"),
+    "the scanner, from Browse, reads what it is handed and what is typed alike, and says a text is no pairing code",
+  );
+  await restart();
 
   const water = await added("Water the plants");
   check(await shows("Focus", "Water the plants"), "a task the computer adds shows on Today");

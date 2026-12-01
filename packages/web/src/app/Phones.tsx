@@ -368,6 +368,11 @@ function PairDialog({ space, onClose }: { readonly space: string; readonly onClo
                   </svg>
                 </div>
               )}
+              {code === undefined ? null : (
+                <p className={styles.code} aria-label={t("phones.codeText")}>
+                  {code.code}
+                </p>
+              )}
               <p className={styles.warning}>{t("phones.warning")}</p>
               <p className={sheet.note}>
                 {code !== undefined && code.addresses === 0
