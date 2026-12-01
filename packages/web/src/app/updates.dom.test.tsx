@@ -1,9 +1,11 @@
 // @vitest-environment happy-dom
 //
 // Settings > Updates against a service the test answers: a copy that does not update itself says
-// so and offers nothing; a newer version offers Update; runs at work make Update say so and offer
-// to wait; the attempt shows as it runs and with its reason when it failed. And the side menu's
-// rule: which version it offers.
+// so with the running version and offers nothing; the last look for a newer version is said as it
+// was, also before the first; Update meets runs at work and offers to wait; a press is "starting"
+// until the service names it, then its record wins over the page's own words; a service that did
+// not answer is said; after a good update the service's new build ends it with Reload here. And
+// the side menu: which version it offers, and that it reads nothing while Settings is closed.
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -11,7 +13,7 @@ import { Api } from "../api.ts";
 import { I18n } from "../i18n/intl.tsx";
 import { MachineContext, useMachine } from "./machine.ts";
 import { Updates } from "./Updates.tsx";
-import { offered, viewOf } from "./updates.ts";
+import { offered, useUpdates, viewOf } from "./updates.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -19,31 +21,54 @@ let container: HTMLElement;
 let root: Root;
 const posted: { action: string; body: Record<string, unknown> }[] = [];
 let status: Record<string, unknown>;
+/** Each answer to Update in turn: a result, "lost" (no answer) or a refusal's words. */
 let updateAnswers: unknown[];
+/** The service answers every request as another build: the update is done. */
+let newBuild = false;
 
 const STATUS = {
   eligible: true,
-  check: true,
+  running: "0.3.0",
   installed: "0.3.0",
+  check: true,
   checked: { at: "2026-12-01T10:00:00.000Z", ok: true },
   checking: false,
   newer: { version: "0.4.0", page: null },
   attempt: null,
 };
 
+const refusal = (message: string) =>
+  new Response(JSON.stringify({ error: { code: "conflict", message, data: {} } }), {
+    status: 409,
+  });
+
 beforeEach(() => {
   posted.length = 0;
   status = { ...STATUS };
   updateAnswers = [];
+  newBuild = false;
   vi.stubGlobal(
     "fetch",
     vi.fn((url: string, init: { body: string }) => {
       const action = url.split("/").pop() ?? "";
       const body = JSON.parse(init.body) as Record<string, unknown>;
       posted.push({ action, body });
+      if (newBuild) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({ error: { code: "conflict", message: "", data: { reason: "build" } } }),
+            { status: 409 },
+          ),
+        );
+      }
       if (action === "updates_switch") status = { ...status, check: body["check"] };
-      const result = action === "update" ? updateAnswers.shift() : status;
-      return Promise.resolve(new Response(JSON.stringify({ result }), { status: 200 }));
+      if (action !== "update") {
+        return Promise.resolve(new Response(JSON.stringify({ result: status }), { status: 200 }));
+      }
+      const answer = updateAnswers.shift();
+      if (answer === "lost") return Promise.reject(new TypeError("Failed to fetch"));
+      if (typeof answer === "string") return Promise.resolve(refusal(answer));
+      return Promise.resolve(new Response(JSON.stringify({ result: answer }), { status: 200 }));
     }),
   );
   container = document.createElement("div");
@@ -57,30 +82,38 @@ afterEach(() => {
   });
   container.remove();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 async function settle() {
-  for (let i = 0; i < 6; i += 1) {
+  for (let i = 0; i < 8; i += 1) {
     await act(async () => {
       await Promise.resolve();
     });
   }
 }
 
-function WithApi({ api }: { readonly api: Api }) {
+/** The side menu's use of the state: it reads, and offers a version, without the section. */
+function SideMenu() {
+  const version = offered(useUpdates(useMachine().api).view);
+  return <p data-part="offer">{version ?? ""}</p>;
+}
+
+function WithApi({ api, section }: { readonly api: Api; readonly section: boolean }) {
   const machine = useMachine();
   return (
     <MachineContext.Provider value={{ ...machine, api }}>
-      <Updates />
+      <SideMenu />
+      {section ? <Updates /> : null}
     </MachineContext.Provider>
   );
 }
 
-async function render() {
+async function render(section = true) {
   act(() => {
     root.render(
       <I18n>
-        <WithApi api={new Api("t", "b", () => undefined)} />
+        <WithApi api={new Api("t", "b", () => undefined)} section={section} />
       </I18n>,
     );
   });
@@ -103,20 +136,42 @@ const press = async (el: HTMLElement) => {
   await settle();
 };
 
+const reads = () => posted.filter((p) => p.action === "updates").length;
+
 describe("[A2.3.12.6.update.page] Settings > Updates", () => {
-  test("a copy that does not update itself says so plainly and offers no button", async () => {
-    status = { ...STATUS, eligible: false, newer: null };
+  test("a copy that does not update itself names the running version, says so plainly and offers no button", async () => {
+    status = { ...STATUS, eligible: false, installed: null, newer: null };
     await render();
     expect(container.textContent).toContain("This is TTasks 0.3.0.");
     expect(container.textContent).toContain("does not update itself");
     expect(container.querySelectorAll("button")).toHaveLength(0);
   });
 
-  test("a newer version offers Update; runs at work make it say so and offer to wait; then the attempt shows", async () => {
+  test("before the first look it does not claim the newest; a failed look says why, apart from an update that finished", async () => {
+    status = { ...STATUS, checked: null, newer: null };
+    await render();
+    expect(container.textContent).toContain("TTasks has not looked for a newer version yet.");
+    expect(container.textContent).not.toContain("newest");
+    act(() => {
+      root.unmount();
+    });
+    root = createRoot(container);
+    status = {
+      ...STATUS,
+      newer: null,
+      checked: { at: "2026-12-01T11:00:00.000Z", ok: false, message: "No answer from GitHub." },
+      attempt: { state: "updated", id: "a1", from: "0.2.0", to: "0.3.0", attention: 0 },
+    };
+    await render();
+    expect(container.textContent).toContain("did not work: No answer from GitHub.");
+    expect(container.textContent).toContain("Updated to 0.3.0.");
+  });
+
+  test("Update meets runs at work and offers to wait; the press starts until the service names it; then its record shows", async () => {
     await render();
     expect(container.textContent).toContain("TTasks 0.4.0 is available.");
     updateAnswers = [
-      { started: false, runs: [{ space: "sp_1", run: "rn_1", task: "MIRA-12", state: "running" }] },
+      { started: false, runs: [{ task: "MIRA-12", state: "running" }] },
       { started: true, attempt: "0123456789abcdef" },
     ];
     await press(button("Update to 0.4.0"));
@@ -128,43 +183,69 @@ describe("[A2.3.12.6.update.page] Settings > Updates", () => {
     expect(posted).toContainEqual({ action: "update", body: { wait: true } });
     expect(container.textContent).toContain("Updating to 0.4.0.");
     expect(() => button("Update to 0.4.0")).toThrow();
+    expect(container.querySelector('[data-part="offer"]')?.textContent).toBe("");
   });
 
-  test("a failed attempt shows its reason, and Update is offered again", async () => {
+  test("Update with the service out of reach says so; another tab's refusal gives way to the attempt it recorded", async () => {
+    updateAnswers = ["lost", "An update is already under way."];
+    await render();
+    await press(button("Update to 0.4.0"));
+    expect(container.textContent).toContain("TTasks's service did not answer. Try again.");
+    await press(button("Update to 0.4.0"));
+    expect(container.textContent).toContain("An update is already under way.");
     status = {
       ...STATUS,
-      attempt: {
-        state: "failed",
-        id: "0123456789abcdef",
-        to: "0.4.0",
-        message: "The download was cut off.",
-      },
+      attempt: { state: "failed", id: "b2", to: "0.4.0", message: "The trial found a problem." },
     };
-    await render();
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"));
+      await Promise.resolve();
+    });
+    await settle();
     expect(container.textContent).toContain(
-      "The update to 0.4.0 did not finish: The download was cut off.",
+      "The update to 0.4.0 did not finish: The trial found a problem.",
     );
-    expect(button("Update to 0.4.0")).toBeDefined();
+    expect(container.textContent).not.toContain("already under way");
   });
 
-  test("the switch turns the check off in machine.toml, and says so", async () => {
-    status = { ...STATUS, newer: null };
+  test("after a good update the service's new build ends it here: it says so and offers Reload", async () => {
+    vi.useFakeTimers();
+    status = { ...STATUS, attempt: { state: "updating", id: "c3", to: "0.4.0" } };
     await render();
-    expect(container.textContent).toContain("This is the newest version.");
+    expect(container.textContent).toContain("Updating to 0.4.0.");
+    newBuild = true;
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2_000);
+    });
+    await settle();
+    expect(container.textContent).toContain("TTasks runs its new version now. Reload this page");
+    expect(button("Reload")).toBeDefined();
+    const before = posted.length;
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+    expect(posted.length).toBe(before);
+  });
+
+  test("the switch turns the check off, and the side menu's line goes with it", async () => {
+    await render();
+    expect(container.querySelector('[data-part="offer"]')?.textContent).toBe("0.4.0");
     const toggle = container.querySelector<HTMLInputElement>('input[role="switch"]');
     expect(toggle?.checked).toBe(true);
     await press(toggle as unknown as HTMLElement);
     expect(posted).toContainEqual({ action: "updates_switch", body: { check: false } });
-    expect(container.textContent).toContain("does not look for new versions");
+    expect(container.querySelector('[data-part="offer"]')?.textContent).toBe("");
+    expect(button("Check now")).toBeDefined();
   });
 });
 
-describe("[A2.3.12.6.update.page] the side menu offers a version", () => {
-  test("only a newer one, not while an update to it runs or once it is in place; again after a failure", () => {
+describe("[A2.3.12.6.update.page] the side menu", () => {
+  test("offers a newer version only while the check is on and no update to it runs or put it in place", () => {
     const view = (over: Record<string, unknown>) => viewOf({ ...STATUS, ...over });
     expect(offered(view({}))).toBe("0.4.0");
     expect(offered(view({ newer: null }))).toBeNull();
     expect(offered(view({ eligible: false }))).toBeNull();
+    expect(offered(view({ check: false }))).toBeNull();
     expect(offered(view({ attempt: { state: "updating", id: "x", to: "0.4.0" } }))).toBeNull();
     expect(
       offered(view({ attempt: { state: "updated", id: "x", from: "0.3.0", to: "0.4.0" } })),
@@ -172,5 +253,21 @@ describe("[A2.3.12.6.update.page] the side menu offers a version", () => {
     expect(
       offered(view({ attempt: { state: "failed", id: "x", to: "0.4.0", message: "m" } })),
     ).toBe("0.4.0");
+  });
+
+  test("with Settings closed it reads once, and again only when the tab comes to the front, also while an update runs", async () => {
+    vi.useFakeTimers();
+    status = { ...STATUS, attempt: { state: "downloading", id: "d4", to: "0.4.0" } };
+    await render(false);
+    expect(reads()).toBe(1);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30 * 60_000);
+    });
+    expect(reads()).toBe(1);
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"));
+      await Promise.resolve();
+    });
+    expect(reads()).toBe(2);
   });
 });

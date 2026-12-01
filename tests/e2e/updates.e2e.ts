@@ -3,7 +3,8 @@
 // not update itself, and the side menu offers nothing. The states of an install that does update
 // itself come from the service's status as the page reads it, answered by the test: the side
 // menu's one line, Settings > Updates with Update, runs at work, and the attempt under way, wide
-// and in the 390 px drawer.
+// and in the 390 px drawer, until the service answers as its new build and the section offers
+// Reload.
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
 import { axeFound, eachTheme, picture, showsSpace, signIn } from "./page.ts";
@@ -15,6 +16,7 @@ const offer = (page: Page) => page.locator('[data-part="update-offer"]');
 
 const NEWER = {
   eligible: true,
+  running: "0.3.0",
   check: true,
   installed: "0.3.0",
   checked: { at: "2026-12-01T10:00:00.000Z", ok: true },
@@ -23,6 +25,9 @@ const NEWER = {
   attempt: null,
 };
 
+/** The status that stands for the new service, which answers this page as an older build. */
+const NEW_BUILD: Record<string, unknown> = {};
+
 /** The service's status and Update's answers, as an install that updates itself gives them. */
 async function answerAsAnInstall(
   page: Page,
@@ -30,7 +35,12 @@ async function answerAsAnInstall(
   update: unknown[],
 ): Promise<void> {
   await page.route("**/api/v1/machine/updates", (route) =>
-    route.fulfill({ json: { result: statuses.status } }),
+    statuses.status === NEW_BUILD
+      ? route.fulfill({
+          status: 409,
+          json: { error: { code: "conflict", message: "", data: { reason: "build" } } },
+        })
+      : route.fulfill({ json: { result: statuses.status } }),
   );
   await page.route("**/api/v1/machine/update", (route) =>
     route.fulfill({ json: { result: update.shift() } }),
@@ -102,6 +112,13 @@ test.describe("[A2.3.12.6.update.page-e2e] Settings > Updates and the side menu'
           await picture(page, `running-${theme}-${String(width)}.png`);
           // While it runs, the side menu offers nothing.
           await expect(offer(page)).toHaveCount(0);
+          // The new service answers: the update is done, and Reload is here, in sight.
+          statuses.status = NEW_BUILD;
+          await expect(section(page)).toContainText("TTasks runs its new version now.", {
+            timeout: SLOW_MS,
+          });
+          await expect(section(page).getByRole("button", { name: "Reload" })).toBeInViewport();
+          await picture(page, `reload-${theme}-${String(width)}.png`);
         } finally {
           await context.close();
         }

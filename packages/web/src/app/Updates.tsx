@@ -1,13 +1,14 @@
-// Settings > Updates: which version runs, whether a newer one is out, and Update, with the attempt
-// as the service records it and its reason when it failed. A copy that does not update itself (a
-// run from source, a test build) says so plainly and offers no button. While background runs work,
-// Update says so and offers to wait for them; it never stops them.
+// Settings > Updates: which version runs, what the last look for a newer one found, and Update,
+// with the attempt as the service records it and its reason when it failed. A copy that does not
+// update itself (a run from source, a test build) says so plainly and offers no button. While
+// background runs work, Update says so and offers to wait for them; it never stops them. Once the
+// service runs the new version, the section says so and offers Reload, here where the person is.
 import { Button, SwitchButton, SwitchField } from "react-aria-components";
 import { useT, type Translate } from "../i18n/intl.tsx";
 import { useMachine } from "./machine.ts";
 import css from "./Settings.module.css";
 import { classes } from "./css.ts";
-import { offered, useUpdates, type UpdateView } from "./updates.ts";
+import { offered, updating, useUpdates, type UpdatesState, type UpdateView } from "./updates.ts";
 
 const styles = classes(css, [
   "button",
@@ -20,86 +21,114 @@ const styles = classes(css, [
   "track",
 ]);
 
-/** The runs' task references for the words, or "none" when no run has one. */
-function tasksOf(runs: readonly { readonly task: string | null }[]): string {
-  const refs = runs.flatMap((run) => (run.task === null ? [] : [run.task]));
-  return refs.length === 0 ? "none" : refs.join(", ");
+/** What the last look for a newer version found: not yet, when, or why it did not work. */
+function checkLine(t: Translate, view: UpdateView): string {
+  if (view.checking) return t("updates.checking");
+  const checked = view.checked;
+  if (checked === null) return view.check ? t("updates.notChecked") : t("updates.off");
+  if (!checked.ok) return t("updates.checkFailed", { at: checked.at, message: checked.message });
+  return view.newer === null
+    ? t("updates.newest", { at: checked.at })
+    : t("updates.available", { version: view.newer, at: checked.at });
 }
 
-/** What the service says of the update now: the attempt first, then the newest version known. */
-function updateStatus(t: Translate, view: UpdateView): string {
-  const attempt = view.attempt;
-  if (attempt?.state === "downloading" || attempt?.state === "updating") {
-    return t("updates.running", { version: attempt.to });
+/**
+ * The update itself: a start not confirmed yet, then the service's record of the attempt. The
+ * page's own words of a refused press stand only until the service records a later attempt.
+ */
+function attemptLine(t: Translate, s: UpdatesState): string | undefined {
+  if (s.pressed !== undefined) return t("updates.starting");
+  const attempt = s.view?.attempt ?? null;
+  const answer = s.answer;
+  if (answer?.kind === "refused" && !updating(s.view) && answer.attempt === (attempt?.id ?? null)) {
+    return answer.said ?? t("updates.unreachable");
   }
-  if (attempt?.state === "failed") {
-    return t("updates.failed", { version: attempt.to, message: attempt.message });
+  if (attempt === null) return undefined;
+  switch (attempt.state) {
+    case "downloading":
+    case "updating":
+      return t("updates.running", { version: attempt.to });
+    case "failed":
+      return t("updates.failed", { version: attempt.to, message: attempt.message });
+    case "updated":
+      if (attempt.to !== s.view?.installed) return undefined;
+      return attempt.attention > 0
+        ? t("updates.attention", { version: attempt.to, count: attempt.attention })
+        : t("updates.updated", { version: attempt.to });
   }
-  if (attempt?.state === "updated" && attempt.to === view.installed) {
-    return attempt.attention > 0
-      ? t("updates.attention", { version: attempt.to, count: attempt.attention })
-      : t("updates.updated", { version: attempt.to });
-  }
-  if (view.newer !== null) return t("updates.available", { version: view.newer });
-  if (view.checking) return t("updates.checking");
-  if (view.checkFailed !== null) return t("updates.checkFailed", { message: view.checkFailed });
-  return view.check ? t("updates.newest") : t("updates.off");
 }
 
 export function Updates() {
   const t = useT();
-  const updates = useUpdates(useMachine().api);
+  const updates = useUpdates(useMachine().api, { inSight: true });
   const view = updates.view;
+  if (updates.replaced) {
+    return (
+      <section className={styles.section} data-part="updates">
+        <p className={styles.status} role="status">
+          {t("updates.replaced")}
+        </p>
+        <Button
+          className={styles.button}
+          onPress={() => {
+            location.reload();
+          }}
+        >
+          {t("app.reload")}
+        </Button>
+      </section>
+    );
+  }
   if (view === undefined) return null;
-  const installed = view.installed ?? "";
+  const version = view.installed ?? view.running;
   if (!view.eligible) {
     return (
       <section className={styles.section} data-part="updates">
-        <p className={styles.description}>{t("updates.installed", { version: installed })}</p>
+        <p className={styles.description}>{t("updates.installed", { version })}</p>
         <p className={styles.description}>{t("updates.notHere")}</p>
       </section>
     );
   }
-  const version = offered(view);
-  const runs = updates.runs;
+  const newer = updates.pressed === undefined && !updating(view) ? offered(view) : null;
+  const runs = updates.answer?.kind === "runs" ? updates.answer : undefined;
+  const attempt = attemptLine(t, updates);
   return (
     <section className={styles.section} data-part="updates">
-      <p className={styles.description}>{t("updates.installed", { version: installed })}</p>
+      <p className={styles.description}>{t("updates.installed", { version })}</p>
+      <p className={styles.description}>{checkLine(t, view)}</p>
       <p className={styles.status} role="status">
-        {updates.refused ?? updateStatus(t, view)}
+        {attempt}
       </p>
-      {version === null ? null : runs === undefined ? (
+      {newer === null ? null : runs === undefined ? (
         <Button
           className={styles.button}
-          isPending={updates.pending === "update"}
           onPress={() => {
             updates.update(false);
           }}
         >
-          {t("updates.update", { version })}
+          {t("updates.update", { version: newer })}
         </Button>
       ) : (
         <>
           <p className={styles.description}>
             {t("updates.runs", {
-              count: runs.length,
-              tasks: tasksOf(runs),
+              count: runs.count,
+              tasks: runs.tasks.length === 0 ? "none" : runs.tasks.join(", "),
             })}
           </p>
           <Button
             className={styles.button}
-            isPending={updates.pending === "update"}
             onPress={() => {
               updates.update(true);
             }}
           >
-            {t("updates.wait", { count: runs.length })}
+            {t("updates.wait", { count: runs.count })}
           </Button>
         </>
       )}
       <Button
         className={styles.button}
-        isPending={updates.pending === "check" || view.checking}
+        isPending={updates.calling === "check" || view.checking}
         onPress={updates.check}
       >
         {t("updates.checkNow")}
