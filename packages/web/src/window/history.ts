@@ -27,6 +27,9 @@ function kept(state: object): Record<string, unknown> {
 const WINDOWED =
   /^\/s\/[^/]+\/(?:today|inbox|open|waiting|review|backlog|completed|agents|trash|search|project\/[^/]+)$/u;
 
+/** A task link, which hands the task on to the view that holds it. */
+const TASK_ROUTE = /^\/s\/[^/]+\/task\/[^/]+$/u;
+
 /**
  * Puts the view's own entry under a task's window the page opened on (a link, `ttasks open`, a
  * reload of an older entry), so Back and Close both land on the view. A task route followed inside
@@ -37,11 +40,16 @@ export function standWindowsOnTheirViews(router: {
   readonly buildLocation: AnyRouter["buildLocation"];
   readonly history: RouterHistory;
 }): () => void {
-  return router.subscribe("onResolved", ({ fromLocation, toLocation: at }) => {
-    if (fromLocation !== undefined) return;
+  // The page is opening until its first view: a task link passes on through its host on the way.
+  let opening = true;
+  return router.subscribe("onResolved", ({ toLocation: at }) => {
+    if (!opening) return;
     const task = (at.search as Search)["task"];
+    if (TASK_ROUTE.test(at.pathname) || (typeof task === "string" && !WINDOWED.test(at.pathname))) {
+      return;
+    }
+    opening = false;
     if (typeof task !== "string" || at.state.window !== undefined) return;
-    if (!WINDOWED.test(at.pathname)) return;
     const state = kept(at.state);
     const view = router.buildLocation({
       to: at.pathname,
