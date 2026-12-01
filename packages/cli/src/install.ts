@@ -144,15 +144,38 @@ export async function installCommand(
     );
     return 0;
   }
+  // The daily install is the person's own: its service starts when they sign in. A separate install
+  // (a test install, a second one beside it) only offers it.
+  const daily = target.layout.home === undefined;
+  // A new account's shell puts ~/.local/bin on the PATH at the next sign-in, once the folder exists.
+  const onPath = (io.env["PATH"] ?? "")
+    .split(io.platform === "win32" ? ";" : ":")
+    .includes(target.layout.bin);
   io.stdout(
     [
       `Installed ${PRODUCT_NAME} ${finished.version} (${finished.build}) in ${finished.root}, install ID ${finished.installId}.`,
       `Its command: ${finished.command}`,
-      `To have its service start by itself: ${finished.command} service install`,
+      ...(daily && !onPath
+        ? [
+            `${target.layout.bin} is not on your PATH yet: most systems add it at your next sign-in. Until then, run the command by its full path.`,
+          ]
+        : []),
+      ...(daily
+        ? []
+        : [`To have its service start by itself: ${finished.command} service install`]),
       `Its data is in ${target.layout.data}. Backups of its spaces go to ${target.layout.backups}, outside it.`,
+      `To remove the program: ${finished.command} uninstall. It keeps the data and the backups.`,
       "",
     ].join("\n"),
   );
+  if (daily && service !== undefined) {
+    const code = await service.install();
+    if (code !== 0) {
+      io.stdout(
+        `\nThe service was not installed, so it does not start by itself yet. Once the cause is fixed: ${finished.command} service install\n`,
+      );
+    }
+  }
   if (pending && service !== undefined) {
     await offerRestart(
       io,
@@ -175,6 +198,8 @@ export interface InstalledService {
   readonly agentShell: boolean;
   /** `ttasks service restart`, printing what it prints; its exit code. */
   readonly restart: () => Promise<number>;
+  /** `ttasks service install --yes`, printing what it prints (what it changes, then Done); its exit code. */
+  readonly install: () => Promise<number>;
 }
 
 async function installedService(io: Io): Promise<InstalledService | undefined> {
@@ -185,6 +210,15 @@ async function installedService(io: Io): Promise<InstalledService | undefined> {
   } catch {
     return undefined;
   }
+  const entryIo = {
+    out: (text: string) => {
+      io.stdout(text);
+    },
+    err: (text: string) => {
+      io.stderr(text);
+    },
+    ask: undefined,
+  };
   return {
     agentShell: ctx.agentShell,
     running: async () => {
@@ -194,21 +228,8 @@ async function installedService(io: Io): Promise<InstalledService | undefined> {
         ? null
         : undefined;
     },
-    restart: () =>
-      install.serviceEntry(
-        "restart",
-        {},
-        {
-          out: (text) => {
-            io.stdout(text);
-          },
-          err: (text) => {
-            io.stderr(text);
-          },
-          ask: undefined,
-        },
-        () => ctx,
-      ),
+    restart: () => install.serviceEntry("restart", {}, entryIo, () => ctx),
+    install: () => install.serviceEntry("install", { yes: true }, entryIo, () => ctx),
   };
 }
 

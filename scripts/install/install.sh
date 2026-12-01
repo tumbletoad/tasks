@@ -7,11 +7,13 @@
 #
 #   --source <folder>  the release files, in one local folder: @@PRODUCT@@-@@VERSION@@-<platform>.tar.gz,
 #                      SHA256SUMS, SHA256SUMS.sig and SHA256SUMS.sshsig.
-#   --root <folder>    the install root, an absolute path whose parent folder exists. Default:
-#                      $@@HOME_VAR@@. The whole install lives in it (a separate
-#                      install): versions/, current, bin/@@PRODUCT@@, config/, state/, cache/ and
-#                      home.marker. This installer makes separate installs only. It writes nothing
-#                      outside the root: no PATH entry, no shell profile, no desktop entry.
+#   --root <folder>    a separate install's root, an absolute path whose parent folder exists.
+#                      Default: $@@HOME_VAR@@. The whole install lives in it: versions/, current,
+#                      bin/@@PRODUCT@@, config/, state/, cache/ and home.marker, and nothing outside.
+#                      Without either, the daily install for this account: the program in
+#                      ~/.local/share/@@PRODUCT@@ (versions/ and current), the command in ~/.local/bin,
+#                      the data in ~/.@@PRODUCT@@; the version's own `install --finish` adds the
+#                      app's desktop entry and the login service. No PATH entry, no shell profile.
 #   --verifier <tool>  ssh-keygen or openssl: the tool that checks the signature. Default:
 #                      ssh-keygen (OpenSSH 8.1 or later) when it is there, else openssl (3.0 or
 #                      later). Each accepts only a signature by a key pinned below.
@@ -197,7 +199,18 @@ esac
 ARCHIVE="$PRODUCT-$VERSION-$PLATFORM.tar.gz"
 
 # ---- The install root --------------------------------------------------------------------------
-[ -n "$root" ] || fail "Set @@HOME_VAR@@ or pass --root <folder>. This installer makes separate installs only, into a folder you name."
+# No root named: the daily install, in this account's ~/.local/share. Its folders above the root
+# are made when missing (a new account has no ~/.local yet), as the person's own.
+daily=''
+if [ -z "$root" ]; then
+  case ${HOME:-} in
+    /*) ;;
+    *) fail 'HOME is not set to an absolute path, so there is no ~/.local/share to install into.' ;;
+  esac
+  daily=1
+  root="$HOME/.local/share/$PRODUCT"
+  mkdir -p -- "$HOME/.local/share" || fail "Cannot create $HOME/.local/share."
+fi
 case $root in
   /*) ;;
   *) fail 'The install root must be an absolute path.' ;;
@@ -562,8 +575,8 @@ staging=''
 rm -rf -- "$work"
 work=''
 
-# ---- 6. home.marker: the launchers set @@HOME_VAR@@ to the root --------------------------------
-if [ ! -e "$root/home.marker" ]; then
+# ---- 6. home.marker: the launchers set @@HOME_VAR@@ to a separate install's root ----------------
+if [ -z "$daily" ] && [ ! -e "$root/home.marker" ]; then
   : > "$root/home.marker" || fail "Cannot write $root/home.marker."
   marker_new="$root/home.marker"
 fi

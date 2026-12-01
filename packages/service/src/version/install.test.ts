@@ -174,14 +174,26 @@ describe("[A2.3.12.6.install.finish] ttasks install --finish switches current on
     if (windows) expect(existsSync(join(root, "bin", `${PRODUCT_ID}.exe.old-2`))).toBe(false);
   });
 
-  test("it runs only for the install its launcher named: a separate install with home.marker, the version in its own folder", () => {
+  test("it runs only for the install its launcher named: a separate install with home.marker, or the account's daily one, the version in its own folder", () => {
     const { root, folder } = install();
-    expect(() => installTarget(folder, facts(undefined))).toThrow(/separate installs only/);
+    expect(() => installTarget(folder, facts(undefined))).toThrow(
+      /holds home.marker, but TTASKS_HOME is not set/,
+    );
     expect(() => installTarget(folder, facts(join(work, "elsewhere")))).toThrow(
       /not this version's install root/,
     );
     rmSync(join(root, "home.marker"));
-    expect(() => installTarget(folder, facts(root))).toThrow(/separate installs only/);
+    expect(() => installTarget(folder, facts(root))).toThrow(/holds no home.marker/);
+    // Without TTASKS_HOME and the marker, only the account's own ~/.local/share/ttasks is one.
+    expect(() => installTarget(folder, facts(undefined))).toThrow(
+      /where this account's install goes/,
+    );
+    const daily = join(work, ".local", "share", PRODUCT_ID, "versions", "0.1.0");
+    mkdirSync(daily, { recursive: true });
+    writeFileSync(join(daily, "manifest.json"), readFileSync(join(folder, "manifest.json")));
+    expect(installTarget(daily, facts(undefined)).root).toBe(
+      join(work, ".local", "share", PRODUCT_ID),
+    );
     writeFileSync(join(root, "home.marker"), "");
     const misnamed = join(root, "versions", "0.9.9");
     mkdirSync(misnamed);
