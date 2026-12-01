@@ -72,7 +72,8 @@ export function Browse(props: {
 
 const flat = (entry: TreeEntry): TreeEntry[] => [entry, ...entry.children.flatMap(flat)];
 
-function Entry(props: {
+/** A view's or a project's line: a thumb's target that opens it. */
+export function Entry(props: {
   label: string;
   count: number | undefined;
   /** A project's depth in the tree, 1 at the top. */
