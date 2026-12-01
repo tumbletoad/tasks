@@ -110,6 +110,10 @@ async function holdReplies(
 /** Opens a task's card on its own address. */
 async function cardOf(page: Page, world: World, ref: string): Promise<void> {
   await page.goto(`${world.origin}/s/${treeOf(world).id}/task/${ref}`);
+  // On a phone the properties are behind Details.
+  if ((page.viewportSize()?.width ?? 1440) < 720) {
+    await card(page, ref).locator('[data-part="window-details"]').click({ timeout: SLOW_MS });
+  }
   await expect(pill(page, ref)).toBeVisible({ timeout: SLOW_MS });
 }
 
@@ -541,7 +545,7 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
       await cardOf(page, world, tree.handles.ref);
       await expect(path(tree.handles.ref)).toHaveText("Home › Renovation › Kitchen");
       await expect(path(tree.handles.ref)).not.toHaveAttribute("data-tip");
-      // A wide card gives its facts a narrow column; a phone's card wraps them on its whole width.
+      // A wide window gives its properties a narrow column; a phone's, its whole width.
       await cardOf(page, world, tree.measure.ref);
       const whole = "Home › Renovation › Kitchen › Worktop";
       if (width === 1440) {
