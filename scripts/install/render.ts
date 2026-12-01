@@ -10,9 +10,15 @@
 //   test     a throwaway key made by a test or a CI run, given here. The script says so in its
 //            first comment and on stderr every time it runs, and is named install-<v>-test.*.
 // A template that was never rendered trusts no key: it refuses to install anything.
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { ENV_PREFIX, PRODUCT_ID, PRODUCT_NAME } from "../../packages/brand/src/index.ts";
+import {
+  ENV_PREFIX,
+  PRODUCT_ID,
+  PRODUCT_NAME,
+  RELEASE_REPOSITORY,
+} from "../../packages/brand/src/index.ts";
 import {
   ED25519_KEY_LINE,
   RELEASE_KEY_PLACEHOLDER,
@@ -124,6 +130,32 @@ export function renderReleaseInstallers(
     sh: renderInstaller("sh", { version, keys, build: "release" }),
     ps1: renderInstaller("ps1", { version, keys, build: "release" }),
   };
+}
+
+/** The bootstrap's file name: what the one line on the release page fetches and pipes into sh. */
+export function bootstrapName(build: BuildKind): string {
+  return build === "test" ? "install-test.sh" : "install.sh";
+}
+
+export const BOOTSTRAP_TEMPLATE = fileURLToPath(new URL("./bootstrap.sh", import.meta.url));
+
+/**
+ * The bootstrap of a release (bootstrap.sh): short enough to read, it downloads the release's
+ * Linux installer and files by the exact tag, takes the installer only when its SHA-256 is the one
+ * written here, and runs it, which verifies the archive with its pinned keys before anything from it
+ * runs. `installer` is the text of install-<v>.sh as it ships.
+ */
+export function renderBootstrap(version: string, installer: string, build: BuildKind): string {
+  if (!isVersionName(version)) throw new Error("not a version name");
+  return substitute(readFileSync(BOOTSTRAP_TEMPLATE, "utf8"), {
+    PRODUCT: PRODUCT_ID,
+    PRODUCT_NAME,
+    HOME_VAR: `${ENV_PREFIX}HOME`,
+    VERSION: version,
+    REPOSITORY: RELEASE_REPOSITORY,
+    INSTALLER: installerName("sh", version, build),
+    INSTALLER_SHA256: createHash("sha256").update(installer, "utf8").digest("hex"),
+  });
 }
 
 /** A test build: an install script that trusts a throwaway key made by a test or a CI run. */

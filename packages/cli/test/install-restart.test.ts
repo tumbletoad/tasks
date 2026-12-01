@@ -50,6 +50,7 @@ function service(
       calls.restart += 1;
       return Promise.resolve(options.restartCode ?? 0);
     },
+    install: () => Promise.resolve(0),
   };
   return { stand, calls };
 }

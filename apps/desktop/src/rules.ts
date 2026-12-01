@@ -2,6 +2,8 @@
 // line's sign-in answer must look like, which navigations stay in the window, and where the window
 // is put back. main.ts applies them; test/rules.test.ts holds them.
 
+import { CLI_NAME } from "@ttasks/brand";
+
 /** A space's ID and a task's reference, as the page's routes take them (packages/web route.ts). */
 export const SPACE_ID = /^sp_[0-9a-z]{26}$/;
 export const TASK_REF = /^[A-Za-z0-9_-]{1,64}$/;
@@ -15,6 +17,14 @@ export interface Target {
 /** The arguments `ttasks open` passes the window, read from any argv; anything else is ignored. */
 export const SPACE_ARG = "--ttasks-space=";
 export const TASK_ARG = "--ttasks-task=";
+
+/** The argument of a start that only closes the open window (`ttasks uninstall`). */
+export const QUIT_ARG = "--ttasks-quit";
+
+/** Whether a second start's hand-over asks the window to quit. */
+export function asksToQuit(data: unknown): boolean {
+  return typeof data === "object" && data !== null && (data as { quit?: unknown }).quit === true;
+}
 
 export function targetOf(argv: readonly string[]): Target {
   const value = (prefix: string) => argv.find((a) => a.startsWith(prefix))?.slice(prefix.length);
@@ -95,7 +105,7 @@ export function readSignIn(stdout: string, own: Build): SignIn | undefined {
       return {
         error: {
           message: `The service that runs is version ${named({ version, build })}, and this window is ${named(own)}: they must be the same build.`,
-          hint: "Run: ttasks service restart",
+          hint: `Run: ${CLI_NAME} service restart`,
         },
       };
     }

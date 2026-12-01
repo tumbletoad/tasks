@@ -37,7 +37,7 @@ const RUN_WORK = `(c.entity = 'runs' AND c.action = 'set' AND NOT ${STOP})`;
 
 /** A run of task `$task` is work on it. */
 export const RUNS_OF_TASK =
-  " OR (c.entity = 'runs' AND c.entity_id IN (SELECT id FROM runs WHERE node_id = $task))";
+  " OR (c.entity = 'runs' AND c.entity_id IN (SELECT id FROM main.runs WHERE node_id = $task))";
 
 /**
  * Who changed, after `$since`, field `$field` of row `$entity` `$id` (every field when it is
@@ -50,7 +50,7 @@ export const newerSql = (of: string, runs: string): string =>
   `SELECT coalesce(${of}, CASE c.entity WHEN 'runs' THEN $task END) AS task, ` +
   `(c.entity = 'runs' AND NOT ${STOP}) AS run, k.author_id AS actor, a.kind AS kind, ` +
   "a.label AS label, k.origin AS origin, max(k.at) AS at " +
-  "FROM changes c JOIN commits k ON k.seq = c.seq JOIN actors a ON a.id = k.author_id " +
+  "FROM changes c JOIN main.commits k ON k.seq = c.seq JOIN actors a ON a.id = k.author_id " +
   `WHERE c.seq > $since AND ($anyone = 1 OR NOT (k.principal_id = $principal AND NOT ${RUN_WORK})) ` +
   "AND ((c.entity = $entity AND c.entity_id = $id AND ($field IS NULL OR c.field = $field)) " +
   `OR ($task IS NOT NULL AND (${of} = $task${runs}))) ` +
@@ -75,17 +75,17 @@ export function undoRule(kinds: KindRows): UndoRule {
     `WHERE c.seq = ${seq} AND NOT coalesce(${kept}, 0)))`;
   // Of the principal's done steps, the one applied last: by its newest redo, else by its own seq.
   const undoTarget =
-    "WITH newest AS (SELECT seq, id, undo_status, undone_by, seq AS applied FROM commits k " +
+    "WITH newest AS (SELECT seq, id, undo_status, undone_by, seq AS applied FROM main.commits k " +
     `WHERE principal_id = $principal AND undo_status = 'done' AND ${step("k.seq")} ` +
     "ORDER BY seq DESC LIMIT 1) " +
     "SELECT * FROM (SELECT t.seq AS seq, t.id AS id, t.undo_status AS undo_status, " +
-    "t.undone_by AS undone_by, r.seq AS applied FROM commits r JOIN commits t ON t.seq = r.redo_of " +
+    "t.undone_by AS undone_by, r.seq AS applied FROM main.commits r JOIN main.commits t ON t.seq = r.redo_of " +
     "WHERE r.seq > coalesce((SELECT seq FROM newest), 0) AND r.principal_id = $principal " +
     `AND r.kind = 'redo' AND t.undo_status = 'done' AND ${step("t.seq")} ` +
     "ORDER BY r.seq DESC LIMIT 1) " +
     "UNION ALL SELECT * FROM newest ORDER BY applied DESC LIMIT 1";
   const redoTarget =
-    "SELECT seq, id, undo_status, undone_by, undone_by AS applied FROM commits k " +
+    "SELECT seq, id, undo_status, undone_by, undone_by AS applied FROM main.commits k " +
     `WHERE principal_id = $principal AND undo_status = 'undone' AND ${step("k.seq")} ` +
     "ORDER BY undone_by DESC LIMIT 1";
   return { step, undoTarget, redoTarget };
@@ -100,5 +100,5 @@ export function undoRule(kinds: KindRows): UndoRule {
 export const filedIntoNewGroup = (into: string, group: string): string =>
   `EXISTS (SELECT 1 FROM changes g WHERE g.action = 'create' AND (${group}) ` +
   `AND g.entity_id IN (${into}) ` +
-  "AND g.seq = (SELECT max(p.seq) FROM commits p JOIN commits me ON me.seq = c.seq " +
+  "AND g.seq = (SELECT max(p.seq) FROM main.commits p JOIN main.commits me ON me.seq = c.seq " +
   "WHERE p.principal_id = me.principal_id AND p.seq < c.seq))";

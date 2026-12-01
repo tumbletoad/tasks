@@ -109,7 +109,7 @@ const RULE = undoRule(KINDS);
  * redo before then that wrote something again, else the commit itself.
  */
 export const appliedSql = (seq: string, before: string): string =>
-  `(SELECT coalesce(max(r.seq), ${seq}) FROM commits r WHERE r.seq > ${seq} ` +
+  `(SELECT coalesce(max(r.seq), ${seq}) FROM main.commits r WHERE r.seq > ${seq} ` +
   `AND r.seq < ${before} AND r.redo_of = ${seq} ` +
   "AND EXISTS (SELECT 1 FROM changes c WHERE c.seq = r.seq))";
 

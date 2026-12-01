@@ -62,6 +62,13 @@ Finishes an install. The install scripts run it through the new version's own la
 checks the version and switches to it. A person does not run it.
 `;
 
+const UNINSTALL_HELP = `Usage: ${CLI_NAME} uninstall [--yes]
+
+Removes what the installer placed for this account: ${PRODUCT_NAME}'s entries in your agent apps,
+the window, the service, the launcher entry, the command and the program. It names each first and
+asks once; --yes does not ask. Your data and the backups of your spaces stay.
+`;
+
 const UPDATE_HELP = `Usage: ${CLI_NAME} update --from <archive> [--yes] [--stop-runs]
        ${CLI_NAME} update --rollback [--yes] [--stop-runs]
        ${CLI_NAME} update --repair [--yes] [--stop-runs]
@@ -202,6 +209,11 @@ export const LOCAL_COMMANDS: readonly LocalCommand[] = [
     name: "update",
     summary: "Update from a signed release archive (--from <archive>), --rollback or --repair",
     help: UPDATE_HELP,
+  },
+  {
+    name: "uninstall",
+    summary: "Remove the program the installer placed; your data and backups stay",
+    help: UNINSTALL_HELP,
   },
   { name: "serve", summary: "Run the service (for service managers)", help: SERVE_HELP },
   { name: "version", summary: "Print this CLI's version", help: VERSION_HELP },

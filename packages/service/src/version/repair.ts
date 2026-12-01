@@ -26,7 +26,7 @@
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { acquireLock, LockBusy } from "../hub/lock.ts";
-import { checkVersionFolder } from "./folder.ts";
+import { checkVersionFolder, commandFolder } from "./folder.ts";
 import {
   journalPresent,
   readJournal,
@@ -203,7 +203,7 @@ function launchersOf(root: string, version: string, platform: NodeJS.Platform): 
   for (const name of WINDOWS_LAUNCHERS) {
     const source = join(root, VERSIONS, version, "bin", name);
     const want = digestOf(source);
-    const path = join(root, "bin", name);
+    const path = join(commandFolder(root), name);
     if (want === null || !ensureLauncher(path, want, [source])) {
       problems.push(`bin/${name} cannot be brought to ${version}'s`);
     }
@@ -282,7 +282,7 @@ export function repairLocked(options: RepairOptions): RepairOutcome {
   }
   at("repair:decided");
 
-  const bin = (name: string) => join(root, "bin", name);
+  const bin = (name: string) => join(commandFolder(root), name);
   const copyIn = (version: string, name: string) => join(root, VERSIONS, version, "bin", name);
   // A launcher that one of the two version folders holds may be replaced by one rename where
   // Windows allows it; any other is kept aside (switch.ts placeLauncher).

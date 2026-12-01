@@ -116,7 +116,7 @@ export const osInUse: InUse = (folder, platform) => {
   }
 };
 
-interface Owned {
+export interface Owned {
   readonly record: Record<string, unknown>;
   readonly current: string;
   readonly versions: string;
@@ -126,7 +126,11 @@ interface Owned {
  * The install, when it is provably this one: install.json's root and install ID, a plain
  * `versions` folder, a readable current, and no journal.
  */
-function owned({ root, state, platform }: RetireOptions): Owned | undefined {
+export function owned({
+  root,
+  state,
+  platform,
+}: Pick<RetireOptions, "root" | "state" | "platform">): Owned | undefined {
   const canon = (path: string) => canonicalStatePath(path, platform);
   try {
     const record = readInstallRecord(state);
@@ -143,6 +147,24 @@ function owned({ root, state, platform }: RetireOptions): Owned | undefined {
       : undefined;
   } catch {
     return undefined;
+  }
+}
+
+/**
+ * Whether `versions/<name>` is provably a version folder: a folder, not a link, named a release
+ * version, whose manifest.json is a regular file (not a link) that names that version.
+ */
+export function isVersionFolder(versions: string, name: string): boolean {
+  const folder = join(versions, name);
+  try {
+    return (
+      isDir(folder) &&
+      isAppVersion(name) &&
+      lstatSync(join(folder, MANIFEST_FILE)).isFile() &&
+      readVersionManifest(folder).version === name
+    );
+  } catch {
+    return false;
   }
 }
 

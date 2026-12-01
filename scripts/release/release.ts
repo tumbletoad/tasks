@@ -29,8 +29,10 @@ import {
   checkReleaseKeys,
   checkKeys,
   INSTALLER_KINDS,
+  bootstrapName,
   installerName,
   ReleaseKeyError,
+  renderBootstrap,
   renderInstaller,
   renderReleaseInstallers,
   type InstallerKind,
@@ -376,11 +378,15 @@ function signFolder(
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
+  const build = options.kind === "release" ? "release" : "test";
   const written = INSTALLER_KINDS.map((kind) => {
-    const name = installerName(kind, version, options.kind === "release" ? "release" : "test");
+    const name = installerName(kind, version, build);
     writeFileSync(join(dist, name), installers[kind]);
     return name;
   });
+  // The one line's bootstrap: it takes the Linux installer only with exactly this text.
+  writeFileSync(join(dist, bootstrapName(build)), renderBootstrap(version, installers.sh, build));
+  written.push(bootstrapName(build));
   if (options.kind === "rehearsal") {
     writeFileSync(join(dist, TEST_KEY_FILE), `${signed.publicKey} ${TEST_KEY_COMMENT}\n`);
   }

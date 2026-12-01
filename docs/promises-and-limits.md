@@ -603,7 +603,12 @@ the behaviour it describes, and keep each one to a sentence or two.
 
 ## Installing and updating
 
-- TTasks installs for your account without administrator rights.
+- TTasks installs for your account without administrator rights. On Linux the one line from the
+  release page runs nothing from the download until the archive's signature by a pinned release
+  key checks out.
+- `ttasks uninstall` names everything it removes before it removes anything, and removes only
+  what the installer placed: your data, the backups of your spaces, and any file you put in its
+  folders stay.
 - Agent setup shows what it will change, changes only its own entry, and removes only what it
   wrote. What it gives you to add or take out by hand is the file and the entry, never a command,
   which would act on whatever account the shell you paste it into selects.
@@ -658,6 +663,8 @@ the behaviour it describes, and keep each one to a sentence or two.
 
 ## Where the protection stops
 
+- The one line trusts the release page for the script it pipes into `sh`: that script pins the
+  installer it runs, and the installer the release keys.
 - After `ttasks open --no-sandbox`, TTasks's window runs without Chromium's sandbox until
   `ttasks open --sandbox`: a fault in the page's renderer could then reach your files.
 - What a phone read stays on it until it reaches this computer again, while it listens for a
