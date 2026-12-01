@@ -63,22 +63,29 @@ export function useSettings(): {
     () => ({
       open: (section = "") => {
         const now = router.state.location;
-        if (settingsOf(now.search) === undefined) {
-          router.history.push(withSettings(now.href, section), {
+        const open = settingsOf(now.search) !== undefined;
+        // The view under it stays where it was scrolled to.
+        void router.navigate({
+          href: withSettings(now.href, section),
+          state: {
             ...own(now.state),
-            settings: true,
-          });
-        } else {
-          router.history.replace(withSettings(now.href, section), {
-            ...own(now.state),
-            ...(now.state.settings === true ? { settings: true } : {}),
-          });
-        }
+            ...(!open || now.state.settings === true ? { settings: true } : {}),
+          },
+          replace: open,
+          resetScroll: false,
+        });
       },
       close: () => {
         const now = router.state.location;
         if (now.state.settings === true) router.history.back();
-        else router.history.replace(withSettings(now.href, undefined), own(now.state));
+        else {
+          void router.navigate({
+            href: withSettings(now.href, undefined),
+            state: own(now.state),
+            replace: true,
+            resetScroll: false,
+          });
+        }
       },
     }),
     [router],
