@@ -351,22 +351,17 @@ export function treeGroupList(read: TreeGroups, scope: TreeListScope): Record<st
   const all = order.filter((o) => o.shown);
   const { after } = scope;
   const rest = after === undefined ? all : all.filter((o) => isAfter(o.place, after));
-  const ambiguous = (p: TreeProject) =>
-    p.title.includes("/") ||
-    (children.get(p.parent) ?? []).some((s) => s.id !== p.id && named(s, p.title));
-  const row = ({ project: p, path, archivedIn }: (typeof order)[number]) => {
+  const row = ({ project: p, path, place, archivedIn }: (typeof order)[number]) => {
     const folder = read.folders.get(p.id);
     return {
       id: p.id,
-      slug: p.slug,
-      name: p.title,
-      active: p.active,
       path,
+      depth: place.positions.length,
+      active: p.active,
       ...(folder === undefined ? {} : { folder: folder.stored }),
       ...(folder?.repo === undefined ? {} : { repo: folder.repo }),
       ...(p.archived ? { archived: true } : {}),
       ...(archivedIn === undefined ? {} : { archived_in: archivedIn }),
-      ...(ambiguous(p) ? { ref: p.id } : {}),
     };
   };
   const pageOf = (count: number): Record<string, unknown> => {
@@ -375,9 +370,7 @@ export function treeGroupList(read: TreeGroups, scope: TreeListScope): Record<st
     return {
       action: "list",
       as_of: read.space.asOf,
-      areas: [],
       projects: page.map(row),
-      total_areas: 0,
       total_projects: all.length,
       ...(rest.length > count && last !== undefined
         ? { cursor: treeCursor(read.space.id, last.place) }
