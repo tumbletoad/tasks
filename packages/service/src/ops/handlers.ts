@@ -4405,12 +4405,15 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const reader = readerOf(call.space);
     const root = await treeRootOf(call, reader, input["root"]);
     const tree = await readTree(reader, root.id, root.key);
-    const cursor = input["cursor"];
-    const page = treePage(
-      tree,
-      typeof input["depth"] === "number" ? input["depth"] : TREE_DEPTH,
-      typeof cursor === "string" ? Number(cursor.slice(1)) : 0,
-    );
+    // A cursor keeps the depth of the read it continues, whatever depth comes with it.
+    const cursor =
+      typeof input["cursor"] === "string" ? /^r(\d+)d(\d+)$/u.exec(input["cursor"]) : null;
+    const depth = cursor
+      ? Number(cursor[2])
+      : typeof input["depth"] === "number"
+        ? input["depth"]
+        : TREE_DEPTH;
+    const page = treePage(tree, depth, cursor ? Number(cursor[1]) : 0);
     return {
       as_of: tree.space.asOf,
       root: {
@@ -4419,8 +4422,10 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
         title: root.kind === "space" ? tree.space.name : root.title,
       },
       counts: tree.counts,
+      ...(tree.hidden === undefined ? {} : { hidden: tree.hidden }),
+      ...(page.continues.length === 0 ? {} : { continues: page.continues }),
       rows: page.rows,
-      ...(page.next === undefined ? {} : { cursor: `r${String(page.next)}` }),
+      ...(page.next === undefined ? {} : { cursor: `r${String(page.next)}d${String(depth)}` }),
     };
   },
 

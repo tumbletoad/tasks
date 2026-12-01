@@ -378,7 +378,7 @@ Usage: `ttasks tree [<root>] [flags]`
 |---|---|---|---|
 | `<root>` | `root` | string | "space", a project's ID or path, or a task's reference; default: your task |
 | `--depth` | `depth` | integer | Levels below the root; default all |
-| `--cursor` | `cursor` | string | The last page's cursor |
+| `--cursor` | `cursor` | string | The last page's cursor; it keeps that page's depth |
 
 ## `ttasks undo`
 

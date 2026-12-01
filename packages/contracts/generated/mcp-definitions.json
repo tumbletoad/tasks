@@ -28,9 +28,9 @@
       "tokens": 668
     },
     {
-      "bytes": 836,
+      "bytes": 877,
       "name": "list_tree",
-      "tokens": 418
+      "tokens": 439
     },
     {
       "bytes": 1739,
@@ -74,8 +74,8 @@
     }
   ],
   "total": {
-    "bytes": 27035,
-    "tokens": 13520,
+    "bytes": 27076,
+    "tokens": 13541,
     "tools": 14
   }
 }

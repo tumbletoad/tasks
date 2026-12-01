@@ -4,15 +4,15 @@
 import { z } from "zod";
 import { defineEntry } from "../define.ts";
 import { AsOf } from "../schemas.ts";
-import { TreeCounts, TreeKey, TreeRow } from "../tree-map.ts";
+import { TreeCounts, TreeHidden, TreeKey, TreeRow } from "../tree-map.ts";
 import { AS_OF, M14 } from "./fixture.ts";
 
 /** Rows on one page of a tree. */
 export const TREE_PAGE = 50;
 /** How deep a tree is listed at most: deeper rows are counted on the row above them. */
 export const TREE_DEPTH = 32;
-/** Where the next page starts: the rows before it. */
-export const TREE_CURSOR = /^r[1-9][0-9]{0,6}$/u;
+/** Where the next page starts, the rows before it, and the depth the first page was asked for. */
+export const TREE_CURSOR = /^r[1-9][0-9]{0,6}d[1-9][0-9]?$/u;
 
 export const TreeListInput = z.strictObject({
   root: z
@@ -21,7 +21,12 @@ export const TreeListInput = z.strictObject({
     .describe("\"space\", a project's ID or path, or a task's reference; default: your task")
     .optional(),
   depth: z.int().min(1).max(TREE_DEPTH).describe("Levels below the root; default all").optional(),
-  cursor: z.string().max(8).regex(TREE_CURSOR).describe("The last page's cursor").optional(),
+  cursor: z
+    .string()
+    .max(12)
+    .regex(TREE_CURSOR)
+    .describe("The last page's cursor; it keeps that page's depth")
+    .optional(),
 });
 
 export const TreeListResult = z.strictObject({
@@ -34,6 +39,18 @@ export const TreeListResult = z.strictObject({
     })
     .describe("What the rows are under"),
   counts: TreeCounts.describe("What is under the root, at every depth"),
+  hidden: TreeHidden.optional(),
+  continues: z
+    .array(
+      z.strictObject({
+        key: TreeKey,
+        title: z.string().describe("Title"),
+        depth: z.int().min(1).max(TREE_DEPTH).describe("Levels below the root"),
+      }),
+    )
+    .max(TREE_DEPTH)
+    .describe("The rows from a page before that this page's first rows stand under, top first")
+    .optional(),
   rows: z
     .array(TreeRow.omit({ description: true, pages: true, pages_more: true }))
     .max(TREE_PAGE)

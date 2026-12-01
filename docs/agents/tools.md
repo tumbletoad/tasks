@@ -3659,8 +3659,11 @@ When `view` is `"digest"`:
 | `map.counts.finished` | integer, 0 to 9007199254740991 | yes | Finished tasks under it |
 | `map.counts.projects` | integer, 0 to 9007199254740991 | yes | Projects under it that are not archived |
 | `map.counts.routines` | integer, 0 to 9007199254740991 | yes | Routines under it |
-| `map.counts.archived` | integer, 0 to 9007199254740991 | yes | Archived projects under it: counted, not read |
-| `map.counts.trash` | integer, 0 to 9007199254740991 | yes | Tasks and routines in the Trash under it: counted, not read |
+| `map.counts.archived` | integer, 0 to 9007199254740991 | yes | Projects archived under it; what is in them is not counted |
+| `map.counts.trash` | integer, 0 to 9007199254740991 | yes | Tasks and routines put in the Trash under it, each once with what was under it |
+| `map.hidden` | object | no | The root is archived or in the Trash, or under a node that is |
+| `map.hidden.state` | "archived" \| "trash" | yes | Archived, or in the Trash |
+| `map.hidden.of` | string, max 40 | yes | The root, or the nearest node above it, that is |
 | `map.tier` | "full" \| "brief" \| "titles" | yes | How much of each row it aims to show |
 | `map.rows` | object[], max 400 items | yes | Most useful first; a row's parent before it |
 | `map.rows[].key` | string, max 40 | yes | A task's reference, a project's ID, or "space" |
@@ -4919,7 +4922,7 @@ MCP tool `list_tree`, "List what is under a project or a task": Use to see what 
 | A1 operations | none |
 | Faces | MCP `list_tree`, CLI `ttasks tree` |
 | Errors | `invalid_input`, `not_found`, `ambiguous`, `space_unavailable`, `forbidden` |
-| Definition, estimated tokens | 418, reported |
+| Definition, estimated tokens | 439, reported |
 | Result budget, estimated tokens | typical 1500, max 8000 |
 
 ### Input
@@ -4928,7 +4931,7 @@ MCP tool `list_tree`, "List what is under a project or a task": Use to see what 
 |---|---|---|---|
 | `root` | string, max 250 | no | "space", a project's ID or path, or a task's reference; default: your task |
 | `depth` | integer, 1 to 32 | no | Levels below the root; default all |
-| `cursor` | string, max 8 | no | The last page's cursor |
+| `cursor` | string, max 12 | no | The last page's cursor; it keeps that page's depth |
 
 ### Output
 
@@ -4944,8 +4947,15 @@ MCP tool `list_tree`, "List what is under a project or a task": Use to see what 
 | `counts.finished` | integer, 0 to 9007199254740991 | yes | Finished tasks under it |
 | `counts.projects` | integer, 0 to 9007199254740991 | yes | Projects under it that are not archived |
 | `counts.routines` | integer, 0 to 9007199254740991 | yes | Routines under it |
-| `counts.archived` | integer, 0 to 9007199254740991 | yes | Archived projects under it: counted, not read |
-| `counts.trash` | integer, 0 to 9007199254740991 | yes | Tasks and routines in the Trash under it: counted, not read |
+| `counts.archived` | integer, 0 to 9007199254740991 | yes | Projects archived under it; what is in them is not counted |
+| `counts.trash` | integer, 0 to 9007199254740991 | yes | Tasks and routines put in the Trash under it, each once with what was under it |
+| `hidden` | object | no | The root is archived or in the Trash, or under a node that is |
+| `hidden.state` | "archived" \| "trash" | yes | Archived, or in the Trash |
+| `hidden.of` | string, max 40 | yes | The root, or the nearest node above it, that is |
+| `continues` | object[], max 32 items | no | The rows from a page before that this page's first rows stand under, top first |
+| `continues[].key` | string, max 40 | yes | A task's reference, a project's ID, or "space" |
+| `continues[].title` | string | yes | Title |
+| `continues[].depth` | integer, 1 to 32 | yes | Levels below the root |
 | `rows` | object[], max 50 items | yes | Each after the row that holds it; open work first among a row's own |
 | `rows[].key` | string, max 40 | yes | A task's reference, a project's ID, or "space" |
 | `rows[].kind` | "project" \| "task" \| "routine" | yes | What it is |

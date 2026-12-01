@@ -719,6 +719,33 @@ const MAP_STEPS: readonly Step[] = [
   { op: "tree.list", input: { root: "space", depth: 1 } },
   { op: "tree.list", input: { root: "{p0}" } },
   { op: "task.get", input: { task: "{p0}" } },
+  // A root that is archived, or in the Trash, is listed and says so.
+  { op: "tree.list", input: { root: "Garden/Old" } },
+  { op: "tree.list", input: { root: "{s6}" } },
+  // A task with more steps than a page: 60 under it.
+  { op: "task.add", input: { tasks: [{ title: "Sort the bolts" }] }, as: "b0", user: true },
+  ...[0, 1, 2].map((k): Step => ({
+    op: "task.add",
+    input: {
+      tasks: Array.from({ length: k === 2 ? 10 : 25 }, (_, i) => ({
+        title: `Bolt ${String(k * 25 + i)}`,
+        under: "{b0}",
+      })),
+    },
+    as: `b${String(k + 1)}`,
+    user: true,
+  })),
+  // One of them with 55 steps of its own, so a page of every depth ends among them.
+  ...[25, 25, 5].map((n, k): Step => ({
+    op: "task.add",
+    input: {
+      tasks: Array.from({ length: n }, (_, i) => ({
+        title: `Nut ${String(k * 25 + i)}`,
+        under: "{b1}",
+      })),
+    },
+    user: true,
+  })),
 ];
 
 describe("[S2.replay.reads] what an agent reads of a task with steps, and what Copy and Open say of it", () => {
@@ -774,6 +801,25 @@ describe("[S2.replay.reads] what an agent reads of a task with steps, and what C
             );
           }
         }
+        // A depth-1 read of the bolts goes on at depth 1 by its cursor, whatever depth comes with
+        // it; a read of every depth names, on its second page, the rows that page stands under.
+        const bolts = refOf(played, "b0");
+        const list = async (input: Record<string, unknown>) =>
+          (await opCall(pinned, USER, { op: "tree.list", input, space: space.id })) as {
+            rows: { depth: number }[];
+            continues?: { key: string }[];
+            cursor?: string;
+          };
+        const shallow = await list({ root: bolts, depth: 1 });
+        expect(shallow.cursor).toBe("r50d1");
+        const next = await list({ root: bolts, depth: 5, cursor: shallow.cursor });
+        expect(next.rows.map((row) => row.depth)).toEqual(Array<number>(10).fill(1));
+        const first = await list({ root: bolts });
+        const second = await list({ root: bolts, cursor: first.cursor });
+        expect(second.continues?.map((above) => above.key)).toEqual([refOf(played, "b1")]);
+        record("bolts at depth 1, page 2", next);
+        record("bolts, page 2", second);
+        record("bolts, page 2, as an agent reads it", renderResult("tree.list", second));
         // Open's brief is held by its hash: the launch keeps the hash, never the text.
         record(
           "the briefs Open sent",

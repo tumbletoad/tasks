@@ -1576,7 +1576,7 @@
         {
           "field": "cursor",
           "flag": "--cursor",
-          "help": "The last page's cursor",
+          "help": "The last page's cursor; it keeps that page's depth",
           "repeat": false,
           "required": false,
           "type": "string"

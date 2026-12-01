@@ -83,74 +83,111 @@ describe("[S2.tree.map.service] the map of what is under a task, as an agent rea
     expect(text).not.toContain("Subtasks (");
   });
 
-  test("a long description is cut where it is shown, and says how much is left", () => {
+  test("a description is shown whole when the room holds it, however long", () => {
     const text = read({
-      counts: counts(1, 0),
+      counts: counts(3, 0),
       tier: "full",
-      rows: [step(1, { description: "x".repeat(700) })],
+      rows: [step(1, { description: "x".repeat(700) }), step(2), step(3)],
     });
-    expect(text).toContain(`${"x".repeat(600)}... (+100 chars)`);
+    expect(text).toContain(`  ${"x".repeat(700)}\n`);
+    expect(text).not.toContain("chars)");
   });
 
-  test("a large tree: titles first, most useful first, within the room; what is left out is counted by branch with the call that lists it, and the counts add up", () => {
-    const top = Array.from({ length: 20 }, (_, i) =>
+  test("past the room, descriptions go whole, then cut at 600 characters, then out, in rank order: each row says what it lost", () => {
+    const rows = Array.from({ length: 8 }, (_, i) =>
+      step(i, { brief: `Brief ${String(i)}`, description: `${String(i)}${"d".repeat(1_499)}` }),
+    );
+    const shown = mapLines(read({ counts: counts(8, 0), tier: "full", rows }));
+    const heads = shown.filter((line) => line.startsWith("- M-"));
+    expect(heads).toHaveLength(8);
+    const whole = (i: number) => shown.includes(`  ${String(i)}${"d".repeat(1_499)}`);
+    const cut = (i: number) => shown.includes(`  ${String(i)}${"d".repeat(599)}... (+900 chars)`);
+    const marked = (i: number) => heads[i]?.endsWith(" [description not shown]") === true;
+    // Each row is whole, cut where it is shown, or says it lost its description: one of the three.
+    for (let i = 0; i < 8; i += 1) {
+      expect([whole(i), cut(i), marked(i)].filter(Boolean), `row ${String(i)}`).toHaveLength(1);
+    }
+    expect(whole(0)).toBe(true);
+    expect(marked(7)).toBe(true);
+    // A row shown less never comes before one shown more.
+    const level = (i: number) => (whole(i) ? 2 : cut(i) ? 1 : 0);
+    for (let i = 1; i < 8; i += 1) expect(level(i)).toBeLessThanOrEqual(level(i - 1));
+  });
+
+  test("the room is counted in bytes: descriptions in a script of three bytes a character keep the map, head and all, within it", () => {
+    const rows = Array.from({ length: 8 }, (_, i) =>
+      step(i, {
+        title: `仕事 ${"題".repeat(60)}`,
+        brief: "説明".repeat(60),
+        description: "説".repeat(600),
+        pages: [{ ref: "M-180", title: "頁".repeat(80) }],
+      }),
+    );
+    const text = read({ counts: counts(8, 0), tier: "full", rows });
+    const lines = text.split("\n");
+    const from = lines.findIndex((line) => line.startsWith(`Under ${ROOT}:`));
+    const map = [lines[from] ?? "", ...mapLines(text)];
+    expect(utf8.encode(map.join("\n")).length).toBeLessThanOrEqual(MAP_BYTES);
+    expect(mapLines(text).filter((line) => line.startsWith("- M-"))).toHaveLength(8);
+  });
+
+  test("a large tree: titles first, most useful first; the line of what was left out is inside the room, names each branch with the call that lists it while it fits, sums the rest, and adds up", () => {
+    const top = Array.from({ length: 60 }, (_, i) =>
       step(i, { key: `M-${String(1000 + i)}`, title: `Branch ${String(i)} ${"w".repeat(40)}` }),
     );
-    const deep = Array.from({ length: 380 }, (_, i) =>
+    const deep = Array.from({ length: 340 }, (_, i) =>
       step(i, {
         key: `M-${String(2000 + i)}`,
-        parent: `M-${String(1000 + (i % 20))}`,
+        parent: `M-${String(1000 + (i % 60))}`,
         depth: 2,
         title: `Leaf ${String(i)} ${"w".repeat(40)}`,
         ...(i % 3 === 0 ? { lifecycle: "completed" as const, status: undefined } : {}),
       }),
     );
     const rows = [...top, ...deep];
-    const map: TreeMap = {
+    const text = read({
       counts: counts(400, 200),
       tier: "titles",
       rows,
       beyond: [{ branch: "M-1000", open: 150, finished: 50 }],
-    };
-    const text = read(map);
+    });
+    const lines = text.split("\n");
+    const head = lines.find((line) => line.startsWith(`Under ${ROOT}:`)) ?? "";
+    const left = lines.find((line) => line.startsWith("Left out as of ")) ?? "";
     const shown = mapLines(text);
-    expect(utf8.encode(shown.join("\n")).length).toBeLessThanOrEqual(MAP_BYTES);
+    expect(utf8.encode([head, ...shown, left].join("\n")).length).toBeLessThanOrEqual(MAP_BYTES);
     // The rows directly under the task come first.
-    expect(shown.slice(0, 2).map((line) => line.split(" · ")[0])).toEqual([
-      "- M-1000",
-      "  - M-2000",
-    ]);
+    expect(shown[0]?.split(" · ")[0]).toBe("- M-1000");
     const keys = new Set(shown.map((line) => line.trim().split(" ")[1]));
-    for (const row of top) expect(keys.has(row.key)).toBe(true);
-    // Every row not shown is counted once, under its branch, with the call that lists it.
-    const left = /Left out as of [^:]+: (.*)\.$/mu.exec(text)?.[1] ?? "";
     const groups = [
       ...left.matchAll(
-        /(\d+) under (M-\d+) \((\d+) open, (\d+) finished\), list_tree root "(M-\d+)"/gu,
+        /(\d+) under ([^(;]+?) \((\d+) open, (\d+) finished\), list_tree root "([^"]+)"/gu,
       ),
     ];
-    expect(groups.length).toBeGreaterThan(0);
-    for (const g of groups) {
-      expect(g[2]).toBe(g[5]);
-      expect(Number(g[1])).toBe(Number(g[3]) + Number(g[4]));
-    }
+    // Named branches, and the rest summed under the task.
+    expect(groups.length).toBeGreaterThan(1);
+    expect(groups.at(-1)?.[2]).toMatch(new RegExp(`^\\d+ other rows of ${ROOT}$`, "u"));
+    expect(groups.at(-1)?.[5]).toBe(ROOT);
+    for (const g of groups.slice(0, -1)) expect(g[2]).toBe(g[5]);
+    for (const g of groups) expect(Number(g[1])).toBe(Number(g[3]) + Number(g[4]));
     const total = groups.reduce((n, g) => n + Number(g[1]), 0);
     expect(total).toBe(rows.length - keys.size + 200);
   });
 
-  test("briefs go to the most useful rows while the room holds, and the rows left short are said", () => {
+  test("briefs go to the most useful rows while the room holds; a row without its brief says so", () => {
     const rows = Array.from({ length: 80 }, (_, i) =>
       step(i, { brief: `Brief ${String(i)} ${"b".repeat(150)}` }),
     );
     const text = read({ counts: counts(80, 0), tier: "brief", rows });
     const shown = mapLines(text);
     expect(utf8.encode(shown.join("\n")).length).toBeLessThanOrEqual(MAP_BYTES);
-    // Every row is there as a title; the first ones carry their brief, cut where it is shown.
-    expect(shown.filter((line) => line.startsWith("- M-"))).toHaveLength(80);
+    const heads = shown.filter((line) => line.startsWith("- M-"));
+    expect(heads).toHaveLength(80);
+    // The first rows carry their brief, cut where it is shown; the last say they lost it.
     expect(shown[1]).toBe(`  Brief 0 ${"b".repeat(112)}... (+38 chars)`);
-    expect(text).toMatch(
-      /\d+ of these show less than the rest: read one whole with get_task task "M-\d+"\./u,
-    );
+    expect(heads.at(-1)).toMatch(/ \[brief not shown\]$/u);
+    const marked = heads.filter((line) => line.endsWith(" [brief not shown]")).length;
+    expect(shown.filter((line) => line.startsWith("  Brief "))).toHaveLength(80 - marked);
     expect(text).not.toContain("Left out");
   });
 
@@ -160,6 +197,56 @@ describe("[S2.tree.map.service] the map of what is under a task, as an agent rea
     expect(text).toContain("Title: Fix appointment time zones");
     expect(text).toContain("Context");
     expect(text).toContain("Log, newest (1 of 1)");
+  });
+
+  test("a task under an archived project, or in the Trash, says so where the map begins", () => {
+    const rows = [step(1)];
+    expect(
+      read({ counts: counts(1, 0), tier: "full", rows, hidden: { state: "trash", of: ROOT } }),
+    ).toContain(`Under ${ROOT}: 1 step (1 open, 0 finished) · ${ROOT} is in the Trash`);
+    expect(
+      read({
+        counts: { ...counts(1, 0), archived: 2, trash: 1 },
+        tier: "full",
+        rows,
+        hidden: { state: "archived", of: "p_6e0j4n8s2w6a0e4j8n2s6w0b4f" },
+      }),
+    ).toContain(
+      "1 step (1 open, 0 finished) · 2 projects archived, what is in them not counted · 1 put in the Trash with what was under it · it is under p_6e0j4n8s2w6a0e4j8n2s6w0b4f, which is archived",
+    );
+  });
+});
+
+describe("[S2.tree.map.service] a step keeps its own texts beside the notes on its task", () => {
+  test("a long note to agents on the task above takes no room from the step's own note to agents and context", () => {
+    const own = { ...base, task: { ...base.task, context: "c".repeat(700) } };
+    const note = (text: string) => ({
+      ref: "n1",
+      kind: "note" as const,
+      by: "user",
+      for_agents: true as const,
+      at: "2026-11-10T09:00:00.000Z",
+      text,
+    });
+    const alone = renderResult("task.get", own);
+    const under = renderResult("task.get", {
+      ...own,
+      step_of: [
+        {
+          ref: "M-60",
+          title: "Build the shelf",
+          pages: 0,
+          instructions: [note("o".repeat(3_600))],
+        },
+      ],
+    });
+    expect(under).toContain("o".repeat(3_600));
+    for (const line of alone.split("\n").filter((l) => !l.includes("ttasks-data"))) {
+      if (line.startsWith("M-14 ·") || line === "") continue;
+      expect(under.split("\n")).toContain(line);
+    }
+    expect(under).toContain("Keep the old export format until Lumen confirms the change.");
+    expect(under).toContain("c".repeat(700));
   });
 });
 

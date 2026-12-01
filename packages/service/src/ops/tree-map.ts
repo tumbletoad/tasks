@@ -26,6 +26,14 @@ const SUBTREE =
 
 const SPACE_ROW = "SELECT * FROM main.space WHERE one = 1";
 
+/** The root, or the nearest node above it, that is archived or in the Trash. */
+const HIDDEN =
+  "WITH RECURSIVE up(id, depth) AS (SELECT $root, 0 UNION ALL SELECT n.parent_id, up.depth + 1 " +
+  "FROM main.nodes n JOIN up ON n.id = up.id WHERE n.parent_id IS NOT NULL) " +
+  "SELECT n.id, n.kind, t.ref, n.deleted_at IS NOT NULL AS trash FROM up " +
+  "JOIN main.nodes n ON n.id = up.id LEFT JOIN main.tasks t ON t.id = n.id " +
+  "WHERE n.deleted_at IS NOT NULL OR n.archived_at IS NOT NULL ORDER BY up.depth LIMIT 1";
+
 /** The descriptions and first pages of the rows a map may show in full. */
 const DESCRIPTIONS =
   "SELECT id, description FROM main.nodes WHERE id IN (SELECT value FROM json_each($ids))";
@@ -56,9 +64,13 @@ export interface TreeRead {
   /** The root's key: a task's reference, a project's ID, or "space". */
   readonly root: string;
   readonly counts: Counts;
+  /** The root, or a node above it, is archived or in the Trash. */
+  readonly hidden?: Hidden;
   /** Most useful first: open work before finished, then the nearest, then due, then changed. */
   readonly ranked: readonly Node[];
 }
+
+type Hidden = NonNullable<TreeMap["hidden"]>;
 
 const isFinished = (row: Row): boolean =>
   typeof row["lifecycle"] === "string" && row["lifecycle"] !== "active";
@@ -93,11 +105,21 @@ export async function readTree(
   rootId: string | undefined,
   root: string,
 ): Promise<TreeRead> {
-  const [space, rows] = await treeTables(served).transaction("deferred", [
+  const [space, rows, above] = await treeTables(served).transaction("deferred", [
     { sql: SPACE_ROW, mode: "get", params: {} },
     { sql: SUBTREE, mode: "all", params: { root: rootId ?? null } },
+    { sql: HIDDEN, mode: "get", params: { root: rootId ?? null } },
   ]);
-  return treeOf(spaceFacts(space), root, rows as Row[]);
+  const facts = spaceFacts(space);
+  const tree = treeOf(facts, root, rows as Row[]);
+  const at = above as Row | null | undefined;
+  if (at === null || at === undefined) return tree;
+  const hidden: Hidden = {
+    state: at["trash"] === 1 ? "trash" : "archived",
+    of:
+      at["kind"] === "project" ? text(at["id"]) : formatTaskRef(facts.refPrefix, Number(at["ref"])),
+  };
+  return { ...tree, hidden };
 }
 
 function treeOf(space: SpaceFacts, root: string, rows: readonly Row[]): TreeRead {
@@ -225,6 +247,7 @@ export async function mapOf(served: WorkerConnection, tree: TreeRead): Promise<T
   }
   return {
     counts: tree.counts,
+    ...(tree.hidden === undefined ? {} : { hidden: tree.hidden }),
     tier,
     rows,
     ...(beyond.size === 0 ? {} : { beyond: [...beyond.values()] }),
@@ -316,7 +339,11 @@ export function treePage(
   tree: TreeRead,
   depth: number,
   from: number,
-): { rows: MapRow[]; next?: number } {
+): {
+  rows: MapRow[];
+  continues: { key: string; title: string; depth: number }[];
+  next?: number;
+} {
   const children = new Map<Node | undefined, Node[]>();
   for (const node of tree.ranked) {
     const list = children.get(node.parent) ?? [];
@@ -333,8 +360,15 @@ export function treePage(
   };
   walk(undefined);
   const page = listed.slice(from, from + TREE_PAGE);
+  // A page that starts under rows of a page before names them, so no row stands without its parent:
+  // in the tree's order, every row's parents not on this page are the first row's.
+  const continues: { key: string; title: string; depth: number }[] = [];
+  for (let above = page[0]?.parent; above !== undefined; above = above.parent) {
+    continues.unshift({ key: above.key, title: text(above.row["title"]), depth: above.depth });
+  }
   return {
     rows: page.map((node) => rowOf(node, tree.root, true)),
+    continues,
     ...(from + TREE_PAGE < listed.length ? { next: from + TREE_PAGE } : {}),
   };
 }

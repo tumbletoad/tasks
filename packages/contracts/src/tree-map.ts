@@ -52,9 +52,19 @@ export const TreeRow = z.strictObject({
 export const TreeCounts = TreeUnder.extend({
   projects: Count.describe("Projects under it that are not archived"),
   routines: Count.describe("Routines under it"),
-  archived: Count.describe("Archived projects under it: counted, not read"),
-  trash: Count.describe("Tasks and routines in the Trash under it: counted, not read"),
+  archived: Count.describe("Projects archived under it; what is in them is not counted"),
+  trash: Count.describe(
+    "Tasks and routines put in the Trash under it, each once with what was under it",
+  ),
 });
+
+/** The root, or a node above it, is archived or in the Trash: its rows are not current work. */
+export const TreeHidden = z
+  .strictObject({
+    state: z.enum(["archived", "trash"]).describe("Archived, or in the Trash"),
+    of: TreeKey.describe("The root, or the nearest node above it, that is"),
+  })
+  .describe("The root is archived or in the Trash, or under a node that is");
 
 /**
  * The tier a map aims for, by the open work under its root: up to 8, each row in full; up to 80,
@@ -70,6 +80,7 @@ export const MapTier = z.enum(["full", "brief", "titles"]);
  */
 export const TreeMap = z.strictObject({
   counts: TreeCounts.describe("What is under the root, at every depth"),
+  hidden: TreeHidden.optional(),
   tier: MapTier.describe("How much of each row it aims to show"),
   rows: z.array(TreeRow).max(MAP_ROWS).describe("Most useful first; a row's parent before it"),
   beyond: z

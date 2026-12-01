@@ -669,9 +669,9 @@
         "additionalProperties": false,
         "properties": {
           "cursor": {
-            "description": "The last page's cursor",
-            "maxLength": 8,
-            "pattern": "^r[1-9][0-9]{0,6}$",
+            "description": "The last page's cursor; it keeps that page's depth",
+            "maxLength": 12,
+            "pattern": "^r[1-9][0-9]{0,6}d[1-9][0-9]?$",
             "type": "string"
           },
           "depth": {

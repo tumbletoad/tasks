@@ -8313,7 +8313,7 @@
                     "description": "What is under the root, at every depth",
                     "properties": {
                       "archived": {
-                        "description": "Archived projects under it: counted, not read",
+                        "description": "Projects archived under it; what is in them is not counted",
                         "maximum": 9007199254740991,
                         "minimum": 0,
                         "type": "integer"
@@ -8343,7 +8343,7 @@
                         "type": "integer"
                       },
                       "trash": {
-                        "description": "Tasks and routines in the Trash under it: counted, not read",
+                        "description": "Tasks and routines put in the Trash under it, each once with what was under it",
                         "maximum": 9007199254740991,
                         "minimum": 0,
                         "type": "integer"
@@ -8356,6 +8356,30 @@
                       "routines",
                       "archived",
                       "trash"
+                    ],
+                    "type": "object"
+                  },
+                  "hidden": {
+                    "additionalProperties": false,
+                    "description": "The root is archived or in the Trash, or under a node that is",
+                    "properties": {
+                      "of": {
+                        "description": "The root, or the nearest node above it, that is",
+                        "maxLength": 40,
+                        "type": "string"
+                      },
+                      "state": {
+                        "description": "Archived, or in the Trash",
+                        "enum": [
+                          "archived",
+                          "trash"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "state",
+                      "of"
                     ],
                     "type": "object"
                   },
@@ -14342,9 +14366,9 @@
         "additionalProperties": false,
         "properties": {
           "cursor": {
-            "description": "The last page's cursor",
-            "maxLength": 8,
-            "pattern": "^r[1-9][0-9]{0,6}$",
+            "description": "The last page's cursor; it keeps that page's depth",
+            "maxLength": 12,
+            "pattern": "^r[1-9][0-9]{0,6}d[1-9][0-9]?$",
             "type": "string"
           },
           "depth": {
@@ -14372,12 +14396,43 @@
             "pattern": "^[0-9]{1,10}\\.[0-9]{1,15}\\.[0-9a-hjkmnp-tv-z]{8}$",
             "type": "string"
           },
+          "continues": {
+            "description": "The rows from a page before that this page's first rows stand under, top first",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "depth": {
+                  "description": "Levels below the root",
+                  "maximum": 32,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "key": {
+                  "description": "A task's reference, a project's ID, or \"space\"",
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                "title": {
+                  "description": "Title",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "title",
+                "depth"
+              ],
+              "type": "object"
+            },
+            "maxItems": 32,
+            "type": "array"
+          },
           "counts": {
             "additionalProperties": false,
             "description": "What is under the root, at every depth",
             "properties": {
               "archived": {
-                "description": "Archived projects under it: counted, not read",
+                "description": "Projects archived under it; what is in them is not counted",
                 "maximum": 9007199254740991,
                 "minimum": 0,
                 "type": "integer"
@@ -14407,7 +14462,7 @@
                 "type": "integer"
               },
               "trash": {
-                "description": "Tasks and routines in the Trash under it: counted, not read",
+                "description": "Tasks and routines put in the Trash under it, each once with what was under it",
                 "maximum": 9007199254740991,
                 "minimum": 0,
                 "type": "integer"
@@ -14425,8 +14480,32 @@
           },
           "cursor": {
             "description": "Pass it for the next page",
-            "pattern": "^r[1-9][0-9]{0,6}$",
+            "pattern": "^r[1-9][0-9]{0,6}d[1-9][0-9]?$",
             "type": "string"
+          },
+          "hidden": {
+            "additionalProperties": false,
+            "description": "The root is archived or in the Trash, or under a node that is",
+            "properties": {
+              "of": {
+                "description": "The root, or the nearest node above it, that is",
+                "maxLength": 40,
+                "type": "string"
+              },
+              "state": {
+                "description": "Archived, or in the Trash",
+                "enum": [
+                  "archived",
+                  "trash"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "of"
+            ],
+            "type": "object"
           },
           "root": {
             "additionalProperties": false,
