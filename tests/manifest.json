@@ -2277,6 +2277,13 @@
       "profiles": ["v1"]
     },
     {
+      "id": "S2.replay.reads-launch-runs",
+      "title": "What the launch path reads on a tree space, held to the transcript the repository keeps: a task's T3 Code threads, the newest confirmed one per task and instance, of one task and of the space, with one the service found lost, one of a routine and one of a task in the Trash; and the questions a background run replies to, in their order",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "S2.replay.recorded",
       "title": "Named sequences of the write path held by pinned clocks to the transcript the repository keeps, every answer, refusal and read with each sequence's feed batch, task histories and activity list: notes written, edited, removed and put back on a project and the space; drafts with their log and sources, one matching an existing task by its key with its log, sources and new groups left out, and a finish's follow-up in new groups; a launch refused for a task in the Trash and sent again once it is back; a routine made, done, skipped and paused, and an agent's check-off refused; a page edited, appended to and renamed; Undo held back by a script's log and by its change, then taken anyway and redone; and every receipt each sequence's space keeps, its results by their slots",
       "owner": "M3",

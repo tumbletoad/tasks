@@ -1,0 +1,11 @@
+{"t3":"space","threads":[{"launch":"la#1","task":"t#1","ref":"M-3","instance":"t3-personal","thread":"fixture-thread-6"},{"launch":"la#2","task":"t#2","ref":"M-2","instance":"t3-personal","thread":"fixture-thread-4"},{"launch":"la#3","task":"t#3","ref":"M-1","instance":"t3-work","thread":"fixture-thread-3"},{"launch":"la#4","task":"t#3","ref":"M-1","instance":"t3-personal","thread":"fixture-thread-2"}]}
+{"t3":"t#3","threads":[{"launch":"la#3","task":"t#3","ref":"M-1","instance":"t3-work","thread":"fixture-thread-3"},{"launch":"la#4","task":"t#3","ref":"M-1","instance":"t3-personal","thread":"fixture-thread-2"}]}
+{"t3":"t#2","threads":[{"launch":"la#2","task":"t#2","ref":"M-2","instance":"t3-personal","thread":"fixture-thread-4"}]}
+{"t3":"t#1","threads":[{"launch":"la#1","task":"t#1","ref":"M-3","instance":"t3-personal","thread":"fixture-thread-6"}]}
+{"t3":"t#4","threads":[]}
+{"replied":"ru#1","questions":[]}
+{"replied":"ru#2","questions":["Fixture which grey?"]}
+{"replied":"ru#3","questions":["Fixture matt or gloss?"]}
+{"note":"t#2","read":"Fixture note on t#2"}
+{"note":"t#4","read":null}
+{"note":"p#1","read":null}
