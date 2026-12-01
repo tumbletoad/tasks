@@ -3,7 +3,6 @@
 // backup the build cannot bring forward is said as that, and a restore of the latest stops at it.
 // Fixture text only.
 import { cpSync, existsSync, mkdirSync, readFileSync } from "node:fs";
-import { DatabaseSync } from "node:sqlite";
 import { basename, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import {
@@ -18,6 +17,7 @@ import {
 } from "@ttasks/storage";
 import { checkedDriver } from "@ttasks/testkit";
 import { restoreBackupWith } from "../../storage/src/restore/restore.ts";
+import { rawWriter } from "../../storage/test/backup-helpers.ts";
 import { readSnapshot } from "../src/http/feed.ts";
 import { opCall } from "../src/ops/index.ts";
 import { contractWorld, type ContractWorld } from "./contract/suite.ts";
@@ -117,7 +117,7 @@ describe("[A1.5.restore.older-backup] an older backup restored into a new folder
   test("a backup without its search index restores, with the index made from its own tasks", async () => {
     const checked = await checkedDriver();
     const older = olderCopy("older-unindexed");
-    const raw = new DatabaseSync(join(older, "space.db"), { defensive: false });
+    const raw = await rawWriter(older);
     try {
       raw.exec("DROP TABLE search_fts; DROP TABLE search_docs");
     } finally {
