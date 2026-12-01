@@ -439,6 +439,20 @@ test.describe("[A7.3.12.m5-06.e2e.screens] The task's window in both themes: scr
   }) => {
     const tag = `${test.info().project.name}-screens`;
     const { ref } = await richTask(world, tag);
+    // Steps under it, one of them done.
+    await world.op(world.mira.id, "task.add", {
+      tasks: [
+        { title: `Export the clinic's bookings (${tag})`, under: ref },
+        { title: `Compare the two exports (${tag})`, under: ref },
+      ],
+    });
+    // A finished task with its outcome.
+    const done = await addTask(world, { title: `Send the DST note (${tag})`, area: "lumen" });
+    await world.op(world.mira.id, "task.finish", {
+      task: done,
+      outcome: `Sent to the clinic with the corrected times (${tag}).`,
+      base: await asOf(world, done),
+    });
     await eachTheme(world, async (theme) => {
       // axe runs its own script in the page: a context of its own without the page's CSP.
       const context = await browser.newContext({
@@ -472,6 +486,16 @@ test.describe("[A7.3.12.m5-06.e2e.screens] The task's window in both themes: scr
         await dialog.locator('[data-part="window-details"]').click();
         await expect(dialog.getByRole("radiogroup", { name: "Status" })).toBeVisible();
         await picture(page, `window-${theme}-390-details.png`);
+
+        // A finished task: its outcome, and Reopen where its status was.
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.goto(`${world.origin}/s/${world.mira.id}/task/${done}`);
+        const finished = taskWindow(page, done);
+        await expect(finished.locator('[data-part="outcome"]')).toBeVisible({ timeout: SLOW_MS });
+        await expect(finished.locator('[data-part="reopen"]')).toBeVisible();
+        await picture(page, `window-finished-${theme}-1440.png`);
+        await page.setViewportSize({ width: 390, height: 844 });
+        await picture(page, `window-finished-${theme}-390.png`);
       } finally {
         await context.close();
       }

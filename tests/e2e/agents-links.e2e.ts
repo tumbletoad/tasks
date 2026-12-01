@@ -11,7 +11,7 @@ import { expect, type Page } from "@playwright/test";
 import { ttamAgent, ttamHome } from "../../packages/testkit/src/index.ts";
 import { FAKE_INSTANCE } from "./fake-terminal.ts";
 import { test } from "./fixture.ts";
-import { axeFound, eachTheme, openTask, picture, showsSpace, signIn } from "./page.ts";
+import { axeFound, eachTheme, openTask, picture, showsSpace, signIn, taskWindow } from "./page.ts";
 import { CODEX_INSTANCE, SLOW_MS, type World } from "./world.ts";
 
 const HOME = "claude-e2e";
@@ -190,9 +190,7 @@ test.describe("[A5.agents.e2e.links] each agent shows once, with its task and it
       await shots(page, world, "other-space");
       await link.click();
       await showsSpace(page, world.mira.name);
-      await expect(
-        page.locator(`main li[data-task="${refs.asks}"] [data-part="title"]`),
-      ).toHaveAttribute("aria-expanded", "true", { timeout: SLOW_MS });
+      await expect(taskWindow(page, refs.asks)).toBeVisible({ timeout: SLOW_MS });
 
       // A task whose conversation in a terminal waits while its background run works, as an
       // earlier run's conversation resumed by hand beside the current run: two lines, each in its

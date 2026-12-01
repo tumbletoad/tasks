@@ -280,7 +280,7 @@ test.describe("[A7.3.12.m5-07.e2e.strip] The composer's strip: Note, Open and Co
     world.release(ref);
   });
 
-  test("Ask from a card scrolled past its composer brings the composer out from under the top bar, and typing in the top field moves no list", async ({
+  test("Ask from a window scrolled down its long description: the composer stays in sight at the window's foot and takes the request, and typing in the top field moves no list", async ({
     page,
     world,
   }) => {
@@ -308,23 +308,23 @@ test.describe("[A7.3.12.m5-07.e2e.strip] The composer's strip: Note, Open and Co
       });
     }
     await page.setViewportSize({ width: 1440, height: 560 });
-    await openTask(page, world, ref);
+    const card = await openTask(page, world, ref);
     const composer = composerOf(page, ref);
-    const bar = await page.evaluate(() =>
-      Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--k-top")),
-    );
     const before = await composer.boundingBox();
     if (before === null) throw new Error("The composer has no box");
-    await page.evaluate((by) => {
-      window.scrollBy(0, by);
-    }, before.y - 8);
-    expect((await composer.boundingBox())?.y).toBeLessThan(bar);
-    await taskWindow(page, ref).locator('[data-part="source"]').getByRole("img").click();
+    // The main column scrolls in itself: the composer under it does not move.
+    const main = card.locator('[data-part="window-main"]');
+    await main.evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+    });
+    expect(await main.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    expect(await composer.boundingBox()).toEqual(before);
+    await card.locator('[data-part="source"]').getByRole("img").click();
     await expect(composer).toBeFocused();
     await expect(composer).toHaveValue(/Change the sources/u);
-    await expect
-      .poll(async () => (await composer.boundingBox())?.y ?? 0)
-      .toBeGreaterThanOrEqual(bar);
+    await expect(composer).toBeInViewport();
+    await page.keyboard.press("Escape");
+    await expect(card).toBeHidden();
 
     // The top field, typed into with the list scrolled down, leaves the list where it is.
     await page.evaluate(() => {
@@ -705,7 +705,7 @@ test.describe("[A7.3.12.m5-07.e2e.keys] The composer's keys: never while an inpu
 
     // The sheet lists the composer's keys; Enter in the sheet is the sheet's, not the note's.
     await composer.fill("Not sent from the sheet");
-    await page.locator("main").focus();
+    await taskWindow(page, ref).locator('[data-part="window-heading"]').focus();
     await page.keyboard.press("?");
     const sheet = page.getByRole("dialog", { name: "Keyboard shortcuts" });
     await expect(sheet).toBeVisible();
@@ -984,6 +984,8 @@ test.describe("[A7.3.12.m5-07.e2e.reload] Nothing typed is lost by a reload", ()
     const size = page.viewportSize();
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 900 });
+      // At 390 px the properties are behind Details.
+      if (width === 390) await row.locator('[data-part="window-details"]').click();
       await unsaved.scrollIntoViewIfNeeded();
       await picture(page, `lone-kept-priority-${String(width)}.png`);
     }
