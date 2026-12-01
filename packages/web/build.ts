@@ -23,7 +23,7 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build, type Plugin, type Rolldown } from "vite";
 import { PRODUCT_NAME } from "@ttasks/brand";
-import { ICON_SVG, iconPng } from "@ttasks/brand/icons";
+import { FAVICON_SVG, ICON_SVG, iconPng } from "@ttasks/brand/icons";
 import { SUMI, shippedThemeCss } from "./src/theme/themes.ts";
 
 export const WEB_DIR = dirname(fileURLToPath(import.meta.url));
@@ -74,7 +74,8 @@ const themeTokens: Plugin = {
 /**
  * The web app manifest: Chromium-family browsers can install the page as an app
  * window, and no service worker is registered (U27). The name and the icon come from
- * packages/brand.
+ * packages/brand. The tab's icon is the gate that follows the browser's light or dark, with the
+ * Sumi tile as a PNG behind it for a browser that takes no SVG.
  */
 const webManifest: Plugin = {
   name: "web-manifest",
@@ -84,7 +85,12 @@ const webManifest: Plugin = {
       { tag: "link", attrs: { rel: "manifest", href: "/manifest.webmanifest" }, injectTo: "head" },
       {
         tag: "link",
-        attrs: { rel: "icon", href: "/icon.svg", type: "image/svg+xml" },
+        attrs: { rel: "icon", href: "/icon-32.png", sizes: "32x32", type: "image/png" },
+        injectTo: "head",
+      },
+      {
+        tag: "link",
+        attrs: { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
         injectTo: "head",
       },
       { tag: "meta", attrs: { name: "theme-color", content: SUMI.tokens.bg }, injectTo: "head" },
@@ -110,6 +116,8 @@ const webManifest: Plugin = {
     const files: [string, string | Buffer][] = [
       ["manifest.webmanifest", `${JSON.stringify(manifest, null, 2)}\n`],
       ["icon.svg", readFileSync(ICON_SVG)],
+      ["favicon.svg", readFileSync(FAVICON_SVG)],
+      ["icon-32.png", readFileSync(iconPng(32))],
       ["icon-192.png", readFileSync(iconPng(192))],
       ["icon-512.png", readFileSync(iconPng(512))],
     ];
