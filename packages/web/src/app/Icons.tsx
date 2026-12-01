@@ -3,7 +3,7 @@
 // decorative: the control that holds it has its name from the message catalogue.
 import type { ReactNode } from "react";
 import type { View } from "@ttasks/client/today";
-import type { Section } from "./settings-address.ts";
+import type { Section } from "./settings-address.tsx";
 
 export function Icon({ children }: { readonly children: ReactNode }) {
   return (

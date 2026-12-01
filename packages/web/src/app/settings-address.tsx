@@ -33,7 +33,7 @@ export function settingsOf(search: Record<string, unknown>): Section | "" | unde
 
 /** `href` (a path with its search) with Settings at `section`, or without Settings. */
 export function withSettings(href: string, section: Section | "" | undefined): string {
-  const url = new URL(href, "http://page");
+  const url = new URL(href, window.location.origin);
   if (section === undefined) url.searchParams.delete("settings");
   else url.searchParams.set("settings", section);
   return `${url.pathname}${url.search}${url.hash}`;
