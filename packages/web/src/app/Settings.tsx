@@ -30,6 +30,7 @@ import { useT, type MessageId, type Translate } from "../i18n/intl.tsx";
 import { useSheet } from "../keys/Sheet.tsx";
 import { useKeyLabel } from "../keys/labels.ts";
 import { isThemeChoice, THEME_CHOICES, type ThemeChoice } from "../theme/preference.ts";
+import type { ThemeName } from "../theme/tokens.ts";
 import { WindowFrame, WindowOverlay } from "../window/Window.tsx";
 import { AgentApps } from "./AgentApps.tsx";
 import { EffortLevels } from "./EffortLevels.tsx";
@@ -44,20 +45,27 @@ import { SECTIONS, SettingsLink, useSettings, type Section } from "./settings-ad
 
 const styles = classes(css, [
   "button",
+  "card",
   "description",
   "dot",
   "folder",
   "group",
   "label",
+  "menu",
   "name",
   "note",
   "option",
   "options",
+  "page",
+  "press",
+  "sample",
+  "screen",
   "section",
   "sections",
   "settings",
   "status",
   "switch",
+  "themes",
   "thumb",
   "track",
   "where",
@@ -294,13 +302,16 @@ function Appearance() {
         }}
       >
         <Label className={styles.label}>{t("settings.theme")}</Label>
-        <div className={styles.options}>
+        <div className={styles.themes}>
           {THEME_CHOICES.map((choice) => {
             const [name, note] = LABELS[choice];
             return (
               <RadioField key={choice} value={choice}>
-                <RadioButton className={styles.option}>
-                  <span className={styles.dot} aria-hidden="true" />
+                <RadioButton className={styles.card}>
+                  <span className={styles.sample} aria-hidden="true">
+                    <Screen theme={choice === "sumi" ? "sumi" : "washi"} />
+                    {choice === "system" ? <Screen theme="sumi" half /> : null}
+                  </span>
                   <span className={styles.name}>{t(name)}</span>
                   <span className={styles.note}>{t(note)}</span>
                 </RadioButton>
@@ -310,6 +321,27 @@ function Appearance() {
         </div>
       </RadioGroup>
     </section>
+  );
+}
+
+/**
+ * The page drawn small in one theme's own tokens: the side menu with the current view, two lines
+ * of text and a button. System's card lays Sumi's half over Washi's.
+ */
+function Screen({ theme, half = false }: { readonly theme: ThemeName; readonly half?: boolean }) {
+  return (
+    <span className={styles.screen} data-theme-sample={theme} data-half={half || undefined}>
+      <span className={styles.menu}>
+        <span />
+        <span />
+        <span />
+      </span>
+      <span className={styles.page}>
+        <span />
+        <span />
+        <span className={styles.press} />
+      </span>
+    </span>
   );
 }
 
