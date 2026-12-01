@@ -768,6 +768,7 @@ export function Context({
             <Add
               label={t("text.addContext")}
               part="add-context"
+              kept={{ space, owner: task.id, part: "context" }}
               onPress={() => {
                 setEditing(true);
               }}
@@ -789,6 +790,7 @@ export function Context({
             <Pen
               label={t("text.editContext")}
               why={partial ? t("text.partial") : undefined}
+              kept={{ space, owner: task.id, part: "context" }}
               onPress={() => {
                 setEditing(true);
               }}

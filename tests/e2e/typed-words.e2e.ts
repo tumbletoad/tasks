@@ -3,7 +3,7 @@
 // Enter in the top field takes the marked project before it adds. Made-up text.
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { picture, showsSpace, signIn, taskOn, taskWindow, threadDrawn } from "./page.ts";
+import { eachTheme, picture, showsSpace, signIn, taskOn, taskWindow, threadDrawn } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
 interface Added {
@@ -20,7 +20,7 @@ async function addTask(world: World, title: string): Promise<string> {
 const toast = (page: Page) => page.locator('[data-part="toast-text"]');
 
 test.describe("[A5.text.escape.e2e] Escape in a description keeps the words typed", () => {
-  test("the box closes on Escape with the words kept as its draft and the focus on its pen; they are there when the window opens again and save then; Escape in the one-line brief lets go", async ({
+  test("the box closes on Escape with the words kept as its draft, said beside its pen, and the focus on that pen; they are there when the window opens again and save then; Escape in the one-line brief lets go", async ({
     page,
     world,
   }) => {
@@ -39,7 +39,12 @@ test.describe("[A5.text.escape.e2e] Escape in a description keeps the words type
     await expect(window).toBeVisible();
     await expect(addDescription).toBeFocused();
     await expect(toast(page)).toHaveCount(0);
-    await picture(page, "escape-description-pen.png");
+    // The closed box says its words wait.
+    const kept = window.locator('[data-part="draft-kept"]');
+    await expect(kept).toHaveText("Draft kept");
+    await eachTheme(world, async (theme) => {
+      await picture(window, `escape-description-kept-${theme}.png`);
+    });
 
     // The window closed and opened again: the box is open on the words, as after Back.
     await page.keyboard.press("Escape");
@@ -52,6 +57,7 @@ test.describe("[A5.text.escape.e2e] Escape in a description keeps the words type
     await page.keyboard.press("Control+Enter");
     await expect(toast(page)).toHaveText(`Description of ${ref} changed`);
     await expect(window.locator('[data-part="context"]')).toContainText("one for the photos");
+    await expect(kept).toHaveCount(0);
 
     // The brief is one line: Escape lets its words go.
     await window.getByRole("button", { name: "Add a brief" }).click();

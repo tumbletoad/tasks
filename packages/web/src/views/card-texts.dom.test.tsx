@@ -443,6 +443,7 @@ describe("[A5.text.add.web.card] a task's brief and description in its card", ()
     // The focus is back on the pen that opened the box.
     await settle();
     expect(document.activeElement).toBe(button("Edit the description"));
+    expect($('[data-part="draft-kept"]')?.textContent).toBe("Draft kept");
     click(button("Edit the description"));
     expect(box()?.value).toBe("At the other branch.");
     // From the Preview alike.

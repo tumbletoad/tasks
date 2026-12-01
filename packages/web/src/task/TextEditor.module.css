@@ -58,6 +58,18 @@
   height: 14px;
 }
 
+/* Words typed and kept while the box is closed: said beside the pen, quietly, in its own size. */
+.kept {
+  font-size: 0.75rem;
+  font-style: italic;
+  color: var(--k-muted);
+  white-space: nowrap;
+}
+
+.add .kept {
+  margin-inline-start: 6px;
+}
+
 .box {
   display: flex;
   flex-direction: column;

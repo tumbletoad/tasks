@@ -688,6 +688,9 @@ function EntryLine({
           <Pen
             label={words.pen}
             why={words.partial === undefined ? undefined : t("text.partial")}
+            {...(edit === undefined
+              ? {}
+              : { kept: { space: edit.space, owner: edit.task, part: words.ref } })}
             onPress={() => {
               setEditing(true);
             }}

@@ -513,6 +513,7 @@
   "thread.editEntry": "Edit the entry by {who}",
   "thread.entryWords": "Words of the entry by {who}",
   "thread.edited": "edited by {who, select, user {you} import {the import} other {{by}}}",
+  "text.draftKept": "Draft kept",
   "text.edit": "Edit",
   "text.editSummary": "Edit the brief",
   "text.editContext": "Edit the description",

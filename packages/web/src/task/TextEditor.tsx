@@ -16,6 +16,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
@@ -31,6 +32,7 @@ import {
   keepRefusedText,
   keepTextDraft,
   letGo,
+  onUnsent,
   pageLeaving,
   readTextDraft,
   useRefusedTexts,
@@ -39,51 +41,77 @@ import {
 } from "../unsent.ts";
 import css from "./TextEditor.module.css";
 
-const styles = classes(css, ["pen", "add", "box", "row", "field", "preview"]);
+const styles = classes(css, ["pen", "add", "kept", "box", "row", "field", "preview"]);
 const line = classes(unsaved, ["line", "why", "act", "value"]);
 
 /**
  * The pen or Add that opened the box last, by what tells it from the others: a box closed by a key
  * gives the focus back to it, drawn again where the box stood, and not to the window's first link.
+ * One box is open at a time, so the one press that opened it is all there is to hold.
  */
 let opener: { readonly label: string } | { readonly part: string } | undefined;
 
 /** A log entry's own limit, the writer's: shorter than a note's or a context's. */
 export const LOG_MAX = 16_384;
 
+/** The text whose closed box may hold words the person typed and kept, for its pen to say so. */
+export interface KeptOf {
+  readonly space: string;
+  readonly owner: string;
+  readonly part: TextPart;
+}
+
+/** Whether words typed for the text wait as its draft while its box is closed. */
+function useDraftKept(of: KeptOf | undefined): boolean {
+  return useSyncExternalStore(
+    onUnsent,
+    () => of !== undefined && readTextDraft(of.space, of.owner, of.part) !== undefined,
+  );
+}
+
 /**
  * The pen that opens a text for the person to correct: always in sight, named for what it edits.
- * With `why`, it opens nothing and its tip says why.
+ * With `why`, it opens nothing and its tip says why. With `kept`, it says when typed words wait.
  */
 export function Pen({
   label,
   onPress,
   why,
+  kept,
 }: {
   readonly label: string;
   readonly onPress: () => void;
   readonly why?: string | undefined;
+  readonly kept?: KeptOf;
 }) {
   const t = useT();
+  const waits = useDraftKept(kept);
   return (
-    <button
-      type="button"
-      className={styles.pen}
-      data-part="pen"
-      aria-label={label}
-      aria-disabled={why === undefined ? undefined : true}
-      {...(why === undefined ? {} : { "aria-description": why })}
-      data-tip={why ?? t("text.edit")}
-      onClick={(event) => {
-        // The text around it asks an agent on a click: the pen only edits.
-        event.stopPropagation();
-        if (why !== undefined) return;
-        opener = { label };
-        onPress();
-      }}
-    >
-      <PencilIcon />
-    </button>
+    <>
+      <button
+        type="button"
+        className={styles.pen}
+        data-part="pen"
+        aria-label={label}
+        aria-disabled={why === undefined ? undefined : true}
+        {...(why === undefined ? {} : { "aria-description": why })}
+        data-tip={why ?? t("text.edit")}
+        onClick={(event) => {
+          // The text around it asks an agent on a click: the pen only edits.
+          event.stopPropagation();
+          if (why !== undefined) return;
+          opener = { label };
+          onPress();
+        }}
+      >
+        <PencilIcon />
+      </button>
+      {waits ? (
+        <span className={styles.kept} data-part="draft-kept">
+          {t("text.draftKept")}
+        </span>
+      ) : null}
+    </>
   );
 }
 
@@ -92,16 +120,21 @@ export function Add({
   label,
   part,
   onPress,
+  kept,
 }: {
   readonly label: string;
   readonly part: string;
   readonly onPress: () => void;
+  readonly kept?: KeptOf;
 }) {
+  const t = useT();
+  const waits = useDraftKept(kept);
   return (
     <button
       type="button"
       className={styles.add}
       data-part={part}
+      {...(waits ? { "aria-description": t("text.draftKept") } : {})}
       onClick={(event) => {
         event.stopPropagation();
         opener = { part };
@@ -110,6 +143,11 @@ export function Add({
     >
       <PencilIcon />
       {label}
+      {waits ? (
+        <span className={styles.kept} data-part="draft-kept" aria-hidden="true">
+          {t("text.draftKept")}
+        </span>
+      ) : null}
     </button>
   );
 }

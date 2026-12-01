@@ -143,6 +143,7 @@ export function Penned({
           <Pen
             label={pen}
             why={partial}
+            {...(line ? {} : { kept: { space, owner, part } })}
             onPress={() => {
               setEditing(true);
             }}
