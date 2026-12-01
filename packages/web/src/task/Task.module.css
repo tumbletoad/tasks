@@ -999,6 +999,8 @@ a + .muted,
   font-size: 0.8125rem;
   color: var(--k-text-2);
   cursor: pointer;
+  /* "Open the project" is a link that reads as the strip's other actions. */
+  text-decoration: none;
   transition: background-color var(--k-fast) var(--k-ease);
 }
 

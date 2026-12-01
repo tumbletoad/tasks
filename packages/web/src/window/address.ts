@@ -1,6 +1,6 @@
 // Which window an address shows, and how a window that names itself in the address opens and
 // closes. One window shows at a time: Settings (`?settings=<section>`), else a routine's
-// (`?routine=<ref>`), else the new task's (its own history entry), else a task's (`?task=<ref>`, in
+// (`?routine=<ref>`), else a project's (`?project=<id>`), else the new task's (its own history entry), else a task's (`?task=<ref>`, in
 // the list that holds its data). A window opens on an entry of its own over the page, so a reload
 // shows it again, Back closes it and Forward opens it again; a link to it opens it over the page it
 // names, with that page beneath it.
@@ -9,10 +9,10 @@ import { useMemo } from "react";
 import { kept } from "./history.ts";
 
 /** The windows that name themselves in the address, in the order one shows. */
-const KEYS = ["settings", "routine"] as const;
+const KEYS = ["settings", "routine", "project"] as const;
 export type WindowKey = (typeof KEYS)[number];
 
-/** A routine's reference or ID, by its shape. */
+/** A routine's reference or a project's ID, by its shape. */
 const REF = /^[A-Za-z0-9_-]{1,64}$/u;
 
 /** The value the address gives a window: Settings takes any (an unknown section is the first). */
@@ -99,7 +99,7 @@ export function standWindowsOnTheirPage(router: {
     if (!opening || /^\/s\/[^/]+\/settings(?:\/|$)/u.test(at.pathname)) return;
     opening = false;
     const key = windowShown(at);
-    if (key !== "settings" && key !== "routine") return;
+    if (key === undefined || key === "new" || key === "task") return;
     if (at.state[key] === true) return;
     window.history.replaceState(window.history.state, "", withWindow(at.href, key, undefined));
     router.history.push(withWindow(at.href, key, valueOf(at.search, key)), {

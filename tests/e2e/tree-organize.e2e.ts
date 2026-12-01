@@ -54,7 +54,7 @@ test.describe("[S2.tree.web.organize] a tree space organised from the page, with
     // The foot's New project: a name, and the top level unless another place is chosen.
     await menu(page).getByRole("button", { name: "New project", exact: true }).click();
     await expect(dialog(page).getByRole("textbox", { name: "Name" })).toBeFocused();
-    await expect(dialog(page).getByRole("button", { name: "In, Top level" })).toBeVisible();
+    await expect(dialog(page).getByRole("button", { name: "Place, Top level" })).toBeVisible();
     await expect(dialog(page)).not.toContainText(/area/iu);
     await dialog(page).getByRole("textbox", { name: "Name" }).fill("Garden");
     await dialog(page).getByRole("button", { name: "Add project" }).click();
@@ -67,13 +67,13 @@ test.describe("[S2.tree.web.organize] a tree space organised from the page, with
     // From a project's screen it goes inside that project, or wherever the person chooses: a
     // path typed with slashes finds its place.
     await main(page).getByRole("button", { name: "New project in Garden" }).click();
-    const place = dialog(page).getByRole("button", { name: "In, Garden" });
+    const place = dialog(page).getByRole("button", { name: "Place, Garden" });
     await place.click();
     await page.keyboard.type("renovation/kitchen");
     await expect(places(page).first()).toHaveText("Home › Renovation › Kitchen");
     await page.keyboard.press("Enter");
     await expect(
-      dialog(page).getByRole("button", { name: "In, Home › Renovation › Kitchen" }),
+      dialog(page).getByRole("button", { name: "Place, Home › Renovation › Kitchen" }),
     ).toBeFocused();
     await dialog(page).getByRole("textbox", { name: "Name" }).fill("Larder");
     await page.keyboard.press("Enter");
@@ -136,7 +136,7 @@ test.describe("[S2.tree.web.organize] a tree space organised from the page, with
           // On a phone the place is behind Details; the path above the name says it.
           if (width === 390) await dialog(page).locator('[data-part="window-details"]').click();
           await dialog(page)
-            .getByRole("button", { name: "In, Home › Renovation › Kitchen" })
+            .getByRole("button", { name: "Place, Home › Renovation › Kitchen" })
             .click();
           await expect(places(page).first()).toHaveText("Top level");
           await picture(page, name("new-project-in"));

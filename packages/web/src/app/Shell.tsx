@@ -17,7 +17,8 @@ import { MenuIcon } from "./Icons.tsx";
 import { SettingsWindow } from "./Settings.tsx";
 import { routineOf } from "../routine/address.ts";
 import { RoutineAt } from "../routine/RoutineCard.tsx";
-import { windowShown } from "../window/address.ts";
+import { valueOf, windowShown } from "../window/address.ts";
+import { ProjectAt } from "./ProjectWindow.tsx";
 import { settingsOf } from "./settings-address.tsx";
 import { useLive } from "../store/hooks.ts";
 import { useMachine } from "./machine.ts";
@@ -80,6 +81,9 @@ export function Shell({ space }: { readonly space: string }) {
   });
   const routine = useRouterState({
     select: (s) => routineOf(s.location.search as Record<string, unknown>),
+  });
+  const project = useRouterState({
+    select: (s) => valueOf(s.location.search as Record<string, unknown>, "project"),
   });
   // The tab's copy of its space is gone: nothing more is saved from it, so nothing invites a change.
   const ended = state.gone !== undefined;
@@ -257,6 +261,8 @@ export function Shell({ space }: { readonly space: string }) {
             <SettingsWindow section={settings ?? ""} />
           ) : shown === "routine" && routine !== undefined ? (
             <RoutineAt routineRef={routine} />
+          ) : shown === "project" && project !== undefined ? (
+            <ProjectAt id={project} />
           ) : null}
           <Toast toast={ended ? withoutAction(toast) : toast} onDone={done} handle={toastHandle} />
           <Sheet isOpen={sheet} onOpenChange={setSheet} />

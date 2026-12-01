@@ -930,7 +930,8 @@ test.describe("[M6.page.e2e.needs-nodes] A project's and the space's question un
     }
     expect(snapshots).toBe(1);
     await runPictures(page, "needs-nodes", () => needs.scrollIntoViewIfNeeded());
+    // A project's line opens its window over Today.
     await needs.getByRole("link", { name: title }).click();
-    await expect(page).toHaveURL(new RegExp(`/project/${project}$`, "u"));
+    await expect(page.locator(`[data-part="window-dialog"][data-ref="${project}"]`)).toBeVisible();
   });
 });

@@ -22,6 +22,7 @@ import { Dialog, Modal, ModalOverlay } from "react-aria-components";
 import { classes } from "../app/css.ts";
 import { CrossIcon, ChevronIcon } from "../app/Icons.tsx";
 import { useT } from "../i18n/intl.tsx";
+import { useFocusReturn } from "../library/parts.tsx";
 import css from "./Window.module.css";
 
 const styles = classes(css, [
@@ -182,6 +183,10 @@ export function WindowFrame({
 }: WindowFrameProps) {
   const t = useT();
   const head = useRef<HTMLHeadingElement>(null);
+  // Back from a window its path opened (a project's): focus goes to the link followed, after the
+  // heading took it as the window came.
+  const pathOf = useRef<HTMLElement>(null);
+  useFocusReturn(pathOf);
   const sideId = useId();
   const [details, setDetails] = useState(false);
   const footing = useFootRoom();
@@ -212,7 +217,12 @@ export function WindowFrame({
             <span dir="auto">{back.label}</span>
           </button>
         )}
-        <nav className={styles.path} aria-label={t("window.path")} data-part="window-path">
+        <nav
+          ref={pathOf}
+          className={styles.path}
+          aria-label={t("window.path")}
+          data-part="window-path"
+        >
           {path}
         </nav>
         <div className={styles.tools}>
