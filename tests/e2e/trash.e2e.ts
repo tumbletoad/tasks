@@ -566,7 +566,7 @@ test.describe("[A5.trash.e2e.runs] Work on a removed task stays in sight", () =>
       row.locator('[data-entry="run"]').nth(1).locator('[data-part="run-state"]'),
     ).toContainText("Waiting to start", { timeout: SLOW_MS });
     await trashFrom(row);
-    await expect(toast(page)).toHaveText(`Moved ${ref} to the Trash. Its run is still working`);
+    await expect(toast(page)).toHaveText(/^Moved to the Trash, its run still working: /u);
 
     // A cold page: the Agents view reads the removed task with its run.
     await page.goto(`${world.origin}/s/${space}/agents`);

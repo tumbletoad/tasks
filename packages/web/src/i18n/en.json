@@ -444,6 +444,7 @@
   "fact.areaProject": "{area} › {project}",
   "fact.created": "Created",
   "fact.createdValue": "{date} · {age}",
+  "fact.createdToday": "today",
 
   "status.open": "Open",
   "status.waiting": "Waiting",
