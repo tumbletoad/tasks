@@ -3,7 +3,7 @@
 // offers the others, as a task's does. The newest run shows below the heading as a task's run
 // shows (RunBody): its state with Stop, its answer, and Continue; one that ended asking takes the
 // person's reply, a run of its own that quotes the question.
-import { useCallback, useContext, useEffect, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Button } from "react-aria-components";
 import type { Instance, LastUsed } from "@ttasks/contracts/runs";
 import { Refused, requestId, type Run } from "../api.ts";
@@ -13,16 +13,20 @@ import { useT } from "../i18n/intl.tsx";
 import { agentFor } from "../row/launch.ts";
 import { sayMsg } from "../row/say.ts";
 import { refusedBy, useOpenAnswer } from "../row/useOpenAnswer.ts";
+import { Latest } from "../latest.ts";
 import { useLive } from "../store/hooks.ts";
 import { AgentMenu } from "../task/Composer.tsx";
 import { RunBody } from "../task/RunBody.tsx";
-import { runners, runRefusal, runView } from "../task/runs.ts";
+import { mergeRuns, runners, runRefusal, runView } from "../task/runs.ts";
 import { runName, unansweredRuns } from "../views/unanswered.ts";
 import css from "./ProjectScreen.module.css";
 import { classes } from "./css.ts";
 import { useToast } from "./frame.ts";
 
 const styles = classes(css, ["add", "runs", "reply"]);
+
+/** How often the runs are read again while one may still work, or a read failed. */
+const RUNS_REREAD_MS = 60_000;
 
 /**
  * Starts a run on `on` (a project's ID, or `space`) with `instance`, the person's words or none.
@@ -122,11 +126,35 @@ export function NodeRuns({ on }: { readonly on: string }) {
   const start = useStartRun(on);
   const answers = useOpenAnswer();
   const [runs, setRuns] = useState<readonly Run[]>([]);
+  const [failed, setFailed] = useState(false);
   const [words, setWords] = useState("");
+  // Only the newest read applies, joined with what the page holds, as a task's window reads them.
+  const reads = useRef(new Latest());
   const read = useCallback(() => {
-    api.runs(on).then(setRuns, () => undefined);
-  }, [api, on]);
+    const newest = reads.current.begin(on);
+    api.runs(on).then(
+      (list) => {
+        if (!newest()) return;
+        setRuns((known) => mergeRuns(known, list));
+        setFailed(false);
+      },
+      (error: unknown) => {
+        live.failed(error);
+        if (newest()) setFailed(true);
+      },
+    );
+  }, [api, live, on]);
   useEffect(read, [read]);
+  // Read again each minute while a run may still work (how long it is quiet goes on) or a read
+  // failed, as a task's window does.
+  const again = failed || runs.some((r) => runView(r, "").stoppable);
+  useEffect(() => {
+    if (!again) return;
+    const timer = setInterval(read, RUNS_REREAD_MS);
+    return () => {
+      clearInterval(timer);
+    };
+  }, [again, read]);
   useEffect(
     () =>
       live.onChanges(({ changes, reset }) => {
@@ -168,6 +196,11 @@ export function NodeRuns({ on }: { readonly on: string }) {
   };
   return (
     <div className={styles.runs} data-part="node-runs">
+      {failed ? (
+        <p role="status" data-part="runs-failed">
+          {t("thread.runsFailed")}
+        </p>
+      ) : null}
       <RunBody run={run} label={label} onStop={stop} onContinue={resume} node />
       {asks && instance !== undefined ? (
         <form
