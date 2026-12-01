@@ -2291,6 +2291,13 @@
       "profiles": ["v1"]
     },
     {
+      "id": "S2.replay.reads-folders",
+      "title": "What the reads of groups and folders give on a tree space, held to the transcript the repository keeps: where a task or a routine opens, in its own folder or the nearest level's above it, here and on another machine, with a cleared folder and a task in the Trash; a task's and a project's folder as a move and a bind read them; the folders and tasks here compares; and the groups with their open tasks, a project inside a project and an archived one included",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "S2.replay.recorded",
       "title": "Named sequences of the write path held by pinned clocks to the transcript the repository keeps, every answer, refusal and read with each sequence's feed batch, task histories and activity list: notes written, edited, removed and put back on a project and the space; drafts with their log and sources, one matching an existing task by its key with its log, sources and new groups left out, and a finish's follow-up in new groups; a launch refused for a task in the Trash and sent again once it is back; a routine made, done, skipped and paused, and an agent's check-off refused; a page edited, appended to and renamed; Undo held back by a script's log and by its change, then taken anyway and redone; and every receipt each sequence's space keeps, its results by their slots",
       "owner": "M3",
