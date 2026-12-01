@@ -46,6 +46,7 @@ import { searchQueryOf } from "../route.ts";
 import { Refresh } from "../routine/Refresh.tsx";
 import { carried, keepDraft, readDraft } from "../task/newDraft.ts";
 import { NewTaskWindow } from "../task/NewTaskWindow.tsx";
+import { windowShown } from "../window/address.ts";
 import { useNewTaskWindow } from "../window/history.ts";
 import { pathText } from "../task/PlacePath.tsx";
 import { CopyIcon } from "../row/icons.tsx";
@@ -270,7 +271,7 @@ export function TopBar({
   const taken = useRef(new Set<string>());
   const mounted = useRef(false);
   const windows = useNewTaskWindow();
-  const adding = useRouterState({ select: (s) => s.location.state.adding === true });
+  const adding = useRouterState({ select: (s) => windowShown(s.location) === "new" });
 
   useEffect(() => {
     mounted.current = true;
