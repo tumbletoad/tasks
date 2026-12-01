@@ -383,9 +383,9 @@ export function RoutineCard({
                       {t("routine.run")}
                     </button>
                     {run === undefined ? null : (
-                      <span className={styles.preview} data-part="routine-run">
+                      <p className={styles.preview} data-part="routine-run">
                         {t(run.id, run.values)}
-                      </span>
+                      </p>
                     )}
                   </div>
                 )}
