@@ -525,7 +525,73 @@ function submitOperations(
 ): Promise<WriteResult> {
   checkPlan(call.entry, [...sent]);
   const checked = checkedOperations(call, sent);
-  return submit(call, { commands: checked.map(toolCommand) }, { ...options, operations: checked });
+  return submit(call, { commands: commandsFor(checked) }, { ...options, operations: checked });
+}
+
+/**
+ * The tree's commands for a request's operations: each its own, but a block of drafts (their new
+ * groups, each draft's create, log and sources, then their folders), which is one command whose
+ * slots are the block's operations in their order.
+ */
+function commandsFor(ops: readonly Operation[]): TreeCommand[] {
+  const at = ops.findIndex((op) => op.kind === "task.create");
+  if (at < 0) return ops.map(toolCommand);
+  const first = ops.findIndex((op) => op.kind === "project.create" || op.kind === "task.create");
+  return [...ops.slice(0, first).map(toolCommand), draftBlock(ops.slice(first))];
+}
+
+/** A block of drafts as the tree's `tasks.draft`, in the tree's names. */
+function draftBlock(ops: readonly Operation[]): TreeCommand {
+  const groups: Record<string, unknown>[] = [];
+  const drafts: { draft: Record<string, unknown>; log?: string; sources: unknown[] }[] = [];
+  const folders: Record<string, unknown>[] = [];
+  for (const op of ops) {
+    const current = drafts[drafts.length - 1];
+    switch (op.kind) {
+      case "project.create":
+        groups.push({
+          id: op.id,
+          title: op.title,
+          ...(typeof op.area === "string" ? { under: op.area } : {}),
+        });
+        break;
+      case "task.create": {
+        const draft: Record<string, unknown> = { title: op.title };
+        if (op.id !== undefined) draft["id"] = op.id;
+        const under = op.project ?? op.area;
+        if (typeof under === "string") draft["under"] = under;
+        for (const [key, value] of Object.entries(op)) {
+          if (["kind", "id", "title", "dedupe", "link_sources", "area", "project"].includes(key)) {
+            continue;
+          }
+          draft[TREE_FIELD[key] ?? key] = value;
+        }
+        if (op.dedupe === "new") draft["on_existing"] = "create_new";
+        else if (op.link_sources === true) draft["on_existing"] = "add_sources";
+        drafts.push({ draft, sources: [] });
+        break;
+      }
+      case "log.add":
+        if (current !== undefined) current.log = op.body;
+        break;
+      case "source.add":
+        current?.sources.push(op.source);
+        break;
+      case "task.folder_set":
+        folders.push({
+          task: op.task,
+          path: op.path,
+          ...(op.carry === undefined ? {} : { carry: op.carry }),
+        });
+        break;
+      default:
+        throw new AppError({
+          code: "internal",
+          message: "The service built an operation a block of drafts does not send.",
+        });
+    }
+  }
+  return { command: "tasks.draft", input: { groups, drafts, folders } };
 }
 
 /**
@@ -4618,7 +4684,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     // them with the result. New groups first, so the drafts can name them; the drafts' results
     // are read without them.
     const pathOf = draftPathOf(ops, ids, at, sourcePaths);
-    const submitted = await submit(call, [...named.groups, ...ops], {
+    const submitted = await submitOperations(call, [...named.groups, ...ops], {
       warnings: [...archived, ...duplicates, ...folders.warnings],
       answer: { made: named.made, paths: pathsOf(ops, pathOf), shared: folders.shared },
       inserted: { at: 0, count: named.groups.length },
@@ -4970,9 +5036,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const groups = named.groups;
     const sent = [...ops.slice(0, own), ...groups, ...ops.slice(own)];
     const pathOf = draftPathOf(ops, ids, at, sourcePaths);
-    // A finish with follow-ups makes drafts, which are written by today's operations still.
-    const send = sent.length === own ? submitOperations : submit;
-    const submitted = await send(call, sent, {
+    const submitted = await submitOperations(call, sent, {
       ...(own > 1 ? { wrapUp: 1 } : {}),
       inserted: { at: own, count: groups.length },
       warnings: [...folders.warnings, ...unnamed],

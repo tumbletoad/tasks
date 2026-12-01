@@ -10,7 +10,7 @@
 // its task named is not made, as today's writer leaves it out.
 import type { Row } from "../driver.ts";
 import type { Id } from "../ids.ts";
-import { formatEntryRef, parseTaskRef } from "../refs.ts";
+import { parseTaskRef } from "../refs.ts";
 import {
   NO_SUCH_TASK,
   notActive,
@@ -21,14 +21,14 @@ import {
   type Operation,
   type OpResult,
   type TaskCreate,
-  type TaskLifecycle,
 } from "../write/request.ts";
-import { keysOf, matchOf, problem, refText } from "./commands.ts";
+import { problem, refText } from "./commands.ts";
 import { namedConflicts, TASK_ORDER } from "./conflicts.ts";
 import { versionOf } from "./results.ts";
 import { TreeProblem } from "./fields.ts";
 import type { RowEntity, Tx } from "./tx.ts";
 import { setFolder } from "./runs.ts";
+import { createDraft } from "./drafts.ts";
 import { finishTask, reopenTask, trashTask, wrapUpTask } from "./finish.ts";
 
 const SQL = {
@@ -629,62 +629,25 @@ function taskCreate(plan: Plan, i: number, op: TaskCreate): Done {
     }
     draft[NODE_TEXTS[key] ?? key] = value;
   }
-  if (log !== undefined) draft["log"] = log.body;
-  if (sources.length > 0) draft["sources"] = sources;
   if (op.dedupe === "new") draft["on_existing"] = "create_new";
   else if (op.link_sources === true) draft["on_existing"] = "add_sources";
-  // The draft's groups are made only when it does not find its task by its sources' keys.
-  const found = matchOf(tx, keysOf(sources), draft["on_existing"]).match;
-  if (found === undefined) make(plan, where.projects);
-  const said = call(tx, "tasks.add", { tasks: [draft] }, "tasks.0.") as { tasks: Row[] };
-  const made = said.tasks[0] as Row;
-  const task = tx.get(SQL.task, { id: String(made["id"]) }) as Row;
-  const exists = made["status"] === "exists";
-  if (exists && id !== undefined) {
-    plan.matched.set(id, { task: String(task["id"]), follows: found?.follows === true });
-  }
-  const base = named(task, tx);
-  const on = String(task["id"]) as Id<"t">;
-  // As today's: a match takes the log while it is open and has none the same, else leaves it out.
-  if (log !== undefined) {
-    const status =
-      made["log_added"] === true
-        ? "created"
-        : !exists || found?.follows === true
-          ? "unchanged"
-          : "existing";
-    const entry = tx.get(SQL.newestLog, { owner: on, body: log.body });
-    // The draft's log is its own operation's change, as today's rows say it.
-    if (entry !== undefined) tx.retag("notes", String(entry["id"]), logAt);
-    plan.taken.set(logAt, {
-      id: typeof entry?.["id"] === "string" ? entry["id"] : on,
-      task: on,
-      ref: base.ref,
-      ...(entry === undefined ? {} : { entry: formatEntryRef("log", Number(entry["ordinal"])) }),
-      row: entry === undefined ? base.row : { entity: "note", id: String(entry["id"]) },
-      status,
-    });
-  }
-  // Each source is its own operation's change. One a match did not take is left out.
-  const added = (made["sources"] as Added[] | undefined) ?? [];
+  const said = createDraft(
+    tx,
+    {
+      draft,
+      ...(log === undefined ? {} : { log: log.body }),
+      sources: sources.map((s) => ({ ...s })),
+    },
+    { create: i, ...(logAt < 0 ? {} : { log: logAt }), sources: sourcesAt },
+    () => {
+      make(plan, where.projects);
+    },
+  );
+  if (said.matched !== undefined && id !== undefined) plan.matched.set(id, said.matched);
+  if (said.log !== undefined) plan.taken.set(logAt, said.log);
   sourcesAt.forEach((at, k) => {
-    const said = added[k];
-    if (said === undefined) {
-      plan.taken.set(at, { id: on, task: on, ref: base.ref, row: base.row, status: "existing" });
-      return;
-    }
-    tx.retag("sources", said.source.id, at);
-    if (said.link !== undefined) tx.retag("links", said.link.id, at);
-    plan.taken.set(at, { ...addedOf(said), task: on, ref: base.ref });
+    const one = said.sources[k];
+    if (one !== undefined) plan.taken.set(at, one);
   });
-  return exists
-    ? {
-        ...base,
-        status: "existing",
-        task: on,
-        matched_by: "source_key",
-        lifecycle: task["lifecycle"] as TaskLifecycle,
-        ...(found?.ambiguous === undefined ? {} : { ambiguous: made["ambiguous"] as string[] }),
-      }
-    : base;
+  return said.create;
 }
