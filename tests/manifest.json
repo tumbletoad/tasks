@@ -2461,6 +2461,13 @@
       "profiles": ["v1"]
     },
     {
+      "id": "A7.calm.page.e2e",
+      "title": "In the page against the real service, an undone check-off from its row and from its window comes back where a reload puts it; Archive keeps a project's heading where it stood, the way back where its actions were; a new subtask's field is not drawn in the control colour; a project's window says its folder line whole",
+      "owner": "M5",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "A5.entry.correct.web.whole",
       "title": "A context, note or log entry longer than the pages the card read so far is marked partial, and whole once the rest is read: the card opens a box only on a whole text",
       "owner": "M5",
