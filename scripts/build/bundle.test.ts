@@ -28,6 +28,9 @@ import {
   outputLoadProblems,
   SHIM_BUILTINS,
   shimEdits,
+  TEST_RELEASES_VARIABLE,
+  testReleaseEdits,
+  trustEdit,
   WORKERS,
   type BundleResult,
 } from "./bundle.ts";
@@ -47,17 +50,37 @@ afterAll(() => {
 
 const count = (text: string, find: string) => text.split(find).length - 1;
 
+/** A key line of the shape a test build trusts. */
+const TEST_KEY_LINE = `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI${"A".repeat(43)}`;
+
+/** Every file of a bundle's output, as text. */
+function bundleText(dir: string): string {
+  return readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => readFileSync(join(entry.parentPath, entry.name), "utf8"))
+    .join("\n");
+}
+
 describe("[A2.3.12.2.build.bundle] the esbuild bundles of lib/", () => {
   test("every edit the build makes matches its source file exactly once", () => {
     for (const edit of [
       ...chunkEdits(identity),
       ...bridgeEdits(identity),
       ...shimEdits(identity),
+      trustEdit([TEST_KEY_LINE]),
+      ...testReleaseEdits([TEST_KEY_LINE]),
     ]) {
       expect(count(readFileSync(join(repoRoot, edit.file), "utf8"), edit.find), edit.file).toBe(1);
     }
     // Every worker the service starts from a module file is an entry of the bundle.
     for (const worker of WORKERS) expect(existsSync(join(repoRoot, worker.entry))).toBe(true);
+  });
+
+  test("an ordinary bundle never reads the test releases' variable: it asks GitHub, and trusts only the pinned keys", () => {
+    const text = bundleText(join(work, "one"));
+    expect(text).not.toContain(TEST_RELEASES_VARIABLE);
+    expect(text).toContain("https://api.github.com/repos/");
+    expect(text).not.toContain(TEST_KEY_LINE);
   });
 
   test("the guard refuses a module file the bundle does not have, and other import.meta uses", () => {

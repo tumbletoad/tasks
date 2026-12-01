@@ -107,11 +107,17 @@ interface Status {
   } | null;
 }
 
-/** The attempt's end as the service reports it, read through the service's restart. */
+/**
+ * The attempt's end as the service reports it, read through the service's restart. Only a service
+ * that answers the read-only probe by itself is asked: `ttasks open` would start a stopped one, and
+ * so could stand in for the restart the updater owes, or bring back a service the update stopped.
+ */
 async function attemptEnds(): Promise<NonNullable<Status["attempt"]>> {
+  const w = install();
   const end = Date.now() + 600_000;
   for (;;) {
     try {
+      if ((await w.serviceVersion()) === undefined) throw new Error("no service answers yet");
       const status = (await (await pageSession())("updates")) as Status;
       const state = status.attempt?.state;
       if (status.attempt !== null && (state === "updated" || state === "failed")) {
@@ -132,8 +138,14 @@ describe("[A2.3.12.6.update.release] the update from a release, with real builds
       const w = install();
       const older = w.versions[0];
       expect(currentVersion(w.root, process.platform)).toBe(older);
-      const checked = await run(w.stable, ["update", "--check"]);
-      expect(checked.out).toContain(newer);
+      const checked = await run(w.stable, ["--json", "update", "--check"]);
+      expect(checked.code, checked.out).toBe(0);
+      expect(JSON.parse(checked.stdout)).toMatchObject({
+        installed: older,
+        newer: { version: newer },
+      });
+      // Only looked: the older build is still the one in place.
+      expect(currentVersion(w.root, process.platform)).toBe(older);
       const updated = await run(w.stable, ["update", "--yes"]);
       expect(updated.code, updated.out).toBe(0);
       expect(currentVersion(w.root, process.platform)).toBe(newer);
@@ -205,7 +217,10 @@ describe("[A2.3.12.6.update.release] the update from a release, with real builds
       expect(pressed.started).toBe(true);
       const ended = await attemptEnds();
       expect(ended).toMatchObject({ state: "failed", to: newer });
-      expect(ended.message ?? "").not.toBe("");
+      // The new build's own words for this space, not any failure: an updater that never ran says
+      // other things.
+      expect(ended.message).toContain("Trial");
+      expect(ended.message).toContain("This computer has no record of the folder it writes it in");
       expect(currentVersion(w.root, process.platform)).toBe(older);
       expect(await w.serviceVersion()).toBe(older);
       expect(existsSync(join(spaceDir, "space.db"))).toBe(true);
