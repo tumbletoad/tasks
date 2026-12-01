@@ -1,9 +1,9 @@
 /*
- * The task row: marker 16 px, check 24 px, title and summary (flex), then fixed
- * columns: due 66, age 40, priority 28, effort 24, sources 76, folder 24, star 24, launch 30. Widths
- * are fixed, so columns line up on every row. Narrow lists drop sources, folder, age, and priority
- * with effort, in that order; due, star and launch never drop. Hover gives a subtle background and nothing else. Tokens
- * only.
+ * The task row: marker 16 px, check 24 px (which shows the priority), title and summary (flex),
+ * then fixed columns: due 74, age 40, effort 24, sources 76, folder 24, star 24, launch 30. Widths
+ * are fixed, so columns line up on every row. Narrow lists drop sources, folder, age and effort, in
+ * that order; due, star and launch never drop. Hover gives a subtle background and nothing else.
+ * Tokens only.
  */
 
 .row {
@@ -90,7 +90,9 @@
   height: 12px;
 }
 
-/* Check: a 16 px circle with a 1.5 px control line, in a 24 px target. */
+/* Check: a 16 px circle in a 24 px target, drawn as a border so forced colours keep its weight.
+   Its priority (priority.module.css) is the ring's colour, fill and weight; its name and its tip
+   say it too. */
 .check {
   display: grid;
   place-items: center;
@@ -98,6 +100,11 @@
 }
 
 .box {
+  --ring: var(--k-control);
+  --fill: transparent;
+  --weight: 1.25px;
+
+  position: relative;
   appearance: none;
   flex: none;
   width: 24px;
@@ -105,49 +112,52 @@
   margin: 0;
   border: 0;
   border-radius: 50%;
-  background: radial-gradient(
-    circle,
-    transparent 6.5px,
-    var(--k-control) 6.75px 8px,
-    transparent 8.25px
-  );
+  background: none;
   cursor: pointer;
+}
+
+.box::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border: var(--weight) solid var(--ring);
+  border-radius: 50%;
+  background: var(--fill);
 }
 
 .box:disabled {
   cursor: default;
 }
 
-/* Checked: the box fills and the title is struck through at once. */
-.box:checked {
-  background: radial-gradient(circle, var(--k-accent) 8px, transparent 8.25px);
+/* Checked: the circle fills and the title is struck through at once. */
+.box:checked::before {
+  border: 8px solid var(--k-accent);
+  background: var(--k-accent);
 }
 
 .box:checked::after {
   content: "";
-  display: block;
+  position: absolute;
+  top: 6px;
+  left: 9.5px;
   width: 5px;
   height: 9px;
-  margin: 6px auto 0;
   border: solid var(--k-accent-ink);
   border-width: 0 1.5px 1.5px 0;
   transform: rotate(45deg);
 }
 
 /* A dropped task (finished as not done): the open ring with a dash, never the check of work done. */
-.box[data-dropped]:checked {
-  background: radial-gradient(
-    circle,
-    transparent 6.5px,
-    var(--k-control) 6.75px 8px,
-    transparent 8.25px
-  );
+.box[data-dropped]:checked::before {
+  border: 1.25px solid var(--k-control);
+  background: none;
 }
 
 .box[data-dropped]:checked::after {
+  top: 11px;
+  left: 8.5px;
   width: 7px;
   height: 0;
-  margin: 11px auto 0;
   border-color: var(--k-muted);
   border-width: 1.5px 0 0;
   transform: none;
@@ -309,7 +319,7 @@
 /* The fixed columns, on the title line. */
 .slots {
   display: grid;
-  grid-template-columns: 66px 40px 28px 24px 76px 24px 24px 30px;
+  grid-template-columns: 74px 40px 24px 76px 24px 24px 30px;
   align-items: center;
   column-gap: 6px;
   height: 24px;
@@ -330,7 +340,9 @@
 .due {
   display: inline-flex;
   align-items: center;
+  justify-self: start;
   gap: 3px;
+  max-width: 100%;
 }
 
 .due svg {
@@ -339,26 +351,22 @@
   height: 12px;
 }
 
+/* Late: a small pill in seal red, with its clock and its words. */
 .due[data-tone="late"] {
+  height: 18px;
+  padding: 0 6px 0 4px;
+  border-radius: 999px;
+  background: var(--k-late-soft);
   color: var(--k-late);
+}
+
+.due[data-tone="today"] {
+  color: var(--k-accent);
+  font-weight: 600;
 }
 
 .due[data-tone="soon"] {
   color: var(--k-due);
-}
-
-.prio {
-  justify-self: start;
-  font-size: 0.6875rem;
-  font-weight: 600;
-  line-height: 1.125rem;
-}
-
-.prio[data-level="1"] {
-  padding: 0 6px;
-  border-radius: 999px;
-  box-shadow: inset 0 0 0 1px var(--k-control);
-  color: var(--k-text-2);
 }
 
 /* Effort is a quiet fact: the scale's key in small muted type, cut when a scale's key is long. */
@@ -591,11 +599,11 @@ a.source:hover {
   }
 }
 
-/* Narrow lists drop columns: sources, then folder, then age, then priority and effort. The list is
+/* Narrow lists drop columns: sources, then folder, then age, then effort. The list is
    a size container, so this follows the list's width, not the window's. */
 @container (max-width: 659px) {
   .slots {
-    grid-template-columns: 66px 40px 28px 24px 24px 24px 30px;
+    grid-template-columns: 74px 40px 24px 24px 24px 30px;
   }
 
   .sources {
@@ -610,7 +618,7 @@ a.source:hover {
 
 @container (max-width: 589px) {
   .slots {
-    grid-template-columns: 66px 40px 28px 24px 24px 30px;
+    grid-template-columns: 74px 40px 24px 24px 30px;
   }
 
   .folder {
@@ -620,7 +628,7 @@ a.source:hover {
 
 @container (max-width: 549px) {
   .slots {
-    grid-template-columns: 66px 28px 24px 24px 30px;
+    grid-template-columns: 74px 24px 24px 30px;
   }
 
   .age {
@@ -630,11 +638,10 @@ a.source:hover {
 
 @container (max-width: 509px) {
   .slots {
-    grid-template-columns: 66px 24px 30px;
+    grid-template-columns: 74px 24px 30px;
     column-gap: 4px;
   }
 
-  .prio,
   .effort {
     display: none;
   }

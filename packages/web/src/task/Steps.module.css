@@ -49,12 +49,6 @@
   color: var(--k-muted);
 }
 
-.box {
-  flex: none;
-  margin: 0;
-  accent-color: var(--k-accent);
-}
-
 .add {
   display: inline-flex;
   align-items: center;

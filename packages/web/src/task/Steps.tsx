@@ -13,20 +13,18 @@ import { Session } from "../context.ts";
 import { useEdits } from "../edit/useEdits.ts";
 import { useT } from "../i18n/intl.tsx";
 import type { RowActions } from "../row/actions.ts";
+import { checkName, priorityOf, priorityTip } from "../row/model.ts";
+import priorityCss from "../row/priority.module.css";
+import rowCss from "../row/Row.module.css";
+import { sayMsg } from "../row/say.ts";
 import { useLive } from "../store/hooks.ts";
 import css from "./Steps.module.css";
 
-const styles = classes(css, [
-  "steps",
-  "label",
-  "list",
-  "step",
-  "done",
-  "box",
-  "add",
-  "input",
-  "open",
-]);
+/** A step's circle is a task row's, with its priority. */
+const circle = classes(rowCss, ["box"]);
+const { cue } = classes(priorityCss, ["cue"]);
+
+const styles = classes(css, ["steps", "label", "list", "step", "done", "add", "input", "open"]);
 
 export function Steps({
   task,
@@ -83,35 +81,41 @@ export function Steps({
       </h3>
       {steps.length === 0 && done.size === 0 ? null : (
         <ul className={styles.list}>
-          {steps.map((step) => (
-            <li key={step.id} className={styles.step} data-step={step.ref}>
-              <input
-                type="checkbox"
-                className={styles.box}
-                aria-label={step.title}
-                checked={false}
-                onChange={() => {
-                  actions.check(step);
-                }}
-              />
-              <button
-                type="button"
-                className={styles.open}
-                data-part="step-open"
-                dir="auto"
-                onClick={() => {
-                  actions.show(step);
-                }}
-              >
-                {step.title}
-              </button>
-            </li>
-          ))}
+          {steps.map((step) => {
+            const priority = priorityOf(step.priority);
+            const tip = priorityTip(priority);
+            return (
+              <li key={step.id} className={styles.step} data-step={step.ref}>
+                <input
+                  type="checkbox"
+                  className={`${circle.box} ${cue}`}
+                  data-priority={priority}
+                  data-tip={tip === undefined ? undefined : sayMsg(t, tip)}
+                  aria-label={sayMsg(t, checkName(step.title, priority, false))}
+                  checked={false}
+                  onChange={() => {
+                    actions.check(step);
+                  }}
+                />
+                <button
+                  type="button"
+                  className={styles.open}
+                  data-part="step-open"
+                  dir="auto"
+                  onClick={() => {
+                    actions.show(step);
+                  }}
+                >
+                  {step.title}
+                </button>
+              </li>
+            );
+          })}
           {[...done].map(([ref, { title, dropped }]) => (
             <li key={ref} className={`${styles.step} ${styles.done}`} data-step={ref}>
               <input
                 type="checkbox"
-                className={styles.box}
+                className={circle.box}
                 aria-label={dropped ? t("row.dropped", { title }) : title}
                 checked={!dropped}
                 data-dropped={dropped || undefined}

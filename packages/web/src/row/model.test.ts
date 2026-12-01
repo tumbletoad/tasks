@@ -97,7 +97,7 @@ function read(model: RowModel) {
     due: say(model.due?.text),
     tone: model.due?.tone,
     age: say(model.age?.text),
-    priority: say(model.priority?.text),
+    priority: model.priority,
     starred: model.starred,
     tile: model.launch.state,
     glyph: model.launch.instance?.glyph,
@@ -123,7 +123,7 @@ describe("[A5.3.6.web.render-row] renderRow, one case per view", () => {
       due: "Tue 17",
       tone: "soon",
       age: "6d",
-      priority: "P1",
+      priority: 1,
       starred: false,
       tile: "ready",
       glyph: "Cx",
@@ -191,7 +191,7 @@ describe("[A5.3.6.web.render-row] renderRow, one case per view", () => {
   test("Open, under area headings: no prefix and no chip; a star from an earlier day still shows", () => {
     const fix = task({ title: "Fix appointment time zones", focus_on: "2026-11-10", priority: 2 });
     const r = read(renderRow(row(fix, LUMEN), ctx("open", "area")));
-    expect(r).toMatchObject({ prefix: undefined, chip: undefined, starred: true, priority: "P2" });
+    expect(r).toMatchObject({ prefix: undefined, chip: undefined, starred: true, priority: 2 });
     expect(r.description).toEqual(["priority 2", "created Wednesday 11 November", "starred"]);
     // A star for a later day is not on yet: the star shows from its day.
     const later = renderRow(
@@ -409,9 +409,10 @@ describe("[A5.3.6.web.row-columns] renderRow's columns", () => {
     const at = Date.UTC(2026, 10, 12, 9, 30);
     expect(due({ due_at: at, due_tz: "Europe/Amsterdam" })).toEqual({
       text: "10:30",
-      tone: "soon",
+      tone: "today",
       tip: "Due Thursday 12 November, 10:30",
     });
+    expect(due({ due_date: "2026-11-12" }).tone).toBe("today");
     expect(due({ due_at: at - 3 * 3_600_000 }).tone).toBe("late");
     expect(due({ due_at: at + 2 * DAY }).text).toBe("Sat 14");
     // 23:30 UTC on the 12th is already the 13th in Amsterdam.
@@ -456,7 +457,7 @@ describe("[A5.3.6.web.row-columns] renderRow's columns", () => {
       renderRow(
         row(task({ title: "t", ...(priority === undefined ? {} : { priority }) })),
         ctx("open", "area"),
-      ).priority?.level;
+      ).priority;
     expect([1, 2, 3, 4, undefined].map(level)).toEqual([1, 2, 3, undefined, undefined]);
   });
 
@@ -606,6 +607,9 @@ describe("[A5.3.6.web.row-columns] renderRow's columns", () => {
     const a = renderRow(row(t, LUMEN), ctx("today", "flat"));
     const b = renderRow(row({ ...t }, LUMEN), ctx("today", "flat"));
     expect(b).toEqual(a);
-    expect(say(a.done)).toBe("Done: Pure");
+    // The check's name says the priority the circle shows; none set, it says nothing of it.
+    expect(say(a.done)).toBe("Done: Pure, priority 2");
+    const plain = renderRow(row(task({ title: "Plain" }), LUMEN), ctx("today", "flat"));
+    expect(say(plain.done)).toBe("Done: Plain");
   });
 });

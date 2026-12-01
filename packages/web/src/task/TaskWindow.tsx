@@ -44,7 +44,8 @@ import {
   PencilIcon,
   SourceIcon,
 } from "../row/icons.tsx";
-import { safeHref } from "../row/model.ts";
+import { checkName, priorityOf, safeHref } from "../row/model.ts";
+import { sayMsg } from "../row/say.ts";
 import { useClock } from "../row/useClock.ts";
 import { trail, type TaskRow } from "@ttasks/client/store";
 import { Composer, KeptDraft } from "./Composer.tsx";
@@ -1350,9 +1351,10 @@ export function TaskWindow({
             className={styles.box}
             data-part="check"
             data-dropped={(leaving === undefined && task.lifecycle === "archived") || undefined}
-            aria-label={t(task.lifecycle === "archived" ? "row.dropped" : "row.done", {
-              title: task.title,
-            })}
+            aria-label={sayMsg(
+              t,
+              checkName(task.title, priorityOf(task.priority), task.lifecycle === "archived"),
+            )}
             checked={checked}
             disabled={!checkable}
             onChange={() => {

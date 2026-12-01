@@ -340,3 +340,42 @@ test.describe("[A7.3.12.m5-04.e2e.today] Today: its date, its numbers and its se
     });
   });
 });
+
+test.describe("[A7.3.12.e2e.priority-circle] A task's priority is its check circle's colour, weight, tip and name", () => {
+  test("the ring is heavier the higher the priority, also in forced colours, and its tip names it on hover and on keyboard focus", async ({
+    page,
+    world,
+  }) => {
+    await signIn(page, world, `/s/${world.mira.id}/today`);
+    await showsSpace(page, world.mira.name);
+    const circle = (level?: number) =>
+      page
+        .locator(
+          level === undefined
+            ? 'main [data-part="check"]:not([data-priority]):not(:checked)'
+            : `main [data-part="check"][data-priority="${String(level)}"]`,
+        )
+        .first();
+    await expect(circle(1)).toBeVisible({ timeout: SLOW_MS });
+    const weight = (level?: number) =>
+      circle(level).evaluate((box) =>
+        Number.parseFloat(getComputedStyle(box, "::before").borderTopWidth),
+      );
+    for (const forcedColors of ["none", "active"] as const) {
+      await page.emulateMedia({ forcedColors });
+      expect(await weight(1), `P1 against none, forced colours ${forcedColors}`).toBeGreaterThan(
+        (await weight()) + 1.5,
+      );
+    }
+    await page.emulateMedia({ forcedColors: "none" });
+
+    const tip = page.getByRole("tooltip", { includeHidden: true });
+    await circle(1).hover();
+    await expect(tip).toHaveText("Priority 1");
+    await page.mouse.move(700, 5);
+    await expect(tip).toHaveCount(0);
+    await circle(1).focus();
+    await expect(tip).toHaveText("Priority 1");
+    await expect(circle(1)).toHaveAccessibleName(/, priority 1$/u);
+  });
+});
