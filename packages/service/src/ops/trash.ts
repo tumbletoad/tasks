@@ -81,8 +81,8 @@ function trashSql(request: TrashRequest): string {
   // The rule of a row's `run` (task-rows.ts runOf).
   if (request.working === true) {
     agents.push(
-      `EXISTS (SELECT 1 FROM runs r WHERE r.node_id = t.id AND ${OPEN_RUN})`,
-      `EXISTS (SELECT 1 FROM runs r WHERE ${RUN_WAITS})`,
+      `EXISTS (SELECT 1 FROM main.runs r WHERE r.node_id = t.id AND ${OPEN_RUN})`,
+      `EXISTS (SELECT 1 FROM main.runs r WHERE ${RUN_WAITS})`,
     );
   }
   // An agent in a terminal shows on no other page: the record of its launch says it goes on.
