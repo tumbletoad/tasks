@@ -259,14 +259,18 @@ test.describe("[A5.entry.correct.e2e.screens] The pens and the box, in both them
         });
         const shoot = async (name: string) => {
           await picture(shot, `${name}-${theme}-1440.png`);
-          expect(await axeFound(shot, ["main"]), `axe in ${theme}`).toEqual([]);
+          expect(await axeFound(shot, ['[data-part="window-dialog"]']), `axe in ${theme}`).toEqual(
+            [],
+          );
           await shot.setViewportSize({ width: 390, height: 900 });
           const scroll = await shot.evaluate(
             () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
           );
           expect(scroll, "horizontal scroll at 390 px").toBeLessThanOrEqual(0);
           await picture(shot, `${name}-${theme}-390.png`);
-          expect(await axeFound(shot, ["main"]), `axe in ${theme}`).toEqual([]);
+          expect(await axeFound(shot, ['[data-part="window-dialog"]']), `axe in ${theme}`).toEqual(
+            [],
+          );
           await shot.setViewportSize({ width: 1440, height: 1000 });
         };
         await shoot("pens");
@@ -290,7 +294,7 @@ test.describe("[A5.entry.correct.e2e.screens] The pens and the box, in both them
         await signIn(shot, world, `/s/${space}/task/${bare ?? ""}`);
         await showsSpace(shot, world.mira.name);
         await expect(
-          shot.locator(`li[data-task="${bare ?? ""}"]`).getByRole("button", {
+          taskWindow(shot, bare ?? "").getByRole("button", {
             name: "Add a description",
           }),
         ).toBeVisible({ timeout: SLOW_MS });
