@@ -2,7 +2,7 @@
 // fixture data, at 1,440 and 390 px.
 import { expect, type Browser, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { eachTheme, picture, showsSpace, signIn, taskOn } from "./page.ts";
+import { eachTheme, picture, showsSpace, signIn, taskOn, taskWindow } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
 interface Added {
@@ -50,12 +50,13 @@ test.describe("[A5.3.6.e2e.draft-mark] A row says when its composer holds unsent
         await expect(mark).toHaveCount(0);
         const before = await title.boundingBox();
 
-        // Words typed and left: collapsed, the row shows its mark where nothing else moves.
+        // Words typed and left: the window closed, the row shows its mark where nothing else moves.
         await title.click();
-        const composer = row.locator('[data-part="composer"]');
+        const card = taskWindow(page, ref);
+        const composer = card.locator('[data-part="composer"]');
         await composer.fill("Ask about the new opening hours");
-        await title.click();
-        await expect(title).toHaveAttribute("aria-expanded", "false");
+        await card.locator('[data-part="window-close"]').click();
+        await expect(card).toHaveCount(0);
         await expect(mark).toBeVisible();
         await expect(mark.getByRole("img")).toHaveAccessibleName("Unsent words in its composer");
         expect(await title.boundingBox()).toEqual(before);
@@ -67,9 +68,9 @@ test.describe("[A5.3.6.e2e.draft-mark] A row says when its composer holds unsent
 
         // Saved as a note: the words went somewhere, and the mark goes.
         await title.click();
-        await row.locator('[data-part="note"]').click();
+        await card.locator('[data-part="note"]').click();
         await expect(composer).toHaveValue("", { timeout: SLOW_MS });
-        await title.click();
+        await card.locator('[data-part="window-close"]').click();
         await expect(mark).toHaveCount(0);
       } finally {
         await close();
