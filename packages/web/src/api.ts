@@ -676,13 +676,13 @@ export class Api {
   }
 
   /**
-   * Run: `instance` works on the task in the background, with `text` as its request, or on the
-   * task itself without one. The words go in the body, never a URL. The same `id` again is the
-   * same run.
+   * Run: `instance` works in the background on the task, the project or the space `on` names (a
+   * task's or a project's ID, or `space`), with `text` as its request, or without one on what it is
+   * there. The words go in the body, never a URL. The same `id` again is the same run.
    */
-  async startRun(task: string, instance: string, id: string, text?: string): Promise<Run> {
+  async startRun(on: string, instance: string, id: string, text?: string): Promise<Run> {
     const reply = await this.#result<{ run: Run }>("/api/v1/launch/run", {
-      task,
+      task: on,
       instance,
       request_id: id,
       ...(text === undefined || text.trim() === "" ? {} : { text }),
@@ -690,9 +690,9 @@ export class Api {
     return reply.run;
   }
 
-  /** A task's newest runs, oldest first. */
-  async runs(task: string): Promise<Run[]> {
-    const reply = await this.#result<{ runs: Run[] }>("/api/v1/launch/runs", { task });
+  /** A task's, a project's or the space's newest runs, oldest first (`on` as startRun's). */
+  async runs(on: string): Promise<Run[]> {
+    const reply = await this.#result<{ runs: Run[] }>("/api/v1/launch/runs", { task: on });
     return reply.runs;
   }
 

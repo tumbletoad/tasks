@@ -866,7 +866,8 @@ export interface LaunchTransition {
  */
 export interface RunCreate {
   kind: "run.create";
-  task: Id<"t">;
+  /** The node it works on, a task's, a project's or the space's ID, named `task` as before. */
+  task: string;
   /** The instance's key in the machine's `machine.toml`. */
   instance: string;
   adapter: string;
@@ -1343,7 +1344,7 @@ export class Fields {
     return value;
   }
 
-  /** A node a launch opens on: a task's, a project's or the space's ID. */
+  /** A node a launch opens on or a run works on: a task's, a project's or the space's ID. */
   node(key: string): string {
     const value = this.raw(key);
     if (!isNodeId(value)) return this.fail("VALIDATION_FAILED", "Expected a node's ID", key);
@@ -2369,7 +2370,7 @@ export function runCreateFields<P>(f: Fields, where: (f: Fields) => P): In<RunCr
   const place = where(f);
   const hash = briefHashOf(f);
   const create: In<RunCreate, P> = {
-    task: f.id("task", "t"),
+    task: f.node("task"),
     instance,
     adapter: f.oneOf("adapter", OPEN_SETS["runs.adapter"]),
     place,

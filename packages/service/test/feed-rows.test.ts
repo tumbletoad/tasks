@@ -290,6 +290,51 @@ describe("[M6.page.run-feed] a run's change carries its task's row, which shows 
   });
 });
 
+describe("[M6.page.run-feed] a run on a project names the project, and carries no task row", () => {
+  test("its batch has the run with the project's ID and no task entity, which a client would read as a row withheld", async () => {
+    const made = (await call("group.manage", {
+      action: "create",
+      path: "Fixture feed yard",
+      request_id: rid(),
+    })) as { group: { id: string } };
+    const project = made.group.id;
+    const served = service.ops.spaces().find((s) => s.writer !== undefined);
+    const writer = served?.writer;
+    if (writer === undefined || served?.id === undefined) throw new Error("no space is open");
+    const machine = service.ops.machine.id;
+    const store = new SpaceExecutionStore({
+      writer,
+      spaceId: served.id,
+      credential: {
+        scope_id: `runs:${machine}`,
+        principal_id: await writer.actor("human", "user"),
+        actor_kind: "human",
+        machine_id: machine,
+        origin: "ui",
+      },
+    });
+    const from = (await readHead(reader)).cursor.seq;
+    await store.createRun(
+      {
+        task: project,
+        machine,
+        instance: "codex-work",
+        adapter: "codex",
+        place: null,
+        request: "Fixture request",
+        briefHash: "0123456789abcdef".repeat(4),
+        permission: "full-access",
+        limits: RUN_LIMITS.task,
+      },
+      rid(),
+    );
+    const { batch } = await readBatch(reader, from, { here });
+    const entities = batch.events.flatMap((e) => e.entities);
+    expect(entities.filter((e) => e.type === "run").map((e) => e.task)).toEqual([project]);
+    expect(entities.filter((e) => e.type === "task")).toEqual([]);
+  });
+});
+
 describe("[M6.page.last-agents] a task's row names the agents it was last opened in and ran with", () => {
   test("each launch's batch carries the row; a refused Open and a copy of the brief name none; the snapshot holds the same", async () => {
     const added = TaskAddResult.parse(

@@ -1070,7 +1070,7 @@ export function TaskList({
             if (refused.reason === "folder_missing" && refused.folder !== undefined) {
               refuse(task.id, { reason: "path_missing", folder: refused.folder });
             }
-            say(t("run.refused", { ...refused.words, label: instance.label }));
+            say(t("run.refused", { ...refused.words, label: instance.label, on: "task" }));
             return undefined;
           });
       },
