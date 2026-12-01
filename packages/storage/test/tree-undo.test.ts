@@ -80,7 +80,7 @@ describe("[S2.tree.undo] Undo and Redo of the steps a person takes back, on the 
     const id = task();
     send(["task.finish", { task: id }]);
     send(["task.reopen", { task: id }]);
-    send(["task.update", { task: id, set: { priority: 1 } }]);
+    send(["task.patch", { task: id, set: { priority: 1 } }]);
     applied(undo());
     expect(seen(id)).toMatchObject({ lifecycle: "completed" });
     expect(
@@ -91,9 +91,9 @@ describe("[S2.tree.undo] Undo and Redo of the steps a person takes back, on the 
   test("someone else's newer work keeps the step, takes it off the stack and names them", () => {
     const id = task();
     send(["task.finish", { task: id }]);
-    send(["task.update", { task: id, set: { title: "Renew the passport first" } }]);
+    send(["task.patch", { task: id, set: { title: "Renew the passport first" } }]);
     expect(
-      fx.send("task.update", { task: id, set: { title: "Renew it today" } }, { who: fx.agent })
+      fx.send("task.patch", { task: id, set: { title: "Renew it today" } }, { who: fx.agent })
         .status,
     ).toBe("applied");
     const kept = undo();

@@ -1324,7 +1324,6 @@ const areaCreate: Run = (tx, input) => {
 
 export const TASK_COMMANDS: Readonly<Record<string, Command>> = {
   "tasks.add": { check: checkTasksAdd, run: tasksAdd },
-  "task.update": { check: checkUpdate, run: update },
   "task.move": { check: checkMove, run: move },
   "task.finish": { check: checkFinish, run: taskFinish },
   "note.add": {

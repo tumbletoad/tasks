@@ -161,7 +161,6 @@ const SAMPLES: Readonly<Record<string, (r: Rows) => Input>> = {
   "tasks.draft": (r) => ({
     drafts: [{ draft: { title: "Oil the hinge", under: r.garden }, sources: [] }],
   }),
-  "task.update": (r) => ({ task: r.ref, set: { title: "Mend the gate" } }),
   "task.patch": (r) => ({ task: r.ref, set: { title: "Mend the gate" } }),
   "task.move": (r) => ({ task: r.task, under: r.home }),
   "task.file": (r) => ({ task: r.task, under: r.garden }),

@@ -157,7 +157,7 @@ const OPPOSITES: Readonly<Record<string, string>> = {
   "task.restore": "task.restore",
   "task.reopen": "task.reopen",
   "task.move": "task.move",
-  "task.update": "task.patch",
+  "task.patch": "task.patch",
   "note.remove": "note.delete",
   "note.put_back": "note.restore",
   "page.trash": "page.trash",
@@ -258,7 +258,7 @@ function oppositeOf(conn: Connection, changes: readonly Stored[]): Call[] {
         calls.push(
           routine
             ? { command: "routine.set", input: { routine: id, ...set } }
-            : { command: "task.update", input: { task: id, set } },
+            : { command: "task.patch", input: { task: id, set } },
         );
       continue;
     }
@@ -311,7 +311,7 @@ function oppositeOf(conn: Connection, changes: readonly Stored[]): Call[] {
         else if (c.field !== null) set[c.field] = parsed(c.before);
       }
       if (Object.keys(set).length > 0)
-        calls.push({ command: "task.update", input: { task: id, set } });
+        calls.push({ command: "task.patch", input: { task: id, set } });
       continue;
     }
     // A time's entry is taken back or put back with the open time it moved.

@@ -129,7 +129,7 @@ describe("[S3.files.layout] where a tree's readable files are", () => {
     expect(paths()).toEqual(before);
     expect(text("client-work/bakery/_index.md")).toContain("# The bakery");
 
-    ok(fx.send("task.update", { task: t.menu, set: { title: "Fix the menu" } }));
+    ok(fx.send("task.patch", { task: t.menu, set: { title: "Fix the menu" } }));
     const site = "client-work/bakery/website-relaunch";
     expect(paths()).toContain(`${site}/${t.menu}-fix-the-menu.md`);
     expect(paths()).not.toContain(`${site}/${t.menu}-fix-the-menu-layout.md`);
@@ -265,7 +265,7 @@ describe("[S3.files.content] what a tree's readable files hold", () => {
   test("a task's front matter has fixed keys, then its title, brief and sections", () => {
     const t = exampleTree();
     ok(
-      fx.send("task.update", {
+      fx.send("task.patch", {
         task: t.menu,
         set: { status: "waiting", waiting_on: "The bakery", priority: 2 },
       }),

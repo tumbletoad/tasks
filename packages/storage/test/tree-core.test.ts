@@ -97,17 +97,17 @@ describe("[S2.tree.core] the tree writer's commands in a disposable tree space",
 
   test("a base is checked against each field's version before the request", () => {
     add({ title: "Renew the passport" });
-    const base = fx.send("task.update", { task: "M-1", set: { status: "open" } }).as_of;
+    const base = fx.send("task.patch", { task: "M-1", set: { status: "open" } }).as_of;
     fx.send(
-      "task.update",
+      "task.patch",
       { task: "M-1", set: { title: "Renew both passports" } },
       { who: fx.agent },
     );
-    const stale = fx.send("task.update", { task: "M-1", set: { title: "Renew mine" } }, { base });
+    const stale = fx.send("task.patch", { task: "M-1", set: { title: "Renew mine" } }, { base });
     expect(stale.status).toBe("conflict");
     expect(stale.conflicts).toEqual([expect.objectContaining({ entity: "nodes", field: "title" })]);
     // Another field, and a request that writes one field twice, do not conflict with that base.
-    expect(fx.send("task.update", { task: "M-1", set: { priority: 2 } }, { base }).status).toBe(
+    expect(fx.send("task.patch", { task: "M-1", set: { priority: 2 } }, { base }).status).toBe(
       "applied",
     );
     const finish = fx.send("task.finish", { task: "M-1", outcome: "Sent the form" }, { base });
