@@ -7,13 +7,17 @@ import { AppError } from "../../packages/contracts/src/index.ts";
 import type { Logger } from "../../packages/service/src/hub/log.ts";
 import { resolveLayout } from "../../packages/service/src/hub/paths.ts";
 import {
-  STARTING_MS,
   Updates,
   type HandOver,
   type UpdatesOptions,
 } from "../../packages/service/src/hub/updates.ts";
 import type { RunBlocker } from "../../packages/service/src/runs/service.ts";
-import { writeAttempt } from "../../packages/service/src/version/attempt.ts";
+import {
+  readAttempt,
+  settleAttempt,
+  STARTING_MS,
+  writeAttempt,
+} from "../../packages/service/src/version/attempt.ts";
 import { commandFolder } from "../../packages/service/src/version/folder.ts";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { fixtureInstall, fixtureRelease, scratch, serveRelease, throwawayKey } from "./fixture.ts";
@@ -55,7 +59,7 @@ async function service(label: string, over: Partial<UpdatesOptions> = {}) {
     return Promise.resolve();
   };
   let runs: RunBlocker[] = [];
-  const updates = new Updates({
+  const options: UpdatesOptions = {
     facts,
     root,
     state: layout.state,
@@ -69,12 +73,14 @@ async function service(label: string, over: Partial<UpdatesOptions> = {}) {
     source: served.source,
     handOver,
     ...over,
-  });
+  };
+  const updates = new Updates(options);
   cleanups.push(() => {
     updates.stop();
   });
   return {
     updates,
+    options,
     root,
     layout,
     served,
@@ -216,7 +222,85 @@ describe("[A2.3.12.6.update.service-check] the service looks for a newer release
     expect((await s.updates.update(true)).started).toBe(true);
   });
 
-  test("a hand-over that cannot start says so, and nothing counts as started", async () => {
+  test("the accepted attempt is recorded before the updater starts; a restarted service shows it, and an early end in the updater's words", async () => {
+    const recorded: {
+      phase: string | undefined;
+      id: string | undefined;
+      to: string | undefined;
+    }[] = [];
+    let state = "";
+    const s = await service("svc-accepted", {
+      handOver: (_command, args) => {
+        const now = readAttempt(state);
+        recorded.push({ phase: now?.phase, id: now?.id, to: now?.to });
+        expect(args.slice(0, 3)).toEqual(["update", "--yes", "--attempt"]);
+        return Promise.resolve();
+      },
+    });
+    state = s.layout.state;
+    // An older attempt in the record, which the new one replaces.
+    writeAttempt(state, {
+      id: "00000000000000aa",
+      from: "0.0.9",
+      to: "0.1.0",
+      pid: 1,
+      started_at: "2026-11-24T10:00:00.000Z",
+      phase: "done",
+      outcome: "updated",
+      attention: 0,
+    });
+    await s.updates.checkNow();
+    const answer = await s.updates.update(true);
+    const id = answer.started ? answer.attempt : "";
+    expect(recorded).toEqual([{ phase: "accepted", id, to: "0.2.0" }]);
+    // Another service of this install (after a restart) reads the same record.
+    const restarted = new Updates(s.options);
+    expect(restarted.status().attempt).toEqual({ state: "downloading", id, to: "0.2.0" });
+    // The updater stopped before it took the attempt over: its words, against this ID.
+    settleAttempt(state, id, "GitHub could not be reached (ENOTFOUND).");
+    expect(restarted.status().attempt).toEqual({
+      state: "failed",
+      id,
+      to: "0.2.0",
+      message: "GitHub could not be reached (ENOTFOUND).",
+    });
+    // An attempt the updater took over is its own: a late settle changes nothing.
+    writeAttempt(state, {
+      id,
+      from: "0.1.0",
+      to: "0.2.0",
+      pid: process.pid,
+      started_at: new Date().toISOString(),
+      phase: "updating",
+    });
+    settleAttempt(state, id, "too late");
+    expect(readAttempt(state)?.phase).toBe("updating");
+  });
+
+  test("a second press while the first is still asking about runs is refused, and only one updater starts", async () => {
+    let answerRuns: (runs: RunBlocker[]) => void = () => undefined;
+    const s = await service("svc-double", {
+      blocking: () =>
+        new Promise<RunBlocker[]>((resolve) => {
+          answerRuns = resolve;
+        }),
+    });
+    await s.updates.checkNow();
+    const first = s.updates.update(undefined);
+    expect((await refusal(s.updates.update(undefined))).message).toMatch(/already under way/);
+    answerRuns([]);
+    expect((await first).started).toBe(true);
+    expect(s.handed).toHaveLength(1);
+    // Runs that block release the reservation: a later press is taken.
+    const t = await service("svc-double-runs");
+    await t.updates.checkNow();
+    t.setRuns([working]);
+    expect(await t.updates.update(undefined)).toEqual({ started: false, runs: [working] });
+    t.setRuns([]);
+    expect((await t.updates.update(undefined)).started).toBe(true);
+  });
+
+  test("a hand-over that cannot start says so, in the record too, and nothing counts as started", async () => {
     const s = await service("svc-handover", {
       handOver: () => Promise.reject(Object.assign(new Error("no"), { code: "ENOENT" })),
     });
@@ -224,6 +308,11 @@ describe("[A2.3.12.6.update.service-check] the service looks for a newer release
     const refused = await refusal(s.updates.update(true));
     expect(refused.code).toBe("service_unavailable");
     expect(refused.message).toBe("The update could not be started, so nothing was changed.");
-    expect(s.updates.status().attempt).toBeNull();
+    // The record says so too, and Update can be pressed again.
+    expect(s.updates.status().attempt).toMatchObject({
+      state: "failed",
+      message: "The update could not be started, so nothing was changed.",
+    });
+    expect((await refusal(s.updates.update(true))).code).toBe("service_unavailable");
   });
 });

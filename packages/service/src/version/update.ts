@@ -201,6 +201,7 @@ export interface UpdateSeams extends Partial<RepairSeams> {
 
 export { InstallError as UpdateError } from "./switch.ts";
 export { checkLatest } from "./installed.ts";
+export { settleAttempt } from "./attempt.ts";
 
 // ---------------------------------------------------------------------------------------------
 // The service, through the OS
@@ -1445,36 +1446,45 @@ export async function updateToLatest(
     };
     writeAttempt(install.state, { ...started, phase: "downloading" });
     try {
-      say(options, `Downloading ${PRODUCT_NAME} ${latest.version} …`);
-      let archive: string;
-      try {
-        archive = await downloadRelease(
-          latest.version,
-          platform,
-          join(downloads, latest.version),
-          source,
-        );
-      } catch (error) {
-        if (!(error instanceof LatestError)) throw error;
-        throw new InstallError(`${error.message} Nothing was changed.`, 1);
-      }
-      writeAttempt(install.state, { ...started, phase: "updating" });
+      // The restart and the runs are settled before the download: the 15 minutes a person agreed
+      // to wait for background runs count from the press, not from the end of a long download.
+      const ran = await decideFirst(options, decision);
+      const held = ran ? await waitForRuns(options) : undefined;
       let result: UpdateResult;
       try {
-        result = await installArchive(
-          install,
-          platform,
-          archive,
-          { ...options, newerOnly: true },
-          decision,
-          repaired,
-        );
-      } catch (error) {
-        // Files that do not verify are not kept for the next try.
-        if (error instanceof InstallError && error.exitCode === 5) {
-          rmSync(downloads, { recursive: true, force: true });
+        say(options, `Downloading ${PRODUCT_NAME} ${latest.version} …`);
+        let archive: string;
+        try {
+          archive = await downloadRelease(
+            latest.version,
+            platform,
+            join(downloads, latest.version),
+            source,
+          );
+        } catch (error) {
+          if (!(error instanceof LatestError)) throw error;
+          throw new InstallError(`${error.message} Nothing was changed.`, 1);
         }
-        throw error;
+        writeAttempt(install.state, { ...started, phase: "updating" });
+        try {
+          result = await installArchive(
+            install,
+            platform,
+            archive,
+            { ...options, newerOnly: true },
+            decision,
+            repaired,
+            { ran, held },
+          );
+        } catch (error) {
+          // Files that do not verify are not kept for the next try.
+          if (error instanceof InstallError && error.exitCode === 5) {
+            rmSync(downloads, { recursive: true, force: true });
+          }
+          throw error;
+        }
+      } finally {
+        held?.release();
       }
       if (result.outcome === "updated") rmSync(downloads, { recursive: true, force: true });
       writeAttempt(install.state, {
@@ -1539,6 +1549,8 @@ async function installArchive(
   options: UpdateOptions,
   decision: Decision,
   repaired: Repaired,
+  /** The restart decided and the runs held already (the online update, from the press). */
+  settled?: { readonly ran: boolean; readonly held: RunsHold | undefined },
 ): Promise<UpdateResult> {
   const from = currentInstalled(install);
   let release: VerifiedRelease;
@@ -1579,8 +1591,9 @@ async function installArchive(
       5,
     );
   }
-  const ran = await decideFirst(options, decision);
-  const held = ran ? await waitForRuns(options) : undefined;
+  const ran = settled?.ran ?? (await decideFirst(options, decision));
+  const held =
+    settled === undefined ? (ran ? await waitForRuns(options) : undefined) : settled.held;
   let run: Switch | undefined;
   try {
     const journal: UpdateJournal = {

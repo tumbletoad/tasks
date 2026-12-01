@@ -36,6 +36,7 @@ const now = (over: Partial<InstallNow> = {}): InstallNow => ({
   journal: false,
   current: "0.3.0",
   repair: "ttasks update",
+  at: Date.parse("2026-12-01T10:00:30.000Z"),
   ...over,
 });
 

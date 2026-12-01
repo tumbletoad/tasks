@@ -18,10 +18,14 @@ export interface Attempt {
   readonly id: string;
   readonly from: string;
   readonly to: string;
-  /** The updater's process, while the attempt is under way. */
+  /** The updater's process, while the attempt is under way; 0 while it is only accepted. */
   readonly pid: number;
   readonly started_at: string;
-  readonly phase: "downloading" | "updating" | "done";
+  /**
+   * `accepted`: the service took the person's Update and is starting the updater, which takes the
+   * attempt over by its ID. Then the updater's own phases.
+   */
+  readonly phase: "accepted" | "downloading" | "updating" | "done";
   /** Once done: updated, or failed with the updater's own words. */
   readonly outcome?: "updated" | "failed";
   readonly message?: string;
@@ -72,7 +76,7 @@ export function readAttempt(state: string): Attempt | undefined {
     typeof to !== "string" ||
     typeof pid !== "number" ||
     typeof started !== "string" ||
-    (phase !== "downloading" && phase !== "updating" && phase !== "done")
+    (phase !== "accepted" && phase !== "downloading" && phase !== "updating" && phase !== "done")
   ) {
     return undefined;
   }
@@ -99,7 +103,12 @@ export interface InstallNow {
   readonly current: string | undefined;
   /** The command that finishes an update that was cut off. */
   readonly repair: string;
+  /** Now, in milliseconds. */
+  readonly at: number;
 }
+
+/** How long an accepted attempt waits for its updater to take it over before it did not start. */
+export const STARTING_MS = 60_000;
 
 /** The attempt as the page shows it, with one that was cut off judged by the install now. */
 export function viewAttempt(attempt: Attempt, now: InstallNow): AttemptView {
@@ -108,6 +117,16 @@ export function viewAttempt(attempt: Attempt, now: InstallNow): AttemptView {
     return attempt.outcome === "updated"
       ? { state: "updated", id, from, to, attention: attempt.attention ?? 0 }
       : { state: "failed", id, to, message: attempt.message ?? "The update did not finish." };
+  }
+  if (attempt.phase === "accepted") {
+    return now.at - Date.parse(attempt.started_at) <= STARTING_MS
+      ? { state: "downloading", id, to }
+      : {
+          state: "failed",
+          id,
+          to,
+          message: `The update to ${to} did not start. To update: ${now.repair}`,
+        };
   }
   if (now.running(attempt.pid)) return { state: attempt.phase, id, to };
   if (now.journal) {
@@ -136,4 +155,15 @@ export function processRuns(pid: number): boolean {
   } catch (error) {
     return (error as NodeJS.ErrnoException).code === "EPERM";
   }
+}
+
+/**
+ * The end of an attempt the updater never took over (`ttasks update --attempt <id>` that stopped
+ * before its first record: no network, nothing newer, a refusal): recorded against its ID in the
+ * updater's own words, so the page shows why and a later look does not find an older attempt.
+ */
+export function settleAttempt(state: string, id: string, message: string): void {
+  const attempt = readAttempt(state);
+  if (attempt?.id !== id || attempt.phase !== "accepted") return;
+  writeAttempt(state, { ...attempt, phase: "done", outcome: "failed", message });
 }

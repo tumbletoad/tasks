@@ -17,7 +17,14 @@ import { PRODUCT_ID } from "@ttasks/brand";
 import { AppError } from "@ttasks/contracts";
 import { commitEdit, prepareEditOf, type Edit } from "../config/edit.ts";
 import type { RunBlocker } from "../runs/service.ts";
-import { processRuns, readAttempt, viewAttempt, type AttemptView } from "../version/attempt.ts";
+import {
+  processRuns,
+  readAttempt,
+  viewAttempt,
+  writeAttempt,
+  type Attempt,
+  type AttemptView,
+} from "../version/attempt.ts";
 import { commandFolder } from "../version/folder.ts";
 import { readJournal } from "../version/journal.ts";
 import type { LatestRelease, ReleaseSource } from "../version/latest.ts";
@@ -29,13 +36,6 @@ import type { Logger, Manager } from "./log.ts";
 /** When the first check runs after the start, and how often after it. */
 export const FIRST_CHECK_MS = 60_000;
 export const CHECK_EVERY_MS = 6 * 60 * 60_000;
-
-/**
- * How long a started update counts as starting before its updater has written its record. The
- * record is the confirmation: systemd-run can exit 0 without having started anything (no user bus),
- * so an updater that never wrote one shows as an update that did not start.
- */
-export const STARTING_MS = 60_000;
 
 /** What Settings > Updates and the side menu's foot show. */
 export interface UpdateStatus {
@@ -95,8 +95,8 @@ export class Updates {
   #newer: LatestRelease | undefined;
   #checking: Promise<void> | undefined;
   #timer: NodeJS.Timeout | undefined;
-  /** An update this service started, until its updater has recorded it. */
-  #starting: { readonly id: string; readonly to: string; readonly at: number } | undefined;
+  /** An Update being taken, from the press until its accepted record is written or it ends. */
+  #pressing = false;
 
   constructor(options: UpdatesOptions) {
     this.#o = options;
@@ -159,8 +159,10 @@ export class Updates {
   /** The status the page shows, with the attempt record read now. */
   status(): UpdateStatus {
     const current = currentVersion(this.#o.root, this.#o.platform) ?? null;
+    // The record is the one source of what an attempt does: written as accepted before the
+    // updater starts, which then takes it over by its ID.
     const record = readAttempt(this.#o.state);
-    let attempt: AttemptView | null =
+    const attempt: AttemptView | null =
       record === undefined
         ? null
         : viewAttempt(record, {
@@ -168,22 +170,8 @@ export class Updates {
             journal: readJournal(this.#o.state).kind !== "none",
             current: current ?? undefined,
             repair: `${PRODUCT_ID} update`,
+            at: this.#clock(),
           });
-    const starting = this.#starting;
-    if (starting !== undefined) {
-      if (attempt?.id === starting.id) {
-        this.#starting = undefined;
-      } else if (this.#clock() - starting.at > STARTING_MS) {
-        attempt = {
-          state: "failed",
-          id: starting.id,
-          to: starting.to,
-          message: `The update to ${starting.to} did not start. To update: ${PRODUCT_ID} update`,
-        };
-      } else {
-        attempt = { state: "downloading", id: starting.id, to: starting.to };
-      }
-    }
     const newer = this.#newer;
     return {
       eligible: this.#o.eligible,
@@ -248,34 +236,52 @@ export class Updates {
       });
     }
     const status = this.status().attempt;
-    if (status?.state === "downloading" || status?.state === "updating") {
+    if (this.#pressing || status?.state === "downloading" || status?.state === "updating") {
       throw new AppError({ code: "conflict", message: "An update is already under way." });
     }
-    if (wait !== true) {
-      const runs = await this.#o.blocking();
-      if (runs.length > 0) return { started: false, runs };
-    }
-    const id = randomBytes(8).toString("hex");
-    const exe = this.#o.platform === "win32" ? `${PRODUCT_ID}w.exe` : PRODUCT_ID;
-    const command = join(commandFolder(this.#o.root), exe);
-    const handOver = this.#o.handOver ?? osHandOver(this.#o.manager, id);
+    // Taken before the first wait: a second press meanwhile is refused, not a second updater.
+    this.#pressing = true;
     try {
-      await handOver(command, ["update", "--yes", "--attempt", id]);
-    } catch (error) {
-      const code = (error as NodeJS.ErrnoException).code;
-      this.#o.log.log("update.hand_over_failed", code === undefined ? {} : { code });
-      throw new AppError({
-        code: "service_unavailable",
-        message: "The update could not be started, so nothing was changed.",
-        hint: `Run ${PRODUCT_ID} update in a terminal.`,
-        data: { reason: "update_not_started", retryable: true },
+      if (wait !== true) {
+        const runs = await this.#o.blocking();
+        if (runs.length > 0) return { started: false, runs };
+      }
+      const id = randomBytes(8).toString("hex");
+      const accepted: Attempt = {
+        id,
+        from: this.status().installed ?? "",
+        to: newer.version,
+        pid: 0,
+        started_at: this.#nowIso(),
+        phase: "accepted",
+      };
+      // Recorded before the updater starts: whatever it does next, its result or its reason lands
+      // against this ID (settleAttempt), also across a restart of this service.
+      writeAttempt(this.#o.state, accepted);
+      const exe = this.#o.platform === "win32" ? `${PRODUCT_ID}w.exe` : PRODUCT_ID;
+      const command = join(commandFolder(this.#o.root), exe);
+      const handOver = this.#o.handOver ?? osHandOver(this.#o.manager, id);
+      try {
+        await handOver(command, ["update", "--yes", "--attempt", id]);
+      } catch (error) {
+        const code = (error as NodeJS.ErrnoException).code;
+        this.#o.log.log("update.hand_over_failed", code === undefined ? {} : { code });
+        const message = "The update could not be started, so nothing was changed.";
+        writeAttempt(this.#o.state, { ...accepted, phase: "done", outcome: "failed", message });
+        throw new AppError({
+          code: "service_unavailable",
+          message,
+          hint: `Run ${PRODUCT_ID} update in a terminal.`,
+          data: { reason: "update_not_started", retryable: true },
+        });
+      }
+      this.#o.log.log("update.handed_over", {
+        how: this.#o.manager === "systemd" ? "systemd" : "detached",
       });
+      return { started: true, attempt: id };
+    } finally {
+      this.#pressing = false;
     }
-    this.#starting = { id, to: newer.version, at: this.#clock() };
-    this.#o.log.log("update.handed_over", {
-      how: this.#o.manager === "systemd" ? "systemd" : "detached",
-    });
-    return { started: true, attempt: id };
   }
 }
 

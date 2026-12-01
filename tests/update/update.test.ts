@@ -1721,6 +1721,47 @@ describe("[A2.3.12.6.update.latest] ttasks update without an archive installs th
     expect(w.said.at(-1)).toBe("TTasks 0.2.0 is up to date.");
   });
 
+  test("background runs are waited for before the download, so the wait counts from the press; given up, nothing is downloaded", async () => {
+    const running = [{ space_name: "Work", task: "WORK-12", state: "running" }];
+    const w = await world("latest-runs");
+    const runs = new FakeRuns(running);
+    w.control.runs = runs;
+    const r2 = fixtureRelease(join(w.dir, "r2"), "0.2.0", os, key, { launcher: "two" });
+    const served = await serveOver(r2.dist, "0.2.0");
+    cleanups.push(served.close);
+    const latest = { version: "0.2.0", page: undefined };
+    const updating = updateToLatest(
+      { ...w.options, runs: { waitMs: 60_000, decide: () => Promise.resolve("give_up") } },
+      latest,
+      served.source,
+    );
+    await until(() => w.said.some((line) => line.startsWith("New runs wait")), "the wait");
+    // While it waits for the runs, nothing has been downloaded.
+    expect(served.asked()).toBe(0);
+    runs.set([]);
+    expect(await updating).toMatchObject({ outcome: "updated", to: "0.2.0" });
+    expect(served.asked()).toBe(3);
+
+    const again = await world("latest-runs-given-up");
+    again.control.runs = new FakeRuns(running);
+    const r3 = fixtureRelease(join(again.dir, "r3"), "0.3.0", os, key, { launcher: "three" });
+    const third = await serveOver(r3.dist, "0.3.0");
+    cleanups.push(third.close);
+    await refusal(
+      updateToLatest(
+        { ...again.options, runs: { waitMs: 30, decide: () => Promise.resolve("give_up") } },
+        { version: "0.3.0", page: undefined },
+        third.source,
+      ),
+    );
+    expect(third.asked()).toBe(0);
+    expect(readAttempt(again.state)).toMatchObject({
+      to: "0.3.0",
+      phase: "done",
+      outcome: "failed",
+    });
+  });
+
   test("two updates at once: one installs, the other waits for it and finds it current; a download of another version goes", async () => {
     const w = await world("latest-twice");
     const r2 = fixtureRelease(join(w.dir, "r2"), "0.2.0", os, key, { launcher: "two" });

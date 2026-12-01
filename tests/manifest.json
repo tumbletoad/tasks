@@ -5678,7 +5678,7 @@
     },
     {
       "id": "A2.3.12.6.update.attempt",
-      "title": "The latest update attempt is written owner-only and whole at one fixed path, read back as written, and a file that is not one reads as none; an attempt under way, updated with the spaces that need attention, or failed in the updater's words shows as that, and one that was cut off is judged by the journal (what to run), the running version (updated) or neither (it did not finish)",
+      "title": "The latest update attempt is written owner-only and whole at one fixed path, read back as written, and a file that is not one reads as none; an attempt accepted by the service shows as starting for a minute and then as not started, one under way, updated with the spaces that need attention, or failed in the updater's words shows as that, and one that was cut off is judged by the journal (what to run), the running version (updated) or neither (it did not finish); an updater the service started that ends before it took the attempt over records its own last words against that ID, and never another attempt's",
       "source": "A2 3.12.6",
       "owner": "M6",
       "kind": "ci",
@@ -5686,7 +5686,7 @@
     },
     {
       "id": "A2.3.12.6.update.service-check",
-      "title": "The service of an install the installer made looks for a newer release a minute after it starts and then every six hours, and finds it; a failed check shows as that in words; an install that does not check never asks; the switch writes [updates] check to machine.toml, stops the checks and, on again, checks at once; Update with nothing known refuses, with background runs working names them and starts nothing, with wait starts the updater outside the service with its attempt ID, shows it as starting until its record takes over, refuses a second press, shows an updater that never wrote its record as an update that did not start after a minute, and a hand-over that cannot start says so with nothing started",
+      "title": "The service of an install the installer made looks for a newer release a minute after it starts and then every six hours, and finds it; a failed check shows as that in words; an install that does not check never asks; the switch writes [updates] check to machine.toml, stops the checks and, on again, checks at once; Update with nothing known refuses, with background runs working names them and starts nothing, with wait starts the updater outside the service with its attempt ID, recorded as accepted before it starts and readable by a restarted service, refuses a second press also while the first still asks about runs, shows an updater that never wrote its record as an update that did not start after a minute, and a hand-over that cannot start says so in the record too; for the online update the runs are waited for before the download, and given up nothing is downloaded",
       "source": "A2 3.12.6",
       "owner": "M6",
       "kind": "ci",
