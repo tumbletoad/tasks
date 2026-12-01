@@ -141,6 +141,8 @@ export async function restoreLatest(
           seams,
         );
       } catch (error) {
+        // Stops at a backup it cannot judge, and at one this build cannot bring forward: an older
+        // backup in its place would lose the work after it.
         if (backupFault(error, backup.file) !== "damaged") throw error;
         if (
           error instanceof StorageError &&

@@ -564,6 +564,7 @@ const linkTo = (
 ): AgentsTask => ({
   space: SPACE.id,
   spaceName: SPACE.name,
+  kind: "task",
   id: row.id,
   ref: row.ref,
   started,
@@ -869,6 +870,7 @@ describe("[A5.agents.web-merge] an agent working on a task of this space is show
           task: {
             space: "sp_9876543210abcdefghjkmnpqrs",
             spaceName: "Studio",
+            kind: "task",
             id: "t_studio",
             ref: "S-4",
             started: "terminal",
@@ -882,6 +884,35 @@ describe("[A5.agents.web-merge] an agent working on a task of this space is show
     const link = document.querySelector<HTMLAnchorElement>('[data-part="session-task"]');
     expect(link?.textContent).toBe("Task S-4 in Studio");
     expect(link?.getAttribute("href")).toBe("/s/sp_9876543210abcdefghjkmnpqrs/agents?task=S-4");
+  });
+
+  test("an agent of a project or of the space is listed with a link to that page", async () => {
+    await mount();
+    const on = (kind: "project" | "space", id: string, ref: string, title: string) =>
+      session(kind === "project" ? 1 : 2, {
+        task: {
+          space: SPACE.id,
+          spaceName: SPACE.name,
+          kind,
+          id,
+          ref,
+          started: "terminal",
+          of: `la_${kind}`,
+        },
+        title,
+      });
+    show({
+      picture: picture([
+        on("project", "p_yard", "Yard", "Agent of the yard"),
+        on("space", SPACE.id, "", "Agent of the space"),
+      ]),
+      trouble: null,
+    });
+    const links = [...container.querySelectorAll<HTMLAnchorElement>('[data-part="session-task"]')];
+    expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+      ["Project Yard", `/s/${SPACE.id}/project/p_yard`],
+      [`Space ${SPACE.name}`, `/s/${SPACE.id}/library`],
+    ]);
   });
 
   test("a picture that is not current mutes the rows it placed, and moves none", async () => {

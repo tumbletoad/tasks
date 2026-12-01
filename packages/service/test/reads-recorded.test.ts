@@ -590,6 +590,50 @@ describe("[S2.replay.reads] an agent's work on a task, as the person and the age
         });
         record("sessions held", held);
 
+        // The launches and the run as the space keeps them, their history, and the task's history
+        // that names them: what a change of their tables must carry over.
+        // A run's process and the home a launch opened in are this machine's: left out.
+        const kept = w.service.ops.spaces().find((s) => s.id === space.id)?.reader;
+        const steady = (row: Record<string, unknown>): Record<string, unknown> =>
+          Object.fromEntries(
+            Object.entries(row).filter(([key]) => key !== "detail" && key !== "result"),
+          );
+        const rows = async (sql: string) => ((await kept?.all(sql)) ?? []).map(steady);
+        record("launch rows", await rows("SELECT * FROM main.launches ORDER BY created_seq, id"));
+        record("run rows", await rows("SELECT * FROM main.runs ORDER BY created_seq, id"));
+        record(
+          "their changes",
+          (
+            await rows(
+              "SELECT seq, n, entity, entity_id, node_id, action, field, before, after FROM " +
+                "main.changes WHERE entity IN ('launches', 'runs') ORDER BY seq, n",
+            )
+          ).map((change) => ({
+            ...change,
+            ...Object.fromEntries(
+              (["before", "after"] as const).flatMap((side) => {
+                const value = change[side];
+                return typeof value === "string" && value.startsWith("{")
+                  ? [[side, steady(JSON.parse(value) as Record<string, unknown>)]]
+                  : [];
+              }),
+            ),
+            ...(change["field"] === "detail" || change["field"] === "result"
+              ? { before: "<this machine's>", after: "<this machine's>" }
+              : {}),
+          })),
+        );
+        const ref = (played[0]?.answer.said as { tasks?: { ref?: string }[] } | undefined)
+          ?.tasks?.[0]?.ref;
+        record(
+          "the task's history",
+          await opCall(pinned, USER, {
+            op: "task.get",
+            input: { task: ref, sections: ["history"] },
+            space: space.id,
+          }),
+        );
+
         // The page's look at a project's folders, on this machine and elsewhere.
         const barn = played.find(({ step }) => step.input["path"] === "Barn")?.answer.said as
           { group?: { id?: string } } | undefined;
@@ -826,6 +870,159 @@ describe("[S2.replay.reads] what an agent reads of a task with steps, and what C
           await reader()?.all(
             "SELECT reference, route, brief_hash FROM main.launches WHERE route <> 'clipboard' " +
               "ORDER BY created_seq",
+          ),
+        );
+      } finally {
+        await space.close();
+        transcript.close();
+      }
+    },
+    LONG,
+  );
+});
+
+/** A base no read gave: a write that names no task is refused before any base is compared. */
+const NO_BASE = "1.1.00000000";
+
+/**
+ * Open and Copy on a project and on the space, the first read of such a launch, and what an agent
+ * bound to one may do: log on it without naming it, list what is under it, and change a task only
+ * by naming it.
+ */
+const NODE_STEPS: readonly Step[] = [
+  {
+    op: "group.manage",
+    input: { action: "create", path: "Shop", folder: "{dir:shop}" },
+    user: true,
+  },
+  {
+    op: "entry.add",
+    input: { on: "Shop", kind: "note", for_agents: true, text: "Prices wait for my word" },
+    user: true,
+  },
+  {
+    op: "task.add",
+    input: { tasks: [{ title: "Write the launch mail", area: "Shop", summary: "Draft ready" }] },
+    as: "t0",
+    user: true,
+  },
+  { op: "group.manage", input: { action: "create", path: "Shop/Catalogue" }, user: true },
+  {
+    op: "task.add",
+    input: { tasks: [{ title: "Import the products", area: "Shop", project: "Catalogue" }] },
+    as: "t1",
+    user: true,
+  },
+  step("s0", "t1", "Check the prices"),
+  { op: "launch.open", input: { on: "Shop" }, user: true },
+  { op: "launch.open", input: { on: "space" }, user: true },
+  {
+    op: "launch.open",
+    input: { on: "Shop", instance: "claude-work", text: "Plan the next two weeks" },
+    user: true,
+    launch: "shop",
+  },
+  { op: "task.get", input: { launch: "{shop}" } },
+  { op: "launch.open", input: { task: "{t0}", on: "Shop" }, user: true, want: "invalid_input" },
+  { op: "launch.open", input: { on: "Shop", pack: true }, user: true, want: "invalid_input" },
+  { op: "world.launch", input: { on: "Shop" }, launch: "bound" },
+  {
+    op: "world.agent",
+    input: {
+      launch: "{bound}",
+      calls: [
+        ["space.status", {}],
+        ["entry.add", { kind: "progress", text: "Sorted the open work" }],
+        ["tree.list", {}],
+        ["task.finish", { outcome: "Done", base: NO_BASE }],
+        ["task.update", { set: { summary: "Next: the photos" }, base: NO_BASE }],
+        ["entry.add", { task: "{t0}", kind: "progress", text: "Mail drafted" }],
+      ],
+    },
+  },
+  { op: "world.launch", input: { on: "space" }, launch: "home" },
+  {
+    op: "world.agent",
+    input: {
+      launch: "{home}",
+      calls: [
+        ["space.status", {}],
+        ["entry.add", { kind: "progress", text: "Looked over the week" }],
+        ["task.finish", { outcome: "Done", base: NO_BASE }],
+      ],
+    },
+  },
+];
+
+describe("[S2.replay.reads] a launch on a project and on the space, and its agent", () => {
+  test(
+    "Copy and Open on a project and on the space, the overview its launch reads, one of task and on, no pack for a project, and a bound agent that logs on its node and names a task to change one",
+    async () => {
+      const transcript = new Transcript(
+        join(
+          process.env["TTASKS_TRANSCRIPTS"] ?? join(import.meta.dirname, "transcripts", "replay"),
+          "reads-nodes.jsonl",
+        ),
+        true,
+      );
+      const named = new Normaliser({ root: w.root }, ["sent"]);
+      const FENCE = /ttasks-data [0-9A-Z]{4,8}\b/gu;
+      // A bound agent's status reads the machine's own day and zone.
+      const DAY = /\d{4}-\d{2}-\d{2} \([A-Z][a-z]{2}\) · [^·\n]+ ·/gu;
+      const record = (read: string, value: unknown): void => {
+        const text = JSON.stringify(value, (_, v: unknown) =>
+          typeof v === "string"
+            ? v.replace(FENCE, "ttasks-data <fence>").replace(DAY, "<unpinned> ·")
+            : v,
+        );
+        transcript.add(named.value({ read, value: JSON.parse(text) as unknown }));
+      };
+      now[0] = START;
+      const space = await newSpace(w, "reads-nodes", undefined, {
+        now: () => START,
+        random: seeded("reads-nodes"),
+      });
+      try {
+        const reader = () => w.service.ops.spaces().find((s) => s.id === space.id)?.reader;
+        const played = await play(w, space, NODE_STEPS, outside, {
+          ops: pinned,
+          beforeStep: (i) => {
+            now[0] = START + (i + 1) * 60_000;
+          },
+          afterStep: async (done) => {
+            if (done.op !== "launch.open" && done.op !== "world.launch") return;
+            await w.recovered(space.id);
+            for (;;) {
+              const newest = await reader()?.get(
+                "SELECT state FROM main.launches ORDER BY created_seq DESC LIMIT 1",
+              );
+              const state = newest?.["state"];
+              if (state !== "prepared" && state !== "dispatching") break;
+              await new Promise((settle) => setTimeout(settle, 10));
+            }
+          },
+        });
+        for (const [i, { step: done, answer }] of played.entries()) {
+          record(`step ${String(i + 1)}`, { op: done.op, input: done.input, answer });
+          if (done.op === "task.get" && answer.status === "ok") {
+            record(
+              `step ${String(i + 1)} as an agent reads it`,
+              renderResult(done.op, answer.said),
+            );
+          }
+        }
+        record(
+          "the launches",
+          await reader()?.all(
+            "SELECT reference, node_id, route, node_version FROM main.launches ORDER BY created_seq",
+          ),
+        );
+        record(
+          "the notes on the project and the space",
+          await reader()?.all(
+            "SELECT o.kind AS owner, e.ordinal, e.kind, e.body FROM main.notes e " +
+              "JOIN main.nodes o ON o.id = e.owner_id WHERE o.kind IN ('project', 'space') " +
+              "ORDER BY e.created_seq",
           ),
         );
       } finally {

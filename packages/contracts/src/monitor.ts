@@ -198,17 +198,18 @@ export interface AgentsNested {
 }
 
 /**
- * The task TTasks started an agent for, in any open space. `run`: a background run, whose state
- * TTasks knows and its row shows. `terminal`: an agent in a terminal, whose state TTAM knows.
- * `t3`: a T3 Code thread, whose state T3 Code tells.
+ * The task, project or space TTasks started an agent on, in any open space. `run`: a background
+ * run, whose state TTasks knows and its row shows. `terminal`: an agent in a terminal, whose state
+ * TTAM knows. `t3`: a T3 Code thread, whose state T3 Code tells.
  */
 export interface AgentsTask {
   /** The space's ID. */
   readonly space: string;
   readonly spaceName: string;
-  /** The task's ID. */
+  readonly kind: "task" | "project" | "space";
+  /** The task's, the project's or the space's ID. */
   readonly id: string;
-  /** The task's reference, such as `MIRA-12`. */
+  /** A task's reference, such as `MIRA-12`; a project's title; empty for the space. */
   readonly ref: string;
   readonly started: "run" | "terminal" | "t3";
   /**

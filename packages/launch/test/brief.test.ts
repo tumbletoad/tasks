@@ -392,3 +392,38 @@ describe("[A4.5.brief.renderer] the brief renderer: templates, fences, budgets, 
     expect(() => renderBrief(base({ kind: "pointer" }))).toThrow();
   });
 });
+
+describe("[A4.5.brief.renderer] a brief on a project and on the space", () => {
+  const PROJECT = "p_6e0j4n8s2w6a0e4j8n2s6w0b4f";
+
+  test("names what it opens on, logs there, and keeps a task's changes to a named task", () => {
+    expect(okText(base({ task: PROJECT, title: "Lumen Health" })).split("\n")).toEqual([
+      `${PRODUCT_NAME} project ${PROJECT} "Lumen Health" (launch ${REF}).`,
+      ...fixedLines(REF).slice(0, 2),
+      "Log progress on the project as you work; change a task only by naming it.",
+      "Read the project, then wait for my instructions.",
+    ]);
+    expect(okText(base({ task: "space", title: "Mira" })).split("\n")[0]).toBe(
+      `${PRODUCT_NAME} space "Mira" (launch ${REF}).`,
+    );
+  });
+
+  test("Copy's pointer has its folder and no context pack, which is a task's", () => {
+    const lines = okText(
+      base({
+        kind: "pointer",
+        task: "space",
+        folder: { kind: "work_folder", absolute: undefined },
+      }),
+    ).split("\n");
+    expect(lines).toHaveLength(5);
+    expect(lines[4]).toBe(`Folder: ${PRODUCT_NAME} work folder`);
+  });
+
+  test("its reference is read from the first line, as a task's is", () => {
+    for (const task of [PROJECT, "space"]) {
+      expect(briefReference(okText(base({ task, title: "Shop" })))).toBe(REF);
+    }
+    expect(() => renderBrief(base({ task: "p_short" }))).toThrow();
+  });
+});

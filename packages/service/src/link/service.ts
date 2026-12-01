@@ -163,8 +163,8 @@ async function namesRoutine(
   let task = body["task"];
   if (typeof body["run"] === "string") {
     task = (
-      await reader.get("SELECT task_id FROM main.runs WHERE id = $id", { id: body["run"] })
-    )?.["task_id"];
+      await reader.get("SELECT node_id FROM main.runs WHERE id = $id", { id: body["run"] })
+    )?.["node_id"];
   }
   return typeof task === "string" && (await readRoutine(reader, task)) !== undefined;
 }

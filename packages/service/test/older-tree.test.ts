@@ -190,7 +190,17 @@ describe("[S2.older-tree.receipts] a tree space made by an earlier build answers
     for (const [op, input] of reads) {
       transcript.add(named.value({ read: op, input, answer: await said(user, op, input) }));
     }
-    transcript.add(named.value({ feed: await readBatch(reader, 0, { limit: 1_000_000 }) }));
+    // The migration this open made is dated by the machine's clock, not the test's.
+    const feed = JSON.parse(
+      JSON.stringify(await readBatch(reader, 0, { limit: 1_000_000 }), (_key, value: unknown) =>
+        typeof value === "object" &&
+        value !== null &&
+        String((value as { request_id?: unknown }).request_id).startsWith("migrate-")
+          ? { ...value, at: "<the open's>" }
+          : value,
+      ),
+    ) as unknown;
+    transcript.add(named.value({ feed }));
     // The tasks agents changed lately, as the Agents page's Recent lists them.
     const recent = (await readSnapshot(reader, undefined, now[0])).agent_changes;
     transcript.add(

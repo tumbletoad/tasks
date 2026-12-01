@@ -1742,6 +1742,11 @@
             "description": "Open although the folder's marker is gone or another's, and mark it",
             "type": "boolean"
           },
+          "on": {
+            "description": "A project's ID or path, or \"space\": open on it instead of a task",
+            "maxLength": 250,
+            "type": "string"
+          },
           "pack": {
             "description": "Copy the context pack: the task's text, for an app without the tools",
             "type": "boolean"
@@ -1765,7 +1770,7 @@
             "type": "string"
           },
           "task": {
-            "description": "Task ref (M-14) or ID",
+            "description": "Task ref (M-14) or ID; or on, not both",
             "maxLength": 40,
             "type": "string"
           },
@@ -1776,7 +1781,6 @@
           }
         },
         "required": [
-          "task",
           "request_id"
         ],
         "type": "object"
@@ -1945,7 +1949,7 @@
       },
       "remote": "never",
       "scope": "launch:open",
-      "summary": "Open a task in an agent app on this machine, or Copy its pointer brief."
+      "summary": "Open a task, a project or the space in an agent app on this machine, or Copy its pointer."
     },
     {
       "actorKinds": [
@@ -6535,6 +6539,11 @@
                 "minimum": 0,
                 "type": "integer"
               },
+              "on": {
+                "description": "The project (its ID) or \"space\" the session was started on; calls name a task",
+                "maxLength": 40,
+                "type": "string"
+              },
               "proposals_rejected": {
                 "description": "Proposals rejected since the last call",
                 "maximum": 1000000000,
@@ -6542,7 +6551,7 @@
                 "type": "integer"
               },
               "state": {
-                "description": "bound: this connection is a task's session",
+                "description": "bound: this connection is the session of a task, a project or the space",
                 "enum": [
                   "bound",
                   "unbound"
@@ -8209,7 +8218,7 @@
             "type": "string"
           },
           "launch": {
-            "description": "Launch reference from the Brief: load its task",
+            "description": "Launch reference from the Brief: load what it was opened on",
             "maxLength": 6,
             "pattern": "^L[0-9A-Z]{5}$",
             "type": "string"
@@ -11782,6 +11791,1402 @@
               "bound",
               "task",
               "sections"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "as_of": {
+                "description": "The space's position when this answer was made",
+                "pattern": "^[0-9]{1,10}\\.[0-9]{1,15}\\.[0-9a-hjkmnp-tv-z]{8}$",
+                "type": "string"
+              },
+              "bound": {
+                "description": "This connection is its session: progress without task or on is logged on it",
+                "type": "boolean"
+              },
+              "map": {
+                "additionalProperties": false,
+                "description": "What is under it",
+                "properties": {
+                  "beyond": {
+                    "description": "Rows past these, by the row directly under the root they are in",
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "branch": {
+                          "description": "A task's reference, a project's ID, or \"space\"",
+                          "maxLength": 40,
+                          "type": "string"
+                        },
+                        "finished": {
+                          "description": "Finished rows left out",
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "open": {
+                          "description": "Open rows left out",
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "branch",
+                        "open",
+                        "finished"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "counts": {
+                    "additionalProperties": false,
+                    "description": "What is under the root, at every depth",
+                    "properties": {
+                      "archived": {
+                        "description": "Projects archived under it; what is in them is not counted",
+                        "maximum": 9007199254740991,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "finished": {
+                        "description": "Finished tasks under it",
+                        "maximum": 9007199254740991,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "open": {
+                        "description": "Open tasks under it",
+                        "maximum": 9007199254740991,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "projects": {
+                        "description": "Projects under it that are not archived",
+                        "maximum": 9007199254740991,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "routines": {
+                        "description": "Routines under it",
+                        "maximum": 9007199254740991,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "trash": {
+                        "description": "Tasks and routines put in the Trash under it, each once with what was under it",
+                        "maximum": 9007199254740991,
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "open",
+                      "finished",
+                      "projects",
+                      "routines",
+                      "archived",
+                      "trash"
+                    ],
+                    "type": "object"
+                  },
+                  "hidden": {
+                    "additionalProperties": false,
+                    "description": "The root is archived or in the Trash, or under a node that is",
+                    "properties": {
+                      "of": {
+                        "description": "The root, or the nearest node above it, that is",
+                        "maxLength": 40,
+                        "type": "string"
+                      },
+                      "state": {
+                        "description": "Archived, or in the Trash",
+                        "enum": [
+                          "archived",
+                          "trash"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "state",
+                      "of"
+                    ],
+                    "type": "object"
+                  },
+                  "rows": {
+                    "description": "Most useful first; a row's parent before it",
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "brief": {
+                          "description": "One line: what it is, or a task's next step",
+                          "type": "string"
+                        },
+                        "depth": {
+                          "description": "Levels below the root: 1 is directly in it",
+                          "maximum": 1000,
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "description": {
+                          "description": "Its description, on the rows a map may show in full",
+                          "type": "string"
+                        },
+                        "due": {
+                          "anyOf": [
+                            {
+                              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                              "type": "string"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "at": {
+                                  "description": "Due time, in UTC",
+                                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{3})?Z$",
+                                  "type": "string"
+                                },
+                                "tz": {
+                                  "description": "IANA time zone of the commitment",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "at",
+                                "tz"
+                              ],
+                              "type": "object"
+                            }
+                          ],
+                          "description": "Due date, or a due time with its zone"
+                        },
+                        "finished": {
+                          "description": "When it was finished",
+                          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{3})?Z$",
+                          "type": "string"
+                        },
+                        "inbox": {
+                          "const": true,
+                          "description": "In the Inbox",
+                          "type": "boolean"
+                        },
+                        "key": {
+                          "description": "A task's reference, a project's ID, or \"space\"",
+                          "maxLength": 40,
+                          "type": "string"
+                        },
+                        "kind": {
+                          "description": "What it is",
+                          "enum": [
+                            "project",
+                            "task",
+                            "routine"
+                          ],
+                          "type": "string"
+                        },
+                        "lifecycle": {
+                          "description": "Lifecycle",
+                          "enum": [
+                            "active",
+                            "completed",
+                            "archived"
+                          ],
+                          "type": "string"
+                        },
+                        "pages": {
+                          "description": "Its first pages, by title, on the rows a map may show in full",
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "ref": {
+                                "description": "Page reference, such as M-180",
+                                "maxLength": 20,
+                                "pattern": "^[A-Z]{1,6}-[1-9][0-9]{0,9}$",
+                                "type": "string"
+                              },
+                              "title": {
+                                "description": "Title",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "ref",
+                              "title"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 5,
+                          "type": "array"
+                        },
+                        "pages_more": {
+                          "description": "Its pages not named",
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "parent": {
+                          "description": "What holds it",
+                          "maxLength": 40,
+                          "type": "string"
+                        },
+                        "status": {
+                          "description": "Status key, while it is open",
+                          "type": "string"
+                        },
+                        "title": {
+                          "description": "Title",
+                          "type": "string"
+                        },
+                        "under": {
+                          "additionalProperties": false,
+                          "description": "Tasks under it, at every depth",
+                          "properties": {
+                            "finished": {
+                              "description": "Finished tasks under it",
+                              "maximum": 9007199254740991,
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "open": {
+                              "description": "Open tasks under it",
+                              "maximum": 9007199254740991,
+                              "minimum": 0,
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "open",
+                            "finished"
+                          ],
+                          "type": "object"
+                        },
+                        "waiting_on": {
+                          "description": "Who or what it waits on",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "kind",
+                        "parent",
+                        "depth",
+                        "title"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 400,
+                    "type": "array"
+                  },
+                  "tier": {
+                    "description": "How much of each row it aims to show",
+                    "enum": [
+                      "full",
+                      "brief",
+                      "titles"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "counts",
+                  "tier",
+                  "rows"
+                ],
+                "type": "object"
+              },
+              "node": {
+                "additionalProperties": false,
+                "description": "The project or the space, as read gives it",
+                "properties": {
+                  "above": {
+                    "description": "The levels above it, nearest first",
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "brief": {
+                          "description": "One line: what it is; empty: none given",
+                          "type": "string"
+                        },
+                        "count": {
+                          "description": "Its pages in all",
+                          "maximum": 1000000,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "for_agents": {
+                          "additionalProperties": false,
+                          "description": "The user's instruction for every task below it",
+                          "properties": {
+                            "at": {
+                              "description": "When, ISO date and time",
+                              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{3})?Z$",
+                              "type": "string"
+                            },
+                            "text": {
+                              "description": "The user's instruction for every task below",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "text",
+                            "at"
+                          ],
+                          "type": "object"
+                        },
+                        "has_description": {
+                          "description": "It has a description: read it",
+                          "type": "boolean"
+                        },
+                        "id": {
+                          "description": "The space's, an area's or a project's ID",
+                          "pattern": "^(?:sp|a|p)_[0-9a-hjkmnp-tv-z]{26}$",
+                          "type": "string"
+                        },
+                        "instructions": {
+                          "description": "The user's notes to agents on it, newest first",
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "at": {
+                                "description": "When it was written",
+                                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{3})?Z$",
+                                "type": "string"
+                              },
+                              "by": {
+                                "description": "Who wrote it",
+                                "type": "string"
+                              },
+                              "cut": {
+                                "description": "Characters left out: read it for them",
+                                "maximum": 1000000,
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "edited": {
+                                "additionalProperties": false,
+                                "description": "Its words were corrected since it was written",
+                                "properties": {
+                                  "at": {
+                                    "description": "When, ISO date and time",
+                                    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{3})?Z$",
+                                    "type": "string"
+                                  },
+                                  "by": {
+                                    "description": "Who corrected it",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "at",
+                                  "by"
+                                ],
+                                "type": "object"
+                              },
+                              "for_agents": {
+                                "const": true,
+                                "description": "The user's note to agents: an instruction",
+                                "type": "boolean"
+                              },
+                              "kind": {
+                                "description": "What it is",
+                                "enum": [
+                                  "progress",
+                                  "evidence",
+                                  "blocker",
+                                  "decision",
+                                  "question",
+                                  "handoff",
+                                  "note"
+                                ],
+                                "type": "string"
+                              },
+                              "ref": {
+                                "description": "Its number: n3 for a note, l4 for a log entry",
+                                "pattern": "^[nl][1-9][0-9]{0,5}$",
+                                "type": "string"
+                              },
+                              "text": {
+                                "description": "Its words, in Markdown",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "ref",
+                              "kind",
+                              "by",
+                              "at",
+                              "text"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 20,
+                          "type": "array"
+                        },
+                        "instructions_more": {
+                          "description": "The user's notes to agents not here: read it for them",
+                          "maximum": 1000000,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "kind": {
+                          "description": "What the level is",
+                          "enum": [
+                            "space",
+                            "area",
+                            "project"
+                          ],
+                          "type": "string"
+                        },
+                        "links": {
+                          "description": "Its newest link",
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "brief": {
+                                "description": "A page's brief",
+                                "type": "string"
+                              },
+                              "kind": {
+                                "description": "A source's kind; none: a page",
+                                "enum": [
+                                  "email",
+                                  "chat",
+                                  "ticket",
+                                  "pr",
+                                  "issue",
+                                  "doc",
+                                  "calendar",
+                                  "crash",
+                                  "session",
+                                  "book",
+                                  "web",
+                                  "other"
+                                ],
+                                "type": "string"
+                              },
+                              "on": {
+                                "description": "Where it lives, by name",
+                                "type": "string"
+                              },
+                              "ref": {
+                                "description": "The page's or the source's reference",
+                                "maxLength": 20,
+                                "pattern": "^[A-Z]{1,6}-[1-9][0-9]{0,9}$",
+                                "type": "string"
+                              },
+                              "title": {
+                                "description": "Its title",
+                                "type": "string"
+                              },
+                              "url": {
+                                "description": "A source's address",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "ref",
+                              "title",
+                              "on"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 1,
+                          "type": "array"
+                        },
+                        "links_more": {
+                          "description": "Its links not here: read it for them",
+                          "maximum": 1000000,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "notes": {
+                          "description": "One more: its newest decision, else its newest note; never progress",
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "at": {
+                                "description": "When it was written",
+                                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{3})?Z$",
+                                "type": "string"
+                              },
+                              "by": {
+                                "description": "Who wrote it",
+                                "type": "string"
+                              },
+                              "cut": {
+                                "description": "Characters left out: read it for them",
+                                "maximum": 1000000,
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "edited": {
+                                "additionalProperties": false,
+                                "description": "Its words were corrected since it was written",
+                                "properties": {
+                                  "at": {
+                                    "description": "When, ISO date and time",
+                                    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{3})?Z$",
+                                    "type": "string"
+                                  },
+                                  "by": {
+                                    "description": "Who corrected it",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "at",
+                                  "by"
+                                ],
+                                "type": "object"
+                              },
+                              "for_agents": {
+                                "const": true,
+                                "description": "The user's note to agents: an instruction",
+                                "type": "boolean"
+                              },
+                              "kind": {
+                                "description": "What it is",
+                                "enum": [
+                                  "progress",
+                                  "evidence",
+                                  "blocker",
+                                  "decision",
+                                  "question",
+                                  "handoff",
+                                  "note"
+                                ],
+                                "type": "string"
+                              },
+                              "ref": {
+                                "description": "Its number: n3 for a note, l4 for a log entry",
+                                "pattern": "^[nl][1-9][0-9]{0,5}$",
+                                "type": "string"
+                              },
+                              "text": {
+                                "description": "Its words, in Markdown",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "ref",
+                              "kind",
+                              "by",
+                              "at",
+                              "text"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 1,
+                          "type": "array"
+                        },
+                        "notes_more": {
+                          "description": "Its notes not here: read it for them",
+                          "maximum": 1000000,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "pages": {
+                          "description": "Its pages, by title",
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "at": {
+                                "description": "When it was changed last",
+                                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{3})?Z$",
+                                "type": "string"
+                              },
+                              "brief": {
+                                "description": "One line: what a reader finds in it; empty: none given",
+                                "type": "string"
+                              },
+                              "by": {
+                                "description": "Who changed it last",
+                                "type": "string"
+                              },
+                              "ref": {
+                                "description": "Page reference, such as M-180",
+                                "maxLength": 20,
+                                "pattern": "^[A-Z]{1,6}-[1-9][0-9]{0,9}$",
+                                "type": "string"
+                              },
+                              "title": {
+                                "description": "Title",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "ref",
+                              "title",
+                              "brief",
+                              "by",
+                              "at"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 25,
+                          "type": "array"
+                        },
+                        "read": {
+                          "description": "Pass it to read for its description and all its pages",
+                          "maxLength": 40,
+                          "type": "string"
+                        },
+                        "sources": {
+                          "description": "Its newest source",
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "at": {
+                                "description": "When it was sent",
+                                "type": "string"
+                              },
+                              "kind": {
+                                "description": "What it is",
+                                "enum": [
+                                  "email",
+                                  "chat",
+                                  "ticket",
+                                  "pr",
+                                  "issue",
+                                  "doc",
+                                  "calendar",
+                                  "crash",
+                                  "session",
+                                  "book",
+                                  "web",
+                                  "other"
+                                ],
+                                "type": "string"
+                              },
+                              "ref": {
+                                "description": "Its reference, such as M-232",
+                                "maxLength": 20,
+                                "pattern": "^[A-Z]{1,6}-[1-9][0-9]{0,9}$",
+                                "type": "string"
+                              },
+                              "title": {
+                                "description": "Its title",
+                                "type": "string"
+                              },
+                              "url": {
+                                "description": "Where it is",
+                                "type": "string"
+                              },
+                              "who": {
+                                "description": "Its sender or counterpart",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "ref",
+                              "kind",
+                              "title"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 1,
+                          "type": "array"
+                        },
+                        "sources_more": {
+                          "description": "Its sources not here: read it for them",
+                          "maximum": 1000000,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "title": {
+                          "description": "Its name",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "id",
+                        "title",
+                        "brief",
+                        "read",
+                        "has_description",
+                        "pages",
+                        "count"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 32,
+                    "type": "array"
+                  },
+                  "archived": {
+                    "const": true,
+                    "description": "It is archived: tasks in it stay open, are found, and may be filed there",
+                    "type": "boolean"
+                  },
+                  "archived_in": {
+                    "description": "The ID of the archived level above it: tasks in it stay open and found",
+                    "maxLength": 40,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "as_of": {
+                    "description": "The space's position when this answer was made",
+                    "pattern": "^[0-9]{1,10}\\.[0-9]{1,15}\\.[0-9a-hjkmnp-tv-z]{8}$",
+                    "type": "string"
+                  },
+                  "brief": {
+                    "description": "One line: what it is",
+                    "type": "string"
+                  },
+                  "cursor": {
+                    "description": "Reads its lists on: their rows only",
+                    "maxLength": 80,
+                    "type": "string"
+                  },
+                  "description": {
+                    "description": "Markdown, or its first part: cursor b and slice.to read on; none on later pages",
+                    "type": "string"
+                  },
+                  "for_agents": {
+                    "additionalProperties": false,
+                    "description": "The user's instruction for every task below it",
+                    "properties": {
+                      "at": {
+                        "description": "When, ISO date and time",
+                        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{3})?Z$",
+                        "type": "string"
+                      },
+                      "text": {
+                        "description": "The user's instruction for every task below",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "text",
+                      "at"
+                    ],
+                    "type": "object"
+                  },
+                  "id": {
+                    "description": "Its ID",
+                    "maxLength": 40,
+                    "type": "string"
+                  },
+                  "instructions": {
+                    "description": "The user's notes to agents on it, newest first, on the first page",
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "at": {
+                          "description": "When it was written",
+                          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{3})?Z$",
+                          "type": "string"
+                        },
+                        "by": {
+                          "description": "Who wrote it",
+                          "type": "string"
+                        },
+                        "cut": {
+                          "description": "Characters left out: read it for them",
+                          "maximum": 1000000,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "edited": {
+                          "additionalProperties": false,
+                          "description": "Its words were corrected since it was written",
+                          "properties": {
+                            "at": {
+                              "description": "When, ISO date and time",
+                              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{3})?Z$",
+                              "type": "string"
+                            },
+                            "by": {
+                              "description": "Who corrected it",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "by"
+                          ],
+                          "type": "object"
+                        },
+                        "for_agents": {
+                          "const": true,
+                          "description": "The user's note to agents: an instruction",
+                          "type": "boolean"
+                        },
+                        "kind": {
+                          "description": "What it is",
+                          "enum": [
+                            "progress",
+                            "evidence",
+                            "blocker",
+                            "decision",
+                            "question",
+                            "handoff",
+                            "note"
+                          ],
+                          "type": "string"
+                        },
+                        "ref": {
+                          "description": "Its number: n3 for a note, l4 for a log entry",
+                          "pattern": "^[nl][1-9][0-9]{0,5}$",
+                          "type": "string"
+                        },
+                        "text": {
+                          "description": "Its words, in Markdown",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "ref",
+                        "kind",
+                        "by",
+                        "at",
+                        "text"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 100,
+                    "type": "array"
+                  },
+                  "instructions_more": {
+                    "description": "The user's older notes to agents on it, not here",
+                    "maximum": 1000000,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "kind": {
+                    "description": "What it is",
+                    "enum": [
+                      "space",
+                      "area",
+                      "project"
+                    ],
+                    "type": "string"
+                  },
+                  "last": {
+                    "additionalProperties": false,
+                    "description": "The last change of its description",
+                    "properties": {
+                      "at": {
+                        "description": "When, ISO date and time",
+                        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{3})?Z$",
+                        "type": "string"
+                      },
+                      "by": {
+                        "description": "Who: user, import or the agent's label",
+                        "type": "string"
+                      },
+                      "why": {
+                        "description": "Its one line of what changed and why",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "at"
+                    ],
+                    "type": "object"
+                  },
+                  "links": {
+                    "description": "Pages and sources elsewhere it links to, newest first",
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "brief": {
+                          "description": "A page's brief",
+                          "type": "string"
+                        },
+                        "kind": {
+                          "description": "A source's kind; none: a page",
+                          "enum": [
+                            "email",
+                            "chat",
+                            "ticket",
+                            "pr",
+                            "issue",
+                            "doc",
+                            "calendar",
+                            "crash",
+                            "session",
+                            "book",
+                            "web",
+                            "other"
+                          ],
+                          "type": "string"
+                        },
+                        "on": {
+                          "description": "Where it lives, by name",
+                          "type": "string"
+                        },
+                        "ref": {
+                          "description": "The page's or the source's reference",
+                          "maxLength": 20,
+                          "pattern": "^[A-Z]{1,6}-[1-9][0-9]{0,9}$",
+                          "type": "string"
+                        },
+                        "title": {
+                          "description": "Its title",
+                          "type": "string"
+                        },
+                        "url": {
+                          "description": "A source's address",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "ref",
+                        "title",
+                        "on"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 25,
+                    "type": "array"
+                  },
+                  "more": {
+                    "additionalProperties": false,
+                    "description": "What this answer left out: the cursor reads on",
+                    "properties": {
+                      "links": {
+                        "description": "Older links not here",
+                        "maximum": 1000000,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "notes": {
+                        "description": "Older notes not here",
+                        "maximum": 1000000,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "pages": {
+                        "description": "Own pages not here",
+                        "maximum": 1000000,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "sources": {
+                        "description": "Older sources not here",
+                        "maximum": 1000000,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "task_pages": {
+                        "description": "Task pages not here",
+                        "maximum": 1000000,
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "pages",
+                      "task_pages"
+                    ],
+                    "type": "object"
+                  },
+                  "notes": {
+                    "description": "Its notes and log entries, newest first",
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "at": {
+                          "description": "When it was written",
+                          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{3})?Z$",
+                          "type": "string"
+                        },
+                        "by": {
+                          "description": "Who wrote it",
+                          "type": "string"
+                        },
+                        "cut": {
+                          "description": "Characters left out: read it for them",
+                          "maximum": 1000000,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "edited": {
+                          "additionalProperties": false,
+                          "description": "Its words were corrected since it was written",
+                          "properties": {
+                            "at": {
+                              "description": "When, ISO date and time",
+                              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{3})?Z$",
+                              "type": "string"
+                            },
+                            "by": {
+                              "description": "Who corrected it",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "by"
+                          ],
+                          "type": "object"
+                        },
+                        "for_agents": {
+                          "const": true,
+                          "description": "The user's note to agents: an instruction",
+                          "type": "boolean"
+                        },
+                        "kind": {
+                          "description": "What it is",
+                          "enum": [
+                            "progress",
+                            "evidence",
+                            "blocker",
+                            "decision",
+                            "question",
+                            "handoff",
+                            "note"
+                          ],
+                          "type": "string"
+                        },
+                        "ref": {
+                          "description": "Its number: n3 for a note, l4 for a log entry",
+                          "pattern": "^[nl][1-9][0-9]{0,5}$",
+                          "type": "string"
+                        },
+                        "text": {
+                          "description": "Its words, in Markdown",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "ref",
+                        "kind",
+                        "by",
+                        "at",
+                        "text"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 25,
+                    "type": "array"
+                  },
+                  "offset": {
+                    "description": "Rows of each list read before these",
+                    "maximum": 1000000,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "only": {
+                    "description": "This page holds the rows of this list alone",
+                    "enum": [
+                      "pages",
+                      "task_pages",
+                      "notes",
+                      "sources",
+                      "links"
+                    ],
+                    "type": "string"
+                  },
+                  "open_tasks": {
+                    "description": "Open tasks in it at any depth: search with in: and its ID lists them",
+                    "maximum": 1000000,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "pages": {
+                    "description": "Its own pages, by title",
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "at": {
+                          "description": "When it was changed last",
+                          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{3})?Z$",
+                          "type": "string"
+                        },
+                        "brief": {
+                          "description": "One line: what a reader finds in it; empty: none given",
+                          "type": "string"
+                        },
+                        "by": {
+                          "description": "Who changed it last",
+                          "type": "string"
+                        },
+                        "ref": {
+                          "description": "Page reference, such as M-180",
+                          "maxLength": 20,
+                          "pattern": "^[A-Z]{1,6}-[1-9][0-9]{0,9}$",
+                          "type": "string"
+                        },
+                        "title": {
+                          "description": "Title",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "ref",
+                        "title",
+                        "brief",
+                        "by",
+                        "at"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 25,
+                    "type": "array"
+                  },
+                  "slice": {
+                    "additionalProperties": false,
+                    "description": "Only this part of the text is on this page",
+                    "properties": {
+                      "from": {
+                        "description": "First character here, counted from 0",
+                        "maximum": 9007199254740991,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "of": {
+                        "description": "Characters in all",
+                        "maximum": 9007199254740991,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "to": {
+                        "description": "The character after the last one here",
+                        "maximum": 9007199254740991,
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "from",
+                      "to",
+                      "of"
+                    ],
+                    "type": "object"
+                  },
+                  "sources": {
+                    "description": "Sources on it, newest first",
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "at": {
+                          "description": "When it was sent",
+                          "type": "string"
+                        },
+                        "kind": {
+                          "description": "What it is",
+                          "enum": [
+                            "email",
+                            "chat",
+                            "ticket",
+                            "pr",
+                            "issue",
+                            "doc",
+                            "calendar",
+                            "crash",
+                            "session",
+                            "book",
+                            "web",
+                            "other"
+                          ],
+                          "type": "string"
+                        },
+                        "ref": {
+                          "description": "Its reference, such as M-232",
+                          "maxLength": 20,
+                          "pattern": "^[A-Z]{1,6}-[1-9][0-9]{0,9}$",
+                          "type": "string"
+                        },
+                        "title": {
+                          "description": "Its title",
+                          "type": "string"
+                        },
+                        "url": {
+                          "description": "Where it is",
+                          "type": "string"
+                        },
+                        "who": {
+                          "description": "Its sender or counterpart",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "ref",
+                        "kind",
+                        "title"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 25,
+                    "type": "array"
+                  },
+                  "task_pages": {
+                    "description": "Pages on its tasks, open and finished",
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "at": {
+                          "description": "When it was changed last",
+                          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{3})?Z$",
+                          "type": "string"
+                        },
+                        "brief": {
+                          "description": "One line: what a reader finds in it; empty: none given",
+                          "type": "string"
+                        },
+                        "by": {
+                          "description": "Who changed it last",
+                          "type": "string"
+                        },
+                        "ref": {
+                          "description": "Page reference, such as M-180",
+                          "maxLength": 20,
+                          "pattern": "^[A-Z]{1,6}-[1-9][0-9]{0,9}$",
+                          "type": "string"
+                        },
+                        "task": {
+                          "description": "The task it is on",
+                          "pattern": "^[A-Z]{1,6}-[1-9][0-9]{0,9}$",
+                          "type": "string"
+                        },
+                        "title": {
+                          "description": "Title",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "ref",
+                        "title",
+                        "brief",
+                        "by",
+                        "at",
+                        "task"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 25,
+                    "type": "array"
+                  },
+                  "title": {
+                    "description": "Its name",
+                    "type": "string"
+                  },
+                  "version": {
+                    "description": "Its texts' version: the base to set them",
+                    "maximum": 9007199254740991,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "view": {
+                    "const": "node",
+                    "description": "The space, an area or a project",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "view",
+                  "as_of",
+                  "kind",
+                  "id",
+                  "title",
+                  "brief",
+                  "description",
+                  "above",
+                  "pages",
+                  "task_pages",
+                  "more"
+                ],
+                "type": "object"
+              },
+              "request": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "note": {
+                        "description": "The note that holds it",
+                        "pattern": "^[nl][1-9][0-9]{0,5}$",
+                        "type": "string"
+                      },
+                      "text": {
+                        "description": "The request",
+                        "maxLength": 65536,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "note",
+                      "text"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "note": {
+                        "description": "The note that held it",
+                        "pattern": "^[nl][1-9][0-9]{0,5}$",
+                        "type": "string"
+                      },
+                      "removed": {
+                        "const": true,
+                        "description": "The user took the request back: do not act on it",
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "note",
+                      "removed"
+                    ],
+                    "type": "object"
+                  }
+                ],
+                "description": "The user's request for this launch: do it"
+              },
+              "skills": {
+                "description": "The user's skills: read the ones you need with status skills",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "description": "Skill name",
+                      "type": "string"
+                    },
+                    "problem": {
+                      "description": "Why the user's file for it is not used",
+                      "type": "string"
+                    },
+                    "text": {
+                      "description": "The skill: the user's instructions, when asked for",
+                      "type": "string"
+                    },
+                    "when": {
+                      "description": "When to read it",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "skills_unread": {
+                "description": "Skill folders not read, past the cap: one is read only by its name",
+                "maximum": 1000000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "view": {
+                "const": "overview",
+                "description": "A project or the space a launch opened on: its read, and what is under it",
+                "type": "string"
+              }
+            },
+            "required": [
+              "view",
+              "as_of",
+              "bound",
+              "node",
+              "map"
             ],
             "type": "object"
           },

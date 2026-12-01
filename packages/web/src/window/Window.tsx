@@ -14,6 +14,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { Dialog, Modal, ModalOverlay } from "react-aria-components";
 import { classes } from "../app/css.ts";
@@ -25,6 +26,7 @@ const styles = classes(css, [
   "overlay",
   "modal",
   "dialog",
+  "fit",
   "frame",
   "head",
   "path",
@@ -48,8 +50,8 @@ function typing(): boolean {
 }
 
 /**
- * The overlay: Escape closes it unless something inside took the key first (a picker, an editor),
- * and a click on the dimmed view closes it unless words were being typed when it was pressed: by
+ * The overlay: Escape closes it wherever the focus is, unless something inside took the key first (a
+ * picker, a menu, an editor), and a click on the dimmed view closes it unless words were being typed when it was pressed: by
  * the time the overlay asks, the press has already taken the focus from the field. A click on
  * another layer of the page (a toast and its Undo) is not a click on the view.
  */
@@ -58,6 +60,7 @@ export function WindowOverlay({
   id,
   name,
   onClose,
+  fit = false,
   children,
 }: {
   readonly label: string;
@@ -65,6 +68,8 @@ export function WindowOverlay({
   readonly id: string;
   readonly name: string;
   readonly onClose: () => void;
+  /** As tall as what it holds, up to a task window's height: a thing still being written. */
+  readonly fit?: boolean;
   readonly children: ReactNode;
 }) {
   const typedAtPress = useRef(false);
@@ -76,6 +81,20 @@ export function WindowOverlay({
     window.addEventListener("pointerdown", press, true);
     return () => {
       window.removeEventListener("pointerdown", press, true);
+    };
+  }, []);
+  const close = useRef(onClose);
+  close.current = onClose;
+  // On the window and after the page's own handlers: a key a field or a menu took is theirs.
+  useEffect(() => {
+    const key = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
+      event.preventDefault();
+      close.current();
+    };
+    window.addEventListener("keydown", key);
+    return () => {
+      window.removeEventListener("keydown", key);
     };
   }, []);
   return (
@@ -91,7 +110,7 @@ export function WindowOverlay({
         if (!open) onClose();
       }}
     >
-      <Modal className={styles.modal}>
+      <Modal className={fit ? `${styles.modal} ${styles.fit}` : styles.modal}>
         <Dialog
           className={styles.dialog}
           aria-label={label}
@@ -100,17 +119,7 @@ export function WindowOverlay({
           data-key={id}
           data-ref={name}
         >
-          <div
-            className={styles.frame}
-            onKeyDown={(event) => {
-              if (event.key !== "Escape" || event.defaultPrevented) return;
-              if (event.nativeEvent.isComposing) return;
-              event.preventDefault();
-              onClose();
-            }}
-          >
-            {children}
-          </div>
+          <div className={styles.frame}>{children}</div>
         </Dialog>
       </Modal>
     </ModalOverlay>
@@ -138,6 +147,10 @@ export interface WindowFrameProps {
   readonly side: ReactNode;
   /** Fixed under the main column: a composer. */
   readonly foot?: ReactNode;
+  /** Where focus starts instead of the heading: the first field of a thing still being written. */
+  readonly start?: RefObject<HTMLElement | null>;
+  /** The heading's name, where its words are a field's. */
+  readonly headingLabel?: string;
 }
 
 export function WindowFrame({
@@ -152,6 +165,8 @@ export function WindowFrame({
   main,
   side,
   foot,
+  start,
+  headingLabel,
 }: WindowFrameProps) {
   const t = useT();
   const head = useRef<HTMLHeadingElement>(null);
@@ -161,11 +176,16 @@ export function WindowFrame({
   // Focus starts on the heading, before the dialog would take it for itself, without a scroll. Its
   // ring shows only for the keyboard: a window opened by a click or a link looks at rest.
   useLayoutEffect(() => {
+    const field = start?.current;
+    if (field !== null && field !== undefined) {
+      field.focus({ preventScroll: true });
+      return;
+    }
     const heading = head.current;
     if (heading === null) return;
     heading.toggleAttribute("data-focus-ring", input === "key");
     heading.focus({ preventScroll: true });
-  }, [id]);
+  }, [id, start]);
   return (
     <>
       <header className={styles.head}>
@@ -194,7 +214,7 @@ export function WindowFrame({
       </header>
       <div className={styles.title}>
         {lead === undefined ? null : <span data-lead="">{lead}</span>}
-        <h2 ref={head} tabIndex={-1} data-part="window-heading">
+        <h2 ref={head} tabIndex={-1} data-part="window-heading" aria-label={headingLabel}>
           {heading}
         </h2>
         {title}

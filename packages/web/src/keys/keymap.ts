@@ -81,6 +81,13 @@ export const KEYMAP = [
 
   { id: "add", scope: "field", keys: [{ key: "Enter" }], label: "keys.add", inFields: true },
   {
+    id: "add-in-window",
+    scope: "field",
+    keys: [{ key: "Enter", mod: true }],
+    label: "keys.addInWindow",
+    inFields: true,
+  },
+  {
     id: "results",
     scope: "field",
     keys: [{ key: "ArrowDown" }],

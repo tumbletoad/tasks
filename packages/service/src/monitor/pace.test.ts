@@ -20,6 +20,7 @@ const SESSION = "aaaaaaaa-1111-4111-8111-000000000001";
 const TASK = {
   space: "sp_fixture",
   spaceName: "Fixture",
+  kind: "task" as const,
   id: "t_fixture",
   ref: "F-1",
   started: "terminal" as const,

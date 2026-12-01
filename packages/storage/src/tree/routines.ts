@@ -58,9 +58,9 @@ const SQL = {
   run: "SELECT * FROM runs WHERE id = $id",
   /** The runs of a routine for one due time queued from commit `$since` on, newest first. */
   runsFor:
-    "SELECT * FROM runs WHERE task_id = $id AND json_extract(spec, '$.due_at') = $due " +
+    "SELECT * FROM runs WHERE node_id = $id AND json_extract(spec, '$.due_at') = $due " +
     "AND created_seq >= $since ORDER BY attempt DESC",
-  open: `SELECT 1 FROM runs r WHERE r.task_id = $id AND ${OPEN_RUN}`,
+  open: `SELECT 1 FROM runs r WHERE r.node_id = $id AND ${OPEN_RUN}`,
   question: `SELECT 1 FROM tasks t WHERE t.id = $id AND (${TREE_QUESTION_WAITS})`,
   task:
     "SELECT n.deleted_at, t.ref, t.lifecycle, p.kind AS above FROM nodes n JOIN tasks t " +
@@ -469,7 +469,7 @@ const routineDone: Run = (tx, input) => {
   let due: Time | null = input["extra"] === true ? null : timeOf(r);
   if (runId !== undefined) {
     const run = tx.get(SQL.run, { id: runId });
-    if (run === undefined || run["task_id"] !== r["id"])
+    if (run === undefined || run["node_id"] !== r["id"])
       return problem("NOT_FOUND", "The routine has no such run", "run");
     const spec = JSON.parse(String(run["spec"])) as { due_at?: unknown };
     const own = typeof spec.due_at === "number" ? spec.due_at : null;

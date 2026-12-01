@@ -307,7 +307,7 @@ export async function startWorld(
       spare = second;
       const confirmed = opened.conn
         .prepare(
-          "SELECT t.ref AS ref FROM launches l JOIN tasks t ON t.id = l.task_id " +
+          "SELECT t.ref AS ref FROM launches l JOIN tasks t ON t.id = l.node_id " +
             "WHERE l.state = 'confirmed' AND l.route = 'terminal' LIMIT 1",
         )
         .get<{ ref: number }>();

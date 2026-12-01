@@ -7,12 +7,14 @@
 // no CSP report, axe finds nothing in the window in either theme, and the screenshots in Sumi and
 // Washi at 1,440 px and 390 px for review.
 import { expect, type Locator, type Page } from "@playwright/test";
+import { FAKE_INSTANCE } from "./fake-terminal.ts";
 import { test } from "./fixture.ts";
 import {
   axeFound,
   drawnNow,
   eachTheme,
   hold,
+  openTask,
   picture,
   showsSpace,
   signIn,
@@ -622,5 +624,79 @@ test.describe("[A7.3.12.m5-06.e2e.outside] A click on the dimmed view while word
     await dialog.locator('[data-part="window-heading"]').focus();
     await outside();
     await expect(dialog).toHaveCount(0);
+  });
+});
+
+test.describe("[A7.3.12.m5-06.e2e.escape] One Escape closes the window, whatever stands over it", () => {
+  test("with a tip the mouse brought while an Open is on its way and once it runs, with a toast showing, and with the focus lost to the page; the new task's window too", async ({
+    page,
+    world,
+  }) => {
+    const tag = test.info().project.name;
+    const ref = await addTask(world, { title: `Book the ferry (${tag})`, inbox: true });
+    world.hold(ref);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const dialog = await openTask(page, world, ref);
+    const strip = dialog.getByRole("toolbar");
+    const tip = page.getByRole("tooltip", { includeHidden: true });
+    const again = async () => {
+      await page.goForward();
+      await expect(dialog).toBeVisible();
+    };
+
+    // The Open is on its way.
+    const release = await hold(page, "launch.open");
+    const open = strip.getByRole("button", { name: `Open in ${FAKE_INSTANCE.label}` });
+    await open.click();
+    await expect(open).toBeDisabled();
+    // Meanwhile the mouse rests on Run beside it: its tip shows.
+    await strip.getByRole("button", { name: `Run with ${FAKE_INSTANCE.label}` }).hover();
+    await expect(tip).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(tip).toBeHidden();
+    await release();
+
+    // It runs, and the tip of Open another shows.
+    await again();
+    const another = strip.getByRole("button", { name: `Open another in ${FAKE_INSTANCE.label}` });
+    await expect(another).toBeVisible({ timeout: SLOW_MS });
+    await another.hover();
+    await expect(tip).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+
+    // A toast shows.
+    await again();
+    await dialog.locator('[data-part="window-menu"]').click();
+    await page.locator('[data-part="copy-link"]').click();
+    await expect(page.locator('[data-part="toast-text"]')).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+
+    // The focus left for the page itself.
+    await again();
+    await page.evaluate(() => {
+      (document.activeElement as HTMLElement | null)?.blur();
+    });
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    world.release(ref);
+
+    // The new task's window the same: over a tip, and with the focus lost to the page.
+    const fresh = page.locator('[data-part="window-dialog"][data-ref="new"]');
+    await page.locator('[data-part="top-new"]').click();
+    await fresh.locator('[data-part="new-title"]').fill("Pack the ferry tickets");
+    await fresh.locator('[data-part="window-close"]').hover();
+    await expect(tip).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(fresh).toHaveCount(0);
+    await page.locator('[data-part="top-new"]').click();
+    await expect(fresh.locator('[data-part="new-title"]')).toHaveValue("Pack the ferry tickets");
+    await page.evaluate(() => {
+      (document.activeElement as HTMLElement | null)?.blur();
+    });
+    await page.keyboard.press("Escape");
+    await expect(fresh).toHaveCount(0);
   });
 });

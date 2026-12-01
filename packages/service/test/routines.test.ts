@@ -623,7 +623,7 @@ describe("[S2.tree.routines.agent-rights] an agent's routine: who marks its time
     const run = String(
       (
         await reader.get(
-          "SELECT id FROM runs WHERE task_id = $id ORDER BY queued_at DESC, id DESC LIMIT 1",
+          "SELECT id FROM runs WHERE node_id = $id ORDER BY queued_at DESC, id DESC LIMIT 1",
           { id },
         )
       )?.["id"],
@@ -673,7 +673,7 @@ describe("[S2.tree.routines.agent-rights] an agent's routine: who marks its time
         launch: String(
           (
             await reader.get(
-              "SELECT id FROM launches WHERE task_id = $id AND json_extract(detail, '$.evidence.resumes') = $native",
+              "SELECT id FROM launches WHERE node_id = $id AND json_extract(detail, '$.evidence.resumes') = $native",
               { id, native },
             )
           )?.["id"],
@@ -795,7 +795,7 @@ describe("[S2.tree.routines.agent-rights] an agent's routine: who marks its time
     const working = (await feed.caughtUp()).find((r) => r.id === id);
     expect(working).toMatchObject({ run_state: "queued" });
     const run = String(
-      (await reader.get("SELECT id FROM runs WHERE task_id = $id", { id }))?.["id"],
+      (await reader.get("SELECT id FROM runs WHERE node_id = $id", { id }))?.["id"],
     );
     for (const [from, next] of [
       ["queued", "starting"],
@@ -838,7 +838,7 @@ describe("[S2.tree.routines.agent-rights] an agent's routine: who marks its time
       );
     const runs = async () =>
       Number(
-        (await reader.get("SELECT count(*) AS n FROM runs WHERE task_id = $id", { id }))?.["n"],
+        (await reader.get("SELECT count(*) AS n FROM runs WHERE node_id = $id", { id }))?.["n"],
       );
     // Saturday's run asks the person: the row says so until their note answers it.
     now[0] = at("2027-02-06") + 60_000;
@@ -1062,7 +1062,7 @@ describe("[S2.tree.routines.run-start] an agent's routine: its run starts knowin
     expect(result.error).toBeUndefined();
   };
   const NEWEST =
-    "SELECT id, version, state FROM runs WHERE task_id = $id ORDER BY queued_at DESC, id DESC LIMIT 1";
+    "SELECT id, version, state FROM runs WHERE node_id = $id ORDER BY queued_at DESC, id DESC LIMIT 1";
   /** The newest run of routine `id` moved on to `next`. */
   const move = async (id: string, owner: string, next: string, more: Json = {}) => {
     const run = await reader.get(NEWEST, { id });

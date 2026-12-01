@@ -52,7 +52,7 @@ const EDITED =
 /** The launches that name note `e` as their request, oldest first. */
 const REQUEST_FOR =
   "(SELECT json_group_array(json_array(l.reference, l.instance_id) ORDER BY l.created_at, l.id) " +
-  "FROM launches l WHERE l.task_id = e.owner_id " +
+  "FROM launches l WHERE l.node_id = e.owner_id " +
   "AND json_extract(l.detail, '$.evidence.request') = 'n' || e.ordinal)";
 
 const FROM_NOTES =

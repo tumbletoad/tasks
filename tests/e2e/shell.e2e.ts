@@ -338,7 +338,6 @@ test.describe("[A7.3.12.m5-01.e2e.add-once] An add on its way is sent once, and 
     await field(page).fill(title);
     await Promise.all([page.waitForResponse("**/api/v1/op/task.add"), field(page).press("Enter")]);
     await field(page).press("Enter");
-    await page.getByRole("button", { name: "Add the task" }).click();
     await expect(field(page)).toHaveValue(title);
 
     feed.release();

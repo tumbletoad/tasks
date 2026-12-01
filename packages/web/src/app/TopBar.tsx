@@ -44,6 +44,9 @@ import { tabKept } from "../kept.ts";
 import { readOnlyReason, readOnlyWhy } from "../edit/read-only.ts";
 import { searchQueryOf } from "../route.ts";
 import { Refresh } from "../routine/Refresh.tsx";
+import { carried, keepDraft, readDraft } from "../task/newDraft.ts";
+import { NewTaskWindow } from "../task/NewTaskWindow.tsx";
+import { useNewTaskWindow } from "../window/history.ts";
 import { pathText } from "../task/PlacePath.tsx";
 import { CopyIcon } from "../row/icons.tsx";
 import { sayMsg } from "../row/say.ts";
@@ -266,6 +269,8 @@ export function TopBar({
   /** Of those, the ones the service took: they wait only for the feed. */
   const taken = useRef(new Set<string>());
   const mounted = useRef(false);
+  const windows = useNewTaskWindow();
+  const adding = useRouterState({ select: (s) => s.location.state.adding === true });
 
   useEffect(() => {
     mounted.current = true;
@@ -390,21 +395,14 @@ export function TopBar({
   const hereArea = hereTop?.id;
   const hereProject = hereBelow?.id;
   const efforts = useMemo(() => state.scales.efforts.map((level) => level.key), [state.scales]);
-  const capture = useMemo(() => {
+  const reading = useMemo(() => {
     const here =
       hereArea === undefined
         ? undefined
         : { area: hereArea, ...(hereProject === undefined ? {} : { project: hereProject }) };
-    return parseCapture(text, {
-      today: clock.today,
-      areas,
-      projects,
-      archived,
-      here,
-      efforts,
-      kept,
-    });
-  }, [text, clock.today, areas, projects, archived, hereArea, hereProject, efforts, kept]);
+    return { today: clock.today, areas, projects, archived, here, efforts, kept };
+  }, [clock.today, areas, projects, archived, hereArea, hereProject, efforts, kept]);
+  const capture = useMemo(() => parseCapture(text, reading), [text, reading]);
   // On a group's page a capture usually lands in that group: one that goes to the Inbox instead (an
   // archived group, the page's chip taken off) says so.
   const toInbox =
@@ -428,6 +426,22 @@ export function TopBar({
     placeCaret.current = typed.start + insert.length + 1;
     setText(next);
     field.current?.focus();
+  };
+
+  // The window takes the field's words, unless it already holds some of its own or they are on
+  // their way as an add. It makes no routine: schedule words stay in the title as typed.
+  const openWindow = () => {
+    if (readDraft(space) === undefined && text.trim() !== "" && !sending.current.has(text)) {
+      const repeats = capture.chips.filter((chip) => chip.kind === "repeat").map((c) => c.key);
+      const read =
+        repeats.length === 0
+          ? capture
+          : parseCapture(text, { ...reading, kept: new Set([...kept, ...repeats]) });
+      keepDraft(space, carried(read, rest), undefined);
+      setText("");
+      setRest("");
+    }
+    windows.open();
   };
 
   const add = () => {
@@ -596,6 +610,9 @@ export function TopBar({
             } else if (action === "add") {
               event.preventDefault();
               add();
+            } else if (action === "add-in-window") {
+              event.preventDefault();
+              openWindow();
             }
           }}
         />
@@ -727,17 +744,19 @@ export function TopBar({
       ) : (
         <Button
           className={styles.button}
-          aria-label={searching ? t("top.toAdd") : t("top.add")}
+          data-part="top-new"
+          aria-label={searching ? t("top.toAdd") : t("top.newTask")}
           isDisabled={!live}
           onPress={() => {
             if (searching) endSearch(query);
-            else add();
+            else openWindow();
           }}
         >
           <PlusIcon />
         </Button>
       )}
       {ended ? null : <Refresh space={space} live={live} />}
+      {adding && live ? <NewTaskWindow space={space} place={hereProject ?? hereArea} /> : null}
     </div>
   );
 }

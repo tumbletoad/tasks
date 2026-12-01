@@ -37,7 +37,7 @@ import { checkFolders, checkSpace } from "./checker.ts";
 import { Ledger, type LedgerStats, type Violation } from "./ledger.ts";
 import { buildPlan, chooseKill } from "./plan.ts";
 import { ARM_VARIABLE, type ChildMessage, type Kill, type RoundPlan } from "./protocol.ts";
-import { REVISION_1_0 } from "./steps.ts";
+import { REVISION_1_1 } from "./steps.ts";
 
 const CHILD = new URL("./child.ts", import.meta.url);
 
@@ -108,7 +108,7 @@ const codeOf = (error: unknown): string =>
 function newSpace(checked: CheckedDriver, run: string, n: number): Ledger {
   const parent = join(run, `s${String(n)}`);
   mkdirSync(parent);
-  // At 1.0, as this build creates it: its first writer migrates it to 1.1 (steps.ts).
+  // At 1.1, as this build creates it: its first writer migrates it to 1.2 (steps.ts).
   const created = createSpace(checked, join(parent, "space"), {
     name: "Crash",
     ownerLabel: "Crash owner",
@@ -120,7 +120,7 @@ function newSpace(checked: CheckedDriver, run: string, n: number): Ledger {
   ledger.incarnation = authority.incarnation;
   ledger.epoch = authority.epoch;
   ledger.epochs.add(authority.epoch);
-  ledger.revision = REVISION_1_0;
+  ledger.revision = REVISION_1_1;
   ledger.base = formatAsOf({ ...authority, seq: created.space.lastSeq });
   return ledger;
 }
@@ -340,8 +340,8 @@ export async function runCrash(options: CrashOptions): Promise<CrashReport> {
         // A migration the kill cut off after its COMMIT was never reported: count it as found.
         if (
           ledger.stats.migrations === migrations &&
-          ledger.revision === REVISION_1_0 &&
-          observed.revision !== REVISION_1_0
+          ledger.revision === REVISION_1_1 &&
+          observed.revision !== REVISION_1_1
         ) {
           ledger.stats.migrations += 1;
         }

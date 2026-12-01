@@ -86,7 +86,7 @@ const FOLDER =
   "JOIN main.nodes o ON o.id = f.owner_id WHERE f.id = c.entity_id AND f.is_default = 1)";
 const FOLDER_OWNER =
   "(SELECT f.owner_id FROM main.folders f WHERE f.id = c.entity_id AND f.is_default = 1)";
-const RUN_TASK = "(SELECT r.task_id FROM main.runs r WHERE r.id = c.entity_id)";
+const RUN_TASK = "(SELECT r.node_id FROM main.runs r WHERE r.id = c.entity_id)";
 
 /** The thing a change belongs to: its kind and ID, and whether the change is of it itself. */
 const SUBJECT =
