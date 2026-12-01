@@ -23,6 +23,7 @@ import {
   TaskRef,
   SessionTask,
   TitleInput,
+  UnderInput,
   USER_LIMITS,
   Warnings,
 } from "../schemas.ts";
@@ -53,8 +54,9 @@ export const TaskUpdateInput = z.strictObject({
         .optional(),
       due: safeLine(40).describe("ISO date or phrase: fri, +3d").optional(),
       waiting_on: safeLine(USER_LIMITS.waitingOn).describe("Who or what it waits on").optional(),
-      area: safeLine(120).describe("Area name or slug").optional(),
-      project: safeLine(120).describe("Project name or slug").optional(),
+      under: UnderInput.describe(
+        'Move it: a project by path ("Home/Garden") or ID, "space", or a task to be a step of (alone)',
+      ).optional(),
       folder: FolderInput.describe('"cwd", an absolute folder or one under ~').optional(),
       focus: z
         .boolean()
@@ -88,7 +90,6 @@ export const TaskUpdateInput = z.strictObject({
     .max(10)
     .describe("Detached sources to link again; refused on an active task if another has the key")
     .optional(),
-  under: safeLine(250).describe("Alone: the task it becomes a step of, or a project").optional(),
   repeat: RepeatWords.describe(
     'A routine you do: "every saturday" makes or changes one; "" pauses it',
   ).optional(),

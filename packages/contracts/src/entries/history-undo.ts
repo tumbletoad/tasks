@@ -17,7 +17,7 @@ export const CommitInput = z.string().max(40);
 
 /** One author who changed one task since the change: who, and when last. */
 export const NewerWork = z.strictObject({
-  task: TaskRef.describe("The task; absent for an area, a project or a source").optional(),
+  task: TaskRef.describe("The task; absent for a project or a source").optional(),
   by: z.string().describe("Who: user, import, run (a run's own progress) or the actor's label"),
   at: z.string().regex(patterns.instant).describe("When that author last changed it"),
 });

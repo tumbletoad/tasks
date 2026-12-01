@@ -28,6 +28,7 @@ import {
   USER_LIMITS,
   Warnings,
   WrapState,
+  UnderOutput,
 } from "../schemas.ts";
 import { AS_OF, AS_OF_NEXT, requestId } from "./fixture.ts";
 
@@ -77,7 +78,7 @@ export const TaskFinishResult = z.strictObject({
         result: z.enum(["created", "exists", "proposed"]).describe("What happened to the draft"),
         ref: TaskRef.optional(),
         title: z.string().describe("Its title now; absent when it could not be read").optional(),
-        project: z.string().describe("Its project now; absent when in none").optional(),
+        under: UnderOutput.optional(),
         folder_of: z
           .array(z.string())
           .max(1000)
@@ -168,7 +169,7 @@ export const taskFinish = defineEntry({
         follow_ups: [
           {
             title: "Check the mobile app for the same time zone bug",
-            project: "Lumen Health",
+            under: "Client work/Lumen Health",
           },
         ],
         base: AS_OF,

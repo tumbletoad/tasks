@@ -416,9 +416,7 @@ function filterCondition(term: FilterTerm, ctx: PlanContext, b: Binder): string 
       return `t.status IN ${b.list(namedValues(term, v.statuses, "status"))}`;
     case "effort":
       return `t.effort IN ${b.list(namedValues(term, [...new Set([...v.efforts, ...v.heldEfforts])], "effort"))}`;
-    case "area":
     case "project":
-    case "in":
       // A project at any depth by its path or ID: every task below it, subtasks too.
       return below(term, ctx, b);
     case "p":
@@ -448,8 +446,6 @@ function filterCondition(term: FilterTerm, ctx: PlanContext, b: Binder): string 
           // The wrap-up state, not the outcome: a task reopened and checked off again keeps its
           // earlier outcome while its new wrap-up waits.
           return "t.lifecycle = 'completed' AND t.wrap_state = 'pending'";
-        case "proposed":
-          return "EXISTS (SELECT 1 FROM proposals pr WHERE pr.task_id = t.id AND pr.state = 'pending')";
         case "bound":
           return `t.id IN ${b.list(ctx.live)}`;
         default:
@@ -463,11 +459,6 @@ function filterCondition(term: FilterTerm, ctx: PlanContext, b: Binder): string 
             `(EXISTS (SELECT 1 FROM main.folders f WHERE ${OWN("f")} ` +
             "AND f.deleted_at IS NULL) OR EXISTS (SELECT 1 FROM main.folders f WHERE " +
             `${ABOVE_TASK} AND f.deleted_at IS NULL))`
-          );
-        case "place":
-          return (
-            "EXISTS (SELECT 1 FROM places pl WHERE pl.owner_kind = 'task' AND pl.owner_id = t.id " +
-            "AND pl.deleted_at IS NULL)"
           );
         case "sources":
           return (

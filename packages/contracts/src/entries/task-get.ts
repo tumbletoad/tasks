@@ -446,8 +446,7 @@ const m14Row = {
   priority: 1,
   effort: "M",
   due: "2026-11-13",
-  area: "Client work",
-  project: "Lumen Health",
+  under: "Client work/Lumen Health",
 } as const;
 
 const noteForAgents = {
@@ -588,8 +587,7 @@ export const taskGet = defineEntry({
           status: "review",
           inbox: false,
           priority: 2,
-          area: "Client work",
-          project: "Lumen Health",
+          under: "Client work/Lumen Health",
         },
         sections: {
           description: "Report times drift by one hour across the DST change.",

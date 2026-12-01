@@ -19,6 +19,21 @@ import { inRange } from "../rows.ts";
 export const TASK_NODE = "JOIN main.nodes n ON n.id = t.id AND n.kind = 'task'";
 
 /**
+ * The path of project `p` (an SQL expression): its title and the titles above it, from the top,
+ * joined by `/`; none for a node that is not a project.
+ */
+export const PROJECT_PATH = (p: string): string =>
+  "(WITH RECURSIVE up(id, parent_id, title, d) AS (SELECT id, parent_id, title, 0 FROM " +
+  `main.nodes WHERE id = ${p} AND kind = 'project' UNION ALL SELECT x.id, x.parent_id, x.title, ` +
+  "up.d + 1 FROM main.nodes x JOIN up ON x.id = up.parent_id WHERE x.kind = 'project') " +
+  "SELECT group_concat(title, '/' ORDER BY d DESC) FROM up)";
+
+/** Where the task `n` is: the reference of the task it is a step of, or its project's path. */
+export const UNDER =
+  "(SELECT pr.ref FROM main.tasks pr WHERE pr.id = n.parent_id) AS under_ref, " +
+  `${PROJECT_PATH("n.parent_id")} AS under_path`;
+
+/**
  * When a finished task (row `t`, node `n`) was finished: its completion, or for a dropped task,
  * which keeps no completion time, the commit whose write its lifecycle holds (its provenance, else
  * its create), so an undo that brings a drop back keeps the drop's own time.
@@ -27,25 +42,16 @@ export const FINISHED_AT_SQL =
   "COALESCE(t.completed_at, (SELECT c.at FROM main.commits c WHERE c.seq = " +
   "COALESCE(json_extract(t.fp, '$.lifecycle'), t.created_seq)), n.created_at)";
 
-/**
- * The columns a page shows of a task, with the titles of its area and project: the top-level
- * project it is in, and the project inside one that holds it.
- */
+/** The columns a page shows of a task, with where it is (`UNDER`). */
 const TASK_COLUMNS =
   "t.id, t.ref, n.title, n.brief, t.lifecycle, t.status, t.inbox, t.priority, " +
   "t.effort, t.due_date, t.due_at, t.due_tz, t.focus_on, t.completed_at, t.outcome, " +
   "t.archived_reason, t.wrap_state, n.touched, max(n.version, t.version) AS version, " +
   "n.deleted_at, CASE WHEN t.lifecycle <> 'active' THEN " +
-  `${FINISHED_AT_SQL} END AS finished_at, a.title AS area_title, ` +
-  "CASE WHEN g.id IS NOT NULL THEN p.title END AS project_title";
+  `${FINISHED_AT_SQL} END AS finished_at, ${UNDER}`;
 
-/** The row `t` of the task `n`, its project `p`, a project `g` above that, and its area `a`. */
-const TASK_GROUPS =
-  "LEFT JOIN main.tasks t ON t.id = n.id " +
-  "LEFT JOIN main.nodes p ON p.id = n.parent_id AND p.kind = 'project' " +
-  "LEFT JOIN main.nodes g ON g.id = p.parent_id AND g.kind = 'project' " +
-  "LEFT JOIN main.nodes a ON a.id = coalesce(g.id, p.id) AND " +
-  "(SELECT kind FROM main.nodes s WHERE s.id = a.parent_id) = 'space'";
+/** The row `t` of the task `n`. */
+const TASK_GROUPS = "LEFT JOIN main.tasks t ON t.id = n.id";
 
 export const ROWS_BY_IDS_SQL = {
   tasks:

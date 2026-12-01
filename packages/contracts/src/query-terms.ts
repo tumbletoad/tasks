@@ -4,9 +4,7 @@
 /** The query language's filter keys. */
 export const QUERY_KEYS = [
   "status",
-  "area",
   "project",
-  "in",
   "p",
   "effort",
   "due",
@@ -32,7 +30,6 @@ export const QUERY_KEY_ALIASES: Readonly<Record<string, QueryKey>> = {
   pri: "p",
   priority: "p",
   state: "status",
-  proj: "project",
   ref: "id",
   task: "id",
   modified: "updated",

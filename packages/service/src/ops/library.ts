@@ -37,7 +37,7 @@ import {
 } from "./node-notes.ts";
 import { knownFrom, knownQueries, SOURCE_HOLDER, sourceFacts, sourceOwner } from "./node-links.ts";
 import { lookupProject, type TreeProject } from "./tree-groups.ts";
-import { AREA_ID, GROUP_TITLES, PROJECT_ID, TASK_LEVELS, TASKS } from "./tree-task.ts";
+import { AREA_ID, PROJECT_ID, TASK_LEVELS, TASKS, UNDER, underOf } from "./tree-task.ts";
 import { spaceFacts, type SpaceFacts } from "./read.ts";
 import { anyWordsMatch, negativeMatch, wordsMatch } from "../search/plan.ts";
 import { queryProblem, type FilterTerm, type Query, type TextTerm } from "../search/query.ts";
@@ -858,7 +858,7 @@ const LIBRARY_PAGE =
   `SELECT p.*, ${OWNER_KIND} AS owner_kind, ${WHO} FROM ${PAGES} ${BY_SEQ("p.version")} ` +
   "WHERE p.id = $id";
 const LIBRARY_LEARNING =
-  `SELECT l.id, l.body, l.created_at, t.ref, n.title, ${GROUP_TITLES} FROM main.notes l ` +
+  `SELECT l.id, l.body, l.created_at, t.ref, n.title, ${UNDER} FROM main.notes l ` +
   `JOIN main.tasks t ON t.id = l.owner_id ${TASK_NODE} ${TASK_LEVELS} ` +
   "WHERE l.kind = 'learning' AND l.id = $id";
 
@@ -894,8 +894,7 @@ function libraryFilters(
         // Another space's prefix names nothing here.
         return ref[1]?.toUpperCase() === refPrefix ? `lib.ref = ${bind(Number(ref[2]))}` : "0";
       }
-      case "project":
-      case "area": {
+      case "project": {
         if (tree === undefined)
           throw new Error("A library search names a project without the projects");
         const id = lookupProject(tree.projects, tree.space, term.value, "q").id;
@@ -921,7 +920,7 @@ function libraryFilters(
       }
     }
     throw queryProblem(
-      "A search in scope library takes words, id:, source:, project: and area:",
+      "A search in scope library takes words, id:, source: and project:",
       "Leave the other filters out, or search another scope.",
     );
   };
@@ -1109,8 +1108,7 @@ export async function searchLibrary(
       task: formatTaskRef(space.refPrefix, Number(row["ref"])),
       title: text(row["title"]).slice(0, 90),
       date: iso(row["created_at"]).slice(0, 10),
-      ...(typeof row["area_title"] === "string" ? { area: row["area_title"] } : {}),
-      ...(typeof row["project_title"] === "string" ? { project: row["project_title"] } : {}),
+      ...underOf(row, space.refPrefix),
       text: text(row["body"]).slice(0, 200),
     });
   }

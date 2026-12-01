@@ -14,7 +14,7 @@ const FIRST_NOTES = "# Time zone rules\n\nStore every appointment in UTC. Conver
 export const HISTORY_CURSOR = /^[1-9][0-9]{0,15}$/u;
 
 export const PageHistoryInput = z.strictObject({
-  target: z.string().max(250).describe("The page (M-180), or a project, area or the space"),
+  target: z.string().max(250).describe("The page (M-180), or a project or the space"),
   seq: z
     .int()
     .min(1)

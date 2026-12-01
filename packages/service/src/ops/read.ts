@@ -46,7 +46,7 @@ import {
 import { sessionRecord } from "@ttasks/launch";
 import { byOf, FIND_TASK } from "./errors.ts";
 import { COUNTED, TASK_OF } from "./tree-changes.ts";
-import { AREA_ID, GROUP_TITLES, PROJECT_ID, TASK_ROW, TASKS, taskRefOf } from "./tree-task.ts";
+import { AREA_ID, PROJECT_ID, TASK_ROW, TASKS, taskRefOf, UNDER, underOf } from "./tree-task.ts";
 import type { FoldersHere } from "./here.ts";
 
 /** One statement of a read. Only the parameters the statement names are bound. */
@@ -174,7 +174,7 @@ export function removalOf(row: Row): Removal | undefined {
 
 const TASK: Statement = {
   sql:
-    `SELECT ${TASK_ROW}, ${GROUP_TITLES}, c.id AS x_removed_change, c.at AS x_removed_at, ` +
+    `SELECT ${TASK_ROW}, ${UNDER}, c.id AS x_removed_change, c.at AS x_removed_at, ` +
     `${inTrashSql("n", "t")} AS x_in_trash, c.origin AS x_removed_origin, ` +
     `x.kind AS x_removed_kind, x.label AS x_removed_label FROM ${TASKS} ` +
     `LEFT JOIN main.commits c ON n.deleted_at IS NOT NULL AND c.seq = ${removalSeqSql("n", "t")} ` +
@@ -264,8 +264,7 @@ export function taskRow(row: Row, prefix: string): Record<string, unknown> {
     priority: Number(row["priority"]),
     ...present("effort", row["effort"]),
     ...due,
-    ...present("area", row["area_title"]),
-    ...present("project", row["project_title"]),
+    ...underOf(row, prefix),
     ...trashOf(row),
   };
 }
@@ -608,24 +607,22 @@ const BOUND: Statement = {
 
 const TITLES: Statement = {
   sql:
-    "SELECT t.id, n.title, CASE WHEN tg.id IS NOT NULL THEN tp.title END AS project " +
+    `SELECT t.id, n.title, ${UNDER} ` +
     `FROM ${TASKS} WHERE t.id IN (SELECT value FROM json_each($ids))`,
   mode: "all",
 };
 
-/** The titles of the tasks `ids` names, and the names of their projects, by ID. */
+/** The titles of the tasks `ids` names, and where each is, by ID. */
 export async function readTitles(
   reader: WorkerConnection,
   ids: readonly string[],
-): Promise<Map<string, { title: string; project?: string }>> {
-  const [rows] = await snapshot(reader, [TITLES], { ids: JSON.stringify(ids) });
+): Promise<Map<string, { title: string; under?: string }>> {
+  const [space, rows] = await snapshot(reader, [SPACE, TITLES], { ids: JSON.stringify(ids) });
+  const prefix = spaceFacts(space).refPrefix;
   return new Map(
     (rows as Row[]).map((row) => [
       String(row["id"]),
-      {
-        title: String(row["title"]),
-        ...(typeof row["project"] === "string" ? { project: row["project"] } : {}),
-      },
+      { title: String(row["title"]), ...underOf(row, prefix) },
     ]),
   );
 }
@@ -978,7 +975,7 @@ const INBOX: Statement = {
     "AND n.deleted_at IS NULL AND t.inbox = 1",
   mode: "get",
 };
-const ROW_SQL = `SELECT ${TASK_ROW}, ${GROUP_TITLES} FROM ${TASKS} WHERE n.deleted_at IS NULL AND `;
+const ROW_SQL = `SELECT ${TASK_ROW}, ${UNDER} FROM ${TASKS} WHERE n.deleted_at IS NULL AND `;
 
 /** Rows per section (A3 3.4.2). */
 const SECTION_ROWS = 8;
@@ -1160,7 +1157,7 @@ const OWN_FOLDER_HERE =
  */
 const HERE_TASKS: Statement = {
   sql:
-    `SELECT ${TASK_ROW}, ${GROUP_TITLES}, ` +
+    `SELECT ${TASK_ROW}, ${UNDER}, ` +
     `CASE WHEN ${OWN_FOLDER_HERE} THEN 1 END AS x_own_here FROM ${TASKS} ` +
     "WHERE n.deleted_at IS NULL AND t.lifecycle = 'active' AND (t.id IN " +
     `(SELECT value FROM json_each($tasks)) OR ${PROJECT_ID} IN (SELECT value FROM ` +

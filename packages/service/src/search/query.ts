@@ -46,9 +46,7 @@ const EQUALS: readonly Op[] = [":"];
 /** The operators each key takes. */
 const KEY_OPS: Readonly<Record<Key, readonly Op[]>> = {
   status: EQUALS,
-  area: EQUALS,
   project: EQUALS,
-  in: EQUALS,
   p: COMPARISONS,
   effort: EQUALS,
   due: COMPARISONS,
@@ -73,7 +71,6 @@ export const IS_VALUES = [
   "inbox",
   "focus",
   "overdue",
-  "proposed",
   "bound",
   "completed",
   "archived",
@@ -83,7 +80,6 @@ export type IsValue = (typeof IS_VALUES)[number];
 
 export const HAS_VALUES = [
   "folder",
-  "place",
   "sources",
   "learnings",
   "notes",

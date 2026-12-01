@@ -36,7 +36,7 @@ export const A1_ERRORS = {
   VALIDATION_FAILED: { code: "invalid_input" },
   TOO_LARGE: { code: "too_large" },
   NOT_FOUND: { code: "not_found" },
-  /** A deleted task, area or project takes no change. */
+  /** A deleted task or project takes no change. */
   DELETED: { code: "not_found" },
   /** A reference with another space's prefix is not_found, never a task elsewhere. */
   SPACE_MISMATCH: { code: "not_found" },

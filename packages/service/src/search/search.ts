@@ -28,7 +28,7 @@ import {
 } from "@ttasks/storage";
 import { localDate } from "@ttasks/contracts/day";
 import { invalid } from "../ops/errors.ts";
-import { keysOf, present, taskRow } from "../ops/read.ts";
+import { keysOf, taskRow } from "../ops/read.ts";
 import { endingOf, endingText } from "../ops/task-rows.ts";
 import {
   cursorExpired,
@@ -46,6 +46,7 @@ import {
   type Vocabulary,
 } from "./plan.ts";
 import { namesLifecycle, parseQuery, printQuery, termsOf, type Query } from "./query.ts";
+import { underOf } from "../ops/tree-task.ts";
 
 /** What a search reads through: a space's reader connection (`WorkerConnection`). */
 export interface SearchReader {
@@ -284,7 +285,7 @@ export async function runSearch(
   const VOCABULARY = vocabulary(
     termsOf(query).some((t) => t.type === "filter" && t.key === "effort"),
     termsOf(query).some(
-      (t) => t.type === "filter" && (t.key === "in" || t.key === "area" || t.key === "project"),
+      (t) => t.type === "filter" && t.key === "project",
     ),
   );
   let known = vocabularyOf(await reader.transaction("deferred", [...VOCABULARY]));
@@ -468,8 +469,7 @@ function rowOf(
       task: formatTaskRef(prefix, Number(row["ref"])),
       title: cut(str(row["title"]), ROW_CUTS.title),
       date: localDate(Number(row["learned_at"]), timeZone),
-      ...present("area", row["area_title"]),
-      ...present("project", row["project_title"]),
+      ...underOf(row, prefix),
       text: cut(str(row["learning"]), ROW_CUTS.learning),
       ...(changed ? { changed: true } : {}),
     };

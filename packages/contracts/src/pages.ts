@@ -11,8 +11,8 @@ import { z } from "zod";
 import { idPattern, LOG_KINDS, patterns, SOURCE_KINDS, TaskRef } from "./schemas.ts";
 
 /** Who may hold a page, and who holds the texts every task below inherits. */
-export const PAGE_OWNER_KINDS = ["space", "area", "project", "task"] as const;
-export const NODE_KINDS = ["space", "area", "project"] as const;
+export const PAGE_OWNER_KINDS = ["space", "project", "task"] as const;
+export const NODE_KINDS = ["space", "project"] as const;
 
 /** What a person may store, and what an agent may send in one call: the two audiences. */
 export const PAGE_LIMITS = {
@@ -55,7 +55,7 @@ export const PageRef = z
 const NodeId = z
   .string()
   .regex(/^(?:sp|a|p)_[0-9a-hjkmnp-tv-z]{26}$/u)
-  .describe("The space's, an area's or a project's ID");
+  .describe("The space's or a project's ID");
 const Count = z.int().min(0).max(1_000_000);
 const At = z.string().regex(patterns.instant).describe("When, ISO date and time");
 const By = z.string().describe("Who: user, import or the agent's label");
@@ -80,7 +80,7 @@ export const PageRow = z.strictObject({
   at: At.describe("When it was changed last"),
 });
 
-/** A page of a task, in its project's or area's list of its tasks' pages. */
+/** A page of a task, in its project's list of its tasks' pages. */
 export const TaskPageRow = PageRow.extend({
   task: TaskRef.describe("The task it is on"),
 });

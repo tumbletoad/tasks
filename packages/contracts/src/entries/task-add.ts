@@ -21,6 +21,7 @@ import {
   TaskId,
   TaskRef,
   Warnings,
+  UnderOutput,
 } from "../schemas.ts";
 import { AS_OF_NEXT, M14, M31, PORTAL, requestId } from "./fixture.ts";
 
@@ -48,7 +49,7 @@ export const TaskAddResult = z.strictObject({
         id: TaskId.optional(),
         ref: TaskRef.optional(),
         title: z.string().describe("Its title now; absent when it could not be read").optional(),
-        project: z.string().describe("Its project now; absent when in none").optional(),
+        under: UnderOutput.optional(),
         folder_of: z
           .array(z.string())
           .max(1000)
@@ -112,8 +113,7 @@ export const taskAdd = defineEntry({
         tasks: [
           {
             title: "Fix appointment time zones in the mobile app",
-            area: "Client work",
-            project: "Lumen Health",
+            under: "Client work/Lumen Health",
             priority: 2,
           },
           {

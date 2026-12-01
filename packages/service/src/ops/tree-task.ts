@@ -2,7 +2,8 @@
 // (storage's TASK_NODE), and the projects above it (`TASK_LEVELS`). A task's summary and context
 // are its node's brief and description; its area is the top-level project it is in, its project
 // the project inside one that holds it.
-import { TASK_NODE } from "@ttasks/storage";
+import { formatTaskRef, TASK_NODE } from "@ttasks/storage";
+export { PROJECT_PATH, UNDER } from "@ttasks/storage";
 
 /** A task's field versions or provenance: its task row's, with its node's under the task's names. */
 const fieldsOf = (map: "fp" | "fv"): string =>
@@ -44,6 +45,16 @@ export const TASK_ROW =
   "n.deleted_by, n.created_at, n.created_by, t.created_seq, " +
   `${fieldsOf("fp")} AS fp, ${fieldsOf("fv")} AS fv, n.position, ` +
   `${AREA_ID} AS area_id, ${PROJECT_ID} AS project_id`;
+
+/** A task's `under` as answers give it, from its `UNDER` columns; none in no project. */
+export function underOf(row: Readonly<Record<string, unknown>>, prefix: string): { under?: string } {
+  const ref = row["under_ref"];
+  if (typeof ref === "number" || typeof ref === "bigint") {
+    return { under: formatTaskRef(prefix, Number(ref)) };
+  }
+  const path = row["under_path"];
+  return typeof path === "string" && path !== "" ? { under: path } : {};
+}
 
 /** The tasks with what a row reads of them: `FROM ${TASKS}`. */
 export const TASKS = `main.tasks t ${TASK_NODE} ${TASK_LEVELS}`;
