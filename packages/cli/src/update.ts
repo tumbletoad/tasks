@@ -21,7 +21,7 @@ import { setGlobalProxyFromEnv } from "node:http";
 import { resolve } from "node:path";
 import { CLI_NAME, PRODUCT_NAME } from "@ttasks/brand";
 import { EXIT_CODES } from "@ttasks/contracts";
-import { hostFacts } from "@ttasks/service/paths";
+import { hostFacts, resolveLayout } from "@ttasks/service/paths";
 import type { SpaceNote, SpacesReport, UpdateResult } from "@ttasks/service/version-update";
 import type { Globals } from "./args.ts";
 import type { Io } from "./io.ts";
@@ -38,12 +38,17 @@ interface Answers {
 
 type Parsed =
   | ({ readonly verb: "from"; readonly archive: string } & Answers)
-  | ({ readonly verb: "latest" | "rollback" | "repair" } & Answers)
+  | ({ readonly verb: "latest"; readonly attempt?: string } & Answers)
+  | ({ readonly verb: "rollback" | "repair" } & Answers)
   | { readonly verb: "check" };
+
+/** The ID the service gives an update it starts, so it finds that attempt in the record. */
+const ATTEMPT_ID = /^[0-9a-f]{16}$/;
 
 function parse(args: readonly string[]): Parsed | undefined {
   let verb: Parsed["verb"] | undefined;
   let archive: string | undefined;
+  let attempt: string | undefined;
   let yes = false;
   let stopRuns = false;
   if (args.length === 1 && args[0] === "--check") return { verb: "check" };
@@ -51,7 +56,11 @@ function parse(args: readonly string[]): Parsed | undefined {
     const arg = args[i];
     if (arg === "--yes" && !yes) yes = true;
     else if (arg === "--stop-runs" && !stopRuns) stopRuns = true;
-    else if (arg === "--from" && verb === undefined && args[i + 1] !== undefined) {
+    // Hidden: the service's hand-over (hub/updates.ts) names the attempt it started.
+    else if (arg === "--attempt" && attempt === undefined && ATTEMPT_ID.test(args[i + 1] ?? "")) {
+      attempt = args[i + 1];
+      i += 1;
+    } else if (arg === "--from" && verb === undefined && args[i + 1] !== undefined) {
       verb = "from";
       archive = args[i + 1];
       i += 1;
@@ -59,7 +68,10 @@ function parse(args: readonly string[]): Parsed | undefined {
       verb = arg === "--rollback" ? "rollback" : "repair";
     } else return undefined;
   }
-  if (verb === undefined) return { verb: "latest", yes, stopRuns };
+  if (verb === undefined) {
+    return { verb: "latest", yes, stopRuns, ...(attempt === undefined ? {} : { attempt }) };
+  }
+  if (attempt !== undefined) return undefined;
   return verb === "from"
     ? { verb, archive: archive ?? "", yes, stopRuns }
     : { verb, yes, stopRuns };
@@ -76,6 +88,44 @@ export async function updateCommand(
   if (args.length === 1 && args[0] === "--trial") return trialCommand(io);
   const parsed = parse(args);
   if (parsed === undefined) return printUsage(io, globals.json, UPDATE_USAGE);
+  if (parsed.verb === "latest" && parsed.attempt !== undefined) {
+    // Started by the service's Update (hub/updates.ts), which recorded the attempt as accepted:
+    // however this ends before the updater takes the attempt over (no network, nothing newer, a
+    // refusal), its own last words land in the record against that ID, not in nowhere.
+    const attempt = parsed.attempt;
+    const words: string[] = [];
+    const tap: Io = Object.assign(Object.create(io) as Io, {
+      stdout: (text: string) => {
+        words.push(text);
+        io.stdout(text);
+      },
+      stderr: (text: string) => {
+        words.push(text);
+        io.stderr(text);
+      },
+    });
+    try {
+      return await runUpdate(tap, globals, parsed, versionFolder);
+    } finally {
+      const said =
+        words.join("").trim().split(/\r?\n/).filter(Boolean).at(-1) ??
+        "The update stopped before it began.";
+      (await import("@ttasks/service/version-update")).settleAttempt(
+        resolveLayout(hostFacts(io.env, io.platform)).state,
+        attempt,
+        said,
+      );
+    }
+  }
+  return runUpdate(io, globals, parsed, versionFolder);
+}
+
+async function runUpdate(
+  io: Io,
+  globals: Globals,
+  parsed: Parsed,
+  versionFolder: string | undefined,
+): Promise<number> {
   if (versionFolder === undefined) {
     return printUsage(
       io,
@@ -188,6 +238,9 @@ export async function updateCommand(
     },
     runs: { decide },
     agreeRestart,
+    ...(parsed.verb === "latest" && parsed.attempt !== undefined
+      ? { attemptId: parsed.attempt }
+      : {}),
   };
   let result: UpdateResult;
   try {

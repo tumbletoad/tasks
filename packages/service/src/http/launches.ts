@@ -299,7 +299,7 @@ const LAST_OPEN =
   "ORDER BY created_at DESC, id DESC LIMIT 1";
 const LAST_SQL =
   `SELECT (SELECT instance_id ${LAST_OPEN}) AS open, ` +
-  "(SELECT instance_id FROM runs WHERE machine_id = $machine ORDER BY queued_at DESC, id DESC " +
+  "(SELECT instance_id FROM main.runs WHERE machine_id = $machine ORDER BY queued_at DESC, id DESC " +
   "LIMIT 1) AS run";
 
 const LIST_SQL =

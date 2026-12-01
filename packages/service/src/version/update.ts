@@ -65,17 +65,10 @@ import {
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { PRODUCT_ID, PRODUCT_NAME } from "@ttasks/brand";
-import { compareAppVersions, isAppVersion } from "@ttasks/storage";
 import { createFile, ensurePrivateDir, judgePath, makeDir } from "../hub/files.ts";
 import { acquireLock, LockBusy, type HeldLock } from "../hub/lock.ts";
 import { unsafeMessage } from "../hub/permissions.ts";
-import {
-  canonicalStatePath,
-  LayoutError,
-  resolveLayout,
-  type HostFacts,
-  type Layout,
-} from "../hub/paths.ts";
+import { canonicalStatePath, type HostFacts } from "../hub/paths.ts";
 import { startService, stopService } from "../install/commands.ts";
 import {
   holdRuns,
@@ -103,9 +96,10 @@ import {
   type LauncherChange,
   type UpdateJournal,
 } from "./journal.ts";
+import { writeAttempt } from "./attempt.ts";
+import { currentInstalled, isNewer, openInstall, type Install } from "./installed.ts";
 import {
   downloadRelease,
-  findLatest,
   GITHUB,
   LatestError,
   type LatestRelease,
@@ -206,6 +200,8 @@ export interface UpdateSeams extends Partial<RepairSeams> {
 }
 
 export { InstallError as UpdateError } from "./switch.ts";
+export { checkLatest } from "./installed.ts";
+export { settleAttempt } from "./attempt.ts";
 
 // ---------------------------------------------------------------------------------------------
 // The service, through the OS
@@ -444,6 +440,8 @@ export interface UpdateOptions {
    * the newest release's, which may have been installed meanwhile.
    */
   readonly newerOnly?: boolean;
+  /** The ID the attempt of an update to the newest release is recorded under (attempt.ts). */
+  readonly attemptId?: string;
   readonly now?: () => Date;
   /**
    * What to do about background runs a restart would cut short, once the wait for them is over:
@@ -518,38 +516,6 @@ export type UpdateResult =
       readonly running?: string;
       readonly spaces?: SpacesReport;
     };
-
-interface Install {
-  readonly layout: Layout;
-  readonly root: string;
-  readonly state: string;
-  readonly platform: NodeJS.Platform;
-}
-
-function openInstall(facts: HostFacts): Install {
-  let layout: Layout;
-  try {
-    layout = resolveLayout(facts);
-  } catch (error) {
-    if (!(error instanceof LayoutError)) throw error;
-    throw new InstallError(`${error.message}.`, 2);
-  }
-  const record = readInstallRecord(layout.state);
-  if (record === undefined || !exists(join(layout.root, VERSIONS))) {
-    throw new InstallError(
-      `${PRODUCT_NAME} is not installed here by its install script, so there is nothing to update.`,
-      3,
-    );
-  }
-  if (record["method"] !== "script") {
-    // A2 3.12.5: another channel's updater owns the install.
-    throw new InstallError(
-      `This install came through ${String(record["method"])}: update it there, so two updaters never fight.`,
-      5,
-    );
-  }
-  return { layout, root: layout.root, state: layout.state, platform: facts.platform };
-}
 
 const say = (options: UpdateOptions, line: string) => {
   options.say?.(line);
@@ -776,17 +742,6 @@ async function heldForRepair(
 }
 
 /** The version current names, which must be installed. */
-function currentInstalled(install: Install): string {
-  const from = currentVersion(install.root, install.platform);
-  if (from === undefined || !isInstalled(install.root, from)) {
-    throw new InstallError(
-      "current names no installed version: install again with the install script.",
-      1,
-    );
-  }
-  return from;
-}
-
 /**
  * The updater must run from the version current names (`from`): an installed version vouches for
  * its successor, never another one. A second update that waited for the first runs the version
@@ -1447,46 +1402,6 @@ async function tryCandidate(
   );
 }
 
-/** Whether app version `a` is newer than `b`; a name that is no app version is never newer. */
-const isNewer = (a: string, b: string): boolean =>
-  isAppVersion(a) && isAppVersion(b) && compareAppVersions(a, b) > 0;
-
-/**
- * What `ttasks update --check` finds, writing nothing: the installed version, the newest release,
- * the same when it is newer, and whether an update was cut off and waits for its repair.
- */
-export async function checkLatest(
-  options: Pick<UpdateOptions, "facts">,
-  source: ReleaseSource = GITHUB,
-): Promise<{
-  readonly installed: string;
-  readonly latest: LatestRelease;
-  readonly newer: LatestRelease | undefined;
-  readonly interrupted: boolean;
-}> {
-  const install = openInstall(options.facts);
-  const installed = currentInstalled(install);
-  const latest = await askLatest(source);
-  return {
-    installed,
-    latest,
-    newer: isNewer(latest.version, installed) ? latest : undefined,
-    interrupted: readJournal(install.state).kind !== "none",
-  };
-}
-
-async function askLatest(source: ReleaseSource): Promise<LatestRelease> {
-  try {
-    return await findLatest(source);
-  } catch (error) {
-    if (!(error instanceof LatestError)) throw error;
-    throw new InstallError(
-      `${error.message} Nothing was changed. With a release's files at hand: ${PRODUCT_ID} update --from <archive>`,
-      1,
-    );
-  }
-}
-
 /**
  * `ttasks update` without an archive: the newest stable release (`checkLatest`'s), installed as
  * `--from` installs an archive. All of it holds the update lock: an update that was cut off is
@@ -1521,41 +1436,85 @@ export async function updateToLatest(
       if (entry !== latest.version)
         rmSync(join(downloads, entry), { recursive: true, force: true });
     }
-    say(options, `Downloading ${PRODUCT_NAME} ${latest.version} …`);
-    let archive: string;
+    // The attempt, recorded as it goes for the page (attempt.ts).
+    const started = {
+      id: options.attemptId ?? randomBytes(8).toString("hex"),
+      from,
+      to: latest.version,
+      pid: process.pid,
+      started_at: (options.now?.() ?? new Date()).toISOString(),
+    };
+    writeAttempt(install.state, { ...started, phase: "downloading" });
     try {
-      archive = await downloadRelease(
-        latest.version,
-        platform,
-        join(downloads, latest.version),
-        source,
-      );
-    } catch (error) {
-      if (!(error instanceof LatestError)) throw error;
-      throw new InstallError(`${error.message} Nothing was changed.`, 1);
-    }
-    let result: UpdateResult;
-    try {
-      result = await installArchive(
-        install,
-        platform,
-        archive,
-        { ...options, newerOnly: true },
-        decision,
-        repaired,
-      );
-    } catch (error) {
-      // Files that do not verify are not kept for the next try.
-      if (error instanceof InstallError && error.exitCode === 5) {
-        rmSync(downloads, { recursive: true, force: true });
+      // The restart and the runs are settled before the download: the 15 minutes a person agreed
+      // to wait for background runs count from the press, not from the end of a long download.
+      const ran = await decideFirst(options, decision);
+      const held = ran ? await waitForRuns(options) : undefined;
+      let result: UpdateResult;
+      try {
+        say(options, `Downloading ${PRODUCT_NAME} ${latest.version} …`);
+        let archive: string;
+        try {
+          archive = await downloadRelease(
+            latest.version,
+            platform,
+            join(downloads, latest.version),
+            source,
+          );
+        } catch (error) {
+          if (!(error instanceof LatestError)) throw error;
+          throw new InstallError(`${error.message} Nothing was changed.`, 1);
+        }
+        writeAttempt(install.state, { ...started, phase: "updating" });
+        try {
+          result = await installArchive(
+            install,
+            platform,
+            archive,
+            { ...options, newerOnly: true },
+            decision,
+            repaired,
+            { ran, held },
+          );
+        } catch (error) {
+          // Files that do not verify are not kept for the next try.
+          if (error instanceof InstallError && error.exitCode === 5) {
+            rmSync(downloads, { recursive: true, force: true });
+          }
+          throw error;
+        }
+      } finally {
+        held?.release();
       }
+      if (result.outcome === "updated") rmSync(downloads, { recursive: true, force: true });
+      writeAttempt(install.state, {
+        ...started,
+        phase: "done",
+        outcome: "updated",
+        attention: needAttention(result.spaces),
+      });
+      return result;
+    } catch (error) {
+      writeAttempt(install.state, {
+        ...started,
+        phase: "done",
+        outcome: "failed",
+        message: error instanceof Error ? error.message : "The update did not finish.",
+      });
       throw error;
     }
-    if (result.outcome === "updated") rmSync(downloads, { recursive: true, force: true });
-    return result;
   } finally {
     lock.release();
   }
+}
+
+/** How many spaces are not usable at the end of an update, as its report names them. */
+function needAttention(report: SpacesReport | undefined): number {
+  if (report === undefined || report.service === "not_running") return 0;
+  const named = report.spaces.filter(
+    (space) => space.verdict === "not_usable" || space.verdict === "unsettled",
+  ).length;
+  return report.service === "stopped_answering" ? Math.max(1, named) : named;
 }
 
 /** The folder in `<state>` that holds a downloaded release until it is installed. */
@@ -1590,6 +1549,8 @@ async function installArchive(
   options: UpdateOptions,
   decision: Decision,
   repaired: Repaired,
+  /** The restart decided and the runs held already (the online update, from the press). */
+  settled?: { readonly ran: boolean; readonly held: RunsHold | undefined },
 ): Promise<UpdateResult> {
   const from = currentInstalled(install);
   let release: VerifiedRelease;
@@ -1630,8 +1591,9 @@ async function installArchive(
       5,
     );
   }
-  const ran = await decideFirst(options, decision);
-  const held = ran ? await waitForRuns(options) : undefined;
+  const ran = settled?.ran ?? (await decideFirst(options, decision));
+  const held =
+    settled === undefined ? (ran ? await waitForRuns(options) : undefined) : settled.held;
   let run: Switch | undefined;
   try {
     const journal: UpdateJournal = {
