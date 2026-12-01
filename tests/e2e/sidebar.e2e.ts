@@ -211,8 +211,9 @@ test.describe("[A5.3.3.e2e.sidebar-foot] Settings and New project stay in sight 
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog", { name: "New project" })).toHaveCount(0);
     await side.getByRole("link", { name: "Settings" }).click();
-    await expect(page).toHaveURL(/\/settings$/);
+    await expect(page.getByRole("dialog", { name: "Settings" })).toBeVisible();
     await page.goBack();
+    await expect(page.getByRole("dialog", { name: "Settings" })).toHaveCount(0);
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole("button", { name: "Menu" }).click();
