@@ -192,7 +192,7 @@ describe("[S2.older-tree.receipts] a tree space made by an earlier build answers
     }
     // The migration this open made is dated by the machine's clock, not the test's.
     const feed = JSON.parse(
-      JSON.stringify(await readBatch(reader, 0, { limit: 1_000_000 }), (key, value: unknown) =>
+      JSON.stringify(await readBatch(reader, 0, { limit: 1_000_000 }), (_key, value: unknown) =>
         typeof value === "object" &&
         value !== null &&
         String((value as { request_id?: unknown }).request_id).startsWith("migrate-")
