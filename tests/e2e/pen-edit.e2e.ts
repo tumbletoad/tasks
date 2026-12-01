@@ -124,7 +124,7 @@ test.describe("[A5.entry.correct.e2e] The person corrects an agent's words behin
     await expect(context).toContainText("from January");
 
     // The brief: Escape lets the words go and keeps the card open.
-    const summary = row.locator('[data-part="summary"]');
+    const summary = taskWindow(page, ref).locator('[data-part="summary"]');
     await summary.getByRole("button", { name: "Edit the brief" }).click();
     await expect(box).toHaveValue("Confirm the new hours with Ana");
     await box.fill("Confirm the hours");
@@ -166,7 +166,7 @@ test.describe("[A5.text.add.e2e] A task without a brief or a description is give
     await expect(addDescription).toBeVisible({ timeout: SLOW_MS });
 
     // From the title, the next stop is Add a brief; Enter opens the box, Enter saves.
-    await row.locator('[data-part="title"]').focus();
+    await row.locator('[data-part="window-title"]').focus();
     await page.keyboard.press("Tab");
     await expect(addBrief).toBeFocused();
     await page.keyboard.press("Enter");
@@ -176,7 +176,7 @@ test.describe("[A5.text.add.e2e] A task without a brief or a description is give
     await expect(toast(page)).toHaveText(`Brief of ${ref} changed`);
     await page.reload();
     await showsSpace(page, world.mira.name);
-    const summary = row.locator('[data-part="summary"]');
+    const summary = taskWindow(page, ref).locator('[data-part="summary"]');
     await expect(summary).toContainText("Bring the old card and a photo", { timeout: SLOW_MS });
     await expect(addBrief).toHaveCount(0);
 

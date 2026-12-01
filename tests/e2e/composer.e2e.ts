@@ -1204,6 +1204,8 @@ test.describe("[A7.3.12.m5-07.e2e.reload] Nothing typed is lost by a reload", ()
     await expect(unsaved.locator('[data-part="copy-mine"]')).toBeVisible();
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 900 });
+      // At 390 px the properties are behind Details.
+      if (width === 390) await row.locator('[data-part="window-details"]').click();
       await unsaved.scrollIntoViewIfNeeded();
       await picture(page, `finished-fact-${String(width)}.png`);
     }
