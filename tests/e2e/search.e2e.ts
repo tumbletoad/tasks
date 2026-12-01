@@ -418,7 +418,7 @@ test.describe("[A7.3.12.e2e.equals-filter] A filter written with = is read as th
 });
 
 test.describe("[A5.3.13.e2e.search-now] A search result changes the task as it shows it", () => {
-  test("a checked-off result someone dropped while the page heard nothing: its card says it is read again and offers nothing, then shows Dropped", async ({
+  test("a checked-off result someone dropped while the page heard nothing: its window says it is read again and offers nothing, then shows Dropped", async ({
     page,
     world,
   }) => {
@@ -450,8 +450,8 @@ test.describe("[A5.3.13.e2e.search-now] A search result changes the task as it s
       await addTasks(world, [{ title: `Sweep the porch ${String(missed)}`, inbox: true }]);
     };
     await openSearch(page, world, word);
-    const row = page.locator(`main li[data-task="${ref}"]`);
-    await row.locator('[data-part="title"]').click();
+    await page.locator(`main li[data-task="${ref}"] [data-part="title"]`).click();
+    const row = taskWindow(page, ref);
     await expect(row.locator('[data-part="lifecycle"]')).toHaveText("Checked off");
 
     // The page's read of the task waits, then fails once.
