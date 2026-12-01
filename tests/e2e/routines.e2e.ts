@@ -390,17 +390,16 @@ test.describe("[A5.routines.e2e] a routine a person does, through three weeks on
     await page.clock.install({ time: Date.now() + 17 * DAY_MS });
     await signIn(page, world, `/s/${tree.id}/project/${tree.kitchen.id}`);
     await main(page).locator('[data-part="archive-project"]').click();
-    await expect(toast(page)).toContainText("Archived. Its open tasks stay in your views.", {
+    await expect(toast(page)).toContainText("Archived. Open tasks stay in your views", {
       timeout: SLOW_MS,
     });
     await expect(thing(page)).toHaveText(tree.kitchen.title);
-    await expect(toast(page)).toContainText(
-      /routines? (is|are) paused: resume (it|them) in Routines[.]$/u,
-    );
+    await expect(toast(page)).toContainText(/routines? (is|are) paused[.]$/u);
+    expect(await toast(page).evaluate((e) => e.scrollHeight <= e.clientHeight + 1)).toBe(true);
     await toastAction(page).click();
     await expect(toast(page)).toContainText("Back.", { timeout: SLOW_MS });
     await expect(thing(page)).toHaveText(tree.kitchen.title);
-    await expect(toast(page)).toContainText(/stays? paused: resume (it|them) in Routines[.]$/u);
+    await expect(toast(page)).toContainText(/stays? paused[.]$/u);
     // The consequence is read whole: what happened wraps rather than being cut.
     expect(await toast(page).evaluate((e) => e.scrollHeight <= e.clientHeight + 1)).toBe(true);
     await expect(main(page).locator('[data-part="archive-project"]')).toBeVisible({

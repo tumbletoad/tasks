@@ -117,6 +117,10 @@ test.describe("[A7.toast.place.e2e] The toast says what happened and to what, wh
           );
           await page.keyboard.press("Enter");
           await expect(said(page)).toHaveText("Brief changed");
+          // Saved: the box closes once the service answered, and the focus is back on its pen.
+          // Until then the box takes Escape, so the window's Escape below waits for this.
+          await expect(window.locator('[data-part="text-edit"]')).toHaveCount(0);
+          await expect(window.getByRole("button", { name: "Edit the brief" })).toBeFocused();
           await readable(page);
           for (const part of [
             '[data-part="composer"]',
