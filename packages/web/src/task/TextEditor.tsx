@@ -1,4 +1,4 @@
-// The person's correction of a text in place: a task's summary, its context, the words of any
+// The person's correction of a text in place: a task's brief, its description, the words of any
 // note or log entry, whoever wrote them, and the library's pages and texts. A pen opens the whole text as an editable box where it
 // stands; a text the card holds only in part has no box to save from. Enter saves the words as
 // typed (Shift+Enter is a new line), Escape lets go of a one-line text and keeps a longer one's
@@ -44,7 +44,7 @@ import css from "./TextEditor.module.css";
 const styles = classes(css, ["pen", "add", "box", "row", "field", "preview"]);
 const line = classes(unsaved, ["line", "why", "act", "value"]);
 
-/** A log entry's own limit, the writer's: shorter than a note's or a context's. */
+/** A log entry's own limit, the writer's: shorter than a note's or a description's. */
 export const LOG_MAX = 16_384;
 
 /**
@@ -233,7 +233,7 @@ export interface TextEditorProps {
   readonly label: string;
   /** The whole text as the card shows it now. */
   readonly text: string;
-  /** One line, as the summary is: Enter saves and no new line is typed. */
+  /** One line, as the brief is: Enter saves and no new line is typed. */
   readonly line?: boolean;
   /** Written in paragraphs, as a page's body: Enter is a new line, Ctrl+Enter saves. */
   readonly paragraphs?: boolean;

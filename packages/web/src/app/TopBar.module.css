@@ -181,7 +181,7 @@
   border-color: var(--k-accent);
 }
 
-/* What a paste brought beyond the title, kept for the task's context, with the way to leave it out. */
+/* What a paste brought beyond the title, kept for the task's description, with the way to leave it out. */
 .rest {
   display: flex;
   flex-wrap: wrap;

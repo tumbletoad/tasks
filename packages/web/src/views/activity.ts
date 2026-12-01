@@ -63,8 +63,7 @@ const said =
 /** The fields of a task, a project or an area, by the name the service gives them. */
 const FIELDS: Readonly<Record<string, Words>> = {
   title: said("activity.renamed"),
-  summary: said("activity.brief"),
-  context: said("activity.description"),
+  description: said("activity.description"),
   brief: said("activity.brief"),
   color: said("activity.color"),
   owner: said("activity.owner"),
@@ -113,7 +112,7 @@ const OPS: Readonly<Record<string, Words>> = {
   "area.delete": said("activity.removed"),
   "project.restore": said("activity.restored"),
   "area.restore": said("activity.restored"),
-  "task.context_append": said("activity.contextAdded"),
+  "task.context_append": said("activity.descriptionAdded"),
   "task.label": said("activity.labelled"),
   // An entry with a kind (a project's or a page's decision travels as a note) says its kind.
   "note.add": (act, say) => (act.to === undefined ? say.t("activity.note") : logged(act, say)),

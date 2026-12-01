@@ -64,7 +64,7 @@ import {
   letGo,
   pageLeaving,
   readTitleDraft,
-  SUMMARY_MAX,
+  BRIEF_MAX,
   TEXT_MAX,
   TITLE_MAX,
   type TitleDraft,
@@ -97,7 +97,7 @@ const styles = classes(css, [
   "window",
   "sideLinks",
   "outcome",
-  "context",
+  "description",
   "penned",
   "more",
   "links",
@@ -162,7 +162,7 @@ function sameText(a: string, b: string | undefined): boolean {
 
 /**
  * A source's line: its kind's icon, then its own text (a link when its URL may open). A source
- * whose own text is the task's title or summary (a task named after its email) shows its key, or
+ * whose own text is the task's title or brief (a task named after its email) shows its key, or
  * else its kind's name, instead: the window shows each fact string once.
  */
 function SourceLine({
@@ -696,7 +696,7 @@ function asks(
  * person corrects it in place, whoever wrote it. A task or a routine without one has its Add where
  * it would stand.
  */
-export function Context({
+export function Description({
   task,
   text: read,
   base,
@@ -706,12 +706,12 @@ export function Context({
 }: {
   readonly task: Pick<TaskRow, "id" | "ref">;
   readonly text: string;
-  /** Where the feed was when the context was read: a correction is made from it. */
+  /** Where the feed was when the description was read: a correction is made from it. */
   readonly base: string | undefined;
   readonly onAsk: ((event: MouseEvent<HTMLElement>) => void) | undefined;
-  /** How the context is corrected: none in a card that only reads. */
-  readonly write: TextWrites["context"] | undefined;
-  /** The card holds only part of the context: it is not corrected from here. */
+  /** How the description is corrected: none in a card that only reads. */
+  readonly write: TextWrites["description"] | undefined;
+  /** The card holds only part of the description: it is not corrected from here. */
   readonly partial: boolean;
 }) {
   const t = useT();
@@ -725,7 +725,7 @@ export function Context({
   const [editing, setEditing] = useEditing(
     space,
     task.id,
-    "context",
+    "description",
     read,
     write !== undefined && !partial,
   );
@@ -739,16 +739,16 @@ export function Context({
   // The person's refused words, kept in sight while the box is open again to put them in.
   const notSaved =
     write === undefined ? null : (
-      <KeptWords space={space} owner={task.id} part="context" open={editing} />
+      <KeptWords space={space} owner={task.id} part="description" open={editing} />
     );
   if (editing && write !== undefined) {
     return (
-      <div className={styles.context} data-part="context">
+      <div className={styles.description} data-part="context">
         <TextEditor
           space={space}
           owner={task.id}
-          part="context"
-          label={t("task.context")}
+          part="description"
+          label={t("task.description")}
           text={text}
           paragraphs
           clears
@@ -770,9 +770,9 @@ export function Context({
     return (
       <>
         {write === undefined ? null : (
-          <div className={styles.context}>
+          <div className={styles.description}>
             <Add
-              label={t("text.addContext")}
+              label={t("text.addDescription")}
               part="add-context"
               opens={opens}
               onPress={() => {
@@ -787,14 +787,14 @@ export function Context({
   }
   return (
     <>
-      <div className={styles.context} data-part="context" {...asks(onAsk, t("ask.tip"))}>
+      <div className={styles.description} data-part="context" {...asks(onAsk, t("ask.tip"))}>
         <div className={styles.penned}>
           <div ref={box} data-clamped={!open} data-fact="">
             <Markdown text={text} />
           </div>
           {write === undefined ? null : (
             <Pen
-              label={t("text.editContext")}
+              label={t("text.editDescription")}
               why={partial ? t("text.partial") : undefined}
               opens={opens}
               onPress={() => {
@@ -1218,32 +1218,32 @@ export function TaskWindow({
 
   // The brief, written and corrected in place behind its pen as the description is; a finished
   // task's line says how it ended.
-  const summary = task.brief ?? "";
-  const [summing, setSumming] = useEditing(space, task.id, "summary", summary, editable);
-  const sums = useRef<HTMLButtonElement>(null);
-  const [summed, setSummed] = useSaved(summary);
+  const ownBrief = task.brief ?? "";
+  const [editingBrief, setEditingBrief] = useEditing(space, task.id, "brief", ownBrief, editable);
+  const briefPen = useRef<HTMLButtonElement>(null);
+  const [savedBrief, setSavedBrief] = useSaved(ownBrief);
   const ending =
     !active && task.ending !== undefined && task.ending !== "" ? task.ending : undefined;
-  const brief = ending ?? (summed === "" ? undefined : summed);
+  const brief = ending ?? (savedBrief === "" ? undefined : savedBrief);
   const texts = editable && ending === undefined;
   const writesText = useTextWrites();
-  const briefLine = summing ? (
+  const briefLine = editingBrief ? (
     <TextEditor
       space={space}
       owner={task.id}
-      part="summary"
-      label={t("task.summary")}
-      text={summed}
+      part="brief"
+      label={t("task.brief")}
+      text={savedBrief}
       line
       clears
-      max={SUMMARY_MAX}
+      max={BRIEF_MAX}
       base={edits.seen(task, ["brief"])}
-      save={(words, base) => writesText.summary(task, words, base)}
+      save={(words, base) => writesText.brief(task, words, base)}
       onDone={(words) => {
-        setSummed(words);
-        setSumming(false);
+        setSavedBrief(words);
+        setEditingBrief(false);
       }}
-      opener={sums}
+      opener={briefPen}
     />
   ) : brief === undefined && !texts ? null : (
     <div
@@ -1252,26 +1252,26 @@ export function TaskWindow({
       {...asks(
         trashed || brief === undefined
           ? undefined
-          : askOn(actions.ask, task, ending === undefined ? "summary" : "outcome"),
+          : askOn(actions.ask, task, ending === undefined ? "brief" : "outcome"),
         t("ask.tip"),
       )}
     >
       {brief === undefined ? null : <span dir="auto">{brief}</span>}
       {!texts ? null : brief === undefined ? (
         <Add
-          label={t("text.addSummary")}
+          label={t("text.addBrief")}
           part="add-summary"
-          opens={sums}
+          opens={briefPen}
           onPress={() => {
-            setSumming(true);
+            setEditingBrief(true);
           }}
         />
       ) : (
         <Pen
-          label={t("text.editSummary")}
-          opens={sums}
+          label={t("text.editBrief")}
+          opens={briefPen}
           onPress={() => {
-            setSumming(true);
+            setEditingBrief(true);
           }}
         />
       )}
@@ -1378,7 +1378,7 @@ export function TaskWindow({
       main={
         <div className={`${styles.body} ${styles.window}`} hidden={hidden} data-part="task-main">
           {editable ? (
-            <KeptWords space={space} owner={task.id} part="summary" open={summing} />
+            <KeptWords space={space} owner={task.id} part="brief" open={editingBrief} />
           ) : null}
           {/* A title the person typed while the task was finished stays readable, with Copy and
               Discard; Try again only once the task is active again. */}
@@ -1416,15 +1416,15 @@ export function TaskWindow({
                   </div>
                 </div>
               )}
-              <Context
+              <Description
                 task={task}
-                text={detail.context}
+                text={detail.description}
                 base={base}
-                onAsk={writes?.ask("context")}
+                onAsk={writes?.ask("description")}
                 // Only an open task's description changes, as its brief and title: the service
                 // refuses a finished one's.
-                write={active ? writes?.text.context : undefined}
-                partial={detail.contextPartial === true}
+                write={active ? writes?.text.description : undefined}
+                partial={detail.descriptionPartial === true}
               />
               <Steps
                 task={task}
