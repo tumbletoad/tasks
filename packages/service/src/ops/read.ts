@@ -1472,16 +1472,21 @@ const FOLDERS_ABOVE_MATCH: Statement = {
   mode: "all",
 };
 
+/** A folder's owner as the folder reader names it: a task, or a project (the space has none). */
+const OWNER_KIND = "CASE o.kind WHEN 'task' THEN 'task' ELSE 'project' END AS owner_kind";
+
 /** A project or the space as a launch reads it, with its folders and those of the levels above. */
 const NODE_LAUNCH = {
   node:
     "SELECT n.id, n.kind, n.title, n.version, n.archived_at FROM main.nodes n " +
     "WHERE n.id = coalesce($id, (SELECT s.id FROM main.nodes s WHERE s.kind = 'space'))",
   own:
-    "SELECT f.*, m.name AS machine_name FROM main.folders f JOIN main.machines m ON m.id = f.machine_id " +
+    `SELECT f.*, ${OWNER_KIND}, m.name AS machine_name FROM main.folders f ` +
+    "JOIN main.nodes o ON o.id = f.owner_id JOIN main.machines m ON m.id = f.machine_id " +
     "WHERE f.owner_id = $node AND f.is_default = 1 AND f.deleted_at IS NULL ORDER BY f.created_seq DESC, f.id",
   above:
-    `SELECT f.*, m.name AS machine_name FROM ${foldersAbove("$node")} a JOIN main.folders f ON f.id = a.id ` +
+    `SELECT f.*, ${OWNER_KIND}, m.name AS machine_name FROM ${foldersAbove("$node")} a ` +
+    "JOIN main.folders f ON f.id = a.id JOIN main.nodes o ON o.id = f.owner_id " +
     "JOIN main.machines m ON m.id = f.machine_id ORDER BY a.depth, f.created_seq DESC, f.id",
 } as const;
 

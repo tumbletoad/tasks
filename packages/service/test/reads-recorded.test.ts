@@ -890,7 +890,11 @@ const NO_BASE = "1.1.00000000";
  * by naming it.
  */
 const NODE_STEPS: readonly Step[] = [
-  { op: "group.manage", input: { action: "create", path: "Shop" }, user: true },
+  {
+    op: "group.manage",
+    input: { action: "create", path: "Shop", folder: "{dir:shop}" },
+    user: true,
+  },
   {
     op: "entry.add",
     input: { on: "Shop", kind: "note", for_agents: true, text: "Prices wait for my word" },
