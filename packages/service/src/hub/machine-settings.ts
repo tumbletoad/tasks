@@ -108,10 +108,10 @@ export class MachineSettings {
     });
   }
 
-  /** The theme the page paints first. */
+  /** The theme the page paints first: the one chosen here, else the declared default. */
   theme(): string {
-    const value = this.#values.get("ui.theme");
-    return typeof value === "string" ? value : "sumi";
+    const value = this.#values.get("ui.theme") ?? preferenceSpec("ui.theme")?.default;
+    return typeof value === "string" ? value : "system";
   }
 
   /** Calls `listener` after each change. */

@@ -101,6 +101,7 @@
 }
 
 .option[data-focus-visible],
+.card[data-focus-visible],
 .switch[data-focus-visible],
 .button[data-focus-visible] {
   outline: 2px solid var(--k-focus);
@@ -128,6 +129,112 @@
   margin-inline-start: auto;
   color: var(--k-muted);
   font-size: 0.8125rem;
+}
+
+/* The themes, each a card with the page drawn small in its own tokens; the chosen one has a moss
+   edge, drawn heavier so it does not rest on colour alone. */
+.themes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  align-self: stretch;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 8px 10px;
+  border: 1px solid var(--k-line);
+  border-radius: 10px;
+  text-align: center;
+  cursor: pointer;
+  transition:
+    background-color var(--k-fast) var(--k-ease),
+    border-color var(--k-fast) var(--k-ease);
+}
+
+.card[data-hovered] {
+  background: var(--k-hover);
+}
+
+.card[data-selected] {
+  border-color: var(--k-accent);
+  box-shadow: inset 0 0 0 1px var(--k-accent);
+}
+
+.card .note {
+  margin-inline-start: 0;
+  font-size: 0.75rem;
+}
+
+.sample {
+  position: relative;
+  display: block;
+  margin-block-end: 6px;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border: 1px solid var(--k-line);
+  border-radius: 6px;
+}
+
+.screen {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 30% minmax(0, 1fr);
+  background: var(--k-bg);
+}
+
+.screen[data-half] {
+  clip-path: inset(0 0 0 50%);
+}
+
+.menu {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px 6px;
+  border-inline-end: 1px solid var(--k-line);
+  background: var(--k-sunken);
+}
+
+.menu > span,
+.page > span {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--k-line-strong);
+}
+
+.menu > span:first-child {
+  background: var(--k-accent-soft);
+  box-shadow: inset 2px 0 0 var(--k-accent);
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 10px 10px;
+}
+
+.page > span:first-child {
+  width: 75%;
+  background: var(--k-text-2);
+}
+
+.page > span:nth-child(2) {
+  width: 50%;
+  background: var(--k-muted);
+}
+
+.page > .press {
+  width: 36%;
+  height: 12px;
+  margin-block-start: auto;
+  align-self: flex-end;
+  border-radius: 6px;
+  background: var(--k-accent);
 }
 
 /* A switch: a track with a thumb that moves to the end and takes the accent when on. */

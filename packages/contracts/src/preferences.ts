@@ -164,7 +164,7 @@ export const PREFERENCES: readonly PreferenceSpec[] = [
   pref("ui.theme", {
     scope: "machine",
     shape: { type: "enum", values: ["sumi", "washi", "system"] },
-    default: "sumi",
+    default: "system",
     summary: "The page's theme on this machine: Sumi (dark), Washi (light) or the system's",
   }),
   pref("ui.single_keys", {

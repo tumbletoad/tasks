@@ -22,7 +22,7 @@ describe("[A1.3.16.prefs.machine] machine preferences live in machine.toml with 
   test("a valid value is read; a key not set reads its default", () => {
     const empty = parseMachineConfig("", "linux");
     expect(readMachinePreferences(empty.config)).toEqual([
-      { key: "ui.theme", value: "sumi", state: "default" },
+      { key: "ui.theme", value: "system", state: "default" },
       { key: "ui.single_keys", value: true, state: "default" },
     ]);
     const { config, problems } = parseMachineConfig(

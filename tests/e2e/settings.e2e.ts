@@ -57,7 +57,7 @@ test.describe("[A7.3.12.m5-11.e2e.theme] The theme is this machine's: every tab 
       // The theme is the machine's: this test starts from the default, whatever ran before it.
       await world.machine("ui.theme", null);
       await open(page, world, "/settings");
-      await expect(html(page)).toHaveAttribute("data-theme", "sumi");
+      await expect(html(page)).toHaveAttribute("data-theme", "system");
       const second = await page.context().newPage();
       await second.goto(`${world.origin}/s/${world.mira.id}/today`);
       await showsSpace(second, world.mira.name);
@@ -368,6 +368,33 @@ test.describe("[A7.3.12.m5-11.e2e.screens] Settings and the sheet in both themes
   });
 });
 
+test.describe("[A7.3.12.m5-11.e2e.theme-cards] Appearance offers System, Washi and Sumi as cards, System by default", () => {
+  test("each theme is a card drawn in its own colours, System chosen by default on a light and a dark machine, axe clean", async ({
+    page,
+    world,
+  }) => {
+    await world.machine("ui.theme", null);
+    await open(page, world, "/inbox");
+    for (const scheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+      for (const width of [1440, 390]) {
+        await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+        await page.goto(`${world.origin}/s/${world.mira.id}/inbox?settings=appearance`);
+        await expect(heading(page)).toHaveText("Appearance", { timeout: SLOW_MS });
+        const radios = theme(page).getByRole("radio");
+        await expect(radios).toHaveCount(3);
+        for (const [at, value] of ["system", "washi", "sumi"].entries()) {
+          await expect(radios.nth(at)).toHaveAttribute("value", value);
+        }
+        await expect(theme(page).getByRole("radio", { name: /^System/u })).toBeChecked();
+        expect(await sideScroll(page)).toBe(0);
+        expect(await axeFound(page, ['[data-part="window-dialog"]'])).toEqual([]);
+        await picture(page, `settings-appearance-system-${scheme}-${String(width)}.png`);
+      }
+    }
+  });
+});
+
 async function sideScroll(page: Page): Promise<number> {
   return page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -548,7 +575,7 @@ test.describe("[A7.3.12.m5-11.e2e.window] Settings is a window over the view, wi
 
     // A choice made, the first click on the dimmed view closes Settings.
     await sections(page).filter({ hasText: "Appearance" }).click();
-    await choose(theme(page), "Sumi");
+    await choose(theme(page), "System");
     await page.mouse.click(100, 200);
     await expect(settings(page)).toHaveCount(0);
     expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
