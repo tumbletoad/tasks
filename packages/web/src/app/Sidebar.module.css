@@ -52,13 +52,47 @@
 }
 
 .item:hover {
-  background: var(--k-hover);
+  background: var(--k-raised);
   color: var(--k-text);
 }
 
+/* A view's icon takes its meaning's hue: here, waiting, asking, agents at work. */
+.item[data-view="today"] svg {
+  color: var(--k-accent);
+}
+
+.item[data-view="waiting"] svg {
+  color: var(--k-waiting);
+}
+
+.item[data-view="review"] svg {
+  color: var(--k-review);
+}
+
+.item:is([data-view="routines"], [data-view="agents"]) svg {
+  color: var(--k-running);
+}
+
+/* Where the person is: a moss tint with an edge, and bold. The edge is drawn inside the line so
+   nothing beside it moves. */
+.item[aria-current="page"],
+.area:has(> .item[aria-current="page"]) {
+  background: var(--k-accent-soft);
+  box-shadow: inset 3px 0 0 var(--k-accent);
+}
+
+[dir="rtl"] .item[aria-current="page"],
+[dir="rtl"] .area:has(> .item[aria-current="page"]) {
+  box-shadow: inset -3px 0 0 var(--k-accent);
+}
+
 .item[aria-current="page"] {
-  background: var(--k-raised);
-  color: var(--k-text);
+  color: var(--k-accent);
+  font-weight: 600;
+}
+
+.area .item[aria-current="page"] {
+  box-shadow: none;
 }
 
 .item[aria-current="page"] svg {
@@ -80,6 +114,12 @@
   font-size: 0.75rem;
   line-height: 1rem;
   font-variant-numeric: tabular-nums;
+}
+
+/* Counts that ask for a look: what waits to be sorted, and what an agent asks. */
+.item:is([data-view="inbox"], [data-view="review"]) .count {
+  color: var(--k-text-2);
+  font-weight: 600;
 }
 
 /* The Trash's mark: tasks agents moved there since the person last opened it. */
@@ -117,16 +157,12 @@
 }
 
 .area:hover {
-  background: var(--k-hover);
-}
-
-.area:has(> .item[aria-current="page"]) {
   background: var(--k-raised);
 }
 
 /* Folded, the project holds the one on screen: the way back to it. */
 .area:has(> .item[data-within="true"]) {
-  background: var(--k-hover);
+  background: var(--k-raised);
 }
 
 .area .item[data-within="true"] {
@@ -151,7 +187,7 @@ button.fold {
 }
 
 button.fold:hover {
-  background: var(--k-raised);
+  background: var(--k-line);
 }
 
 .fold svg {
@@ -238,7 +274,7 @@ button.item {
 
 /* Folded, Archived holds the page on screen: the way back to it. */
 .shelf > .item[data-within="true"] {
-  background: var(--k-hover);
+  background: var(--k-raised);
   color: var(--k-text);
 }
 
@@ -275,7 +311,7 @@ button.item {
 
 .gear:hover,
 .gear[data-focus-visible] {
-  background: var(--k-hover);
+  background: var(--k-raised);
   color: var(--k-text);
 }
 
