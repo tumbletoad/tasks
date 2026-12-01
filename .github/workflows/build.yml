@@ -99,6 +99,14 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb x11-utils libnss-wrapper
           xvfb-run -a pnpm desktop-smoke dist
 
+      # The Windows build's window, started as `ttasks open` starts it: the packaged ttasks-app.exe
+      # says `ready` through the pipe, and a second start is handed to the first
+      # (tests/desktop/smoke-windows.ts). The service refuses this elevated account, so sign-in is
+      # not part of it.
+      - name: The window says ready, and a second start is handed to it
+        if: matrix.platform == 'win-x64'
+        run: pnpm desktop-smoke-windows dist
+
       # SHA256SUMS alone would satisfy the upload's own check.
       - name: The build gave its archive
         run: ls dist/ttasks-*-${{ matrix.platform }}.*

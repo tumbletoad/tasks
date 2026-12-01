@@ -4815,13 +4815,6 @@
       "profiles": ["v1"]
     },
     {
-      "id": "A2.desktop.windows-window",
-      "title": "On a Windows runner, the window of a built win-x64 version folder, started as ttasks open starts it (window.ts startWindow): the packaged ttasks-app.exe reports ready through the pipe, and a second start is handed to the first",
-      "owner": "M2",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
       "id": "A2.3.9.cli.open-window",
       "title": "ttasks open with the desktop window against a real service: the window gets the space's ID and the task and never a code; a start the window refused opens the browser with the reason in the fragment; --browser and --print-url never start it; an agent's shell starts no window; --no-sandbox is kept until --sandbox and refused without a window; a changed choice handed to an open window says that window keeps its mode until it is opened again; --print-url --json names the service's version and build; Linux needs a display; the refusal's reason comes from the AppArmor switch",
       "owner": "M2",
