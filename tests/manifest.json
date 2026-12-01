@@ -5670,6 +5670,14 @@
       "profiles": ["v1"]
     },
     {
+      "id": "A2.3.12.6.update.latest",
+      "title": "ttasks update without an archive asks for the newest stable release with one request that carries only the product's name, refuses an incomplete release, a draft, a pre-release, a tag that is no version and GitHub's limit in words, downloads this platform's archive, SHA256SUMS and its signature by the exact tag owner-only and keeps no part of a broken transfer, installs a newer release as from an archive and removes its download, changes nothing and keeps no download that does not verify, and never takes an older release",
+      "source": "A2 3.12.6",
+      "owner": "M6",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "A2.3.12.6.update.restart-consent",
       "title": "An update restarts the service only on the person's decision, asked once and before anything is held or stopped: declined, or with nobody to ask, the update stops with nothing changed and no version folder left; a service that comes and goes is never restarted without that agreement; agreed, its runs are held and waited for before the restart; a repair restarts a running service only on that agreement, and a running service restarts itself after a repair only when the journal records it; --json of a repair that left the service on another version names that version and a deferred restart",
       "source": "A2 3.12.6",

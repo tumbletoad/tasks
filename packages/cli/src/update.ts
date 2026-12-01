@@ -1,6 +1,8 @@
-// `ttasks update --from <archive> | --rollback | --repair [--yes] [--stop-runs]`: the
-// installed version replaces itself from a local release archive, goes back to the version before
-// the last switch, or finishes an update that was cut off. The updater is the service's
+// `ttasks update [--from <archive> | --rollback | --repair] [--yes] [--stop-runs]` and `ttasks
+// update --check`: the installed version replaces itself with the newest stable release, which it
+// asks GitHub for and downloads (latest.ts), or from a local release archive; goes back to the
+// version before the last switch; or finishes an update that was cut off. `--check` only says
+// whether a newer release exists. Both ask through the proxy the environment names. The updater is the service's
 // (`@ttasks/service/version-update`), loaded only for this command; it verifies the archive with
 // the release keys this build carries (UPDATE_KEYS) before anything of it runs.
 //
@@ -15,6 +17,7 @@
 // and without a terminal and without it the update is given up with nothing changed (exit 2).
 // Every update ends by naming each space that is not usable now, in the service's own words, and
 // exits 8 when it named one, one did not open in time, or the service could not be asked.
+import { setGlobalProxyFromEnv } from "node:http";
 import { resolve } from "node:path";
 import { CLI_NAME, PRODUCT_NAME } from "@ttasks/brand";
 import { EXIT_CODES } from "@ttasks/contracts";
@@ -25,7 +28,7 @@ import type { Io } from "./io.ts";
 import { printUsage } from "./output.ts";
 
 export const UPDATE_USAGE =
-  "ttasks update --from <archive> [--yes] [--stop-runs], ttasks update --rollback [--yes] [--stop-runs] or ttasks update --repair [--yes] [--stop-runs]";
+  "ttasks update [--yes] [--stop-runs], ttasks update --check, ttasks update --from <archive> [--yes] [--stop-runs], ttasks update --rollback [--yes] [--stop-runs] or ttasks update --repair [--yes] [--stop-runs]";
 
 interface Answers {
   readonly yes: boolean;
@@ -35,13 +38,15 @@ interface Answers {
 
 type Parsed =
   | ({ readonly verb: "from"; readonly archive: string } & Answers)
-  | ({ readonly verb: "rollback" | "repair" } & Answers);
+  | ({ readonly verb: "latest" | "rollback" | "repair" } & Answers)
+  | { readonly verb: "check" };
 
 function parse(args: readonly string[]): Parsed | undefined {
   let verb: Parsed["verb"] | undefined;
   let archive: string | undefined;
   let yes = false;
   let stopRuns = false;
+  if (args.length === 1 && args[0] === "--check") return { verb: "check" };
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i];
     if (arg === "--yes" && !yes) yes = true;
@@ -54,7 +59,7 @@ function parse(args: readonly string[]): Parsed | undefined {
       verb = arg === "--rollback" ? "rollback" : "repair";
     } else return undefined;
   }
-  if (verb === undefined) return undefined;
+  if (verb === undefined) return { verb: "latest", yes, stopRuns };
   return verb === "from"
     ? { verb, archive: archive ?? "", yes, stopRuns }
     : { verb, yes, stopRuns };
@@ -86,6 +91,33 @@ export async function updateCommand(
     io.stderr(`${message}\n`);
     return code;
   };
+  // The newest release is asked for first: with nothing newer, there is nothing to agree to.
+  let latest: Awaited<ReturnType<typeof update.checkLatest>> | undefined;
+  if (parsed.verb === "check" || parsed.verb === "latest") {
+    setGlobalProxyFromEnv(io.env);
+    try {
+      latest = await update.checkLatest({ facts: hostFacts(io.env, io.platform) });
+    } catch (error) {
+      if (error instanceof update.UpdateError) return fail(error.message, error.exitCode);
+      throw error;
+    }
+    const newer = latest.newer;
+    if (parsed.verb === "check" || newer === undefined) {
+      if (globals.json) {
+        const found =
+          newer === undefined ? null : { version: newer.version, page: newer.page ?? null };
+        io.stdout(`${JSON.stringify({ ok: true, installed: latest.installed, newer: found })}\n`);
+      } else if (newer === undefined) {
+        io.stdout(`${PRODUCT_NAME} ${latest.installed} is up to date.\n`);
+      } else {
+        io.stdout(
+          `${PRODUCT_NAME} ${newer.version} is out (you have ${latest.installed}). To update: ${CLI_NAME} update\n`,
+        );
+        if (newer.page !== undefined) io.stdout(`What's new: ${newer.page}\n`);
+      }
+      return 0;
+    }
+  }
   let ctx: ReturnType<typeof install.defaultServiceContext>;
   try {
     ctx = install.defaultServiceContext({ env: io.env });
@@ -156,9 +188,11 @@ export async function updateCommand(
     result =
       parsed.verb === "from"
         ? await update.updateFromArchive(resolve(io.cwd, parsed.archive), options)
-        : parsed.verb === "rollback"
-          ? await update.rollbackUpdate(options)
-          : await update.repairUpdate(options);
+        : parsed.verb === "latest" && latest?.newer !== undefined
+          ? await update.updateToLatest(options, latest.newer)
+          : parsed.verb === "rollback"
+            ? await update.rollbackUpdate(options)
+            : await update.repairUpdate(options);
   } catch (error) {
     if (error instanceof update.UpdateError) return fail(error.message, error.exitCode);
     throw error;

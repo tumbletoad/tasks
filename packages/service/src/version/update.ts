@@ -47,7 +47,8 @@
 //      (checkSpaces). Then the lock is let go.
 // Then old version folders go (retire.ts), which never removes the way back. It never touches a
 // person's data: spaces, `<config>` and `<state>` beyond its own files (update.lock, update.json,
-// install.json, and the self-test's folders in `<state>/tmp/`). A migration, if the new version needs one, runs later, when the new
+// install.json, the self-test's folders in `<state>/tmp/`, and a downloaded release in
+// `<state>/downloads/`). A migration, if the new version needs one, runs later, when the new
 // version opens a space, behind its verified backup; its trial ran on a snapshot before the switch.
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -63,6 +64,7 @@ import {
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { PRODUCT_ID, PRODUCT_NAME } from "@ttasks/brand";
+import { compareAppVersions, isAppVersion } from "@ttasks/storage";
 import { createFile, ensurePrivateDir, judgePath, makeDir } from "../hub/files.ts";
 import { acquireLock, LockBusy, type HeldLock } from "../hub/lock.ts";
 import { unsafeMessage } from "../hub/permissions.ts";
@@ -100,6 +102,14 @@ import {
   type LauncherChange,
   type UpdateJournal,
 } from "./journal.ts";
+import {
+  downloadRelease,
+  findLatest,
+  GITHUB,
+  LatestError,
+  type LatestRelease,
+  type ReleaseSource,
+} from "./latest.ts";
 import { retireLocked } from "./retire.ts";
 import { TRIAL_FORMAT, TRIAL_TELL_MS, type Trial } from "./trial.ts";
 import { hostPlatform, ReleaseError, verifyRelease, type VerifiedRelease } from "./release.ts";
@@ -422,6 +432,11 @@ export interface UpdateOptions {
    * runs is restarted, as the caller decided already.
    */
   readonly agreeRestart?: () => Promise<boolean>;
+  /**
+   * Only a version newer than the installed one is taken, checked again under the update lock:
+   * the newest release's, which may have been installed meanwhile.
+   */
+  readonly newerOnly?: boolean;
   readonly now?: () => Date;
   /**
    * What to do about background runs a restart would cut short, once the wait for them is over:
@@ -1425,6 +1440,79 @@ async function tryCandidate(
   );
 }
 
+/** Whether app version `a` is newer than `b`; a name that is no app version is never newer. */
+const isNewer = (a: string, b: string): boolean =>
+  isAppVersion(a) && isAppVersion(b) && compareAppVersions(a, b) > 0;
+
+/** What `ttasks update --check` finds: the installed version, and the newest release when it is newer. */
+export async function checkLatest(
+  options: Pick<UpdateOptions, "facts">,
+  source: ReleaseSource = GITHUB,
+): Promise<{ readonly installed: string; readonly newer: LatestRelease | undefined }> {
+  const install = openInstall(options.facts);
+  const installed = currentInstalled(install);
+  const latest = await askLatest(source);
+  return { installed, newer: isNewer(latest.version, installed) ? latest : undefined };
+}
+
+async function askLatest(source: ReleaseSource): Promise<LatestRelease> {
+  try {
+    return await findLatest(source);
+  } catch (error) {
+    if (!(error instanceof LatestError)) throw error;
+    throw new InstallError(
+      `${error.message} Nothing was changed. With a release's files at hand: ${PRODUCT_ID} update --from <archive>`,
+      1,
+    );
+  }
+}
+
+/**
+ * `ttasks update` without an archive: the newest stable release (`checkLatest`'s), downloaded into
+ * `<state>/downloads/<version>/` and then installed as `--from` installs an archive, newer than
+ * the installed version or not at all. The download goes once the update completes; after a
+ * failure it stays for the next try, unless its files did not verify.
+ */
+export async function updateToLatest(
+  options: UpdateOptions,
+  latest: LatestRelease,
+  source: ReleaseSource = GITHUB,
+): Promise<UpdateResult> {
+  const install = openInstall(options.facts);
+  const platform = hostPlatform(install.platform);
+  if (platform === undefined)
+    throw new InstallError(`${PRODUCT_NAME} has no build for this machine.`, 1);
+  say(options, `Downloading ${PRODUCT_NAME} ${latest.version} …`);
+  const downloads = join(install.state, DOWNLOADS);
+  let archive: string;
+  try {
+    archive = await downloadRelease(
+      latest.version,
+      platform,
+      join(downloads, latest.version),
+      source,
+    );
+  } catch (error) {
+    if (!(error instanceof LatestError)) throw error;
+    throw new InstallError(`${error.message} Nothing was changed.`, 1);
+  }
+  let result: UpdateResult;
+  try {
+    result = await updateFromArchive(archive, { ...options, newerOnly: true });
+  } catch (error) {
+    // Files that do not verify are not kept for the next try.
+    if (error instanceof InstallError && error.exitCode === 5) {
+      rmSync(downloads, { recursive: true, force: true });
+    }
+    throw error;
+  }
+  if (result.outcome === "updated") rmSync(downloads, { recursive: true, force: true });
+  return result;
+}
+
+/** The folder in `<state>` that holds a downloaded release until it is installed. */
+export const DOWNLOADS = "downloads";
+
 /** `ttasks update --from <archive>`. */
 export async function updateFromArchive(
   archive: string,
@@ -1458,6 +1546,12 @@ export async function updateFromArchive(
       say(options, `${PRODUCT_NAME} ${from} is installed and current already.`);
       const spaces = await checkSpaces(install, options, from, undefined, repaired.seen);
       return { outcome: "current", version: from, ...(spaces === undefined ? {} : { spaces }) };
+    }
+    if (options.newerOnly === true && isNewer(from, release.version)) {
+      throw new InstallError(
+        `${PRODUCT_NAME} ${from} is installed, newer than ${release.version}. Nothing was changed.`,
+        1,
+      );
     }
     checkSelf(install, options, from);
     let entries: ReadEntry[];
