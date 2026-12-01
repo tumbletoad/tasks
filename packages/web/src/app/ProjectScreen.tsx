@@ -33,6 +33,7 @@ import { RoutineItem } from "../routine/Routine.tsx";
 import { refusalText } from "../folder/FolderDialog.tsx";
 import { PlacePicker } from "../task/PlacePicker.tsx";
 import { ArchivedLine, useArchive } from "./Archived.tsx";
+import { NodeOpen } from "./NodeOpen.tsx";
 import { useToast } from "./frame.ts";
 import { useProjectWrites } from "./projectWrites.ts";
 import { PlusIcon } from "./Icons.tsx";
@@ -459,6 +460,7 @@ export function ProjectScreen({
           <Tabs project={project} tasks={count} />
           {/* One group, so a narrow screen moves the actions under the tabs together. */}
           <div className={styles.acts}>
+            {holds ? <NodeOpen on={row.id} name={row.title} /> : null}
             {holds ? <MoveTo node={row} /> : null}
             {active ? <Archive node={row} /> : null}
             {holds ? (

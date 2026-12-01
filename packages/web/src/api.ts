@@ -543,10 +543,11 @@ export class Api {
    * task; `request` opens again with a note of theirs already there.
    */
   async openLaunch(
-    task: string,
+    task: string | undefined,
     instance: string | undefined,
     id: string,
     {
+      on,
       pack = false,
       text,
       request,
@@ -554,6 +555,8 @@ export class Api {
       another = false,
       run,
     }: {
+      /** A project's ID or "space", in place of a task. */
+      readonly on?: string;
       readonly pack?: boolean;
       readonly text?: string;
       readonly request?: string;
@@ -563,7 +566,8 @@ export class Api {
     } = {},
   ): Promise<Opened> {
     const result = await this.client.launch.open({
-      task,
+      ...(task === undefined ? {} : { task }),
+      ...(on === undefined ? {} : { on }),
       ...(instance === undefined ? {} : { instance }),
       // Shift+Copy: the context pack in place of the pointer brief.
       ...(pack ? { pack: true } : {}),

@@ -23,8 +23,11 @@ export interface Session {
   readonly session: string;
   /** The launch's or run's space (`sp_` ID): the session's calls go there and nowhere else. */
   readonly space: string;
-  /** Its task (`t_` ID): the default of every call that names none. */
-  readonly task: string;
+  /**
+   * The node it was started on: a task (or routine), a project, or the space. A task is the default
+   * of every task call that names none; a project or the space is where its progress is logged.
+   */
+  readonly anchor: Anchor;
   readonly home: SessionHome;
   /**
    * The copy of its space the launch or run was made in (hub/spaces.ts copyToken): once another
@@ -32,6 +35,21 @@ export interface Session {
    */
   readonly copy?: string;
 }
+
+/** What a session was started on, by the kind its ID says: a task's or routine's `t_`, a project's `p_`, the space's `sp_`. */
+export interface Anchor {
+  readonly kind: "task" | "project" | "space";
+  readonly id: string;
+}
+
+export const anchorOf = (id: string): Anchor => ({
+  kind: id.startsWith("p_") ? "project" : id.startsWith("sp_") ? "space" : "task",
+  id,
+});
+
+/** The task a session was started on, if it was started on one. */
+export const sessionTask = (session: Session | undefined): string | undefined =>
+  session?.anchor.kind === "task" ? session.anchor.id : undefined;
 
 /** A bridge's binding, fixed at its bind. A shell that is no session has none. */
 export type Binding =

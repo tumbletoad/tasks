@@ -74,8 +74,15 @@ export const SpaceStatusResult = z.strictObject({
     .describe("The space this session uses"),
   session: z
     .strictObject({
-      state: z.enum(["bound", "unbound"]).describe("bound: this connection is a task's session"),
+      state: z
+        .enum(["bound", "unbound"])
+        .describe("bound: this connection is the session of a task, a project or the space"),
       task: TaskRef.optional(),
+      on: z
+        .string()
+        .max(40)
+        .describe('The project (its ID) or "space" the session was started on; calls name a task')
+        .optional(),
       instance: z.string().describe("Agent instance").optional(),
       app: z.string().describe("Agent app").optional(),
       notes_for_agents: Count.describe("Notes from the user to agents on the task").optional(),

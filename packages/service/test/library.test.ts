@@ -186,6 +186,7 @@ describe("[A3.pages.service] the library through the request path", () => {
         )["rows"] as Json[]
       )[0]?.["ref"];
     const read = TaskGetResult.parse(await call("task.get", { task }));
+    if (read.view === "overview") throw new Error("A task reads as a task");
     const papers = read.view === "routine" ? read.routine.id : read.task.id;
     expect(await first(visaTask)).toBe(visa);
     expect(await first(papers)).toBe(page);

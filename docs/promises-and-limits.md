@@ -288,6 +288,9 @@ the behaviour it describes, and keep each one to a sentence or two.
 - An agent that TTasks opened in a terminal, and a background run, works on its task without naming
   it. What it changes through its tools and through `ttasks` in its shell is that task's session,
   also across a restart of TTasks.
+- An agent opened on a project or the space first reads its overview: your request and notes for
+  agents, its description and pages, and what is under it. It logs its progress there without
+  naming it, and changes a task only by naming that task.
 - Every other agent names its task on each change, and its changes are recorded as its app's. Two
   chats of one app cannot act on each other's task.
 - An agent works in one space from the moment it connects: its task's, or the one its connection

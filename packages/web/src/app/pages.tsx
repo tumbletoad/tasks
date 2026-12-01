@@ -34,6 +34,11 @@ import { TodayPage } from "../views/Today.tsx";
 import { TrashPage } from "../views/Trash.tsx";
 import { SearchPage as SearchResults } from "../views/Search.tsx";
 import { NodeLibrary } from "../library/Library.tsx";
+import { NodeOpen } from "./NodeOpen.tsx";
+import css from "./ProjectScreen.module.css";
+import { classes } from "./css.ts";
+
+const styles = classes(css, ["open"]);
 import { RoutinesPage } from "../routine/RoutinesPage.tsx";
 
 /**
@@ -79,7 +84,7 @@ export function ViewPage({
   if (view === "agents") return <AgentsPage task={task} onExpand={onExpand} />;
   if (view === "activity") return <ActivityPage />;
   if (view === "trash") return <TrashPage task={task} onExpand={onExpand} />;
-  if (view === "library") return <NodeLibrary node={SPACE_NODE} />;
+  if (view === "library") return <SpaceLibrary />;
   if (filter === undefined || !isCounted(view)) return null;
   const list = VIEW_LIST[view];
   // Keyed by the view: another view starts at its top with nothing expanded.
@@ -98,6 +103,21 @@ export function ViewPage({
 }
 
 const SPACE_NODE = { kind: "space" } as const;
+
+/** The space's own page: Open and Copy on the space, then its library. */
+function SpaceLibrary() {
+  const space = useLive().space;
+  return (
+    <>
+      {space === undefined || space.read_only !== undefined ? null : (
+        <p className={styles.open} data-part="space-open">
+          <NodeOpen on="space" name={space.name} />
+        </p>
+      )}
+      <NodeLibrary node={SPACE_NODE} />
+    </>
+  );
+}
 
 /** The project a read names by its area's and its project's names; none for the space. */
 function projectNamed(nodes: Nodes, area?: string, project?: string): string | undefined {

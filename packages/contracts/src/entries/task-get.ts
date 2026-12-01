@@ -1,17 +1,19 @@
 // task.get: load a task as a bounded digest or selected sections, by the task or by the launch
-// reference of a Brief, which reads its task and never binds. A routine's launch would read the
-// space's overview.
+// reference of a Brief, which reads what the launch was opened on and never binds: a task's digest,
+// or the overview of a project or the space.
 import { z } from "zod";
 import { defineEntry } from "../define.ts";
 import {
   INSTRUCTIONS_SHOWN,
   NodeNote,
   PAGE_LIST,
+  Slice,
   PageRow,
   TRAIL_LEVELS,
   TrailLevel,
 } from "../pages.ts";
 import { TreeMap } from "../tree-map.ts";
+import { NodeReadView } from "./page-read.ts";
 import {
   AsOf,
   Cwd,
@@ -56,7 +58,7 @@ export const TaskGetInput = z.strictObject({
     .string()
     .max(6)
     .regex(/^L[0-9A-Z]{5}$/u)
-    .describe("Launch reference from the Brief: load its task")
+    .describe("Launch reference from the Brief: load what it was opened on")
     .optional(),
   sections: z
     .array(z.enum(SECTIONS))
@@ -88,18 +90,6 @@ const Count = z.int().min(0).max(Number.MAX_SAFE_INTEGER);
 
 /** Characters the digest left out of a text: a sections read has them in full. */
 const Cut = Count.describe("Characters left out; a sections read has them");
-
-/**
- * The part of one text a page of a sections read holds, when the text is longer than a page:
- * code points `from` up to `to` of `of`. The page's `before` token reads on.
- */
-export const Slice = z
-  .strictObject({
-    from: Count.describe("First character here, counted from 0"),
-    to: Count.describe("The character after the last one here"),
-    of: Count.describe("Characters in all"),
-  })
-  .describe("Only this part of the text is on this page");
 
 /** A launch reference: `L`, four symbols and a check character. */
 const LaunchRef = z.string().regex(/^L[0-9A-HJKMNP-TV-Z]{5}$/u);
@@ -392,6 +382,20 @@ export const TaskGetResult = z.union([
       .describe("The levels above the task, nearest first: their pages")
       .optional(),
     notes: NamedNotes,
+    skills: Skills,
+    skills_unread: SkillsUnread,
+  }),
+  z.strictObject({
+    view: z
+      .literal("overview")
+      .describe("A project or the space a launch opened on: its read, and what is under it"),
+    as_of: AsOf,
+    bound: z
+      .boolean()
+      .describe("This connection is its session: progress without task or on is logged on it"),
+    request: Request,
+    node: NodeReadView.describe("The project or the space, as read gives it"),
+    map: TreeMap.describe("What is under it"),
     skills: Skills,
     skills_unread: SkillsUnread,
   }),

@@ -470,8 +470,8 @@ const QUESTION_ARRIVAL: Statement = (() => {
   const asked =
     "SELECT l.task_id AS task, 'l' || l.ordinal AS ref, l.created_seq AS seq FROM log_entries l " +
     "WHERE l.kind = 'question' AND l.deleted_at IS NULL" +
-    ` UNION ALL SELECT r.task_id, r.id, ${runAsked("r")} FROM runs r WHERE r.state = 'failed' ` +
-    "AND r.reason = 'needs_input' AND r.task_id IS NOT NULL";
+    ` UNION ALL SELECT r.node_id, r.id, ${runAsked("r")} FROM runs r WHERE r.state = 'failed' ` +
+    "AND r.reason = 'needs_input' AND r.node_id IS NOT NULL";
   return {
     sql:
       `WITH asked AS (${asked}) SELECT k.at AS at, t.reviewed_at AS reviewed, EXISTS (SELECT 1 ` +
@@ -515,8 +515,8 @@ export async function readReviewedMark(
 /** A launch by its reference: the newest with it; launches 90 days apart may share one. */
 const LAUNCH_BY_REF: Statement = {
   sql:
-    "SELECT l.id, l.reference, l.task_id, l.state, l.route, l.machine_id, l.created_at, " +
-    "l.detail, t.ref AS task_ref FROM launches l LEFT JOIN tasks t ON t.id = l.task_id " +
+    "SELECT l.id, l.reference, l.node_id, l.state, l.route, l.machine_id, l.created_at, " +
+    "l.detail, t.ref AS task_ref FROM launches l LEFT JOIN tasks t ON t.id = l.node_id " +
     "WHERE l.reference = $reference ORDER BY l.created_at DESC, l.id DESC LIMIT 1",
   mode: "get",
 };
@@ -561,7 +561,7 @@ export async function readLaunch(
     launch: {
       id: text(row["id"]),
       reference: text(row["reference"]),
-      task: typeof row["task_id"] === "string" ? row["task_id"] : null,
+      task: typeof row["node_id"] === "string" ? row["node_id"] : null,
       taskRef: typeof taskRef === "number" ? formatTaskRef(facts.refPrefix, taskRef) : undefined,
       state: text(row["state"]),
       route: text(row["route"]),
@@ -572,17 +572,19 @@ export async function readLaunch(
   };
 }
 
-/** A note the space's human wrote on a task, not imported and not removed, by its ordinal. */
+/** A note the space's human wrote on a node, not imported and not removed, by its ordinal. */
 const PERSONS_NOTE: Statement = {
   sql:
-    "SELECT n.body FROM notes n JOIN actors x ON x.id = n.author_id WHERE n.task_id = $task " +
-    `AND n.ordinal = $ordinal AND n.deleted_at IS NULL AND x.kind = 'human' AND NOT ${imported("n")}`,
+    "SELECT n.body FROM main.notes n JOIN main.actors x ON x.id = n.author_id " +
+    "WHERE n.owner_id = $task AND n.ordinal = $ordinal AND n.kind = 'note' " +
+    `AND n.deleted_at IS NULL AND x.kind = 'human' AND NOT ${imported("n")}`,
   mode: "get",
 };
 
 /**
- * The text of a note the person wrote on task `task` (an ID), by its reference such as `n2`:
- * undefined when the task has none, or it was removed or written by anyone else.
+ * The text of a note the person wrote on node `task` (a task's, a project's or the space's ID), by
+ * its reference such as `n2`: undefined when it has none, or it was removed or written by anyone
+ * else.
  */
 export async function readPersonsNote(
   reader: WorkerConnection,
@@ -666,8 +668,8 @@ export async function readTaskProject(
 // and its session ID names a conversation of the copy it was made in.
 const AGENT_LAUNCHES: Statement = {
   sql:
-    "SELECT l.id, l.task_id, l.detail, t.ref AS task_ref FROM launches l " +
-    "JOIN tasks t ON t.id = l.task_id " +
+    "SELECT l.id, l.node_id, l.detail, t.ref AS task_ref FROM launches l " +
+    "JOIN tasks t ON t.id = l.node_id " +
     "JOIN space s ON s.one = 1 AND l.created_seq >= s.authority_since " +
     "WHERE l.machine_id = $machine AND l.route = 'terminal' " +
     "AND (l.updated_at >= $since OR l.id IN (SELECT value FROM json_each($running)))",
@@ -675,8 +677,8 @@ const AGENT_LAUNCHES: Statement = {
 };
 const AGENT_RUNS: Statement = {
   sql:
-    "SELECT r.id, r.task_id, r.adapter, r.detail, r.ended_at, t.ref AS task_ref FROM runs r " +
-    "JOIN tasks t ON t.id = r.task_id " +
+    "SELECT r.id, r.node_id, r.adapter, r.detail, r.ended_at, t.ref AS task_ref FROM runs r " +
+    "JOIN tasks t ON t.id = r.node_id " +
     "JOIN space s ON s.one = 1 AND r.created_seq >= s.authority_since " +
     "WHERE r.machine_id = $machine AND r.started_at IS NOT NULL " +
     "AND (r.ended_at IS NULL OR r.ended_at >= $since)",
@@ -741,7 +743,7 @@ export async function readAgentSessions(
     rows.push({
       ...held,
       id: text(row["id"]),
-      task: text(row["task_id"]),
+      task: text(row["node_id"]),
       ref: formatTaskRef(facts.refPrefix, Number(row["task_ref"])),
       home,
       sessionId,
@@ -773,13 +775,13 @@ export async function readAgentSessions(
 const T3_LOOKED_AT = 20;
 
 const T3_LAUNCHES =
-  "SELECT l.id, l.task_id, l.instance_id, l.detail, t.ref AS task_ref FROM launches l " +
-  "JOIN tasks t ON t.id = l.task_id " +
+  "SELECT l.id, l.node_id, l.instance_id, l.detail, t.ref AS task_ref FROM launches l " +
+  "JOIN tasks t ON t.id = l.node_id " +
   "JOIN space s ON s.one = 1 AND l.created_seq >= s.authority_since " +
   "WHERE l.machine_id = $machine AND l.route = 't3-mcp' AND l.state = 'confirmed' " +
   "AND json_extract(l.detail, '$.evidence.lost_at') IS NULL ";
 const T3_THREADS_OF_TASK: Statement = {
-  sql: `${T3_LAUNCHES}AND l.task_id = $task ORDER BY l.created_at DESC, l.id DESC`,
+  sql: `${T3_LAUNCHES}AND l.node_id = $task ORDER BY l.created_at DESC, l.id DESC`,
   mode: "all",
 };
 const T3_THREADS_NEWEST: Statement = {
@@ -816,7 +818,7 @@ export async function readT3Threads(
   const out: T3ThreadRow[] = [];
   for (const row of rows as Row[]) {
     const thread = evidenceOf(row["detail"])["thread"];
-    const task = text(row["task_id"]);
+    const task = text(row["node_id"]);
     const instance = text(row["instance_id"]);
     const key = `${task}\n${instance}`;
     if (typeof thread !== "string" || seen.has(key)) continue;
@@ -840,19 +842,19 @@ export const RUNS_LISTED = 50;
 
 const RUNS_ALL: Statement = {
   sql:
-    "SELECT r.*, t.ref AS task_ref FROM runs r LEFT JOIN tasks t ON t.id = r.task_id " +
+    "SELECT r.*, t.ref AS task_ref FROM runs r LEFT JOIN tasks t ON t.id = r.node_id " +
     `ORDER BY r.queued_at DESC, r.id DESC LIMIT ${String(RUNS_LISTED)}`,
   mode: "all",
 };
 const RUNS_OF_TASK: Statement = {
   sql:
-    "SELECT r.*, t.ref AS task_ref FROM runs r LEFT JOIN tasks t ON t.id = r.task_id " +
-    `WHERE r.task_id = $task ORDER BY r.queued_at DESC, r.id DESC LIMIT ${String(RUNS_LISTED)}`,
+    "SELECT r.*, t.ref AS task_ref FROM runs r LEFT JOIN tasks t ON t.id = r.node_id " +
+    `WHERE r.node_id = $task ORDER BY r.queued_at DESC, r.id DESC LIMIT ${String(RUNS_LISTED)}`,
   mode: "all",
 };
 
 const RUN_BY_ID: Statement = {
-  sql: "SELECT r.*, t.ref AS task_ref FROM runs r LEFT JOIN tasks t ON t.id = r.task_id WHERE r.id = $run",
+  sql: "SELECT r.*, t.ref AS task_ref FROM runs r LEFT JOIN tasks t ON t.id = r.node_id WHERE r.id = $run",
   mode: "get",
 };
 
@@ -1469,6 +1471,53 @@ const FOLDERS_ABOVE_MATCH: Statement = {
     "JOIN machines m ON m.id = f.machine_id ORDER BY a.depth, f.created_seq DESC, f.id",
   mode: "all",
 };
+
+/** A project or the space as a launch reads it, with its folders and those of the levels above. */
+const NODE_LAUNCH = {
+  node:
+    "SELECT n.id, n.kind, n.title, n.version, n.archived_at FROM main.nodes n " +
+    "WHERE n.id = coalesce($id, (SELECT s.id FROM main.nodes s WHERE s.kind = 'space'))",
+  own:
+    "SELECT f.*, m.name AS machine_name FROM main.folders f JOIN main.machines m ON m.id = f.machine_id " +
+    "WHERE f.owner_id = $node AND f.is_default = 1 AND f.deleted_at IS NULL ORDER BY f.created_seq DESC, f.id",
+  above:
+    `SELECT f.*, m.name AS machine_name FROM ${foldersAbove("$node")} a JOIN main.folders f ON f.id = a.id ` +
+    "JOIN main.machines m ON m.id = f.machine_id ORDER BY a.depth, f.created_seq DESC, f.id",
+} as const;
+
+/**
+ * A project (`id`) or the space (none) as a launch reads it: its key (the project's ID or
+ * "space"), title and version, and the folder it opens in: its own here, else the nearest above,
+ * else none (the space's work folder).
+ */
+export async function readLaunchNode(
+  reader: WorkerConnection,
+  id: string | undefined,
+  machine: string,
+): Promise<LaunchTaskRead> {
+  const [space, node] = await reader.transaction("deferred", [
+    { sql: SPACE.sql, mode: "get", params: {} },
+    { sql: NODE_LAUNCH.node, mode: "get", params: { id: id ?? null } },
+  ]);
+  const row = node as Row | null | undefined;
+  if (row === null || row === undefined) throw notFound();
+  const facts = spaceFacts(space);
+  const at = String(row["id"]);
+  const [own, above] = await reader.transaction("deferred", [
+    { sql: NODE_LAUNCH.own, mode: "all", params: { node: at } },
+    { sql: NODE_LAUNCH.above, mode: "all", params: { node: at } },
+  ]);
+  const isSpace = row["kind"] === "space";
+  return {
+    space: facts,
+    id: at,
+    ref: isSpace ? "space" : at,
+    title: isSpace ? facts.name : text(row["title"]),
+    version: Number(row["version"]),
+    active: row["archived_at"] === null,
+    folder: taskFolderOf(own as Row[], above as Row[], machine),
+  };
+}
 
 /** What a launch reads about a task, in one snapshot: the task and the folder it opens in. */
 export interface LaunchTaskRead {

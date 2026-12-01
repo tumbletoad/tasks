@@ -280,7 +280,7 @@ describe("[A3.3.14.doctor.sessions] the service's answer for doctor's sessions r
           const session = {
             session: "se_00000000000000000000000001",
             space: "sp_00000000000000000000000001",
-            task: "t_00000000000000000000000001",
+            anchor: { kind: "task" as const, id: "t_00000000000000000000000001" },
             home: home[of],
           };
           return { kind: "session", by: "ticket", session };

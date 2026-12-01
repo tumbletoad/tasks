@@ -27,6 +27,20 @@ export const PAGE_LIMITS = {
  */
 export const LIBRARY_BUDGET = { pageBytes: 16_384, nodePages: 12 } as const;
 
+const SliceCount = z.int().min(0).max(Number.MAX_SAFE_INTEGER);
+
+/**
+ * The part of one text a page of a sections read holds, when the text is longer than a page:
+ * code points `from` up to `to` of `of`. The page's `before` token reads on.
+ */
+export const Slice = z
+  .strictObject({
+    from: SliceCount.describe("First character here, counted from 0"),
+    to: SliceCount.describe("The character after the last one here"),
+    of: SliceCount.describe("Characters in all"),
+  })
+  .describe("Only this part of the text is on this page");
+
 /** The most rows of one list in one answer: a longer list pages with its cursor. */
 export const PAGE_LIST = 25;
 /** The characters of a page an unapplied edit shows: the rest is read with its cursor. */

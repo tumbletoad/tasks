@@ -929,7 +929,7 @@ export class LaunchService {
           folder,
           env: setup.env,
           ...(setup.ownHome === undefined ? {} : { ownHome: setup.ownHome }),
-          title: `${task.ref} ${title}`,
+          title: shownName(task),
           afterExit: this.terminals.settings.afterExit,
           ...(chosen.viaLoginShell && platform !== "win32" ? { loginShell: true } : {}),
           ...(built.folderArgs.length === 0 ? {} : { folderArgs: built.folderArgs }),
@@ -1090,7 +1090,7 @@ export class LaunchService {
       const planned = t3.plan(intent.id, {
         projectId: bound.projectId,
         strategy: bound.strategy,
-        title: `${task.ref} ${sanitiseTitle(task.title)}`.trim(),
+        title: shownName(task),
         instance,
         folder: where.identity,
       });
@@ -2578,4 +2578,10 @@ function windowsAppsOf(env: Env): string | undefined {
   return local === undefined || !win32.isAbsolute(local)
     ? undefined
     : win32.join(local, "Microsoft", "WindowsApps");
+}
+
+/** A terminal's or a thread's name: a task's reference and title, a project's or the space's title. */
+function shownName(task: { readonly ref: string; readonly title: string }): string {
+  const title = sanitiseTitle(task.title);
+  return (/^[A-Z]/u.test(task.ref) ? `${task.ref} ${title}` : title).trim();
 }

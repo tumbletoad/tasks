@@ -114,7 +114,9 @@ const replayed = (result: { readonly replayed?: boolean | undefined }): string =
 // space.status (A3 3.4.2)
 
 function sessionLine(session: Status["session"]): string {
-  const state = session.state === "bound" ? `bound to ${session.task ?? "a task"}` : "not bound";
+  const on = session.on === "space" ? "the space" : session.on;
+  const state =
+    session.state === "bound" ? `bound to ${session.task ?? on ?? "a task"}` : "not bound";
   return `Session: ${join(
     state,
     session.instance !== undefined && `instance ${session.instance}`,
@@ -561,7 +563,7 @@ function requestPart(request: Request | undefined, calls: Calls, ref: string): P
           ? []
           : [
               [
-                `  ... (+${String(request.cut)} chars) The rest is note ${request.note}: ${calls.task(ref, ["notes"])}${calls.end}`,
+                `  ... (+${String(request.cut)} chars) The rest is note ${request.note}: ${/^(?:space|p_)/u.test(ref) ? calls.read(ref) : calls.task(ref, ["notes"])}${calls.end}`,
               ],
             ]),
       ],
@@ -1341,6 +1343,50 @@ function digestRendered(result: Digest, calls: Calls, map?: readonly Part[]): Re
     parts,
     more: `Load them with ${act(calls.surface, `${toolOf("task.get")} sections`, ["show", task.ref, "--section", "<name>"])}${calls.end}`,
   };
+}
+
+type Overview = Extract<TaskGet, { view: "overview" }>;
+
+/**
+ * Whether the reader is the session of the project or the space it reads, or names what it acts
+ * on: a person's terminal is told nothing of a session.
+ */
+function overviewSession(result: Overview, calls: Calls): string | undefined {
+  const key = result.node.kind === "space" ? "space" : result.node.id;
+  const it = result.node.kind === "space" ? "the space" : `project ${key}`;
+  const log = toolOf("entry.add");
+  if (calls.surface.face !== "mcp") {
+    return calls.surface.person
+      ? undefined
+      : `This shell is no session: name the task in the commands about one, and ${it} to log on it`;
+  }
+  return result.bound
+    ? `Session: ${it}'s. ${log} without task or on logs on it; a call about a task names the task`
+    : `Pass on "${key}" to log on ${it}, and task on the calls about a task: this connection is not its session`;
+}
+
+/**
+ * A launch's first read of a project or the space: who it is for, the person's request, the node
+ * as read gives it, and the map of what is under it. Sized by what it holds, never cut: the read
+ * is by counts, and the map fits its own room.
+ */
+function overviewRendered(
+  result: Overview,
+  calls: Calls,
+): Rendered & { max: number; extra: number } {
+  const key = result.node.kind === "space" ? "space" : result.node.id;
+  const read = nodeRendered(result.node, calls);
+  const map = mapRendered(result.map, key, result.as_of, calls, "tasks");
+  const rendered: Rendered = {
+    parts: [
+      fixed(overviewSession(result, calls)),
+      ...requestPart(result.request, calls, key),
+      ...read.parts,
+      ...map.parts,
+    ],
+    more: read.more,
+  };
+  return { ...rendered, max: 0, extra: wholeTokens(rendered) };
 }
 
 /**
@@ -2674,6 +2720,7 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
   "task.get": (result: TaskGet, { surface }) => {
     const calls = callsOf(surface);
     if (result.view === "routine") return routineRendered(result, calls);
+    if (result.view === "overview") return overviewRendered(result, calls);
     const request = requestTokens(result.request, calls, result.task.ref);
     if (result.view === "digest") {
       // The user's request has room of its own on top of the budget, and so has the map. Inside
