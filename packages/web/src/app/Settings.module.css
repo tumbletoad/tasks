@@ -42,12 +42,12 @@
   color: var(--k-accent);
 }
 
-/* Where the settings are kept: said once, quietly, under the sections. */
+/* Where a section's settings are kept, quietly, above them. */
 .where {
-  margin: 16px 10px 0;
+  margin: 0 0 16px;
   color: var(--k-muted);
-  font-size: 0.75rem;
-  line-height: 1rem;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
 }
 
 .section {

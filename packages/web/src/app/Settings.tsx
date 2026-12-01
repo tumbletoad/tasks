@@ -2,9 +2,9 @@
 // sections listed on the left and one shown at a time. Every control changes something at once and
 // can go back to its default; the list says once that all of it is kept for this machine, the same
 // in every space and browser here. Only what works is here. The agent apps are the one exception:
-// switches that change other apps' settings wait for Apply. The effort levels and the readable files
-// belong to the space, and their sections say so.
-import { useParams, useRouterState } from "@tanstack/react-router";
+// switches that change other apps' settings wait for Apply. Each section says where what it holds
+// lives: this machine's file, or the space.
+import { useParams } from "@tanstack/react-router";
 import {
   useCallback,
   useContext,
@@ -40,7 +40,7 @@ import { Turns } from "./turns.ts";
 import { Phones } from "./Phones.tsx";
 import css from "./Settings.module.css";
 import { classes } from "./css.ts";
-import { SECTIONS, useSettings, withSettings, type Section } from "./settings-address.tsx";
+import { SECTIONS, SettingsLink, useSettings, type Section } from "./settings-address.tsx";
 
 const styles = classes(css, [
   "button",
@@ -101,6 +101,9 @@ const VIEWS: Readonly<Record<Section, () => ReactNode>> = {
   files: () => <FilesHere />,
 };
 
+/** The sections kept in this machine's file alone; the others say whose they are themselves. */
+const MACHINE: ReadonlySet<Section> = new Set(["appearance", "keyboard", "terminal"]);
+
 /** Settings over the view, at `section`; none shows the first, and on a phone the list. */
 export function SettingsWindow({ section }: { readonly section: Section | "" }) {
   const t = useT();
@@ -124,6 +127,7 @@ export function SettingsWindow({ section }: { readonly section: Section | "" }) 
         listing={section === ""}
         main={
           <div className={styles.settings} data-part={`settings-${shown}`}>
+            {MACHINE.has(shown) ? <p className={styles.where}>{t("settings.where")}</p> : null}
             {VIEWS[shown]()}
           </div>
         }
@@ -138,8 +142,6 @@ export function SettingsWindow({ section }: { readonly section: Section | "" }) 
  */
 function Sections({ shown }: { readonly shown: Section }) {
   const t = useT();
-  const settings = useSettings();
-  const href = useRouterState({ select: (s) => s.location.href });
   const move = (event: KeyboardEvent<HTMLUListElement>) => {
     const links = [...event.currentTarget.querySelectorAll("a")];
     const at = links.findIndex((link) => link === document.activeElement);
@@ -162,24 +164,18 @@ function Sections({ shown }: { readonly shown: Section }) {
       <ul className={styles.sections} onKeyDown={move}>
         {SECTIONS.map((section) => (
           <li key={section}>
-            <a
-              href={withSettings(href, section)}
+            <SettingsLink
+              section={section}
               aria-current={section === shown ? "page" : undefined}
               tabIndex={section === shown ? 0 : -1}
               data-section={section}
-              onClick={(event) => {
-                if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;
-                event.preventDefault();
-                settings.open(section);
-              }}
             >
               <SectionIcon section={section} />
               <span>{t(NAMES[section])}</span>
-            </a>
+            </SettingsLink>
           </li>
         ))}
       </ul>
-      <p className={styles.where}>{t("settings.where")}</p>
     </nav>
   );
 }
