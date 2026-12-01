@@ -1,9 +1,9 @@
 // The person's correction of a text in place: a task's summary, its context, the words of any
 // note or log entry, whoever wrote them, and the library's pages and texts. A pen opens the whole text as an editable box where it
 // stands; a text the card holds only in part has no box to save from. Enter saves the words as
-// typed (Shift+Enter is a new line), Escape lets go (with Undo, which opens the box again on the
-// words), and leaving the box saves, as the title's
-// editor does; in a page's body, which is written in paragraphs, Enter is a new line and
+// typed (Shift+Enter is a new line), Escape lets go of a one-line text and keeps a longer one's
+// words as its draft for the pen to open again, and leaving the box saves, as the title's editor
+// does; in a page's body, which is written in paragraphs, Enter is a new line and
 // Ctrl+Enter saves. A box of Markdown has a Preview beside it, where the pen stood, that shows the
 // words as they will read. A box whose words the person did not change writes nothing. What is
 // typed is kept in this browser (unsent.ts) until the service holds it: after a reload the box
@@ -18,6 +18,8 @@ import {
   useState,
   type CSSProperties,
   type KeyboardEvent,
+  type Ref,
+  type RefObject,
   type ReactNode,
 } from "react";
 import { classes } from "../app/css.ts";
@@ -33,7 +35,7 @@ import {
   letGo,
   pageLeaving,
   readTextDraft,
-  useRefusedTexts,
+  useKeptTexts,
   type TextDraft,
   type TextPart,
 } from "../unsent.ts";
@@ -47,20 +49,24 @@ export const LOG_MAX = 16_384;
 
 /**
  * The pen that opens a text for the person to correct: always in sight, named for what it edits.
- * With `why`, it opens nothing and its tip says why.
+ * With `why`, it opens nothing and its tip says why. `opens` is the field's own hold on it, which a
+ * box closed by a key gives the focus back to.
  */
 export function Pen({
   label,
   onPress,
   why,
+  opens,
 }: {
   readonly label: string;
   readonly onPress: () => void;
   readonly why?: string | undefined;
+  readonly opens?: Ref<HTMLButtonElement>;
 }) {
   const t = useT();
   return (
     <button
+      ref={opens}
       type="button"
       className={styles.pen}
       data-part="pen"
@@ -84,13 +90,16 @@ export function Add({
   label,
   part,
   onPress,
+  opens,
 }: {
   readonly label: string;
   readonly part: string;
   readonly onPress: () => void;
+  readonly opens?: Ref<HTMLButtonElement>;
 }) {
   return (
     <button
+      ref={opens}
       type="button"
       className={styles.add}
       data-part={part}
@@ -147,55 +156,73 @@ export function useSaved(text: string): readonly [string, (words: string | undef
 }
 
 /**
- * The person's words for `part` that the service refused, each on a line under the text: not
- * saved, with Copy and Discard. They are put in by opening the pen again on the text as it is now.
+ * The person's words for `part` that wait outside an open box, each on a line under the text with
+ * Copy and Discard: words the service refused ("Not saved"), and drafts ("Draft kept") that Escape
+ * kept or that a tab closed since left. This tab's own draft shows only while its box is closed:
+ * the pen opens the box on it. Refused words are put in by opening the pen on the text as it is now.
  */
-export function NotSaved({
+export function KeptWords({
   space,
   owner,
   part,
+  open,
 }: {
   readonly space: string;
   readonly owner: string;
   readonly part: TextPart;
+  /** The box of this text is open in this tab: it holds the tab's own draft. */
+  readonly open: boolean;
 }) {
   const t = useT();
   const say = useToast();
-  return useRefusedTexts(space, owner, part).map(({ tab, typed }) => (
-    <span key={tab} className={line.line} data-part="not-saved" role="status">
-      <span className={line.why}>{t("edit.notSaved")}</span>
-      <span className={line.value} dir="auto" data-part="not-saved-value">
-        {typed}
+  return useKeptTexts(space, owner, part)
+    .filter((kept) => !(open && kept.mine))
+    .map(({ tab, typed, refused }) => (
+      <span
+        key={`${tab}.${String(refused)}`}
+        className={line.line}
+        data-part={refused ? "not-saved" : "draft-kept"}
+        role="status"
+      >
+        <span className={line.why} data-kept={refused ? undefined : ""}>
+          {t(refused ? "edit.notSaved" : "text.draftKept")}
+        </span>
+        <span
+          className={line.value}
+          dir="auto"
+          data-part={refused ? "not-saved-value" : "draft-kept-value"}
+        >
+          {typed}
+        </span>
+        <button
+          type="button"
+          className={line.act}
+          aria-label={t("edit.copyValue", { value: typed })}
+          onClick={() => {
+            navigator.clipboard.writeText(typed).then(
+              () => {
+                say(t("row.copied"));
+              },
+              () => {
+                say(t("row.copyFailed"));
+              },
+            );
+          }}
+        >
+          {t("row.copy")}
+        </button>
+        <button
+          type="button"
+          className={line.act}
+          data-part={refused ? "discard-not-saved" : "discard-draft"}
+          onClick={() => {
+            letGo(space, { kind: "text", task: owner, part, text: typed, tab, refused });
+          }}
+        >
+          {t("edit.discard")}
+        </button>
       </span>
-      <button
-        type="button"
-        className={line.act}
-        aria-label={t("edit.copyValue", { value: typed })}
-        onClick={() => {
-          navigator.clipboard.writeText(typed).then(
-            () => {
-              say(t("row.copied"));
-            },
-            () => {
-              say(t("row.copyFailed"));
-            },
-          );
-        }}
-      >
-        {t("row.copy")}
-      </button>
-      <button
-        type="button"
-        className={line.act}
-        data-part="discard-not-saved"
-        onClick={() => {
-          letGo(space, { kind: "text", task: owner, part, text: typed, tab, refused: true });
-        }}
-      >
-        {t("edit.discard")}
-      </button>
-    </span>
-  ));
+    ));
 }
 
 export interface TextEditorProps {
@@ -221,8 +248,8 @@ export interface TextEditorProps {
   readonly save: (words: string, base: string | undefined) => Promise<unknown>;
   /** The box closes: with the words saved, or with none. */
   readonly onDone: (saved: string | undefined) => void;
-  /** Opens the box again: it takes the words kept for it. */
-  readonly reopen: () => void;
+  /** The field's pen or Add, drawn again once the box closes: a key that closed it focuses that. */
+  readonly opener?: RefObject<HTMLButtonElement | null>;
 }
 
 export function TextEditor({
@@ -239,7 +266,7 @@ export function TextEditor({
   base,
   save,
   onDone,
-  reopen,
+  opener,
 }: TextEditorProps) {
   const t = useT();
   const say = useToast();
@@ -264,6 +291,18 @@ export function TextEditor({
         ...(base === undefined ? {} : { base }),
       },
   );
+  /**
+   * Closes the box. When the focus was in it, as after a key, it goes to the field's pen or Add once
+   * that is drawn again; a click elsewhere keeps the focus where it went.
+   */
+  const close = (saved: string | undefined) => {
+    const inBox = box.current?.contains(document.activeElement) ?? false;
+    onDone(saved);
+    if (!inBox || opener === undefined) return;
+    requestAnimationFrame(() => {
+      opener.current?.focus({ preventScroll: true });
+    });
+  };
   /** A save on its way: the box takes no other. */
   const sending = useRef(false);
   const [saving, setSaving] = useState(false);
@@ -301,18 +340,10 @@ export function TextEditor({
     // Nothing the person changed, or nothing at all, is never sent: an emptied text is taken back
     // with its own control, and a box opened over words that changed since writes nothing.
     if (!send || words === opened.before || (words === "" && !clears)) {
-      release();
-      onDone(undefined);
-      // Escape is one key from losing what was typed: Undo brings the words back in the box.
-      if (!send && words !== opened.before) {
-        say(t("text.closed"), {
-          label: { id: "toast.undo" },
-          run: () => {
-            keepTextDraft(space, owner, part, draft(typed));
-            reopen();
-          },
-        });
-      }
+      // Escape in a text of more lines than one keeps what was typed as its draft, as Back does:
+      // the pen opens the box on it again. In a one-line text Escape lets go, as in the title.
+      if (send || single) release();
+      close(undefined);
       return;
     }
     sending.current = true;
@@ -321,7 +352,7 @@ export function TextEditor({
     save(words, opened.base).then(
       () => {
         letGo(space, { kind: "text", task: owner, part, text: typed });
-        onDone(words);
+        close(words);
       },
       (error: unknown) => {
         if (error instanceof Unanswered || error instanceof NotSent) {
@@ -334,7 +365,7 @@ export function TextEditor({
         keepRefusedText(space, owner, part, draft(typed));
         release();
         say(refusalText(error, t("text.notSaved")));
-        onDone(undefined);
+        close(undefined);
       },
     );
   };
