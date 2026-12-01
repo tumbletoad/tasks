@@ -3,8 +3,7 @@
 // after the tasks the pages agents changed (PageChanges).
 // The sections and their membership are `todayOf` (@ttasks/client/today), a pure function of the
 // live rows; this component hands their rows to the one list (TaskList), which draws every row and
-// keeps the list's rules: nothing moves under focus, and the expanded task stays at its place in
-// its section until it is collapsed (`holdExpanded`), its reference in the URL's `?task=`.
+// keeps the list's rules: nothing moves under focus, and a task opens in a window over the list.
 //
 // The numbers count what the page each links to lists: late and due today (Search, its tasks and
 // routines), waiting on others (Waiting), and done this week (Completed). Each keeps its place and width as it changes,
@@ -17,8 +16,6 @@ import { changeLogOf } from "../app/changes.ts";
 import { classes } from "../app/css.ts";
 import {
   dayNumbersOf,
-  holdExpanded,
-  isTodaySection,
   TODAY_LABEL,
   todayOf,
   weekStartOf,
@@ -66,7 +63,7 @@ const COMPLETED = { kind: "completed" } as const;
 export interface TodayProps {
   /** The task the URL holds expanded. */
   readonly task?: string | undefined;
-  readonly onExpand: (task: TaskRow | undefined, gone?: boolean) => void;
+  readonly onExpand: (task: Pick<TaskRow, "ref"> | undefined, gone?: boolean) => void;
 }
 
 export function TodayPage({ task, onExpand }: TodayProps) {
@@ -93,21 +90,11 @@ export function TodayPage({ task, onExpand }: TodayProps) {
   // The sections of the rows the list hands over: the live rows and the rows in their check-off
   // hold, so a checked-off task stays at its place for the hold here too.
   const groups = useCallback<GroupsOf>(
-    (tasks, held) => {
-      const sections = holdExpanded(
+    (tasks) => {
+      const sections =
         tasks === state.tasks
           ? today.sections
-          : todayOf(tasks.values(), clock, { changes }).sections,
-        held === undefined
-          ? undefined
-          : {
-              task: held.task,
-              ...(held.group !== undefined && isTodaySection(held.group)
-                ? { section: held.group }
-                : {}),
-              ...(held.index === undefined ? {} : { index: held.index }),
-            },
-      );
+          : todayOf(tasks.values(), clock, { changes }).sections;
       return sections.map((section): Group => ({
         key: section.key,
         kind: "section",
@@ -151,7 +138,7 @@ const QUESTIONS_SHOWN = 3;
 function TodayQuestions({
   onExpand,
 }: {
-  readonly onExpand: (task: TaskRow | undefined, gone?: boolean) => void;
+  readonly onExpand: (task: Pick<TaskRow, "ref"> | undefined, gone?: boolean) => void;
 }) {
   const t = useT();
   const { tasks, asking, instances, space } = useLive();
@@ -170,7 +157,7 @@ function TodayQuestions({
     // Its field, where a note answers; a card without one (a finished task's) its first control.
     const field = () => {
       const card = document.querySelector<HTMLElement>(
-        `[data-key="${CSS.escape(opening)}"] [data-part="expanded"]`,
+        `[data-part="window"][data-key="${CSS.escape(opening)}"]`,
       );
       return (
         card?.querySelector<HTMLElement>('[data-part="composer"]:not([readonly])') ??

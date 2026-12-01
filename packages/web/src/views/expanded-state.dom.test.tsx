@@ -239,7 +239,7 @@ describe("[A5.3.15.web.expanded-state] the expanded task's state holds against t
             fail = reject;
           })
         : Promise.resolve({ view: "sections", as_of: "1.10.01234567", sections: {} });
-    const onExpand = vi.fn<(task: TaskRow | undefined, gone?: boolean) => void>();
+    const onExpand = vi.fn<(task: Pick<TaskRow, "ref"> | undefined, gone?: boolean) => void>();
     const tasks = [task(1), task(2)];
     mount(<TaskList view="open" filter={OPEN} empty="" expand="M-999" onExpand={onExpand} />);
     apply(snapshot(tasks));
@@ -359,7 +359,7 @@ describe("[A5.3.15.web.expanded-state] the expanded task's state holds against t
   });
 
   test("a fresh snapshot without the expanded task, which no longer exists, closes its card and drops it from the URL", async () => {
-    const onExpand = vi.fn<(task: TaskRow | undefined, gone?: boolean) => void>();
+    const onExpand = vi.fn<(task: Pick<TaskRow, "ref"> | undefined, gone?: boolean) => void>();
     mount(<TaskList view="open" filter={OPEN} empty="" onExpand={onExpand} />);
     apply(snapshot([task(1), task(2)]));
     act(() => {
@@ -452,7 +452,7 @@ describe("[A5.3.15.web.expanded-state] the expanded task's state holds against t
             digests.push(reject);
           })
         : Promise.resolve({ view: "sections", as_of: "1.20.01234567", sections: {} });
-    const onExpand = vi.fn<(task: TaskRow | undefined, gone?: boolean) => void>();
+    const onExpand = vi.fn<(task: Pick<TaskRow, "ref"> | undefined, gone?: boolean) => void>();
     mount(<TaskList view="open" filter={OPEN} empty="" onExpand={onExpand} />);
     apply(snapshot([task(1), task(2)]));
     act(() => {

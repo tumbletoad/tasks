@@ -78,7 +78,7 @@ import { onAsk, onSaved } from "./composer.ts";
 import { useServes } from "../store/hooks.ts";
 import { openAsked, useUnansweredOpens } from "../views/unanswered.ts";
 import keptCss from "../edit/Unsaved.module.css";
-import css from "./Expanded.module.css";
+import css from "./Task.module.css";
 
 const styles = classes(css, [
   "input",

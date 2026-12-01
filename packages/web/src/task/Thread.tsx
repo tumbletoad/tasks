@@ -28,7 +28,7 @@ import { sayMsg } from "../row/say.ts";
 import { useClock } from "../row/useClock.ts";
 import { TEXT_MAX, type TextPart } from "../unsent.ts";
 import type { DetailLog, DetailNote, Edited } from "./detail.ts";
-import css from "./Expanded.module.css";
+import css from "./Task.module.css";
 import { Markdown } from "./markdown.tsx";
 import { Asked, RunBody } from "./RunBody.tsx";
 import { runLabel } from "./runs.ts";

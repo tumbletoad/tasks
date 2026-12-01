@@ -3,9 +3,9 @@
 // (list/List.tsx) and the one row (row/Row.tsx). The rows are read from the store's state and never
 // copied: the list derives its items from the published rows and keeps no rows of its own.
 //
-// What it holds itself: which task is expanded (one at a time) and which row is current, the launch
-// receipts of the tasks this tab follows, the rows an agent has just added (they fade in), and the
-// screen reader's summary of agents' changes in the view.
+// What it holds itself: which task its window shows (one at a time, over the list, which stays as it
+// is) and which row is current, the launch receipts of the tasks this tab follows, the rows an agent
+// has just added (they fade in), and the screen reader's summary of agents' changes in the view.
 import { actorName } from "../actor.ts";
 import {
   useCallback,
@@ -36,6 +36,8 @@ import { type Group, itemsOf, type RowItem } from "../list/items.ts";
 import { useList, useT } from "../i18n/intl.tsx";
 import { Latest } from "../latest.ts";
 import { List, type Place } from "../list/List.tsx";
+import { WindowOverlay } from "../window/Window.tsx";
+import { TaskWindow } from "../task/TaskWindow.tsx";
 import {
   busyByTask,
   folderRefusal,
@@ -107,29 +109,46 @@ function without(set: ReadonlySet<string>, item: string): ReadonlySet<string> {
   return next;
 }
 
+/** The row a window opens from and the rows of its list in order, for focus to come back to. */
+function rowsAround(key: string | undefined): { key: string | undefined; keys: readonly string[] } {
+  const own =
+    key === undefined
+      ? null
+      : document.querySelector(`[data-list] li[data-key="${CSS.escape(key)}"]`);
+  const list = (own ?? document.activeElement)?.closest("[data-list]");
+  const keys = [...(list?.querySelectorAll<HTMLElement>("li[data-key]") ?? [])].map(
+    (row) => row.dataset["key"] ?? "",
+  );
+  return { key, keys };
+}
+
+/** Focus on the row a window was opened from, or else the nearest one left: the next, the one before. */
+function focusNear({ key, keys }: { key: string | undefined; keys: readonly string[] }): void {
+  const at = key === undefined ? -1 : keys.indexOf(key);
+  if (at < 0) return;
+  for (let step = 0; step < keys.length; step += 1) {
+    for (const i of step === 0 ? [at] : [at + step, at - step]) {
+      const near = keys[i];
+      if (near === undefined) continue;
+      const title = document.querySelector<HTMLElement>(
+        `[data-list] li[data-key="${CSS.escape(near)}"] [data-part="title"]`,
+      );
+      if (title !== null) {
+        title.focus({ preventScroll: true });
+        return;
+      }
+    }
+  }
+}
+
 function refusedBy(error: unknown): boolean {
   if (!(error instanceof Error)) return false;
   const code = (error as Error & { code?: unknown }).code;
   return typeof code === "string" && code !== "internal";
 }
 
-/** The expanded task as the list last showed it: its group and its place in that group's list. */
-export interface HeldRow {
-  readonly task: TaskRow;
-  readonly group?: string;
-  /** The key of the section it was shown in (`Section.key`). */
-  readonly section?: string;
-  readonly index?: number;
-}
-
-/**
- * A view's groups from the live rows: a view hands its rows to the list. `held` is the
- * expanded task, which stays where it is until it is collapsed, whatever an update did.
- */
-export type GroupsOf = (
-  tasks: ReadonlyMap<string, TaskRow>,
-  held: HeldRow | undefined,
-) => readonly Group[];
+/** A view's groups from the live rows: a view hands its rows to the list. */
+export type GroupsOf = (tasks: ReadonlyMap<string, TaskRow>) => readonly Group[];
 
 export interface TaskListProps {
   /** The view the list is shown in: what its rows leave out. */
@@ -155,18 +174,18 @@ export interface TaskListProps {
    */
   readonly keepsFinished?: boolean;
   /**
-   * The task the URL names (a reference or an ID): expanded once it is found. In the live rows,
-   * or else read with `task.get` and injected: a task of another lifecycle, or one the
-   * view's filter leaves out. Undefined: none is expanded.
+   * The task the URL names (a reference or an ID): its window opens once it is found. In the live
+   * rows, or else read with `task.get`: a task of another lifecycle, or one the view's filter
+   * leaves out. Undefined: no window.
    */
   readonly expand?: string | undefined;
   /**
-   * The person expanded a task or collapsed it: the page puts it in the URL. `gone`: the URL's
-   * task does not exist, and the URL drops it.
+   * The person opened a task, followed to another in its window, or closed it: the page puts it in
+   * the URL. `gone`: the URL's task does not exist, and the URL drops it.
    */
-  readonly onExpand?: (task: TaskRow | undefined, gone?: boolean) => void;
+  readonly onExpand?: (task: Pick<TaskRow, "ref"> | undefined, gone?: boolean) => void;
   /**
-   * The expanded task was read again, apart from the feed: a view that keeps its own rows (a
+   * The window's task was read again, apart from the feed: a view that keeps its own rows (a
    * search's) shows the task as the read found it.
    */
   readonly onRead?: (task: TaskRow) => void;
@@ -225,16 +244,15 @@ export function TaskList({
       cancelAnimationFrame(frame);
     };
   }, [toConfirm]);
-  // The expanded one stays as the card shows it (below), with its newest data.
   const tasks = useMemo(() => {
     let merged: Map<string, TaskRow> | undefined;
     for (const [id, entry] of holding) {
-      if (state.tasks.has(id) || id === expanded) continue;
+      if (state.tasks.has(id)) continue;
       merged ??= new Map(state.tasks);
       merged.set(id, entry.row);
     }
     return merged ?? state.tasks;
-  }, [state.tasks, holding, expanded]);
+  }, [state.tasks, holding]);
   const [receipts, setReceipts] = useState<ReadonlyMap<string, readonly Receipt[]>>(new Map());
   /** What busies each task's agent apps on this machine, as the service last said. */
   const [busy, setBusy] = useState<ReadonlyMap<string, BusyOf>>(new Map());
@@ -275,16 +293,16 @@ export function TaskList({
   const [runsFailed, setRunsFailed] = useState<ReadonlySet<string>>(new Set());
   const [fresh, setFresh] = useState<ReadonlySet<string>>(new Set());
   const [announcement, setAnnouncement] = useState("");
-  /** The URL's task, read with `task.get` because the live rows do not hold it. */
+  /** The window's task, read with `task.get` because the live rows do not hold it. */
   const [injected, setInjected] = useState<TaskRow | undefined>(undefined);
-  /** The tasks whose receipts the tab follows: the expanded one, and every one it launched. */
+  /** The tasks whose receipts the tab follows: the window's, and every one it launched. */
   const watched = useRef(new Set<string>());
   const receiptReads = useRef(new Latest());
   /** This tab's Opens still waiting for their answer, by task and instance. */
   const clicks = useRef(new Map<string, Promise<Receipt | undefined>>());
   const changed = useRef(onExpand);
   changed.current = onExpand;
-  /** The expanded task's row as last seen: it stays while expanded, whatever the update did. */
+  /** The window's task as last seen: the window keeps it, whatever the update did. */
   const held = useRef<TaskRow | undefined>(undefined);
   /** What the callbacks read: one object for every row, for good. */
   const latest = useRef<{
@@ -318,7 +336,7 @@ export function TaskList({
    */
   const [unresolved, setUnresolved] = useState<{ id: string; failed: boolean } | undefined>();
 
-  // The expanded task's newest row: as this tab's check-off or move to the Trash leaves it while
+  // The window's task, newest first: as this tab's check-off or move to the Trash leaves it while
   // that is on its way, else live, else the injected one, else the last one seen.
   const expandedRow =
     expanded === undefined
@@ -329,57 +347,18 @@ export function TaskList({
         holding.get(expanded)?.row ??
         (held.current?.id === expanded ? held.current : undefined));
 
-  /** Where the expanded row was shown last: its group and its place there. */
-  const place = useRef<{ id: string; group: string; section: string; index: number } | undefined>(
-    undefined,
-  );
-
   // The view's rows, grouped, as one sequence of items. Recomputed when the published rows change.
-  // An expanded task stays where it is until it is collapsed, even when an update takes it out
-  // of the view, and the URL's task joins its group when the view leaves it out.
-  // Only the expanded task joins: the injected row is that task's row while it is expanded, and
-  // the live row wins over it as soon as the store holds the task.
+  // The window's task is not among them unless the view holds it: the list does not change when a
+  // window opens.
   const items = useMemo(() => {
-    let groups: readonly Group[];
-    if (groupsOf !== undefined) {
-      const was = place.current;
-      const held =
-        expandedRow === undefined
-          ? undefined
-          : {
-              task: expandedRow,
-              ...(was?.id === expandedRow.id
-                ? { group: was.group, section: was.section, index: was.index }
-                : {}),
-            };
-      groups = groupsOf(tasks, held);
-    } else {
-      const shown = [...tasks.values()].filter(filter);
-      if (expandedRow !== undefined && !shown.some((task) => task.id === expandedRow.id)) {
-        shown.push(expandedRow);
-      }
-      groups = group(shown, state.nodes);
-    }
+    const groups =
+      groupsOf !== undefined
+        ? groupsOf(tasks)
+        : group([...tasks.values()].filter(filter), state.nodes);
     return itemsOf(groups, state.nodes, areaSlots(state.nodes));
-  }, [tasks, state.nodes, filter, group, groupsOf, expandedRow]);
-
-  // Where the expanded row is now, for the next update (a view's own groups keep it there). Taken
-  // after the commit, so a render React throws away (a transition it interrupted, a StrictMode
-  // second render) never moves the place the next update keeps the row at.
-  const shownAt = expanded === undefined ? undefined : items.index.get(expanded);
-  const shownItem = shownAt === undefined ? undefined : items.items[shownAt];
+  }, [tasks, state.nodes, filter, group, groupsOf]);
   useLayoutEffect(() => {
     held.current = expandedRow;
-    if (shownItem?.kind === "row") {
-      place.current = {
-        id: shownItem.key,
-        group: shownItem.group,
-        section: shownItem.sectionKey,
-        index: shownItem.posinset - 1,
-      };
-    } else if (expanded === undefined) {
-      place.current = undefined;
-    }
   });
 
   const timed = useMemo(
@@ -805,7 +784,34 @@ export function TaskList({
       });
   }, [wantedRef, state, injected, api, live, say, t, expandTask]);
 
-  /** Collapses the expanded task; an injected one leaves with it (its route is left). */
+  /** Where focus goes back to when the window closes: the row it was opened from, or its neighbours. */
+  const opener = useRef<{ key: string | undefined; keys: readonly string[] } | undefined>(
+    undefined,
+  );
+  /** The task whose window opened with its title's editor (F2 on its row), by reference. */
+  const [renaming, setRenaming] = useState<string | undefined>(undefined);
+  // The window closed (Close, Escape, Back): focus goes back to the row it was opened from, or the
+  // nearest row that is left, unless it already went somewhere in the page. After the overlay gave
+  // focus back, which it does as it goes.
+  useEffect(() => {
+    if (expanded !== undefined) return;
+    const from = opener.current;
+    opener.current = undefined;
+    setRenaming(undefined);
+    if (from === undefined) return;
+    const frame = requestAnimationFrame(() => {
+      const active = document.activeElement;
+      if (active !== null && active !== document.body && active.closest("[data-list]") !== null) {
+        return;
+      }
+      focusNear(from);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+    };
+  }, [expanded]);
+
+  /** Closes the window; an injected task leaves with it (its route is left). */
   const collapse = useCallback(() => {
     chosen(undefined);
     setExpanded(undefined);
@@ -813,6 +819,29 @@ export function TaskList({
     setUnresolved(undefined);
     changed.current?.(undefined);
   }, [chosen]);
+
+  /**
+   * Shows a task in the window: one the live rows hold at once, another once the URL names it
+   * (read with `task.get`). From a row, the window opens over the list; from the window, it follows.
+   */
+  const show = useCallback(
+    (task: Pick<TaskRow, "ref">, how?: "rename") => {
+      setRenaming(how === "rename" ? task.ref : undefined);
+      // A row hands its whole task (a finished one the live rows may not hold); a link, its reference.
+      const row =
+        "id" in task
+          ? (task as TaskRow)
+          : [...live.getState().tasks.values()].find((r) => r.ref === task.ref);
+      if (row !== undefined && latest.current.expanded === row.id) return;
+      if (latest.current.expanded === undefined) opener.current = rowsAround(row?.id);
+      if (row !== undefined) {
+        chosen(row.ref);
+        expandTask(row);
+      }
+      changed.current?.(task);
+    },
+    [live, chosen, expandTask],
+  );
 
   /** The click's receipt shows at once, unless a list already holds it: that one is newer. */
   const shown = useCallback(
@@ -920,23 +949,7 @@ export function TaskList({
       };
     };
     return {
-      toggle: (task) => {
-        if (latest.current.expanded === task.id) {
-          collapse();
-        } else {
-          chosen(task.ref);
-          expandTask(task);
-          changed.current?.(task);
-        }
-      },
-      // A tile whose session runs: the row expands, and stays expanded.
-      expand: (task) => {
-        if (latest.current.expanded !== task.id) {
-          chosen(task.ref);
-          expandTask(task);
-          changed.current?.(task);
-        }
-      },
+      show,
       // Open (A4's `launch.open`). A link whose app may drop the brief (Claude Desktop, the Codex
       // app) puts it on the clipboard too.
       // A folder whose marker says it may be another one opens only when the person says so: the
@@ -1105,11 +1118,7 @@ export function TaskList({
                 label: { id: "row.chooseFolder" } as const,
                 run: () => {
                   refuse(task.id, { ...refused, choose: true });
-                  if (latest.current.expanded !== task.id) {
-                    chosen(task.ref);
-                    expandTask(task);
-                    changed.current?.(task);
-                  }
+                  show(task);
                 },
               };
               if (marker) {
@@ -1310,9 +1319,7 @@ export function TaskList({
     api,
     live,
     edits,
-    expandTask,
-    chosen,
-    collapse,
+    show,
     refuse,
     refusedIn,
     say,
@@ -1347,17 +1354,8 @@ export function TaskList({
       project={item.project}
       instances={launches ? state.instances : NO_INSTANCES}
       last={last}
-      cannot={cannot}
-      receipts={receipts.get(item.key) ?? NO_RECEIPTS}
       busy={busy.get(item.key)}
-      runs={withStops(runs.get(item.key) ?? NO_RUNS, stops)}
-      read={receipts.has(item.key) && runs.has(item.key)}
-      runsFailed={runsFailed.has(item.key)}
-      {...(unresolved?.id === item.key && expanded === item.key
-        ? { unresolved: unresolved.failed ? "failed" : "reading" }
-        : {})}
       ctx={item.finished && item.task.lifecycle !== "active" ? finishedCtx : ctx}
-      expanded={expanded === item.key}
       current={place.current}
       fresh={fresh.has(item.key)}
       posinset={item.posinset}
@@ -1365,7 +1363,6 @@ export function TaskList({
       depth={item.depth}
       actions={actions}
       leaving={leavingOf(item.key)}
-      refused={refusals.get(item.key)}
       muted={muted?.has(item.key) === true}
       beneath={beneath?.(item.task)}
       {...(place.index === undefined ? {} : { index: place.index })}
@@ -1379,15 +1376,40 @@ export function TaskList({
       <List
         items={items}
         current={currentKey}
-        expanded={expanded}
         onCurrent={onCurrent}
-        onCollapse={collapse}
         row={row}
         // The empty line shows once the rows are live; the list keeps a row that holds focus.
         {...(state.phase === "live" && empty !== undefined
           ? { empty: <p className={styles.line}>{empty}</p> }
           : {})}
       />
+      {expandedRow === undefined ? null : (
+        <WindowOverlay label={expandedRow.title} onClose={collapse}>
+          <TaskWindow
+            key={expandedRow.id}
+            task={expandedRow}
+            receipts={receipts.get(expandedRow.id) ?? NO_RECEIPTS}
+            busy={busy.get(expandedRow.id)}
+            runs={withStops(runs.get(expandedRow.id) ?? NO_RUNS, stops)}
+            read={receipts.has(expandedRow.id) && runs.has(expandedRow.id)}
+            runsFailed={runsFailed.has(expandedRow.id)}
+            unresolved={
+              unresolved?.id === expandedRow.id
+                ? unresolved.failed
+                  ? "failed"
+                  : "reading"
+                : undefined
+            }
+            instances={launches ? state.instances : NO_INSTANCES}
+            last={last}
+            cannot={cannot}
+            actions={actions}
+            refused={refusals.get(expandedRow.id)}
+            renaming={renaming === expandedRow.ref}
+            onClose={collapse}
+          />
+        </WindowOverlay>
+      )}
       <div className={styles.announce} role="status" aria-live="polite">
         {announcement}
       </div>

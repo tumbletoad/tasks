@@ -1,0 +1,305 @@
+/*
+ * The window over the page. From 720 px: a fixed size, the header across the top, the heading and the
+ * main column on the left with the foot fixed under it, the properties in one 288 px column on the
+ * right. Only the main column and the properties scroll, each in itself, so nothing that grows
+ * moves what is being read. Below 720 px: the whole screen, one scrolling column, the header stuck
+ * to the top and the foot to the bottom, the properties behind Details under the heading. Tokens
+ * only.
+ */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: color-mix(in srgb, var(--k-bg) 70%, transparent);
+}
+
+.modal {
+  width: min(1040px, 100%);
+  height: min(880px, 100%);
+  border: 1px solid var(--k-line-strong);
+  border-radius: 12px;
+  background: var(--k-raised);
+  overflow: hidden;
+}
+
+.dialog {
+  height: 100%;
+  outline: none;
+}
+
+.frame {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 288px;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "head head"
+    "title side"
+    "main side"
+    "foot side";
+  height: 100%;
+}
+
+.head {
+  grid-area: head;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 8px 10px 8px 20px;
+  border-bottom: 1px solid var(--k-line);
+}
+
+.path {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  min-width: 0;
+  gap: 6px;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  color: var(--k-muted);
+  white-space: nowrap;
+}
+
+.path > * {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.path > [data-sep] {
+  flex: none;
+}
+
+.path > [data-sep]::before {
+  content: "›";
+}
+
+.path a,
+.path button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--k-text-2);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.path a:hover,
+.path button:hover {
+  color: var(--k-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.tools {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+
+.tool {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--k-muted);
+  cursor: pointer;
+}
+
+.tool:hover,
+.tool[aria-expanded="true"] {
+  background: var(--k-hover);
+  color: var(--k-text);
+}
+
+.back {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 40%;
+  height: 28px;
+  padding: 0 8px 0 4px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--k-sunken);
+  font: inherit;
+  font-size: 0.8125rem;
+  color: var(--k-text-2);
+  cursor: pointer;
+}
+
+.back > svg {
+  flex: none;
+  transform: rotate(90deg);
+}
+
+.back > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.back:hover {
+  background: var(--k-hover);
+  color: var(--k-text);
+}
+
+.title {
+  grid-area: title;
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: start;
+  padding: 20px 24px 4px 20px;
+}
+
+.title > h2 {
+  grid-column: 2;
+  grid-row: 1;
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.625rem;
+  overflow-wrap: anywhere;
+  outline: none;
+}
+
+.title > h2:focus-visible {
+  border-radius: 4px;
+  box-shadow: 0 0 0 2px var(--k-focus);
+}
+
+.title > :not(h2):not(.details) {
+  grid-column: 2;
+}
+
+/* The check box, before the heading. */
+.title > [data-lead] {
+  grid-column: 1;
+  grid-row: 1;
+  padding-top: 1px;
+}
+
+.details {
+  display: none;
+}
+
+.main {
+  grid-area: main;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px 24px 24px 56px;
+}
+
+.side {
+  grid-area: side;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 20px 20px 24px;
+  border-inline-start: 1px solid var(--k-line);
+}
+
+.foot {
+  grid-area: foot;
+  padding: 12px 24px 14px 56px;
+  border-top: 1px solid var(--k-line);
+}
+
+@media (max-width: 719px) {
+  .overlay {
+    padding: 0;
+  }
+
+  .modal {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .frame {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto 1fr auto;
+    grid-template-areas:
+      "head"
+      "title"
+      "side"
+      "main"
+      "foot";
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding-inline-start: 16px;
+    background: var(--k-raised);
+  }
+
+  .title {
+    padding: 16px 16px 4px;
+  }
+
+  .details {
+    display: inline-flex;
+    grid-column: 2;
+    justify-self: start;
+    margin-top: 8px;
+    padding: 4px 10px;
+    border: 0;
+    border-radius: 999px;
+    box-shadow: inset 0 0 0 1px var(--k-line-strong);
+    background: none;
+    font: inherit;
+    font-size: 0.8125rem;
+    color: var(--k-text-2);
+    cursor: pointer;
+  }
+
+  .side {
+    display: none;
+    overflow: visible;
+    padding: 12px 16px 4px 52px;
+    border: 0;
+  }
+
+  .side[data-open] {
+    display: block;
+  }
+
+  .main {
+    overflow: visible;
+    padding: 8px 16px 20px 52px;
+  }
+
+  .foot {
+    position: sticky;
+    bottom: 0;
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+    background: var(--k-raised);
+  }
+}
+
+@media (max-width: 479px) {
+  .side,
+  .main {
+    padding-inline-start: 16px;
+  }
+}

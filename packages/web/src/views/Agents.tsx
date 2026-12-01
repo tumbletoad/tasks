@@ -42,7 +42,7 @@ import computerCss from "./Computer.module.css";
 import trashCss from "./Trash.module.css";
 import { Computer, TaskAgents } from "./Computer.tsx";
 import { Questions } from "./Questions.tsx";
-import { TaskList, type GroupsOf, type HeldRow } from "./TaskList.tsx";
+import { TaskList, type GroupsOf } from "./TaskList.tsx";
 
 const trash = classes(trashCss, ["where", "restore"]);
 const ranCss = classes(computerCss, ["ran", "ranError"]);
@@ -81,13 +81,6 @@ const AGENT_GROUPS: readonly string[] = ["r:needs", "r:working", "r:other"];
 /** The group of a task with agents, by the state of the agent that asks most of the person. */
 const groupOf = (state: AgentState): string =>
   state === "waiting" ? "r:needs" : state === "working" ? "r:working" : "r:other";
-
-/** The section the expanded task stays in: the one it was shown in, if it was in one of them. */
-const heldIn = (held: HeldRow): string | undefined =>
-  held.section !== undefined &&
-  (AGENT_GROUPS.includes(held.section) || /^d:\d{4}-\d{2}-\d{2}$/.test(held.section))
-    ? held.section
-    : undefined;
 
 const byRef = (a: TaskRow, b: TaskRow): number =>
   a.ref.localeCompare(b.ref, "en", { numeric: true });
@@ -168,7 +161,7 @@ const NO_THREADS: readonly AgentsThread[] = [];
 
 export interface AgentsProps {
   readonly task?: string | undefined;
-  readonly onExpand: (task: TaskRow | undefined, gone?: boolean) => void;
+  readonly onExpand: (task: Pick<TaskRow, "ref"> | undefined, gone?: boolean) => void;
 }
 
 export function AgentsPage({ task, onExpand }: AgentsProps) {
@@ -267,7 +260,7 @@ export function AgentsPage({ task, onExpand }: AgentsProps) {
     [merged, agents.current, edits, t, instances, clock.now],
   );
   const groups = useCallback<GroupsOf>(
-    (tasks, held) => {
+    (tasks) => {
       // Each task in one section: its agents' group first, else the day of Recent of its newest
       // change or run's end.
       const sections = new Map<string, TaskRow[]>(AGENT_GROUPS.map((key) => [key, []]));
@@ -295,19 +288,6 @@ export function AgentsPage({ task, onExpand }: AgentsProps) {
       }
       for (const day of recentOf(changes, tasks, clock)) {
         for (const row of day.tasks) put(`d:${day.date}`, row);
-      }
-      // The expanded task stays in the section it was shown in, at its place there, until it is
-      // collapsed; one the list has not shown yet joins the top of the first section.
-      const into = held === undefined ? undefined : heldIn(held);
-      if (held !== undefined && (into !== undefined || !placed.has(held.task.id))) {
-        for (const list of sections.values()) {
-          const at = list.findIndex((r) => r.id === held.task.id);
-          if (at >= 0) list.splice(at, 1);
-        }
-        const key = into ?? [...sections].find(([, list]) => list.length > 0)?.[0] ?? "d:";
-        const list = sections.get(key) ?? [];
-        list.splice(into === undefined ? 0 : Math.min(held.index ?? 0, list.length), 0, held.task);
-        sections.set(key, list);
       }
       return groupsOf(sections, t, clock);
     },

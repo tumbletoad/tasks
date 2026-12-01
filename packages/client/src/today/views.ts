@@ -206,9 +206,6 @@ export const TODAY_LABEL: { readonly [S in TodaySection]: `today.${S}` } = {
   changes: "today.changes",
 };
 
-export const isTodaySection = (value: string): value is TodaySection =>
-  (TODAY_SECTIONS as readonly string[]).includes(value);
-
 /** Next's length until the preference `today.next_limit` reaches the page (A5 open item 5). */
 export const NEXT_LIMIT = 3;
 /** Changes shows at most this many lines. */
@@ -448,47 +445,4 @@ export function recentOf(
     else days.push({ date, tasks: [task] });
   }
   return days;
-}
-
-/** The expanded task as the list last showed it: its section and its place there. */
-export interface HeldTask {
-  readonly task: TaskRow;
-  readonly section?: TodaySection;
-  readonly index?: number;
-}
-
-/**
- * Today's sections with the expanded task kept where it was shown (nothing moves
- * under focus). An update that moves the expanded task inside its section, to another section,
- * or off Today, leaves it at its place in the section it was in until it is collapsed, with its
- * latest data. An expanded task Today has not shown (a link or a reload names it) sits at the top
- * of Focus. Still disjoint: the held task leaves the place the update put it in.
- */
-export function holdExpanded(
-  sections: readonly TodaySectionRows[],
-  held: HeldTask | undefined,
-): readonly TodaySectionRows[] {
-  if (held === undefined) return sections;
-  const id = held.task.id;
-  const now = sections.find((s) => s.tasks.some((t) => t.id === id));
-  if (now !== undefined && held.section === undefined) return sections;
-  if (now !== undefined && now.key === held.section) {
-    const at = now.tasks.findIndex((t) => t.id === id);
-    if (held.index === undefined || at === Math.min(held.index, now.tasks.length - 1)) {
-      return sections;
-    }
-  }
-  const target: TodaySection = held.section ?? "focus";
-  const out: TodaySectionRows[] = [];
-  for (const key of TODAY_SECTIONS) {
-    const tasks = [...(sections.find((s) => s.key === key)?.tasks ?? [])].filter(
-      (t) => t.id !== id,
-    );
-    if (key === target) {
-      const at = held.section === undefined ? 0 : Math.min(held.index ?? 0, tasks.length);
-      tasks.splice(at, 0, held.task);
-    }
-    if (tasks.length > 0) out.push({ key, tasks });
-  }
-  return out;
 }

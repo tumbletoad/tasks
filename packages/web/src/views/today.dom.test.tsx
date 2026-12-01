@@ -699,7 +699,7 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
     expect(sections()[1]).toEqual(["This week", ["Sign the lease", "Pay the deposit"]]);
   });
   test("an agent's update leaves the expanded task where it is until it is collapsed", async () => {
-    const onExpand = vi.fn<(task: TaskRow | undefined) => void>();
+    const onExpand = vi.fn<(task: Pick<TaskRow, "ref"> | undefined) => void>();
     await mount(<TodayPage onExpand={onExpand} />);
     apply(snapshot(TASKS));
     act(() => {

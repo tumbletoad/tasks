@@ -7,7 +7,6 @@
 import { useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ToggleButton, ToggleButtonGroup, type Key } from "react-aria-components";
 import { classes } from "../app/css.ts";
-import { ViewIcon } from "../app/Icons.tsx";
 import {
   effortChange,
   levelsKey,
@@ -34,7 +33,7 @@ import { effortOptions, trail, type TaskRow } from "@ttasks/client/store";
 import { AreaPicker } from "./AreaPicker.tsx";
 import { DuePicker } from "./DuePicker.tsx";
 import { useMakeRoutine } from "../routine/actions.ts";
-import css from "./Expanded.module.css";
+import css from "./Task.module.css";
 
 const styles = classes(css, [
   "facts",
@@ -440,39 +439,11 @@ export function Facts({ task, clock }: { readonly task: TaskRow; readonly clock:
   const say = (m: Parameters<typeof sayMsg>[1]) => sayMsg(t, m);
 
   const trashed = task.deleted_at !== undefined;
-  // Move to Trash goes with its button: focus moves to the Restore that takes its place, never to
-  // the page.
-  const moved = useRef(false);
-  const restoreRef = (button: HTMLButtonElement | null): void => {
-    if (button === null || !moved.current) return;
-    moved.current = false;
-    button.focus({ preventScroll: true });
-  };
-  // At the end of the facts' last line, for an active or a finished task: one change, with its
-  // Undo.
-  const moveToTrash = (
-    <button
-      type="button"
-      className={styles.act}
-      data-part="move-to-trash"
-      aria-label={t("fact.trash")}
-      data-tip={t("fact.trash")}
-      onClick={() => {
-        moved.current = true;
-        edits.trash(task);
-      }}
-    >
-      <ViewIcon view="trash" />
-    </button>
-  );
   const created = task.created_at > 0 ? createdOf(task, clock, t) : undefined;
-  const foot = (trash: boolean) =>
-    created === undefined && !trash ? null : (
+  const foot =
+    created === undefined ? null : (
       <Fact label={t("fact.created")}>
-        <span className={styles.foot}>
-          <span>{created}</span>
-          {trash ? moveToTrash : null}
-        </span>
+        <span className={styles.foot}>{created}</span>
       </Fact>
     );
   // A finished task's facts are read-only, and so are those of
@@ -488,7 +459,6 @@ export function Facts({ task, clock }: { readonly task: TaskRow; readonly clock:
                 type="button"
                 className={`${styles.move} ${styles.reopen}`}
                 data-part="restore"
-                ref={restoreRef}
                 onClick={() => {
                   edits.restore(task);
                 }}
@@ -548,7 +518,7 @@ export function Facts({ task, clock }: { readonly task: TaskRow; readonly clock:
             <PlacePath titles={path.map((node) => node.title)} />
           </Fact>
         )}
-        {foot(!trashed)}
+        {foot}
         {UNSAVED_FACTS.map(([field, label]) => (
           <UnsavedFact
             key={field}
@@ -658,7 +628,7 @@ export function Facts({ task, clock }: { readonly task: TaskRow; readonly clock:
         <AreaPicker task={task} />
         <Unsaved task={task.id} field="grouping" />
       </Fact>
-      {foot(true)}
+      {foot}
     </dl>
   );
 }

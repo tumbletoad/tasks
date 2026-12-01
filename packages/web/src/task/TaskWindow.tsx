@@ -1,23 +1,17 @@
-// The expanded task's body. The row (Row.tsx) owns the header (check, title, summary,
-// star, collapse), its expansion and the region; this is what the region holds, in two columns:
-//
-// - Content, with no section labels: first the composer (Composer.tsx), its field and the strip of
-//   what the text goes to, then the outcome and the task's own learnings once it is done, the
-//   description (Markdown, clamped at ten lines with More), one line per source with its own text
-//   and Remove, one collapsed line for the sources and notes removed from it with Put back, the
-//   place on this machine, a hairline, then the thread (Thread.tsx).
-// - Facts (Facts.tsx): short muted labels and their controls, edited in place. Each fact
-//   shows here and nowhere else in the card; the row's columns for them are hidden while it is
-//   expanded.
+// A task in its window (window/Window.tsx): the frame's header holds the path to the task and the
+// menu of its rare actions; under them the check box, the title and the brief, each corrected in
+// place; the main column reads the kept lines of what was not saved, the outcome once it is done,
+// the description, the steps, the knowledge, the sources and learnings, then the thread; the
+// properties stand beside it (Facts.tsx, then the folder); the composer is fixed at the foot.
 //
 // A click on an agent-only field (the outcome, a source's line, a learning) starts a request for an
-// agent there, and so does a click on the description or the brief in the header, which the person
-// also writes and corrects behind their pens (TextEditor.tsx). Everything a task holds is untrusted
-// text: it is rendered as text or as Markdown that is never HTML, and links open only through
-// allowed schemes.
+// agent there, and so does a click on the description or the brief, which the person also writes
+// and corrects behind their pens (TextEditor.tsx). Everything a task holds is untrusted text: it is
+// rendered as text or as Markdown that is never HTML, and links open only through allowed schemes.
 import { actorName, whoWords } from "../actor.ts";
 import {
   useContext,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -25,6 +19,7 @@ import {
   type MouseEvent,
   type ReactNode,
 } from "react";
+import { flushSync } from "react-dom";
 import { Link } from "@tanstack/react-router";
 import type { Instance, LastUsed } from "@ttasks/contracts/runs";
 import type { Receipt, Run } from "../api.ts";
@@ -32,13 +27,13 @@ import { classes } from "../app/css.ts";
 import { Session } from "../context.ts";
 import { useToast } from "../app/frame.ts";
 import { useT } from "../i18n/intl.tsx";
-import { Button } from "react-aria-components";
+import { Button, Menu, MenuItem, MenuTrigger, Popover } from "react-aria-components";
 import { FolderDialog, refusalText } from "../folder/FolderDialog.tsx";
 import folderCss from "../folder/Folder.module.css";
 import { useFolderWrites, type FolderWrites } from "../folder/writes.ts";
 import type { MessageId } from "../i18n/intl.tsx";
 import type { BusyOf, Cannot, FolderRefusal } from "../row/launch.ts";
-import type { AskField, RowActions } from "../row/actions.ts";
+import { readOnly, type AskField, type RowActions } from "../row/actions.ts";
 import {
   BulbIcon,
   CopyIcon,
@@ -51,17 +46,35 @@ import {
 } from "../row/icons.tsx";
 import { safeHref } from "../row/model.ts";
 import { useClock } from "../row/useClock.ts";
-import type { TaskRow } from "@ttasks/client/store";
+import { trail, type TaskRow } from "@ttasks/client/store";
 import { Composer, KeptDraft } from "./Composer.tsx";
 import type { Detail, DetailNote, SourceOutput } from "./detail.ts";
-import css from "./Expanded.module.css";
+import css from "./Task.module.css";
 import { Facts } from "./Facts.tsx";
 import { LINK_REL, Markdown } from "./markdown.tsx";
 import { useSourceWrites, type SourceWrites } from "./sourceWrites.ts";
 import { useNoteWrites, type NoteWrites } from "./noteWrites.ts";
 import { Add, NotSaved, Pen, TextEditor, useEditing, useSaved } from "./TextEditor.tsx";
 import { useTextWrites, type TextWrites } from "./textWrites.ts";
-import { TEXT_MAX } from "../unsent.ts";
+import {
+  keepTitleDraft,
+  letGo,
+  pageLeaving,
+  readTitleDraft,
+  SUMMARY_MAX,
+  TEXT_MAX,
+  TITLE_MAX,
+  type TitleDraft,
+  useKeptActions,
+} from "../unsent.ts";
+import { titleChange } from "../edit/change.ts";
+import { KeptActions } from "../edit/KeptActions.tsx";
+import { Unsaved } from "../edit/Unsaved.tsx";
+import { useEditState, useEdits } from "../edit/useEdits.ts";
+import { KeptTitles } from "../row/KeptTitles.tsx";
+import { MoreIcon } from "../app/Icons.tsx";
+import { WindowFrame, toolClass } from "../window/Window.tsx";
+import { useBehind } from "../window/history.ts";
 import { Thread } from "./Thread.tsx";
 import { useDetail } from "./useDetail.ts";
 import { useLive, useServes } from "../store/hooks.ts";
@@ -70,8 +83,15 @@ import { Steps } from "./Steps.tsx";
 
 const styles = classes(css, [
   "body",
-  "side",
-  "content",
+  "box",
+  "brief",
+  "titleButton",
+  "titleEdit",
+  "remote",
+  "unresolved",
+  "menu",
+  "menuItem",
+  "window",
   "outcome",
   "context",
   "penned",
@@ -87,11 +107,10 @@ const styles = classes(css, [
   "repo",
   "hairline",
   "line",
-  "composer",
 ]);
 const line = classes(folderCss, ["act"]);
 
-export interface ExpandedProps {
+export interface TaskWindowProps {
   readonly task: TaskRow;
   readonly receipts: readonly Receipt[];
   /** What busies each agent app with it on this machine. */
@@ -102,8 +121,11 @@ export interface ExpandedProps {
   readonly read: boolean;
   /** The last read of its runs failed: what the thread shows of them may be out of date. */
   readonly runsFailed?: boolean;
-  /** Not shown, and so offering nothing, while how the task is now is not known. */
-  readonly hidden?: boolean;
+  /**
+   * How the task is now is not known (a fresh snapshot left it out): it is being read again, or
+   * that read failed. The window says so, shows nothing else and offers nothing that changes it.
+   */
+  readonly unresolved?: "reading" | "failed" | undefined;
   readonly instances: readonly Instance[];
   /** The instances the space last opened a task in and ran one with here. */
   readonly last: LastUsed;
@@ -112,6 +134,9 @@ export interface ExpandedProps {
   readonly actions: RowActions;
   /** The last Open of this task, refused on its folder; none once an Open went through. */
   readonly refused?: FolderRefusal | undefined;
+  /** It was opened to correct its title (F2 on its row): the title's editor is open. */
+  readonly renaming?: boolean;
+  readonly onClose: () => void;
 }
 
 /** Two texts a person reads as the same: case, spacing and a closing full stop aside. */
@@ -784,29 +809,444 @@ export function Context({
   );
 }
 
-export function Expanded({
+/**
+ * The title's editor: Enter or leaving the field saves a changed title, Escape keeps the old one.
+ * Enter and Escape put focus back on the title; leaving for another control keeps focus there. The
+ * save is the person's edit like any other (edits.ts), with the base taken when the editor opened: a
+ * title someone else changed while the person typed is a conflict, never overwritten, and the field
+ * says so while the person types. Leaving the browser window is not leaving the field: the editor
+ * stays open with what was typed. What is typed is kept in the browser (unsent.ts) until the service
+ * has answered its save: after a reload the editor opens with it again, and a refusal keeps it as a
+ * refused edit is kept.
+ */
+function TitleEditor({
+  task,
+  label,
+  brought,
+  onDone,
+}: {
+  readonly task: TaskRow;
+  readonly label: string;
+  /** The kept words the window opened this editor for, as it read them. */
+  readonly brought: TitleDraft | undefined;
+  /** The editor is done; `refocus`: Enter or Escape, focus goes back to the title. */
+  readonly onDone: (refocus: boolean) => void;
+}) {
+  const t = useT();
+  const edits = useEdits();
+  const { live } = useContext(Session);
+  const { instances } = useLive();
+  const space = live.spaceId ?? "";
+  const field = useRef<HTMLInputElement>(null);
+  const done = useRef(false);
+  // Taken once, as the editor opens: the save's base is the title the person began to change, also
+  // when a reload brought back what they typed.
+  const [opened] = useState(() => {
+    // The words the window opened this editor for are brought back whatever the title became since,
+    // as long as they are still the kept ones. Other kept words that already show as the title are
+    // a save on its way: the editor starts from the title.
+    const found = readTitleDraft(space, task.id);
+    const cards = brought !== undefined && found?.typed === brought.typed;
+    const kept = !cards && found?.typed.trim() === task.title ? undefined : found;
+    return {
+      base: kept === undefined ? edits.seen(task, ["title"]) : kept.base,
+      mark: edits.mark(),
+      title: kept?.title ?? task.title,
+      typed: kept?.typed,
+    };
+  });
+  const before = opened.title;
+  // Words a reload brought back whose save was still on its way: when the title arrives as them,
+  // and the person has not typed since, they are saved, and the editor that held them closes.
+  useEffect(() => {
+    const words = opened.typed;
+    if (words === undefined || done.current || task.title !== words.trim()) return;
+    if (field.current?.value !== words) return;
+    done.current = true;
+    letGo(space, { kind: "title", task: task.id, text: words });
+    onDone(false);
+  }, [task.title, task.id, opened, space, onDone]);
+  /** What the person typed, for a save when the editor goes away under them. */
+  const typed = useRef<string | undefined>(undefined);
+  const latest = useRef(task);
+  latest.current = task;
+  useEffect(() => {
+    const input = field.current;
+    input?.focus();
+    // What a reload brought back goes on from its end.
+    if (opened.typed === undefined) input?.select();
+    else input?.setSelectionRange(input.value.length, input.value.length);
+  }, [opened]);
+  /** Sends what was typed; the kept words go once the service holds them or the edit keeps them. */
+  const save = (row: TaskRow, value: string) => {
+    edits.edit(row, titleChange(value.trim()), {
+      ...(opened.base === undefined ? {} : { base: opened.base }),
+      settled: () => {
+        letGo(space, { kind: "title", task: row.id, text: value });
+      },
+    });
+  };
+  // The feed says the task was moved to the Trash, or its creation undone: it takes no title.
+  const removed = useRef(false);
+  useEffect(
+    () =>
+      live.onChanges(({ changes }) => {
+        for (const change of changes) {
+          const after = change.after as TaskRow | undefined;
+          if (change.type === "task" && change.id === task.id && after?.deleted_at !== undefined) {
+            removed.current = true;
+          }
+        }
+      }),
+    [live, task.id],
+  );
+  // The editor goes away while the person types (the window closes, Back): what they typed is
+  // saved, as leaving the field does, never dropped. A task moved to the Trash takes no title: the
+  // words stay kept, unsent, for its window there and its return.
+  useEffect(
+    () => () => {
+      const value = typed.current ?? "";
+      const title = value.trim();
+      if (done.current || title === "" || title === before) return;
+      done.current = true;
+      if (removed.current) return;
+      save(latest.current, value);
+    },
+    // The editor's own values, fixed while it is open.
+    [edits, before, opened, space],
+  );
+  const finish = (keep: boolean, refocus: boolean) => {
+    if (done.current) return;
+    done.current = true;
+    const value = field.current?.value ?? "";
+    const title = value.trim();
+    const sending = keep && title !== "" && title !== before;
+    // Escape, or nothing to save: what this editor typed or brought back waits no more. Words it
+    // never touched are an earlier save's, still on its way: they stay until that save is answered.
+    const own = typed.current !== undefined || opened.typed !== undefined;
+    if (!sending && own) keepTitleDraft(space, task.id, undefined);
+    onDone(refocus);
+    if (sending) save(task, value);
+  };
+  // Someone else changed the title while the person types: the typed text stays.
+  const remote =
+    task.title === before ? undefined : edits.changedSince(task.id, "title", opened.mark);
+  return (
+    <span className={styles.titleEdit} data-part="title-editor">
+      <input
+        ref={field}
+        data-part="title-edit"
+        aria-label={label}
+        defaultValue={opened.typed ?? before}
+        maxLength={TITLE_MAX}
+        dir="auto"
+        onInput={(event) => {
+          const value = event.currentTarget.value;
+          typed.current = value;
+          keepTitleDraft(
+            space,
+            task.id,
+            value === before
+              ? undefined
+              : {
+                  typed: value,
+                  title: before,
+                  ...(opened.base === undefined ? {} : { base: opened.base }),
+                },
+          );
+        }}
+        onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) return;
+          if (event.key === "Enter") {
+            event.preventDefault();
+            finish(true, true);
+          } else if (event.key === "Escape") {
+            // Escape leaves the editor only: the window stays open.
+            event.preventDefault();
+            event.stopPropagation();
+            finish(false, true);
+          }
+        }}
+        onBlur={(event) => {
+          // The browser window lost focus (another app, another tab) or the page goes away: the
+          // field keeps what was typed for its return.
+          if (!document.hasFocus() || pageLeaving()) return;
+          // Focus went to another control: it stays there. Nowhere: back to the title.
+          finish(true, event.relatedTarget === null);
+        }}
+      />
+      {task.title === before ? null : (
+        <span className={styles.remote} data-part="remote" role="status">
+          {t("edit.changedBy", whoWords(remote?.by, instances, t))}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/**
+ * Where the task is: each project from the top, a link that closes the window and goes there, the
+ * task it is a step of, which the window follows, and its reference.
+ */
+function TaskPath({
+  task,
+  onFollow,
+}: {
+  readonly task: TaskRow;
+  readonly onFollow: (task: Pick<TaskRow, "ref">) => void;
+}) {
+  const state = useLive();
+  const space = state.space?.id ?? "";
+  const nodes = trail(state.nodes, task.parent);
+  const above = task.above === undefined ? undefined : state.tasks.get(task.above);
+  const parts: ReactNode[] = nodes.map((node) => (
+    <Link
+      key={node.id}
+      to="/s/$space/project/$project"
+      params={{ space, project: node.id }}
+      dir="auto"
+    >
+      {node.title}
+    </Link>
+  ));
+  if (above !== undefined) {
+    parts.push(
+      <button
+        key="above"
+        type="button"
+        data-part="window-above"
+        dir="auto"
+        onClick={() => {
+          onFollow(above);
+        }}
+      >
+        {above.title}
+      </button>,
+    );
+  }
+  parts.push(
+    <span key="ref" className={styles.mono}>
+      {task.ref}
+    </span>,
+  );
+  return (
+    <>
+      {parts.flatMap((part, i) =>
+        i === 0 ? [part] : [<span key={`sep${String(i)}`} data-sep="" aria-hidden="true" />, part],
+      )}
+    </>
+  );
+}
+
+/** The rare actions: the task's link to the clipboard, and the move to the Trash. */
+function TaskMenu({ task, still }: { readonly task: TaskRow; readonly still: boolean }) {
+  const t = useT();
+  const say = useToast();
+  const edits = useEdits();
+  const { live } = useContext(Session);
+  const label = t("window.menu");
+  return (
+    <MenuTrigger>
+      <Button className={toolClass} data-part="window-menu" aria-label={label}>
+        <MoreIcon />
+      </Button>
+      <Popover className={styles.menu} placement="bottom end" offset={4}>
+        <Menu
+          aria-label={label}
+          onAction={(key) => {
+            if (key === "link") {
+              const link = `${window.location.origin}/s/${live.spaceId ?? ""}/task/${task.ref}`;
+              navigator.clipboard.writeText(link).then(
+                () => {
+                  say(t("window.linkCopied"));
+                },
+                () => {
+                  say(t("row.copyFailed"));
+                },
+              );
+            } else if (key === "trash") {
+              edits.trash(task);
+            }
+          }}
+        >
+          <MenuItem id="link" className={styles.menuItem} data-part="copy-link">
+            {t("window.copyLink")}
+          </MenuItem>
+          {still ? null : (
+            <MenuItem id="trash" className={styles.menuItem} data-part="move-to-trash">
+              {t("fact.trash")}
+            </MenuItem>
+          )}
+        </Menu>
+      </Popover>
+    </MenuTrigger>
+  );
+}
+
+/** The task in its window: see the top of this file. */
+export function TaskWindow({
   task,
   receipts,
   busy,
   runs,
   read,
   runsFailed = false,
-  hidden = false,
+  unresolved,
   instances,
   last,
   cannot,
-  actions,
+  actions: given,
   refused,
-}: ExpandedProps) {
+  renaming = false,
+  onClose,
+}: TaskWindowProps) {
   const t = useT();
   const clock = useClock(false);
   const { live } = useContext(Session);
+  const space = live.spaceId ?? "";
+  const edits = useEdits();
+  const { leaving: holding } = useEditState();
+  const behind = useBehind();
+  const state = useLive();
+  // A task in the Trash is for reading until it is restored, and one whose state is not known
+  // until it is read again: the window gets only the actions that read (actions.ts).
+  const trashed = task.deleted_at !== undefined;
+  const still = trashed || unresolved !== undefined;
+  const actions = still ? readOnly(given) : given;
+  const active = task.lifecycle === "active";
+  // Only an open task's title and brief change, the one kind the service changes.
+  const editable = active && !still;
   // The tab's copy of the space is gone (restored, claimed, closed): nothing it offers can reach it.
   const ended = useSyncExternalStore(live.subscribe, () => live.getState().gone !== undefined);
+  const kept = useKeptActions(space, task, edits.sending(task.id));
+  const leaving = holding.get(task.id);
+  const checked = leaving === undefined ? !active : leaving.done;
+  const checkable = !still && (leaving === undefined ? active : leaving.by === undefined);
+
+  // The title: a click corrects it. A title the person was typing when the page went away comes
+  // back in its editor, unless the title shows it: the service took it before the page went, or
+  // this tab's save of it is on its way and that save's answer lets the words go.
+  const titleButton = useRef<HTMLButtonElement>(null);
+  const [editing, setEditing] = useState<false | { readonly brought?: TitleDraft }>(
+    renaming && editable ? {} : false,
+  );
+  useEffect(() => {
+    const draft = readTitleDraft(space, task.id);
+    if (draft === undefined) return;
+    if (draft.typed.trim() !== task.title) {
+      if (editable) setEditing({ brought: draft });
+    } else if (!edits.sending(task.id)) {
+      letGo(space, { kind: "title", task: task.id, text: draft.typed });
+    }
+    // The title is read as the window opens, not again as it changes.
+  }, [space, task.id, editable, edits]);
+  const titleDone = (refocus: boolean) => {
+    // The title is drawn back before focus goes to it, within this key: a key pressed right after
+    // acts from the title.
+    if (!refocus) {
+      setEditing(false);
+      return;
+    }
+    flushSync(() => {
+      setEditing(false);
+    });
+    titleButton.current?.focus({ preventScroll: true });
+  };
+  const heading =
+    editing !== false && editable ? (
+      <TitleEditor
+        task={task}
+        label={t("task.title")}
+        brought={editing.brought}
+        onDone={titleDone}
+      />
+    ) : (
+      <button
+        ref={titleButton}
+        type="button"
+        className={styles.titleButton}
+        data-part="window-title"
+        aria-disabled={!editable || undefined}
+        aria-description={editable ? t("window.titleTip") : undefined}
+        onClick={() => {
+          if (editable) setEditing({});
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "F2" && editable) {
+            event.preventDefault();
+            setEditing({});
+          }
+        }}
+      >
+        <span dir="auto">{task.title}</span>
+      </button>
+    );
+
+  // The brief, written and corrected in place behind its pen as the description is; a finished
+  // task's line says how it ended.
+  const summary = task.summary ?? "";
+  const [summing, setSumming] = useEditing(space, task.id, "summary", summary, editable);
+  const [summed, setSummed] = useSaved(summary);
+  const ending =
+    !active && task.ending !== undefined && task.ending !== "" ? task.ending : undefined;
+  const brief = ending ?? (summed === "" ? undefined : summed);
+  const texts = editable && ending === undefined;
+  const writesText = useTextWrites();
+  const briefLine = summing ? (
+    <TextEditor
+      space={space}
+      owner={task.id}
+      part="summary"
+      label={t("task.summary")}
+      text={summed}
+      line
+      clears
+      max={SUMMARY_MAX}
+      base={edits.seen(task, ["summary"])}
+      save={(words, base) => writesText.summary(task, words, base)}
+      onDone={(words) => {
+        setSummed(words);
+        setSumming(false);
+      }}
+      reopen={() => {
+        setSumming(true);
+      }}
+    />
+  ) : brief === undefined && !texts ? null : (
+    <div
+      className={styles.brief}
+      data-part={ending === undefined ? "summary" : "ending"}
+      {...asks(
+        trashed || brief === undefined
+          ? undefined
+          : askOn(actions.ask, task, ending === undefined ? "summary" : "outcome"),
+        t("ask.tip"),
+      )}
+    >
+      {brief === undefined ? null : <span dir="auto">{brief}</span>}
+      {!texts ? null : brief === undefined ? (
+        <Add
+          label={t("text.addSummary")}
+          part="add-summary"
+          onPress={() => {
+            setSumming(true);
+          }}
+        />
+      ) : (
+        <Pen
+          label={t("text.editSummary")}
+          onPress={() => {
+            setSumming(true);
+          }}
+        />
+      )}
+    </div>
+  );
+
   const requests = [...new Set(receipts.flatMap((receipt) => receipt.request ?? []))].sort();
   const { detail, base, failed, older, loadingOlder, olderFailed } = useDetail(task.id, requests);
   // A refusal holds while the task's folder stays as it was: a read that shows another folder says
-  // where it stands now, and ends it in the list, so a card opened again does not bring it back.
+  // where it stands now, and ends it in the list, so a window opened again does not bring it back.
   // A read that changed something else keeps the question.
   const folderNow = detail === undefined ? undefined : JSON.stringify(detail.task.folder ?? null);
   const [held, setHeld] = useState<{ refused: FolderRefusal; folder: string | undefined }>();
@@ -829,36 +1269,223 @@ export function Expanded({
   const notes = useNoteWrites();
   const say = useToast();
   const folder = useFolderWrites();
-  const text = useTextWrites();
   // A task in the Trash is for reading: Copy, Stop, Restore and its links work, nothing changes it.
-  // This is the card's one decision about it. A control takes its way to change the task from
+  // This is the window's one decision about it. A control takes its way to change the task from
   // `writes`, so one added later changes nothing in the Trash either.
-  const writes: CardWrites | undefined =
-    task.deleted_at === undefined
-      ? {
-          ask: (field) => askOn(actions.ask, task, field),
-          sources,
-          notes,
-          folder,
-          text,
-          openAgain: (note, instance) => {
-            void actions.open(task, instance, { request: note.ref });
-          },
-          continueRun: (run, instance) => {
-            void actions.open(task, instance, { run: run.id });
-          },
-        }
-      : undefined;
+  const writes: CardWrites | undefined = !trashed
+    ? {
+        ask: (field) => askOn(actions.ask, task, field),
+        sources,
+        notes,
+        folder,
+        text: writesText,
+        openAgain: (note, instance) => {
+          void actions.open(task, instance, { request: note.ref });
+        },
+        continueRun: (run, instance) => {
+          void actions.open(task, instance, { run: run.id });
+        },
+      }
+    : undefined;
   // A row read from search knows no creation time (Completed): the digest's says it.
   const created = detail?.task.created === undefined ? Number.NaN : Date.parse(detail.task.created);
   const facts =
     task.created_at <= 0 && Number.isFinite(created) ? { ...task, created_at: created } : task;
+  const shown = detail !== undefined && read;
+  const hidden = unresolved !== undefined;
+  const behindTitle =
+    behind === undefined
+      ? undefined
+      : ([...state.tasks.values()].find((row) => row.ref === behind.ref)?.title ?? behind.ref);
+
   return (
-    <div className={styles.body} data-part="expanded" hidden={hidden}>
-      {/* First, under the title at every width, above all that the card's reads bring in: the
-          composer and its strip keep their place from the card's first frame. */}
-      <div className={styles.composer}>
-        {writes === undefined ? (
+    <WindowFrame
+      id={task.id}
+      path={<TaskPath task={task} onFollow={actions.show} />}
+      back={
+        behind === undefined
+          ? undefined
+          : { label: t("window.back", { title: behindTitle ?? "" }), go: behind.back }
+      }
+      menu={<TaskMenu task={task} still={still} />}
+      onClose={onClose}
+      heading={heading}
+      title={
+        <>
+          <span data-lead="">
+            {trashed ? null : (
+              <input
+                type="checkbox"
+                className={styles.box}
+                data-part="check"
+                data-dropped={(leaving === undefined && task.lifecycle === "archived") || undefined}
+                aria-label={t(task.lifecycle === "archived" ? "row.dropped" : "row.done", {
+                  title: task.title,
+                })}
+                checked={checked}
+                disabled={!checkable}
+                onChange={() => {
+                  actions.check(task);
+                }}
+              />
+            )}
+          </span>
+          {briefLine}
+          {unresolved === undefined ? null : (
+            <p className={styles.unresolved} role="status" data-part="unresolved">
+              {t(unresolved === "reading" ? "task.rereading" : "task.rereadFailed")}
+            </p>
+          )}
+        </>
+      }
+      main={
+        <div className={`${styles.body} ${styles.window}`} hidden={hidden} data-part="task-main">
+          {editable ? <NotSaved space={space} owner={task.id} part="summary" /> : null}
+          {/* A title the person typed while the task was finished stays readable, with Copy and
+              Discard; Try again only once the task is active again. */}
+          <Unsaved task={task.id} field="title" finished={!active} trashed={trashed} />
+          {/* A check-off, an undo or the like that a page did not get to send before it went. */}
+          <KeptActions task={task} actions={kept} />
+          {/* What another tab is typing, or what was typed before the task was finished. */}
+          <KeptTitles
+            space={space}
+            task={task.id}
+            finished={!active || trashed}
+            trashed={trashed}
+          />
+          {/* All that the window's reads bring, drawn once with them: nothing drawn moves when they
+              arrive. */}
+          {!shown ? (
+            failed && detail === undefined ? (
+              <p className={styles.line} role="status">
+                {t("thread.failed")}
+              </p>
+            ) : null
+          ) : (
+            <>
+              {detail.outcome === undefined ? null : (
+                <div
+                  className={styles.outcome}
+                  data-part="outcome"
+                  {...asks(writes?.ask("outcome"), t("ask.tip"))}
+                >
+                  <span className={styles.icon} role="img" aria-label={t("task.outcome")}>
+                    <OutcomeIcon />
+                  </span>
+                  <div data-fact="">
+                    <Markdown text={detail.outcome} />
+                  </div>
+                </div>
+              )}
+              <Context
+                task={task}
+                text={detail.context}
+                base={base}
+                onAsk={writes?.ask("context")}
+                // Only an open task's description changes, as its brief and title: the service
+                // refuses a finished one's.
+                write={active ? writes?.text.context : undefined}
+                partial={detail.contextPartial === true}
+              />
+              <Steps
+                task={task}
+                actions={actions}
+                canAdd={writes !== undefined && active}
+                finished={detail.task.subtasks?.filter((s) => s.lifecycle !== "active")}
+              />
+              <Knowledge task={task} above={detail.above} />
+              <ul className={styles.links}>
+                <Sources task={task} detail={detail} base={base} writes={writes} />
+                {detail.learnings.map((learning, i) => (
+                  <li
+                    key={`learning:${String(i)}`}
+                    className={styles.link}
+                    data-part="learning"
+                    {...asks(writes?.ask("learnings"), t("ask.tip"))}
+                  >
+                    <span className={styles.icon} role="img" aria-label={t("task.learning")}>
+                      <BulbIcon />
+                    </span>
+                    <div data-fact="">
+                      <Markdown text={learning} />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <hr className={styles.hairline} />
+              <Thread
+                notes={detail.notes}
+                log={detail.log}
+                receipts={receipts}
+                runs={runs}
+                instances={instances}
+                partial={detail.partial}
+                onOlder={older}
+                loadingOlder={loadingOlder ?? false}
+                olderFailed={olderFailed ?? false}
+                {...(writes === undefined ? {} : { onOpenAgain: writes.openAgain })}
+                onOpenInT3={actions.openInT3}
+                removed={detail.removedNotes}
+                onRemove={
+                  writes === undefined || base === undefined
+                    ? undefined
+                    : (note) => {
+                        writes.notes.remove(task, note, base).catch((error: unknown) => {
+                          say(refusalText(error, t("note.notRemoved")));
+                        });
+                      }
+                }
+                runsFailed={runsFailed}
+                edit={
+                  writes === undefined || base === undefined
+                    ? undefined
+                    : {
+                        space,
+                        task: task.id,
+                        base,
+                        save: (entry, words, from) =>
+                          writes.text.entry(task, entry, words, from ?? base),
+                      }
+                }
+                // A tab whose copy of the space is gone stops nothing: its copy's runs are not the
+                // space's.
+                {...(ended
+                  ? {}
+                  : {
+                      onStop: (run: Run) => {
+                        actions.stop(task, run);
+                      },
+                    })}
+                {...(ended || writes === undefined ? {} : { onContinue: writes.continueRun })}
+              />
+            </>
+          )}
+          {failed && detail !== undefined ? (
+            <p className={styles.line} role="status">
+              {t("task.stale")}
+            </p>
+          ) : null}
+        </div>
+      }
+      side={
+        <div hidden={hidden}>
+          <Facts task={facts} clock={clock} />
+          {!shown ? null : (
+            <ul className={styles.links}>
+              <PlaceLine
+                task={task}
+                detail={detail}
+                base={base}
+                refused={refused}
+                onShow={actions.folder}
+                writes={writes?.folder}
+              />
+            </ul>
+          )}
+        </div>
+      }
+      foot={
+        hidden ? undefined : writes === undefined ? (
           <KeptDraft task={task} />
         ) : (
           <Composer
@@ -869,134 +1496,8 @@ export function Expanded({
             cannot={cannot}
             actions={actions}
           />
-        )}
-      </div>
-      <div className={styles.side}>
-        <Facts task={facts} clock={clock} />
-        {/* Under the facts, from the card's first frame; the trail the card reads adds to its fold. */}
-        <Knowledge task={task} above={detail?.above} />
-        <Steps
-          task={task}
-          actions={actions}
-          canAdd={writes !== undefined && task.lifecycle === "active"}
-          finished={detail?.task.subtasks?.filter((s) => s.lifecycle !== "active")}
-        />
-      </div>
-      <div className={styles.content}>
-        {/* All that the card's reads bring, drawn once with them: nothing drawn moves when they
-            arrive. */}
-        {detail === undefined || !read ? (
-          failed && detail === undefined ? (
-            <p className={styles.line} role="status">
-              {t("thread.failed")}
-            </p>
-          ) : null
-        ) : (
-          <>
-            {detail.outcome === undefined ? null : (
-              <div
-                className={styles.outcome}
-                data-part="outcome"
-                {...asks(writes?.ask("outcome"), t("ask.tip"))}
-              >
-                <span className={styles.icon} role="img" aria-label={t("task.outcome")}>
-                  <OutcomeIcon />
-                </span>
-                <div data-fact="">
-                  <Markdown text={detail.outcome} />
-                </div>
-              </div>
-            )}
-            <Context
-              task={task}
-              text={detail.context}
-              base={base}
-              onAsk={writes?.ask("context")}
-              // Only an open task's description changes, as its brief and title: the service
-              // refuses a finished one's.
-              write={task.lifecycle === "active" ? writes?.text.context : undefined}
-              partial={detail.contextPartial === true}
-            />
-            <ul className={styles.links}>
-              <Sources task={task} detail={detail} base={base} writes={writes} />
-              <PlaceLine
-                task={task}
-                detail={detail}
-                base={base}
-                refused={refused}
-                onShow={actions.folder}
-                writes={writes?.folder}
-              />
-              {detail.learnings.map((learning, i) => (
-                <li
-                  key={`learning:${String(i)}`}
-                  className={styles.link}
-                  data-part="learning"
-                  {...asks(writes?.ask("learnings"), t("ask.tip"))}
-                >
-                  <span className={styles.icon} role="img" aria-label={t("task.learning")}>
-                    <BulbIcon />
-                  </span>
-                  <div data-fact="">
-                    <Markdown text={learning} />
-                  </div>
-                </li>
-              ))}
-            </ul>
-            <hr className={styles.hairline} />
-            <Thread
-              notes={detail.notes}
-              log={detail.log}
-              receipts={receipts}
-              runs={runs}
-              instances={instances}
-              partial={detail.partial}
-              onOlder={older}
-              loadingOlder={loadingOlder ?? false}
-              olderFailed={olderFailed ?? false}
-              {...(writes === undefined ? {} : { onOpenAgain: writes.openAgain })}
-              onOpenInT3={actions.openInT3}
-              removed={detail.removedNotes}
-              onRemove={
-                writes === undefined || base === undefined
-                  ? undefined
-                  : (note) => {
-                      writes.notes.remove(task, note, base).catch((error: unknown) => {
-                        say(refusalText(error, t("note.notRemoved")));
-                      });
-                    }
-              }
-              runsFailed={runsFailed}
-              edit={
-                writes === undefined || base === undefined
-                  ? undefined
-                  : {
-                      space: live.spaceId ?? "",
-                      task: task.id,
-                      base,
-                      save: (entry, words, from) =>
-                        writes.text.entry(task, entry, words, from ?? base),
-                    }
-              }
-              // A tab whose copy of the space is gone stops nothing: its copy's runs are not the
-              // space's.
-              {...(ended
-                ? {}
-                : {
-                    onStop: (run: Run) => {
-                      actions.stop(task, run);
-                    },
-                  })}
-              {...(ended || writes === undefined ? {} : { onContinue: writes.continueRun })}
-            />
-          </>
-        )}
-        {failed && detail !== undefined ? (
-          <p className={styles.line} role="status">
-            {t("task.stale")}
-          </p>
-        ) : null}
-      </div>
-    </div>
+        )
+      }
+    />
   );
 }

@@ -1,0 +1,187 @@
+// A window over the page: one at a time, centered over the view, which stays mounted and dimmed
+// behind it, so its scroll, its rows and its focus are where they were when the window closes.
+// Below 720 px the window is the whole screen.
+//
+// `WindowOverlay` is the overlay; `WindowFrame` the layout inside it, which a task fills today and a
+// routine and a project later: a header with the path, a menu and Close, a heading under it, the
+// main column, and the properties in one narrow column beside it (behind Details on a phone), with a
+// foot fixed under the main column. The frame does not know it sits in an overlay.
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Dialog, Modal, ModalOverlay } from "react-aria-components";
+import { classes } from "../app/css.ts";
+import { CrossIcon, ChevronIcon } from "../app/Icons.tsx";
+import { useT } from "../i18n/intl.tsx";
+import css from "./Window.module.css";
+
+const styles = classes(css, [
+  "overlay",
+  "modal",
+  "dialog",
+  "frame",
+  "head",
+  "path",
+  "tools",
+  "tool",
+  "back",
+  "title",
+  "details",
+  "main",
+  "side",
+  "foot",
+]);
+
+/** Focus is in a field where words are being typed. */
+function typing(): boolean {
+  const active = document.activeElement;
+  return (
+    active instanceof HTMLElement &&
+    (active.isContentEditable || active.matches("textarea, input:not([type='checkbox'])"))
+  );
+}
+
+/**
+ * The overlay: Escape closes it unless something inside took the key first (a picker, an editor),
+ * and a click on the dimmed view closes it unless words are being typed.
+ */
+export function WindowOverlay({
+  label,
+  onClose,
+  children,
+}: {
+  readonly label: string;
+  readonly onClose: () => void;
+  readonly children: ReactNode;
+}) {
+  return (
+    <ModalOverlay
+      className={styles.overlay}
+      isOpen
+      isDismissable
+      isKeyboardDismissDisabled
+      shouldCloseOnInteractOutside={() => !typing()}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <Modal className={styles.modal}>
+        <Dialog className={styles.dialog} aria-label={label} data-part="window">
+          <div
+            className={styles.frame}
+            onKeyDown={(event) => {
+              if (event.key !== "Escape" || event.defaultPrevented) return;
+              if (event.nativeEvent.isComposing) return;
+              event.preventDefault();
+              onClose();
+            }}
+          >
+            {children}
+          </div>
+        </Dialog>
+      </Modal>
+    </ModalOverlay>
+  );
+}
+
+export interface WindowFrameProps {
+  /** Where the thing is, each part a link. */
+  readonly path: ReactNode;
+  /** The way back to what the window showed before it, when it followed a link. */
+  readonly back?: { readonly label: string; readonly go: () => void } | undefined;
+  /** The rare actions: a menu button. */
+  readonly menu?: ReactNode;
+  readonly onClose: () => void;
+  /** The heading: focus starts on it, and again when `id` changes. */
+  readonly heading: ReactNode;
+  /** What stands with the heading: a check box, a brief. */
+  readonly title: ReactNode;
+  /** Key of what the window shows: focus goes to the heading when it changes. */
+  readonly id: string;
+  readonly main: ReactNode;
+  /** The properties, one under the other. */
+  readonly side: ReactNode;
+  /** Fixed under the main column: a composer. */
+  readonly foot?: ReactNode;
+}
+
+export function WindowFrame({
+  path,
+  back,
+  menu,
+  onClose,
+  heading,
+  title,
+  id,
+  main,
+  side,
+  foot,
+}: WindowFrameProps) {
+  const t = useT();
+  const head = useRef<HTMLHeadingElement>(null);
+  const sideId = useId();
+  const [details, setDetails] = useState(false);
+  // Focus starts on the heading, before the dialog would take it for itself, without a scroll.
+  useLayoutEffect(() => {
+    head.current?.focus({ preventScroll: true });
+  }, [id]);
+  return (
+    <>
+      <header className={styles.head}>
+        {back === undefined ? null : (
+          <button type="button" className={styles.back} data-part="window-back" onClick={back.go}>
+            <ChevronIcon />
+            <span dir="auto">{back.label}</span>
+          </button>
+        )}
+        <nav className={styles.path} aria-label={t("window.path")} data-part="window-path">
+          {path}
+        </nav>
+        <div className={styles.tools}>
+          {menu}
+          <button
+            type="button"
+            className={styles.tool}
+            data-part="window-close"
+            aria-label={t("window.close")}
+            data-tip={t("window.closeTip")}
+            onClick={onClose}
+          >
+            <CrossIcon />
+          </button>
+        </div>
+      </header>
+      <div className={styles.title}>
+        <h2 ref={head} tabIndex={-1} data-part="window-heading">
+          {heading}
+        </h2>
+        {title}
+        <button
+          type="button"
+          className={styles.details}
+          data-part="window-details"
+          aria-expanded={details}
+          aria-controls={sideId}
+          onClick={() => {
+            setDetails(!details);
+          }}
+        >
+          {t(details ? "window.hideDetails" : "window.details")}
+        </button>
+      </div>
+      <div className={styles.main} data-part="window-main">
+        {main}
+      </div>
+      <aside
+        id={sideId}
+        className={styles.side}
+        data-open={details || undefined}
+        aria-label={t("window.properties")}
+      >
+        {side}
+      </aside>
+      {foot === undefined ? null : <div className={styles.foot}>{foot}</div>}
+    </>
+  );
+}
+
+/** A tool button for the header, such as the menu's. */
+export const toolClass = styles.tool;
