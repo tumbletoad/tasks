@@ -135,10 +135,11 @@ export function findNode(tx: Tx, key: unknown): Row | undefined {
   if (key === "space") return tx.get(SQL.node, { id: tx.space.spaceId });
   const byId = tx.get(SQL.node, { id: key });
   if (byId !== undefined) return byId;
-  // A project path: each part is a project's slug or title, ignoring case.
+  // A project path: each part is a project's slug or title, ignoring case and the spaces around
+  // it; a line break or a control character stays, and names no project.
   let at: Row | undefined = tx.get(SQL.node, { id: tx.space.spaceId });
   for (const part of key.split("/")) {
-    const wanted = part.trim().toLowerCase();
+    const wanted = part.replace(/^ +| +$/gu, "").toLowerCase();
     at = tx.get(SQL.child, { parent: String(at?.["id"]), slug: wanted, title: wanted });
     if (at === undefined) return undefined;
   }
@@ -714,7 +715,7 @@ const nodeOf = (tx: Tx, note: Row): string => {
  * A task something is written on, by its ID or reference, refused in the words of the service's
  * operations on a task (`field`: the input that named it).
  */
-export function taskByKey(tx: Tx, key: unknown, field = "task"): Row {
+export function taskByKey(tx: Tx, key: unknown, field = "task", trashed = false): Row {
   const parsed = typeof key === "string" ? parseTaskRef(key) : undefined;
   if (parsed !== undefined && parsed.prefix !== tx.space.refPrefix) {
     problem("SPACE_MISMATCH", OTHER_SPACE_TASK, field);
@@ -722,7 +723,7 @@ export function taskByKey(tx: Tx, key: unknown, field = "task"): Row {
   const id = parsed === undefined ? key : tx.get(SQL.taskByRef, { ref: parsed.ref })?.["id"];
   const task = typeof id === "string" ? tx.get(SQL.task, { id }) : undefined;
   if (task === undefined) return problem("NOT_FOUND", NO_SUCH_TASK, field);
-  if (task["deleted_at"] !== null) problem("DELETED", TASK_DELETED, field);
+  if (task["deleted_at"] !== null && !trashed) problem("DELETED", TASK_DELETED, field);
   return task;
 }
 
@@ -984,7 +985,6 @@ const projectArchived =
 // command does not know is refused without its text.
 
 /** A node's key: an ID, a task's reference, `space`, or a project's path. */
-export const KEY = { chars: 250, line: true } as const;
 export const TITLE = { chars: WRITE_LIMITS.title, line: true } as const;
 export const BRIEF = { chars: WRITE_LIMITS.summary, line: true, empty: true } as const;
 export const DESCRIPTION = { bytes: WRITE_LIMITS.context, empty: true } as const;
@@ -1008,13 +1008,13 @@ export const required = (f: Fields, key: string): void => {
 
 const oneTask: Check = (f) => {
   required(f, "task");
-  return read(f, { task: (k) => f.text(k, KEY) });
+  return read(f, { task: (k) => f.name(k) });
 };
 
 const checkRestore: Check = (f) => {
   required(f, "task");
   return read(f, {
-    task: (k) => f.text(k, KEY),
+    task: (k) => f.name(k),
     paused: (k) => f.boolean(k),
     change: (k) => f.id(k, "op"),
   });
@@ -1024,7 +1024,7 @@ function draft(f: Fields): Input {
   required(f, "title");
   return read(f, {
     id: (k) => f.id(k, "t"),
-    under: (k) => f.text(k, KEY),
+    under: (k) => f.name(k),
     title: (k) => f.text(k, TITLE),
     brief: (k) => f.text(k, BRIEF),
     description: (k) => f.text(k, DESCRIPTION),
@@ -1059,7 +1059,7 @@ const checkTasksAdd: Check = (f) => {
 
 const checkUpdate: Check = (f) => {
   required(f, "task");
-  const task = f.text("task", KEY);
+  const task = f.name("task");
   const s = f.sub("set");
   const set = read(s, {
     title: (k) => s.text(k, TITLE),
@@ -1081,15 +1081,15 @@ const checkUpdate: Check = (f) => {
 const checkMove: Check = (f) => {
   required(f, "task");
   return read(f, {
-    task: (k) => f.text(k, KEY),
-    under: (k) => f.text(k, KEY),
+    task: (k) => f.name(k),
+    under: (k) => f.name(k),
   });
 };
 
 const checkFinish: Check = (f) => {
   required(f, "task");
   const out = read(f, {
-    task: (k) => f.text(k, KEY),
+    task: (k) => f.name(k),
     status: (k) => f.oneOf(k, ["done", "dropped"]),
     reason: (k) => f.text(k, { chars: WRITE_LIMITS.line, line: true }),
     outcome: (k) => f.text(k, { bytes: WRITE_LIMITS.outcome }),
@@ -1103,7 +1103,7 @@ const checkFinish: Check = (f) => {
 /** A note by its ID, or by what it is on and its number there. */
 const noteKey = (f: Fields) => ({
   note: (k: string) => f.id(k, "n"),
-  on: (k: string) => f.text(k, KEY),
+  on: (k: string) => f.name(k),
   task: (k: string) => f.reference(k),
   ordinal: (k: string) => f.int(k, 1, 1_000_000_000),
 });
@@ -1113,7 +1113,7 @@ const checkNoteAdd: Check = (f) => {
   required(f, "body");
   const log = f.has("task") && f.raw("kind") !== undefined && f.raw("kind") !== "note";
   return read(f, {
-    on: (k) => f.text(k, KEY),
+    on: (k) => f.name(k),
     task: (k) => f.reference(k),
     body: (k) => f.text(k, log ? LOG : NOTE),
     kind: (k) => f.oneOf(k, NOTE_KINDS),
@@ -1139,7 +1139,7 @@ const checkProjectCreate: Check = (f) => {
   required(f, "title");
   return read(f, {
     id: (k) => f.id(k, "p"),
-    under: (k) => f.text(k, KEY),
+    under: (k) => f.name(k),
     above: (k) => {
       const list = f.raw(k);
       if (!Array.isArray(list) || list.length > 20) {
@@ -1155,18 +1155,18 @@ const checkProjectCreate: Check = (f) => {
 
 const checkProject: Check = (f) => {
   required(f, "project");
-  return read(f, { project: (k) => f.text(k, KEY) });
+  return read(f, { project: (k) => f.name(k) });
 };
 
 const checkProjectSet: Check = (f) => {
   required(f, "project");
   required(f, "title");
-  return read(f, { project: (k) => f.text(k, KEY), title: (k) => f.text(k, TITLE) });
+  return read(f, { project: (k) => f.name(k), title: (k) => f.text(k, TITLE) });
 };
 
 const checkProjectMove: Check = (f) => {
   required(f, "project");
-  return read(f, { project: (k) => f.text(k, KEY), under: (k) => f.text(k, KEY) });
+  return read(f, { project: (k) => f.name(k), under: (k) => f.name(k) });
 };
 
 const checkNothing: Check = (f) => read(f, {});
@@ -1282,7 +1282,7 @@ const checkAppend: Check = (f) => {
   required(f, "task");
   required(f, "text");
   return read(f, {
-    task: (k) => f.text(k, KEY),
+    task: (k) => f.name(k),
     text: (k) => f.text(k, { bytes: WRITE_LIMITS.context }),
   });
 };

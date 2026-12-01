@@ -200,7 +200,7 @@ function preflight(tx: Tx, list: readonly Listed[]): (string | undefined)[] {
     first += named?.stands?.(input)?.length ?? 0;
     if (key === undefined) return undefined;
     try {
-      return String(taskByKey(tx, key)["id"]);
+      return String(taskByKey(tx, key, "task", named?.trashed === true)["id"]);
     } catch (error) {
       if (error instanceof TreeProblem) error.op ??= at;
       throw error;

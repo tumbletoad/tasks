@@ -17,7 +17,6 @@ import {
   BRIEF,
   findNode,
   findPage,
-  KEY,
   NOTE,
   otherHolders,
   problem,
@@ -354,7 +353,7 @@ const checkAdd: Check = (f) => {
   required(f, "on");
   required(f, "source");
   return read(f, {
-    on: (k) => f.text(k, KEY),
+    on: (k) => f.name(k),
     source: (k) => checkSource(f, k),
     brief: (k) => f.text(k, BRIEF),
     body: (k) => f.text(k, { ...NOTE, empty: true }),
@@ -366,8 +365,8 @@ const checkHeld: Check = (f) => {
   required(f, "on");
   required(f, "source");
   return read(f, {
-    on: (k) => f.text(k, KEY),
-    source: (k) => f.text(k, KEY),
+    on: (k) => f.name(k),
+    source: (k) => f.name(k),
     version: (k) => f.int(k, 1, Number.MAX_SAFE_INTEGER),
   });
 };
@@ -375,23 +374,23 @@ const checkHeld: Check = (f) => {
 const checkMove: Check = (f) => {
   required(f, "source");
   required(f, "on");
-  return read(f, { source: (k) => f.text(k, KEY), on: (k) => f.text(k, KEY) });
+  return read(f, { source: (k) => f.name(k), on: (k) => f.name(k) });
 };
 
 const checkRemove: Check = (f) => {
   required(f, "source");
   required(f, "on");
-  return read(f, { source: (k) => f.text(k, KEY), on: (k) => f.text(k, KEY) });
+  return read(f, { source: (k) => f.name(k), on: (k) => f.name(k) });
 };
 const oneSource: Check = (f) => {
   required(f, "source");
-  return read(f, { source: (k) => f.text(k, KEY) });
+  return read(f, { source: (k) => f.name(k) });
 };
 
 const checkLink: Check = (f) => {
   required(f, "on");
   required(f, "target");
-  return read(f, { on: (k) => f.text(k, KEY), target: (k) => f.text(k, KEY) });
+  return read(f, { on: (k) => f.name(k), target: (k) => f.name(k) });
 };
 
 /** What a command on a task's source says: the source, and the link it made or moved. */

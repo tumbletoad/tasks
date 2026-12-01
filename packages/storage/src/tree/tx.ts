@@ -165,6 +165,8 @@ export class Tx {
    * are done, and a draft after one is new work (commands.ts `matchOf`).
    */
   readonly done = new Set<string>();
+  /** The tasks a restore by its change brought back in this request, whichever an operation named. */
+  readonly restored = new Set<string>();
   /** The rows one of the tree's own commands names in its result, in order (namedResults). */
   readonly named: NamedRow[] = [];
   /**
@@ -602,6 +604,8 @@ export interface Command {
    * request that changes active tasks only, active (`Envelope.active`).
    */
   task?: (input: Record<string, unknown>) => string | undefined;
+  /** The task it names may be in the Trash: the Trash's own commands. */
+  trashed?: true;
 }
 
 /** What Undo and Redo ask the core for: the commit they answer, and what to run. */

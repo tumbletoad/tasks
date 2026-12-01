@@ -1430,6 +1430,24 @@ export class Fields {
     return text;
   }
 
+  /**
+   * A row named by its key: an ID, a reference or a path, in the canonical form stored names have
+   * (NFC), with nothing removed. A pasted control character or line break stays in it, so such a
+   * key names no row, and never the row its cleaned form would name.
+   */
+  name(key: string, chars = 250): string {
+    const raw = this.raw(key);
+    if (typeof raw !== "string") return this.fail("VALIDATION_FAILED", "Expected text", key);
+    const value = raw.toWellFormed().normalize("NFC");
+    if (value.trim() === "") {
+      return this.fail("VALIDATION_FAILED", "Expected text that is not empty", key);
+    }
+    if (codePoints(value) > chars) {
+      this.fail("TOO_LARGE", "The text is longer than its limit", key);
+    }
+    return value;
+  }
+
   optText(key: string, limits: Parameters<Fields["text"]>[1]): string | undefined {
     return this.has(key) ? this.text(key, limits) : undefined;
   }
