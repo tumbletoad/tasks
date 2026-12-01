@@ -75,7 +75,7 @@ export function WindowOverlay({
         <Dialog
           className={styles.dialog}
           aria-label={label}
-          data-part="window"
+          data-part="window-dialog"
           data-key={id}
           data-ref={name}
         >

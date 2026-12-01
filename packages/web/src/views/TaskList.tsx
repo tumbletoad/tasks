@@ -37,6 +37,7 @@ import { useList, useT } from "../i18n/intl.tsx";
 import { Latest } from "../latest.ts";
 import { List, type Place } from "../list/List.tsx";
 import { WindowOverlay } from "../window/Window.tsx";
+import { behindNow } from "../window/history.ts";
 import { TaskWindow } from "../task/TaskWindow.tsx";
 import {
   busyByTask,
@@ -1418,6 +1419,10 @@ export function TaskList({
             actions={actions}
             refused={refusals.get(expandedRow.id)}
             renaming={renaming === expandedRow.ref}
+            behind={behindNow()}
+            onBack={() => {
+              window.history.back();
+            }}
             onClose={collapse}
           />
         </WindowOverlay>

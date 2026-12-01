@@ -186,7 +186,7 @@ test.describe("[A7.3.12.m5-06.e2e.expanded] The task's window: each fact once, u
     await expect(context.locator("li")).toHaveCount(2);
     await expect(context.locator('a[href="https://docs.example/runbook"]')).toBeVisible();
     await expect(page.locator('a[href^="javascript:" i]')).toHaveCount(0);
-    await expect(page.locator("[data-part='window'] img, [data-part='window'] script")).toHaveCount(
+    await expect(page.locator("[data-part='window-dialog'] img, [data-part='window-dialog'] script")).toHaveCount(
       0,
     );
 
@@ -354,7 +354,7 @@ test.describe("[A7.3.12.m5-06.e2e.keyboard] The task's window by keyboard alone"
       page.evaluate(() => {
         const e = document.activeElement;
         if (e === null) return "";
-        const inside = e.closest('[data-part="window"]') !== null ? "" : "outside:";
+        const inside = e.closest('[data-part="window-dialog"]') !== null ? "" : "outside:";
         return `${inside}${e.tagName.toLowerCase()}:${e.getAttribute("data-part") ?? e.textContent.trim()}`;
       });
     const reached: string[] = [];
@@ -455,11 +455,11 @@ test.describe("[A7.3.12.m5-06.e2e.screens] The task's window in both themes: scr
         await expect(dialog.locator("[data-entry]").first()).toBeVisible({ timeout: SLOW_MS });
         await picture(page, `window-${theme}-1440.png`);
 
-        expect(await axeFound(page, ['[data-part="window"]']), `axe in ${theme}`).toEqual([]);
+        expect(await axeFound(page, ['[data-part="window-dialog"]']), `axe in ${theme}`).toEqual([]);
 
         await page.setViewportSize({ width: 390, height: 844 });
         const sideways = await page.evaluate(() => {
-          const frame = document.querySelector('[data-part="window"]');
+          const frame = document.querySelector('[data-part="window-dialog"]');
           return (
             document.documentElement.scrollWidth - document.documentElement.clientWidth ||
             (frame === null ? 0 : frame.scrollWidth - frame.clientWidth)

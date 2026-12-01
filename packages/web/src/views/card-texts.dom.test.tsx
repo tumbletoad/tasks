@@ -247,12 +247,12 @@ async function card(given: Texts): Promise<void> {
   await settle();
 }
 
-const $ = (selector: string) => container.querySelector<HTMLElement>(selector);
+const $ = (selector: string) => document.querySelector<HTMLElement>(selector);
 const button = (name: string) =>
-  [...container.querySelectorAll<HTMLButtonElement>("button")].find(
+  [...document.querySelectorAll<HTMLButtonElement>("button")].find(
     (b) => (b.getAttribute("aria-label") ?? b.textContent) === name,
   );
-const box = () => container.querySelector<HTMLTextAreaElement>('[data-part="text-edit"]');
+const box = () => document.querySelector<HTMLTextAreaElement>('[data-part="text-edit"]');
 
 const press = (target: Element | null | undefined, key: string, mods: KeyboardEventInit = {}) => {
   act(() => {
@@ -299,7 +299,7 @@ describe("[A5.text.add.web.card] a task's brief and description in its card", ()
     await card({});
     const line = $('[data-part="summary"]');
     expect(line?.querySelector('[data-part="add-summary"]')?.textContent).toBe("Add a brief");
-    expect($('[data-part="expanded"] [data-part="add-context"]')?.textContent).toBe(
+    expect($('[data-part="window-dialog"] [data-part="add-context"]')?.textContent).toBe(
       "Add a description",
     );
 

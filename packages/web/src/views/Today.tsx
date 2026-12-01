@@ -157,7 +157,7 @@ function TodayQuestions({
     // Its field, where a note answers; a card without one (a finished task's) its first control.
     const field = () => {
       const card = document.querySelector<HTMLElement>(
-        `[data-part="window"][data-key="${CSS.escape(opening)}"]`,
+        `[data-part="window-dialog"][data-key="${CSS.escape(opening)}"]`,
       );
       return (
         card?.querySelector<HTMLElement>('[data-part="composer"]:not([readonly])') ??

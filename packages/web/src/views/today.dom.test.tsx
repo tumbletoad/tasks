@@ -228,7 +228,7 @@ const sections = () =>
     ]);
 
 const titleOf = (title: string) =>
-  [...container.querySelectorAll<HTMLElement>('[data-part="title"]')].find(
+  [...document.querySelectorAll<HTMLElement>('[data-part="title"]')].find(
     (element) => element.textContent === title,
   );
 
@@ -248,7 +248,7 @@ const done = (n: number, at: number, lifecycle = "completed") => ({
 
 /** The day's numbers as their links name them, in order. */
 const numbers = () =>
-  [...container.querySelectorAll<HTMLAnchorElement>('[data-part="day"] a')].map((a) => [
+  [...document.querySelectorAll<HTMLAnchorElement>('[data-part="day"] a')].map((a) => [
     a.dataset["kind"],
     a.getAttribute("aria-label"),
     a.getAttribute("href"),
@@ -275,7 +275,7 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
     );
     await settle();
 
-    const date = container.querySelector('[data-part="date"]');
+    const date = document.querySelector('[data-part="date"]');
     expect(date?.textContent).toBe("Thursday 12 November");
     // Today's date appears once on the screen.
     const shown = container.cloneNode(true) as HTMLElement;
@@ -302,8 +302,8 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
       ["Next", ["Book the moving van"]],
     ]);
     // No heading above the sections, and no task twice.
-    expect(container.querySelector("h1")).toBeNull();
-    const keys = [...container.querySelectorAll<HTMLElement>("li[data-key]")].map(
+    expect(document.querySelector("h1")).toBeNull();
+    const keys = [...document.querySelectorAll<HTMLElement>("li[data-key]")].map(
       (li) => li.dataset["key"],
     );
     expect(new Set(keys).size).toBe(keys.length);
@@ -399,7 +399,7 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
     apply({ ...snapshot([...TASKS, open]), asking: [finishedAsking] });
     await settle();
 
-    const needs = container.querySelector<HTMLElement>('[data-part="today-questions"]');
+    const needs = document.querySelector<HTMLElement>('[data-part="today-questions"]');
     expect(needs?.querySelector("h2")?.textContent).toBe("Needs you");
     expect(
       [...(needs?.querySelectorAll("li") ?? [])]
@@ -413,7 +413,7 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
       ["Choose the cupboard handles", "Use brass or steel for the prototype?"],
     ]);
     // It comes before the routines and the tasks, and the task keeps its own place below.
-    expect(container.querySelector("section")).toBe(needs);
+    expect(document.querySelector("section")).toBe(needs);
     expect(titleOf("Choose the cupboard handles")).toBeDefined();
 
     // The title opens the task, where a note answers; Dismiss sets the question aside.
@@ -451,13 +451,13 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
       instances: [{ key: "codex-work", app: "Codex", label: "Codex · work", glyph: "Cx", ring: 2 }],
     });
     await settle();
-    const needs = container.querySelector<HTMLElement>('[data-part="today-questions"]');
+    const needs = document.querySelector<HTMLElement>('[data-part="today-questions"]');
     expect(
       [...(needs?.querySelectorAll('[data-part="question"] li') ?? [])].map(
         (li) => li.querySelector("p")?.textContent,
       ),
     ).toEqual(["Codex · work asks", "Codex · work asks", "Agent asks"]);
-    const marker = container.querySelector(
+    const marker = document.querySelector(
       `[data-key="${asking.id}"] [data-kind="needs_input"] [data-tip]`,
     );
     expect(marker?.getAttribute("data-tip")).toBe("Codex · work needs your input");
@@ -492,7 +492,7 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
     await mount(<Host />);
     apply(snapshot([...TASKS, ...asking]));
     await settle();
-    const needs = container.querySelector<HTMLElement>('[data-part="today-questions"]');
+    const needs = document.querySelector<HTMLElement>('[data-part="today-questions"]');
     const titles = [...(needs?.querySelectorAll<HTMLButtonElement>("li > button") ?? [])].map(
       (b) => b.textContent,
     );
@@ -505,8 +505,8 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
       needs?.querySelector<HTMLButtonElement>("li > button")?.click();
       for (let i = 0; i < 10; i += 1) await Promise.resolve();
     });
-    const card = container.querySelector(
-      `[data-key="${asking[0]?.id ?? ""}"] [data-part="expanded"]`,
+    const card = document.querySelector(
+      `[data-part="window-dialog"][data-key="${asking[0]?.id ?? ""}"]`,
     );
     expect(card).not.toBeNull();
     expect(card?.contains(document.activeElement)).toBe(true);
@@ -516,7 +516,7 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
     await mount(<TodayPage onExpand={() => undefined} />);
     apply(snapshot(TASKS));
     await settle();
-    expect(container.querySelector('[data-part="today-questions"]')).toBeNull();
+    expect(document.querySelector('[data-part="today-questions"]')).toBeNull();
   });
 
   test("done this week shows a dash until the service answers, and reads again when a task is finished", async () => {
@@ -615,14 +615,14 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
   test("a tab that wakes on a later day moves on to it when it is shown again", async () => {
     await mount(<TodayPage onExpand={() => undefined} />);
     apply(snapshot([...TASKS, task(6, { title: "Pay the deposit", due_date: "2026-11-19" })]));
-    expect(container.querySelector('[data-part="date"]')?.textContent).toBe("Thursday 12 November");
+    expect(document.querySelector('[data-part="date"]')?.textContent).toBe("Thursday 12 November");
     expect(sections()[2]).toEqual(["Next", ["Book the moving van", "Pay the deposit"]]);
     // The machine slept past midnight: the midnight timer has not fired yet.
     vi.setSystemTime(NOW + 86_400_000);
     act(() => {
       document.dispatchEvent(new Event("visibilitychange"));
     });
-    expect(container.querySelector('[data-part="date"]')?.textContent).toBe("Friday 13 November");
+    expect(document.querySelector('[data-part="date"]')?.textContent).toBe("Friday 13 November");
     expect(sections()[1]).toEqual(["This week", ["Sign the lease", "Pay the deposit"]]);
   });
 
@@ -651,7 +651,7 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
     const time = new Intl.DateTimeFormat("en", { timeStyle: "short", timeZone: away }).format(NOW);
     // Named by its instance, as a real session records it.
     expect(
-      container.querySelector(`li[data-task="${crash.ref}"] [data-tip]`)?.getAttribute("data-tip"),
+      document.querySelector(`li[data-task="${crash.ref}"] [data-tip]`)?.getAttribute("data-tip"),
     ).toBe(`Completed by Codex · work · ${time}`);
   });
 
@@ -680,7 +680,7 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(2_000);
     });
-    expect(container.querySelector('[role="status"][aria-live="polite"]')?.textContent).toBe(
+    expect(document.querySelector('[role="status"][aria-live="polite"]')?.textContent).toBe(
       "2 tasks updated by Codex · work",
     );
   });
@@ -689,16 +689,16 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
     vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"], now: NOW });
     await mount(<TodayPage onExpand={() => undefined} />);
     apply(snapshot([...TASKS, task(6, { title: "Pay the deposit", due_date: "2026-11-19" })]));
-    expect(container.querySelector('[data-part="date"]')?.textContent).toBe("Thursday 12 November");
+    expect(document.querySelector('[data-part="date"]')?.textContent).toBe("Thursday 12 November");
     // The machine slept past midnight with the tab in front: no timer saw the night go by.
     vi.setSystemTime(NOW + 86_400_000);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(61_000);
     });
-    expect(container.querySelector('[data-part="date"]')?.textContent).toBe("Friday 13 November");
+    expect(document.querySelector('[data-part="date"]')?.textContent).toBe("Friday 13 November");
     expect(sections()[1]).toEqual(["This week", ["Sign the lease", "Pay the deposit"]]);
   });
-  test("an agent's update leaves the expanded task where it is until it is collapsed", async () => {
+  test("an agent's update moves a task's row under its window; the window keeps the task with its latest data", async () => {
     const onExpand = vi.fn<(task: Pick<TaskRow, "ref"> | undefined) => void>();
     await mount(<TodayPage onExpand={onExpand} />);
     apply(snapshot(TASKS));
@@ -707,9 +707,10 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
     });
     await settle();
     expect(onExpand).toHaveBeenLastCalledWith(expect.objectContaining({ ref: "M-1" }));
-    expect(titleOf("Fix appointment time zones")?.getAttribute("aria-expanded")).toBe("true");
+    const card = () => document.querySelector('[data-part="window-dialog"][data-ref="M-1"]');
+    expect(card()).not.toBeNull();
 
-    // An agent unstars it and moves it to Saturday: it would go to This week, and stays.
+    // An agent unstars it and moves it to Saturday: its row goes to This week.
     const moved = task(1, {
       title: "Fix appointment time zones",
       due_date: "2026-11-14",
@@ -718,25 +719,19 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
     });
     apply(agentUpdate([moved], ["focus", "due"]));
     expect(sections()).toEqual([
-      ["Focus", ["Fix appointment time zones", "Investigate checkout crash"]],
-      ["This week", ["Sign the lease"]],
+      ["Focus", ["Investigate checkout crash"]],
+      ["This week", ["Fix appointment time zones", "Sign the lease"]],
       ["Next", ["Book the moving van"]],
     ]);
-    // An agent completes it: off Today, still where it was while expanded.
+    // An agent completes it: the window says it is checked off, though the live rows no longer
+    // hold it.
     apply(agentUpdate([{ ...moved, lifecycle: "completed", version: 3 }], ["lifecycle"]));
-    expect(sections()[0]).toEqual([
-      "Focus",
-      ["Fix appointment time zones", "Investigate checkout crash"],
-    ]);
-    // With its latest data: the card says it is checked off, though the live rows no longer hold it.
-    const card = container.querySelector('[role="region"]');
-    expect(card?.textContent).toContain("StatusChecked off");
-    expect(card?.textContent).not.toContain("StatusOpen");
+    expect(card()?.textContent).toContain("StatusChecked off");
+    expect(card()?.textContent).not.toContain("StatusOpen");
 
-    // Collapsed, it leaves.
-    press(titleOf("Fix appointment time zones"), "Escape");
+    // Escape closes it.
+    press(card()?.querySelector('[data-part="window-heading"]'), "Escape");
     expect(onExpand).toHaveBeenLastCalledWith(undefined);
-    expect(sections()[0]).toEqual(["Focus", ["Investigate checkout crash"]]);
   });
 
   test("Changes lists what an agent changed off Today, and not what Today shows", async () => {
@@ -767,7 +762,7 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
       "Focus",
       ["Fix appointment time zones", "Investigate checkout crash"],
     ]);
-    expect(container.querySelector('li[data-key="t_00002"]')?.getAttribute("data-done")).toBe(
+    expect(document.querySelector('li[data-key="t_00002"]')?.getAttribute("data-done")).toBe(
       "true",
     );
   });

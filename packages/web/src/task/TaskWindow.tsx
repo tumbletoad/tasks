@@ -20,7 +20,7 @@ import {
   type ReactNode,
 } from "react";
 import { flushSync } from "react-dom";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 import type { Instance, LastUsed } from "@ttasks/contracts/runs";
 import type { Receipt, Run } from "../api.ts";
 import { classes } from "../app/css.ts";
@@ -74,7 +74,6 @@ import { useEditState, useEdits } from "../edit/useEdits.ts";
 import { KeptTitles } from "../row/KeptTitles.tsx";
 import { MoreIcon } from "../app/Icons.tsx";
 import { WindowFrame, toolClass } from "../window/Window.tsx";
-import { useBehind } from "../window/history.ts";
 import { Thread } from "./Thread.tsx";
 import { useDetail } from "./useDetail.ts";
 import { useLive, useServes } from "../store/hooks.ts";
@@ -136,6 +135,9 @@ export interface TaskWindowProps {
   readonly refused?: FolderRefusal | undefined;
   /** It was opened to correct its title (F2 on its row): the title's editor is open. */
   readonly renaming?: boolean;
+  /** The task the window followed here from, by its reference: Back goes to it. */
+  readonly behind?: string | undefined;
+  readonly onBack?: () => void;
   readonly onClose: () => void;
 }
 
@@ -969,8 +971,10 @@ function TitleEditor({
         }}
         onBlur={(event) => {
           // The browser window lost focus (another app, another tab) or the page goes away: the
-          // field keeps what was typed for its return.
+          // field keeps what was typed for its return. Nor is focus the window gives itself as it
+          // opens the person leaving the field.
           if (!document.hasFocus() || pageLeaving()) return;
+          if (event.relatedTarget instanceof Element && event.relatedTarget.role === "dialog") return;
           // Focus went to another control: it stays there. Nowhere: back to the title.
           finish(true, event.relatedTarget === null);
         }}
@@ -996,19 +1000,27 @@ function TaskPath({
   readonly onFollow: (task: Pick<TaskRow, "ref">) => void;
 }) {
   const state = useLive();
+  // A window drawn without the page's router (a component's own test) reads its path as text.
+  const routed = (useRouter({ warn: false }) as unknown) !== null;
   const space = state.space?.id ?? "";
   const nodes = trail(state.nodes, task.parent);
   const above = task.above === undefined ? undefined : state.tasks.get(task.above);
-  const parts: ReactNode[] = nodes.map((node) => (
-    <Link
-      key={node.id}
-      to="/s/$space/project/$project"
-      params={{ space, project: node.id }}
-      dir="auto"
-    >
-      {node.title}
-    </Link>
-  ));
+  const parts: ReactNode[] = nodes.map((node) =>
+    !routed ? (
+      <span key={node.id} dir="auto">
+        {node.title}
+      </span>
+    ) : (
+      <Link
+        key={node.id}
+        to="/s/$space/project/$project"
+        params={{ space, project: node.id }}
+        dir="auto"
+      >
+        {node.title}
+      </Link>
+    ),
+  );
   if (above !== undefined) {
     parts.push(
       <button
@@ -1098,6 +1110,8 @@ export function TaskWindow({
   actions: given,
   refused,
   renaming = false,
+  behind,
+  onBack,
   onClose,
 }: TaskWindowProps) {
   const t = useT();
@@ -1106,7 +1120,6 @@ export function TaskWindow({
   const space = live.spaceId ?? "";
   const edits = useEdits();
   const { leaving: holding } = useEditState();
-  const behind = useBehind();
   const state = useLive();
   // A task in the Trash is for reading until it is restored, and one whose state is not known
   // until it is read again: the window gets only the actions that read (actions.ts).
@@ -1296,16 +1309,16 @@ export function TaskWindow({
   const behindTitle =
     behind === undefined
       ? undefined
-      : ([...state.tasks.values()].find((row) => row.ref === behind.ref)?.title ?? behind.ref);
+      : ([...state.tasks.values()].find((row) => row.ref === behind)?.title ?? behind);
 
   return (
     <WindowFrame
       id={task.id}
       path={<TaskPath task={task} onFollow={actions.show} />}
       back={
-        behind === undefined
+        behindTitle === undefined || onBack === undefined
           ? undefined
-          : { label: t("window.back", { title: behindTitle ?? "" }), go: behind.back }
+          : { label: t("window.back", { title: behindTitle }), go: onBack }
       }
       menu={<TaskMenu task={task} still={still} />}
       onClose={onClose}

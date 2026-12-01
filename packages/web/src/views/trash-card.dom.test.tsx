@@ -218,7 +218,8 @@ const settle = () =>
     for (let i = 0; i < 10; i += 1) await Promise.resolve();
   });
 
-const card = () => container.querySelector<HTMLElement>(`li[data-key="${TASK}"]`);
+const card = () =>
+  document.querySelector<HTMLElement>(`[data-part="window-dialog"][data-key="${TASK}"]`);
 
 /** A key pressed on an element, as the keyboard sends it. */
 const press = (target: Element, key: string, mods: KeyboardEventInit = {}) => {
@@ -252,10 +253,11 @@ describe("[A5.trash.web.card] the card of a task in the Trash is for reading", (
         part.click();
       });
     }
-    // Every button but Restore, the one way back, and the title and Collapse, which fold the card:
-    // Copy, Show, More and the like only read.
+    // Every button but Restore, the one way back, and the window's own, which close it, go back,
+    // open its menu or show its properties: Copy, Show, More and the like only read.
+    const own = ["restore", "window-close", "window-back", "window-menu", "window-details"];
     for (const button of shown?.querySelectorAll<HTMLElement>("button, [role='button']") ?? []) {
-      if (["restore", "collapse", "title"].includes(button.dataset["part"] ?? "")) continue;
+      if (own.includes(button.dataset["part"] ?? "")) continue;
       act(() => {
         button.click();
       });
@@ -268,7 +270,7 @@ describe("[A5.trash.web.card] the card of a task in the Trash is for reading", (
       press(field, "Enter", { metaKey: true });
     }
     // The title, which a live task edits in place.
-    const title = shown?.querySelector<HTMLElement>('[data-part="title"]');
+    const title = shown?.querySelector<HTMLElement>('[data-part="window-title"]');
     if (title !== null && title !== undefined) press(title, "F2");
     await settle();
 

@@ -187,9 +187,9 @@ function apply(message: SnapshotMessage | BatchMessage) {
   });
 }
 
-const rowsInDom = () => [...container.querySelectorAll<HTMLElement>("li[data-key]")];
+const rowsInDom = () => [...document.querySelectorAll<HTMLElement>("li[data-key]")];
 const titleOf = (key: string) =>
-  container.querySelector<HTMLElement>(`li[data-key="${key}"] [data-part="title"]`);
+  document.querySelector<HTMLElement>(`li[data-key="${key}"] [data-part="title"]`);
 const counts = () => new Map(renders);
 /** The rows whose render count went up since `before`. */
 const renderedSince = (before: ReadonlyMap<string, number>) =>
@@ -203,7 +203,7 @@ describe("[A5.3.25.web.render-count] a store update renders only the rows it cha
     mount(<TaskList view="open" filter={OPEN} empty="" />);
     apply(snapshot(tasks));
     expect(rowsInDom()).toHaveLength(30);
-    expect(container.querySelector("[data-list]")?.getAttribute("data-virtual")).toBe("false");
+    expect(document.querySelector("[data-list]")?.getAttribute("data-virtual")).toBe("false");
     const before = counts();
     const edited = { ...task(7), title: "Task 7, renamed", version: 2 };
     apply(batch([edited], ["title"], "agent"));
@@ -215,7 +215,7 @@ describe("[A5.3.25.web.render-count] a store update renders only the rows it cha
     const tasks = Array.from({ length: 1_000 }, (_, i) => task(i + 1));
     mount(<TaskList view="open" filter={OPEN} empty="" />);
     apply(snapshot(tasks));
-    const list = container.querySelector("[data-list]");
+    const list = document.querySelector("[data-list]");
     expect(list?.getAttribute("data-virtual")).toBe("true");
     // 800 px of 52 px items, plus 10 each way: far fewer than 1,000.
     const mounted = rowsInDom().length;
@@ -235,7 +235,7 @@ describe("[A5.3.25.web.render-count] a store update renders only the rows it cha
     const tasks = Array.from({ length: 12 }, (_, i) => task(i + 1));
     mount(<TaskList view="open" filter={OPEN} empty="" />);
     apply(snapshot(tasks));
-    const star = container.querySelector<HTMLButtonElement>(
+    const star = document.querySelector<HTMLButtonElement>(
       `li[data-key="${tasks[0]?.id ?? ""}"] [data-part="star"]`,
     );
     expect(star?.getAttribute("aria-pressed")).toBe("false");
@@ -262,6 +262,11 @@ describe("[A5.3.22.web.list-keys] the list's keyboard and focus", () => {
   };
   const focused = () =>
     document.activeElement?.closest<HTMLElement>("li[data-key]")?.dataset["key"];
+  /** The window's overlay and the list's focus settle after a frame. */
+  const frame = () =>
+    act(async () => {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    });
 
   test("one title in the tab order; j, k, the arrows, Home, End, [ and ] move it", () => {
     const tasks = [task(1), task(2), task(3, { parent: "a_2" }), task(4, { parent: "a_2" })];
@@ -278,12 +283,12 @@ describe("[A5.3.22.web.list-keys] the list's keyboard and focus", () => {
       live.store.flush();
     });
     const tabbable = () =>
-      [...container.querySelectorAll<HTMLElement>('[data-part="title"]')]
+      [...document.querySelectorAll<HTMLElement>('[data-part="title"]')]
         .filter((b) => b.tabIndex === 0)
         .map((b) => b.closest<HTMLElement>("li")?.dataset["key"]);
     expect(tabbable()).toEqual([tasks[0]?.id]);
     // The other controls of a row that is not current are out of the tab order too.
-    const second = container.querySelector(`li[data-key="${tasks[1]?.id ?? ""}"]`);
+    const second = document.querySelector(`li[data-key="${tasks[1]?.id ?? ""}"]`);
     expect([...(second?.querySelectorAll("button") ?? [])].every((b) => b.tabIndex === -1)).toBe(
       true,
     );
@@ -313,21 +318,29 @@ describe("[A5.3.22.web.list-keys] the list's keyboard and focus", () => {
     expect(focused()).toBe(tasks[0]?.id);
   });
 
-  test("Enter expands through the title, Escape collapses and focuses the title", () => {
+  test("the title opens the task's window; Escape closes it and focus is back on the title", async () => {
     const tasks = [task(1), task(2)];
     mount(<TaskList view="open" filter={OPEN} empty="" />);
     apply(snapshot(tasks));
-    const title = titleOf(tasks[1]?.id ?? "");
+    const id = tasks[1]?.id ?? "";
+    const title = titleOf(id);
+    expect(title?.getAttribute("aria-haspopup")).toBe("dialog");
     act(() => {
       title?.focus();
       title?.click();
     });
-    expect(title?.getAttribute("aria-expanded")).toBe("true");
-    const region = container.querySelector(`#${title?.getAttribute("aria-controls") ?? "none"}`);
-    expect(region?.getAttribute("role")).toBe("region");
+    await frame();
+    const dialog = () => document.querySelector(`[data-part="window-dialog"][data-key="${id}"]`);
+    expect(dialog()?.getAttribute("role")).toBe("dialog");
+    // The list does not change under its window.
+    expect(rowsInDom().map((r) => r.dataset["key"])).toEqual(tasks.map((t) => t.id));
+    act(() => {
+      dialog()?.querySelector<HTMLElement>('[data-part="window-heading"]')?.focus();
+    });
     press("Escape");
-    expect(title?.getAttribute("aria-expanded")).toBe("false");
-    expect(focused()).toBe(tasks[1]?.id);
+    await frame();
+    expect(dialog()).toBeNull();
+    expect(focused()).toBe(id);
   });
 
   test("a focused row that an update takes out of the view stays until focus leaves", () => {
@@ -347,7 +360,7 @@ describe("[A5.3.22.web.list-keys] the list's keyboard and focus", () => {
     expect(rowsInDom().map((r) => r.dataset["key"])).toEqual(tasks.map((t) => t.id));
     expect(focused()).toBe(tasks[1]?.id);
     act(() => {
-      container.querySelector<HTMLElement>("#outside")?.focus();
+      document.querySelector<HTMLElement>("#outside")?.focus();
     });
     expect(rowsInDom().map((r) => r.dataset["key"])).toEqual([tasks[0]?.id, tasks[2]?.id]);
   });
@@ -389,7 +402,7 @@ describe("[A5.3.22.web.list-keys] the list's keyboard and focus", () => {
     expect(groupOf(moved.id)).toBe("Lumen");
     expect(rowsInDom().filter((r) => r.dataset["key"] === moved.id)).toHaveLength(1);
     act(() => {
-      container.querySelector<HTMLElement>("#outside")?.focus();
+      document.querySelector<HTMLElement>("#outside")?.focus();
     });
     expect(groupOf(moved.id)).toBe("Home");
   });
@@ -414,7 +427,7 @@ describe("[A5.3.22.web.list-keys] the list's keyboard and focus", () => {
     // Each row still announces its place as shown.
     expect(rowsInDom().map((r) => r.getAttribute("aria-posinset"))).toEqual(["1", "2", "3"]);
     act(() => {
-      container.querySelector<HTMLElement>("#outside")?.focus();
+      document.querySelector<HTMLElement>("#outside")?.focus();
     });
     expect(rowsInDom().map((r) => r.dataset["key"])).toEqual([
       tasks[1]?.id,
@@ -440,7 +453,7 @@ describe("[A5.3.22.web.list-keys] the list's keyboard and focus", () => {
     expect(document.activeElement).toBe(title);
     expect(container.textContent).not.toContain("Nothing open.");
     act(() => {
-      container.querySelector<HTMLElement>("#outside")?.focus();
+      document.querySelector<HTMLElement>("#outside")?.focus();
     });
     expect(rowsInDom()).toHaveLength(0);
     expect(container.textContent).toContain("Nothing open.");
@@ -456,7 +469,7 @@ describe("[A5.3.22.web.list-keys] the list's keyboard and focus", () => {
     apply(batch([{ ...task(3), status: "waiting", version: 2 }], ["status"], "agent"));
     expect(focused()).toBe(tasks[2]?.id);
     // Only the held, focused row's title is in the tab order.
-    const tabbable = [...container.querySelectorAll<HTMLElement>('[data-part="title"]')]
+    const tabbable = [...document.querySelectorAll<HTMLElement>('[data-part="title"]')]
       .filter((b) => b.tabIndex === 0)
       .map((b) => b.closest<HTMLElement>("li")?.dataset["key"]);
     expect(tabbable).toEqual([tasks[2]?.id]);
@@ -465,19 +478,28 @@ describe("[A5.3.22.web.list-keys] the list's keyboard and focus", () => {
     expect(focused()).toBe(tasks[3]?.id);
   });
 
-  test("F2 edits the title in place; Escape and Enter put focus back on it before the next key", () => {
+  test("F2 opens the window to correct the title; Escape and Enter put focus back on the window's title, and closed, on the row", async () => {
     const tasks = [task(1), task(2)];
     mount(<TaskList view="open" filter={OPEN} empty="" />);
     apply(snapshot(tasks));
     const second = tasks[1]?.id ?? "";
+    const field = () =>
+      document.querySelector<HTMLInputElement>(
+        `[data-part="window-dialog"][data-key="${second}"] [data-part="title-edit"]`,
+      );
     act(() => {
       titleOf(second)?.focus();
-      titleOf(second)?.click();
     });
-    expect(titleOf(second)?.getAttribute("aria-expanded")).toBe("true");
     press("F2");
-    expect(document.activeElement?.getAttribute("data-part")).toBe("title-edit");
+    await frame();
+    act(() => {
+      field()?.focus();
+    });
     press("Escape");
+    expect(field()).toBeNull();
+    expect(document.activeElement?.getAttribute("data-part")).toBe("window-title");
+    press("Escape");
+    await frame();
     expect(document.activeElement).toBe(titleOf(second));
     press("Home");
     expect(focused()).toBe(tasks[0]?.id);
@@ -486,10 +508,14 @@ describe("[A5.3.22.web.list-keys] the list's keyboard and focus", () => {
       titleOf(second)?.focus();
     });
     press("F2");
-    const field = document.activeElement as HTMLInputElement;
-    field.value = "Task 2, renamed";
+    await frame();
+    act(() => {
+      field()?.focus();
+    });
+    const typed = field();
+    if (typed !== null) typed.value = "Task 2, renamed";
     press("Enter");
-    expect(document.activeElement).toBe(titleOf(second));
+    expect(document.activeElement?.getAttribute("data-part")).toBe("window-title");
     expect(updates).toEqual([
       expect.objectContaining({ task: second, set: { title: "Task 2, renamed" } }),
     ]);
@@ -515,7 +541,7 @@ describe("[A5.3.11.web.row-base] a row's action goes with the base of the task a
         "agent",
       ),
     );
-    const move = container.querySelector<HTMLButtonElement>(
+    const move = document.querySelector<HTMLButtonElement>(
       `li[data-key="${id}"] [data-part="move"]`,
     );
     // Held under focus, the row still shows the Inbox task it was, with its Move to Open.
@@ -544,7 +570,7 @@ describe("[A5.3.11.web.inbox-exit] the Inbox's exit files the task with the stat
       snapshot([waiting, task(2, { inbox: true, status: "backlog" }), task(3, { inbox: true })]),
     );
     const exit = (n: number) =>
-      container.querySelector<HTMLButtonElement>(`li[data-key="${task(n).id}"] [data-part="move"]`);
+      document.querySelector<HTMLButtonElement>(`li[data-key="${task(n).id}"] [data-part="move"]`);
     expect([exit(1), exit(2), exit(3)].map((b) => b?.textContent)).toEqual([
       "Move to Waiting",
       "Move to Backlog",
@@ -565,7 +591,7 @@ describe("[P1.web.finish-focus] after the finish dialog, focus goes where the an
   const asked = () => {
     mount(<TaskList view="open" filter={OPEN} empty="" />);
     apply(snapshot([parent, ...steps, next]));
-    const box = container.querySelector<HTMLInputElement>(
+    const box = document.querySelector<HTMLInputElement>(
       `li[data-key="${parent.id}"] [data-part="check"]`,
     );
     act(() => {

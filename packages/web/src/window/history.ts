@@ -86,16 +86,11 @@ export function useTaskWindow(): (task: Pick<TaskRow, "ref"> | undefined, gone?:
   );
 }
 
-/** The task the window followed from, by its reference, and the way back to it. */
-export function useBehind(): { readonly ref: string; readonly back: () => void } | undefined {
-  const router = useRouter();
-  const behind = useRouterState({ select: (s) => s.location.state.behind });
-  return behind === undefined
-    ? undefined
-    : {
-        ref: behind,
-        back: () => {
-          router.history.back();
-        },
-      };
+/**
+ * The task the window on screen followed from, by its reference: its entry holds it, also after a
+ * reload. Read from the browser's entry, so a window needs no router to show it.
+ */
+export function behindNow(): string | undefined {
+  const behind = (window.history.state as { behind?: unknown } | null)?.behind;
+  return typeof behind === "string" ? behind : undefined;
 }
