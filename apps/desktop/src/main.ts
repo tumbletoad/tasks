@@ -1,0 +1,349 @@
+// The desktop window: Electron around the service's own page. The window is a client of the
+// service, which runs under the OS's service manager with or without it; closing the window quits
+// the window only.
+//
+// A start:
+//   1. takes the single-instance lock in `~/.ttasks/state/desktop` (the window's profile). A second
+//      start hands the first its checked space ID and task reference, prints `handed` and quits;
+//   2. shows the window on its own status page and prints `ready` (`ttasks open` waits for one of
+//      the two words: without them it opens the browser instead, see packages/cli/src/window.ts);
+//   3. runs this version's `ttasks open --print-url --json`, which starts the service if needed,
+//      proves its listener and mints a one-time code, and loads that URL itself. The code passes
+//      only through the command's stdout pipe and `loadURL`: never an argument, a log or a file.
+//
+// The page is the service's: the window shows that origin and its own status page only. Every other
+// navigation, redirect, subframe, popup, webview and permission is refused; a web link a person
+// clicked opens in their browser.
+import { spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { app, BrowserWindow, ipcMain, Menu, screen, session, shell } from "electron";
+import { DESKTOP_APP_ID, envVar, PRODUCT_ID, PRODUCT_NAME } from "@ttasks/brand";
+import { atomicWrite, makeDir } from "@ttasks/files";
+import { hostFacts, resolveLayout } from "@ttasks/service/paths";
+import { OPEN, SIGN_IN } from "./channels.ts";
+import {
+  boundsToOpen,
+  checkedTarget,
+  DEFAULT_SIZE,
+  GESTURE_MS,
+  isWebLink,
+  MIN_SIZE,
+  onOrigin,
+  readPlace,
+  readSignIn,
+  routeOf,
+  SIGN_IN_AGAIN_MS,
+  signInArgs,
+  targetOf,
+  type Place,
+  type SignIn,
+  type Target,
+} from "./rules.ts";
+
+/** The page's background (Sumi's), so the window shows no white flash before the page paints. */
+const BACKGROUND = "#171614";
+/** How long the command line may take to start the service and answer. */
+const SIGN_IN_MS = 120_000;
+const STDOUT_MAX = 64 * 1024;
+
+const profile = join(resolveLayout(hostFacts()).state, "desktop");
+const placeFile = join(profile, "window.json");
+const statusPage = join(__dirname, "status.html");
+const STATUS_URL = pathToFileURL(statusPage).href;
+
+let win: BrowserWindow | undefined;
+/** The service's origin while the window shows its page; undefined on the status page. */
+let origin: string | undefined;
+let signingIn = false;
+let lastSignIn = 0;
+let lastGesture = 0;
+
+/** One word to `ttasks open`, which reads it from the pipe. Nothing else is ever printed. */
+function announce(word: "ready" | "handed"): void {
+  try {
+    process.stdout.write(`${word}\n`);
+  } catch {
+    // The launcher let go already: nobody waits for the word.
+  }
+}
+process.stdout.on("error", () => undefined);
+process.stderr.on("error", () => undefined);
+
+/** This version's command line, or the development one `pnpm desktop` names. */
+function command(): { file: string; args: string[] } {
+  const dev = app.isPackaged ? undefined : process.env[envVar("DESKTOP_CLI")];
+  if (dev !== undefined) {
+    const parsed = JSON.parse(dev) as unknown;
+    if (Array.isArray(parsed) && parsed.length > 0 && parsed.every((a) => typeof a === "string")) {
+      const [file, ...args] = parsed;
+      return { file: file ?? "", args };
+    }
+  }
+  const exe = process.platform === "win32" ? `${PRODUCT_ID}.exe` : PRODUCT_ID;
+  return { file: join(dirname(process.execPath), "..", "bin", exe), args: [] };
+}
+
+const MISSING: SignIn = {
+  error: {
+    message: `${PRODUCT_NAME}'s command is missing from this install.`,
+    hint: `Install ${PRODUCT_NAME} again.`,
+  },
+};
+
+/** Runs `ttasks open --print-url --json` and reads its answer from the pipe. */
+function askForSignIn(target: Target): Promise<SignIn> {
+  const { file, args } = command();
+  return new Promise((resolve) => {
+    let out = "";
+    let child;
+    try {
+      child = spawn(file, [...args, ...signInArgs(target)], {
+        stdio: ["ignore", "pipe", "ignore"],
+        shell: false,
+        windowsHide: true,
+      });
+    } catch {
+      resolve(MISSING);
+      return;
+    }
+    const timer = setTimeout(() => {
+      child.kill();
+    }, SIGN_IN_MS);
+    child.stdout.setEncoding("utf8");
+    child.stdout.on("data", (chunk: string) => {
+      if (out.length < STDOUT_MAX) out += chunk;
+    });
+    child.once("error", (error: NodeJS.ErrnoException) => {
+      clearTimeout(timer);
+      resolve(
+        error.code === "ENOENT"
+          ? MISSING
+          : { error: { message: `${PRODUCT_NAME}'s command could not run.` } },
+      );
+    });
+    child.once("close", () => {
+      clearTimeout(timer);
+      resolve(
+        readSignIn(out) ?? {
+          error: {
+            message: `${PRODUCT_NAME}'s command gave no sign-in.`,
+            hint: `Run ${PRODUCT_ID} open in a terminal to see why.`,
+          },
+        },
+      );
+    });
+  });
+}
+
+function showStatus(error?: { message: string; hint?: string }): void {
+  origin = undefined;
+  const query: Record<string, string> =
+    error === undefined ? {} : { m: error.message, h: error.hint ?? "" };
+  win?.loadFile(statusPage, { query }).catch(() => undefined);
+}
+
+/** The page's own path, so a sign-in after a reload lands where the person was. */
+function currentPath(): string | undefined {
+  const url = win?.webContents.getURL() ?? "";
+  if (!onOrigin(url, origin)) return undefined;
+  const { pathname } = new URL(url);
+  return /^\/[A-Za-z0-9_/-]{0,300}$/.test(pathname) ? pathname : undefined;
+}
+
+async function signIn(target: Target): Promise<void> {
+  if (signingIn || win === undefined) return;
+  signingIn = true;
+  const keep = routeOf(target) ?? currentPath();
+  try {
+    const answer = await askForSignIn(target);
+    if ("error" in answer) {
+      showStatus(answer.error);
+      return;
+    }
+    let url = answer.url;
+    if (routeOf(target) === undefined && keep !== undefined && keep !== "/") {
+      url = `${url.replace(/&to=.*$/, "")}&to=${encodeURIComponent(keep)}`;
+    }
+    origin = answer.origin;
+    lastSignIn = Date.now();
+    await win.loadURL(url).catch(() => undefined);
+  } finally {
+    signingIn = false;
+  }
+}
+
+function readSavedPlace(): Place | undefined {
+  try {
+    return readPlace(JSON.parse(readFileSync(placeFile, "utf8")));
+  } catch {
+    return undefined;
+  }
+}
+
+function savePlace(window: BrowserWindow): void {
+  if (window.isDestroyed() || window.isMinimized() || window.isFullScreen()) return;
+  const maximized = window.isMaximized();
+  const b = maximized ? window.getNormalBounds() : window.getBounds();
+  const place: Place = {
+    bounds: { x: b.x, y: b.y, width: b.width, height: b.height },
+    maximized,
+  };
+  try {
+    atomicWrite(placeFile, `${JSON.stringify(place)}\n`, 0o600);
+  } catch {
+    // The window opens at its default place next time.
+  }
+}
+
+function openOutside(url: string): void {
+  if (isWebLink(url) && Date.now() - lastGesture < GESTURE_MS) void shell.openExternal(url);
+}
+
+function createWindow(target: Target): void {
+  const place = readSavedPlace();
+  const bounds = boundsToOpen(
+    place,
+    screen.getAllDisplays().map((d) => d.bounds),
+  );
+  const window = new BrowserWindow({
+    ...(bounds ?? DEFAULT_SIZE),
+    minWidth: MIN_SIZE.width,
+    minHeight: MIN_SIZE.height,
+    show: false,
+    autoHideMenuBar: true,
+    backgroundColor: BACKGROUND,
+    title: PRODUCT_NAME,
+    icon: join(__dirname, "icon.png"),
+    webPreferences: {
+      preload: join(__dirname, "preload.cjs"),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      webviewTag: false,
+      navigateOnDragDrop: false,
+    },
+  });
+  win = window;
+  if (bounds !== undefined && place?.maximized === true) window.maximize();
+  window.once("ready-to-show", () => {
+    window.show();
+    announce("ready");
+    void signIn(target);
+  });
+  let timer: NodeJS.Timeout | undefined;
+  const later = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      savePlace(window);
+    }, 500);
+  };
+  window.on("resize", later);
+  window.on("move", later);
+  window.on("close", () => {
+    clearTimeout(timer);
+    savePlace(window);
+  });
+  window.on("closed", () => {
+    win = undefined;
+  });
+  const contents = window.webContents;
+  contents.on("did-fail-load", (_event, code, _text, url, isMainFrame) => {
+    // -3 is a load the window itself replaced (ERR_ABORTED).
+    if (isMainFrame && code !== -3 && onOrigin(url, origin)) {
+      showStatus({
+        message: `${PRODUCT_NAME}'s service did not answer.`,
+        hint: "Try again: the service may have moved to another port or restarted.",
+      });
+    }
+  });
+  contents.on("render-process-gone", () => {
+    showStatus({ message: "The page stopped.", hint: "Try again." });
+  });
+  showStatus();
+}
+
+/** Every web contents the app makes: only the service's origin, nothing that opens more. */
+app.on("web-contents-created", (_event, contents) => {
+  contents.on("will-navigate", (event) => {
+    if (!onOrigin(event.url, origin)) {
+      event.preventDefault();
+      openOutside(event.url);
+    }
+  });
+  contents.on("will-frame-navigate", (event) => {
+    if (!event.isMainFrame) event.preventDefault();
+  });
+  contents.on("will-redirect", (event) => {
+    if (!onOrigin(event.url, origin)) event.preventDefault();
+  });
+  contents.on("will-attach-webview", (event) => {
+    event.preventDefault();
+  });
+  contents.setWindowOpenHandler(({ url }) => {
+    openOutside(url);
+    return { action: "deny" };
+  });
+  contents.on("input-event", (_event, input) => {
+    if (input.type === "mouseDown" || input.type === "keyDown" || input.type === "rawKeyDown") {
+      lastGesture = Date.now();
+    }
+  });
+});
+
+ipcMain.on(SIGN_IN, (event) => {
+  const frame = event.senderFrame;
+  if (win === undefined || frame === null || frame !== win.webContents.mainFrame) return;
+  const fromPage = onOrigin(frame.url, origin);
+  const fromStatus = frame.url.split(/[?#]/)[0] === STATUS_URL;
+  if (!fromPage && !fromStatus) return;
+  if (fromPage && Date.now() - lastSignIn < SIGN_IN_AGAIN_MS) {
+    showStatus({ message: `${PRODUCT_NAME} could not keep its sign-in.`, hint: "Try again." });
+    return;
+  }
+  void signIn({});
+});
+
+if (process.platform === "linux") {
+  // The Wayland app ID and the X11 window class, taken from the desktop entry's name: the dock
+  // matches the window to the entry by it. Before ready, so the first window has it.
+  app.setDesktopName(`${DESKTOP_APP_ID}.desktop`);
+}
+makeDir(profile, 0o700);
+app.setPath("userData", profile);
+Menu.setApplicationMenu(null);
+
+const target = targetOf(process.argv);
+if (!app.requestSingleInstanceLock(target)) {
+  announce("handed");
+  app.quit();
+} else {
+  app.on("second-instance", (_event, _argv, _cwd, data) => {
+    if (win === undefined) return;
+    if (win.isMinimized()) win.restore();
+    win.show();
+    win.focus();
+    const asked = checkedTarget(data);
+    const route = routeOf(asked);
+    if (route === undefined) return;
+    if (onOrigin(win.webContents.getURL(), origin)) win.webContents.send(OPEN, route);
+    else void signIn(asked);
+  });
+  app.on("window-all-closed", () => {
+    app.quit();
+  });
+  void app.whenReady().then(() => {
+    const ses = session.defaultSession;
+    ses.setPermissionRequestHandler((_contents, permission, callback, details) => {
+      callback(
+        permission === "clipboard-sanitized-write" && onOrigin(details.requestingUrl, origin),
+      );
+    });
+    ses.setPermissionCheckHandler(
+      (_contents, permission, requestingOrigin) =>
+        permission === "clipboard-sanitized-write" && requestingOrigin === origin,
+    );
+    createWindow(target);
+  });
+}

@@ -1,8 +1,8 @@
 // `pnpm build`: one platform's version folder and archive in dist/,
 // with SHA256SUMS. Steps, each of which stops the build when it fails:
 //   1. the official Node for the platform, downloaded and verified (node-runtime.ts),
-//   2. the page (packages/web's buildWeb), the bundles (bundle.ts) and the launchers
-//      (launchers.ts),
+//   2. the page (packages/web's buildWeb), the bundles (bundle.ts), the launchers
+//      (launchers.ts) and, on Linux, the desktop window on the pinned Electron (apps/desktop),
 //   3. the version folder with manifest.json (version-folder.ts), checked against its manifest,
 //   4. no path of the build machine in any file the build made,
 //   5. the archive, read back and compared with the folder, and SHA256SUMS,
@@ -24,6 +24,7 @@ import {
   type VersionManifest,
 } from "../../packages/service/src/version/folder.ts";
 import { buildWeb } from "../../packages/web/build.ts";
+import { fetchElectron, linuxApp, type ElectronPlatform } from "../../apps/desktop/build.ts";
 import {
   INSTALLER_KINDS,
   installerName,
@@ -40,7 +41,7 @@ import {
   windowsLaunchers,
 } from "./launchers.ts";
 import { fetchNodeRuntime, sha256, type FetchedRuntime } from "./node-runtime.ts";
-import { ARCHIVE_NAME, archiveName, hostPlatform, type Platform } from "./platforms.ts";
+import { ARCHIVE_NAME, archiveName, hostPlatform, osOf, type Platform } from "./platforms.ts";
 import {
   distArchives,
   RAW_SIGNATURE,
@@ -178,6 +179,14 @@ async function makeVersionFolder(
     ui: { out: web.out, files: web.files },
     thirdParty: bundled.thirdParty,
     repoRoot: root,
+    ...(osOf(platform) === "linux"
+      ? {
+          app: await linuxApp(
+            await fetchElectron(platform as ElectronPlatform, join(options.work, "cache")),
+            identity.version,
+          ),
+        }
+      : {}),
   });
   const problems = checkVersionFolder(out);
   if (problems.length > 0)

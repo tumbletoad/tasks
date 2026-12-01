@@ -1,0 +1,161 @@
+// The window's rules that need no Electron: what a start's arguments may name, what the command
+// line's sign-in answer must look like, which navigations stay in the window, and where the window
+// is put back. main.ts applies them; test/rules.test.ts holds them.
+
+/** A space's ID and a task's reference, as the page's routes take them (packages/web route.ts). */
+export const SPACE_ID = /^sp_[0-9a-z]{26}$/;
+export const TASK_REF = /^[A-Za-z0-9_-]{1,64}$/;
+
+/** What a start asks the window to show: only checked IDs, never text a person wrote. */
+export interface Target {
+  readonly space?: string;
+  readonly task?: string;
+}
+
+/** The arguments `ttasks open` passes the window, read from any argv; anything else is ignored. */
+export const SPACE_ARG = "--ttasks-space=";
+export const TASK_ARG = "--ttasks-task=";
+
+export function targetOf(argv: readonly string[]): Target {
+  const value = (prefix: string) => argv.find((a) => a.startsWith(prefix))?.slice(prefix.length);
+  return checkedTarget({ space: value(SPACE_ARG), task: value(TASK_ARG) });
+}
+
+/** A target from untrusted values: each kept only when it has its shape. */
+export function checkedTarget(value: unknown): Target {
+  const v = typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
+  const space =
+    typeof v["space"] === "string" && SPACE_ID.test(v["space"]) ? v["space"] : undefined;
+  const task = typeof v["task"] === "string" && TASK_REF.test(v["task"]) ? v["task"] : undefined;
+  return { ...(space === undefined ? {} : { space }), ...(task === undefined ? {} : { task }) };
+}
+
+/** The command line's arguments that ask the service for a sign-in to `target`. */
+export function signInArgs(target: Target): string[] {
+  return [
+    "open",
+    "--print-url",
+    "--json",
+    ...(target.space === undefined ? [] : ["--space", target.space]),
+    ...(target.task === undefined ? [] : ["--task", target.task]),
+  ];
+}
+
+/** The page's route for a target, as `ttasks open` makes it, or undefined for none. */
+export function routeOf(target: Target): string | undefined {
+  if (target.space === undefined)
+    return target.task === undefined ? undefined : `/task/${target.task}`;
+  return target.task === undefined
+    ? `/s/${target.space}`
+    : `/s/${target.space}/task/${target.task}`;
+}
+
+/** The answer of `ttasks open --print-url --json`: the sign-in URL, or the error to show. */
+export type SignIn =
+  | { readonly url: string; readonly origin: string }
+  | { readonly error: { readonly message: string; readonly hint?: string } };
+
+const SIGN_IN_URL =
+  /^http:\/\/127\.0\.0\.1:([1-9][0-9]{0,4})\/#k=[A-Za-z0-9_-]{43}(?:&to=[A-Za-z0-9%._~-]{1,400})?$/;
+
+/**
+ * Reads the command's stdout. Only a loopback URL of the sign-in's exact shape is taken, so whatever
+ * else the command printed is never loaded; an error keeps only its message and hint, as text.
+ */
+export function readSignIn(stdout: string): SignIn | undefined {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(stdout.trim());
+  } catch {
+    return undefined;
+  }
+  if (typeof parsed !== "object" || parsed === null) return undefined;
+  const p = parsed as Record<string, unknown>;
+  if (typeof p["url"] === "string") {
+    const match = SIGN_IN_URL.exec(p["url"]);
+    const port = Number(match?.[1]);
+    if (match === null || port > 65535) return undefined;
+    return { url: p["url"], origin: `http://127.0.0.1:${String(port)}` };
+  }
+  const error = p["error"];
+  if (typeof error !== "object" || error === null) return undefined;
+  const e = error as Record<string, unknown>;
+  if (typeof e["message"] !== "string") return undefined;
+  return {
+    error: {
+      message: e["message"].slice(0, 500),
+      ...(typeof e["hint"] === "string" ? { hint: e["hint"].slice(0, 500) } : {}),
+    },
+  };
+}
+
+/** Whether `url` is on `origin` (scheme, host and port), the one place the window may show. */
+export function onOrigin(url: string, origin: string | undefined): boolean {
+  if (origin === undefined || !URL.canParse(url)) return false;
+  return new URL(url).origin === origin;
+}
+
+/** A link the person's browser may open: http or https only, never a file or another scheme. */
+export function isWebLink(url: string): boolean {
+  if (!URL.canParse(url)) return false;
+  const { protocol } = new URL(url);
+  return protocol === "http:" || protocol === "https:";
+}
+
+export interface Bounds {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+export const DEFAULT_SIZE = { width: 1200, height: 800 } as const;
+export const MIN_SIZE = { width: 400, height: 360 } as const;
+
+/** The window's saved place: its normal bounds and whether it was maximized. */
+export interface Place {
+  readonly bounds: Bounds;
+  readonly maximized: boolean;
+}
+
+/** A saved place read from untrusted JSON, or undefined. */
+export function readPlace(value: unknown): Place | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  const v = value as Record<string, unknown>;
+  const bounds = v["bounds"];
+  if (typeof bounds !== "object" || bounds === null) return undefined;
+  const b = bounds as Record<string, unknown>;
+  const n = (key: string) => (Number.isInteger(b[key]) ? (b[key] as number) : undefined);
+  const [x, y, width, height] = [n("x"), n("y"), n("width"), n("height")];
+  if (x === undefined || y === undefined || width === undefined || height === undefined) return;
+  if (width < MIN_SIZE.width || height < MIN_SIZE.height) return undefined;
+  return { bounds: { x, y, width, height }, maximized: v["maximized"] === true };
+}
+
+const fits = (b: Bounds, d: Bounds) =>
+  b.x >= d.x && b.y >= d.y && b.x + b.width <= d.x + d.width && b.y + b.height <= d.y + d.height;
+
+/**
+ * The bounds to open with: the saved ones when they fit on a display that is connected now, else
+ * none (Electron centres the default size). A display unplugged since never leaves the window
+ * where nobody can see it.
+ */
+export function boundsToOpen(
+  saved: Place | undefined,
+  displays: readonly Bounds[],
+): Bounds | undefined {
+  if (saved === undefined) return undefined;
+  return displays.some((d) => fits(saved.bounds, d)) ? saved.bounds : undefined;
+}
+
+/**
+ * How long after a person's own click or key press a link may open in their browser: a page that
+ * opens links by itself, without one, opens nothing outside.
+ */
+export const GESTURE_MS = 2_000;
+
+/**
+ * A page that signs out again this soon after a sign-in loaded does not get another one at once:
+ * the window shows why instead, so a page that cannot keep a sign-in never loops.
+ */
+export const SIGN_IN_AGAIN_MS = 10_000;

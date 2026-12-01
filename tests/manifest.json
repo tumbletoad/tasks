@@ -4716,6 +4716,27 @@
       "profiles": ["v1"]
     },
     {
+      "id": "A5.web.desktop-token",
+      "title": "In the desktop window the page keeps its sign-in in a store in memory only: nothing reaches localStorage, and another page load starts signed out",
+      "owner": "M2",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "A2.desktop.window-rules",
+      "title": "The desktop window's rules: a start passes only a checked space ID and task reference; only a loopback sign-in URL of the command's exact shape is loaded and an error keeps its message and hint as text; the window stays on the service's origin and only http(s) links go outside; a saved place comes back only on a display that is connected now",
+      "owner": "M2",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "A2.3.9.cli.open-window",
+      "title": "ttasks open with the desktop window against a real service: the window gets the space's ID and the task and never a code; a start the window refused opens the browser with the reason in the fragment; --browser and --print-url never start it; an agent's shell starts no window; --no-sandbox is kept until --sandbox and refused without a window; Linux needs a display; the refusal's reason comes from the AppArmor switch",
+      "owner": "M2",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "A5.3.3.web.route",
       "title": "The page's paths by shape only: the space's views, areas, projects and task links, the skeleton's task links and a task without a space mapped onto them, anything else refused; the fragment gives a code of the sign-in code's shape and a page path, and nothing else",
       "source": "A5 3.3, A2 3.8.4, A7 3.9 M2.13, A7 3.12 M5.01",

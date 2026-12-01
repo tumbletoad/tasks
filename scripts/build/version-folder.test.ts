@@ -72,7 +72,11 @@ describe("[A2.3.12.2.build.version-folder] the version folder, its checks and it
     expect(plan("darwin-arm64")).toEqual(
       [...common, "bin/ttasks", "bin/ttasks-launchd", "runtime/node"].sort(),
     );
+    // The desktop window's binary and Chromium's helpers keep their exec bit too.
     expect([...executables("linux-x64")].sort()).toEqual([
+      "app/chrome-sandbox",
+      "app/chrome_crashpad_handler",
+      "app/ttasks-app",
       "bin/ttasks",
       "bin/ttasks-launchd",
       "runtime/node",

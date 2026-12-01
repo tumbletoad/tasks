@@ -1,0 +1,89 @@
+import { describe, expect, test } from "vitest";
+import {
+  boundsToOpen,
+  checkedTarget,
+  isWebLink,
+  onOrigin,
+  readPlace,
+  readSignIn,
+  routeOf,
+  signInArgs,
+  targetOf,
+} from "../src/rules.ts";
+
+const SPACE = "sp_0123456789abcdefghjkmnpqrs";
+const CODE = "A".repeat(42) + "_";
+
+describe("[A2.desktop.window-rules] the window's rules", () => {
+  test("a start names a space's ID and a task's reference, checked; anything else is dropped", () => {
+    expect(targetOf(["ttasks-app", `--ttasks-space=${SPACE}`, "--ttasks-task=M-14"])).toEqual({
+      space: SPACE,
+      task: "M-14",
+    });
+    expect(targetOf(["--ttasks-space=Mira", "--ttasks-task=a b"])).toEqual({});
+    expect(checkedTarget({ space: SPACE, task: "<script>" })).toEqual({ space: SPACE });
+    expect(checkedTarget("nonsense")).toEqual({});
+    expect(signInArgs({ space: SPACE, task: "M-1" })).toEqual([
+      "open",
+      "--print-url",
+      "--json",
+      "--space",
+      SPACE,
+      "--task",
+      "M-1",
+    ]);
+    expect(routeOf({ space: SPACE, task: "M-1" })).toBe(`/s/${SPACE}/task/M-1`);
+    expect(routeOf({ task: "M-1" })).toBe("/task/M-1");
+    expect(routeOf({})).toBeUndefined();
+  });
+
+  test("only a loopback sign-in URL of the command's exact shape is loaded", () => {
+    const url = `http://127.0.0.1:4100/#k=${CODE}&to=${encodeURIComponent(`/s/${SPACE}`)}`;
+    expect(readSignIn(JSON.stringify({ url, port: 4100 }))).toEqual({
+      url,
+      origin: "http://127.0.0.1:4100",
+    });
+    for (const bad of [
+      `http://example.com:4100/#k=${CODE}`,
+      `http://127.0.0.1:4100/elsewhere#k=${CODE}`,
+      `http://127.0.0.1:99999/#k=${CODE}`,
+      `file:///etc/passwd#k=${CODE}`,
+      `http://127.0.0.1:4100/#k=short`,
+    ]) {
+      expect(readSignIn(JSON.stringify({ url: bad }))).toBeUndefined();
+    }
+    expect(readSignIn("not json")).toBeUndefined();
+    expect(
+      readSignIn(
+        JSON.stringify({ error: { code: "x", message: "Not running.", hint: "Run it." } }),
+      ),
+    ).toEqual({ error: { message: "Not running.", hint: "Run it." } });
+  });
+
+  test("the window stays on the service's origin; only web links go outside", () => {
+    const origin = "http://127.0.0.1:4100";
+    expect(onOrigin("http://127.0.0.1:4100/s/x", origin)).toBe(true);
+    expect(onOrigin("http://127.0.0.1:4101/", origin)).toBe(false);
+    expect(onOrigin("http://localhost:4100/", origin)).toBe(false);
+    expect(onOrigin("http://127.0.0.1:4100/", undefined)).toBe(false);
+    expect(isWebLink("https://example.com/a")).toBe(true);
+    expect(isWebLink("file:///home")).toBe(false);
+    expect(isWebLink("javascript:alert(1)")).toBe(false);
+    expect(isWebLink("smb://server/share")).toBe(false);
+  });
+
+  test("the saved place comes back only on a display that is connected now", () => {
+    const place = readPlace({
+      bounds: { x: 100, y: 50, width: 900, height: 700 },
+      maximized: true,
+    });
+    expect(place).toEqual({ bounds: { x: 100, y: 50, width: 900, height: 700 }, maximized: true });
+    const display = { x: 0, y: 0, width: 1920, height: 1080 };
+    expect(boundsToOpen(place, [display])).toEqual(place?.bounds);
+    // The display it was on is gone: the default place.
+    expect(boundsToOpen(place, [{ x: 2000, y: 0, width: 1920, height: 1080 }])).toBeUndefined();
+    expect(readPlace({ bounds: { x: 0, y: 0, width: 10, height: 10 } })).toBeUndefined();
+    expect(readPlace({ bounds: { x: "0" } })).toBeUndefined();
+    expect(readPlace(null)).toBeUndefined();
+  });
+});
