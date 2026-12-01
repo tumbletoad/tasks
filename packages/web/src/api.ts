@@ -510,6 +510,14 @@ export class Api {
     return this.#result(`/api/v1/machine/${action}`, input);
   }
 
+  /** Settings > Updates (`updates`, `updates_check`, `updates_switch`, `update`). */
+  async updatesCall(
+    action: "updates" | "updates_check" | "updates_switch" | "update",
+    input: Record<string, unknown> = {},
+  ): Promise<unknown> {
+    return this.#result(`/api/v1/machine/${action}`, input);
+  }
+
   /** The folder chooser: the folders in the folder `path` names, or where to begin. */
   async folders(path: string): Promise<FolderListing> {
     return this.#result("/api/v1/machine/folders", { path });

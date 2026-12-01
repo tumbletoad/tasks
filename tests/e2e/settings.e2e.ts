@@ -568,7 +568,7 @@ test.describe("[A7.3.12.m5-11.e2e.window] Settings is a window over the view, wi
     await expect(settings(page)).toBeVisible();
     const box = await settings(page).boundingBox();
     expect(box?.width).toBe(390);
-    await expect(sections(page)).toHaveCount(7);
+    await expect(sections(page)).toHaveCount(8);
     await expect(heading(page)).toBeHidden();
     await sections(page).filter({ hasText: "Terminal" }).click();
     await expect(terminal(page)).toBeVisible();

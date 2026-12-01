@@ -242,6 +242,23 @@ button.item {
   color: var(--k-text);
 }
 
+/* A newer version: one quiet line across the foot, above its buttons. */
+.offer {
+  flex-basis: 100%;
+  padding: 6px 8px;
+  border-radius: 8px;
+  color: var(--k-muted);
+  font-size: 0.8125rem;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.offer:hover,
+.offer:focus-visible {
+  background: var(--k-hover);
+  color: var(--k-text);
+}
+
 /* Wraps, so a line that spans the foot can stand above the buttons. */
 .foot {
   display: flex;

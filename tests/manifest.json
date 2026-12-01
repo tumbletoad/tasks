@@ -5717,6 +5717,22 @@
       "profiles": ["v1"]
     },
     {
+      "id": "A2.3.12.6.update.page",
+      "title": "Settings > Updates and the side menu's line: a copy that does not update itself says so and offers no button; a newer version offers Update; runs at work make Update say so and offer to wait, stopping none; the attempt shows as it runs and with its reason when it failed; the switch turns the check off; the side menu offers a newer version only while no update to it runs or put it in place",
+      "source": "A2 3.12.6",
+      "owner": "M6",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "A2.3.12.6.update.page-e2e",
+      "title": "In Chromium and Firefox: from source Settings > Updates says this copy does not update itself and the side menu offers nothing; with an install's status, the side menu's one line opens Settings > Updates, runs at work make Update offer to wait, and the attempt shows under way while the line is gone; screenshots at 1,440 and 390 px in Sumi and Washi, axe clean",
+      "source": "A2 3.12.6",
+      "owner": "M6",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "A2.3.12.6.update.hand-over",
       "title": "The update's hand-over for real: a detached process starts and runs on by itself; under a user systemd a transient unit runs it while the journal holds none of its output; a systemd-run that cannot start the unit rejects with its exit code and its own words",
       "source": "A2 3.12.6",
