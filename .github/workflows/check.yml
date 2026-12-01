@@ -82,9 +82,12 @@ jobs:
 
       # nss_wrapper gives a test that installs "for this account" (the daily Linux install) a
       # throwaway account of its own (packages/testkit/src/account.ts): no test installs into the
-      # runner's home, and none can into a person's. Without it, such a test does not run.
+      # runner's home, and none can into a person's. On a developer's machine without it, such a
+      # test is skipped; here TTASKS_REQUIRE_THROWAWAY makes it run, so a missing library fails.
       - if: runner.os == 'Linux' && startsWith(matrix.run, 'verify')
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq libnss-wrapper
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libnss-wrapper
+          echo "TTASKS_REQUIRE_THROWAWAY=1" >> "$GITHUB_ENV"
 
       # Linux runs verify under umask 002, the default of a desktop with user private groups
       # (Ubuntu, Fedora), where every file a person or a test makes is group-writable. The runners'

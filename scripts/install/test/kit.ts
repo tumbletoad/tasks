@@ -6,6 +6,7 @@
 // Safety: every install goes into a root below a temporary folder of the caller's own
 // (runInstaller refuses any other), the scripts have no default root, and nothing here writes the
 // real install root, PATH, a shell profile, a start-up entry or the registry.
+import { accountHomeIn } from "../../../packages/testkit/src/account.ts";
 import { spawn, spawnSync, type SpawnSyncReturns } from "node:child_process";
 import {
   createHash,
@@ -622,8 +623,9 @@ export function refuseRealAccount(
     return;
   }
   if (windows) return;
-  const home = env?.["HOME"];
-  if (env?.["NSS_WRAPPER_PASSWD"] === undefined || home === undefined || !isInside(home, within)) {
+  // The account the installer will see, asked as it asks (getent), in the run's own environment.
+  const home = env === undefined ? undefined : accountHomeIn(env);
+  if (home === undefined || home !== env?.["HOME"] || !isInside(home, within)) {
     throw new Error(
       `refusing to install for the real account: give the run a root in ${within}, or a throwaway account there (testkit throwawayAccount)`,
     );

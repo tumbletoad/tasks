@@ -6,8 +6,10 @@
 // nothing. So such a test never places a file in the person's home and never reaches their user
 // manager. Tests only.
 //
-// It needs nss_wrapper (Debian and Ubuntu: libnss-wrapper; CI installs it). Without it there is
-// no throwaway account, and a test that needs one does not run.
+// The account is proven, never assumed: the installer's own lookup (`getent passwd <uid>`), run in
+// the account's environment, must answer with its home. Without nss_wrapper it cannot, and a test
+// that needs the account is skipped (THROWAWAY_MISSING says why) unless TTASKS_REQUIRE_THROWAWAY
+// is 1, as in CI, where it fails.
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { userInfo } from "node:os";
@@ -20,10 +22,28 @@ const NSS_WRAPPER = [
   "/usr/lib/libnss_wrapper.so",
 ];
 
+/** Why a test that needs a throwaway account was skipped. */
+export const THROWAWAY_MISSING =
+  "skipped: a throwaway account needs nss_wrapper's libnss_wrapper.so (Debian, Ubuntu: libnss-wrapper)";
+
 /** nss_wrapper's library on this machine, or undefined (and always on Windows and macOS). */
 export function nssWrapper(): string | undefined {
   if (process.platform !== "linux") return undefined;
   return NSS_WRAPPER.find((path) => existsSync(path));
+}
+
+/** This account's home as the installer looks it up, in `env` added to this process's. */
+export function accountHomeIn(
+  env: Readonly<Record<string, string | undefined>>,
+): string | undefined {
+  const uid = process.getuid?.();
+  if (uid === undefined) return undefined;
+  const result = spawnSync("getent", ["passwd", String(uid)], {
+    env: { ...process.env, ...env },
+    encoding: "utf8",
+  });
+  const home = result.status === 0 ? result.stdout.trim().split(":")[5] : undefined;
+  return home === undefined || home === "" ? undefined : home;
 }
 
 export interface ThrowawayAccount {
@@ -37,7 +57,8 @@ export interface ThrowawayAccount {
 
 /**
  * A throwaway account in `dir` (made if missing), whose home is `home` when given (it must be
- * inside a folder this user may write) or `<dir>/home`. Undefined without nss_wrapper.
+ * inside a folder this user may write) or `<dir>/home`. Undefined when the account's lookup does
+ * not answer with that home (no nss_wrapper).
  */
 export function throwawayAccount(
   dir: string,
@@ -65,19 +86,32 @@ export function throwawayAccount(
     `#!/bin/sh\nprintf '%s\\n' "$*" >> '${systemctlLog}'\ncase " $* " in *" show "* | *" show-environment "*) exit 1 ;; esac\nexit 0\n`,
     { mode: 0o755 },
   );
-  return {
-    home,
-    systemctlLog,
-    env: {
-      LD_PRELOAD: library,
-      NSS_WRAPPER_PASSWD: passwd,
-      NSS_WRAPPER_GROUP: groups,
-      HOME: home,
-      XDG_DATA_HOME: join(home, ".local", "share"),
-      XDG_CONFIG_HOME: join(home, ".config"),
-      XDG_STATE_HOME: join(home, ".local", "state"),
-      XDG_CACHE_HOME: join(home, ".cache"),
-      PATH: `${bin}${delimiter}${process.env["PATH"] ?? ""}`,
-    },
+  const env = {
+    LD_PRELOAD: library,
+    NSS_WRAPPER_PASSWD: passwd,
+    NSS_WRAPPER_GROUP: groups,
+    HOME: home,
+    XDG_DATA_HOME: join(home, ".local", "share"),
+    XDG_CONFIG_HOME: join(home, ".config"),
+    XDG_STATE_HOME: join(home, ".local", "state"),
+    XDG_CACHE_HOME: join(home, ".cache"),
+    PATH: `${bin}${delimiter}${process.env["PATH"] ?? ""}`,
   };
+  return accountHomeIn(env) === home ? { home, systemctlLog, env } : undefined;
+}
+
+/**
+ * A throwaway account in `dir`, proven; when it cannot be made (no nss_wrapper), the test is
+ * skipped through `skip` with THROWAWAY_MISSING, unless TTASKS_REQUIRE_THROWAWAY is 1 (CI): then
+ * it fails.
+ */
+export function throwawayAccountOrSkip(
+  dir: string,
+  skip: (note?: string) => void,
+  home?: string,
+): ThrowawayAccount {
+  const account = throwawayAccount(dir, home);
+  if (account !== undefined) return account;
+  if (process.env["TTASKS_REQUIRE_THROWAWAY"] !== "1") skip(THROWAWAY_MISSING);
+  throw new Error(THROWAWAY_MISSING);
 }

@@ -17,7 +17,7 @@ import { spawnSync } from "node:child_process";
 import { join, sep } from "node:path";
 import { describe, expect, test } from "vitest";
 import { ENV_PREFIX, PRODUCT_ID, PRODUCT_NAME } from "../../packages/brand/src/index.ts";
-import { nssWrapper, throwawayAccount } from "../../packages/testkit/src/account.ts";
+import { throwawayAccountOrSkip } from "../../packages/testkit/src/account.ts";
 import { TEMPLATES } from "./render.ts";
 import {
   fired,
@@ -67,11 +67,10 @@ describe("[A2.3.12.4.install.root] the install root: named, absolute, at most 16
     expect(listing(homes)).toEqual(before);
   });
 
-  test.runIf(!windows && nssWrapper() !== undefined)(
+  test.runIf(!windows)(
     "install.sh without TTASKS_HOME or a root makes the account's daily install, here in a throwaway account",
-    () => {
-      const account = throwawayAccount(join(work, "daily-account"));
-      if (account === undefined) throw new Error("no throwaway account");
+    ({ skip }) => {
+      const account = throwawayAccountOrSkip(join(work, "daily-account"), skip);
       const ran = install({ env: { [HOME_VAR]: undefined, ...account.env } });
       expect(ran.status, output(ran)).toBe(0);
       const root = join(account.home, ".local", "share", PRODUCT_ID);
