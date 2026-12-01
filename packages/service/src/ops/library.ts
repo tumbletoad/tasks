@@ -37,7 +37,7 @@ import {
 } from "./node-notes.ts";
 import { knownFrom, knownQueries, SOURCE_HOLDER, sourceFacts, sourceOwner } from "./node-links.ts";
 import { lookupProject, type TreeProject } from "./tree-groups.ts";
-import { AREA_ID, GROUP_TITLES, PROJECT_ID, TASK_LEVELS, TASKS } from "./tree-task.ts";
+import { AREA_ID, PROJECT_ID, TASK_LEVELS, TASKS, UNDER, underOf } from "./tree-task.ts";
 import { spaceFacts, type SpaceFacts } from "./read.ts";
 import { anyWordsMatch, negativeMatch, wordsMatch } from "../search/plan.ts";
 import { queryProblem, type FilterTerm, type Query, type TextTerm } from "../search/query.ts";
@@ -47,7 +47,7 @@ export const LIST = 25;
 /** Characters of a body or a description in one answer; the cursor reads on. */
 export const TEXT_CHARS = 4_000;
 
-export type NodeKind = "space" | "area" | "project";
+export type NodeKind = "space" | "project";
 export interface Node {
   readonly kind: NodeKind;
   readonly id: string;
@@ -70,13 +70,8 @@ const PAGES =
   "main.pages p JOIN main.nodes n ON n.id = p.owner_id " +
   "LEFT JOIN main.nodes pa ON pa.id = n.parent_id " +
   `LEFT JOIN main.tasks t ON n.kind IN ('task', 'routine') AND t.id = n.id ${TASK_LEVELS}`;
-/**
- * What holds page `p` (`PAGES`), as answers name it: a project at the top of the space is an area,
- * and a routine is held as a task is.
- */
-const OWNER_KIND =
-  "CASE n.kind WHEN 'project' THEN CASE pa.kind WHEN 'space' THEN 'area' ELSE 'project' END " +
-  "WHEN 'routine' THEN 'task' ELSE n.kind END";
+/** What holds page `p` (`PAGES`), as answers name it: a routine is held as a task is. */
+const OWNER_KIND = "CASE n.kind WHEN 'routine' THEN 'task' ELSE n.kind END";
 
 /** The commit that last wrote field `f` of node `n`, 0 for one never written. */
 const WRITTEN = (f: string) => `coalesce(json_extract(n.fv, '$.${f}'), 0)`;
@@ -85,8 +80,7 @@ const WRITTEN = (f: string) => `coalesce(json_extract(n.fv, '$.${f}'), 0)`;
  * description and text for agents. Their version is that of the texts alone.
  */
 const NODE_TEXTS =
-  "(SELECT n.id AS owner_id, CASE n.kind WHEN 'project' THEN CASE pa.kind WHEN 'space' THEN " +
-  "'area' ELSE 'project' END ELSE n.kind END AS owner_kind, " +
+  "(SELECT n.id AS owner_id, n.kind AS owner_kind, " +
   "CASE n.kind WHEN 'space' THEN n.brief ELSE '' END AS brief, n.description, n.for_agents, " +
   `n.created_seq, max(${WRITTEN("description")}, ${WRITTEN("for_agents")}, ` +
   `CASE n.kind WHEN 'space' THEN ${WRITTEN("brief")} ELSE 0 END) AS version, n.fv, n.fp ` +
@@ -95,10 +89,8 @@ const NODE_TEXTS =
   "OR (n.kind IN ('space', 'project') AND (json_type(n.fv, '$.description') IS NOT NULL " +
   "OR json_type(n.fv, '$.for_agents') IS NOT NULL))) x";
 
-/** The areas `g`: the projects at the top of the space. */
-const AREA = "main.nodes g JOIN main.nodes s ON s.id = g.parent_id AND s.kind = 'space'";
-/** The projects `g` inside another, which they name as their area. */
-const PROJECT = "main.nodes g JOIN main.nodes s ON s.id = g.parent_id AND s.kind = 'project'";
+/** The projects `g` at any depth, with the node `s` they are in. */
+const PROJECT = "main.nodes g LEFT JOIN main.nodes s ON s.id = g.parent_id";
 
 /** The pages `p` of tasks and routines `t`, with their node `n` (`TASK_LEVELS`). */
 const TASK_PAGES =
@@ -118,12 +110,9 @@ const SQL = {
     "(SELECT at FROM main.commits WHERE seq = coalesce(json_extract(x.fp, '$.for_agents'), " +
     `x.created_seq)) AS instructed_at FROM ${NODE_TEXTS} WHERE x.owner_id = $id`,
   textsWho: `SELECT ${WHO} FROM ${NODE_TEXTS} ${BY_SEQ("x.version")} WHERE x.owner_id = $id`,
-  area:
-    "SELECT g.id, g.title, g.brief, g.deleted_at FROM " +
-    `${AREA} WHERE g.kind = 'project' AND g.id = $id`,
   project:
-    "SELECT g.id, g.title, g.brief, g.parent_id AS area_id, g.deleted_at FROM " +
-    `${PROJECT} WHERE g.kind = 'project' AND g.id = $id`,
+    "SELECT g.id, g.title, g.brief, CASE WHEN s.kind = 'project' THEN g.parent_id END AS area_id, " +
+    `g.deleted_at FROM ${PROJECT} WHERE g.kind = 'project' AND g.id = $id`,
   task:
     `SELECT t.id, t.ref, n.title, ${AREA_ID} AS area_id, ${PROJECT_ID} AS project_id, ` +
     "n.deleted_at FROM main.tasks t JOIN main.nodes n ON n.id = t.id AND n.kind IN ('task', 'routine') " +
@@ -173,7 +162,7 @@ const notFound = (field: string, what: string): AppError =>
   new AppError({
     code: "not_found",
     message: `The space has no ${what} there.`,
-    hint: 'Name a page by its reference (M-180), a project as "Area/Project", or "space".',
+    hint: 'Name a page by its reference (M-180), a project by its path, or "space".',
     data: { field },
   });
 
@@ -313,7 +302,7 @@ export async function ownerOf(
   const kind = text(row["owner_kind"]);
   const id = text(row["owner_id"]);
   if (kind === "space") return { kind, id, title: space.name, read: "space" };
-  const sql = kind === "task" ? SQL.task : kind === "area" ? SQL.area : SQL.project;
+  const sql = kind === "task" ? SQL.task : SQL.project;
   const [found] = await reader.transaction("deferred", [{ sql, mode: "get", params: { id } }]);
   const owner = (found as Row | null) ?? {};
   if (kind === "task") {
@@ -344,7 +333,7 @@ export async function levelOf(
     node.kind === "space"
       ? undefined
       : {
-          sql: node.kind === "area" ? SQL.area : SQL.project,
+          sql: SQL.project,
           mode: "get" as const,
           params: { id },
         };
@@ -403,7 +392,7 @@ export async function nodeView(
     node.kind === "space"
       ? { sql: SQL.space, mode: "get" as const }
       : {
-          sql: node.kind === "area" ? SQL.area : SQL.project,
+          sql: SQL.project,
           mode: "get" as const,
           params: { id },
         };
@@ -448,7 +437,7 @@ export async function nodeView(
   const [askedRows, askedCount] = take(asked);
   const r = (row as Row | null) ?? undefined;
   if (r === undefined || (node.kind !== "space" && r["deleted_at"] !== null)) {
-    throw notFound("target", "project or area");
+    throw notFound("target", "project");
   }
   const t = (texts as Row | null) ?? undefined;
   const notes = notesFrom(noteRows, noteCount, ask);
@@ -574,7 +563,7 @@ export async function nodePartView(
     node.kind === "space"
       ? { sql: SQL.space, mode: "get" as const }
       : {
-          sql: node.kind === "area" ? SQL.area : SQL.project,
+          sql: SQL.project,
           mode: "get" as const,
           params: { id },
         };
@@ -587,7 +576,7 @@ export async function nodePartView(
   ]);
   const r = (row as Row | null) ?? undefined;
   if (r === undefined || (node.kind !== "space" && r["deleted_at"] !== null)) {
-    throw notFound("target", "project or area");
+    throw notFound("target", "project");
   }
   const note = inDescription === undefined ? oneNoteFrom(found) : undefined;
   if (
@@ -812,13 +801,8 @@ export async function holderNow(
 }
 
 /** A node as the writer's operations name it. */
-export function textNode(
-  node: Node,
-): { kind: "space" } | { kind: "area"; area: string } | { kind: "project"; project: string } {
-  if (node.kind === "space") return { kind: "space" };
-  return node.kind === "area"
-    ? { kind: "area", area: node.id }
-    : { kind: "project", project: node.id };
+export function textNode(node: Node): { kind: "space" } | { kind: "project"; project: string } {
+  return node.kind === "space" ? { kind: "space" } : { kind: "project", project: node.id };
 }
 
 export const noPage = (field: string): AppError => notFound(field, "page");
@@ -858,7 +842,7 @@ const LIBRARY_PAGE =
   `SELECT p.*, ${OWNER_KIND} AS owner_kind, ${WHO} FROM ${PAGES} ${BY_SEQ("p.version")} ` +
   "WHERE p.id = $id";
 const LIBRARY_LEARNING =
-  `SELECT l.id, l.body, l.created_at, t.ref, n.title, ${GROUP_TITLES} FROM main.notes l ` +
+  `SELECT l.id, l.body, l.created_at, t.ref, n.title, ${UNDER} FROM main.notes l ` +
   `JOIN main.tasks t ON t.id = l.owner_id ${TASK_NODE} ${TASK_LEVELS} ` +
   "WHERE l.kind = 'learning' AND l.id = $id";
 
@@ -894,8 +878,7 @@ function libraryFilters(
         // Another space's prefix names nothing here.
         return ref[1]?.toUpperCase() === refPrefix ? `lib.ref = ${bind(Number(ref[2]))}` : "0";
       }
-      case "project":
-      case "area": {
+      case "project": {
         if (tree === undefined)
           throw new Error("A library search names a project without the projects");
         const id = lookupProject(tree.projects, tree.space, term.value, "q").id;
@@ -921,7 +904,7 @@ function libraryFilters(
       }
     }
     throw queryProblem(
-      "A search in scope library takes words, id:, source:, project: and area:",
+      "A search in scope library takes words, id:, source: and project:",
       "Leave the other filters out, or search another scope.",
     );
   };
@@ -1109,8 +1092,7 @@ export async function searchLibrary(
       task: formatTaskRef(space.refPrefix, Number(row["ref"])),
       title: text(row["title"]).slice(0, 90),
       date: iso(row["created_at"]).slice(0, 10),
-      ...(typeof row["area_title"] === "string" ? { area: row["area_title"] } : {}),
-      ...(typeof row["project_title"] === "string" ? { project: row["project_title"] } : {}),
+      ...underOf(row, space.refPrefix),
       text: text(row["body"]).slice(0, 200),
     });
   }
@@ -1174,7 +1156,6 @@ export async function treeLevelsAbove(
     { sql: TREE_LEVELS.above, mode: "all", params: { id } },
   ]);
   const above = (levels as Row[]).filter((l) => l["kind"] !== "task");
-  const top = above.filter((l) => l["kind"] === "project").at(-1);
   return Promise.all(
     above.map(async (level) => {
       const levelId = text(level["id"]);
@@ -1192,8 +1173,7 @@ export async function treeLevelsAbove(
       const held = knownFrom(space.refPrefix, knownRows, known);
       const forAgents = text(level["for_agents"]);
       const atSpace = level["kind"] === "space";
-      // The contract still names the project at the top an area.
-      const kind = atSpace ? "space" : level === top ? "area" : "project";
+      const kind = atSpace ? "space" : "project";
       return {
         kind,
         id: atSpace ? space.id : levelId,

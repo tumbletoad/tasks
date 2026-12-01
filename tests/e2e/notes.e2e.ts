@@ -24,7 +24,9 @@ interface Added {
 /** A task with a note of an agent's between two of the person's. */
 async function noted(world: World, title: string, wrong: string): Promise<string> {
   const space = world.mira.id;
-  const added = (await world.op(space, "task.add", { tasks: [{ title, area: "lumen" }] })) as Added;
+  const added = (await world.op(space, "task.add", {
+    tasks: [{ title, under: "lumen" }],
+  })) as Added;
   const ref = added.tasks[0]?.ref ?? "";
   const note = (text: string, as: "user" | "agent") =>
     world.op(space, "entry.add", { task: ref, kind: "note", text }, as);

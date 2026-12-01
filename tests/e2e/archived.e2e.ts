@@ -88,9 +88,9 @@ test.describe("[A5.archived.e2e.sidebar] an archived area or project is out of t
     const sort = `Sort the boxes (${tag})`;
     await world.op(world.mira.id, "task.add", {
       tasks: [
-        { title: sort, area: attic },
-        { title: `Label the boxes (${tag})`, area: attic, project: "Boxes" },
-        { title: `Oil the chain (${tag})`, area: garage, project: "Bikes" },
+        { title: sort, under: attic },
+        { title: `Label the boxes (${tag})`, under: `${attic}/Boxes` },
+        { title: `Oil the chain (${tag})`, under: `${garage}/Bikes` },
       ],
     });
     await signIn(page, world, `/s/${world.mira.id}/today`);
@@ -186,14 +186,14 @@ test.describe("[A5.archived.e2e.sidebar] an archived area or project is out of t
     const tag = test.info().project.name;
     const kiln = `Kiln ${tag}`;
     const fire = `Fire the pots (${tag})`;
-    await world.op(world.mira.id, "task.add", { tasks: [{ title: fire, project: kiln }] });
+    await world.op(world.mira.id, "task.add", { tasks: [{ title: fire, under: kiln }] });
     const kilnId = await projectAt(world, kiln);
     expect(kilnId).not.toBe("");
     const loft = `Loft ${tag}`;
     const trays = `Trays ${tag}`;
     await world.op(world.mira.id, "group.manage", { action: "create", path: `${loft}/${trays}` });
     await world.op(world.mira.id, "task.add", {
-      tasks: [{ title: `Stack the trays (${tag})`, area: loft, project: trays }],
+      tasks: [{ title: `Stack the trays (${tag})`, under: `${loft}/${trays}` }],
     });
     await signIn(page, world, `/s/${world.mira.id}/today`);
     await showsSpace(page, world.mira.name);
@@ -290,10 +290,9 @@ test.describe("[A5.archived.e2e.address] a project's screen keeps its one addres
     const hut = `Hut ${tag}`;
     const yard = `Yard ${tag}`;
     const paint = `Paint the hut (${tag})`;
-    await world.op(world.mira.id, "task.add", { tasks: [{ title: paint, project: hut }] });
+    await world.op(world.mira.id, "task.add", { tasks: [{ title: paint, under: hut }] });
     await world.op(world.mira.id, "group.manage", { action: "create", path: yard });
-    const hutId = (await listed(world)).projects.find((p) => p.name === hut)?.id ?? "";
-    expect(hutId).not.toBe("");
+    const hutId = await projectAt(world, hut);
     const address = `/s/${world.mira.id}/project/${hutId}`;
     const listedTask = page.locator("main li[data-task]").filter({ hasText: paint });
     const chips = capture(page).getByRole("listitem");
@@ -338,38 +337,22 @@ test.describe("[A5.archived.e2e.address] a project's screen keeps its one addres
     await expect(chips).toHaveText([hut]);
     await adding(page).press("Enter");
     await expect(toast(page)).toHaveText(`Added to ${hut}`);
-    expect(await taskOf(world, door)).toMatchObject({ area: yard, project: hut });
+    expect(await taskOf(world, door)).toMatchObject({ under: `${yard}/${hut}` });
     await expect(page.locator("main li[data-task]").filter({ hasText: door })).toBeVisible();
   });
 });
 
 /** The task titled `title`, as task.get gives it. */
-async function taskOf(
-  world: World,
-  title: string,
-): Promise<{ inbox: boolean; area?: string; project?: string }> {
+async function taskOf(world: World, title: string): Promise<{ inbox: boolean; under?: string }> {
   const found = (await world.op(world.mira.id, "task.search", {
     q: title.split(" ")[0] ?? "",
     scope: "all",
   })) as { rows: { ref: string; title: string }[] };
   const ref = found.rows.find((r) => r.title === title)?.ref ?? "";
   const { task } = (await world.op(world.mira.id, "task.get", { task: ref })) as {
-    task: { inbox: boolean; area?: string; project?: string };
+    task: { inbox: boolean; under?: string };
   };
   return task;
-}
-
-interface Listed {
-  areas: { id: string; name: string; projects: { id: string; name: string }[] }[];
-  /** The projects without an area. */
-  projects: { id: string; name: string }[];
-}
-
-async function listed(world: World): Promise<Listed> {
-  return (await world.op(world.mira.id, "group.manage", {
-    action: "list",
-    archived: true,
-  })) as Listed;
 }
 
 /** A tree space's project by its path, with archived ones. */

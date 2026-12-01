@@ -54,8 +54,8 @@ describe("[A3.3.4.tools.eleven] the texts of search, add_tasks, reopen_task, org
     expect(search.outside).toEqual(["1-2 of 2 · scope all"]);
     expect(search.inside).toEqual([
       'Query: timezone OR "time zone" OR dst',
-      "M-14 · open · P1 · M · due 2026-11-13 (Fri) · Client work / Lumen Health · Fix appointment time zones — …stored without zone and converted twice…",
-      "M-3 · completed 2026-04-03 · P2 · Client work / Lumen Health · Fix DST bug in reports — learning: Always store UTC plus the clinic's zone ID, never offsets.",
+      "M-14 · open · P1 · M · due 2026-11-13 (Fri) · Client work/Lumen Health · Fix appointment time zones — …stored without zone and converted twice…",
+      "M-3 · completed 2026-04-03 · P2 · Client work/Lumen Health · Fix DST bug in reports — learning: Always store UTC plus the clinic's zone ID, never offsets.",
     ]);
     // A finished task without a match in its text says how it ended where the snippet goes.
     const dropped = example("task.search", 0);
@@ -63,7 +63,7 @@ describe("[A3.3.4.tools.eleven] the texts of search, add_tasks, reopen_task, org
     delete m3["snippet"];
     delete m3["snippet_from"];
     expect(split(renderResult("task.search", dropped)).inside[2]).toBe(
-      "M-3 · completed 2026-04-03 · P2 · Client work / Lumen Health · Fix DST bug in reports — Reports convert to the clinic's zone at render time.",
+      "M-3 · completed 2026-04-03 · P2 · Client work/Lumen Health · Fix DST bug in reports — Reports convert to the clinic's zone at render time.",
     );
     const gone = split(renderResult("task.search", example("task.search", 1)));
     expect(gone.outside).toEqual(["16 of 17 · scope active"]);
@@ -84,28 +84,25 @@ describe("[A3.3.4.tools.eleven] the texts of search, add_tasks, reopen_task, org
     expect(reopened.inside).toEqual(["Status: open"]);
 
     const list = split(renderResult("group.manage", example("group.manage", 0)));
-    expect(list.outside).toEqual([`2 areas · 2 projects · as_of ${AS_OF}`]);
-    // Each group with its ID, which still names it after a rename.
+    expect(list.outside).toEqual([`4 projects · as_of ${AS_OF}`]);
+    // Each project by its path, with its ID, which still names it after a rename.
     expect(list.inside).toEqual([
-      "Client work (7, id a_8n2r6v0z4c8f2j6n0r4v8z2c6f)",
-      "  Lumen Health (4, id p_4g8k2m6q0s4w8y2b6d0f4h8k2m)",
-      "  Brightside Bikes (3, id p_6j0n4r8v2z6c0f4j8n2r6v0z4c)",
-      "Learning (1, id a_1b5f9k3p7t1x5b9f3k7p1t5x9b)",
+      "Client work (7, id p_8n2r6v0z4c8f2j6n0r4v8z2c6f)",
+      "Client work/Lumen Health (4, id p_4g8k2m6q0s4w8y2b6d0f4h8k2m)",
+      "Client work/Brightside Bikes (3, id p_6j0n4r8v2z6c0f4j8n2r6v0z4c)",
+      "Learning (1, id p_1b5f9k3p7t1x5b9f3k7p1t5x9b)",
     ]);
-    // A tree space's list: each project by its path, which is what a call names it by.
+    // Any depth: each project by its path, which is what a call names it by.
     const row = (path: string, n: number) => ({
       id: `p_${String(n)}m3q7w1y5c9g3k7p1t5x9b3f7k`,
-      slug: path.split("/").at(-1)?.toLowerCase() ?? "",
-      name: path.split("/").at(-1) ?? "",
-      active: n,
       path,
+      depth: path.split("/").length,
+      active: n,
     });
     const tree = {
       action: "list",
       as_of: AS_OF,
-      areas: [],
       projects: [row("Home", 2), row("Home/Papers", 1), row("Home/Papers/Tax", 0)],
-      total_areas: 0,
       total_projects: 3,
     };
     expect(entry("group.manage").output.safeParse(tree).error).toBeUndefined();
@@ -119,7 +116,7 @@ describe("[A3.3.4.tools.eleven] the texts of search, add_tasks, reopen_task, org
     const created = split(renderResult("group.manage", example("group.manage", 1)));
     expect(created.outside).toEqual([
       "created · project p_9m3q7w1y5c9g3k7p1t5x9b3f7k",
-      `2 areas · 3 projects · as_of ${NEXT}`,
+      `5 projects · as_of ${NEXT}`,
     ]);
 
     const prefs = split(renderResult("prefs.manage", example("prefs.manage", 0)));
@@ -190,10 +187,10 @@ describe("[A3.3.4.tools.eleven] the texts of search, add_tasks, reopen_task, org
 
   test("names, titles, snippets, queries and preference values stand only inside the data block", () => {
     const searched = example("task.search", 0);
-    searched["parsed"] = `area:"${INJECTION}"`;
+    searched["parsed"] = `project:"${INJECTION}"`;
     const [m14, m3] = searched["rows"] as Json[];
     searched["rows"] = [
-      { ...m14, title: INJECTION, area: INJECTION, project: INJECTION, snippet: INJECTION },
+      { ...m14, title: INJECTION, under: INJECTION, snippet: INJECTION },
       { ...m3, snippet: INJECTION, snippet_from: "learning" },
       {
         kind: "learning",
@@ -201,23 +198,17 @@ describe("[A3.3.4.tools.eleven] the texts of search, add_tasks, reopen_task, org
         task: "M-3",
         title: INJECTION,
         date: "2026-04-03",
-        area: INJECTION,
+        under: INJECTION,
         text: INJECTION,
       },
     ];
     const added = example("task.add", 0);
     (added["tasks"] as Json[])[0] = { ...(added["tasks"] as Json[])[0], title: INJECTION };
     const groups = example("group.manage", 0);
-    groups["areas"] = [
-      {
-        id: `a_${"0".repeat(26)}`,
-        slug: "x",
-        name: INJECTION,
-        active: 1,
-        projects: [{ id: `p_${"0".repeat(26)}`, slug: "y", name: INJECTION, active: 1 }],
-      },
+    groups["projects"] = [
+      { id: `p_${"0".repeat(26)}`, path: INJECTION, depth: 1, active: 1 },
+      { id: `p_${"1".repeat(26)}`, path: `${INJECTION}/${INJECTION}`, depth: 2, active: 0 },
     ];
-    groups["projects"] = [{ id: `p_${"1".repeat(26)}`, slug: "z", name: INJECTION, active: 0 }];
     const prefs = example("prefs.manage", 0);
     prefs["prefs"] = [
       { key: "tasks.statuses", value: [INJECTION], default: ["open"], writable: true },
@@ -277,16 +268,16 @@ describe("[A3.3.4.tools.eleven] the texts of search, add_tasks, reopen_task, org
   test("a close name in a refusal comes back inside the data block, never in the message", () => {
     const text = renderError({
       code: "invalid_input",
-      message: "No area has this name, and one is close to it.",
+      message: "No project has this name, and one is close to it.",
       hint: "Use the existing name if it is the same group: see the suggestions.",
       data: {
-        issues: [{ path: "tasks.0.area", message: "Close to an existing name" }],
+        issues: [{ path: "tasks.0.under", message: "Close to an existing name" }],
         suggestions: [INJECTION],
       },
     });
     const { inside, outside } = split(text);
     expect(outside[0]).toBe(
-      "error invalid_input: No area has this name, and one is close to it. Use the existing name if it is the same group: see the suggestions.",
+      "error invalid_input: No project has this name, and one is close to it. Use the existing name if it is the same group: see the suggestions.",
     );
     expect(inside).toEqual(["Did you mean", `- ${INJECTION}`]);
   });
@@ -391,15 +382,13 @@ describe("[A3.3.4.tools.eleven] the texts of search, add_tasks, reopen_task, org
       action: "set_folder",
       as_of: AS_OF,
       result: "folder_set",
-      group: { kind: "project", id: `p_${"0".repeat(26)}`, name: cjk(120) },
+      project: { id: `p_${"0".repeat(26)}`, path: `${cjk(120)}/${cjk(120)}` },
       moved: 25,
       followed: inside(0, "new"),
       stayed: 30,
       stayed_because: "not_in_new_folder",
       kept: inside(100, "old"),
-      areas: [],
       projects: [],
-      total_areas: 0,
       total_projects: 1,
     };
     expect(entry("group.manage").output.safeParse(result).success).toBe(true);
@@ -433,8 +422,7 @@ describe("[A3.3.4.tools.eleven] the texts of search, add_tasks, reopen_task, org
       priority: 1,
       effort: "e".repeat(20),
       due: "2026-11-13",
-      area: cjk(120),
-      project: cjk(120),
+      under: `${cjk(120)}/${cjk(120)}`,
       snippet: `${cjk(99)}…`,
       snippet_from: "note",
       changed: true,
@@ -448,32 +436,26 @@ describe("[A3.3.4.tools.eleven] the texts of search, add_tasks, reopen_task, org
       rows,
       cursor: "c_7m2k9q4w1z8r3c6d",
     };
-    // A page of groups at their limits: names of 120 wide characters and long folders.
+    // A page of projects at their limits: paths of 120 wide characters a level and long folders.
+    const top = cjk(120);
     const groups = {
       action: "list",
       as_of: AS_OF,
-      areas: [
-        {
-          id: `a_${"0".repeat(26)}`,
-          slug: "s".repeat(60),
-          name: cjk(120),
+      projects: [
+        { id: `p_${"1".repeat(26)}`, path: top, depth: 1, active: 999_999, archived: true },
+        ...Array.from({ length: GROUP_PAGE - 1 }, (_, m) => ({
+          id: `p_${"0".repeat(24)}${String(m).padStart(2, "0")}`,
+          path: `${top}/${cjk(120)}`,
+          depth: 2,
           active: 999_999,
-          archived: true,
-          projects: Array.from({ length: GROUP_PAGE - 1 }, (_, m) => ({
-            id: `p_${"0".repeat(24)}${String(m).padStart(2, "0")}`,
-            slug: "s".repeat(60),
-            name: cjk(120),
-            active: 999_999,
-            folder: `~/${"f".repeat(200)}`,
-            repo: "r".repeat(100),
-            archived: true,
-          })),
-        },
+          folder: `~/${"f".repeat(200)}`,
+          repo: "r".repeat(100),
+          archived: true as const,
+          archived_in: top,
+        })),
       ],
-      projects: [],
-      total_areas: 1,
       total_projects: 5_000,
-      cursor: `sp_${"0".repeat(26)}.a0.a_${"0".repeat(26)}.a1.p_${"0".repeat(24)}${String(GROUP_PAGE - 2).padStart(2, "0")}`,
+      cursor: `sp_${"0".repeat(26)}.a0.a1.p_${"0".repeat(24)}${String(GROUP_PAGE - 2).padStart(2, "0")}`,
     };
     for (const [name, result] of [
       ["task.search", page],
@@ -486,7 +468,7 @@ describe("[A3.3.4.tools.eleven] the texts of search, add_tasks, reopen_task, org
       // The next page and the header are never cut.
       if (name === "group.manage") {
         expect(text).toContain(`cursor "${groups.cursor}", and the same path and archived`);
-        expect(text).toContain(`  ${cjk(120)} [`);
+        expect(text).toContain(`${top}/${cjk(120)} [`);
       }
       if (name === "task.search") {
         expect(text).toContain('Next page: search with cursor "c_7m2k9q4w1z8r3c6d"');

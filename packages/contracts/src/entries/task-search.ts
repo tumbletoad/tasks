@@ -4,7 +4,7 @@ import { z } from "zod";
 import { TIME_ZONE } from "../day.ts";
 import { defineEntry } from "../define.ts";
 import { safeLine } from "../safe-text.ts";
-import { AsOf, Cwd, idPattern, patterns, TaskRef, TaskRow } from "../schemas.ts";
+import { AsOf, Cwd, idPattern, patterns, TaskRef, TaskRow, UnderOutput } from "../schemas.ts";
 import { SearchPageRow, SearchSourceRow } from "../pages.ts";
 import { AS_OF, M14, M3 } from "./fixture.ts";
 
@@ -69,8 +69,7 @@ export const SearchLearningRow = z.strictObject({
   task: TaskRef.describe("The task it was learned on"),
   title: z.string().describe("That task's title"),
   date: IsoDate.describe("When it was learned"),
-  area: z.string().describe("Area name").optional(),
-  project: z.string().describe("Project name").optional(),
+  under: UnderOutput.describe("Where that task is: its project's path").optional(),
   text: z.string().describe("The learning, cut at 200 characters"),
   changed: Changed,
 });
@@ -121,7 +120,7 @@ export const TaskSearchResult = z.strictObject({
       }),
     )
     .max(SEARCH_IDS)
-    .describe("First page: every project words and in: match (text: first 5)")
+    .describe("First page: every project words and project: match (text: first 5)")
     .optional(),
   sources: z
     .array(SearchSourceRow)
@@ -150,8 +149,7 @@ const m14 = {
   priority: 1,
   effort: "M",
   due: "2026-11-13",
-  area: "Client work",
-  project: "Lumen Health",
+  under: "Client work/Lumen Health",
   snippet: "…stored without zone and converted twice…",
   snippet_from: "task",
 } as const;
@@ -203,8 +201,7 @@ export const taskSearch = defineEntry({
             status: "review",
             inbox: false,
             priority: 2,
-            area: "Client work",
-            project: "Lumen Health",
+            under: "Client work/Lumen Health",
             completed: "2026-04-03",
             snippet: "Always store UTC plus the clinic's zone ID, never offsets.",
             snippet_from: "learning",

@@ -2,12 +2,11 @@
 // built by the same functions on both backends. The tree's columns are named as today's: a node's
 // brief is the summary, its description the context. A task under a top-level project is in that
 // project as its area; under a project inside one, in both. Deeper levels show the nearest two.
-import { formatTaskRef, type Row, type WorkerConnection } from "@ttasks/storage";
+import { formatTaskRef, UNDER, type Row, type WorkerConnection } from "@ttasks/storage";
 import { REMOVED_NOTES, SUBTASKS } from "@ttasks/contracts";
 import type { ListedProject, TreeProject } from "./tree-groups.ts";
 import {
   foldersAbove,
-  levelsAbove,
   notFound,
   snapshot,
   spaceFacts,
@@ -85,15 +84,10 @@ const TREE: Record<string, Statement> = {
       "t.due_date, t.due_at, t.due_tz, n.brief, n.description, " +
       "t.waiting_on, t.focus_on, n.created_at, t.wrap_state, t.outcome, " +
       "max(n.version, t.version) AS version, n.deleted_at, " +
-      "CASE WHEN p.kind = 'project' THEN coalesce(g.title, p.title) END AS area_title, " +
-      "CASE WHEN p.kind = 'project' AND g.id IS NOT NULL THEN p.title END AS project_title, " +
-      "c.id AS x_removed_change, c.at AS x_removed_at, 1 AS x_in_trash, " +
+      `${UNDER}, c.id AS x_removed_change,` +
+      " c.at AS x_removed_at, 1 AS x_in_trash, " +
       "c.origin AS x_removed_origin, x.kind AS x_removed_kind, x.label AS x_removed_label " +
-      // A subtask's project is the nearest one above it, as its row says.
-      "FROM nodes n JOIN tasks t ON t.id = n.id LEFT JOIN nodes p ON p.id = (SELECT l.id FROM " +
-      `${levelsAbove("n.id")} l JOIN nodes x ON x.id = l.id WHERE x.kind <> 'task' ` +
-      "ORDER BY l.depth LIMIT 1) " +
-      "LEFT JOIN nodes g ON g.id = p.parent_id AND g.kind = 'project' " +
+      "FROM nodes n JOIN tasks t ON t.id = n.id " +
       "LEFT JOIN commits c ON n.deleted_at IS NOT NULL AND c.seq = json_extract(n.fp, '$.deleted') " +
       `LEFT JOIN actors x ON x.id = c.author_id WHERE n.id = ${MATCH}`,
     mode: "get",

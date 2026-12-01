@@ -63,8 +63,7 @@ const row = (n: number, title: string) => ({
   priority: 1,
   effort: long(20, "e"),
   due: "2026-11-13",
-  area: long(120, "a"),
-  project: long(120, "p"),
+  under: `${long(120, "a")}/${long(120, "p")}`,
 });
 
 describe("[A3.3.2.5.mcp.result-budget] every tool's text fits its result budget", () => {
@@ -246,8 +245,7 @@ describe("[A3.3.2.5.mcp.result-budget] every tool's text fits its result budget"
       "effort",
       "due",
       "waiting_on",
-      "area",
-      "project",
+      "under",
       "folder",
       "focus",
       "description",
@@ -463,8 +461,7 @@ describe("[A3.3.2.5.mcp.result-budget] every tool's text fits its result budget"
       title: "😀".repeat(300),
       status: "😀".repeat(40),
       effort: "😀".repeat(20),
-      area: "😀".repeat(120),
-      project: "😀".repeat(120),
+      under: `${"😀".repeat(120)}/${"😀".repeat(120)}`,
       notes: [],
       log: [],
       sources: [],
@@ -625,8 +622,7 @@ describe("[A3.3.10.mcp.framing] stored text and editable names appear only insid
     status["here"] = [
       {
         ...row(14, INJECTION),
-        area: INJECTION,
-        project: INJECTION,
+        under: INJECTION,
         effort: INJECTION,
         status: INJECTION,
         match: "exact",
@@ -643,8 +639,7 @@ describe("[A3.3.10.mcp.framing] stored text and editable names appear only insid
       description: INJECTION,
       status: INJECTION,
       effort: INJECTION,
-      area: INJECTION,
-      project: INJECTION,
+      under: INJECTION,
       waiting_on: INJECTION,
       outcome: INJECTION,
     });
@@ -669,7 +664,7 @@ describe("[A3.3.10.mcp.framing] stored text and editable names appear only insid
     sections["task"] = {
       ...(sections["task"] as Json),
       title: INJECTION,
-      area: INJECTION,
+      under: INJECTION,
       status: INJECTION,
     };
     sections["sections"] = {

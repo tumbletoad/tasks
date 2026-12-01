@@ -94,8 +94,8 @@ test.describe("[A5.activity.e2e] the Activity screen", () => {
       "task.add",
       {
         tasks: [
-          { title: pair[0], project: "garden" },
-          { title: pair[1], project: "lumen-portal" },
+          { title: pair[0], under: "garden" },
+          { title: pair[1], under: "lumen-portal" },
         ],
       },
       "agent",
@@ -239,7 +239,7 @@ test.describe("[A5.activity.e2e] the Activity screen", () => {
     // A mix of what agents do.
     const space = world.mira.id;
     const plumber = await add(world, `Call the plumber about the boiler (${project})`);
-    await update(world, plumber, { project: "garden" }, "agent");
+    await update(world, plumber, { under: "garden" }, "agent");
     await world.op(space, "entry.add", { task: plumber, text: "Fixture progress" }, "agent");
     await update(world, plumber, { status: "waiting", waiting_on: "Ana Reyes" }, "agent");
     const permit = await add(world, `Renew the parking permit (${project})`);
@@ -261,9 +261,9 @@ test.describe("[A5.activity.e2e] the Activity screen", () => {
       "task.add",
       {
         tasks: [
-          { title: `Water the tomatoes (${project})`, project: "garden" },
-          { title: `Answer the clinic (${project})`, project: "clinic-sync" },
-          { title: `Prune the hedge (${project})`, project: "garden" },
+          { title: `Water the tomatoes (${project})`, under: "garden" },
+          { title: `Answer the clinic (${project})`, under: "clinic-sync" },
+          { title: `Prune the hedge (${project})`, under: "garden" },
         ],
       },
       "agent",

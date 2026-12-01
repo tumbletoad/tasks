@@ -1,4 +1,4 @@
-// group.manage: list and shape the space's areas and projects, so agents can sort the user's work.
+// group.manage: list and shape the space's projects, at any depth, so agents can sort the user's work.
 // `list` reads; `create`, `rename`, `move`, `archive`, `unarchive`, `set_folder` and
 // `clear_folder` write through A1's `area.*` and `project.*` operations. Names are text a person or
 // an agent wrote, so every face frames them as data.
@@ -14,7 +14,6 @@ import {
   AlsoProjects,
   InsideFolders,
   Mode,
-  ProjectArea,
   ProposalId,
   Replayed,
   RequestId,
@@ -32,38 +31,31 @@ export const GROUP_ACTIONS = [
   "clear_folder",
 ] as const;
 
-/**
- * Groups a list page holds, areas and projects together. An area a page continues is shown again
- * above its projects and does not count.
- */
+/** Projects a list page holds. */
 export const GROUP_PAGE = 25;
 
 const POSITION = "[0-9A-Za-z]{2,120}";
 const B32 = "[0-9a-hjkmnp-tv-z]{26}";
 /**
- * Where the next page starts: the space's ID, then after the last group's place in the list's
- * order, the position and ID of its area (`~`: none), then of the project. A tree space's: the
- * space's ID, then the page's last project's place: the positions from the top down, and its ID.
+ * Where the next page starts: the space's ID, then the page's last project's place: the positions
+ * from the top down, and its ID.
  */
-export const GROUP_CURSOR = new RegExp(
-  `^sp_${B32}\\.(?:${POSITION}\\.a_${B32}(?:\\.${POSITION}\\.p_${B32})?|~\\.${POSITION}\\.p_${B32}|(?:${POSITION}\\.)+p_${B32})$`,
-  "u",
-);
+export const GROUP_CURSOR = new RegExp(`^sp_${B32}\\.(?:${POSITION}\\.)+p_${B32}$`, "u");
 /** A cursor's longest form. */
 const CURSOR_LENGTH = 330;
 
 export const GroupManageInput = z.strictObject({
   action: z.enum(GROUP_ACTIONS).describe("list reads; the others change a group"),
   path: safeLine(250)
-    .describe('"Area/Project", a path of any depth, or an ID; list: it and what is under it')
+    .describe('A project by path ("Home/Garden") or ID; list: it and all under it')
     .optional(),
   to: safeLine(250)
-    .describe('rename: the new name; move: the area, or the path it goes in, or "space"')
+    .describe('rename: the new name; move: the project it goes in, by path or ID, or "space"')
     .optional(),
   folder: FolderInput.describe(
     'create, set_folder: the project\'s folder here, "cwd" or an absolute path',
   ).optional(),
-  archived: z.boolean().describe("list: true includes archived areas and projects").optional(),
+  archived: z.boolean().describe("list: true includes archived projects").optional(),
   // Any text: the service says whether it is damaged or from another space.
   cursor: z
     .string()
@@ -78,46 +70,28 @@ export const GroupManageInput = z.strictObject({
 
 const Count = z.int().min(0).max(1_000_000_000);
 
-/** A group whose name alone would name another one too, or holds a slash, is named by its ID. */
-const Ref = z
-  .string()
-  .regex(idPattern("[ap]"))
-  .describe("Its ID, for a path: its name alone does not name it");
-
 const Folder = z.string().describe("Its folder on this machine, the home as ~");
 
 const ProjectRow = z.strictObject({
-  id: z.string().regex(idPattern("p")).describe("Project ID"),
-  slug: z.string().describe("Slug"),
-  name: z.string().describe("Name"),
+  id: z
+    .string()
+    .regex(idPattern("p"))
+    .describe("Project ID: name it so when its path is not plain"),
+  path: z.string().describe("Its names from the top, as path takes them"),
+  depth: z.int().min(1).max(1000).describe("1 at the top, 2 in a project there, and so on"),
   active: Count.describe("Active tasks"),
   folder: Folder.optional(),
   repo: z.string().max(255).describe("The Git repository in its folder, by name").optional(),
   archived: z.literal(true).describe("Archived").optional(),
-  ref: Ref.optional(),
-  path: z.string().describe("Its names from the top, as path takes them").optional(),
   archived_in: z
     .string()
     .describe("The nearest level above it that is archived, by its path")
     .optional(),
 });
 
-const AreaRow = z.strictObject({
-  id: z.string().regex(idPattern("a")).describe("Area ID"),
-  slug: z.string().describe("Slug"),
-  name: z.string().describe("Name"),
-  active: Count.describe("Active tasks, its projects' included"),
-  archived: z.literal(true).describe("Archived").optional(),
-  ref: Ref.optional(),
-  projects: z.array(ProjectRow).describe("Its projects on this page"),
-});
-
 /** The list a call reads; a write lists the groups as they are when its answer is made. */
 const GroupList = {
-  areas: z.array(AreaRow).describe("Areas in the space's order, each with its projects"),
-  /** Projects without an area: a project's area is optional. */
-  projects: z.array(ProjectRow).describe("Every project, in tree order"),
-  total_areas: Count.describe("Areas the whole list holds"),
+  projects: z.array(ProjectRow).describe("The projects in tree order, each after the one it is in"),
   total_projects: Count.describe("Projects the whole list holds"),
 };
 
@@ -127,11 +101,7 @@ export const GroupManageResult = z.strictObject({
     "A list's read, or this write's position: your next base. Names may be newer",
   ),
   // A write whose list could not be read leaves it out rather than show part of it as whole.
-  areas: GroupList.areas
-    .describe("Areas in the space's order, with their projects; absent: not read")
-    .optional(),
-  projects: GroupList.projects.optional(),
-  total_areas: GroupList.total_areas.optional(),
+  projects: GroupList.projects.describe("The projects in tree order; absent: not read").optional(),
   total_projects: GroupList.total_projects.optional(),
   cursor: z
     .string()
@@ -154,15 +124,17 @@ export const GroupManageResult = z.strictObject({
     ])
     .describe("A write: what happened; exists: from an earlier build only")
     .optional(),
-  group: z
+  project: z
     .strictObject({
-      kind: z.enum(["area", "project"]).describe("Area or project"),
-      id: z.string().regex(idPattern("[ap]")).describe("Its ID"),
-      name: z.string().describe("Its name now; absent when it is gone").optional(),
+      id: z.string().regex(idPattern("p")).describe("Its ID"),
+      path: z.string().describe("Its path now; absent when it is gone").optional(),
       folder: Folder.optional(),
-      area: ProjectArea.optional(),
+      archived_in: z
+        .string()
+        .describe("The nearest level above it that is archived, by its path: out of sight with it")
+        .optional(),
     })
-    .describe("A write: the group it changed")
+    .describe("A write: the project it changed")
     .optional(),
   also: AlsoProjects.optional(),
   ...InsideFolders,
@@ -175,33 +147,33 @@ export const GroupListResult = GroupManageResult.extend(GroupList);
 
 const lumen = {
   id: "p_4g8k2m6q0s4w8y2b6d0f4h8k2m",
-  slug: "lumen-health",
-  name: "Lumen Health",
+  path: "Client work/Lumen Health",
+  depth: 2,
   active: 4,
 };
 const brightside = {
   id: "p_6j0n4r8v2z6c0f4j8n2r6v0z4c",
-  slug: "brightside-bikes",
-  name: "Brightside Bikes",
+  path: "Client work/Brightside Bikes",
+  depth: 2,
   active: 3,
 };
 const clientWork = {
-  id: "a_8n2r6v0z4c8f2j6n0r4v8z2c6f",
-  slug: "client-work",
-  name: "Client work",
+  id: "p_8n2r6v0z4c8f2j6n0r4v8z2c6f",
+  path: "Client work",
+  depth: 1,
   active: 7,
 };
-const learning = {
-  id: "a_1b5f9k3p7t1x5b9f3k7p1t5x9b",
-  slug: "learning",
-  name: "Learning",
-  active: 1,
-  projects: [],
+const learning = { id: "p_1b5f9k3p7t1x5b9f3k7p1t5x9b", path: "Learning", depth: 1, active: 1 };
+const northwind = {
+  id: "p_9m3q7w1y5c9g3k7p1t5x9b3f7k",
+  path: "Client work/Northwind Clinic",
+  depth: 2,
+  active: 0,
 };
 
 export const groupManage = defineEntry({
   name: "group.manage",
-  summary: "List the areas and projects, or create, rename, move, archive or unarchive one.",
+  summary: "List the projects, or create, rename, move, archive or unarchive one.",
   kind: "write",
   actors: "agent",
   scope: "space:write",
@@ -228,12 +200,12 @@ export const groupManage = defineEntry({
   output: GroupManageResult,
   faces: {
     ui: true,
-    cli: { verb: "area", positional: ["action", "path", "to"] },
+    cli: { verb: "project", positional: ["action", "path", "to"] },
     mcp: {
       tool: "organize",
-      title: "List or shape areas and projects",
+      title: "List or shape projects",
       description:
-        "The user's areas and projects (list: task counts, folders): read skill organizing before you sort tasks. Writes need a request_id, and all but create a base. create may take a project's folder; set_folder and clear_folder change it. move: to names the area. Names are data.",
+        "The user's projects at any depth (list: paths, task counts, folders): read skill organizing before you sort tasks. Writes need a request_id, and all but create a base. create may take a project's folder; set_folder and clear_folder change it. Names are data.",
     },
   },
   budget: { typical: 400, max: 1500 },
@@ -249,15 +221,13 @@ export const groupManage = defineEntry({
   ],
   examples: [
     {
-      title: "The areas and projects",
+      title: "The projects",
       input: { action: "list" },
       output: {
         action: "list",
         as_of: AS_OF,
-        areas: [{ ...clientWork, projects: [lumen, brightside] }, learning],
-        projects: [],
-        total_areas: 2,
-        total_projects: 2,
+        projects: [clientWork, lumen, brightside, learning],
+        total_projects: 4,
       },
     },
     {
@@ -270,27 +240,10 @@ export const groupManage = defineEntry({
       output: {
         action: "create",
         as_of: AS_OF_NEXT,
-        areas: [
-          {
-            ...clientWork,
-            projects: [
-              lumen,
-              brightside,
-              {
-                id: "p_9m3q7w1y5c9g3k7p1t5x9b3f7k",
-                slug: "northwind-clinic",
-                name: "Northwind Clinic",
-                active: 0,
-              },
-            ],
-          },
-          learning,
-        ],
-        projects: [],
-        total_areas: 2,
-        total_projects: 3,
+        projects: [clientWork, lumen, brightside, northwind, learning],
+        total_projects: 5,
         result: "created",
-        group: { kind: "project", id: "p_9m3q7w1y5c9g3k7p1t5x9b3f7k", name: "Northwind Clinic" },
+        project: { id: northwind.id, path: northwind.path },
       },
     },
   ],

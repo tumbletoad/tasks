@@ -69,7 +69,6 @@ describe("[A1.3.16.prefs.registry] every preference is declared once, with a sha
       ["tasks.statuses", "space", "human+agent"],
       ["tasks.effort_scale", "space", "human"],
       ["tasks.dedupe_window_days", "space", "human"],
-      ["grouping.names", "space", "human"],
     ]);
     expect(spec("ui.theme").default).toBe("system");
     expect(spec("tasks.dedupe_window_days").default).toBe(30);

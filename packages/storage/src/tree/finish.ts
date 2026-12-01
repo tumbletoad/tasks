@@ -2,6 +2,8 @@
 // do it: each returns what its slot says, which a tool's command says (`TASK_LIFE`).
 import type { Row, SqlValue } from "../driver.ts";
 import type { Id } from "../ids.ts";
+import { formatTaskRef } from "../refs.ts";
+import { UNDER_PATH } from "../search/rows.ts";
 import { NOT_NOW, type OpResult } from "../write/request.ts";
 import {
   nodesRestore,
@@ -28,11 +30,11 @@ const SQL = {
   task:
     "SELECT n.id, n.title, n.parent_id, n.deleted_at, t.* FROM nodes n JOIN tasks t ON t.id = n.id " +
     "WHERE n.id = $id",
-  /** Where a task is: its parent's kind and title, and its grandparent's. */
-  place:
-    "SELECT p.id AS parent, p.kind AS kind, p.title AS title, g.id AS grand, g.kind AS above, " +
-    "g.title AS area FROM nodes n JOIN nodes p ON p.id = n.parent_id " +
-    "LEFT JOIN nodes g ON g.id = p.parent_id WHERE n.id = $id",
+  /** Where a task is: the task it is a step of, by its reference, or its project's path. */
+  under:
+    "SELECT (SELECT pt.ref FROM tasks pt WHERE pt.id = n.parent_id) AS step_of, " +
+    `s.ref_prefix AS prefix, ${UNDER_PATH("n.parent_id")} AS path FROM nodes n, space s ` +
+    "WHERE n.id = $id",
 } as const;
 
 /** A task's row's fields in their order, as a move to the Trash holds each to the base. */
@@ -148,21 +150,23 @@ function reopenTask(tx: Tx, op: Input): Said {
   return finished(tx, id, true);
 }
 
-/** Where a restored task is back, by today's names: an area, a project in it, or the Inbox. */
+/** Where a restored task is back: under a task, in a project by its path, or neither. */
 function backOf(tx: Tx, id: string): NonNullable<OpResult["back"]> {
   const task = tx.get(SQL.task, { id }) as Row;
-  const at = tx.get(SQL.place, { id });
-  const group =
-    at?.["kind"] !== "project"
-      ? {}
-      : at["above"] === "project"
-        ? { area: String(at["area"]), project: String(at["title"]) }
-        : { area: String(at["title"]) };
+  const at = tx.get(SQL.under, { id });
+  const step = at?.["step_of"];
+  const path = at?.["path"];
+  const under =
+    typeof step === "number"
+      ? formatTaskRef(String(at?.["prefix"]), step)
+      : typeof path === "string"
+        ? path
+        : undefined;
   return {
     lifecycle: task["lifecycle"] as NonNullable<OpResult["back"]>["lifecycle"],
     status: String(task["status"]),
     inbox: task["inbox"] === 1,
-    ...group,
+    ...(under === undefined ? {} : { under }),
   };
 }
 

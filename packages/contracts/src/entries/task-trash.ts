@@ -9,7 +9,7 @@
 import { z } from "zod";
 import { defineEntry } from "../define.ts";
 import { safeLine } from "../safe-text.ts";
-import { CompactTaskRow, patterns, TaskId, TaskRef } from "../schemas.ts";
+import { CompactTaskRow, patterns, TaskId, TaskRef, UnderOutput } from "../schemas.ts";
 import { CommitId } from "./history-undo.ts";
 import { SPACE_ID } from "./fixture.ts";
 
@@ -42,8 +42,7 @@ export const TrashChange = z.strictObject({
 
 /** A task in the Trash: its row, where it was, and the change that moved it there. */
 export const TrashRow = CompactTaskRow.extend({
-  area: z.string().describe("Its area's name, a deleted one too").optional(),
-  project: z.string().describe("Its project's name, a deleted one too").optional(),
+  under: UnderOutput.describe("Where it was: its project's path, a deleted one too").optional(),
   terminals: z
     .int()
     .min(1)
@@ -60,8 +59,7 @@ export const TrashRoutine = z.strictObject({
   title: z.string().describe("Title"),
   repeat: z.string().describe('Its schedule in words: "Every Saturday"'),
   version: z.int().min(0).max(Number.MAX_SAFE_INTEGER).describe("The seq of its last change"),
-  area: z.string().describe("Its area's name, a deleted one too").optional(),
-  project: z.string().describe("Its project's name, a deleted one too").optional(),
+  under: UnderOutput.describe("Where it was: its project's path, a deleted one too").optional(),
   removed: TrashChange.describe("The change that moved it to the Trash"),
 });
 

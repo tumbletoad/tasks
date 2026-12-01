@@ -151,15 +151,26 @@ export const FolderInput = z.string().min(1).max(4096);
  */
 export const PastInput = z.string().max(40);
 
+/**
+ * Where a task goes: a project by its path of names from the top (`Home/Garden`, any depth) or by
+ * its ID, the task it becomes a step of, or the space itself.
+ */
+export const UnderInput = safeLine(250).describe(
+  'Project by path ("Home/Garden") or ID, a task to be a step of (M-14), or "space"',
+);
+
+/** Where a task is: its project's path of names from the top, or the task it is a step of. */
+export const UnderOutput = z
+  .string()
+  .describe('Its project by path ("Home/Garden"), or the task it is a step of; absent: none');
+
 /** One task to create. */
 export const TaskDraft = z.strictObject({
   title: TitleInput.describe("Title"),
   brief: BriefInput.describe("One line: the next step").optional(),
-  area: safeLine(120).describe("Area name or slug").optional(),
-  project: safeLine(120).describe("Project name or slug").optional(),
-  under: safeLine(250)
-    .describe("The task it is a step of (M-14), or its project by path or ID")
-    .optional(),
+  under: UnderInput.describe(
+    'Project path ("Home/Garden") or ID, made if missing; a task (M-14); "space"',
+  ).optional(),
   status: safeLine(40).describe("A status of the space; default open").optional(),
   inbox: z.boolean().describe("Put it in the Inbox for the user").optional(),
   priority: Priority.describe("1 highest, 4 none: read skill setting-priority first").optional(),
@@ -276,17 +287,6 @@ export const WrapState = z.enum(["pending", "wrapped"]).describe("Wrap-up state"
 export const Replayed = z
   .boolean()
   .describe("True on a retry: what the write did, with names and lists as of now");
-/**
- * A project's area now: a project in an archived area is out of sight with it. In a tree space an
- * area is a project at the top, with a project's ID.
- */
-export const ProjectArea = z
-  .strictObject({
-    id: z.string().regex(idPattern("[ap]")).describe("Area ID"),
-    name: z.string().describe("Its name"),
-    archived: z.literal(true).describe("Archived, and the project with it").optional(),
-  })
-  .describe("The project it sits in; absent: it has none");
 export const Warnings = z.array(z.string()).describe("Warnings, one sentence each");
 
 /** A folder inside one whose change a write made: one that moved along with it, or stayed. */
@@ -378,8 +378,7 @@ export const TaskRow = z.strictObject({
   priority: z.int().min(1).max(4).describe("1 highest, 4 none"),
   effort: z.string().describe("Effort").optional(),
   due: DueOutput.describe("Due date, or a due time with its zone").optional(),
-  area: z.string().describe("Area name").optional(),
-  project: z.string().describe("Project name").optional(),
+  under: UnderOutput.optional(),
   deleted: z
     .strictObject({
       at: z.string().regex(patterns.instant).describe("When"),
@@ -530,8 +529,7 @@ export const CompactTaskRow = z.strictObject({
 });
 
 /**
- * A node of the space's tree as the feed carries it: the space, or a project. An area is a
- * top-level project, its projects its children.
+ * A node of the space's tree as the feed carries it: the space, or a project at any depth.
  */
 export const CompactNode = z.strictObject({
   id: z.string().max(40).describe("Its ID"),

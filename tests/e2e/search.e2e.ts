@@ -29,8 +29,7 @@ interface Digest {
     readonly priority: number;
     readonly effort?: string;
     readonly due?: string;
-    readonly area?: string;
-    readonly project?: string;
+    readonly under?: string;
     readonly focus: boolean;
     readonly status: string;
     readonly waiting_on?: string;
@@ -105,8 +104,7 @@ test.describe("[A7.3.12.m5-10.e2e.capture] A capture shows its shortcuts before 
         priority: 4,
         effort: "M",
         due: day(1, today.start).iso,
-        area: "Home",
-        project: "Garden",
+        under: "Home/Garden",
         focus: true,
       });
     });
@@ -156,7 +154,7 @@ test.describe("[A7.3.12.m5-10.e2e.capture] A capture shows its shortcuts before 
     await field.press("Enter");
     await expect(toast(page)).toHaveText("Added to Home");
     expect(await taskTitled(world, word, `Rake the ${word} leaves`)).toMatchObject({
-      area: "Home",
+      under: "Home",
     });
 
     await field.fill(`Sweep the ${word} path`);
@@ -175,8 +173,8 @@ test.describe("[A7.3.12.m5-10.e2e.search] Search results are a list like any oth
   }) => {
     const word = "quince";
     const [first] = await addTasks(world, [
-      { title: `Prune the ${word} tree`, area: "home", priority: 1 },
-      { title: `Pick ${word} jam jars`, area: "home", priority: 2 },
+      { title: `Prune the ${word} tree`, under: "home", priority: 1 },
+      { title: `Pick ${word} jam jars`, under: "home", priority: 2 },
     ]);
     await open(page, world, "/today");
     await adding(page).fill("A draft kept while searching");
@@ -223,9 +221,9 @@ test.describe("[A7.3.12.m5-10.e2e.search] Search results are a list like any oth
   }) => {
     const word = "sorrel";
     const [done, , dropped] = await addTasks(world, [
-      { title: `Sow ${word} seeds`, area: "home", brief: "In trays first." },
-      { title: `Cut ${word} for soup`, area: "home" },
-      { title: `Dry ${word} leaves`, area: "home", brief: "On the rack." },
+      { title: `Sow ${word} seeds`, under: "home", brief: "In trays first." },
+      { title: `Cut ${word} for soup`, under: "home" },
+      { title: `Dry ${word} leaves`, under: "home", brief: "On the rack." },
     ]);
     await world.op(world.mira.id, "task.finish", {
       task: done,
@@ -323,10 +321,10 @@ test.describe("[A7.3.12.e2e.effort-sort] A search sorted by effort shows quick w
   }) => {
     const word = "bramble";
     await addTasks(world, [
-      { title: `Rebuild the ${word} shed`, area: "home", effort: "L" },
-      { title: `Oil the ${word} gate`, area: "home", effort: "S" },
-      { title: `Think about ${word} paths`, area: "home" },
-      { title: `Paint the ${word} fence`, area: "home", effort: "M" },
+      { title: `Rebuild the ${word} shed`, under: "home", effort: "L" },
+      { title: `Oil the ${word} gate`, under: "home", effort: "S" },
+      { title: `Think about ${word} paths`, under: "home" },
+      { title: `Paint the ${word} fence`, under: "home", effort: "M" },
     ]);
     await openSearch(page, world, `${word} sort:effort`);
     const headings = page.locator("main section[aria-label]");
@@ -351,8 +349,8 @@ test.describe("[A7.3.12.m5-10.e2e.changes] A result that changes while the list 
   }) => {
     const word = "medlar";
     const [kept, leaving] = await addTasks(world, [
-      { title: `Prune the ${word} hedge`, area: "home" },
-      { title: `Net the ${word} fruit`, area: "home" },
+      { title: `Prune the ${word} hedge`, under: "home" },
+      { title: `Net the ${word} fruit`, under: "home" },
     ]);
     await openSearch(page, world, word);
     await expect(titles(page, "To do")).toHaveCount(2);
@@ -363,7 +361,7 @@ test.describe("[A7.3.12.m5-10.e2e.changes] A result that changes while the list 
     const keptAt = (await keptRow.boundingBox())?.y;
 
     // An agent adds a match and retitles another so it no longer matches.
-    await addTasks(world, [{ title: `Order ${word} saplings`, area: "home" }], "agent");
+    await addTasks(world, [{ title: `Order ${word} saplings`, under: "home" }], "agent");
     const { as_of } = await read(world, leaving ?? "");
     await world.op(
       world.mira.id,
@@ -398,8 +396,8 @@ test.describe("[A7.3.12.e2e.equals-filter] A filter written with = is read as th
   }) => {
     const word = "quince";
     const [moved] = await addTasks(world, [
-      { title: `Water the ${word} pots`, area: "home", priority: 3 },
-      { title: `Feed the ${word} pots`, area: "home", priority: 3 },
+      { title: `Water the ${word} pots`, under: "home", priority: 3 },
+      { title: `Feed the ${word} pots`, under: "home", priority: 3 },
     ]);
     await openSearch(page, world, `${word} p=3`);
     await expect(titles(page, "To do")).toHaveCount(2);
@@ -520,7 +518,7 @@ test.describe("[A5.3.13.e2e.search-address] What the person types in the top fie
   }) => {
     const word = "mulberry";
     const query = `${word} jam`;
-    const [ref] = await addTasks(world, [{ title: query, area: "home" }]);
+    const [ref] = await addTasks(world, [{ title: query, under: "home" }]);
     await page.clock.install();
     await openSearch(page, world, word);
     const title = titles(page, "To do").filter({ hasText: query });
@@ -551,8 +549,8 @@ test.describe("[A5.3.13.e2e.search-address] What the person types in the top fie
   }) => {
     const word = "juniper";
     const [first] = await addTasks(world, [
-      { title: `Bottle the ${word} cordial`, area: "home", priority: 1 },
-      { title: `Sieve ${word} jelly`, area: "home", priority: 2 },
+      { title: `Bottle the ${word} cordial`, under: "home", priority: 1 },
+      { title: `Sieve ${word} jelly`, under: "home", priority: 2 },
     ]);
     const address = new RegExp(`/s/${world.mira.id}/search$`);
     await open(page, world, "/today");
@@ -619,7 +617,7 @@ test.describe("[A5.3.13.e2e.search-address] What the person types in the top fie
   }) => {
     const word = "bilberry";
     const [first] = await addTasks(world, [
-      { title: `Poach the ${word} halves`, area: "home", priority: 1 },
+      { title: `Poach the ${word} halves`, under: "home", priority: 1 },
     ]);
     const address = new RegExp(`/s/${world.mira.id}/search$`);
     await openSearch(page, world, word);
@@ -652,7 +650,7 @@ test.describe("[A5.3.13.e2e.search-day] A search left open is read again on the 
     world,
   }) => {
     const word = "sloe";
-    await addTasks(world, [{ title: `Steep the ${word} gin`, area: "home", priority: 1 }]);
+    await addTasks(world, [{ title: `Steep the ${word} gin`, under: "home", priority: 1 }]);
     const first = day(0);
     let reads = 0;
     page.on("request", (request) => {
@@ -686,8 +684,8 @@ test.describe("[A7.3.12.m5-10.e2e.keyboard] Both modes by keyboard alone", () =>
   }) => {
     const word = "loquat";
     await addTasks(world, [
-      { title: `Wrap the ${word} crates`, area: "home", priority: 1 },
-      { title: `Label ${word} preserves`, area: "home", priority: 2 },
+      { title: `Wrap the ${word} crates`, under: "home", priority: 1 },
+      { title: `Label ${word} preserves`, under: "home", priority: 2 },
     ]);
     await open(page, world, "/today");
     await page.keyboard.press("/");
@@ -748,23 +746,22 @@ test.describe("[A7.3.12.m5-10.e2e.screens] The capture and the search in both th
     await addTasks(world, [
       {
         title: `Bottle the ${word} gin`,
-        area: "home",
-        project: "garden",
+        under: "home/garden",
         priority: 1,
         due: day(2).iso,
       },
       {
         title: `Ask about ${word} rootstock`,
-        area: "lumen",
+        under: "lumen",
         status: "waiting",
         waiting_on: "Ana Reyes",
         inbox: false,
       },
-      { title: `Plant ${word} whips`, area: "home", priority: 3 },
+      { title: `Plant ${word} whips`, under: "home", priority: 3 },
     ]);
     // A finished match, so the results show the Completed group and how its task ended.
     const [picked] = await addTasks(world, [
-      { title: `Pick the ${word} crop`, area: "home", brief: "Before the first frost." },
+      { title: `Pick the ${word} crop`, under: "home", brief: "Before the first frost." },
     ]);
     await world.op(world.mira.id, "task.finish", {
       task: picked,
@@ -801,7 +798,7 @@ test.describe("[A7.3.12.m5-10.e2e.screens] The capture and the search in both th
         // An agent's new match: the line that offers a refresh.
         await addTasks(
           world,
-          [{ title: `Net the ${word} tree (${theme})`, area: "home" }],
+          [{ title: `Net the ${word} tree (${theme})`, under: "home" }],
           "agent",
         );
         await expect(

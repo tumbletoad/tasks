@@ -15,7 +15,6 @@ import {
   idPattern,
   AlsoProjects,
   InsideFolders,
-  ProjectArea,
   Replayed,
   RequestId,
   TaskRef,
@@ -30,10 +29,12 @@ export const FolderManageInput = z.strictObject({
     .enum(FOLDER_ACTIONS)
     .describe("add_project makes a project for a folder; set and clear a project's or a task's"),
   project: safeLine(250)
-    .describe('set, clear: "Area/Project", a name, slug or ID; add_project: name or folder\'s')
+    .describe("set, clear: a project by path or ID; add_project: its name, else the folder's")
     .optional(),
   task: TaskRefInput.describe("set, clear: the task, such as M-14").optional(),
-  area: safeLine(120).describe("add_project: the new project's area, by name").optional(),
+  under: safeLine(250)
+    .describe("add_project: the project it goes in, by path or ID; absent: at the top")
+    .optional(),
   folder: z
     .string()
     .min(1)
@@ -48,14 +49,13 @@ export const FolderManageResult = z.strictObject({
   action: z.enum(FOLDER_ACTIONS).describe("The action"),
   result: z
     .enum(["created", "exists", "set", "cleared", "no_change"])
-    .describe("What happened; exists: a project of this name and area has this folder here"),
+    .describe("What happened; exists: a project of this path has this folder here"),
   owner: z
     .strictObject({
       kind: z.enum(["project", "task"]).describe("Project or task"),
       id: z.string().regex(idPattern("[pt]")).describe("Its ID"),
-      name: z.string().describe("A project's name").optional(),
+      path: z.string().describe("A project's path").optional(),
       ref: TaskRef.optional(),
-      area: ProjectArea.optional(),
     })
     .describe("Whose folder it is"),
   folder: z
@@ -106,14 +106,14 @@ export const folderManage = defineEntry({
       input: {
         action: "add_project",
         project: "Portal",
-        area: "Client work",
+        under: "Client work",
         folder: "~/work/lumen/portal",
         request_id: requestId(61),
       },
       output: {
         action: "add_project",
         result: "created",
-        owner: { kind: "project", id: "p_4g8k2m6q0s4w8y2b6d0f4h8k2m", name: "Portal" },
+        owner: { kind: "project", id: "p_4g8k2m6q0s4w8y2b6d0f4h8k2m", path: "Client work/Portal" },
         folder: "~/work/lumen/portal",
         as_of: "1.1050.5n0w8k3q",
       },

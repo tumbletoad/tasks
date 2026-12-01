@@ -21,7 +21,9 @@ import { sayMsg } from "../row/say.ts";
 import { useClock } from "../row/useClock.ts";
 import { useLive, usePagedQuery, useServes } from "../store/hooks.ts";
 import { affects } from "../store/queries.ts";
-import type { TaskRow } from "@ttasks/client/store";
+import type { Nodes, TaskRow } from "@ttasks/client/store";
+import { placeTitles } from "../task/place.ts";
+import { pathText } from "../task/PlacePath.tsx";
 import { onKept } from "../kept.ts";
 import { whoWords } from "../actor.ts";
 import { letGo, useUnsent } from "../unsent.ts";
@@ -139,10 +141,10 @@ function changeTitle(
     : t("trash.changeWhy", { ...values, why: removal.reason });
 }
 
-/** Where a task in the Trash was: its area and project, else the list it was in. */
-function whereOf(row: TrashedRow, t: Translate): string {
-  const group = [row.area, row.project].filter((name) => name !== undefined).join(" / ");
-  if (group !== "") return group;
+/** Where a task in the Trash was: its projects from the top, else the list it was in. */
+function whereOf(row: TrashedRow, nodes: Nodes, t: Translate): string {
+  const titles = placeTitles(nodes, row.under);
+  if (titles.length > 0) return pathText(titles, 0, t);
   if (row.lifecycle !== "active") return t("nav.completed");
   return row.inbox ? t("nav.inbox") : t("nav.open");
 }
@@ -341,9 +343,10 @@ function focusAfter(from: HTMLElement): void {
 /** Beneath a row of the Trash: where its task was, and its own Restore. */
 function Where({ row, onRestore }: { readonly row: TrashedRow; readonly onRestore: () => void }) {
   const t = useT();
+  const { nodes } = useLive();
   return (
     <span className={styles.where} data-part="trash-where">
-      <span dir="auto">{whereOf(row, t)}</span>
+      <span dir="auto">{whereOf(row, nodes, t)}</span>
       <button
         type="button"
         className={styles.restore}

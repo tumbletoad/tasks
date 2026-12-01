@@ -374,7 +374,7 @@ try {
 
   // The bar and Browse: the Inbox holds the capture, and a project opens its list.
   await op("task.add", {
-    tasks: [{ title: "Prune the roses", area: "Garden", project: "Roses" }],
+    tasks: [{ title: "Prune the roses", under: "Garden/Roses" }],
     request_id: `fixture-${String(Date.now())}-roses`,
   });
   check(

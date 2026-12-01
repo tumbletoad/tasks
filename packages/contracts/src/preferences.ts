@@ -218,19 +218,11 @@ export const PREFERENCES: readonly PreferenceSpec[] = [
     default: 30,
     summary: "Days a finished task still matches a new draft by source key",
   }),
-  pref("grouping.names", {
-    scope: "space",
-    shape: {
-      type: "object",
-      fields: { area: { type: "text", max: 40 }, project: { type: "text", max: 40 } },
-    },
-    default: { area: "Area", project: "Project" },
-    summary: "What the space calls its areas and projects",
-  }),
 ];
 
 /** Names of removed preferences. A name here is never declared again. */
 export const RETIRED_PREFERENCES: readonly string[] = [
+  "grouping.names",
   "autonomy.level",
   "autonomy.agent_tasks_to_inbox",
   "targets.default",

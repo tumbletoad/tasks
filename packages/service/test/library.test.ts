@@ -52,7 +52,7 @@ describe("[A3.pages.service] the library through the request path", () => {
     const added = await call(
       "task.add",
       {
-        tasks: [{ title: "Renew the passport", area: "Home", project: "Papers" }],
+        tasks: [{ title: "Renew the passport", under: "Home/Papers" }],
         request_id: rid(),
       },
       USER,
@@ -92,7 +92,7 @@ describe("[A3.pages.service] the library through the request path", () => {
     const node = await call("page.read", { target: "Home/Papers" });
     expect(node).toMatchObject({ view: "node", kind: "project", title: "Papers" });
     expect((node["pages"] as Json[]).map((p) => p["ref"])).toEqual([page]);
-    expect((node["above"] as Json[]).map((l) => l["kind"])).toEqual(["area", "space"]);
+    expect((node["above"] as Json[]).map((l) => l["kind"])).toEqual(["project", "space"]);
   });
 
   test("an edit whose words are gone writes nothing and holds the page's start", async () => {
@@ -119,14 +119,14 @@ describe("[A3.pages.service] the library through the request path", () => {
   test("get_task's digest lists the pages above the task, nearest first", async () => {
     const read = TaskGetResult.parse(await call("task.get", { task }));
     if (read.view !== "digest") throw new Error("not a digest");
-    expect(read.trail?.map((level) => level.kind)).toEqual(["project", "area", "space"]);
+    expect(read.trail?.map((level) => level.kind)).toEqual(["project", "project", "space"]);
     expect(read.trail?.[0]?.pages.map((p) => p.ref)).toEqual([page]);
   });
 
   test("get_task with sections lists the pages above the task too", async () => {
     const read = TaskGetResult.parse(await call("task.get", { task, sections: ["notes"] }));
     if (read.view !== "sections") throw new Error("not sections");
-    expect(read.trail?.map((level) => level.kind)).toEqual(["project", "area", "space"]);
+    expect(read.trail?.map((level) => level.kind)).toEqual(["project", "project", "space"]);
     expect(read.trail?.[0]?.pages.map((p) => p.ref)).toEqual([page]);
   });
 
@@ -141,7 +141,7 @@ describe("[A3.pages.service] the library through the request path", () => {
     const added = await call(
       "task.add",
       {
-        tasks: [{ title: "Apply for the visa", area: "Home", project: "Travel" }],
+        tasks: [{ title: "Apply for the visa", under: "Home/Travel" }],
         request_id: rid(),
       },
       USER,
@@ -164,7 +164,7 @@ describe("[A3.pages.service] the library through the request path", () => {
     expect(await refs("photos project:Travel")).toEqual([visa]);
     expect(await refs("project:Papers")).toEqual([page]);
     expect(await refs("photos -consulate")).toEqual([page]);
-    expect(await refs("area:Home")).toEqual(expect.arrayContaining([page, visa]));
+    expect(await refs("project:Home")).toEqual(expect.arrayContaining([page, visa]));
     expect(await refused("task.search", { q: "photos status:open", scope: "library" })).toBe(
       "invalid_input",
     );
@@ -276,7 +276,7 @@ describe("[A3.pages.service] the library through the request path", () => {
     const added = await call(
       "task.add",
       {
-        tasks: [{ title: "Fixture water the ferns", area: "Home", project: "Garden" }],
+        tasks: [{ title: "Fixture water the ferns", under: "Home/Garden" }],
         request_id: rid(),
       },
       USER,
@@ -356,7 +356,7 @@ describe("[A3.pages.budget] an agent's write and search say how to keep the libr
     const added = await call(
       "task.add",
       {
-        tasks: [{ title: "Sort the receipts", area: "Home", project: "Budget" }],
+        tasks: [{ title: "Sort the receipts", under: "Home/Budget" }],
         request_id: rid(),
       },
       USER,

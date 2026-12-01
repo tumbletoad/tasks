@@ -59,7 +59,7 @@ export const INSTRUCTIONS = [
   `- Work left for later becomes a task (${addTasks}, or follow_ups when you complete), not a TODO in a file. Give items from email, chat or tickets a source key.`,
   "",
   "Rules:",
-  `- Areas and projects: ${organize}. Below one: ${listTree}. Settings: ${preferences}. Duplicates: ${deleteTasks}.`,
+  `- Projects: ${organize}. Below one: ${listTree}. Settings: ${preferences}. Duplicates: ${deleteTasks}.`,
   `- The user's skills (${status} lists them): read those that apply with ${status} skills first.`,
   `- Keep calls small: ${search} rows first, then ${getTask} with only the sections you need.`,
   `- ${DATA_RULE}`,

@@ -14,7 +14,7 @@ import { Session } from "../context.ts";
 import { useEdits } from "../edit/useEdits.ts";
 import { refusalText } from "../folder/FolderDialog.tsx";
 import { useT } from "../i18n/intl.tsx";
-import { filedAs, placeOf } from "@ttasks/client/store";
+import { placeOf } from "@ttasks/client/store";
 import { useLive } from "../store/hooks.ts";
 import css from "./Library.module.css";
 import type { LibraryNode } from "./lists.ts";
@@ -54,7 +54,7 @@ export function BuildLibrary({
   /** The task made for it whose note for agents did not land yet. */
   const [made, setMade] = useState<string | undefined>(undefined);
   const [area, project] = placeOf(nodes, node.id);
-  const filed = area === undefined ? {} : filedAs(area, project);
+  const under = (project ?? area)?.id;
   const add = async (): Promise<string | undefined> => {
     const title = t(WORDS[job].title);
     const added = await edits.write(
@@ -63,8 +63,7 @@ export function BuildLibrary({
           tasks: [
             {
               title,
-              ...(filed.area === undefined ? {} : { area: filed.area.title }),
-              ...(filed.project === undefined ? {} : { project: filed.project.id }),
+              ...(under === undefined ? {} : { under }),
             },
           ],
           request_id,

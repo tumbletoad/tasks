@@ -40,8 +40,8 @@ describe("[S2.replay.reads-library] pages and sources at every level, as the lib
       const named = new Normaliser({ root: w.root }, ["at", "deleted_at"]);
       const added = await call("task.add", {
         tasks: [
-          { title: "Fixture tiles", area: "Fixhouse", project: "Fixattic" },
-          { title: "Fixture lamp", area: "Fixhouse" },
+          { title: "Fixture tiles", under: "Fixhouse/Fixattic" },
+          { title: "Fixture lamp", under: "Fixhouse" },
         ],
         request_id: rid(),
       });
@@ -85,12 +85,12 @@ describe("[S2.replay.reads-library] pages and sources at every level, as the lib
         transcript.add(named.value({ read: target, answer: await call("page.read", { target }) }));
       }
       for (const q of [
-        "area:Fixhouse",
+        "project:Fixhouse",
         "project:Fixhouse/Fixattic",
-        "fixture area:Fixhouse",
+        "fixture project:Fixhouse",
         "fixtiles",
-        "fixtiles area:Fixhouse",
-        "fixlamp area:Fixhouse",
+        "fixtiles project:Fixhouse",
+        "fixlamp project:Fixhouse",
         "fixtiles project:Fixhouse/Fixattic",
       ]) {
         transcript.add(

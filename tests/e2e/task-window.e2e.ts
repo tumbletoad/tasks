@@ -46,8 +46,7 @@ async function richTask(world: World, tag: string): Promise<{ ref: string; title
   const ref = await addTask(world, {
     title,
     brief: `Store UTC plus the clinic's zone ID, then convert once (${tag})`,
-    area: "lumen",
-    project: "lumen-portal",
+    under: "lumen/lumen-portal",
     priority: 1,
     effort: "M",
     due: "+3d",
@@ -267,9 +266,9 @@ test.describe("[A7.3.12.m5-06.e2e.task-links] A link to a task in each lifecycle
     });
     const area = await addTask(world, {
       title: `Renew the clinic certificate (${tag})`,
-      area: "home",
+      under: "home",
     });
-    const done = await addTask(world, { title: `Fix DST bug in reports (${tag})`, area: "lumen" });
+    const done = await addTask(world, { title: `Fix DST bug in reports (${tag})`, under: "lumen" });
     await world.op(space, "task.finish", {
       task: done,
       outcome: `Reports convert from UTC with the clinic's zone ID (${tag}).`,
@@ -330,11 +329,11 @@ test.describe("[A7.3.12.m5-06.e2e.keyboard] The task's window by keyboard alone"
     const space = world.mira.id;
     const ref = await addTask(world, {
       title: `Book the moving van (${tag})`,
-      area: "home",
+      under: "home",
       sources: [{ kind: "web", title: "Van rental", url: "https://vans.example/booking" }],
     });
     // Another task in the same group, so the list's keys have a row to move to.
-    await addTask(world, { title: `Return the van keys (${tag})`, area: "home" });
+    await addTask(world, { title: `Return the van keys (${tag})`, under: "home" });
     await signIn(page, world, `/s/${space}/today`);
     await showsSpace(page, world.mira.name);
     // The Home area lists the task (Today lists only what it selects).
@@ -455,7 +454,7 @@ test.describe("[A7.3.12.m5-06.e2e.screens] The task's window in both themes: scr
       ],
     });
     // A finished task with its outcome.
-    const done = await addTask(world, { title: `Send the DST note (${tag})`, area: "lumen" });
+    const done = await addTask(world, { title: `Send the DST note (${tag})`, under: "lumen" });
     await world.op(world.mira.id, "task.finish", {
       task: done,
       outcome: `Sent to the clinic with the corrected times (${tag}).`,
@@ -520,13 +519,13 @@ test.describe("[A7.3.12.m5-06.e2e.settled] A task's window stays put when its de
     await world.op(world.mira.id, "task.add", {
       tasks: Array.from({ length: 15 }, (_, i) => ({
         title: `Water the plants, round ${String(i)} (${tag})`,
-        area: "home",
+        under: "home",
       })),
     });
     // A description and a source, which the window's read brings.
     const ref = await addTask(world, {
       title: `Book the hall (${tag})`,
-      area: "home",
+      under: "home",
       description: "The hall takes bookings by phone.\n\nAsk for the small room first.",
       sources: [
         { kind: "email", title: "Hall prices for spring", url: "https://mail.example/m/2" },
@@ -589,7 +588,7 @@ test.describe("[A7.3.12.m5-06.e2e.outside] A click on the dimmed view while word
     world,
   }) => {
     const tag = test.info().project.name;
-    const ref = await addTask(world, { title: `Paint the fence (${tag})`, area: "home" });
+    const ref = await addTask(world, { title: `Paint the fence (${tag})`, under: "home" });
     await page.setViewportSize({ width: 1440, height: 900 });
     await signIn(page, world, `/s/${world.mira.id}/task/${ref}`);
     await showsSpace(page, world.mira.name);

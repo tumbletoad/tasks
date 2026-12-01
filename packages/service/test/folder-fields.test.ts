@@ -60,12 +60,12 @@ function folder(...parts: string[]): string {
   return path;
 }
 
-/** The project and the folder the digest of `ref` names. */
-async function filed(ref: string): Promise<{ project?: string; folder?: unknown }> {
+/** Where the digest of `ref` says the task is, and its folder. */
+async function filed(ref: string): Promise<{ under?: string; folder?: unknown }> {
   const read = TaskGetResult.parse(await call(user, "task.get", { task: ref }));
   if (read.view !== "digest") throw new Error("expected a digest");
   return {
-    ...(read.task.project === undefined ? {} : { project: read.task.project }),
+    ...(read.task.under === undefined ? {} : { under: read.task.under }),
     ...(read.task.folder === undefined ? {} : { folder: read.task.folder }),
   };
 }
@@ -109,7 +109,7 @@ beforeAll(async () => {
     const made = GroupListResult.parse(
       await call(agent, "group.manage", { action: "create", path, folder: at, request_id: rid() }),
     );
-    expect(made).toMatchObject({ result: "created", group: { kind: "project", folder: ends("") } });
+    expect(made).toMatchObject({ result: "created", project: { path, folder: ends("") } });
   }
 }, 120_000);
 
@@ -125,17 +125,17 @@ describe("[A3.3.4.folders.agent] an agent's task in the folder it works in", () 
     const added = await addHere("Fixture api task", folder("portal", "api", "src"));
     expect(added.tasks[0]).toMatchObject({ result: "created" });
     expect(await filed(added.tasks[0]?.ref ?? "")).toEqual({
-      project: "Portal",
+      under: "Client work/Portal",
       folder: { path: ends(["portal", "api", "src"].join("[\\\\/]")), of: "task" },
     });
     const nested = await addHere("Fixture web task", folder("portal", "web", "app"));
-    expect((await filed(nested.tasks[0]?.ref ?? "")).project).toBe("Portal web");
+    expect((await filed(nested.tasks[0]?.ref ?? "")).under).toBe("Client work/Portal web");
   });
 
   test("a task from the project's folder itself takes the project's folder, none of its own", async () => {
     const added = await addHere("Fixture portal task", folder("portal"));
     expect(await filed(added.tasks[0]?.ref ?? "")).toEqual({
-      project: "Portal",
+      under: "Client work/Portal",
       folder: { path: ends("portal"), of: "project", level: "Portal" },
     });
   });
@@ -184,18 +184,19 @@ describe("[A3.3.4.folders.agent] an agent's task in the folder it works in", () 
       }),
     );
     expect(done.warnings).toEqual([expect.stringMatching(/^follow_ups\.0\.folder:.*archived/u)]);
-    expect((await filed(done.follow_ups[0]?.ref ?? "")).project).toBeUndefined();
+    expect((await filed(done.follow_ups[0]?.ref ?? "")).under).toBeUndefined();
   });
 
   test("a draft that names its group keeps it, and its folder", async () => {
     const added = TaskAddResult.parse(
       await call(agent, "task.add", {
-        tasks: [{ title: "Fixture named task", area: "Errands", folder: "cwd" }],
+        tasks: [{ title: "Fixture named task", under: "Errands", folder: "cwd" }],
         cwd: folder("portal", "docs"),
         request_id: rid(),
       }),
     );
     expect(await filed(added.tasks[0]?.ref ?? "")).toEqual({
+      under: "Errands",
       folder: { path: ends("docs"), of: "task" },
     });
   });
@@ -212,7 +213,7 @@ describe("[A3.3.4.folders.agent] an agent's task in the folder it works in", () 
       request_id: rid(),
     })) as { follow_ups: { ref: string }[] };
     expect(await filed(done.follow_ups[0]?.ref ?? "")).toEqual({
-      project: "Portal web",
+      under: "Client work/Portal web",
       folder: { path: ends("web"), of: "project", level: "Portal web" },
     });
   });
@@ -252,7 +253,7 @@ describe("[A3.3.4.folders.agent] organize's folders and the refusals", () => {
     );
     expect(set).toMatchObject({
       result: "folder_set",
-      group: { kind: "project", name: "Billing", folder: ends("billing") },
+      project: { path: "Client work/Billing", folder: ends("billing") },
     });
     const listed = GroupListResult.parse(await call(agent, "group.manage", { action: "list" }));
     const billing = listed.projects.find((p) => p.path === "Client work/Billing");
@@ -304,7 +305,7 @@ describe("[A3.3.4.folders.agent] organize's folders and the refusals", () => {
     );
     expect(answer).toMatchObject({
       result: "created",
-      group: { kind: "project", name: "Portal again", folder: ends("portal") },
+      project: { path: "Client work/Portal again", folder: ends("portal") },
       also: [{ name: "Portal" }],
     });
   });
@@ -320,7 +321,7 @@ describe("[A3.3.4.folders.agent] organize's folders and the refusals", () => {
     );
     expect(made).toMatchObject({
       result: "created",
-      group: { kind: "project", name: "Allotment", folder: ends("garden-planner") },
+      project: { path: "Allotment", folder: ends("garden-planner") },
     });
     expect(made.projects.find((p) => p.path === "Allotment")?.folder).toEqual(
       ends("garden-planner"),
@@ -425,8 +426,8 @@ describe("[A3.3.4.folders.agent] names an earlier draft makes, and where a refus
     const added = TaskAddResult.parse(
       await call(agent, "task.add", {
         tasks: [
-          { title: "Fixture garden task", area: "Garden work" },
-          { title: "Fixture garden task two", area: "garden-work" },
+          { title: "Fixture garden task", under: "Garden work" },
+          { title: "Fixture garden task two", under: "garden-work" },
         ],
         request_id: rid(),
       }),
@@ -442,13 +443,13 @@ describe("[A3.3.4.folders.agent] names an earlier draft makes, and where a refus
     const error = await refused(
       call(agent, "task.add", {
         tasks: [
-          { title: "Fixture first", area: "Fresh area for the index" },
+          { title: "Fixture first", under: "Fresh area for the index" },
           { title: "Fixture second", status: "no-such-status" },
         ],
         request_id: rid(),
       }),
     );
-    // The second draft's task.create is the call's operation 1, whatever the area's create adds.
+    // The second draft's task.create is the call's operation 1, whatever the project's create adds.
     expect(error.data?.["op"]).toBe(1);
   });
 });

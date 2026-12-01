@@ -4,7 +4,7 @@
 
 /** One author who changed one task since the change, as an undo's or a redo's answer names it. */
 export interface NewerWorkEntry {
-  /** The task's reference; absent for an area, a project or a source. */
+  /** The task's reference; absent for a project or a source. */
   readonly task?: string;
   /** `user`, `import`, `script`, `run` (a run's own progress) or the actor's label. */
   readonly by: string;

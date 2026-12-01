@@ -17,7 +17,7 @@ async function addMany(world: World, count: number, tag: string): Promise<string
   for (let start = 0; start < count; start += 20) {
     const tasks = Array.from({ length: Math.min(20, count - start) }, (_, i) => ({
       title: `Fixture task ${String(start + i)} (${tag})`,
-      area: "home",
+      under: "home",
     }));
     const added = (await world.op(world.mira.id, "task.add", { tasks })) as {
       tasks: { ref: string }[];
@@ -82,8 +82,8 @@ test.describe("[A5.3.12.e2e.checkoff-pending] A task checked off in its card or 
     const word = "marigold";
     const added = (await world.op(world.mira.id, "task.add", {
       tasks: [
-        { title: `Water the ${word} bed`, area: "home" },
-        { title: `Feed the ${word} pots`, area: "home" },
+        { title: `Water the ${word} bed`, under: "home" },
+        { title: `Feed the ${word} pots`, under: "home" },
       ],
     })) as { tasks: { ref: string }[] };
     const [card, found] = added.tasks.map((task) => task.ref);
@@ -185,7 +185,7 @@ test.describe("[A5.3.12.e2e.checkoff-reload] A check-off waiting behind an edit 
     world,
   }) => {
     const added = (await world.op(world.mira.id, "task.add", {
-      tasks: [{ title: "Sweep the porch", area: "home" }],
+      tasks: [{ title: "Sweep the porch", under: "home" }],
     })) as { tasks: { ref: string }[] };
     const ref = added.tasks[0]?.ref;
     if (ref === undefined) throw new Error("the task was not added");

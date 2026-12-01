@@ -182,18 +182,21 @@ describe("[A1.3.15.folders.request-path] folders through the request path of a r
       await call(user, "folder.manage", {
         action: "add_project",
         project: "Portal",
-        area: "Client work",
+        under: "Client work",
         folder: portal,
         request_id: rid(),
       }),
     );
-    expect(added).toMatchObject({ result: "created", owner: { kind: "project", name: "Portal" } });
+    expect(added).toMatchObject({
+      result: "created",
+      owner: { kind: "project", path: "Client work/Portal" },
+    });
     expect(added.folder?.endsWith(`${sep}portal`)).toBe(true);
     const project = added.owner.id;
     // The project and its folder are one change.
     const [task] = TaskAddResult.parse(
       await call(user, "task.add", {
-        tasks: [{ title: "Fix the header", area: "Client work", project: "Portal" }],
+        tasks: [{ title: "Fix the header", under: "Client work/Portal" }],
         request_id: rid(),
       }),
     ).tasks;
@@ -218,7 +221,7 @@ describe("[A1.3.15.folders.request-path] folders through the request path of a r
     const inner = FolderManageResult.parse(
       await call(user, "folder.manage", { action: "add_project", folder: api, request_id: rid() }),
     );
-    expect(inner).toMatchObject({ result: "created", owner: { name: "api" } });
+    expect(inner).toMatchObject({ result: "created", owner: { path: "api" } });
 
     // The person moves the folder, then tells TTasks: everything inside it moves along.
     renameSync(portal, moved);
@@ -248,17 +251,20 @@ describe("[A1.3.15.folders.request-path] folders through the request path of a r
       changed.folder,
     ]);
 
-    // Adding the folder again for a project of that name in that area answers that project.
+    // Adding the folder again for a project of that name under that project answers that project.
     const again = FolderManageResult.parse(
       await call(user, "folder.manage", {
         action: "add_project",
         project: "portal",
-        area: "Client work",
+        under: "Client work",
         folder: moved,
         request_id: rid(),
       }),
     );
-    expect(again).toMatchObject({ result: "exists", owner: { id: project, name: "Portal" } });
+    expect(again).toMatchObject({
+      result: "exists",
+      owner: { id: project, path: "Client work/Portal" },
+    });
     // A project's folder is cleared on this machine; the task keeps its own.
     expect(
       FolderManageResult.parse(
@@ -576,8 +582,8 @@ describe("[A1.3.15.folders.request-path] folders through the request path of a r
     const listed = await call(user, "group.manage", { action: "list" });
     expect(JSON.stringify(listed)).not.toContain("fixture-token");
     expect(JSON.stringify(listed)).not.toContain("git.example.com");
-    const projects = (listed as { projects: { name: string; repo?: string }[] }).projects;
-    expect(projects.find((p) => p.name === "Checked out")).toMatchObject({ repo: "portal-web" });
+    const projects = (listed as { projects: { path: string; repo?: string }[] }).projects;
+    expect(projects.find((p) => p.path === "Checked out")).toMatchObject({ repo: "portal-web" });
   });
 
   test("a folder inside TTasks's own data, one that is not there, and a file are refused, and nothing is written", async () => {
@@ -617,7 +623,7 @@ describe("[A1.3.15.folders.request-path] folders through the request path of a r
       await call(user, "folder.manage", {
         action: "add_project",
         project: "Old name",
-        area: "Client work",
+        under: "Client work",
         folder: folder("replayed"),
         request_id: rid(),
       }),
@@ -643,7 +649,7 @@ describe("[A1.3.15.folders.request-path] folders through the request path of a r
     const retry = FolderManageResult.parse(await call(user, "folder.manage", input));
     expect(retry).toEqual({
       ...first,
-      owner: { ...first.owner, name: "Renamed" },
+      owner: { ...first.owner, path: "Client work/Renamed" },
       replayed: true,
     });
   });
@@ -652,17 +658,17 @@ describe("[A1.3.15.folders.request-path] folders through the request path of a r
     const agent = await session("cli-agent", { TTASKS_SPACE: space });
     const added = TaskAddResult.parse(
       await call(agent, "task.add", {
-        tasks: [{ title: "Draft the release notes", area: "Releases", project: "Spring release" }],
+        tasks: [{ title: "Draft the release notes", under: "Releases/Spring release" }],
         request_id: rid(),
       }),
     );
     expect(added.tasks[0]?.result).toBe("created");
     const user = await session("cli-interactive");
     const listed = (await call(user, "group.manage", { action: "list" })) as {
-      projects: { name: string; path: string; active: number }[];
+      projects: { path: string; active: number }[];
     };
     expect(listed.projects.filter((p) => p.path.startsWith("Releases/"))).toEqual([
-      expect.objectContaining({ name: "Spring release", active: 1 }),
+      expect.objectContaining({ path: "Releases/Spring release", active: 1 }),
     ]);
   });
 
@@ -670,8 +676,8 @@ describe("[A1.3.15.folders.request-path] folders through the request path of a r
     const agent = await session("cli-agent", { TTASKS_SPACE: space });
     await call(agent, "task.add", {
       tasks: [
-        { title: "Plan the launch", area: "Launches", project: "Autumn launch" },
-        { title: "Book the venue", project: "Autumn launch" },
+        { title: "Plan the launch", under: "Launches/Autumn launch" },
+        { title: "Book the venue", under: "Autumn launch" },
       ],
       request_id: rid(),
     });
@@ -679,19 +685,19 @@ describe("[A1.3.15.folders.request-path] folders through the request path of a r
     await Promise.all(
       ["Write the invite", "Order the banners"].map((title) =>
         call(agent, "task.add", {
-          tasks: [{ title, area: "Launches", project: "Winter launch" }],
+          tasks: [{ title, under: "Launches/Winter launch" }],
           request_id: rid(),
         }),
       ),
     );
     const user = await session("cli-interactive");
     const listed = (await call(user, "group.manage", { action: "list" })) as {
-      projects: { name: string; path: string; active: number }[];
+      projects: { path: string; active: number }[];
     };
     expect(listed.projects.filter((p) => p.path === "Launches")).toHaveLength(1);
     expect(listed.projects.filter((p) => p.path.startsWith("Launches/"))).toEqual([
-      expect.objectContaining({ name: "Autumn launch", active: 2 }),
-      expect.objectContaining({ name: "Winter launch", active: 2 }),
+      expect.objectContaining({ path: "Launches/Autumn launch", active: 2 }),
+      expect.objectContaining({ path: "Launches/Winter launch", active: 2 }),
     ]);
   });
 });

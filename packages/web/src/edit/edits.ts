@@ -49,7 +49,9 @@ import {
   type Overlay,
   questionsWaiting,
   type TaskRow,
+  type Nodes,
 } from "@ttasks/client/store";
+import { placeMsg } from "../task/place.ts";
 import type { Changes, Sent } from "../store/store.ts";
 import {
   allOf,
@@ -182,6 +184,8 @@ export interface EditDeps {
   readonly space: () => string | undefined;
   /** The instances this machine has: a toast names an agent by its instance's label. */
   readonly instances: () => readonly Instance[];
+  /** The space's tree: a toast names a place as the page does. */
+  readonly nodes?: () => Nodes;
   /** The effort levels the screen shows, keyed as a kept size remembers them (levelsKey). */
   readonly levels?: () => string;
   readonly newRequest: () => string;
@@ -409,7 +413,7 @@ const STATUS_LIST: Readonly<Record<string, Msg["id"]>> = {
  * Where a restored task is back, as its toast says it: the list, its area and project, and why it
  * moved there or which task kept one of its sources.
  */
-function backIn(task: Restored, title: string): Msg {
+function backIn(task: Restored, title: string, nodes: Nodes): Msg {
   const place: Msg = {
     id:
       task.lifecycle !== "active"
@@ -423,11 +427,11 @@ function backIn(task: Restored, title: string): Msg {
     return { id: "toast.restoredHeld", values: { thing: title, place, holder } };
   }
   if (task.regrouped === "inbox") return { id: "toast.restoredInbox", values: { thing: title } };
-  const group = [task.area, task.project].filter((name) => name !== undefined).join(" › ");
-  if (task.regrouped === "area") {
+  const group = placeMsg(nodes, task.under);
+  if (group !== undefined && task.regrouped === "above") {
     return { id: "toast.restoredArea", values: { thing: title, place, group } };
   }
-  return group === ""
+  return group === undefined
     ? { id: "toast.restoredIn", values: { thing: title, place } }
     : { id: "toast.restoredInGroup", values: { thing: title, place, group } };
 }
@@ -1020,7 +1024,7 @@ export class Edits {
             text:
               back === undefined
                 ? { id: "toast.restoredTask", values: { thing: task.title } }
-                : backIn(back, task.title),
+                : backIn(back, task.title, this.#deps.nodes?.() ?? new Map()),
             action: undo,
           });
           return;
@@ -1654,9 +1658,15 @@ export class Edits {
       (base, request) =>
         this.#deps.client.task.update({
           task,
-          ...(change.set === undefined ? {} : { set: change.set }),
+          ...(change.set === undefined && change.under === undefined
+            ? {}
+            : {
+                set: {
+                  ...change.set,
+                  ...(change.under === undefined ? {} : { under: change.under }),
+                },
+              }),
           ...(change.clear === undefined ? {} : { clear: [...change.clear] }),
-          ...(change.under === undefined ? {} : { under: change.under }),
           ...(base === undefined ? {} : { base }),
           request_id: request,
         }),

@@ -87,12 +87,9 @@ function useClock(): Clock {
   return clock;
 }
 
-/**
- * Where a capture went, as the page names it: its project (a draft names one below the top by its
- * ID, one at the top by its name), Waiting, or the Inbox.
- */
+/** Where a capture went, as the page names it: its project, Waiting, or the Inbox. */
 function whereOf(draft: CaptureDraft, nodes: ReadonlyMap<string, NodeRow>): string {
-  const title = draft.project === undefined ? draft.area : nodes.get(draft.project)?.title;
+  const title = draft.under === undefined ? undefined : nodes.get(draft.under)?.title;
   if (title !== undefined) return title;
   return draft.status === "waiting" ? WORDS.waitingList : WORDS.inbox;
 }

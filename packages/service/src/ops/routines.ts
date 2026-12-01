@@ -2,6 +2,7 @@
 // schedule, its open time and its entries, read from the tree's own tables.
 // An agent reads its schedule in English words (contracts' repeat.ts); the page says it in its own.
 import { AppError } from "@ttasks/contracts";
+import { UNDER_PATH } from "@ttasks/storage";
 import { byOf as changedBy, way, type Face } from "./errors.ts";
 import { repeatWords } from "@ttasks/contracts/repeat";
 import { OPEN_RUN_STATES } from "@ttasks/contracts/runs";
@@ -366,17 +367,14 @@ export function compactRoutine(
 
 /**
  * The routines in the Trash, newest change first: those someone moved there, not one whose making
- * was undone. Where each was is named as a task's: its project's and the one above.
+ * was undone. Where each was is named as a task's: its project's path.
  */
 const TRASHED =
   "SELECT n.id, t.ref, n.title, r.rule, max(n.version, t.version, r.version) AS version, " +
-  "CASE WHEN p.kind = 'project' THEN coalesce(g.title, p.title) END AS area, " +
-  "CASE WHEN p.kind = 'project' AND g.id IS NOT NULL THEN p.title END AS project, " +
+  `${UNDER_PATH("n.parent_id")} AS under, ` +
   "c.id AS change, c.at, c.reason, c.origin, x.kind AS by_kind, x.label AS by_label, " +
   "count(*) OVER (PARTITION BY c.seq) AS count FROM nodes n JOIN main.tasks t ON t.id = n.id " +
-  "JOIN routines r ON r.id = n.id LEFT JOIN nodes p ON p.id = n.parent_id " +
-  "LEFT JOIN nodes g ON g.id = p.parent_id AND g.kind = 'project' " +
-  "JOIN main.commits c ON c.seq = json_extract(n.fp, '$.deleted') " +
+  "JOIN routines r ON r.id = n.id JOIN main.commits c ON c.seq = json_extract(n.fp, '$.deleted') " +
   "LEFT JOIN actors x ON x.id = c.author_id WHERE n.kind = 'routine' AND n.deleted_at IS NOT NULL " +
   "AND c.undo_of IS NOT n.created_seq ORDER BY c.seq DESC, t.ref";
 
@@ -413,8 +411,7 @@ export async function trashedRoutines(
     title: String(row["title"]),
     repeat: wordsOf(row["rule"]),
     version: Number(row["version"]),
-    ...(typeof row["area"] === "string" ? { area: row["area"] } : {}),
-    ...(typeof row["project"] === "string" ? { project: row["project"] } : {}),
+    ...(typeof row["under"] === "string" ? { under: row["under"] } : {}),
     removed: {
       id: String(row["change"]),
       at: iso(Number(row["at"])),

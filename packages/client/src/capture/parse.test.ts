@@ -92,19 +92,19 @@ describe("[A5.3.13.web.capture] a quick capture reads its shortcuts and leaves t
   test("#area and #area/project by name or slug, a project alone when it is the only one", () => {
     expect(read("Draft the brief #client-work").draft).toMatchObject({
       title: "Draft the brief",
-      area: "Client work",
+      under: "a_work",
       inbox: false,
     });
     // A project below the top by its ID: its name can be another's at another depth.
     expect(read("Draft the brief #Client-Work/lumen-health").draft).toMatchObject({
-      project: "p_lumen",
+      under: "p_lumen",
     });
-    expect(read("Weed the beds #garden").draft).toMatchObject({ project: "p_garden" });
+    expect(read("Weed the beds #garden").draft).toMatchObject({ under: "p_garden" });
     // An accent is matched without it.
-    expect(read("Order beans #cafe").draft?.area).toBe("Café");
+    expect(read("Order beans #cafe").draft?.under).toBe("a_cafe");
     // Two projects of that name: the text stays text.
     expect(read("Fix the tap #repairs").chips).toEqual([]);
-    expect(read("Fix the tap #home/repairs").draft?.project).toBe("p_repairs");
+    expect(read("Fix the tap #home/repairs").draft?.under).toBe("p_repairs");
     for (const text of ["Close issue #3", "Fix #nowhere", "Ask #home/nowhere", "Tag #", "a#home"]) {
       const capture = read(text);
       expect(capture.chips, text).toEqual([]);
@@ -190,7 +190,7 @@ describe("[A5.3.13.web.capture] a quick capture reads its shortcuts and leaves t
   test("the view's area applies unless the text names another or the person turns it off", () => {
     const here = { area: "a_home", project: "p_garden" };
     expect(read("Weed the beds", { here }).draft).toMatchObject({
-      project: "p_garden",
+      under: "p_garden",
       inbox: false,
     });
     expect(read("Weed the beds", { here }).chips[0]).toMatchObject({
@@ -198,9 +198,8 @@ describe("[A5.3.13.web.capture] a quick capture reads its shortcuts and leaves t
       fromView: true,
     });
     expect(read("Draft the brief #client-work", { here }).draft).toMatchObject({
-      area: "Client work",
+      under: "a_work",
     });
-    expect(read("Draft the brief #client-work", { here }).draft?.project).toBeUndefined();
     expect(read("Weed the beds", { here, kept: new Set([HERE_KEY]) }).draft?.inbox).toBe(true);
   });
 
@@ -241,13 +240,13 @@ describe("[A5.3.13.web.capture] a quick capture reads its shortcuts and leaves t
     expect(capture.draft).toEqual({
       title: "Order oak samples",
       inbox: false,
-      project: "p_kitchen",
+      under: "p_kitchen",
     });
     // At the top of a tree, the screen's project is the area.
     expect(read("Check the boiler", { here: { area: "a_home" } }).draft).toEqual({
       title: "Check the boiler",
       inbox: false,
-      area: "Home",
+      under: "a_home",
     });
   });
 
@@ -272,16 +271,20 @@ describe("[A5.3.13.web.capture] a quick capture reads its shortcuts and leaves t
     expect(filed("Fit hinges #worktop")).toEqual({
       title: "Fit hinges",
       inbox: false,
-      project: "p_worktop",
+      under: "p_worktop",
     });
-    expect(filed("Fit hinges #renovation/kitchen")?.project).toBe("p_kitchen");
-    expect(filed("Fit hinges #home/renovation/kitchen")?.project).toBe("p_kitchen");
-    expect(filed("Fit hinges #home")).toEqual({ title: "Fit hinges", inbox: false, area: "Home" });
+    expect(filed("Fit hinges #renovation/kitchen")?.under).toBe("p_kitchen");
+    expect(filed("Fit hinges #home/renovation/kitchen")?.under).toBe("p_kitchen");
+    expect(filed("Fit hinges #home")).toEqual({
+      title: "Fit hinges",
+      inbox: false,
+      under: "p_home",
+    });
     // Two projects of one name at one depth: the levels above say which.
     expect(tree("Sort #notes").chips).toEqual([]);
-    expect(filed("Sort #home/notes")?.project).toBe("p_notes1");
+    expect(filed("Sort #home/notes")?.under).toBe("p_notes1");
     // At two depths, the one nearest the top.
-    expect(filed("Read #essays")?.project).toBe("p_essays2");
+    expect(filed("Read #essays")?.under).toBe("p_essays2");
     // A path that is not the tree's names nothing.
     expect(tree("Fit #home/kitchen").chips).toEqual([]);
     // An archived project's name means it, and files nothing.
@@ -329,7 +332,7 @@ describe("[A5.routines.capture] a capture that says a schedule is a routine you 
       title: "stand-up",
       inbox: false,
       repeat: "weekdays at 9",
-      area: "Home",
+      under: "a_home",
       priority: 2,
     });
   });
@@ -386,11 +389,11 @@ describe("[S5.phone.capture] the phone's capture: no chips to correct, and a tas
     expect(phone("Review #office/billing").draft).toEqual({
       title: "Review",
       inbox: false,
-      project: "p_billing",
+      under: "p_billing",
     });
-    expect(phone("Review #clients/billing").draft?.project).toBe("p_deep");
+    expect(phone("Review #clients/billing").draft?.under).toBe("p_deep");
     // The page shows its chip, so it takes the one nearest the top.
     const page = parseCapture("Review #billing", { today: TODAY, areas: OFFICE, projects: BELOW });
-    expect(page.draft?.project).toBe("p_billing");
+    expect(page.draft?.under).toBe("p_billing");
   });
 });

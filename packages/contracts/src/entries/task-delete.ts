@@ -49,12 +49,11 @@ export const RestoredTask = TaskRow.pick({
   lifecycle: true,
   status: true,
   inbox: true,
-  area: true,
-  project: true,
+  under: true,
 }).extend({
   regrouped: z
-    .enum(["area", "inbox"])
-    .describe("Its project or area was gone: it went to the area, or to the Inbox")
+    .enum(["above", "inbox"])
+    .describe("Its project was gone: it went to the nearest project above it, or to the Inbox")
     .optional(),
   held: z
     .array(

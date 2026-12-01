@@ -175,7 +175,7 @@ const USER_ONLY_WORDS: Readonly<Record<string, { message: string; hint: string }
     hint: "Log a new entry, or tell the user what you would correct and why.",
   },
   "node.instruct": {
-    message: "Only the user writes the text for agents on the space, an area or a project.",
+    message: "Only the user writes the text for agents on the space or a project.",
     hint: "Tell the user what standing instruction you would suggest, and why.",
   },
 };

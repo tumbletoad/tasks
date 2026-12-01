@@ -101,7 +101,7 @@ beforeAll(async () => {
   })) as { target: string };
   const status = (await person("space.status", {}, true)) as { efforts?: { key: string }[] };
   const listed = (await person("group.manage", { action: "list" }, true)) as {
-    projects: { id: string; path?: string }[];
+    projects: { id: string; path: string }[];
   };
   fill = {
     "<task>": task,
@@ -113,7 +113,6 @@ beforeAll(async () => {
     "<field>=<value>": "brief=Fixture brief",
     "<field>": "brief",
     "<path>": "Paper",
-    "<area>": "Paper",
     "<project>": "Paper/Studio/Print",
     "<project-id>": listed.projects.find((p) => p.path === "Paper")?.id ?? "",
     "<status>": "open",
@@ -184,7 +183,7 @@ async function written(line: string): Promise<void> {
       ? ["show", target]
       : verb === "page"
         ? ["read", words[2] ?? ""]
-        : ["area", "list"];
+        : ["project", "list"];
   const base = /as_of (\S+)/u.exec((await run([...read, "--space", space])).stdout)?.[1] ?? "";
   const argv = words.map((word) => (word === fill["<as_of>"] ? base : word));
   const ran = await run(argv);
@@ -268,7 +267,7 @@ describe("[A3.3.6.skills.shell-commands] every command a shell is taught or told
       await say(["find", "parent:nothing"]);
       await say(["find", "Fixture", "--limit", "1"]);
       await say(["find", "source:studio:card", "--scope", "library"]);
-      await say(["area", "list"]);
+      await say(["project", "list"]);
       // A change without a base, then one from a read the person changed since.
       await say(["set", other, "brief=Fixture agent's words"]);
       const stale = await asOf(other);
@@ -288,7 +287,7 @@ describe("[A3.3.6.skills.shell-commands] every command a shell is taught or told
       await say(["add", "Fixture plain add"]);
       // Replacements without a base, and a page's from a read the person changed since: each
       // names the read that gives one, a project by its ID where its name needs quoting.
-      await say(["area", "rename", "Paper", "Fixture other"]);
+      await say(["project", "rename", "Paper", "Fixture other"]);
       await say(["page", "set", RACK, "--description", "Fixture agent's", "--why", "Fixture"]);
       const page = fill["<ref>"] ?? "";
       const read = await run(["read", page, ...S]);
@@ -319,13 +318,13 @@ describe("[A3.3.6.skills.shell-commands] every command a shell is taught or told
       for (const line of lines) await works(line);
       // The printed writes an agent sends with its own base run with a real read's, a rename last.
       const based = lines.filter((line) => agentBased(line) && !line.includes("--input"));
-      for (const want of ["ttasks set ", "ttasks page set ", "ttasks area rename "]) {
+      for (const want of ["ttasks set ", "ttasks page set ", "ttasks project rename "]) {
         expect(
           based.some((line) => line.startsWith(want)),
           want,
         ).toBe(true);
       }
-      const order = (line: string) => (line.startsWith("ttasks area rename") ? 1 : 0);
+      const order = (line: string) => (line.startsWith("ttasks project rename") ? 1 : 0);
       for (const line of based.sort((a, b) => order(a) - order(b))) await written(line);
       // The cold start says how to find a space, which no space can carry.
       const cold = await run(["status"]);

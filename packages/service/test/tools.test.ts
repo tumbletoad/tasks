@@ -102,7 +102,7 @@ function folder(...parts: string[]): string {
 async function project(name: string, path: string): Promise<void> {
   await call(
     "folder.manage",
-    { action: "add_project", project: name, area: "Client work", folder: path, request_id: rid() },
+    { action: "add_project", project: name, under: "Client work", folder: path, request_id: rid() },
     USER,
   );
 }
@@ -112,7 +112,7 @@ async function addIn(...drafts: [string, string][]): Promise<string[]> {
   const added = await call(
     "task.add",
     {
-      tasks: drafts.map(([p, title]) => ({ title, area: "Client work", project: p })),
+      tasks: drafts.map(([p, title]) => ({ title, under: `Client work/${p}` })),
       request_id: rid(),
     },
     USER,
@@ -629,7 +629,7 @@ describe("[A3.3.4.tools.five] get_task: digest v0, its folder, unbound candidate
       "group.manage",
       {
         action: "create",
-        path: "Fixture area/Fixture digest project",
+        path: "Fixture clients/Fixture digest project",
         folder: digest,
         request_id: rid(),
       },
@@ -641,7 +641,7 @@ describe("[A3.3.4.tools.five] get_task: digest v0, its folder, unbound candidate
       "task.update",
       {
         task: ref,
-        set: { project: "Fixture digest project" },
+        set: { under: "Fixture digest project" },
         base: await asOf(),
         request_id: rid(),
       },

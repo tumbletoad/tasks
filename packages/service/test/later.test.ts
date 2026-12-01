@@ -1,7 +1,7 @@
 // What an agent's call meets for what a later step builds (contracts' later.ts): each row on a
 // field is refused naming its step and writes nothing, whatever else the call holds. What an
-// agent takes its base from never hides a person's change it was not shown. And a name that
-// matched no area or project says that it made one. A service in this process.
+// agent takes its base from never hides a person's change it was not shown. And a path that
+// matched no project says that it made one. A service in this process.
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { AppError, LATER, type ErrorBody } from "@ttasks/contracts";
 import { renderResult, toolCaller } from "../src/mcp/index.ts";
@@ -60,7 +60,7 @@ const CALLS: Readonly<Record<string, (base: string) => Json>> = {
   "task.update": (base) => ({ task: "M-1", set: { brief: "Fixture" }, base, request_id: rid() }),
   "task.finish": (base) => ({ task: "M-1", outcome: "Fixture.", base, request_id: rid() }),
   "task.reopen": (base) => ({ task: "M-1", reason: "Fixture.", base, request_id: rid() }),
-  "group.manage": () => ({ action: "create", path: "Fixture area", request_id: rid() }),
+  "group.manage": () => ({ action: "create", path: "Fixture project", request_id: rid() }),
   "prefs.manage": () => ({ action: "get" }),
   "space.status": () => ({}),
 };
@@ -252,7 +252,7 @@ describe("[A3.3.3.mcp.later] what a later step builds", () => {
     expect(await tool("status", { skills: ["working-a-task"] })).not.toMatch(AS_OF);
   });
 
-  test("the groups line survives the largest add: 25 drafts, every source held", () => {
+  test("the new projects line survives the largest add: 25 drafts, every source held", () => {
     const tasks = Array.from({ length: 25 }, (_, k) => ({
       result: "created",
       id: `t_${"0".repeat(25)}${String(k % 10)}`,
@@ -263,7 +263,7 @@ describe("[A3.3.3.mcp.later] what a later step builds", () => {
       held: Array.from({ length: 10 }, (_, s) => ({ source: s, held_by: "M-999" })),
     }));
     const warning =
-      "Made 25 new areas and 25 new projects for names that matched none (a project, none in its area): tasks.0.area, tasks.1.area, tasks.2.area, tasks.3.area, tasks.4.area and 45 more.";
+      "Made 50 new projects for names that matched none: tasks.0.under, tasks.1.under, tasks.2.under, tasks.3.under, tasks.4.under and 20 more.";
     const text = renderResult("task.add", {
       as_of: "1.9.5n0w8k3q",
       tasks,
@@ -272,7 +272,7 @@ describe("[A3.3.3.mcp.later] what a later step builds", () => {
     expect(text).toContain(`warning: ${warning}`);
   });
 
-  test("the groups line comes first of all warnings", async () => {
+  test("the new projects line comes first of all warnings", async () => {
     const source = (n: number, title: string) => ({
       kind: "ticket",
       title,
@@ -292,22 +292,22 @@ describe("[A3.3.3.mcp.later] what a later step builds", () => {
           sources: [source(n, "Other")],
           on_existing: "add_sources",
         })),
-        { title: "Fixture filed first", area: "Fixture Quince" },
+        { title: "Fixture filed first", under: "Fixture Quince" },
       ],
       request_id: rid(),
     });
     const warnings = added["warnings"] as string[];
     expect(warnings).toHaveLength(4);
-    expect(warnings[0]).toMatch(/^Made 1 new area /u);
+    expect(warnings[0]).toMatch(/^Made 1 new project /u);
   });
 
-  test("add_tasks says in one line which names made a new area or project, and nothing for a name it found", async () => {
+  test("add_tasks says in one line which paths made new projects, and nothing for a path it found", async () => {
     const made = await call("task.add", {
-      tasks: [{ title: "Fixture filed task", area: "Fixture Harbor", project: "Fixture Quay" }],
+      tasks: [{ title: "Fixture filed task", under: "Fixture Harbor/Fixture Quay" }],
       request_id: rid(),
     });
     expect(made["warnings"]).toEqual([
-      "Made 1 new area and 1 new project for names that matched none (a project, none in its area): tasks.0.area, tasks.0.project.",
+      "Made 2 new projects for names that matched none: tasks.0.under.",
     ]);
     const many = await call("task.add", {
       tasks: [
@@ -315,14 +315,19 @@ describe("[A3.3.3.mcp.later] what a later step builds", () => {
         ["Pebble", "Nimbus"],
         ["Falcon", "Oxbow"],
         ["Juniper", "Pylon"],
-      ].map(([area, project]) => ({ title: `Fixture in ${String(area)}`, area, project })),
+        ["Cobalt", "Quartz"],
+        ["Dahlia", "Russet"],
+      ].map(([top, inner]) => ({
+        title: `Fixture in ${String(top)}`,
+        under: `${String(top)}/${String(inner)}`,
+      })),
       request_id: rid(),
     });
     expect(many["warnings"]).toEqual([
-      "Made 4 new areas and 4 new projects for names that matched none (a project, none in its area): tasks.0.area, tasks.1.area, tasks.2.area, tasks.3.area, tasks.0.project and 3 more.",
+      "Made 12 new projects for names that matched none: tasks.0.under, tasks.1.under, tasks.2.under, tasks.3.under, tasks.4.under and 1 more.",
     ]);
     const found = await call("task.add", {
-      tasks: [{ title: "Fixture second task", area: "fixture harbor", project: "Fixture Quay" }],
+      tasks: [{ title: "Fixture second task", under: "fixture harbor/Fixture Quay" }],
       request_id: rid(),
     });
     expect(found["warnings"] ?? []).toEqual([]);

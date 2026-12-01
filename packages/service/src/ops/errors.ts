@@ -455,7 +455,7 @@ export function refusalFor(body: ErrorBody, surface: CliSurface): ErrorBody {
     return { ...body, hint: `Find the task with ${act(surface, "", ["find", "<text>"])}.` };
   }
   if (body.hint === LISTED_BASE) {
-    const list = act(surface, "", ["area", "list"]);
+    const list = act(surface, "", ["project", "list"]);
     return {
       ...body,
       hint: `List the projects: ${list}. If your change still holds, run the command again with --base and the as_of that list prints.`,

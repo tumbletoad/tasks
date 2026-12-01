@@ -81,12 +81,12 @@ const ticket = (r: Refs) => `fixture:${r.yard}`;
 /** What a person writes and takes back, step by step, on the two tasks of a round. */
 const STEPS: readonly Step[] = [
   ["task.update", (r) => ({ task: r.gate, set: { title: `${r.gate} new gate` } })],
-  ["task.update", (r) => ({ task: r.gate, set: { area: r.yard } })],
+  ["task.update", (r) => ({ task: r.gate, set: { under: r.yard } })],
   ["task.finish", (r) => ({ task: r.gate, outcome: "Fixture hung" })],
   ["task.reopen", (r) => ({ task: r.gate })],
   ["task.finish", (r) => ({ task: r.gate, status: "dropped" })],
   ["task.reopen", (r) => ({ task: r.gate })],
-  ["task.update", (r) => ({ task: r.fence, under: r.gate })],
+  ["task.update", (r) => ({ task: r.fence, set: { under: r.gate } })],
   ["task.delete", (r) => ({ tasks: [r.gate] })],
   ["task.delete", (r) => ({ tasks: [r.gate], restore: true })],
   ["group.manage", (r) => ({ action: "create", path: `${r.yard}/Fixture shed` })],
@@ -108,11 +108,11 @@ const WRITES: readonly Step[] = [
 /** What an agent writes, which Activity lists. */
 const AGENT: readonly Step[] = [
   ["task.update", (r) => ({ task: r.gate, set: { title: `${r.gate} gate by an agent` } })],
-  ["task.update", (r) => ({ task: r.fence, set: { area: `${r.yard} agent` } })],
+  ["task.update", (r) => ({ task: r.fence, set: { under: `${r.yard} agent` } })],
   ["task.update", (r) => ({ task: r.gate, remove_sources: [ticket(r)] })],
   ["task.finish", (r) => ({ task: r.fence, outcome: "Fixture painted by an agent" })],
   ["task.reopen", (r) => ({ task: r.fence, reason: "Fixture second coat" })],
-  ["task.update", (r) => ({ task: r.fence, under: r.gate })],
+  ["task.update", (r) => ({ task: r.fence, set: { under: r.gate } })],
   ["group.manage", (r) => ({ action: "create", path: `${r.yard} agent/Fixture coop` })],
 ];
 
@@ -130,6 +130,10 @@ describe("[S2.replay.shapes] a commit's record in each shape reads, undoes and r
       const [gate, fence] = (added.tasks ?? []).map((t) => t.ref);
       if (gate === undefined || fence === undefined) throw new Error(JSON.stringify(added));
       const refs = { gate, fence, yard: `Fixture yard ${shape}` };
+      // The projects the moves go in: a move makes none.
+      for (const path of [refs.yard, `${refs.yard} agent`]) {
+        await said("group.manage", { action: "create", path });
+      }
       const read = async () => ({
         gate: await said("task.get", { task: gate, sections: ["sources", "history"] }),
         fence: await said("task.get", { task: fence, sections: ["sources", "history"] }),

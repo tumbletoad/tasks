@@ -45,14 +45,14 @@ export const PageWriteInput = z.strictObject({
   target: z
     .string()
     .max(250)
-    .describe('The page (M-180) or a source; set: or a project, area or "space"')
+    .describe('The page (M-180) or a source; set: or a project or "space"')
     .optional(),
   on: z
     .string()
     .max(250)
-    .describe('create: "task", a task, project, area or "space"; link: a project or "space"')
+    .describe('create: "task", a task, a project or "space"; link: a project or "space"')
     .optional(),
-  to: z.string().max(250).describe('move: a task, a project, an area or "space"').optional(),
+  to: z.string().max(250).describe('move: a task, a project or "space"').optional(),
   title: safeLine(user.title).describe("create, set: one line").optional(),
   brief: safeLine(user.brief)
     .describe("create, set: what a reader finds in it; agents must give one on create")
@@ -98,8 +98,8 @@ export const PageWriteResult = z.strictObject({
   on: z.string().describe("What holds the page or the source now, by name").optional(),
   holder: z
     .strictObject({
-      kind: z.enum(["space", "area", "project", "task"]).describe("What kind of level holds it"),
-      ref: z.string().max(40).describe("A task's reference, a project's or an area's ID, or space"),
+      kind: z.enum(["space", "project", "task"]).describe("What kind of level holds it"),
+      ref: z.string().max(40).describe("A task's reference, a project's ID, or space"),
     })
     .describe("What holds the page now, as a read names it")
     .optional(),
@@ -178,7 +178,7 @@ export const pageWrite = defineEntry({
       tool: "write_page",
       title: "Write a page",
       description:
-        "Library: create a page (on empty: the task's project, area, then task), edit (old " +
+        "Library: create a page (on empty: the task's projects from the nearest, then task), edit (old " +
         "words become new), append, set, move, trash, restore; set a node's brief and " +
         "description; create with source makes a source, not a page; link, unlink a page or " +
         "source. why: one line.",
@@ -270,7 +270,7 @@ export const pageWrite = defineEntry({
       output: { result: "set", target: ref, on: "Lumen Health", as_of: AS_OF_NEXT },
     },
     {
-      title: "Move M-180 up to the area, where a second project needs it",
+      title: "Move M-180 up to the project above, where a second project needs it",
       input: {
         action: "move",
         target: ref,

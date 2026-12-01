@@ -119,8 +119,10 @@ export { checkSpacePath, isSpaceSlug, SLUG_MAX, slugFromName } from "./space-pat
 export {
   decodeRowsByIds,
   FINISHED_AT_SQL,
+  UNDER_PATH,
   ROWS_BY_IDS_SQL,
   TASK_NODE,
+  UNDER,
   type FrozenEntry,
   type FrozenKind,
 } from "./search/rows.ts";

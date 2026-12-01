@@ -91,18 +91,18 @@ export async function fillTreeSpace(call: TreeCall): Promise<Omit<TreeSpace, "fo
     const made = (await send("group.manage", {
       action: "create",
       path: under === undefined ? title : `${under.id}/${title}`,
-    })) as { group: { id: string } };
-    const id = made.group.id;
+    })) as { project: { id: string } };
+    const id = made.project.id;
     await send("page.write", { action: "set", target: id, brief });
-    return { id, title, brief, top: under === undefined };
+    return { id, title, brief };
   };
   const task = async (
     title: string,
-    under: TreeProject & { top: boolean },
+    under: TreeProject,
     more: Record<string, unknown> = {},
   ): Promise<TreeTask> => {
     const made = (await send("task.add", {
-      tasks: [{ title, ...(under.top ? { area: under.id } : { project: under.id }), ...more }],
+      tasks: [{ title, under: under.id, ...more }],
     })) as { tasks: { id: string; ref: string }[] };
     const [one] = made.tasks;
     if (one === undefined) throw new Error("the tree fixture made no task");
@@ -157,14 +157,13 @@ export async function fillTreeSpace(call: TreeCall): Promise<Omit<TreeSpace, "fo
     body: "Left wall 182 cm, right wall 96 cm, depth 62 cm.",
   });
 
-  const bare = ({ id, title, brief }: TreeProject): TreeProject => ({ id, title, brief });
   return {
-    home: bare(home),
-    renovation: bare(renovation),
-    kitchen: bare(kitchen),
-    worktop: bare(worktop),
-    writing: bare(writing),
-    essays: bare(essays),
+    home,
+    renovation,
+    kitchen,
+    worktop,
+    writing,
+    essays,
     measure,
     quote,
     handles,

@@ -7,6 +7,7 @@ import { describe, expect, test } from "vitest";
 import { FeedModel, ModelSubscription, SPACE, type Op } from "@ttasks/client/test/feed-model";
 import type { Change } from "@ttasks/client/store";
 import type { FrameClock } from "./frame.ts";
+import { searchFields } from "../views/search.ts";
 import { affects, PagedQuery, type PageSource } from "./queries.ts";
 import { LiveStore } from "./store.ts";
 
@@ -186,7 +187,7 @@ describe("[A5.3.15.web.store.queries] query-level invalidation", () => {
     });
   });
 
-  test("a search filtered by an area or a project is changed when a group is renamed; another search is not", async () => {
+  test("a search filtered by a project is changed when a project is renamed; another search is not", async () => {
     const renamed: Change = {
       type: "node",
       id: "p_indigo",
@@ -196,15 +197,12 @@ describe("[A5.3.15.web.store.queries] query-level invalidation", () => {
       actor: { kind: "human", label: "user" },
       request_id: "",
     };
-    expect(affects({ kind: "search", fields: ["project", "grouping"] }, renamed)).toBe(true);
-    expect(affects({ kind: "search", fields: ["area", "grouping"] }, renamed)).toBe(true);
-    expect(affects({ kind: "search", fields: ["priority"] }, renamed)).toBe(false);
-    expect(
-      affects({ kind: "search", fields: ["project"] }, { ...renamed, changed: ["color"] }),
-    ).toBe(false);
-    const filtered = new PagedQuery({ kind: "search", fields: ["project", "grouping"] }, () =>
-      Promise.resolve({ rows: [] as Row[] }),
-    );
+    // The fields the search page derives from the query it shows.
+    const byProject = { kind: "search" as const, fields: searchFields("fence project:Home") };
+    expect(affects(byProject, renamed)).toBe(true);
+    expect(affects({ kind: "search", fields: searchFields("fence p<=2") }, renamed)).toBe(false);
+    expect(affects(byProject, { ...renamed, changed: ["color"] })).toBe(false);
+    const filtered = new PagedQuery(byProject, () => Promise.resolve({ rows: [] as Row[] }));
     await filtered.refresh();
     filtered.apply({ changes: [renamed], reset: false });
     expect(filtered.getState().changed).toBe(true);

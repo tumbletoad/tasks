@@ -9,14 +9,13 @@ Every verb takes `--json` (print the result or the error as one JSON document) a
 `--input <file or ->` (read the whole input as JSON from a file or stdin). The CLI fills
 `request_id` itself (pass `--request-id` to retry a call), `cwd`, and `base`: without
 `--base` it reads first, except in an agent's shell for a change that replaces what a person
-may have rewritten: `ttasks set`, `ttasks page set`, `ttasks area rename`, `ttasks area set_folder`, `ttasks area clear_folder`.
+may have rewritten: `ttasks set`, `ttasks page set`, `ttasks project rename`, `ttasks project set_folder`, `ttasks project clear_folder`.
 There the agent gives `--base`, the as_of of its read that showed what it changes; a
 description append needs none.
 
 | Verb | Entry | Summary |
 |---|---|---|
 | `ttasks add` | `task.add` | Create 1 to 25 tasks in one transaction. A draft whose source key matches returns it. |
-| `ttasks area` | `group.manage` | List the areas and projects, or create, rename, move, archive or unarchive one. |
 | `ttasks brief` | `launch.open` | Open a task, a project or the space in an agent app on this machine, or Copy its pointer. |
 | `ttasks delete` | `task.delete` | Move tasks to the Trash, or restore them. Nothing is deleted for good. |
 | `ttasks done` | `task.finish` | Finish or abandon a task with an outcome and the pages it updated, and its follow-ups. |
@@ -26,6 +25,7 @@ description append needs none.
 | `ttasks note` | `note.remove` | Take back a note, or put a removed one back. Nothing is deleted for good. |
 | `ttasks page` | `page.write` | Create, edit, append to, set, move, trash or restore a page, or set a node's texts. |
 | `ttasks prefs` | `prefs.manage` | Read and change the space's preferences. |
+| `ttasks project` | `group.manage` | List the projects, or create, rename, move, archive or unarchive one. |
 | `ttasks read` | `page.read` | Read a page, or a node's texts with what is known above it and its pages. |
 | `ttasks receipt` | `receipt.get` | The stored result of a write, by its request_id, in the caller's own writer scope. |
 | `ttasks redo` | `history.redo` | Redo the change you undid last, unless someone changed it since. |
@@ -49,9 +49,7 @@ Usage: `ttasks add <title> [flags]`
 | `<title>` | `tasks[].title` | string | Title |
 | `--mode` | `mode` | "apply" | Always apply in this build |
 | `--brief` | `tasks[].brief` | string | One line: the next step |
-| `--area` | `tasks[].area` | string | Area name or slug |
-| `--project` | `tasks[].project` | string | Project name or slug |
-| `--under` | `tasks[].under` | string | The task it is a step of (M-14), or its project by path or ID |
+| `--under` | `tasks[].under` | string | Project path ("Home/Garden") or ID, made if missing; a task (M-14); "space" |
 | `--status` | `tasks[].status` | string | A status of the space; default open |
 | `--inbox` | `tasks[].inbox` | boolean | Put it in the Inbox for the user |
 | `-p`, `--priority` | `tasks[].priority` | integer | 1 highest, 4 none: read skill setting-priority first |
@@ -67,23 +65,6 @@ Usage: `ttasks add <title> [flags]`
 | `--repeat` | `tasks[].repeat` | string | Makes it a routine you do: "every saturday"; alone in its call |
 
 Only through `--input`: `tasks[].sources`.
-
-## `ttasks area`
-
-List the areas and projects, or create, rename, move, archive or unarchive one.
-
-Usage: `ttasks area <action> [<path>] [<to>] [flags]`
-
-| Argument | Field | Type | Description |
-|---|---|---|---|
-| `<action>` | `action` | string | list reads; the others change a group |
-| `<path>` | `path` | string | "Area/Project", a path of any depth, or an ID; list: it and what is under it |
-| `<to>` | `to` | string | rename: the new name; move: the area, or the path it goes in, or "space" |
-| `--folder` | `folder` | string | create, set_folder: the project's folder here, "cwd" or an absolute path |
-| `--archived` | `archived` | boolean | list: true includes archived areas and projects |
-| `--cursor` | `cursor` | string | list: the last page's cursor, with the same path and archived |
-| `--base` | `base` | string | The as_of of the read that showed what this changes, or of your own write that set it. An agent's shell must give it for rename, set_folder, clear_folder; elsewhere the command reads one |
-| `--mode` | `mode` | "apply" | Always apply in this build |
 
 ## `ttasks brief`
 
@@ -202,9 +183,9 @@ Usage: `ttasks page <action> [<target>] [flags]`
 | Argument | Field | Type | Description |
 |---|---|---|---|
 | `<action>` | `action` | string | restore: back from the Trash |
-| `<target>` | `target` | string | The page (M-180) or a source; set: or a project, area or "space" |
-| `--on` | `on` | string | create: "task", a task, project, area or "space"; link: a project or "space" |
-| `--to` | `to` | string | move: a task, a project, an area or "space" |
+| `<target>` | `target` | string | The page (M-180) or a source; set: or a project or "space" |
+| `--on` | `on` | string | create: "task", a task, a project or "space"; link: a project or "space" |
+| `--to` | `to` | string | move: a task, a project or "space" |
 | `--title` | `title` | string | create, set: one line |
 | `--brief` | `brief` | string | create, set: what a reader finds in it; agents must give one on create |
 | `--body` | `body` | string | create, set: Markdown |
@@ -237,6 +218,23 @@ Usage: `ttasks prefs <action> [<key>] [<value>] [flags]`
 
 Only through `--input`: `set[].moves`.
 
+## `ttasks project`
+
+List the projects, or create, rename, move, archive or unarchive one.
+
+Usage: `ttasks project <action> [<path>] [<to>] [flags]`
+
+| Argument | Field | Type | Description |
+|---|---|---|---|
+| `<action>` | `action` | string | list reads; the others change a group |
+| `<path>` | `path` | string | A project by path ("Home/Garden") or ID; list: it and all under it |
+| `<to>` | `to` | string | rename: the new name; move: the project it goes in, by path or ID, or "space" |
+| `--folder` | `folder` | string | create, set_folder: the project's folder here, "cwd" or an absolute path |
+| `--archived` | `archived` | boolean | list: true includes archived projects |
+| `--cursor` | `cursor` | string | list: the last page's cursor, with the same path and archived |
+| `--base` | `base` | string | The as_of of the read that showed what this changes, or of your own write that set it. An agent's shell must give it for rename, set_folder, clear_folder; elsewhere the command reads one |
+| `--mode` | `mode` | "apply" | Always apply in this build |
+
 ## `ttasks read`
 
 Read a page, or a node's texts with what is known above it and its pages.
@@ -245,7 +243,7 @@ Usage: `ttasks read <target> [flags]`
 
 | Argument | Field | Type | Description |
 |---|---|---|---|
-| `<target>` | `target` | string | A page or a source (M-180), a project or area by path or ID, or "space" |
+| `<target>` | `target` | string | A page or a source (M-180), a project by path or ID, or "space" |
 | `--section` | `section` | string | Only the part under this heading |
 | `--cursor` | `cursor` | string | Pass it to read to read on |
 
@@ -309,7 +307,6 @@ Usage: `ttasks set [<task>] <key>=<value>... [flags]`
 | `--clear` | `clear` | "brief" \| "priority" \| "effort" \| "due" \| "waiting_on" \| "folder" \| "focus" | Fields to clear (repeatable) |
 | `--remove-source` | `remove_sources` | string | Sources to detach (ID, key or URL): captures stop finding this task (repeatable) |
 | `--put-back-source` | `put_back_sources` | string | Detached sources to link again; refused on an active task if another has the key (repeatable) |
-| `--under` | `under` | string | Alone: the task it becomes a step of, or a project |
 | `--repeat` | `repeat` | string | A routine you do: "every saturday" makes or changes one; "" pauses it |
 | `--base` | `base` | string | The as_of of the read that showed what this changes, or of your own write that set it. An agent's shell must give it (a description append needs none); elsewhere the command reads one |
 | `--reason` | `reason` | string | Why, shown in history |
@@ -322,8 +319,7 @@ Usage: `ttasks set [<task>] <key>=<value>... [flags]`
 | `effort=` | `set.effort` | string | A size of the space: read skill sizing-effort first |
 | `due=` | `set.due` | string | ISO date or phrase: fri, +3d |
 | `waiting_on=` | `set.waiting_on` | string | Who or what it waits on |
-| `area=` | `set.area` | string | Area name or slug |
-| `project=` | `set.project` | string | Project name or slug |
+| `under=` | `set.under` | string | Move: project path or ID, "space", or a task to be a step of (alone) |
 | `folder=` | `set.folder` | string | "cwd", an absolute folder or one under ~ |
 | `focus=` | `set.focus` | boolean | Star it: on Today until cleared. Only when the user asks |
 | `reviewed=` | `set.reviewed` | string | Newest agent question the user read, l4 or a run ID: it and earlier are done |

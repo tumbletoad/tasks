@@ -68,8 +68,7 @@ interface RowLike {
   readonly priority: number;
   readonly effort?: string | undefined;
   readonly due?: string | { readonly at: string; readonly tz: string } | undefined;
-  readonly area?: string | undefined;
-  readonly project?: string | undefined;
+  readonly under?: string | undefined;
 }
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -89,10 +88,7 @@ function dueText(due: RowLike["due"]): string | undefined {
 const join = (...parts: (string | false | undefined)[]): string =>
   parts.filter((part): part is string => typeof part === "string" && part !== "").join(" · ");
 
-const group = (row: Pick<RowLike, "area" | "project">): string | undefined =>
-  row.area === undefined && row.project === undefined
-    ? undefined
-    : [row.area, row.project].filter((name) => name !== undefined).join(" / ");
+const group = (row: Pick<RowLike, "under">): string | undefined => row.under;
 
 /** One task as a list line: ref, state, priority, effort, due, title. Stored names: data only. */
 function rowLine(row: RowLike): string {
@@ -630,7 +626,6 @@ function callsOf(surface: Surface): Calls {
 
 const LEVEL_WORD: Readonly<Record<Level["kind"], string>> = {
   project: "Project",
-  area: "Area",
   space: "Space",
 };
 
@@ -1689,7 +1684,7 @@ function searchRendered(
               clip(r.title, SEARCH_CUTS.title),
             ),
           ]),
-        overflow: (kept, all) => [`+${String(all - kept)} more: add words, or in: to narrow.`],
+        overflow: (kept, all) => [`+${String(all - kept)} more: add words, or project: to narrow.`],
       },
       ...((result.projects?.length ?? 0) === 0
         ? []
@@ -1706,7 +1701,7 @@ function searchRendered(
         units: (result.projects ?? [])
           .slice(0, BESIDE_SHOWN)
           .map((p) => [join(p.id, p.notes === true ? "in its notes" : "project", p.path)]),
-        overflow: (kept, all) => [`+${String(all - kept)} more: add words, or in: to narrow.`],
+        overflow: (kept, all) => [`+${String(all - kept)} more: add words, or project: to narrow.`],
       },
       // Beside the pages, outside their count and cursor.
       ...(sources.length + (result.sources_more ?? 0) === 0
@@ -1818,7 +1813,7 @@ function projectLines(rows: readonly Added[], path: string): string[][] {
     const at = `${path}.${String(k)}:`;
     const names = (row.folder_of ?? []).map((name) => clip(name, 120));
     return [
-      ...(row.project === undefined ? [] : [[`${at} in ${clip(row.project, 120)}`]]),
+      ...(row.under === undefined ? [] : [[`${at} in ${clip(row.under, 120)}`]]),
       ...(names.length === 0 ? [] : [[`${at} its folder is the folder of ${names.join(", ")}`]]),
     ];
   });
@@ -1944,33 +1939,26 @@ function insideOf(result: Inside): { counts: (string | undefined)[]; lines: stri
 }
 
 function groupsRendered(result: Groups, organize: string, surface: Surface): Rendered {
-  // A group's facts after its count: archived, and its ID, which names it still after a rename.
+  // A project's facts after its count: archived, and its ID, which names it still after a rename.
   const facts = (g: { archived?: true | undefined; id: string }) =>
     `${g.archived === true ? ", archived" : ""}, id ${g.id}`;
-  // A folder is shortened, so the line of any group fits a page and no group is left out of the text.
-  // A tree space's project by its path, which is what a call names it by.
+  // A folder is shortened, so the line of any project fits a page and none is left out of the text.
+  // A project by its path, which is what a call names it by.
   const project = (p: NonNullable<Groups["projects"]>[number]) =>
-    `${p.path ?? p.name}${p.repo === undefined ? "" : ` [${p.repo}]`} (${String(p.active)}${facts(p)}${p.folder === undefined ? "" : `, ${clip(p.folder, LIST_FOLDER)}`})`;
+    `${p.path}${p.repo === undefined ? "" : ` [${p.repo}]`} (${String(p.active)}${facts(p)}${p.folder === undefined ? "" : `, ${clip(p.folder, LIST_FOLDER)}`})`;
   const { counts: insideCounts, lines: insideLines } = insideOf(result);
-  const areas = result.areas ?? [];
   const projects = result.projects ?? [];
-  // A tree space lists projects alone, each with its path: it has no areas to count or to head.
-  const tree = projects.some((p) => p.path !== undefined);
   const count = (n: number, one: string) => `${String(n)} ${one}${n === 1 ? "" : "s"}`;
   // A write whose list could not be read has none: it says so rather than count nothing.
   const counted =
-    result.total_areas === undefined || result.total_projects === undefined
-      ? "list not read"
-      : tree
-        ? count(result.total_projects, "project")
-        : `${count(result.total_areas, "area")} · ${count(result.total_projects, "project")}`;
+    result.total_projects === undefined ? "list not read" : count(result.total_projects, "project");
   const head = `${counted} · as_of ${result.as_of}${replayed(result)}`;
   const done =
     result.result === undefined
       ? undefined
       : join(
           result.result,
-          result.group !== undefined && `${result.group.kind} ${result.group.id}`,
+          result.project !== undefined && `project ${result.project.id}`,
           result.proposal !== undefined && `proposal ${result.proposal}`,
         );
   // The request path sizes a page to show whole (Caller.shows); a project a unit all the same.
@@ -1984,12 +1972,7 @@ function groupsRendered(result: Groups, organize: string, surface: Surface): Ren
             ? []
             : [[`Also the folder of ${result.also.map((p) => clip(p.name, 120)).join(", ")}`]]),
           ...insideLines,
-          ...areas.flatMap((area) => [
-            [`${area.name} (${String(area.active)}${facts(area)})`],
-            ...area.projects.map((p) => [`  ${project(p)}`]),
-          ]),
-          ...(projects.length === 0 || tree ? [] : [["No area:"]]),
-          ...projects.map((p) => [tree ? project(p) : `  ${project(p)}`]),
+          ...projects.map((p) => [project(p)]),
         ],
       },
       ...(result.cursor === undefined
@@ -1998,8 +1981,8 @@ function groupsRendered(result: Groups, organize: string, surface: Surface): Ren
     ],
     more:
       surface.face === "mcp"
-        ? `Call ${organize} with action list and one ${tree ? "project" : "area"} as path.`
-        : `Run ${act(surface, "", ["area", "list", `<${tree ? "project" : "area"}>`])} for one ${tree ? "project" : "area"}.`,
+        ? `Call ${organize} with action list and one project as path.`
+        : `Run ${act(surface, "", ["project", "list", "<project>"])} for one project.`,
   };
 }
 
@@ -2031,7 +2014,7 @@ function groupsNext(result: Groups, organize: string, surface: Surface, cursor: 
     return `the same command with --cursor ${cursor}`;
   }
   return act(surface, "", [
-    "area",
+    "project",
     "list",
     ...(input["archived"] === true ? ["--archived"] : []),
     "--cursor",
@@ -2276,7 +2259,7 @@ function placedLines(result: NodeView, calls: Calls): string[] {
       : [
           result.open_tasks === 0
             ? "Open tasks: none"
-            : `Open tasks: ${String(result.open_tasks)}, listed by ${act(calls.surface, `${toolOf("task.search")} q "in:${result.id}"`, ["find", `in:${result.id}`])}`,
+            : `Open tasks: ${String(result.open_tasks)}, listed by ${act(calls.surface, `${toolOf("task.search")} q "project:${result.id}"`, ["find", `project:${result.id}`])}`,
         ]),
   ];
 }
@@ -2885,7 +2868,9 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
           ...(result.restored ?? []).flatMap((task) => [
             ...(task.regrouped === undefined
               ? []
-              : [`${task.ref}: its group was gone, it is in the ${task.regrouped}`]),
+              : [
+                  `${task.ref}: its project was gone, it is ${task.regrouped === "inbox" ? "in the Inbox" : "in the project above"}`,
+                ]),
             ...(task.held ?? []).map(
               (held) =>
                 `${task.ref}: link ${held.source} stayed with ${held.by}, which holds its key`,

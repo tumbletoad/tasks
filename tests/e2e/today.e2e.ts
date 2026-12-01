@@ -47,14 +47,13 @@ async function seed(world: World, tag: string): Promise<TodayTasks> {
       {
         title: `Fix appointment time zones (${tag})`,
         brief: "Times shift by one hour after the DST change",
-        area: "lumen",
-        project: "lumen-portal",
+        under: "lumen/lumen-portal",
         priority: 1,
       },
-      { title: `Sign the lease (${tag})`, area: "home", due: day(2).iso, priority: 3 },
-      { title: `Dentist check-up (${tag})`, area: "home", due: day(5).iso, priority: 2 },
-      { title: `Docs migration (${tag})`, area: "lumen", status: "review" },
-      { title: `Renew the domain (${tag})`, area: "home", due: day(-1).iso },
+      { title: `Sign the lease (${tag})`, under: "home", due: day(2).iso, priority: 3 },
+      { title: `Dentist check-up (${tag})`, under: "home", due: day(5).iso, priority: 2 },
+      { title: `Docs migration (${tag})`, under: "lumen", status: "review" },
+      { title: `Renew the domain (${tag})`, under: "home", due: day(-1).iso },
     ],
   })) as Added;
   const [star, lease, dentist, review, renew] = added.tasks;
@@ -272,7 +271,7 @@ test.describe("[A7.3.12.m5-04.e2e.today] Today: its date, its numbers and its se
       const dueToday = await countIn(due);
       const deposit = await addTask(world, {
         title: `Pay the deposit (${tag} ${String(attempt)})`,
-        area: "home",
+        under: "home",
         due: today.iso,
       });
       await finish(world, deposit);

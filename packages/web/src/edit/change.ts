@@ -7,7 +7,7 @@
 // same field the edit does.
 import type { Client } from "@ttasks/contracts/generated/client.ts";
 import { statusWords, type Msg } from "../row/model.ts";
-import { filedAs, type TaskField, type TaskRow } from "@ttasks/client/store";
+import { type TaskField, type TaskRow } from "@ttasks/client/store";
 
 type UpdateInput = Parameters<Client["task"]["update"]>[0];
 export type UpdateSet = NonNullable<UpdateInput["set"]>;
@@ -222,13 +222,9 @@ export function waitingChange(person: string | undefined): Change {
       };
 }
 
-/** The IDs `task.move` takes for an area and a project of it. */
+/** Where a move puts the task: the project, by its ID. */
 function filedSet(area: { id: string }, project: { id: string } | undefined): UpdateSet {
-  const filed = filedAs(area, project);
-  return {
-    ...(filed.area === undefined ? {} : { area: filed.area.id }),
-    ...(filed.project === undefined ? {} : { project: filed.project.id }),
-  };
+  return { under: (project ?? area).id };
 }
 
 /**
@@ -319,7 +315,7 @@ export function changeTo(field: string, value: unknown): Change | undefined {
       if (typeof area !== "string") return undefined;
       return {
         fields: ["grouping"],
-        set: { area, ...(typeof project === "string" ? { project } : {}) },
+        set: { under: typeof project === "string" ? project : area },
         overlay: { set: { parent: typeof project === "string" ? project : area } },
         // Compared, never shown: the area's and project's names are not known here.
         said: none,

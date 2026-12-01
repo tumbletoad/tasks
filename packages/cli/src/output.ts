@@ -216,7 +216,7 @@ export function leftOutLine(launch: unknown): string | undefined {
 const listed = (refs: readonly string[]): string =>
   refs.length < 2 ? refs.join("") : `${refs.slice(0, -1).join(", ")} and ${refs.at(-1) ?? ""}`;
 
-/** The list a restored task is back in, and its area and project. */
+/** The list a restored task is back in, and where it is. */
 function backIn(task: Result): string {
   const view =
     task["lifecycle"] === "completed"
@@ -226,14 +226,14 @@ function backIn(task: Result): string {
         : task["inbox"] === true
           ? "the Inbox"
           : str(task["status"]).charAt(0).toUpperCase() + str(task["status"]).slice(1);
-  const group = [task["area"], task["project"]].filter((name) => typeof name === "string");
+  const under = task["under"];
   const why =
-    task["regrouped"] === "area"
+    task["regrouped"] === "above"
       ? " (its project was deleted)"
       : task["regrouped"] === "inbox"
-        ? " (its area was deleted)"
+        ? " (every project above it was deleted)"
         : "";
-  return `${view}${group.length === 0 ? "" : `, in ${group.join(" / ")}`}${why}`;
+  return `${view}${typeof under === "string" ? `, in ${under}` : ""}${why}`;
 }
 
 /**
@@ -295,16 +295,16 @@ function trashLines(result: Result, space: string): string[] {
         `${String(count)} ${count === 1 ? "task" : "tasks"} here from ${whose}, ${str(removed["at"])}${why} · ${change}`,
       );
     }
-    const group = [row["area"], row["project"]].filter((name) => typeof name === "string");
+    const under = row["under"];
     lines.push(
-      `  ${str(row["ref"])}  ${str(row["title"])}${group.length === 0 ? "" : `  (${group.join(" / ")})`}`,
+      `  ${str(row["ref"])}  ${str(row["title"])}${typeof under === "string" ? `  (${under})` : ""}`,
     );
   }
   if (routines.length > 0) lines.push("Routines:");
   for (const routine of routines) {
-    const group = [routine["area"], routine["project"]].filter((name) => typeof name === "string");
+    const under = routine["under"];
     lines.push(
-      `  ${str(routine["ref"])}  ${str(routine["title"])} · ${str(routine["repeat"])}${group.length === 0 ? "" : `  (${group.join(" / ")})`}`,
+      `  ${str(routine["ref"])}  ${str(routine["title"])} · ${str(routine["repeat"])}${typeof under === "string" ? `  (${under})` : ""}`,
     );
   }
   const cursor = result["cursor"];

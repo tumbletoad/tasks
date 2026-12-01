@@ -39,7 +39,7 @@ const FIFTEEN: readonly FakeAgent[] = Array.from({ length: 14 }, (_, i) => ({
 async function addTask(world: World, title: string): Promise<string> {
   const tag = test.info().project.name;
   const added = (await world.op(world.mira.id, "task.add", {
-    tasks: [{ title: `${title} (${tag})`, area: "home" }],
+    tasks: [{ title: `${title} (${tag})`, under: "home" }],
   })) as { tasks: { ref: string }[] };
   const ref = added.tasks[0]?.ref;
   if (ref === undefined) throw new Error("the task was not added");

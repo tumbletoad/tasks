@@ -8,7 +8,6 @@
 // "tom", "may" alone) are never read as dates; numbers that differ by locale ("11/12") are not
 // read either, so no date is a guess. Only the first shortcut of each kind applies: a second
 // "p2" stays in the title.
-import { filedAs } from "../store/tree.ts";
 import { parseRepeat } from "@ttasks/contracts/repeat";
 import { formatRule } from "@ttasks/contracts/schedule";
 import { addDays, isDate, weekdayOf } from "./due.ts";
@@ -84,8 +83,8 @@ export type ChipKind = Chip["kind"];
 export interface CaptureDraft {
   readonly title: string;
   readonly inbox: boolean;
-  readonly area?: string;
-  readonly project?: string;
+  /** The project it goes in, by ID. */
+  readonly under?: string;
   readonly priority?: number;
   readonly effort?: string;
   readonly due?: string;
@@ -545,14 +544,8 @@ function draftOf(title: string, chips: readonly Chip[]): CaptureDraft {
         draft.repeat = chip.text;
         break;
       case "area": {
-        const filed = filedAs(chip.area, chip.project);
-        draft = {
-          ...draft,
-          ...(filed.area === undefined ? {} : { area: filed.area.title }),
-          // A project by its ID: its name can be another's at another depth.
-          ...(filed.project === undefined ? {} : { project: filed.project.id }),
-          inbox: false,
-        };
+        // By its ID: its name can be another's at another depth.
+        draft = { ...draft, under: (chip.project ?? chip.area).id, inbox: false };
         break;
       }
     }
@@ -564,8 +557,7 @@ function draftOf(title: string, chips: readonly Chip[]): CaptureDraft {
       title: draft.title,
       inbox: false,
       repeat: draft.repeat,
-      ...(draft.area === undefined ? {} : { area: draft.area }),
-      ...(draft.project === undefined ? {} : { project: draft.project }),
+      ...(draft.under === undefined ? {} : { under: draft.under }),
       ...(draft.priority === undefined ? {} : { priority: draft.priority }),
     };
   }

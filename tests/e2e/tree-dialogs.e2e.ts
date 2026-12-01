@@ -407,10 +407,10 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
       });
       await expect(toast(page)).toHaveText(/^Project Notebook added/u);
       const listed = (await world.op(tree.id, "group.manage", { action: "list" })) as {
-        projects: { name: string; folder?: string }[];
+        projects: { path: string; folder?: string }[];
       };
       const folders = listed.projects.filter((p) => p.folder?.endsWith(basename(folder)));
-      expect(folders.map((p) => p.name).sort()).toEqual(["Notebook", "Writing"]);
+      expect(folders.map((p) => p.path).sort()).toEqual(["Notebook", "Writing"]);
     } finally {
       temp.done();
     }
@@ -671,7 +671,7 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
     await world.op(
       tree.id,
       "task.update",
-      { task: tree.quote.ref, set: { area: "Shed" }, base: as_of },
+      { task: tree.quote.ref, set: { under: "Shed" }, base: as_of },
       "agent",
     );
     release();

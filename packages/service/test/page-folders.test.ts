@@ -518,7 +518,7 @@ describe("[A7.3.12.m5-14.folders-http] The page's folder calls over HTTP", () =>
           input: {
             action: "add_project",
             folder: join(work, "portal"),
-            area: "Client work",
+            under: "Client work",
             base: status.as_of,
             request_id: "folders-http-add-portal-01",
           },
@@ -606,15 +606,15 @@ describe("[A7.3.12.m5-14.folders-http] The page's folder calls over HTTP, on a t
             },
           },
           { timeoutMs: SLOW },
-        )) as { group: { id: string; folder: string } };
+        )) as { project: { id: string; folder: string } };
         const reply = await post(
           w.port(),
           "/api/v1/machine/project_folder",
-          { project: made.group.id },
+          { project: made.project.id },
           { token, headers: { [SPACE_HEADER]: space } },
         );
         expect((JSON.parse(reply.body) as { result: unknown }).result).toEqual({
-          here: { folder: made.group.folder, state: "here" },
+          here: { folder: made.project.folder, state: "here" },
           elsewhere: [],
         });
       }

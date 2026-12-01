@@ -11,7 +11,7 @@ import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Session } from "../context.ts";
 import { useT } from "../i18n/intl.tsx";
 import { useLive } from "../store/hooks.ts";
-import { nodeNamed, type Nodes } from "@ttasks/client/store";
+import { nodeAt, type Nodes } from "@ttasks/client/store";
 import type { TaskFacts } from "../task/detail.ts";
 import { useTitle, useToast } from "./frame.ts";
 import { hostOf, type Host } from "./host.ts";
@@ -108,9 +108,9 @@ function SpaceLibrary() {
   );
 }
 
-/** The project a read names by its area's and its project's names; none for the space. */
-function projectNamed(nodes: Nodes, area?: string, project?: string): string | undefined {
-  const id = nodeNamed(nodes, area, project);
+/** The project a read names by its path; none for the space. */
+function projectNamed(nodes: Nodes, under?: string): string | undefined {
+  const id = nodeAt(nodes, under);
   return nodes.get(id)?.kind === "project" ? id : undefined;
 }
 
@@ -182,7 +182,7 @@ export function TaskPage({ task }: { readonly task: string }) {
               lifecycle: known.facts.lifecycle,
               inbox: known.facts.inbox,
               status: known.facts.status,
-              project: projectNamed(state.nodes, known.facts.area, known.facts.project),
+              project: projectNamed(state.nodes, known.facts.under),
               deleted: known.facts.deleted !== undefined,
             });
   const space = state.space?.id;

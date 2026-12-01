@@ -47,23 +47,16 @@ export function similarTitles(a: string, b: string): boolean {
 }
 
 /**
- * The group a task sits in directly: its project, else its area. Areas and projects of today's
- * storage never share an ID, and on a tree both name the project node, however a draft named it.
+ * The project a task sits in directly, whatever level it is at.
  */
 const placeOf = (d: Destination): string | null => d.project ?? d.area;
 
 const same = (a: Destination, b: Destination): boolean =>
   placeOf(a) === placeOf(b) && (placeOf(a) !== null || a.inbox === b.inbox);
 
-/** How a warning names the group the two share. */
+/** How a warning names the place the two share. */
 const where = (d: Destination): string =>
-  d.project !== null
-    ? "same project"
-    : d.area !== null
-      ? "same area"
-      : d.inbox
-        ? "both in the Inbox"
-        : "both without an area";
+  placeOf(d) !== null ? "same project" : d.inbox ? "both in the Inbox" : "both in no project";
 
 /**
  * The warning for a draft at input path `path` landing at `destination`, or undefined: the active

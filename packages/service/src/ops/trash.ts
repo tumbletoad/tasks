@@ -12,7 +12,7 @@ import {
 } from "@ttasks/storage";
 import { byOf } from "./errors.ts";
 import { taskColumns, taskRows, type CompactRow, type FeedHere } from "./task-rows.ts";
-import { AREA_TITLE, PROJECT_TITLE, TASK_LEVELS } from "./tree-task.ts";
+import { UNDER_PATH, TASK_LEVELS, underOf } from "./tree-task.ts";
 
 /** What a page of the Trash asks for. */
 export interface TrashRequest {
@@ -40,8 +40,7 @@ export interface TrashEntry {
   readonly seq: number;
   /** Its reference's number: with `seq`, where the next page starts. */
   readonly ref: number;
-  readonly area?: string;
-  readonly project?: string;
+  readonly under?: string;
   /** Its agents in a terminal that TTasks started on this machine and holds open. */
   readonly terminals: number;
   readonly removed: {
@@ -101,8 +100,9 @@ function trashSql(request: TrashRequest): string {
     `page AS (SELECT k.id, k.seq, t.ref FROM k JOIN main.tasks t ON t.id = k.id ${TASK_NODE} ` +
     `${where.length === 0 ? "" : `WHERE ${where.join(" AND ")}`} ` +
     "ORDER BY k.seq DESC, t.ref LIMIT $limit) " +
-    `SELECT ${taskColumns()}, page.seq AS x_seq, cn.n AS x_count, ${AREA_TITLE} AS x_area, ` +
-    `${PROJECT_TITLE} AS x_project, c.id AS x_change, c.at AS x_at, c.reason AS x_why, ` +
+    `SELECT ${taskColumns()}, page.seq AS x_seq, cn.n AS x_count, ${UNDER_PATH("n.parent_id")} AS x_under_path, ` +
+    "(SELECT pr.ref FROM main.tasks pr WHERE pr.id = n.parent_id) AS x_under_ref, " +
+    "c.id AS x_change, c.at AS x_at, c.reason AS x_why, " +
     `(SELECT count(*) FROM (${HELD_TERMINALS("t")})) AS x_terminals, ` +
     "c.origin AS x_origin, x.kind AS x_kind, x.label AS x_label FROM page " +
     `JOIN main.tasks t ON t.id = page.id ${TASK_NODE} ${TASK_LEVELS} ` +
@@ -115,8 +115,8 @@ const TRASH_OWN = [
   "x_seq",
   "x_terminals",
   "x_count",
-  "x_area",
-  "x_project",
+  "x_under_path",
+  "x_under_ref",
   "x_change",
   "x_at",
   "x_why",
@@ -171,8 +171,10 @@ export async function readTrash(
       row,
       seq: Number(x["x_seq"]),
       ref: Number(found[i]?.["ref"]),
-      ...(typeof x["x_area"] === "string" ? { area: x["x_area"] } : {}),
-      ...(typeof x["x_project"] === "string" ? { project: x["x_project"] } : {}),
+      ...underOf(
+        { under_ref: x["x_under_ref"], under_path: x["x_under_path"] },
+        typeof prefix === "string" ? prefix : "",
+      ),
       terminals: Number(x["x_terminals"] ?? 0),
       removed: {
         id: String(x["x_change"]),

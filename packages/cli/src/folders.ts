@@ -1,5 +1,5 @@
 // The folder arguments of the verbs that give a project or a task its folder: `ttasks add`,
-// `ttasks set` and `ttasks area`. `--folder` comes from the contract and is made absolute here, as
+// `ttasks set` and `ttasks project`. `--folder` comes from the contract and is made absolute here, as
 // the service never reads a relative path against its own working folder. `--here` is the working
 // folder. `--create` makes a folder that is not there yet, before the call: the person asks for it,
 // while the service never makes a folder for anyone. When the call is refused, the folders it made
@@ -30,7 +30,7 @@ function holderOf(entry: string, input: Record<string, unknown>): Record<string,
   return input;
 }
 
-/** `ttasks add`, `ttasks set` and `ttasks area` with `--here` and `--create` taken out first. */
+/** `ttasks add`, `ttasks set` and `ttasks project` with `--here` and `--create` taken out first. */
 export async function folderVerb(
   io: Io,
   globals: Globals,

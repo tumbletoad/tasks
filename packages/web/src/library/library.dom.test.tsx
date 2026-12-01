@@ -1006,7 +1006,7 @@ describe("[A5.pages.web.build] Build this project's library", () => {
     await click(part("build-library"));
     expect(calls.find(([name]) => name === "task.add")?.[1]).toMatchObject({
       // The project by its ID: its name can be another's at another depth.
-      tasks: [{ title: "Build this project's library", project: BILLING }],
+      tasks: [{ title: "Build this project's library", under: BILLING }],
     });
     const note = calls.find(([name]) => name === "entry.add")?.[1];
     expect(note).toMatchObject({ task: "M-231", kind: "note", for_agents: true });
@@ -1048,7 +1048,7 @@ describe("[A5.pages.web.tidy] Tidy this project's library", () => {
     const added = calls.filter(([name]) => name === "task.add");
     expect(added).toHaveLength(1);
     expect(added[0]?.[1]).toMatchObject({
-      tasks: [{ title: "Tidy this project's library", project: PROJECT }],
+      tasks: [{ title: "Tidy this project's library", under: PROJECT }],
     });
     const note = calls.find(([name]) => name === "entry.add")?.[1];
     expect(note).toMatchObject({ task: "M-231", kind: "note", for_agents: true });

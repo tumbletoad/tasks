@@ -97,13 +97,13 @@ const words = fc.constantFrom(
 );
 /** A size a task takes: levels a space has at first, and one only a changed list has. */
 const size = fc.constantFrom("S", "M", "XL", "Huge");
-/** A group by the names a draft gives: an area, and a project in it. */
+/** Where a draft goes: a project by its path, at the top or one level down. */
 const group = fc.constantFrom(
   {},
-  { area: "Home" },
-  { area: "Garden" },
-  { area: "Home", project: "Papers" },
-  { area: "Garden", project: "Fence" },
+  { under: "Home" },
+  { under: "Garden" },
+  { under: "Home/Papers" },
+  { under: "Garden/Fence" },
 );
 const who = fc.record({ user: fc.boolean() }).map((r) => (r.user ? { user: true as const } : {}));
 /** How a write is sent: from the latest read or a stale one, once or twice. */
@@ -414,7 +414,7 @@ const reads = fc.oneof(
       "passport OR invoice",
       "status:waiting",
       "due<2026-12-05",
-      "area:Home",
+      "project:Home",
       "project:Papers",
       "is:inbox",
       "is:focus",
@@ -490,7 +490,7 @@ const filed = fc
   }));
 
 /**
- * Folders: a project made for a folder, always in an area as the page makes one; a project's or a
+ * Folders: a project made for a folder, always in a project at the top as the page makes one; a project's or a
  * task's set and cleared, also after the person moved the folder on disk; a draft filed by its
  * folder; and the searches that read folders.
  */
@@ -498,7 +498,7 @@ const folders = fc.oneof(
   fc
     .record({
       project: fc.option(fc.constantFrom("Holder", "Second"), { nil: undefined }),
-      area: fc.constantFrom("Home", "Garden"),
+      under: fc.constantFrom("Home", "Garden"),
       folder: where,
       retry: fc.boolean(),
     })
@@ -507,7 +507,7 @@ const folders = fc.oneof(
       input: {
         action: "add_project",
         ...(r.project === undefined ? {} : { project: r.project }),
-        area: r.area,
+        under: r.under,
         folder: r.folder,
       },
       user: true,
@@ -1055,16 +1055,16 @@ const ticket = (key: string) => ({
 });
 
 const DEDUPE = "tasks.dedupe_window_days";
-/** A project made for a folder in a new area, then found with it. */
-const SHED = { action: "add_project", project: "Shed", area: "Yard", folder: "{dir:b}" };
-/** An area found, as one made with a project's folder. */
+/** A project made for a folder in a new project at the top, then found with it. */
+const SHED = { action: "add_project", project: "Shed", under: "Yard", folder: "{dir:b}" };
+/** A project at the top found, as one made with a project's folder. */
 const BARN = { action: "create", path: "Barn" };
-/** An area made, then sent again after its Undo. */
+/** A project at the top made, then sent again after its Undo. */
 const SILO = { action: "create", path: "Silo" };
 
 /**
  * 25 drafts with a log and ten sources each, 300 operations, the first under `levels` new projects
- * one in the other (50 named by its area): one more operation for each.
+ * one in the other: one more operation for each.
  */
 const wideDrafts = (levels: number) =>
   Array.from({ length: 25 }, (_, d) => ({
@@ -1073,10 +1073,7 @@ const wideDrafts = (levels: number) =>
     sources: Array.from({ length: 10 }, (_, k) => ticket(`wide-${String(d)}-${String(k)}`)),
     ...(d === 0
       ? {
-          area: Array<string>(50).fill("L").join("/"),
-          project: Array<string>(levels - 50)
-            .fill("L")
-            .join("/"),
+          under: Array<string>(levels).fill("L").join("/"),
         }
       : {}),
   }));
@@ -1090,7 +1087,7 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
   "holder-notes": [
     {
       op: "task.add",
-      input: { tasks: [{ title: "Sort the mail", area: "Home", project: "Papers" }] },
+      input: { tasks: [{ title: "Sort the mail", under: "Home/Papers" }] },
       as: "t0",
     },
     { op: "entry.add", input: { on: "Home/Papers", kind: "note", text: "Keep the receipts" } },
@@ -1126,8 +1123,7 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
         tasks: [
           {
             title: "Fix the gate",
-            area: "Garden",
-            project: "Fence",
+            under: "Garden/Fence",
             log: "Found it broken",
             sources: [ticket("gate-1")],
           },
@@ -1142,14 +1138,13 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
           // Its key finds the gate: its log, sources and new groups are left out.
           {
             title: "Fix the gate again",
-            area: "Yard",
-            project: "Shed",
+            under: "Yard/Shed",
             log: "It broke again",
             sources: [ticket("gate-1"), ticket("gate-2")],
           },
           {
             title: "Paint the shed",
-            area: "Yard",
+            under: "Yard",
             log: "Green, as agreed",
             sources: [ticket("paint-1"), ticket("paint-2")],
           },
@@ -1171,8 +1166,7 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
         follow_ups: [
           {
             title: "Order wood",
-            area: "Barn",
-            project: "Wood",
+            under: "Barn/Wood",
             log: "For the fence",
             sources: [ticket("wood-1")],
           },
@@ -1296,12 +1290,12 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
     { op: "task.get", input: { task: "{t0}", sections: ["notes", "log"] }, user: true },
   ],
   // Pages on each kind of holder, written, moved, put in the Trash and back; edits that find their
-  // words twice or not at all; a page on a task in the Trash; the texts of the space, an area and a
+  // words twice or not at all; a page on a task in the Trash; the texts of the space, a top project and a
   // project; and a page's and a text's change from a read before another one.
   pages: [
     {
       op: "task.add",
-      input: { tasks: [{ title: "Renew the passport", area: "Home", project: "Papers" }] },
+      input: { tasks: [{ title: "Renew the passport", under: "Home/Papers" }] },
       as: "t0",
       user: true,
     },
@@ -1424,7 +1418,7 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
     },
     {
       op: "page.write",
-      // An agent's, so the activity list names it: a project at the top is an area.
+      // An agent's, so the activity list names it.
       input: { action: "set", target: "Home", brief: "The house", why: "what it is" },
       base: true,
     },
@@ -1569,7 +1563,7 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
     { op: "group.manage", input: { action: "create", path: "Home/Garden" }, user: true },
     {
       op: "task.add",
-      input: { tasks: [{ title: "Mend the fence", area: "Home", project: "Garden" }] },
+      input: { tasks: [{ title: "Mend the fence", under: "Home/Garden" }] },
       as: "t0",
     },
     {
@@ -1649,7 +1643,10 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
     },
     {
       op: "task.add",
-      input: { tasks: [{ title: "Fix the gate", sources: [ticket("gate-1")] }] },
+      // Its project the move below goes in: an add makes it, a move makes none.
+      input: {
+        tasks: [{ title: "Fix the gate", under: "Farm/Barn", sources: [ticket("gate-1")] }],
+      },
       as: "t1",
       user: true,
     },
@@ -1657,7 +1654,7 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
       op: "task.update",
       input: {
         task: "{t0}",
-        set: { title: "Paint the barn", priority: 2, area: "Farm", project: "Barn" },
+        set: { title: "Paint the barn", priority: 2, under: "Farm/Barn" },
         description: { mode: "append", text: "Two coats" },
         add_sources: [ticket("barn-1")],
       },
@@ -1690,13 +1687,13 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
     },
     {
       op: "task.update",
-      input: { task: "{t0}", set: { area: "Home" } },
+      input: { task: "{t0}", set: { under: "Home" } },
       user: true,
       base: true,
       mark: "moved",
     },
-    { op: "task.update", input: { task: "{t0}", set: { area: "Farm" } }, user: true, base: true },
-    { op: "task.update", input: { task: "{t0}", set: { area: "Garden" } }, baseOf: "moved" },
+    { op: "task.update", input: { task: "{t0}", set: { under: "Farm" } }, user: true, base: true },
+    { op: "task.update", input: { task: "{t0}", set: { under: "Garden" } }, baseOf: "moved" },
     {
       op: "task.update",
       input: { task: "{t1}", set: { priority: 3 } },
@@ -1860,7 +1857,7 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
     },
     { op: "task.update", input: { task: "{t0}", set: { priority: 7 } }, user: true, base: true },
     { op: "task.update", input: { task: "{t0}", set: { inbox: "yes" } }, user: true, base: true },
-    { op: "task.update", input: { task: "{t0}", set: { area: "" } }, user: true, base: true },
+    { op: "task.update", input: { task: "{t0}", set: { under: "" } }, user: true, base: true },
     {
       op: "task.update",
       input: { task: "{t0}", set: { folder: "relative/path" } },
@@ -1987,7 +1984,7 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
       user: true,
       base: true,
     },
-    { op: "task.update", input: { task: "{t1}", set: { area: "Shed" } }, user: true, base: true },
+    { op: "task.update", input: { task: "{t1}", set: { under: "Shed" } }, user: true, base: true },
     { op: "task.update", input: { task: "{t0}" }, user: true, base: true },
     { op: "task.update", input: { task: "{t0}", set: {} }, user: true, base: true },
     // A stale edit's conflicts in the older parser's order of its fields, whatever order it gave.
@@ -2269,11 +2266,10 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
       op: "task.add",
       input: {
         tasks: [
-          { title: "Sand the fence", area: "Farm", project: "Barn" },
+          { title: "Sand the fence", under: "Farm/Barn" },
           {
             title: "Stain the fence",
-            area: "Farm",
-            project: "Barn",
+            under: "Farm/Barn",
             log: "Two coats",
             sources: [ticket("fence-1")],
           },
@@ -2297,8 +2293,8 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
         task: "{t0}",
         outcome: "Fixed",
         follow_ups: [
-          { title: "Paint the gate", area: "Yard", project: "Front" },
-          { title: "Paint the post", area: "Yard", project: "Front", sources: [ticket("post-1")] },
+          { title: "Paint the gate", under: "Yard/Front" },
+          { title: "Paint the post", under: "Yard/Front", sources: [ticket("post-1")] },
         ],
       },
       base: true,
@@ -2446,9 +2442,9 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
       input: { tasks: Array.from({ length: 26 }, (_, i) => ({ title: `Task ${String(i)}` })) },
       user: true,
     },
-    { op: "task.add", input: { tasks: [{ title: "A", area: "" }] }, user: true },
-    { op: "task.add", input: { tasks: [{ title: "A", area: "Farm//Barn" }] }, user: true },
-    { op: "task.add", input: { tasks: [{ title: "A", project: "x".repeat(200) }] }, user: true },
+    { op: "task.add", input: { tasks: [{ title: "A", under: "" }] }, user: true },
+    { op: "task.add", input: { tasks: [{ title: "A", under: "Farm//Barn" }] }, user: true },
+    { op: "task.add", input: { tasks: [{ title: "A", under: "x".repeat(300) }] }, user: true },
     { op: "task.add", input: { tasks: [{ title: "A", under: "M-999" }] }, user: true },
     { op: "task.add", input: { tasks: [{ title: "A", under: "Z-1" }] }, user: true },
     { op: "task.add", input: { tasks: [{ title: "A", under: "{t2}" }] }, user: true },
@@ -2509,7 +2505,7 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
     { op: "history.redo", input: {}, user: true },
     {
       op: "task.add",
-      input: { tasks: [{ title: "Paint the barn", area: "Farm", project: "Barn" }] },
+      input: { tasks: [{ title: "Paint the barn", under: "Farm/Barn" }] },
       as: "t1",
       user: true,
     },
@@ -2539,7 +2535,7 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
     },
     { op: "history.undo", input: {}, user: true },
     { op: "history.redo", input: {}, user: true },
-    { op: "task.update", input: { task: "{t0}", set: { area: "Yard" } }, user: true, base: true },
+    { op: "task.update", input: { task: "{t0}", set: { under: "Yard" } }, user: true, base: true },
     { op: "history.undo", input: {}, user: true },
     { op: "history.redo", input: {}, user: true },
     { op: "task.update", input: { task: "{t0}", set: { inbox: true } }, user: true, base: true },
@@ -2749,7 +2745,7 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
     { op: "history.redo", input: {}, user: true },
   ],
   // The folder writes of folder.manage and group.manage, and each of their refusals: a project made
-  // for a folder (named by it, in a new area, in an existing one), one found with the folder already
+  // for a folder (named by it, in a new project at the top, in an existing one), one found with the folder already
   // and sent again after an Undo, a folder set and cleared on a project and a task, and what each
   // entry refuses before and in the writer.
   folders: [
@@ -2761,7 +2757,7 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
     { op: "folder.manage", input: SHED, user: true, sent: "found" },
     {
       op: "folder.manage",
-      input: { action: "add_project", project: "Loft", area: "Yard", folder: "{dir:c}" },
+      input: { action: "add_project", project: "Loft", under: "Yard", folder: "{dir:c}" },
       user: true,
     },
     { op: "history.undo", input: {}, user: true },
@@ -2804,7 +2800,7 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
     { op: "folder.manage", input: { action: "set", folder: "{dir:a}" }, user: true },
     {
       op: "folder.manage",
-      input: { action: "set", task: "{t0}", area: "Yard", folder: "{dir:a}" },
+      input: { action: "set", task: "{t0}", under: "Yard", folder: "{dir:a}" },
       user: true,
     },
     {
@@ -2827,7 +2823,7 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
       user: true,
       base: true,
     })),
-    // group.manage's folder writes: a project made with its folder (its area too), found with it,
+    // group.manage's folder writes: a project made with its folder (the level above too), found with it,
     // refused another one, given another, and cleared; a project found without a folder, again
     // after an Undo.
     {

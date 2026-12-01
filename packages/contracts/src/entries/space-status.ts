@@ -157,7 +157,7 @@ export const SpaceStatusResult = z.strictObject({
   hint: z.string().describe("What to do next").optional(),
 });
 
-const row = { lifecycle: "active", status: "open", inbox: false, area: "Client work" } as const;
+const row = { lifecycle: "active", status: "open", inbox: false } as const;
 
 const SIZING = {
   name: "sizing-effort",
@@ -211,7 +211,7 @@ export const spaceStatus = defineEntry({
             priority: 1,
             effort: "M",
             due: "2026-11-13",
-            project: "Lumen Health",
+            under: "Client work/Lumen Health",
             match: "exact",
             live_sessions: 1,
           },
@@ -222,7 +222,7 @@ export const spaceStatus = defineEntry({
             priority: 2,
             effort: "S",
             due: "2026-11-14",
-            project: "Lumen Health",
+            under: "Client work/Lumen Health",
             match: "exact",
             live_sessions: 0,
           },
@@ -269,7 +269,7 @@ export const spaceStatus = defineEntry({
                 priority: 1,
                 effort: "M",
                 due: "2026-11-13",
-                project: "Lumen Health",
+                under: "Client work/Lumen Health",
               },
             ],
             total: 1,

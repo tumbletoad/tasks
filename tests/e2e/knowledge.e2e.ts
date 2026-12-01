@@ -38,11 +38,11 @@ async function place(world: World) {
 
 let made = 0;
 
-/** A task the person adds in the project; returns its reference. */
-async function addTask(world: World, area: string, project: string): Promise<string> {
+/** A task the person adds in the project, by its ID; returns its reference. */
+async function addTask(world: World, project: string): Promise<string> {
   made += 1;
   const added = (await world.op(world.mira.id, "task.add", {
-    tasks: [{ title: `Fixture task ${String(made)}`, area, project }],
+    tasks: [{ title: `Fixture task ${String(made)}`, under: project }],
   })) as { tasks: { ref: string }[] };
   return added.tasks[0]?.ref ?? "";
 }
@@ -96,8 +96,8 @@ test.describe("[A5.pages.e2e.knowledge] the library around a task", () => {
     page,
     knowledge: world,
   }) => {
-    const { area, project } = await place(world);
-    const task = await addTask(world, area.name, project.name);
+    const { project } = await place(world);
+    const task = await addTask(world, project.id);
     const own = await makePage(world, task, "Fixture measurements");
     const above = await makePage(world, project.id, "Fixture rules");
     await open(page, world, `/s/${world.mira.id}/task/${task}`);
@@ -120,8 +120,8 @@ test.describe("[A5.pages.e2e.knowledge] the library around a task", () => {
     page,
     knowledge: world,
   }) => {
-    const { area, project } = await place(world);
-    const task = await addTask(world, area.name, project.name);
+    const { project } = await place(world);
+    const task = await addTask(world, project.id);
     await open(page, world, `/s/${world.mira.id}/task/${task}`);
     const knowledge = knowledgeOf(page, task);
     await knowledge.locator('[data-part="new-page"]').click();
@@ -192,8 +192,8 @@ test.describe("[A5.pages.e2e.knowledge] the library around a task", () => {
     knowledge: world,
   }) => {
     test.setTimeout(300_000);
-    const { area, project } = await place(world);
-    const task = await addTask(world, area.name, project.name);
+    const { project } = await place(world);
+    const task = await addTask(world, project.id);
     await makePage(world, task, "Fixture measurements for pictures");
     await makePage(world, project.id, "Fixture rules for pictures");
     await eachTheme(world, async (theme) => {

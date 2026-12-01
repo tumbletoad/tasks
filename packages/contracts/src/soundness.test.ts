@@ -654,7 +654,7 @@ function intent(subject: Subject, built: Built = builtFor(subject)): string[] {
 
 /** A fixed seed, so a failure reproduces, and random ones, so each run explores further. */
 const SEED = 20261112;
-const entryRuns: Run[] = [{ seed: SEED, numRuns: 150 }, { numRuns: 40 }, { numRuns: 40 }];
+const entryRuns: Run[] = [{ seed: SEED, numRuns: 200 }, { numRuns: 40 }, { numRuns: 40 }];
 
 const asSubject = (entry: AnyEntry): Subject => ({
   label: entry.name,

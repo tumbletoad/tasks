@@ -343,7 +343,9 @@ test.describe("[A5.routines.e2e] a routine a person does, through three weeks on
     const trashed = main(page).locator('[data-part="trashed-routine"]');
     await expect(trashed).toHaveCount(1, { timeout: SLOW_MS });
     await expect(trashed).toContainText(REVIEW);
-    await expect(trashed).toContainText(`Every day · Renovation / ${tree.kitchen.title}`);
+    await expect(trashed).toContainText(
+      `Every day · ${tree.home.title} › ${tree.renovation.title} › ${tree.kitchen.title}`,
+    );
     await expect(trashed.locator("svg")).toHaveCount(1);
     for (const width of [1440, 390]) {
       const context = await browser.newContext({

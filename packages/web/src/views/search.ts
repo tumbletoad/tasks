@@ -12,7 +12,7 @@ import type { Client } from "@ttasks/contracts/generated/client.ts";
 import { filterOf } from "@ttasks/contracts/query-terms";
 import type { Group } from "../list/items.ts";
 import type { MessageId } from "../i18n/intl.tsx";
-import { landedOf, nodeNamed, type Nodes, type TaskRow } from "@ttasks/client/store";
+import { landedOf, nodeAt, type Nodes, type TaskRow } from "@ttasks/client/store";
 import type { Page, PageSource } from "../store/queries.ts";
 
 type SearchResult = Awaited<ReturnType<Client["task"]["search"]>>;
@@ -66,7 +66,7 @@ export function rowOfFound(
     ...(row.effort === undefined ? {} : { effort: row.effort }),
     ...(typeof due === "string" ? { due_date: due } : {}),
     ...(typeof due === "object" ? { due_at: Date.parse(due.at), due_tz: due.tz } : {}),
-    parent: nodeNamed(nodes, row.area, row.project),
+    parent: nodeAt(nodes, row.under),
     position: "",
     ...(row.completed === undefined ? {} : { completed_on: row.completed }),
     created_at: 0,
@@ -215,7 +215,7 @@ const FIELDS_OF: Readonly<Record<string, readonly string[]>> = {
   effort: ["effort"],
   sort: ["effort"],
   due: ["due"],
-  area: ["area", "grouping"],
+  // A project renamed, moved or trashed may change what a filter by its name matches.
   project: ["project", "grouping"],
   is: ["inbox", "focus", "due", "wrap"],
   on: ["grouping"],

@@ -184,7 +184,7 @@ describe("[S2.tree.subtasks.generated] random sequences of subtasks on a tree sp
                     const to = one.under === null ? undefined : m.at(one.under);
                     const said = await write(
                       "task.update",
-                      { task: task.ref, under: to?.ref ?? home, base },
+                      { task: task.ref, set: { under: to?.ref ?? home }, base },
                       retry,
                     );
                     const loop =

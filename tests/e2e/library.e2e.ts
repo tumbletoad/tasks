@@ -235,16 +235,15 @@ test.describe("[A5.pages.e2e.library] the library in the page", () => {
     page,
     library: world,
   }) => {
-    const { area, project } = await place(world);
-    const areas = await topProjects(world);
-    const elsewhere = areas
-      .flatMap((a) => a.projects.map((p) => ({ area: a.name, project: p.name, id: p.id })))
+    const { project } = await place(world);
+    const elsewhere = (await topProjects(world))
+      .flatMap((a) => a.projects)
       .find((p) => p.id !== project.id);
     if (elsewhere === undefined) throw new Error("the fixture has one project");
     const added = (await world.op(
       world.mira.id,
       "task.add",
-      { tasks: [{ title: "Fixture task with notes", area: area.name, project: project.name }] },
+      { tasks: [{ title: "Fixture task with notes", under: project.id }] },
       "agent",
     )) as { tasks: { ref: string }[] };
     const task = added.tasks[0]?.ref ?? "";
@@ -255,7 +254,7 @@ test.describe("[A5.pages.e2e.library] the library in the page", () => {
     await world.op(
       world.mira.id,
       "task.update",
-      { task, set: { area: elsewhere.area, project: elsewhere.project }, base: as_of },
+      { task, set: { under: elsewhere.id }, base: as_of },
       "agent",
     );
     await expect(row(page, ref)).toHaveCount(0, { timeout: SLOW_MS });

@@ -27,6 +27,7 @@ export function editsOf(live: Live, api: Api): Edits {
       },
       space: () => live.getState().space?.id,
       instances: () => live.getState().instances,
+      nodes: () => live.getState().nodes,
       newRequest: requestId,
       alive: () => !live.stopped,
       gone: (then) => {

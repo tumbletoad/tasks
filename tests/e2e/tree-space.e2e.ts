@@ -400,7 +400,7 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
     const typed = chooser.getByRole("combobox", { name: "Folder" });
     await typed.fill("~/pantry-notes");
     const pantry = new URL(page.url()).pathname.split("/").at(-1) ?? "";
-    await world.op(tree.id, "task.add", { tasks: [{ title: "Label the jars", project: pantry }] });
+    await world.op(tree.id, "task.add", { tasks: [{ title: "Label the jars", under: pantry }] });
     await expect(row(page, "Label the jars")).toBeVisible({ timeout: SLOW_MS });
     await expect(none).toHaveCount(0);
     await expect(chooser).toBeVisible();

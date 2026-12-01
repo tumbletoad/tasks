@@ -124,7 +124,7 @@ test.describe("[A7.3.12.m5-07.e2e.strip] The composer's strip: Note, Open and Co
     world,
   }) => {
     const tag = test.info().project.name;
-    const ref = await addTask(world, { title: `Find a new flat (${tag})`, area: "home" });
+    const ref = await addTask(world, { title: `Find a new flat (${tag})`, under: "home" });
     await watchViolations(page);
     await openTask(page, world, ref);
     const composer = composerOf(page, ref);
@@ -212,7 +212,7 @@ test.describe("[A7.3.12.m5-07.e2e.strip] The composer's strip: Note, Open and Co
     world,
   }) => {
     const tag = test.info().project.name;
-    const ref = await addTask(world, { title: `Read the meter (${tag})`, area: "home" });
+    const ref = await addTask(world, { title: `Read the meter (${tag})`, under: "home" });
     for (const n of [1, 2, 3, 4]) {
       await world.op(world.mira.id, "entry.add", {
         task: ref,
@@ -288,7 +288,7 @@ test.describe("[A7.3.12.m5-07.e2e.strip] The composer's strip: Note, Open and Co
     const tag = test.info().project.name;
     const ref = await addTask(world, {
       title: `Plan the attic (${tag})`,
-      area: "home",
+      under: "home",
       sources: [{ kind: "web", title: "Insulation guide", url: "https://attic.example/guide" }],
     });
     const { as_of } = await read(world, ref);
@@ -349,7 +349,7 @@ test.describe("[A7.3.12.m5-07.e2e.strip] The composer's strip: Note, Open and Co
     const ref = await addTask(world, {
       title: `Renew the parking permit (${tag})`,
       brief: "The permit runs out at the end of the month.",
-      area: "home",
+      under: "home",
     });
     const composer = composerOf(page, ref);
     const row = taskWindow(page, ref);
@@ -397,7 +397,7 @@ test.describe("[A7.3.12.m5-07.e2e.strip] The composer's strip: Note, Open and Co
     world,
   }) => {
     const tag = test.info().project.name;
-    const ref = await addTask(world, { title: `Paint the hallway (${tag})`, area: "home" });
+    const ref = await addTask(world, { title: `Paint the hallway (${tag})`, under: "home" });
     await openTask(page, world, ref);
     const composer = composerOf(page, ref);
     const open = stripOf(page, ref).getByRole("button", {
@@ -447,7 +447,7 @@ test.describe("[A7.3.12.launch.e2e.left-out] An Open that could not carry what i
     world,
   }) => {
     const tag = test.info().project.name;
-    const ref = await addTask(world, { title: `Plan the garden (${tag})`, area: "home" });
+    const ref = await addTask(world, { title: `Plan the garden (${tag})`, under: "home" });
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.clock.install();
     await openTask(page, world, ref);
@@ -491,7 +491,7 @@ test.describe("[A7.3.12.request.e2e.thread] What a person types before Open is o
     world,
   }) => {
     const tag = test.info().project.name;
-    const ref = await addTask(world, { title: `Sort the post (${tag})`, area: "home" });
+    const ref = await addTask(world, { title: `Sort the post (${tag})`, under: "home" });
     world.hold(ref);
     await openTask(page, world, ref);
     const composer = composerOf(page, ref);
@@ -543,7 +543,7 @@ test.describe("[A7.3.12.request.e2e.thread] What a person types before Open is o
     world,
   }) => {
     const tag = test.info().project.name;
-    const ref = await addTask(world, { title: `Water the plants (${tag})`, area: "home" });
+    const ref = await addTask(world, { title: `Water the plants (${tag})`, under: "home" });
     await openTask(page, world, ref);
     const second = await page.context().newPage();
     await second.goto(`${world.origin}/s/${world.mira.id}/task/${ref}`);
@@ -582,7 +582,7 @@ test.describe("[A7.3.12.request.e2e.thread] What a person types before Open is o
     world,
   }) => {
     const tag = test.info().project.name;
-    const ref = await addTask(world, { title: `Fix the shed door (${tag})`, area: "home" });
+    const ref = await addTask(world, { title: `Fix the shed door (${tag})`, under: "home" });
     const id = (
       (await world.op(world.mira.id, "task.get", { task: ref })) as { task: { id: string } }
     ).task.id;
@@ -631,7 +631,7 @@ test.describe("[A7.3.12.request.e2e.screens] The thread's request line in both t
     world,
   }) => {
     const tag = `${test.info().project.name}-request`;
-    const ref = await addTask(world, { title: `Renew the bike insurance (${tag})`, area: "home" });
+    const ref = await addTask(world, { title: `Renew the bike insurance (${tag})`, under: "home" });
     await eachTheme(world, async (theme) => {
       const context = await browser.newContext({
         bypassCSP: true,
@@ -675,7 +675,7 @@ test.describe("[A7.3.12.m5-07.e2e.keys] The composer's keys: never while an inpu
     world,
   }) => {
     const tag = test.info().project.name;
-    const ref = await addTask(world, { title: `Write to the school (${tag})`, area: "home" });
+    const ref = await addTask(world, { title: `Write to the school (${tag})`, under: "home" });
     await openTask(page, world, ref);
     const composer = composerOf(page, ref);
     const added = calls(page, "entry.add");
@@ -779,7 +779,7 @@ test.describe("[A7.3.12.m5-07.e2e.reload] Nothing typed is lost by a reload", ()
     world,
   }) => {
     const tag = test.info().project.name;
-    const ref = await addTask(world, { title: `Plan the garden (${tag})`, area: "home" });
+    const ref = await addTask(world, { title: `Plan the garden (${tag})`, under: "home" });
     await openTask(page, world, ref);
     const composer = composerOf(page, ref);
     await composer.fill(`Ask Ana about the seeds (${tag})`);
@@ -815,7 +815,7 @@ test.describe("[A7.3.12.m5-07.e2e.reload] Nothing typed is lost by a reload", ()
     world,
   }) => {
     const tag = test.info().project.name;
-    const ref = await addTask(world, { title: `Fix the gate (${tag})`, area: "home" });
+    const ref = await addTask(world, { title: `Fix the gate (${tag})`, under: "home" });
     await openTask(page, world, ref);
     const composer = composerOf(page, ref);
     const added = calls(page, "entry.add");
@@ -896,7 +896,7 @@ test.describe("[A7.3.12.m5-07.e2e.reload] Nothing typed is lost by a reload", ()
     world,
   }) => {
     const tag = test.info().project.name;
-    const ref = await addTask(world, { title: `Oil the hinges (${tag})`, area: "home" });
+    const ref = await addTask(world, { title: `Oil the hinges (${tag})`, under: "home" });
     await openTask(page, world, ref);
     const row = taskWindow(page, ref);
     // The rename's answer comes only after the page went: the priority waits behind it until then.
@@ -963,7 +963,7 @@ test.describe("[A7.3.12.m5-07.e2e.reload] Nothing typed is lost by a reload", ()
     world,
   }) => {
     const tag = test.info().project.name;
-    const ref = await addTask(world, { title: `Fix the bike light (${tag})`, area: "home" });
+    const ref = await addTask(world, { title: `Fix the bike light (${tag})`, under: "home" });
     await openTask(page, world, ref);
     const row = taskWindow(page, ref);
 
@@ -1048,7 +1048,7 @@ test.describe("[A7.3.12.m5-07.e2e.reload] Nothing typed is lost by a reload", ()
     world,
   }) => {
     const tag = test.info().project.name;
-    const ref = await addTask(world, { title: `Oil the gate (${tag})`, area: "home" });
+    const ref = await addTask(world, { title: `Oil the gate (${tag})`, under: "home" });
     // The page's own clock: the edit goes without an answer as soon as the test moves it on.
     await page.clock.install();
     await openTask(page, world, ref);
@@ -1122,7 +1122,7 @@ test.describe("[A7.3.12.m5-07.e2e.reload] Nothing typed is lost by a reload", ()
     world,
   }) => {
     const tag = test.info().project.name;
-    const ref = await addTask(world, { title: `Book the hall (${tag})`, area: "home" });
+    const ref = await addTask(world, { title: `Book the hall (${tag})`, under: "home" });
     await openTask(page, world, ref);
     const second = await page.context().newPage();
     await second.goto(`${world.origin}/s/${world.mira.id}/task/${ref}`);
@@ -1184,7 +1184,7 @@ test.describe("[A7.3.12.m5-07.e2e.reload] Nothing typed is lost by a reload", ()
     world,
   }) => {
     const tag = test.info().project.name;
-    const ref = await addTask(world, { title: `Return the drill (${tag})`, area: "home" });
+    const ref = await addTask(world, { title: `Return the drill (${tag})`, under: "home" });
     await openTask(page, world, ref);
     const row = taskWindow(page, ref);
     await page.route("**/api/v1/op/task.update", (route) => route.abort());
@@ -1224,7 +1224,7 @@ test.describe("[A7.3.12.m5-07.e2e.screens] The composer's strip in both themes: 
     const tag = `${test.info().project.name}-strip`;
     const ref = await addTask(world, {
       title: `Renew the passport (${tag})`,
-      area: "home",
+      under: "home",
       description: "The appointment needs the old passport and two photos.",
     });
     await eachTheme(world, async (theme) => {

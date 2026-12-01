@@ -18,9 +18,8 @@ export type Removal = Awaited<ReturnType<Trash>>["rows"][number]["removed"];
 
 /** A task in the Trash as the list draws it: its row, where it was, and the change. */
 export interface TrashedRow extends TaskRow {
-  /** Its area's and project's names, a deleted one's too. */
-  readonly area?: string;
-  readonly project?: string;
+  /** Its project's path, a deleted one's too. */
+  readonly under?: string;
   readonly removed?: Removal;
 }
 

@@ -66,7 +66,7 @@ test.describe("[A7.toast.place.e2e] The toast says what happened and to what, wh
     const added = (await world.op(world.mira.id, "task.add", {
       tasks: Array.from({ length: 18 }, (_, i) => ({
         title: `Sort the winter coats, box ${String(i + 1)} (${tag})`,
-        area: "home",
+        under: "home",
       })),
     })) as Added;
     const refs = added.tasks.map((task) => task.ref);

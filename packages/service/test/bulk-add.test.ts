@@ -99,15 +99,14 @@ const WORDS = [
 ];
 
 /**
- * A draft that uses every field an agent may send at its longest: a new area and project of its
+ * A draft that uses every field an agent may send at its longest: a new project two levels deep of its
  * own, ten sources with keys, a log entry and a folder.
  */
 function fullDraft(k: number, label: string, folder: string): Json {
   return {
     title: wide(200, `${label} ${String(k)}`),
     brief: wide(240, "Next"),
-    area: `${label} ${WORDS[k] ?? ""}`,
-    project: `${WORDS[k] ?? ""} work`,
+    under: `${label} ${WORDS[k] ?? ""}/${WORDS[k] ?? ""} work`,
     status: "waiting",
     priority: 2,
     effort: "M",
@@ -172,7 +171,7 @@ describe("[A3.bulk.shared-key] a ticket two tasks share never swallows one of th
       const ticket = { key: "jira:LUM-1042", kind: "ticket", title: "Clinic export" };
       const draft = (id: string, log?: string): Json => ({
         title: `Shared ticket work ${id}`,
-        area: "Shared",
+        under: "Shared",
         ...(log === undefined ? {} : { log }),
         sources: [{ key: `planning:${id}`, kind: "doc", title: `Planning ${id}` }, ticket],
       });
@@ -223,7 +222,7 @@ describe("[A3.bulk.shared-key] a ticket two tasks share never swallows one of th
       const text = await tool("add_tasks", {
         tasks: Array.from({ length: 25 }, (_, k) => ({
           title: `Held keys ${String(k)}`,
-          area: "Shared",
+          under: "Shared",
           sources: [`planning:many-${String(k)}`, ...shared].map((key) => ({
             key,
             kind: "ticket",
@@ -264,8 +263,8 @@ describe("[A3.bulk.dates] work recreated from another tool keeps when it happene
     async () => {
       const added = await call("task.add", {
         tasks: [
-          { title: "Dated by day", area: "History", created: "2025-03-04" },
-          { title: "Dated by instant", area: "History", created: "2025-03-04T14:05:00+01:00" },
+          { title: "Dated by day", under: "History", created: "2025-03-04" },
+          { title: "Dated by instant", under: "History", created: "2025-03-04T14:05:00+01:00" },
         ],
         request_id: rid(),
       });
@@ -298,7 +297,7 @@ describe("[A3.bulk.dates] work recreated from another tool keeps when it happene
       // A second pass finds the task finished long ago by its key: nothing new.
       const keyed = {
         title: "Done long ago",
-        area: "History",
+        under: "History",
         created: "2024-12-01",
         sources: [{ key: "planning:old-1", kind: "doc", title: "Old item" }],
       };
@@ -362,7 +361,7 @@ describe("[A3.bulk.dates] work recreated from another tool keeps when it happene
 });
 
 describe("[A3.bulk.refusals] a refusal says what to change", () => {
-  const plain = (title: string): Json => ({ title, area: "Refusals" });
+  const plain = (title: string): Json => ({ title, under: "Refusals" });
 
   test("a limit names the field, what it takes and what it got, in the words of the caller's face", async () => {
     const many = await tool("add_tasks", {
@@ -418,7 +417,7 @@ describe("[A3.bulk.refusals] a refusal says what to change", () => {
       "The base is from another copy of the space, or from before it was restored: read again.",
     );
     const close = await tool("add_tasks", {
-      tasks: [{ title: "Close", area: "Refusal" }],
+      tasks: [{ title: "Close", under: "Refusal" }],
       request_id: rid(),
     });
     expect(close).toContain(
@@ -439,13 +438,13 @@ describe("[A3.bulk.paging] an agent that pages through search sees every task on
               0,
               200,
             ),
-            area: "Paging",
+            under: "Paging",
           })),
           request_id: rid(),
         });
       }
       const seen: string[] = [];
-      let text = await tool("search", { q: 'area:"Paging"', limit: 50 });
+      let text = await tool("search", { q: 'project:"Paging"', limit: 50 });
       for (let pages = 0; pages < 40; pages += 1) {
         expect(text).not.toContain("not shown");
         seen.push(...[...text.matchAll(/^([A-Z]+-\d+) · /gmu)].map((m) => m[1] ?? ""));
@@ -464,7 +463,7 @@ describe("[A3.bulk.second-pass] a second pass adds nothing", () => {
   test("a draft's log entry that its matched task has already is not added again", async () => {
     const draft = (log: string): Json => ({
       title: "Logged once",
-      area: "Passes",
+      under: "Passes",
       log,
       sources: [{ key: "planning:log-1", kind: "doc", title: "Logged item" }],
     });
@@ -495,22 +494,22 @@ describe("[A3.bulk.small] the counts and warnings an agent checks its work by", 
   test("two drafts of one call with the same title in one group are a possible duplicate", async () => {
     const added = await call("task.add", {
       tasks: [
-        { title: "Order printer toner", area: "Twins" },
-        { title: "Order printer toner", area: "Twins" },
+        { title: "Order printer toner", under: "Twins" },
+        { title: "Order printer toner", under: "Twins" },
       ],
       request_id: rid(),
     });
     expect(added["warnings"]).toEqual([
-      "Made 1 new area for names that matched none (a project, none in its area): tasks.0.area.",
-      "tasks.1: possible duplicate of tasks.0 (same area, similar title)",
+      "Made 1 new project for names that matched none: tasks.0.under.",
+      "tasks.1: possible duplicate of tasks.0 (same project, similar title)",
     ]);
   });
 
   test("a section says how many of its tasks an earlier section lists", async () => {
     await call("task.add", {
       tasks: [
-        { title: "Waits and is due", area: "Waits", status: "waiting", due: "today" },
-        { title: "Waits on a person", area: "Waits", status: "waiting", waiting_on: "Ops" },
+        { title: "Waits and is due", under: "Waits", status: "waiting", due: "today" },
+        { title: "Waits on a person", under: "Waits", status: "waiting", waiting_on: "Ops" },
       ],
       request_id: rid(),
     });

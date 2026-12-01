@@ -118,7 +118,7 @@ const STEPS: readonly Step[] = [
   { op: "group.manage", input: { action: "create", path: "Attic/Boxes" }, user: true },
   {
     op: "task.add",
-    input: { tasks: [{ title: "Label the boxes", area: "Attic", project: "Boxes" }] },
+    input: { tasks: [{ title: "Label the boxes", under: "Attic/Boxes" }] },
     as: "t1",
     user: true,
   },
@@ -179,9 +179,9 @@ const QUERIES: readonly Record<string, unknown>[] = [
   ...[
     "status:open",
     "effort:S",
-    "area:Attic",
+    "project:Attic",
     "project:Boxes",
-    "in:Attic",
+    "project:Attic",
     "p:2",
     "p<=2",
     "due<2027-01-01",
@@ -636,11 +636,11 @@ describe("[S2.replay.reads] an agent's work on a task, as the person and the age
 
         // The page's look at a project's folders, on this machine and elsewhere.
         const barn = played.find(({ step }) => step.input["path"] === "Barn")?.answer.said as
-          { group?: { id?: string } } | undefined;
+          { project?: { id?: string } } | undefined;
         const verbs = pageFolderVerbs({ ops: pinned });
         record(
           "a project's folders",
-          await verbs.project({ project: barn?.group?.id }, "ui", space.id),
+          await verbs.project({ project: barn?.project?.id }, "ui", space.id),
         );
 
         // A backup restored in place: the space is claimed again, and as it opens, the runs and the
@@ -709,14 +709,14 @@ const MAP_STEPS: readonly Step[] = [
   },
   {
     op: "task.add",
-    input: { tasks: [{ title: "Paint the fence", area: "Garden", brief: "Two coats" }] },
+    input: { tasks: [{ title: "Paint the fence", under: "Garden", brief: "Two coats" }] },
     as: "t0",
     user: true,
   },
   {
     op: "task.add",
     input: {
-      tasks: [{ title: "Build the shelf", area: "Garden", description: "Along the north wall." }],
+      tasks: [{ title: "Build the shelf", under: "Garden", description: "Along the north wall." }],
     },
     as: "p0",
     user: true,
@@ -902,14 +902,14 @@ const NODE_STEPS: readonly Step[] = [
   },
   {
     op: "task.add",
-    input: { tasks: [{ title: "Write the launch mail", area: "Shop", brief: "Draft ready" }] },
+    input: { tasks: [{ title: "Write the launch mail", under: "Shop", brief: "Draft ready" }] },
     as: "t0",
     user: true,
   },
   { op: "group.manage", input: { action: "create", path: "Shop/Catalogue" }, user: true },
   {
     op: "task.add",
-    input: { tasks: [{ title: "Import the products", area: "Shop", project: "Catalogue" }] },
+    input: { tasks: [{ title: "Import the products", under: "Shop/Catalogue" }] },
     as: "t1",
     user: true,
   },

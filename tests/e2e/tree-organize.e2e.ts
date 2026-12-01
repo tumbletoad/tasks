@@ -169,10 +169,10 @@ test.describe("[S2.tree.web.organize] a tree space organised from the page, with
     const made = (await world.op(tree.id, "group.manage", {
       action: "create",
       path: `${tree.kitchen.id}/Pots`,
-    })) as { as_of: string; group: { id: string } };
+    })) as { as_of: string; project: { id: string } };
     await world.op(tree.id, "group.manage", {
       action: "rename",
-      path: made.group.id,
+      path: made.project.id,
       to: "Pots/Pans",
       base: made.as_of,
     });

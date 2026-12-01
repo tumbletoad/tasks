@@ -223,7 +223,7 @@ test.describe("[A7.3.12.m5-03.e2e.scroll-5000] 5,000 rows in the real store", ()
     const tall = await height();
     await bulk.op(bulk.mira.id, "task.add", {
       tasks: [
-        { title: `Captured while scrolled (${test.info().project.name})`, area: bulk.task.area },
+        { title: `Captured while scrolled (${test.info().project.name})`, under: bulk.task.area },
       ],
     });
     await expect.poll(height, { timeout: SLOW_MS }).not.toBe(tall);
@@ -366,7 +366,7 @@ test.describe("[A5.3.6.e2e.row-due-effort] A row's due date fits its column at e
     const refs = await world.op(world.mira.id, "task.add", {
       tasks: dues.map(([label, days, effort]) => ({
         title: `Fit the due column, ${label}`,
-        area: "home",
+        under: "home",
         due: day(days).iso,
         ...(effort === undefined ? {} : { effort }),
       })),

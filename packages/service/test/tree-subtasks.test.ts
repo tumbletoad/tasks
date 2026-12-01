@@ -104,7 +104,7 @@ describe("[S2.tree.subtasks.service] a task with subtasks on a tree space", () =
     // The colour is a step of buying the paint.
     const moved = await w.call(
       "task.update",
-      { task: refs["colour"], under: refs["buy"], base: w.seen() },
+      { task: refs["colour"], set: { under: refs["buy"] }, base: w.seen() },
       AGENT,
     );
     expect(moved).toMatchObject({ result: "updated", task: refs["colour"], fields: ["under"] });
@@ -118,20 +118,20 @@ describe("[S2.tree.subtasks.service] a task with subtasks on a tree space", () =
     // A task moved to another project takes its steps along, in a fresh load and in a tab alike.
     await w.call("task.update", {
       task: refs["paint"],
-      set: { area: ids["garden"] },
+      set: { under: ids["garden"] },
       base: w.seen(),
     });
     await step();
     expect(w.row(refs["colour"])).toMatchObject({ parent: ids["garden"], above: ids["buy"] });
-    // get_task names a step's project as its row places it.
+    // get_task names where a step is: the task it is a step of.
     const step2 = (await w.call("task.get", { task: refs["colour"] })) as {
-      task: { area?: string };
+      task: { under?: string };
     };
-    expect(step2.task.area).toBe("Garden");
+    expect(step2.task.under).toBe(refs["buy"]);
     // Never under itself or a step of its own.
     const loop = await w.refused("task.update", {
       task: refs["paint"],
-      under: refs["colour"],
+      set: { under: refs["colour"] },
       base: w.seen(),
     });
     expect(loop.message).toContain("A task cannot go under itself or its subtasks");
@@ -146,10 +146,10 @@ describe("[S2.tree.subtasks.service] a task with subtasks on a tree space", () =
 
   test("its project counts each task once, and the Trash takes a task with its steps; one Undo brings them back", async () => {
     const list = (await w.call("group.manage", { action: "list" })) as {
-      projects: { name: string; active: number }[];
+      projects: { path: string; active: number }[];
     };
     // Paint the hall, its two steps, and the two steps of Buy the paint: five open tasks.
-    expect(list.projects.find((p) => p.name === "Garden")?.active).toBe(5);
+    expect(list.projects.find((p) => p.path === "Garden")?.active).toBe(5);
     const gone = await w.call("task.delete", { tasks: [refs["buy"]], base: w.seen() });
     await step();
     // One change took the task and the step under it.

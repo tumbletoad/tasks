@@ -17,7 +17,7 @@ export const ActivityListInput = z.strictObject({
   limit: z.int().min(1).max(200).describe("Lines per page; default 50").optional(),
 });
 
-/** A value a line shows: a field's value that is no free text, or the name of an area or project. */
+/** A value a line shows: a field's value that is no free text, or the name of a project. */
 export const ActivityValue = z.union([
   z.string().max(300),
   z.number().min(-8_640_000_000_000_000).max(8_640_000_000_000_000),
@@ -37,7 +37,7 @@ export const ActivityAct = z.strictObject({
 
 /** A thing a change touched, as it is now, with what the change did to it. */
 export const ActivityTarget = z.strictObject({
-  kind: z.enum(["task", "project", "area", "page", "routine"]).describe("What it is"),
+  kind: z.enum(["task", "project", "page", "routine"]).describe("What it is"),
   id: z.string().max(40).describe("Its ID"),
   name: z.string().max(1000).describe("Its title or name now"),
   ref: z
@@ -65,7 +65,7 @@ export const ActivityLine = z.strictObject({
   acts: z
     .array(ActivityAct)
     .max(40)
-    .describe("What it did that touched no task, project or area, such as a setting"),
+    .describe("What it did that touched no task or project, such as a setting"),
 });
 
 export const ActivityListResult = z.strictObject({

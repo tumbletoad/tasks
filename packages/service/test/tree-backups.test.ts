@@ -191,14 +191,11 @@ describe("[A1.5.restore.tree-whole] a tree space is backed up daily and by hand 
       await op("folder.manage", {
         action: "add_project",
         project: "Fence",
-        area: "Garden",
+        under: "Garden",
         folder: project,
       });
       const added = await op("task.add", {
-        tasks: [
-          { title: "Fix the gate", area: "Garden", project: "Fence" },
-          { title: "Order the paint" },
-        ],
+        tasks: [{ title: "Fix the gate", under: "Garden/Fence" }, { title: "Order the paint" }],
       });
       const [gate, paint] = (added["tasks"] as { id: string }[]).map((t) => t.id);
       await op("entry.add", { task: gate, kind: "note", text: "The hinge is loose" });

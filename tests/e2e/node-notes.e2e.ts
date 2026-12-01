@@ -210,8 +210,8 @@ test.describe("[A5.notes.e2e.nodes] notes on a project, the space and a page", (
       "group.manage",
       { action: "create", path: "Fixture long notes" },
       "user",
-    )) as { group: { id: string } };
-    const project = made.group;
+    )) as { project: { id: string } };
+    const project = made.project;
     const { as_of } = (await world.op(world.mira.id, "space.status", {})) as { as_of: string };
     await world.op(
       world.mira.id,

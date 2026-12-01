@@ -57,7 +57,7 @@
                   "type": "string"
                 },
                 "acts": {
-                  "description": "What it did that touched no task, project or area, such as a setting",
+                  "description": "What it did that touched no task or project, such as a setting",
                   "items": {
                     "additionalProperties": false,
                     "properties": {
@@ -232,7 +232,6 @@
                         "enum": [
                           "task",
                           "project",
-                          "area",
                           "page",
                           "routine"
                         ],
@@ -597,11 +596,6 @@
             ],
             "type": "string"
           },
-          "area": {
-            "description": "add_project: the new project's area, by name",
-            "maxLength": 120,
-            "type": "string"
-          },
           "base": {
             "description": "as_of: the get_task that showed the field, the add that made it, your set of it",
             "maxLength": 40,
@@ -614,7 +608,7 @@
             "type": "string"
           },
           "project": {
-            "description": "set, clear: \"Area/Project\", a name, slug or ID; add_project: name or folder's",
+            "description": "set, clear: a project by path or ID; add_project: its name, else the folder's",
             "maxLength": 250,
             "type": "string"
           },
@@ -627,6 +621,11 @@
           "task": {
             "description": "set, clear: the task, such as M-14",
             "maxLength": 40,
+            "type": "string"
+          },
+          "under": {
+            "description": "add_project: the project it goes in, by path or ID; absent: at the top",
+            "maxLength": 250,
             "type": "string"
           }
         },
@@ -776,31 +775,6 @@
             "additionalProperties": false,
             "description": "Whose folder it is",
             "properties": {
-              "area": {
-                "additionalProperties": false,
-                "description": "The project it sits in; absent: it has none",
-                "properties": {
-                  "archived": {
-                    "const": true,
-                    "description": "Archived, and the project with it",
-                    "type": "boolean"
-                  },
-                  "id": {
-                    "description": "Area ID",
-                    "pattern": "^[ap]_[0-9a-hjkmnp-tv-z]{26}$",
-                    "type": "string"
-                  },
-                  "name": {
-                    "description": "Its name",
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "id",
-                  "name"
-                ],
-                "type": "object"
-              },
               "id": {
                 "description": "Its ID",
                 "pattern": "^[pt]_[0-9a-hjkmnp-tv-z]{26}$",
@@ -814,8 +788,8 @@
                 ],
                 "type": "string"
               },
-              "name": {
-                "description": "A project's name",
+              "path": {
+                "description": "A project's path",
                 "type": "string"
               },
               "ref": {
@@ -835,7 +809,7 @@
             "type": "boolean"
           },
           "result": {
-            "description": "What happened; exists: a project of this name and area has this folder here",
+            "description": "What happened; exists: a project of this path has this folder here",
             "enum": [
               "created",
               "exists",
@@ -910,7 +884,7 @@
             "type": "string"
           },
           "archived": {
-            "description": "list: true includes archived areas and projects",
+            "description": "list: true includes archived projects",
             "type": "boolean"
           },
           "base": {
@@ -944,7 +918,7 @@
             "type": "string"
           },
           "path": {
-            "description": "\"Area/Project\", a path of any depth, or an ID; list: it and what is under it",
+            "description": "A project by path (\"Home/Garden\") or ID; list: it and all under it",
             "maxLength": 250,
             "type": "string"
           },
@@ -955,7 +929,7 @@
             "type": "string"
           },
           "to": {
-            "description": "rename: the new name; move: the area, or the path it goes in, or \"space\"",
+            "description": "rename: the new name; move: the project it goes in, by path or ID, or \"space\"",
             "maxLength": 250,
             "type": "string"
           }
@@ -1023,114 +997,6 @@
             "maxItems": 1000,
             "type": "array"
           },
-          "areas": {
-            "description": "Areas in the space's order, with their projects; absent: not read",
-            "items": {
-              "additionalProperties": false,
-              "properties": {
-                "active": {
-                  "description": "Active tasks, its projects' included",
-                  "maximum": 1000000000,
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "archived": {
-                  "const": true,
-                  "description": "Archived",
-                  "type": "boolean"
-                },
-                "id": {
-                  "description": "Area ID",
-                  "pattern": "^a_[0-9a-hjkmnp-tv-z]{26}$",
-                  "type": "string"
-                },
-                "name": {
-                  "description": "Name",
-                  "type": "string"
-                },
-                "projects": {
-                  "description": "Its projects on this page",
-                  "items": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "active": {
-                        "description": "Active tasks",
-                        "maximum": 1000000000,
-                        "minimum": 0,
-                        "type": "integer"
-                      },
-                      "archived": {
-                        "const": true,
-                        "description": "Archived",
-                        "type": "boolean"
-                      },
-                      "archived_in": {
-                        "description": "The nearest level above it that is archived, by its path",
-                        "type": "string"
-                      },
-                      "folder": {
-                        "description": "Its folder on this machine, the home as ~",
-                        "type": "string"
-                      },
-                      "id": {
-                        "description": "Project ID",
-                        "pattern": "^p_[0-9a-hjkmnp-tv-z]{26}$",
-                        "type": "string"
-                      },
-                      "name": {
-                        "description": "Name",
-                        "type": "string"
-                      },
-                      "path": {
-                        "description": "Its names from the top, as path takes them",
-                        "type": "string"
-                      },
-                      "ref": {
-                        "description": "Its ID, for a path: its name alone does not name it",
-                        "pattern": "^[ap]_[0-9a-hjkmnp-tv-z]{26}$",
-                        "type": "string"
-                      },
-                      "repo": {
-                        "description": "The Git repository in its folder, by name",
-                        "maxLength": 255,
-                        "type": "string"
-                      },
-                      "slug": {
-                        "description": "Slug",
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "id",
-                      "slug",
-                      "name",
-                      "active"
-                    ],
-                    "type": "object"
-                  },
-                  "type": "array"
-                },
-                "ref": {
-                  "description": "Its ID, for a path: its name alone does not name it",
-                  "pattern": "^[ap]_[0-9a-hjkmnp-tv-z]{26}$",
-                  "type": "string"
-                },
-                "slug": {
-                  "description": "Slug",
-                  "type": "string"
-                }
-              },
-              "required": [
-                "id",
-                "slug",
-                "name",
-                "active",
-                "projects"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          },
           "as_of": {
             "description": "A list's read, or this write's position: your next base. Names may be newer",
             "pattern": "^[0-9]{1,10}\\.[0-9]{1,15}\\.[0-9a-hjkmnp-tv-z]{8}$",
@@ -1139,7 +1005,7 @@
           "cursor": {
             "description": "Pass it for the next page",
             "maxLength": 330,
-            "pattern": "^sp_[0-9a-hjkmnp-tv-z]{26}\\.(?:[0-9A-Za-z]{2,120}\\.a_[0-9a-hjkmnp-tv-z]{26}(?:\\.[0-9A-Za-z]{2,120}\\.p_[0-9a-hjkmnp-tv-z]{26})?|~\\.[0-9A-Za-z]{2,120}\\.p_[0-9a-hjkmnp-tv-z]{26}|(?:[0-9A-Za-z]{2,120}\\.)+p_[0-9a-hjkmnp-tv-z]{26})$",
+            "pattern": "^sp_[0-9a-hjkmnp-tv-z]{26}\\.(?:[0-9A-Za-z]{2,120}\\.)+p_[0-9a-hjkmnp-tv-z]{26}$",
             "type": "string"
           },
           "followed": {
@@ -1178,63 +1044,6 @@
             },
             "maxItems": 20,
             "type": "array"
-          },
-          "group": {
-            "additionalProperties": false,
-            "description": "A write: the group it changed",
-            "properties": {
-              "area": {
-                "additionalProperties": false,
-                "description": "The project it sits in; absent: it has none",
-                "properties": {
-                  "archived": {
-                    "const": true,
-                    "description": "Archived, and the project with it",
-                    "type": "boolean"
-                  },
-                  "id": {
-                    "description": "Area ID",
-                    "pattern": "^[ap]_[0-9a-hjkmnp-tv-z]{26}$",
-                    "type": "string"
-                  },
-                  "name": {
-                    "description": "Its name",
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "id",
-                  "name"
-                ],
-                "type": "object"
-              },
-              "folder": {
-                "description": "Its folder on this machine, the home as ~",
-                "type": "string"
-              },
-              "id": {
-                "description": "Its ID",
-                "pattern": "^[ap]_[0-9a-hjkmnp-tv-z]{26}$",
-                "type": "string"
-              },
-              "kind": {
-                "description": "Area or project",
-                "enum": [
-                  "area",
-                  "project"
-                ],
-                "type": "string"
-              },
-              "name": {
-                "description": "Its name now; absent when it is gone",
-                "type": "string"
-              }
-            },
-            "required": [
-              "kind",
-              "id"
-            ],
-            "type": "object"
           },
           "kept": {
             "description": "The first of them",
@@ -1279,8 +1088,35 @@
             "minimum": 0,
             "type": "integer"
           },
+          "project": {
+            "additionalProperties": false,
+            "description": "A write: the project it changed",
+            "properties": {
+              "archived_in": {
+                "description": "The nearest level above it that is archived, by its path: out of sight with it",
+                "type": "string"
+              },
+              "folder": {
+                "description": "Its folder on this machine, the home as ~",
+                "type": "string"
+              },
+              "id": {
+                "description": "Its ID",
+                "pattern": "^p_[0-9a-hjkmnp-tv-z]{26}$",
+                "type": "string"
+              },
+              "path": {
+                "description": "Its path now; absent when it is gone",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "type": "object"
+          },
           "projects": {
-            "description": "Every project, in tree order",
+            "description": "The projects in tree order; absent: not read",
             "items": {
               "additionalProperties": false,
               "properties": {
@@ -1299,42 +1135,35 @@
                   "description": "The nearest level above it that is archived, by its path",
                   "type": "string"
                 },
+                "depth": {
+                  "description": "1 at the top, 2 in a project there, and so on",
+                  "maximum": 1000,
+                  "minimum": 1,
+                  "type": "integer"
+                },
                 "folder": {
                   "description": "Its folder on this machine, the home as ~",
                   "type": "string"
                 },
                 "id": {
-                  "description": "Project ID",
+                  "description": "Project ID: name it so when its path is not plain",
                   "pattern": "^p_[0-9a-hjkmnp-tv-z]{26}$",
-                  "type": "string"
-                },
-                "name": {
-                  "description": "Name",
                   "type": "string"
                 },
                 "path": {
                   "description": "Its names from the top, as path takes them",
                   "type": "string"
                 },
-                "ref": {
-                  "description": "Its ID, for a path: its name alone does not name it",
-                  "pattern": "^[ap]_[0-9a-hjkmnp-tv-z]{26}$",
-                  "type": "string"
-                },
                 "repo": {
                   "description": "The Git repository in its folder, by name",
                   "maxLength": 255,
-                  "type": "string"
-                },
-                "slug": {
-                  "description": "Slug",
                   "type": "string"
                 }
               },
               "required": [
                 "id",
-                "slug",
-                "name",
+                "path",
+                "depth",
                 "active"
               ],
               "type": "object"
@@ -1382,12 +1211,6 @@
             ],
             "type": "string"
           },
-          "total_areas": {
-            "description": "Areas the whole list holds",
-            "maximum": 1000000000,
-            "minimum": 0,
-            "type": "integer"
-          },
           "total_projects": {
             "description": "Projects the whole list holds",
             "maximum": 1000000000,
@@ -1403,7 +1226,7 @@
       },
       "remote": "write",
       "scope": "space:write",
-      "summary": "List the areas and projects, or create, rename, move, archive or unarchive one."
+      "summary": "List the projects, or create, rename, move, archive or unarchive one."
     },
     {
       "actorKinds": [
@@ -1482,7 +1305,7 @@
                   "type": "string"
                 },
                 "task": {
-                  "description": "The task; absent for an area, a project or a source",
+                  "description": "The task; absent for a project or a source",
                   "pattern": "^[A-Z]{1,6}-[1-9][0-9]{0,9}$",
                   "type": "string"
                 }
@@ -1623,7 +1446,7 @@
                   "type": "string"
                 },
                 "task": {
-                  "description": "The task; absent for an area, a project or a source",
+                  "description": "The task; absent for a project or a source",
                   "pattern": "^[A-Z]{1,6}-[1-9][0-9]{0,9}$",
                   "type": "string"
                 }
@@ -1981,7 +1804,7 @@
             "type": "string"
           },
           "target": {
-            "description": "A project or area by path or ID, or \"space\"",
+            "description": "A project by path or ID, or \"space\"",
             "maxLength": 250,
             "type": "string"
           },
@@ -2039,7 +1862,7 @@
       },
       "remote": "write",
       "scope": "space:write",
-      "summary": "Set the user's text for agents on the space, an area or a project."
+      "summary": "Set the user's text for agents on the space or a project."
     },
     {
       "actorKinds": [
@@ -2189,7 +2012,7 @@
             "type": "integer"
           },
           "target": {
-            "description": "The page (M-180), or a project, area or the space",
+            "description": "The page (M-180), or a project or the space",
             "maxLength": 250,
             "type": "string"
           }
@@ -2383,7 +2206,7 @@
             "type": "string"
           },
           "target": {
-            "description": "A page or a source (M-180), a project or area by path or ID, or \"space\"",
+            "description": "A page or a source (M-180), a project by path or ID, or \"space\"",
             "maxLength": 250,
             "type": "string"
           }
@@ -2561,7 +2384,6 @@
                     "description": "What holds it",
                     "enum": [
                       "space",
-                      "area",
                       "project",
                       "task"
                     ],
@@ -2697,7 +2519,7 @@
                       "type": "boolean"
                     },
                     "id": {
-                      "description": "The space's, an area's or a project's ID",
+                      "description": "The space's or a project's ID",
                       "pattern": "^(?:sp|a|p)_[0-9a-hjkmnp-tv-z]{26}$",
                       "type": "string"
                     },
@@ -2791,7 +2613,6 @@
                       "description": "What the level is",
                       "enum": [
                         "space",
-                        "area",
                         "project"
                       ],
                       "type": "string"
@@ -3216,7 +3037,6 @@
                 "description": "What it is",
                 "enum": [
                   "space",
-                  "area",
                   "project"
                 ],
                 "type": "string"
@@ -3440,7 +3260,7 @@
                 "type": "string"
               },
               "open_tasks": {
-                "description": "Open tasks in it at any depth: search with in: and its ID lists them",
+                "description": "Open tasks in it at any depth: search with project: and its ID lists them",
                 "maximum": 1000000,
                 "minimum": 0,
                 "type": "integer"
@@ -3631,7 +3451,7 @@
               },
               "view": {
                 "const": "node",
-                "description": "The space, an area or a project",
+                "description": "The space or a project",
                 "type": "string"
               }
             },
@@ -3677,7 +3497,6 @@
                 "description": "What it is on",
                 "enum": [
                   "space",
-                  "area",
                   "project"
                 ],
                 "type": "string"
@@ -3855,7 +3674,6 @@
                     "description": "What holds it",
                     "enum": [
                       "space",
-                      "area",
                       "project",
                       "task"
                     ],
@@ -4193,7 +4011,7 @@
             "type": "string"
           },
           "on": {
-            "description": "create: \"task\", a task, project, area or \"space\"; link: a project or \"space\"",
+            "description": "create: \"task\", a task, a project or \"space\"; link: a project or \"space\"",
             "maxLength": 250,
             "type": "string"
           },
@@ -4255,7 +4073,7 @@
             "type": "object"
           },
           "target": {
-            "description": "The page (M-180) or a source; set: or a project, area or \"space\"",
+            "description": "The page (M-180) or a source; set: or a project or \"space\"",
             "maxLength": 250,
             "type": "string"
           },
@@ -4275,7 +4093,7 @@
             "type": "string"
           },
           "to": {
-            "description": "move: a task, a project, an area or \"space\"",
+            "description": "move: a task, a project or \"space\"",
             "maxLength": 250,
             "type": "string"
           },
@@ -4343,14 +4161,13 @@
                 "description": "What kind of level holds it",
                 "enum": [
                   "space",
-                  "area",
                   "project",
                   "task"
                 ],
                 "type": "string"
               },
               "ref": {
-                "description": "A task's reference, a project's or an area's ID, or space",
+                "description": "A task's reference, a project's ID, or space",
                 "maxLength": 40,
                 "type": "string"
               }
@@ -5398,7 +5215,7 @@
                       "type": "string"
                     },
                     "task": {
-                      "description": "The task; absent for an area, a project or a source",
+                      "description": "The task; absent for a project or a source",
                       "pattern": "^[A-Z]{1,6}-[1-9][0-9]{0,9}$",
                       "type": "string"
                     }
@@ -6163,10 +5980,6 @@
             "items": {
               "additionalProperties": false,
               "properties": {
-                "area": {
-                  "description": "Area name",
-                  "type": "string"
-                },
                 "deleted": {
                   "additionalProperties": false,
                   "description": "In the Trash: who moved it there. Tell the user; never add it again",
@@ -6263,10 +6076,6 @@
                   "minimum": 1,
                   "type": "integer"
                 },
-                "project": {
-                  "description": "Project name",
-                  "type": "string"
-                },
                 "ref": {
                   "description": "Task reference",
                   "pattern": "^[A-Z]{1,6}-[1-9][0-9]{0,9}$",
@@ -6278,6 +6087,10 @@
                 },
                 "title": {
                   "description": "Title",
+                  "type": "string"
+                },
+                "under": {
+                  "description": "Its project by path (\"Home/Garden\"), or the task it is a step of; absent: none",
                   "type": "string"
                 }
               },
@@ -6389,10 +6202,6 @@
                   "items": {
                     "additionalProperties": false,
                     "properties": {
-                      "area": {
-                        "description": "Area name",
-                        "type": "string"
-                      },
                       "deleted": {
                         "additionalProperties": false,
                         "description": "In the Trash: who moved it there. Tell the user; never add it again",
@@ -6474,10 +6283,6 @@
                         "minimum": 1,
                         "type": "integer"
                       },
-                      "project": {
-                        "description": "Project name",
-                        "type": "string"
-                      },
                       "ref": {
                         "description": "Task reference",
                         "pattern": "^[A-Z]{1,6}-[1-9][0-9]{0,9}$",
@@ -6489,6 +6294,10 @@
                       },
                       "title": {
                         "description": "Title",
+                        "type": "string"
+                      },
+                      "under": {
+                        "description": "Its project by path (\"Home/Garden\"), or the task it is a step of; absent: none",
                         "type": "string"
                       }
                     },
@@ -6692,11 +6501,6 @@
             "items": {
               "additionalProperties": false,
               "properties": {
-                "area": {
-                  "description": "Area name or slug",
-                  "maxLength": 120,
-                  "type": "string"
-                },
                 "brief": {
                   "description": "One line: the next step",
                   "maxLength": 400,
@@ -6755,11 +6559,6 @@
                   "maximum": 4,
                   "minimum": 1,
                   "type": "integer"
-                },
-                "project": {
-                  "description": "Project name or slug",
-                  "maxLength": 120,
-                  "type": "string"
                 },
                 "repeat": {
                   "description": "Makes it a routine you do: \"every saturday\"; alone in its call",
@@ -6832,7 +6631,7 @@
                   "type": "string"
                 },
                 "under": {
-                  "description": "The task it is a step of (M-14), or its project by path or ID",
+                  "description": "Project path (\"Home/Garden\") or ID, made if missing; a task (M-14); \"space\"",
                   "maxLength": 250,
                   "type": "string"
                 },
@@ -6964,10 +6763,6 @@
                   ],
                   "type": "string"
                 },
-                "project": {
-                  "description": "Its project now; absent when in none",
-                  "type": "string"
-                },
                 "ref": {
                   "description": "Task reference",
                   "pattern": "^[A-Z]{1,6}-[1-9][0-9]{0,9}$",
@@ -6989,6 +6784,10 @@
                 },
                 "title": {
                   "description": "Its title now; absent when it could not be read",
+                  "type": "string"
+                },
+                "under": {
+                  "description": "Its project by path (\"Home/Garden\"), or the task it is a step of; absent: none",
                   "type": "string"
                 }
               },
@@ -7160,10 +6959,6 @@
             "items": {
               "additionalProperties": false,
               "properties": {
-                "area": {
-                  "description": "Area name",
-                  "type": "string"
-                },
                 "held": {
                   "description": "Its links that stayed removed",
                   "items": {
@@ -7207,25 +7002,25 @@
                   ],
                   "type": "string"
                 },
-                "project": {
-                  "description": "Project name",
-                  "type": "string"
-                },
                 "ref": {
                   "description": "Task reference",
                   "pattern": "^[A-Z]{1,6}-[1-9][0-9]{0,9}$",
                   "type": "string"
                 },
                 "regrouped": {
-                  "description": "Its project or area was gone: it went to the area, or to the Inbox",
+                  "description": "Its project was gone: it went to the nearest project above it, or to the Inbox",
                   "enum": [
-                    "area",
+                    "above",
                     "inbox"
                   ],
                   "type": "string"
                 },
                 "status": {
                   "description": "Status key",
+                  "type": "string"
+                },
+                "under": {
+                  "description": "Its project by path (\"Home/Garden\"), or the task it is a step of; absent: none",
                   "type": "string"
                 }
               },
@@ -7302,11 +7097,6 @@
             "items": {
               "additionalProperties": false,
               "properties": {
-                "area": {
-                  "description": "Area name or slug",
-                  "maxLength": 120,
-                  "type": "string"
-                },
                 "brief": {
                   "description": "One line: the next step",
                   "maxLength": 400,
@@ -7365,11 +7155,6 @@
                   "maximum": 4,
                   "minimum": 1,
                   "type": "integer"
-                },
-                "project": {
-                  "description": "Project name or slug",
-                  "maxLength": 120,
-                  "type": "string"
                 },
                 "sources": {
                   "description": "Where it came from",
@@ -7437,7 +7222,7 @@
                   "type": "string"
                 },
                 "under": {
-                  "description": "The task it is a step of (M-14), or its project by path or ID",
+                  "description": "Project path (\"Home/Garden\") or ID, made if missing; a task (M-14); \"space\"",
                   "maxLength": 250,
                   "type": "string"
                 },
@@ -7620,10 +7405,6 @@
                   "description": "This request added its log to no task: check the matched task before filing it",
                   "type": "boolean"
                 },
-                "project": {
-                  "description": "Its project now; absent when in none",
-                  "type": "string"
-                },
                 "ref": {
                   "description": "Task reference",
                   "pattern": "^[A-Z]{1,6}-[1-9][0-9]{0,9}$",
@@ -7640,6 +7421,10 @@
                 },
                 "title": {
                   "description": "Its title now; absent when it could not be read",
+                  "type": "string"
+                },
+                "under": {
+                  "description": "Its project by path (\"Home/Garden\"), or the task it is a step of; absent: none",
                   "type": "string"
                 }
               },
@@ -9011,10 +8796,6 @@
                 "additionalProperties": false,
                 "description": "The task",
                 "properties": {
-                  "area": {
-                    "description": "Area name",
-                    "type": "string"
-                  },
                   "brief": {
                     "description": "One line: the next step, whole",
                     "type": "string"
@@ -9658,10 +9439,6 @@
                     "minimum": 1,
                     "type": "integer"
                   },
-                  "project": {
-                    "description": "Project name",
-                    "type": "string"
-                  },
                   "ref": {
                     "description": "Task reference",
                     "pattern": "^[A-Z]{1,6}-[1-9][0-9]{0,9}$",
@@ -9819,6 +9596,10 @@
                     "description": "Title",
                     "type": "string"
                   },
+                  "under": {
+                    "description": "Its project by path (\"Home/Garden\"), or the task it is a step of; absent: none",
+                    "type": "string"
+                  },
                   "version": {
                     "description": "Row version",
                     "maximum": 9007199254740991,
@@ -9899,7 +9680,7 @@
                       "type": "boolean"
                     },
                     "id": {
-                      "description": "The space's, an area's or a project's ID",
+                      "description": "The space's or a project's ID",
                       "pattern": "^(?:sp|a|p)_[0-9a-hjkmnp-tv-z]{26}$",
                       "type": "string"
                     },
@@ -9993,7 +9774,6 @@
                       "description": "What the level is",
                       "enum": [
                         "space",
-                        "area",
                         "project"
                       ],
                       "type": "string"
@@ -11250,10 +11030,6 @@
                 "additionalProperties": false,
                 "description": "The task",
                 "properties": {
-                  "area": {
-                    "description": "Area name",
-                    "type": "string"
-                  },
                   "deleted": {
                     "additionalProperties": false,
                     "description": "In the Trash: who moved it there. Tell the user; never add it again",
@@ -11335,10 +11111,6 @@
                     "minimum": 1,
                     "type": "integer"
                   },
-                  "project": {
-                    "description": "Project name",
-                    "type": "string"
-                  },
                   "ref": {
                     "description": "Task reference",
                     "pattern": "^[A-Z]{1,6}-[1-9][0-9]{0,9}$",
@@ -11350,6 +11122,10 @@
                   },
                   "title": {
                     "description": "Title",
+                    "type": "string"
+                  },
+                  "under": {
+                    "description": "Its project by path (\"Home/Garden\"), or the task it is a step of; absent: none",
                     "type": "string"
                   }
                 },
@@ -11404,7 +11180,7 @@
                       "type": "boolean"
                     },
                     "id": {
-                      "description": "The space's, an area's or a project's ID",
+                      "description": "The space's or a project's ID",
                       "pattern": "^(?:sp|a|p)_[0-9a-hjkmnp-tv-z]{26}$",
                       "type": "string"
                     },
@@ -11498,7 +11274,6 @@
                       "description": "What the level is",
                       "enum": [
                         "space",
-                        "area",
                         "project"
                       ],
                       "type": "string"
@@ -12142,7 +11917,7 @@
                           "type": "boolean"
                         },
                         "id": {
-                          "description": "The space's, an area's or a project's ID",
+                          "description": "The space's or a project's ID",
                           "pattern": "^(?:sp|a|p)_[0-9a-hjkmnp-tv-z]{26}$",
                           "type": "string"
                         },
@@ -12236,7 +12011,6 @@
                           "description": "What the level is",
                           "enum": [
                             "space",
-                            "area",
                             "project"
                           ],
                           "type": "string"
@@ -12661,7 +12435,6 @@
                     "description": "What it is",
                     "enum": [
                       "space",
-                      "area",
                       "project"
                     ],
                     "type": "string"
@@ -12885,7 +12658,7 @@
                     "type": "string"
                   },
                   "open_tasks": {
-                    "description": "Open tasks in it at any depth: search with in: and its ID lists them",
+                    "description": "Open tasks in it at any depth: search with project: and its ID lists them",
                     "maximum": 1000000,
                     "minimum": 0,
                     "type": "integer"
@@ -13076,7 +12849,7 @@
                   },
                   "view": {
                     "const": "node",
-                    "description": "The space, an area or a project",
+                    "description": "The space or a project",
                     "type": "string"
                   }
                 },
@@ -14219,7 +13992,7 @@
             "type": "string"
           },
           "projects": {
-            "description": "First page: every project words and in: match (text: first 5)",
+            "description": "First page: every project words and project: match (text: first 5)",
             "items": {
               "additionalProperties": false,
               "properties": {
@@ -14304,10 +14077,6 @@
                 {
                   "additionalProperties": false,
                   "properties": {
-                    "area": {
-                      "description": "Area name",
-                      "type": "string"
-                    },
                     "changed": {
                       "const": true,
                       "description": "Changed since the search ran",
@@ -14408,10 +14177,6 @@
                       "minimum": 1,
                       "type": "integer"
                     },
-                    "project": {
-                      "description": "Project name",
-                      "type": "string"
-                    },
                     "ref": {
                       "description": "Task reference",
                       "pattern": "^[A-Z]{1,6}-[1-9][0-9]{0,9}$",
@@ -14438,6 +14203,10 @@
                     "title": {
                       "description": "Title",
                       "type": "string"
+                    },
+                    "under": {
+                      "description": "Its project by path (\"Home/Garden\"), or the task it is a step of; absent: none",
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -14455,10 +14224,6 @@
                 {
                   "additionalProperties": false,
                   "properties": {
-                    "area": {
-                      "description": "Area name",
-                      "type": "string"
-                    },
                     "changed": {
                       "const": true,
                       "description": "Changed since the search ran",
@@ -14479,10 +14244,6 @@
                       "description": "A learning",
                       "type": "string"
                     },
-                    "project": {
-                      "description": "Project name",
-                      "type": "string"
-                    },
                     "task": {
                       "description": "The task it was learned on",
                       "pattern": "^[A-Z]{1,6}-[1-9][0-9]{0,9}$",
@@ -14494,6 +14255,10 @@
                     },
                     "title": {
                       "description": "That task's title",
+                      "type": "string"
+                    },
+                    "under": {
+                      "description": "Where that task is: its project's path",
                       "type": "string"
                     }
                   },
@@ -14780,17 +14545,9 @@
             "items": {
               "additionalProperties": false,
               "properties": {
-                "area": {
-                  "description": "Its area's name, a deleted one too",
-                  "type": "string"
-                },
                 "id": {
                   "description": "Task ID",
                   "pattern": "^t_[0-9a-hjkmnp-tv-z]{26}$",
-                  "type": "string"
-                },
-                "project": {
-                  "description": "Its project's name, a deleted one too",
                   "type": "string"
                 },
                 "ref": {
@@ -14843,6 +14600,10 @@
                   "description": "Title",
                   "type": "string"
                 },
+                "under": {
+                  "description": "Where it was: its project's path, a deleted one too",
+                  "type": "string"
+                },
                 "version": {
                   "description": "The seq of its last change",
                   "maximum": 9007199254740991,
@@ -14870,10 +14631,6 @@
                 "above": {
                   "description": "The task it is a step of",
                   "pattern": "^t_[0-9a-hjkmnp-tv-z]{26}$",
-                  "type": "string"
-                },
-                "area": {
-                  "description": "Its area's name, a deleted one too",
                   "type": "string"
                 },
                 "brief": {
@@ -15021,10 +14778,6 @@
                   "maximum": 4,
                   "minimum": 1,
                   "type": "integer"
-                },
-                "project": {
-                  "description": "Its project's name, a deleted one too",
-                  "type": "string"
                 },
                 "questions": {
                   "description": "Questions agents asked that wait for the person, newest first",
@@ -15260,6 +15013,10 @@
                   "minimum": 0,
                   "type": "integer"
                 },
+                "under": {
+                  "description": "Where it was: its project's path, a deleted one too",
+                  "type": "string"
+                },
                 "version": {
                   "description": "The seq of its last change",
                   "maximum": 9007199254740991,
@@ -15487,11 +15244,6 @@
             "additionalProperties": false,
             "description": "Fields to change",
             "properties": {
-              "area": {
-                "description": "Area name or slug",
-                "maxLength": 120,
-                "type": "string"
-              },
               "brief": {
                 "description": "One line: the next step",
                 "maxLength": 400,
@@ -15527,11 +15279,6 @@
                 "minimum": 1,
                 "type": "integer"
               },
-              "project": {
-                "description": "Project name or slug",
-                "maxLength": 120,
-                "type": "string"
-              },
               "reviewed": {
                 "description": "Newest agent question the user read, l4 or a run ID: it and earlier are done",
                 "maxLength": 29,
@@ -15548,6 +15295,11 @@
                 "maxLength": 300,
                 "type": "string"
               },
+              "under": {
+                "description": "Move: project path or ID, \"space\", or a task to be a step of (alone)",
+                "maxLength": 250,
+                "type": "string"
+              },
               "waiting_on": {
                 "description": "Who or what it waits on",
                 "maxLength": 80,
@@ -15559,11 +15311,6 @@
           "task": {
             "description": "Task ref (M-14) or ID; default: this session's task",
             "maxLength": 40,
-            "type": "string"
-          },
-          "under": {
-            "description": "Alone: the task it becomes a step of, or a project",
-            "maxLength": 250,
             "type": "string"
           }
         },
@@ -15583,8 +15330,6 @@
         "source.relink",
         "task.folder_set",
         "task.folder_clear",
-        "area.create",
-        "project.create",
         "routine.set",
         "routine.pause"
       ],

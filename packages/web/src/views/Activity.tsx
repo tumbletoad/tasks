@@ -108,15 +108,6 @@ function TargetLink({ target, space }: { readonly target: Target; readonly space
       >
         {target.name}
       </Link>
-    ) : target.kind === "area" && target.trash !== true ? (
-      <Link
-        to="/s/$space/project/$project"
-        params={{ space, project: target.id }}
-        className={styles.task}
-        dir="auto"
-      >
-        {target.name}
-      </Link>
     ) : (
       <span dir="auto">{target.name}</span>
     );

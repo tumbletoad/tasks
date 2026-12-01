@@ -204,8 +204,7 @@ describe("[S2.replay.search] search by words and the filters a person and an age
               {
                 title: "Renew the passport",
                 brief: "Bring a photo",
-                area: "Home",
-                project: "Papers",
+                under: "Home/Papers",
               },
             ],
           },
@@ -219,7 +218,7 @@ describe("[S2.replay.search] search by words and the filters a person and an age
         },
         {
           op: "task.add",
-          input: { tasks: [{ title: "Call the bank", focus: true, area: "Home" }] },
+          input: { tasks: [{ title: "Call the bank", focus: true, under: "Home" }] },
           as: "c",
           user: true,
         },
@@ -234,9 +233,9 @@ describe("[S2.replay.search] search by words and the filters a person and an age
         search("passport OR invoice"),
         search("status:waiting"),
         search("due<2026-12-05"),
-        search("area:Home"),
+        search("project:Home"),
         search("project:Papers photo"),
-        search("area:Home is:focus"),
+        search("project:Home is:focus"),
         search("status:waiting due<2026-12-05"),
         search("is:inbox"),
         search("is:focus"),
@@ -367,19 +366,19 @@ describe("[S2.replay.projects] a project an Undo took back", () => {
         organize({ action: "list", path: "Top/Two" }),
         {
           op: "task.add",
-          input: { tasks: [{ title: "Filed in the archived level", area: "Top", project: "Two" }] },
+          input: { tasks: [{ title: "Filed in the archived level", under: "Top/Two" }] },
           user: true,
         },
         organize({ action: "create", path: "Side/Three" }, { user: true }),
         { op: "history.undo", input: {}, user: true },
         {
           op: "task.add",
-          input: { tasks: [{ title: "Filed again", area: "Side", project: "Three" }] },
+          input: { tasks: [{ title: "Filed again", under: "Side/Three" }] },
           user: true,
         },
-        manage({ action: "add_project", project: "Five", area: "Near", folder: "{dir:five}" }),
+        manage({ action: "add_project", project: "Five", under: "Near", folder: "{dir:five}" }),
         { op: "history.undo", input: {}, user: true },
-        manage({ action: "add_project", project: "Five", area: "Near", folder: "{dir:five}" }),
+        manage({ action: "add_project", project: "Five", under: "Near", folder: "{dir:five}" }),
         organize({ action: "list" }),
       ]);
       expect(got.map((a) => a.code ?? a.status)).toEqual(got.map(() => "ok"));
@@ -398,7 +397,7 @@ describe("[S2.replay.projects] a project an Undo took back", () => {
       ]);
       expect(said(got[11])).toMatchObject({
         result: "exists",
-        owner: { name: "Five", area: { name: "Near", archived: true } },
+        owner: { path: "Near/Five" },
       });
       expect(pathsOf(said(got[12]))).toEqual(["Top (archived)", "Top/Two (in archived Top)"]);
     },
@@ -434,11 +433,11 @@ describe("[S2.replay.projects] a rename to a name taken", () => {
         "renamed",
         "no_change",
       ]);
-      expect(got.slice(4, 8).map((a) => (said(a)["group"] as { name: string }).name)).toEqual([
-        "Bath",
-        "bath",
-        "Attic",
-        "Attic",
+      expect(got.slice(4, 8).map((a) => (said(a)["project"] as { path: string }).path)).toEqual([
+        "Home/Bath",
+        "Home/bath",
+        "Home/Attic",
+        "Home/Attic",
       ]);
     },
     LONG,
@@ -470,16 +469,16 @@ describe("[S2.replay.projects] a write's receipt", () => {
           r.status,
           r.id,
         ]);
-      const group = (answer: Answer | undefined) => said(answer)["group"] as { id: string };
-      const above = (answer: Answer | undefined) =>
-        (said(answer)["group"] as { area: { id: string } }).area.id;
+      const group = (answer: Answer | undefined) => said(answer)["project"] as { id: string };
+      // The level a create made above its project: a new project's ID too.
+      const above: unknown = expect.stringMatching(/^p_/u);
       expect(said(got[1])["status"]).toBe("applied");
       expect(rows(got[1])).toEqual([
-        ["created", above(got[0])],
+        ["created", above],
         ["created", group(got[0]).id],
       ]);
       expect(rows(got[3])).toEqual([
-        ["created", above(got[2])],
+        ["created", above],
         ["created", group(got[2]).id],
       ]);
       expect(rows(got[5])).toEqual([["updated", group(got[4]).id]]);
@@ -552,7 +551,7 @@ describe("[S2.replay.folders] many folders inside one", () => {
     "a move with more folders inside than an answer names, taken along and left: the first twenty by path, the same when it is sent again, and the tasks of one folder by their references",
     async () => {
       const got = await answers("many-folders", [
-        manage({ action: "add_project", project: "Big", area: "Home", folder: "{dir:big}" }),
+        manage({ action: "add_project", project: "Big", under: "Home", folder: "{dir:big}" }),
         {
           op: "task.add",
           input: {
@@ -635,7 +634,7 @@ describe("[S2.replay.pages] a project's brief on a tree space", () => {
           [
             {
               op: "task.add",
-              input: { tasks: [{ title: "Renew the passport", area: "Home", project: "Papers" }] },
+              input: { tasks: [{ title: "Renew the passport", under: "Home/Papers" }] },
               user: true,
             },
             set({ description: "Papers to keep at home." }),
@@ -692,9 +691,9 @@ describe("[S2.replay.folders] a session's new task from a folder that two projec
             ],
           },
         });
-        const left = await ok({ op: "task.search", input: { q: "in:Left" } });
+        const left = await ok({ op: "task.search", input: { q: "project:Left" } });
         expect(left["total"]).toBe(2);
-        const right = await ok({ op: "task.search", input: { q: "in:Right" } });
+        const right = await ok({ op: "task.search", input: { q: "project:Right" } });
         expect(right["total"]).toBe(0);
       } finally {
         await space.close();
@@ -837,7 +836,7 @@ describe("[S2.replay.knowledge] the learnings a tree space brought along", () =>
 
 describe("[A3.3.6.mcp.skills] what a tree space's skills tell an agent is so", () => {
   test(
-    "an agent is told of steps, of projects by their path and of in:, and that organize gives a project its folder",
+    "an agent is told of steps, of projects by their path and of project:, and that organize gives a project its folder",
     async () => {
       const space = await newSpace(w, "skills");
       try {
@@ -853,7 +852,7 @@ describe("[A3.3.6.mcp.skills] what a tree space's skills tell an agent is so", (
         for (const line of [
           'subtasks, "all" only when this work did them all',
           "a task's reference makes it a step of that task",
-          "in:<path> keeps a search to one project",
+          "project:<path> keeps it to one project",
           "create or set_folder",
         ]) {
           expect(text, line).toContain(line);
@@ -866,7 +865,7 @@ describe("[A3.3.6.mcp.skills] what a tree space's skills tell an agent is so", (
   );
 
   test(
-    "a project made by its path with the levels above it, a task filed by under alone, found by in:, a step under a task, a finish that asks about its open step, and a project's folder through organize",
+    "a project made by its path with the levels above it, a task filed by under alone, found by project:, a step under a task, a finish that asks about its open step, and a project's folder through organize",
     async () => {
       const space = await newSpace(w, "skills-true");
       try {
@@ -888,7 +887,7 @@ describe("[A3.3.6.mcp.skills] what a tree space's skills tell an agent is so", (
         await ok({ op: "task.add", input: { tasks: [{ title: "File the return" }] }, as: "t" });
         await ok({
           op: "task.update",
-          input: { task: "{t}", under: "Home/Papers/Tax" },
+          input: { task: "{t}", set: { under: "Home/Papers/Tax" } },
           base: true,
         });
         await ok({
@@ -896,14 +895,14 @@ describe("[A3.3.6.mcp.skills] what a tree space's skills tell an agent is so", (
           input: { task: "{t}", set: { status: "waiting", inbox: false } },
           base: true,
         });
-        const found = await ok({ op: "task.search", input: { q: "in:Home/Papers" } });
+        const found = await ok({ op: "task.search", input: { q: "project:Home/Papers" } });
         expect(found["total"]).toBe(1);
         // A draft filed by under, three levels deep.
         await ok({
           op: "task.add",
           input: { tasks: [{ title: "Keep the receipts", under: "Home/Papers/Tax" }] },
         });
-        const filed = await ok({ op: "task.search", input: { q: "in:Home/Papers/Tax" } });
+        const filed = await ok({ op: "task.search", input: { q: "project:Home/Papers/Tax" } });
         expect(filed["total"]).toBe(2);
         // A step, and the finish that asks what becomes of it.
         await ok({
@@ -984,22 +983,21 @@ describe("[A3.3.6.mcp.skills] what a tree space's skills tell an agent is so", (
             "created",
           );
 
-          // Without base the move is not taken; with the as_of of get_task both calls are.
-          expect(await refused("task.update", { task: ref, under: "Home/Papers/Tax" })).toContain(
-            "base",
-          );
+          // Without base the move is not taken; with the as_of of get_task it is, with the rest.
+          expect(
+            await refused("task.update", { task: ref, set: { under: "Home/Papers/Tax" } }),
+          ).toContain("base");
           const base = asOf(await agent.call("task.get", { task: ref }));
-          await write("task.update", { task: ref, under: "Home/Papers/Tax", base });
           await write("task.update", {
             task: ref,
-            set: { status: "waiting", inbox: false },
+            set: { under: "Home/Papers/Tax", status: "waiting", inbox: false },
             base,
           });
-          const filed = await agent.call("task.search", { q: 'in:"Home/Papers"' });
+          const filed = await agent.call("task.search", { q: 'project:"Home/Papers"' });
           expect(filed).toContain(ref);
           const moved = asOf(await agent.call("task.get", { task: ref }));
-          await write("task.update", { task: ref, under: long, base: moved });
-          expect(await agent.call("task.search", { q: `in:"${long}"` })).toContain(ref);
+          await write("task.update", { task: ref, set: { under: long }, base: moved });
+          expect(await agent.call("task.search", { q: `project:"${long}"` })).toContain(ref);
 
           // Its steps, each with whether it is open, stand in what the agent reads of the task.
           await write("task.add", { tasks: [{ title: "Find the form", under: ref }] });
@@ -1080,14 +1078,17 @@ describe("[S2.replay.projects] a filing with Undo and Redo, and from an older re
       const got = await answers("filing", [
         {
           op: "task.add",
-          input: { tasks: [{ title: "To be filed" }] },
+          // The second draft makes the projects the moves go in: a move makes none.
+          input: {
+            tasks: [{ title: "To be filed" }, { title: "Keep the deeds", under: "Home/Papers" }],
+          },
           as: "t",
           user: true,
           mark: "read",
         },
         {
           op: "task.update",
-          input: { task: "{t}", set: { area: "Home", project: "Papers" } },
+          input: { task: "{t}", set: { under: "Home/Papers" } },
           ...PERSON,
         },
         get,
@@ -1097,7 +1098,7 @@ describe("[S2.replay.projects] a filing with Undo and Redo, and from an older re
         get,
         {
           op: "task.update",
-          input: { task: "{t}", set: { area: "Garden", project: "Shed" } },
+          input: { task: "{t}", set: { under: "Home" } },
           user: true,
           baseOf: "read",
           want: "conflict",
@@ -1105,7 +1106,7 @@ describe("[S2.replay.projects] a filing with Undo and Redo, and from an older re
         get,
         {
           op: "folder.manage",
-          input: { action: "add_project", project: "Shed", area: "Home", folder: "{dir:shed}" },
+          input: { action: "add_project", project: "Shed", under: "Home", folder: "{dir:shed}" },
           user: true,
         },
         undo,
@@ -1117,17 +1118,17 @@ describe("[S2.replay.projects] a filing with Undo and Redo, and from an older re
         },
       ]);
       const where = (answer: Answer | undefined) => {
-        const { area, project } = taskOf(answer);
-        return { area, project };
+        const { under } = taskOf(answer);
+        return { under };
       };
-      expect(where(got[2])).toEqual({ area: "Home", project: "Papers" });
-      expect(where(got[4])).toEqual({ area: undefined, project: undefined });
-      expect(where(got[6])).toEqual({ area: "Home", project: "Papers" });
-      expect(where(got[8])).toEqual({ area: "Home", project: "Papers" });
+      expect(where(got[2])).toEqual({ under: "Home/Papers" });
+      expect(where(got[4])).toEqual({ under: undefined });
+      expect(where(got[6])).toEqual({ under: "Home/Papers" });
+      expect(where(got[8])).toEqual({ under: "Home/Papers" });
       expect(got.slice(10, 12).map((a) => said(a)["result"])).toEqual(["undone", "redone"]);
       expect((said(got[12])["tasks"] as Said[])[0]).toMatchObject({
         title: "In the shed",
-        project: "Shed",
+        under: "Home/Shed",
       });
     },
     LONG,
@@ -1142,7 +1143,7 @@ describe("[S2.replay.pages] a page's earlier version", () => {
       const got = await answers("page-version", [
         {
           op: "task.add",
-          input: { tasks: [{ title: "Renew the passport", area: "Home", project: "Papers" }] },
+          input: { tasks: [{ title: "Renew the passport", under: "Home/Papers" }] },
           as: "t",
           user: true,
         },
