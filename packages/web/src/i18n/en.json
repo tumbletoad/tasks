@@ -9,6 +9,7 @@
   "app.signingIn": "Signing in.",
   "app.window.apparmor": "{product} opened in the browser because this computer does not let its window use Chromium's sandbox, which keeps the page apart from your files. An administrator can allow the sandbox once with the commands below. Or run {cli} open --no-sandbox to use the window without it: a fault in the page's renderer could then reach your files.",
   "app.window.failed": "{product} opened in the browser because its window did not start. Run {cli} open in a terminal to see why.",
+  "app.window.scope": "The profile lets the window of every account's {product} install under /home use the sandbox.",
   "app.window.dismiss": "Got it",
   "app.noSpace": "This space is not open on this machine. {cli} space list says why and what to run.",
   "app.pickSpace": "Choose a space.",

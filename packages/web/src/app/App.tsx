@@ -9,6 +9,7 @@ import { keepToken, type TokenStore } from "../stored.ts";
 import css from "./App.module.css";
 import { MachineContext, useMachineControl } from "./machine.ts";
 import { router } from "./router.tsx";
+import { WindowNotice } from "./WindowNotice.tsx";
 import { AuthContext, type Auth } from "./session.tsx";
 import { classes } from "./css.ts";
 
@@ -37,10 +38,20 @@ export function App({
     () => (token === null ? undefined : { token, build, signedOut }),
     [token, build, signedOut],
   );
-  if (out || auth === undefined) return <SignedOutPage />;
+  // Why a tab opened instead of the window shows above every screen: First Start and the space
+  // chooser too, which a person on a computer that refuses the window's sandbox meets first.
+  if (out || auth === undefined) {
+    return (
+      <>
+        <WindowNotice />
+        <SignedOutPage />
+      </>
+    );
+  }
   return (
     <MachineContext.Provider value={machine}>
       <AuthContext.Provider value={auth}>
+        <WindowNotice />
         <RouterProvider router={router} />
       </AuthContext.Provider>
     </MachineContext.Provider>

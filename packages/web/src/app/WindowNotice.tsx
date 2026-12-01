@@ -40,7 +40,12 @@ export function WindowNotice() {
   return (
     <div className={styles.notice} role="status" data-part="window-notice">
       <p>{reason === "apparmor" ? t("app.window.apparmor") : t("app.window.failed")}</p>
-      {reason === "apparmor" ? <pre className={styles.commands}>{APPARMOR_COMMANDS}</pre> : null}
+      {reason === "apparmor" ? (
+        <>
+          <pre className={styles.commands}>{APPARMOR_COMMANDS}</pre>
+          <p>{t("app.window.scope")}</p>
+        </>
+      ) : null}
       <button
         type="button"
         onClick={() => {

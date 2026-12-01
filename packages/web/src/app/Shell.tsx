@@ -22,7 +22,6 @@ import { Tips } from "./Tips.tsx";
 import { TopBar } from "./TopBar.tsx";
 import { classes } from "./css.ts";
 import { desktop } from "../desktop.ts";
-import { WindowNotice } from "./WindowNotice.tsx";
 
 const styles = classes(css, [
   "bar",
@@ -205,7 +204,6 @@ export function Shell({ space }: { readonly space: string }) {
                 )}
               </div>
             ) : null}
-            <WindowNotice />
             {state.installed !== undefined && !state.stale ? (
               <div className={styles.bar} role="status" data-part="installed">
                 {t("app.installed", {

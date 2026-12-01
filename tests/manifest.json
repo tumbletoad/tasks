@@ -4717,7 +4717,7 @@
     },
     {
       "id": "A5.web.window-notice",
-      "title": "A tab ttasks open opened because the window did not start says why once, with the administrator's AppArmor commands and ttasks open --no-sandbox with its cost; the reason leaves the address at once; dismissed, it stays away in this browser; a browser offers no Reconnect",
+      "title": "A tab ttasks open opened because the window did not start says why once, above every screen (the space chooser too), with the administrator's AppArmor commands and their scope, and ttasks open --no-sandbox with its cost; the reason leaves the address at once; dismissed, it stays away in this browser; a browser offers no Reconnect",
       "owner": "M2",
       "kind": "ci",
       "profiles": ["v1"]
@@ -4731,14 +4731,14 @@
     },
     {
       "id": "A2.desktop.window-rules",
-      "title": "The desktop window's rules: a start passes only a checked space ID and task reference; only a loopback sign-in URL of the command's exact shape is loaded and an error keeps its message and hint as text; the window stays on the service's origin and only http(s) links go outside; a saved place comes back only on a display that is connected now",
+      "title": "The desktop window's rules: a start passes only a checked space ID and task reference; only a loopback sign-in URL of the command's exact shape from a service of the window's own version and build is loaded (another build is refused with the command that restarts the service) and an error keeps its message and hint as text; the window stays on the service's origin and only http(s) links go outside; a saved place comes back only on a display that is connected now",
       "owner": "M2",
       "kind": "ci",
       "profiles": ["v1"]
     },
     {
       "id": "A2.3.9.cli.open-window",
-      "title": "ttasks open with the desktop window against a real service: the window gets the space's ID and the task and never a code; a start the window refused opens the browser with the reason in the fragment; --browser and --print-url never start it; an agent's shell starts no window; --no-sandbox is kept until --sandbox and refused without a window; Linux needs a display; the refusal's reason comes from the AppArmor switch",
+      "title": "ttasks open with the desktop window against a real service: the window gets the space's ID and the task and never a code; a start the window refused opens the browser with the reason in the fragment; --browser and --print-url never start it; an agent's shell starts no window; --no-sandbox is kept until --sandbox and refused without a window; a changed choice handed to an open window says that window keeps its mode until it is opened again; --print-url --json names the service's version and build; Linux needs a display; the refusal's reason comes from the AppArmor switch",
       "owner": "M2",
       "kind": "ci",
       "profiles": ["v1"]
