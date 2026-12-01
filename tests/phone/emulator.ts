@@ -401,6 +401,16 @@ try {
   console.error(
     `the listener saw ${String(seen.connections)} TCP and ${String(seen.upgrades)} upgrades`,
   );
+  // The screen as an instrumented test left it when it failed: its words, and its picture.
+  const kept = `/sdcard/Android/data/${ANDROID_APP_ID}/files/`;
+  try {
+    const views = await adb("shell", "cat", `${kept}failed.xml`);
+    const words = [...views.matchAll(/ text="([^"]+)"/gu)].map((m) => m[1]);
+    console.error(`the screen showed: ${JSON.stringify(words)}`);
+    if (shots !== undefined) await adb("pull", `${kept}failed.png`, join(shots, "failed.png"));
+  } catch {
+    // No instrumented test failed: it was a check of the computer's side.
+  }
   // The app's side of what failed: the link, TLS and the test runner, not the whole log.
   const log = await adb("logcat", "-d", "-v", "brief");
   console.error(
