@@ -103,7 +103,7 @@ test.describe("[A7.calm.page.e2e] The page does not move under the person", () =
     await window.getByRole("button", { name: "Subtask" }).click();
     await page.keyboard.type(`Order the samples (${test.info().project.name})`);
     await page.keyboard.press("Enter");
-    const field = window.locator('[data-part="steps"] input');
+    const field = window.locator('[data-part="steps"] input[type="text"]');
     await expect(field).toHaveValue("");
     const fills = await field.evaluate((input) => {
       const probe = document.createElement("span");
