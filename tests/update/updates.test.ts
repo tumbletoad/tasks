@@ -66,6 +66,7 @@ async function service(label: string, over: Partial<UpdatesOptions> = {}) {
     configDir: layout.config,
     platform: os,
     eligible: true,
+    running: "1.0.0",
     check: true,
     manager: "manual",
     log,
