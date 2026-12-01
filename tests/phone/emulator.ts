@@ -320,6 +320,20 @@ try {
   await pull("change-card.png", "11-change-card");
   await restart();
 
+  // The bar and Browse: the Inbox holds the capture, and a project opens its list.
+  await op("task.add", {
+    tasks: [{ title: "Prune the roses", area: "Garden", project: "Roses" }],
+    request_id: `fixture-${String(Date.now())}-roses`,
+  });
+  check(
+    await instrument("browses"),
+    "the Inbox lists the capture, Browse the views and projects, a project its tasks, and Back goes up to Today",
+  );
+  await pull("inbox.png", "12-inbox");
+  await pull("browse.png", "13-browse");
+  await pull("project.png", "14-project");
+  await restart();
+
   const vet = await added("Call the vet");
   check(await shows("Call the vet"), "a second task shows");
   await world.stop();

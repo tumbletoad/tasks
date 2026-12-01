@@ -1,7 +1,9 @@
 // Every word the phone app shows, in one place: short and plain, the same where the page says the
 // same thing.
 import { PRODUCT_NAME } from "@ttasks/brand";
-import type { TodaySection } from "@ttasks/client/today";
+import type { CountedView, TodaySection } from "@ttasks/client/today";
+import type { Tab } from "./Bar.tsx";
+import type { BrowseView } from "./Browse.tsx";
 
 export const WORDS = {
   notPaired: "Not paired with a computer.",
@@ -40,6 +42,26 @@ export const WORDS = {
   notSaved: (words: string, why: string | undefined) =>
     `Not saved: “${words}”. ${why ?? "The computer refused it."}`,
   dismiss: "Dismiss",
+
+  tab: { today: "Today", inbox: "Inbox", browse: "Browse" } satisfies Record<Tab, string>,
+  view: {
+    open: "Open",
+    waiting: "Waiting",
+    review: "Review",
+    backlog: "Backlog",
+  } satisfies Record<BrowseView, string>,
+  empty: {
+    inbox: "Inbox is empty.",
+    open: "Nothing open.",
+    waiting: "Nothing waiting.",
+    review: "Nothing to review.",
+    backlog: "Backlog is empty.",
+  } satisfies Record<CountedView, string>,
+  nobody: "No one named",
+  projects: "Projects",
+  noProjects: "No projects yet.",
+  thisPhone: "This phone",
+  pairedWith: (space: string) => (space === "" ? "Paired with a space" : `Paired with ${space}`),
 
   section: {
     focus: "Focus",

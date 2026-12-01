@@ -118,12 +118,15 @@ class LinkTest {
     shown(device, "1 change waits for the computer.")
   }
 
-  /** A capture: a title and Enter. The task goes to the computer, which puts it in the Inbox. */
+  /** A capture: the plus, a title and Enter. The task goes to the computer, which puts it in the Inbox. */
   @Test
   fun captures() {
     val device = launch()
     shown(device, "Connected")
-    val field = device.wait(Until.findObject(By.desc("New task")), WAIT_MS)
+    val plus = device.wait(Until.findObject(By.desc("New task")), WAIT_MS)
+      ?: throw AssertionError("no plus")
+    plus.click()
+    val field = device.wait(Until.findObject(By.clazz("android.widget.EditText")), WAIT_MS)
       ?: throw AssertionError("no capture field")
     // Enter goes to the view with the focus, as a person's tap gives it.
     field.click()
@@ -164,6 +167,34 @@ class LinkTest {
     device.pressBack()
     if (!device.wait(Until.gone(By.text("Back")), WAIT_MS)) throw AssertionError("the card stayed open")
     shown(device, "Changes")
+  }
+
+  /**
+   * The bar and Browse: the Inbox lists the capture, Browse the views and the project tree, a
+   * project its tasks; Back goes up the tree, then to Browse, then to Today.
+   */
+  @Test
+  fun browses() {
+    val device = launch()
+    shown(device, "Connected")
+    shown(device, "Inbox").click()
+    shown(device, "Buy milk")
+    picture(device, "inbox.png")
+    shown(device, "Browse").click()
+    shown(device, "Open")
+    shown(device, "Garden")
+    picture(device, "browse.png")
+    shown(device, "Roses").click()
+    shown(device, "Prune the roses")
+    picture(device, "project.png")
+    device.pressBack()
+    // Garden's list: Roses heads its tasks.
+    shown(device, "Prune the roses")
+    if (device.hasObject(By.text("Open"))) throw AssertionError("Back left the project for Browse")
+    device.pressBack()
+    shown(device, "Open")
+    device.pressBack()
+    shown(device, "Focus")
   }
 
   private fun checkOff(title: String, device: UiDevice = launch()) {
