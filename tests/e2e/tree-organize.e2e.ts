@@ -392,7 +392,7 @@ test.describe("[S2.tree.web.organize] a tree space organised from the page, with
       expect(await areaWords(), path).toEqual([]);
     }
     await expect(
-      main(page).getByRole("button", { name: /^Project, .* › Worktop$/u }),
+      taskWindow(page, tree.measure.ref).getByRole("button", { name: /^Project, .* › Worktop$/u }),
     ).toBeVisible();
     await page.goto(at(`/project/${tree.home.id}/library`));
     // Build while it has no pages, Tidy once it has some.

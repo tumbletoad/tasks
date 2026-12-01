@@ -219,6 +219,17 @@ export interface EntryEdit {
   readonly save: (entry: string, words: string, base: string | undefined) => Promise<unknown>;
 }
 
+/** What scrolls the thread: the window's column it stands in, or else the page. */
+function scrollerOf(element: HTMLElement): Pick<Window, "scrollBy"> {
+  for (let at = element.parentElement; at !== null; at = at.parentElement) {
+    const overflow = getComputedStyle(at).overflowY;
+    if ((overflow === "auto" || overflow === "scroll") && at.scrollHeight > at.clientHeight) {
+      return at;
+    }
+  }
+  return window;
+}
+
 export function Thread({
   notes,
   log,
@@ -429,7 +440,7 @@ export function Thread({
     anchor.current = undefined;
     const entry = entryOf(list.current, kept.key);
     if (entry === null) return;
-    window.scrollBy(0, entry.getBoundingClientRect().top - kept.top);
+    scrollerOf(entry).scrollBy(0, entry.getBoundingClientRect().top - kept.top);
     // The button went with the last of them: the place stays with the entry.
     if (document.activeElement === document.body) entry.focus({ preventScroll: true });
   });
