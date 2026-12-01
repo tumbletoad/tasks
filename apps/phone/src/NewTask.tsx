@@ -89,6 +89,8 @@ export function NewTask(props: {
           style={[styles.title, { color: colors.text }]}
           value={text}
           onChangeText={onText}
+          // A long thought wraps where it can be read whole; Enter still adds it.
+          multiline
           onSubmitEditing={onAdd}
           submitBehavior="submit"
           returnKeyType="done"
@@ -134,7 +136,7 @@ export function NewTask(props: {
 
 const styles = StyleSheet.create({
   body: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 16, gap: 12 },
-  title: { fontSize: 20, paddingVertical: 8 },
+  title: { fontSize: 20, paddingVertical: 8, maxHeight: 132 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, overflow: "hidden" },
   foot: { flexDirection: "row", alignItems: "center", gap: 12, paddingTop: 12, borderTopWidth: 1 },
