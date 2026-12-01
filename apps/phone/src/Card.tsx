@@ -1,9 +1,9 @@
-// A task's card, to read: where the task sits, a question an agent left on top, its Brief, dates,
-// priority, effort and what it waits on (from its live row), then its Description, its notes and
-// log entries newest first with who wrote each, and its Knowledge (from the computer, read again
-// when the row moves). A page opens from the Knowledge to read. Without the computer the card shows
-// the phone's last read with its age, or says it has not been loaded. Both are read in the task's
-// sheet, which drags by their one scroll view (`scroll`).
+// A task in its sheet, in the order of its window on the page: where it sits, its check and title,
+// a question an agent left, its properties as rows and its Brief (from its live row), its agent's
+// run, its Description, its Knowledge, and its thread of notes and log entries newest first with who
+// wrote each (from the computer, read again when the row moves). A page opens from the Knowledge to
+// read in the same sheet. Without the computer the sheet shows the phone's last read with its age,
+// or says it has not been loaded. Both drag the sheet by their one scroll view (`scroll`).
 import {
   useEffect,
   useRef,
@@ -26,7 +26,7 @@ import {
 import { trail, type NodeRow, type TaskRow } from "@ttasks/client/store";
 import { dueWhen, formatDay, formatWhen, type Clock } from "@ttasks/client/today";
 import { ago } from "./time.ts";
-import { Button, shared, type Colors } from "./ui.tsx";
+import { Button, Check, levelOf, shared, type Colors } from "./ui.tsx";
 import { WORDS } from "./words.ts";
 
 const DAY = { weekday: "short", day: "numeric", month: "short" } as const;
@@ -85,27 +85,30 @@ export function Card(props: {
   session: SpaceSession;
   /** The link is up: a read now can be the computer's. */
   live: boolean;
-  onBack: () => void;
+  onClose: () => void;
   onCheck: (task: TaskRow) => void;
   onPage: (page: PageLink) => void;
   scroll: Scroll;
 }) {
-  const { task, done, onUndo, nodes, clock, colors, session, live, onBack, onCheck, onPage } =
+  const { task, done, onUndo, nodes, clock, colors, session, live, onClose, onCheck, onPage } =
     props;
   const read = useRead<CardDetail>(
     () => session.card(task.id),
     `${task.id} ${String(task.version)} ${String(task.touched)} ${String(live)}`,
   );
   const crumbs = trail(nodes, task.parent).map((node) => node.title);
-  const facts = [
-    ((due) => (due === undefined ? undefined : WORDS.due(due)))(dueWhen(task, clock)),
-    task.planned_for === undefined
-      ? undefined
-      : WORDS.planned(formatDay(task.planned_for, clock.locale, DAY)),
-    task.priority === undefined ? undefined : WORDS.priority(task.priority),
-    task.effort === undefined ? undefined : WORDS.effort(task.effort),
-    task.waiting_on === undefined ? undefined : WORDS.waitingOn(task.waiting_on),
-  ].filter((fact): fact is string => fact !== undefined);
+  const level = levelOf(task.priority);
+  const properties = [
+    [WORDS.fact.status, task.inbox ? WORDS.tab.inbox : statusWord(task.status)],
+    [WORDS.fact.due, dueWhen(task, clock)],
+    [
+      WORDS.fact.planned,
+      task.planned_for === undefined ? undefined : formatDay(task.planned_for, clock.locale, DAY),
+    ],
+    [WORDS.fact.priority, level === undefined ? undefined : WORDS.level(level)],
+    [WORDS.fact.effort, task.effort],
+    [WORDS.fact.waitingOn, task.waiting_on],
+  ].filter((row): row is [string, string] => row[1] !== undefined && row[1] !== "");
   const detail = read?.kind === "read" ? read.value : undefined;
   // The task's newest run, read again when its row says the run moved. While it goes on, it is
   // also read again when the task changes and on a slow tick: its row says working whatever the
@@ -136,27 +139,21 @@ export function Card(props: {
   return (
     <View style={shared.fill}>
       <View style={[styles.bar, { borderColor: colors.line }]}>
-        <Button label={WORDS.back} onPress={onBack} colors={colors} quiet />
+        <Button label={WORDS.close} onPress={onClose} colors={colors} quiet />
       </View>
       <ScrollView ref={props.scroll} contentContainerStyle={styles.body}>
         {crumbs.length === 0 ? null : (
           <Text style={[shared.small, { color: colors.muted }]}>{crumbs.join(" › ")}</Text>
         )}
         <View style={styles.title}>
-          <Pressable
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: done, disabled: done }}
-            accessibilityLabel={WORDS.finish(task.title)}
-            disabled={done}
+          <Check
+            priority={task.priority}
+            done={done}
+            label={WORDS.finish(task.title)}
+            colors={colors}
             onPress={() => {
-              onCheck(task);
+              if (!done) onCheck(task);
             }}
-            hitSlop={10}
-            style={[
-              styles.box,
-              { borderColor: colors.muted },
-              done ? { backgroundColor: colors.accent, borderColor: colors.accent } : null,
-            ]}
           />
           <Text
             style={[
@@ -180,13 +177,18 @@ export function Card(props: {
             <Text style={[shared.body, { color: colors.text }]}>{q.text}</Text>
           </View>
         ))}
+        <View style={[styles.properties, { borderColor: colors.line }]}>
+          {properties.map(([label, value]) => (
+            <View key={label} style={[styles.property, { borderColor: colors.line }]}>
+              <Text style={[shared.small, styles.key, { color: colors.muted }]}>{label}</Text>
+              <Text style={[shared.body, styles.grow, { color: colors.text }]}>{value}</Text>
+            </View>
+          ))}
+        </View>
         {task.summary === undefined || task.summary === "" ? null : (
           <Section label={WORDS.brief} colors={colors}>
             <Text style={[shared.body, { color: colors.text }]}>{task.summary}</Text>
           </Section>
-        )}
-        {facts.length === 0 ? null : (
-          <Text style={[shared.small, { color: colors.muted }]}>{facts.join(" · ")}</Text>
         )}
         {run === undefined ? null : (
           <Section label={WORDS.runSection} colors={colors}>
@@ -221,22 +223,6 @@ export function Card(props: {
             <Text style={[shared.body, { color: colors.text }]}>{detail.description}</Text>
           </Section>
         )}
-        {detail === undefined ? null : (
-          <Section label={WORDS.thread} colors={colors}>
-            {detail.entries.length === 0 && !detail.partial ? (
-              <Text style={[shared.small, { color: colors.muted }]}>{WORDS.nothingYet}</Text>
-            ) : (
-              detail.entries.map((entry) => (
-                <View key={`${entry.kind}${entry.ref}`} style={styles.entry}>
-                  <Text style={[shared.body, { color: colors.text }]}>{entry.text}</Text>
-                  <Text style={[shared.small, { color: colors.muted }]}>
-                    {`${WORDS.who(entry.by)} · ${formatWhen(Date.parse(entry.at), clock)}`}
-                  </Text>
-                </View>
-              ))
-            )}
-          </Section>
-        )}
         {detail === undefined || (detail.pages.length === 0 && detail.above.length === 0) ? null : (
           <Section label={WORDS.knowledge} colors={colors}>
             {detail.pages.map((page) => (
@@ -257,9 +243,32 @@ export function Card(props: {
             ))}
           </Section>
         )}
+        {detail === undefined ? null : (
+          <Section label={WORDS.thread} colors={colors}>
+            {detail.entries.length === 0 && !detail.partial ? (
+              <Text style={[shared.small, { color: colors.muted }]}>{WORDS.nothingYet}</Text>
+            ) : (
+              detail.entries.map((entry) => (
+                <View key={`${entry.kind}${entry.ref}`} style={styles.entry}>
+                  <Text style={[shared.body, { color: colors.text }]}>{entry.text}</Text>
+                  <Text style={[shared.small, { color: colors.muted }]}>
+                    {`${WORDS.who(entry.by)} · ${formatWhen(Date.parse(entry.at), clock)}`}
+                  </Text>
+                </View>
+              ))
+            )}
+          </Section>
+        )}
       </ScrollView>
     </View>
   );
+}
+
+/** A status as the page names it; one of the space's own by its name. */
+function statusWord(status: string): string {
+  return status === "open" || status === "waiting" || status === "review" || status === "backlog"
+    ? WORDS.view[status]
+    : status;
 }
 
 function Section(props: { label: string; colors: Colors; children: ReactNode }) {
@@ -339,8 +348,10 @@ export function PageView(props: {
 const styles = StyleSheet.create({
   bar: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 8, borderBottomWidth: 1 },
   body: { padding: 20, gap: 12 },
-  title: { flexDirection: "row", alignItems: "flex-start", gap: 14 },
-  box: { width: 24, height: 24, borderWidth: 2, borderRadius: 6, marginTop: 6 },
+  title: { flexDirection: "row", alignItems: "flex-start", gap: 6, marginLeft: -12 },
+  properties: { borderTopWidth: 1 },
+  property: { flexDirection: "row", gap: 12, paddingVertical: 10, borderBottomWidth: 1 },
+  key: { width: 88, paddingTop: 2 },
   grow: { flex: 1 },
   struck: { textDecorationLine: "line-through" },
   question: { borderLeftWidth: 3, paddingLeft: 12, gap: 4 },

@@ -53,14 +53,14 @@ import {
   type TaskChange,
   type TreeEntry,
 } from "@ttasks/client/today";
-import { localDate, priorityOf } from "@ttasks/contracts/day";
+import { localDate } from "@ttasks/contracts/day";
 import { TrueSheet } from "@lodev09/react-native-true-sheet";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Bar, CLEAR_OF_PLUS, type Tab } from "./Bar.tsx";
 import { Browse, Entry, type BrowseView } from "./Browse.tsx";
 import { Card, PageView } from "./Card.tsx";
 import { connectSocket, keep, native } from "./link/socket.ts";
-import { Button, shared, type Colors } from "./ui.tsx";
+import { Button, Check, shared, type Colors } from "./ui.tsx";
 import { ago } from "./time.ts";
 import { WORDS } from "./words.ts";
 
@@ -684,7 +684,7 @@ export function Space(props: {
               placeholderTextColor={colors.muted}
             />
           </View>
-        ) : keyboard ? null : (
+        ) : keyboard || sheetShown ? null : (
           <Bar
             tab={tab}
             day={Number(clock.today.slice(8, 10))}
@@ -751,7 +751,7 @@ export function Space(props: {
             session={session.current}
             live={live}
             scroll={scroll}
-            onBack={close}
+            onClose={close}
             onCheck={(task) => {
               check(task);
               close();
@@ -779,28 +779,17 @@ function Row(props: {
 }) {
   const { change, task, done, colors, clock, onCheck, onOpen } = props;
   const asks = needsYou(task);
-  // The priority shows on the check's ring, its weight and its colour: no label in the row.
-  const level = priorityOf(task);
-  const [ring, fill] = colors.priority[level - 1] ?? [colors.muted, undefined];
   return (
     <View style={styles.row}>
-      <Pressable
-        accessibilityRole="checkbox"
-        accessibilityState={{ checked: done }}
-        accessibilityLabel={WORDS.finish(task.title)}
+      <Check
+        priority={task.priority}
+        done={done}
+        label={WORDS.finish(task.title)}
+        colors={colors}
         onPress={() => {
           onCheck(task);
         }}
-        style={styles.check}
-      >
-        <View
-          style={[
-            styles.box,
-            { borderColor: ring, borderWidth: RING[level - 1] ?? 1.5, backgroundColor: fill },
-            done ? { backgroundColor: colors.accent, borderColor: colors.accent } : null,
-          ]}
-        />
-      </Pressable>
+      />
       <Pressable
         accessibilityRole="button"
         accessibilityHint={WORDS.open(task.title)}
@@ -842,9 +831,6 @@ function Row(props: {
   );
 }
 
-/** The check's ring by priority, 1 to 3: the higher, the heavier. */
-const RING = [3, 2, 1.6];
-
 const styles = StyleSheet.create({
   head: { paddingHorizontal: 20, paddingBottom: 12, gap: 4 },
   title: { fontSize: 28, fontWeight: "700" },
@@ -859,9 +845,6 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   row: { flexDirection: "row", alignItems: "flex-start", paddingLeft: 8, paddingRight: 20 },
-  // The check is a thumb's target on its own, apart from the row that opens the task.
-  check: { width: 48, minHeight: 48, alignItems: "center", paddingTop: 13 },
-  box: { width: 22, height: 22, borderRadius: 11 },
   words: { minHeight: 48, paddingVertical: 12 },
   grow: { flex: 1 },
   struck: { textDecorationLine: "line-through" },

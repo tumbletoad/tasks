@@ -270,7 +270,21 @@ try {
   await restart();
 
   // A task's card: opened from Today, a note the computer adds while it is open, and back.
-  const card = await added("Read the card");
+  // With what the task's sheet shows as rows and sections: a brief, a description, a priority and a due.
+  const cardMade = await op("task.add", {
+    tasks: [
+      {
+        title: "Read the card",
+        focus: true,
+        priority: 1,
+        due: "+3d",
+        summary: "Check what the computer added",
+        context: "The description, as the task's window shows it.",
+      },
+    ],
+    request_id: `fixture-${String(Date.now())}-card`,
+  });
+  const card = (cardMade.result?.["tasks"] as { ref: string }[] | undefined)?.[0]?.ref ?? "";
   const note = async (text: string) =>
     op("entry.add", {
       task: card,
