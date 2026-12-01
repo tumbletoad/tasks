@@ -1,9 +1,9 @@
 // A routine's row and the Routines page's lists. The box is round with a small loop: checking it
 // off logs this time and shows the next, and never finishes the routine, which only "Finish
 // routine…" in its card does. Due routines offer Skip beside it. A row without actions (the
-// search's) checks nothing off: its title opens the routine's card on the Routines page.
-import { Link } from "@tanstack/react-router";
-import { Fragment, type ReactNode } from "react";
+// search's) checks nothing off. A routine's title opens its window over the page (RoutineCard.tsx).
+import { useRouterState } from "@tanstack/react-router";
+import { type MouseEvent } from "react";
 import { useIntl } from "react-intl";
 import { routineWait, type RoutineRow } from "@ttasks/client/store";
 import type { Clock } from "@ttasks/client/today";
@@ -12,7 +12,7 @@ import { classes } from "../app/css.ts";
 import { Icon } from "../app/Icons.tsx";
 import { useList, useT } from "../i18n/intl.tsx";
 import { noteFollowed } from "../library/parts.tsx";
-import { useLive } from "../store/hooks.ts";
+import { useRoutineWindow, withRoutine } from "./address.ts";
 import css from "./Routine.module.css";
 import { lastOf, lineOf, routineGroups, runOf, whenOf } from "./model.ts";
 
@@ -37,23 +37,34 @@ export const LoopIcon = () => (
   </Icon>
 );
 
-/** The routine's title, to its card on the Routines page. */
-function CardLink({ routine }: { readonly routine: RoutineRow }) {
-  const space = useLive().space?.id ?? "";
+/** A link to a routine's window over the page on screen: its title, or the caller's words. */
+export function RoutineLink({
+  routine,
+  className,
+  children,
+}: {
+  readonly routine: Pick<RoutineRow, "ref" | "title">;
+  readonly className?: string | undefined;
+  readonly children?: string | undefined;
+}) {
+  const href = useRouterState({ select: (s) => withRoutine(s.location.href, routine.ref) });
+  const windows = useRoutineWindow();
   return (
-    <Link
-      to="/s/$space/$view"
-      params={{ space, view: "routines" }}
-      search={{ task: routine.ref }}
-      className={`${styles.title} ${styles.open}`}
+    <a
+      href={href}
+      className={className ?? `${styles.title} ${styles.open}`}
       data-part="routine-open"
       data-ref={routine.ref}
-      onClick={() => {
+      onClick={(event: MouseEvent<HTMLAnchorElement>) => {
         noteFollowed(routine.ref);
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+          return;
+        event.preventDefault();
+        windows.open(routine.ref);
       }}
     >
-      {routine.title}
-    </Link>
+      {children ?? routine.title}
+    </a>
   );
 }
 
@@ -73,11 +84,11 @@ export function RoutineItem({
 }: {
   readonly routine: RoutineRow;
   readonly clock: Clock;
-  /** None: the row checks nothing off, and its title links to the routine's card. */
+  /** None: the row checks nothing off, and its title links to the routine's window. */
   readonly actions?: RoutineActions | undefined;
   /** This computer's agents: who does an agent's routine, by its label. */
   readonly instances?: readonly Instance[];
-  /** Its title opens the routine's card. */
+  /** Its title opens the routine's window. */
   readonly onOpen?: ((routine: RoutineRow) => void) | undefined;
 }) {
   const t = useT();
@@ -115,7 +126,7 @@ export function RoutineItem({
       )}
       <div className={styles.main}>
         {actions === undefined ? (
-          <CardLink routine={routine} />
+          <RoutineLink routine={routine} />
         ) : onOpen === undefined ? (
           <div className={styles.title}>{routine.title}</div>
         ) : (
@@ -123,6 +134,7 @@ export function RoutineItem({
             type="button"
             className={`${styles.title} ${styles.open}`}
             data-part="routine-open"
+            data-ref={routine.ref}
             onClick={() => {
               onOpen(routine);
             }}
@@ -197,18 +209,13 @@ export function RoutineLists({
   clock,
   actions,
   instances = [],
-  open,
   onOpen,
-  below,
 }: {
   readonly routines: Iterable<RoutineRow>;
   readonly clock: Clock;
   readonly actions: RoutineActions;
   readonly instances?: readonly Instance[];
-  /** The routine whose card is open, under its row. */
-  readonly open?: string | undefined;
   readonly onOpen?: (routine: RoutineRow) => void;
-  readonly below?: (routine: RoutineRow) => ReactNode;
 }) {
   const t = useT();
   const groups = routineGroups(routines, clock);
@@ -221,16 +228,14 @@ export function RoutineLists({
             : t(key === "due" ? "routines.due" : "routines.coming")}
         </h2>
         {rows.map((routine) => (
-          <Fragment key={routine.id}>
-            <RoutineItem
-              routine={routine}
-              clock={clock}
-              actions={actions}
-              instances={instances}
-              onOpen={onOpen}
-            />
-            {open === routine.id ? below?.(routine) : null}
-          </Fragment>
+          <RoutineItem
+            key={routine.id}
+            routine={routine}
+            clock={clock}
+            actions={actions}
+            instances={instances}
+            onOpen={onOpen}
+          />
         ))}
       </section>
     );

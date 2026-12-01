@@ -1247,6 +1247,7 @@
   "routine.late": "late since {date}",
   "routine.today": "today",
   "routine.next": "next {date}",
+  "routine.when": "When",
   "routine.lastDone": "last done {date}",
   "routine.lastSkipped": "last skipped {date}",
   "routine.finished": "finished",

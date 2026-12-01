@@ -1,13 +1,19 @@
-// A routine's card: what a person needs each time it comes back, in a task card's two columns and
-// with its parts. Beside: its title, its brief and its schedule, each corrected in place (the
-// schedule in words, read back as the person types), the area it is in (a task's picker, which moves
-// it as it moves a task), its times done newest
-// first, and Pause or Resume, "Finish routine…" and Move to Trash. In the content: the field for a
-// note, the description (where its steps are), and its notes. Finishing for good is the one action
-// behind a dialog: it is the only one that ends a routine, and the box never does it. A finished
-// routine's card reads its words and notes, and changes nothing but where it is: the Trash.
-import { useContext, useId, useRef, useState } from "react";
-import { Button, Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
+// A routine's window: what a person needs each time it comes back, in a task's frame and with its
+// parts (see RoutineWindow). Finishing for good is the one action behind a dialog: it is the only one
+// that ends a routine, and the box never does it. A finished routine's window reads its words and
+// notes, and changes nothing but where it is: the Trash.
+import { useContext, useEffect, useId, useRef, useState } from "react";
+import {
+  Button,
+  Dialog,
+  Heading,
+  Menu,
+  MenuItem,
+  MenuTrigger,
+  Modal,
+  ModalOverlay,
+  Popover,
+} from "react-aria-components";
 import type { OutputOf } from "@ttasks/contracts";
 import { localDate } from "@ttasks/contracts/day";
 import { parseRepeat } from "@ttasks/contracts/repeat";
@@ -16,26 +22,31 @@ import { trail, type RoutineRow, type TaskRow } from "@ttasks/client/store";
 import { areaSlots, formatDay, type Clock } from "@ttasks/client/today";
 import { classes } from "../app/css.ts";
 import { useToast } from "../app/frame.ts";
-import { ViewIcon } from "../app/Icons.tsx";
+import { MoreIcon } from "../app/Icons.tsx";
 import { Session } from "../context.ts";
 import { Unsaved } from "../edit/Unsaved.tsx";
 import { refusalText } from "../folder/FolderDialog.tsx";
 import { useList, useT } from "../i18n/intl.tsx";
 import { scheduleWords } from "../row/schedule.ts";
+import { useClock } from "../row/useClock.ts";
 import { Penned } from "../library/parts.tsx";
 import { useLive } from "../store/hooks.ts";
-import type { RoutineCardActions, RoutineChange } from "./actions.ts";
-import { PlacePath } from "../task/PlacePath.tsx";
+import { useRoutineActions, type RoutineCardActions, type RoutineChange } from "./actions.ts";
+import { useRoutineWindow } from "./address.ts";
+import { LoopIcon, type RoutineActions } from "./Routine.tsx";
+import { pathText, PlacePath } from "../task/PlacePath.tsx";
 import { runners } from "../task/runs.ts";
-import { whoOf } from "./model.ts";
+import { whenOf, whoOf } from "./model.ts";
 import { AreaPicker } from "../task/AreaPicker.tsx";
 import { NoteComposer } from "../task/Composer.tsx";
 import type { DetailNote } from "../task/detail.ts";
+import { Fact } from "../task/Facts.tsx";
 import { Context } from "../task/TaskWindow.tsx";
 import { useNoteWrites } from "../task/noteWrites.ts";
 import { useTextWrites } from "../task/textWrites.ts";
 import { Thread } from "../task/Thread.tsx";
-import { SUMMARY_MAX } from "../unsent.ts";
+import { SUMMARY_MAX, TITLE_MAX } from "../unsent.ts";
+import { toolClass, WindowFrame, WindowOverlay } from "../window/Window.tsx";
 /** An agent's words: as many as a run's request holds. */
 const WORDS_MAX = 16_000;
 
@@ -44,11 +55,8 @@ import cardCss from "../task/Task.module.css";
 import css from "./Routine.module.css";
 
 const styles = classes(css, [
-  "card",
   "words",
-  "fields",
   "label",
-  "field",
   "brief",
   "quiet",
   "preview",
@@ -57,12 +65,22 @@ const styles = classes(css, [
   "entries",
   "entry",
   "head",
-  "menu",
-  "where",
   "onRequest",
   "finishActions",
 ]);
-const card = classes(cardCss, ["body", "side", "content", "composer", "hairline", "dot", "line"]);
+const loop = classes(css, ["box", "still"]);
+// The task window's own rows, fields and menu: the windows are one thing to the person.
+const card = classes(cardCss, [
+  "hairline",
+  "dot",
+  "line",
+  "facts",
+  "move",
+  "menu",
+  "menuItem",
+  "titleEdit",
+  "waitingField",
+]);
 const sheet = classes(setupCss, [
   "overlay",
   "modal",
@@ -90,25 +108,70 @@ export interface RoutineRead {
   readonly base: string | undefined;
 }
 
+/**
+ * A routine in its window, over the page the person is in (routine/address.ts): the routine's
+ * frame is a task's. The loop box logs this time and never finishes it; the title is corrected in
+ * place, the brief under it as a task's. The main column holds what it is (an agent's words, the
+ * description), its times done newest first and its notes; the properties when it comes back (the
+ * schedule in words, read back as the person types), who does it, where it is, and Pause or
+ * Resume. "Finish routine…" and Move to Trash are in the menu, the note's field at the foot.
+ */
+export function RoutineWindow({ routine }: { readonly routine: RoutineRow }) {
+  const windows = useRoutineWindow();
+  const actions = useRoutineActions();
+  return (
+    <WindowOverlay label={routine.title} id={routine.id} name={routine.ref} onClose={windows.close}>
+      <ReadRoutine routine={routine} actions={actions} onClose={windows.close} />
+    </WindowOverlay>
+  );
+}
+
+/** The routine's card with what it reads (useRoutineRead). */
+export function ReadRoutine({
+  routine,
+  actions,
+  onClose,
+}: {
+  readonly routine: RoutineRow;
+  readonly actions: RoutineCardActions & Pick<RoutineActions, "done">;
+  readonly onClose: () => void;
+}) {
+  const clock = useClock(false);
+  const { read, failed } = useRoutineRead(routine);
+  return (
+    <RoutineCard
+      routine={routine}
+      read={read}
+      failed={failed}
+      clock={clock}
+      actions={actions}
+      onClose={onClose}
+    />
+  );
+}
+
+/** The frame's parts for a routine: see RoutineWindow. */
 export function RoutineCard({
   routine,
   read,
   failed,
   clock,
   actions,
+  onClose,
 }: {
   readonly routine: RoutineRow;
-  /** None until the card's read is in: what it brings is drawn once, with it. */
+  /** None until the read is in: what it brings is drawn once, with it. */
   readonly read: RoutineRead | undefined;
   /** The last read failed: what shows, if anything, is the read before it. */
   readonly failed: boolean;
   readonly clock: Clock;
-  readonly actions: RoutineCardActions;
+  readonly actions: RoutineCardActions & Pick<RoutineActions, "done">;
+  readonly onClose: () => void;
 }) {
   const t = useT();
   const { live } = useContext(Session);
   const say = useToast();
-  const { instances } = useLive();
+  const state = useLive();
   const notes = useNoteWrites();
   const texts = useTextWrites();
   const [finishing, setFinishing] = useState(false);
@@ -116,166 +179,191 @@ export function RoutineCard({
     formatDay(date, clock.locale, { weekday: "short", day: "numeric", month: "short" });
   const active = routine.lifecycle === "active";
   const base = read?.base;
+  const path = trail(state.nodes, routine.parent).map((node) => node.title);
+  const when = whenOf(routine, clock);
   return (
-    <div className={`${card.body} ${styles.card}`} data-part="routine-card">
-      {/* First in the document: below 1,024 px what it is and when come before its words. */}
-      <div className={card.side}>
-        {active ? (
-          <Fields routine={routine} clock={clock} actions={actions} />
-        ) : (
-          <Brief routine={routine} actions={actions} />
-        )}
-        <Where routine={routine} />
-        {/* Its actions come before its times done: those arrive with the read, and nothing they bring
-            moves what is drawn under a click. */}
-        <div className={styles.menu}>
-          {active ? (
-            <>
-              <Button
-                data-part="routine-pause"
-                onPress={() => {
-                  (routine.paused ? actions.resume : actions.pause)(routine);
-                }}
-              >
-                {t(routine.paused ? "routine.resume" : "routine.pause")}
-              </Button>
-              {routine.by === "you" ? null : (
-                <Button
-                  data-part="routine-run-now"
-                  onPress={() => {
-                    actions.run(routine);
-                  }}
-                >
-                  {t("routine.run")}
-                </Button>
-              )}
-              <Button
-                data-part="routine-finish"
-                onPress={() => {
-                  setFinishing(true);
-                }}
-              >
-                {t("routine.finish")}
-              </Button>
-            </>
-          ) : null}
-          <Button
-            data-part="move-to-trash"
-            aria-label={t("fact.trash")}
-            data-tip={t("fact.trash")}
-            onPress={() => {
-              actions.trash(routine);
+    <>
+      <WindowFrame
+        id={routine.id}
+        path={
+          <span dir="auto">{path.length === 0 ? t("nav.routines") : pathText(path, 0, t)}</span>
+        }
+        menu={
+          <RoutineMenu
+            routine={routine}
+            onFinish={() => {
+              setFinishing(true);
             }}
-          >
-            <ViewIcon view="trash" />
-          </Button>
-        </div>
-        {read === undefined ? null : (
-          <>
-            <h3 className={`${styles.label} ${styles.head}`}>{t("routine.entries")}</h3>
-            {read.entries.length === 0 ? (
-              <p className={styles.entry}>{t("routine.entriesNone")}</p>
-            ) : (
-              <ul className={styles.entries}>
-                {read.entries.map((entry) => {
-                  // The day it was done; the day it was for, when that is another.
-                  const done = localDate(Date.parse(entry.at), clock.timeZone);
-                  const due = entry.due?.date;
-                  return (
-                    <li
-                      key={`${entry.at}-${due ?? ""}`}
-                      className={styles.entry}
-                      data-part="routine-entry"
-                    >
-                      <span className={styles.part}>{day(done)}</span>
-                      {due === undefined ? (
-                        <span className={styles.part}>{t("routine.entryExtra")}</span>
-                      ) : due === done ? null : (
-                        <span className={styles.part}>
-                          {t("routine.entryFor", { date: day(due) })}
-                        </span>
-                      )}
-                      {entry.state === "skipped" ? (
-                        <span className={styles.part}>
-                          {t(
-                            entry.why === "run_failed"
-                              ? "routine.entryRunFailed"
-                              : "routine.entrySkipped",
-                          )}
-                        </span>
-                      ) : null}
-                      {entry.note === undefined ? null : (
-                        <span className={styles.part}>{entry.note}</span>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </>
-        )}
-      </div>
-      <div className={card.content}>
-        {/* First in the content, from the card's first frame: nothing its read brings moves it. */}
-        {active ? (
-          <div className={card.composer}>
-            <NoteComposer owner={routine.id} />
-          </div>
-        ) : null}
-        {read === undefined ? null : (
-          <>
-            <Context
-              task={routine}
-              text={read.context}
-              base={base}
-              onAsk={undefined}
-              write={
-                active
-                  ? (_, words, from) => actions.text(routine, "context", words, from)
-                  : undefined
-              }
-              partial={false}
-            />
-            {read.notes.length === 0 ? null : (
+            onTrash={() => {
+              actions.trash(routine);
+              onClose();
+            }}
+          />
+        }
+        onClose={onClose}
+        lead={
+          active ? (
+            <button
+              type="button"
+              className={loop.box}
+              data-part="routine-check"
+              aria-label={t("routine.done", { title: routine.title })}
+              onClick={() => {
+                actions.done(routine);
+              }}
+            >
+              <LoopIcon />
+            </button>
+          ) : (
+            <span className={`${loop.box} ${loop.still}`} aria-hidden="true">
+              <LoopIcon />
+            </span>
+          )
+        }
+        heading={active ? <Title routine={routine} actions={actions} /> : routine.title}
+        title={<Brief routine={routine} actions={actions} />}
+        main={
+          <div data-part="routine-card">
+            {routine.by === "you" ? null : <Words routine={routine} actions={actions} />}
+            {read === undefined ? null : (
               <>
-                <hr className={card.hairline} />
-                <Thread
-                  notes={read.notes}
-                  log={[]}
-                  receipts={[]}
-                  instances={instances}
+                <Context
+                  task={routine}
+                  text={read.context}
+                  base={base}
+                  onAsk={undefined}
+                  write={
+                    active
+                      ? (_, words, from) => actions.text(routine, "context", words, from)
+                      : undefined
+                  }
                   partial={false}
-                  onRemove={
-                    !active || base === undefined
-                      ? undefined
-                      : (note) => {
-                          notes.remove(routine, note, base).catch((error: unknown) => {
-                            say(refusalText(error, t("note.notRemoved")));
-                          });
-                        }
-                  }
-                  edit={
-                    !active || base === undefined
-                      ? undefined
-                      : {
-                          space: live.spaceId ?? "",
-                          task: routine.id,
-                          base,
-                          save: (entry, words, from) =>
-                            texts.entry(routine, entry, words, from ?? base),
-                        }
-                  }
                 />
+                <h3 className={`${styles.label} ${styles.head}`}>{t("routine.entries")}</h3>
+                {read.entries.length === 0 ? (
+                  <p className={styles.entry}>{t("routine.entriesNone")}</p>
+                ) : (
+                  <ul className={styles.entries}>
+                    {read.entries.map((entry) => {
+                      // The day it was done; the day it was for, when that is another.
+                      const done = localDate(Date.parse(entry.at), clock.timeZone);
+                      const due = entry.due?.date;
+                      return (
+                        <li
+                          key={`${entry.at}-${due ?? ""}`}
+                          className={styles.entry}
+                          data-part="routine-entry"
+                        >
+                          <span className={styles.part}>{day(done)}</span>
+                          {due === undefined ? (
+                            <span className={styles.part}>{t("routine.entryExtra")}</span>
+                          ) : due === done ? null : (
+                            <span className={styles.part}>
+                              {t("routine.entryFor", { date: day(due) })}
+                            </span>
+                          )}
+                          {entry.state === "skipped" ? (
+                            <span className={styles.part}>
+                              {t(
+                                entry.why === "run_failed"
+                                  ? "routine.entryRunFailed"
+                                  : "routine.entrySkipped",
+                              )}
+                            </span>
+                          ) : null}
+                          {entry.note === undefined ? null : (
+                            <span className={styles.part}>{entry.note}</span>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+                {read.notes.length === 0 ? null : (
+                  <>
+                    <hr className={card.hairline} />
+                    <Thread
+                      notes={read.notes}
+                      log={[]}
+                      receipts={[]}
+                      instances={state.instances}
+                      partial={false}
+                      onRemove={
+                        !active || base === undefined
+                          ? undefined
+                          : (note) => {
+                              notes.remove(routine, note, base).catch((error: unknown) => {
+                                say(refusalText(error, t("note.notRemoved")));
+                              });
+                            }
+                      }
+                      edit={
+                        !active || base === undefined
+                          ? undefined
+                          : {
+                              space: live.spaceId ?? "",
+                              task: routine.id,
+                              base,
+                              save: (entry, words, from) =>
+                                texts.entry(routine, entry, words, from ?? base),
+                            }
+                      }
+                    />
+                  </>
+                )}
               </>
             )}
-          </>
-        )}
-        {failed ? (
-          <p className={card.line} role="status" data-part="routine-read-failed">
-            {t(read === undefined ? "routine.readFailed" : "routine.stale")}
-          </p>
-        ) : null}
-      </div>
+            {failed ? (
+              <p className={card.line} role="status" data-part="routine-read-failed">
+                {t(read === undefined ? "routine.readFailed" : "routine.stale")}
+              </p>
+            ) : null}
+          </div>
+        }
+        side={
+          <dl className={card.facts} aria-label={t("fact.label")} data-editable="">
+            {active ? <Schedule routine={routine} clock={clock} actions={actions} /> : null}
+            <Fact label={t("routine.when")}>
+              <span data-part="routine-when">{t(when.id, when.values)}</span>
+            </Fact>
+            {active && routine.by !== "you" ? <Who routine={routine} actions={actions} /> : null}
+            <Fact label={t("fact.project")}>
+              <Where routine={routine} />
+            </Fact>
+            {active ? (
+              <Fact label={t("fact.status")}>
+                <div>
+                  <button
+                    type="button"
+                    className={card.move}
+                    data-part="routine-pause"
+                    onClick={() => {
+                      (routine.paused ? actions.resume : actions.pause)(routine);
+                    }}
+                  >
+                    {t(routine.paused ? "routine.resume" : "routine.pause")}
+                  </button>
+                </div>
+                {routine.by === "you" ? null : (
+                  <div>
+                    <button
+                      type="button"
+                      className={card.move}
+                      data-part="routine-run-now"
+                      onClick={() => {
+                        actions.run(routine);
+                      }}
+                    >
+                      {t("routine.run")}
+                    </button>
+                  </div>
+                )}
+              </Fact>
+            ) : null}
+          </dl>
+        }
+        foot={active ? <NoteComposer owner={routine.id} /> : undefined}
+      />
       {finishing ? (
         <ModalOverlay
           className={sheet.overlay}
@@ -314,7 +402,218 @@ export function RoutineCard({
           </Modal>
         </ModalOverlay>
       ) : null}
-    </div>
+    </>
+  );
+}
+
+/** The routine's window from its address: nothing for a routine the space does not have. */
+export function RoutineAt({ routineRef }: { readonly routineRef: string }) {
+  const state = useLive();
+  const routine = [...state.routines.values()].find(
+    (r) => (r.ref === routineRef || r.id === routineRef) && r.deleted_at === undefined,
+  );
+  return routine === undefined ? null : <RoutineWindow key={routine.id} routine={routine} />;
+}
+
+/** The rare actions, in the header's menu as a task's are: Finish routine… and Move to Trash. */
+function RoutineMenu({
+  routine,
+  onFinish,
+  onTrash,
+}: {
+  readonly routine: RoutineRow;
+  readonly onFinish: () => void;
+  readonly onTrash: () => void;
+}) {
+  const t = useT();
+  const label = t("window.menu");
+  return (
+    <MenuTrigger>
+      <Button className={toolClass} data-part="window-menu" aria-label={label}>
+        <MoreIcon />
+      </Button>
+      <Popover className={card.menu} placement="bottom end" offset={4}>
+        <Menu
+          aria-label={label}
+          onAction={(key) => {
+            if (key === "finish") onFinish();
+            else if (key === "trash") onTrash();
+          }}
+        >
+          {routine.lifecycle === "active" ? (
+            <MenuItem id="finish" className={card.menuItem} data-part="routine-finish">
+              {t("routine.finish")}
+            </MenuItem>
+          ) : null}
+          <MenuItem id="trash" className={card.menuItem} data-part="move-to-trash">
+            {t("fact.trash")}
+          </MenuItem>
+        </Menu>
+      </Popover>
+    </MenuTrigger>
+  );
+}
+
+/**
+ * What the window reads of a routine: its description, notes and times done, read again when the
+ * feed brings a change of the routine and when the feed is back after a break. Only the newest read
+ * applies; a failed one keeps what shows, and says so.
+ */
+function useRoutineRead(routine: RoutineRow): {
+  readonly read: RoutineRead | undefined;
+  readonly failed: boolean;
+} {
+  const { api, live } = useContext(Session);
+  const [read, setRead] = useState<RoutineRead | undefined>(undefined);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let current = true;
+    let newest = 0;
+    const load = () => {
+      newest += 1;
+      const mine = newest;
+      const base = live.store.asOf;
+      api.client.task
+        .get({ task: routine.ref, sections: ["context", "notes", "instructions"] })
+        .then(
+          (got) => {
+            if (!current || mine !== newest || got.view !== "routine") return;
+            setRead({
+              context: got.routine.context ?? "",
+              notes: notesOf(got.sections ?? {}),
+              entries: got.history,
+              base,
+            });
+            setFailed(false);
+          },
+          (error: unknown) => {
+            if (!current || mine !== newest || live.failed(error)) return;
+            setFailed(true);
+          },
+        );
+    };
+    load();
+    const changed = live.onChanges(({ changes }) => {
+      if (changes.some((c) => c.type === "routine" && c.id === routine.id)) load();
+    });
+    const back = live.onBack(load);
+    return () => {
+      current = false;
+      changed();
+      back();
+    };
+  }, [api, live, routine.ref, routine.id]);
+  return { read, failed };
+}
+
+/** Saves one change of the routine at a time; the same value while it is on its way goes once. */
+function useSave(
+  routine: RoutineRow,
+  actions: RoutineCardActions,
+): (change: RoutineChange) => void {
+  const sending = useRef(new Map<string, string>());
+  return (change) => {
+    const [[field, value] = ["", ""]] = Object.entries(change);
+    if (sending.current.get(field) === value) return;
+    sending.current.set(field, value);
+    void actions.change(routine, change).finally(() => {
+      if (sending.current.get(field) === value) sending.current.delete(field);
+    });
+  };
+}
+
+/** The title as the heading, corrected in place: saved on Enter or when the field is left. */
+function Title({
+  routine,
+  actions,
+}: {
+  readonly routine: RoutineRow;
+  readonly actions: RoutineCardActions;
+}) {
+  const t = useT();
+  const save = useSave(routine, actions);
+  const [title, setTitle, titled] = useTyped(routine.title);
+  const saveTitle = () => {
+    const next = title.trim();
+    if (titled && next !== "" && next !== routine.title) save({ title: next });
+  };
+  return (
+    <span className={card.titleEdit}>
+      <input
+        data-part="routine-title"
+        data-rest=""
+        aria-label={t("routine.title")}
+        value={title}
+        maxLength={TITLE_MAX}
+        dir="auto"
+        onChange={(event) => {
+          setTitle(event.target.value);
+        }}
+        onBlur={saveTitle}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && !event.nativeEvent.isComposing) saveTitle();
+        }}
+      />
+    </span>
+  );
+}
+
+/** When it comes back, in words, read back as the person types; saved on Enter or when left. */
+function Schedule({
+  routine,
+  clock,
+  actions,
+}: {
+  readonly routine: RoutineRow;
+  readonly clock: Clock;
+  readonly actions: RoutineCardActions;
+}) {
+  const t = useT();
+  const list = useList();
+  const id = useId();
+  const save = useSave(routine, actions);
+  const wording = { t, list, locale: clock.locale };
+  const rule = parseRule(routine.rule);
+  const [words, setWords, worded] = useTyped(
+    rule === undefined ? routine.rule : scheduleWords(rule, wording),
+  );
+  const read = parseRepeat(words, clock.today);
+  const saveRule = () => {
+    if (!worded || read === undefined) return;
+    const next = formatRule(read);
+    if (next !== routine.rule) save({ rule: next });
+  };
+  // A paused Refresh runs when it is pressed: its schedule is what Resume would put on.
+  const onRequest = routine.role === "refresh" && routine.paused;
+  const label = t(onRequest ? "refresh.scheduleOnResume" : "routine.schedule");
+  return (
+    <Fact label={label}>
+      {onRequest ? <OnRequest routine={routine} clock={clock} /> : null}
+      <input
+        className={card.waitingField}
+        data-part="routine-schedule"
+        aria-label={label}
+        aria-describedby={`${id}-read`}
+        aria-invalid={read === undefined}
+        value={words}
+        dir="auto"
+        onChange={(event) => {
+          setWords(event.target.value);
+        }}
+        onBlur={saveRule}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && !event.nativeEvent.isComposing) saveRule();
+        }}
+      />
+      <p
+        id={`${id}-read`}
+        className={read === undefined ? `${styles.preview} ${styles.late}` : styles.preview}
+        data-part="routine-schedule-preview"
+        aria-live="polite"
+      >
+        {read === undefined ? t("routine.notASchedule") : scheduleWords(read, wording)}
+      </p>
+    </Fact>
   );
 }
 
@@ -342,97 +641,6 @@ function useTyped(shown: string): readonly [string, (typed: string) => void, boo
  * person changed them; the schedule is in the words the row shows, read back as the person types,
  * and words that are no schedule say so and save nothing. A refused save keeps what was typed.
  */
-function Fields({
-  routine,
-  clock,
-  actions,
-}: {
-  readonly routine: RoutineRow;
-  readonly clock: Clock;
-  readonly actions: RoutineCardActions;
-}) {
-  const t = useT();
-  const list = useList();
-  const id = useId();
-  const wording = { t, list, locale: clock.locale };
-  const rule = parseRule(routine.rule);
-  const shown = rule === undefined ? routine.rule : scheduleWords(rule, wording);
-  const [title, setTitle, titled] = useTyped(routine.title);
-  const [words, setWords, worded] = useTyped(shown);
-  // Each change goes through the edit queue in turn; only the same value of a field while it is on
-  // its way (Enter, then leaving the field) is not sent twice.
-  const sending = useRef(new Map<string, string>());
-  const read = parseRepeat(words, clock.today);
-  const save = (change: RoutineChange) => {
-    const [[field, value] = ["", ""]] = Object.entries(change);
-    if (sending.current.get(field) === value) return;
-    sending.current.set(field, value);
-    void actions.change(routine, change).finally(() => {
-      if (sending.current.get(field) === value) sending.current.delete(field);
-    });
-  };
-  const saveTitle = () => {
-    const next = title.trim();
-    if (titled && next !== "" && next !== routine.title) save({ title: next });
-  };
-  const saveRule = () => {
-    if (!worded || read === undefined) return;
-    const next = formatRule(read);
-    if (next !== routine.rule) save({ rule: next });
-  };
-  // A paused Refresh runs when it is pressed: its schedule is what Resume would put on.
-  const onRequest = routine.role === "refresh" && routine.paused;
-  return (
-    <div className={styles.fields}>
-      <label className={styles.label} htmlFor={`${id}-title`}>
-        {t("routine.title")}
-      </label>
-      <input
-        id={`${id}-title`}
-        className={styles.field}
-        data-part="routine-title"
-        value={title}
-        onChange={(event) => {
-          setTitle(event.target.value);
-        }}
-        onBlur={saveTitle}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" && !event.nativeEvent.isComposing) saveTitle();
-        }}
-      />
-      {onRequest ? <OnRequest routine={routine} clock={clock} /> : null}
-      <Brief routine={routine} actions={actions} />
-      <label className={styles.label} htmlFor={`${id}-schedule`}>
-        {t(onRequest ? "refresh.scheduleOnResume" : "routine.schedule")}
-      </label>
-      <input
-        id={`${id}-schedule`}
-        className={styles.field}
-        data-part="routine-schedule"
-        aria-describedby={`${id}-read`}
-        aria-invalid={read === undefined}
-        value={words}
-        onChange={(event) => {
-          setWords(event.target.value);
-        }}
-        onBlur={saveRule}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" && !event.nativeEvent.isComposing) saveRule();
-        }}
-      />
-      <p
-        id={`${id}-read`}
-        className={read === undefined ? `${styles.preview} ${styles.late}` : styles.preview}
-        data-part="routine-schedule-preview"
-        aria-live="polite"
-      >
-        {read === undefined ? t("routine.notASchedule") : scheduleWords(read, wording)}
-      </p>
-      {routine.by === "you" ? null : <Agent routine={routine} save={save} actions={actions} />}
-    </div>
-  );
-}
-
 /** The brief, one line under the title, written and corrected behind its pen as a task's is. */
 function Brief({
   routine,
@@ -491,15 +699,13 @@ const pickedAs = (routine: RoutineRow): TaskRow => ({
  * and none in the space itself.
  */
 function Where({ routine }: { readonly routine: RoutineRow }) {
-  const t = useT();
   const state = useLive();
   if (routine.lifecycle === "active") {
     return (
-      <div className={styles.where} data-part="routine-where">
-        <span className={styles.label}>{t("fact.project")}</span>
+      <span data-part="routine-where">
         <AreaPicker task={pickedAs(routine)} />
         <Unsaved task={routine.id} field="grouping" />
-      </div>
+      </span>
     );
   }
   const path = trail(state.nodes, routine.parent);
@@ -507,11 +713,10 @@ function Where({ routine }: { readonly routine: RoutineRow }) {
   if (area === undefined) return null;
   const slot = areaSlots(state.nodes).get(area.id) ?? 1;
   return (
-    <p className={styles.where} data-part="routine-where">
-      <span className={styles.label}>{t("fact.project")}</span>
+    <span data-part="routine-where">
       <span className={`${card.dot} slot-${String(slot)}`} aria-hidden="true" data-slot={slot} />
       <PlacePath titles={path.map((node) => node.title)} />
-    </p>
+    </span>
   );
 }
 
@@ -552,37 +757,25 @@ function OnRequest({ routine, clock }: { readonly routine: RoutineRow; readonly 
   );
 }
 
-/**
- * An agent's routine's agent and its words. The agent is picked among this computer's that run in
- * the background, with the one it has even when it is not set up here, and saved at once. The words
- * are written and corrected behind their pen as the description is, so a reload or a refusal keeps
- * what was typed.
- */
-function Agent({
+/** Who does an agent's routine: one of this computer's agents that run in the background, or the one it has. */
+function Who({
   routine,
-  save,
   actions,
 }: {
   readonly routine: RoutineRow;
-  readonly save: (change: RoutineChange) => void;
   readonly actions: RoutineCardActions;
 }) {
   const t = useT();
-  const id = useId();
-  const { live } = useContext(Session);
   const { instances } = useLive();
+  const save = useSave(routine, actions);
   const agents = runners(instances);
   const here = agents.some((i) => i.key === routine.by);
-  const words = routine.words ?? "";
   return (
-    <>
-      <label className={styles.label} htmlFor={`${id}-who`}>
-        {t("routine.who")}
-      </label>
+    <Fact label={t("routine.who")}>
       <select
-        id={`${id}-who`}
-        className={styles.field}
+        className={card.waitingField}
         data-part="routine-who"
+        aria-label={t("routine.who")}
         value={routine.by}
         onChange={(event) => {
           if (event.target.value !== routine.by) save({ agent: event.target.value });
@@ -595,24 +788,45 @@ function Agent({
           </option>
         ))}
       </select>
-      <Penned
-        owner={routine.id}
-        part="words"
-        label={t("routine.words")}
-        pen={t("routine.editWords")}
-        text={words}
-        base={live.store.asOf}
-        max={WORDS_MAX}
-        paragraphs
-        save={(typed, base) => actions.text(routine, "words", typed, base)}
-        view={(text, pen) => (
-          <div className={styles.words} data-part="routine-words">
-            <span className={styles.label}>{t("routine.words")}</span>
-            <span dir="auto">{text}</span>
-            {pen}
-          </div>
-        )}
-      />
-    </>
+    </Fact>
+  );
+}
+
+/**
+ * The words an agent's routine works from each time, written and corrected behind their pen as the
+ * description is, so a reload or a refusal keeps what was typed.
+ */
+function Words({
+  routine,
+  actions,
+}: {
+  readonly routine: RoutineRow;
+  readonly actions: RoutineCardActions;
+}) {
+  const t = useT();
+  const { live } = useContext(Session);
+  return (
+    <Penned
+      owner={routine.id}
+      part="words"
+      label={t("routine.words")}
+      pen={t("routine.editWords")}
+      text={routine.words ?? ""}
+      base={live.store.asOf}
+      max={WORDS_MAX}
+      paragraphs
+      save={
+        routine.lifecycle === "active"
+          ? (typed, base) => actions.text(routine, "words", typed, base)
+          : undefined
+      }
+      view={(text, pen) => (
+        <div className={styles.words} data-part="routine-words">
+          <span className={styles.label}>{t("routine.words")}</span>
+          <span dir="auto">{text}</span>
+          {pen}
+        </div>
+      )}
+    />
   );
 }

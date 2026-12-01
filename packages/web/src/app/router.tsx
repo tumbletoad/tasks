@@ -40,6 +40,7 @@ import { SearchPage, TaskPage, ViewPage } from "./pages.tsx";
 import { ProjectScreen } from "./ProjectScreen.tsx";
 import { settingsOf, standSettingsOnTheView, type Section } from "./settings-address.tsx";
 import { standWindowsOnTheirViews } from "../window/history.ts";
+import { routineOf } from "../routine/address.ts";
 import { SpaceSession } from "./session.tsx";
 import { Shell } from "./Shell.tsx";
 import { isView, LANDING } from "@ttasks/client/today";
@@ -70,10 +71,17 @@ const landingRoute = createRoute({
   },
 });
 
-/** Settings over the page, at a section or none. */
-function settingsSearch(search: Record<string, unknown>): { settings?: Section | "" } {
+/** Settings over the page, at a section or none, or a routine's window (routine/address.ts). */
+function settingsSearch(search: Record<string, unknown>): {
+  settings?: Section | "";
+  routine?: string;
+} {
   const settings = settingsOf(search);
-  return settings === undefined ? {} : { settings };
+  const routine = routineOf(search);
+  return {
+    ...(settings === undefined ? {} : { settings }),
+    ...(routine === undefined ? {} : { routine }),
+  };
 }
 
 export const spaceRoute = createRoute({
@@ -268,5 +276,7 @@ declare module "@tanstack/react-router" {
     adding?: boolean;
     /** Settings was opened over the view: Close is Back (settings-address.tsx). */
     settings?: boolean;
+    /** A routine's window stands on this entry (routine/address.ts). */
+    routine?: boolean;
   }
 }

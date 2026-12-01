@@ -30,6 +30,7 @@ import { shortDate } from "../task/Facts.tsx";
 import { TaskList } from "../views/TaskList.tsx";
 import { useRoutineActions } from "../routine/actions.ts";
 import { RoutineItem } from "../routine/Routine.tsx";
+import { useRoutineWindow } from "../routine/address.ts";
 import { refusalText } from "../folder/FolderDialog.tsx";
 import { PlacePicker } from "../task/PlacePicker.tsx";
 import { ArchivedLine, useArchive } from "./Archived.tsx";
@@ -532,6 +533,7 @@ function ProjectRoutines({ project, clock }: { readonly project: string; readonl
   const t = useT();
   const state = useLive();
   const actions = useRoutineActions();
+  const windows = useRoutineWindow();
   const routines = [...state.routines.values()]
     .filter((r) => r.parent === project && r.lifecycle === "active" && r.deleted_at === undefined)
     .sort((a, b) => a.position.localeCompare(b.position));
@@ -546,6 +548,9 @@ function ProjectRoutines({ project, clock }: { readonly project: string; readonl
           clock={clock}
           actions={actions}
           instances={state.instances}
+          onOpen={(r) => {
+            windows.open(r.ref);
+          }}
         />
       ))}
     </section>

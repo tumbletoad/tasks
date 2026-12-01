@@ -38,13 +38,14 @@ export function withSettings(href: string, section: Section | "" | undefined): s
   if (section === undefined) url.searchParams.delete("settings");
   else {
     url.searchParams.delete("task");
+    url.searchParams.delete("routine");
     url.searchParams.set("settings", section);
   }
   return `${url.pathname}${url.search}${url.hash}`;
 }
 
 /** The windows an entry can hold besides Settings, and the router's keys. */
-const NOT_KEPT = new Set(["key", "settings", "window", "behind", "adding"]);
+const NOT_KEPT = new Set(["key", "settings", "window", "behind", "adding", "routine"]);
 
 /** What an entry holds of the page's own (a search's words), without another window or the router's keys. */
 function own(state: object): Record<string, unknown> {
