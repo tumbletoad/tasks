@@ -28,15 +28,17 @@ const WINDOWED =
   /^\/s\/[^/]+\/(?:today|inbox|open|waiting|review|backlog|completed|agents|trash|search|project\/[^/]+)$/u;
 
 /**
- * Puts the view's own entry under a task's window that an address opened without one (a link,
- * `ttasks open`, an older entry), once each time such an address is reached.
+ * Puts the view's own entry under a task's window the page opened on (a link, `ttasks open`, a
+ * reload of an older entry), so Back and Close both land on the view. A task route followed inside
+ * the page keeps the entry it came from under it.
  */
 export function standWindowsOnTheirViews(router: {
   readonly subscribe: AnyRouter["subscribe"];
   readonly buildLocation: AnyRouter["buildLocation"];
   readonly history: RouterHistory;
 }): () => void {
-  return router.subscribe("onResolved", ({ toLocation: at }) => {
+  return router.subscribe("onResolved", ({ fromLocation, toLocation: at }) => {
+    if (fromLocation !== undefined) return;
     const task = (at.search as Search)["task"];
     if (typeof task !== "string" || at.state.window !== undefined) return;
     if (!WINDOWED.test(at.pathname)) return;
