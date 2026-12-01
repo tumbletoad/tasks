@@ -92,7 +92,7 @@ describe("[A1.3.16.prefs.read] the service reads preferences through the registr
       state: "set",
       scope: "machine",
       writers: ["human"],
-      default: "sumi",
+      default: "system",
       summary: expect.any(String) as string,
     });
     expect(all.find((p) => p.key === "tasks.dedupe_window_days")).toMatchObject({

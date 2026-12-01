@@ -82,7 +82,7 @@ It never merges two edited copies of a space. One home writes, so there is never
 
 ## Look, mood and character
 
-Ink on paper, with colour that has a job. Sumi, the dark theme, is the default: deep warm greys with comfortable, legible text. Washi, the light theme, brings the openness of a pale page. Both should feel composed enough to leave open through a working day. The palette is small and chosen to sit well together, as the colours of ink on paper or of a good e-ink display do: moss, a seal's red, ochre, indigo, wisteria. None of them is harsh or vivid.
+Ink on paper, with colour that has a job. The theme follows the machine unless a person chooses one. Sumi, the dark theme, is deep warm greys with comfortable, legible text. Washi, the light theme, brings the openness of a pale page. Both should feel composed enough to leave open through a working day. The palette is small and chosen to sit well together, as the colours of ink on paper or of a good e-ink display do: moss, a seal's red, ochre, indigo, wisteria. None of them is harsh or vivid.
 
 The mood is attentive, grounded and quietly capable. Typography is even and readable. Headings guide rather than announce. Space separates ideas without making useful information feel far away. Colour has a job: it shows where you are, what comes first, what is late, what waits and who is asking, so the eye lands on the right thing without reading every line. A colour keeps one meaning wherever it appears. A page that is all grey is not calm, it is hard to read. Words and shapes carry that meaning too.
 

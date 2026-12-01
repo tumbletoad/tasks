@@ -71,7 +71,7 @@ describe("[A1.3.16.prefs.registry] every preference is declared once, with a sha
       ["tasks.dedupe_window_days", "space", "human"],
       ["grouping.names", "space", "human"],
     ]);
-    expect(spec("ui.theme").default).toBe("sumi");
+    expect(spec("ui.theme").default).toBe("system");
     expect(spec("tasks.dedupe_window_days").default).toBe(30);
     expect(preferenceSpec("ui.nothing")).toBeUndefined();
     expect(preferenceSpec("constructor")).toBeUndefined();
@@ -141,22 +141,22 @@ describe("[A1.3.16.prefs.registry] every preference is declared once, with a sha
     const theme = spec("ui.theme");
     expect(preferenceValue(theme, undefined)).toEqual({
       key: "ui.theme",
-      value: "sumi",
+      value: "system",
       state: "default",
     });
     expect(preferenceValue(theme, stored("washi"))).toMatchObject({ value: "washi", state: "set" });
     // null resets the key: the row stays, with null, and the default applies.
-    expect(preferenceValue(theme, stored(null))).toMatchObject({ value: "sumi", state: "default" });
+    expect(preferenceValue(theme, stored(null))).toMatchObject({ value: "system", state: "default" });
     expect(preferenceValue(theme, stored("purple"))).toMatchObject({
-      value: "sumi",
+      value: "system",
       state: "invalid",
     });
     expect(preferenceValue(theme, { value: "{not json", schemaVer: 1 })).toMatchObject({
-      value: "sumi",
+      value: "system",
       state: "invalid",
     });
     expect(preferenceValue(theme, stored("washi", 2))).toMatchObject({
-      value: "sumi",
+      value: "system",
       state: "newer",
     });
     expect(readPreference("tasks.dedupe_window_days", stored(5)).value).toBe(5);

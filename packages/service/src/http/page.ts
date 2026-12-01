@@ -169,7 +169,7 @@ const THEMES: readonly string[] = ["sumi", "washi", "system"];
 export function shellFor(index: string, nonce: string, theme: string): string {
   return index
     .replaceAll(NONCE_PLACEHOLDER, nonce)
-    .replaceAll(THEME_PLACEHOLDER, THEMES.includes(theme) ? theme : "sumi");
+    .replaceAll(THEME_PLACEHOLDER, THEMES.includes(theme) ? theme : "system");
 }
 
 /**

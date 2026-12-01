@@ -55,13 +55,13 @@ describe("[A7.3.12.m5-11.machine-settings] this machine's settings, kept in mach
       const port = world.port();
       const shell = async () =>
         (await send(port, { path: "/", headers: { "sec-fetch-site": "none" } })).body;
-      expect(await shell()).toContain('data-theme="sumi"');
+      expect(await shell()).toContain('data-theme="system"');
 
       // An open tab gets this machine's settings right after hello.
       const tab = await openFeed(port, token);
       const first = await tab.next(isMachine);
       expect(first["preferences"]).toEqual([
-        { key: "ui.theme", value: "sumi", state: "default" },
+        { key: "ui.theme", value: "system", state: "default" },
         { key: "ui.single_keys", value: true, state: "default" },
       ]);
 
@@ -105,8 +105,8 @@ describe("[A7.3.12.m5-11.machine-settings] this machine's settings, kept in mach
 
       // Back to the default: the line goes, everything else stays.
       expect((await set({ key: "ui.theme", value: null })).status).toBe(200);
-      expect(themeOf(await tab.next(isMachine))).toBe("sumi");
-      expect(themeOf(await fresh.next(isMachine))).toBe("sumi");
+      expect(themeOf(await tab.next(isMachine))).toBe("system");
+      expect(themeOf(await fresh.next(isMachine))).toBe("system");
       expect(machineToml(world)).not.toContain("ui.theme");
       expect(machineToml(world).startsWith(MINE)).toBe(true);
 
