@@ -197,8 +197,7 @@ test.describe("[A5.agents.e2e.links] each agent shows once, with its task and it
       // own state, the task under Needs you.
       const conversation = await opened(page, world, refs.both);
       world.codex(refs.both, ["hold"]);
-      await page
-        .locator(`main li[data-task="${refs.both}"]`)
+      await taskWindow(page, refs.both)
         .getByRole("toolbar", { name: "Act on this task" })
         .getByRole("button", { name: `Run with ${CODEX_INSTANCE.label}` })
         .click();
