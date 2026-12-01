@@ -148,6 +148,11 @@
   text-decoration: underline;
 }
 
+/* The space's or a project's name is a link: moss, as every link. A task's opens its window. */
+a.askingTask {
+  color: var(--k-accent);
+}
+
 /* The way to every question, when Today shows only the first. */
 .askingAll {
   margin: -4px 0 12px;

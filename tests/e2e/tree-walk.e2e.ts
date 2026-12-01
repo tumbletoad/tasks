@@ -59,6 +59,8 @@ test.describe("[S2.tree.web.walk] a tree space tells a person where each task is
     // Checked and quiet, under the one still open.
     await expect(found).toBeChecked({ timeout: SLOW_MS });
     await expect(found).toBeDisabled({ timeout: SLOW_MS });
+    // Finished, its name says so as a row's check does.
+    await expect(found).toHaveAccessibleName("Done: Find three sources");
     await expect(steps.getByRole("checkbox")).toHaveCount(2);
     await expect(steps.getByRole("checkbox").first()).toHaveAccessibleName(
       "Done: Write the outline",

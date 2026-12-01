@@ -114,6 +114,12 @@ export const ALLOWED_PAIRS: readonly Pair[] = [
   { fg: "muted", bg: "review-soft", min: TEXT_MIN },
   { fg: "control", bg: "review-soft", min: NON_TEXT_MIN },
   { fg: "focus", bg: "review-soft", min: NON_TEXT_MIN },
+  { fg: "accent", bg: "review-soft", min: TEXT_MIN },
+  // A routine's celadon loop on its priority's fill, and the late date pill's calendar.
+  { fg: "running", bg: "late-soft", min: NON_TEXT_MIN },
+  { fg: "running", bg: "due-soft", min: NON_TEXT_MIN },
+  { fg: "running", bg: "waiting-soft", min: NON_TEXT_MIN },
+  { fg: "muted", bg: "late-soft", min: NON_TEXT_MIN },
   { fg: "running", bg: "running-soft", min: TEXT_MIN },
   { fg: "text", bg: "accent-soft", min: TEXT_MIN },
   { fg: "accent", bg: "accent-soft", min: TEXT_MIN },

@@ -33,9 +33,16 @@
   color: var(--k-text);
 }
 
+/* The section on screen, as the side menu marks where a person is: a moss tint, an edge, bold. */
 .sections a[aria-current="page"] {
-  background: var(--k-raised);
-  color: var(--k-text);
+  background: var(--k-accent-soft);
+  box-shadow: inset 3px 0 0 var(--k-accent);
+  color: var(--k-accent);
+  font-weight: 600;
+}
+
+[dir="rtl"] .sections a[aria-current="page"] {
+  box-shadow: inset -3px 0 0 var(--k-accent);
 }
 
 .sections a[aria-current="page"] svg {
@@ -316,6 +323,19 @@
   color: var(--k-text);
   font: inherit;
   cursor: pointer;
+}
+
+/* A section's one filled button: the action a person came for (Update). */
+.button[data-primary] {
+  border-color: var(--k-accent);
+  background: var(--k-accent);
+  color: var(--k-accent-ink);
+  font-weight: 600;
+}
+
+.button[data-primary][data-hovered] {
+  border-color: var(--k-accent-strong);
+  background: var(--k-accent-strong);
 }
 
 .button[data-hovered] {

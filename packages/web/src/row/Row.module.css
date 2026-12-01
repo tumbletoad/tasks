@@ -467,18 +467,23 @@ a.source:hover {
   cursor: pointer;
 }
 
+/* At rest the tile's outline is neutral, so an agent's colour never reads as a row's state; it
+   shows the agent's colour on hover, on focus and while its run works. */
 .tile::before {
   content: "";
   position: absolute;
   inset: 3px 2px;
   border-radius: 5px;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--k-ring) 75%, transparent);
+  box-shadow: inset 0 0 0 1px var(--k-control);
   transition: background-color var(--k-fast) var(--k-ease);
+}
+
+.tile:is(:hover, :focus-visible, [data-state="running"])::before {
+  box-shadow: inset 0 0 0 1px var(--k-ring);
 }
 
 .tile:hover::before {
   background: var(--k-bg);
-  box-shadow: inset 0 0 0 1px var(--k-ring);
 }
 
 .tile[data-ring="1"] {

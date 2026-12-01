@@ -413,7 +413,7 @@ function RemoveDialog({
               {t("phones.cancel")}
             </Button>
             <Button
-              className={sheet.primary}
+              className={sheet.secondary}
               onPress={() => {
                 onClose(true);
               }}
