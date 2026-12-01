@@ -39,13 +39,10 @@ const rid = () => `fixture-away-${String((n += 1)).padStart(6, "0")}`;
 const call = (op: string, input: Record<string, unknown>) =>
   opCall(host(), PERSON, { op, input }) as Promise<Record<string, unknown>>;
 
-/** `ops` as `actor` at `at`; an undo has no base. */
+/** `ops` as `actor` at `at`. */
 function submit(actor: Credential, ops: readonly (Operation | EntryOp)[], at: number): void {
   clock = at;
-  const undo = ops.some((op) => op.kind === "undo");
-  const result = undo
-    ? fx.tree.submit(fx.request(actor, ops as Operation[]))
-    : submitInOrder(fx, actor, ops);
+  const result = submitInOrder(fx, actor, ops);
   if (result.status !== "applied") throw new Error(JSON.stringify(result.error));
 }
 

@@ -104,8 +104,7 @@ async function decidedBefore(
   const { writer, actor } = await writerAs(caller);
   const id = rid();
   const sent = request.ops;
-  const history =
-    Array.isArray(sent) && sent.some((op) => op.kind === "undo" || op.kind === "redo");
+  const history = !Array.isArray(sent) && (sent.command === "undo" || sent.command === "redo");
   const result = await writer.submit({
     space_id: w.space,
     request_id: id,
@@ -1012,7 +1011,7 @@ describe("[A3.answers.earlier-version] a request another version applied is answ
         caller: USER,
         entry: "history.undo",
         input: {},
-        ops: [{ kind: "undo" }],
+        ops: { command: "undo", input: {} },
         before: async () =>
           call(
             "task.update",
@@ -1020,7 +1019,7 @@ describe("[A3.answers.earlier-version] a request another version applied is answ
             USER,
           ),
       },
-      { caller: USER, entry: "history.redo", input: {}, ops: [{ kind: "redo" }] },
+      { caller: USER, entry: "history.redo", input: {}, ops: { command: "redo", input: {} } },
       {
         caller: USER,
         entry: "group.manage",
