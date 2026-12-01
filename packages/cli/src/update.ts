@@ -66,6 +66,9 @@ export async function updateCommand(
   args: readonly string[],
   versionFolder: string | undefined,
 ): Promise<number> {
+  // The hidden half of an update's trial: the updater of the build before runs this one's
+  // (version/trial.ts holds the contract). Not for people, so not in the usage.
+  if (args.length === 1 && args[0] === "--trial") return trialCommand(io);
   const parsed = parse(args);
   if (parsed === undefined) return printUsage(io, globals.json, UPDATE_USAGE);
   if (versionFolder === undefined) {
@@ -141,6 +144,7 @@ export async function updateCommand(
     self: versionFolder,
     control,
     selfTest: update.launcherSelfTest(io.env, io.platform),
+    trial: (await import("@ttasks/service/version-trial")).launcherTrial(io.env, io.platform),
     say: (line: string) => {
       if (!globals.json) io.stdout(`${line}\n`);
     },
@@ -192,6 +196,18 @@ export async function updateCommand(
   }
   for (const line of spaces?.lines ?? []) io.stdout(`${line}\n`);
   return code;
+}
+
+/** `ttasks update --trial`: one JSON document in on stdin, one out on stdout, and an exit code. */
+async function trialCommand(io: Io): Promise<number> {
+  const trial = await import("@ttasks/service/version-trial");
+  const input = trial.readTrialInput(await io.readStdin());
+  if (input === undefined) return trial.TRIAL_NOT_UNDERSTOOD;
+  const answer = await trial.runTrial(input, hostFacts(io.env, io.platform));
+  io.stdout(`${JSON.stringify(answer)}\n`);
+  return answer.config !== undefined || answer.spaces.some((space) => space.verdict === "failed")
+    ? trial.TRIAL_FAILED
+    : trial.TRIAL_PASSED;
 }
 
 /** What a state means to a person, in a line about a space. */

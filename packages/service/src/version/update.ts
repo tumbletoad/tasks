@@ -18,6 +18,9 @@
 //   5. The candidate's self-test runs through its own version-local launcher
 //      (`versions/<v>/bin/ttasks doctor --self-test --json`): integrity, the runtime gate and the
 //      candidate's checks. Authenticity was settled in step 2; this is the functional half.
+//      Then its trial (trial.ts): the candidate judges each space the running service holds
+//      writable now, and rehearses its migration on a snapshot, changing nothing. A failure ends
+//      the update here as a failed self-test does.
 //   6. The journal records each stable launcher the switch changes, with its old and new SHA-256
 //      (phase `staged`), and on Windows each one is staged as `bin\<name>.new` (checked, flushed).
 //   7. Right before `current` changes, the restart is decided on what is so then: a service that
@@ -45,7 +48,7 @@
 // Then old version folders go (retire.ts), which never removes the way back. It never touches a
 // person's data: spaces, `<config>` and `<state>` beyond its own files (update.lock, update.json,
 // install.json, and the self-test's folders in `<state>/tmp/`). A migration, if the new version needs one, runs later, when the new
-// version opens a space, behind its verified backup.
+// version opens a space, behind its verified backup; its trial ran on a snapshot before the switch.
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import {
@@ -87,6 +90,7 @@ import {
   isVersionName,
   MANIFEST_FILE,
   readVersionManifest,
+  versionLauncher,
 } from "./folder.ts";
 import {
   readJournal,
@@ -97,6 +101,7 @@ import {
   type UpdateJournal,
 } from "./journal.ts";
 import { retireLocked } from "./retire.ts";
+import { TRIAL_FORMAT, TRIAL_TELL_MS, type Trial } from "./trial.ts";
 import { hostPlatform, ReleaseError, verifyRelease, type VerifiedRelease } from "./release.ts";
 import {
   repairLocked,
@@ -332,10 +337,6 @@ export interface SelfTestResult {
 
 export type SelfTest = (versionFolder: string) => Promise<SelfTestResult>;
 
-/** The version-local launcher of a version folder (A2 3.12.3). */
-export const versionLauncher = (folder: string, platform: NodeJS.Platform): string =>
-  join(folder, "bin", platform === "win32" ? `${PRODUCT_ID}.exe` : PRODUCT_ID);
-
 /**
  * The self-test through the candidate's own version-local launcher: `doctor --self-test --json`,
  * so the candidate's runtime and bundle check themselves, with `current` still naming the old
@@ -405,6 +406,8 @@ export interface UpdateOptions {
   /** The service. Without it the update leaves the service alone. */
   readonly control?: ServiceControl;
   readonly selfTest: SelfTest;
+  /** The candidate's trial with the spaces writable now (trial.ts). Without it, none runs. */
+  readonly trial?: Trial;
   readonly seams?: UpdateSeams;
   /** Progress for people, one line at a time. */
   readonly say?: (line: string) => void;
@@ -1376,6 +1379,52 @@ async function decideFirst(options: UpdateOptions, decision: Decision): Promise<
   return true;
 }
 
+/**
+ * The candidate's trial (trial.ts), before anything is switched: every space the running service
+ * holds writable now must pass it. A failure throws, and the update ends as after a failed
+ * self-test, with nothing changed.
+ */
+async function tryCandidate(
+  options: UpdateOptions,
+  target: string,
+  from: string,
+  to: string,
+): Promise<void> {
+  if (options.trial === undefined) return;
+  const notes = (await options.control?.running())?.spaces ?? [];
+  const writable = notes.filter(
+    (note): note is SpaceNote & { id: string } => note.state === "open" && note.id !== undefined,
+  );
+  const spaces = [...new Set(writable.map((note) => note.id))];
+  if (spaces.length === 0) return;
+  const count = spaces.length;
+  const tell = setTimeout(() => {
+    say(options, `Trying ${to} with your ${count === 1 ? "space" : `${String(count)} spaces`} …`);
+  }, TRIAL_TELL_MS);
+  let run;
+  try {
+    run = await options.trial(target, { format: TRIAL_FORMAT, spaces });
+  } finally {
+    clearTimeout(tell);
+  }
+  if (run.kind !== "failed") return;
+  const nameOf = (id: string): string => writable.find((n) => n.id === id)?.name ?? id;
+  const lines = [
+    ...(run.answer?.config === undefined ? [] : [run.answer.config]),
+    ...(run.answer?.spaces ?? [])
+      .filter((space) => space.verdict === "failed")
+      .map((space) => `${nameOf(space.id)}: ${space.message ?? "it did not pass."}`),
+  ];
+  throw new InstallError(
+    [
+      `${to} was tried with your spaces before the switch and did not pass, so nothing was changed and ${from} stays.`,
+      ...(lines.length > 0 ? lines : [`The trial ${run.why}.`]),
+      `Your spaces are as they were. Update again once that is fixed, or keep using ${from}.`,
+    ].join("\n"),
+    1,
+  );
+}
+
 /** `ttasks update --from <archive>`. */
 export async function updateFromArchive(
   archive: string,
@@ -1475,6 +1524,7 @@ export async function updateFromArchive(
           );
         }
         await at(options, "tested");
+        await tryCandidate(options, target, from, release.version);
       } catch (error) {
         // Nothing was switched: the staging folder, the version folder this update put in place
         // and the journal go, current stays.

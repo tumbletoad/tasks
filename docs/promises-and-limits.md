@@ -631,6 +631,10 @@ the behaviour it describes, and keep each one to a sentence or two.
 - Applying writes what you were shown: when a settings file, `machine.toml` or an app's access
   changed since, nothing is written there and you see how it stands now.
 - An update is checked before it runs. A failed update returns to the version before it.
+- Before it switches, an update tries the new version with each space the service has open for
+  changes, while you keep working: the new version checks that it would open the space, and
+  upgrades a copy of it when it needs to. When one does not pass, nothing is changed, you stay on
+  your version, and the update names the space and why.
 - An install or an update that was cut off is finished or undone by the next one, or by the
   service. However often it is run again, and whatever is installed over it, `ttasks update
   --rollback` still goes back to the version that was current before it, passing over any
@@ -659,6 +663,11 @@ the behaviour it describes, and keep each one to a sentence or two.
   after a rollback to such a version, that half-removed folder stays until you delete it.
 
 ## Where the protection stops
+
+- An update's trial does not cover changes you make after its copy was taken, a space that opens
+  after it, or a disk that fills during the real upgrade; it does not show that the new service
+  starts. The first update into a version with the trial runs none. A trial that is cut off can
+  leave one copy of a space's database in that space's backups folder until its next trial.
 
 - The one line trusts the release page for the script it pipes into `sh`: that script pins the
   installer it runs, and the installer the release keys.

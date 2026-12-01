@@ -18,7 +18,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { PRODUCT_ID } from "../../packages/brand/src/index.ts";
 import { ServiceCommandError } from "../../packages/service/src/install/errors.ts";
 import { finishInstall } from "../../packages/service/src/version/install.ts";
@@ -35,6 +35,12 @@ import {
   writeCurrent,
   currentFor,
 } from "../../packages/service/src/version/switch.ts";
+import {
+  TRIAL_TELL_MS,
+  type Trial,
+  type TrialInput,
+  type TrialRun,
+} from "../../packages/service/src/version/trial.ts";
 import {
   repairUpdate,
   rollbackUpdate,
@@ -1518,3 +1524,127 @@ function halfSwap(root: string, side: string): void {
     join(bin, `${PRODUCT_ID}w.exe`),
   );
 }
+
+describe("[A2.3.12.6.update.trial] before its switch an update tries the new version with every space the service holds writable now", () => {
+  const notes: SpaceNote[] = [
+    { entry: 0, id: "sp_home", name: "Home", state: "open" },
+    { entry: 1, id: "sp_copy", name: "Restored copy", state: "read_only" },
+    { entry: 2, id: "sp_away", name: "Away", state: "unavailable" },
+    { entry: 3, id: "sp_work", name: "Work", state: "open" },
+  ];
+
+  /** A trial that records what it was sent and answers `run`, once `release` is called. */
+  function heldTrial(run: TrialRun) {
+    const sent: { folder: string; input: TrialInput }[] = [];
+    let entered: () => void = () => undefined;
+    let release: () => void = () => undefined;
+    const started = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const trial: Trial = async (folder, input) => {
+      sent.push({ folder, input });
+      entered();
+      await released;
+      return run;
+    };
+    return { trial, sent, started, release };
+  }
+
+  test("a space that does not pass stops the update with nothing changed, and is named with why", async () => {
+    const w = await world("trial-fails");
+    w.control.spaces = notes;
+    const before = installTree(w.root);
+    const release = fixtureRelease(join(w.dir, "r2"), "0.2.0", os, key, { launcher: "two" });
+    const held = heldTrial({
+      kind: "failed",
+      why: "failed",
+      answer: {
+        format: 1,
+        spaces: [
+          { id: "sp_home", verdict: "ok" },
+          {
+            id: "sp_work",
+            verdict: "failed",
+            code: "MIGRATION_FAILED",
+            message:
+              "The migration failed on a copy of the space. The space itself was not changed.",
+          },
+        ],
+      },
+    });
+    held.release();
+    const failed = await refusal(
+      updateFromArchive(release.archive, { ...w.options, trial: held.trial }),
+    );
+    // Only the spaces writable now are tried, in the candidate's own folder.
+    expect(held.sent).toEqual([
+      {
+        folder: join(w.root, "versions", "0.2.0"),
+        input: { format: 1, spaces: ["sp_home", "sp_work"] },
+      },
+    ]);
+    expect(failed.message).toContain("nothing was changed and 0.1.0 stays");
+    expect(failed.message).toContain("Work: The migration failed on a copy of the space.");
+    expect(failed.message).not.toContain("Home:");
+    // A machine.toml the new service would not start with is named in its words.
+    const config = heldTrial({
+      kind: "failed",
+      why: "failed",
+      answer: { format: 1, spaces: [], config: "machine.toml has a problem." },
+    });
+    config.release();
+    const refused = await refusal(
+      updateFromArchive(release.archive, { ...w.options, trial: config.trial }),
+    );
+    expect(refused.message).toContain("\nmachine.toml has a problem.\n");
+    expect(currentOf(w.root, os)).toBe("0.1.0");
+    // The version folder the update put in place goes, as after a failed self-test.
+    expect(installTree(w.root)).toEqual(before);
+    expect(existsSync(join(w.state, UPDATE_JOURNAL))).toBe(false);
+    expect(w.control.calls).toEqual([]);
+  });
+
+  test("a trial that passes, or a version without one, goes on to the switch; with nothing writable none runs", async () => {
+    const w = await world("trial-passes");
+    w.control.spaces = notes;
+    const r2 = fixtureRelease(join(w.dir, "r2"), "0.2.0", os, key, { launcher: "two" });
+    const passing = heldTrial({ kind: "passed", answer: { format: 1, spaces: [] } });
+    // The person hears what goes on once the trial has taken TRIAL_TELL_MS, not before.
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    let updating: Promise<UpdateResult>;
+    try {
+      updating = updateFromArchive(r2.archive, { ...w.options, trial: passing.trial });
+      await passing.started;
+      vi.advanceTimersByTime(TRIAL_TELL_MS - 1);
+      expect(w.said.some((line) => line.startsWith("Trying"))).toBe(false);
+      vi.advanceTimersByTime(1);
+      expect(w.said).toContain("Trying 0.2.0 with your 2 spaces …");
+    } finally {
+      vi.useRealTimers();
+    }
+    passing.release();
+    expect(await updating).toMatchObject({ outcome: "updated", to: "0.2.0" });
+
+    const r3 = fixtureRelease(join(w.dir, "r3"), "0.3.0", os, key, { launcher: "three" });
+    const none = heldTrial({ kind: "none" });
+    none.release();
+    expect(await updateFromArchive(r3.archive, { ...w.options, trial: none.trial })).toMatchObject({
+      outcome: "updated",
+      to: "0.3.0",
+    });
+    expect(none.sent).toHaveLength(1);
+
+    const r4 = fixtureRelease(join(w.dir, "r4"), "0.4.0", os, key, { launcher: "four" });
+    w.control.spaces = notes.filter((note) => note.state !== "open");
+    const unused = heldTrial({ kind: "failed", why: "failed", answer: undefined });
+    expect(
+      await updateFromArchive(r4.archive, { ...w.options, trial: unused.trial }),
+    ).toMatchObject({
+      to: "0.4.0",
+    });
+    expect(unused.sent).toEqual([]);
+  });
+});
