@@ -5,6 +5,7 @@
 // the machine, as that machine spells it. Fixture text only.
 import { afterAll, afterEach, beforeEach, describe, expect, test } from "vitest";
 import { newId } from "../src/ids.ts";
+import { INSIDE_KEPT, insideKept, type WriteResult } from "../src/write/request.ts";
 import type { TreeResult } from "../src/tree/core.ts";
 import { TreeSpaceWriter } from "../src/tree/space-writer.ts";
 import { checkedDriver, tempFolders, TEST_MACHINE } from "./space-helpers.ts";
@@ -174,7 +175,32 @@ describe("[S2.tree.runs] what Open and Run record, and a node's folder, on the t
     }
     // "Café", its accent stored as its own code point: another directory than its composed form.
     const cafe = "C:\\Work\\Cafe\u0301";
-    ok(fx.send("project.folder_set", { node: project, path: cafe, carry: inside }));
+    // As a tool sends it: its answer names every folder that moved along, its receipt the first
+    // ones an answer names, with the count of all of them.
+    const tool = new TreeSpaceWriter(fx.conn, { id: TEST_MACHINE, name: "test", os: "windows" });
+    const moved = tool.submit({
+      space_id: fx.spaceId,
+      request_id: newId("op").slice(3),
+      actor: fx.human,
+      command: "project.folder_set",
+      input: { node: project, path: cafe, carry: inside },
+      base: fx.asOf(),
+    });
+    expect(moved.status).toBe("applied");
+    const [slot] = moved.results;
+    expect(slot?.inside).toMatchObject({ moved: 1001, stayed: 0, left: [] });
+    expect(slot?.inside?.along).toHaveLength(1001);
+    const receipt = fx.conn
+      .prepare("SELECT result FROM receipts WHERE seq = $seq")
+      .get({ seq: moved.seq });
+    const kept = (JSON.parse(String(receipt?.["result"])) as WriteResult).results[0];
+    expect(kept?.inside).toEqual({
+      moved: 1001,
+      along: insideKept(slot?.inside?.along ?? []),
+      stayed: 0,
+      left: [],
+    });
+    expect(kept?.inside?.along).toHaveLength(INSIDE_KEPT);
     const paths = new Map(
       fx.conn
         .prepare("SELECT owner_id, path FROM folders WHERE deleted_at IS NULL")
