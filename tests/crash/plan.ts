@@ -158,7 +158,7 @@ function newRequest(rng: Rng, ledger: Ledger, round: number, n: number): Planned
     commands = [{ command: "task.complete", input: { task: existing() } }];
   } else if (roll < 72) {
     base = fresh;
-    commands = [{ command: "task.unfinish", input: { task: existing() } }];
+    commands = [{ command: "task.reopen", input: { task: existing() } }];
   } else if (roll < 81) {
     const input = { task: existing(), body: `Note ${String(c)}`, kind: "note" };
     commands = [{ command: "note.add", input }];

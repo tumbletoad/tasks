@@ -426,9 +426,7 @@ export const RUNS: Readonly<Record<string, Command>> = {
     },
     ...recorded("run.transition", runTransition),
   },
-  "folder.set": { check: checkFolderSet, run: folderSet },
-  "folder.clear": { check: checkFolderClear, run: folderClear },
-  // A tool's request of today's operations on a node's folder, a slot each.
+  // A node's folder, a slot each: a task's, or a project's.
   "task.folder_set": { check: checkFolderSet, run: folderSetTool, ...ofFolder("task.folder_set") },
   "project.folder_set": {
     check: checkFolderSet,
@@ -500,7 +498,7 @@ export function setFolder(
       tx.held("folders", String(row["id"]), String(row["owner_id"]), [...FOLDER_HELD]);
     }
   }
-  const said = tx.call("folder.set", { node: owner, path }) as { folder: { id: string } | null };
+  const said = folderSet(tx, { node: owner, path }) as { folder: { id: string } | null };
   const was = old?.["id"];
   const id = said.folder?.id ?? (typeof was === "string" ? was : owner);
   const along: InsideFolder[] = [];

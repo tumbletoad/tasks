@@ -114,7 +114,7 @@ async function run(ops: readonly Op[]): Promise<void> {
       case "rename": {
         const task = pick(tasks("1"), step.pick);
         if (task !== undefined)
-          send("task.update", { task, set: { title: `Renamed ${String(step.pick)}` } });
+          send("task.patch", { task, set: { title: `Renamed ${String(step.pick)}` } });
         break;
       }
       case "finish": {
@@ -134,7 +134,7 @@ async function run(ops: readonly Op[]): Promise<void> {
       }
       case "trash": {
         const task = pick(tasks("1"), step.pick);
-        if (task !== undefined) send("nodes.trash", { task });
+        if (task !== undefined) send("task.delete", { task });
         break;
       }
       case "page":
@@ -170,8 +170,8 @@ async function run(ops: readonly Op[]): Promise<void> {
         writeFileSync(abs, `edited ${mark}`);
         marked.add(mark);
         if (step.pick % 2 === 0)
-          send("task.update", { task, set: { title: `Retitled ${String(step.pick)}` } });
-        else send("task.update", { task, set: { priority: 1 + (step.pick % 4) } });
+          send("task.patch", { task, set: { title: `Retitled ${String(step.pick)}` } });
+        else send("task.patch", { task, set: { priority: 1 + (step.pick % 4) } });
         p.pass();
         break;
       }

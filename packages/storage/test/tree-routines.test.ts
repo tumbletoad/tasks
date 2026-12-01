@@ -506,7 +506,7 @@ describe("[S2.tree.routines] routines on the tree writer, by a person and by the
     now = t(5, "12:00");
     const deleted = () =>
       fx.conn.prepare("SELECT deleted_at FROM nodes WHERE id = $id").get({ id })?.["deleted_at"];
-    ok(send("nodes.trash", { task: id }));
+    ok(send("task.delete", { task: id }));
     expect(routine(id)["paused"]).toBe(1);
     expect(send("routine.resume", { routine: id }).error?.code).toBe("DELETED");
     ok(send("undo", {}));
@@ -516,10 +516,10 @@ describe("[S2.tree.routines] routines on the tree writer, by a person and by the
     // Redo puts it in the Trash again, paused; a Restore from there leaves it paused.
     ok(send("redo", {}));
     expect(routine(id)["paused"]).toBe(1);
-    ok(send("nodes.restore", { task: id }));
+    ok(send("task.restore", { task: id }));
     expect(routine(id)["paused"]).toBe(1);
     // A routine paused before the Trash is paused after its Undo.
-    ok(send("nodes.trash", { task: id }));
+    ok(send("task.delete", { task: id }));
     ok(send("undo", {}));
     expect(deleted()).toBeNull();
     expect(routine(id)["paused"]).toBe(1);
@@ -619,7 +619,7 @@ describe("[S2.tree.routines] routines on the tree writer, by a person and by the
     // Finished for good or in the Trash, it is the space's no more: the next press makes another.
     ok(send("routine.finish", { routine: first }));
     const second = (ok(send("routine.set", refresh)) as { routine: { id: string } }).routine.id;
-    ok(send("nodes.trash", { task: second }));
+    ok(send("task.delete", { task: second }));
     ok(send("routine.set", refresh));
   });
 

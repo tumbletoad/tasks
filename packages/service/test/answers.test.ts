@@ -999,7 +999,7 @@ describe("[A3.answers.earlier-version] a request another version applied is answ
         entry: "task.reopen",
         input: { task: finished.ref, reason: "Reopened earlier" },
         sent: {
-          command: "task.unfinish",
+          command: "task.reopen",
           input: { task: finished.id, reason: "Reopened earlier" },
         },
       },

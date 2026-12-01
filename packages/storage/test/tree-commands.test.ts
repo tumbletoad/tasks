@@ -38,7 +38,7 @@ const PAIR: Command = {
     for (const [j, set] of [input["first"], input["second"]].entries()) {
       tx.op = at + j;
       const met = tx.conflicts.length;
-      tx.call("task.update", { task, set });
+      tx.call("task.patch", { task, set });
       if (tx.conflicts.length > met) continue;
       tx.say({
         id: task,
@@ -91,12 +91,13 @@ describe("[S2.tree.commands] a request of several of the tree's commands", () =>
     const id = task();
     const done = send([
       pair(id, { title: "Mend the fence" }, { priority: 2 }),
-      { command: "task.update", input: { task: id, set: { priority: 3 } } },
+      { command: "task.patch", input: { task: id, set: { priority: 3 } } },
     ]);
     expect(done.status).toBe("applied");
     expect(done.results.map((r) => [r.i, r.status, r.ref])).toEqual([
       [0, "unchanged", undefined],
       [1, "updated", "3"],
+      [2, "updated", "M-1"],
     ]);
     const record = JSON.parse(
       String(
@@ -106,7 +107,7 @@ describe("[S2.tree.commands] a request of several of the tree's commands", () =>
     expect(record.map((r) => [r["op"], r["command"], "input" in r])).toEqual([
       ["task.patch", "test.pair", true],
       ["task.patch", undefined, false],
-      [undefined, "task.update", true],
+      ["task.patch", "task.patch", true],
     ]);
   });
 
@@ -114,7 +115,7 @@ describe("[S2.tree.commands] a request of several of the tree's commands", () =>
     const id = task();
     const seen = fx.asOf();
     expect(
-      fx.send("task.update", { task: id, set: { priority: 2, effort: "S" } }, { who: fx.agent })
+      fx.send("task.patch", { task: id, set: { priority: 2, effort: "S" } }, { who: fx.agent })
         .status,
     ).toBe("applied");
     // The second update's own order, not the task row's.
@@ -131,7 +132,7 @@ describe("[S2.tree.commands] a request of several of the tree's commands", () =>
     // The second update met a conflict and said nothing: the setting after it is still slot 2.
     const read = fx.asOf();
     expect(
-      fx.send("task.update", { task: id, set: { priority: 3 } }, { who: fx.agent }).status,
+      fx.send("task.patch", { task: id, set: { priority: 3 } }, { who: fx.agent }).status,
     ).toBe("applied");
     expect(fx.send("pref.set", { key: "tasks.dedupe_window_days", value: 9 }).status).toBe(
       "applied",

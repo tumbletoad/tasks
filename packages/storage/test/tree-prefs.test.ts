@@ -70,7 +70,7 @@ describe("[S2.tree.prefs] a space's preferences on the tree", () => {
     ok(fx.send("pref.set", { key: "tasks.effort_scale", value: LEVELS }));
     ok(fx.send("tasks.add", { tasks: [{ title: "A", effort: "S" }] }));
     const seen = fx.asOf();
-    ok(fx.send("task.update", { task: "M-1", set: { effort: "L" } }, { who: fx.agent }));
+    ok(fx.send("task.patch", { task: "M-1", set: { effort: "L" } }, { who: fx.agent }));
     const moved = fx.send(
       "pref.set",
       {
@@ -207,7 +207,7 @@ describe("[S2.tree.prefs] a space's preferences on the tree", () => {
     ok(fx.send("tasks.add", { tasks: [{ title: "A", status: "someday", effort: "M" }] }));
     const drop = fx.send("pref.set", { key: "tasks.statuses", value: ["open", "waiting"] });
     expect(drop.error?.code).toBe("VALIDATION_FAILED");
-    const size = fx.send("task.update", { task: "M-1", set: { effort: "XXL" } });
+    const size = fx.send("task.patch", { task: "M-1", set: { effort: "XXL" } });
     expect(size.error?.field).toBe("set.effort");
   });
 
@@ -252,7 +252,7 @@ describe("[S2.tree.prefs] a space's preferences on the tree", () => {
   });
   test("a preference change is no step: Undo passes over it to the person's change before", () => {
     ok(fx.send("tasks.add", { tasks: [{ title: "Fixture" }] }));
-    ok(fx.send("task.update", { task: "M-1", set: { title: "Fixture renamed" } }));
+    ok(fx.send("task.patch", { task: "M-1", set: { title: "Fixture renamed" } }));
     ok(fx.send("pref.set", { key: "tasks.dedupe_window_days", value: 9 }));
     ok(fx.send("undo", {}));
     expect(fx.conn.prepare("SELECT title FROM nodes WHERE kind = 'task'").get()?.["title"]).toBe(
