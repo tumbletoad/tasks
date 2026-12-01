@@ -18,7 +18,7 @@
   border: var(--weight, 1.25px) solid var(--ring, var(--k-control));
   border-radius: 50%;
   background: var(--fill, transparent);
-  color: var(--k-muted);
+  color: var(--k-running);
   cursor: pointer;
 }
 
