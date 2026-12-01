@@ -153,8 +153,8 @@ const QUESTIONS_SHOWN = 3;
 /**
  * The questions agents asked that wait for the person, under the title of their task, project or
  * space, the newest question first: three at most, then a line that shows all of them here. A
- * task's title opens its window, where a note answers them, with the focus in its field; a
- * project's or the space's opens its page.
+ * task's title opens its window, where a note or a reply answers them, with the focus in its field;
+ * a project's opens its window and the space's its page, each with the question and its reply.
  */
 function TodayQuestions({
   onExpand,

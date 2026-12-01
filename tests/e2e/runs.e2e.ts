@@ -939,7 +939,7 @@ test.describe("[M6.page.e2e.run-node] Two runs on a project: each that may still
 });
 
 test.describe("[M6.page.e2e.needs-nodes] A project's and the space's question under Needs you", () => {
-  test("each is listed on Today without Dismiss, its line opens the project, and the runs make no page read the whole snapshot again @one-browser", async ({
+  test("each is listed on Today without Dismiss, a project's line looks as a task's and opens its window with the question and its reply, and the runs make no page read the whole snapshot again @one-browser", async ({
     page,
     runs: world,
   }) => {
@@ -951,6 +951,14 @@ test.describe("[M6.page.e2e.needs-nodes] A project's and the space's question un
     const project = made.group.id;
     world.codex(project, ["ask"]);
     world.codex("space", ["ask"]);
+    // A task's question beside them, an agent's entry.
+    const task = await addTask(world, "Fixture porch light");
+    await world.op(
+      world.mira.id,
+      "entry.add",
+      { task, kind: "question", text: "Which bulb?" },
+      "agent",
+    );
     // Snapshots the feed sends this page: one at the start, and none for a run's steps.
     let snapshots = 0;
     page.on("websocket", (ws) => {
@@ -996,9 +1004,31 @@ test.describe("[M6.page.e2e.needs-nodes] A project's and the space's question un
       await expect(line.locator('[data-part="dismiss-question"]')).toHaveCount(0);
     }
     expect(snapshots).toBe(1);
-    await runPictures(page, "needs-nodes", () => needs.scrollIntoViewIfNeeded());
-    // A project's line opens its window over Today.
+    await runPictures(page, "needs-nodes", () => needs.scrollIntoViewIfNeeded(), world);
+    // A project's line looks as a task's: the same name, not a link's colour or line.
+    const look = (name: Locator) =>
+      name.evaluate((element) => {
+        const style = getComputedStyle(element);
+        return `${style.color} ${style.fontWeight} ${style.textDecorationLine}`;
+      });
+    const taskLine = needs.getByRole("button", { name: /^Fixture porch light/u });
+    await expect(taskLine).toBeVisible();
+    expect(await look(needs.getByRole("link", { name: title }))).toBe(await look(taskLine));
+    // It opens its window over Today, with the question and the field its answer is typed in.
     await needs.getByRole("link", { name: title }).click();
-    await expect(page.locator(`[data-part="window-dialog"][data-ref="${project}"]`)).toBeVisible();
+    const opened = page.locator(`[data-part="window-dialog"][data-ref="${project}"]`);
+    await expect(opened).toBeVisible();
+    await expect(opened.locator('[data-part="run-said"]')).toContainText(FAKE_QUESTION, {
+      timeout: SLOW_MS,
+    });
+    await expect(
+      opened.getByRole("textbox", { name: `Your answer to ${CODEX_INSTANCE.label}` }),
+    ).toBeVisible();
+    await runPictures(
+      page,
+      "needs-project-window",
+      () => opened.locator('[data-part="reply"]').scrollIntoViewIfNeeded(),
+      world,
+    );
   });
 });
