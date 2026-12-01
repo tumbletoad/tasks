@@ -28,7 +28,7 @@ import { Session } from "../context.ts";
 import { Unsaved } from "../edit/Unsaved.tsx";
 import { refusalText } from "../folder/FolderDialog.tsx";
 import { useList, useT } from "../i18n/intl.tsx";
-import { priorityOf, priorityTip, routineCheckName } from "../row/model.ts";
+import { dayTone, priorityOf, priorityTip, routineCheckName } from "../row/model.ts";
 import priorityCss from "../row/priority.module.css";
 import { sayMsg } from "../row/say.ts";
 import { scheduleWords } from "../row/schedule.ts";
@@ -71,6 +71,7 @@ const styles = classes(css, [
   "head",
   "onRequest",
   "finishActions",
+  "when",
 ]);
 const loop = classes(css, ["box", "still"]);
 const { cue } = classes(priorityCss, ["cue"]);
@@ -364,12 +365,9 @@ export function RoutineCard({
               {/* A paused routine comes back only once resumed: it has no day. */}
               <span
                 data-part="routine-when"
-                className={
-                  active && routine.paused
-                    ? styles.quiet
-                    : when.id === "routine.late"
-                      ? styles.late
-                      : undefined
+                className={active && routine.paused ? styles.quiet : styles.when}
+                data-tone={
+                  active && !routine.paused ? dayTone(routine.due_date, clock.today) : undefined
                 }
               >
                 {active && routine.paused ? t("routine.whenPaused") : t(when.id, when.values)}
@@ -448,7 +446,7 @@ export function RoutineCard({
                   {t("routine.finishCancel")}
                 </Button>
                 <Button
-                  className={sheet.primary}
+                  className={sheet.secondary}
                   data-part="routine-finish-confirm"
                   onPress={() => {
                     setFinishing(false);

@@ -51,6 +51,19 @@
   font-size: 0.875em;
 }
 
+/* A routine's day in its window: late a red pill, today moss, as a task's due says them. */
+.when[data-tone="late"] {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--k-late-soft);
+  color: var(--k-late);
+}
+
+.when[data-tone="today"] {
+  color: var(--k-accent);
+  font-weight: 600;
+}
+
 .late {
   color: var(--k-late);
 }
