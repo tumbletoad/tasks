@@ -22,7 +22,16 @@ type Screen =
   | { readonly kind: "scan"; readonly back: Screen }
   | { readonly kind: "name"; readonly qr: Pairing; readonly back: Screen };
 
+/** The screen's insets (the system's bars, a cutout) reach every screen below. */
 export function App() {
+  return (
+    <SafeAreaProvider>
+      <Screens />
+    </SafeAreaProvider>
+  );
+}
+
+function Screens() {
   const [screen, setScreen] = useState<Screen>(() => {
     const saved = readSaved(native.pairing());
     return saved === undefined ? { kind: "unpaired" } : { kind: "paired", saved };
@@ -32,63 +41,61 @@ export function App() {
     setScreen({ kind: "scan", back: screen });
   };
   return (
-    <SafeAreaProvider>
-      <View style={[styles.screen, { backgroundColor: colors.background }]}>
-        {screen.kind === "unpaired" || screen.kind === "removed" ? (
-          <View style={shared.middle}>
-            <Text style={[shared.title, { color: colors.text }]}>{PRODUCT_NAME}</Text>
-            <Text style={[shared.body, { color: colors.text }]}>
-              {screen.kind === "removed" ? WORDS.removed : WORDS.notPaired}
-            </Text>
-            <Text style={[shared.body, { color: colors.muted }]}>{WORDS.howToPair}</Text>
-            <Button label={WORDS.scan} onPress={scan} colors={colors} primary />
-          </View>
-        ) : null}
-        {screen.kind === "paired" ? (
-          <Space
-            key={`${screen.saved.pin}:${screen.saved.space.id}`}
-            saved={screen.saved}
-            colors={colors}
-            onScan={scan}
-            onRemoved={() => {
-              native.clearPairing();
-              setScreen({ kind: "removed" });
-            }}
-          />
-        ) : null}
-        {screen.kind === "scan" ? (
-          <Scanner
-            colors={colors}
-            onRead={(qr) => {
-              setScreen({ kind: "name", qr, back: screen.back });
-            }}
-            onCancel={() => {
-              setScreen(screen.back);
-            }}
-          />
-        ) : null}
-        {screen.kind === "name" ? (
-          <Name
-            qr={screen.qr}
-            colors={colors}
-            onPaired={(saved) => {
-              const before = readSaved(native.pairing());
-              if (
-                before !== undefined &&
-                (before.pin !== saved.pin || before.space.id !== saved.space.id)
-              ) {
-                forgetReads(keep, before);
-              }
-              native.savePairing(JSON.stringify(saved));
-              setScreen({ kind: "paired", saved });
-            }}
-            onCancel={() => {
-              setScreen(screen.back);
-            }}
-          />
-        ) : null}
-      </View>
-    </SafeAreaProvider>
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      {screen.kind === "unpaired" || screen.kind === "removed" ? (
+        <View style={shared.middle}>
+          <Text style={[shared.title, { color: colors.text }]}>{PRODUCT_NAME}</Text>
+          <Text style={[shared.body, { color: colors.text }]}>
+            {screen.kind === "removed" ? WORDS.removed : WORDS.notPaired}
+          </Text>
+          <Text style={[shared.body, { color: colors.muted }]}>{WORDS.howToPair}</Text>
+          <Button label={WORDS.scan} onPress={scan} colors={colors} primary />
+        </View>
+      ) : null}
+      {screen.kind === "paired" ? (
+        <Space
+          key={`${screen.saved.pin}:${screen.saved.space.id}`}
+          saved={screen.saved}
+          colors={colors}
+          onScan={scan}
+          onRemoved={() => {
+            native.clearPairing();
+            setScreen({ kind: "removed" });
+          }}
+        />
+      ) : null}
+      {screen.kind === "scan" ? (
+        <Scanner
+          colors={colors}
+          onRead={(qr) => {
+            setScreen({ kind: "name", qr, back: screen.back });
+          }}
+          onCancel={() => {
+            setScreen(screen.back);
+          }}
+        />
+      ) : null}
+      {screen.kind === "name" ? (
+        <Name
+          qr={screen.qr}
+          colors={colors}
+          onPaired={(saved) => {
+            const before = readSaved(native.pairing());
+            if (
+              before !== undefined &&
+              (before.pin !== saved.pin || before.space.id !== saved.space.id)
+            ) {
+              forgetReads(keep, before);
+            }
+            native.savePairing(JSON.stringify(saved));
+            setScreen({ kind: "paired", saved });
+          }}
+          onCancel={() => {
+            setScreen(screen.back);
+          }}
+        />
+      ) : null}
+    </View>
   );
 }
 
