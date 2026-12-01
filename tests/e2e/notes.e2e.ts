@@ -35,6 +35,7 @@ async function noted(world: World, title: string, wrong: string): Promise<string
 }
 
 const toast = (page: Page) => page.locator('[data-part="toast-text"]');
+const thing = (page: Page) => page.locator('[data-part="toast-thing"]');
 const toastAction = (page: Page) => page.locator('[data-part="toast-action"]');
 
 test.describe("[A5.note.retract.e2e] A note is taken back from the thread and put back", () => {
@@ -58,6 +59,7 @@ test.describe("[A5.note.retract.e2e] A note is taken back from the thread and pu
     await expect(remove).toHaveCSS("opacity", "1");
     await remove.click();
     await expect(toast(page)).toHaveText("Note removed");
+    await expect(thing(page)).toHaveText(`Answer the clinic about opening hours (${tag})`);
     await expect(line).toHaveCount(0);
     await expect(body.locator('[data-part="removed"]')).toContainText("1 note removed");
     await toastAction(page).click();
@@ -87,6 +89,7 @@ test.describe("[A5.note.retract.e2e] A note is taken back from the thread and pu
     await removed.getByRole("button", { name: "Put back" }).focus();
     await page.keyboard.press("Enter");
     await expect(toast(page)).toHaveText("Note put back");
+    await expect(thing(page)).toHaveText(`Answer the clinic about opening hours (${tag})`);
     await expect(removedLine).toHaveCount(0, { timeout: SLOW_MS });
     // Back in its place: after the agent's note, as it was written.
     await expect(notes).toHaveCount(3);

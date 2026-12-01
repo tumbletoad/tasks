@@ -12,7 +12,7 @@ import { actionOf, inWindow } from "../keys/keymap.ts";
 import { reachList } from "../list/reach.ts";
 import { Sheet, SheetContext } from "../keys/Sheet.tsx";
 import { askField } from "./field.ts";
-import { ToastContext, type ToastAction } from "./frame.ts";
+import { ToastContext, type SayHow, type ToastAction } from "./frame.ts";
 import { Toast, type Shown, type ToastHandle } from "./Toast.tsx";
 import { MenuIcon } from "./Icons.tsx";
 import { SettingsWindow } from "./Settings.tsx";
@@ -46,9 +46,6 @@ const styles = classes(css, [
   "skip",
   "top",
 ]);
-
-/** A toast shown this soon before the view changes came with the change: it stays. */
-const WITH_THE_MOVE_MS = 1_000;
 
 /** A toast as a tab that saves nothing more shows it: its words, no action. */
 function withoutAction(toast: Shown | undefined): Shown | undefined {
@@ -96,12 +93,15 @@ export function Shell({ space }: { readonly space: string }) {
 
   // A message from any component, with an action when it asks something; the edits' toasts carry
   // their own.
-  const say = useCallback((text: string, action?: ToastAction) => {
+  const say = useCallback((text: string, action?: ToastAction, how?: SayHow) => {
     plain.current -= 1;
+    const outlives = how?.outlivesView === true ? { outlives: true } : {};
     setToast(
       action === undefined
-        ? { key: plain.current, kind: "info", text }
-        : { key: plain.current, kind: "error", text, action },
+        ? { key: plain.current, kind: "info", text, ...outlives }
+        : how?.plain === true
+          ? { key: plain.current, kind: "info", text, action, stays: true, ...outlives }
+          : { key: plain.current, kind: "error", text, action, ...outlives },
     );
   }, []);
   useEffect(
@@ -158,21 +158,16 @@ export function Shell({ space }: { readonly space: string }) {
   useEffect(() => {
     setDrawer(false);
   }, [path]);
-  // Another view leaves a toast with nothing to take back behind, unless it came with the move (an
-  // add that opens what it made). One with an Undo stays: what it takes back was just done. An
-  // error stays until it is dismissed.
-  const toastSince = useRef(0);
-  useEffect(() => {
-    toastSince.current = Date.now();
-  }, [toast?.key]);
+  // Another view leaves a toast with nothing to take back behind, unless it is marked to outlive
+  // the change (an add that opens what it made), and then only that one. One with an action stays:
+  // what it takes back was just done, or it asks something. An error stays until it is dismissed.
   useEffect(() => {
     setToast((shown) =>
-      shown === undefined ||
-      shown.action !== undefined ||
-      shown.kind === "error" ||
-      Date.now() - toastSince.current < WITH_THE_MOVE_MS
+      shown === undefined || shown.action !== undefined || shown.kind === "error"
         ? shown
-        : undefined,
+        : shown.outlives === true
+          ? { ...shown, outlives: false }
+          : undefined,
     );
   }, [path]);
 

@@ -147,13 +147,18 @@ export function NewTaskWindow({
     const before = draft;
     setDraft(emptyDraft(place));
     title.current?.focus();
-    say(t("new.discarded"), {
-      label: { id: "toast.undo" },
-      run: () => {
-        keepDraft(space, before, place);
-        setDraft(before);
+    // Its Undo is the only way back to the words: kept until closed, in the plain look.
+    say(
+      t("new.discarded"),
+      {
+        label: { id: "toast.undo" },
+        run: () => {
+          keepDraft(space, before, place);
+          setDraft(before);
+        },
       },
-    });
+      { plain: true },
+    );
   };
 
   const statuses = state.scales.statuses;

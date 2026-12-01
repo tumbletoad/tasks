@@ -1,8 +1,9 @@
-/* The toast: the sentence (and under it the name it is about), then at most Undo and Redo centred
-   on its height, or a dismiss on an error, which has no set life. Wide, it stands at the foot of the side menu's column, above its foot's buttons:
-   over neither the row just acted on nor a window's body. Narrow, at the foot of the screen, above
-   an open window's foot. The sentence is cut to the line; the whole of it is its tip and what a
-   screen reader hears. Tokens only. */
+/* The toast: what happened, wrapping up to three lines, and under it the name of what it happened
+   to, cut to one; then at most Undo and Redo, centred on its height, or a close where it has no set
+   life. Wide, it stands at the foot of the side menu's column, above its foot's buttons: over
+   neither the row just acted on nor a window's body. Narrow, at the foot of the screen, above an
+   open window's foot. The whole of what it says is its tip and what a screen reader hears.
+   Tokens only. */
 
 .toast {
   position: fixed;
@@ -38,20 +39,24 @@
   min-width: 0;
 }
 
-.text,
+/* What happened wraps, up to three lines: a consequence it carries ("its routines stay paused")
+   stays readable. Only the name of what it happened to is cut, to one line. */
+.text {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
 .thing {
   overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.text {
-  font-size: 0.875rem;
-}
-
-.thing {
   color: var(--k-muted);
   font-size: 0.8125rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .action {

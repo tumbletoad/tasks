@@ -144,6 +144,7 @@ test.describe("[A5.routines.e2e] a routine a person does, through three weeks on
     // Watered early: that time is done, and the next one shows, a week on.
     await item(page).locator('[data-part="routine-check"]').click();
     await expect(toast(page)).toHaveText("This time is done");
+    await expect(thing(page)).toHaveText(TITLE);
     await expect(item(page)).toContainText("last done ");
     await expect(section(page, "coming")).toContainText(TITLE);
 
@@ -157,6 +158,7 @@ test.describe("[A5.routines.e2e] a routine a person does, through three weeks on
     // Skipped, and that Skip undone: the late time is back.
     await item(page).locator('[data-part="routine-skip"]').click();
     await expect(toast(page)).toHaveText("This time is skipped");
+    await expect(thing(page)).toHaveText(TITLE);
     await expect(section(page, "coming")).toContainText(TITLE);
     await toastAction(page).click();
     await expect(section(page, "due")).toContainText(TITLE, { timeout: SLOW_MS });
@@ -185,6 +187,7 @@ test.describe("[A5.routines.e2e] a routine a person does, through three weeks on
     await dialog.locator('[data-part="routine-finish-confirm"]').click();
     await expect(item(page)).toHaveCount(0, { timeout: SLOW_MS });
     await expect(toast(page)).toHaveText("Finished for good");
+    await expect(thing(page)).toHaveText(TITLE);
     await closeWindow(page);
     // Completed holds it, marked as a routine, its window with its times done.
     // Through the side menu: the tab keeps its Undo.
@@ -288,6 +291,7 @@ test.describe("[A5.routines.e2e] a routine a person does, through three weeks on
     await expect(opened.locator('[data-part="composer"]')).toHaveValue("");
     await opened.locator('[data-part="routine-check"]').click();
     await expect(toast(page)).toHaveText("This time is done");
+    await expect(thing(page)).toHaveText(REVIEW);
     await expect(section(page, "coming")).toContainText(REVIEW, { timeout: SLOW_MS });
     await expect(opened.locator('[data-part="routine-entry"]')).toHaveCount(1);
 
@@ -297,6 +301,7 @@ test.describe("[A5.routines.e2e] a routine a person does, through three weeks on
     await expect(routineWindow(page)).toHaveCount(0);
     await expect(item(page, REVIEW)).toHaveCount(0, { timeout: SLOW_MS });
     await expect(toast(page)).toHaveText("Moved to the Trash");
+    await expect(thing(page)).toHaveText(REVIEW);
     await picture(page, "routines-trashed-sumi-1440.png");
     await toastAction(page).click();
     await expect(section(page, "coming")).toContainText(REVIEW, { timeout: SLOW_MS });
@@ -363,6 +368,7 @@ test.describe("[A5.routines.e2e] a routine a person does, through three weeks on
     }
     await trashed.locator('[data-part="restore-routine"]').click();
     await expect(toast(page)).toHaveText("Back, paused");
+    await expect(thing(page)).toHaveText(REVIEW);
     await expect(trashed).toHaveCount(0, { timeout: SLOW_MS });
 
     // Back, paused, where it was; Resume is the person's.
@@ -395,6 +401,8 @@ test.describe("[A5.routines.e2e] a routine a person does, through three weeks on
     await expect(toast(page)).toContainText("Back.", { timeout: SLOW_MS });
     await expect(thing(page)).toHaveText(tree.kitchen.title);
     await expect(toast(page)).toContainText(/stays? paused: resume (it|them) in Routines[.]$/u);
+    // The consequence is read whole: what happened wraps rather than being cut.
+    expect(await toast(page).evaluate((e) => e.scrollHeight <= e.clientHeight + 1)).toBe(true);
     await expect(main(page).locator('[data-part="archive-project"]')).toBeVisible({
       timeout: SLOW_MS,
     });

@@ -25,6 +25,7 @@ async function addTask(
 }
 
 const toast = (page: Page) => page.locator('[data-part="toast-text"]');
+const thing = (page: Page) => page.locator('[data-part="toast-thing"]');
 const toastAction = (page: Page) => page.locator('[data-part="toast-action"]');
 
 test.describe("[A5.source.detach] A wrong source is removed from a task and put back", () => {
@@ -57,6 +58,7 @@ test.describe("[A5.source.detach] A wrong source is removed from a task and put 
     await wrong.hover();
     await wrong.getByRole("button", { name: "Remove" }).click();
     await expect(toast(page)).toHaveText("Source removed");
+    await expect(thing(page)).toHaveText(`Answer the clinic about opening hours (${tag})`);
     await expect(toastAction(page)).toHaveCount(0);
     await expect(live).toHaveCount(1);
     await expect(body.locator('[data-part="removed"]')).toContainText("1 source removed");
@@ -104,6 +106,7 @@ test.describe("[A5.source.detach] A wrong source is removed from a task and put 
     });
     await removed.getByRole("button", { name: "Put back" }).click();
     await expect(toast(page)).toHaveText("Source put back");
+    await expect(thing(page)).toHaveText(`Answer the clinic about opening hours (${tag})`);
     await expect(live).toHaveCount(2, { timeout: SLOW_MS });
     await expect(removedLine).toHaveCount(0);
     expect(await violations(page)).toEqual([]);

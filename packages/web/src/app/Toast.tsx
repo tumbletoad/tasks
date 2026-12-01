@@ -44,6 +44,10 @@ export interface Shown {
   readonly text: string | Msg;
   readonly action?: ToastAction;
   readonly second?: ToastAction;
+  /** Kept until it is closed, in the plain look: its action is the only way back to something. */
+  readonly stays?: boolean;
+  /** It outlives the next change of view (Shell.tsx). */
+  readonly outlives?: boolean;
 }
 
 export interface ToastHandle {
@@ -91,7 +95,8 @@ export function Toast({
         : sayMsg(t, named);
 
   // The toast's own timer: restarted for each toast, paused while held.
-  const lasts = toast === undefined ? undefined : lastsFor(toast.kind, text);
+  const lasts =
+    toast === undefined || toast.stays === true ? undefined : lastsFor(toast.kind, text);
   const key = toast?.key;
   useEffect(() => {
     if (key === undefined || lasts === undefined || held) return;
@@ -177,7 +182,7 @@ export function Toast({
               </button>
             ),
           )}
-          {toast.kind === "error" ? (
+          {toast.kind === "error" || toast.stays === true ? (
             <button
               type="button"
               className={styles.dismiss}

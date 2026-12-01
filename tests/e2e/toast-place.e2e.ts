@@ -30,10 +30,15 @@ async function overlap(a: Locator, b: Locator): Promise<boolean> {
 const said = (page: Page) => page.locator('[data-part="toast-text"]');
 const named = (page: Page) => page.locator('[data-part="toast-thing"]');
 
-/** One line for a toast that names nothing, two for one that names a thing: no taller. */
-async function lines(page: Page, count: 1 | 2): Promise<void> {
-  const height = (await toast(page).boundingBox())?.height ?? 0;
-  expect(height).toBeLessThanOrEqual(count === 1 ? 44 : 60);
+/**
+ * What happened is said whole, wrapping if it must: nothing of it is cut. The name under it is one
+ * line, cut where it does not fit.
+ */
+async function readable(page: Page): Promise<void> {
+  expect(await said(page).evaluate((e) => e.scrollHeight <= e.clientHeight + 1)).toBe(true);
+  if ((await named(page).count()) === 0) return;
+  const line = await named(page).evaluate((e) => parseFloat(getComputedStyle(e).lineHeight));
+  expect((await named(page).boundingBox())?.height ?? 0).toBeLessThanOrEqual(line + 1);
 }
 
 /** Its actions stand centred on the toast's height. */
@@ -79,7 +84,7 @@ test.describe("[A7.toast.place.e2e] The toast says what happened and to what, wh
           await expect(named(page)).toHaveText(
             (await acted.locator('[data-part="title"]').textContent()) ?? "",
           );
-          await lines(page, 2);
+          await readable(page);
           await centred(page);
           if (width === 1440) expect(await overlap(toast(page), acted)).toBe(false);
           await picture(page, `toast-undo-${String(width)}-${theme}.png`);
@@ -95,17 +100,24 @@ test.describe("[A7.toast.place.e2e] The toast says what happened and to what, wh
           .click();
         const window = page.locator('[data-part="window-dialog"]');
         await expect(window).toBeVisible();
-        for (const width of [1440, 1280, 1024] as const) {
-          await page.setViewportSize({ width, height: 900 });
+        for (const [width, height] of [
+          [1440, 900],
+          [1280, 900],
+          [1280, 720],
+          [1024, 900],
+        ] as const) {
+          await page.setViewportSize({ width, height });
           const pen = window
             .getByRole("button", { name: "Add a brief" })
             .or(window.getByRole("button", { name: "Edit the brief" }));
           await pen.click();
           await page.keyboard.press("ControlOrMeta+a");
-          await page.keyboard.type(`For the charity shop (${theme}, ${String(width)})`);
+          await page.keyboard.type(
+            `For the charity shop (${theme}, ${String(width)}x${String(height)})`,
+          );
           await page.keyboard.press("Enter");
           await expect(said(page)).toHaveText("Brief changed");
-          await lines(page, 2);
+          await readable(page);
           for (const part of [
             '[data-part="composer"]',
             '[data-part="note"]',
@@ -114,6 +126,7 @@ test.describe("[A7.toast.place.e2e] The toast says what happened and to what, wh
             expect(await overlap(toast(page), window.locator(part).first())).toBe(false);
           }
           if (width !== 1280) await picture(page, `toast-window-${String(width)}-${theme}.png`);
+          if (height === 720) await picture(page, `toast-window-1280x720-${theme}.png`);
         }
         await page.setViewportSize({ width: 1440, height: 900 });
         await page.keyboard.press("Escape");
@@ -126,10 +139,39 @@ test.describe("[A7.toast.place.e2e] The toast says what happened and to what, wh
         await expect(said(page)).toContainText("Added to");
         await expect(named(page)).toHaveCount(0);
         await expect(toast(page).getByRole("button")).toHaveCount(0);
-        await lines(page, 1);
+        await readable(page);
         await picture(page, `toast-plain-1440-${theme}.png`);
+        // Another view leaves it behind: nothing to take back, and no add that opens what it made.
+        await page
+          .getByRole("navigation", { name: "Views and projects" })
+          .locator('a[data-view="inbox"]')
+          .click();
+        await expect(said(page)).toHaveCount(0);
+        await page
+          .getByRole("navigation", { name: "Views and projects" })
+          .locator('a[data-view="open"]')
+          .click();
       },
       ["sumi", "washi"],
     );
+  });
+
+  test("a discarded new task's toast is plain, kept until closed, and its Undo brings the words back", async ({
+    page,
+    world,
+  }) => {
+    const tag = test.info().project.name;
+    await signIn(page, world, `/s/${world.mira.id}/inbox`);
+    await showsSpace(page, world.mira.name);
+    await page.locator('[data-part="top-new"]').click();
+    const window = page.locator('[data-part="window-dialog"]');
+    await page.keyboard.type(`Sweep the porch (${tag})`);
+    await window.locator('[data-part="new-discard"]').click();
+    await expect(said(page)).toHaveText("The new task's words were discarded.");
+    await expect(toast(page)).toHaveAttribute("data-kind", "info");
+    await expect(toast(page).locator('[data-part="toast-dismiss"]')).toBeVisible();
+    await toast(page).getByRole("button", { name: "Undo" }).click();
+    await expect(window.locator('[data-part="new-title"]')).toHaveValue(`Sweep the porch (${tag})`);
+    await page.keyboard.press("Escape");
   });
 });
