@@ -11,7 +11,7 @@ import { FOLDER_MARKER } from "@ttasks/brand";
 import { toolCaller } from "../src/mcp/index.ts";
 import { DATA_WORD } from "../src/mcp/text.ts";
 import { opCall, type Binding, type Caller } from "../src/ops/index.ts";
-import { readFolders } from "../src/ops/read.ts";
+import { readProjectFolderAll } from "../src/ops/read.ts";
 import { launchContext } from "./agents.ts";
 import { contractWorld, type ContractWorld } from "./contract/suite.ts";
 import { openMcp, RawMcp, textOf } from "./mcp-helpers.ts";
@@ -67,7 +67,7 @@ const reader = () => {
   return served.reader;
 };
 const folderOf = async (project: string) =>
-  (await readFolders(reader(), "project", project)).map((f) => f.path);
+  (await readProjectFolderAll(reader(), project)).map((f) => f.stored);
 
 const idOf = (answer: Json, at: "owner" | "group"): string => String((answer[at] as Json)["id"]);
 
