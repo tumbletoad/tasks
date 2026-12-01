@@ -132,7 +132,7 @@ const tools = (): Say => {
     changeTask: (field) =>
       `${updateTask}. Pass base: ${baseFrom(getTask, addTasks, updateTask, `the ${field}`)}. A description append needs none and is no base.`,
     changeAny: `${updateTask}. clear empties ${CLEARED}; description takes mode "replace" (an empty text clears it) or "append". set, clear and a description replace take base: ${baseFrom(getTask, addTasks, updateTask)}. A description append takes none.`,
-    filing: `- Filing: ${updateTask} with set.under, the project's path or ID, and set.status and set.inbox false in the same call. Each takes base, the as_of of your ${getTask}, and a new request_id.`,
+    filing: `- Filing: ${updateTask} with set.under, the project's path or ID, and set.status and set.inbox false in the same call. It takes base, the as_of of your ${getTask}, and a new request_id.`,
     groupChange: (what) =>
       `Each needs base, the as_of of an answer that listed ${what}, and a new request_id.`,
     writes: `A write takes a new request_id, reused only to retry it. On a conflict, read the task again. ${SEND_AGAIN}`,
@@ -202,7 +202,7 @@ const commands = (surface: CliSurface, list?: Taught[]): Say => {
     effort: `effort takes exactly one size's name: ${cli("add <title> --effort <size>")}, or ${cli("set <task> effort=<size>")}; ${cli("set <task> --clear effort")} empties it.`,
     changeTask: (field) => `${cli(`set <task> ${field}=<text>`)}. ${base}`,
     changeAny: `${cli("set <task> <field>=<value>")}, and ${cli("set <task> --clear <field>")} empties ${CLEARED}. A description goes on stdin: ${onStdin("set <task> --input -", '{"description": {"mode": "replace", "text": "<text>"}}')} replaces it (an empty text clears it), and ${onStdin("set <task> --input -", '{"description": {"mode": "append", "text": "<text>"}}')} adds to it, which needs no base. ${base}`,
-    filing: `- Filing: ${cli("set <task> --under <path>")}; then ${cli("set <task> status=<status> inbox=false")}. ${base}`,
+    filing: `- Filing: ${cli("set <task> under=<path> status=<status> inbox=false")}. ${base}`,
     groupChange: (what) =>
       surface.person
         ? "The command reads the base itself."
@@ -249,7 +249,7 @@ const library = (s: Say): string[] => [
 /** Organizing: one kind of project at any depth, named by its path. */
 const organizing = (s: Say): string[] => [
   `- The Inbox: ${s.inbox}. Projects at any depth, each with its path and open tasks: ${s.list}; path lists one project and all under it; ${s.archived}.`,
-  `- The same work elsewhere: ${s.search} the task's title words first; project:<path> keeps a search to one project and all under it.`,
+  `- The same work elsewhere: ${s.search} the task's title words first; project:<path> keeps it to one project and all under it.`,
   `- While sorting, use ${s.addEntry} only for what the user must know.`,
   s.filing,
   `- A project: ${s.createPath("its path")} makes it as written, and the missing levels above it. A missing level named close to an existing one is refused as a typo; its own name is not checked.`,

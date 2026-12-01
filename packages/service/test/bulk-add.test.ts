@@ -264,8 +264,8 @@ describe("[A3.bulk.dates] work recreated from another tool keeps when it happene
     async () => {
       const added = await call("task.add", {
         tasks: [
-          { title: "Dated by day", area: "History", created: "2025-03-04" },
-          { title: "Dated by instant", area: "History", created: "2025-03-04T14:05:00+01:00" },
+          { title: "Dated by day", under: "History", created: "2025-03-04" },
+          { title: "Dated by instant", under: "History", created: "2025-03-04T14:05:00+01:00" },
         ],
         request_id: rid(),
       });
@@ -418,7 +418,7 @@ describe("[A3.bulk.refusals] a refusal says what to change", () => {
       "The base is from another copy of the space, or from before it was restored: read again.",
     );
     const close = await tool("add_tasks", {
-      tasks: [{ title: "Close", area: "Refusal" }],
+      tasks: [{ title: "Close", under: "Refusal" }],
       request_id: rid(),
     });
     expect(close).toContain(
@@ -445,7 +445,7 @@ describe("[A3.bulk.paging] an agent that pages through search sees every task on
         });
       }
       const seen: string[] = [];
-      let text = await tool("search", { q: 'area:"Paging"', limit: 50 });
+      let text = await tool("search", { q: 'project:"Paging"', limit: 50 });
       for (let pages = 0; pages < 40; pages += 1) {
         expect(text).not.toContain("not shown");
         seen.push(...[...text.matchAll(/^([A-Z]+-\d+) · /gmu)].map((m) => m[1] ?? ""));
@@ -495,8 +495,8 @@ describe("[A3.bulk.small] the counts and warnings an agent checks its work by", 
   test("two drafts of one call with the same title in one group are a possible duplicate", async () => {
     const added = await call("task.add", {
       tasks: [
-        { title: "Order printer toner", area: "Twins" },
-        { title: "Order printer toner", area: "Twins" },
+        { title: "Order printer toner", under: "Twins" },
+        { title: "Order printer toner", under: "Twins" },
       ],
       request_id: rid(),
     });
@@ -509,8 +509,8 @@ describe("[A3.bulk.small] the counts and warnings an agent checks its work by", 
   test("a section says how many of its tasks an earlier section lists", async () => {
     await call("task.add", {
       tasks: [
-        { title: "Waits and is due", area: "Waits", status: "waiting", due: "today" },
-        { title: "Waits on a person", area: "Waits", status: "waiting", waiting_on: "Ops" },
+        { title: "Waits and is due", under: "Waits", status: "waiting", due: "today" },
+        { title: "Waits on a person", under: "Waits", status: "waiting", waiting_on: "Ops" },
       ],
       request_id: rid(),
     });

@@ -93,8 +93,7 @@ describe("[A5.3.6.http.row-children] a task's row carries its sources and where 
         tasks: [
           {
             title: "Fixture four sources",
-            area: "Client work",
-            project: "Portal",
+            under: "Client work/Portal",
             sources: [source(1), source(2), source(3), source(4)],
           },
           { title: "Fixture gone folder" },
@@ -297,7 +296,7 @@ describe("[M6.page.run-feed] a run on a project names the project, and carries n
       path: "Fixture feed yard",
       request_id: rid(),
     })) as { group: { id: string } };
-    const project = made.group.id;
+    const project = made.project.id;
     const served = service.ops.spaces().find((s) => s.writer !== undefined);
     const writer = served?.writer;
     if (writer === undefined || served?.id === undefined) throw new Error("no space is open");

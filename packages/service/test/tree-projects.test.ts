@@ -1,6 +1,6 @@
 // Projects at any depth on a space on the new storage, through organize (group.manage), as a person
 // and an agent keep them: made inside a project at any depth, renamed, moved with what is under
-// them, archived and back; the list as the tree; a search in: a project; get_task's trail; a
+// them, archived and back; the list as the tree; a search project: a project; get_task's trail; a
 // project's folder here, made with it, set and cleared; a new task filed under a project. The
 // tree's invariants hold after every step (tree-world.ts). A space on today's storage changes
 // nothing and refuses what only the tree has by name. Fixture text only.
@@ -97,10 +97,10 @@ describe("[S2.tree.projects.service] projects at any depth through organize on a
 
   test("the list answers as the tree, with each project's open tasks below it counted once", async () => {
     const added = (await w.call("task.add", {
-      tasks: [{ title: "Measure the corner", project: worktop }],
+      tasks: [{ title: "Measure the corner", under: worktop }],
     })) as { tasks: { ref: string }[] };
     measure = added.tasks[0]?.ref ?? "";
-    await w.call("task.add", { tasks: [{ title: "Book the electrician", project: renovation }] });
+    await w.call("task.add", { tasks: [{ title: "Book the electrician", under: renovation }] });
     expect(await w.problems()).toEqual([]);
     const list = await organize("list");
     const count = (path: string) => list.projects.find((p) => p.path === path)?.active;
@@ -117,7 +117,7 @@ describe("[S2.tree.projects.service] projects at any depth through organize on a
     ]);
   });
 
-  test("get_task's trail has a level per project above the task, and in: means all under it", async () => {
+  test("get_task's trail has a level per project above the task, and project: means all under it", async () => {
     const got = (await w.call("task.get", { task: measure })) as {
       trail: { kind: string; title: string }[];
     };
@@ -128,13 +128,13 @@ describe("[S2.tree.projects.service] projects at any depth through organize on a
       "Home",
       "Grove",
     ]);
-    expect(await found("in:Home/Renovation")).toEqual([
+    expect(await found("project:Home/Renovation")).toEqual([
       "Book the electrician",
       "Measure the corner",
     ]);
-    expect(await found(`in:${kitchen}`)).toEqual(["Measure the corner"]);
-    expect(await found("in:Writing")).toEqual([]);
-    const unknown = await w.refused("task.search", { q: "in:Home/Attic" });
+    expect(await found(`project:${kitchen}`)).toEqual(["Measure the corner"]);
+    expect(await found("project:Writing")).toEqual([]);
+    const unknown = await w.refused("task.search", { q: "project:Home/Attic" });
     expect(unknown.code).toBe("not_found");
   });
 
@@ -336,8 +336,8 @@ describe("[S2.tree.projects.service] projects at any depth through organize on a
       },
       AGENT,
     );
-    expect(await found("in:Api")).toEqual(["Version the routes"]);
-    expect(await found('in:"Studio/Sites"')).toEqual(["Fix the footer"]);
+    expect(await found("project:Api")).toEqual(["Version the routes"]);
+    expect(await found('project:"Studio/Sites"')).toEqual(["Fix the footer"]);
     expect(await w.problems()).toEqual([]);
   });
 
@@ -414,8 +414,8 @@ describe("[S2.tree.projects.service] projects at any depth through organize on a
       AGENT,
     )) as { tasks: { result: string; ref: string }[] };
     expect(added.tasks.map((t) => t.result)).toEqual(["created", "created", "created"]);
-    expect(await found(`in:${herbs}`)).toEqual(["Order the seeds", "Pick the pots"]);
-    expect(await found("in:Garden")).not.toContain("Loose end");
+    expect(await found(`project:${herbs}`)).toEqual(["Order the seeds", "Pick the pots"]);
+    expect(await found("project:Garden")).not.toContain("Loose end");
     const seeds = (await w.call("task.get", { task: added.tasks[0]?.ref })) as {
       task: { due?: string; sources: unknown[] };
       trail: { title: string }[];
@@ -438,7 +438,7 @@ describe("[S2.tree.projects.service] projects at any depth through organize on a
       AGENT,
     )) as { follow_ups: { result: string }[] };
     expect(done.follow_ups.map((f) => f.result)).toEqual(["created"]);
-    expect(await found('in:"Garden/Beds"')).toContain("Water them");
+    expect(await found('project:"Garden/Beds"')).toContain("Water them");
 
     // A path that names no project makes none, and says which names are close.
     const typo = await w.refused(
@@ -452,7 +452,7 @@ describe("[S2.tree.projects.service] projects at any depth through organize on a
     // Where it goes is said once.
     const twice = await w.refused(
       "task.add",
-      { tasks: [{ title: "Twice", under: "Garden", project: "Beds" }] },
+      { tasks: [{ title: "Twice", under: "Garden", under: "Beds" }] },
       AGENT,
     );
     expect(twice.data["issues"]).toEqual([
@@ -475,8 +475,8 @@ describe("[S2.tree.projects.service] projects at any depth through organize on a
     )) as { tasks: { ref: string }[] };
     const folderOf = async (ref: string | undefined) =>
       ((await w.call("task.get", { task: ref })) as { task: Json }).task["folder"];
-    expect(await found("in:Depot")).toEqual([]);
-    expect(await found("in:Yard")).toEqual(["In the yard"]);
+    expect(await found("project:Depot")).toEqual([]);
+    expect(await found("project:Yard")).toEqual(["In the yard"]);
     expect(await folderOf(added.tasks[0]?.ref)).toMatchObject({
       path: stored("tools"),
       of: "task",
@@ -494,7 +494,7 @@ describe("[S2.tree.projects.service] projects at any depth through organize on a
       },
       AGENT,
     )) as { follow_ups: { ref: string }[] };
-    expect(await found("in:Depot")).toEqual([]);
+    expect(await found("project:Depot")).toEqual([]);
     expect(await found("Top again")).toEqual(["Top again"]);
     expect(await folderOf(done.follow_ups[0]?.ref)).toMatchObject({
       path: stored("tools"),
@@ -506,8 +506,8 @@ describe("[S2.tree.projects.service] projects at any depth through organize on a
   test("a project's completed search finds what was finished in it and in every project below", async () => {
     const added = (await w.call("task.add", {
       tasks: [
-        { title: "Fit the drawer", project: `${kitchen}/Sink` },
-        { title: "Sand the edge", project: kitchen },
+        { title: "Fit the drawer", under: `${kitchen}/Sink` },
+        { title: "Sand the edge", under: kitchen },
       ],
     })) as { tasks: { ref: string }[] };
     await w.call(
@@ -515,10 +515,10 @@ describe("[S2.tree.projects.service] projects at any depth through organize on a
       { task: added.tasks[0]?.ref, outcome: "Fitted", library: "nothing reusable", base: w.seen() },
       AGENT,
     );
-    expect(await found(`in:${kitchen} is:completed`)).toEqual(["Fit the drawer"]);
+    expect(await found(`project:${kitchen} is:completed`)).toEqual(["Fit the drawer"]);
     // By its path too, quoted, as the project's screen links to it.
     const path = (await organize("list", { path: kitchen })).projects[0]?.path ?? "";
-    expect(await found(`in:"${path}" is:completed`)).toEqual(["Fit the drawer"]);
+    expect(await found(`project:"${path}" is:completed`)).toEqual(["Fit the drawer"]);
     expect(await w.problems()).toEqual([]);
   });
 });

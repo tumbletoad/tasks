@@ -127,10 +127,10 @@ async function rowOf(f: Fixture, ref: string) {
 describe("[A3.3.4.add.names] add_tasks: areas and projects by name, the Inbox and possible duplicates", () => {
   test("an area and a project match by name or slug, ignoring case", async () => {
     const added = await add(fx, script, [
-      { title: "Names one", area: "lumen" },
-      { title: "Names two", project: "PORTAL" },
-      { title: "Names three", area: "Home" },
-      { title: "Names five", area: "LUMEN", project: "portal" },
+      { title: "Names one", under: "lumen" },
+      { title: "Names two", under: "PORTAL" },
+      { title: "Names three", under: "Home" },
+      { title: "Names five", under: "LUMEN/portal" },
     ]);
     const refs = added.tasks.map((t) => t.ref ?? "");
     const rows = await Promise.all(refs.map((ref) => rowOf(fx, ref)));
@@ -147,7 +147,7 @@ describe("[A3.3.4.add.names] add_tasks: areas and projects by name, the Inbox an
   test("a name close to an existing one is refused with it in data.suggestions, never in the message", async () => {
     const body = await refusal(
       call(fx, script, "task.add", {
-        tasks: [{ title: "Typo", area: "Lumn" }],
+        tasks: [{ title: "Typo", under: "Lumn" }],
         request_id: rid(),
       }),
     );
@@ -158,7 +158,7 @@ describe("[A3.3.4.add.names] add_tasks: areas and projects by name, the Inbox an
     expect(`${body.message} ${body.hint ?? ""}`).not.toContain("Lumen");
     const project = await refusal(
       call(fx, script, "task.add", {
-        tasks: [{ title: "Typo", project: "Portl" }],
+        tasks: [{ title: "Typo", under: "Portl" }],
         request_id: rid(),
       }),
     );
@@ -180,9 +180,9 @@ describe("[A3.3.4.add.names] add_tasks: areas and projects by name, the Inbox an
     const before = groups();
     const request = rid();
     const drafts = [
-      { title: "Plant the beds", area: "Gardening", project: "Spring beds" },
-      { title: "Order seeds", area: "gardening", project: "spring beds" },
-      { title: "Fix the gate", project: "Gate" },
+      { title: "Plant the beds", under: "Gardening/Spring beds" },
+      { title: "Order seeds", under: "gardening/spring beds" },
+      { title: "Fix the gate", under: "Gate" },
     ];
     const added = await add(organized, script, drafts, request);
     expect(added.tasks.map((t) => t.result)).toEqual(["created", "created", "created"]);
@@ -217,7 +217,7 @@ describe("[A3.3.4.add.names] add_tasks: areas and projects by name, the Inbox an
     expect(
       await refusal(
         call(organized, script, "task.add", {
-          tasks: [{ title: "Typo", area: "Gardenign" }],
+          tasks: [{ title: "Typo", under: "Gardenign" }],
           request_id: rid(),
         }),
       ),
@@ -230,15 +230,15 @@ describe("[A3.3.4.add.names] add_tasks: areas and projects by name, the Inbox an
       refusal(call(drafted, script, "task.add", { tasks, request_id: rid() }));
     expect(
       await refused([
-        { title: "One", area: "Clients", project: "Website" },
-        { title: "Two", area: "Family", project: "Website" },
-        { title: "Three", project: "Website" },
+        { title: "One", under: "Clients/Website" },
+        { title: "Two", under: "Family/Website" },
+        { title: "Three", under: "Website" },
       ]),
     ).toMatchObject({ code: "ambiguous", data: { issues: [{ path: "tasks.2.project" }] } });
     expect(
       await refused([
-        { title: "One", area: "Errands" },
-        { title: "Two", area: "Errnads" },
+        { title: "One", under: "Errands" },
+        { title: "Two", under: "Errnads" },
       ]),
     ).toMatchObject({
       code: "invalid_input",
@@ -246,8 +246,8 @@ describe("[A3.3.4.add.names] add_tasks: areas and projects by name, the Inbox an
     });
     expect(
       await refused([
-        { title: "One", area: "Garden", project: "Raised beds" },
-        { title: "Two", area: "Garden", project: "Raised bdes" },
+        { title: "One", under: "Garden/Raised beds" },
+        { title: "Two", under: "Garden/Raised bdes" },
       ]),
     ).toMatchObject({
       code: "invalid_input",
@@ -256,8 +256,8 @@ describe("[A3.3.4.add.names] add_tasks: areas and projects by name, the Inbox an
     expect(drafted.base()).toBe(before);
     // Named once more, with or without its area, the new project is the one the call makes.
     const added = await add(drafted, script, [
-      { title: "One", area: "Garden", project: "Raised beds" },
-      { title: "Two", project: "raised beds" },
+      { title: "One", under: "Garden/Raised beds" },
+      { title: "Two", under: "raised beds" },
     ]);
     const rows = await Promise.all(added.tasks.map((t) => rowOf(drafted, t.ref ?? "")));
     expect(rows.map((r) => [r.area, r.project])).toEqual([
@@ -268,7 +268,7 @@ describe("[A3.3.4.add.names] add_tasks: areas and projects by name, the Inbox an
     const node = (id: string) =>
       drafted.conn.prepare("SELECT parent_id, title FROM nodes WHERE id = $id").get({ id });
     const [under] = (
-      await add(drafted, script, [{ title: "Under Home", area: "Home", project: "Portal" }])
+      await add(drafted, script, [{ title: "Under Home", under: "Home/Portal" }])
     ).tasks;
     const row = await rowOf(drafted, under?.ref ?? "");
     expect([row.area, row.project]).toEqual(["Home", "Portal"]);
@@ -282,7 +282,7 @@ describe("[A3.3.4.add.names] add_tasks: areas and projects by name, the Inbox an
     const agent = await add(fx, script, [
       { title: "Inbox one" },
       { title: "Inbox two", inbox: false },
-      { title: "Inbox three", area: "Home", inbox: true },
+      { title: "Inbox three", under: "Home", inbox: true },
     ]);
     const mine = await add(fx, user, [{ title: "Inbox four" }]);
     const flags = await Promise.all(
@@ -293,13 +293,13 @@ describe("[A3.3.4.add.names] add_tasks: areas and projects by name, the Inbox an
 
   test("a similar title in the group a task lands in is a warning that never blocks, and a replay says it again", async () => {
     const [first] = (
-      await add(fx, user, [{ title: "Fix appointment time zones", project: "portal" }])
+      await add(fx, user, [{ title: "Fix appointment time zones", under: "portal" }])
     ).tasks;
     const request = rid();
     const drafts = [
-      { title: "Fix appointment timezones", project: "Portal" },
-      { title: "Fix appointment time zones", area: "Home" },
-      { title: "Fix appointment time zones 2", project: "Portal" },
+      { title: "Fix appointment timezones", under: "Portal" },
+      { title: "Fix appointment time zones", under: "Home" },
+      { title: "Fix appointment time zones 2", under: "Portal" },
     ];
     const added = await add(fx, script, drafts, request);
     expect(added.tasks.map((t) => t.result)).toEqual(["created", "created", "created"]);
@@ -329,7 +329,7 @@ describe("[A3.3.4.add.names] add_tasks: areas and projects by name, the Inbox an
       "applied",
     );
     const request = rid();
-    const drafts = [{ title: "Long area name", area: name }];
+    const drafts = [{ title: "Long area name", under: name }];
     const first = await add(edited, script, drafts, request);
     expect(first.tasks.map((t) => t.result)).toEqual(["created"]);
     const again = await add(edited, script, drafts, request);
@@ -338,7 +338,7 @@ describe("[A3.3.4.add.names] add_tasks: areas and projects by name, the Inbox an
     // update_task's set takes names the same way, and replays the same way.
     const update = {
       task: first.tasks[0]?.ref ?? "",
-      set: { area: name, brief: "Fixture summary." },
+      set: { under: name, brief: "Fixture summary." },
       base: edited.base(),
       request_id: rid(),
     };
@@ -354,7 +354,7 @@ describe("[A3.3.4.add.names] add_tasks: areas and projects by name, the Inbox an
     const ref = task?.ref ?? "";
     await call(fx, script, "task.update", {
       task: ref,
-      set: { area: "HOME" },
+      set: { under: "HOME" },
       base: fx.base(),
       request_id: rid(),
     });
@@ -362,7 +362,7 @@ describe("[A3.3.4.add.names] add_tasks: areas and projects by name, the Inbox an
     const finished = (await call(fx, script, "task.finish", {
       task: ref,
       outcome: "Moved.",
-      follow_ups: [{ title: "Follow-up by name", project: "portal" }],
+      follow_ups: [{ title: "Follow-up by name", under: "portal" }],
       base: fx.base(),
       request_id: rid(),
     })) as { follow_ups: { ref?: string }[] };
@@ -860,7 +860,7 @@ describe("[A3.3.4.search.text] search's text through the request path", () => {
     const tool = TOOLS.find((t) => t.name === "search");
     expect(tool).toBeDefined();
     await call(indexed, user, "task.add", {
-      tasks: [{ title: "Searchable fixture task", project: "portal" }],
+      tasks: [{ title: "Searchable fixture task", under: "portal" }],
       request_id: rid(),
     });
     const found = await call(indexed, script, "task.search", { q: "searchable" });

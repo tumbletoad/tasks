@@ -321,7 +321,7 @@ describe("[S2.tree.links.service] sources on any node and links across the tree"
     const reader = served;
     const original = reader.transaction.bind(reader);
     const shed = await w.call("group.manage", { action: "create", path: "Home/Shed" });
-    const id = (shed["group"] as { id: string }).id;
+    const id = (shed["project"] as { id: string }).id;
     let made: Json | undefined;
     const held: typeof reader.transaction = async (mode, queries) => {
       const answer = await original(mode, queries);

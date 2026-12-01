@@ -86,7 +86,7 @@ async function addProject(space: string, title: string): Promise<void> {
     { space, op: "group.manage", input: { action: "create", path: title, request_id: rid() } },
     { timeoutMs: 60_000 },
   )) as { group: { id: string } };
-  tasks.set(title, { id: made.group.id, ref: title, space });
+  tasks.set(title, { id: made.project.id, ref: title, space });
 }
 
 async function storeOf(space: string): Promise<SpaceExecutionStore> {

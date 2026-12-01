@@ -208,7 +208,7 @@ describe("[S2.tree.notes.service] notes on a project, the space and a page of a 
 
   test("every note of the person's to agents above a task or a project reaches the agent, or the read says how many more and where", async () => {
     const studio = String(
-      ((await w.call("group.manage", { action: "create", path: "Home/Studio" }))["group"] as Json)[
+      ((await w.call("group.manage", { action: "create", path: "Home/Studio" }))["project"] as Json)[
         "id"
       ],
     );
@@ -249,10 +249,10 @@ describe("[S2.tree.notes.service] notes on a project, the space and a page of a 
 
   test("a long instruction from above never takes the room of a project's own: its read shows both whole", async () => {
     const guide = String(
-      ((await w.call("group.manage", { action: "create", path: "Guide" }))["group"] as Json)["id"],
+      ((await w.call("group.manage", { action: "create", path: "Guide" }))["project"] as Json)["id"],
     );
     const print = String(
-      ((await w.call("group.manage", { action: "create", path: "Guide/Print" }))["group"] as Json)[
+      ((await w.call("group.manage", { action: "create", path: "Guide/Print" }))["project"] as Json)[
         "id"
       ],
     );
@@ -411,7 +411,7 @@ describe("[S2.tree.notes.service] notes on a project, the space and a page of a 
 
   test("read goes on through every note: a long one is cut and the cursor passes it, comments read on by their own cursor", async () => {
     const made0 = await w.call("group.manage", { action: "create", path: "Home/Shed" });
-    const id = (made0["group"] as { id: string }).id;
+    const id = (made0["project"] as { id: string }).id;
     await w.call("entry.add", { on: id, kind: "note", text: "Long. ".repeat(1_100) });
     await w.call("entry.add", { on: id, kind: "note", text: "Short and last." });
     const node = renderResult("page.read", await read(id));

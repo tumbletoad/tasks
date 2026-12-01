@@ -64,9 +64,9 @@ describe("[A5.archived.service.feed] an archived group reaches the page, keeps i
     await call("group.manage", { action: "create", path: "Garage/Bikes", request_id: rid() });
     await call("task.add", {
       tasks: [
-        { title: "Fixture sort the boxes", area: "Attic" },
-        { title: "Fixture label the boxes", area: "Attic", project: "Boxes" },
-        { title: "Fixture oil the chain", area: "Garage", project: "Bikes" },
+        { title: "Fixture sort the boxes", under: "Attic" },
+        { title: "Fixture label the boxes", under: "Attic/Boxes" },
+        { title: "Fixture oil the chain", under: "Garage/Bikes" },
       ],
       request_id: rid(),
     });
@@ -177,8 +177,8 @@ describe("[A5.archived.service.where] a new project's answer says where it is: i
       mode: "apply",
       request_id: rid(),
     });
-    expect(live).toMatchObject({ group: { area: { id: idOf("LOFT"), name: "LOFT" } } });
-    expect((live["group"] as { area: Record<string, unknown> }).area).not.toHaveProperty(
+    expect(live).toMatchObject({ group: { under: { id: idOf("LOFT"), name: "LOFT" } } });
+    expect((live["project"] as { under: Record<string, unknown> }).area).not.toHaveProperty(
       "archived",
     );
 

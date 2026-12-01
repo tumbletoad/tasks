@@ -110,7 +110,7 @@ describe("[A1.3.15.folders.shared] any number of projects on one folder", () => 
       const again = await addProject("bugs", "Client work", repo);
       expect(again).toMatchObject({ result: "exists", owner: { id: idOf(bugs, "owner") } });
 
-      // The command line's `area create` with the folder: a fourth, its name text that reads as an
+      // The command line's `project create` with the folder: a fourth, its name text that reads as an
       // instruction, which an agent is only ever shown as data.
       const release = await call(
         "group.manage",
@@ -128,8 +128,8 @@ describe("[A1.3.15.folders.shared] any number of projects on one folder", () => 
         "task.add",
         {
           tasks: [
-            { title: "Fixture feature task", area: "Client work", project: "Feature" },
-            { title: "Fixture bug task", area: "Client work", project: "Bugs" },
+            { title: "Fixture feature task", under: "Client work/Feature" },
+            { title: "Fixture bug task", under: "Client work/Bugs" },
           ],
           request_id: rid(),
         },

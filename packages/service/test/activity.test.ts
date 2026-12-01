@@ -56,7 +56,7 @@ beforeAll(async () => {
   temp = tempRoot("activity");
   space = await treeHost(join(temp.root, "space"));
   const made = await call(user, "group.manage", { action: "create", path: "Lumen/Portal" });
-  project = (made["group"] as { id: string }).id;
+  project = (made["project"] as { id: string }).id;
   await call(user, "group.manage", { action: "create", path: "Home" });
 }, 60_000);
 

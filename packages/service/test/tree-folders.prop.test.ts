@@ -154,7 +154,7 @@ describe("[S2.tree.folders.generated] random sequences of folders on a tree spac
                     const top = parentOf(one.to) === undefined;
                     await s.call("task.update", {
                       task: refs.get(one.task),
-                      set: top ? { area: ids.get(one.to) } : { project: ids.get(one.to) },
+                      set: top ? { under: ids.get(one.to) } : { project: ids.get(one.to) },
                       base: s.seen(),
                     });
                     under.set(one.task, one.to);

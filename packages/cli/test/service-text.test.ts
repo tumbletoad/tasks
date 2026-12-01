@@ -542,7 +542,7 @@ describe("[A3.cli.service-text] a command prints the text the tools read, its ne
         action: "create",
         path: "Paper/Studio/Print/Hall",
       })) as { group: { id: string } };
-      const hall = made.group.id;
+      const hall = made.project.id;
       const description = Array.from({ length: 200 }, (_, k) => `Hall line ${String(k)}.`).join(
         "\n",
       );
@@ -625,7 +625,7 @@ describe("[A3.cli.service-text] a project's open tasks", () => {
       const read = (await shell(["read", "Paper/Studio/Print"])).stdout;
       const line = read.split("\n").find((l) => l.startsWith("Open tasks: "));
       const command = /listed by (ttasks .+)$/u.exec(line ?? "")?.[1];
-      if (command === undefined) throw new Error(`no search in: ${line ?? read}`);
+      if (command === undefined) throw new Error(`no search project: ${line ?? read}`);
       const found = await shell(commandArgs(command).slice(0, -2));
       expect(found.code, found.stderr).toBe(0);
       expect(unmarked(found.stdout)).toMatch(new RegExp(`^${task} · `, "mu"));

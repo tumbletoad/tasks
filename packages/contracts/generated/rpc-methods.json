@@ -1092,6 +1092,10 @@
             "additionalProperties": false,
             "description": "A write: the project it changed",
             "properties": {
+              "archived_in": {
+                "description": "The nearest level above it that is archived, by its path: out of sight with it",
+                "type": "string"
+              },
               "folder": {
                 "description": "Its folder on this machine, the home as ~",
                 "type": "string"

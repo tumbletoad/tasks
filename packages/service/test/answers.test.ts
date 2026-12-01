@@ -143,7 +143,7 @@ describe("[A3.answers.replay] a retry gets what the write did", () => {
     // The answer was lost on the way, so the agent sends the same request again: it replays, and
     // names the group, archived now, as it is.
     const retry = await call("group.manage", again);
-    const group = first["group"] as Json;
+    const group = first["project"] as Json;
     expect(retry).toMatchObject({
       result: "no_change",
       replayed: true,
@@ -256,7 +256,7 @@ describe("[A3.answers.replay] a retry gets what the write did", () => {
 });
 
 describe("[A3.answers.replay-meanwhile] a retry repeats what the write did, and names as of now", () => {
-  const groupId = (answer: Json) => String((answer["group"] as Json)["id"]);
+  const groupId = (answer: Json) => String((answer["project"] as Json)["id"]);
   /** Where an answer's project is: its path in the list the answer carries. */
   const pathOf = (answer: Json) =>
     (answer["projects"] as { id: string; path: string }[]).find((p) => p.id === groupId(answer))
@@ -266,7 +266,7 @@ describe("[A3.answers.replay-meanwhile] a retry repeats what the write did, and 
   test("a project's creation, sent again after the project moved, says it was created and where it is now", async () => {
     const create = { action: "create", path: "Farm/Barn", request_id: rid() };
     const first = await call("group.manage", create, USER);
-    expect(first).toMatchObject({ result: "created", group: { area: { name: "Farm" } } });
+    expect(first).toMatchObject({ result: "created", group: { under: { name: "Farm" } } });
     expect(pathOf(first)).toBe("Farm/Barn");
     await call("group.manage", { action: "create", path: "Coast", request_id: rid() }, USER);
     await call(
@@ -590,7 +590,7 @@ describe("[A3.answers.what-the-writer-did] an answer says what the writer did, n
       { action: "create", path: "Yard/Shed", request_id: rid() },
       USER,
     );
-    const project = String((made["group"] as Json)["id"]);
+    const project = String((made["project"] as Json)["id"]);
     await call("group.manage", { action: "create", path: "Garden", request_id: rid() }, USER);
     const move = {
       action: "move",
@@ -746,12 +746,12 @@ describe("[A3.answers.read-fails] a read after the commit that fails leaves out 
       result: "created",
       group: { kind: "project" },
     });
-    expect((created["group"] as Json)["name"]).toBeUndefined();
+    expect((created["project"] as Json)["name"]).toBeUndefined();
     for (const part of ["areas", "projects", "total_areas", "total_projects"]) {
       expect(created[part], part).toBeUndefined();
     }
     expect(createdAgain).toMatchObject({
-      group: { id: (created["group"] as Json)["id"], name: "Read fails project" },
+      group: { id: (created["project"] as Json)["id"], name: "Read fails project" },
       total_areas: expect.any(Number) as number,
     });
 
@@ -1236,7 +1236,7 @@ describe("[A3.answers.refusal-again] a refused request wrote nothing, and is dec
   test("a refused batch sent again is refused at the same draft, and applies once the space takes it", async () => {
     const input = {
       tasks: [
-        { title: "Makes a group", area: "Refused area", project: "Refused project" },
+        { title: "Makes a group", under: "Refused area/Refused project" },
         { title: "Sized wrongly", effort: "Enormous" },
         { title: "Fine as it is" },
         { title: "Fine as well" },
@@ -1307,8 +1307,7 @@ describe("[A3.answers.groups] an import makes groups only for the drafts it adds
       tasks: [
         {
           title: "Keyed work again",
-          area: "Unused area",
-          project: "Unused project",
+          under: "Unused area/Unused project",
           sources: [ticket("fixture:groups-1")],
         },
       ],
@@ -1330,11 +1329,10 @@ describe("[A3.answers.groups] an import makes groups only for the drafts it adds
       tasks: [
         {
           title: "Keyed elsewhere again",
-          area: "Shared area",
-          project: "Shared project",
+          under: "Shared area/Shared project",
           sources: [ticket("fixture:groups-2")],
         },
-        { title: "New in the shared project", area: "Shared area", project: "Shared project" },
+        { title: "New in the shared project", under: "Shared area/Shared project" },
       ],
       request_id: rid(),
     });

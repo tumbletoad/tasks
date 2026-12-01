@@ -184,7 +184,7 @@ async function written(line: string): Promise<void> {
       ? ["show", target]
       : verb === "page"
         ? ["read", words[2] ?? ""]
-        : ["area", "list"];
+        : ["project", "list"];
   const base = /as_of (\S+)/u.exec((await run([...read, "--space", space])).stdout)?.[1] ?? "";
   const argv = words.map((word) => (word === fill["<as_of>"] ? base : word));
   const ran = await run(argv);
@@ -268,7 +268,7 @@ describe("[A3.3.6.skills.shell-commands] every command a shell is taught or told
       await say(["find", "parent:nothing"]);
       await say(["find", "Fixture", "--limit", "1"]);
       await say(["find", "source:studio:card", "--scope", "library"]);
-      await say(["area", "list"]);
+      await say(["project", "list"]);
       // A change without a base, then one from a read the person changed since.
       await say(["set", other, "brief=Fixture agent's words"]);
       const stale = await asOf(other);
@@ -288,7 +288,7 @@ describe("[A3.3.6.skills.shell-commands] every command a shell is taught or told
       await say(["add", "Fixture plain add"]);
       // Replacements without a base, and a page's from a read the person changed since: each
       // names the read that gives one, a project by its ID where its name needs quoting.
-      await say(["area", "rename", "Paper", "Fixture other"]);
+      await say(["project", "rename", "Paper", "Fixture other"]);
       await say(["page", "set", RACK, "--description", "Fixture agent's", "--why", "Fixture"]);
       const page = fill["<ref>"] ?? "";
       const read = await run(["read", page, ...S]);

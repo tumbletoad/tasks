@@ -197,7 +197,7 @@ describe("[A1.3.15.folders.request-path] a project's folder that does not answer
     const added = (await user.call("op/call", {
       op: "task.add",
       input: {
-        tasks: [{ title: "Fixture slow task", area: "Slow", project: "Fixture slow" }],
+        tasks: [{ title: "Fixture slow task", under: "Slow/Fixture slow" }],
         request_id: "fixture-folder-late-0000004",
       },
     })) as { tasks: { ref: string }[] };

@@ -118,7 +118,7 @@ describe("[S2.tree.subtasks.service] a task with subtasks on a tree space", () =
     // A task moved to another project takes its steps along, in a fresh load and in a tab alike.
     await w.call("task.update", {
       task: refs["paint"],
-      set: { area: ids["garden"] },
+      set: { under: ids["garden"] },
       base: w.seen(),
     });
     await step();

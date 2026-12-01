@@ -641,7 +641,7 @@ describe("[A3.3.4.tools.five] get_task: digest v0, its folder, unbound candidate
       "task.update",
       {
         task: ref,
-        set: { project: "Fixture digest project" },
+        set: { under: "Fixture digest project" },
         base: await asOf(),
         request_id: rid(),
       },

@@ -13,7 +13,7 @@ type Digest = Extract<OutputOf<"task.get">, { view: "digest" }>;
 type Level = NonNullable<Digest["trail"]>[number];
 
 const PROJECT = "p_6e0j4n8s2w6a0e4j8n2s6w0b4f";
-const AREA = "a_4c8g2k6n0r4v8z2d6h0m4q8t2x";
+const TOP = "p_4c8g2k6n0r4v8z2d6h0m4q8t2x";
 const SPACE = "sp_7c0hq2m4w9d8k1r6t3v5x0b2nf";
 
 const row = (ref: string, title: string, brief: string, by = "agent:codex-work") => ({
@@ -116,15 +116,15 @@ describe("[A3.pages.trail] the trail in get_task's first answer", () => {
       "task.get",
       digest([
         project(),
-        level("area", AREA, "Client work", pagesOf(140, 3)),
+        level("project", TOP, "Client work", pagesOf(140, 3)),
         level("space", SPACE, "Mira", pagesOf(103, 3), { count: 5 }),
       ]),
     );
     expect(resultTokens(text)).toBeLessThanOrEqual(DIGEST_TOKENS);
     const lines = text.split("\n");
     const at = (start: string) => lines.findIndex((line) => line.startsWith(start));
-    expect(at("Project Lumen Health:")).toBeLessThan(at("Area Client work:"));
-    expect(at("Area Client work:")).toBeLessThan(at("Space Mira:"));
+    expect(at("Project Lumen Health:")).toBeLessThan(at("Project Client work:"));
+    expect(at("Project Client work:")).toBeLessThan(at("Space Mira:"));
     expect(text).toContain("- M-221 Offset measurements: raw times per clinic");
     expect(text).toContain('+2 more: read target "space"');
   });
@@ -142,15 +142,15 @@ describe("[A3.pages.trail] the trail in get_task's first answer", () => {
       digest(
         [
           project(pagesOf(180, 25)),
-          level("area", AREA, "Client work", pagesOf(300, 25), { count: 40 }),
+          level("project", TOP, "Client work", pagesOf(300, 25), { count: 40 }),
           level("space", SPACE, "Mira", pagesOf(400, 25), { count: 31 }),
         ],
         longLog,
       ),
     );
-    expect(text).toContain("Area Client work: Client work in one line");
+    expect(text).toContain("Project Client work: Client work in one line");
     expect(text).toContain("Space Mira: Mira in one line");
-    expect(text).toMatch(new RegExp(`\\+\\d+ more: read target "${AREA}"`));
+    expect(text).toMatch(new RegExp(`\\+\\d+ more: read target "${TOP}"`));
     expect(text).toMatch(/\+\d+ more: read target "space"/);
     // The far level gives way first.
     expect(text).toContain("M-180");
@@ -271,8 +271,8 @@ describe("[A3.pages.trail] the trail in get_task's first answer", () => {
             count: 30,
             for_agents: { text: standing("project"), at },
           }),
-          level("area", AREA, "Client work", pagesOf(300, 20), {
-            for_agents: { text: standing("area"), at },
+          level("project", TOP, "Client work", pagesOf(300, 20), {
+            for_agents: { text: standing("top"), at },
           }),
           level("space", SPACE, "Mira", pagesOf(400, 3), {
             for_agents: { text: standing("space"), at },
@@ -284,17 +284,17 @@ describe("[A3.pages.trail] the trail in get_task's first answer", () => {
     expect(3 * standing("space").length).toBeGreaterThan(3_200);
     // The tool's limit holds, and only the texts that are never cut take the answer past its target.
     expect(resultTokens(text)).toBeLessThanOrEqual(findEntry("task.get")?.budget?.max ?? 0);
-    for (const who of ["project", "area", "space"]) expect(text).toContain(standing(who).trim());
-    expect(text).toContain("Area Client work: Client work in one line · 20 pages");
+    for (const who of ["project", "top", "space"]) expect(text).toContain(standing(who).trim());
+    expect(text).toContain("Project Client work: Client work in one line · 20 pages");
     expect(text).not.toContain("M-319");
   });
 
   test("a level without a brief says so", () => {
     const text = renderResult(
       "task.get",
-      digest([level("area", AREA, "Client work", [], { brief: "" })]),
+      digest([level("project", TOP, "Client work", [], { brief: "" })]),
     );
-    expect(text).toContain("Area Client work: no brief");
+    expect(text).toContain("Project Client work: no brief");
   });
 
   test("a level's newest source and link, inside the data block, cost the trail at most 150 tokens, and the rest are counted", () => {
@@ -348,13 +348,13 @@ describe("[A3.pages.trail-sections] the trail in get_task with sections", () => 
       "task.get",
       sectionsRead({ description: "Check the offsets. CONTEXT_TAIL" }, [
         project(),
-        level("area", AREA, "Client work", pagesOf(140, 3)),
+        level("project", TOP, "Client work", pagesOf(140, 3)),
       ]),
     );
     const lines = text.split("\n");
     const at = (start: string) => lines.findIndex((line) => line.startsWith(start));
     expect(at("Context")).toBeLessThan(at("Known above this task"));
-    expect(at("Project Lumen Health:")).toBeLessThan(at("Area Client work:"));
+    expect(at("Project Lumen Health:")).toBeLessThan(at("Project Client work:"));
     expect(text).toContain("- M-221 Offset measurements: raw times per clinic");
     expect(text).toContain("- M-140 Page 140: what a reader finds in it");
     const { outside } = blocks(text);
@@ -367,7 +367,7 @@ describe("[A3.pages.trail-sections] the trail in get_task with sections", () => 
     expect(inherited).not.toContain("From the user, for agents: none");
     const nothing = renderResult(
       "task.get",
-      sectionsRead({ instructions: [] }, [level("area", AREA, "Client work", [])]),
+      sectionsRead({ instructions: [] }, [level("project", TOP, "Client work", [])]),
     );
     expect(nothing).toContain("From the user, for agents: none");
     const own = {
@@ -389,7 +389,7 @@ describe("[A3.pages.trail-sections] the trail in get_task with sections", () => 
       "task.get",
       sectionsRead({ description: context }, [
         project(pagesOf(180, 25)),
-        level("area", AREA, "Client work", pagesOf(300, 25), { count: 40 }),
+        level("project", TOP, "Client work", pagesOf(300, 25), { count: 40 }),
         level("space", SPACE, "Mira", pagesOf(400, 25), { count: 31 }),
       ]),
     );

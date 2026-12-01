@@ -60,12 +60,12 @@ function folder(...parts: string[]): string {
   return path;
 }
 
-/** The project and the folder the digest of `ref` names. */
-async function filed(ref: string): Promise<{ project?: string; folder?: unknown }> {
+/** Where the digest of `ref` says the task is, and its folder. */
+async function filed(ref: string): Promise<{ under?: string; folder?: unknown }> {
   const read = TaskGetResult.parse(await call(user, "task.get", { task: ref }));
   if (read.view !== "digest") throw new Error("expected a digest");
   return {
-    ...(read.task.project === undefined ? {} : { project: read.task.project }),
+    ...(read.task.under === undefined ? {} : { under: read.task.under }),
     ...(read.task.folder === undefined ? {} : { folder: read.task.folder }),
   };
 }
@@ -125,17 +125,17 @@ describe("[A3.3.4.folders.agent] an agent's task in the folder it works in", () 
     const added = await addHere("Fixture api task", folder("portal", "api", "src"));
     expect(added.tasks[0]).toMatchObject({ result: "created" });
     expect(await filed(added.tasks[0]?.ref ?? "")).toEqual({
-      project: "Portal",
+      under: "Portal",
       folder: { path: ends(["portal", "api", "src"].join("[\\\\/]")), of: "task" },
     });
     const nested = await addHere("Fixture web task", folder("portal", "web", "app"));
-    expect((await filed(nested.tasks[0]?.ref ?? "")).project).toBe("Portal web");
+    expect((await filed(nested.tasks[0]?.ref ?? "")).under).toBe("Portal web");
   });
 
   test("a task from the project's folder itself takes the project's folder, none of its own", async () => {
     const added = await addHere("Fixture portal task", folder("portal"));
     expect(await filed(added.tasks[0]?.ref ?? "")).toEqual({
-      project: "Portal",
+      under: "Portal",
       folder: { path: ends("portal"), of: "project", level: "Portal" },
     });
   });
@@ -184,13 +184,13 @@ describe("[A3.3.4.folders.agent] an agent's task in the folder it works in", () 
       }),
     );
     expect(done.warnings).toEqual([expect.stringMatching(/^follow_ups\.0\.folder:.*archived/u)]);
-    expect((await filed(done.follow_ups[0]?.ref ?? "")).project).toBeUndefined();
+    expect((await filed(done.follow_ups[0]?.ref ?? "")).under).toBeUndefined();
   });
 
   test("a draft that names its group keeps it, and its folder", async () => {
     const added = TaskAddResult.parse(
       await call(agent, "task.add", {
-        tasks: [{ title: "Fixture named task", area: "Errands", folder: "cwd" }],
+        tasks: [{ title: "Fixture named task", under: "Errands", folder: "cwd" }],
         cwd: folder("portal", "docs"),
         request_id: rid(),
       }),
@@ -212,7 +212,7 @@ describe("[A3.3.4.folders.agent] an agent's task in the folder it works in", () 
       request_id: rid(),
     })) as { follow_ups: { ref: string }[] };
     expect(await filed(done.follow_ups[0]?.ref ?? "")).toEqual({
-      project: "Portal web",
+      under: "Portal web",
       folder: { path: ends("web"), of: "project", level: "Portal web" },
     });
   });
@@ -425,8 +425,8 @@ describe("[A3.3.4.folders.agent] names an earlier draft makes, and where a refus
     const added = TaskAddResult.parse(
       await call(agent, "task.add", {
         tasks: [
-          { title: "Fixture garden task", area: "Garden work" },
-          { title: "Fixture garden task two", area: "garden-work" },
+          { title: "Fixture garden task", under: "Garden work" },
+          { title: "Fixture garden task two", under: "garden-work" },
         ],
         request_id: rid(),
       }),
@@ -442,7 +442,7 @@ describe("[A3.3.4.folders.agent] names an earlier draft makes, and where a refus
     const error = await refused(
       call(agent, "task.add", {
         tasks: [
-          { title: "Fixture first", area: "Fresh area for the index" },
+          { title: "Fixture first", under: "Fresh area for the index" },
           { title: "Fixture second", status: "no-such-status" },
         ],
         request_id: rid(),

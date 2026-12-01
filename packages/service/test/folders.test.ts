@@ -193,7 +193,7 @@ describe("[A1.3.15.folders.request-path] folders through the request path of a r
     // The project and its folder are one change.
     const [task] = TaskAddResult.parse(
       await call(user, "task.add", {
-        tasks: [{ title: "Fix the header", area: "Client work", project: "Portal" }],
+        tasks: [{ title: "Fix the header", under: "Client work/Portal" }],
         request_id: rid(),
       }),
     ).tasks;
@@ -652,7 +652,7 @@ describe("[A1.3.15.folders.request-path] folders through the request path of a r
     const agent = await session("cli-agent", { TTASKS_SPACE: space });
     const added = TaskAddResult.parse(
       await call(agent, "task.add", {
-        tasks: [{ title: "Draft the release notes", area: "Releases", project: "Spring release" }],
+        tasks: [{ title: "Draft the release notes", under: "Releases/Spring release" }],
         request_id: rid(),
       }),
     );
@@ -670,8 +670,8 @@ describe("[A1.3.15.folders.request-path] folders through the request path of a r
     const agent = await session("cli-agent", { TTASKS_SPACE: space });
     await call(agent, "task.add", {
       tasks: [
-        { title: "Plan the launch", area: "Launches", project: "Autumn launch" },
-        { title: "Book the venue", project: "Autumn launch" },
+        { title: "Plan the launch", under: "Launches/Autumn launch" },
+        { title: "Book the venue", under: "Autumn launch" },
       ],
       request_id: rid(),
     });
@@ -679,7 +679,7 @@ describe("[A1.3.15.folders.request-path] folders through the request path of a r
     await Promise.all(
       ["Write the invite", "Order the banners"].map((title) =>
         call(agent, "task.add", {
-          tasks: [{ title, area: "Launches", project: "Winter launch" }],
+          tasks: [{ title, under: "Launches/Winter launch" }],
           request_id: rid(),
         }),
       ),

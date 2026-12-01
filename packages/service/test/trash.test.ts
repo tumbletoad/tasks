@@ -362,7 +362,7 @@ describe("[A3.trash] the Trash through real requests", () => {
       path: "Fixture trash area/Fixture trash project",
       request_id: rid(),
     });
-    const filed = await add({ title: "Fixture filed", project: "Fixture trash project" });
+    const filed = await add({ title: "Fixture filed", under: "Fixture trash project" });
     const done = await add({ title: "Fixture finished" });
     await call("task.finish", { task: done, base: await asOf(), request_id: rid() });
     await remove([filed, done]);
@@ -371,8 +371,7 @@ describe("[A3.trash] the Trash through real requests", () => {
       {
         ref: filed,
         lifecycle: "active",
-        area: "Fixture trash area",
-        project: "Fixture trash project",
+        under: "Fixture trash area/Fixture trash project",
       },
       { ref: done, lifecycle: "completed" },
     ]);

@@ -85,7 +85,7 @@ describe("[S5.link.answers] a phone sees what its screens use, and nothing of th
   test("a capture sends a task's own fields only: no folder, source or log", () => {
     const check = call("/api/v1/op/task.add").check;
     expect(
-      check?.({ tasks: [{ title: "Fixture", due: "2026-12-01", project: "Garden" }] }),
+      check?.({ tasks: [{ title: "Fixture", due: "2026-12-01", under: "Garden" }] }),
     ).toBeUndefined();
     expect(check?.({ tasks: [{ title: "Fixture", folder: "~/work" }] })).toBe("tasks[].folder");
     expect(check?.({ tasks: [{ title: "Fixture", sources: [] }] })).toBe("tasks[].sources");

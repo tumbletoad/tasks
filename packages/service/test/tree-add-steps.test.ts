@@ -131,7 +131,7 @@ describe("[S2.tree.add.duplicates] a tree's duplicate check compares where the t
     await call(space, "task.add", { tasks: [{ title: "Fixture renew passport", under: "Home" }] });
     const added = await call(space, "task.add", {
       tasks: [
-        { title: "Fixture renew passport", area: "Home" },
+        { title: "Fixture renew passport", under: "Home" },
         { title: "Fixture renew passport now", under: "Home" },
       ],
     });

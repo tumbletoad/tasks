@@ -196,7 +196,7 @@ describe("[A1.5.restore.tree-whole] a tree space is backed up daily and by hand 
       });
       const added = await op("task.add", {
         tasks: [
-          { title: "Fix the gate", area: "Garden", project: "Fence" },
+          { title: "Fix the gate", under: "Garden/Fence" },
           { title: "Order the paint" },
         ],
       });

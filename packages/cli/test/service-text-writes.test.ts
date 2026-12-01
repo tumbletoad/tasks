@@ -302,7 +302,7 @@ describe("[A3.cli.service-text] a write's answer is the tool's, its next steps a
             }),
         ],
         [
-          ["area", "create", "Shelf/Fixture drawer"],
+          ["project", "create", "Shelf/Fixture drawer"],
           undefined,
           () =>
             tool("organize", { action: "create", path: "Shelf/Fixture drawer", request_id: id() }),
@@ -619,8 +619,8 @@ describe("[A3.cli.service-text] a write's answer is the tool's, its next steps a
         action: "create",
         path: "Fixture bench",
       })) as { group: { id: string } };
-      const bench = made.group.id;
-      const listed = await shell(["area", "list"]);
+      const bench = made.project.id;
+      const listed = await shell(["project", "list"]);
       const base = /as_of (\S+)/u.exec(listed.stdout)?.[1] ?? "";
       // The list shows each project's ID beside its path, and the skill renames by it.
       expect(listed.stdout).toContain(`Fixture bench (0, id ${bench})`);
@@ -637,24 +637,24 @@ describe("[A3.cli.service-text] a write's answer is the tool's, its next steps a
         base: now,
       });
       // Without a base: refused, with the list that gives one.
-      const plain = await shell(["area", "rename", bench, "Fixture bench agent"]);
+      const plain = await shell(["project", "rename", bench, "Fixture bench agent"]);
       expect(plain.code, plain.stdout).not.toBe(0);
       expect(plain.stderr).toContain(
         `List the projects: ttasks area list --space ${shellWorld.space}`,
       );
       // With the earlier list's base: refused, the person's name shown.
-      const stale = await shell(["area", "rename", bench, "Fixture bench agent", "--base", base]);
+      const stale = await shell(["project", "rename", bench, "Fixture bench agent", "--base", base]);
       expect(stale.code, stale.stderr).toBe(4);
       expect(stale.stderr).toContain("Fixture bench person");
       expect(stale.stderr).toContain(
         "If the newer value contradicts your change, keep it; else run the command again",
       );
       // A folder's replacement and its clearing take the base too.
-      const folder = await shell(["area", "clear_folder", bench]);
+      const folder = await shell(["project", "clear_folder", bench]);
       expect(folder.code).not.toBe(0);
       expect(folder.stderr).toContain("--base");
       // With a fresh list's base: renamed.
-      const fresh = /as_of (\S+)/u.exec((await shell(["area", "list"])).stdout)?.[1] ?? "";
+      const fresh = /as_of (\S+)/u.exec((await shell(["project", "list"])).stdout)?.[1] ?? "";
       const renamed = await shell([
         "area",
         "rename",

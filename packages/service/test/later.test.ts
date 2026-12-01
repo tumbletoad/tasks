@@ -292,7 +292,7 @@ describe("[A3.3.3.mcp.later] what a later step builds", () => {
           sources: [source(n, "Other")],
           on_existing: "add_sources",
         })),
-        { title: "Fixture filed first", area: "Fixture Quince" },
+        { title: "Fixture filed first", under: "Fixture Quince" },
       ],
       request_id: rid(),
     });
@@ -303,7 +303,7 @@ describe("[A3.3.3.mcp.later] what a later step builds", () => {
 
   test("add_tasks says in one line which names made a new area or project, and nothing for a name it found", async () => {
     const made = await call("task.add", {
-      tasks: [{ title: "Fixture filed task", area: "Fixture Harbor", project: "Fixture Quay" }],
+      tasks: [{ title: "Fixture filed task", under: "Fixture Harbor/Fixture Quay" }],
       request_id: rid(),
     });
     expect(made["warnings"]).toEqual([
@@ -322,7 +322,7 @@ describe("[A3.3.3.mcp.later] what a later step builds", () => {
       "Made 4 new areas and 4 new projects for names that matched none (a project, none in its area): tasks.0.area, tasks.1.area, tasks.2.area, tasks.3.area, tasks.0.project and 3 more.",
     ]);
     const found = await call("task.add", {
-      tasks: [{ title: "Fixture second task", area: "fixture harbor", project: "Fixture Quay" }],
+      tasks: [{ title: "Fixture second task", under: "fixture harbor/Fixture Quay" }],
       request_id: rid(),
     });
     expect(found["warnings"] ?? []).toEqual([]);

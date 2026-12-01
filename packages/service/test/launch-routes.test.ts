@@ -269,7 +269,7 @@ async function addTask(
   project?: string,
 ): Promise<{ id: string; ref: string; title: string; folder?: string }> {
   const added = (await write(r, "task.add", {
-    tasks: [{ title, ...(project === undefined ? {} : { area: "Client work", project }) }],
+    tasks: [{ title, ...(project === undefined ? {} : { under: "Client work", project }) }],
   })) as { tasks: { id: string; ref: string }[] };
   const made = added.tasks[0];
   if (made === undefined) throw new Error("no task");

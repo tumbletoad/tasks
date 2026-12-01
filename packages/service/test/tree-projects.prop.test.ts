@@ -178,7 +178,7 @@ async function run(s: Space, m: Model, step: Step, how: Sent, bases: string[]): 
       const again = await send();
       expect(again["as_of"]).toBe(first["as_of"]);
       expect(again["result"]).toBe(first["result"]);
-      expect((again["group"] as Json)["id"]).toBe((first["group"] as Json)["id"]);
+      expect((again["project"] as Json)["id"]).toBe((first["project"] as Json)["id"]);
     }
     return first;
   };
@@ -203,7 +203,7 @@ async function run(s: Space, m: Model, step: Step, how: Sent, bases: string[]): 
         expect(said.code, said.message).toBe("ambiguous");
         return;
       }
-      const id = String((said["group"] as Json)["id"]);
+      const id = String((said["project"] as Json)["id"]);
       if (said["result"] === "no_change") {
         const middle = step.above ? found(parent, "Middle") : [parent];
         expect(middle.flatMap((at) => found(at, step.name))).toContain(id);
@@ -281,7 +281,7 @@ async function run(s: Space, m: Model, step: Step, how: Sent, bases: string[]): 
       if (id === undefined) return;
       const top = m.projects.get(id)?.parent === m.space;
       const added = (await s.call("task.add", {
-        tasks: [{ title: step.title, ...(top ? { area: id } : { project: id }) }],
+        tasks: [{ title: step.title, ...(top ? { under: id } : { project: id }) }],
       })) as { tasks: { ref: string }[] };
       m.tasks.push({ ref: added.tasks[0]?.ref ?? "", under: id, open: true });
       return;
@@ -298,7 +298,7 @@ async function run(s: Space, m: Model, step: Step, how: Sent, bases: string[]): 
     case "search": {
       const id = m.at(step.p);
       if (id === undefined) return;
-      const found = (await s.call("task.search", { q: `in:${id}` })) as {
+      const found = (await s.call("task.search", { q: `project:${id}` })) as {
         rows: { ref?: string }[];
       };
       const want = m.tasks.filter((t) => t.open && m.above(t.under).includes(id)).map((t) => t.ref);

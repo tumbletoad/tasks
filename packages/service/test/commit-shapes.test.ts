@@ -81,7 +81,7 @@ const ticket = (r: Refs) => `fixture:${r.yard}`;
 /** What a person writes and takes back, step by step, on the two tasks of a round. */
 const STEPS: readonly Step[] = [
   ["task.update", (r) => ({ task: r.gate, set: { title: `${r.gate} new gate` } })],
-  ["task.update", (r) => ({ task: r.gate, set: { area: r.yard } })],
+  ["task.update", (r) => ({ task: r.gate, set: { under: r.yard } })],
   ["task.finish", (r) => ({ task: r.gate, outcome: "Fixture hung" })],
   ["task.reopen", (r) => ({ task: r.gate })],
   ["task.finish", (r) => ({ task: r.gate, status: "dropped" })],
@@ -108,7 +108,7 @@ const WRITES: readonly Step[] = [
 /** What an agent writes, which Activity lists. */
 const AGENT: readonly Step[] = [
   ["task.update", (r) => ({ task: r.gate, set: { title: `${r.gate} gate by an agent` } })],
-  ["task.update", (r) => ({ task: r.fence, set: { area: `${r.yard} agent` } })],
+  ["task.update", (r) => ({ task: r.fence, set: { under: `${r.yard} agent` } })],
   ["task.update", (r) => ({ task: r.gate, remove_sources: [ticket(r)] })],
   ["task.finish", (r) => ({ task: r.fence, outcome: "Fixture painted by an agent" })],
   ["task.reopen", (r) => ({ task: r.fence, reason: "Fixture second coat" })],

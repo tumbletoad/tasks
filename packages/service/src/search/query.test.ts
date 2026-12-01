@@ -21,7 +21,7 @@ function refusal(fn: () => unknown): AppError {
 describe("[A3.5.search.parser] the query language", () => {
   test("A3 3.9.2's examples parse into words, phrases, OR groups and filters", () => {
     const q = parseQuery(
-      'timezone "time zone" OR dst status:open,waiting area:client-work p<=2 due<7d',
+      'timezone "time zone" OR dst status:open,waiting project:client-work p<=2 due<7d',
     );
     expect(q.groups.map((g) => g.map((t) => (t.type === "text" ? t.text : t.key)))).toEqual([
       ["timezone"],
@@ -47,14 +47,14 @@ describe("[A3.5.search.parser] the query language", () => {
   });
 
   test("quotes make phrases, a doubled quote is one quote, and a key is letters only", () => {
-    const q = parseQuery('"a ""b"" c" 10:30 area:"Client work" Status:open');
+    const q = parseQuery('"a ""b"" c" 10:30 project:"Client work" Status:open');
     expect(q.groups.flat()).toEqual([
       { type: "text", text: 'a "b" c', phrase: true, negated: false },
       { type: "text", text: "10:30", phrase: false, negated: false },
       { type: "filter", key: "area", op: ":", value: "Client work", negated: false },
       { type: "filter", key: "status", op: ":", value: "open", negated: false },
     ]);
-    expect(printQuery(q)).toBe('"a ""b"" c" 10:30 area:"Client work" status:open');
+    expect(printQuery(q)).toBe('"a ""b"" c" 10:30 project:"Client work" status:open');
     expect(parseQuery('"unterminated phrase').groups[0]?.[0]).toMatchObject({
       text: "unterminated phrase",
       phrase: true,

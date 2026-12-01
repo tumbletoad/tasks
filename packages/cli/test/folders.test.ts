@@ -71,7 +71,7 @@ describe("[A3.3.4.folders.cli] folders at the command line", () => {
     const empty = folder("empty-start");
     const made = join(empty, "fresh");
     const created = await tasks(
-      ["area", "create", "Fixture area/Fixture fresh", "--folder", "fresh", "--create", "--json"],
+      ["project", "create", "Fixture area/Fixture fresh", "--folder", "fresh", "--create", "--json"],
       empty,
     );
     expect(created.code, created.stdout + created.stderr).toBe(0);
@@ -84,13 +84,13 @@ describe("[A3.3.4.folders.cli] folders at the command line", () => {
     const plain = join(empty, "plain");
     mkdirSync(plain);
     expect(statSync(made).mode & 0o777).toBe(statSync(plain).mode & 0o777);
-    const listed = await tasks(["area", "list"], w.root);
+    const listed = await tasks(["project", "list"], w.root);
     expect(listed.stdout).toMatch(/\nFixture area\/Fixture fresh \(0, .*fresh\)\n/u);
 
     // One undo takes back the project, its new area and its folder together.
     const undone = await tasks(["undo", "--yes"], w.root);
     expect(undone.code, undone.stderr).toBe(0);
-    const after = json(await tasks(["area", "list", "--json"], w.root));
+    const after = json(await tasks(["project", "list", "--json"], w.root));
     expect(JSON.stringify(after)).not.toContain("Fixture fresh");
     expect(JSON.stringify(after)).not.toContain("Fixture area");
     // The folder on disk is the person's: the undo leaves it.
@@ -101,7 +101,7 @@ describe("[A3.3.4.folders.cli] folders at the command line", () => {
     const here = folder("already-here");
     writeFileSync(join(here, "notes.txt"), "fixture");
     const created = await tasks(
-      ["area", "create", "Fixture area/Fixture here", "--folder", ".", "--create", "--json"],
+      ["project", "create", "Fixture area/Fixture here", "--folder", ".", "--create", "--json"],
       here,
     );
     expect(created.code, created.stdout).toBe(0);
@@ -113,7 +113,7 @@ describe("[A3.3.4.folders.cli] folders at the command line", () => {
     const parent = folder("lost-reply");
     const made = join(parent, "fresh");
     const lost = await runMain(
-      ["area", "create", "Fixture area/Fixture lost", "--folder", made, "--create", "--json"],
+      ["project", "create", "Fixture area/Fixture lost", "--folder", made, "--create", "--json"],
       {
         home: w.home,
         cwd: parent,
@@ -138,27 +138,27 @@ describe("[A3.3.4.folders.cli] folders at the command line", () => {
     );
     expect(lost.code).toBe(6);
     expect(existsSync(made)).toBe(true);
-    const listed = await tasks(["area", "list"], w.root);
+    const listed = await tasks(["project", "list"], w.root);
     expect(listed.stdout).toMatch(/\nFixture area\/Fixture lost \(0, .*fresh\)\n/u);
   });
 
   test("ttasks area set_folder --here and clear_folder change a project's folder", async () => {
     const at = folder("ledger");
-    const created = await tasks(["area", "create", "Fixture area/Fixture ledger"], w.root);
+    const created = await tasks(["project", "create", "Fixture area/Fixture ledger"], w.root);
     expect(created.code, created.stderr).toBe(0);
     const set = await tasks(
-      ["area", "set_folder", "Fixture area/Fixture ledger", "--here", "--json"],
+      ["project", "set_folder", "Fixture area/Fixture ledger", "--here", "--json"],
       at,
     );
     expect(set.code, set.stdout + set.stderr).toBe(0);
     expect(json(set)).toMatchObject({ result: "folder_set", group: { folder: ends("ledger") } });
     const cleared = await tasks(
-      ["area", "clear_folder", "Fixture area/Fixture ledger", "--json"],
+      ["project", "clear_folder", "Fixture area/Fixture ledger", "--json"],
       w.root,
     );
     expect(cleared.code, cleared.stdout + cleared.stderr).toBe(0);
     expect(json(cleared)).toMatchObject({ result: "folder_cleared" });
-    const listed = await tasks(["area", "list"], w.root);
+    const listed = await tasks(["project", "list"], w.root);
     expect(listed.stdout).toMatch(/\nFixture area\/Fixture ledger \(0, id p_[0-9a-z]{26}\)\n/u);
   });
 
@@ -167,7 +167,7 @@ describe("[A3.3.4.folders.cli] folders at the command line", () => {
     // A folder inside TTasks's own data is refused after the CLI made it.
     const inside = join(w.home, "fixture-made");
     const refused = await tasks(
-      ["area", "create", "Fixture area/Fixture refused", "--folder", inside, "--create", "--json"],
+      ["project", "create", "Fixture area/Fixture refused", "--folder", inside, "--create", "--json"],
       parent,
     );
     expect(refused.code).toBe(2);

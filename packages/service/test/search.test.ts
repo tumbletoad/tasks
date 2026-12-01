@@ -192,7 +192,7 @@ describe("[A3.5.search.query] random query strings never raise an SQLite error",
       ),
       { numRuns: 600 },
     );
-    const unknown = await refusal(search({ q: "area:client" }));
+    const unknown = await refusal(search({ q: "project:client" }));
     expect({ code: unknown.code, message: unknown.message }).toEqual({
       code: "not_found",
       message: "No project has this name.",
@@ -338,8 +338,8 @@ describe("[A3.5.search.ranking] ranking, grouping, filters and rows", () => {
     expect(ids(await search({ q: '"radarword violetword"' }))).toEqual([]);
     expect(ids(await search({ q: '"sits in the context" violetword' }))).toEqual([spread]);
     // Filters and negations hold as they do for one document.
-    expect(ids(await search({ q: "radarword violetword area:lumen" }))).toEqual([spread]);
-    expect(ids(await search({ q: "radarword violetword -area:lumen" }))).toEqual([]);
+    expect(ids(await search({ q: "radarword violetword project:lumen" }))).toEqual([spread]);
+    expect(ids(await search({ q: "radarword violetword -project:lumen" }))).toEqual([]);
     expect(ids(await search({ q: "radarword violetword -amberword" }))).toEqual([]);
     // The row's snippet comes from a document that holds one of the words.
     const row = (await search({ q: "radarword amberword" })).rows[0];
@@ -419,7 +419,7 @@ describe("[A3.5.search.ranking] ranking, grouping, filters and rows", () => {
   });
 
   test("filters: an area includes its projects, priority, focus, ids and has:", async () => {
-    expect(ids(await search({ q: "rankword area:Lumen" }))).toEqual([lumen]);
+    expect(ids(await search({ q: "rankword project:Lumen" }))).toEqual([lumen]);
     expect(ids(await search({ q: "rankword p<=2" }))).toEqual([starred]);
     expect(ids(await search({ q: "rankword is:focus" }))).toEqual([starred]);
     expect(ids(await search({ q: `id:${refOf(fx, note)}` }))).toEqual([note]);
@@ -436,12 +436,12 @@ describe("[A3.5.search.ranking] ranking, grouping, filters and rows", () => {
     );
     // A rename moves nothing: the project keeps the name it is stored under (#397).
     send("project.set", { project: fx.areas.home, title: "Elsewhere" });
-    expect(ids(await search({ q: "vocabword area:Elsewhere" }))).toEqual([moved]);
-    expect(ids(await search({ q: "vocabword area:home" }))).toEqual([moved]);
+    expect(ids(await search({ q: "vocabword project:Elsewhere" }))).toEqual([moved]);
+    expect(ids(await search({ q: "vocabword project:home" }))).toEqual([moved]);
     // Refresh the readable files (`view/rebuild`) brings each stored name to its title.
     send("projects.refresh_names", {});
-    expect(ids(await search({ q: "vocabword area:Elsewhere" }))).toEqual([moved]);
-    const former = await refusal(search({ q: "vocabword area:home" }));
+    expect(ids(await search({ q: "vocabword project:Elsewhere" }))).toEqual([moved]);
+    const former = await refusal(search({ q: "vocabword project:home" }));
     expect({ code: former.code, message: former.message }).toEqual({
       code: "not_found",
       message: "No project has this name.",
@@ -470,7 +470,7 @@ describe("[A3.5.search.ranking] ranking, grouping, filters and rows", () => {
       },
     };
     try {
-      const outcome = await runSearch(racing, { q: "racingword area:home" }, envOf(fx)).then(
+      const outcome = await runSearch(racing, { q: "racingword project:home" }, envOf(fx)).then(
         (result) => ids(result),
         (error: unknown) => (error instanceof AppError ? error.code : error),
       );

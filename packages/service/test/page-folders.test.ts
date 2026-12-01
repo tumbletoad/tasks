@@ -610,7 +610,7 @@ describe("[A7.3.12.m5-14.folders-http] The page's folder calls over HTTP, on a t
         const reply = await post(
           w.port(),
           "/api/v1/machine/project_folder",
-          { project: made.group.id },
+          { project: made.project.id },
           { token, headers: { [SPACE_HEADER]: space } },
         );
         expect((JSON.parse(reply.body) as { result: unknown }).result).toEqual({

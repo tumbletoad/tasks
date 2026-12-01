@@ -73,7 +73,7 @@ describe("[S2.tree.reads-on.service] an agent's read says what it holds and its 
 
   test("a project's read counts its open tasks, steps included, with the search that lists them", async () => {
     const { text } = await read("Press");
-    const call = /Open tasks: (\d+), listed by search q "(in:[^"]+)"/u.exec(text);
+    const call = /Open tasks: (\d+), listed by search q "(project:[^"]+)"/u.exec(text);
     expect(call?.[1]).toBe("3");
     const found = TaskSearchResult.parse(await w.call("task.search", { q: call?.[2] }, AGENT));
     expect(found.total).toBe(3);
@@ -167,7 +167,7 @@ describe("[S2.tree.reads-on.service] an agent's read says what it holds and its 
     // A filing that makes its project under the archived one says so too.
     const made = await w.call(
       "task.add",
-      { tasks: [{ title: "Sort the proofs", project: "Shelf/Reference" }] },
+      { tasks: [{ title: "Sort the proofs", under: "Shelf/Reference" }] },
       AGENT,
     );
     expect(renderResult("task.add", made)).toContain(
@@ -175,7 +175,7 @@ describe("[S2.tree.reads-on.service] an agent's read says what it holds and its 
     );
     const live = await w.call(
       "task.add",
-      { tasks: [{ title: "Clean the press", project: "Press" }] },
+      { tasks: [{ title: "Clean the press", under: "Press" }] },
       AGENT,
     );
     expect(live["warnings"]).toEqual([]);
@@ -342,7 +342,7 @@ afterAll(async () => {
 /** A project path made on `s` by organize, its ID. */
 async function made(s: Space, path: string): Promise<string> {
   const said = await s.call("group.manage", { action: "create", path }, USER);
-  return String((said["group"] as Json)["id"]);
+  return String((said["project"] as Json)["id"]);
 }
 
 const describeOn = async (s: Space, target: string, text: string) => {

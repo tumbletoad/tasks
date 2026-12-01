@@ -128,6 +128,10 @@ export const GroupManageResult = z.strictObject({
       id: z.string().regex(idPattern("p")).describe("Its ID"),
       path: z.string().describe("Its path now; absent when it is gone").optional(),
       folder: Folder.optional(),
+      archived_in: z
+        .string()
+        .describe("The nearest level above it that is archived, by its path: out of sight with it")
+        .optional(),
     })
     .describe("A write: the project it changed")
     .optional(),

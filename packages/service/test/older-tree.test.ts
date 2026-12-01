@@ -110,7 +110,7 @@ describe("[S2.older-tree.receipts] a tree space made by an earlier build answers
       [
         CALLERS.agent,
         "task.add",
-        { tasks: [{ title: "Sweep the yard", area: "Yard", log: "Leaves" }] },
+        { tasks: [{ title: "Sweep the yard", under: "Yard", log: "Leaves" }] },
       ],
       [CALLERS.agent, "entry.add", { on: "Garden/Fence", kind: "note", text: "New posts ordered" }],
       [user, "history.undo", {}],

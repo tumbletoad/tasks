@@ -190,7 +190,7 @@ describe("[A3.3.4.tools.eleven] the texts of search, add_tasks, reopen_task, org
 
   test("names, titles, snippets, queries and preference values stand only inside the data block", () => {
     const searched = example("task.search", 0);
-    searched["parsed"] = `area:"${INJECTION}"`;
+    searched["parsed"] = `project:"${INJECTION}"`;
     const [m14, m3] = searched["rows"] as Json[];
     searched["rows"] = [
       { ...m14, title: INJECTION, area: INJECTION, project: INJECTION, snippet: INJECTION },

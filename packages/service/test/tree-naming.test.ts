@@ -66,12 +66,12 @@ describe("[S2.tree.naming] a tree project is named one way in every tool", () =>
       "task.add",
       {
         tasks: [
-          { title: "Check the proof run", project: PROOFS },
-          { title: "Order paper", area: "Workshop/Maps/Print" },
-          { title: "Trim the sheets", area: "Workshop/Maps", project: "Print" },
-          { title: "Ink the margins", project: "Proofs", area: "Workshop/Maps/Print" },
-          { title: "Fold the maps", project: "Maps" },
-          { title: "File the proof", project: ids["Proofs"] },
+          { title: "Check the proof run", under: PROOFS },
+          { title: "Order paper", under: "Workshop/Maps/Print" },
+          { title: "Trim the sheets", under: "Workshop/Maps/Print" },
+          { title: "Ink the margins", under: "Proofs", under: "Workshop/Maps/Print" },
+          { title: "Fold the maps", under: "Maps" },
+          { title: "File the proof", under: ids["Proofs"] },
         ],
       },
       AGENT,
@@ -95,13 +95,12 @@ describe("[S2.tree.naming] a tree project is named one way in every tool", () =>
       "task.add",
       {
         tasks: [
-          { title: "Cut the stencils", project: "Workshop/Maps/Print/Stencils/Large" },
+          { title: "Cut the stencils", under: "Workshop/Maps/Print/Stencils/Large" },
           {
             title: "Cut the small stencils",
-            area: "Workshop/Maps/Print/Stencils",
-            project: "Small",
+            under: "Workshop/Maps/Print/Stencils/Small",
           },
-          { title: "Clean the stencils", project: "Workshop/Maps/Print/Stencils" },
+          { title: "Clean the stencils", under: "Workshop/Maps/Print/Stencils" },
         ],
       },
       AGENT,
@@ -124,7 +123,7 @@ describe("[S2.tree.naming] a tree project is named one way in every tool", () =>
   test("a new name close to a project's in its level is refused with that project's path", async () => {
     const refused = await w.refused(
       "task.add",
-      { tasks: [{ title: "A typo", project: "Workshop/Maps/Print/Prooofs" }] },
+      { tasks: [{ title: "A typo", under: "Workshop/Maps/Print/Prooofs" }] },
       AGENT,
     );
     expect(refused.code).toBe("invalid_input");
@@ -134,7 +133,7 @@ describe("[S2.tree.naming] a tree project is named one way in every tool", () =>
   test("update_task moves a task into the project a path or a nested name names", async () => {
     const added = await w.call("task.add", { tasks: [{ title: "Sort the offcuts" }] }, AGENT);
     const ref = refOf(added);
-    await w.call("task.update", { task: ref, set: { project: PROOFS }, base: w.seen() }, AGENT);
+    await w.call("task.update", { task: ref, set: { under: PROOFS }, base: w.seen() }, AGENT);
     expect(await projectOf(ref)).toBe(ids["Proofs"]);
     await w.call("task.update", { task: ref, under: "Maps", base: w.seen() }, AGENT);
     expect(await projectOf(ref)).toBe(ids["Maps"]);
@@ -166,7 +165,7 @@ describe("[S2.tree.naming] a tree project is named one way in every tool", () =>
     for (const [op, input] of [
       ["page.read", { target: "Proofs" }],
       ["task.add", { tasks: [{ title: "Somewhere", under: "Proofs" }] }],
-      ["task.add", { tasks: [{ title: "Somewhere", project: "Proofs" }] }],
+      ["task.add", { tasks: [{ title: "Somewhere", under: "Proofs" }] }],
       ["task.search", { q: "project:Proofs" }],
     ] as const) {
       const refused = await w.refused(op, input, AGENT);
@@ -176,7 +175,7 @@ describe("[S2.tree.naming] a tree project is named one way in every tool", () =>
   });
 
   test("search's project: and area: take a path and find every task below it", async () => {
-    const found = await w.call("task.search", { q: 'area:"Workshop/Maps/Print"' }, AGENT);
+    const found = await w.call("task.search", { q: 'project:"Workshop/Maps/Print"' }, AGENT);
     const titles = (found["rows"] as Json[]).map((t) => t["title"]);
     expect(titles).toContain("Check the plates");
     expect(titles).toContain("Order paper");
@@ -191,13 +190,13 @@ describe("[S2.tree.naming] a tree project is named one way in every tool", () =>
       { action: "create", path: "Maps", folder: mkdtempSync(join(work, "maps-")) },
       USER,
     );
-    const top = String((made["group"] as Json)["id"]);
+    const top = String((made["project"] as Json)["id"]);
     expect(top).not.toBe(ids["Maps"]);
     const paths = await listed();
     expect(paths.find((p) => p.id === top)?.path).toBe("Maps");
     expect(paths.find((p) => p.id === ids["Maps"])?.path).toBe("Workshop/Maps");
     const picked = await w.call("group.manage", { action: "create", path: "Print" }, USER);
-    expect((await listed()).find((p) => p.id === (picked["group"] as Json)["id"])?.path).toBe(
+    expect((await listed()).find((p) => p.id === (picked["project"] as Json)["id"])?.path).toBe(
       "Print",
     );
     // Under a parent the page sends it by its ID.
@@ -206,13 +205,13 @@ describe("[S2.tree.naming] a tree project is named one way in every tool", () =>
       { action: "create", path: `${ids["Workshop"] ?? ""}/Plates` },
       USER,
     );
-    expect((await listed()).find((p) => p.id === (under["group"] as Json)["id"])?.path).toBe(
+    expect((await listed()).find((p) => p.id === (under["project"] as Json)["id"])?.path).toBe(
       "Workshop/Plates",
     );
     // A draft names a project it makes from the top: a nested name above it is a typo.
     const refused = await w.refused(
       "task.add",
-      { tasks: [{ title: "Fixture sheets", project: "Stencils/Sheets" }] },
+      { tasks: [{ title: "Fixture sheets", under: "Stencils/Sheets" }] },
       AGENT,
     );
     expect(refused.code).toBe("invalid_input");
@@ -223,7 +222,7 @@ describe("[S2.tree.naming] a tree project is named one way in every tool", () =>
   test("an ID after a named level must lie in that level", async () => {
     const refused = await w.refused(
       "task.add",
-      { tasks: [{ title: "Fixture misfile", area: "Archive desk", project: ids["Proofs"] }] },
+      { tasks: [{ title: "Fixture misfile", under: "Archive desk", under: ids["Proofs"] }] },
       AGENT,
     );
     expect(refused.code).toBe("invalid_input");
@@ -250,8 +249,8 @@ describe("[S2.tree.naming] a tree project is named one way in every tool", () =>
         (r) => r["title"],
       );
     expect(await titles(`project:"${PROOFS}"`)).toEqual(["Proof guide"]);
-    expect(await titles("area:Workshop")).toEqual(["Proof guide"]);
-    expect(await titles('area:"Archive desk"')).toEqual(["Desk proof notes"]);
+    expect(await titles("project:Workshop")).toEqual(["Proof guide"]);
+    expect(await titles('project:"Archive desk"')).toEqual(["Desk proof notes"]);
     const refused = await w.refused(
       "task.search",
       { scope: "library", q: "project:Proofs" },

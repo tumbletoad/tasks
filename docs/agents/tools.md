@@ -497,6 +497,7 @@ MCP tool `organize`, "List or shape projects": The user's projects at any depth 
 | `project.id` | string | yes | Its ID |
 | `project.path` | string | no | Its path now; absent when it is gone |
 | `project.folder` | string | no | Its folder on this machine, the home as ~ |
+| `project.archived_in` | string | no | The nearest level above it that is archived, by its path: out of sight with it |
 | `also` | object[], max 1000 items | no | Other projects with this folder here |
 | `also[].id` | string | yes | Its ID |
 | `also[].name` | string | yes | Its name now |
