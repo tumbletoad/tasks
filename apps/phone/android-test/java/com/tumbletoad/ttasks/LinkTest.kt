@@ -146,6 +146,7 @@ class LinkTest {
     marker?.delete()
     val device = launch()
     shown(device, "Read the card").click()
+    expand(device)
     shown(device, "First note on the card")
     marker?.writeText("")
     shown(device, "A note while the card is open")
@@ -156,12 +157,48 @@ class LinkTest {
     shown(device, "Focus")
   }
 
+  /**
+   * A task's card is a sheet from the foot at about two thirds, over the list: a drag up fills the
+   * screen, a drag down brings it back to two thirds and another closes it; a tap above it closes
+   * it, and so does Back. The card's Back bar tells where the sheet's top is.
+   */
+  @Test
+  fun cardSheet() {
+    val device = launch()
+    val height = device.displayHeight
+    fun atTwoThirds() = bar(device) in (height / 4)..(height / 2)
+
+    shown(device, "Read the card").click()
+    holds(device, "the card did not rise to two thirds", ::atTwoThirds)
+    picture(device, "sheet.png")
+
+    expand(device)
+    picture(device, "sheet-full.png")
+    drag(device, height * 45 / 100)
+    holds(device, "a drag down did not bring the sheet back to two thirds", ::atTwoThirds)
+    drag(device, height - 1)
+    holds(device, "a second drag down did not close the sheet") { bar(device) == -1 }
+    shown(device, "Read the card")
+
+    shown(device, "Read the card").click()
+    holds(device, "the card did not rise again", ::atTwoThirds)
+    device.click(device.displayWidth / 2, height / 8)
+    holds(device, "a tap above the sheet did not close it") { bar(device) == -1 }
+
+    shown(device, "Read the card").click()
+    holds(device, "the card did not rise a third time", ::atTwoThirds)
+    device.pressBack()
+    holds(device, "Back did not close the sheet") { bar(device) == -1 }
+    shown(device, "Focus")
+  }
+
   /** A task an agent changed, under Today's Changes: its card opens with what the agent wrote. */
   @Test
   fun opensChange() {
     val device = launch()
     shown(device, "Changes")
     shown(device, "Changed by an agent").click()
+    expand(device)
     shown(device, "Fixture: an agent looked into it.")
     picture(device, "change-card.png")
     device.pressBack()
@@ -288,8 +325,44 @@ class LinkTest {
   private fun place(device: UiDevice, name: String): UiObject2 =
     device.wait(Until.findObject(By.desc(name)), WAIT_MS) ?: throw AssertionError("no place \"$name\" in the bar")
 
+  /** The top of the task's sheet's bar (its Back, the only one on the screen), or -1 while none is up. */
+  private fun bar(device: UiDevice): Int = device.findObject(By.text("Back"))?.visibleBounds?.top ?: -1
+
+  /** Drags from the top of the sheet's bar, above its Back and inside the sheet, to `y`, as a finger does. */
+  private fun drag(device: UiDevice, y: Int) {
+    val density = instrumentation.targetContext.resources.displayMetrics.density
+    val middle = device.displayWidth / 2
+    device.swipe(middle, bar(device) - (8 * density).toInt(), middle, y, 40)
+  }
+
+  /** Drags the sheet up to the whole screen, as a person does to read the rest of a card. */
+  private fun expand(device: UiDevice) {
+    shown(device, "Back")
+    drag(device, device.displayHeight / 20)
+    holds(device, "a drag up did not fill the screen") { bar(device) in 0 until device.displayHeight / 6 }
+  }
+
+  /** Waits for what the screen shows to make `check` true, looking again once the app is idle. */
+  private fun holds(device: UiDevice, what: String, check: () -> Boolean) {
+    val deadline = System.currentTimeMillis() + WAIT_MS
+    while (!check()) {
+      if (System.currentTimeMillis() > deadline) failed(device, what)
+      device.waitForIdle()
+      android.os.SystemClock.sleep(100)
+    }
+  }
+
   private fun shown(device: UiDevice, text: String): UiObject2 =
-    device.wait(Until.findObject(By.text(text)), WAIT_MS) ?: throw AssertionError("\"$text\" is not on the screen")
+    device.wait(Until.findObject(By.text(text)), WAIT_MS) ?: failed(device, "\"$text\" is not on the screen")
+
+  /** Fails with the screen as it was: a picture and its views, which the harness pulls. */
+  private fun failed(device: UiDevice, what: String): Nothing {
+    picture(device, "failed.png")
+    instrumentation.targetContext.getExternalFilesDir(null)?.let {
+      device.dumpWindowHierarchy(java.io.File(it, "failed.xml"))
+    }
+    throw AssertionError(what)
+  }
 
   companion object {
     const val PAIRING_FILE = "/data/local/tmp/ttasks-pairing.txt"

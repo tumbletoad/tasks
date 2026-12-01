@@ -2,8 +2,16 @@
 // priority, effort and what it waits on (from its live row), then its Description, its notes and
 // log entries newest first with who wrote each, and its Knowledge (from the computer, read again
 // when the row moves). A page opens from the Knowledge to read. Without the computer the card shows
-// the phone's last read with its age, or says it has not been loaded.
-import { useEffect, useRef, useState, type ReactNode } from "react";
+// the phone's last read with its age, or says it has not been loaded. Both are read in the task's
+// sheet, which drags by their one scroll view (`scroll`).
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentRef,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import {
   runGoes,
@@ -63,6 +71,9 @@ function Age(props: { read: Read<unknown> | undefined; clock: Clock; colors: Col
   );
 }
 
+/** The one scroll view the sheet drags by. */
+export type Scroll = RefObject<ComponentRef<typeof ScrollView> | null>;
+
 export function Card(props: {
   task: TaskRow;
   /** Checked off on this phone, in its moment for Undo. */
@@ -77,6 +88,7 @@ export function Card(props: {
   onBack: () => void;
   onCheck: (task: TaskRow) => void;
   onPage: (page: PageLink) => void;
+  scroll: Scroll;
 }) {
   const { task, done, onUndo, nodes, clock, colors, session, live, onBack, onCheck, onPage } =
     props;
@@ -126,7 +138,7 @@ export function Card(props: {
       <View style={[styles.bar, { borderColor: colors.line }]}>
         <Button label={WORDS.back} onPress={onBack} colors={colors} quiet />
       </View>
-      <ScrollView contentContainerStyle={styles.body}>
+      <ScrollView ref={props.scroll} contentContainerStyle={styles.body}>
         {crumbs.length === 0 ? null : (
           <Text style={[shared.small, { color: colors.muted }]}>{crumbs.join(" › ")}</Text>
         )}
@@ -285,6 +297,7 @@ export function PageView(props: {
   session: SpaceSession;
   live: boolean;
   onBack: () => void;
+  scroll: Scroll;
 }) {
   const { page, clock, colors, session, live, onBack } = props;
   const [front, setFront] = useState(0);
@@ -306,7 +319,7 @@ export function PageView(props: {
       <View style={[styles.bar, { borderColor: colors.line }]}>
         <Button label={WORDS.back} onPress={onBack} colors={colors} quiet />
       </View>
-      <ScrollView contentContainerStyle={styles.body}>
+      <ScrollView ref={props.scroll} contentContainerStyle={styles.body}>
         <Text style={[shared.title, { color: colors.text }]}>{text?.title ?? page.title}</Text>
         {(text?.brief ?? page.brief) === "" ? null : (
           <Text style={[shared.small, { color: colors.muted }]}>{text?.brief ?? page.brief}</Text>
@@ -324,7 +337,7 @@ export function PageView(props: {
 }
 
 const styles = StyleSheet.create({
-  bar: { paddingHorizontal: 20, paddingTop: 40, paddingBottom: 8, borderBottomWidth: 1 },
+  bar: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 8, borderBottomWidth: 1 },
   body: { padding: 20, gap: 12 },
   title: { flexDirection: "row", alignItems: "flex-start", gap: 14 },
   box: { width: 24, height: 24, borderWidth: 2, borderRadius: 6, marginTop: 6 },

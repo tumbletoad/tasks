@@ -293,6 +293,13 @@ try {
   );
   await pull("card.png", "7-card");
   await restart();
+  check(
+    await instrument("cardSheet"),
+    "the card is a sheet at two thirds over the list: a drag up fills the screen, a drag down brings it back and another closes it, and a tap above it or Back closes it",
+  );
+  await pull("sheet.png", "17-sheet");
+  await pull("sheet-full.png", "18-sheet-full");
+  await restart();
 
   // What an agent did: a task it changed shows under Changes, and its card opens from there.
   const agentTask = await op("task.add", {
@@ -394,6 +401,16 @@ try {
   console.error(
     `the listener saw ${String(seen.connections)} TCP and ${String(seen.upgrades)} upgrades`,
   );
+  // The screen as an instrumented test left it when it failed: its words, and its picture.
+  const kept = `/sdcard/Android/data/${ANDROID_APP_ID}/files/`;
+  try {
+    const views = await adb("shell", "cat", `${kept}failed.xml`);
+    const words = [...views.matchAll(/ text="([^"]+)"/gu)].map((m) => m[1]);
+    console.error(`the screen showed: ${JSON.stringify(words)}`);
+    if (shots !== undefined) await adb("pull", `${kept}failed.png`, join(shots, "failed.png"));
+  } catch {
+    // No instrumented test failed: it was a check of the computer's side.
+  }
   // The app's side of what failed: the link, TLS and the test runner, not the whole log.
   const log = await adb("logcat", "-d", "-v", "brief");
   console.error(
