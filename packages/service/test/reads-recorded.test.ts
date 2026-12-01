@@ -1,0 +1,448 @@
+// What the page and an agent read of a space, held to a transcript the repository keeps: the Mira
+// sample with what a person and agents add through the service, by pinned clocks, and then each
+// reader as its caller reads it. The opening snapshot a page gets when it connects, a feed batch
+// filtered by what its reader may see and a reconnect read in pages, Completed in pages across
+// tied finish times, Recent at its limit, the instance Open picks for a task, an agent routine's
+// claims, a search over tasks, routines and projects with each filter it offers, and the task rows
+// a list shows. TTASKS_RECORD=1 writes the transcript again. Fixture text only.
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { AppError } from "@ttasks/contracts";
+import type { Instance } from "@ttasks/launch";
+import { seedMira } from "@ttasks/testkit";
+import { AGENT_CHANGE_TASKS, readBatch, readSnapshot } from "../src/http/feed.ts";
+import { UiLaunches } from "../src/http/launches.ts";
+import { opCall, type OpsHost, type ServedSpace } from "../src/ops/index.ts";
+import type { FeedHere } from "../src/ops/task-rows.ts";
+import type { RunAgents } from "../src/runs/agent.ts";
+import { claimRoutines } from "../src/runs/routines.ts";
+import { contractWorld, type ContractWorld } from "./contract/suite.ts";
+import { instanceToml } from "./harness.ts";
+import { classSession } from "./ops-helpers.ts";
+import {
+  foldersUnder,
+  play,
+  REPLAY_INSTANCES,
+  USER,
+  worldSteps,
+  type Outside,
+  type Step,
+} from "./replay-helpers.ts";
+import { Normaliser, Transcript } from "../../testkit/src/transcript.ts";
+
+const LONG = 600_000;
+let w: ContractWorld & { root: string };
+let outside: Outside;
+
+/** The clock every writer and call decides by: 2 December 2026 at 10:00 UTC, then pinned per step. */
+const clock = new SharedArrayBuffer(8);
+const now = new Float64Array(clock);
+const START = Date.parse("2026-12-02T10:00:00Z");
+let pinned: OpsHost;
+
+/** A second instance on the machine, so a task can be opened in another agent. */
+const CODEX = instanceToml({
+  id: "codex-work",
+  target: "codex-cli",
+  label: "Codex · work",
+  exec: process.execPath,
+});
+
+beforeAll(async () => {
+  now[0] = START;
+  w = await contractWorld("reads", { instances: REPLAY_INSTANCES + CODEX, clock });
+  pinned = { ...w.service.ops, now: () => now[0] ?? START, timeZone: () => "UTC" };
+  outside = worldSteps(w);
+  foldersUnder(join(w.root, "work", "replay"));
+}, LONG);
+afterAll(async () => {
+  await w.close();
+}, LONG);
+
+const ticket = (key: string) => ({
+  key: `fixture:${key}`,
+  kind: "ticket",
+  title: "Fixture ticket",
+});
+
+/** 25 drafts of one agent's capture. */
+const batch = (k: number): Step => ({
+  op: "task.add",
+  input: {
+    tasks: Array.from({ length: 25 }, (_, i) => ({ title: `Crate ${String(k)}-${String(i)}` })),
+  },
+});
+
+/**
+ * What the person and the agents add to the sample. The three finishes come at one instant, so
+ * Completed meets a tie across its pages' edges; every other step a minute after the one before.
+ */
+const STEPS: readonly Step[] = [
+  // A task with several sources, a log entry and a note: the counts and texts its row carries.
+  {
+    op: "task.add",
+    input: {
+      tasks: [
+        {
+          title: "Order the tiles",
+          sources: [ticket("tiles-1"), ticket("tiles-2"), ticket("tiles-3")],
+          log: "Asked for a quote",
+        },
+      ],
+    },
+    as: "t0",
+    user: true,
+  },
+  { op: "entry.add", input: { task: "{t0}", kind: "note", text: "Grey, not white" }, user: true },
+  { op: "entry.add", input: { task: "{t0}", kind: "progress", text: "The quote came in" } },
+  { op: "task.update", input: { task: "{t0}", set: { priority: 2, effort: "S" } }, base: true },
+  // A project with no task in it, and a project with one.
+  { op: "group.manage", input: { action: "create", path: "Attic/Boxes" }, user: true },
+  {
+    op: "task.add",
+    input: { tasks: [{ title: "Label the boxes", area: "Attic", project: "Boxes" }] },
+    as: "t1",
+    user: true,
+  },
+  // A person's routine, paused, and an agent's routine that is on.
+  {
+    op: "routine.manage",
+    input: { action: "make", title: "Water the ferns", rule: "FREQ=DAILY", tz: "UTC" },
+    as: "r0",
+    user: true,
+  },
+  { op: "routine.manage", input: { action: "pause", routine: "{r0}" }, user: true, base: true },
+  {
+    op: "routine.manage",
+    input: {
+      action: "make",
+      title: "Check the backups",
+      rule: "FREQ=DAILY",
+      tz: "UTC",
+      agent: "claude-work",
+      words: "Check that last night's backup finished.",
+    },
+    as: "r1",
+    user: true,
+  },
+  // Three tasks finished at one instant.
+  { op: "task.add", input: { tasks: [{ title: "Sand the door" }] }, as: "f0", user: true },
+  { op: "task.add", input: { tasks: [{ title: "Oil the hinge" }] }, as: "f1", user: true },
+  { op: "task.add", input: { tasks: [{ title: "Hang the door" }] }, as: "f2", user: true },
+  { op: "task.finish", input: { task: "{f0}", outcome: "Sanded" }, user: true, base: true },
+  { op: "task.finish", input: { task: "{f1}", outcome: "Oiled" }, user: true, base: true },
+  { op: "task.finish", input: { task: "{f2}", outcome: "Hung" }, user: true, base: true },
+  // Open in one agent, then in another.
+  { op: "launch.open", input: { task: "{t0}", instance: "claude-work" }, user: true },
+  { op: "launch.open", input: { task: "{t1}", instance: "codex-work" }, user: true },
+  // Agents change more tasks than Recent lists: with the first task, which an agent logged on, one
+  // more, so the limit falls at a commit's edge.
+  batch(0),
+  batch(1),
+  batch(2),
+  batch(3),
+];
+
+/** The steps whose finish comes at the instant of the first of them. */
+const TIED = new Set(STEPS.flatMap((step, i) => (step.op === "task.finish" ? [i] : [])).slice(1));
+const timeOf = (i: number): number => {
+  let at = START;
+  for (let k = 0; k <= i; k += 1) if (!TIED.has(k)) at += 60_000;
+  return at;
+};
+
+/** The queries a search takes on a tree: words, a phrase, each filter, a sort, and its scopes. */
+const QUERIES: readonly Record<string, unknown>[] = [
+  { q: "tiles" },
+  { q: '"the door"', scope: "all" },
+  { q: "ferns" },
+  { q: "backups" },
+  { q: "Boxes" },
+  ...[
+    "status:open",
+    "effort:S",
+    "area:Attic",
+    "project:Boxes",
+    "in:Attic",
+    "p:2",
+    "p<=2",
+    "due<2027-01-01",
+    "created>2026-12-01",
+    "updated>2026-12-01",
+    "is:inbox",
+    "is:focus",
+    "is:overdue",
+    "is:unwrapped",
+    "is:bound",
+    "has:folder",
+    "has:sources",
+    "has:notes",
+    "has:questions",
+    "source:fixture:tiles-1",
+    "by:agent",
+    "on:this-machine",
+    "sort:-effort",
+    "sort:effort",
+  ].map((q) => ({ q })),
+  { q: "completed>2026-12-01", scope: "finished" },
+  { q: "is:completed", scope: "finished" },
+  { q: "is:archived", scope: "all" },
+];
+
+describe("[S2.replay.reads] what the page and an agent read of a space, held to their transcript", () => {
+  test(
+    "the opening snapshot, a filtered batch and a reconnect in pages, Completed in pages, Recent at its limit, Open's instance, a routine's claims, a search with each filter, and the task rows",
+    async () => {
+      const transcript = new Transcript(
+        join(
+          process.env["TTASKS_TRANSCRIPTS"] ?? join(import.meta.dirname, "transcripts", "replay"),
+          "reads.jsonl",
+        ),
+        true,
+      );
+      const named = new Normaliser({ root: w.root }, ["sent"]);
+      // A search's cursor is a token of the service's own, drawn anew each run.
+      const record = (read: string, value: unknown): void => {
+        transcript.add(
+          named.value({
+            read,
+            value: JSON.parse(
+              JSON.stringify(value, (key, v: unknown) =>
+                key === "cursor" && typeof v === "string" && v.startsWith("c_") ? "<cursor>" : v,
+              ),
+            ) as unknown,
+          }),
+        );
+      };
+
+      // The Mira sample, made for this machine and opened by the service.
+      now[0] = START;
+      const os =
+        process.platform === "win32"
+          ? "windows"
+          : process.platform === "darwin"
+            ? "macos"
+            : "linux";
+      mkdirSync(join(w.root, "mira"), { recursive: true });
+      const seeded = await seedMira(join(w.root, "mira"), {
+        machineId: w.service.ops.machine.id as `m_${string}`,
+        os,
+      });
+      const person = await classSession(w.home, w.path, "cli-interactive");
+      let id: string;
+      try {
+        const opened = (await person.call("space/open", { path: seeded.folder })) as {
+          space: { id: string };
+        };
+        id = opened.space.id;
+      } finally {
+        person.close();
+      }
+      const space = { id, folder: seeded.folder, close: () => Promise.resolve() };
+      const served = (): ServedSpace => {
+        const found = w.service.ops.spaces().find((s) => s.id === id && s.reader !== undefined);
+        if (found === undefined) throw new Error("The space is not served");
+        return found;
+      };
+      const reader = () => {
+        const found = served().reader;
+        if (found === undefined) throw new Error("The space has no reader");
+        return found;
+      };
+      const call = (op: string, input: Record<string, unknown>): Promise<unknown> =>
+        opCall(pinned, USER, { op, input, space: id }).catch((error: unknown) => {
+          if (error instanceof AppError) return { error: error.toBody() };
+          throw error;
+        });
+      const here: FeedHere = {
+        machine: w.service.ops.machine.id,
+        home: w.service.ops.home,
+        platform: process.platform,
+      };
+
+      const played = await play(w, space, STEPS, outside, {
+        ops: pinned,
+        beforeStep: (i) => {
+          now[0] = timeOf(i);
+        },
+        afterStep: (step) => (step.op === "launch.open" ? w.recovered(id) : Promise.resolve()),
+      });
+      for (const [i, { step, answer }] of played.entries()) {
+        record(`step ${String(i + 1)}`, { op: step.op, input: step.input, answer });
+      }
+      now[0] = timeOf(STEPS.length);
+
+      // The opening snapshot, as the page gets it on this machine: every list, Recent at its limit.
+      // Recent lists one commit's tasks by their IDs, highest first: IDs the service draws anew
+      // each run, so the transcript holds a commit's tasks by title and this holds their order.
+      const snapshot = await readSnapshot(reader(), here, now[0]);
+      expect(snapshot.agent_changes).toHaveLength(AGENT_CHANGE_TASKS);
+      const recent = snapshot.agent_changes;
+      for (const [k, change] of recent.entries()) {
+        const before = recent[k - 1];
+        if (before === undefined) continue;
+        expect(before.at).toBeGreaterThanOrEqual(change.at);
+        if (before.at === change.at) expect(before.task > change.task).toBe(true);
+      }
+      // The open tasks and the groups come by place, then by ID, IDs the service draws anew each
+      // run: this holds that order, and the transcript holds rows at one place by title.
+      const tasks = snapshot.tasks;
+      const spaceId = snapshot.space.id;
+      const [head, ...groups] = snapshot.nodes;
+      const taskPlace = (row: Row) => String(row["position"]);
+      const groupPlace = (row: Row) =>
+        `${row["parent"] === spaceId ? "0" : "1"} ${String(row["position"])}`;
+      const titles = new Map(tasks.map((row) => [row.id, row.title]));
+      const title = (c: (typeof recent)[number]) => {
+        const named = titles.get(c.task);
+        return typeof named === "string" ? named : "";
+      };
+      record("snapshot", {
+        ...snapshot,
+        tasks: byPlace(tasks, taskPlace),
+        nodes: [head, ...byPlace(groups, groupPlace)],
+        agent_changes: [...recent].sort((a, b) => b.at - a.at || title(a).localeCompare(title(b))),
+      });
+
+      // A batch a reader that sees no agent's commit gets, and a reconnect from the start in pages.
+      const visible = await readBatch(reader(), 0, {
+        limit: 1_000_000,
+        visible: (commit) => commit.actor_kind !== "agent",
+        here,
+      });
+      record("batch, no agent's commits", visible);
+      let after = 0;
+      for (let page = 0; page < 100; page += 1) {
+        const read = await readBatch(reader(), after, { limit: 25, here });
+        record(`batch after ${String(after)}`, read);
+        if (read.batch.through === after) break;
+        after = read.batch.through;
+      }
+
+      // Completed, two rows a page, by the cursor each page gives. Tied rows come by their IDs,
+      // highest first, IDs the service draws anew each run: this holds that order and that no row
+      // is lost or doubled at a page's edge, and the transcript holds the rows by title.
+      type Finished = { id: string; title: string; finished_at: number };
+      const pages: Finished[][] = [];
+      let cursor: string | undefined;
+      for (let page = 0; page < 50; page += 1) {
+        const input = { limit: 2, ...(cursor === undefined ? {} : { cursor }) };
+        const read = (await call("task.finished", input)) as { rows: Finished[]; cursor?: string };
+        pages.push(read.rows);
+        if (read.cursor === undefined) break;
+        cursor = read.cursor;
+      }
+      const whole = (
+        (await call("task.finished", { limit: 50 })) as { rows: Finished[]; cursor?: string }
+      ).rows;
+      const paged = pages.flat();
+      expect(paged.map((r) => r.id)).toEqual(whole.map((r) => r.id));
+      for (const [k, row] of whole.entries()) {
+        const before = whole[k - 1];
+        if (before === undefined) continue;
+        expect(before.finished_at).toBeGreaterThanOrEqual(row.finished_at);
+        if (before.finished_at === row.finished_at) expect(before.id > row.id).toBe(true);
+      }
+      record("completed", {
+        pages: pages.map((p) => p.length),
+        rows: [...whole].sort(
+          (a, b) => b.finished_at - a.finished_at || a.title.localeCompare(b.title),
+        ),
+      });
+
+      // The instance Open picks for a task: the last one opened on this machine, and the last run.
+      const launches = new UiLaunches({
+        host: pinned,
+        port: undefined,
+        log: () => undefined,
+        changed: () => undefined,
+      });
+      record("last instance", await launches.last(id));
+
+      // An agent's routine claims its open time once it is due, and once only; a paused one is
+      // never claimed.
+      const agents = {
+        platform: process.platform,
+        home: w.service.ops.home,
+        version: "0.0.0",
+        instances: () => [
+          {
+            id: "claude-work",
+            target: "claude-cli",
+            label: "Claude · work",
+            enabled: true,
+            exec: process.execPath,
+            runPermission: "auto-edit",
+          } as unknown as Instance,
+        ],
+      } as unknown as RunAgents;
+      const look = {
+        agents,
+        machine: w.service.ops.machine.id,
+        times: () => ({ wallMs: 600_000, idleMs: 600_000 }),
+      };
+      for (const at of [now[0], now[0] + 86_400_000, now[0] + 86_400_000]) {
+        now[0] = at;
+        const queued = await claimRoutines(served(), look);
+        record(`claim at ${new Date(at).toISOString()}`, {
+          queued,
+          routines: (await readSnapshot(reader(), here, at)).routines,
+          runs: await call("task.get", { task: refOf(played, "r1") }),
+        });
+      }
+
+      // One search over the space's tasks, routines and projects, by each filter, then in pages.
+      record(`search folder:cwd`, await call("task.search", { q: "folder:cwd", cwd: w.portal }));
+      for (const input of QUERIES)
+        record(`search ${JSON.stringify(input)}`, await call("task.search", input));
+      let next: string | undefined;
+      for (let page = 0; page < 50; page += 1) {
+        const input = { scope: "all", limit: 15, ...(next === undefined ? {} : { cursor: next }) };
+        const read = (await call("task.search", next === undefined ? input : { cursor: next })) as {
+          cursor?: string;
+        };
+        record(`search page ${String(page)}`, read);
+        if (typeof read.cursor !== "string") break;
+        next = read.cursor;
+      }
+
+      transcript.close();
+    },
+    LONG,
+  );
+});
+
+/** The reference a step's answer gave the task it named `name`. */
+function refOf(
+  played: readonly { step: Step; answer: { said?: unknown } }[],
+  name: string,
+): string {
+  const made = played.find(({ step }) => step.as === name);
+  const said = made?.answer.said as
+    { tasks?: { ref?: string }[]; routine?: { ref?: string }; ref?: string } | undefined;
+  const ref = said?.tasks?.[0]?.ref ?? said?.routine?.ref ?? said?.ref;
+  if (typeof ref !== "string")
+    throw new Error(`No step made ${name}: ${JSON.stringify(made?.answer)}`);
+  return ref;
+}
+
+type Row = Readonly<Record<string, unknown>>;
+const order = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+/**
+ * Rows a reader gives by `place`, then by ID: holds that order, and gives the rows by place, then
+ * by title, which the same rows have every run.
+ */
+function byPlace(rows: readonly Row[], place: (row: Row) => string): Row[] {
+  for (const [k, row] of rows.entries()) {
+    const before = rows[k - 1];
+    if (before === undefined) continue;
+    expect(order(place(before), place(row))).toBeLessThanOrEqual(0);
+    if (place(before) === place(row))
+      expect(order(String(before["id"]), String(row["id"]))).toBe(-1);
+  }
+  return [...rows].sort(
+    (a, b) => order(place(a), place(b)) || order(String(a["title"]), String(b["title"])),
+  );
+}
