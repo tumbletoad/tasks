@@ -2475,6 +2475,13 @@
       "profiles": ["v1"]
     },
     {
+      "id": "A7.keys.reach-list.e2e",
+      "title": "In the page against the real service, j on a page just loaded focuses the list's first row and the next j the second; Down after a view chosen in the side menu by Enter goes to that view's list; Skip to the list lands on a row; a task's window opened from its row, its place picker opened and left, closed by Escape gives the focus back to the row",
+      "owner": "M5",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "A5.entry.correct.web.whole",
       "title": "A context, note or log entry longer than the pages the card read so far is marked partial, and whole once the rest is read: the card opens a box only on a whole text",
       "owner": "M5",
