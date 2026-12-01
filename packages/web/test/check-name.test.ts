@@ -17,7 +17,9 @@ describe("[A5.3.6.web.render-row] a check's name has one maker", () => {
       );
     const naming = files(src)
       // The message, not an operation's name as a key.
-      .filter((file) => /"(row|routine)\.done"(?!\s*:)/.test(readFileSync(file, "utf8")))
+      .filter((file) =>
+        /"(row\.done|row\.dropped|routine\.done)"(?!\s*:)/.test(readFileSync(file, "utf8")),
+      )
       .map((file) => relative(src, file).replaceAll("\\", "/"));
     expect(naming).toEqual(["row/model.ts"]);
   });
