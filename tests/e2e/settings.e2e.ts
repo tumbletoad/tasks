@@ -478,7 +478,8 @@ test.describe("[A7.3.12.m5-11.e2e.window] Settings is a window over the view, wi
     const windows = page.locator('[data-part="window-dialog"]');
     const ref = world.task.ref;
     // A link that names a task and Settings shows Settings alone; closing it shows the task's window.
-    await open(page, world, `/today?task=${ref}&settings=keyboard`);
+    await open(page, world, "/today");
+    await page.goto(`${world.origin}/s/${world.mira.id}/today?task=${ref}&settings=keyboard`);
     await expect(heading(page)).toHaveText("Keyboard", { timeout: SLOW_MS });
     await expect(windows).toHaveCount(1);
     await settings(page).getByRole("button", { name: "Close" }).click();
