@@ -29,6 +29,7 @@
     "./version-folder": "./src/version/folder.ts",
     "./version-install": "./src/version/install.ts",
     "./version-retire": "./src/version/retire.ts",
+    "./version-trial": "./src/version/trial.ts",
     "./version-update": "./src/version/update.ts",
     "./version-uninstall": "./src/version/uninstall.ts"
   },

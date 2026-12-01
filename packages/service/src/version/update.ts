@@ -87,6 +87,7 @@ import {
   isVersionName,
   MANIFEST_FILE,
   readVersionManifest,
+  versionLauncher,
 } from "./folder.ts";
 import {
   readJournal,
@@ -97,6 +98,7 @@ import {
   type UpdateJournal,
 } from "./journal.ts";
 import { retireLocked } from "./retire.ts";
+import { TRIAL_FORMAT, TRIAL_TELL_MS, type Trial, type TrialEntry } from "./trial.ts";
 import { hostPlatform, ReleaseError, verifyRelease, type VerifiedRelease } from "./release.ts";
 import {
   repairLocked,
@@ -332,10 +334,6 @@ export interface SelfTestResult {
 
 export type SelfTest = (versionFolder: string) => Promise<SelfTestResult>;
 
-/** The version-local launcher of a version folder (A2 3.12.3). */
-export const versionLauncher = (folder: string, platform: NodeJS.Platform): string =>
-  join(folder, "bin", platform === "win32" ? `${PRODUCT_ID}.exe` : PRODUCT_ID);
-
 /**
  * The self-test through the candidate's own version-local launcher: `doctor --self-test --json`,
  * so the candidate's runtime and bundle check themselves, with `current` still naming the old
@@ -405,6 +403,8 @@ export interface UpdateOptions {
   /** The service. Without it the update leaves the service alone. */
   readonly control?: ServiceControl;
   readonly selfTest: SelfTest;
+  /** The candidate's trial with the spaces writable now (trial.ts). Without it, none runs. */
+  readonly trial?: Trial;
   readonly seams?: UpdateSeams;
   /** Progress for people, one line at a time. */
   readonly say?: (line: string) => void;
@@ -1376,6 +1376,56 @@ async function decideFirst(options: UpdateOptions, decision: Decision): Promise<
   return true;
 }
 
+/**
+ * The candidate's trial (trial.ts), before anything is switched: every space the running service
+ * holds writable now must pass it. A failure throws, and the update ends as after a failed
+ * self-test, with nothing changed.
+ */
+async function tryCandidate(
+  options: UpdateOptions,
+  target: string,
+  from: string,
+  to: string,
+): Promise<void> {
+  if (options.trial === undefined) return;
+  const notes = (await options.control?.running())?.spaces ?? [];
+  const writable = notes.filter(
+    (note): note is SpaceNote & { entry: number; id: string } =>
+      note.state === "open" && note.entry !== undefined && note.id !== undefined,
+  );
+  if (writable.length === 0) return;
+  const entries: TrialEntry[] = writable.map((note) => ({ entry: note.entry, id: note.id }));
+  const count = entries.length;
+  const tell = setTimeout(() => {
+    say(
+      options,
+      `Trying ${to} with your ${count === 1 ? "space" : `${String(count)} spaces`} …`,
+    );
+  }, TRIAL_TELL_MS);
+  let run;
+  try {
+    run = await options.trial(target, { format: TRIAL_FORMAT, entries });
+  } finally {
+    clearTimeout(tell);
+  }
+  if (run.kind !== "failed") return;
+  const nameOf = (entry: number): string => {
+    const note = writable.find((n) => n.entry === entry);
+    return note?.name ?? note?.id ?? `Space ${String(entry + 1)}`;
+  };
+  const lines = (run.answer?.spaces ?? [])
+    .filter((space) => space.verdict === "failed")
+    .map((space) => `${nameOf(space.entry)}: ${space.message ?? "it did not pass."}`);
+  throw new InstallError(
+    [
+      `${to} was tried with your spaces before the switch and did not pass, so nothing was changed and ${from} stays.`,
+      ...(lines.length > 0 ? lines : [`The trial ${run.why}.`]),
+      `Your spaces are as they were. Update again once that is fixed, or keep using ${from}.`,
+    ].join("\n"),
+    1,
+  );
+}
+
 /** `ttasks update --from <archive>`. */
 export async function updateFromArchive(
   archive: string,
@@ -1475,6 +1525,7 @@ export async function updateFromArchive(
           );
         }
         await at(options, "tested");
+        await tryCandidate(options, target, from, release.version);
       } catch (error) {
         // Nothing was switched: the staging folder, the version folder this update put in place
         // and the journal go, current stays.

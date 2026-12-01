@@ -394,6 +394,7 @@ export {
   type ReceiptLookup,
 } from "./write/receipts.ts";
 export { provenBackup } from "./backup/barrier.ts";
+export { rehearseMigration, type RehearsalOutcome } from "./migrate/rehearse.ts";
 // The tree: only test and trial spaces are trees until the switch (piece v).
 export type { TreeConflict, TreeRequest } from "./tree/tx.ts";
 export { commandStands, type TreeResult } from "./tree/core.ts";
