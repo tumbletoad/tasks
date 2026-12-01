@@ -12,7 +12,7 @@
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { PRODUCT_ID } from "@ttasks/brand";
+import { PRODUCT_ID, PRODUCT_NAME } from "@ttasks/brand";
 import { atomicWrite, makeDir } from "@ttasks/files";
 import type { Io } from "./io.ts";
 
@@ -88,6 +88,15 @@ export function chooseWithoutSandbox(state: string, without: boolean): void {
   }
   makeDir(join(state, "desktop"), 0o700);
   atomicWrite(choicesFile(state), `${JSON.stringify({ sandbox: false })}\n`, 0o600);
+}
+
+/**
+ * What a changed choice of sandbox means when a window was open already and took the request: that
+ * window keeps the mode it started in (`sandboxed`) until it is closed and opened again.
+ */
+export function handedNote(sandboxed: boolean): string {
+  const mode = sandboxed ? "with" : "without";
+  return `The ${PRODUCT_NAME} window that is open keeps running ${mode} Chromium's sandbox until you close it and open it again.\n`;
 }
 
 /** The real start: the app detached, its stdout read for its word until WINDOW_WAIT_MS. */

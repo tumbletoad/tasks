@@ -108,7 +108,10 @@ describe("[A2.3.9.cli.open-window] ttasks open starts the window, else the brows
         home: w.home,
         main: { versionFolder: folder, openUrl, startWindow: shown.startWindow },
       });
-      expect((JSON.parse(printed.stdout) as { url: string }).url).toContain("#k=");
+      // The link names the build of the service it came from, for the window to compare with its own.
+      const answer = JSON.parse(printed.stdout) as { url: string; service: unknown };
+      expect(answer.url).toContain("#k=");
+      expect(answer.service).toEqual({ version: "0.0.0", build: "source" });
       expect(shown.starts).toHaveLength(1);
     },
   );
@@ -147,6 +150,30 @@ describe("[A2.3.9.cli.open-window] ttasks open starts the window, else the brows
         false,
         false,
       ]);
+
+      // A window that is open takes the request and keeps its mode: a changed choice says so, an
+      // unchanged one says nothing.
+      const handed = recorder({ kind: "handed" });
+      const open = { versionFolder: folder, startWindow: handed.startWindow };
+      const off = await runMain(["open", "--no-sandbox"], {
+        home: w.home,
+        env: DISPLAY,
+        main: open,
+      });
+      expect(off.stderr).toContain(
+        "The TTasks window that is open keeps running with Chromium's sandbox until you close it and open it again.",
+      );
+      const offAgain = await runMain(["open", "--no-sandbox"], {
+        home: w.home,
+        env: DISPLAY,
+        main: open,
+      });
+      expect(offAgain.stderr).not.toContain("window that is open");
+      const on = await runMain(["open", "--sandbox"], { home: w.home, env: DISPLAY, main: open });
+      expect(on.stderr).toContain(
+        "The TTasks window that is open keeps running without Chromium's sandbox until you close it and open it again.",
+      );
+      expect(on.stdout).toBe("Opened TTasks in its window.\n");
       // Without a window in the install, the sandbox flags are refused as usage.
       const none = await runMain(["open", "--no-sandbox"], { home: w.home, env: DISPLAY });
       expect(none.code).toBe(2);

@@ -59,6 +59,7 @@ import {
   startWindow,
   windowApp,
   windowArgs,
+  handedNote,
   type StartWindow,
   type WindowRefusal,
 } from "./window.ts";
@@ -443,8 +444,10 @@ export async function openCommand(
     let refused: WindowRefusal | undefined;
     if (app !== undefined) {
       let without: boolean;
+      let before: boolean;
       try {
         const state = stateDir(io);
+        before = runsWithoutSandbox(state);
         if (sandbox !== undefined) chooseWithoutSandbox(state, !sandbox);
         without = runsWithoutSandbox(state);
       } catch (error) {
@@ -452,8 +455,7 @@ export async function openCommand(
       }
       if (sandbox === false) {
         io.stderr(
-          `${PRODUCT_NAME}'s window runs without Chromium's sandbox from now on: a fault in the page's renderer could then reach your files. ${CLI_NAME} open --sandbox turns it back on.
-`,
+          `${PRODUCT_NAME}'s window runs without Chromium's sandbox from now on: a fault in the page's renderer could then reach your files. ${CLI_NAME} open --sandbox turns it back on.\n`,
         );
       }
       const outcome = await (options.startWindow ?? startWindow)(
@@ -462,22 +464,21 @@ export async function openCommand(
         io,
       );
       if (outcome.kind !== "refused") {
+        // A window that was open took the request: it keeps the mode it started in, which a
+        // choice made now changed only for the next start.
+        if (outcome.kind === "handed" && without !== before) io.stderr(handedNote(!before));
         io.stdout(
           globals.json
-            ? `${JSON.stringify({ opened: true, window: true })}
-`
-            : `Opened ${PRODUCT_NAME} in its window.
-`,
+            ? `${JSON.stringify({ opened: true, window: true })}\n`
+            : `Opened ${PRODUCT_NAME} in its window.\n`,
         );
         return 0;
       }
       refused = refusalReason();
       if (refused === "failed" && io.tty.stderr && outcome.output !== "") {
-        io.stderr(`${outcome.output.trimEnd()}
-`);
+        io.stderr(`${outcome.output.trimEnd()}\n`);
       }
-      io.stderr(`${PRODUCT_NAME}'s window did not start, so it opens in the browser.
-`);
+      io.stderr(`${PRODUCT_NAME}'s window did not start, so it opens in the browser.\n`);
     }
     let minted: Minted | undefined;
     try {
@@ -522,7 +523,14 @@ export async function openCommand(
     }
     if (printUrl) {
       io.stderr("This link holds a one-time sign-in code: it works once, within 60 seconds.\n");
-      io.stdout(globals.json ? `${JSON.stringify({ url, port: minted.port })}\n` : `${url}\n`);
+      // The service's version and build go with the link: the desktop window loads only a page of
+      // its own build (apps/desktop).
+      const { version, build } = session.bound.service;
+      io.stdout(
+        globals.json
+          ? `${JSON.stringify({ url, port: minted.port, service: { version, build } })}\n`
+          : `${url}\n`,
+      );
       return 0;
     }
     const opened = await (options.openUrl ?? openInBrowser)(url, io);
