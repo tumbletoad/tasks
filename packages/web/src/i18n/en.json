@@ -1302,6 +1302,8 @@
   "new.description": "Description",
   "new.add": "Add task",
   "new.discard": "Discard",
+  "new.discarded": "The new task's words were discarded.",
+  "new.notStarred": "Not starred",
   "new.titlePlaceholder": "Task name",
   "new.briefPlaceholder": "One line on what done looks like",
   "new.descriptionPlaceholder": "Description, notes, links",

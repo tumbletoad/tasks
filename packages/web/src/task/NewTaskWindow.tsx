@@ -3,6 +3,7 @@
 // the task (window/history.ts). What is typed is kept for the tab (newDraft.ts), so closing the
 // window, Back and a reload lose none of it; Discard lets it go. The top field stays the quick way.
 import { effortOptions, trail } from "@ttasks/client/store";
+import { USER_LIMITS } from "@ttasks/contracts/limits";
 import {
   useContext,
   useEffect,
@@ -16,17 +17,19 @@ import { classes } from "../app/css.ts";
 import { useToast } from "../app/frame.ts";
 import { Session } from "../context.ts";
 import { readOnlyReason, readOnlyWhy } from "../edit/read-only.ts";
+import { refusalText } from "../folder/FolderDialog.tsx";
 import { useT } from "../i18n/intl.tsx";
 import { useKeyLabel } from "../keys/labels.ts";
 import { levelMsg } from "../row/model.ts";
 import { sayMsg } from "../row/say.ts";
 import { useClock } from "../row/useClock.ts";
 import { useLive } from "../store/hooks.ts";
+import { SUMMARY_MAX, TEXT_MAX, TITLE_MAX } from "../unsent.ts";
 import { useNewTaskWindow } from "../window/history.ts";
 import { WindowFrame, WindowOverlay } from "../window/Window.tsx";
 import { DuePill } from "./DuePicker.tsx";
 import { Fact, PRIORITIES, Segmented, shortDate, STATUS_LABEL } from "./Facts.tsx";
-import { addOf, blank, emptyDraft, keepDraft, readDraft, type NewDraft } from "./newDraft.ts";
+import { addOf, empty, emptyDraft, keepDraft, readDraft, same, type NewDraft } from "./newDraft.ts";
 import { pathText } from "./PlacePath.tsx";
 import { PlacePicker } from "./PlacePicker.tsx";
 import pickerCss from "./Picker.module.css";
@@ -46,10 +49,14 @@ const task = classes(taskCss, [
 const editor = classes(editorCss, ["box", "field"]);
 const picker = classes(pickerCss, ["pill"]);
 
-/** Enter adds from a one-line field; Ctrl or Cmd with Enter from the description. */
+/**
+ * Enter adds from a one-line field; Ctrl or Cmd with Enter from the description. A key held down
+ * adds nothing: its repeats are not a press (Ctrl+Enter held in the top field opens this window).
+ */
 const adds = (event: KeyboardEvent, line: boolean): boolean =>
   event.key === "Enter" &&
   !event.nativeEvent.isComposing &&
+  !event.nativeEvent.repeat &&
   !event.shiftKey &&
   (line || event.ctrlKey || event.metaKey);
 
@@ -81,24 +88,11 @@ export function NewTaskWindow({
     area.style.height = "auto";
     area.style.height = `${String(area.scrollHeight + 2)}px`;
   }, [draft.context]);
-  const mounted = useRef(true);
-  useEffect(
-    () => () => {
-      mounted.current = false;
-    },
-    [],
-  );
   useEffect(() => {
-    keepDraft(space, draft);
-  }, [space, draft]);
-  /** Sets what `part` names; a property set to undefined is taken off. */
-  const set = (part: { readonly [K in keyof NewDraft]?: NewDraft[K] | undefined }) => {
-    setDraft(
-      (before) =>
-        Object.fromEntries(
-          Object.entries({ ...before, ...part }).filter(([, value]) => value !== undefined),
-        ) as unknown as NewDraft,
-    );
+    keepDraft(space, draft, place);
+  }, [space, draft, place]);
+  const set = (part: Partial<NewDraft>) => {
+    setDraft((before) => ({ ...before, ...part }));
   };
 
   const where =
@@ -110,41 +104,56 @@ export function NewTaskWindow({
           t,
         );
   const canAdd = !sending && draft.title.trim() !== "";
+  // While an add is on its way its fields are held as sent: the answer lets go of that draft only.
   const add = () => {
     if (!canAdd) return;
     // The same request ID until an answer comes: an add sent again after a lost answer adds once.
-    const sending = { ...draft, request: draft.request ?? requestId() };
-    setDraft(sending);
-    keepDraft(space, sending);
+    const sent = { ...draft, request: draft.request ?? requestId() };
+    setDraft(sent);
+    keepDraft(space, sent, place);
     setSending(true);
-    const sent = feed.write(
-      (request_id) => api.client.task.add({ tasks: [addOf(sending)], request_id }),
+    const write = feed.write(
+      (request_id) => api.client.task.add({ tasks: [addOf(sent)], request_id }),
       undefined,
-      sending.request,
+      sent.request,
     );
-    sent.answer.then(
+    write.answer.then(
       (answer) => {
-        keepDraft(space, undefined);
+        if (same(sent, readDraft(space))) keepDraft(space, undefined, place);
         const ref = answer.tasks[0]?.ref;
-        if (!mounted.current) say(t("top.added", { where }));
+        if (!windows.shown()) say(t("top.added", { where }));
         else if (ref === undefined) windows.close();
         else windows.made(ref);
       },
       (error: unknown) => {
-        if (!mounted.current) return;
         setSending(false);
         // A refusal did nothing: the next Add task is a new add.
         const code = error instanceof Error ? (error as { code?: unknown }).code : undefined;
-        if (typeof code === "string" && code !== "internal") set({ request: undefined });
+        const refused = typeof code === "string" && code !== "internal";
+        if (refused) set({ request: undefined });
         if (feed.failed(error)) return;
         const readOnly = readOnlyReason(error);
         say(
-          readOnly === undefined
-            ? t("top.addFailed")
-            : t("new.addReadOnly", { why: sayMsg(t, readOnlyWhy(readOnly)) }),
+          readOnly !== undefined
+            ? t("new.addReadOnly", { why: sayMsg(t, readOnlyWhy(readOnly)) })
+            : refused
+              ? refusalText(error, t("top.addFailed"))
+              : t("top.addFailed"),
         );
       },
     );
+  };
+  const discard = () => {
+    const before = draft;
+    setDraft(emptyDraft(place));
+    title.current?.focus();
+    say(t("new.discarded"), {
+      label: { id: "toast.undo" },
+      run: () => {
+        keepDraft(space, before, place);
+        setDraft(before);
+      },
+    });
   };
 
   const statuses = state.scales.statuses;
@@ -167,7 +176,8 @@ export function NewTaskWindow({
               aria-label={t("new.title")}
               placeholder={t("new.titlePlaceholder")}
               value={draft.title}
-              maxLength={300}
+              maxLength={TITLE_MAX}
+              readOnly={sending}
               dir="auto"
               onChange={(event) => {
                 set({ title: event.target.value });
@@ -189,7 +199,8 @@ export function NewTaskWindow({
               aria-label={t("new.brief")}
               placeholder={t("new.briefPlaceholder")}
               value={draft.summary}
-              maxLength={200}
+              maxLength={SUMMARY_MAX}
+              readOnly={sending}
               dir="auto"
               onChange={(event) => {
                 set({ summary: event.target.value });
@@ -213,6 +224,8 @@ export function NewTaskWindow({
               aria-label={t("new.description")}
               placeholder={t("new.descriptionPlaceholder")}
               value={draft.context}
+              maxLength={TEXT_MAX}
+              readOnly={sending}
               dir="auto"
               onChange={(event) => {
                 set({ context: event.target.value });
@@ -226,7 +239,7 @@ export function NewTaskWindow({
           </div>
         }
         side={
-          <dl className={task.facts} aria-label={t("fact.label")} data-editable="">
+          <dl className={task.facts} aria-label={t("fact.label")} data-editable="" inert={sending}>
             <Fact label={t("fact.project")}>
               <PlacePicker
                 label={t("fact.project")}
@@ -262,7 +275,7 @@ export function NewTaskWindow({
                   data-part="new-waiting"
                   aria-label={t("fact.waitingOn")}
                   value={draft.waiting_on ?? ""}
-                  maxLength={80}
+                  maxLength={USER_LIMITS.waitingOn}
                   dir="auto"
                   onChange={(event) => {
                     set({ waiting_on: event.target.value });
@@ -315,6 +328,20 @@ export function NewTaskWindow({
                 }}
               />
             </Fact>
+            <Fact label={t("row.star")}>
+              <button
+                type="button"
+                className={picker.pill}
+                data-part="new-star"
+                aria-label={t("row.star")}
+                aria-pressed={draft.focus === true}
+                onClick={() => {
+                  set({ focus: draft.focus === true ? undefined : true });
+                }}
+              >
+                <span>{t(draft.focus === true ? "capture.star" : "new.notStarred")}</span>
+              </button>
+            </Fact>
           </dl>
         }
         foot={
@@ -332,15 +359,12 @@ export function NewTaskWindow({
                 {keyLabel({ key: "Enter" })}
               </kbd>
             </button>
-            {blank(draft) ? null : (
+            {sending || empty(draft, place) ? null : (
               <button
                 type="button"
                 className={task.button}
                 data-part="new-discard"
-                onClick={() => {
-                  setDraft(emptyDraft(place));
-                  title.current?.focus();
-                }}
+                onClick={discard}
               >
                 {t("new.discard")}
               </button>

@@ -2,7 +2,7 @@
 // words keep across Close, Back and a reload. Made-up text only.
 import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { axeFound, eachTheme, picture, showsSpace, signIn, taskWindow } from "./page.ts";
+import { axeFound, eachTheme, hold, picture, showsSpace, signIn, taskWindow } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
 const newWindow = (page: Page): Locator =>
@@ -157,6 +157,105 @@ test.describe("[A7.3.12.new-task.e2e.add] A new task written in its window", () 
     await page.keyboard.press("Escape");
     await expect(shown).toHaveCount(0);
     await expect(page.locator(`main li[data-task="${ref}"]`)).toHaveCount(0, { timeout: SLOW_MS });
+  });
+});
+
+test.describe("[A7.3.12.new-task.e2e.draft] What a person typed or set in the new task's window is theirs", () => {
+  test("fields are held while an add is on its way, and only the draft that was sent goes", async ({
+    page,
+    world,
+  }) => {
+    const tag = test.info().project.name;
+    await home(page, world);
+    await page.locator('[data-part="top-new"]').click();
+    const win = newWindow(page);
+    const brief = win.locator('[data-part="new-brief"]');
+    await win.locator('[data-part="new-title"]').fill(`Sweep the yard (${tag})`);
+    await brief.fill("Leaves first");
+    const release = await hold(page, "task.add");
+    await win.locator('[data-part="new-title"]').press("Enter");
+    await brief.press("End");
+    await page.keyboard.type(", then the path");
+    await expect(brief).toHaveValue("Leaves first");
+    await release();
+    await expect(page).toHaveURL(/\?task=/u, { timeout: SLOW_MS });
+    expect((await read(world, refIn(page))).summary).toBe("Leaves first");
+    await page.keyboard.press("Escape");
+    await page.locator('[data-part="top-new"]').click();
+    await expect(win.locator('[data-part="new-title"]')).toHaveValue("");
+  });
+
+  test("a property set before any title is kept; what the top field understood is carried with no title left; the star and schedule words too", async ({
+    page,
+    world,
+  }) => {
+    await signIn(page, world, `/s/${world.mira.id}/inbox`);
+    await showsSpace(page, world.mira.name);
+    const win = newWindow(page);
+    await page.locator('[data-part="top-new"]').click();
+    await win
+      .getByRole("radiogroup", { name: "Status" })
+      .getByRole("radio", { name: "Waiting" })
+      .click();
+    await win.locator('[data-part="new-waiting"]').fill("Ana");
+    await page.keyboard.press("Escape");
+    await expect(win).toHaveCount(0);
+    await page.locator('[data-part="top-new"]').click();
+    await expect(
+      win.getByRole("radiogroup", { name: "Status" }).getByRole("radio", { name: "Waiting" }),
+    ).toBeChecked();
+    await expect(win.locator('[data-part="new-waiting"]')).toHaveValue("Ana");
+    // Discard has an Undo.
+    await win.locator('[data-part="new-discard"]').click();
+    await expect(win.locator('[data-part="new-waiting"]')).toHaveCount(0);
+    await page.locator('[data-part="toast-action"]').click();
+    await expect(win.locator('[data-part="new-waiting"]')).toHaveValue("Ana");
+    await win.locator('[data-part="new-discard"]').click();
+    await page.keyboard.press("Escape");
+    await expect(win).toHaveCount(0);
+
+    // Shortcuts alone, with no title left.
+    await field(page).fill("p1 tomorrow");
+    await field(page).press("Control+Enter");
+    await expect(
+      win.getByRole("radiogroup", { name: "Priority" }).getByRole("radio", { name: "P1" }),
+    ).toBeChecked();
+    await expect(win.locator('[data-part="due"]')).not.toHaveAccessibleName(/No date/u);
+    await expect(field(page)).toHaveValue("");
+    await win.locator('[data-part="new-discard"]').click();
+    await page.keyboard.press("Escape");
+    await expect(win).toHaveCount(0);
+
+    // The star is carried, and schedule words stay in the title as typed.
+    await field(page).fill("Water the ferns every Saturday *");
+    await field(page).press("Control+Enter");
+    await expect(win.locator('[data-part="new-title"]')).toHaveValue(
+      "Water the ferns every Saturday",
+    );
+    await expect(win.locator('[data-part="new-star"]')).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("Ctrl+Enter held down in the top field opens the window and adds nothing", async ({
+    page,
+    world,
+  }) => {
+    const adds: string[] = [];
+    page.on("request", (request) => {
+      if (request.url().endsWith("/api/v1/op/task.add")) adds.push(request.url());
+    });
+    await signIn(page, world, `/s/${world.mira.id}/inbox`);
+    await showsSpace(page, world.mira.name);
+    await field(page).fill("Hold the key down");
+    await page.keyboard.down("Control");
+    await page.keyboard.down("Enter");
+    await page.keyboard.down("Enter");
+    await page.keyboard.down("Enter");
+    await page.keyboard.up("Enter");
+    await page.keyboard.up("Control");
+    const win = newWindow(page);
+    await expect(win.locator('[data-part="new-title"]')).toHaveValue("Hold the key down");
+    await expect(win.locator('[data-part="new-title"]')).toBeFocused();
+    expect(adds).toEqual([]);
   });
 });
 

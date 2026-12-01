@@ -127,6 +127,8 @@ export function behindNow(): string | undefined {
  * view, when the page is one, else through the task's link to the view that holds it.
  */
 export function useNewTaskWindow(): {
+  /** Whether the tab shows it now. */
+  readonly shown: () => boolean;
   readonly open: () => void;
   readonly close: () => void;
   readonly made: (ref: string) => void;
@@ -135,6 +137,7 @@ export function useNewTaskWindow(): {
   const router = useRouter();
   return useMemo(
     () => ({
+      shown: () => router.state.location.state.adding === true,
       open: () => {
         const now = router.state.location;
         if (now.state.adding !== true)

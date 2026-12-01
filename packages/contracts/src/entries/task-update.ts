@@ -52,7 +52,7 @@ export const TaskUpdateInput = z.strictObject({
         .describe("A size of the space: read skill sizing-effort first")
         .optional(),
       due: safeLine(40).describe("ISO date or phrase: fri, +3d").optional(),
-      waiting_on: safeLine(80).describe("Who or what it waits on").optional(),
+      waiting_on: safeLine(USER_LIMITS.waitingOn).describe("Who or what it waits on").optional(),
       area: safeLine(120).describe("Area name or slug").optional(),
       project: safeLine(120).describe("Project name or slug").optional(),
       folder: FolderInput.describe('"cwd", an absolute folder or one under ~').optional(),

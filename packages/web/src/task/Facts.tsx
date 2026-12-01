@@ -4,6 +4,7 @@
 // under the control (edit/Unsaved.tsx). A fact without a value is an empty control a person can
 // fill. Editable values sit in outlined controls; that outline is the only hint that a value can be
 // changed by hand. A finished task's facts are read-only text.
+import { USER_LIMITS } from "@ttasks/contracts/limits";
 import { useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ToggleButton, ToggleButtonGroup, type Key } from "react-aria-components";
 import { classes } from "../app/css.ts";
@@ -352,7 +353,7 @@ function WaitingOn({
         placeholder={t("fact.waitingPlaceholder")}
         defaultValue={brought?.typed ?? saved}
         list={list}
-        maxLength={80}
+        maxLength={USER_LIMITS.waitingOn}
         dir="auto"
         onFocus={() => {
           onEditing(true);
