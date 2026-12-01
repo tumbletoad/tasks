@@ -3,12 +3,14 @@
 // command's folder is added once, and only what the install wrote is taken back.
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
+import { runProcess } from "../src/install/process.ts";
 import { regText } from "../src/install/registry.ts";
 import {
   placeWindowsEntries,
   removeWindowsEntries,
+  runningFrom,
   shortcutPath,
   uninstallCommand,
   withoutPathEntry,
@@ -149,4 +151,16 @@ describe("[A2.install.windows-entries] the per-user Windows install's Start menu
     expect(await removeWindowsEntries(other.options)).toEqual([]);
     expect(other.registry.has(other.options.places.appsKey)).toBe(true);
   });
+
+  test.runIf(process.platform === "win32")(
+    "the programs running from a folder are found by their executable's path, all but those left out",
+    async () => {
+      const folder = dirname(process.execPath);
+      const found = await runningFrom([folder], [], runProcess);
+      expect(found.some((p) => p.pid === process.pid)).toBe(true);
+      expect(found.every((p) => p.path.toLowerCase().startsWith(folder.toLowerCase()))).toBe(true);
+      const left = await runningFrom([folder], [process.pid], runProcess);
+      expect(left.some((p) => p.pid === process.pid)).toBe(false);
+    },
+  );
 });

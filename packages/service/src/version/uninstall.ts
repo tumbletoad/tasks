@@ -24,9 +24,18 @@ import {
   rmdirSync,
   rmSync,
 } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, win32 } from "node:path";
 import { CLI_NAME, PRODUCT_NAME } from "@ttasks/brand";
 import { desktopEntryPath, isOwnDesktopEntry } from "../install/desktop.ts";
+import { system32 } from "../hub/identity.ts";
+import { runProcess } from "../install/process.ts";
+import { RegExe } from "../install/registry.ts";
+import {
+  removeWhenEnded,
+  removeWindowsEntries,
+  runningFrom,
+  windowsPlaces,
+} from "../install/windows-entries.ts";
 import type { Layout } from "../hub/paths.ts";
 import { commandFolder, sha256File } from "./folder.ts";
 import { isVersionFolder, owned } from "./retire.ts";
@@ -202,3 +211,41 @@ export function applyUninstall(
   if (failed.length === 0) remove({ path: plan.receipt, kind: "file" });
   return { removed, kept, failed, aside };
 }
+
+/** Windows: this user's Start menu entry, PATH entry and Apps entry, taken back where ours. */
+export async function removeOwnWindowsEntries(layout: Layout): Promise<string[]> {
+  const folder = system32();
+  if (folder === undefined) throw new InstallError("Windows' System32 folder was not found.", 1);
+  return removeWindowsEntries({
+    places: await windowsPlaces(runProcess),
+    registry: new RegExe({
+      regExe: win32.join(folder, "reg.exe"),
+      scratch: layout.tmp,
+      run: runProcess,
+    }),
+    run: runProcess,
+    env: process.env,
+    bin: commandFolder(layout.root),
+    root: layout.root,
+  });
+}
+
+/**
+ * Windows: the paths of the program's processes that still run (the window, the supervisor, the
+ * service, a launcher), waiting up to `waitMs` for them to end. The uninstall's own process and
+ * its launcher are left out: their files go once they ended (removeWhenEnded).
+ */
+export async function stillRunning(layout: Layout, waitMs = 30_000): Promise<string[]> {
+  const end = Date.now() + waitMs;
+  for (;;) {
+    const found = await runningFrom(
+      [layout.root, commandFolder(layout.root)],
+      [process.pid, process.ppid],
+      runProcess,
+    );
+    if (found.length === 0 || Date.now() >= end) return found.map((p) => p.path);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+}
+
+export { removeWhenEnded };

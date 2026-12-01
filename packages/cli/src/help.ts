@@ -65,8 +65,9 @@ checks the version and switches to it. A person does not run it.
 const UNINSTALL_HELP = `Usage: ${CLI_NAME} uninstall [--yes]
 
 Removes what the installer placed for this account: ${PRODUCT_NAME}'s entries in your agent apps,
-the window, the service, the launcher entry, the command and the program. It names each first and
-asks once; --yes does not ask. Your data and the backups of your spaces stay.
+the window, the service, the launcher entry (on Windows the Start menu entry, the Path entry and
+the entry in Settings > Apps), the command and the program. It names each first and asks once;
+--yes does not ask. Your data and the backups of your spaces stay.
 `;
 
 const UPDATE_HELP = `Usage: ${CLI_NAME} update [--yes] [--stop-runs]

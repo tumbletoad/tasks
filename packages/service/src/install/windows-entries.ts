@@ -228,3 +228,58 @@ export function appWritesShortcut(app: string): (shortcut: ShortcutToWrite) => P
       });
     });
 }
+
+/**
+ * The processes running from one of `folders` (the install's root and its command folder): the
+ * window, the supervisor, the service, a launcher. `except` leaves out the uninstall's own process
+ * and its launcher. The folders reach PowerShell through the environment, never its command line.
+ */
+export async function runningFrom(
+  folders: readonly string[],
+  except: readonly number[],
+  run: Runner,
+): Promise<{ pid: number; path: string }[]> {
+  const asked = await run(
+    "powershell.exe",
+    [
+      "-NoProfile",
+      "-NonInteractive",
+      "-Command",
+      "[Console]::OutputEncoding = [Text.Encoding]::UTF8; $folders = $env:TTASKS_FOLDERS -split [char]10; Get-CimInstance Win32_Process | Where-Object { $p = $_.ExecutablePath; $p -and @($folders | Where-Object { $p.StartsWith($_ + [char]92, [StringComparison]::OrdinalIgnoreCase) }).Count -gt 0 } | ForEach-Object { '{0}|{1}' -f $_.ProcessId, $_.ExecutablePath }",
+    ],
+    { env: { TTASKS_FOLDERS: folders.join("\n") } },
+  );
+  if (asked.code !== 0) throw new Error("Windows did not list the running programs");
+  return asked.stdout
+    .split(/\r?\n/)
+    .map((line) => {
+      const at = line.indexOf("|");
+      return { pid: Number(line.slice(0, at)), path: line.slice(at + 1) };
+    })
+    .filter((p) => Number.isSafeInteger(p.pid) && p.pid > 0 && !except.includes(p.pid));
+}
+
+/**
+ * Removes `holding` once the processes `pids` ended: a hidden PowerShell of its own, detached, so
+ * it outlives the uninstall whose own files are in that folder.
+ */
+export function removeWhenEnded(holding: string, pids: readonly number[]): void {
+  const child = spawn(
+    "powershell.exe",
+    [
+      "-NoProfile",
+      "-NonInteractive",
+      "-WindowStyle",
+      "Hidden",
+      "-Command",
+      "foreach ($id in ($env:TTASKS_WAIT_PIDS -split ',')) { try { Wait-Process -Id ([int]$id) -Timeout 600 -ErrorAction Stop } catch {} }; Remove-Item -LiteralPath $env:TTASKS_HOLDING -Recurse -Force -ErrorAction SilentlyContinue",
+    ],
+    {
+      detached: true,
+      stdio: "ignore",
+      windowsHide: true,
+      env: { ...process.env, TTASKS_WAIT_PIDS: pids.join(","), TTASKS_HOLDING: holding },
+    },
+  );
+  child.unref();
+}
