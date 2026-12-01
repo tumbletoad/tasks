@@ -4,6 +4,7 @@
 // the new task's or Settings, and Back brings that one back.
 import { useRouter } from "@tanstack/react-router";
 import { useMemo } from "react";
+import { kept } from "../window/history.ts";
 
 /** A routine's reference or ID, by its shape. */
 const REF = /^[A-Za-z0-9_-]{1,64}$/u;
@@ -25,16 +26,6 @@ export function withRoutine(href: string, ref: string | undefined): string {
   return `${url.pathname}${url.search}${url.hash}`;
 }
 
-/** The windows an entry can hold, and the router's keys. */
-const NOT_KEPT = new Set(["key", "settings", "window", "behind", "adding", "routine"]);
-
-/** What an entry holds of the page's own (a search's words), without a window or the router's keys. */
-function own(state: object): Record<string, unknown> {
-  return Object.fromEntries(
-    Object.entries(state).filter(([key]) => !NOT_KEPT.has(key) && !key.startsWith("__")),
-  );
-}
-
 export function useRoutineWindow(): {
   readonly href: (ref: string) => string;
   readonly open: (ref: string) => void;
@@ -50,7 +41,7 @@ export function useRoutineWindow(): {
         // The page under it stays where it was scrolled to.
         void router.navigate({
           href: withRoutine(now.href, ref),
-          state: { ...own(now.state), routine: !open || now.state.routine === true },
+          state: { ...kept(now.state), routine: !open || now.state.routine === true },
           replace: open,
           resetScroll: false,
         });
@@ -61,7 +52,7 @@ export function useRoutineWindow(): {
         else {
           void router.navigate({
             href: withRoutine(now.href, undefined),
-            state: own(now.state),
+            state: kept(now.state),
             replace: true,
             resetScroll: false,
           });

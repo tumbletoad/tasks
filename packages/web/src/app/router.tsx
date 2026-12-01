@@ -51,7 +51,10 @@ import { isView, LANDING } from "@ttasks/client/today";
  */
 export function taskSearch(search: Record<string, unknown>): { task?: string } {
   const task = search["task"];
-  return typeof task === "string" && SEGMENT.test(task) && search["settings"] === undefined
+  return typeof task === "string" &&
+    SEGMENT.test(task) &&
+    search["settings"] === undefined &&
+    routineOf(search) === undefined
     ? { task }
     : {};
 }
