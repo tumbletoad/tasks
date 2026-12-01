@@ -344,6 +344,7 @@ export interface T3Agent {
   readonly task: {
     readonly space: string;
     readonly spaceName: string;
+    readonly kind: "task" | "project" | "space";
     readonly id: string;
     readonly ref: string;
     readonly started: "t3";
@@ -1225,6 +1226,7 @@ export class LaunchService {
               task: {
                 space: id,
                 spaceName: served.name ?? id,
+                kind: row.kind,
                 id: row.task,
                 ref: row.ref,
                 started: "t3",

@@ -665,10 +665,14 @@ export async function readTaskProject(
 // Only what the space's current authority made links a session: a record a claim or a restore in
 // place brought back from a backup (made before `authority_since`) is history, whatever its state,
 // and its session ID names a conversation of the copy it was made in.
+// A session's anchor: a task, a project or the space; a routine's is none.
+const ANCHOR_OF = (column: string): string =>
+  `JOIN main.nodes n ON n.id = ${column} AND n.kind IN ('task', 'project', 'space') ` +
+  `LEFT JOIN main.tasks t ON t.id = ${column} `;
+const ANCHOR = "n.kind AS node_kind, n.title AS node_title, t.ref AS task_ref";
 const AGENT_LAUNCHES: Statement = {
   sql:
-    "SELECT l.id, l.node_id, l.detail, t.ref AS task_ref FROM launches l " +
-    `JOIN main.tasks t ON t.id = l.node_id ${TASK_NODE} ` +
+    `SELECT l.id, l.node_id, l.detail, ${ANCHOR} FROM launches l ${ANCHOR_OF("l.node_id")}` +
     "JOIN space s ON s.one = 1 AND l.created_seq >= s.authority_since " +
     "WHERE l.machine_id = $machine AND l.route = 'terminal' " +
     "AND (l.updated_at >= $since OR l.id IN (SELECT value FROM json_each($running)))",
@@ -676,8 +680,8 @@ const AGENT_LAUNCHES: Statement = {
 };
 const AGENT_RUNS: Statement = {
   sql:
-    "SELECT r.id, r.node_id, r.adapter, r.detail, r.ended_at, t.ref AS task_ref FROM main.runs r " +
-    `JOIN main.tasks t ON t.id = r.node_id ${TASK_NODE} ` +
+    `SELECT r.id, r.node_id, r.adapter, r.detail, r.ended_at, ${ANCHOR} FROM main.runs r ` +
+    ANCHOR_OF("r.node_id") +
     "JOIN space s ON s.one = 1 AND r.created_seq >= s.authority_since " +
     "WHERE r.machine_id = $machine AND r.started_at IS NOT NULL " +
     "AND (r.ended_at IS NULL OR r.ended_at >= $since)",
@@ -692,7 +696,10 @@ export interface AgentSessionRow {
   readonly started: "terminal" | "run";
   /** The `la_` or `ru_` ID. */
   readonly id: string;
+  /** The ID of the node it started on: a task, a project or the space. */
   readonly task: string;
+  readonly kind: AnchorKind;
+  /** A task's reference, a project's title; empty for the space. */
   readonly ref: string;
   readonly provider: "claude" | "codex";
   /** The agent home's digest, as the click or the run's start recorded it (`homeDigest`). */
@@ -701,6 +708,17 @@ export interface AgentSessionRow {
   readonly sessionId: string;
   /** A launch whose record says its agent ended. */
   readonly ended: boolean;
+}
+
+/** What a launch or a run started on. */
+export type AnchorKind = "task" | "project" | "space";
+
+/** A launch's or a run's anchor as ANCHOR reads it: its kind, and the words that name it. */
+function anchorOf(row: Row, refPrefix: string): { kind: AnchorKind; ref: string } {
+  const kind =
+    row["node_kind"] === "space" ? "space" : row["node_kind"] === "project" ? "project" : "task";
+  if (kind === "task") return { kind, ref: formatTaskRef(refPrefix, Number(row["task_ref"])) };
+  return { kind, ref: kind === "project" ? text(row["node_title"]) : "" };
 }
 
 const evidenceOf = (detail: unknown): Readonly<Record<string, unknown>> => {
@@ -743,7 +761,7 @@ export async function readAgentSessions(
       ...held,
       id: text(row["id"]),
       task: text(row["node_id"]),
-      ref: formatTaskRef(facts.refPrefix, Number(row["task_ref"])),
+      ...anchorOf(row, facts.refPrefix),
       home,
       sessionId,
     });
@@ -774,8 +792,8 @@ export async function readAgentSessions(
 const T3_LOOKED_AT = 20;
 
 const T3_LAUNCHES =
-  "SELECT l.id, l.node_id, l.instance_id, l.detail, t.ref AS task_ref FROM launches l " +
-  `JOIN main.tasks t ON t.id = l.node_id ${TASK_NODE} ` +
+  `SELECT l.id, l.node_id, l.instance_id, l.detail, ${ANCHOR} FROM launches l ` +
+  ANCHOR_OF("l.node_id") +
   "JOIN space s ON s.one = 1 AND l.created_seq >= s.authority_since " +
   "WHERE l.machine_id = $machine AND l.route = 't3-mcp' AND l.state = 'confirmed' " +
   "AND json_extract(l.detail, '$.evidence.lost_at') IS NULL ";
@@ -788,11 +806,14 @@ const T3_THREADS_NEWEST: Statement = {
   mode: "all",
 };
 
-/** A task's T3 Code thread: the newest Confirmed T3 launch of the task and instance. */
+/** A node's T3 Code thread: the newest Confirmed T3 launch of the node and instance. */
 export interface T3ThreadRow {
   /** The `la_` ID. */
   readonly launch: string;
+  /** The ID of the node it started on: a task, a project or the space. */
   readonly task: string;
+  readonly kind: AnchorKind;
+  /** A task's reference, a project's title; empty for the space. */
   readonly ref: string;
   readonly instance: string;
   readonly thread: string;
@@ -825,7 +846,7 @@ export async function readT3Threads(
     out.push({
       launch: text(row["id"]),
       task,
-      ref: formatTaskRef(facts.refPrefix, Number(row["task_ref"])),
+      ...anchorOf(row, facts.refPrefix),
       instance,
       thread,
     });

@@ -7,7 +7,12 @@
 // as idle: also one of a task in the Trash, from its launch's record, with no monitor at all. A
 // task's T3 Code thread is an agent of the task in the state T3 Code tells, with or without the
 // monitor, and that state is TTasks' own: nothing the monitor says mutes or moves it.
-import type { AgentsPicture, AgentsSession, AgentsThread } from "@ttasks/contracts/monitor";
+import type {
+  AgentsPicture,
+  AgentsSession,
+  AgentsTask,
+  AgentsThread,
+} from "@ttasks/contracts/monitor";
 import { questionsWaiting, type TaskRow } from "@ttasks/client/store";
 
 /** What an agent of a task does, in the page's order: what asks most of the person first. */
@@ -95,11 +100,14 @@ export function linkedOutside(
 ): string[] {
   if (space === undefined) return [];
   const ids = new Set<string>();
+  // A project's or the space's agent has no row: it shows with its link only.
+  const linked = (task: AgentsTask | null | undefined): task is AgentsTask =>
+    task?.space === space && task.kind === "task";
   for (const session of picture?.sessions ?? []) {
-    if (session.task?.space === space && !rows.has(session.task.id)) ids.add(session.task.id);
+    if (linked(session.task) && !rows.has(session.task.id)) ids.add(session.task.id);
   }
   for (const task of [...(picture?.unseen ?? []), ...threads.map((thread) => thread.task)]) {
-    if (task.space === space && !rows.has(task.id)) ids.add(task.id);
+    if (linked(task) && !rows.has(task.id)) ids.add(task.id);
   }
   return [...ids].sort();
 }
