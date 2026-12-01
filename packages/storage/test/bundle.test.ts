@@ -1981,49 +1981,59 @@ describe("[A1.5.bundle.secret-scan] the export's secret scan", () => {
 
 /**
  * The nightly deep job (.github/workflows/nightly.yml) sets TTASKS_DEEP=1: the stress corpus at
- * its full size, which only a cost that grows with size can fail. The small tests above run the
- * same export, data.jsonl and restore code on every check.
+ * its full size, which only a cost that grows with size can fail. Every check runs the same corpus
+ * a hundredth that size, so a corpus the schema no longer takes fails on a pull request.
  */
 const DEEP = process.env["TTASKS_DEEP"] === "1";
 
+/** The stress corpus: open tasks, then finished ones, a tenth of them open. */
+const STRESS = DEEP ? { open: 10_000, done: 100_000 } : { open: 100, done: 1_000 };
+
 describe("[A1.5.bundle.stress] the largest stress-corpus bundle passes the shared policy", () => {
-  test.runIf(DEEP)(
-    "10,000 open and 100,000 completed tasks export with data.jsonl and restore",
-    async () => {
-      const checked = await checkedDriver();
-      const { folder } = await createFixtureSpace(folders.make());
-      const conn = await rawWriter(folder);
-      try {
-        const system = String(
-          conn.prepare("SELECT id FROM actors WHERE kind = 'system'").get()?.["id"],
-        );
-        conn.transaction("immediate", () => {
-          conn
-            .prepare(
-              `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 110000)
-             INSERT INTO tasks (id, ref, title, context, lifecycle, completed_at, position,
-               created_at, created_by, created_seq, version, touched)
-             SELECT 't_stress' || i, i, 'Stress task ' || i, hex(randomblob(256)),
-               CASE WHEN i <= 10000 THEN 'active' ELSE 'completed' END,
-               CASE WHEN i <= 10000 THEN NULL ELSE 1 END,
-               'a0', 0, $actor, 0, 0, 0
-             FROM n`,
-            )
-            .run({ actor: system });
-          conn.prepare("UPDATE space SET next_ref = 110001 WHERE one = 1").run();
-        });
-      } finally {
-        conn.close();
-      }
-      const bundle = await exportBundle(checked, folder, { mode: "backup", withJsonl: true });
-      expect(bundle.manifest.counts["tasks"]).toBe(110_000);
-      const restored = await restoreBackup(checked, bundle.file, join(folders.make(), "mira"));
-      const facts = await readFacts(restored.folder);
-      expect(facts.integrity).toBe("ok");
-      expect(facts.counts).toEqual(bundle.manifest.counts);
-    },
-    600_000,
-  );
+  test(`${STRESS.open.toLocaleString("en")} open and ${STRESS.done.toLocaleString("en")} completed tasks export with data.jsonl and restore`, async () => {
+    const total = STRESS.open + STRESS.done;
+    const checked = await checkedDriver();
+    const { folder } = await createFixtureSpace(folders.make());
+    const conn = await rawWriter(folder);
+    try {
+      const system = String(
+        conn.prepare("SELECT id FROM actors WHERE kind = 'system'").get()?.["id"],
+      );
+      const space = String(conn.prepare("SELECT id FROM nodes WHERE kind = 'space'").get()?.["id"]);
+      // Each task is the tree's own: a node right under the space, with a description of 512
+      // characters, and its task row. Written at the space's first commit, as a fixture is.
+      conn.transaction("immediate", () => {
+        const each = `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < $total)`;
+        conn
+          .prepare(
+            `${each} INSERT INTO nodes (id, kind, parent_id, position, title, description,
+                 created_at, created_by, touched, created_seq, version)
+               SELECT 't_stress' || i, 'task', $space, printf('a%06d', i),
+                 'Stress task ' || i, hex(randomblob(256)), 0, $actor, 1, 1, 1 FROM n`,
+          )
+          .run({ total, space, actor: system });
+        conn
+          .prepare(
+            `${each} INSERT INTO tasks (id, ref, lifecycle, completed_at, completed_by,
+                 created_seq, version)
+               SELECT 't_stress' || i, i,
+                 CASE WHEN i <= $open THEN 'active' ELSE 'completed' END,
+                 CASE WHEN i <= $open THEN NULL ELSE 1 END,
+                 CASE WHEN i <= $open THEN NULL ELSE $actor END, 1, 1 FROM n`,
+          )
+          .run({ total, open: STRESS.open, actor: system });
+        conn.prepare("UPDATE space SET next_ref = $next WHERE one = 1").run({ next: total + 1 });
+      });
+    } finally {
+      conn.close();
+    }
+    const bundle = await exportBundle(checked, folder, { mode: "backup", withJsonl: true });
+    expect(bundle.manifest.counts["tasks"]).toBe(total);
+    const restored = await restoreBackup(checked, bundle.file, join(folders.make(), "mira"));
+    const facts = await readFacts(restored.folder);
+    expect(facts.integrity).toBe("ok");
+    expect(facts.counts).toEqual(bundle.manifest.counts);
+  }, 600_000);
 
   // Each count is the archive's entries, export.json included. 65,535 is the least count the
   // writer must mark for ZIP64 (zip.ts: from 0xffff on) and the one count where the reader requires
