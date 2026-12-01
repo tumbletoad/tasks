@@ -78,8 +78,7 @@ const NOTE = "(c.entity = 'notes' AND coalesce(nt.kind, '') <> 'learning')";
 const NOTE_HOLDER = "nt.owner_id";
 const ON_PAGE = `${NOTE} AND EXISTS (SELECT 1 FROM main.pages p WHERE p.id = ${NOTE_HOLDER})`;
 /** A project the note is on. */
-const HOLDER_KIND =
-  `(SELECT 'project' FROM main.nodes h WHERE h.id = ${NOTE_HOLDER} AND h.kind = 'project')`;
+const HOLDER_KIND = `(SELECT 'project' FROM main.nodes h WHERE h.id = ${NOTE_HOLDER} AND h.kind = 'project')`;
 /** A node's own folder on a machine, by its owner's kind. */
 const FOLDER =
   "(SELECT CASE o.kind WHEN 'task' THEN 'task' ELSE 'project' END FROM main.folders f " +

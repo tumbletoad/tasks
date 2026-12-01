@@ -306,7 +306,9 @@ export function renderContextPack(input: PackInput): Pack {
 
   const taskLine = [
     `Task: ${input.task} "${title}"`,
-    ...(input.under === undefined || line(input.under) === "" ? [] : [`under ${line(input.under)}`]),
+    ...(input.under === undefined || line(input.under) === ""
+      ? []
+      : [`under ${line(input.under)}`]),
     `status ${line(input.status)}`,
     ...(input.due === undefined || line(input.due) === "" ? [] : [`due ${line(input.due)}`]),
     ...(input.priority >= 1 && input.priority <= 3 ? [`P${String(input.priority)}`] : []),

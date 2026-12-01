@@ -284,9 +284,7 @@ export async function runSearch(
   // and every change to them changes the stamp. Which tasks a project holds is read at S.
   const VOCABULARY = vocabulary(
     termsOf(query).some((t) => t.type === "filter" && t.key === "effort"),
-    termsOf(query).some(
-      (t) => t.type === "filter" && t.key === "project",
-    ),
+    termsOf(query).some((t) => t.type === "filter" && t.key === "project"),
   );
   let known = vocabularyOf(await reader.transaction("deferred", [...VOCABULARY]));
   let here = cwd === undefined ? undefined : await env.here(cwd);

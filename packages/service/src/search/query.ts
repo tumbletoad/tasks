@@ -78,13 +78,7 @@ export const IS_VALUES = [
 ] as const;
 export type IsValue = (typeof IS_VALUES)[number];
 
-export const HAS_VALUES = [
-  "folder",
-  "sources",
-  "learnings",
-  "notes",
-  "questions",
-] as const;
+export const HAS_VALUES = ["folder", "sources", "learnings", "notes", "questions"] as const;
 export type HasValue = (typeof HAS_VALUES)[number];
 
 /** `due:` words beside dates and relative days. */

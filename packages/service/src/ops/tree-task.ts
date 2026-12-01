@@ -47,7 +47,10 @@ export const TASK_ROW =
   `${AREA_ID} AS area_id, ${PROJECT_ID} AS project_id`;
 
 /** A task's `under` as answers give it, from its `UNDER` columns; none in no project. */
-export function underOf(row: Readonly<Record<string, unknown>>, prefix: string): { under?: string } {
+export function underOf(
+  row: Readonly<Record<string, unknown>>,
+  prefix: string,
+): { under?: string } {
   const ref = row["under_ref"];
   if (typeof ref === "number" || typeof ref === "bigint") {
     return { under: formatTaskRef(prefix, Number(ref)) };

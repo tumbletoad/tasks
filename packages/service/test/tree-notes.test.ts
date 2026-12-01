@@ -208,9 +208,9 @@ describe("[S2.tree.notes.service] notes on a project, the space and a page of a 
 
   test("every note of the person's to agents above a task or a project reaches the agent, or the read says how many more and where", async () => {
     const studio = String(
-      ((await w.call("group.manage", { action: "create", path: "Home/Studio" }))["project"] as Json)[
-        "id"
-      ],
+      (
+        (await w.call("group.manage", { action: "create", path: "Home/Studio" }))["project"] as Json
+      )["id"],
     );
     await w.call("group.manage", { action: "create", path: "Home/Studio/Proofs" });
     const added = await w.call("task.add", { tasks: [{ title: "Mix the paint", under: studio }] });
@@ -249,12 +249,14 @@ describe("[S2.tree.notes.service] notes on a project, the space and a page of a 
 
   test("a long instruction from above never takes the room of a project's own: its read shows both whole", async () => {
     const guide = String(
-      ((await w.call("group.manage", { action: "create", path: "Guide" }))["project"] as Json)["id"],
-    );
-    const print = String(
-      ((await w.call("group.manage", { action: "create", path: "Guide/Print" }))["project"] as Json)[
+      ((await w.call("group.manage", { action: "create", path: "Guide" }))["project"] as Json)[
         "id"
       ],
+    );
+    const print = String(
+      (
+        (await w.call("group.manage", { action: "create", path: "Guide/Print" }))["project"] as Json
+      )["id"],
     );
     const own = `Print rule: ${"keep the bleed at three millimetres. ".repeat(80)}`.slice(0, 3_000);
     const above = `Guide rule: ${"send every proof to the client first. ".repeat(80)}`.slice(

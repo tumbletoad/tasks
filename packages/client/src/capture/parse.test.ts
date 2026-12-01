@@ -275,7 +275,11 @@ describe("[A5.3.13.web.capture] a quick capture reads its shortcuts and leaves t
     });
     expect(filed("Fit hinges #renovation/kitchen")?.under).toBe("p_kitchen");
     expect(filed("Fit hinges #home/renovation/kitchen")?.under).toBe("p_kitchen");
-    expect(filed("Fit hinges #home")).toEqual({ title: "Fit hinges", inbox: false, under: "p_home" });
+    expect(filed("Fit hinges #home")).toEqual({
+      title: "Fit hinges",
+      inbox: false,
+      under: "p_home",
+    });
     // Two projects of one name at one depth: the levels above say which.
     expect(tree("Sort #notes").chips).toEqual([]);
     expect(filed("Sort #home/notes")?.under).toBe("p_notes1");

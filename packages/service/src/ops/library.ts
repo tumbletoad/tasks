@@ -801,9 +801,7 @@ export async function holderNow(
 }
 
 /** A node as the writer's operations name it. */
-export function textNode(
-  node: Node,
-): { kind: "space" } | { kind: "project"; project: string } {
+export function textNode(node: Node): { kind: "space" } | { kind: "project"; project: string } {
   return node.kind === "space" ? { kind: "space" } : { kind: "project", project: node.id };
 }
 

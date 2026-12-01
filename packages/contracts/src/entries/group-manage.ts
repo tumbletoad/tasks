@@ -70,11 +70,13 @@ export const GroupManageInput = z.strictObject({
 
 const Count = z.int().min(0).max(1_000_000_000);
 
-
 const Folder = z.string().describe("Its folder on this machine, the home as ~");
 
 const ProjectRow = z.strictObject({
-  id: z.string().regex(idPattern("p")).describe("Project ID: name it so when its path is not plain"),
+  id: z
+    .string()
+    .regex(idPattern("p"))
+    .describe("Project ID: name it so when its path is not plain"),
   path: z.string().describe("Its names from the top, as path takes them"),
   depth: z.int().min(1).max(1000).describe("1 at the top, 2 in a project there, and so on"),
   active: Count.describe("Active tasks"),
@@ -86,7 +88,6 @@ const ProjectRow = z.strictObject({
     .describe("The nearest level above it that is archived, by its path")
     .optional(),
 });
-
 
 /** The list a call reads; a write lists the groups as they are when its answer is made. */
 const GroupList = {
