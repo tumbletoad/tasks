@@ -28,6 +28,7 @@ import { taskReopen } from "./entries/task-reopen.ts";
 import { taskSearch } from "./entries/task-search.ts";
 import { taskTrash } from "./entries/task-trash.ts";
 import { taskUpdate } from "./entries/task-update.ts";
+import { treeList } from "./entries/tree-list.ts";
 
 /**
  * Every entry. The generated files list them sorted by name. The contract suite runs the examples
@@ -65,6 +66,7 @@ export const registry = [
   activityList,
   // The library: its reads, then its writes, which leave pages and a node's texts in the world.
   pageRead,
+  treeList,
   pageHistory,
   pageTrashed,
   pageWrite,

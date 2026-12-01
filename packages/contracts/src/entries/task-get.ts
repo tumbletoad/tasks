@@ -3,7 +3,15 @@
 // space's overview.
 import { z } from "zod";
 import { defineEntry } from "../define.ts";
-import { INSTRUCTIONS_SHOWN, PAGE_LIST, PageRow, TRAIL_LEVELS, TrailLevel } from "../pages.ts";
+import {
+  INSTRUCTIONS_SHOWN,
+  NodeNote,
+  PAGE_LIST,
+  PageRow,
+  TRAIL_LEVELS,
+  TrailLevel,
+} from "../pages.ts";
+import { TreeMap } from "../tree-map.ts";
 import {
   AsOf,
   Cwd,
@@ -320,6 +328,17 @@ const StepOf = z
         .enum(["together", "apart"])
         .describe("In the Trash: with the step, whose restore it brings back, or apart")
         .optional(),
+      instructions: z
+        .array(NodeNote)
+        .max(INSTRUCTIONS_SHOWN)
+        .describe("The user's notes to agents on it, newest first: they hold for its steps")
+        .optional(),
+      instructions_more: z
+        .int()
+        .min(1)
+        .max(1_000_000)
+        .describe("The user's notes to agents on it not here: get_task it for them")
+        .optional(),
     }),
   )
   .min(1)
@@ -341,6 +360,7 @@ export const TaskGetResult = z.union([
     request: Request,
     task: TaskDetail.describe("The task"),
     step_of: StepOf,
+    map: TreeMap.describe("Its steps, and theirs: what is under the task").optional(),
     trail: z
       .array(TrailLevel)
       .max(TRAIL_LEVELS)
