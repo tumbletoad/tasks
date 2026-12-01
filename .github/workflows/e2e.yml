@@ -24,7 +24,9 @@ jobs:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     name: pnpm e2e --project ${{ matrix.browser }} (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    # A browser's whole suite takes 13 to 17 minutes after its setup; the limit only ends a job
+    # that hangs.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
