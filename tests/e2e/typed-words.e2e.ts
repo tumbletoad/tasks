@@ -59,7 +59,7 @@ test.describe("[A5.text.escape.e2e] Escape in a description keeps the words type
     });
     await box.focus();
     await page.keyboard.press("Control+Enter");
-    await expect(toast(page)).toHaveText(/^Description changed: /u);
+    await expect(toast(page)).toHaveText("Description changed");
     await expect(window.locator('[data-part="context"]')).toContainText("one for the photos");
     await expect(kept).toHaveCount(0);
 

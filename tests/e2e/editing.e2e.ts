@@ -223,7 +223,7 @@ test.describe("[A7.3.12.m5-08.e2e.flow] Edit due, priority and effort, check off
     const check = row.locator('[data-part="check"]');
     await expect(check).toBeFocused();
     await page.keyboard.press("Space");
-    await expect(toast(page)).toHaveText(/^Checked off: /u);
+    await expect(toast(page)).toHaveText("Checked off");
     await expect(toastAction(page)).toHaveText("Undo");
     await expect(page.locator("[data-list] [data-part='title']:focus")).toHaveCount(1);
     await expect(row).toHaveCount(0);
@@ -266,7 +266,7 @@ test.describe("[A7.3.12.m5-08.e2e.flow] Edit due, priority and effort, check off
     // neither, and the person is told there is nothing to undo.
     const other = rowOf(page, next);
     await other.locator('[data-part="check"]').click();
-    await expect(toast(page)).toHaveText(/^Checked off: /u);
+    await expect(toast(page)).toHaveText("Checked off");
     await expect.poll(async () => (await read(world, next)).task.lifecycle).toBe("completed");
     // The rows below move up once the checked-off one has left: the next click waits for that.
     await expect(other).toHaveCount(0);

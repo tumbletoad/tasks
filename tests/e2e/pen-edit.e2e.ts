@@ -85,7 +85,7 @@ test.describe("[A5.entry.correct.e2e] The person corrects an agent's words behin
     await expect(box).toHaveValue("Drafted teh reply to Ana.");
     await box.fill("Drafted the reply to Ana.");
     await page.keyboard.press("Enter");
-    await expect(toast(page)).toHaveText(/^Note changed: /u);
+    await expect(toast(page)).toHaveText("Note changed");
     await expect(box).toHaveCount(0);
     await expect(note).toContainText("Drafted the reply to Ana.");
     await expect(note.locator('[data-part="edited"]')).toHaveText("edited by you", {
@@ -120,7 +120,7 @@ test.describe("[A5.entry.correct.e2e] The person corrects an agent's words behin
     );
     await box.focus();
     await page.keyboard.press("Control+Enter");
-    await expect(toast(page)).toHaveText(/^Description changed: /u);
+    await expect(toast(page)).toHaveText("Description changed");
     await expect(context).toContainText("from January");
 
     // The brief: Escape lets the words go and keeps the card open.
@@ -173,7 +173,7 @@ test.describe("[A5.text.add.e2e] A task without a brief or a description is give
     await expect(box).toBeFocused();
     await page.keyboard.type("Bring the old card and a photo");
     await page.keyboard.press("Enter");
-    await expect(toast(page)).toHaveText(/^Brief changed: /u);
+    await expect(toast(page)).toHaveText("Brief changed");
     await page.reload();
     await showsSpace(page, world.mira.name);
     const summary = taskWindow(page, ref).locator('[data-part="summary"]');
@@ -204,7 +204,7 @@ test.describe("[A5.text.add.e2e] A task without a brief or a description is give
     await preview.click();
     await expect(preview).toBeFocused();
     await page.keyboard.press("Control+Enter");
-    await expect(toast(page)).toHaveText(/^Description changed: /u);
+    await expect(toast(page)).toHaveText("Description changed");
     const context = row.locator('[data-part="context"]');
     await expect(context.locator("strong")).toHaveText("Main Street");
     await expect(addDescription).toHaveCount(0);

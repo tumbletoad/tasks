@@ -36,13 +36,13 @@ export function noteWrites(client: Client, edits: Pick<Edits, "write">): NoteWri
     remove: (task, note, base) =>
       write(
         { task: task.ref, remove: note.ref },
-        { id: "toast.noteRemoved", values: { title: task.title } },
+        { id: "toast.noteRemoved", values: { thing: task.title } },
         base,
       ),
     putBack: (task, note, base) =>
       write(
         { task: task.ref, put_back: note.ref },
-        { id: "toast.notePutBack", values: { title: task.title } },
+        { id: "toast.notePutBack", values: { thing: task.title } },
         base,
       ),
   };

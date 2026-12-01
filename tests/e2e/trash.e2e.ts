@@ -49,6 +49,7 @@ async function removeTasks(world: World, tasks: readonly string[]): Promise<void
 }
 
 const toast = (page: Page) => page.locator('[data-part="toast-text"]');
+const thing = (page: Page) => page.locator('[data-part="toast-thing"]');
 const toastAction = (page: Page) => page.locator('[data-part="toast-action"]');
 const rowOf = (page: Page, ref: string) => page.locator(`main li[data-task="${ref}"]`);
 
@@ -74,7 +75,8 @@ test.describe("[A5.trash.e2e] A task taken away and brought back in the page", (
     // Move to Trash at the foot of the card's facts; the toast's Undo brings it back.
     const card = taskWindow(page, one);
     await trashFrom(card);
-    await expect(toast(page)).toHaveText(`Moved to the Trash: ${titled(one)}`);
+    await expect(toast(page)).toHaveText("Moved to the Trash");
+    await expect(thing(page)).toHaveText(titled(one));
     // The toast goes by itself after a few seconds; the pointer resting on it keeps it until its
     // Undo is pressed below, however long the service takes to answer.
     await toast(page).hover();
@@ -119,7 +121,8 @@ test.describe("[A5.trash.e2e] A task taken away and brought back in the page", (
     const restore = rowOf(page, one).locator('[data-part="restore"]');
     await restore.focus();
     await page.keyboard.press("Enter");
-    await expect(toast(page)).toHaveText(`Back in Open, in Home: ${titled(one)}`, {
+    await expect(thing(page)).toHaveText(titled(one), { timeout: SLOW_MS });
+    await expect(toast(page)).toHaveText("Back in Open, in Home", {
       timeout: SLOW_MS,
     });
     await expect(rowOf(page, one)).toHaveCount(0, { timeout: SLOW_MS });
@@ -148,7 +151,8 @@ test.describe("[A5.trash.e2e] A task taken away and brought back in the page", (
       .locator('[data-part="facts"] [data-part="restore"], dd [data-part="restore"]')
       .first()
       .click();
-    await expect(toast(page)).toHaveText(`Back in Open, in Home: ${titled(one)}`, {
+    await expect(thing(page)).toHaveText(titled(one), { timeout: SLOW_MS });
+    await expect(toast(page)).toHaveText("Back in Open, in Home", {
       timeout: SLOW_MS,
     });
     await expect(shown.locator('[data-part="in-trash"]')).toHaveCount(0, { timeout: SLOW_MS });
@@ -366,7 +370,7 @@ test.describe("[A5.trash.e2e.unsent] Every unsent word of a removed task stays, 
 
     // Restored into Completed: the foot lets them go at once, and the card shows each.
     await rowOf(page, ref).locator('[data-part="restore"]').click();
-    await expect(toast(page)).toContainText(`: ${titled(ref)}`, { timeout: SLOW_MS });
+    await expect(thing(page)).toHaveText(titled(ref), { timeout: SLOW_MS });
     await expect(unsent).toHaveCount(0);
     await page.goto(`${world.origin}/s/${space}/task/${ref}`);
     await showsSpace(page, world.mira.name);
@@ -566,7 +570,7 @@ test.describe("[A5.trash.e2e.runs] Work on a removed task stays in sight", () =>
       row.locator('[data-entry="run"]').nth(1).locator('[data-part="run-state"]'),
     ).toContainText("Waiting to start", { timeout: SLOW_MS });
     await trashFrom(row);
-    await expect(toast(page)).toHaveText(/^Moved to the Trash, its run still working: /u);
+    await expect(toast(page)).toHaveText("Moved to the Trash. Its run is still working");
 
     // A cold page: the Agents view reads the removed task with its run.
     await page.goto(`${world.origin}/s/${space}/agents`);
@@ -646,7 +650,7 @@ test.describe("[A5.trash.e2e.answer] A run on a removed task that answers afterw
     await rowOf(page, removed)
       .locator('[data-part="agents-in-trash"] [data-part="restore"]')
       .click();
-    await expect(toast(page)).toContainText(`: ${titled(removed)}`, { timeout: SLOW_MS });
+    await expect(thing(page)).toHaveText(titled(removed), { timeout: SLOW_MS });
     await expect(rowOf(page, removed).locator('[data-part="agents-in-trash"]')).toHaveCount(0, {
       timeout: SLOW_MS,
     });
@@ -828,7 +832,8 @@ test.describe("[A5.trash.e2e.key] Delete on a focused row", () => {
     const below = await after(second);
     await titleOf(second).focus();
     await page.keyboard.press("Delete");
-    await expect(toast(page)).toHaveText(`Moved to the Trash: ${titled(second)}`);
+    await expect(toast(page)).toHaveText("Moved to the Trash");
+    await expect(thing(page)).toHaveText(titled(second));
     await expect(titleOf(below)).toBeFocused();
     await expect(rowOf(page, second)).toHaveCount(0, { timeout: SLOW_MS });
     await toast(page).hover();
@@ -836,7 +841,7 @@ test.describe("[A5.trash.e2e.key] Delete on a focused row", () => {
     await expect(rowOf(page, second)).toBeVisible({ timeout: SLOW_MS });
     // The Undo's own toast comes with its answer: it is waited for, so it cannot arrive after the
     // next key's toast and stand in its place.
-    await expect(toast(page)).toHaveText(/^Restored /);
+    await expect(toast(page)).toHaveText("Restored");
 
     // A held key moves one task: its repeats reach the next row and do nothing there.
     const next = await after(first);
@@ -845,7 +850,8 @@ test.describe("[A5.trash.e2e.key] Delete on a focused row", () => {
     await page.keyboard.down("Delete");
     await page.keyboard.down("Delete");
     await page.keyboard.up("Delete");
-    await expect(toast(page)).toHaveText(`Moved to the Trash: ${titled(first)}`);
+    await expect(toast(page)).toHaveText("Moved to the Trash");
+    await expect(thing(page)).toHaveText(titled(first));
     await expect(rowOf(page, first)).toHaveCount(0, { timeout: SLOW_MS });
     await expect(titleOf(next)).toBeFocused();
     await expect(rowOf(page, next)).toBeVisible();
@@ -875,7 +881,8 @@ test.describe("[A5.trash.e2e.key] Delete on a focused row", () => {
     const kept = last === third ? second : third;
     await titleOf(last).focus();
     await page.keyboard.press("Delete");
-    await expect(toast(page)).toHaveText(`Moved to the Trash: ${titled(last)}`);
+    await expect(toast(page)).toHaveText("Moved to the Trash");
+    await expect(thing(page)).toHaveText(titled(last));
     await expect(rowOf(page, last)).toHaveCount(0, { timeout: SLOW_MS });
     await expect(rowOf(page, kept)).toBeVisible();
     await expect(rowOf(page, next)).toBeVisible();

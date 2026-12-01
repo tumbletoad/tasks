@@ -313,7 +313,7 @@ describe("[A5.text.add.web.card] a task's brief and description in its card", ()
     expect(updates[0]).toMatchObject({ task: "M-1", set: { summary: "Bring the old card" } });
     expect(toastText(toasts.at(-1))).toEqual({
       id: "toast.summary",
-      values: { title: "Renew the library card" },
+      values: { thing: "Renew the library card" },
     });
     expect($('[data-part="summary"]')?.textContent).toContain("Bring the old card");
     expect(button("Add a brief")).toBeUndefined();
@@ -349,7 +349,7 @@ describe("[A5.text.add.web.card] a task's brief and description in its card", ()
     const toast = toasts.at(-1);
     expect(toastText(toast)).toEqual({
       id: "toast.summary",
-      values: { title: "Renew the library card" },
+      values: { thing: "Renew the library card" },
     });
     act(() => {
       toast?.action?.run();

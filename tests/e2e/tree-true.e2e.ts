@@ -134,7 +134,7 @@ test.describe("[P1.tree.e2e] what the person just did stays true on a tree space
     await page.keyboard.press("Shift+Tab");
     await expect(dialog(page).getByRole("button", { name: "This task only" })).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(toast(page)).toHaveText(/^Checked off: /u);
+    await expect(toast(page)).toHaveText("Checked off");
     await expect(titleOf(steps[0] ?? "")).toBeFocused();
 
     // Undo, Redo and Undo: each names the task and what it did.
@@ -155,7 +155,7 @@ test.describe("[P1.tree.e2e] what the person just did stays true on a tree space
     await expect(dialog(page)).toContainText(steps[0] ?? "");
     await expect(dialog(page)).toContainText(steps[1] ?? "");
     await page.keyboard.press("Enter");
-    await expect(toast(page)).toHaveText(/^Checked off: /u);
+    await expect(toast(page)).toHaveText("Checked off");
     for (const title of [parent, ...steps]) {
       await expect(row(page, title)).toHaveCount(0, { timeout: SLOW_MS });
     }

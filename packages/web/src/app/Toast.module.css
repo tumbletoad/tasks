@@ -1,5 +1,5 @@
-/* The toast: one line, the sentence and at most Undo and Redo, or a dismiss on an error, which has
-   no set life. Wide, it stands at the foot of the side menu's column, above its foot's buttons:
+/* The toast: the sentence (and under it the name it is about), then at most Undo and Redo centred
+   on its height, or a dismiss on an error, which has no set life. Wide, it stands at the foot of the side menu's column, above its foot's buttons:
    over neither the row just acted on nor a window's body. Narrow, at the foot of the screen, above
    an open window's foot. The sentence is cut to the line; the whole of it is its tip and what a
    screen reader hears. Tokens only. */
@@ -31,13 +31,27 @@
   border-color: var(--k-late);
 }
 
-.text {
+/* What happened, and under it what it happened to, muted; each cut only where it does not fit. */
+.words {
+  display: grid;
   flex: 1 1 auto;
   min-width: 0;
+}
+
+.text,
+.thing {
   overflow: hidden;
-  font-size: 0.875rem;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.text {
+  font-size: 0.875rem;
+}
+
+.thing {
+  color: var(--k-muted);
+  font-size: 0.8125rem;
 }
 
 .action {
@@ -89,5 +103,18 @@
     inset-block-end: calc(var(--k-foot, 0px) + 16px);
     inset-inline-start: var(--k-gutter);
     max-width: calc(100vw - 2 * var(--k-gutter));
+  }
+}
+
+/* A window is open (window/Window.tsx, from 720 px): the toast stands in the window's lower right
+   corner, over the empty foot of its properties column, clear of the composer and the main column
+   at every width the window has. The sizes are the window's own: min(1040px, 100% - 48px) wide,
+   min(880px, 100% - 48px) high, centred, the properties column 336 px. */
+@media (min-width: 720px) {
+  :global(body:has([data-window])) .toast {
+    inset-inline-start: auto;
+    inset-inline-end: calc((100vw - min(1040px, 100vw - 48px)) / 2 + 16px);
+    inset-block-end: calc((100vh - min(880px, 100vh - 48px)) / 2 + 16px);
+    max-width: 304px;
   }
 }

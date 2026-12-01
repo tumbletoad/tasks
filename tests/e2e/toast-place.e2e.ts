@@ -1,5 +1,6 @@
-// The toast's one shape and its place: one line, at the foot of the side menu's column when wide,
-// over neither the row just acted on nor an open window's body; at the foot of the screen when
+// The toast's one shape and its place: what happened, and under it the name of what it happened
+// to; at the foot of the side menu's column when wide, over neither the row just acted on nor, in
+// the window's corner while one is open, its composer or main column; at the foot of the screen when
 // narrow. Pictures in Sumi and Washi. Made-up text.
 import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
@@ -26,13 +27,24 @@ async function overlap(a: Locator, b: Locator): Promise<boolean> {
   );
 }
 
-/** One line: the toast is no taller than its tallest part. */
-async function oneLine(page: Page): Promise<void> {
+const said = (page: Page) => page.locator('[data-part="toast-text"]');
+const named = (page: Page) => page.locator('[data-part="toast-thing"]');
+
+/** One line for a toast that names nothing, two for one that names a thing: no taller. */
+async function lines(page: Page, count: 1 | 2): Promise<void> {
   const height = (await toast(page).boundingBox())?.height ?? 0;
-  expect(height).toBeLessThanOrEqual(44);
+  expect(height).toBeLessThanOrEqual(count === 1 ? 44 : 60);
 }
 
-test.describe("[A7.toast.place.e2e] The toast stands on one line where it covers no work", () => {
+/** Its actions stand centred on the toast's height. */
+async function centred(page: Page): Promise<void> {
+  const box = await toast(page).boundingBox();
+  const action = await toast(page).getByRole("button").first().boundingBox();
+  if (box === null || action === null) throw new Error("no toast or no action");
+  expect(Math.abs(box.y + box.height / 2 - (action.y + action.height / 2))).toBeLessThanOrEqual(2);
+}
+
+test.describe("[A7.toast.place.e2e] The toast says what happened and to what, where it covers no work", () => {
   test("a check-off's toast over a full list, a toast while a window is open and one without an action, at 1,440 px; a check-off's at 390 px; in Sumi and Washi", async ({
     page,
     world,
@@ -63,8 +75,12 @@ test.describe("[A7.toast.place.e2e] The toast stands on one line where it covers
           });
           const acted = row(page, low);
           await acted.getByRole("checkbox").first().click();
-          await expect(toast(page)).toContainText("Checked off: ");
-          await oneLine(page);
+          await expect(said(page)).toHaveText("Checked off");
+          await expect(named(page)).toHaveText(
+            (await acted.locator('[data-part="title"]').textContent()) ?? "",
+          );
+          await lines(page, 2);
+          await centred(page);
           if (width === 1440) expect(await overlap(toast(page), acted)).toBe(false);
           await picture(page, `toast-undo-${String(width)}-${theme}.png`);
           await toast(page).getByRole("button", { name: "Undo" }).click();
@@ -72,21 +88,34 @@ test.describe("[A7.toast.place.e2e] The toast stands on one line where it covers
         }
         await page.setViewportSize({ width: 1440, height: 900 });
 
-        // A change in a task's window: the toast stays off the window's body.
+        // A change in a task's window, at every width the window has beside the side menu: the toast
+        // stays off its composer, its foot's buttons and its main column.
         await row(page, refs[theme === "sumi" ? 2 : 3] ?? "")
           .locator('[data-part="title"]')
           .click();
         const window = page.locator('[data-part="window-dialog"]');
         await expect(window).toBeVisible();
-        await window.getByRole("button", { name: "Add a brief" }).click();
-        await page.keyboard.type(`For the charity shop (${theme})`);
-        await page.keyboard.press("Enter");
-        await expect(toast(page)).toContainText("Brief changed: ");
-        await oneLine(page);
-        for (const part of ['[data-part="composer"]', '[data-part="window-heading"]']) {
-          expect(await overlap(toast(page), window.locator(part).first())).toBe(false);
+        for (const width of [1440, 1280, 1024] as const) {
+          await page.setViewportSize({ width, height: 900 });
+          const pen = window
+            .getByRole("button", { name: "Add a brief" })
+            .or(window.getByRole("button", { name: "Edit the brief" }));
+          await pen.click();
+          await page.keyboard.press("ControlOrMeta+a");
+          await page.keyboard.type(`For the charity shop (${theme}, ${String(width)})`);
+          await page.keyboard.press("Enter");
+          await expect(said(page)).toHaveText("Brief changed");
+          await lines(page, 2);
+          for (const part of [
+            '[data-part="composer"]',
+            '[data-part="note"]',
+            '[data-part="window-heading"]',
+          ]) {
+            expect(await overlap(toast(page), window.locator(part).first())).toBe(false);
+          }
+          if (width !== 1280) await picture(page, `toast-window-${String(width)}-${theme}.png`);
         }
-        await picture(page, `toast-window-1440-${theme}.png`);
+        await page.setViewportSize({ width: 1440, height: 900 });
         await page.keyboard.press("Escape");
         await expect(window).toHaveCount(0);
 
@@ -94,9 +123,10 @@ test.describe("[A7.toast.place.e2e] The toast stands on one line where it covers
         const field = page.getByRole("textbox", { name: "New task" });
         await field.fill(`Buy stamps (${tag} ${theme})`);
         await field.press("Enter");
-        await expect(toast(page)).toContainText("Added to");
+        await expect(said(page)).toContainText("Added to");
+        await expect(named(page)).toHaveCount(0);
         await expect(toast(page).getByRole("button")).toHaveCount(0);
-        await oneLine(page);
+        await lines(page, 1);
         await picture(page, `toast-plain-1440-${theme}.png`);
       },
       ["sumi", "washi"],

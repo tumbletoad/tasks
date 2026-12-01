@@ -2483,7 +2483,7 @@
     },
     {
       "id": "A7.toast.place.e2e",
-      "title": "In the page against the real service, the toast stands on one line: at 1,440 px at the foot of the side menu's column, over neither the row just checked off nor an open window's heading and composer; at 390 px at the foot of the screen; a toast without an action has no button; pictures in Sumi and Washi",
+      "title": "In the page against the real service, a toast says what happened on its first line and the title of what it happened to, muted, on a second, its Undo centred on its height, and a toast that names nothing is one line; at 1,440 px it stands at the foot of the side menu's column, off the row just checked off; while a window is open it stands in the window's lower right corner, off its composer, its Note button and its heading at 1,440, 1,280 and 1,024 px; at 390 px at the foot of the screen; pictures in Sumi and Washi",
       "owner": "M5",
       "kind": "ci",
       "profiles": ["v1"]

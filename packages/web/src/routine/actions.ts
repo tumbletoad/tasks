@@ -67,7 +67,7 @@ export function useRoutineActions(): RoutineActions & RoutineCardActions {
               request_id: request,
               ...(base === undefined ? {} : { base }),
             }),
-          () => ({ id: "routine.saidChange", values: { title: routine.title } }),
+          () => ({ id: "routine.saidChange", values: { thing: routine.title } }),
           { undo: true },
         )
         .then(
@@ -95,7 +95,7 @@ export function useRoutineActions(): RoutineActions & RoutineCardActions {
               : part === "context"
                 ? "toast.context"
                 : "routine.saidWords",
-          values: { title: routine.title },
+          values: { thing: routine.title },
         }),
         { base, undo: true },
       );
@@ -108,7 +108,7 @@ export function useRoutineActions(): RoutineActions & RoutineCardActions {
               request_id: request,
               ...(base === undefined ? {} : { base }),
             }),
-          () => ({ id: "routine.saidTrash", values: { title: routine.title } }),
+          () => ({ id: "routine.saidTrash", values: { thing: routine.title } }),
           { undo: true },
         )
         .catch((failed: unknown) => {
@@ -135,7 +135,7 @@ export function useRoutineActions(): RoutineActions & RoutineCardActions {
               request_id: request,
               ...(base === undefined ? {} : { base }),
             }),
-          () => ({ id: SAID[action], values: { title: routine.title } }),
+          () => ({ id: SAID[action], values: { thing: routine.title } }),
           { undo: true },
         )
         .catch((failed: unknown) => {
@@ -190,7 +190,7 @@ export function useMakeRoutine(): (
           "routine" in result
             ? {
                 id: agent?.role === "refresh" ? "refresh.saidMade" : "routine.saidMade",
-                values: { title: result.routine.title },
+                values: { thing: result.routine.title },
               }
             : undefined,
         base === undefined ? {} : { base },

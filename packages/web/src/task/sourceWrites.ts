@@ -41,14 +41,14 @@ export function sourceWrites(client: Client, edits: Pick<Edits, "write">): Sourc
     detach: (task, source, base) =>
       update(
         { task: task.ref, remove_sources: [source.id] },
-        { id: "toast.sourceRemoved", values: { title: task.title } },
+        { id: "toast.sourceRemoved", values: { thing: task.title } },
         base,
       ),
     // While another active task holds the key the service refuses it, naming that task.
     putBack: (task, source, base) =>
       update(
         { task: task.ref, put_back_sources: [source.id] },
-        { id: "toast.sourcePutBack", values: { title: task.title } },
+        { id: "toast.sourcePutBack", values: { thing: task.title } },
         base,
       ),
   };

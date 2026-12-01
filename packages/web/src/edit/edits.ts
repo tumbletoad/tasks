@@ -420,16 +420,16 @@ function backIn(task: Restored, title: string): Msg {
   };
   const holder = task.held?.[0]?.by;
   if (holder !== undefined) {
-    return { id: "toast.restoredHeld", values: { title, place, holder } };
+    return { id: "toast.restoredHeld", values: { thing: title, place, holder } };
   }
-  if (task.regrouped === "inbox") return { id: "toast.restoredInbox", values: { title } };
+  if (task.regrouped === "inbox") return { id: "toast.restoredInbox", values: { thing: title } };
   const group = [task.area, task.project].filter((name) => name !== undefined).join(" › ");
   if (task.regrouped === "area") {
-    return { id: "toast.restoredArea", values: { title, place, group } };
+    return { id: "toast.restoredArea", values: { thing: title, place, group } };
   }
   return group === ""
-    ? { id: "toast.restoredIn", values: { title, place } }
-    : { id: "toast.restoredInGroup", values: { title, place, group } };
+    ? { id: "toast.restoredIn", values: { thing: title, place } }
+    : { id: "toast.restoredInGroup", values: { thing: title, place, group } };
 }
 
 /** The fields whose edit is an undoable step: words the person would have to type again. */
@@ -871,7 +871,7 @@ export class Edits {
     this.#finishing(sent, { ...task, lifecycle: "completed", completed_at: Date.now() });
     const done: Omit<Toast, "key"> = {
       kind: "undo",
-      text: { id: "toast.done", values: { title: task.title } },
+      text: { id: "toast.done", values: { thing: task.title } },
       action: this.#stepped(sent, task, "finish"),
     };
     const toast = this.#toast(done);
@@ -955,7 +955,7 @@ export class Edits {
       kind: "undo",
       text: {
         id: task.run?.state === "working" ? "toast.trashedWorking" : "toast.trashed",
-        values: { title: task.title },
+        values: { thing: task.title },
       },
       action: this.#stepped(sent, task, "trash"),
     };
@@ -978,7 +978,7 @@ export class Edits {
           text:
             readOnlyText(decision.error) ??
             (conflict === undefined
-              ? { id: "toast.trashFailed", values: { title: task.title } }
+              ? { id: "toast.trashFailed", values: { thing: task.title } }
               : {
                   id: "toast.trashConflict",
                   values: { title: task.title, ...whoValues(conflict.by, this.#instances()) },
@@ -998,7 +998,7 @@ export class Edits {
     const undo = this.#stepped(sent, task, "restore");
     const toast = this.#toast({
       kind: "undo",
-      text: { id: "toast.restoredTask", values: { title: task.title } },
+      text: { id: "toast.restoredTask", values: { thing: task.title } },
       action: undo,
     });
     void this.#outcome(
@@ -1010,7 +1010,7 @@ export class Edits {
           if (value.result === "no_change") {
             say({
               kind: "info",
-              text: { id: "toast.restoredAlready", values: { title: task.title } },
+              text: { id: "toast.restoredAlready", values: { thing: task.title } },
             });
             return;
           }
@@ -1019,7 +1019,7 @@ export class Edits {
             kind: "undo",
             text:
               back === undefined
-                ? { id: "toast.restoredTask", values: { title: task.title } }
+                ? { id: "toast.restoredTask", values: { thing: task.title } }
                 : backIn(back, task.title),
             action: undo,
           });
@@ -1030,7 +1030,7 @@ export class Edits {
           kind: "error",
           text: readOnlyText(decision.error) ?? {
             id: "toast.restoreFailed",
-            values: { title: task.title },
+            values: { thing: task.title },
           },
         });
       },
@@ -1461,7 +1461,13 @@ export class Edits {
     if (title === undefined) return { id: kind === "undo" ? "toast.undone" : "toast.redone" };
     return {
       id: kind === "undo" ? "toast.undid" : "toast.redid",
-      values: { act: on?.act ?? "other", title, others: Math.max(0, result.task_count - 1) },
+      values: {
+        act: on?.act ?? "other",
+        thing: {
+          id: "toast.thingMore",
+          values: { title, others: Math.max(0, result.task_count - 1) },
+        },
+      },
     };
   }
 

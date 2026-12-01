@@ -40,7 +40,7 @@ export function textWrites(client: Client, edits: Pick<Edits, "write">): TextWri
             ...(sent === undefined ? {} : { base: sent }),
             request_id: request,
           }),
-        { id: "toast.summary", values: { title: task.title } },
+        { id: "toast.summary", values: { thing: task.title } },
         base,
       ),
     context: (task, words, base) =>
@@ -52,7 +52,7 @@ export function textWrites(client: Client, edits: Pick<Edits, "write">): TextWri
             ...(sent === undefined ? {} : { base: sent }),
             request_id: request,
           }),
-        { id: "toast.context", values: { title: task.title } },
+        { id: "toast.context", values: { thing: task.title } },
         base,
       ),
     entry: (task, entry, words, base) =>
@@ -67,7 +67,7 @@ export function textWrites(client: Client, edits: Pick<Edits, "write">): TextWri
           }),
         {
           id: entry.startsWith("n") ? "toast.noteEdited" : "toast.entryEdited",
-          values: { title: task.title },
+          values: { thing: task.title },
         },
         base,
       ),

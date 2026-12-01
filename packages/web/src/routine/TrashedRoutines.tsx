@@ -83,7 +83,7 @@ export function TrashedRoutines({
             request_id: request,
             ...(base === undefined ? {} : { base }),
           }),
-        () => ({ id: "routine.saidRestore", values: { title: row.title } }),
+        () => ({ id: "routine.saidRestore", values: { thing: row.title } }),
         { undo: true },
       )
       .catch((failed: unknown) => {
