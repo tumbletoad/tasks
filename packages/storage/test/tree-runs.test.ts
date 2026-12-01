@@ -138,17 +138,19 @@ describe("[S2.tree.runs] what Open and Run record, and a node's folder, on the t
 
   test("a node's folder on this machine: set as the machine spells a path, changed, cleared", () => {
     const id = task();
-    expect(fx.send("folder.set", { node: id, path: "relative\\path" }).error?.field).toBe("path");
-    const set = ok(fx.send("folder.set", { node: id, path: "C:\\Work\\export" })) as {
+    expect(fx.send("task.folder_set", { node: id, path: "relative\\path" }).error?.field).toBe(
+      "path",
+    );
+    const set = ok(fx.send("task.folder_set", { node: id, path: "C:\\Work\\export" })) as {
       folder: { id: string };
     };
-    ok(fx.send("folder.set", { node: id, path: "C:\\Work\\export-2" }));
+    ok(fx.send("task.folder_set", { node: id, path: "C:\\Work\\export-2" }));
     expect(row("folders", set.folder.id)).toMatchObject({
       path: "C:\\Work\\export-2",
       is_default: 1,
     });
     ok(launch(id, { folder: set.folder.id }));
-    ok(fx.send("folder.clear", { node: id }));
+    ok(fx.send("task.folder_clear", { node: id }));
     const gone = launch(task(), { folder: set.folder.id });
     expect(gone.error?.code).toBe("DELETED");
   });
@@ -157,7 +159,7 @@ describe("[S2.tree.runs] what Open and Run record, and a node's folder, on the t
     const project = (
       ok(fx.send("project.create", { title: "Shed" })) as { project: { id: string } }
     ).project.id;
-    ok(fx.send("folder.set", { node: project, path: "C:\\Work\\Shed" }));
+    ok(fx.send("project.folder_set", { node: project, path: "C:\\Work\\Shed" }));
     const inside: string[] = [];
     while (inside.length < 1001) {
       const drafts = Array.from({ length: 25 }, (_, i) => ({
@@ -168,7 +170,7 @@ describe("[S2.tree.runs] what Open and Run record, and a node's folder, on the t
     }
     inside.length = 1001;
     for (const [i, id] of inside.entries()) {
-      ok(fx.send("folder.set", { node: id, path: `C:\\Work\\Shed\\${String(i)}` }));
+      ok(fx.send("task.folder_set", { node: id, path: `C:\\Work\\Shed\\${String(i)}` }));
     }
     // "Café", its accent stored as its own code point: another directory than its composed form.
     const cafe = "C:\\Work\\Cafe\u0301";
@@ -189,16 +191,16 @@ describe("[S2.tree.runs] what Open and Run record, and a node's folder, on the t
     const id = task();
     const first = "C:\\Work\\export";
     const other = "C:\\Work\\other";
-    ok(fx.send("folder.set", { node: id, path: first }, { base: null }));
-    expect(fx.send("folder.set", { node: id, path: first }, { base: null }).error?.code).toBe(
+    ok(fx.send("task.folder_set", { node: id, path: first }, { base: null }));
+    expect(fx.send("task.folder_set", { node: id, path: first }, { base: null }).error?.code).toBe(
       "BASE_REQUIRED",
     );
     const seen = fx.asOf();
-    ok(fx.send("folder.clear", { node: id }));
+    ok(fx.send("task.folder_clear", { node: id }));
     // Cleared since the caller's read: setting one again is a change it has not seen.
-    const late = fx.send("folder.set", { node: id, path: other }, { base: seen });
+    const late = fx.send("task.folder_set", { node: id, path: other }, { base: seen });
     expect(late.status).toBe("conflict");
-    ok(fx.send("folder.set", { node: id, path: other }));
+    ok(fx.send("task.folder_set", { node: id, path: other }));
   });
 
   test("a launch of a task in the Trash is refused, and one may name a note of its task as its request", () => {
