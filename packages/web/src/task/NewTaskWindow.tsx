@@ -3,13 +3,14 @@
 // the task (window/history.ts). What is typed is kept for the tab (newDraft.ts), so closing the
 // window, Back and a reload lose none of it; Discard lets it go. The top field stays the quick way.
 import { effortOptions, trail } from "@ttasks/client/store";
-import { useContext, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { requestId } from "../api.ts";
 import { classes } from "../app/css.ts";
 import { useToast } from "../app/frame.ts";
 import { Session } from "../context.ts";
 import { readOnlyReason, readOnlyWhy } from "../edit/read-only.ts";
 import { useT } from "../i18n/intl.tsx";
+import { useKeyLabel } from "../keys/labels.ts";
 import { levelMsg } from "../row/model.ts";
 import { sayMsg } from "../row/say.ts";
 import { useClock } from "../row/useClock.ts";
@@ -19,14 +20,23 @@ import { WindowFrame, WindowOverlay } from "../window/Window.tsx";
 import { DuePill } from "./DuePicker.tsx";
 import { Fact, PRIORITIES, Segmented, shortDate, STATUS_LABEL } from "./Facts.tsx";
 import { addOf, blank, emptyDraft, keepDraft, readDraft, type NewDraft } from "./newDraft.ts";
-import css from "./NewTask.module.css";
 import { pathText } from "./PlacePath.tsx";
 import { PlacePicker } from "./PlacePicker.tsx";
-import factCss from "./Task.module.css";
 import pickerCss from "./Picker.module.css";
+import taskCss from "./Task.module.css";
+import editorCss from "./TextEditor.module.css";
 
-const styles = classes(css, ["title", "line", "text", "foot", "discard", "add"]);
-const facts = classes(factCss, ["facts"]);
+// The task window's own fields, rows and buttons: the two windows are one thing to the person.
+const task = classes(taskCss, [
+  "titleEdit",
+  "brief",
+  "facts",
+  "waitingField",
+  "strip",
+  "button",
+  "hint",
+]);
+const editor = classes(editorCss, ["box", "field"]);
 const picker = classes(pickerCss, ["pill"]);
 
 /** Enter adds from a one-line field; Ctrl or Cmd with Enter from the description. */
@@ -55,6 +65,15 @@ export function NewTaskWindow({
   const [sending, setSending] = useState(false);
   const [dueOpen, setDueOpen] = useState(false);
   const title = useRef<HTMLInputElement>(null);
+  const description = useRef<HTMLTextAreaElement>(null);
+  const keyLabel = useKeyLabel();
+  // The description grows with its words, as the task window's does.
+  useLayoutEffect(() => {
+    const area = description.current;
+    if (area === null) return;
+    area.style.height = "auto";
+    area.style.height = `${String(area.scrollHeight + 2)}px`;
+  }, [draft.context]);
   const mounted = useRef(true);
   useEffect(
     () => () => {
@@ -131,31 +150,32 @@ export function NewTaskWindow({
         start={title}
         path={<span dir="auto">{where}</span>}
         onClose={windows.close}
-        heading={t("new.label")}
-        title={
-          <input
-            ref={title}
-            className={styles.title}
-            data-part="new-title"
-            aria-label={t("new.title")}
-            placeholder={t("new.title")}
-            value={draft.title}
-            maxLength={300}
-            dir="auto"
-            onChange={(event) => {
-              set({ title: event.target.value });
-            }}
-            onKeyDown={(event) => {
-              if (!adds(event, true)) return;
-              event.preventDefault();
-              add();
-            }}
-          />
-        }
-        main={
-          <>
+        headingLabel={t("new.label")}
+        heading={
+          <span className={task.titleEdit}>
             <input
-              className={styles.line}
+              ref={title}
+              data-part="new-title"
+              aria-label={t("new.title")}
+              placeholder={t("new.label")}
+              value={draft.title}
+              maxLength={300}
+              dir="auto"
+              onChange={(event) => {
+                set({ title: event.target.value });
+              }}
+              onKeyDown={(event) => {
+                if (!adds(event, true)) return;
+                event.preventDefault();
+                add();
+              }}
+            />
+          </span>
+        }
+        title={
+          <div className={`${task.brief} ${editor.box}`}>
+            <input
+              className={editor.field}
               data-part="new-brief"
               aria-label={t("new.brief")}
               placeholder={t("new.brief")}
@@ -171,8 +191,14 @@ export function NewTaskWindow({
                 add();
               }}
             />
+          </div>
+        }
+        main={
+          <div className={editor.box}>
             <textarea
-              className={styles.text}
+              ref={description}
+              className={editor.field}
+              rows={3}
               data-part="new-description"
               aria-label={t("new.description")}
               placeholder={t("new.description")}
@@ -187,10 +213,10 @@ export function NewTaskWindow({
                 add();
               }}
             />
-          </>
+          </div>
         }
         side={
-          <dl className={facts.facts} aria-label={t("fact.label")} data-editable="">
+          <dl className={task.facts} aria-label={t("fact.label")} data-editable="">
             <Fact label={t("fact.project")}>
               <PlacePicker
                 label={t("fact.project")}
@@ -222,7 +248,7 @@ export function NewTaskWindow({
             {draft.status === "waiting" ? (
               <Fact label={t("fact.waitingOn")}>
                 <input
-                  className={styles.line}
+                  className={task.waitingField}
                   data-part="new-waiting"
                   aria-label={t("fact.waitingOn")}
                   value={draft.waiting_on ?? ""}
@@ -282,11 +308,24 @@ export function NewTaskWindow({
           </dl>
         }
         foot={
-          <div className={styles.foot}>
+          <div className={task.strip}>
+            <button
+              type="button"
+              className={task.button}
+              data-part="new-add"
+              data-default=""
+              aria-disabled={!canAdd}
+              onClick={add}
+            >
+              {t("new.add")}
+              <kbd className={task.hint} aria-hidden="true">
+                {keyLabel({ key: "Enter" })}
+              </kbd>
+            </button>
             {blank(draft) ? null : (
               <button
                 type="button"
-                className={styles.discard}
+                className={task.button}
                 data-part="new-discard"
                 onClick={() => {
                   setDraft(emptyDraft(place));
@@ -296,15 +335,6 @@ export function NewTaskWindow({
                 {t("new.discard")}
               </button>
             )}
-            <button
-              type="button"
-              className={styles.add}
-              data-part="new-add"
-              disabled={!canAdd}
-              onClick={add}
-            >
-              {t("new.add")}
-            </button>
           </div>
         }
       />

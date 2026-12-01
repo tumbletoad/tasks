@@ -141,6 +141,8 @@ export interface WindowFrameProps {
   readonly foot?: ReactNode;
   /** Where focus starts instead of the heading: the first field of a thing still being written. */
   readonly start?: RefObject<HTMLElement | null>;
+  /** The heading's name, where its words are a field's. */
+  readonly headingLabel?: string;
 }
 
 export function WindowFrame({
@@ -156,6 +158,7 @@ export function WindowFrame({
   side,
   foot,
   start,
+  headingLabel,
 }: WindowFrameProps) {
   const t = useT();
   const head = useRef<HTMLHeadingElement>(null);
@@ -203,7 +206,7 @@ export function WindowFrame({
       </header>
       <div className={styles.title}>
         {lead === undefined ? null : <span data-lead="">{lead}</span>}
-        <h2 ref={head} tabIndex={-1} data-part="window-heading">
+        <h2 ref={head} tabIndex={-1} data-part="window-heading" aria-label={headingLabel}>
           {heading}
         </h2>
         {title}
