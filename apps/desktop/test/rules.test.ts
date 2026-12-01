@@ -13,6 +13,7 @@ import {
 
 const SPACE = "sp_0123456789abcdefghjkmnpqrs";
 const CODE = "A".repeat(42) + "_";
+const OWN = { version: "0.2.0", build: "abcdef012345" };
 
 describe("[A2.desktop.window-rules] the window's rules", () => {
   test("a start names a space's ID and a task's reference, checked; anything else is dropped", () => {
@@ -39,7 +40,8 @@ describe("[A2.desktop.window-rules] the window's rules", () => {
 
   test("only a loopback sign-in URL of the command's exact shape is loaded", () => {
     const url = `http://127.0.0.1:4100/#k=${CODE}&to=${encodeURIComponent(`/s/${SPACE}`)}`;
-    expect(readSignIn(JSON.stringify({ url, port: 4100 }))).toEqual({
+    const service = OWN;
+    expect(readSignIn(JSON.stringify({ url, port: 4100, service }), OWN)).toEqual({
       url,
       origin: "http://127.0.0.1:4100",
     });
@@ -50,14 +52,34 @@ describe("[A2.desktop.window-rules] the window's rules", () => {
       `file:///etc/passwd#k=${CODE}`,
       `http://127.0.0.1:4100/#k=short`,
     ]) {
-      expect(readSignIn(JSON.stringify({ url: bad }))).toBeUndefined();
+      expect(readSignIn(JSON.stringify({ url: bad, service }), OWN)).toBeUndefined();
     }
-    expect(readSignIn("not json")).toBeUndefined();
+    expect(readSignIn(JSON.stringify({ url }), OWN)).toBeUndefined();
+    expect(readSignIn("not json", OWN)).toBeUndefined();
     expect(
       readSignIn(
         JSON.stringify({ error: { code: "x", message: "Not running.", hint: "Run it." } }),
+        OWN,
       ),
     ).toEqual({ error: { message: "Not running.", hint: "Run it." } });
+  });
+
+  test("a service of another version or build is refused, with the command that restarts it", () => {
+    const url = `http://127.0.0.1:4100/#k=${CODE}`;
+    for (const service of [
+      { version: "0.1.0", build: "abcdef012345" },
+      { version: "0.2.0", build: "0123456789ab" },
+    ]) {
+      const answer = readSignIn(JSON.stringify({ url, service }), OWN);
+      expect(answer).toEqual({
+        error: {
+          message: `The service that runs is version ${service.version} (${service.build}), and this window is 0.2.0 (abcdef012345): they must be the same build.`,
+          hint: "Run: ttasks service restart",
+        },
+      });
+      // The refusal carries no part of the sign-in.
+      expect(JSON.stringify(answer)).not.toContain(CODE);
+    }
   });
 
   test("the window stays on the service's origin; only web links go outside", () => {

@@ -55,14 +55,24 @@ export type SignIn =
   | { readonly url: string; readonly origin: string }
   | { readonly error: { readonly message: string; readonly hint?: string } };
 
+/** A build of TTasks: its version and build label, as the service names its own. */
+export interface Build {
+  readonly version: string;
+  readonly build: string;
+}
+
 const SIGN_IN_URL =
   /^http:\/\/127\.0\.0\.1:([1-9][0-9]{0,4})\/#k=[A-Za-z0-9_-]{43}(?:&to=[A-Za-z0-9%._~-]{1,400})?$/;
+const LABEL = /^[0-9A-Za-z][0-9A-Za-z.+-]{0,63}$/;
 
 /**
  * Reads the command's stdout. Only a loopback URL of the sign-in's exact shape is taken, so whatever
- * else the command printed is never loaded; an error keeps only its message and hint, as text.
+ * else the command printed is never loaded; an error keeps only its message and hint, as text. The
+ * window and the service are one build: a service of another version or build serves a page that
+ * may not be this window's (an older one kept its sign-in on disk), so its sign-in is not loaded,
+ * and the person is told how to make them one again.
  */
-export function readSignIn(stdout: string): SignIn | undefined {
+export function readSignIn(stdout: string, own: Build): SignIn | undefined {
   let parsed: unknown;
   try {
     parsed = JSON.parse(stdout.trim());
@@ -74,7 +84,21 @@ export function readSignIn(stdout: string): SignIn | undefined {
   if (typeof p["url"] === "string") {
     const match = SIGN_IN_URL.exec(p["url"]);
     const port = Number(match?.[1]);
+    const service = p["service"] as Record<string, unknown> | null | undefined;
+    const version = service?.["version"];
+    const build = service?.["build"];
     if (match === null || port > 65535) return undefined;
+    if (typeof version !== "string" || typeof build !== "string") return undefined;
+    if (version !== own.version || build !== own.build) {
+      const named = (b: Build) =>
+        LABEL.test(b.version) && LABEL.test(b.build) ? `${b.version} (${b.build})` : "another";
+      return {
+        error: {
+          message: `The service that runs is version ${named({ version, build })}, and this window is ${named(own)}: they must be the same build.`,
+          hint: "Run: ttasks service restart",
+        },
+      };
+    }
     return { url: p["url"], origin: `http://127.0.0.1:${String(port)}` };
   }
   const error = p["error"];

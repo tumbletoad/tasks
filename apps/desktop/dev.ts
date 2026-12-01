@@ -30,7 +30,7 @@ if (!existsSync(binary)) {
 }
 const appDir = join(DESKTOP_DIR, "dist", "app");
 rmSync(appDir, { recursive: true, force: true });
-for (const [path, data] of await appResources("0.0.0")) {
+for (const [path, data] of await appResources({ version: "0.0.0", build: "source" })) {
   mkdirSync(dirname(join(appDir, path)), { recursive: true });
   writeFileSync(join(appDir, path), data);
 }

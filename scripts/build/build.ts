@@ -183,7 +183,7 @@ async function makeVersionFolder(
       ? {
           app: await linuxApp(
             await fetchElectron(platform as ElectronPlatform, join(options.work, "cache")),
-            identity.version,
+            identity,
           ),
         }
       : {}),

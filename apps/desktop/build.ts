@@ -18,6 +18,7 @@ import * as esbuild from "esbuild";
 import { PRODUCT_ID, PRODUCT_NAME } from "@ttasks/brand";
 import { iconPng } from "@ttasks/brand/icons";
 import { readZip } from "../../packages/service/src/version/archive.ts";
+import type { Build } from "./src/rules.ts";
 
 export const DESKTOP_DIR = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(DESKTOP_DIR, "..", "..");
@@ -109,9 +110,16 @@ async function bundles(): Promise<Map<string, Buffer>> {
 }
 
 /** `resources/app/`: what Electron runs, relative to that folder. */
-export async function appResources(version: string): Promise<Map<string, Buffer>> {
+export async function appResources(own: Build): Promise<Map<string, Buffer>> {
   const files = await bundles();
-  const pkg = { name: PRODUCT_ID, productName: PRODUCT_NAME, version, main: "main.cjs" };
+  // `build` is the label the window compares with the service's (src/rules.ts readSignIn).
+  const pkg = {
+    name: PRODUCT_ID,
+    productName: PRODUCT_NAME,
+    version: own.version,
+    build: own.build,
+    main: "main.cjs",
+  };
   files.set("package.json", Buffer.from(`${JSON.stringify(pkg, null, 2)}\n`));
   files.set("status.html", readFileSync(join(DESKTOP_DIR, "src", "status.html")));
   files.set("icon.png", readFileSync(iconPng(512)));
@@ -127,7 +135,7 @@ const left = (path: string): boolean =>
  * The files of a Linux `app/` folder, by path relative to it: Electron's from the pinned zip, with
  * its binary renamed, and our resources/app. Exec bits go by APP_EXECUTABLES.
  */
-export async function linuxApp(zip: Buffer, version: string): Promise<Map<string, Buffer>> {
+export async function linuxApp(zip: Buffer, own: Build): Promise<Map<string, Buffer>> {
   const files = new Map<string, Buffer>();
   for (const entry of readZip(zip)) {
     if (entry.type === "directory") continue;
@@ -137,7 +145,7 @@ export async function linuxApp(zip: Buffer, version: string): Promise<Map<string
     files.set(entry.path === "electron" ? APP_BINARY : entry.path, entry.data);
   }
   if (!files.has(APP_BINARY)) throw new Error("Electron's zip holds no electron binary");
-  for (const [path, data] of await appResources(version)) files.set(`resources/app/${path}`, data);
+  for (const [path, data] of await appResources(own)) files.set(`resources/app/${path}`, data);
   files.set("NOTICES.md", readFileSync(join(DESKTOP_DIR, "NOTICES.md")));
   return new Map([...files].sort(([a], [b]) => (a < b ? -1 : 1)));
 }

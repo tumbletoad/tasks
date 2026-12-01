@@ -37,6 +37,7 @@ import {
   SIGN_IN_AGAIN_MS,
   signInArgs,
   targetOf,
+  type Build,
   type Place,
   type SignIn,
   type Target,
@@ -52,6 +53,8 @@ const profile = join(resolveLayout(hostFacts()).state, "desktop");
 const placeFile = join(profile, "window.json");
 const statusPage = join(__dirname, "status.html");
 const STATUS_URL = pathToFileURL(statusPage).href;
+/** This window's build, from its package.json (apps/desktop/build.ts writes both fields). */
+const OWN = JSON.parse(readFileSync(join(__dirname, "package.json"), "utf8")) as Build;
 
 let win: BrowserWindow | undefined;
 /** The service's origin while the window shows its page; undefined on the status page. */
@@ -126,7 +129,7 @@ function askForSignIn(target: Target): Promise<SignIn> {
     child.once("close", () => {
       clearTimeout(timer);
       resolve(
-        readSignIn(out) ?? {
+        readSignIn(out, OWN) ?? {
           error: {
             message: `${PRODUCT_NAME}'s command gave no sign-in.`,
             hint: `Run ${PRODUCT_ID} open in a terminal to see why.`,
