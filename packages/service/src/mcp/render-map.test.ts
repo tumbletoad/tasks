@@ -281,3 +281,46 @@ describe("[S2.tree.map.service] a step reads the person's notes to agents on the
     expect(at).toBeLessThan(lines.findIndex((line) => line.startsWith("<<ttasks-data")));
   });
 });
+
+type Overview = Extract<OutputOf<"task.get">, { view: "overview" }>;
+
+describe("[S2.tree.map.service] an overview holds the person's request whole", () => {
+  const node = findEntry("page.read")?.examples[1]?.output as Overview["node"];
+  /** A hundred open tasks under the project, each with a brief in a script of two bytes a letter. */
+  const map: TreeMap = {
+    counts: counts(100, 0),
+    tier: "titles",
+    rows: Array.from({ length: 100 }, (_, n) =>
+      step(n, { parent: node.id, title: `Étape ${String(n)} ${"é".repeat(40)}` }),
+    ),
+  };
+  const overview = (text: string): string =>
+    renderResult("task.get", {
+      view: "overview",
+      as_of: base.as_of,
+      bound: false,
+      request: { note: "n2", text },
+      node,
+      map,
+      skills: base.skills,
+    });
+  const under = (text: string): string => text.slice(text.indexOf(`Under ${node.id}:`));
+
+  test("a request past what a task's read holds is never cut: the map takes the room it leaves", () => {
+    const words = (chars: number): string =>
+      `${"Sort the shelves by season.\n".repeat(chars / 20)}Last words.`.slice(-chars);
+    const short = under(overview("Sort the shelves by season."));
+    for (const chars of [8_011, 12_000]) {
+      const text = overview(words(chars));
+      expect(text, String(chars)).toContain("\n  Last words.");
+      expect(text, String(chars)).not.toContain("chars) The rest is note");
+      // The request and the map share the room a request of 8,000 and a whole map would take.
+      expect(utf8.encode(under(text)).length + chars).toBeLessThanOrEqual(MAP_BYTES + 8_000 + 200);
+    }
+    // A short request leaves the map its own room; a long one takes room from it.
+    expect(utf8.encode(short).length).toBeLessThanOrEqual(MAP_BYTES + 200);
+    expect(utf8.encode(under(overview(words(12_000)))).length).toBeLessThan(
+      utf8.encode(short).length,
+    );
+  });
+});

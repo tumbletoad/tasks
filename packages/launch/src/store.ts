@@ -59,7 +59,7 @@ import {
 
 /** What a click records (Prepared). IDs and codes only. */
 export interface NewIntent {
-  /** The task (`t_` ID). */
+  /** The node it opens on: a task's (`t_`), a project's (`p_`) or the space's (`sp_`) ID. */
   task: string;
   /** The machine that dispatches it (`m_` ID): the one whose `openWork` recovers it. */
   machine: string;
@@ -68,7 +68,7 @@ export interface NewIntent {
   route: Route;
   /** The place the folder resolved from (`pl_` ID), or null for the TTasks work folder. */
   place: string | null;
-  /** The task's version when the person clicked. */
+  /** The node's version when the person clicked. */
   taskVersion: number;
   /** SHA-256 of the brief, lower-case hex. The brief itself is never stored. */
   briefHash: string;
@@ -84,6 +84,7 @@ export interface LaunchIntent {
   id: string;
   /** The launch reference in the brief, such as `L7KQ21`. */
   reference: string;
+  /** The node it opens on (`NewIntent.task`); null once a task was removed for good. */
   task: string | null;
   session: string | null;
   machine: string;
@@ -260,6 +261,8 @@ export class RunRefused extends Error {
 
 const ID = (prefix: string): RegExp => new RegExp(`^${prefix}_[0-7][0-9a-hjkmnp-tv-z]{25}$`);
 export const TASK_ID = ID("t");
+const PROJECT_ID = ID("p");
+const SPACE_ID = ID("sp");
 export const RUN_ID = ID("ru");
 export const MACHINE_ID = ID("m");
 export const PLACE_ID = ID("pl");
@@ -289,7 +292,9 @@ export function checkNewIntent(value: unknown): NewIntent {
   const input = value as Record<string, unknown>;
   const { task, machine, instance, route, place, taskVersion, briefHash, session, evidence } =
     input;
-  if (!matches(TASK_ID, task)) return refuse("task", "Expected a task ID");
+  if (typeof task !== "string" || ![TASK_ID, PROJECT_ID, SPACE_ID].some((id) => id.test(task))) {
+    return refuse("task", "Expected the ID of a task, a project or the space");
+  }
   if (!matches(MACHINE_ID, machine)) return refuse("machine", "Expected a machine ID");
   if (!matches(INSTANCE_KEY, instance)) return refuse("instance", "Expected an instance key");
   if (!isRoute(route)) return refuse("route", "Expected a route");

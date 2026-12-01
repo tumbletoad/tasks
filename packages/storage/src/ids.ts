@@ -117,3 +117,7 @@ export function isId<P extends IdPrefix>(value: unknown, prefix?: P): value is I
   const parsed = parseId(value);
   return parsed !== undefined && (prefix === undefined || parsed.prefix === prefix);
 }
+
+/** Whether `value` is a node's ID a launch or a run can belong to: a task's, a project's or the space's. */
+export const isNodeId = (value: unknown): value is string =>
+  isId(value, "t") || isId(value, "p") || isId(value, "sp");

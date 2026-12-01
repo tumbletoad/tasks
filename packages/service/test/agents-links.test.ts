@@ -41,6 +41,8 @@ const ID = {
   moved: "aaaaaaaa-1111-4111-8111-000000000009",
   homeless: "aaaaaaaa-1111-4111-8111-00000000000a",
   linked: "aaaaaaaa-1111-4111-8111-00000000000b",
+  project: "aaaaaaaa-1111-4111-8111-00000000000c",
+  space: "aaaaaaaa-1111-4111-8111-00000000000d",
 } as const;
 
 let w: HttpWorld;
@@ -74,6 +76,17 @@ async function addTask(space: string, title: string): Promise<void> {
   const task = added.tasks[0];
   if (task === undefined) throw new Error("no task was added");
   tasks.set(title, { ...task, space });
+}
+
+/** A project in `space`, which a launch then names as `title`'s task does. */
+async function addProject(space: string, title: string): Promise<void> {
+  const user = await w.user();
+  const made = (await user.call(
+    "op/call",
+    { space, op: "group.manage", input: { action: "create", path: title, request_id: rid() } },
+    { timeoutMs: 60_000 },
+  )) as { group: { id: string } };
+  tasks.set(title, { id: made.group.id, ref: title, space });
 }
 
 async function storeOf(space: string): Promise<SpaceExecutionStore> {
@@ -327,6 +340,12 @@ beforeAll(async () => {
   // A record from before the click recorded its home.
   await launch("Homeless", "claude-work", { preset: ID.homeless }, false, null);
   if (unlinkable === undefined) await launch("Linked", "claude-linked", { preset: ID.linked });
+  // Sessions on a project and on the space, which link to their pages.
+  await addProject("Mira", "Fixture yard");
+  await launch("Fixture yard", "claude-work", { preset: ID.project });
+  const mira = w.service.ops.spaces().find((s) => s.name === "Mira")?.id ?? "";
+  tasks.set("The space", { id: mira, ref: "", space: "Mira" });
+  await launch("The space", "claude-work", { preset: ID.space });
 
   const agent = (row: string, provider: string, home: string, session: string, name: string) =>
     ttamAgent({ row, provider, home, session, name, activity: "working" });
@@ -364,6 +383,8 @@ beforeAll(async () => {
         agent("j-moved", "claude", "claude-test", ID.moved, "Fixture moved home"),
         agent("k-homeless", "claude", "claude-test", ID.homeless, "Fixture no home recorded"),
         agent("l-linked", "claude", "linked-test", ID.linked, "Fixture home through a link"),
+        agent("m-project", "claude", "claude-test", ID.project, "Fixture project agent"),
+        agent("n-space", "claude", "claude-test", ID.space, "Fixture space agent"),
         // A Claude session ID of a launch, under Codex: another app's session.
         agent("h-other-app", "codex", "codex-test", ID.terminal, "Fixture other app"),
       ],
@@ -414,6 +435,7 @@ describe("[A5.agents.links] each agent of the monitor is shown with the task TTa
     expect(byTitle(p, "Fixture terminal agent")?.task).toEqual({
       space: mira,
       spaceName: "Mira",
+      kind: "task",
       ...linked("Terminal"),
       started: "terminal",
       of: expect.stringMatching(/^la_/) as unknown,
@@ -431,6 +453,7 @@ describe("[A5.agents.links] each agent of the monitor is shown with the task TTa
     expect(byTitle(p, "Fixture run agent")?.task).toEqual({
       space: studio,
       spaceName: "Studio",
+      kind: "task",
       ...linked("Run"),
       started: "run",
       of: runIds[0],
@@ -458,6 +481,21 @@ describe("[A5.agents.links] each agent of the monitor is shown with the task TTa
     ]) {
       expect(byTitle(p, title)?.task, title).toBeNull();
     }
+    // A session on a project or on the space names it by its kind.
+    expect(byTitle(p, "Fixture project agent")?.task).toMatchObject({
+      space: mira,
+      kind: "project",
+      id: tasks.get("Fixture yard")?.id,
+      ref: "Fixture yard",
+      started: "terminal",
+    });
+    expect(byTitle(p, "Fixture space agent")?.task).toMatchObject({
+      space: mira,
+      kind: "space",
+      id: mira,
+      ref: "",
+      started: "terminal",
+    });
     // The recording's own agents were not started by TTasks.
     expect(byTitle(p, "Release checklist")?.task).toBeNull();
     // Nothing of a session's ID or a home's path reaches the page.

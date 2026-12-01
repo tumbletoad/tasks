@@ -10,7 +10,8 @@ import { rehearseMigration } from "../src/migrate/rehearse.ts";
 import { openSpace } from "../src/space.ts";
 import { backupsBeside, readFacts, writeCommits } from "./backup-helpers.ts";
 import { checkedDriver, createFixtureSpace, tempFolders } from "./space-helpers.ts";
-import { failingMidway, STEPS_1_1 } from "./stand-in-steps.ts";
+import { SCHEMA_STEPS } from "../migrations/index.ts";
+import { failingMidway, STEPS_1_2 } from "./stand-in-steps.ts";
 
 const folders = tempFolders("rehearse");
 afterEach(() => {
@@ -46,18 +47,18 @@ describe("[A1.5.migration.rehearsal] a migration rehearsed on a snapshot changes
         }
       })();
       const [outcome] = await Promise.all([
-        rehearseMigration(checked, folder, { scratch: () => backups }, { steps: STEPS_1_1 }),
+        rehearseMigration(checked, folder, { scratch: () => backups }, { steps: STEPS_1_2 }),
         writing,
       ]);
       expect(outcome.state).toBe("rehearsed");
       if (outcome.state === "rehearsed") {
-        expect(outcome.from).toEqual({ major: 1, minor: 0 });
-        expect(outcome.to).toEqual({ major: 1, minor: 1 });
+        expect(outcome.from).toEqual({ major: 1, minor: 1 });
+        expect(outcome.to).toEqual({ major: 1, minor: 2 });
       }
     } finally {
       writer.conn.close();
     }
-    // The space: still at 1.0, every write of the older build's in it and no migration's commit.
+    // The space: still at 1.1, every write of the older build's in it and no migration's commit.
     const after = await readFacts(folder);
     expect(after.userVersion).toBe(before.userVersion);
     expect(after.space.lastSeq).toBeGreaterThan(before.space.lastSeq);
@@ -76,7 +77,7 @@ describe("[A1.5.migration.rehearsal] a migration rehearsed on a snapshot changes
       checked,
       folder,
       { scratch: () => backups },
-      { steps: [STEPS_1_1[0], failingMidway].filter((s) => s !== undefined) },
+      { steps: [...SCHEMA_STEPS, failingMidway] },
     );
     expect(outcome.state).toBe("failed");
     if (outcome.state === "failed") {
@@ -115,7 +116,7 @@ describe("[A1.5.migration.rehearsal] a migration rehearsed on a snapshot changes
       folder,
       { scratch: () => backups },
       // Only the reserve the backup keeps free: no room for the backup the real migration starts with.
-      { steps: STEPS_1_1, freeBytes: () => 1024 ** 3 },
+      { steps: STEPS_1_2, freeBytes: () => 1024 ** 3 },
     );
     expect(outcome.state).toBe("failed");
     if (outcome.state === "failed") {
@@ -137,7 +138,7 @@ describe("[A1.5.migration.rehearsal] a migration rehearsed on a snapshot changes
       checked,
       folder,
       { scratch: () => backups },
-      { steps: STEPS_1_1 },
+      { steps: STEPS_1_2 },
     );
     expect(outcome.state).toBe("rehearsed");
     expect(names(backups)).toEqual([]);

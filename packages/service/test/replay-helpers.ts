@@ -333,7 +333,21 @@ export function worldSteps(w: ContractWorld): Outside {
     }),
     // Open in a terminal as a real click makes it: dispatched, claimed by its shim, its agent started.
     "world.launch": async (s, input) => {
-      const made = await w.launch(String(input["task"]), { space: s.space });
+      // `on`: a project by its path, or "space", in place of a task.
+      const on = input["on"];
+      const node =
+        typeof on !== "string"
+          ? undefined
+          : on === "space"
+            ? s.space
+            : (
+                (await opCall(w.service.ops, USER, {
+                  op: "page.read",
+                  input: { target: on },
+                  space: s.space,
+                })) as { id: string }
+              ).id;
+      const made = await w.launch(node ?? String(input["task"]), { space: s.space });
       launches.set(made.reference, made);
       return { launch: { reference: made.reference, instance: made.instance } };
     },

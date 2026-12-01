@@ -306,7 +306,7 @@ function sessionDoors(held: string, view: readonly ServedSpace[]): Door[] {
   const session: Session = {
     session: "se_00000000000000000000000001",
     space: held,
-    task: "t_00000000000000000000000001",
+    anchor: { kind: "task", id: "t_00000000000000000000000001" },
     home: { of: "launch", launch: "la_00000000000000000000000001", app: "codex", home: undefined },
   };
   const host = {

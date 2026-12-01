@@ -168,8 +168,35 @@ function App({ app, name }: { readonly app: string; readonly name: string }) {
 }
 
 /** The task TTasks started the agent for: a link that opens it on its own space's Agents page. */
+/** The task, project or space the agent started on, linked to its page. */
 function TaskLink({ task, here }: { readonly task: AgentsTask; readonly here: boolean }) {
   const t = useT();
+  if (task.kind === "project") {
+    return (
+      <Link
+        to="/s/$space/project/$project"
+        params={{ space: task.space, project: task.id }}
+        data-part="session-task"
+        dir="auto"
+      >
+        {here
+          ? t("computer.projectHere", { title: task.ref })
+          : t("computer.projectThere", { title: task.ref, space: task.spaceName })}
+      </Link>
+    );
+  }
+  if (task.kind === "space") {
+    return (
+      <Link
+        to="/s/$space/$view"
+        params={{ space: task.space, view: "library" }}
+        data-part="session-task"
+        dir="auto"
+      >
+        {t("computer.spaceLink", { space: task.spaceName })}
+      </Link>
+    );
+  }
   return (
     <Link
       to="/s/$space/$view"

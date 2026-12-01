@@ -52,6 +52,7 @@ export async function heldSessions(sources: HeldSources): Promise<HeldSession[]>
         task: {
           space: id,
           spaceName: found.space.name,
+          kind: row.kind,
           id: row.task,
           ref: row.ref,
           started: row.started,

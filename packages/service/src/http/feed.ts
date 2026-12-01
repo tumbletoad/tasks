@@ -203,7 +203,7 @@ const ASKING_ROWS =
   `SELECT ${taskColumns()} FROM tasks t ${TASK_NODE} WHERE t.lifecycle <> 'active' AND ` +
   "t.deleted_at IS NULL AND ((t.id IN (SELECT task_id FROM log_entries WHERE kind = 'question' " +
   `AND deleted_at IS NULL) AND EXISTS (SELECT 1 FROM main.notes q WHERE ${WAITS}))` +
-  " OR (t.id IN (SELECT task_id FROM runs WHERE state = 'failed' AND reason = 'needs_input') " +
+  " OR (t.id IN (SELECT node_id FROM runs WHERE state = 'failed' AND reason = 'needs_input') " +
   `AND EXISTS (SELECT 1 FROM main.runs r WHERE ${RUN_WAITS})))`;
 
 const IN_BATCH = "seq > $after AND seq <= $upto";
@@ -276,7 +276,7 @@ const MOVED_BELOW =
  * child of its task, as a launch is not), but its task's row shows its newest run.
  */
 const RUN_TASKS =
-  "SELECT id, task_id FROM runs WHERE task_id IS NOT NULL AND id IN " +
+  "SELECT id, node_id FROM runs WHERE node_id IS NOT NULL AND id IN " +
   `(${changedOf("c.entity = 'runs'", "c.seq > $after")})`;
 const TASK_ROWS =
   `SELECT ${taskColumns()} FROM tasks t ${TASK_NODE} WHERE t.id IN (${changedOf(OF_TASK)}) OR t.id IN ` +
@@ -288,8 +288,8 @@ const TASK_ROWS =
   `(SELECT id FROM ${levelsAbove("t.id")}))` +
   " OR EXISTS (SELECT 1 FROM main.folders f WHERE f.id IN " +
   `(${touched("folders")}) AND f.owner_id IN (SELECT id FROM ${levelsAbove("t.id")}))` +
-  ` OR t.id IN (SELECT task_id FROM runs WHERE id IN ` +
-  `(${touched("runs")})) OR t.id IN (SELECT task_id FROM launches WHERE id IN ` +
+  ` OR t.id IN (SELECT node_id FROM runs WHERE id IN ` +
+  `(${touched("runs")})) OR t.id IN (SELECT node_id FROM launches WHERE id IN ` +
   `(${touched("launches")}))`;
 /**
  * The tasks of the launches a commit after `$after` changed. A launch's changes name no task (it is
@@ -297,7 +297,7 @@ const TASK_ROWS =
  * shows the task's tile follows it by the task.
  */
 const LAUNCH_TASKS =
-  "SELECT id, task_id FROM launches WHERE task_id IS NOT NULL AND id IN " +
+  "SELECT id, node_id FROM launches WHERE node_id IS NOT NULL AND id IN " +
   `(${changedOf("c.entity = 'launches'", "c.seq > $after")})`;
 /** The space's projects, read from its tree at any depth: the feed sends them as they are. */
 const NODE_COLUMNS =
@@ -465,7 +465,7 @@ export async function readBatch(
   const actorOf = new Map((actors as Row[]).map((a) => [String(a["id"]), a]));
   const launchTask = new Map(
     (launches as Row[]).flatMap((l) => {
-      const task = l["task_id"];
+      const task = l["node_id"];
       return typeof task === "string" ? [[String(l["id"]), task] as const] : [];
     }),
   );
@@ -522,7 +522,7 @@ export async function readBatch(
   const tasksOf = (folder: string): string[] =>
     (folderTasks.get(folder) ?? []).filter((key) => rows.has(key));
   // A run's task: its row shows the task's newest run.
-  const runTask = new Map((runs as Row[]).map((r) => [String(r["id"]), String(r["task_id"])]));
+  const runTask = new Map((runs as Row[]).map((r) => [String(r["id"]), String(r["node_id"])]));
   /** The task whose row a change shows on: its own, or a run's or a launch's. */
   const taskOf = (change: Row): string | undefined => {
     const task = change["task_id"];

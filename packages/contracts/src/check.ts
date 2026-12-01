@@ -31,9 +31,10 @@ import { Base, GroupBase, RequestId, SessionTask } from "./schemas.ts";
 
 /**
  * Entries whose optional task never defaults to the session's: they choose what they act on
- * another way (folder.manage: a project or a task).
+ * another way (folder.manage: a project or a task; launch.open: a task, or `on` a project or the
+ * space).
  */
-const OWN_TASK_CHOICE: ReadonlySet<string> = new Set(["folder.manage"]);
+const OWN_TASK_CHOICE: ReadonlySet<string> = new Set(["folder.manage", "launch.open"]);
 
 export const LIMITS = {
   /** A field description. */

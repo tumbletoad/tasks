@@ -618,7 +618,7 @@
             "type": "string"
           },
           "launch": {
-            "description": "Launch reference from the Brief: load its task",
+            "description": "Launch reference from the Brief: load what it was opened on",
             "maxLength": 6,
             "pattern": "^L[0-9A-Z]{5}$",
             "type": "string"

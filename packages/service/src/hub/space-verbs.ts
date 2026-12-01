@@ -225,8 +225,9 @@ export function viewNotKept(state: string): AppError {
 /** A storage failure, or a worker's code, as A3's error body. */
 function failure(error: unknown): AppError {
   if (error instanceof AppError) return error;
-  if (error instanceof AdminFailed) return new AppError(storageFailureBody(error.code));
-  if (error instanceof StorageError) return new AppError(storageFailureBody(error.code));
+  if (error instanceof AdminFailed || error instanceof StorageError) {
+    return new AppError(storageFailureBody(error.code, error.backup));
+  }
   return new AppError({ code: "internal", message: "Something went wrong in the service." });
 }
 

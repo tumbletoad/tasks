@@ -47,16 +47,19 @@ function nestedOf(o: Obj): AgentsNested {
 function taskOf(v: unknown): AgentsTask | null {
   if (!isObj(v)) return null;
   const started = v["started"];
+  const kind = v["kind"];
   const fields = [v["space"], v["spaceName"], v["id"], v["ref"], v["of"]];
   if (
     !fields.every((f) => typeof f === "string") ||
-    (started !== "run" && started !== "terminal" && started !== "t3")
+    (started !== "run" && started !== "terminal" && started !== "t3") ||
+    (kind !== "task" && kind !== "project" && kind !== "space")
   ) {
     return null;
   }
   return {
     space: text(v["space"]),
     spaceName: text(v["spaceName"]),
+    kind,
     id: text(v["id"]),
     ref: text(v["ref"]),
     started,

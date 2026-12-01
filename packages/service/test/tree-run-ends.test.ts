@@ -80,7 +80,7 @@ async function run(task: string, steps: readonly [string, Json?][]): Promise<voi
   });
   const reader = world.service.ops.spaces().find((s) => s.id === w.id)?.reader;
   const id = String(
-    (await reader?.get("SELECT id FROM runs WHERE task_id = $task", { task }))?.["id"],
+    (await reader?.get("SELECT id FROM runs WHERE node_id = $task", { task }))?.["id"],
   );
   for (const [next, more] of steps) {
     const now = await reader?.get("SELECT state, version FROM runs WHERE id = $id", { id });

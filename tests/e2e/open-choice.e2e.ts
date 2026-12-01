@@ -14,6 +14,7 @@ import {
   openTask,
   picture,
   pictures,
+  signIn,
   taskWindow,
   violations,
   watchViolations,
@@ -149,6 +150,33 @@ test.describe("[M6.e2e.open-choice] One Open button names its agent; the others 
         expect(await axeFound(page, ['[role="menu"]'])).toEqual([]);
         await page.keyboard.press("Escape");
       }
+      expect(await violations(page)).toEqual([]);
+    } finally {
+      await world.close();
+    }
+  });
+
+  test("the space's Open uses the space's last agent, and its menu opens with another, as a task's does", async ({
+    page,
+  }) => {
+    const world = await startWorld(built(), { agents: FIVE });
+    try {
+      await watchViolations(page);
+      await signIn(page, world, `/s/${world.mira.id}/library`);
+      const here = page.locator('[data-part="space-open"]');
+      const open = here.locator('[data-part="node-open"]');
+      await expect(open).toHaveText("Open in Claude Code", { timeout: SLOW_MS });
+      await here.getByRole("button", { name: "Open with another agent" }).click();
+      await expect(menu(page).getByRole("menuitemradio")).toHaveCount(5);
+      const sent = page.waitForRequest("**/api/v1/op/launch.open");
+      await menu(page)
+        .getByRole("menuitemradio", { name: /Codex · studio$/u })
+        .click();
+      expect((await sent).postDataJSON()).toMatchObject({ on: "space", instance: "codex-studio" });
+      // The space's last choice is now that agent, after a reload too.
+      await expect(open).toHaveText("Open in Codex · studio", { timeout: SLOW_MS });
+      await page.reload();
+      await expect(open).toHaveText("Open in Codex · studio", { timeout: SLOW_MS });
       expect(await violations(page)).toEqual([]);
     } finally {
       await world.close();

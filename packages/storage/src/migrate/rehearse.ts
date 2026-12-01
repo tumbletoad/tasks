@@ -11,7 +11,7 @@
 //    step (backup/snapshot.ts), into `<scratch>/.backup.tmp-<16 hex>.db`, a backup's temporary
 //    name, which listing, retention and restore pass over. The 16 hex come from the space's ID, so
 //    a copy that an interrupted trial left is replaced by the next trial of that space.
-// 3. On the snapshot, the shared migration transaction (runner.ts applySteps: every pending step,
+// 3. On the snapshot, the shared migration transaction (apply.ts applySteps: every pending step,
 //    the search index, the foreign-key, integrity and invariant checks), then ROLLBACK.
 // 4. The snapshot and SQLite's files beside it are deleted, whatever happened.
 import { createHash } from "node:crypto";
@@ -29,7 +29,7 @@ import { openReader } from "../open.ts";
 import { encodeRevision, formatRevision, type Revision, type SchemaStep } from "../schema.ts";
 import { judgeAsWriter } from "../space.ts";
 import type { CheckedDriver } from "../startup-check.ts";
-import { applySteps } from "./runner.ts";
+import { applySteps } from "./apply.ts";
 import { stepPosition } from "./steps.ts";
 
 /** The space as the judgement read it: its ID and the machine that is its authority. */

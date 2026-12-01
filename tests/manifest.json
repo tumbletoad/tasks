@@ -727,6 +727,14 @@
       "profiles": ["v1"]
     },
     {
+      "id": "A1.5.restore.older-backup",
+      "title": "A backup an earlier build made, restored into a new folder, is brought to this build's schema before it is shown: the service serves the read-only copy's feed and its tasks; one without its search index restores with the index made again; one a step cannot bring forward is said as intact, and restore latest stops at it, never taking an older one",
+      "source": "A1 3.18",
+      "owner": "M1",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "A1.5.restore.search-derived",
       "title": "The search index is derived: a backup whose index lost a document and holds a stray one verifies by a trial restore and restores with the index a rebuild makes of the copy's own rows",
       "source": "A1 3.12, A1 3.18",
@@ -3115,7 +3123,7 @@
     },
     {
       "id": "M6.e2e.open-choice",
-      "title": "In Chromium and Firefox against the real service at 1,440 and 390 px: the strip's Open opens with its agent, the menu opens with another from the keyboard, and after a reload the button names the one just used; axe finds nothing and nothing scrolls sideways",
+      "title": "In Chromium and Firefox against the real service at 1,440 and 390 px: the strip's Open opens with its agent, the menu opens with another from the keyboard, and after a reload the button names the one just used; the space's Open picks and offers its agents as a task's does; axe finds nothing and nothing scrolls sideways",
       "owner": "M6",
       "kind": "ci",
       "profiles": ["v1"]
