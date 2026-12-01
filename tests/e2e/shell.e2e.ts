@@ -9,6 +9,7 @@ import { CLI_NAME, PRODUCT_ID, PRODUCT_NAME } from "../../packages/brand/src/ind
 import { SUMI, WASHI } from "../../packages/web/src/theme/themes.ts";
 import { test } from "./fixture.ts";
 import {
+  answerOf,
   eachTheme,
   taskWindow,
   picture,
@@ -424,7 +425,7 @@ test.describe("[A7.3.12.m5-01.e2e.task-links] A route that names a task opens th
   }) => {
     // The machine's default is unset, as the page reads it: the person chooses the space.
     await page.route("**/api/v1/space/list", async (route) => {
-      const response = await route.fetch();
+      const response = await answerOf(route);
       const body = (await response.json()) as { result: Record<string, unknown> };
       await route.fulfill({
         response,
@@ -470,7 +471,7 @@ test.describe("[A5.3.3.e2e.not-open] A space that is not open says why and what 
   }) => {
     // The service's answer for a space whose open was refused before it learned its ID.
     await page.route("**/api/v1/space/list", async (route) => {
-      const response = await route.fetch();
+      const response = await answerOf(route);
       const body = (await response.json()) as { result: Record<string, unknown> };
       await route.fulfill({
         response,
@@ -497,7 +498,7 @@ test.describe("[A5.3.3.e2e.not-open] A space that is not open says why and what 
     world,
   }) => {
     await page.route("**/api/v1/space/list", async (route) => {
-      const response = await route.fetch();
+      const response = await answerOf(route);
       const body = (await response.json()) as { result: Record<string, unknown> };
       await route.fulfill({
         response,
@@ -564,7 +565,7 @@ test.describe("[A5.3.3.e2e.backup-trouble] A space whose backups fail says so ca
     // The service's answer for an open space whose daily backup failed for want of disk space.
     let failing = true;
     await page.route("**/api/v1/space/list", async (route) => {
-      const response = await route.fetch();
+      const response = await answerOf(route);
       const body = (await response.json()) as {
         result: { spaces: { id: string }[] } & Record<string, unknown>;
       };

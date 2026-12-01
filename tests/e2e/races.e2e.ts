@@ -5,7 +5,7 @@
 import { expect, type Route } from "@playwright/test";
 import { FAKE_INSTANCE } from "./fake-terminal.ts";
 import { test } from "./fixture.ts";
-import { signIn, taskOn, taskWindow } from "./page.ts";
+import { answerOf, signIn, taskOn, taskWindow } from "./page.ts";
 import { SLOW_MS } from "./world.ts";
 
 /**
@@ -28,7 +28,7 @@ function holdFirst(earlier: (body: string) => string) {
       return;
     }
     first = false;
-    const response = await route.fetch();
+    const response = await answerOf(route);
     const body = earlier(await response.text());
     await gate;
     await route.fulfill({ response, body });

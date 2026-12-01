@@ -6,10 +6,12 @@ import { homedir } from "node:os";
 import {
   expect,
   test,
+  type APIResponse,
   type Locator,
   type Page,
   type Request,
   type Response,
+  type Route,
 } from "@playwright/test";
 import { SLOW_MS, type World } from "./world.ts";
 
@@ -79,6 +81,13 @@ export async function signIn(page: Page, world: SignsIn, to: string): Promise<Re
   if (why !== undefined) throw new Error(`The sign-in was refused: ${why} after its code was made`);
   return response;
 }
+
+/**
+ * The service's own answer to a request a test intercepts. The test's client keeps its connections
+ * and the service closes an idle one after a few seconds: a request that goes out on one closed
+ * in that moment is reset before the service reads it, and is sent again.
+ */
+export const answerOf = (route: Route): Promise<APIResponse> => route.fetch({ maxRetries: 3 });
 
 /** The space switcher of the sidebar that is on screen, which names the tab's space. */
 export function spaceSwitcher(page: Page, name: string): Locator {

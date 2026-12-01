@@ -6,7 +6,7 @@
 // reopened) appears without a reload, and one that leaves it (completed) goes.
 import { expect } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { picture, showsSpace, signIn, taskOn } from "./page.ts";
+import { answerOf, picture, showsSpace, signIn, taskOn } from "./page.ts";
 import { SLOW_MS } from "./world.ts";
 
 interface Added {
@@ -86,7 +86,7 @@ test.describe("[A7.3.12.m5-02.e2e.live] The live store in the page", () => {
       delivered = resolve;
     });
     await page.route("**/api/v1/op/task.add", async (route) => {
-      const response = await route.fetch();
+      const response = await answerOf(route);
       await gate;
       await route.fulfill({ response });
       delivered();

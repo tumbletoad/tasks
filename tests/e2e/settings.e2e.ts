@@ -8,6 +8,7 @@
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
 import {
+  answerOf,
   axeFound,
   eachTheme,
   picture,
@@ -135,7 +136,7 @@ test.describe("[A7.3.12.m5-11.e2e.terminal] Open's terminal: which one and why, 
         await route.continue();
         return;
       }
-      const response = await route.fetch();
+      const response = await answerOf(route);
       read();
       await held;
       await route.fulfill({ response }).catch(() => undefined);

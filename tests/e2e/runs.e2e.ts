@@ -14,6 +14,7 @@ import { expect, type Locator, type Page, type Route } from "@playwright/test";
 import { FAKE_QUESTION, FAKE_SIGNED_OUT } from "./codex-cases.ts";
 import { test } from "./fixture.ts";
 import {
+  answerOf,
   axeFound,
   eachTheme,
   openTask,
@@ -167,7 +168,7 @@ test.describe("[M6.page.run-once] A Run pressed again after a reload is the same
     await page.route("**/api/v1/launch/run", async (route) => {
       sent.push((route.request().postDataJSON() as { request_id: string }).request_id);
       await new Promise((resolve) => setTimeout(resolve, 1_500));
-      const response = await route.fetch();
+      const response = await answerOf(route);
       answered += 1;
       await route.fulfill({ response }).catch(() => undefined);
     });
@@ -205,7 +206,7 @@ test.describe("[M6.page.run-once] A Run pressed again after a reload is the same
     });
     await page.route("**/api/v1/launch/run", async (route) => {
       await released;
-      const response = await route.fetch();
+      const response = await answerOf(route);
       await route.fulfill({ response }).catch(() => undefined);
     });
     const words = `Only the office printer (${tag})`;
@@ -615,8 +616,11 @@ test.describe("[M6.page.e2e.screens] A run's states in both themes: screenshots 
       // No fake agent can outlive a Stop of the real service: the service's answer about the run
       // says what it says of a run whose processes could not be confirmed ended.
       await page.route("**/api/v1/launch/runs", async (route) => {
-        const response = await route.fetch().catch(() => undefined);
-        if (response === undefined) return;
+        const response = await answerOf(route).catch(() => undefined);
+        if (response === undefined) {
+          await route.abort().catch(() => undefined);
+          return;
+        }
         const body = (await response.json()) as { result: { runs: Record<string, unknown>[] } };
         const runs = body.result.runs.map((run) => ({
           ...run,

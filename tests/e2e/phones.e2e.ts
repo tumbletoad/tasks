@@ -6,7 +6,7 @@
 import { expect, type Page } from "@playwright/test";
 import { openLink, phoneKey, readPairing } from "../../packages/service/test/phone-client.ts";
 import { test } from "./fixture.ts";
-import { axeFound, eachTheme, picture, showsSpace, signIn } from "./page.ts";
+import { answerOf, axeFound, eachTheme, picture, showsSpace, signIn } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
 async function open(page: Page, world: World): Promise<void> {
@@ -115,7 +115,7 @@ test.describe("[S5.phones.e2e] Settings > Phones pairs a phone with its QR code,
             }),
           );
           await page.route("**/api/v1/machine/phones", async (route) => {
-            const real = await route.fetch();
+            const real = await answerOf(route);
             const body = (await real.json()) as { result: { phones: Record<string, unknown>[] } };
             for (const phone of body.result.phones)
               Object.assign(phone, { run: false, unsaved: "run_off" });

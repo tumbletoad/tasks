@@ -338,6 +338,7 @@ export default defineConfig([
   },
   {
     // The browser tests' pictures go to public pull requests: only `picture` hides this machine.
+    // A test's own request to the service is sent again when a closed connection reset it.
     files: ["tests/e2e/**"],
     ignores: ["tests/e2e/page.ts"],
     rules: {
@@ -346,6 +347,11 @@ export default defineConfig([
         {
           property: "screenshot",
           message: "Take a picture with picture() from page.ts: it hides this machine's folders.",
+        },
+        {
+          property: "fetch",
+          message:
+            "Read the service's answer with answerOf(route) from page.ts: it sends again what a closed connection reset.",
         },
       ],
     },
