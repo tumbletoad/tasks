@@ -103,8 +103,8 @@ const noteLine = classes(keptCss, ["line", "why", "act", "value"]);
 const LIMIT_SHOWN = DRAFT_MAX - 2_000;
 
 const STUBS: Readonly<Record<AskField, MessageId>> = {
-  summary: "ask.summary",
-  context: "ask.context",
+  brief: "ask.brief",
+  description: "ask.description",
   sources: "ask.sources",
   outcome: "ask.outcome",
   learnings: "ask.learnings",

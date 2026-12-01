@@ -19,8 +19,8 @@ import { browserKept, onKept, onKeptUnder, tabKept } from "./kept.ts";
 export const DRAFT_MAX = 20_000;
 // A task's fields take what the service takes: a longer text would only be refused.
 export const TITLE_MAX = USER_LIMITS.title;
-export const SUMMARY_MAX = USER_LIMITS.brief;
-/** A note's or a context's, the longest text a person corrects. */
+export const BRIEF_MAX = USER_LIMITS.brief;
+/** A note's or a description's, the longest text a person corrects. */
 export const TEXT_MAX = Math.min(USER_LIMITS.description, USER_LIMITS.note);
 
 const draftName = (space: string, task: string) => `draft.${space}.${task}`;
@@ -248,19 +248,17 @@ export function useKeptTitles(space: string, task: string): readonly KeptTitle[]
   return kept;
 }
 
-// A text being typed in place of a task's own: its summary, its context, or the words of a note or
+// A text being typed in place of a task's own: its brief, its description, or the words of a note or
 // a log entry. Each tab keeps its own, as for a title, under the text's part and the tab's name.
 // Words the service refused are kept apart, not saved, until the person copies or discards them:
 // the editor opens again on the text as it is now, and a new draft never takes their place.
 
 /**
- * What a text editor corrects: a task's summary, its context, who it waits on, or an entry by
+ * What a text editor corrects: a task's brief, its description, who it waits on, or an entry by
  * reference (n3, l4); a page's title, brief or body, a node's brief, description or text for
  * agents, and an agent's routine's words. Each is kept under its owner's ID: the task's, the page's or the node's.
  */
 export type TextPart =
-  | "summary"
-  | "context"
   | "waiting_on"
   | `${"n" | "l"}${number}`
   | "title"
@@ -272,7 +270,7 @@ export type TextPart =
   | "schedule";
 
 const PART =
-  /^(?:summary|context|waiting_on|[nl][1-9][0-9]{0,5}|title|brief|body|description|for_agents|words|schedule)$/u;
+  /^(?:waiting_on|[nl][1-9][0-9]{0,5}|title|brief|body|description|for_agents|words|schedule)$/u;
 
 export const isTextPart = (value: string): value is TextPart => PART.test(value);
 
@@ -296,8 +294,20 @@ function textOf(value: unknown): TextDraft | undefined {
 
 const REFUSED = "refused";
 
+/**
+ * A task's brief and description are kept under the names their drafts had before they were
+ * renamed, `summary` and `context`, so words a person typed before an update are found after it.
+ */
+const STORED: Readonly<Record<string, string>> = { brief: "summary", description: "context" };
+const READ: Readonly<Record<string, string>> = { summary: "brief", context: "description" };
+const ofTask = (owner: string) => owner.startsWith("t_");
+const storedPart = (owner: string, part: TextPart): string =>
+  ofTask(owner) ? (STORED[part] ?? part) : part;
+const partRead = (owner: string, stored: string): string =>
+  ofTask(owner) ? (READ[stored] ?? stored) : stored;
+
 const textName = (space: string, owner: string, part: TextPart, tab = TAB, refused = false) =>
-  `${textPrefix(space, owner)}${part}.${tab}${refused ? `.${REFUSED}` : ""}`;
+  `${textPrefix(space, owner)}${storedPart(owner, part)}.${tab}${refused ? `.${REFUSED}` : ""}`;
 
 /** What this tab typed in place of the text `part` of `owner`, if it kept any. */
 export function readTextDraft(space: string, owner: string, part: TextPart): TextDraft | undefined {
@@ -339,7 +349,8 @@ function keptTexts(space: string, owner: string): KeptText[] {
     .names(prefix)
     .sort()
     .flatMap((name) => {
-      const [part = "", tab = "", flag, ...rest] = name.slice(prefix.length).split(".");
+      const [stored = "", tab = "", flag, ...rest] = name.slice(prefix.length).split(".");
+      const part = partRead(owner, stored);
       if (rest.length > 0 || !isTextPart(part) || !TAB_NAME.test(tab)) return [];
       if (flag !== undefined && flag !== REFUSED) return [];
       const draft = textOf(browserKept.json(name));

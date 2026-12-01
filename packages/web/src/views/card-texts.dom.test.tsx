@@ -311,7 +311,7 @@ describe("[A5.text.add.web.card] a task's brief and description in its card", ()
     press(box(), "Enter");
     await settle();
     expect(updates[0]).toMatchObject({ task: "M-1", set: { brief: "Bring the old card" } });
-    expect(toastText(toasts.at(-1))).toEqual({ id: "toast.summary", values: { ref: "M-1" } });
+    expect(toastText(toasts.at(-1))).toEqual({ id: "toast.taskBrief", values: { ref: "M-1" } });
     expect($('[data-part="summary"]')?.textContent).toContain("Bring the old card");
     expect(button("Add a brief")).toBeUndefined();
 
@@ -344,7 +344,7 @@ describe("[A5.text.add.web.card] a task's brief and description in its card", ()
     feed(updates[0]?.["request_id"], { ...row(), version: 2 }, ["brief"]);
     expect(button("Add a brief")).toBeDefined();
     const toast = toasts.at(-1);
-    expect(toastText(toast)).toEqual({ id: "toast.summary", values: { ref: "M-1" } });
+    expect(toastText(toast)).toEqual({ id: "toast.taskBrief", values: { ref: "M-1" } });
     act(() => {
       toast?.action?.run();
     });

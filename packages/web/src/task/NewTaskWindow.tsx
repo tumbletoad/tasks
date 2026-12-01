@@ -24,7 +24,7 @@ import { dayTone, levelMsg } from "../row/model.ts";
 import { sayMsg } from "../row/say.ts";
 import { useClock } from "../row/useClock.ts";
 import { useLive } from "../store/hooks.ts";
-import { SUMMARY_MAX, TEXT_MAX, TITLE_MAX } from "../unsent.ts";
+import { BRIEF_MAX, TEXT_MAX, TITLE_MAX } from "../unsent.ts";
 import { useNewTaskWindow } from "../window/history.ts";
 import { WindowFrame, WindowOverlay } from "../window/Window.tsx";
 import { DuePill } from "./DuePicker.tsx";
@@ -87,7 +87,7 @@ export function NewTaskWindow({
     if (area === null) return;
     area.style.height = "auto";
     area.style.height = `${String(area.scrollHeight + 2)}px`;
-  }, [draft.context]);
+  }, [draft.description]);
   useEffect(() => {
     keepDraft(space, draft, place);
   }, [space, draft, place]);
@@ -198,12 +198,12 @@ export function NewTaskWindow({
               data-rest=""
               aria-label={t("new.brief")}
               placeholder={t("new.briefPlaceholder")}
-              value={draft.summary}
-              maxLength={SUMMARY_MAX}
+              value={draft.brief}
+              maxLength={BRIEF_MAX}
               readOnly={sending}
               dir="auto"
               onChange={(event) => {
-                set({ summary: event.target.value });
+                set({ brief: event.target.value });
               }}
               onKeyDown={(event) => {
                 if (!adds(event, true)) return;
@@ -223,12 +223,12 @@ export function NewTaskWindow({
               data-rest=""
               aria-label={t("new.description")}
               placeholder={t("new.descriptionPlaceholder")}
-              value={draft.context}
+              value={draft.description}
               maxLength={TEXT_MAX}
               readOnly={sending}
               dir="auto"
               onChange={(event) => {
-                set({ context: event.target.value });
+                set({ description: event.target.value });
               }}
               onKeyDown={(event) => {
                 if (!adds(event, false)) return;

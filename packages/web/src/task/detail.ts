@@ -1,7 +1,7 @@
 // The expanded task's detail: what the live row does not hold, read with
 // `task.get` in parts that start together. The digest gives the task's own facts in any
 // lifecycle (its place on this machine, when it was created). The sections give the long text in
-// full: the context, every note (those to agents too), the log, the sources, the outcome and
+// full: the description, every note (those to agents too), the log, the sources, the outcome and
 // learnings. A sections read comes in pages sized for an agent's budget, so this reads
 // page after page, `PAGES` at first, and joins a text a page boundary split; "Older entries" reads
 // `PAGES` more from where the last read ended (`readOlder`). The notes the thread's sessions name
@@ -64,9 +64,9 @@ export interface DetailLog {
 
 export interface Detail {
   readonly task: TaskFacts;
-  readonly context: string;
-  /** The pages read hold only part of the context: it cannot be corrected from here. */
-  readonly contextPartial?: true;
+  readonly description: string;
+  /** The pages read hold only part of the description: it cannot be corrected from here. */
+  readonly descriptionPartial?: true;
   /** Every note, oldest first. */
   readonly notes: readonly DetailNote[];
   /** Every log entry, oldest first. */
@@ -177,13 +177,13 @@ export function mergePages(
     Date.parse(a.at) - Date.parse(b.at) || (a.ref < b.ref ? -1 : a.ref > b.ref ? 1 : 0);
   return {
     task,
-    context: pages.map((p) => p.description ?? "").join(""),
+    description: pages.map((p) => p.description ?? "").join(""),
     ...(holdsAll(
       pages.find((p) => p.description !== undefined)?.description_slice,
       pages.findLast((p) => p.description !== undefined)?.description_slice,
     )
       ? {}
-      : { contextPartial: true as const }),
+      : { descriptionPartial: true as const }),
     notes: [...paged, ...whole.values()].map(toNote).sort(byTime),
     log: log
       .map((l): DetailLog => ({

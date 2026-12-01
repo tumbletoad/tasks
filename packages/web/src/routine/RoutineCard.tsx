@@ -45,11 +45,11 @@ import { AreaPicker } from "../task/AreaPicker.tsx";
 import { NoteComposer } from "../task/Composer.tsx";
 import type { DetailNote } from "../task/detail.ts";
 import { Fact } from "../task/Facts.tsx";
-import { Context } from "../task/TaskWindow.tsx";
+import { Description } from "../task/TaskWindow.tsx";
 import { useNoteWrites } from "../task/noteWrites.ts";
 import { useTextWrites } from "../task/textWrites.ts";
 import { Thread } from "../task/Thread.tsx";
-import { keepTextDraft, pageLeaving, readTextDraft, SUMMARY_MAX, TITLE_MAX } from "../unsent.ts";
+import { keepTextDraft, pageLeaving, readTextDraft, BRIEF_MAX, TITLE_MAX } from "../unsent.ts";
 import { toolClass, WindowFrame, WindowOverlay } from "../window/Window.tsx";
 /** An agent's words: as many as a run's request holds. */
 const WORDS_MAX = 16_000;
@@ -259,7 +259,7 @@ export function RoutineCard({
             {routine.by === "you" ? null : <Words routine={routine} actions={actions} />}
             {read === undefined ? null : (
               <>
-                <Context
+                <Description
                   task={routine}
                   text={read.description}
                   base={base}
@@ -742,16 +742,16 @@ function Brief({
 }) {
   const t = useT();
   const { live } = useContext(Session);
-  const summary = routine.brief ?? "";
+  const ownBrief = routine.brief ?? "";
   return (
     <Penned
       owner={routine.id}
-      part="summary"
-      label={t("task.summary")}
-      pen={t(summary === "" ? "text.addSummary" : "text.editSummary")}
-      text={summary}
+      part="brief"
+      label={t("task.brief")}
+      pen={t(ownBrief === "" ? "text.addBrief" : "text.editBrief")}
+      text={ownBrief}
       base={live.store.asOf}
-      max={SUMMARY_MAX}
+      max={BRIEF_MAX}
       line
       clears
       save={
@@ -763,7 +763,7 @@ function Brief({
         text === "" && pen === null ? null : (
           <div className={styles.brief} data-part="routine-brief">
             <span className={text === "" ? styles.quiet : undefined} dir="auto">
-              {text === "" ? t("text.addSummary") : text}
+              {text === "" ? t("text.addBrief") : text}
             </span>
             {pen}
           </div>

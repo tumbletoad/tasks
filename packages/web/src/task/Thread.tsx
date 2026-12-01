@@ -592,7 +592,7 @@ function EntryLine({
   const [editing, setEditing] = useEditing(
     edit?.space ?? "",
     edit?.task ?? "",
-    words?.ref ?? "summary",
+    words?.ref ?? "brief",
     item.text,
     words !== undefined && words.partial === undefined,
   );

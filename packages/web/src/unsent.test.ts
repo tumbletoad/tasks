@@ -144,13 +144,13 @@ describe("[A5.trash.web.unsent] every unsent word goes through one module", () =
     expect(unsentOf(SPACE)).toEqual([]);
   });
 
-  test("words typed in place of a summary, a context or an entry are listed with their part, let go only as shown, and forgotten with their task", () => {
+  test("words typed in place of a brief, a description or an entry are listed with their part, let go only as shown, and forgotten with their task", () => {
     keepTextDraft(SPACE, TASK, "n3", { typed: "Call the landlord on Monday", before: "Call him" });
-    keepTextDraft(SPACE, TASK, "context", { typed: "The flat has two rooms", before: "" });
+    keepTextDraft(SPACE, TASK, "description", { typed: "The flat has two rooms", before: "" });
     expect(readTextDraft(SPACE, TASK, "n3")?.typed).toBe("Call the landlord on Monday");
     const shown = unsentOf(SPACE).flatMap((word) => (word.kind === "text" ? [word] : []));
     expect(shown.map((word) => [word.part, word.task])).toEqual([
-      ["context", TASK],
+      ["description", TASK],
       ["n3", TASK],
     ]);
     expect(listed()).toEqual(["text: Call the landlord on Monday", "text: The flat has two rooms"]);
@@ -165,6 +165,24 @@ describe("[A5.trash.web.unsent] every unsent word goes through one module", () =
     expect(listed()).toEqual(["text: Call him today", "text: Call the landlord first"]);
     forgetTask(SPACE, TASK);
     expect(unsentOf(SPACE)).toEqual([]);
+  });
+
+  test("a task's brief and description a closed tab typed before an update, kept under their older names, are found and let go after it", () => {
+    browserKept.keep(
+      `text.${SPACE}.${TASK}.summary.closedtab1`,
+      JSON.stringify({ typed: "Two coats", before: "" }),
+    );
+    browserKept.keep(
+      `text.${SPACE}.${TASK}.context.closedtab1`,
+      JSON.stringify({ typed: "Sand it first", before: "" }),
+    );
+    const shown = unsentOf(SPACE).flatMap((word) => (word.kind === "text" ? [word] : []));
+    expect(shown.map((word) => [word.part, word.text]).sort()).toEqual([
+      ["brief", "Two coats"],
+      ["description", "Sand it first"],
+    ]);
+    for (const word of shown) letGo(SPACE, word);
+    expect(browserKept.names(`text.${SPACE}.`)).toEqual([]);
   });
 
   test("a change of any kind, made here or in another tab, is heard; a kept edit let go anywhere is told to the tab that kept it", () => {
