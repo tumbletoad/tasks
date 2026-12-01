@@ -9,8 +9,10 @@ import { Button, shared, type Colors } from "./ui.tsx";
 import { WORDS } from "./words.ts";
 
 /**
- * The camera, reading QR codes only, asked for when the scan opens. The first pairing code read is
- * taken and the camera closes; anything else is said and the camera stays.
+ * The camera, reading QR codes only, asked for when the scan opens, and beside it a field for the
+ * code as text, for a phone that cannot see the computer's screen (an emulator, a broken camera):
+ * the person pastes it there themselves, so the app reads no clipboard. The first pairing code read
+ * either way is taken and the camera closes; anything else is said and both stay.
  */
 export function Scanner(props: {
   colors: Colors;
@@ -20,6 +22,7 @@ export function Scanner(props: {
   const { colors, onRead, onCancel } = props;
   const [permission, request, reread] = useCameraPermissions();
   const [note, setNote] = useState<string | undefined>(undefined);
+  const [typed, setTyped] = useState("");
   const taken = useRef(false);
   const handlers = useRef({ onRead });
   handlers.current = { onRead };
@@ -107,6 +110,30 @@ export function Scanner(props: {
         {note === undefined ? null : (
           <Text style={[shared.body, { color: colors.text }]}>{note}</Text>
         )}
+        <Text style={[shared.small, { color: colors.muted }]}>{WORDS.typeCode}</Text>
+        <TextInput
+          style={[shared.input, { color: colors.text, borderColor: colors.muted }]}
+          value={typed}
+          onChangeText={(next) => {
+            setTyped(next);
+            setNote(undefined);
+          }}
+          onSubmitEditing={() => {
+            read(typed.trim());
+          }}
+          autoCapitalize="none"
+          autoCorrect={false}
+          returnKeyType="go"
+          accessibilityLabel={WORDS.typeCode}
+        />
+        <Button
+          label={WORDS.pair}
+          onPress={() => {
+            read(typed.trim());
+          }}
+          colors={colors}
+          disabled={typed.trim() === ""}
+        />
         <Button label={WORDS.cancel} onPress={onCancel} colors={colors} />
       </View>
     </View>

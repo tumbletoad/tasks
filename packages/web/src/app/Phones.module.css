@@ -46,6 +46,17 @@
   border-radius: 8px;
 }
 
+/* The same code as text, for a phone that cannot see this screen: it pastes it, so it wraps whole. */
+.code {
+  margin: 0 0 12px;
+  color: var(--k-muted);
+  font-family: var(--k-font-mono);
+  font-size: 0.75rem;
+  line-height: 1.125rem;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
 .warning {
   margin: 0 0 8px;
   color: var(--k-text);

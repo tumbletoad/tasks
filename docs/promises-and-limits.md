@@ -581,7 +581,8 @@ the behaviour it describes, and keep each one to a sentence or two.
   code works once and is good for five minutes unless you cancel it by closing its dialog: a
   dialog left by a reload or a closed tab keeps its code good until the five minutes end.
   Anyone who sees the code and is on your network can use it first, which is why the dialog
-  says so.
+  says so. A code you copy to paste on a phone that cannot scan it sits in the clipboard for
+  those five minutes; it still works only once.
 - Before it sends anything, the phone checks that it reached the computer whose key the code
   carried. A device on your network that is not paired sees that a port is open and this
   computer's certificate, and is told nothing of a space.

@@ -89,16 +89,47 @@ class LinkTest {
     val text = pairingText()
     val device = launch()
     shown(device, "Scan the code").click()
-    shown(device, "Cancel")
-    // The scanner listens from its first frame on: hand the code in until the name screen shows.
-    val name = (1..20).firstNotNullOfOrNull {
-      Scans.read(text)
-      device.wait(Until.findObject(By.clazz("android.widget.EditText")), 1_000L)
-    } ?: throw AssertionError("no field for the phone's name")
+    // A phone that cannot see the computer's screen: the code, copied there, pasted here.
+    val code = device.wait(Until.findObject(By.desc("Or type or paste the code")), WAIT_MS)
+      ?: throw AssertionError("no field for the code")
+    code.text = text
+    picture(device, "code.png")
+    shown(device, "Pair").click()
+    shown(device, "Pair with Mira")
+    val name = device.wait(Until.findObject(By.clazz("android.widget.EditText")), WAIT_MS)
+      ?: throw AssertionError("no field for the phone's name")
     name.text = "Emulator"
     picture(device, "name.png")
     shown(device, "Pair").click()
     shown(device, "Connected")
+  }
+
+  /**
+   * The scanner's own path, from Browse once paired: what it reads (handed in from inside the app,
+   * as an emulator's camera sees no code) and what is typed are read the same way, and a text that
+   * is no pairing code says so.
+   */
+  @Test
+  fun scannerReads() {
+    val device = launch()
+    shown(device, "Connected")
+    place(device, "Browse").click()
+    shown(device, "Scan a new code").click()
+    shown(device, "Cancel")
+    // The scanner listens from its first frame on: hand the text in until it answers.
+    (1..20).firstNotNullOfOrNull {
+      Scans.read("not a code")
+      device.wait(Until.findObject(By.text("This is not a TTasks pairing code.")), 1_000L)
+    } ?: failed(device, "the scanner did not say it read no pairing code")
+    val code = device.wait(Until.findObject(By.desc("Or type or paste the code")), WAIT_MS)
+      ?: failed(device, "no field for the code")
+    code.text = "TTASKS1:nothing"
+    shown(device, "Pair").click()
+    shown(device, "This is not a TTasks pairing code.")
+    // Cancel returns to the paired space, which opens on Today.
+    shown(device, "Cancel").click()
+    shown(device, "Connected")
+    place(device, "Today")
   }
 
   /** Today: the task the computer added is checked off on the phone, and Undo shows for a moment. */
