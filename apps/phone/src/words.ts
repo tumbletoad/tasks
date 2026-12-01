@@ -28,6 +28,10 @@ export const WORDS = {
   connecting: "Connecting…",
   connected: "Connected",
   away: "Can't reach the computer.",
+  // The link's two sides on different versions: the side to update, in words a person acts on.
+  updatePhone: `${PRODUCT_NAME} on this phone is older than on the computer. Update it on this phone.`,
+  updateComputer: `${PRODUCT_NAME} on the computer is older than on this phone. Update it on the computer.`,
+  refused: `The computer would not open the link. If ${PRODUCT_NAME} there is older than on this phone, update it there; otherwise pair this phone again.`,
   otherKey: "The computer at its address has another key. Scan a new code if it was set up again.",
   tryNow: "Try now",
   updated: (ago: string) => `Shown as of ${ago}.`,

@@ -10,7 +10,9 @@
 //   phone's first message is `{type: "open", protocol, space, pair?}`. A phone whose grant for
 //   that space is live, or that brings a live code for it, gets the feed's `hello` with its
 //   pairing; a phone that was removed is told so; anyone else is closed after a fixed delay with
-//   no answer at all.
+//   no answer at all. A phone whose grant is live but whose `open` names another protocol is told
+//   this one, `{type: "update", protocol}`, and closed, so both sides can say which to update;
+//   nobody else learns the protocol from a refusal.
 // - After the hello the socket is the feed (http/ws.ts, with a phone's own rows) and the phone's
 //   calls: `{type: "call", id, path, body, copy?}`, answered `{type: "reply", id, status, body}`.
 //   A call reaches only what the app's screens use (allowed.ts), with the fields a phone may
@@ -92,6 +94,8 @@ export interface PhoneView {
   readonly paired_at: string;
   readonly last_used_at: string | null;
   readonly run: boolean;
+  /** Its last `open` named another protocol: the side whose TTasks is older, to update. */
+  readonly update: "phone" | "computer" | null;
   /**
    * A change that holds now but was not saved, so a restart could undo it: a removal (Remove
    * again saves it) or Run switched off (switching it off again saves it).
@@ -199,6 +203,8 @@ export class LinkService {
   readonly #runPending = new Set<string>();
   /** Phones whose Run off holds but was not saved: Settings says so until it is. */
   readonly #runOffUnsaved = new Set<string>();
+  /** Paired phones last seen on another protocol, by grant: until one opens on this one. */
+  readonly #protocols = new Map<string, number>();
   readonly #wss = new WebSocketServer({ noServer: true, maxPayload: 1024 * 1024 });
   readonly #unrevoke: () => void;
   #conn = 0;
@@ -267,6 +273,10 @@ export class LinkService {
       paired_at: g.created_at,
       last_used_at: g.last_used_at,
       run: this.#runs(g),
+      update: ((theirs) =>
+        theirs === undefined ? null : theirs < LINK_PROTOCOL ? "phone" : "computer")(
+        this.#protocols.get(g.grant_id),
+      ),
       unsaved:
         g.revoked_at !== null ? "remove" : this.#runOffUnsaved.has(g.grant_id) ? "run_off" : null,
     }));
@@ -574,7 +584,7 @@ export class LinkService {
     conn: number,
     data: unknown,
     binary: boolean,
-  ): Promise<"served" | "refused" | "removed"> {
+  ): Promise<"served" | "refused" | "removed" | "update"> {
     let message: unknown;
     try {
       if (binary) throw new Error("binary");
@@ -583,7 +593,7 @@ export class LinkService {
       this.#options.log({ ev: "http.link_refused", reason: "request" });
       return "refused";
     }
-    if (!isRecord(message) || message["type"] !== "open" || message["protocol"] !== LINK_PROTOCOL) {
+    if (!isRecord(message) || message["type"] !== "open") {
       this.#options.log({ ev: "http.link_refused", reason: "request" });
       return "refused";
     }
@@ -594,6 +604,21 @@ export class LinkService {
       .list("device")
       .filter((g) => g.attrs["key"] === pin && g.spaces[0] === space);
     let grant = rows.find((g) => isLive(g, now));
+    const protocol = message["protocol"];
+    if (protocol !== LINK_PROTOCOL) {
+      // Only the phone paired for this space by this key learns the protocol, as its hello would
+      // tell it; anyone else meets the silence of any refusal.
+      if (grant === undefined || !Number.isSafeInteger(protocol) || ws.readyState !== ws.OPEN) {
+        this.#options.log({ ev: "http.link_refused", reason: "request" });
+        return "refused";
+      }
+      this.#protocols.set(grant.grant_id, protocol as number);
+      this.#options.log({ ev: "http.link_refused", reason: "protocol" });
+      ws.send(JSON.stringify({ type: "update", protocol: LINK_PROTOCOL }), () => {
+        ws.close(4426, "update");
+      });
+      return "update";
+    }
     const pair = message["pair"];
     if (isRecord(pair)) {
       const ticketId = this.#codes.take(pair["code"], this.#options.now());
@@ -643,6 +668,7 @@ export class LinkService {
     if (ws.readyState !== ws.OPEN) return "refused";
     this.#options.grants.touch(grant.grant_id, now);
     const grantId = grant.grant_id;
+    this.#protocols.delete(grantId);
     this.#sockets.set(ws, grantId);
     ws.once("close", () => {
       this.#sockets.delete(ws);

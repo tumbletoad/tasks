@@ -18,7 +18,7 @@ import { formatWhen } from "@ttasks/client/today";
 import { useClock } from "../row/useClock.ts";
 import { classes } from "./css.ts";
 import { useToast } from "./frame.ts";
-import { phoneCalls, qrPath, type Phone, type PhoneCode } from "./phones.ts";
+import { PHONES_REREAD_MS, phoneCalls, qrPath, type Phone, type PhoneCode } from "./phones.ts";
 import { useMachineApi } from "./session.tsx";
 import css from "./Phones.module.css";
 import settingsCss from "./Settings.module.css";
@@ -79,18 +79,31 @@ export function Phones({ space }: { readonly space: string }) {
   const [removing, setRemoving] = useState<Phone | undefined>(undefined);
   const [saving, setSaving] = useState<ReadonlySet<string>>(new Set());
 
-  const load = useCallback(() => {
-    calls.view().then(
-      (view) => {
-        setPhones(view.phones);
-        setFailed(false);
-      },
-      () => {
-        setFailed(true);
-      },
-    );
-  }, [calls]);
-  useEffect(load, [load]);
+  /** `quiet`: a read of its own accord, whose failure keeps what the list shows. */
+  const load = useCallback(
+    (quiet = false) => {
+      calls.view().then(
+        (view) => {
+          setPhones(view.phones);
+          setFailed(false);
+        },
+        () => {
+          if (!quiet) setFailed(true);
+        },
+      );
+    },
+    [calls],
+  );
+  useEffect(() => {
+    load();
+    // A phone updated or connected while this is open shows here without a reload.
+    const timer = setInterval(() => {
+      if (!document.hidden) load(true);
+    }, PHONES_REREAD_MS);
+    return () => {
+      clearInterval(timer);
+    };
+  }, [load]);
 
   /**
    * Asks for a change, then shows what the service holds: the list is read again whatever the
@@ -236,6 +249,11 @@ function PhoneRow({
             {t("phones.remove")}
           </Button>
         </>
+      )}
+      {phone.update === null ? null : (
+        <span className={styles.unsaved} role="status">
+          {t(phone.update === "phone" ? "phones.updatePhone" : "phones.updateComputer")}
+        </span>
       )}
       {again === undefined ? null : (
         <span className={styles.unsaved} role="status">

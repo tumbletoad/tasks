@@ -228,7 +228,7 @@ describe(
       const p = phone();
       const qr = await code();
       const other = { ...qr, pin: `${qr.pin.startsWith("A") ? "B" : "A"}${qr.pin.slice(1)}` };
-      expect(await pairWith(p.connect, other, "Wrong")).toEqual({ kind: "offline", pin: true });
+      expect(await pairWith(p.connect, other, "Wrong")).toEqual({ kind: "offline", why: "pin" });
       expect(p.opens).toEqual([]);
       const paired = await pairWith(p.connect, qr, "Wrong");
       expect(paired.kind).toBe("served");

@@ -7,6 +7,7 @@
 import {
   openLink,
   type Connect,
+  type Down,
   type Hello,
   type LinkSocket,
   type Opening,
@@ -16,8 +17,7 @@ import {
 export type LinkState =
   | { readonly kind: "connecting" }
   | { readonly kind: "connected"; readonly hello: Hello }
-  /** `pin`: an address answered with another key. */
-  | { readonly kind: "offline"; readonly pin: boolean }
+  | { readonly kind: "offline"; readonly why: Down }
   | { readonly kind: "removed" };
 
 export interface LinkOwner {
@@ -102,7 +102,7 @@ export function linkOwner(
       close: () => {
         if (run !== generation) return;
         socket = undefined;
-        report({ kind: "offline", pin: false }, pairing);
+        report({ kind: "offline", why: "away" }, pairing);
         later(run);
       },
     };
