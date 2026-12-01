@@ -266,7 +266,7 @@ the behaviour it describes, and keep each one to a sentence or two.
   disk.
 - The page's folder chooser lists the names of folders on this machine to you alone, never to an
   agent's tools. It reads no file, apart from a Git checkout's settings for its repository's name. A
-  folder that answers slowly is listed as far as it read in two seconds, and a very large one up to
+  folder that answers slowly is listed as far as it read in ten seconds, and a very large one up to
   its first 20,000 entries.
 - No folder inside TTasks's own data is taken: an agent working there would change it.
 - A folder is a local path, not a secret. It travels with sync, backups and exports, and a message
@@ -373,7 +373,7 @@ the behaviour it describes, and keep each one to a sentence or two.
   is the very folder that was marked when only its marker went (`git clean -x`) or changed. A
   folder made again at the same path, such as a fresh clone, asks, also when the machine was too
   busy to write the marker when the folder was set, and so does any folder whose marker went on a
-  file system that records no creation time. A marker write given up after two seconds changes
+  file system that records no creation time. A marker write given up after ten seconds changes
   nothing in the folder afterwards. A folder replaced at its path while Open looks at it opens
   nothing, and the next Open asks about the new one.
 - Opening with a particular account uses that account's settings of the agent app, and the agent
@@ -780,12 +780,14 @@ the behaviour it describes, and keep each one to a sentence or two.
 - Restore compares folders by the text they were given in, not by what is on disk.
   One folder reached by two spellings, such as through a link, can end up on two projects that
   way.
-- A folder on a drive or share that does not answer is refused after a few seconds, but the look
-  at it keeps one of TTasks's file threads busy until the system gives up.
+- A folder on a drive or share that does not answer is refused after ten seconds, time enough for
+  a drive to wake, but the look at it keeps one of TTasks's file threads busy until the system
+  gives up. Meanwhile the space's other calls that create groups or set folders wait. A list or a
+  task's details that cannot look at a folder within two seconds do not call it missing.
 - A folder TTasks cannot write to, such as a read-only one, gets no marker and opens as before,
-  without that check, and so does a folder whose marker cannot be read within two seconds. When
+  without that check, and so does a folder whose marker cannot be read within ten seconds. When
   Open asked about such a folder and you chose to use it, it does not ask again while it stays
   that folder.
 - On a file system that records no creation time, a folder whose marker could not be written
-  within two seconds when it was set is not protected: its next Open marks whatever folder is at
+  within ten seconds when it was set is not protected: its next Open marks whatever folder is at
   the path then.

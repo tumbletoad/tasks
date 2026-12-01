@@ -18,7 +18,7 @@ export async function digestFolderOf(
       const state = await folderState(folder.path, host.home, platform);
       const open = openPath(folder.path, host.home, platform);
       const repo =
-        state === "missing" || open === undefined ? undefined : await repoName(open, platform);
+        state !== "here" || open === undefined ? undefined : await repoName(open, platform);
       return {
         path: folder.path,
         of: folder.kind,

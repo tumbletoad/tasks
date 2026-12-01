@@ -335,12 +335,6 @@ export type MarkerCheck =
   | { readonly kind: "other"; readonly owners: readonly MarkerOwner[] };
 
 /**
- * How long a look at a marker, or a change to one, is waited for. A folder on a share that stops
- * answering holds only its own write, never the service.
- */
-const MARKER_MS = 2_000;
-
-/**
  * The markers of this machine's folders: written by the service when a folder becomes an owner's,
  * taken off when it is cleared, and checked by a launch. Every change runs one at a time, so two
  * owners of one folder never write its marker over each other.
@@ -393,7 +387,7 @@ export class FolderMarkers {
       } catch {
         return false;
       }
-    }, MARKER_MS);
+    });
     if (found === false) return undefined;
     if (found === "not_answering") return found;
     const identity = identityFrom(found);
@@ -429,7 +423,7 @@ export class FolderMarkers {
       const folder = await this.#folder(stored);
       if (folder === undefined) return { written: false };
       const { open, identity, at } = folder;
-      const before = await bounded(() => readMarker(open), MARKER_MS);
+      const before = await bounded(() => readMarker(open));
       const key = this.#key(owner, stored);
       const written = await this.#write(key, open, owner, before, identity, chosen);
       return at === undefined ? { written } : { written, at };
@@ -454,7 +448,7 @@ export class FolderMarkers {
     const written =
       before === "not_answering"
         ? before
-        : await bounded((signal) => addOwnerNow(open, owner, before, signal), MARKER_MS);
+        : await bounded((signal) => addOwnerNow(open, owner, before, signal));
     if (identity !== undefined && (chosen || written !== false)) {
       this.#marks.set(key, true, identity);
     } else if (written === true) {
@@ -471,9 +465,9 @@ export class FolderMarkers {
       this.#marks.set(this.#key(owner, stored), false);
       const open = (await this.#folder(stored))?.open;
       if (open === undefined) return;
-      const before = await bounded(() => readMarker(open), MARKER_MS);
+      const before = await bounded(() => readMarker(open));
       if (before !== "not_answering") {
-        await bounded((signal) => removeOwnerNow(open, owner, before, signal), MARKER_MS);
+        await bounded((signal) => removeOwnerNow(open, owner, before, signal));
       }
     });
   }
@@ -498,7 +492,7 @@ export class FolderMarkers {
         if (earlier === undefined || folder.identity === undefined) return false;
         if (earlier === folder.identity) return false;
       }
-      const read = await bounded(() => readMarker(folder.open), MARKER_MS);
+      const read = await bounded(() => readMarker(folder.open));
       // A marker that is there and cannot be read says nothing either way: it could not be checked.
       if (read === "not_answering" || read.state === "unreadable") return "not_answering";
       return read.state === "owners" && read.owners.some((o) => same(o, owner));
@@ -537,7 +531,7 @@ export class FolderMarkers {
       if (folder === undefined) return { kind: "ok" };
       const { open, identity, at } = folder;
       const ok: MarkerCheck = at === undefined ? { kind: "ok" } : { kind: "ok", at };
-      const read = await bounded(() => readMarker(open), MARKER_MS);
+      const read = await bounded(() => readMarker(open));
       if (read === "not_answering" || read.state === "unreadable") return ok;
       const key = this.#key(owner, stored);
       if (read.state === "owners" && read.owners.some((o) => same(o, owner))) {

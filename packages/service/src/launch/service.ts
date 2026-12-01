@@ -116,7 +116,7 @@ import type { ConnectionInfo, RpcContext, RpcHandlers } from "../local/index.ts"
 import type { SpaceWriterHandle } from "@ttasks/storage";
 import { readT3Threads, type ServedSpace, type T3ThreadRow } from "../ops/index.ts";
 import { copyOf } from "../ops/copies.ts";
-import { bounded, openPath } from "../ops/folders.ts";
+import { bounded, LOOK_MS, openPath } from "../ops/folders.ts";
 import type { FolderMarkers } from "../ops/marker.ts";
 import { readRestoredLaunches, type TaskFolder } from "../ops/read.ts";
 import { runsWith } from "../runs/drivers.ts";
@@ -203,12 +203,6 @@ const REFERENCE_LENGTH_STAND_IN = "L00000";
 
 /** A4 3.6.3: shims are checked by PID and start time every 30 s; the sweep runs with it. */
 export const CHECK_MS = 30_000;
-
-/**
- * How long a launch's look at its folder may take: long enough for a drive to spin up, short
- * enough that a share that does not answer gives the person its reason instead of a hung click.
- */
-const RESOLVE_MS = 10_000;
 
 /**
  * At most this many via_login_shell bases are kept for their claims at once; a launch past it has
@@ -1778,7 +1772,7 @@ ${instance}`;
           stateDir: this.#options.stateDir,
           platform: this.#options.platform,
         }),
-      RESOLVE_MS,
+      LOOK_MS,
     );
     return found === "not_answering" ? { status: "failed", reason: "not_answering" } : found;
   }
