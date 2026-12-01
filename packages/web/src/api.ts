@@ -61,6 +61,8 @@ export interface Run {
   readonly resumable?: true;
   /** Grows with every change of the run: of two reads, the higher is newer. */
   readonly version: number;
+  /** On a project or the space: its question still waits for the person, as the service decides. */
+  readonly waits?: true;
 }
 
 /** The states a launch's record moves through. */

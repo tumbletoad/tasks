@@ -224,6 +224,8 @@ export interface NodeRow {
   /** `archived`: kept, with its tasks, but out of the places new work is filed into. */
   readonly state: string;
   readonly deleted_at?: number;
+  /** A project's runs' questions that wait for the person, newest first. */
+  readonly questions?: readonly RowQuestion[];
 }
 
 /**
@@ -574,7 +576,8 @@ export function nodeRow(value: unknown): NodeRow | undefined {
     !optional(v["brief"], isString) ||
     !optional(v["position"], isString) ||
     !optional(v["color"], isString) ||
-    !optional(v["deleted_at"], isNumber)
+    !optional(v["deleted_at"], isNumber) ||
+    !optional(v["questions"], (q) => Array.isArray(q) && q.every(isQuestion))
   ) {
     return undefined;
   }

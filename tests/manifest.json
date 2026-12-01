@@ -3157,6 +3157,13 @@
       "profiles": ["v1"]
     },
     {
+      "id": "M6.page.e2e.needs-nodes",
+      "title": "In the browser: a run on a project and one on the space that ended asking are listed under Needs you on Today without Dismiss, the project's line opens the project, and the runs make no page read the whole snapshot again",
+      "owner": "M6",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "M6.page.e2e.needs",
       "title": "In the browser: a run that needs the person shows its question and is findable from the row and Agents; a signed-out agent's failure is said in its own words",
       "owner": "M6",
