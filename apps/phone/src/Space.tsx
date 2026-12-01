@@ -237,8 +237,8 @@ export function Space(props: {
       : chosen;
   useEffect(() => {
     const back = BackHandler.addEventListener("hardwareBackPress", () => {
-      if (reading !== undefined) setReading(undefined);
-      else if (open !== undefined) setOpen(undefined);
+      if (reading !== undefined && open !== undefined) setReading(undefined);
+      else if (reading !== undefined || open !== undefined) close();
       else if (capturing) setCapturing(false);
       else {
         const to = backOf(place, nodes ?? new Map());
@@ -387,19 +387,27 @@ export function Space(props: {
   const shownCard = open === undefined ? undefined : (view?.tasks.get(open.id) ?? openHeld?.task);
   const sheet = useRef<TrueSheet>(null);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
-  // The sheet stays mounted: it rises when a card or a page opens and goes when they close, also
-  // when a card closes by itself. A drag, a tap above it or Back closes it from the sheet's side.
-  const sheetShown = shownCard !== undefined || reading !== undefined;
+  // The sheet stays mounted and rises when a card or a page opens. What it shows stays until it has
+  // gone (`onDidDismiss`), so nothing empties while it slides down. A drag, a tap above it and Back
+  // close it from the sheet's side; everything else closes it through `close`.
+  const sheetShown = open !== undefined || reading !== undefined;
   useEffect(() => {
-    if (sheetShown) void sheet.current?.present();
-    else void sheet.current?.dismiss();
+    if (sheetShown) sheet.current?.present().catch(() => undefined);
   }, [sheetShown]);
+  /** Dismisses the sheet. One already gone has nothing to dismiss, and its promise says so. */
+  const close = () => {
+    sheet.current?.dismiss().catch(() => undefined);
+  };
+  /** The card a closing sheet still shows: its task is gone from the feed, the row as opened. */
+  const cardShown = shownCard ?? open;
+  const leaving = useRef<string | undefined>(undefined);
   // A card whose task is no longer open closes to its list, saying what happened on the computer.
   useEffect(() => {
     if (open === undefined || shownCard !== undefined || view?.loaded !== true) return undefined;
+    if (leaving.current === open.id) return undefined;
+    leaving.current = open.id;
     const why = view.left.get(open.id);
-    setOpen(undefined);
-    setReading(undefined);
+    close();
     if (checkedHere.current.has(open.id)) return undefined;
     setClosed(
       why === "trash" ? WORDS.movedToTrash : why === "done" ? WORDS.doneThere : WORDS.noLongerOpen,
@@ -699,12 +707,13 @@ export function Space(props: {
         grabber
         backgroundColor={colors.raised}
         scrollableRef={scroll}
-        // While a page is read in it, Back and a drag down return to the card.
-        dismissible={reading === undefined}
+        // While a page opened from the card is read in it, Back and a drag down return to the card.
+        dismissible={reading === undefined || open === undefined}
         onDismissAttempt={() => {
           setReading(undefined);
         }}
         onDidDismiss={() => {
+          leaving.current = undefined;
           setOpen(undefined);
           setReading(undefined);
         }}
@@ -718,12 +727,13 @@ export function Space(props: {
             live={live}
             scroll={scroll}
             onBack={() => {
-              setReading(undefined);
+              if (open === undefined) close();
+              else setReading(undefined);
             }}
           />
-        ) : shownCard === undefined ? null : (
+        ) : cardShown === undefined ? null : (
           <Card
-            task={shownCard}
+            task={cardShown}
             done={openHeld !== undefined}
             {...(openHeld === undefined
               ? {}
@@ -738,12 +748,10 @@ export function Space(props: {
             session={session.current}
             live={live}
             scroll={scroll}
-            onBack={() => {
-              setOpen(undefined);
-            }}
+            onBack={close}
             onCheck={(task) => {
-              setOpen(undefined);
               check(task);
+              close();
             }}
             onPage={setReading}
           />
