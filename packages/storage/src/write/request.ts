@@ -2383,14 +2383,7 @@ export function checkRequest(value: unknown): CheckedRequest {
   if (!Array.isArray(ops) || (ops.length === 0 && !f.has("intent"))) {
     return fail("VALIDATION_FAILED", "A request has at least one operation", "ops");
   }
-  const list = ops as unknown[];
-  if (list.length > WRITE_LIMITS.ops) {
-    fail("TOO_LARGE", `A request has at most ${String(WRITE_LIMITS.ops)} operations`, "ops");
-  }
-  const request: CheckedRequest = {
-    ...envelope,
-    ops: list.map((op, i) => checkOperation(op, i)),
-  };
+  const request: CheckedRequest = { ...envelope, ops: checkOperations(ops) };
   if (f.has("intent")) request.intent = checkIntent(f.raw("intent"));
   if (request.ops.some(isHistoryOperation)) checkHistoryRequest(f, request);
   // A1 3.16: the writer reads the space's preferences (statuses, efforts, dedupe's window) once,
@@ -2402,9 +2395,21 @@ export function checkRequest(value: unknown): CheckedRequest {
   if (request.dry_run === true && prefs === 0) {
     f.fail("VALIDATION_FAILED", "A dry run decides preferences only", "dry_run");
   }
-  checkMatchableDrafts(request.ops);
   f.done();
   return request;
+}
+
+/**
+ * A request's operations: at most `WRITE_LIMITS.ops` of them, each by its own rules, and a draft
+ * that may match a task by source key named only where a match can take it.
+ */
+export function checkOperations(list: readonly unknown[]): Operation[] {
+  if (list.length > WRITE_LIMITS.ops) {
+    fail("TOO_LARGE", `A request has at most ${String(WRITE_LIMITS.ops)} operations`, "ops");
+  }
+  const ops = list.map((op, i) => checkOperation(op, i));
+  checkMatchableDrafts(ops);
+  return ops;
 }
 
 /**
