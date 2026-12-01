@@ -163,6 +163,19 @@ const installedApp = join(layout.root, "versions", installedVersion ?? "", "app"
 const windowIo = { env, platform: process.platform } as unknown as Io;
 const shown = await startWindow(installedApp, [], windowIo);
 check("the installed window says ready", shown.kind === "shown", JSON.stringify(shown));
+// An extra for the owner's eyes, never an assertion: the whole screen with the window, its frame,
+// title bar and the taskbar. The service refuses this elevated account, so the page inside is the
+// window's status page, not a space. A picture that fails is said and fails nothing.
+{
+  const pictures = join(process.env["RUNNER_TEMP"] ?? dist, "window-pictures");
+  mkdirSync(pictures, { recursive: true });
+  await new Promise((done) => setTimeout(done, 3_000));
+  const took = powershell(
+    "Add-Type -AssemblyName System.Windows.Forms, System.Drawing; $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height; $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $bmp.Save($env:TTASKS_PICTURE, [System.Drawing.Imaging.ImageFormat]::Png); 'taken'",
+    { TTASKS_PICTURE: join(pictures, "windows-screen.png") },
+  );
+  console.log(`picture: ${took === "taken" ? "taken" : `not taken (${took})`}`);
+}
 const handed = await startWindow(installedApp, [], windowIo);
 check("a second start is handed to it", handed.kind === "handed", JSON.stringify(handed));
 

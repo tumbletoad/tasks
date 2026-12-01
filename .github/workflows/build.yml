@@ -116,6 +116,18 @@ jobs:
         if: matrix.platform == 'win-x64'
         run: pnpm windows-install-smoke dist
 
+      # The window's pictures the smokes took, for a person to look at: an extra, never a check. A
+      # picture that failed or is missing fails nothing, and neither does this upload.
+      - name: The window's pictures
+        if: always() && matrix.platform != 'darwin-arm64'
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: window-pictures-${{ matrix.platform }}
+          path: ${{ runner.temp }}/window-pictures
+          if-no-files-found: ignore
+          retention-days: 7
+
       # SHA256SUMS alone would satisfy the upload's own check.
       - name: The build gave its archive
         run: ls dist/ttasks-*-${{ matrix.platform }}.*
