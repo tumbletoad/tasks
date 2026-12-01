@@ -145,6 +145,8 @@ test.describe("[S2.tree.web.organize] a tree space organised from the page, with
 
           await page.goto(`${world.origin}/s/${tree.id}/task/${tree.handles.ref}`);
           const card = taskWindow(page, tree.handles.ref);
+          // On a phone the properties are behind Details.
+          if (width === 390) await card.locator('[data-part="window-details"]').click();
           await card.getByRole("button", { name: "Project, Home › Renovation › Kitchen" }).click();
           await page.keyboard.type("Pan");
           await expect(page.getByRole("option")).toHaveText(["New project “Pan”"]);
