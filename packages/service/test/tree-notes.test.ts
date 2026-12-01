@@ -7,7 +7,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { PageReadResult, TaskGetResult } from "@ttasks/contracts";
 import { renderResult } from "../src/mcp/render.ts";
-import { treeTables } from "../src/ops/tree.ts";
 import { AGENT, treeWorld, USER, type Json, type Space, type TreeWorld } from "./tree-world.ts";
 
 let world: TreeWorld;
@@ -369,7 +368,7 @@ describe("[S2.tree.notes.service] notes on a project, the space and a page of a 
     const served = world.service.ops.spaces().find((s) => s.id === w.id)?.reader;
     if (served === undefined) throw new Error("the space is not served");
     // The tree's own reader, behind the one that names today's tables.
-    const reader = treeTables(served);
+    const reader = served;
     const original = reader.transaction.bind(reader);
     let armed = true;
     // Right after the read takes the page's row, an agent comments on it.

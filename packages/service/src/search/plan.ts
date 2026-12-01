@@ -616,7 +616,7 @@ const ROUTINE_DUE =
   "CASE WHEN r.instance IS NULL AND r.paused = 0 THEN r.due_at END AS due_at, r.tz AS due_tz";
 
 /** The nodes of `kind` as task rows, with what a task's row holds where it has one. */
-export const shownRows = (kind: "task" | Presented): string =>
+const shownRows = (kind: "task" | Presented): string =>
   "SELECT n.id, t.ref, n.title, n.brief AS summary, n.description AS context, " +
   `${lifecycleOf(kind, "n", "t")} AS lifecycle, ` +
   "t.status, t.inbox, t.priority, t.effort, " +
