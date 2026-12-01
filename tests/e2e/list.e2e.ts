@@ -296,9 +296,11 @@ test.describe("[A7.3.12.m5-03.e2e.rows] The rows as a person sees them", () => {
         await page.setViewportSize({ width, height: 900 });
         await page.reload();
         await expect(rows.first()).toBeVisible({ timeout: SLOW_MS });
-        // After a reload the page knows a task's launches once it reads them: expanding does.
+        // After a reload the page knows a task's launches once it reads them: opening it does.
         await launched.locator('[data-part="title"]').click();
-        await launched.locator('[data-part="title"]').click();
+        await expect(opened).toBeVisible();
+        await page.keyboard.press("Escape");
+        await expect(opened).toHaveCount(0);
         await expect(tile).toHaveAttribute("data-state", "running", { timeout: SLOW_MS });
         const scroll = await page.evaluate(
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
