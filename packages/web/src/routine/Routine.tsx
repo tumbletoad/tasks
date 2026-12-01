@@ -14,6 +14,11 @@ import { useList, useT } from "../i18n/intl.tsx";
 import { noteFollowed } from "../library/parts.tsx";
 import { useRoutineWindow, withRoutine } from "./address.ts";
 import css from "./Routine.module.css";
+import { priorityOf, priorityTip, routineCheckName } from "../row/model.ts";
+import priorityCss from "../row/priority.module.css";
+import { sayMsg } from "../row/say.ts";
+
+const { cue } = classes(priorityCss, ["cue"]);
 import { lastOf, lineOf, routineGroups, runOf, whenOf } from "./model.ts";
 
 const styles = classes(css, [
@@ -104,19 +109,28 @@ export function RoutineItem({
   const finished = routine.lifecycle !== "active";
   const due =
     actions !== undefined && !finished && !routine.paused && routine.due_date <= clock.today;
+  // Its loop stays its glyph; its priority is the ring's, as on a task's circle.
+  const priority = priorityOf(routine.priority);
+  const tip = priorityTip(priority);
   return (
     <div className={styles.item} data-part="routine" data-ref={routine.ref}>
       {/* A finished routine comes back no more: its box is its mark, and checks nothing off. */}
       {finished || actions === undefined ? (
-        <span className={`${styles.box} ${styles.still}`} aria-hidden="true">
+        <span
+          className={`${styles.box} ${styles.still} ${cue}`}
+          data-priority={priority}
+          aria-hidden="true"
+        >
           <LoopIcon />
         </span>
       ) : (
         <button
           type="button"
-          className={styles.box}
+          className={`${styles.box} ${cue}`}
           data-part="routine-check"
-          aria-label={t("routine.done", { title: routine.title })}
+          data-priority={priority}
+          data-tip={tip === undefined ? undefined : sayMsg(t, tip)}
+          aria-label={sayMsg(t, routineCheckName(routine.title, priority))}
           onClick={() => {
             actions.done(routine);
           }}

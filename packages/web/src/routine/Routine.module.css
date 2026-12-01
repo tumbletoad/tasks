@@ -15,9 +15,9 @@
   height: 24px;
   margin: 0;
   padding: 0;
-  border: 1.25px solid var(--k-control);
+  border: var(--weight, 1.25px) solid var(--ring, var(--k-control));
   border-radius: 50%;
-  background: transparent;
+  background: var(--fill, transparent);
   color: var(--k-muted);
   cursor: pointer;
 }
