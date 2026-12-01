@@ -193,10 +193,11 @@ try {
   const refused = ttasks("open");
   const url = existsSync(opened) ? readFileSync(opened, "utf8") : "";
   check("a refused sandbox opens the browser", refused.stdout === IN_BROWSER, refused.stderr);
+  const withReason = /#k=[A-Za-z0-9_-]{43}&w=apparmor$/m.test(url);
   check(
     "with the reason for the page's notice",
-    /#k=[A-Za-z0-9_-]{43}&w=apparmor$/m.test(url),
-    `the opener got ${url === "" ? "nothing" : "another URL"}`,
+    withReason,
+    withReason ? "" : `the opener got ${url === "" ? "nothing" : "another URL"}`,
   );
   check("and no window runs", windows() === "");
 
