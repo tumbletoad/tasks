@@ -497,9 +497,18 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
       (b) => b.textContent,
     );
     expect(titles).toEqual(["Asks 0", "Asks 1", "Asks 2"]);
-    const all = needs?.querySelector<HTMLAnchorElement>('[data-part="all-questions"]');
-    expect(all?.textContent).toBe("All 5 questions, under Needs you in Agents");
-    expect(all?.getAttribute("href")).toBe(`/s/${SPACE.id}/agents`);
+    // The rest open in place: a project's or the space's question has no other list.
+    const all = needs?.querySelector<HTMLButtonElement>('[data-part="all-questions"]');
+    expect(all?.textContent).toBe("All 5 questions");
+    act(() => {
+      all?.click();
+    });
+    expect(
+      [...(needs?.querySelectorAll<HTMLButtonElement>("li > button") ?? [])].map(
+        (b) => b.textContent,
+      ),
+    ).toEqual(["Asks 0", "Asks 1", "Asks 2", "Asks 3", "Asks 4"]);
+    expect(needs?.querySelector('[data-part="all-questions"]')).toBeNull();
 
     await act(async () => {
       needs?.querySelector<HTMLButtonElement>("li > button")?.click();

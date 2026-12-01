@@ -144,14 +144,14 @@ function useSpaceQuestion(): RowQuestion | undefined {
   };
 }
 
-/** How many tasks' questions Today shows: the rest are a line away, under Agents' Needs you. */
+/** How many questions' lines Today shows at first: the rest open in place. */
 const QUESTIONS_SHOWN = 3;
 
 /**
- * The questions agents asked that wait for the person, as Agents' Needs you lists them, under the
- * title of their task, the task with the newest question first: three tasks' at most, then a line
- * to all of them. The title opens the task's window, where a note answers them, with the focus in
- * its field.
+ * The questions agents asked that wait for the person, under the title of their task, project or
+ * space, the newest question first: three at most, then a line that shows all of them here. A
+ * task's title opens its window, where a note answers them, with the focus in its field; a
+ * project's or the space's opens its page.
  */
 function TodayQuestions({
   onExpand,
@@ -182,6 +182,8 @@ function TodayQuestions({
     [tasks, asking, nodes, spaceAsks, space],
   );
   const [opening, setOpening] = useState<string | undefined>();
+  // The rest open here: a project's or the space's question has no other list.
+  const [allShown, setAllShown] = useState(false);
   // The window opens once the list has the task (a finished one is read first): then its field.
   useEffect(() => {
     if (opening === undefined) return;
@@ -231,7 +233,7 @@ function TodayQuestions({
     >
       <h2 className={routineStyles.alignedHead}>{t("agents.needsYou")}</h2>
       <ul className={styles.asking}>
-        {rows.slice(0, QUESTIONS_SHOWN).map((row) => (
+        {(allShown ? rows : rows.slice(0, QUESTIONS_SHOWN)).map((row) => (
           <li key={row.id}>
             {"kind" in row ? (
               <Link
@@ -267,15 +269,17 @@ function TodayQuestions({
           </li>
         ))}
       </ul>
-      {rows.length > QUESTIONS_SHOWN ? (
+      {rows.length > QUESTIONS_SHOWN && !allShown ? (
         <p className={styles.askingAll}>
-          <Link
-            to="/s/$space/$view"
-            params={{ space: space?.id ?? "", view: "agents" }}
+          <button
+            type="button"
             data-part="all-questions"
+            onClick={() => {
+              setAllShown(true);
+            }}
           >
             {t("today.allQuestions", { count })}
-          </Link>
+          </button>
         </p>
       ) : null}
     </section>

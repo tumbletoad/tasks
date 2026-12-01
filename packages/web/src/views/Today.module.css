@@ -131,10 +131,16 @@
   font-size: 0.875rem;
 }
 
-.askingAll a {
+.askingAll button {
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--k-muted);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
-.askingAll a:hover {
+.askingAll button:hover {
   color: var(--k-text);
 }
