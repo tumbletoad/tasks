@@ -336,3 +336,7 @@ export function checkInstallAround(
   }
   return problems;
 }
+
+/** The version-local launcher of a version folder (A2 3.12.3). */
+export const versionLauncher = (folder: string, platform: NodeJS.Platform): string =>
+  join(folder, "bin", platform === "win32" ? `${PRODUCT_ID}.exe` : PRODUCT_ID);
