@@ -58,7 +58,7 @@ import { parseRepeat } from "@ttasks/contracts/repeat";
 import { formatRule, parseRule } from "@ttasks/contracts/schedule";
 import {
   byFolder,
-  checkOperation,
+  checkOperations,
   commandStands,
   RequestProblem,
   folderKey,
@@ -516,7 +516,7 @@ function inputOf(op: Operation): Record<string, unknown> {
 /**
  * Sends today's operations as the tree's commands that stand for them. The request's shape is
  * held to today's rules first, by the names and indexes it has there: what the tree does not take
- * yet, then each operation's own rules. A refusal's task is found from the operations.
+ * yet, then the operations' own rules. A refusal's task is found from the operations.
  */
 function submitOperations(
   call: Call,
@@ -595,31 +595,30 @@ function draftBlock(ops: readonly Operation[]): TreeCommand {
 }
 
 /**
- * Each of today's operations checked by its own rules, at its index in the request, as the writer
- * checked a request of them: a refusal in its words, named by its index (`ops[i]`). The checked
- * operation, normalised as the writer took it, goes on.
+ * A request's operations held to today's rules, as the writer held a request of them: how many,
+ * each by its own rules at its index, and a draft that may match by source key. A refusal is in
+ * its words and names its field (`ops`, `ops[i]...`); the checked operations, normalised as the
+ * writer took them, go on.
  */
 function checkedOperations(call: Call, sent: readonly Operation[]): Operation[] {
-  return sent.map((op, i) => {
-    try {
-      return checkOperation(op, i);
-    } catch (error) {
-      if (!(error instanceof RequestProblem)) throw error;
-      const { code, message, field } = error.problem;
-      const refused: WriteResult = {
-        status: "rejected",
-        as_of: "",
-        epoch: 0,
-        incarnation: "" as Id<"ai">,
-        seq: 0,
-        results: [],
-        conflicts: [],
-        warnings: [],
-        error: { code, message, ...(field === undefined ? {} : { field }) },
-      };
-      throw resultFailure(refused, {}, undefined, faceOf(call));
-    }
-  });
+  try {
+    return checkOperations(sent);
+  } catch (error) {
+    if (!(error instanceof RequestProblem)) throw error;
+    const { code, message, field } = error.problem;
+    const refused: WriteResult = {
+      status: "rejected",
+      as_of: "",
+      epoch: 0,
+      incarnation: "" as Id<"ai">,
+      seq: 0,
+      results: [],
+      conflicts: [],
+      warnings: [],
+      error: { code, message, ...(field === undefined ? {} : { field }) },
+    };
+    throw resultFailure(refused, {}, undefined, faceOf(call));
+  }
 }
 
 /** The task a command writes on, as its input names it: a task, or the node its source or folder is on. */

@@ -1082,7 +1082,9 @@ const wideDrafts = (levels: number) =>
     ...(d === 0
       ? {
           area: Array<string>(50).fill("L").join("/"),
-          project: Array<string>(levels - 50).fill("L").join("/"),
+          project: Array<string>(levels - 50)
+            .fill("L")
+            .join("/"),
         }
       : {}),
   }));
@@ -2496,6 +2498,27 @@ describe("[S2.replay.recorded] named sequences of the write path, held to their 
     },
     LONG,
   );
+});
+
+describe("[S2.replay.recorded] a refusal writes nothing", () => {
+  test("a script's first call, refused, leaves the feed where it was", async () => {
+    const name = "script-first-refused";
+    now[0] = START;
+    const space = await newSpace(w, name, undefined, { now: () => START, random: seeded(name) });
+    try {
+      const reader = w.service.ops.spaces().find((s) => s.id === space.id)?.reader;
+      if (reader === undefined) throw new Error("The space has no reader");
+      const feed = () => readBatch(reader, 0, { limit: 1_000_000 });
+      const before = await feed();
+      const source = { ...ticket("x"), url: "https://example.com/a\nb" };
+      const step: Step = { op: "task.add", input: { tasks: [{ title: "A", sources: [source] }] } };
+      const [played] = await play(w, space, [step], outside, { ops: pinned });
+      expect(played?.answer.status).toBe("error");
+      expect(await feed()).toEqual(before);
+    } finally {
+      await space.close();
+    }
+  });
 });
 
 describe("[S2.replay.recorded] the tasks agents changed lately, as Recent lists them", () => {
