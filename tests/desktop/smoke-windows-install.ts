@@ -125,10 +125,14 @@ check(
 async function openedAsStandardUser(label: string): Promise<string> {
   const out = join(process.env["RUNNER_TEMP"] ?? dist, `open-${label}.txt`);
   const command = `cmd /c ""${join(bin, "ttasks.exe")}" open > "${out}" 2>&1"`;
-  spawnSync("runas", ["/trustlevel:0x20000", command], {
-    stdio: "ignore",
+  const runas = spawnSync("runas", ["/trustlevel:0x20000", command], {
+    encoding: "utf8",
     windowsVerbatimArguments: true,
   });
+  // What runas itself said, so a run that gives no answer shows whether it started anything.
+  const said = `runas exit ${String(runas.status)}: ${`${runas.stdout}${runas.stderr}`.trim() || "(nothing said)"}`;
+  const session = powershell("(Get-Process -Id $PID).SessionId");
+  console.log(`${label}: ${said}; this job runs in session ${session}`);
   const end = Date.now() + 120_000;
   while (Date.now() < end) {
     if (existsSync(out)) {
