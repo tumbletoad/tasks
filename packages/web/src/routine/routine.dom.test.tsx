@@ -167,8 +167,9 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule named 
   const trashed: string[] = [];
   const changed: string[] = [];
   let answer = true;
-  const cardActions: RoutineCardActions & Pick<RoutineActions, "done"> = {
+  const cardActions: RoutineCardActions & Pick<RoutineActions, "done" | "skip"> = {
     done: (r) => paused.push(`done ${r.title}`),
+    skip: (r) => paused.push(`skip ${r.title}`),
     pause: (r) => paused.push(`pause ${r.title}`),
     resume: (r) => paused.push(`resume ${r.title}`),
     finish: (r) => finished.push(r.title),
@@ -243,6 +244,16 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule named 
       await Promise.resolve();
     });
   };
+
+  test("its open time due, its window offers Skip as its row does; one still to come offers none", () => {
+    card(routine({ title: "Water the plants", due_date: "2026-12-05" }), []);
+    act(() => {
+      container.querySelector<HTMLButtonElement>('[data-part="routine-skip"]')?.click();
+    });
+    expect(paused).toContain("skip Water the plants");
+    card(routine({ title: "Water the plants", due_date: "2027-01-10" }), []);
+    expect(container.querySelector('[data-part="routine-skip"]')).toBeNull();
+  });
 
   test("the times done, newest first, each on the day it was done and for its own day when another", () => {
     card(routine({ title: "Water the plants", entries: 3 }), [
@@ -477,8 +488,9 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule named 
 });
 
 /** A card's actions that do nothing: the test reads only what it shows. */
-const cardless: RoutineCardActions & Pick<RoutineActions, "done"> = {
+const cardless: RoutineCardActions & Pick<RoutineActions, "done" | "skip"> = {
   done: () => undefined,
+  skip: () => undefined,
   pause: () => undefined,
   resume: () => undefined,
   finish: () => undefined,

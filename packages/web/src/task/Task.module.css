@@ -1009,12 +1009,14 @@ a + .muted,
   color: var(--k-text);
 }
 
-.button[aria-disabled="true"] {
+.button[aria-disabled="true"],
+.button:disabled {
   cursor: default;
   opacity: 0.6;
 }
 
-.button[aria-disabled="true"]:hover {
+.button[aria-disabled="true"]:hover,
+.button:disabled:hover {
   background: transparent;
   color: var(--k-text-2);
 }
