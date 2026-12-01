@@ -82,13 +82,17 @@ It never merges two edited copies of a space. One home writes, so there is never
 
 ## Look, mood and character
 
-Warm ink, unbleached paper and a restrained moss accent. Sumi, the dark theme, is the default: deep warm greys with comfortable, legible text. Washi, the light theme, brings the openness of a pale page. Both should feel composed enough to leave open through a working day.
+Ink on paper, with colour that has a job. Sumi, the dark theme, is the default: deep warm greys with comfortable, legible text. Washi, the light theme, brings the openness of a pale page. Both should feel composed enough to leave open through a working day. The palette is small and chosen to sit well together, as the colours of ink on paper or of a good e-ink display do: moss, a seal's red, ochre, indigo, wisteria. None of them is harsh or vivid.
 
-The mood is attentive, grounded and quietly capable. Typography is even and readable. Headings guide rather than announce. Space separates ideas without making useful information feel far away. Colour has a job: it helps someone recognise a project, a state or the next action. Words and shapes carry that meaning too.
+The mood is attentive, grounded and quietly capable. Typography is even and readable. Headings guide rather than announce. Space separates ideas without making useful information feel far away. Colour has a job: it shows where you are, what comes first, what is late, what waits and who is asking, so the eye lands on the right thing without reading every line. A colour keeps one meaning wherever it appears. A page that is all grey is not calm, it is hard to read. Words and shapes carry that meaning too.
 
 Movement acknowledges a change and then settles. The interface respects people who prefer stillness. A calm appearance must remain readable, usable with a keyboard and understandable without relying on colour or animation.
 
-The Zen inspiration is a practice of restraint: remove what does not help, keep what gives the work meaning, leave room for attention. It does not require religious imagery or a collection of Japanese decorative motifs. The TumbleToad identity, and any nature or amphibian touch, should support this feeling lightly, rather than make the workspace busy or childish.
+Each device is met with its own hands. On a computer TTasks is made for a mouse and a keyboard: windows over the view, and everything within reach of the keys. On a phone it is made for a thumb: what matters most sits at the bottom of the screen, and a task opens as a sheet that is pulled up or pushed away. The phone app is never the page made narrow.
+
+The mark is a gate: two T's side by side, two posts under one beam, as a gate stands at the start of a path. It is drawn plainly, as two letters, in ink or as a seal.
+
+The Zen inspiration is a practice of restraint: remove what does not help, keep what gives the work meaning, leave room for attention. It does not require religious imagery or a collection of Japanese decorative motifs. The gate is the one motif the product allows itself, and it stays a mark: it is not repeated as decoration. The TumbleToad identity, and any nature or amphibian touch, should support this feeling lightly, rather than make the workspace busy or childish.
 
 ## Voice
 
