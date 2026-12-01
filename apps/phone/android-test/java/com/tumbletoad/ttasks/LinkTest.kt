@@ -230,6 +230,38 @@ class LinkTest {
     place(device, "Browse")
   }
 
+  /**
+   * The new task's sheet: the plus opens it with the title field and a hint of what can be typed;
+   * a date, p2 and #Roses become chips and the task's place; Back closes the keyboard, then it.
+   */
+  @Test
+  fun newTaskSheet() {
+    val device = launch()
+    shown(device, "Connected")
+    val plus = device.wait(Until.findObject(By.desc("New task")), WAIT_MS)
+      ?: failed(device, "no plus")
+    plus.click()
+    val field = device.wait(Until.findObject(By.clazz("android.widget.EditText")), WAIT_MS)
+      ?: failed(device, "no title field")
+    shown(device, "Type a date (tomorrow, fri), p1 to p3, or #project.")
+    // The bar and the plus give the sheet the screen's foot.
+    holds(device, "the bar stayed up under the new task's sheet") { !device.hasObject(By.desc("Browse")) }
+    picture(device, "new-task.png")
+    field.text = "Water the roses tomorrow p2 #Roses"
+    shown(device, "P2")
+    shown(device, "Roses")
+    shown(device, "Goes to Roses")
+    picture(device, "new-task-chips.png")
+    // Nothing is left kept for the tests after this one.
+    field.text = ""
+    holds(device, "Back did not close the new task's sheet") {
+      val up = device.hasObject(By.clazz("android.widget.EditText"))
+      if (up) device.pressBack()
+      !up
+    }
+    place(device, "Browse")
+  }
+
   /** A task an agent changed, under Today's Changes: its card opens with what the agent wrote. */
   @Test
   fun opensChange() {

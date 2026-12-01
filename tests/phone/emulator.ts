@@ -379,6 +379,12 @@ try {
   await pull("browse.png", "13-browse");
   await pull("project.png", "14-project");
   check(
+    await instrument("newTaskSheet"),
+    "the plus opens the new task's sheet; a date, a priority and a project become chips and the task's place; Back closes it",
+  );
+  await pull("new-task.png", "20-new-task");
+  await pull("new-task-chips.png", "21-new-task-chips");
+  check(
     await instrument("searches"),
     "Search says what it searches and finds a task and a project as words are typed; Back closes the keyboard and keeps the results, a result opens the card, and Back returns to the results, then to Today",
   );
