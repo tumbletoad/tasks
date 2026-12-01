@@ -1062,5 +1062,16 @@ test.describe("[M6.page.e2e.needs-nodes] A project's and the space's question un
       () => opened.locator('[data-part="reply"]').scrollIntoViewIfNeeded(),
       world,
     );
+    // Reply there: the question goes, and the reply's own run says it went and how it goes.
+    await opened
+      .getByRole("textbox", { name: `Your answer to ${CODEX_INSTANCE.label}` })
+      .fill("June");
+    await opened.getByRole("button", { name: `Reply to ${CODEX_INSTANCE.label}` }).click();
+    await expect(opened.locator('[data-part="run-asked"]')).toHaveText("You asked: June", {
+      timeout: SLOW_MS,
+    });
+    await expect(opened.locator('[data-part="reply"]')).toHaveCount(0);
+    await expect(opened.locator('[data-part="run-state"]')).toBeVisible();
+    await expect.poll(() => world.codexLeft(project), { timeout: SLOW_MS }).toEqual([]);
   });
 });

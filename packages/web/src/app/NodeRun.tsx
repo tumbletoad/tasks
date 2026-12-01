@@ -177,7 +177,8 @@ export function useNodeRunList(on: string): {
 /**
  * The runs on `on` under its heading: every one that may still work, each with its Stop, newest
  * first, and the newest whatever it is; with `question`, only the run whose question waits, with
- * its answer's field (a project's small window). None until there is one.
+ * its answer's field, and once answered here the reply's own run, so the person sees the answer
+ * went and how it goes (a project's small window). None until there is one.
  */
 export function NodeRuns({
   on,
@@ -194,6 +195,8 @@ export function NodeRuns({
   const answers = useOpenAnswer();
   const { runs, failed, read, hold } = useNodeRunList(on);
   const [stops, setStops] = useState<ReadonlyMap<string, { readonly version: number }>>(new Map());
+  /** The run the person's reply started here. */
+  const [replied, setReplied] = useState<string>();
   const space = live.spaceId ?? "";
   const shown = withStops(runs, stops);
   const run = shown.at(-1);
@@ -203,7 +206,8 @@ export function NodeRuns({
   // The run whose question waits, as the service decides: the reply is its, whatever ran since.
   const asking = [...shown].reverse().find((of) => of.waits === true);
   const instance = asking === undefined ? undefined : instanceOf(asking);
-  if (question && asking === undefined) return null;
+  const answered = shown.find((of) => of.id === replied);
+  if (question && asking === undefined && answered === undefined) return null;
   // A Stop shows the run as stopping until the service answers, as on a task.
   const stop = (of: Run): void => {
     setStops((known) => new Map(known).set(of.id, { version: of.version }));
@@ -245,6 +249,10 @@ export function NodeRuns({
     instance === undefined
       ? Promise.resolve(false)
       : start(instance, words).then((queued) => {
+          if (queued !== undefined) {
+            hold(queued);
+            setReplied(queued.id);
+          }
           read();
           return queued !== undefined;
         });
@@ -258,7 +266,9 @@ export function NodeRuns({
       {[...shown]
         .reverse()
         .filter((of) =>
-          question ? of === asking : of === run || of === asking || runView(of, "").stoppable,
+          question
+            ? of === asking || of === answered
+            : of === run || of === asking || runView(of, "").stoppable,
         )
         .map((of) => (
           <RunBody
