@@ -307,16 +307,25 @@ export function osHandOver(manager: Manager, id: string): HandOver {
               command,
               ...args,
             ],
-            { stdio: "ignore" },
+            { stdio: ["ignore", "ignore", "pipe"] },
           )
         : spawn(command, args, { detached: true, stdio: "ignore", windowsHide: true });
       child.once("error", reject);
       if (systemd) {
-        child.once("exit", (code) => {
+        // What systemd-run says goes into the error only, for whoever reads it (a test); the
+        // service logs the exit code alone (update.hand_over_failed).
+        let said = "";
+        child.stderr?.setEncoding("utf8").on("data", (chunk: string) => {
+          if (said.length < 4096) said += chunk;
+        });
+        child.once("close", (code) => {
           if (code === 0) resolve();
           else
             reject(
-              Object.assign(new Error("systemd-run failed"), { code: `EXIT_${String(code)}` }),
+              Object.assign(
+                new Error(`systemd-run exited ${String(code)}: ${said.trim() || "(nothing said)"}`),
+                { code: `EXIT_${String(code)}` },
+              ),
             );
         });
       } else {

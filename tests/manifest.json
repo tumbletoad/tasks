@@ -5694,7 +5694,7 @@
     },
     {
       "id": "A2.3.12.6.update.hand-over",
-      "title": "The update's hand-over for real: a detached process starts and runs on by itself, and under a user systemd a transient unit runs it while the journal holds none of its output",
+      "title": "The update's hand-over for real: a detached process starts and runs on by itself; under a user systemd a transient unit runs it while the journal holds none of its output; a systemd-run that cannot start the unit rejects with its exit code and its own words",
       "source": "A2 3.12.6",
       "owner": "M6",
       "kind": "ci",

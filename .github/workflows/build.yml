@@ -109,13 +109,25 @@ jobs:
 
       # The update's hand-over as a systemd user unit, with its output kept out of the journal
       # (tests/update/updates-hand-over.test.ts). The runner's account has no user manager until
-      # lingering starts one; the test then must not skip.
+      # lingering starts one, and its shell has none of a login session's variables: the step sets
+      # them as a login would, and waits until the user manager answers. It first runs the
+      # hand-over's own systemd-run once and shows what it says; the test then must not skip.
       - name: The update's hand-over runs as a systemd user unit
         if: startsWith(matrix.platform, 'linux')
         run: |
           sudo loginctl enable-linger "$USER"
           export XDG_RUNTIME_DIR="/run/user/$(id -u)"
-          for _ in $(seq 1 100); do [ -S "$XDG_RUNTIME_DIR/bus" ] && break; sleep 0.2; done
+          export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+          for _ in $(seq 1 150); do
+            state="$(systemctl --user is-system-running 2>/dev/null || true)"
+            if { [ "$state" = running ] || [ "$state" = degraded ]; } && [ -S "$XDG_RUNTIME_DIR/bus" ]; then break; fi
+            sleep 0.2
+          done
+          echo "user manager: $(systemctl --user is-system-running 2>&1 || true)"
+          ls -l "$XDG_RUNTIME_DIR" || true
+          systemd-run --user --collect --quiet --unit=ttasks-update-ci0probe00000 \
+            --property=StandardOutput=null --property=StandardError=null /bin/true \
+            && echo "systemd-run: started" || echo "systemd-run: exit $?"
           TTASKS_REQUIRE_SYSTEMD_USER=1 pnpm exec vitest run tests/update/updates-hand-over.test.ts
 
       # SHA256SUMS alone would satisfy the upload's own check.

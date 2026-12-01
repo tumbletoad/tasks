@@ -68,4 +68,25 @@ describe("[A2.3.12.6.update.hand-over] Update starts the updater outside the ser
       expect(`${journal.stdout}${journal.stderr}`).not.toMatch(/Work: no room|Home: failed/);
     },
   );
+
+  test.runIf(
+    process.platform === "linux" &&
+      !userSystemd &&
+      spawnSync("systemd-run", ["--version"]).status === 0,
+  )(
+    "a systemd-run that cannot start the unit rejects with its exit code and its own words, so the service says so",
+    async () => {
+      const file = join(folder("hand-refused"), "started.txt");
+      let refused: unknown;
+      try {
+        await osHandOver("systemd", "0123456789abcdef")(process.execPath, writer(file));
+      } catch (error) {
+        refused = error;
+      }
+      expect(refused).toBeInstanceOf(Error);
+      expect((refused as Error).message).toMatch(/^systemd-run exited \d+: \S/);
+      expect((refused as NodeJS.ErrnoException).code).toMatch(/^EXIT_\d+$/);
+      expect(existsSync(file)).toBe(false);
+    },
+  );
 });
