@@ -82,6 +82,13 @@ test.describe("[M6.page.e2e.run] Run from the page, with and without words, and 
 
     // The task has no folder: Run says it works in the space's work folder, as Open does.
     const run = runButton(page, ref);
+    // Its face says Run, whole, in the window at 1,440 px: its agent is in its name and its tip.
+    await expect(run).toHaveText("Run");
+    expect(
+      await run.evaluate((button) =>
+        [...button.querySelectorAll("span")].every((span) => span.scrollWidth <= span.clientWidth),
+      ),
+    ).toBe(true);
     await expect(run).toHaveAttribute("aria-description", /work folder/u);
     await expect(run).toHaveAttribute("aria-keyshortcuts", "Control+Shift+Enter");
     await run.click();

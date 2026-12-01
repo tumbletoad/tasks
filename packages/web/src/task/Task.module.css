@@ -797,9 +797,9 @@ a + .muted,
   min-width: 0;
 }
 
-/* Run's name gives way long before Open's. */
+/* Run says "Run" alone: it never gives way, Open's agent's name does. */
 .strip > .split:has([data-part="run"]) {
-  flex-shrink: 20;
+  flex: none;
 }
 
 .split > .button:first-child {
@@ -907,10 +907,6 @@ a + .muted,
 
   .button[data-part="note"] {
     margin-right: 0;
-  }
-
-  .strip > .split:has([data-part="run"]) {
-    flex-shrink: 0;
   }
 
   .strip .label > * {
