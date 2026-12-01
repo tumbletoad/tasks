@@ -232,6 +232,28 @@ export class Supervisor {
     return this.#waiting.get(run);
   }
 
+  /**
+   * Why the queued run `run` of `space` waits: the last round's reason, else, for a run queued
+   * since that round, the reason the next one will find against the runs that round read. A page
+   * reads a run as soon as it is queued, often before a round planned it, and nothing tells it
+   * later: without this it says the run starts in a moment while it waits behind another.
+   * Undefined for a run that starts.
+   */
+  waitingFor(space: string, run: RunRecord): WaitReason | undefined {
+    const planned = this.#records.get(space)?.some((known) => known.id === run.id) === true;
+    if (planned || this.#waiting.has(run.id)) return this.#waiting.get(run.id);
+    if (this.held) return "update";
+    const queued: Slot[] = [slotOf(space, run)];
+    const active: Slot[] = [];
+    for (const [at, runs] of this.#records) {
+      for (const known of runs) {
+        if (known.state === "queued") queued.push(slotOf(at, known));
+        else if (mayRun(known, new Set())) active.push(slotOf(at, known));
+      }
+    }
+    return planStarts(queued, active, this.#options.limits()).waiting.get(run.id);
+  }
+
   /** Whether an update holds new starts back now. */
   get held(): boolean {
     if (this.#holds.size > 0) return true;
