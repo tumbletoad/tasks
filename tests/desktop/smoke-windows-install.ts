@@ -165,7 +165,6 @@ const shown = await startWindow(installedApp, [], windowIo);
 check("the installed window says ready", shown.kind === "shown", JSON.stringify(shown));
 const handed = await startWindow(installedApp, [], windowIo);
 check("a second start is handed to it", handed.kind === "handed", JSON.stringify(handed));
-spawnSync("taskkill", ["/IM", "ttasks-app.exe", "/T", "/F"], { stdio: "ignore" });
 
 // What that started ends before the uninstall, as `ttasks service uninstall` and the window's
 // quit end them for a person.
