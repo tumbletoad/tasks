@@ -138,7 +138,7 @@ export async function downloadRelease(
     const fd = createFile(part, 0o600);
     let size = 0;
     try {
-      for await (const chunk of answer.body) {
+      for await (const chunk of answer.body as AsyncIterable<Uint8Array>) {
         size += chunk.byteLength;
         if (size > maxBytes) throw new LatestError(`${name} is larger than a release file can be.`);
         writeAll(fd, chunk);

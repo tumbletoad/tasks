@@ -76,7 +76,14 @@ async function serve(
   });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
-  cleanups.push(() => new Promise<void>((resolve) => server.close(() => resolve())));
+  cleanups.push(
+    () =>
+      new Promise<void>((resolve) => {
+        server.close(() => {
+          resolve();
+        });
+      }),
+  );
   const address = server.address();
   const port = typeof address === "object" && address !== null ? address.port : 0;
   const base = `http://127.0.0.1:${String(port)}`;

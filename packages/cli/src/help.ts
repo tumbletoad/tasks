@@ -91,7 +91,7 @@ running, it says the spaces were not checked and what to run once it runs.
 
   --check           Say whether a newer release is out, and change nothing
   --from <archive>  The release archive to update from, for a machine without a network
-  --rollback       Go back to the version before the last update
+  --rollback        Go back to the version before the last update
   --repair          Finish an update that was cut off
   --yes             Restart the service without asking (for a script)
   --stop-runs       Stop runs still running after the wait without asking (for a script)
