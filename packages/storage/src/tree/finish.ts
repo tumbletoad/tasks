@@ -135,9 +135,12 @@ function wrapUpTask(tx: Tx, op: Input): Said {
   return named(tx, task);
 }
 
-/** A finished task open again, held to the base. */
+/**
+ * A finished task open again, held to the base. Undo finds one in the Trash too, so the reopen
+ * itself says why it keeps the step.
+ */
 function reopenTask(tx: Tx, op: Input): Said {
-  const task = taskByKey(tx, op["task"]);
+  const task = taskByKey(tx, op["task"], "task", tx.history);
   const id = String(task["id"]);
   if (tx.held("tasks", id, id, ["lifecycle", "wrap"])) return finished(tx, id, true);
   if (task["lifecycle"] === "active") problem("INVALID_TRANSITION", NOT_NOW.reopen, "task");
