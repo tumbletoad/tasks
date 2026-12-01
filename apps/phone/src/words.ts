@@ -137,6 +137,9 @@ export const WORDS = {
 
   newTask: "New task",
   addTask: "Add a task",
+  add: "Add",
+  shortcuts: "Type a date (tomorrow, fri), p1 to p3, or #project.",
+  goesTo: (where: string) => `Goes to ${where}`,
   addedTo: (where: string) => `Added to ${where}`,
   inbox: "Inbox",
   waitingList: "Waiting",
