@@ -181,6 +181,8 @@ test.describe("[A2.3.10.5.copies.e2e] a person looks inside a backup on the page
     await expect(line.locator('[data-part="unsaved-value"]')).toHaveText(words, {
       timeout: SLOW_MS,
     });
+    await page.keyboard.press("Escape");
+    await expect(row).toHaveCount(0);
 
     // Words typed in the top field and not added yet.
     const top = page.getByRole("textbox", { name: "New task" });
@@ -193,9 +195,12 @@ test.describe("[A2.3.10.5.copies.e2e] a person looks inside a backup on the page
       timeout: SLOW_MS,
     });
     await expect(gone.getByRole("button", { name: `Load ${name} as it is now` })).toBeVisible();
+    await page.locator(`main li[data-task="${ref}"] [data-part="title"]`).click();
     await expect(line).toHaveAttribute("data-reason", "gone");
     await expect(line.locator('[data-part="unsaved-value"]')).toHaveText(words);
     await expect(line.locator('[data-part="apply-mine"]')).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(row).toHaveCount(0);
     // The top field keeps its words to copy, and adds nothing.
     await expect(top).toHaveValue("Fixture words not added yet");
     await expect(top).toHaveAttribute("readonly", "");
